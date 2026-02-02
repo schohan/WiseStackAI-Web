@@ -1,0 +1,142 @@
+---
+import Layout from '../layouts/Layout.astro';
+---
+
+<Layout>
+    <div class="bg-white dark:bg-gray-900 py-16 sm:py-24">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center">
+                <h2 class="text-base font-semibold text-blue-600 tracking-wide uppercase">Under the Hood</h2>
+                <p class="mt-1 text-4xl font-extrabold text-gray-900 dark:text-white sm:text-5xl sm:tracking-tight lg:text-6xl">
+                    How AI Stack Pilot Works
+                </p>
+                <p class="max-w-xl mt-5 mx-auto text-xl text-gray-500 dark:text-gray-400">
+                    We don't just list models. We run a continuous simulation of the entire AI ecosystem to find your perfect match.
+                </p>
+            </div>
+
+            <!-- 1. System Processing -->
+            <div class="mt-20">
+                <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center">
+                    <div>
+                        <h3 class="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+                            Intelligent Matching Engine
+                        </h3>
+                        <p class="mt-4 text-lg text-gray-500 dark:text-gray-400">
+                             Our engine matches your use case (e.g., "Code Generation") against a live metadata registry of models. We don't just check for compatibility; we score models based on:
+                        </p>
+                        <ul class="mt-6 space-y-4">
+                            <li class="flex items-start">
+                                <div class="flex-shrink-0">
+                                    <svg class="h-6 w-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                </div>
+                                <p class="ml-3 text-base text-gray-700 dark:text-gray-300">
+                                    <strong>Weighted Benchmarks:</strong> We prioritize HumanEval for code, MMLU for reasoning, and specialized evaluations for medical/legal.
+                                </p>
+                            </li>
+                            <li class="flex items-start">
+                                <div class="flex-shrink-0">
+                                    <svg class="h-6 w-6 text-green-500" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />
+                                    </svg>
+                                </div>
+                                <p class="ml-3 text-base text-gray-700 dark:text-gray-300">
+                                    <strong>Real-World Latency:</strong> P99 latency stats collected from actual API usage, not just marketing claims.
+                                </p>
+                            </li>
+                        </ul>
+                    </div>
+                     <div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-8 border border-gray-100 dark:border-gray-700">
+                         <!-- Placeholder for Diagram -->
+                         <div class="text-center text-gray-400 font-mono text-sm py-12 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg">
+                             [Matching & Scoring Logic Visualization]
+                         </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 2. Service Tier Analysis -->
+             <div class="mt-24">
+                 <div class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:flex-row-reverse items-center">
+                      <div class="order-last lg:order-first bg-gray-50 dark:bg-gray-800 rounded-xl p-8 border border-gray-100 dark:border-gray-700">
+                         <div class="space-y-4">
+                             <div class="flex justify-between items-center p-4 bg-white dark:bg-gray-700 rounded-lg shadow-sm">
+                                 <span class="font-bold dark:text-white">Direct API</span>
+                                 <span class="text-red-500 font-mono">$20/1M tok</span>
+                             </div>
+                             <div class="flex justify-between items-center p-4 bg-white dark:bg-gray-700 rounded-lg shadow-sm border-2 border-green-500">
+                                 <span class="font-bold dark:text-white">Aggregator via Router</span>
+                                 <span class="text-green-500 font-mono">$18/1M tok</span>
+                             </div>
+                              <div class="flex justify-between items-center p-4 bg-white dark:bg-gray-700 rounded-lg shadow-sm">
+                                 <span class="font-bold dark:text-white">Self-Hosted (Initial)</span>
+                                 <span class="text-blue-500 font-mono">$0.45/hr</span>
+                             </div>
+                         </div>
+                    </div>
+                    <div>
+                        <h3 class="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight">
+                            Service Tier Analysis
+                        </h3>
+                        <p class="mt-4 text-lg text-gray-500 dark:text-gray-400">
+                            The same model (e.g., Llama 3) can cost wildly different amounts depending on where you run it. We analyze:
+                        </p>
+                         <ul class="mt-6 space-y-4">
+                            <li class="flex items-start">
+                                <p class="ml-3 text-base text-gray-700 dark:text-gray-300">
+                                    • <strong>Provider Arbitrage:</strong> Comparing OpenAI vs Azure vs Anyscale vs Groq.
+                                </p>
+                            </li>
+                            <li class="flex items-start">
+                                <p class="ml-3 text-base text-gray-700 dark:text-gray-300">
+                                    • <strong>Rate Limits:</strong> Removing providers that can't handle your requested throughput (Tokens/Day).
+                                </p>
+                            </li>
+                             <li class="flex items-start">
+                                <p class="ml-3 text-base text-gray-700 dark:text-gray-300">
+                                    • <strong>Region Specs:</strong> Ensuring GDPR/HIPAA compliance by checking region availability.
+                                </p>
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </div>
+
+             <!-- 3. Architecture -->
+            <div class="mt-24">
+                <h3 class="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight text-center">
+                    Platform Architecture
+                </h3>
+                 <p class="mt-4 max-w-2xl mx-auto text-lg text-gray-500 dark:text-gray-400 text-center">
+                    Built on a Modular Knowledge Graph that interconnects Models, Hardware, and Hosting Providers.
+                </p>
+                <div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8">
+                    <div class="bg-gray-50 dark:bg-gray-800 p-8 rounded-lg text-center hover:shadow-lg transition-shadow">
+                        <div class="text-4xl mb-4">🕷️</div>
+                        <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Ingestion Engine</h4>
+                         <p class="text-gray-500 dark:text-gray-400">
+                            Scrapes docs, GitHub, and social sentiment to keep benchmarks fresh.
+                        </p>
+                    </div>
+                    <div class="bg-gray-50 dark:bg-gray-800 p-8 rounded-lg text-center hover:shadow-lg transition-shadow">
+                         <div class="text-4xl mb-4">🕸️</div>
+                        <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-2">Model Graph</h4>
+                         <p class="text-gray-500 dark:text-gray-400">
+                            Maps relationships between Models (nodes) and Hardware (edges).
+                        </p>
+                    </div>
+                     <div class="bg-gray-50 dark:bg-gray-800 p-8 rounded-lg text-center hover:shadow-lg transition-shadow">
+                         <div class="text-4xl mb-4">🧮</div>
+                        <h4 class="text-xl font-bold text-gray-900 dark:text-white mb-2">FinOps Sandbox</h4>
+                         <p class="text-gray-500 dark:text-gray-400">
+                            Calculates TCO including electricity, cloud overhead, and idle time.
+                        </p>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+</Layout>

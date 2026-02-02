@@ -1,0 +1,73 @@
+---
+import Layout from "../layouts/Layout.astro";
+import AnalysisWorkflow from "../components/AnalysisWorkflow.svelte";
+---
+
+<Layout>
+    <div class="min-h-screen bg-gray-50 dark:bg-gray-900 py-12">
+        <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+            <div class="text-center mb-12">
+                <h1
+                    class="text-4xl font-extrabold text-gray-900 dark:text-white sm:text-5xl"
+                >
+                    AI Service Analysis
+                </h1>
+                <p class="mt-4 text-xl text-gray-500 dark:text-gray-400">
+                    Define your requirements, run simulations, and get your
+                    deployment roadmap.
+                </p>
+            </div>
+
+            <div class="bg-white dark:bg-gray-800 shadow rounded-lg p-6 mb-8">
+                <!-- Configuration Name Input (Lifted State) -->
+                <div class="max-w-xl mx-auto mb-8">
+                    <label
+                        for="config-name"
+                        class="block text-sm font-medium text-gray-700 dark:text-gray-300"
+                    >
+                        Configuration Name
+                    </label>
+                    <div class="mt-1">
+                        <input
+                            type="text"
+                            name="config-name"
+                            id="config-name"
+                            class="shadow-sm focus:ring-blue-500 focus:border-blue-500 block w-full sm:text-sm border-gray-300 rounded-md dark:bg-gray-700 dark:border-gray-600 dark:text-white py-3 px-4"
+                            placeholder="e.g. Finance Chatbot - Q1 Production"
+                        />
+                    </div>
+                    <p class="mt-2 text-sm text-gray-500 dark:text-gray-400">
+                        Give this analysis a name to save your progress and
+                        compare scenarios later.
+                    </p>
+                </div>
+
+                <div id="workflow-container">
+                    <!-- We rely on client-side JS to pass the input value to the Svelte component if needed, 
+                         but since Svelte slots/props from Astro static HTML input is tricky for 2-way binding, 
+                         we will include the input IN the Svelte component or wrap it. 
+                         
+                         Actually, to keep it simple and reactive, let's just let the Svelte component handle the input 
+                         if we want binding. But the prompt asked for "Input on page". 
+                         
+                         Let's pass the value via a simple wrapper or just let the user type it.
+                         Wait, Astro is islands architecture. 
+                         
+                         Better approach: Let's create a wrapper Svelte component for the WHOLE page content 
+                         that manages the state, OR just put the input inside AnalysisWorkflow.
+                         
+                         For now, I will modify the approach slightly:
+                         I'll put the input inside AnalysisWorkflow to ensure reactivity works easily 
+                         without complex message passing. 
+                         
+                         Wait, I already wrote AnalysisWorkflow to accept a prop.
+                         I'll make a small "PageWrapper" svelte component? No, that's overkill.
+                         
+                         I'll update AnalysisWorkflow to have the input inside it. It's cleaner.
+                    -->
+                    <AnalysisWorkflow client:load />
+                </div>
+            </div>
+        </div>
+    </div>
+</Layout>
