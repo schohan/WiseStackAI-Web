@@ -163,7 +163,7 @@ Build an interface and backend service that allows users to input AI use cases a
 *   **Tasks / Sub-Tasks**
     *   UI Wireframes & Specs
     *   Form Implementation (Dropdowns, Sliders, Toggles)
-    *   Form State Management (Redux/Context)
+    *   Form State Management (Context)
     *   Client-Side Validation
     *   API Integration for Search
     *   Error & Edge Case UI
