@@ -13,11 +13,14 @@ const agenticFilter: AIStackFilter = {
   model_capability: {
     reasoning_optimized: true,
     tool_calling_supported: true,
-    min_context_window_tokens: 32000,
+    min_context_window_tokens: 16000,
     supported_tasks: ["agents"],
   },
+  modality: { supported_modalities: ["text"] },
+  safety_quality: { max_hallucination_risk: 2 },
   performance: {
     streaming_required: true,
+    max_p95_latency_ms: 2000,
   },
   cost: {
     max_cost_per_million_tokens_usd: 20,

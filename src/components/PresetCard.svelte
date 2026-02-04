@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { PresetDefinition } from "../lib/stack-analyzer-types.js";
 
-  let { preset, isCustom = false, onSelect } = $props();
+  let { preset, isCustom = false, onSelect, onDelete = undefined } = $props();
 
   function handleAction() {
     if (preset?.metadata.preset_id && onSelect) {
@@ -52,6 +52,19 @@
         >
           Customize
         </button>
+        {#if isCustom}
+          <button
+            type="button"
+            class="rounded-md border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-sm font-medium text-red-700 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/40 ml-auto"
+            onclick={(e) => {
+              e.stopPropagation();
+              onDelete?.(preset.metadata.preset_id);
+            }}
+            aria-label="Delete preset"
+          >
+            Delete
+          </button>
+        {/if}
       </div>
     </div>
   </article>

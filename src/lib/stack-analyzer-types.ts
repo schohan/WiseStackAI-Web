@@ -40,11 +40,14 @@ export interface CostFilter {
 export interface LifecycleFilter {
   version_pinning_required?: boolean;
   min_deprecation_notice_days?: number;
+  public_roadmap_required?: boolean;
+  model_governance_required?: boolean;
 }
 
 export interface ObservabilityFilter {
   audit_logs_required?: boolean;
   per_request_tracing_required?: boolean;
+  prompt_versioning_required?: boolean;
 }
 
 export interface OptimizationPreferences {
@@ -53,6 +56,34 @@ export interface OptimizationPreferences {
   cost_weight?: number;
   security_weight?: number;
   model_quality_weight?: number;
+}
+
+// NEW FILTERS - Added from requirements
+
+export interface ModalityFilter {
+  supported_modalities?: string[]; // ["text", "image", "audio", "video"]
+}
+
+export interface SafetyQualityFilter {
+  max_hallucination_risk?: number; // 1-5 scale (lower is better)
+  min_refusal_accuracy?: number; // 1-5 scale (higher is better)
+  grounding_required?: boolean;
+}
+
+export interface DeploymentFilter {
+  required_deployment_models?: string[]; // ["public_api", "private_vpc", "on_prem", "hybrid"]
+}
+
+export interface EcosystemFilter {
+  required_sdk_languages?: string[]; // ["python", "javascript", "java", "go", "ruby", "csharp"]
+  marketplace_integration_required?: boolean;
+  enterprise_support_required?: boolean;
+}
+
+export interface CommercialsFilter {
+  enterprise_discounts_required?: boolean;
+  committed_spend_supported?: boolean;
+  private_pricing_required?: boolean;
 }
 
 export interface AIStackFilter {
@@ -65,6 +96,12 @@ export interface AIStackFilter {
   lifecycle?: LifecycleFilter;
   observability?: ObservabilityFilter;
   optimization_preferences?: OptimizationPreferences;
+  // New filters from requirements
+  modality?: ModalityFilter;
+  safety_quality?: SafetyQualityFilter;
+  deployment?: DeploymentFilter;
+  ecosystem?: EcosystemFilter;
+  commercials?: CommercialsFilter;
 }
 
 // --- Preset (Req 4) ---

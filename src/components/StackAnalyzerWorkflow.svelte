@@ -5,15 +5,24 @@
   import SavePresetModal from "./SavePresetModal.svelte";
   import SaveResultsModal from "./SaveResultsModal.svelte";
   import WhyThisModelModal from "./WhyThisModelModal.svelte";
-  import { PUBLIC_PRESETS, PRESET_BY_ID } from "../lib/stack-analyzer-presets.js";
+  import {
+    PUBLIC_PRESETS,
+    PRESET_BY_ID,
+  } from "../lib/stack-analyzer-presets.js";
   import {
     analyze,
     getCustomPresets,
     saveCustomPreset,
+    deleteCustomPreset,
     getSavedResults,
     saveAnalysisResult,
   } from "../lib/stack-analyzer-api.js";
-  import type { AIStackFilter, PresetDefinition, ExplainableMatch, SavedAnalysisResult } from "../lib/stack-analyzer-types.js";
+  import type {
+    AIStackFilter,
+    PresetDefinition,
+    ExplainableMatch,
+    SavedAnalysisResult,
+  } from "../lib/stack-analyzer-types.js";
 
   type Mode = "preset-picker" | "filter-builder" | "results";
 
@@ -52,7 +61,9 @@
       selectedPreset = null;
       filter = {};
     } else {
-      const preset = PRESET_BY_ID[presetId] ?? customPresets.find((p) => p.metadata.preset_id === presetId);
+      const preset =
+        PRESET_BY_ID[presetId] ??
+        customPresets.find((p) => p.metadata.preset_id === presetId);
       if (preset) {
         selectedPreset = preset;
         filter = JSON.parse(JSON.stringify(preset.filter_template));
@@ -83,7 +94,11 @@
     savePresetOpen = true;
   }
 
-  async function onSavePresetSubmit(name: string, description: string, targetUseCase: string) {
+  async function onSavePresetSubmit(
+    name: string,
+    description: string,
+    targetUseCase: string,
+  ) {
     const preset: PresetDefinition = {
       metadata: {
         preset_id: `custom_${crypto.randomUUID().slice(0, 8)}`,
@@ -102,6 +117,30 @@
       console.error("Failed to save preset:", e);
     } finally {
       presetSaving = false;
+    }
+  }
+
+  async function onDeletePreset(presetId: string) {
+    if (
+      !confirm(
+        "Are you sure you want to delete this preset? This action cannot be undone.",
+      )
+    ) {
+      return;
+    }
+
+    try {
+      await deleteCustomPreset(presetId);
+      await loadCustomPresets();
+
+      // If we deleted the currently selected preset, clear selection
+      if (selectedPreset?.metadata.preset_id === presetId) {
+        selectedPreset = null;
+        filter = {};
+      }
+    } catch (e) {
+      console.error("Failed to delete preset:", e);
+      analysisError = "Failed to delete preset. Please try again.";
     }
   }
 
@@ -162,10 +201,11 @@
   {#if mode === "preset-picker"}
     <PresetSelector
       publicPresets={PUBLIC_PRESETS}
-      customPresets={customPresets}
-      savedResults={savedResults}
-      onSelectPreset={onSelectPreset}
-      onLoadSavedResult={onLoadSavedResult}
+      {customPresets}
+      {savedResults}
+      {onSelectPreset}
+      {onLoadSavedResult}
+      {onDeletePreset}
     />
   {:else if mode === "filter-builder"}
     <div class="space-y-4">
@@ -192,16 +232,18 @@
       </div>
       <FilterBuilder
         initialFilter={filter}
-        onFilterChange={onFilterChange}
-        onRunAnalysis={onRunAnalysis}
-        analysisLoading={analysisLoading}
-        analysisError={analysisError}
+        {onFilterChange}
+        {onRunAnalysis}
+        {analysisLoading}
+        {analysisError}
       />
     </div>
   {:else}
     <div class="space-y-4">
       <div class="flex flex-wrap items-center justify-between gap-2">
-        <h2 class="text-xl font-semibold text-gray-900 dark:text-white">Analysis results</h2>
+        <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
+          Analysis results
+        </h2>
         <div class="flex gap-2">
           <button
             type="button"
@@ -226,7 +268,7 @@
           </button>
         </div>
       </div>
-      <AnalysisResultsList results={results} onWhyThisModel={onWhyThisModel} />
+      <AnalysisResultsList {results} {onWhyThisModel} />
     </div>
   {/if}
 </div>
