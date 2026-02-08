@@ -26,6 +26,8 @@ export interface ModelCapabilityFilter {
   reasoning_optimized?: boolean;
   tool_calling_supported?: boolean;
   supported_tasks?: string[];
+  /** Usage styles: summarization, reasoning, coding, conversation, classification, search_rag */
+  usage_styles?: string[];
 }
 
 export interface PerformanceFilter {

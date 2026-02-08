@@ -5,6 +5,7 @@
   import SavePresetModal from "./SavePresetModal.svelte";
   import SaveResultsModal from "./SaveResultsModal.svelte";
   import WhyThisModelModal from "./WhyThisModelModal.svelte";
+  import FilterSidebar from "./FilterSidebar.svelte";
   import {
     PUBLIC_PRESETS,
     PRESET_BY_ID,
@@ -39,6 +40,7 @@
   let analysisError = $state<string | null>(null);
   let presetSaving = $state(false);
   let resultsSaving = $state(false);
+  let sidebarOpen = $state(true); // Sidebar visible by default on desktop
 
   async function loadCustomPresets() {
     try {
@@ -239,36 +241,104 @@
       />
     </div>
   {:else}
-    <div class="space-y-4">
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <!-- Results mode with sidebar layout -->
+    <div class="flex flex-col lg:flex-row gap-6">
+      <!-- Mobile toggle for sidebar -->
+      <div class="lg:hidden flex items-center justify-between mb-2">
         <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
           Analysis results
         </h2>
-        <div class="flex gap-2">
-          <button
-            type="button"
-            class="rounded-md bg-gray-100 dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600"
-            onclick={onBackToFilters}
-          >
-            Edit filter
-          </button>
-          <button
-            type="button"
-            class="rounded-md bg-gray-100 dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600"
-            onclick={onBackToPresets}
-          >
-            New analysis
-          </button>
-          <button
-            type="button"
-            class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
-            onclick={onSaveResults}
-          >
-            Save results
-          </button>
+        <button
+          type="button"
+          class="inline-flex items-center gap-2 rounded-md bg-gray-100 dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600"
+          onclick={() => (sidebarOpen = !sidebarOpen)}
+        >
+          <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+          </svg>
+          {sidebarOpen ? 'Hide Filters' : 'Show Filters'}
+        </button>
+      </div>
+
+      <!-- Sidebar (Filter panel) -->
+      {#if sidebarOpen}
+        <aside class="w-full lg:w-80 xl:w-96 flex-shrink-0 lg:sticky lg:top-4 lg:self-start">
+          <FilterSidebar
+            {filter}
+            onFilterChange={onFilterChange}
+            onRerun={onRunAnalysis}
+            onHide={() => (sidebarOpen = false)}
+            onEditFullFilters={onBackToFilters}
+            loading={analysisLoading}
+          />
+        </aside>
+      {/if}
+
+      <!-- Main results area -->
+      <div class="flex-1 min-w-0">
+        <div class="space-y-4">
+          <!-- Desktop header (hidden on mobile since we show it above) -->
+          <div class="hidden lg:flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-3">
+              {#if !sidebarOpen}
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-2 rounded-md bg-gray-100 dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600"
+                  onclick={() => (sidebarOpen = true)}
+                  title="Show filters"
+                >
+                  <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-2a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4" />
+                  </svg>
+                  Filters
+                </button>
+              {/if}
+              <h2 class="text-xl font-semibold text-gray-900 dark:text-white">
+                Analysis results
+              </h2>
+              <span class="text-sm text-gray-500 dark:text-gray-400">
+                ({results.length} match{results.length !== 1 ? 'es' : ''})
+              </span>
+            </div>
+            <div class="flex gap-2">
+              <button
+                type="button"
+                class="rounded-md bg-gray-100 dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600"
+                onclick={onBackToPresets}
+              >
+                New analysis
+              </button>
+              <button
+                type="button"
+                class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+                onclick={onSaveResults}
+              >
+                Save results
+              </button>
+            </div>
+          </div>
+
+          <!-- Mobile action buttons -->
+          <div class="lg:hidden flex gap-2 justify-end">
+            <button
+              type="button"
+              class="rounded-md bg-gray-100 dark:bg-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-200 hover:bg-gray-200 dark:hover:bg-gray-600"
+              onclick={onBackToPresets}
+            >
+              New analysis
+            </button>
+            <button
+              type="button"
+              class="rounded-md bg-indigo-600 px-3 py-2 text-sm font-medium text-white hover:bg-indigo-500"
+              onclick={onSaveResults}
+            >
+              Save results
+            </button>
+          </div>
+
+          <AnalysisResultsList {results} {onWhyThisModel} />
         </div>
       </div>
-      <AnalysisResultsList {results} {onWhyThisModel} />
     </div>
   {/if}
 </div>
