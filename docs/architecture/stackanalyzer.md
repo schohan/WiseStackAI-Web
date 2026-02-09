@@ -11,6 +11,7 @@ The **Stack Analyzer** is a user-facing flow that lets users:
 
 This design is derived from:
 
+- **Architecture** — [WiseStackAI Architecture](wisestackai-architecture.md): Stack Analyzer is the Presentation-layer flow for filter-based analysis; it uses the Application APIs (e.g. `POST /api/analyze`) and Domain types (AIStackFilter, PresetDefinition, ExplainableMatch). See architecture §10.
 - **Req 1** – Provider & Model Capability Catalog (schema, enumerations, ProviderEntry/ModelEntry).
 - **Req 2** – Join logic (AIStackFilter → ProviderEntry → ModelEntry), MatchResult, scoring.
 - **Req 3** – Explainability data model, UI mapping (filter builder → schema, results list, "Why this model?" drill-down).
