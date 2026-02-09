@@ -1,0 +1,202 @@
+/**
+ * Reusable styles for Analyze workflow and related components.
+ * Use these class names across analyze page and future components.
+ * Tailwind v4: @apply uses utility names only.
+ */
+
+/* ----- Page & section layout ----- */
+.analyze-page {
+  @apply min-h-screen bg-linear-to-b from-slate-50 to-slate-100 dark:from-gray-950 dark:to-slate-900 py-10 px-4;
+}
+
+.analyze-container {
+  @apply max-w-6xl mx-auto;
+}
+
+.analyze-section {
+  @apply rounded-2xl border border-slate-200/80 dark:border-gray-700/80 bg-white dark:bg-gray-900/80 shadow-sm overflow-hidden;
+}
+
+.analyze-section-inner {
+  @apply p-6 sm:p-8;
+}
+
+.analyze-section-title {
+  @apply text-2xl sm:text-3xl font-bold tracking-tight text-slate-900 dark:text-white;
+}
+
+.analyze-section-subtitle {
+  @apply mt-2 text-slate-600 dark:text-slate-400 text-base sm:text-lg;
+}
+
+.analyze-section-header {
+  @apply text-center mb-8;
+}
+
+/* ----- Workload & leaderboard cards ----- */
+.analyze-card {
+  @apply rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm transition-all duration-200;
+}
+
+.analyze-card--workload {
+  @apply rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm transition-all duration-200 p-6 flex flex-col items-center justify-center text-center hover:border-indigo-400 hover:shadow-lg hover:shadow-indigo-500/10 dark:hover:border-indigo-500 cursor-pointer;
+}
+
+.analyze-card--workload-selected {
+  @apply border-2 border-indigo-500 dark:border-indigo-400 bg-indigo-50/80 dark:bg-indigo-950/40 shadow-md;
+}
+
+.analyze-card--leaderboard {
+  @apply rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm transition-all duration-200 p-6 flex flex-col hover:shadow-md;
+}
+
+.analyze-card--leaderboard-rank {
+  @apply flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-slate-100 dark:bg-gray-700 text-sm font-bold text-slate-700 dark:text-slate-200;
+}
+
+.analyze-card--leaderboard-rank-1 {
+  @apply bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-200;
+}
+
+.analyze-card--leaderboard-rank-2 {
+  @apply bg-slate-200 dark:bg-gray-600 text-slate-700 dark:text-slate-200;
+}
+
+.analyze-card--leaderboard-rank-3 {
+  @apply bg-amber-100/80 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300;
+}
+
+/* ----- Buttons ----- */
+.btn-primary {
+  @apply inline-flex items-center justify-center rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white shadow-sm hover:bg-indigo-500 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-indigo-600 transition-colors;
+}
+
+.btn-secondary {
+  @apply inline-flex items-center justify-center rounded-lg border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2.5 text-sm font-medium text-slate-700 dark:text-slate-200 shadow-sm hover:bg-slate-50 dark:hover:bg-gray-700 transition-colors;
+}
+
+.btn-ghost {
+  @apply inline-flex items-center justify-center rounded-lg px-4 py-2.5 text-sm font-medium text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800 hover:text-slate-900 dark:hover:text-white transition-colors;
+}
+
+.btn-danger {
+  @apply inline-flex items-center justify-center rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-950/30 px-4 py-2.5 text-sm font-medium text-red-700 dark:text-red-300 hover:bg-red-100 dark:hover:bg-red-900/40 transition-colors;
+}
+
+/* ----- Badges & labels ----- */
+.badge {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+}
+
+.badge--primary {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-indigo-100 text-indigo-800 dark:bg-indigo-900/50 dark:text-indigo-200;
+}
+
+.badge--success {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-200;
+}
+
+.badge--warning {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-200;
+}
+
+.badge--neutral {
+  @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium bg-slate-100 text-slate-700 dark:bg-slate-700 dark:text-slate-200;
+}
+
+/* ----- Form controls ----- */
+.analyze-input {
+  @apply block w-full rounded-lg border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 dark:focus:border-indigo-400 sm:text-sm;
+}
+
+.analyze-label {
+  @apply block text-sm font-medium text-slate-700 dark:text-slate-300;
+}
+
+.analyze-radio-group {
+  @apply flex flex-wrap gap-3;
+}
+
+.analyze-radio-option {
+  @apply relative flex cursor-pointer rounded-xl border p-4 focus:outline-none transition-colors;
+}
+
+.analyze-radio-option--selected {
+  @apply border-indigo-500 dark:border-indigo-400 bg-indigo-50/50 dark:bg-indigo-950/30 ring-2 ring-indigo-500/20;
+}
+
+/* ----- Modals & overlays ----- */
+.modal-backdrop {
+  @apply fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50 backdrop-blur-sm overflow-y-auto;
+}
+
+.modal-panel {
+  @apply w-full max-w-2xl rounded-2xl bg-white dark:bg-gray-800 shadow-xl border border-slate-200 dark:border-gray-700;
+}
+
+/* ----- Strength / tradeoff callout ----- */
+.analyze-callout {
+  @apply rounded-lg border-l-4 border-indigo-500 bg-indigo-50/80 dark:bg-indigo-950/30 p-4;
+}
+
+.analyze-callout-label {
+  @apply text-xs font-semibold uppercase tracking-wide text-indigo-700 dark:text-indigo-300 mb-1;
+}
+
+.analyze-callout-body {
+  @apply text-sm text-slate-700 dark:text-slate-300;
+}
+
+/* ----- Progress / step indicator ----- */
+.analyze-progress-bar {
+  @apply h-1.5 w-full rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden;
+}
+
+.analyze-progress-fill {
+  @apply h-full rounded-full bg-indigo-600 dark:bg-indigo-500 transition-all duration-300 ease-out;
+}
+
+/* ----- Model view: table (default) ----- */
+.model-view-table-wrap {
+  @apply overflow-x-auto rounded-xl border border-slate-200/80 dark:border-gray-700/80;
+}
+
+.model-view-table {
+  @apply min-w-full divide-y divide-slate-200 dark:divide-gray-700;
+}
+
+.model-view-table thead {
+  @apply bg-slate-50 dark:bg-gray-800/80;
+}
+
+.model-view-table th {
+  @apply px-4 py-3 text-left text-xs font-semibold text-slate-600 dark:text-slate-400 uppercase tracking-wider whitespace-nowrap;
+}
+
+.model-view-table tbody {
+  @apply bg-white dark:bg-gray-900/80 divide-y divide-slate-200 dark:divide-gray-700;
+}
+
+.model-view-table td {
+  @apply px-4 py-3 text-sm text-slate-700 dark:text-slate-300;
+}
+
+.model-view-table tbody tr {
+  @apply hover:bg-slate-50 dark:hover:bg-gray-800/80 transition-colors;
+}
+
+.model-view-view-toggle {
+  @apply inline-flex rounded-lg border border-slate-200 dark:border-gray-600 bg-white dark:bg-gray-800 p-0.5 shadow-sm;
+}
+
+.model-view-view-btn {
+  @apply rounded-md px-2.5 py-1.5 text-xs font-medium transition-colors;
+}
+
+.model-view-view-btn--active {
+  @apply bg-indigo-600 text-white shadow-sm dark:bg-indigo-500;
+}
+
+.model-view-view-btn--inactive {
+  @apply text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-gray-700;
+}

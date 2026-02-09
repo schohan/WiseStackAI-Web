@@ -436,6 +436,12 @@ export class MockResultBuilder {
           summary,
           provider_evaluation: providerEval,
           model_evaluation: modelEval,
+          model_display_name: model.name,
+          provider_display_name: provider.provider_name,
+          price_per_million: model.output_cost_per_million_tokens_usd,
+          context_window: model.max_context_tokens,
+          latency_ms: model.p95_latency_ms,
+          speed_tok_per_sec: model.p95_latency_ms > 0 ? Math.round(100000 / model.p95_latency_ms) : undefined,
         });
       }
     }

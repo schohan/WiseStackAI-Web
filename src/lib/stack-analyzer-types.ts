@@ -156,6 +156,17 @@ export interface ExplainableMatch {
   summary: string;
   provider_evaluation: ProviderEvaluation;
   model_evaluation: ModelEvaluation;
+  /** Optional catalog-derived fields for table display */
+  model_display_name?: string;
+  provider_display_name?: string;
+  /** Price per million output tokens (USD) */
+  price_per_million?: number;
+  /** Max context window (tokens) */
+  context_window?: number;
+  /** p95 latency (ms) */
+  latency_ms?: number;
+  /** Throughput (tokens/sec), when available */
+  speed_tok_per_sec?: number;
 }
 
 // --- Catalog (Req 1, 13 – backend/skeleton alignment) ---
