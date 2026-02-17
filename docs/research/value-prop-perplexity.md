@@ -1,5 +1,6 @@
 Read the following document and using internet chatter and blogs, explain which features from the document have the best opportunity for monetization based on real enterprise needs.
 [problem.md content]
+
 ----
 The features with the strongest monetization potential are the ones that map directly to (1) immediate cost savings on AI spend, (2) reduced engineering time, and (3) audit/compliance needs that are already budgeted line items in enterprises. [wissly](https://www.wissly.ai/en/blog/enterprise-ai-strategy-and-infrastructure)
 
