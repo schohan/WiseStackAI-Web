@@ -1,7 +1,7 @@
 <script lang="ts">
   import type { ExplainableMatch, RuleEvaluation } from "../../lib/stack-analyzer-types.js";
 
-  type ViewFormat = "table" | "cards" | "list";
+  type ViewFormat = "table" | "cards";
 
   let {
     items = [],
@@ -40,19 +40,19 @@
     return "";
   }
 
-  /** Provider count per model_id (how many providers offer this model) */
-  const providerCountByModel = $derived(
+  /** Per model_id: list of providers (id + display name) offering that model, for comma-separated links */
+  const providersByModel = $derived(
     (() => {
-      const byModel: Record<string, Set<string>> = {};
+      const byModel: Record<string, { provider_id: string; provider_display_name: string }[]> = {};
       for (const m of items) {
-        if (!byModel[m.model_id]) byModel[m.model_id] = new Set();
-        byModel[m.model_id].add(m.provider_id);
+        const id = m.model_id;
+        if (!byModel[id]) byModel[id] = [];
+        const label = m.provider_display_name ?? m.provider_id;
+        if (!byModel[id].some((p) => p.provider_id === m.provider_id)) {
+          byModel[id].push({ provider_id: m.provider_id, provider_display_name: label });
+        }
       }
-      const out: Record<string, number> = {};
-      for (const [id, set] of Object.entries(byModel)) {
-        out[id] = set.size;
-      }
-      return out;
+      return byModel;
     })()
   );
 
@@ -105,15 +105,6 @@
       >
         Cards
       </button>
-      <button
-        type="button"
-        role="tab"
-        aria-selected={viewFormat === "list"}
-        class="model-view-view-btn {viewFormat === 'list' ? 'model-view-view-btn--active' : 'model-view-view-btn--inactive'}"
-        onclick={() => (viewFormat = "list")}
-      >
-        List
-      </button>
     </div>
   </div>
 
@@ -144,7 +135,7 @@
           {#each items as match, i}
             {@const rank = i + 1}
             {@const b = badges(match)}
-            {@const providerCount = providerCountByModel[match.model_id] ?? 1}
+            {@const modelProviders = providersByModel[match.model_id] ?? []}
             <tr>
               {#if showRank}
                 <td class="font-semibold text-slate-900 dark:text-white tabular-nums">{rank}</td>
@@ -163,8 +154,18 @@
               <td class="tabular-nums text-slate-700 dark:text-slate-300 whitespace-nowrap">
                 {formatContext(match.context_window)}
               </td>
-              <td class="tabular-nums text-slate-600 dark:text-slate-400">
-                {providerCount} {providerCount === 1 ? "provider" : "providers"}
+              <td class="text-slate-700 dark:text-slate-300">
+                {#each modelProviders as provider, j}
+                  <a
+                    href="#provider-{provider.provider_id}"
+                    class="text-indigo-600 dark:text-indigo-400 hover:underline font-medium"
+                  >
+                    {provider.provider_display_name}
+                  </a>{#if j < modelProviders.length - 1}<span class="text-slate-400 dark:text-slate-500">, </span>{/if}
+                {/each}
+                {#if modelProviders.length === 0}
+                  <span class="text-slate-400 dark:text-slate-500">—</span>
+                {/if}
               </td>
               <td>
                 <div class="flex flex-wrap gap-1">
@@ -191,6 +192,7 @@
       {#each items as match, i}
         {@const rank = i + 1}
         {@const rClass = rankClass(rank)}
+        {@const modelProviders = providersByModel[match.model_id] ?? []}
         <li>
           <article class="analyze-card analyze-card--leaderboard">
             <div class="flex gap-4">
@@ -198,47 +200,54 @@
               <div class="flex-1 min-w-0">
                 <div class="flex flex-wrap items-center gap-2">
                   <h3 class="text-lg font-semibold text-slate-900 dark:text-white">
-                    {modelLabel(match)} — {providerLabel(match)}
+                    {modelLabel(match)}
                   </h3>
                   {#if showRank && rank <= 3}
                     <span class="badge badge--primary">#{rank}</span>
                   {/if}
+                  <span class="text-slate-500 dark:text-slate-400 text-sm">via {providerLabel(match)}</span>
                 </div>
                 <p class="mt-2 text-sm text-slate-600 dark:text-slate-400 line-clamp-2">{match.summary}</p>
+                <dl class="mt-3 grid grid-cols-2 sm:grid-cols-4 gap-x-4 gap-y-1 text-sm">
+                  <div>
+                    <dt class="text-slate-500 dark:text-slate-400">Quality</dt>
+                    <dd class="font-medium text-slate-900 dark:text-white tabular-nums">{match.final_score != null ? match.final_score.toFixed(1) : "—"}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-slate-500 dark:text-slate-400">Best Price</dt>
+                    <dd class="font-medium text-slate-800 dark:text-slate-200">{formatPrice(match.price_per_million)}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-slate-500 dark:text-slate-400">Top Speed</dt>
+                    <dd class="font-medium text-slate-800 dark:text-slate-200 text-sm">{formatSpeed(match)}</dd>
+                  </div>
+                  <div>
+                    <dt class="text-slate-500 dark:text-slate-400">Max Context</dt>
+                    <dd class="font-medium text-slate-800 dark:text-slate-200">{formatContext(match.context_window)}</dd>
+                  </div>
+                </dl>
+                <div class="mt-3 flex flex-wrap items-center gap-2">
+                  <span class="text-xs font-medium text-slate-500 dark:text-slate-400">Providers:</span>
+                  {#each modelProviders as provider, pIdx}
+                    <a
+                      href="#provider-{provider.provider_id}"
+                      class="text-indigo-600 dark:text-indigo-400 hover:underline text-sm font-medium"
+                    >
+                      {provider.provider_display_name}
+                    </a>{#if pIdx < modelProviders.length - 1}<span class="text-slate-400">, </span>{/if}
+                  {/each}
+                </div>
                 <div class="mt-3 flex flex-wrap gap-2">
                   {#each badges(match) as { label, badgeClass }}
                     <span class="badge {badgeClass}">{label}</span>
                   {/each}
                   <button type="button" class="btn-ghost text-sm py-1.5" onclick={() => onViewDetails?.(match)}>
-                    View details
+                    Compare
                   </button>
                 </div>
               </div>
             </div>
           </article>
-        </li>
-      {/each}
-    </ul>
-  {:else}
-    <!-- Compact list -->
-    <ul class="divide-y divide-slate-200 dark:divide-gray-700 rounded-xl border border-slate-200/80 dark:border-gray-700/80 overflow-hidden bg-white dark:bg-gray-900/80" role="list">
-      {#each items as match, i}
-        {@const rank = i + 1}
-        <li class="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/80 transition-colors">
-          {#if showRank}
-            <span class="w-6 text-sm font-semibold text-slate-500 dark:text-slate-400 tabular-nums">{rank}</span>
-          {/if}
-          <span class="font-medium text-slate-900 dark:text-white min-w-20">{modelLabel(match)}</span>
-          <span class="font-medium text-slate-800 dark:text-slate-200 min-w-24">{providerLabel(match)}</span>
-          <span class="tabular-nums text-sm text-slate-600 dark:text-slate-400">
-            {match.final_score != null ? match.final_score.toFixed(3) : "—"}
-          </span>
-          <span class="flex-1 min-w-0 text-sm text-slate-500 dark:text-slate-400 truncate max-w-md" title={match.summary}>
-            {match.summary}
-          </span>
-          <button type="button" class="btn-ghost text-sm py-1 shrink-0" onclick={() => onViewDetails?.(match)}>
-            Details
-          </button>
         </li>
       {/each}
     </ul>
