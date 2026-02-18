@@ -1,31 +1,15 @@
 ---
-import '../styles/global.css';
-import Navbar from '../components/Navbar.svelte';
-import Footer from '../components/Footer.svelte';
+// Minimal layout — replace with new layout when generating fresh code.
+import "../styles/global.css";
 ---
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
-		<meta name="viewport" content="width=device-width" />
-		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
-		<meta name="generator" content={Astro.generator} />
-		<title>AI Stack Pilot</title>
+		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+		<title>WiseStackAI</title>
 	</head>
-	<body class="bg-white dark:bg-gray-950 min-h-screen flex flex-col">
-		<Navbar client:load />
-		<main class="flex-grow">
-			<slot />
-		</main>
-		<Footer />
+	<body>
+		<slot />
 	</body>
 </html>
-
-<style>
-	html,
-	body {
-		margin: 0;
-		width: 100%;
-		height: 100%;
-	}
-</style>

@@ -1,0 +1,853 @@
+---
+import Layout from "../layouts/Layout.astro";
+import HeroActions from "../components/HeroActions.svelte";
+---
+
+<Layout>
+	<div class="relative bg-white dark:bg-gray-900 overflow-hidden">
+		<div class="max-w-7xl mx-auto">
+			<div
+				class="relative z-10 pb-8 bg-white dark:bg-gray-900 sm:pb-16 md:pb-20 lg:max-w-xl lg:w-full lg:pb-28 xl:pb-32"
+			>
+				<main
+					class="mt-10 mx-auto max-w-7xl px-4 sm:mt-12 sm:px-6 md:mt-16 lg:mt-20 lg:px-8 xl:mt-28"
+				>
+					<div class="sm:text-center lg:text-left">
+						<h1
+							class="text-4xl tracking-tight font-extrabold text-gray-900 dark:text-white sm:text-5xl md:text-6xl"
+						>
+							<span class="block xl:inline"
+								>Stop Guessing Your</span
+							>
+							<span class="block text-blue-600 xl:inline"
+								>AI Stack.</span
+							>
+						</h1>
+						<p
+							class="mt-3 text-base text-gray-500 dark:text-gray-400 sm:mt-5 sm:text-lg sm:max-w-xl sm:mx-auto md:mt-5 md:text-xl lg:mx-0"
+						>
+							Find the right providers and models for your use
+							case in minutes.
+						</p>
+						<p
+							class="mt-1 text-base text-gray-500 dark:text-gray-400 italic"
+						>
+							The only vendor-neutral platform that calculates
+							cost, performance, and hardware trade-offs.
+						</p>
+						<HeroActions client:load />
+					</div>
+				</main>
+			</div>
+		</div>
+		<div class="lg:absolute lg:inset-y-0 lg:right-0 lg:w-1/2">
+			<!-- Hero Image Placeholder -->
+			<div
+				class="h-56 w-full bg-gray-200 dark:bg-gray-800 object-cover sm:h-72 md:h-96 lg:w-full lg:h-full flex items-center justify-center text-gray-400"
+			>
+				Dashboard Preview
+			</div>
+		</div>
+	</div>
+
+	<!-- How It Works Section -->
+	<div class="py-12 bg-gray-50 dark:bg-gray-800">
+		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="lg:text-center">
+				<p
+					class="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-4xl"
+				>
+					How It Works
+				</p>
+				<p
+					class="mt-4 max-w-2xl text-xl text-gray-500 dark:text-gray-400 lg:mx-auto"
+				>
+					Three steps to your perfect AI infrastructure.
+				</p>
+			</div>
+
+			<div class="mt-10">
+				<dl
+					class="space-y-10 md:space-y-0 md:grid md:grid-cols-3 md:gap-x-8 md:gap-y-10"
+				>
+					<div class="relative">
+						<dt>
+							<div
+								class="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white"
+							>
+								<!-- Icon Placeholder -->
+								1
+							</div>
+							<p
+								class="ml-16 text-lg leading-6 font-medium text-gray-900 dark:text-white"
+							>
+								Input Constraints & Priorities
+							</p>
+						</dt>
+						<dd
+							class="mt-2 ml-16 text-base text-gray-500 dark:text-gray-400"
+						>
+							Define your budget, privacy requirements
+							(HIPAA/GDPR), and latency targets.
+						</dd>
+					</div>
+
+					<div class="relative">
+						<dt>
+							<div
+								class="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white"
+							>
+								<!-- Icon Placeholder -->
+								2
+							</div>
+							<p
+								class="ml-16 text-lg leading-6 font-medium text-gray-900 dark:text-white"
+							>
+								Simulation & TCO Analysis
+							</p>
+						</dt>
+						<dd
+							class="mt-2 ml-16 text-base text-gray-500 dark:text-gray-400"
+						>
+							Our engine calculates Total Cost of Ownership.
+							Optionally upload sample documents to run full
+							traffic simulations and performance scores.
+						</dd>
+					</div>
+
+					<div class="relative">
+						<dt>
+							<div
+								class="absolute flex items-center justify-center h-12 w-12 rounded-md bg-blue-500 text-white"
+							>
+								<!-- Icon Placeholder -->
+								3
+							</div>
+							<p
+								class="ml-16 text-lg leading-6 font-medium text-gray-900 dark:text-white"
+							>
+								Roadmap & Implementation Specs
+							</p>
+						</dt>
+						<dd
+							class="mt-2 ml-16 text-base text-gray-500 dark:text-gray-400"
+						>
+							Get a comprehensive report with recommended models,
+							hardware BOM, and implementation guides.
+						</dd>
+					</div>
+				</dl>
+			</div>
+		</div>
+	</div>
+
+	<!-- Key Features Section -->
+	<div class="py-12 bg-white dark:bg-gray-900">
+		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="lg:text-center">
+				<p
+					class="mt-2 text-3xl leading-8 font-extrabold tracking-tight text-gray-900 dark:text-white sm:text-4xl"
+				>
+					Why Technical Teams Choose Us
+				</p>
+			</div>
+
+			<div class="mt-10">
+				<div
+					class="space-y-10 md:space-y-0 md:grid md:grid-cols-2 md:gap-x-8 md:gap-y-10"
+				>
+					<div class="flex flex-col">
+						<div class="flex-shrink-0">
+							<div
+								class="flex items-center justify-center h-48 w-full rounded-md bg-gray-100 dark:bg-gray-800 text-gray-400 mb-4"
+							>
+								Recommendation Engine UI Demo
+							</div>
+						</div>
+						<h3
+							class="text-lg leading-6 font-medium text-gray-900 dark:text-white"
+						>
+							Smart Recommendations
+						</h3>
+						<p
+							class="mt-2 text-base text-gray-500 dark:text-gray-400"
+						>
+							Vendor-neutral ranking based on your specific use
+							case, not marketing hype. <span
+								class="font-medium text-gray-700 dark:text-gray-300"
+								>Stop wasting engineering days benchmarking
+								every new release.</span
+							> We compare OpenAI, Gemini, Llama, and more instantly
+							so you don't have to.
+						</p>
+					</div>
+
+					<div class="flex flex-col">
+						<div class="flex-shrink-0">
+							<div
+								class="flex items-center justify-center h-48 w-full rounded-md bg-gray-100 dark:bg-gray-800 text-gray-400 mb-4"
+							>
+								Saved Configurations UI
+							</div>
+						</div>
+						<h3
+							class="text-lg leading-6 font-medium text-gray-900 dark:text-white"
+						>
+							Saved Configurations
+						</h3>
+						<p
+							class="mt-2 text-base text-gray-500 dark:text-gray-400"
+						>
+							Save multiple named configurations (filter settings,
+							uploaded documents, golden datasets). <span
+								class="font-medium text-gray-700 dark:text-gray-300"
+								>Switch context between "High Privacy" and
+								"Lowest Cost" projects in seconds</span
+							> without re-entering complex constraints.
+						</p>
+					</div>
+
+					<div class="flex flex-col">
+						<div class="flex-shrink-0">
+							<div
+								class="flex items-center justify-center h-48 w-full rounded-md bg-gray-100 dark:bg-gray-800 text-gray-400 mb-4"
+							>
+								Proactive Alert Demo
+							</div>
+						</div>
+						<h3
+							class="text-lg leading-6 font-medium text-gray-900 dark:text-white"
+						>
+							Proactive Intelligence
+						</h3>
+						<p
+							class="mt-2 text-base text-gray-500 dark:text-gray-400"
+						>
+							The system continuously monitors for better-suited
+							models based on saved configurations. <span
+								class="font-medium text-gray-700 dark:text-gray-300"
+								>Future-proof your stack against the weekly
+								flood of new models</span
+							>. We alert you only when a new release beats your
+							specific baseline.
+						</p>
+					</div>
+
+					<div class="flex flex-col">
+						<div class="flex-shrink-0">
+							<div
+								class="flex items-center justify-center h-48 w-full rounded-md bg-gray-100 dark:bg-gray-800 text-gray-400 mb-4"
+							>
+								Detailed Report Preview
+							</div>
+						</div>
+						<h3
+							class="text-lg leading-6 font-medium text-gray-900 dark:text-white"
+						>
+							Detailed Reports
+						</h3>
+						<p
+							class="mt-2 text-base text-gray-500 dark:text-gray-400"
+						>
+							Get recommendations for providers and models to use
+							for lowest cost within provided constraints. <span
+								class="font-medium text-gray-700 dark:text-gray-300"
+								>Take the guesswork out of the equation</span
+							>. We provide full transparency on which option
+							delivers the lowest cost.
+						</p>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Features Section (from features.astro) -->
+	<div class="bg-gray-50 dark:bg-gray-800 py-16 sm:py-24">
+		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="text-center">
+				<h2
+					class="text-base font-semibold text-blue-600 tracking-wide uppercase"
+				>
+					Under the Hood
+				</h2>
+				<p
+					class="mt-1 text-4xl font-extrabold text-gray-900 dark:text-white sm:text-5xl sm:tracking-tight lg:text-6xl"
+				>
+					How AI Stack Pilot Works
+				</p>
+				<p
+					class="max-w-xl mt-5 mx-auto text-xl text-gray-500 dark:text-gray-400"
+				>
+					We don't just list models. We run a continuous simulation of
+					the entire AI ecosystem to find your perfect match.
+				</p>
+			</div>
+
+			<!-- 1. System Processing -->
+			<div class="mt-20">
+				<div
+					class="grid grid-cols-1 lg:grid-cols-2 gap-12 items-center"
+				>
+					<div>
+						<h3
+							class="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight"
+						>
+							Intelligent Matching Engine
+						</h3>
+						<p
+							class="mt-4 text-lg text-gray-500 dark:text-gray-400"
+						>
+							Our engine matches your use case (e.g., "Code
+							Generation") against a live metadata registry of
+							models. We don't just check for compatibility; we
+							score models based on:
+						</p>
+						<ul class="mt-6 space-y-4">
+							<li class="flex items-start">
+								<div class="flex-shrink-0">
+									<svg
+										class="h-6 w-6 text-green-500"
+										fill="none"
+										viewBox="0 0 24 24"
+										stroke="currentColor"
+									>
+										<path
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											stroke-width="2"
+											d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+										></path>
+									</svg>
+								</div>
+								<p
+									class="ml-3 text-base text-gray-700 dark:text-gray-300"
+								>
+									<strong>Weighted Benchmarks:</strong> We prioritize
+									HumanEval for code, MMLU for reasoning, and specialized
+									evaluations for medical/legal.
+								</p>
+							</li>
+							<li class="flex items-start">
+								<div class="flex-shrink-0">
+									<svg
+										class="h-6 w-6 text-green-500"
+										fill="none"
+										viewBox="0 0 24 24"
+										stroke="currentColor"
+									>
+										<path
+											stroke-linecap="round"
+											stroke-linejoin="round"
+											stroke-width="2"
+											d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"
+										></path>
+									</svg>
+								</div>
+								<p
+									class="ml-3 text-base text-gray-700 dark:text-gray-300"
+								>
+									<strong>Real-World Latency:</strong> P99 latency
+									stats collected from actual API usage, not just
+									marketing claims.
+								</p>
+							</li>
+						</ul>
+					</div>
+					<div
+						class="bg-white dark:bg-gray-900 rounded-xl p-8 border border-gray-100 dark:border-gray-700"
+					>
+						<!-- Placeholder for Diagram -->
+						<div
+							class="text-center text-gray-400 font-mono text-sm py-12 border-2 border-dashed border-gray-300 dark:border-gray-600 rounded-lg"
+						>
+							[Matching & Scoring Logic Visualization]
+						</div>
+					</div>
+				</div>
+			</div>
+
+			<!-- 2. Service Tier Analysis -->
+			<div class="mt-24">
+				<div
+					class="grid grid-cols-1 lg:grid-cols-2 gap-12 lg:flex-row-reverse items-center"
+				>
+					<div
+						class="order-last lg:order-first bg-white dark:bg-gray-900 rounded-xl p-8 border border-gray-100 dark:border-gray-700"
+					>
+						<div class="space-y-4">
+							<div
+								class="flex justify-between items-center p-4 bg-gray-50 dark:bg-gray-800 rounded-lg shadow-sm"
+							>
+								<span class="font-bold dark:text-white"
+									>Direct API</span
+								>
+								<span class="text-red-500 font-mono"
+									>$20/1M tok</span
+								>
+							</div>
+							<div
+								class="flex justify-between items-center p-4 bg-gray-50 dark:bg-gray-800 rounded-lg shadow-sm border-2 border-green-500"
+							>
+								<span class="font-bold dark:text-white"
+									>Aggregator via Router</span
+								>
+								<span class="text-green-500 font-mono"
+									>$18/1M tok</span
+								>
+							</div>
+							<div
+								class="flex justify-between items-center p-4 bg-gray-50 dark:bg-gray-800 rounded-lg shadow-sm"
+							>
+								<span class="font-bold dark:text-white"
+									>Self-Hosted (Initial)</span
+								>
+								<span class="text-blue-500 font-mono"
+									>$0.45/hr</span
+								>
+							</div>
+						</div>
+					</div>
+					<div>
+						<h3
+							class="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight"
+						>
+							Service Tier Analysis
+						</h3>
+						<p
+							class="mt-4 text-lg text-gray-500 dark:text-gray-400"
+						>
+							The same model (e.g., Llama 3) can cost wildly
+							different amounts depending on where you run it. We
+							analyze:
+						</p>
+						<ul class="mt-6 space-y-4">
+							<li class="flex items-start">
+								<p
+									class="ml-3 text-base text-gray-700 dark:text-gray-300"
+								>
+									• <strong>Provider Arbitrage:</strong> Comparing
+									OpenAI vs Azure vs Anyscale vs Groq.
+								</p>
+							</li>
+							<li class="flex items-start">
+								<p
+									class="ml-3 text-base text-gray-700 dark:text-gray-300"
+								>
+									• <strong>Rate Limits:</strong> Removing providers
+									that can't handle your requested throughput (Tokens/Day).
+								</p>
+							</li>
+							<li class="flex items-start">
+								<p
+									class="ml-3 text-base text-gray-700 dark:text-gray-300"
+								>
+									• <strong>Region Specs:</strong> Ensuring GDPR/HIPAA
+									compliance by checking region availability.
+								</p>
+							</li>
+						</ul>
+					</div>
+				</div>
+			</div>
+
+			<!-- 3. Architecture -->
+			<div class="mt-24">
+				<h3
+					class="text-3xl font-extrabold text-gray-900 dark:text-white tracking-tight text-center"
+				>
+					Platform Architecture
+				</h3>
+				<p
+					class="mt-4 max-w-2xl mx-auto text-lg text-gray-500 dark:text-gray-400 text-center"
+				>
+					Built on a Modular Knowledge Graph that interconnects
+					Models, Hardware, and Hosting Providers.
+				</p>
+				<div class="mt-12 grid grid-cols-1 md:grid-cols-3 gap-8">
+					<div
+						class="bg-white dark:bg-gray-900 p-8 rounded-lg text-center hover:shadow-lg transition-shadow"
+					>
+						<div class="text-4xl mb-4">🕷️</div>
+						<h4
+							class="text-xl font-bold text-gray-900 dark:text-white mb-2"
+						>
+							Ingestion Engine
+						</h4>
+						<p class="text-gray-500 dark:text-gray-400">
+							Scrapes docs, GitHub, and social sentiment to keep
+							benchmarks fresh.
+						</p>
+					</div>
+					<div
+						class="bg-white dark:bg-gray-900 p-8 rounded-lg text-center hover:shadow-lg transition-shadow"
+					>
+						<div class="text-4xl mb-4">🕸️</div>
+						<h4
+							class="text-xl font-bold text-gray-900 dark:text-white mb-2"
+						>
+							Model Graph
+						</h4>
+						<p class="text-gray-500 dark:text-gray-400">
+							Maps relationships between Models (nodes) and
+							Hardware (edges).
+						</p>
+					</div>
+					<div
+						class="bg-white dark:bg-gray-900 p-8 rounded-lg text-center hover:shadow-lg transition-shadow"
+					>
+						<div class="text-4xl mb-4">🧮</div>
+						<h4
+							class="text-xl font-bold text-gray-900 dark:text-white mb-2"
+						>
+							FinOps Sandbox
+						</h4>
+						<p class="text-gray-500 dark:text-gray-400">
+							Calculates TCO including electricity, cloud
+							overhead, and idle time.
+						</p>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- RAG Section (from rag.astro) -->
+	<div class="bg-white dark:bg-gray-900 py-16 sm:py-24">
+		<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+			<div class="text-center">
+				<h2
+					class="text-base font-semibold text-blue-600 tracking-wide uppercase"
+				>
+					Coming Soon
+				</h2>
+				<p
+					class="mt-1 text-4xl font-extrabold text-gray-900 dark:text-white sm:text-5xl sm:tracking-tight lg:text-6xl"
+				>
+					The RAG Optimizer
+				</p>
+				<p
+					class="max-w-xl mt-5 mx-auto text-xl text-gray-500 dark:text-gray-400"
+				>
+					Run A/B/n experiments on your RAG pipeline. Test chunk
+					sizes, embeddings, and retrieval strategies against your
+					Golden Dataset.
+				</p>
+			</div>
+
+			<div
+				class="mt-16 bg-gray-50 dark:bg-gray-800 rounded-lg p-8 max-w-4xl mx-auto shadow-sm border border-gray-100 dark:border-gray-700"
+			>
+				<div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-center">
+					<div>
+						<dt
+							class="order-2 mt-2 text-lg leading-6 font-medium text-gray-500 dark:text-gray-400"
+						>
+							Configuration Sweep
+						</dt>
+						<dd
+							class="order-1 text-5xl font-extrabold text-gray-900 dark:text-white"
+						>
+							500+
+						</dd>
+					</div>
+					<div>
+						<dt
+							class="order-2 mt-2 text-lg leading-6 font-medium text-gray-500 dark:text-gray-400"
+						>
+							RAG Triad Metrics
+						</dt>
+						<dd
+							class="order-1 text-5xl font-extrabold text-gray-900 dark:text-white"
+						>
+							3
+						</dd>
+					</div>
+					<div>
+						<dt
+							class="order-2 mt-2 text-lg leading-6 font-medium text-gray-500 dark:text-gray-400"
+						>
+							Bottleneck Reports
+						</dt>
+						<dd
+							class="order-1 text-5xl font-extrabold text-gray-900 dark:text-white"
+						>
+							100%
+						</dd>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+
+	<!-- Pricing Section (from pricing.astro) -->
+	<div class="bg-gray-50 dark:bg-gray-800">
+		<div class="pt-12 sm:pt-16 lg:pt-24">
+			<div class="max-w-7xl mx-auto text-center px-4 sm:px-6 lg:px-8">
+				<div class="max-w-3xl mx-auto space-y-2 lg:max-w-none">
+					<h2
+						class="text-lg leading-6 font-semibold text-gray-400 uppercase tracking-wider"
+					>
+						Pricing
+					</h2>
+					<h1
+						class="text-3xl font-extrabold text-gray-900 dark:text-white sm:text-4xl lg:text-5xl"
+					>
+						Pay only when you decide
+					</h1>
+					<p class="text-xl text-gray-500 dark:text-gray-300">
+						No monthly subscriptions. Buy credits for episodic
+						architecture decisions.
+					</p>
+				</div>
+			</div>
+		</div>
+		<div
+			class="mt-8 pb-12 bg-gray-50 dark:bg-gray-800 sm:mt-12 sm:pb-16 lg:pb-24"
+		>
+			<div class="relative">
+				<div
+					class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
+				>
+					<div
+						class="max-w-md mx-auto space-y-4 lg:max-w-5xl lg:grid lg:grid-cols-2 lg:gap-5 lg:space-y-0"
+					>
+						<!-- Single Decision -->
+						<div
+							class="flex flex-col rounded-lg shadow-lg overflow-hidden"
+						>
+							<div
+								class="px-6 py-8 bg-white dark:bg-gray-900 sm:p-10 sm:pb-6"
+							>
+								<div>
+									<h3
+										class="inline-flex px-4 py-1 rounded-full text-sm font-semibold tracking-wide uppercase bg-blue-100 text-blue-600"
+										id="tier-standard"
+									>
+										Single Project
+									</h3>
+								</div>
+								<div
+									class="mt-4 flex items-baseline text-6xl font-extrabold text-gray-900 dark:text-white"
+								>
+									$49
+									<span
+										class="ml-1 text-2xl font-medium text-gray-500"
+										>/ report</span
+									>
+								</div>
+								<p
+									class="mt-5 text-lg text-gray-500 dark:text-gray-400"
+								>
+									Perfect for launching a new feature or
+									validating a stack.
+								</p>
+							</div>
+							<div
+								class="flex-1 flex flex-col justify-between px-6 pt-6 pb-8 bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 space-y-6 sm:p-10 sm:pt-6"
+							>
+								<ul class="space-y-4">
+									<li class="flex items-start">
+										<div class="flex-shrink-0">
+											<svg
+												class="h-6 w-6 text-green-500"
+												xmlns="http://www.w3.org/2000/svg"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke="currentColor"
+												aria-hidden="true"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M5 13l4 4L19 7"></path>
+											</svg>
+										</div>
+										<p
+											class="ml-3 text-base text-gray-700 dark:text-gray-300"
+										>
+											1 Full Architecture Audit
+										</p>
+									</li>
+									<li class="flex items-start">
+										<div class="flex-shrink-0">
+											<svg
+												class="h-6 w-6 text-green-500"
+												xmlns="http://www.w3.org/2000/svg"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke="currentColor"
+												aria-hidden="true"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M5 13l4 4L19 7"></path>
+											</svg>
+										</div>
+										<p
+											class="ml-3 text-base text-gray-700 dark:text-gray-300"
+										>
+											Hardware Bill of Materials
+										</p>
+									</li>
+									<li class="flex items-start">
+										<div class="flex-shrink-0">
+											<svg
+												class="h-6 w-6 text-green-500"
+												xmlns="http://www.w3.org/2000/svg"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke="currentColor"
+												aria-hidden="true"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M5 13l4 4L19 7"></path>
+											</svg>
+										</div>
+										<p
+											class="ml-3 text-base text-gray-700 dark:text-gray-300"
+										>
+											Setup Scripts (Terraform/Docker)
+										</p>
+									</li>
+								</ul>
+								<div class="rounded-md shadow">
+									<a
+										href="#"
+										class="flex items-center justify-center px-5 py-3 border border-transparent text-base font-medium rounded-md text-white bg-gray-900 dark:bg-blue-600 hover:bg-gray-800 dark:hover:bg-blue-700"
+										aria-describedby="tier-standard"
+									>
+										Get Started
+									</a>
+								</div>
+							</div>
+						</div>
+
+						<!-- Consultant Pack -->
+						<div
+							class="flex flex-col rounded-lg shadow-lg overflow-hidden"
+						>
+							<div
+								class="px-6 py-8 bg-white dark:bg-gray-900 sm:p-10 sm:pb-6"
+							>
+								<div>
+									<h3
+										class="inline-flex px-4 py-1 rounded-full text-sm font-semibold tracking-wide uppercase bg-purple-100 text-purple-600"
+										id="tier-scale"
+									>
+										Consultant Pack
+									</h3>
+								</div>
+								<div
+									class="mt-4 flex items-baseline text-6xl font-extrabold text-gray-900 dark:text-white"
+								>
+									$199
+									<span
+										class="ml-1 text-2xl font-medium text-gray-500"
+										>/ 5 credits</span
+									>
+								</div>
+								<p
+									class="mt-5 text-lg text-gray-500 dark:text-gray-400"
+								>
+									For fractional CTOs advising multiple
+									clients.
+								</p>
+							</div>
+							<div
+								class="flex-1 flex flex-col justify-between px-6 pt-6 pb-8 bg-gray-100 dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 space-y-6 sm:p-10 sm:pt-6"
+							>
+								<ul class="space-y-4">
+									<li class="flex items-start">
+										<div class="flex-shrink-0">
+											<svg
+												class="h-6 w-6 text-green-500"
+												xmlns="http://www.w3.org/2000/svg"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke="currentColor"
+												aria-hidden="true"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M5 13l4 4L19 7"></path>
+											</svg>
+										</div>
+										<p
+											class="ml-3 text-base text-gray-700 dark:text-gray-300"
+										>
+											5 Full Audits
+										</p>
+									</li>
+									<li class="flex items-start">
+										<div class="flex-shrink-0">
+											<svg
+												class="h-6 w-6 text-green-500"
+												xmlns="http://www.w3.org/2000/svg"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke="currentColor"
+												aria-hidden="true"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M5 13l4 4L19 7"></path>
+											</svg>
+										</div>
+										<p
+											class="ml-3 text-base text-gray-700 dark:text-gray-300"
+										>
+											White-label PDF Exports
+										</p>
+									</li>
+									<li class="flex items-start">
+										<div class="flex-shrink-0">
+											<svg
+												class="h-6 w-6 text-green-500"
+												xmlns="http://www.w3.org/2000/svg"
+												fill="none"
+												viewBox="0 0 24 24"
+												stroke="currentColor"
+												aria-hidden="true"
+											>
+												<path
+													stroke-linecap="round"
+													stroke-linejoin="round"
+													stroke-width="2"
+													d="M5 13l4 4L19 7"></path>
+											</svg>
+										</div>
+										<p
+											class="ml-3 text-base text-gray-700 dark:text-gray-300"
+										>
+											Priority Support
+										</p>
+									</li>
+								</ul>
+								<div class="rounded-md shadow">
+									<a
+										href="#"
+										class="flex items-center justify-center px-5 py-3 border border-transparent text-base font-medium rounded-md text-white bg-gray-900 dark:bg-purple-600 hover:bg-gray-800 dark:hover:bg-purple-700"
+										aria-describedby="tier-scale"
+									>
+										Buy Credits
+									</a>
+								</div>
+							</div>
+						</div>
+					</div>
+				</div>
+			</div>
+		</div>
+	</div>
+</Layout>
