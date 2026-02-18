@@ -1,0 +1,106 @@
+# Module: Model Registry
+
+## Responsibility
+
+Manages the global catalog of 100+ AI models across 20+ providers, including pricing, benchmarks, compliance metadata, and deployment options. Read by all authenticated users, write by superadmin only.
+
+## Public API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/models` | List/search/filter models (paginated) |
+| GET | `/api/models/:modelId` | Get detailed model profile |
+| POST | `/api/models` | Add a new model (superadmin only) |
+| PUT | `/api/models/:modelId` | Update model metadata (superadmin only) |
+| DELETE | `/api/models/:modelId` | Deprecate a model (superadmin only, soft delete) |
+| GET | `/api/providers` | List all providers |
+| GET | `/api/providers/:providerId` | Get provider details with their models |
+| POST | `/api/providers` | Add a new provider (superadmin only) |
+| PUT | `/api/providers/:providerId` | Update provider metadata (superadmin only) |
+| GET | `/api/models/compare` | Compare 2-10 models across all dimensions |
+| GET | `/api/models/search` | Full-text search across model names, capabilities, providers |
+
+## Collections
+
+| Collection | Access | Purpose |
+| --- | --- | --- |
+| `models` | Read/Write | Global model catalog |
+| `providers` | Read/Write | AI provider metadata |
+
+## Dependencies
+
+| Dependency | Purpose |
+| --- | --- |
+| Background Worker (Registry Refresher) | Scheduled job that scrapes provider pricing pages and benchmark sources |
+| Audit module | Logs registry modifications |
+| Drift module | Notified when registry data changes (triggers drift detection) |
+
+## Permissions Required
+
+| Permission | Used By |
+| --- | --- |
+| `model.browse` | List, search, filter, and view models (all authenticated users) |
+| `model.manage` | Add, update, deprecate models and providers (superadmin only) |
+
+## Invariants
+
+- The model registry is global — not scoped to any organization. All orgs see the same registry.
+- Model `identifier` + `providerId` must be unique.
+- Provider `slug` must be globally unique.
+- Models have a `status`: `active`, `preview`, `deprecated`. Deprecated models are excluded from new presets but remain visible in historical evaluations.
+- Pricing data includes `input1kTokens` and `output1kTokens` with currency.
+- Benchmark scores include standardized tests: MMLU, HumanEval, and domain-specific benchmarks.
+- `dataQuality` field flags incomplete data: `complete`, `partial`, `unverified`.
+- Registry changes trigger drift detection for all active presets that reference affected models.
+
+## Document Structures
+
+### Provider
+
+```
+{
+  _id, name, slug, apiBaseUrl, authMethod,
+  regions: [], dataProcessingLocations: [],
+  complianceCertifications: [],
+  termsUrl, status,
+  createdAt, updatedAt
+}
+```
+
+### Model
+
+```
+{
+  _id, providerId, identifier, displayName,
+  capabilities: [],
+  contextWindow,
+  pricing: { input1kTokens, output1kTokens, currency },
+  benchmarks: { mmlu, humanEval, ... },
+  deploymentOptions: [],
+  compliance: { hipaa, gdpr, soc2, dataResidency: [] },
+  status: "active" | "preview" | "deprecated",
+  dataQuality: "complete" | "partial" | "unverified",
+  releasedAt, deprecatedAt,
+  createdAt, updatedAt
+}
+```
+
+## Key Files
+
+| File | Purpose |
+| --- | --- |
+| `src/lib/modules/model-registry/model-registry.schema.ts` | Interfaces for Provider and Model documents |
+| `src/lib/modules/model-registry/model-registry.repository.ts` | Data access for models and providers collections |
+| `src/lib/modules/model-registry/model-registry.service.ts` | Search, filtering, comparison, deprecation logic |
+| `src/pages/api/models/index.ts` | GET list/search, POST create |
+| `src/pages/api/models/[modelId].ts` | GET detail, PUT update, DELETE deprecate |
+| `src/pages/api/providers/index.ts` | GET list, POST create |
+| `src/pages/api/providers/[providerId].ts` | GET detail, PUT update |
+| `src/pages/api/models/compare.ts` | GET multi-model comparison |
+
+## System Use Cases
+
+- **SYS-4:** Seed Global Model Registry
+- **UC-0.2:** Manage the Global Model Registry
+- **UC-1.2:** Browse and Filter the Model Registry
+- **UC-1.4:** Run Multi-Dimensional Model Analysis

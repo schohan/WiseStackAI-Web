@@ -1,0 +1,107 @@
+# Module: Billing
+
+## Responsibility
+
+Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe integration for organization billing.
+
+## Public API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/orgs/:orgId/billing` | Get billing overview (plan, usage, limits) |
+| GET | `/api/orgs/:orgId/billing/usage` | Get detailed usage breakdown |
+| PUT | `/api/orgs/:orgId/billing/plan` | Request plan change (upgrade/downgrade) |
+| GET | `/api/orgs/:orgId/billing/invoices` | List invoices |
+| POST | `/api/orgs/:orgId/billing/portal` | Create Stripe customer portal session |
+| GET | `/api/admin/billing` | Admin: billing dashboard across all orgs |
+| GET | `/api/admin/billing/orgs/:orgId` | Admin: detailed billing for a specific org |
+| PUT | `/api/admin/billing/orgs/:orgId/plan` | Admin: force plan change |
+| POST | `/api/webhooks/stripe` | Stripe webhook handler (subscription events) |
+
+## Collections
+
+| Collection | Access | Purpose |
+| --- | --- | --- |
+| `billingAccounts` | Read/Write | Subscription state, usage counters, Stripe IDs |
+| `organizations` | Read | Org plan and tier info |
+
+## Dependencies
+
+| Dependency | Purpose |
+| --- | --- |
+| Stripe (external) | Payment processing, subscription management, webhooks |
+| Organization module | Reads org plan, writes plan changes |
+| Audit module | Logs billing events |
+| Notification module | Sends usage warnings and billing alerts |
+
+## Permissions Required
+
+| Permission | Used By |
+| --- | --- |
+| `billing.manage` | Change plan, manage payment methods |
+| `billing.view` | View billing overview, usage, invoices |
+
+## Invariants
+
+- Each organization has exactly one `billingAccounts` document.
+- Billing account is created during org provisioning (SYS-5).
+- Usage counters are updated in real-time: `currentSeats`, `evaluationsThisMonth`, `datasetStorageUsedMb`.
+- Tier limits are enforced with configurable behavior: soft limits (warning at 80%, block at 100%) or hard limits.
+- Plan changes mid-cycle are prorated (handled by Stripe).
+- The Stripe webhook endpoint verifies webhook signatures before processing events.
+- Free tier has no Stripe integration — limits are enforced locally.
+- Usage resets monthly on the billing cycle date.
+
+## Tier Limits Reference
+
+| Limit | Free | Team | Platform | Enterprise |
+| --- | --- | --- | --- | --- |
+| Seats | 2 | 10 | 50 | Unlimited |
+| Teams | 1 | 3 | 10 | Unlimited |
+| Projects per team | 2 | 10 | 25 | Unlimited |
+| Presets | 3 | Unlimited | Unlimited | Unlimited |
+| Golden datasets | 0 | 5 | 25 | Unlimited |
+| Dataset storage | 0 | 100 MB | 1 GB | 10 GB+ |
+| Evaluations / month | 0 | 50 | 200 | Unlimited |
+| Recommendations / month | 5 | Unlimited | Unlimited | Unlimited |
+| API access | No | Yes | Yes | Yes |
+
+## Document Structure
+
+```
+{
+  _id, organizationId,
+  plan, tier,
+  limits: {
+    maxSeats, maxEvaluationsPerMonth,
+    maxDatasetStorageMb, maxProjectsPerTeam
+  },
+  usage: {
+    currentSeats, evaluationsThisMonth,
+    datasetStorageUsedMb
+  },
+  stripeCustomerId, stripeSubscriptionId,
+  status: "active" | "trial" | "past_due" | "cancelled",
+  trialEndsAt, currentPeriodEndsAt,
+  createdAt, updatedAt
+}
+```
+
+## Key Files
+
+| File | Purpose |
+| --- | --- |
+| `src/lib/modules/billing/billing.schema.ts` | Interfaces for BillingAccount document |
+| `src/lib/modules/billing/billing.repository.ts` | Data access for billingAccounts collection |
+| `src/lib/modules/billing/billing.service.ts` | Usage tracking, limit enforcement, plan changes |
+| `src/lib/modules/billing/stripe.ts` | Stripe client wrapper and webhook processing |
+| `src/pages/api/orgs/[orgId]/billing/index.ts` | GET billing overview |
+| `src/pages/api/orgs/[orgId]/billing/usage.ts` | GET usage breakdown |
+| `src/pages/api/orgs/[orgId]/billing/plan.ts` | PUT plan change |
+| `src/pages/api/orgs/[orgId]/billing/portal.ts` | POST Stripe portal session |
+| `src/pages/api/webhooks/stripe.ts` | POST Stripe webhook handler |
+
+## System Use Cases
+
+- **SYS-10:** Set Up Billing & Subscription Tiers
+- **UC-0.4:** Manage Billing and Subscriptions

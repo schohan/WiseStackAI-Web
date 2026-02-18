@@ -1,0 +1,91 @@
+# Module: Golden Dataset
+
+## Responsibility
+
+Manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model evaluations.
+
+## Public API
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/orgs/:orgId/datasets` | List golden datasets (filterable by team/project) |
+| POST | `/api/orgs/:orgId/datasets` | Create a new golden dataset (metadata + file upload) |
+| GET | `/api/orgs/:orgId/datasets/:datasetId` | Get dataset details and version history |
+| PUT | `/api/orgs/:orgId/datasets/:datasetId` | Update dataset metadata |
+| DELETE | `/api/orgs/:orgId/datasets/:datasetId` | Delete a dataset (if not referenced by evaluations) |
+| POST | `/api/orgs/:orgId/datasets/:datasetId/versions` | Upload a new version of the dataset |
+| GET | `/api/orgs/:orgId/datasets/:datasetId/versions/:version` | Get a specific version's metadata and download URL |
+| GET | `/api/orgs/:orgId/datasets/:datasetId/download` | Get a pre-signed URL for downloading the dataset file |
+
+## Collections
+
+| Collection | Access | Purpose |
+| --- | --- | --- |
+| `goldenDatasets` | Read/Write | Dataset metadata, version history, file references |
+
+## Dependencies
+
+| Dependency | Purpose |
+| --- | --- |
+| File Storage (S3/local FS) | Stores actual dataset files. Scoped to `orgId/teamId/projectId`. |
+| Organization module | Validates orgId |
+| Billing module | Checks tier limits on dataset count and storage size |
+| Audit module | Logs dataset CRUD operations |
+
+## Permissions Required
+
+| Permission | Used By |
+| --- | --- |
+| `dataset.create` | Upload a new dataset |
+| `dataset.read` | View dataset details and download |
+| `dataset.update` | Update metadata, upload new version |
+| `dataset.delete` | Delete a dataset |
+
+## Invariants
+
+- Datasets are scoped to `organizationId`, optionally to `teamId` and `projectId`.
+- Datasets are versioned. Each upload creates a new immutable version — old versions are preserved.
+- Dataset files are stored in file storage, referenced by `fileRef` in the document.
+- File storage paths are scoped: `{organizationId}/{teamId}/{projectId}/{datasetId}/{version}`.
+- Datasets referenced by completed evaluations cannot be deleted (preserves reproducibility).
+- Dataset count and storage size are enforced by tier limits (Free: 0, Team: 5/100MB, Platform: 25/1GB, Enterprise: unlimited/10GB+).
+- Upload validates format and displays summary (row count, input/output statistics).
+- Each dataset row contains: input prompt, expected output (ground truth), and evaluation criteria.
+
+## Document Structure
+
+```
+{
+  _id, organizationId, teamId, projectId,
+  name, description,
+  currentVersion: number,
+  versions: [{
+    version: number,
+    rowCount: number,
+    fileRef: string,
+    fileSizeBytes: number,
+    uploadedBy: string,
+    uploadedAt: Date
+  }],
+  status: "active" | "archived",
+  createdBy,
+  createdAt, updatedAt
+}
+```
+
+## Key Files
+
+| File | Purpose |
+| --- | --- |
+| `src/lib/modules/golden-dataset/golden-dataset.schema.ts` | Interfaces for GoldenDataset document and version shape |
+| `src/lib/modules/golden-dataset/golden-dataset.repository.ts` | Data access for goldenDatasets collection |
+| `src/lib/modules/golden-dataset/golden-dataset.service.ts` | Upload handling, versioning, validation, storage orchestration |
+| `src/pages/api/orgs/[orgId]/datasets/index.ts` | GET list, POST create |
+| `src/pages/api/orgs/[orgId]/datasets/[datasetId]/index.ts` | GET detail, PUT update, DELETE |
+| `src/pages/api/orgs/[orgId]/datasets/[datasetId]/versions.ts` | POST new version |
+| `src/pages/api/orgs/[orgId]/datasets/[datasetId]/download.ts` | GET pre-signed download URL |
+
+## Application Use Cases
+
+- **UC-1.6:** Upload and Manage Golden Datasets
+- **UC-1.7:** Run Custom Evaluation Against Golden Dataset

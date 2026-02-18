@@ -1,0 +1,80 @@
+# Module: Recommendation Engine
+
+## Responsibility
+
+Generates three-tier recommendations (Performance, Budget, Balanced) from evaluation results or preset-to-registry matching.
+
+## Public API
+
+No public routes — this is an internal module called by the Evaluation module and Preset module.
+
+| Function | Purpose |
+| --- | --- |
+| `generateFromEvaluation(evaluationId)` | Produces three-tier recommendations from completed evaluation scores |
+| `generateFromPresetMatch(presetId, matchedModels)` | Produces three-tier recommendations from registry matching (no golden dataset) |
+
+## Collections
+
+| Collection | Access | Purpose |
+| --- | --- | --- |
+| `evaluations` | Write | Writes `recommendations` field on the evaluation document |
+| `evaluationResults` | Read | Reads per-sample scores for scoring |
+| `models` | Read | Reads model metadata for cost and compliance data |
+| `providers` | Read | Reads provider metadata for compliance and region data |
+
+## Dependencies
+
+| Dependency | Purpose |
+| --- | --- |
+| Model Registry module | Provides model pricing, benchmarks, and compliance data |
+| Evaluation module | Provides per-sample scores from evaluation runs |
+
+## Permissions Required
+
+None — internal module. Access is controlled by the calling modules (Evaluation and Preset).
+
+## Invariants
+
+- Always produces exactly three recommendations (when sufficient models are available):
+  - **Performance:** Maximum capability, regardless of cost.
+  - **Budget:** Cost-optimized, meets minimum thresholds.
+  - **Balanced:** Best value — optimal performance per dollar.
+- Each recommendation includes: selected model, projected monthly cost, performance scores, compliance status, latency estimates, and a rationale summary.
+- If only one model qualifies, a single recommendation is returned with an explanation.
+- If no models qualify, an empty result is returned with a message explaining which constraints eliminated all candidates.
+- Compliance policies are applied — non-compliant models are excluded from recommendations.
+- Recommendations are deterministic given the same input data (no randomness in the ranking algorithm).
+
+## Recommendation Structure
+
+```
+{
+  performance: {
+    modelId, providerId, displayName,
+    projectedMonthlyCost,
+    scores: { accuracy, completeness, latency },
+    complianceStatus: {},
+    rationale: string
+  },
+  budget: { ... },
+  balanced: { ... },
+  metadata: {
+    totalModelsConsidered: number,
+    modelsExcluded: { reason: string, count: number }[],
+    generatedAt: Date
+  }
+}
+```
+
+## Key Files
+
+| File | Purpose |
+| --- | --- |
+| `src/lib/modules/recommendation-engine/recommendation.schema.ts` | Interfaces for Recommendation output shape |
+| `src/lib/modules/recommendation-engine/recommendation.service.ts` | Ranking algorithm, tier selection, rationale generation |
+| `src/lib/modules/recommendation-engine/scoring.ts` | Scoring utilities (weighted scoring, normalization) |
+
+## Application Use Cases
+
+- **UC-1.5:** Get Three-Tier Recommendations
+- **UC-1.7:** Run Custom Evaluation Against Golden Dataset (recommendations generated post-evaluation)

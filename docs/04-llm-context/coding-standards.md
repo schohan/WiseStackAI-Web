@@ -59,6 +59,213 @@
 
 ---
 
+## CSS & Tailwind
+
+### Setup
+
+Tailwind CSS 4.x via the `@tailwindcss/vite` plugin. No `tailwind.config` file — Tailwind v4 uses CSS-native configuration with `@theme` directives.
+
+### File organization
+
+```
+src/styles/
+├── global.css              # Entry point — imports Tailwind + all other files
+├── theme.css               # Design tokens: colors, spacing, fonts, radii, shadows
+├── base.css                # Reset overrides, typography defaults, scrollbar styling
+├── components.css          # Shared UI component classes (buttons, badges, cards, modals, forms)
+└── features/
+    ├── analyze.css         # Classes scoped to the analyze workflow
+    └── dashboard.css       # Classes scoped to dashboards (when needed)
+```
+
+**`global.css`** is the single entry point. It imports everything in order:
+
+```css
+@import "tailwindcss";
+@import "./theme.css";
+@import "./base.css";
+@import "./components.css";
+@import "./features/analyze.css";
+```
+
+### Theme (`theme.css`)
+
+Define all design tokens using Tailwind v4's `@theme` directive. Every color, spacing value, font, and shadow used across the app should be a token — not a hard-coded value.
+
+```css
+@theme {
+  /* Brand colors */
+  --color-brand-50: oklch(0.97 0.01 260);
+  --color-brand-100: oklch(0.93 0.03 260);
+  --color-brand-500: oklch(0.55 0.2 260);
+  --color-brand-600: oklch(0.48 0.2 260);
+  --color-brand-700: oklch(0.42 0.2 260);
+
+  /* Semantic colors */
+  --color-success: oklch(0.6 0.15 155);
+  --color-warning: oklch(0.75 0.15 80);
+  --color-danger: oklch(0.55 0.2 25);
+
+  /* Typography */
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+
+  /* Radii */
+  --radius-card: 0.75rem;
+  --radius-button: 0.5rem;
+  --radius-badge: 9999px;
+
+  /* Shadows */
+  --shadow-card: 0 1px 3px 0 rgb(0 0 0 / 0.06), 0 1px 2px -1px rgb(0 0 0 / 0.06);
+}
+```
+
+**Rules:**
+- Use theme tokens in utility classes: `bg-brand-500`, `rounded-card`, `shadow-card`.
+- Never hard-code hex/rgb colors in components. Use the token name.
+- Light/dark mode is handled by Tailwind's `dark:` variant — tokens themselves do not change per mode. Use `dark:bg-gray-900` alongside `bg-white`.
+
+### Base (`base.css`)
+
+Global resets and defaults applied to HTML elements. Keep minimal.
+
+```css
+html {
+  @apply scroll-smooth antialiased;
+}
+
+body {
+  @apply bg-white text-slate-900 dark:bg-gray-950 dark:text-slate-100 font-sans;
+}
+
+::selection {
+  @apply bg-brand-100 text-brand-700;
+}
+```
+
+### Shared component classes (`components.css`)
+
+Reusable classes for UI primitives used across multiple features. These use `@apply` to compose Tailwind utilities into named classes.
+
+**Naming convention:** BEM-inspired, flat (no deep nesting).
+- Block: `.btn`, `.badge`, `.card`, `.modal`
+- Modifier: `.btn--primary`, `.btn--secondary`, `.badge--success`
+- Element: `.card-header`, `.card-body`, `.modal-panel`
+
+```css
+/* Buttons */
+.btn {
+  @apply inline-flex items-center justify-center font-semibold text-sm
+         rounded-button shadow-sm transition-colors focus-visible:outline-2
+         focus-visible:outline-offset-2;
+}
+.btn--primary {
+  @apply btn bg-brand-600 text-white px-4 py-2.5
+         hover:bg-brand-500 focus-visible:outline-brand-600;
+}
+.btn--secondary {
+  @apply btn border border-slate-300 dark:border-gray-600
+         bg-white dark:bg-gray-800 text-slate-700 dark:text-slate-200
+         px-4 py-2.5 hover:bg-slate-50 dark:hover:bg-gray-700;
+}
+
+/* Cards */
+.card {
+  @apply rounded-card border border-slate-200 dark:border-gray-700
+         bg-white dark:bg-gray-800 shadow-card transition-all duration-200;
+}
+
+/* Badges */
+.badge {
+  @apply inline-flex items-center rounded-badge px-2.5 py-0.5 text-xs font-medium;
+}
+.badge--success {
+  @apply badge bg-emerald-100 text-emerald-800
+         dark:bg-emerald-900/50 dark:text-emerald-200;
+}
+```
+
+### Feature-scoped classes (`features/*.css`)
+
+Classes used only within a specific feature. Prefix with the feature name to avoid collisions.
+
+- `analyze-*` for the analyze workflow
+- `dashboard-*` for dashboards
+- `admin-*` for admin console
+
+Feature CSS files are imported in `global.css`. Only create a new feature file when a feature has 5+ unique classes that don't belong in `components.css`.
+
+### When to use what
+
+| Situation | Approach | Example |
+| --- | --- | --- |
+| One-off layout or spacing | Tailwind utilities inline | `class="flex gap-4 p-6"` |
+| Repeated UI pattern (buttons, cards, badges) | Named class in `components.css` | `class="btn--primary"` |
+| Feature-specific pattern (analyze cards, leaderboard) | Named class in `features/<feature>.css` | `class="analyze-card--workload"` |
+| Theme values (colors, fonts, radii) | `@theme` tokens in `theme.css` | `bg-brand-500`, `rounded-card` |
+| One-off component-specific style | Svelte `<style>` block (scoped) | Rare — only when truly unique |
+
+### Hierarchy of preference (most preferred first)
+
+1. **Tailwind utility classes** — for layout, spacing, and one-off styling.
+2. **Shared component classes** (`components.css`) — for reusable UI primitives.
+3. **Feature-scoped classes** (`features/*.css`) — for feature-specific patterns.
+4. **Svelte scoped `<style>`** — last resort, only for styles that truly cannot be shared.
+
+### Dark mode
+
+- Use Tailwind's `dark:` variant. No custom dark mode toggle logic in CSS.
+- Always define both light and dark variants for background, text, and border colors.
+- Pattern: `bg-white dark:bg-gray-900`, `text-slate-700 dark:text-slate-300`, `border-slate-200 dark:border-gray-700`.
+- Avoid `dark:` on colors that don't change (e.g., brand-500 may be usable in both modes).
+
+### Svelte component styling rules
+
+- **Do not use `<style>` blocks** for styles that appear in more than one component. Move them to `components.css` or a feature CSS file.
+- **Do use `<style>`** for genuinely unique layout that only this component needs (e.g., a custom grid or animation).
+- When a Svelte `<style>` block is needed, it is scoped by default. Use `:global()` sparingly and only when intentionally styling slotted or child content.
+- Never duplicate `@apply` rules across multiple Svelte `<style>` blocks — extract to a shared CSS file.
+
+```svelte
+<!-- Good: uses shared classes from components.css -->
+<button class="btn--primary" onclick={handleClick}>Save</button>
+
+<!-- Good: inline Tailwind for one-off layout -->
+<div class="flex items-center gap-3 mt-4">
+  <span class="badge--success">Active</span>
+  <span class="text-sm text-slate-500">{team.name}</span>
+</div>
+
+<!-- Avoid: duplicating @apply in component style blocks -->
+<style>
+  /* Don't do this if .card already exists in components.css */
+  .my-card {
+    @apply rounded-xl border bg-white shadow-sm;
+  }
+</style>
+```
+
+### CSS naming conventions
+
+| Pattern | Convention | Example |
+| --- | --- | --- |
+| Shared component block | lowercase noun | `.btn`, `.card`, `.badge`, `.modal` |
+| Modifier | `--` suffix | `.btn--primary`, `.badge--warning` |
+| Element within block | `-` suffix | `.card-header`, `.modal-panel` |
+| Feature-scoped class | `feature-` prefix | `.analyze-card`, `.dashboard-stat` |
+| State | `--` suffix describing state | `.card--selected`, `.btn--loading` |
+
+### What not to do with CSS
+
+- Never hard-code color values (`#4f46e5`, `rgb(...)`) in components or CSS files — use theme tokens.
+- Never write `<style>` blocks in Svelte for shared patterns (buttons, cards, badges, etc.).
+- Never create component-specific CSS files (`TeamCard.css`) — use `components.css` or feature CSS.
+- Never use `!important` — fix specificity issues by adjusting class order.
+- Never nest selectors deeper than 2 levels in CSS files.
+- Never use CSS-in-JS or runtime style injection.
+
+---
+
 ## Astro Pages
 
 - `.astro` files for pages and layouts. Svelte for interactive islands.
@@ -300,6 +507,11 @@ await db.collection("auditLogs").insertOne({
 | Shared utilities | `src/lib/*.ts` |
 | Type definitions | Co-located in module or in `src/lib/modules/<module>/<module>.schema.ts` |
 | Tests | `src/test/**/*.test.ts` |
+| CSS entry point | `src/styles/global.css` |
+| Theme tokens | `src/styles/theme.css` |
+| Base/reset styles | `src/styles/base.css` |
+| Shared component classes | `src/styles/components.css` |
+| Feature-scoped classes | `src/styles/features/<feature>.css` |
 
 ---
 
@@ -317,6 +529,9 @@ await db.collection("auditLogs").insertOne({
 | Database collections | camelCase | `goldenDatasets` |
 | API routes | kebab-case paths | `/api/orgs/[orgId]/api-keys` |
 | Permissions | dot-separated | `team.create` |
+| CSS classes (shared) | BEM-inspired: block, block--modifier, block-element | `.btn--primary`, `.card-header` |
+| CSS classes (feature) | feature-prefixed | `.analyze-card`, `.dashboard-stat` |
+| CSS files (feature) | kebab-case | `analyze.css`, `dashboard.css` |
 
 ---
 
@@ -341,3 +556,6 @@ await db.collection("auditLogs").insertOne({
 - Never use an ODM (Mongoose) — use the native MongoDB driver.
 - Never write to `auditLogs` with update or delete operations — append only.
 - Never trust `organizationId` from the client without verifying membership.
+- Never hard-code color values — use theme tokens from `theme.css`.
+- Never duplicate `@apply` rules across Svelte `<style>` blocks — extract to shared CSS.
+- Never create per-component CSS files — use `components.css` or feature CSS files.
