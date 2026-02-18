@@ -92,8 +92,23 @@ Users are global. Access is granted through `memberships` linking a user to an o
 | `src/lib/db-config.ts` | MongoDB connection (`getMongoDb()`, `getDatabaseConfig()`) |
 | `src/pages/api/auth/[...all].ts` | Better Auth catch-all route |
 | `src/pages/api/` | All REST API endpoints |
-| `src/components/` | Svelte 5 components |
+| `src/components/` | App Svelte 5 components (authenticated product) |
+| `src/components/ui/` | Shared UI primitives (used by both marketing and app) |
+| `src/marketing/components/` | Marketing-only components (public pages) |
+| `src/marketing/layouts/MarketingLayout.astro` | Marketing page layout (nav, footer, SEO) |
 | `src/layouts/Layout.astro` | Base page layout |
+| `src/layouts/AppLayout.astro` | Authenticated app layout (sidebar, auth check) |
+
+## Route Separation
+
+| Route | Layer | Layout | Auth |
+| --- | --- | --- | :---: |
+| `/`, `/pricing`, `/features`, `/blog/*` | Marketing | MarketingLayout | No |
+| `/login`, `/register` | Auth | Layout | No |
+| `/app/*` | Application | AppLayout | Yes |
+| `/api/*` | API | — | Yes (most) |
+
+Marketing pages import only from `src/marketing/` and `src/components/ui/`. They never import from `src/lib/modules/` or `src/components/app/`.
 
 ---
 

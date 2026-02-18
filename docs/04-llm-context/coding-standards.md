@@ -498,10 +498,15 @@ await db.collection("auditLogs").insertOne({
 
 | What | Where |
 | --- | --- |
-| Astro pages | `src/pages/*.astro` |
+| Marketing components | `src/marketing/components/*.astro`, `*.svelte` |
+| Marketing layouts | `src/marketing/layouts/*.astro` |
+| Marketing content | `src/marketing/content/**` |
+| Marketing pages | `src/pages/index.astro`, `src/pages/pricing.astro`, `src/pages/features.astro`, `src/pages/blog/` |
+| App components | `src/components/**/*.svelte` |
+| App feature components | `src/components/<feature>/*.svelte` |
+| Shared UI primitives | `src/components/ui/*.svelte` (used by both marketing and app) |
+| App pages | `src/pages/app/*.astro` |
 | API routes | `src/pages/api/**/*.ts` |
-| Svelte components | `src/components/**/*.svelte` |
-| Feature-scoped components | `src/components/<feature>/*.svelte` |
 | Module logic (services, repos) | `src/lib/modules/<module>/*.ts` |
 | Middleware | `src/lib/middleware/*.ts` |
 | Shared utilities | `src/lib/*.ts` |
@@ -512,6 +517,19 @@ await db.collection("auditLogs").insertOne({
 | Base/reset styles | `src/styles/base.css` |
 | Shared component classes | `src/styles/components.css` |
 | Feature-scoped classes | `src/styles/features/<feature>.css` |
+| Marketing-scoped classes | `src/styles/features/marketing.css` |
+
+### Marketing vs App Import Rules
+
+Marketing pages and components are isolated from the application domain:
+
+| Layer | Can import from | Cannot import from |
+| --- | --- | --- |
+| Marketing components | `src/components/ui/`, `src/marketing/` | `src/components/app/`, `src/lib/modules/`, `src/lib/middleware/` |
+| App components | `src/components/`, `src/lib/` | `src/marketing/` |
+| Shared UI (`components/ui/`) | Nothing app-specific | `src/lib/modules/`, `src/marketing/` |
+
+Marketing pages should be static or SSR-rendered with minimal client JS. They use `MarketingLayout.astro`. App pages use `AppLayout.astro` with auth checks.
 
 ---
 
@@ -559,3 +577,5 @@ await db.collection("auditLogs").insertOne({
 - Never hard-code color values — use theme tokens from `theme.css`.
 - Never duplicate `@apply` rules across Svelte `<style>` blocks — extract to shared CSS.
 - Never create per-component CSS files — use `components.css` or feature CSS files.
+- Never import from `src/lib/modules/` or `src/components/app/` in marketing pages — marketing has no access to domain logic.
+- Never import from `src/marketing/` in app components — the app does not depend on marketing code.

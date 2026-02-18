@@ -57,55 +57,109 @@ Astro (SSR + API Routes)  ──►  MongoDB
 
 ## 4. Project Structure
 
+The codebase separates the public marketing website from the authenticated SaaS application. Marketing pages live under `src/marketing/` and top-level routes (`/`, `/pricing`, `/features`, `/blog`). App pages live under `src/pages/app/` and `src/components/`. Both share `src/components/ui/` for UI primitives and `src/styles/` for theming.
+
 ```
 /
 ├── src/
-│   ├── pages/                    # Astro pages (SSR) and API routes
-│   │   ├── index.astro           # Landing page
-│   │   ├── dashboard.astro       # Authenticated dashboard
-│   │   ├── analyze.astro         # Analysis workflow
+│   ├── marketing/                # Marketing website (public, SEO-optimized)
+│   │   ├── components/           # Marketing-only components (Astro + Svelte)
+│   │   │   ├── Hero.astro
+│   │   │   ├── CTASection.astro
+│   │   │   ├── PricingTable.astro
+│   │   │   └── FeatureShowcase.astro
+│   │   ├── layouts/
+│   │   │   └── MarketingLayout.astro
+│   │   └── content/              # Content collections (blog, changelog)
+│   │       └── blog/
+│   │
+│   ├── components/               # App components (authenticated product)
+│   │   ├── ui/                   # Shared UI primitives (both marketing + app)
+│   │   ├── auth/                 # Login, register forms
+│   │   ├── app/                  # App shell (sidebar, topbar, dashboard)
+│   │   ├── registry/             # Model registry browser
+│   │   ├── presets/              # Preset management
+│   │   ├── datasets/             # Golden dataset management
+│   │   ├── evaluations/          # Evaluation setup and reports
+│   │   ├── recommendations/      # Three-tier recommendation views
+│   │   ├── decisions/            # Decision history
+│   │   ├── members/              # User/member management
+│   │   └── onboarding/           # Onboarding wizard
+│   │
+│   ├── pages/                    # Astro file-based routing
+│   │   ├── index.astro           # Marketing: landing (/)
+│   │   ├── pricing.astro         # Marketing: pricing (/pricing)
+│   │   ├── features.astro        # Marketing: features (/features)
+│   │   ├── blog/                 # Marketing: blog (/blog/*)
+│   │   ├── login.astro           # Auth: login
+│   │   ├── register.astro        # Auth: register
+│   │   ├── app/                  # App: authenticated pages (/app/*)
+│   │   │   ├── dashboard.astro
+│   │   │   ├── registry.astro
+│   │   │   ├── presets.astro
+│   │   │   ├── datasets.astro
+│   │   │   ├── evaluations.astro
+│   │   │   ├── decisions.astro
+│   │   │   ├── members.astro
+│   │   │   └── onboarding.astro
 │   │   └── api/                  # REST API endpoints
 │   │       ├── auth/[...all].ts  # Better Auth catch-all
-│   │       ├── orgs/             # Organization CRUD       (planned)
-│   │       ├── teams/            # Team CRUD               (planned)
-│   │       ├── projects/         # Project CRUD            (planned)
-│   │       ├── presets/          # Preset CRUD             (planned)
-│   │       ├── evaluations/      # Evaluation lifecycle    (planned)
-│   │       ├── models/           # Model registry          (planned)
-│   │       └── admin/            # Superadmin operations   (planned)
-│   │
-│   ├── components/               # Svelte 5 components
-│   │   ├── Navbar.svelte
-│   │   ├── Footer.svelte
-│   │   ├── LoginModal.svelte
-│   │   └── analyze/              # Feature-scoped components
+│   │       ├── admin/            # Superadmin operations
+│   │       ├── orgs/[orgId]/     # Tenant-scoped APIs
+│   │       ├── models/           # Global model registry
+│   │       └── providers/        # Global provider registry
 │   │
 │   ├── layouts/                  # Astro layout templates
-│   │   └── Layout.astro
+│   │   ├── Layout.astro          # Base layout (HTML head, fonts, global CSS)
+│   │   ├── MarketingLayout.astro # Marketing pages (nav, footer, SEO)
+│   │   └── AppLayout.astro       # App pages (sidebar, auth check)
 │   │
 │   ├── lib/                      # Shared logic and utilities
 │   │   ├── auth.ts               # Better Auth server instance (lazy init)
 │   │   ├── auth-client.ts        # Better Auth client instance
 │   │   ├── auth-state.svelte.ts  # Svelte 5 auth state ($state)
-│   │   └── db-config.ts          # MongoDB connection (lazy init)
+│   │   ├── db-config.ts          # MongoDB connection (lazy init)
+│   │   ├── db/                   # Migrations and seeds
+│   │   ├── middleware/            # Auth, RBAC, tenant context, rate limiter, audit
+│   │   └── modules/              # Domain modules (service + repository + schema)
 │   │
-│   ├── styles/                   # Global CSS
-│   │   └── global.css
+│   ├── styles/                   # CSS
+│   │   ├── global.css            # Entry point (imports all others)
+│   │   ├── theme.css             # Design tokens (@theme)
+│   │   ├── base.css              # Reset, typography defaults
+│   │   ├── components.css        # Shared UI component classes
+│   │   └── features/             # Feature-scoped CSS
+│   │       └── marketing.css     # Marketing-specific classes (marketing-*)
 │   │
 │   └── test/                     # Vitest tests
-│       ├── setup.ts
-│       └── auth/
 │
 ├── docs/
 │   ├── 00-platform/              # System use cases, bootstrapping
 │   ├── 01-product/               # Personas, use cases, problem, flows
 │   ├── 02-architecture/          # C4 diagrams, this file
-│   └── 03-modules/               # Per-module context docs
+│   ├── 03-modules/               # Per-module context docs
+│   ├── 04-llm-context/           # LLM summaries, coding standards, prompt templates
+│   └── 05-project-plan/          # Phased build plan with code-generation prompts
 │
 ├── package.json
 ├── tsconfig.json
 └── astro.config.mjs
 ```
+
+### Route separation
+
+| Route | Layer | Layout | Auth | Purpose |
+| --- | --- | --- | :---: | --- |
+| `/` | Marketing | MarketingLayout | No | Landing page |
+| `/pricing` | Marketing | MarketingLayout | No | Pricing tiers |
+| `/features` | Marketing | MarketingLayout | No | Feature showcase |
+| `/blog/*` | Marketing | MarketingLayout | No | Blog content |
+| `/login` | Auth | Layout | No | Login |
+| `/register` | Auth | Layout | No | Registration |
+| `/app/*` | Application | AppLayout | Yes | SaaS product |
+| `/api/*` | API | — | Yes (most) | REST endpoints |
+
+Marketing pages import from `src/marketing/components/` and `src/components/ui/` only. They never import from `src/lib/modules/` or `src/components/app/`.
 
 ### Target structure for new modules
 

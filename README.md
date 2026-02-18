@@ -41,8 +41,22 @@ For the full architecture, see [docs/02-architecture/system-context.md](docs/02-
 ├── docs/                            # All project knowledge (see below)
 ├── public/                          # Static assets
 ├── src/
-│   ├── components/                  # Svelte 5 components
-│   │   ├── ui/                      # Global UI primitives
+│   │
+│   │── marketing/                   # ── Marketing website (public, SEO-optimized) ──
+│   │   ├── components/              # Marketing-only Astro & Svelte components
+│   │   │   ├── Hero.astro
+│   │   │   ├── CTASection.astro
+│   │   │   ├── PricingTable.astro
+│   │   │   ├── FeatureShowcase.astro
+│   │   │   ├── Testimonials.astro
+│   │   │   └── NewsletterForm.svelte
+│   │   ├── layouts/
+│   │   │   └── MarketingLayout.astro  # Marketing page shell (nav, footer, SEO meta)
+│   │   └── content/                 # Marketing content collections (blog, changelog)
+│   │       └── blog/
+│   │
+│   ├── components/                  # ── App components (authenticated product) ──
+│   │   ├── ui/                      # Global UI primitives (shared by marketing + app)
 │   │   ├── auth/                    # Login, register forms
 │   │   ├── app/                     # App shell (sidebar, topbar, dashboard)
 │   │   ├── registry/                # Model registry browser
@@ -55,8 +69,9 @@ For the full architecture, see [docs/02-architecture/system-context.md](docs/02-
 │   │   └── onboarding/              # Onboarding wizard
 │   │
 │   ├── layouts/                     # Astro layout templates
-│   │   ├── Layout.astro             # Base layout
-│   │   └── AppLayout.astro          # Authenticated app layout
+│   │   ├── Layout.astro             # Base layout (shared HTML head, fonts, global CSS)
+│   │   ├── MarketingLayout.astro    # → re-exports from marketing/layouts/ (or extends Layout)
+│   │   └── AppLayout.astro          # Authenticated app layout (sidebar, auth check)
 │   │
 │   ├── lib/                         # Shared logic and utilities
 │   │   ├── auth.ts                  # Better Auth server instance
@@ -88,11 +103,16 @@ For the full architecture, see [docs/02-architecture/system-context.md](docs/02-
 │   │       ├── system-config/
 │   │       └── api-keys/
 │   │
-│   ├── pages/                       # Astro pages and API routes
-│   │   ├── index.astro              # Marketing landing page
-│   │   ├── login.astro
-│   │   ├── register.astro
-│   │   ├── app/                     # Authenticated application pages
+│   ├── pages/                       # Astro file-based routing
+│   │   ├── index.astro              # Marketing: landing page (/)
+│   │   ├── pricing.astro            # Marketing: pricing (/pricing)
+│   │   ├── features.astro           # Marketing: features (/features)
+│   │   ├── blog/                    # Marketing: blog (/blog/*)
+│   │   │   ├── index.astro
+│   │   │   └── [...slug].astro
+│   │   ├── login.astro              # Auth: login (/login)
+│   │   ├── register.astro           # Auth: register (/register)
+│   │   ├── app/                     # App: authenticated pages (/app/*)
 │   │   │   ├── dashboard.astro
 │   │   │   ├── registry.astro
 │   │   │   ├── presets.astro
@@ -101,7 +121,7 @@ For the full architecture, see [docs/02-architecture/system-context.md](docs/02-
 │   │   │   ├── decisions.astro
 │   │   │   ├── members.astro
 │   │   │   └── onboarding.astro
-│   │   └── api/                     # REST API endpoints
+│   │   └── api/                     # API: REST endpoints (/api/*)
 │   │       ├── auth/[...all].ts     # Better Auth catch-all
 │   │       ├── admin/               # Superadmin operations
 │   │       ├── orgs/[orgId]/        # Tenant-scoped APIs
@@ -114,6 +134,8 @@ For the full architecture, see [docs/02-architecture/system-context.md](docs/02-
 │   │   ├── base.css                 # Reset, typography defaults
 │   │   ├── components.css           # Shared UI classes (BEM-inspired)
 │   │   └── features/               # Feature-scoped CSS
+│   │       ├── marketing.css        # Marketing-specific classes (marketing-*)
+│   │       └── analyze.css          # Analyze workflow classes
 │   │
 │   └── test/                        # Vitest tests
 │
@@ -121,6 +143,29 @@ For the full architecture, see [docs/02-architecture/system-context.md](docs/02-
 ├── tsconfig.json
 └── astro.config.mjs
 ```
+
+### Route Separation
+
+Astro file-based routing gives clean separation between the public marketing site, the authenticated application, and the API:
+
+| Route | Layer | Layout | Auth Required | Purpose |
+| --- | --- | --- | :---: | --- |
+| `/` | Marketing | MarketingLayout | No | Landing page |
+| `/pricing` | Marketing | MarketingLayout | No | Pricing tiers |
+| `/features` | Marketing | MarketingLayout | No | Feature showcase |
+| `/blog/*` | Marketing | MarketingLayout | No | Blog content |
+| `/login` | Auth | Layout | No | Login form |
+| `/register` | Auth | Layout | No | Registration form |
+| `/app/*` | Application | AppLayout | Yes | SaaS product UI |
+| `/api/*` | API | &mdash; | Yes (most) | REST endpoints |
+
+### Marketing vs App Separation Rules
+
+- **Marketing pages** use `MarketingLayout.astro` and import components only from `src/marketing/components/` and `src/components/ui/`. They are static or SSR-rendered, optimized for SEO, and ship minimal client JS.
+- **App pages** use `AppLayout.astro` and import components from `src/components/`. They are interactive Svelte islands behind authentication.
+- **Marketing pages never import** from `src/lib/modules/`, `src/lib/middleware/`, or `src/components/app/`. They have no access to domain modules or business logic.
+- **Shared UI primitives** in `src/components/ui/` (buttons, inputs, modals) can be used by both marketing and app components.
+- **Marketing-specific CSS** goes in `src/styles/features/marketing.css` with the `marketing-` prefix. It does not pollute app styles.
 
 ---
 
