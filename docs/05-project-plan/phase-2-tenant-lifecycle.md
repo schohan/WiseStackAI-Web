@@ -1,3 +1,4 @@
+
 # Phase 2 — Tenant Lifecycle
 
 Build the multi-tenant infrastructure: organizations, invites, teams, memberships, projects, system config, billing tier definitions, and API keys. After this phase, superadmin can provision organizations, org admins can invite users and create teams, and users can create projects.
