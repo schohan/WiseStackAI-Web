@@ -7,10 +7,11 @@
 
 import { MongoClient } from "mongodb";
 import { seed001Rbac, type Seed } from "./seeds/001-rbac.js";
+import { seed002Superadmin } from "./seeds/002-superadmin.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
-const ALL_SEEDS: Seed[] = [seed001Rbac];
+const ALL_SEEDS: Seed[] = [seed001Rbac, seed002Superadmin];
 
 function buildConnectionUrl(): string {
   if (process.env.DATABASE_URL) {
