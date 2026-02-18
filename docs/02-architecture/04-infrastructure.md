@@ -52,7 +52,7 @@ graph TB
 
 | Environment | Purpose | Infrastructure | Database |
 | --- | --- | --- | --- |
-| **Local** | Developer workstation | Astro dev server, local MongoDB, local Redis (optional) | `mongodb://localhost:27017/aistackpilot` |
+| **Local** | Developer workstation | Astro dev server, local MongoDB, local Redis (optional) | `mongodb://localhost:27017/wisestackai` |
 | **Test** | Automated tests (CI) | Ephemeral containers | In-memory MongoDB (mongod) or testcontainers |
 | **Staging** | Pre-production validation | Same topology as production, smaller instances | Dedicated MongoDB Atlas cluster (staging) |
 | **Production** | Live customer traffic | Full topology (see below) | MongoDB Atlas (dedicated cluster, M10+) |

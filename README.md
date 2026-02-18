@@ -400,8 +400,8 @@ All commands are run from the project root.
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | No | `mongodb://localhost:27017/aistackpilot` | MongoDB connection string |
-| `DATABASE_NAME` | No | `aistackpilot` | Database name |
+| `DATABASE_URL` | No | `mongodb://localhost:27017/wisestackai` | MongoDB connection string |
+| `DATABASE_NAME` | No | `wisestackai` | Database name |
 | `BETTER_AUTH_URL` | No | `http://localhost:4321` | Base URL for auth callbacks |
 | `BETTER_AUTH_SECRET` | Yes (prod) | `change-this-in-production` | Token signing secret |
 | `SUPERADMIN_EMAIL` | Yes (seed) | &mdash; | Superadmin account email |

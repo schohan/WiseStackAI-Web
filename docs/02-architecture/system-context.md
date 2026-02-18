@@ -22,7 +22,7 @@ Core capabilities: model registry, presets (saved requirement profiles), golden 
 | **UI Components** | Svelte | 5.x | **Svelte 5 syntax only** — use `$state`, `$derived`, `$effect`, `$props`. No Svelte 4 stores or reactive declarations. |
 | **Styling** | Tailwind CSS | 4.x | Via `@tailwindcss/vite` plugin. Utility-first. |
 | **Auth** | Better Auth | 1.x | Email/password + social OAuth (Google, GitHub, X). Mounted at `/api/auth/*`. Uses MongoDB adapter. |
-| **Database** | MongoDB | 7.x driver | MongoDB Atlas in production, local `mongodb://localhost:27017/aistackpilot` in development. |
+| **Database** | MongoDB | 7.x driver | MongoDB Atlas in production, local `mongodb://localhost:27017/wisestackai` in development. |
 | **Testing** | Vitest | 4.x | With `@testing-library/svelte` for component tests, `jsdom` environment. |
 | **Language** | TypeScript | 5.x | Strict mode (`astro/tsconfigs/strict`). |
 | **Package Manager** | pnpm | — | Lockfile: `pnpm-lock.yaml` |
@@ -393,8 +393,8 @@ await db.collection("auditLogs").insertOne({
 
 | Variable | Required | Default | Purpose |
 | --- | --- | --- | --- |
-| `DATABASE_URL` | No | `mongodb://localhost:27017/aistackpilot` | Full MongoDB connection string |
-| `DATABASE_NAME` | No | `aistackpilot` | Database name |
+| `DATABASE_URL` | No | `mongodb://localhost:27017/wisestackai` | Full MongoDB connection string |
+| `DATABASE_NAME` | No | `wisestackai` | Database name |
 | `DATABASE_HOST` | No | `localhost` | MongoDB host (if not using DATABASE_URL) |
 | `DATABASE_PORT` | No | `27017` | MongoDB port |
 | `BETTER_AUTH_URL` | No | `http://localhost:4321` | Base URL for auth callbacks |

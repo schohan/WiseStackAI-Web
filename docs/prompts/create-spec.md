@@ -12,7 +12,7 @@
 
 Example:
 
-For AIStackPilot:
+For wisestackai:
 
 1. Created original requirements documents
 

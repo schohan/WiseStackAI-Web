@@ -1,0 +1,226 @@
+import type { ObjectId } from "mongodb";
+
+// ── Document interfaces ─────────────────────────────────────────────
+
+export interface PermissionDocument {
+  _id: ObjectId;
+  key: string;
+  description: string;
+  createdAt: Date;
+}
+
+export interface RoleDocument {
+  _id: ObjectId;
+  name: string;
+  scope: "system" | "organization" | "team";
+  description: string;
+  isSystem: boolean;
+  createdAt: Date;
+}
+
+export interface RolePermissionDocument {
+  _id: ObjectId;
+  roleId: ObjectId;
+  permissionId: ObjectId;
+}
+
+// ── Permission keys ─────────────────────────────────────────────────
+
+export const PERMISSION_KEYS = [
+  "org.create",
+  "org.manage",
+  "org.delete",
+  "org.view",
+  "team.create",
+  "team.manage",
+  "team.delete",
+  "team.view",
+  "member.invite",
+  "member.remove",
+  "member.manage",
+  "project.create",
+  "project.read",
+  "project.update",
+  "project.delete",
+  "preset.create",
+  "preset.read",
+  "preset.update",
+  "preset.delete",
+  "dataset.create",
+  "dataset.read",
+  "dataset.update",
+  "dataset.delete",
+  "evaluation.run",
+  "evaluation.read",
+  "evaluation.export",
+  "model.browse",
+  "model.manage",
+  "compliance.configure",
+  "compliance.view",
+  "billing.manage",
+  "billing.view",
+  "audit.read",
+  "audit.export",
+  "system.configure",
+  "drift.configure",
+  "drift.view",
+  "report.generate",
+  "report.export",
+  "apikey.create",
+  "apikey.revoke",
+] as const;
+
+export type PermissionKey = (typeof PERMISSION_KEYS)[number];
+
+// ── Permission seed data ────────────────────────────────────────────
+
+export const PERMISSION_DEFINITIONS: ReadonlyArray<{
+  key: PermissionKey;
+  description: string;
+}> = [
+  { key: "org.create", description: "Create a new organization" },
+  { key: "org.manage", description: "Manage organization settings" },
+  { key: "org.delete", description: "Delete an organization" },
+  { key: "org.view", description: "View organization details" },
+  { key: "team.create", description: "Create a team within an organization" },
+  { key: "team.manage", description: "Manage team settings and members" },
+  { key: "team.delete", description: "Delete a team" },
+  { key: "team.view", description: "View team details and membership" },
+  { key: "member.invite", description: "Invite users to an organization or team" },
+  { key: "member.remove", description: "Remove members from an organization or team" },
+  { key: "member.manage", description: "Manage member roles and permissions" },
+  { key: "project.create", description: "Create a project within a team" },
+  { key: "project.read", description: "View project details and contents" },
+  { key: "project.update", description: "Update project settings" },
+  { key: "project.delete", description: "Delete a project" },
+  { key: "preset.create", description: "Create requirement presets" },
+  { key: "preset.read", description: "View requirement presets" },
+  { key: "preset.update", description: "Update requirement presets" },
+  { key: "preset.delete", description: "Delete requirement presets" },
+  { key: "dataset.create", description: "Upload golden datasets" },
+  { key: "dataset.read", description: "View golden datasets" },
+  { key: "dataset.update", description: "Update golden datasets" },
+  { key: "dataset.delete", description: "Delete golden datasets" },
+  { key: "evaluation.run", description: "Run model evaluations" },
+  { key: "evaluation.read", description: "View evaluation results" },
+  { key: "evaluation.export", description: "Export evaluation data" },
+  { key: "model.browse", description: "Browse the global model registry" },
+  { key: "model.manage", description: "Manage the global model registry" },
+  { key: "compliance.configure", description: "Configure compliance policies" },
+  { key: "compliance.view", description: "View compliance status and policies" },
+  { key: "billing.manage", description: "Manage billing and subscriptions" },
+  { key: "billing.view", description: "View billing and usage information" },
+  { key: "audit.read", description: "View audit logs" },
+  { key: "audit.export", description: "Export audit log data" },
+  { key: "system.configure", description: "Configure platform-wide system settings" },
+  { key: "drift.configure", description: "Configure drift monitoring rules" },
+  { key: "drift.view", description: "View drift alerts and monitoring data" },
+  { key: "report.generate", description: "Generate reports" },
+  { key: "report.export", description: "Export reports" },
+  { key: "apikey.create", description: "Create API keys" },
+  { key: "apikey.revoke", description: "Revoke API keys" },
+];
+
+// ── Role definitions ────────────────────────────────────────────────
+
+export type RoleName =
+  | "superadmin"
+  | "org_admin"
+  | "org_member"
+  | "team_admin"
+  | "team_member"
+  | "viewer";
+
+export interface RoleDefinition {
+  name: RoleName;
+  scope: "system" | "organization" | "team";
+  description: string;
+  permissions: readonly PermissionKey[];
+}
+
+export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
+  {
+    name: "superadmin",
+    scope: "system",
+    description: "Full platform access — manages all organizations, users, and system configuration",
+    permissions: PERMISSION_KEYS,
+  },
+  {
+    name: "org_admin",
+    scope: "organization",
+    description: "Manages organization users, teams, billing, and API keys",
+    permissions: [
+      "org.manage",
+      "team.create",
+      "team.manage",
+      "team.delete",
+      "member.invite",
+      "member.remove",
+      "member.manage",
+      "billing.manage",
+      "audit.read",
+      "apikey.create",
+      "apikey.revoke",
+    ],
+  },
+  {
+    name: "org_member",
+    scope: "organization",
+    description: "Browses model registry, views teams, and creates projects",
+    permissions: [
+      "team.view",
+      "project.create",
+      "project.read",
+      "preset.read",
+      "model.browse",
+      "audit.read",
+    ],
+  },
+  {
+    name: "team_admin",
+    scope: "team",
+    description: "Manages team projects, presets, datasets, and runs evaluations",
+    permissions: [
+      "project.create",
+      "project.update",
+      "project.delete",
+      "member.invite",
+      "preset.create",
+      "preset.update",
+      "dataset.create",
+      "dataset.update",
+      "evaluation.run",
+    ],
+  },
+  {
+    name: "team_member",
+    scope: "team",
+    description: "Creates and runs evaluations within a team",
+    permissions: [
+      "project.create",
+      "project.read",
+      "project.update",
+      "preset.create",
+      "preset.read",
+      "dataset.create",
+      "dataset.read",
+      "evaluation.run",
+      "evaluation.read",
+    ],
+  },
+  {
+    name: "viewer",
+    scope: "organization",
+    description: "Read-only access to dashboards, reports, and audit logs",
+    permissions: [
+      "project.read",
+      "preset.read",
+      "dataset.read",
+      "evaluation.read",
+      "compliance.view",
+      "billing.view",
+      "audit.read",
+      "report.export",
+    ],
+  },
+];

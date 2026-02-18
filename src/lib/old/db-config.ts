@@ -28,7 +28,7 @@ export function getDatabaseConfig(): DatabaseConfig {
     // Extract database name from URL if present
     try {
       const urlObj = new URL(env.DATABASE_URL);
-      const database = urlObj.pathname.slice(1) || env.DATABASE_NAME || "aistackpilot";
+      const database = urlObj.pathname.slice(1) || env.DATABASE_NAME || "wisestackai";
       
       return {
         provider: "mongodb",
@@ -40,7 +40,7 @@ export function getDatabaseConfig(): DatabaseConfig {
       return {
         provider: "mongodb",
         url: env.DATABASE_URL,
-        database: env.DATABASE_NAME || "aistackpilot",
+        database: env.DATABASE_NAME || "wisestackai",
       };
     }
   }
@@ -49,7 +49,7 @@ export function getDatabaseConfig(): DatabaseConfig {
   // Development defaults to localhost:27017
   const host = env.DATABASE_HOST || "localhost";
   const port = parseInt(env.DATABASE_PORT || "27017", 10);
-  const database = env.DATABASE_NAME || "aistackpilot";
+  const database = env.DATABASE_NAME || "wisestackai";
   const username = env.DATABASE_USER || "";
   const password = env.DATABASE_PASSWORD || "";
 
@@ -101,7 +101,7 @@ function getMongoDb(): Db {
   if (!mongoDb) {
     const config = getDatabaseConfig();
     const client = getMongoClient();
-    mongoDb = client.db(config.database || "aistackpilot");
+    mongoDb = client.db(config.database || "wisestackai");
   }
   return mongoDb;
 }
