@@ -1,0 +1,135 @@
+import type { ObjectId } from "mongodb";
+
+// ── Collection ───────────────────────────────────────────────────────
+
+export const AUDIT_LOGS_COLLECTION = "auditLogs";
+
+// ── Actor types ──────────────────────────────────────────────────────
+
+export type AuditActorType = "user" | "system" | "apikey";
+
+export interface AuditActor {
+  userId: ObjectId | null;
+  type: AuditActorType;
+}
+
+// ── Actions ──────────────────────────────────────────────────────────
+
+export const AUDIT_ACTIONS = [
+  // Authentication
+  "auth.login",
+  "auth.logout",
+  "auth.login_failed",
+
+  // Organization lifecycle
+  "org.create",
+  "org.update",
+  "org.suspend",
+  "org.deactivate",
+
+  // Team CRUD
+  "team.create",
+  "team.update",
+  "team.delete",
+
+  // Membership
+  "member.invite",
+  "member.accept",
+  "member.role_change",
+  "member.remove",
+
+  // Project CRUD
+  "project.create",
+  "project.update",
+  "project.delete",
+
+  // Preset CRUD
+  "preset.create",
+  "preset.update",
+  "preset.delete",
+
+  // Dataset CRUD
+  "dataset.create",
+  "dataset.update",
+  "dataset.delete",
+
+  // Evaluation
+  "evaluation.run",
+  "evaluation.complete",
+
+  // Compliance
+  "compliance.policy_create",
+  "compliance.policy_update",
+  "compliance.policy_delete",
+
+  // Billing
+  "billing.tier_change",
+  "billing.payment",
+
+  // API key lifecycle
+  "apikey.create",
+  "apikey.revoke",
+
+  // System configuration
+  "system.config_update",
+
+  // Roles & permissions
+  "role.create",
+  "role.update",
+  "role.delete",
+  "permission.update",
+
+  // User management
+  "user.create",
+  "user.update",
+  "user.deactivate",
+] as const;
+
+export type AuditAction = (typeof AUDIT_ACTIONS)[number];
+
+// ── Metadata ─────────────────────────────────────────────────────────
+
+export interface AuditMetadata {
+  ip: string;
+  userAgent: string;
+  correlationId: string;
+}
+
+// ── Document interface ───────────────────────────────────────────────
+
+export interface AuditLogEntry {
+  _id: ObjectId;
+  organizationId: ObjectId | null;
+  actor: AuditActor;
+  action: AuditAction;
+  resourceType: string;
+  resourceId: ObjectId | string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  metadata: AuditMetadata;
+  timestamp: Date;
+}
+
+// ── Input type (for inserting — _id and timestamp are server-generated) ──
+
+export interface CreateAuditLogInput {
+  organizationId: ObjectId | null;
+  actor: AuditActor;
+  action: AuditAction;
+  resourceType: string;
+  resourceId: ObjectId | string | null;
+  before: Record<string, unknown> | null;
+  after: Record<string, unknown> | null;
+  metadata: AuditMetadata;
+}
+
+// ── Query options ────────────────────────────────────────────────────
+
+export interface AuditLogQueryOptions {
+  from?: Date;
+  to?: Date;
+  action?: AuditAction;
+  actorId?: ObjectId;
+  limit: number;
+  offset: number;
+}

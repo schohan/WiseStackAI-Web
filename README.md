@@ -423,3 +423,5 @@ All commands are run from the project root.
 - **No ODM.** Use the MongoDB native driver directly. Repository pattern for data access.
 
 For the complete set of conventions, see [docs/04-llm-context/coding-standards.md](docs/04-llm-context/coding-standards.md).
+
+
