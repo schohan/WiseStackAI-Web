@@ -1,0 +1,135 @@
+# WiseStackAI — System Summary
+
+> Include this file at the start of any LLM prompt that generates or modifies application code.
+
+---
+
+## Product
+
+WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define requirements once (as presets) and receive continuous, data-driven recommendations for LLM model/provider selection across performance, cost, compliance, and latency dimensions.
+
+**Core workflow:** Browse registry → Create preset → Upload golden dataset → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Monitor for drift.
+
+---
+
+## Architecture
+
+Modular monolith. Single Astro process serves SSR pages + REST API routes. A separate background worker handles async jobs (evaluations, drift scans, alerts). Both share the codebase.
+
+```
+Browser → Astro SSR + API Routes → MongoDB
+                │                      ▲
+                ├── Better Auth         │
+                ├── RBAC Middleware     │
+                └── Job Queue → Background Worker → AI Provider APIs
+```
+
+**Multi-tenancy:** Shared MongoDB database. Every tenant-scoped query includes `organizationId`. No exceptions.
+
+---
+
+## Tech Stack
+
+| Component | Technology | Version |
+| --- | --- | --- |
+| Framework | Astro (SSR, Node.js adapter) | 5.x |
+| UI | Svelte 5 (runes only: `$state`, `$derived`, `$effect`, `$props`) | 5.x |
+| Styling | Tailwind CSS | 4.x |
+| Auth | Better Auth (email/password + Google, GitHub, X OAuth) | 1.x |
+| Database | MongoDB (native driver, no ODM) | 7.x driver |
+| Testing | Vitest + Testing Library | 4.x |
+| Language | TypeScript (strict) | 5.x |
+| Package manager | pnpm | — |
+| Runtime | Node.js | 20+ |
+
+---
+
+## Module Layers (dependency order, top to bottom)
+
+1. **Middleware** — Auth, RBAC, Tenant Context, Rate Limiter, Audit
+2. **Platform Admin** — Admin, System Config
+3. **Tenant Lifecycle** — Organization, Team, Membership, Invite
+4. **Core Domain** — Project, Preset, Dataset, Evaluation, Model Registry, Recommendation Engine
+5. **Governance & Finance** — Compliance, Drift, Billing, Report
+6. **Integration** — API Key, Webhook, Notification
+
+Lower layers cannot import from higher layers. No circular dependencies.
+
+---
+
+## Data Model
+
+**Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `models`
+
+**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `goldenDatasets`, `evaluations`, `evaluationResults`, `billingAccounts`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
+
+---
+
+## RBAC
+
+Users are global. Access is granted through `memberships` linking a user to an org/team with a role.
+
+| Role | Scope | Access |
+| --- | --- | --- |
+| `superadmin` | System | Full platform access |
+| `org_admin` | Organization | Manage org, users, teams, billing |
+| `org_member` | Organization | Browse registry, view teams |
+| `team_admin` | Team | Manage team projects, presets, datasets |
+| `team_member` | Team | Create/run evaluations within team |
+| `viewer` | Organization | Read-only dashboards, reports, audit |
+
+**Every API route must:** authenticate → resolve org → check permission → scope all queries to orgId.
+
+---
+
+## Key Files
+
+| File | Purpose |
+| --- | --- |
+| `src/lib/auth.ts` | Better Auth server instance (lazy init, `getAuth()`) |
+| `src/lib/auth-client.ts` | Better Auth client instance |
+| `src/lib/auth-state.svelte.ts` | Svelte 5 reactive auth state |
+| `src/lib/db-config.ts` | MongoDB connection (`getMongoDb()`, `getDatabaseConfig()`) |
+| `src/pages/api/auth/[...all].ts` | Better Auth catch-all route |
+| `src/pages/api/` | All REST API endpoints |
+| `src/components/` | Svelte 5 components |
+| `src/layouts/Layout.astro` | Base page layout |
+
+---
+
+## Personas
+
+| Persona | Primary activity |
+| --- | --- |
+| Superadmin | Provisions tenants, manages global registry, system config |
+| Org Admin | Manages org users, teams, billing, SSO |
+| AI/ML Engineer | Creates presets, uploads datasets, runs evaluations |
+| Engineering Leader | Reviews dashboards, approves recommendations, exports reports |
+| Platform Lead | Configures compliance policies, cost guardrails, drift monitoring |
+| Finance User | Views TCO dashboards, forecasts spend, exports cost reports |
+
+---
+
+## Release Tiers
+
+| Tier | Name | What it unlocks |
+| --- | --- | --- |
+| T0 | Platform Foundation | Schema, RBAC, tenant provisioning, registry seeding |
+| T1 | Team Plan (MVP) | Presets, golden datasets, evaluations, recommendations, decision history |
+| T2 | Platform / FinOps | TCO dashboards, cost guardrails, drift monitoring, financial reports |
+| T3 | Enterprise Governance | Compliance policies, audit reports, SSO/SAML, RBAC customization |
+
+---
+
+## Reference Documents
+
+| Topic | Location |
+| --- | --- |
+| System use cases (SYS-1 to SYS-12) | `docs/00-platform/use-cases-system.md` |
+| Application use cases (UC-0.x to UC-3.x) | `docs/01-product/use-cases.md` |
+| Personas | `docs/01-product/personas.md` |
+| Problem statement | `docs/01-product/problem.md` |
+| C4 architecture diagrams | `docs/02-architecture/01–04-*.md` |
+| Full system context (with code patterns) | `docs/02-architecture/system-context.md` |
+| Per-module context | `docs/03-modules/<module>/module-context.md` |
+| Coding standards | `docs/04-llm-context/coding-standards.md` |
