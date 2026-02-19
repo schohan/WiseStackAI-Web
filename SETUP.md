@@ -1,5 +1,7 @@
 # Intial Setup
 
+## Setup schema and test cases
+
 Execute steps in [Phase 1 Foundation](docs/06-project-plan/phase-1-foundation.md)
 
 Run these commands to intially setup schema and project scaffolding
@@ -46,4 +48,3 @@ pnpm test:run
 ```
 
 
-5. 
