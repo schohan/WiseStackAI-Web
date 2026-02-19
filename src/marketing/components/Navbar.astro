@@ -1,0 +1,50 @@
+---
+import NavbarMobile from "./NavbarMobile.svelte";
+
+const pathname = Astro.url.pathname;
+
+const navLinks = [
+  { href: "/features", label: "Features" },
+  { href: "/pricing", label: "Pricing" },
+  { href: "/blog", label: "Blog" },
+  { href: "/about", label: "About" },
+];
+
+function isActive(href: string): boolean {
+  if (href === "/") return pathname === "/";
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+---
+<nav class="mkt-nav" aria-label="Main navigation">
+  <div class="mkt-container flex items-center justify-between h-16">
+    <a href="/" class="flex items-center gap-2 text-lg font-bold">
+      <span class="text-brand-600">WiseStack</span>
+      <span class="text-slate-900 dark:text-white">AI</span>
+    </a>
+
+    <div class="hidden md:flex items-center gap-8">
+      {navLinks.map((link) => (
+        <a
+          href={link.href}
+          class:list={[
+            "mkt-nav-link",
+            { "text-brand-600 dark:text-brand-400": isActive(link.href) },
+          ]}
+          aria-current={isActive(link.href) ? "page" : undefined}
+        >
+          {link.label}
+        </a>
+      ))}
+    </div>
+
+    <div class="hidden md:flex items-center gap-4">
+      <a href="/login" class="mkt-nav-link">Log in</a>
+      <a href="/register" class="btn--primary text-sm px-4 py-2">Get Started Free</a>
+    </div>
+
+    <NavbarMobile client:load />
+  </div>
+</nav>
+
+<!-- Height spacer so page content doesn't hide behind the fixed nav -->
+<div class="h-16" aria-hidden="true"></div>

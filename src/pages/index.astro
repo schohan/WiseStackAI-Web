@@ -1,11 +1,21 @@
 ---
-import Layout from "../layouts/Layout.astro";
+import MarketingLayout from "../marketing/layouts/MarketingLayout.astro";
 ---
-<Layout>
-	<main class="min-h-screen flex items-center justify-center bg-gray-50 dark:bg-gray-900">
-		<div class="text-center">
-			<h1 class="text-2xl font-semibold text-gray-900 dark:text-white">WiseStackAI</h1>
-			<p class="mt-2 text-gray-600 dark:text-gray-400">Prepared for fresh code generation.</p>
-		</div>
-	</main>
-</Layout>
+<MarketingLayout title="AI Infrastructure Decision Intelligence">
+  <section class="mkt-section pt-32">
+    <div class="mkt-container text-center">
+      <p class="mkt-eyebrow mb-4">Decision Intelligence Platform</p>
+      <h1 class="mkt-headline text-slate-900 dark:text-white">
+        Choose the right AI stack,<br />backed by data
+      </h1>
+      <p class="mkt-subheadline mx-auto mt-6">
+        Define requirements once and receive continuous, vendor-neutral recommendations
+        for LLM model and provider selection.
+      </p>
+      <div class="mt-10 flex items-center justify-center gap-4">
+        <a href="/register" class="btn--primary px-6 py-3 text-base">Get Started Free</a>
+        <a href="/features" class="btn--secondary px-6 py-3 text-base">See Features</a>
+      </div>
+    </div>
+  </section>
+</MarketingLayout>

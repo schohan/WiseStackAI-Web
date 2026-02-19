@@ -1,0 +1,26 @@
+---
+import Container from "./Container.astro";
+
+interface Props {
+  variant?: "default" | "alt" | "dark" | "gradient";
+  id?: string;
+  class?: string;
+}
+
+const { variant = "default", id, class: className } = Astro.props;
+---
+
+<section
+  id={id}
+  class:list={[
+    "mkt-section",
+    variant === "alt" && "mkt-section--alt",
+    variant === "dark" && "mkt-section--dark",
+    variant === "gradient" && "mkt-section--gradient",
+    className,
+  ]}
+>
+  <Container>
+    <slot />
+  </Container>
+</section>
