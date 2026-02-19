@@ -1,24 +1,15 @@
 import { ObjectId, type Db } from "mongodb";
 import { hashPassword } from "better-auth/crypto";
 import type { Seed } from "./001-rbac.js";
-
-function getRequiredEnv(name: string): string {
-  const value = process.env[name];
-  if (!value) {
-    throw new Error(
-      `[seed-002] Missing required environment variable: ${name}`,
-    );
-  }
-  return value;
-}
+import { superadmin as superadminConfig } from "../../config";
 
 export const seed002Superadmin: Seed = {
   name: "bootstrap-superadmin",
   version: 2,
   async run(db: Db): Promise<void> {
-    const email = getRequiredEnv("SUPERADMIN_EMAIL");
-    const password = getRequiredEnv("SUPERADMIN_PASSWORD");
-    const name = process.env.SUPERADMIN_NAME ?? "Superadmin";
+    const email = superadminConfig.email;
+    const password = superadminConfig.password;
+    const name = superadminConfig.name;
 
     // Better Auth uses `user` collection by default (singular).
     // If the auth config sets `usePlural: true`, update to `users` / `accounts`.

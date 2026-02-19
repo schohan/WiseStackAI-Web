@@ -1,5 +1,6 @@
 import { createAuthClient } from "better-auth/client";
+import { authPublicBaseURL } from "./config";
 
 export const authClient = createAuthClient({
-  baseURL: import.meta.env.PUBLIC_BETTER_AUTH_URL ?? "http://localhost:4321",
+  baseURL: authPublicBaseURL,
 });

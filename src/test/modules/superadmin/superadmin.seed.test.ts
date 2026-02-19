@@ -212,7 +212,7 @@ describe("error handling", () => {
     await seed001Rbac.run(db);
 
     await expect(seed002Superadmin.run(db)).rejects.toThrow(
-      "Missing required environment variable: SUPERADMIN_EMAIL",
+      /Missing required env.*SUPERADMIN_EMAIL/,
     );
   });
 
@@ -221,7 +221,7 @@ describe("error handling", () => {
     await seed001Rbac.run(db);
 
     await expect(seed002Superadmin.run(db)).rejects.toThrow(
-      "Missing required environment variable: SUPERADMIN_PASSWORD",
+      /Missing required env.*SUPERADMIN_PASSWORD/,
     );
   });
 

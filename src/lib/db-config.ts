@@ -1,5 +1,6 @@
 import { MongoClient, type Db } from "mongodb";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { databaseEnv } from "./config";
 
 interface DatabaseConfig {
   provider: "mongodb";
@@ -12,7 +13,7 @@ interface DatabaseConfig {
 }
 
 export function getDatabaseConfig(): DatabaseConfig {
-  const env = import.meta.env;
+  const env = databaseEnv;
 
   if (env.DATABASE_URL) {
     try {

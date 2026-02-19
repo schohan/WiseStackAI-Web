@@ -1,44 +1,37 @@
 import { betterAuth } from "better-auth";
 import { getMongoDb, getMongoClient } from "./db-config";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
+import { auth as authConfig, isProduction } from "./config";
+
+/** Origins allowed for cross-origin auth (CORS + CSRF). From BETTER_AUTH_URL + BETTER_AUTH_TRUSTED_ORIGINS. */
+export function getTrustedOrigins(): string[] {
+  return [...authConfig.trustedOrigins];
+}
 
 let authInstance: ReturnType<typeof betterAuth> | null = null;
 
+/**
+ * MongoDB transactions require a replica set or mongos. We enable them only
+ * in production (where a replica set is expected). In dev we omit the client
+ * so auth works on standalone MongoDB.
+ * @see https://www.better-auth.com/docs/adapters/mongo
+ */
 export function getAuth(): ReturnType<typeof betterAuth> {
   if (authInstance) return authInstance;
 
   const db = getMongoDb();
   const client = getMongoClient();
 
-  const socialProviders: Record<string, { clientId: string; clientSecret: string }> = {};
-
-  const googleId = import.meta.env.GOOGLE_CLIENT_ID ?? process.env.GOOGLE_CLIENT_ID;
-  const googleSecret = import.meta.env.GOOGLE_CLIENT_SECRET ?? process.env.GOOGLE_CLIENT_SECRET;
-  if (googleId && googleSecret) {
-    socialProviders.google = { clientId: googleId, clientSecret: googleSecret };
-  }
-
-  const githubId = import.meta.env.GITHUB_CLIENT_ID ?? process.env.GITHUB_CLIENT_ID;
-  const githubSecret = import.meta.env.GITHUB_CLIENT_SECRET ?? process.env.GITHUB_CLIENT_SECRET;
-  if (githubId && githubSecret) {
-    socialProviders.github = { clientId: githubId, clientSecret: githubSecret };
-  }
-
-  const twitterId = import.meta.env.X_CLIENT_ID ?? process.env.X_CLIENT_ID;
-  const twitterSecret = import.meta.env.X_CLIENT_SECRET ?? process.env.X_CLIENT_SECRET;
-  if (twitterId && twitterSecret) {
-    socialProviders.twitter = { clientId: twitterId, clientSecret: twitterSecret };
-  }
-
   authInstance = betterAuth({
-    baseURL: import.meta.env.BETTER_AUTH_URL ?? process.env.BETTER_AUTH_URL ?? "http://localhost:4321",
-    secret: import.meta.env.BETTER_AUTH_SECRET ?? process.env.BETTER_AUTH_SECRET ?? "change-this-in-production",
-    database: mongodbAdapter(db, { client }),
+    baseURL: authConfig.baseURL,
+    secret: authConfig.secret,
+    trustedOrigins: getTrustedOrigins(),
+    database: mongodbAdapter(db, isProduction ? { client } : undefined),
     emailAndPassword: {
       enabled: true,
     },
     socialProviders:
-      Object.keys(socialProviders).length > 0 ? socialProviders : undefined,
+      Object.keys(authConfig.socialProviders).length > 0 ? authConfig.socialProviders : undefined,
   });
 
   return authInstance;

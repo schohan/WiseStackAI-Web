@@ -1,0 +1,86 @@
+/**
+ * Central app configuration. All app-specific environment variables are read here.
+ * Application code (auth, db-config, etc.) must use this module instead of reading
+ * process.env or import.meta.env directly.
+ *
+ * Supports both process.env (Node, Astro SSR, CLI scripts) and import.meta.env (Vite/Astro client).
+ */
+
+function getEnv(key: string): string | undefined {
+  if (typeof process !== "undefined" && process.env?.[key] !== undefined) {
+    return process.env[key];
+  }
+  if (typeof import.meta !== "undefined" && (import.meta as { env?: Record<string, string> }).env?.[key] !== undefined) {
+    return (import.meta as { env: Record<string, string> }).env[key];
+  }
+  return undefined;
+}
+
+// ─── Mode ─────────────────────────────────────────────────────────────────
+
+export const isProduction =
+  (getEnv("MODE") ?? getEnv("NODE_ENV")) === "production";
+
+// ─── Auth (server) ─────────────────────────────────────────────────────────
+
+export const auth = {
+  baseURL: getEnv("BETTER_AUTH_URL") ?? "http://localhost:4321",
+  secret: getEnv("BETTER_AUTH_SECRET") ?? "change-this-in-production",
+  get trustedOrigins(): string[] {
+    const base = getEnv("BETTER_AUTH_URL");
+    const extra = getEnv("BETTER_AUTH_TRUSTED_ORIGINS");
+    const origins = base ? [base] : [];
+    if (extra) {
+      origins.push(...extra.split(",").map((s) => s.trim()).filter(Boolean));
+    }
+    return origins;
+  },
+  socialProviders: (() => {
+    const providers: Record<string, { clientId: string; clientSecret: string }> = {};
+    const googleId = getEnv("GOOGLE_CLIENT_ID");
+    const googleSecret = getEnv("GOOGLE_CLIENT_SECRET");
+    if (googleId && googleSecret) providers.google = { clientId: googleId, clientSecret: googleSecret };
+    const githubId = getEnv("GITHUB_CLIENT_ID");
+    const githubSecret = getEnv("GITHUB_CLIENT_SECRET");
+    if (githubId && githubSecret) providers.github = { clientId: githubId, clientSecret: githubSecret };
+    const twitterId = getEnv("X_CLIENT_ID");
+    const twitterSecret = getEnv("X_CLIENT_SECRET");
+    if (twitterId && twitterSecret) providers.twitter = { clientId: twitterId, clientSecret: twitterSecret };
+    return providers;
+  })(),
+} as const;
+
+// ─── Auth (client; use PUBLIC_* in env for browser) ────────────────────────
+
+export const authPublicBaseURL =
+  getEnv("PUBLIC_BETTER_AUTH_URL") ?? getEnv("BETTER_AUTH_URL") ?? "http://localhost:4321";
+
+// ─── Database (raw env values for db-config to build connection) ───────────
+
+export const databaseEnv = {
+  DATABASE_URL: getEnv("DATABASE_URL"),
+  DATABASE_HOST: getEnv("DATABASE_HOST") ?? "localhost",
+  DATABASE_PORT: getEnv("DATABASE_PORT") ?? "27017",
+  DATABASE_NAME: getEnv("DATABASE_NAME") ?? "wisestackai",
+  DATABASE_USER: getEnv("DATABASE_USER") ?? "",
+  DATABASE_PASSWORD: getEnv("DATABASE_PASSWORD") ?? "",
+  DATABASE_AUTH_SOURCE: getEnv("DATABASE_AUTH_SOURCE"),
+} as const;
+
+// ─── Superadmin (seeds / bootstrap) ───────────────────────────────────────
+
+export const superadmin = {
+  get email(): string {
+    const v = getEnv("SUPERADMIN_EMAIL");
+    if (!v) throw new Error("[config] Missing required env: SUPERADMIN_EMAIL");
+    return v;
+  },
+  get password(): string {
+    const v = getEnv("SUPERADMIN_PASSWORD");
+    if (!v) throw new Error("[config] Missing required env: SUPERADMIN_PASSWORD");
+    return v;
+  },
+  get name(): string {
+    return getEnv("SUPERADMIN_NAME") ?? "Superadmin";
+  },
+} as const;
