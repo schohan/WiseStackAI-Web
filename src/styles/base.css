@@ -1,0 +1,11 @@
+html {
+  @apply scroll-smooth antialiased;
+}
+
+body {
+  @apply bg-white text-slate-900 dark:bg-gray-950 dark:text-slate-100 font-sans;
+}
+
+::selection {
+  @apply bg-brand-100 text-brand-700;
+}

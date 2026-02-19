@@ -1,2 +1,4 @@
-/* Minimal global styles — replace when generating fresh code. */
 @import "tailwindcss";
+@import "./theme.css";
+@import "./base.css";
+@import "./components.css";
