@@ -1,0 +1,81 @@
+---
+import Section from "./Section.astro";
+import SectionHeading from "./SectionHeading.astro";
+
+const personas = [
+  {
+    role: "CTO / VP of Engineering",
+    label: "The Strategic Technologist",
+    quote: "I can defend every AI infrastructure decision with data, and my team spends zero hours on manual research.",
+    features: [
+      "Executive Dashboard",
+      "Three-Tier Recommendations",
+      "Audit-Ready Reports",
+    ],
+  },
+  {
+    role: "AI/ML Engineer",
+    label: "The Practitioner",
+    quote: "I can evaluate any new model against my production workload in under 10 minutes, and I never ship a model without data-backed confidence.",
+    features: [
+      "Custom Evaluation with Golden Datasets",
+      "Multi-Dimensional Analysis",
+      "Presets & Intelligent Matching",
+    ],
+  },
+  {
+    role: "Platform / Infra Lead",
+    label: "The Guardian",
+    quote: "Every AI deployment automatically passes compliance and cost checks before it reaches production.",
+    features: [
+      "Presets & Guardrails",
+      "Drift Tracking & Alerts",
+      "Compliance Metadata Registry",
+    ],
+  },
+];
+---
+
+<Section variant="alt" id="built-for-you">
+  <SectionHeading
+    eyebrow="Built For You"
+    title="Purpose-Built for Every Role"
+    subtitle="Whether you set strategy, write code, or enforce guardrails — WiseStackAI fits your workflow."
+  />
+
+  <div class="grid md:grid-cols-3 gap-6">
+    {personas.map((p) => (
+      <div class="mkt-feature-card flex flex-col">
+        <p class="text-xs font-semibold uppercase tracking-wider text-brand-600 dark:text-brand-400 mb-1">
+          {p.label}
+        </p>
+        <h3 class="mkt-feature-title text-xl">{p.role}</h3>
+
+        <blockquote class="mt-4 text-sm italic text-slate-500 dark:text-slate-400 border-l-2 border-brand-300 dark:border-brand-700 pl-4">
+          "{p.quote}"
+        </blockquote>
+
+        <ul class="mt-6 space-y-2 flex-1">
+          {p.features.map((f) => (
+            <li class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+              <svg class="w-4 h-4 mt-0.5 shrink-0 text-brand-600 dark:text-brand-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                <path fill-rule="evenodd" d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z" clip-rule="evenodd" />
+              </svg>
+              {f}
+            </li>
+          ))}
+        </ul>
+
+        <a
+          href="/features"
+          class="mt-6 inline-flex items-center gap-1 text-sm font-semibold text-brand-600 dark:text-brand-400 hover:text-brand-500 transition-colors"
+        >
+          See features for {p.label.replace("The ", "")}
+          <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
+            <path fill-rule="evenodd" d="M3 10a.75.75 0 0 1 .75-.75h10.638L10.23 5.29a.75.75 0 1 1 1.04-1.08l5.5 5.25a.75.75 0 0 1 0 1.08l-5.5 5.25a.75.75 0 1 1-1.04-1.08l4.158-3.96H3.75A.75.75 0 0 1 3 10Z" clip-rule="evenodd" />
+          </svg>
+        </a>
+      </div>
+    ))}
+  </div>
+</Section>

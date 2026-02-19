@@ -1,21 +1,23 @@
 ---
 import MarketingLayout from "../marketing/layouts/MarketingLayout.astro";
+import Hero from "../marketing/components/Hero.astro";
+import ProblemSection from "../marketing/components/ProblemSection.astro";
+import SolutionSection from "../marketing/components/SolutionSection.astro";
+import FeatureHighlights from "../marketing/components/FeatureHighlights.astro";
+import PersonaCTA from "../marketing/components/PersonaCTA.astro";
+import SocialProof from "../marketing/components/SocialProof.astro";
+import FinalCTA from "../marketing/components/FinalCTA.astro";
 ---
-<MarketingLayout title="AI Infrastructure Decision Intelligence">
-  <section class="mkt-section pt-32">
-    <div class="mkt-container text-center">
-      <p class="mkt-eyebrow mb-4">Decision Intelligence Platform</p>
-      <h1 class="mkt-headline text-slate-900 dark:text-white">
-        Choose the right AI stack,<br />backed by data
-      </h1>
-      <p class="mkt-subheadline mx-auto mt-6">
-        Define requirements once and receive continuous, vendor-neutral recommendations
-        for LLM model and provider selection.
-      </p>
-      <div class="mt-10 flex items-center justify-center gap-4">
-        <a href="/register" class="btn--primary px-6 py-3 text-base">Get Started Free</a>
-        <a href="/features" class="btn--secondary px-6 py-3 text-base">See Features</a>
-      </div>
-    </div>
-  </section>
+
+<MarketingLayout
+  title="Decision Intelligence for Enterprise AI"
+  description="Evaluate 100+ LLM models against your actual workload. Get data-driven recommendations in minutes, not weeks. Enforce compliance and cost guardrails across every team."
+>
+  <Hero />
+  <ProblemSection />
+  <SolutionSection />
+  <FeatureHighlights />
+  <PersonaCTA />
+  <SocialProof />
+  <FinalCTA />
 </MarketingLayout>
