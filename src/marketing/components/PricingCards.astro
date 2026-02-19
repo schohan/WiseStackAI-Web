@@ -1,0 +1,148 @@
+---
+interface Feature {
+  text: string;
+}
+
+interface Tier {
+  name: string;
+  description: string;
+  price: string;
+  period?: string;
+  featured?: boolean;
+  ctaText: string;
+  ctaHref: string;
+  ctaOutline?: boolean;
+  features: Feature[];
+}
+
+const tiers: Tier[] = [
+  {
+    name: "Free",
+    description: "For individual practitioners to try the platform",
+    price: "$0",
+    period: "forever",
+    ctaText: "Get Started Free",
+    ctaHref: "/register",
+    features: [
+      { text: "Browse model registry" },
+      { text: "1 reusable preset" },
+      { text: "1 golden dataset" },
+      { text: "5 evaluations per month" },
+      { text: "Community support" },
+    ],
+  },
+  {
+    name: "Team",
+    description: "For AI/ML teams doing active evaluation",
+    price: "$49",
+    period: "/seat/month",
+    featured: true,
+    ctaText: "Start Free Trial",
+    ctaHref: "/register?plan=team",
+    features: [
+      { text: "Everything in Free, plus:" },
+      { text: "Unlimited presets & golden datasets" },
+      { text: "Unlimited evaluations" },
+      { text: "Multi-dimensional analysis" },
+      { text: "Three-tier recommendations" },
+      { text: "Decision history & audit trail" },
+      { text: "Share & export results" },
+      { text: "Up to 10 team members" },
+      { text: "Email support" },
+    ],
+  },
+  {
+    name: "Platform",
+    description: "For platform teams managing multiple AI initiatives",
+    price: "$149",
+    period: "/seat/month",
+    ctaText: "Start Free Trial",
+    ctaHref: "/register?plan=platform",
+    features: [
+      { text: "Everything in Team, plus:" },
+      { text: "TCO dashboard & cost simulation" },
+      { text: "Cost guardrails per team" },
+      { text: "Drift monitoring & alerts" },
+      { text: "Financial reports" },
+      { text: "Multi-workload presets" },
+      { text: "Unlimited team members" },
+      { text: "Webhook integrations" },
+      { text: "Priority support" },
+    ],
+  },
+  {
+    name: "Enterprise",
+    description: "For organizations needing governance and compliance",
+    price: "Custom",
+    ctaText: "Contact Sales",
+    ctaHref: "/contact",
+    ctaOutline: true,
+    features: [
+      { text: "Everything in Platform, plus:" },
+      { text: "Compliance policies (HIPAA, GDPR, SOC2, EU AI Act)" },
+      { text: "Compliance dashboard" },
+      { text: "Audit-ready reports" },
+      { text: "Governance audit trail" },
+      { text: "Data residency filtering" },
+      { text: "SSO / SAML" },
+      { text: "Custom RBAC" },
+      { text: "Slack, Jira & Webhook channels" },
+      { text: "Dedicated support" },
+    ],
+  },
+];
+---
+
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 xl:gap-4 items-start">
+  {tiers.map((tier) => (
+    <div class:list={["mkt-pricing-card", tier.featured && "mkt-pricing-card--featured"]}>
+      {tier.featured && <span class="mkt-pricing-badge">Most Popular</span>}
+
+      <div class="mb-6">
+        <h3 class="text-lg font-semibold text-slate-900 dark:text-white">{tier.name}</h3>
+        <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{tier.description}</p>
+      </div>
+
+      <div class="mb-8">
+        <span class="mkt-pricing-amount">{tier.price}</span>
+        {tier.period && <span class="mkt-pricing-period">{tier.period}</span>}
+      </div>
+
+      <a
+        href={tier.ctaHref}
+        class:list={[
+          "w-full text-center font-semibold py-3 px-6 rounded-button transition-colors text-sm",
+          tier.ctaOutline
+            ? "border-2 border-slate-300 dark:border-gray-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-700"
+            : tier.featured
+              ? "bg-brand-600 text-white hover:bg-brand-500 shadow-sm"
+              : "bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900",
+        ]}
+      >
+        {tier.ctaText}
+      </a>
+
+      <hr class="my-8 border-slate-200 dark:border-gray-700" />
+
+      <ul class="space-y-3 flex-1">
+        {tier.features.map((feature) => (
+          <li class="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5"
+              viewBox="0 0 20 20"
+              fill="currentColor"
+            >
+              <path
+                fill-rule="evenodd"
+                d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
+                clip-rule="evenodd"
+              />
+            </svg>
+            <span>{feature.text}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</div>

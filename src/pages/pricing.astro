@@ -1,0 +1,37 @@
+---
+import MarketingLayout from "../marketing/layouts/MarketingLayout.astro";
+import Section from "../marketing/components/Section.astro";
+import SectionHeading from "../marketing/components/SectionHeading.astro";
+import PricingCards from "../marketing/components/PricingCards.astro";
+import PricingComparison from "../marketing/components/PricingComparison.astro";
+import PricingFAQ from "../marketing/components/PricingFAQ.svelte";
+import FinalCTA from "../marketing/components/FinalCTA.astro";
+---
+
+<MarketingLayout
+  title="Pricing"
+  description="Simple, transparent pricing for WiseStackAI. Start free, scale as your team grows, and get enterprise-grade governance when you need it."
+>
+  <Section>
+    <SectionHeading
+      eyebrow="Pricing"
+      title="Simple, Transparent Pricing"
+      subtitle="Start free. Scale as your team grows. Enterprise-grade when you need it."
+    />
+    <PricingCards />
+  </Section>
+
+  <Section variant="alt">
+    <SectionHeading title="Compare Plans" />
+    <PricingComparison />
+  </Section>
+
+  <Section>
+    <SectionHeading title="Frequently Asked Questions" />
+    <div class="max-w-3xl mx-auto">
+      <PricingFAQ client:load />
+    </div>
+  </Section>
+
+  <FinalCTA />
+</MarketingLayout>
