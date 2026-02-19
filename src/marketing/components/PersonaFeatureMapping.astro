@@ -1,0 +1,135 @@
+---
+import Section from "./Section.astro";
+import SectionHeading from "./SectionHeading.astro";
+
+const personas = [
+  {
+    role: "The Practitioner",
+    title: "AI/ML Engineer",
+    features: [
+      "Custom Evaluation with Golden Datasets",
+      "Multi-Dimensional Model Analysis",
+      "Reusable Presets & Intelligent Matching",
+      "Interoperable Observability (OTel)",
+    ],
+    quote:
+      "I can evaluate any new model against my production workload in under 10 minutes.",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M17.25 6.75 22.5 12l-5.25 5.25m-10.5 0L1.5 12l5.25-5.25m7.5-3-4.5 16.5" /></svg>`,
+  },
+  {
+    role: "The Strategic Technologist",
+    title: "CTO / VP of Engineering",
+    features: [
+      "Executive Dashboard & Analytics",
+      "Three-Tier Recommendations",
+      "Audit-Ready Decision Reports",
+      "Drift Tracking & Proactive Alerts",
+    ],
+    quote:
+      "I can defend every AI infrastructure decision with data — zero hours of manual research.",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M3.75 3v11.25A2.25 2.25 0 0 0 6 16.5h2.25M3.75 3h-1.5m1.5 0h16.5m0 0h1.5m-1.5 0v11.25A2.25 2.25 0 0 1 18 16.5h-2.25m-7.5 0h7.5m-7.5 0-1 3m8.5-3 1 3m0 0 .5 1.5m-.5-1.5h-9.5m0 0-.5 1.5M9 11.25v1.5M12 9v3.75m3-6v6" /></svg>`,
+  },
+  {
+    role: "The Guardian",
+    title: "Platform / Infra Lead",
+    features: [
+      "Presets & Cost Guardrails",
+      "Compliance Metadata Registry",
+      "Drift Tracking & Proactive Alerts",
+      "Continuous Model Registry",
+    ],
+    quote:
+      "Every AI deployment automatically passes compliance and cost checks before production.",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M9 12.75 11.25 15 15 9.75m-3-7.036A11.959 11.959 0 0 1 3.598 6 11.99 11.99 0 0 0 3 9.749c0 5.592 3.824 10.29 9 11.623 5.176-1.332 9-6.03 9-11.622 0-1.31-.21-2.571-.598-3.751h-.152c-3.196 0-6.1-1.248-8.25-3.285Z" /></svg>`,
+  },
+  {
+    role: "The Optimizer",
+    title: "Finance / FinOps Lead",
+    features: [
+      "TCO Modeling & Forecasting",
+      "Three-Tier Recommendations (Budget-first)",
+      "Cost Optimization Analytics",
+      "Economic Drift Alerts",
+    ],
+    quote:
+      "I can forecast AI spend to within 10% and document 40-70% cost reduction from model right-sizing.",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 18.75a60.07 60.07 0 0 1 15.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 0 1 3 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 0 0-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 0 1-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 0 0 3 15h-.75M15 10.5a3 3 0 1 1-6 0 3 3 0 0 1 6 0Zm3 0h.008v.008H18V10.5Zm-12 0h.008v.008H6V10.5Z" /></svg>`,
+  },
+  {
+    role: "The Risk Officer",
+    title: "CISO / Compliance Lead",
+    features: [
+      "Compliance Mapping & Vendor-Neutral Scoring",
+      "Governance Audit Trail",
+      "Data Residency Filtering",
+      "Exportable Audit Reports",
+    ],
+    quote:
+      "We can demonstrate regulatory conformity to any auditor within 24 hours.",
+    icon: `<svg xmlns="http://www.w3.org/2000/svg" class="w-6 h-6" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="1.5"><path stroke-linecap="round" stroke-linejoin="round" d="M16.5 10.5V6.75a4.5 4.5 0 1 0-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 0 0 2.25-2.25v-6.75a2.25 2.25 0 0 0-2.25-2.25H6.75a2.25 2.25 0 0 0-2.25 2.25v6.75a2.25 2.25 0 0 0 2.25 2.25Z" /></svg>`,
+  },
+];
+---
+
+<Section id="personas">
+  <SectionHeading
+    eyebrow="Built for Your Role"
+    title="Features for Every Stakeholder"
+    subtitle="Whether you're evaluating models, managing costs, or ensuring compliance — WiseStackAI has you covered."
+  />
+
+  <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-6">
+    {
+      personas.map((persona) => (
+        <div class="mkt-feature-card flex flex-col justify-between">
+          <div>
+            {/* Icon + role header */}
+            <div class="flex items-center gap-3 mb-4">
+              <div class="mkt-feature-icon mb-0!">
+                <Fragment set:html={persona.icon} />
+              </div>
+              <div>
+                <h3 class="text-base font-semibold text-slate-900 dark:text-white">
+                  {persona.role}
+                </h3>
+                <p class="text-xs text-slate-500 dark:text-slate-400">
+                  {persona.title}
+                </p>
+              </div>
+            </div>
+
+            {/* Feature list */}
+            <ul class="space-y-2 mb-5">
+              {persona.features.map((feature) => (
+                <li class="flex items-start gap-2">
+                  <svg
+                    xmlns="http://www.w3.org/2000/svg"
+                    class="w-4 h-4 text-brand-500 dark:text-brand-400 shrink-0 mt-0.5"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
+                    <path
+                      fill-rule="evenodd"
+                      d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
+                      clip-rule="evenodd"
+                    />
+                  </svg>
+                  <span class="text-sm text-slate-700 dark:text-slate-300">
+                    {feature}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </div>
+
+          {/* Quote */}
+          <blockquote class="border-t border-slate-100 dark:border-gray-700 pt-4">
+            <p class="text-sm italic text-slate-500 dark:text-slate-400 leading-relaxed">
+              "{persona.quote}"
+            </p>
+          </blockquote>
+        </div>
+      ))
+    }
+  </div>
+</Section>

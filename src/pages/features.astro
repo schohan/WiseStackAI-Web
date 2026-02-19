@@ -1,0 +1,42 @@
+---
+import MarketingLayout from "../marketing/layouts/MarketingLayout.astro";
+import Section from "../marketing/components/Section.astro";
+import SectionHeading from "../marketing/components/SectionHeading.astro";
+import FeatureShowcase from "../marketing/components/FeatureShowcase.astro";
+import FeatureTabs from "../marketing/components/FeatureTabs.svelte";
+import PersonaFeatureMapping from "../marketing/components/PersonaFeatureMapping.astro";
+import FinalCTA from "../marketing/components/FinalCTA.astro";
+---
+
+<MarketingLayout
+  title="Features"
+  description="From individual model evaluations to enterprise-wide governance — everything you need to make smarter AI infrastructure decisions."
+>
+  {/* Hero heading */}
+  <Section>
+    <SectionHeading
+      eyebrow="Features"
+      title="Everything You Need for AI Infrastructure Decisions"
+      subtitle="From individual evaluations to enterprise-wide governance — browse by tier to find the capabilities that matter to your team."
+    />
+  </Section>
+
+  {/* Core workflow showcase */}
+  <FeatureShowcase />
+
+  {/* Interactive tier tabs */}
+  <Section id="tiers">
+    <SectionHeading
+      eyebrow="By Tier"
+      title="Capabilities That Grow with You"
+      subtitle="Start with team-level evaluation and scale into platform cost controls and enterprise governance."
+    />
+    <FeatureTabs client:load />
+  </Section>
+
+  {/* Persona mapping */}
+  <PersonaFeatureMapping />
+
+  {/* CTA */}
+  <FinalCTA />
+</MarketingLayout>
