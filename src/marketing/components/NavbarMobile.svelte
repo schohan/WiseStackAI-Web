@@ -1,4 +1,6 @@
 <script lang="ts">
+  import NavbarAuth from "./NavbarAuth.svelte";
+
   let isOpen = $state(false);
 
   const navLinks = [
@@ -91,22 +93,9 @@
 
       <hr class="my-6 border-slate-200 dark:border-gray-700" />
 
-      <div class="flex flex-col gap-3">
-        <a
-          href="/login"
-          class="mkt-nav-link block py-3 px-3 rounded-lg text-base text-center
-                 hover:bg-slate-50 dark:hover:bg-gray-800 transition-colors"
-          onclick={close}
-        >
-          Log in
-        </a>
-        <a
-          href="/register"
-          class="btn--primary text-sm px-4 py-2.5 text-center"
-          onclick={close}
-        >
-          Get Started Free
-        </a>
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <div class="flex flex-col gap-3" onclick={close}>
+        <NavbarAuth vertical />
       </div>
     </nav>
   </div>

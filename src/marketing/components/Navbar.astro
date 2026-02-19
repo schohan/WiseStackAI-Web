@@ -1,5 +1,6 @@
 ---
 import NavbarMobile from "./NavbarMobile.svelte";
+import NavbarAuth from "./NavbarAuth.svelte";
 
 const pathname = Astro.url.pathname;
 
@@ -38,8 +39,7 @@ function isActive(href: string): boolean {
     </div>
 
     <div class="hidden md:flex items-center gap-4">
-      <a href="/login" class="mkt-nav-link">Log in</a>
-      <a href="/register" class="btn--primary text-sm px-4 py-2">Get Started Free</a>
+      <NavbarAuth client:load />
     </div>
 
     <NavbarMobile client:load />

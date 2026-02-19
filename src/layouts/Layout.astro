@@ -1,13 +1,18 @@
 ---
 // Minimal layout — replace with new layout when generating fresh code.
 import "../styles/global.css";
+
+interface Props {
+	title?: string;
+}
+const { title = "WiseStackAI" } = Astro.props;
 ---
 <!DOCTYPE html>
 <html lang="en">
 	<head>
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
-		<title>WiseStackAI</title>
+		<title>{title}</title>
 	</head>
 	<body>
 		<slot />
