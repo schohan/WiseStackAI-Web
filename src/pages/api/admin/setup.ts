@@ -9,6 +9,8 @@ import {
   runAllSeeds,
 } from "../../../lib/modules/admin/admin.service";
 
+export const prerender = false;
+
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
