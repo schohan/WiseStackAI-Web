@@ -1,0 +1,46 @@
+---
+import type { CollectionEntry } from "astro:content";
+
+interface Props {
+  post: CollectionEntry<"blog">;
+}
+
+const { post } = Astro.props;
+---
+
+<article class="mkt-blog-card group">
+  <a href={`/blog/${post.id}`} class="block">
+    {post.data.image && (
+      <img
+        src={post.data.image}
+        alt={post.data.imageAlt || post.data.title}
+        class="mkt-blog-image"
+      />
+    )}
+    <div class="p-6">
+      <div class="mkt-blog-meta mb-3">
+        <span class="badge--info">{post.data.category}</span>
+        <time datetime={post.data.publishedAt.toISOString()}>
+          {post.data.publishedAt.toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+          })}
+        </time>
+      </div>
+      <h3
+        class="text-lg font-semibold text-slate-900 dark:text-white mb-2 group-hover:text-brand-600 dark:group-hover:text-brand-400 transition-colors"
+      >
+        {post.data.title}
+      </h3>
+      <p class="text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
+        {post.data.description}
+      </p>
+      <div class="flex items-center gap-2 mt-4">
+        <span class="text-sm font-medium text-slate-700 dark:text-slate-300">
+          {post.data.author.name}
+        </span>
+      </div>
+    </div>
+  </a>
+</article>

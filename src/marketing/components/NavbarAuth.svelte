@@ -36,6 +36,11 @@
 		}
 		return name.trim().slice(0, 2).toUpperCase() || "?";
 	}
+
+	async function handleSignOut() {
+		await authClient.signOut();
+		window.location.href = "/";
+	}
 </script>
 
 {#if loading}
@@ -50,30 +55,45 @@
 		<span class="invisible btn btn--primary text-sm px-4 py-2">Get Started Free</span>
 	</div>
 {:else if session?.user}
-	<a
-		href="/app"
-		class="btn btn--primary text-sm px-4 py-2 inline-flex items-center gap-2"
-		class:w-full={vertical}
-		class:justify-center={vertical}
+	<div
+		class="flex items-center gap-4"
+		class:flex-col={vertical}
+		class:items-stretch={vertical}
 	>
-		{#if session.user.image}
-			<img
-				src={session.user.image}
-				alt=""
-				class="w-6 h-6 rounded-full shrink-0"
-				width="24"
-				height="24"
-			/>
-		{:else}
-			<span
-				class="w-6 h-6 rounded-full bg-brand-200 dark:bg-brand-800 text-brand-700 dark:text-brand-200 text-xs font-medium flex items-center justify-center shrink-0"
-				aria-hidden="true"
-			>
-				{getInitial(session.user.name ?? session.user.email)}
-			</span>
-		{/if}
-		Go to Dashboard
-	</a>
+		<a
+			href="/app"
+			class="btn btn--primary text-sm px-4 py-2 inline-flex items-center gap-2"
+			class:w-full={vertical}
+			class:justify-center={vertical}
+		>
+			{#if session.user.image}
+				<img
+					src={session.user.image}
+					alt=""
+					class="w-6 h-6 rounded-full shrink-0"
+					width="24"
+					height="24"
+				/>
+			{:else}
+				<span
+					class="w-6 h-6 rounded-full bg-brand-200 dark:bg-brand-800 text-brand-700 dark:text-brand-200 text-xs font-medium flex items-center justify-center shrink-0"
+					aria-hidden="true"
+				>
+					{getInitial(session.user.name ?? session.user.email)}
+				</span>
+			{/if}
+			Go to Dashboard
+		</a>
+		<button
+			type="button"
+			class="mkt-nav-link text-sm px-4 py-2 rounded-button hover:bg-slate-100 dark:hover:bg-gray-800"
+			class:w-full={vertical}
+			class:text-center={vertical}
+			onclick={handleSignOut}
+		>
+			Sign out
+		</button>
+	</div>
 {:else}
 	<div
 		class="flex items-center gap-4"

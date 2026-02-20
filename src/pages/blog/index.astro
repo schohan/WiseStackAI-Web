@@ -1,0 +1,43 @@
+---
+import { getCollection } from "astro:content";
+import MarketingLayout from "../../marketing/layouts/MarketingLayout.astro";
+import Section from "../../marketing/components/Section.astro";
+import SectionHeading from "../../marketing/components/SectionHeading.astro";
+import BlogList from "../../marketing/components/BlogList.astro";
+
+const posts = (await getCollection("blog"))
+  .filter((post) => !post.data.draft)
+  .sort((a, b) => b.data.publishedAt.valueOf() - a.data.publishedAt.valueOf());
+
+const featured = posts.filter((p) => p.data.featured);
+const regular = posts.filter((p) => !p.data.featured);
+---
+<MarketingLayout
+  title="Blog"
+  description="Insights on AI infrastructure, compliance, cost optimization, and engineering best practices."
+>
+  <Section>
+    <SectionHeading
+      eyebrow="Blog"
+      title="Insights & Guides"
+      subtitle="Expert perspectives on AI infrastructure decisions, compliance, cost optimization, and engineering best practices."
+    />
+
+    {featured.length > 0 && (
+      <div class="mb-12">
+        <h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-6">
+          Featured
+        </h2>
+        <BlogList posts={featured} />
+      </div>
+    )}
+
+    <BlogList posts={regular} />
+
+    {posts.length === 0 && (
+      <p class="text-center text-slate-500 dark:text-slate-400 py-12">
+        No posts yet. Check back soon!
+      </p>
+    )}
+  </Section>
+</MarketingLayout>

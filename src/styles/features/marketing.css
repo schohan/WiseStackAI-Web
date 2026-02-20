@@ -99,6 +99,56 @@
   @apply text-xs text-slate-500 dark:text-slate-400 flex items-center gap-2;
 }
 
+/* ─── Blog prose (markdown body). Optional: use @tailwindcss/typography + prose class instead. ─── */
+
+.mkt-prose {
+  @apply text-slate-700 dark:text-slate-300 leading-relaxed;
+}
+
+.mkt-prose :global(h1) {
+  @apply text-3xl font-bold text-slate-900 dark:text-white tracking-tight mt-8 mb-4;
+}
+
+.mkt-prose :global(h2) {
+  @apply text-2xl font-bold text-slate-900 dark:text-white tracking-tight mt-8 mb-4;
+}
+
+.mkt-prose :global(h3) {
+  @apply text-xl font-semibold text-slate-900 dark:text-white mt-6 mb-3;
+}
+
+.mkt-prose :global(p) {
+  @apply mb-4;
+}
+
+.mkt-prose :global(a) {
+  @apply text-brand-600 dark:text-brand-400 underline hover:no-underline;
+}
+
+.mkt-prose :global(code) {
+  @apply text-brand-700 dark:text-brand-300 text-sm font-medium px-1.5 py-0.5 rounded bg-slate-100 dark:bg-gray-800;
+}
+
+.mkt-prose :global(pre) {
+  @apply bg-slate-900 dark:bg-gray-800 text-slate-100 p-4 rounded-card overflow-x-auto mb-4;
+}
+
+.mkt-prose :global(pre code) {
+  @apply bg-transparent p-0 text-inherit;
+}
+
+.mkt-prose :global(ul) {
+  @apply list-disc pl-6 mb-4 space-y-1;
+}
+
+.mkt-prose :global(ol) {
+  @apply list-decimal pl-6 mb-4 space-y-1;
+}
+
+.mkt-prose :global(blockquote) {
+  @apply border-l-4 border-brand-500 pl-4 italic text-slate-600 dark:text-slate-400 my-4;
+}
+
 /* ─── Navigation ─── */
 
 .mkt-nav {

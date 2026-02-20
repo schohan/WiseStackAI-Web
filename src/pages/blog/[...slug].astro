@@ -1,0 +1,70 @@
+---
+import { getCollection, render } from "astro:content";
+import MarketingLayout from "../../marketing/layouts/MarketingLayout.astro";
+import Container from "../../marketing/components/Container.astro";
+
+export async function getStaticPaths() {
+  const posts = await getCollection("blog");
+  return posts.map((post) => ({
+    params: { slug: post.id },
+    props: { post },
+  }));
+}
+
+const { post } = Astro.props;
+const { Content } = await render(post);
+---
+<MarketingLayout
+  title={post.data.title}
+  description={post.data.description}
+  ogImage={post.data.image}
+>
+  <article class="py-16 lg:py-24">
+    <Container>
+      <header class="max-w-3xl mx-auto mb-12">
+        <div class="mkt-blog-meta mb-4">
+          <span class="badge--info">{post.data.category}</span>
+          <time datetime={post.data.publishedAt.toISOString()}>
+            {post.data.publishedAt.toLocaleDateString("en-US", {
+              year: "numeric",
+              month: "long",
+              day: "numeric",
+            })}
+          </time>
+        </div>
+        <h1
+          class="text-3xl sm:text-4xl lg:text-5xl font-bold text-slate-900 dark:text-white tracking-tight mb-4"
+        >
+          {post.data.title}
+        </h1>
+        <p class="text-xl text-slate-600 dark:text-slate-400">
+          {post.data.description}
+        </p>
+        <div
+          class="flex items-center gap-3 mt-6 pt-6 border-t border-slate-200 dark:border-gray-700"
+        >
+          <div>
+            <p class="text-sm font-medium text-slate-900 dark:text-white">
+              {post.data.author.name}
+            </p>
+            {post.data.author.role && (
+              <p class="text-sm text-slate-500">{post.data.author.role}</p>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {post.data.image && (
+        <img
+          src={post.data.image}
+          alt={post.data.imageAlt || post.data.title}
+          class="w-full max-w-4xl mx-auto rounded-card mb-12"
+        />
+      )}
+
+      <div class="mkt-prose mx-auto max-w-3xl text-lg">
+        <Content />
+      </div>
+    </Container>
+  </article>
+</MarketingLayout>
