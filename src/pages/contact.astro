@@ -1,0 +1,42 @@
+---
+import MarketingLayout from "../marketing/layouts/MarketingLayout.astro";
+import Section from "../marketing/components/Section.astro";
+import SectionHeading from "../marketing/components/SectionHeading.astro";
+import Container from "../marketing/components/Container.astro";
+---
+<MarketingLayout
+  title="Contact"
+  description="Get in touch with WiseStackAI for sales, support, or partnerships."
+>
+  <Section>
+    <SectionHeading
+      eyebrow="Contact"
+      title="Get in Touch"
+      subtitle="Sales, support, or partnerships — we’re here to help."
+    />
+  </Section>
+
+  <Section variant="alt">
+    <Container>
+      <div class="max-w-2xl mx-auto mkt-prose">
+        <ul class="space-y-6 list-none pl-0">
+          <li>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">General</h3>
+            <a href="mailto:hello@wisestackai.com" class="text-brand-600 dark:text-brand-400 hover:underline">hello@wisestackai.com</a>
+          </li>
+          <li>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">Sales</h3>
+            <a href="mailto:sales@wisestackai.com" class="text-brand-600 dark:text-brand-400 hover:underline">sales@wisestackai.com</a>
+          </li>
+          <li>
+            <h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">Support</h3>
+            <a href="mailto:support@wisestackai.com" class="text-brand-600 dark:text-brand-400 hover:underline">support@wisestackai.com</a>
+          </li>
+        </ul>
+        <p class="mt-8 text-slate-600 dark:text-slate-400 text-base">
+          We aim to respond within one business day. For service status, see <a href="/status" class="text-brand-600 dark:text-brand-400 hover:underline">Status</a>. For documentation, see <a href="/docs" class="text-brand-600 dark:text-brand-400 hover:underline">Documentation</a>.
+        </p>
+      </div>
+    </Container>
+  </Section>
+</MarketingLayout>

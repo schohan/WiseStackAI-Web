@@ -1,0 +1,51 @@
+---
+import MarketingLayout from "../marketing/layouts/MarketingLayout.astro";
+import Section from "../marketing/components/Section.astro";
+import SectionHeading from "../marketing/components/SectionHeading.astro";
+import Container from "../marketing/components/Container.astro";
+---
+<MarketingLayout
+  title="Partners"
+  description="Integrate and grow with WiseStackAI. Technology, integration, and reseller partnerships."
+>
+  <Section>
+    <SectionHeading
+      eyebrow="Partners"
+      title="Integrate and Grow with WiseStackAI"
+      subtitle="Technology partners, integrations, and resellers — build with us."
+    />
+  </Section>
+
+  <Section variant="alt">
+    <Container>
+      <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-8 max-w-5xl mx-auto mb-12">
+        <div class="mkt-feature-card flex flex-col">
+          <h3 class="mkt-feature-title">Technology partners</h3>
+          <p class="mkt-feature-desc">
+            Integrate WiseStackAI with your platform, observability stack, or AI tooling. APIs and documentation to build on.
+          </p>
+        </div>
+        <div class="mkt-feature-card flex flex-col">
+          <h3 class="mkt-feature-title">Integration partners</h3>
+          <p class="mkt-feature-desc">
+            Connect model registry, evaluations, and recommendations to your workflows, CI/CD, and dashboards.
+          </p>
+        </div>
+        <div class="mkt-feature-card flex flex-col">
+          <h3 class="mkt-feature-title">Resellers</h3>
+          <p class="mkt-feature-desc">
+            Offer WiseStackAI to your customers as part of your consulting or platform offering.
+          </p>
+        </div>
+      </div>
+      <div class="max-w-2xl mx-auto text-center">
+        <p class="text-slate-600 dark:text-slate-400 mb-4">
+          Interested in partnering?
+        </p>
+        <a href="mailto:partners@wisestackai.com" class="inline-flex items-center justify-center rounded-lg bg-brand-600 text-white px-6 py-3 font-medium hover:bg-brand-700 dark:bg-brand-500 dark:hover:bg-brand-600 transition-colors">
+          partners@wisestackai.com
+        </a>
+      </div>
+    </Container>
+  </Section>
+</MarketingLayout>

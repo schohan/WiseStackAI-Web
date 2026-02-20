@@ -19,3 +19,26 @@
 - Login/register pages load; forms use Better Auth client (`signIn.email`, `signUp.email`, `signIn.social`).
 - Auth pages set `prerender = false` so session redirect works in server mode.
 - Navbar and mobile menu show auth-appropriate CTAs.
+
+---
+
+# Footer-Linked Pages (FP.0–FP.9)
+
+## Plan
+
+- [x] **FP.0** Verify feature anchors: `id="model-registry"`, `id="evaluations"`, `id="drift-monitoring"` on `/features`
+- [x] **FP.1** Documentation landing: `docs/index.astro`
+- [x] **FP.2** API Reference: `docs/api.astro`
+- [x] **FP.3** Changelog: `changelog.astro`
+- [x] **FP.4** Status: `status.astro`
+- [x] **FP.5** Careers: `careers.astro`
+- [x] **FP.6** Contact: `contact.astro`
+- [x] **FP.7** Partners: `partners.astro`
+- [x] **FP.8** Cookie Policy: `cookies.astro`
+- [x] **FP.9** Acceptable Use: `acceptable-use.astro`
+
+## Results
+
+- **Feature anchors**: Added a small anchor block in `features.astro` (Section `id="tiers"`) with `#model-registry`, `#evaluations`, `#drift-monitoring` so footer links scroll to the tiers section.
+- **New pages**: All use `MarketingLayout`, `Section`/`SectionHeading`/`Container` where specified; legal pages use `Container` + `max-w-3xl` + `mkt-prose` like `terms.astro`/`privacy.astro`.
+- **Build**: `npm run build` completes; all new routes prerender.

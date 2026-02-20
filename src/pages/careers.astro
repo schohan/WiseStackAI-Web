@@ -1,0 +1,53 @@
+---
+import MarketingLayout from "../marketing/layouts/MarketingLayout.astro";
+import Section from "../marketing/components/Section.astro";
+import SectionHeading from "../marketing/components/SectionHeading.astro";
+import Container from "../marketing/components/Container.astro";
+---
+<MarketingLayout
+  title="Careers"
+  description="Join WiseStackAI. Build decision intelligence for enterprise AI infrastructure."
+>
+  <Section>
+    <SectionHeading
+      eyebrow="Careers"
+      title="Join Us"
+      subtitle="Join us in making AI infrastructure decisions intelligent. Vendor-neutral decision intelligence for enterprise."
+    />
+  </Section>
+
+  <Section variant="alt">
+    <Container>
+      <div class="max-w-3xl mx-auto mb-16">
+        <h2 class="text-2xl font-semibold text-slate-900 dark:text-white mb-6">Open roles</h2>
+        <p class="text-slate-600 dark:text-slate-400 mb-8">
+          We’re not hiring for specific roles right now. Check back soon or email{" "}
+          <a href="mailto:careers@wisestackai.com" class="text-brand-600 dark:text-brand-400 hover:underline">careers@wisestackai.com</a>{" "}
+          with your background and interests — we’d love to hear from you.
+        </p>
+      </div>
+
+      <div class="max-w-3xl mx-auto">
+        <h2 class="text-2xl font-semibold text-slate-900 dark:text-white mb-6">Why WiseStackAI</h2>
+        <ul class="space-y-4 text-slate-600 dark:text-slate-400">
+          <li class="flex gap-3">
+            <span class="text-brand-600 dark:text-brand-400 font-medium shrink-0">Mission.</span>
+            <span>Help enterprises choose and operate AI infrastructure with data, not guesswork.</span>
+          </li>
+          <li class="flex gap-3">
+            <span class="text-brand-600 dark:text-brand-400 font-medium shrink-0">Impact.</span>
+            <span>Your work directly affects how teams evaluate models, control costs, and stay compliant.</span>
+          </li>
+          <li class="flex gap-3">
+            <span class="text-brand-600 dark:text-brand-400 font-medium shrink-0">Culture.</span>
+            <span>Small team, high ownership, and a focus on clarity and quality.</span>
+          </li>
+          <li class="flex gap-3">
+            <span class="text-brand-600 dark:text-brand-400 font-medium shrink-0">Remote-friendly.</span>
+            <span>Distributed team with async-first collaboration.</span>
+          </li>
+        </ul>
+      </div>
+    </Container>
+  </Section>
+</MarketingLayout>
