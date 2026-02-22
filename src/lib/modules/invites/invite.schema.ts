@@ -1,0 +1,112 @@
+import type { ObjectId } from "mongodb";
+import type { RoleName } from "../rbac/rbac.schema";
+
+// ── Collection ───────────────────────────────────────────────────────
+
+export const INVITES_COLLECTION = "invites";
+
+// ── Role types ───────────────────────────────────────────────────────
+
+export type InviteRole = Exclude<RoleName, "superadmin">;
+
+export const ORG_SCOPED_ROLES: readonly InviteRole[] = [
+  "org_admin",
+  "org_member",
+  "viewer",
+];
+
+export const TEAM_SCOPED_ROLES: readonly InviteRole[] = [
+  "team_admin",
+  "team_member",
+];
+
+export const ALL_INVITE_ROLES: readonly InviteRole[] = [
+  ...ORG_SCOPED_ROLES,
+  ...TEAM_SCOPED_ROLES,
+];
+
+// ── Document ─────────────────────────────────────────────────────────
+
+export interface InviteDocument {
+  _id: ObjectId;
+  organizationId: ObjectId;
+  teamId: ObjectId | null;
+  email: string;
+  role: InviteRole;
+  token: string;
+  invitedBy: ObjectId;
+  expiresAt: Date;
+  acceptedAt: Date | null;
+  acceptedBy: ObjectId | null;
+  createdAt: Date;
+}
+
+// ── Input types ──────────────────────────────────────────────────────
+
+export interface CreateInviteInput {
+  email: string;
+  role: InviteRole;
+  teamId?: ObjectId;
+  invitedBy: ObjectId;
+}
+
+// ── Query options ────────────────────────────────────────────────────
+
+export interface InviteQueryOptions {
+  limit: number;
+  offset: number;
+}
+
+// ── Error classes ────────────────────────────────────────────────────
+
+export class InviteNotFoundError extends Error {
+  constructor(identifier: string) {
+    super(`Invite "${identifier}" not found`);
+    this.name = "InviteNotFoundError";
+  }
+}
+
+export class InviteExpiredError extends Error {
+  constructor(token: string) {
+    super(`Invite token "${token}" has expired`);
+    this.name = "InviteExpiredError";
+  }
+}
+
+export class InviteAlreadyAcceptedError extends Error {
+  constructor(token: string) {
+    super(`Invite token "${token}" has already been accepted`);
+    this.name = "InviteAlreadyAcceptedError";
+  }
+}
+
+export class DuplicateInviteError extends Error {
+  constructor(email: string) {
+    super(`A pending invite already exists for "${email}"`);
+    this.name = "DuplicateInviteError";
+  }
+}
+
+export class AlreadyMemberError extends Error {
+  constructor(email: string, role: string) {
+    super(`"${email}" is already a member with role "${role}"`);
+    this.name = "AlreadyMemberError";
+  }
+}
+
+export class SeatLimitError extends Error {
+  constructor(maxSeats: number) {
+    super(`Organization has reached its seat limit of ${maxSeats}`);
+    this.name = "SeatLimitError";
+  }
+}
+
+export class InvalidRoleScopeError extends Error {
+  constructor(role: string, hasTeam: boolean) {
+    const msg = hasTeam
+      ? `Role "${role}" is org-scoped and cannot be assigned with a teamId`
+      : `Role "${role}" is team-scoped and requires a teamId`;
+    super(msg);
+    this.name = "InvalidRoleScopeError";
+  }
+}

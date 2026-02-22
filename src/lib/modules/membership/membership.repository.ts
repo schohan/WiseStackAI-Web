@@ -1,0 +1,264 @@
+import { type Db, ObjectId } from "mongodb";
+import {
+  MEMBERSHIPS_COLLECTION,
+  type MembershipDocument,
+  type MembershipWithDetails,
+  type CreateMembershipInput,
+  type MembershipQueryOptions,
+} from "./membership.schema";
+
+export class MembershipRepository {
+  constructor(
+    private db: Db,
+    private orgId: ObjectId,
+  ) {}
+
+  async findByUser(userId: ObjectId): Promise<MembershipDocument[]> {
+    return this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .find({ userId, organizationId: this.orgId })
+      .toArray();
+  }
+
+  async findByOrg(
+    options: MembershipQueryOptions,
+  ): Promise<{ members: MembershipWithDetails[]; total: number }> {
+    const filter = { organizationId: this.orgId, teamId: null };
+
+    const [members, total] = await Promise.all([
+      this.db
+        .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+        .aggregate<MembershipWithDetails>([
+          { $match: filter },
+          { $sort: { createdAt: -1 } },
+          { $skip: options.offset },
+          { $limit: options.limit },
+          {
+            $lookup: {
+              from: "user",
+              localField: "userId",
+              foreignField: "_id",
+              as: "_user",
+            },
+          },
+          {
+            $lookup: {
+              from: "roles",
+              localField: "roleId",
+              foreignField: "_id",
+              as: "_role",
+            },
+          },
+          { $unwind: { path: "$_user", preserveNullAndEmptyArrays: true } },
+          { $unwind: { path: "$_role", preserveNullAndEmptyArrays: true } },
+          {
+            $addFields: {
+              user: {
+                id: { $toString: "$_user._id" },
+                name: "$_user.name",
+                email: "$_user.email",
+                image: "$_user.image",
+              },
+              role: {
+                name: "$_role.name",
+                scope: "$_role.scope",
+                description: "$_role.description",
+              },
+            },
+          },
+          { $project: { _user: 0, _role: 0 } },
+        ])
+        .toArray(),
+      this.db
+        .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+        .countDocuments(filter),
+    ]);
+
+    return { members, total };
+  }
+
+  async findByTeam(
+    teamId: ObjectId,
+  ): Promise<MembershipWithDetails[]> {
+    return this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .aggregate<MembershipWithDetails>([
+        { $match: { organizationId: this.orgId, teamId } },
+        { $sort: { createdAt: -1 } },
+        {
+          $lookup: {
+            from: "user",
+            localField: "userId",
+            foreignField: "_id",
+            as: "_user",
+          },
+        },
+        {
+          $lookup: {
+            from: "roles",
+            localField: "roleId",
+            foreignField: "_id",
+            as: "_role",
+          },
+        },
+        { $unwind: { path: "$_user", preserveNullAndEmptyArrays: true } },
+        { $unwind: { path: "$_role", preserveNullAndEmptyArrays: true } },
+        {
+          $addFields: {
+            user: {
+              id: { $toString: "$_user._id" },
+              name: "$_user.name",
+              email: "$_user.email",
+              image: "$_user.image",
+            },
+            role: {
+              name: "$_role.name",
+              scope: "$_role.scope",
+              description: "$_role.description",
+            },
+          },
+        },
+        { $project: { _user: 0, _role: 0 } },
+      ])
+      .toArray();
+  }
+
+  async findOne(
+    userId: ObjectId,
+    teamId?: ObjectId | null,
+  ): Promise<MembershipDocument | null> {
+    const filter: Record<string, unknown> = {
+      userId,
+      organizationId: this.orgId,
+      teamId: teamId ?? null,
+    };
+
+    return this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .findOne(filter);
+  }
+
+  async findById(id: ObjectId): Promise<MembershipDocument | null> {
+    return this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .findOne({ _id: id, organizationId: this.orgId });
+  }
+
+  async findByIdWithDetails(
+    id: ObjectId,
+  ): Promise<MembershipWithDetails | null> {
+    const results = await this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .aggregate<MembershipWithDetails>([
+        { $match: { _id: id, organizationId: this.orgId } },
+        {
+          $lookup: {
+            from: "user",
+            localField: "userId",
+            foreignField: "_id",
+            as: "_user",
+          },
+        },
+        {
+          $lookup: {
+            from: "roles",
+            localField: "roleId",
+            foreignField: "_id",
+            as: "_role",
+          },
+        },
+        { $unwind: { path: "$_user", preserveNullAndEmptyArrays: true } },
+        { $unwind: { path: "$_role", preserveNullAndEmptyArrays: true } },
+        {
+          $addFields: {
+            user: {
+              id: { $toString: "$_user._id" },
+              name: "$_user.name",
+              email: "$_user.email",
+              image: "$_user.image",
+            },
+            role: {
+              name: "$_role.name",
+              scope: "$_role.scope",
+              description: "$_role.description",
+            },
+          },
+        },
+        { $project: { _user: 0, _role: 0 } },
+      ])
+      .toArray();
+
+    return results[0] ?? null;
+  }
+
+  async create(input: CreateMembershipInput): Promise<MembershipDocument> {
+    const now = new Date();
+    const doc = {
+      organizationId: this.orgId,
+      userId: input.userId,
+      roleId: input.roleId,
+      teamId: input.teamId ?? null,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    const result = await this.db
+      .collection(MEMBERSHIPS_COLLECTION)
+      .insertOne(doc);
+
+    return { _id: result.insertedId, ...doc } as MembershipDocument;
+  }
+
+  async updateRole(
+    membershipId: ObjectId,
+    newRoleId: ObjectId,
+  ): Promise<MembershipDocument | null> {
+    const result = await this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: membershipId, organizationId: this.orgId },
+        { $set: { roleId: newRoleId, updatedAt: new Date() } },
+        { returnDocument: "after" },
+      );
+
+    return result ?? null;
+  }
+
+  async delete(membershipId: ObjectId): Promise<boolean> {
+    const result = await this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .deleteOne({ _id: membershipId, organizationId: this.orgId });
+
+    return result.deletedCount === 1;
+  }
+
+  async deleteAllForUser(userId: ObjectId): Promise<number> {
+    const result = await this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .deleteMany({ userId, organizationId: this.orgId });
+
+    return result.deletedCount;
+  }
+
+  async countOrgAdmins(): Promise<number> {
+    const orgAdminRole = await this.db
+      .collection("roles")
+      .findOne({ name: "org_admin" });
+
+    if (!orgAdminRole) return 0;
+
+    return this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .countDocuments({
+        organizationId: this.orgId,
+        teamId: null,
+        roleId: orgAdminRole._id,
+      });
+  }
+
+  async countOrgMembers(): Promise<number> {
+    return this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .countDocuments({ organizationId: this.orgId });
+  }
+}

@@ -57,12 +57,13 @@ export const seed002Superadmin: Seed = {
     console.log(`  ✓ Created superadmin user: ${email}`);
 
     // ── Create credential account (Better Auth stores passwords here)
+    // Better Auth's MongoDB adapter stores userId/accountId as strings.
     const accountId = new ObjectId();
     await accountsCollection.insertOne({
       _id: accountId,
-      userId,
+      userId: userId.toString(),
       providerId: "credential",
-      accountId: userId,
+      accountId: userId.toString(),
       password: hashedPassword,
       createdAt: now,
       updatedAt: now,

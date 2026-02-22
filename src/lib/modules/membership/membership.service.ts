@@ -1,0 +1,294 @@
+import { type Db, ObjectId } from "mongodb";
+import { AuditLogRepository } from "../audit/audit.repository";
+import { createAuditEntry } from "../audit/audit.helper";
+import type { RoleDocument } from "../rbac/rbac.schema";
+import { MembershipRepository } from "./membership.repository";
+import {
+  ORG_LEVEL_ROLES,
+  TEAM_LEVEL_ROLES,
+  type MembershipDocument,
+  type MembershipWithDetails,
+  type MembershipQueryOptions,
+  MembershipNotFoundError,
+  LastOrgAdminError,
+  DuplicateMembershipError,
+  InvalidRoleScopeError,
+  SeatLimitError,
+  UserNotFoundError,
+  RoleNotFoundError,
+} from "./membership.schema";
+
+// ── Types ────────────────────────────────────────────────────────────
+
+interface MembershipContext {
+  headers: Headers;
+  actorId: ObjectId;
+}
+
+interface AddMemberInput {
+  userId: ObjectId;
+  roleId: ObjectId;
+  teamId?: ObjectId | null;
+}
+
+// ── Service ──────────────────────────────────────────────────────────
+
+export class MembershipService {
+  private repo: MembershipRepository;
+  private auditRepo: AuditLogRepository;
+
+  constructor(
+    private db: Db,
+    private orgId: ObjectId,
+  ) {
+    this.repo = new MembershipRepository(db, orgId);
+    this.auditRepo = new AuditLogRepository(db);
+  }
+
+  async addMember(
+    input: AddMemberInput,
+    ctx: MembershipContext,
+  ): Promise<MembershipDocument> {
+    await this.validateUserExists(input.userId);
+
+    const role = await this.validateRole(input.roleId, input.teamId ?? null);
+
+    const existing = await this.repo.findOne(input.userId, input.teamId);
+    if (existing) {
+      const scope = input.teamId ? "team" : "organization";
+      throw new DuplicateMembershipError(input.userId.toString(), scope);
+    }
+
+    if (!input.teamId) {
+      await this.checkSeatLimit();
+    }
+
+    const membership = await this.repo.create({
+      userId: input.userId,
+      roleId: role._id,
+      teamId: input.teamId,
+    });
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "member.invite",
+        resourceType: "membership",
+        resourceId: membership._id,
+        after: membership as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+
+    return membership;
+  }
+
+  async removeMember(
+    membershipId: ObjectId,
+    ctx: MembershipContext,
+  ): Promise<void> {
+    const membership = await this.repo.findById(membershipId);
+    if (!membership) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+
+    if (!membership.teamId) {
+      await this.ensureNotLastOrgAdmin(membership);
+    }
+
+    if (!membership.teamId) {
+      await this.repo.deleteAllForUser(membership.userId);
+    } else {
+      await this.repo.delete(membershipId);
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "member.remove",
+        resourceType: "membership",
+        resourceId: membershipId,
+        before: membership as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+  }
+
+  async changeRole(
+    membershipId: ObjectId,
+    newRoleId: ObjectId,
+    ctx: MembershipContext,
+  ): Promise<MembershipDocument> {
+    const before = await this.repo.findById(membershipId);
+    if (!before) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+
+    await this.validateRole(newRoleId, before.teamId);
+
+    if (!before.teamId) {
+      const oldRole = await this.db
+        .collection<RoleDocument>("roles")
+        .findOne({ _id: before.roleId });
+
+      if (oldRole?.name === "org_admin") {
+        const newRole = await this.db
+          .collection<RoleDocument>("roles")
+          .findOne({ _id: newRoleId });
+
+        if (newRole?.name !== "org_admin") {
+          const adminCount = await this.repo.countOrgAdmins();
+          if (adminCount <= 1) {
+            throw new LastOrgAdminError();
+          }
+        }
+      }
+    }
+
+    const updated = await this.repo.updateRole(membershipId, newRoleId);
+    if (!updated) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "member.role_change",
+        resourceType: "membership",
+        resourceId: membershipId,
+        before: { roleId: before.roleId },
+        after: { roleId: updated.roleId },
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
+  }
+
+  async listOrgMembers(
+    options: MembershipQueryOptions,
+  ): Promise<{ members: MembershipWithDetails[]; total: number }> {
+    return this.repo.findByOrg(options);
+  }
+
+  async listTeamMembers(
+    teamId: ObjectId,
+  ): Promise<MembershipWithDetails[]> {
+    return this.repo.findByTeam(teamId);
+  }
+
+  async getMember(
+    membershipId: ObjectId,
+  ): Promise<MembershipWithDetails | null> {
+    return this.repo.findByIdWithDetails(membershipId);
+  }
+
+  async getUserPermissions(
+    userId: ObjectId,
+  ): Promise<{ permissions: string[]; roles: string[] }> {
+    const memberships = await this.repo.findByUser(userId);
+    if (memberships.length === 0) {
+      return { permissions: [], roles: [] };
+    }
+
+    const roleIds = [...new Set(memberships.map((m) => m.roleId.toString()))].map(
+      (id) => new ObjectId(id),
+    );
+
+    const roles = await this.db
+      .collection<RoleDocument>("roles")
+      .find({ _id: { $in: roleIds } })
+      .toArray();
+
+    const roleNames = roles.map((r) => r.name);
+
+    const rolePerms = await this.db
+      .collection("rolePermissions")
+      .find({ roleId: { $in: roleIds } })
+      .toArray();
+
+    const permissionIds = rolePerms.map(
+      (rp) => rp.permissionId as ObjectId,
+    );
+
+    const permissions = await this.db
+      .collection("permissions")
+      .find({ _id: { $in: permissionIds } })
+      .toArray();
+
+    const permissionKeys = [...new Set(permissions.map((p) => p.key as string))];
+
+    return { permissions: permissionKeys, roles: roleNames };
+  }
+
+  // ── Private helpers ──────────────────────────────────────────────
+
+  private async validateUserExists(userId: ObjectId): Promise<void> {
+    const user = await this.db
+      .collection("user")
+      .findOne({ _id: userId });
+
+    if (!user) {
+      throw new UserNotFoundError(userId.toString());
+    }
+  }
+
+  private async validateRole(
+    roleId: ObjectId,
+    teamId: ObjectId | null,
+  ): Promise<RoleDocument> {
+    const role = await this.db
+      .collection<RoleDocument>("roles")
+      .findOne({ _id: roleId });
+
+    if (!role) {
+      throw new RoleNotFoundError(roleId.toString());
+    }
+
+    const isOrgRole = (ORG_LEVEL_ROLES as readonly string[]).includes(role.name);
+    const isTeamRole = (TEAM_LEVEL_ROLES as readonly string[]).includes(role.name);
+
+    if (isOrgRole && teamId) {
+      throw new InvalidRoleScopeError(role.name, false);
+    }
+    if (isTeamRole && !teamId) {
+      throw new InvalidRoleScopeError(role.name, true);
+    }
+
+    return role;
+  }
+
+  private async ensureNotLastOrgAdmin(
+    membership: MembershipDocument,
+  ): Promise<void> {
+    const role = await this.db
+      .collection<RoleDocument>("roles")
+      .findOne({ _id: membership.roleId });
+
+    if (role?.name !== "org_admin") return;
+
+    const adminCount = await this.repo.countOrgAdmins();
+    if (adminCount <= 1) {
+      throw new LastOrgAdminError();
+    }
+  }
+
+  private async checkSeatLimit(): Promise<void> {
+    const billing = await this.db
+      .collection("billingAccounts")
+      .findOne({ organizationId: this.orgId });
+
+    if (!billing) return;
+
+    const maxSeats = (billing.limits as { maxSeats: number }).maxSeats;
+    if (maxSeats === -1) return;
+
+    const currentCount = await this.repo.countOrgMembers();
+    if (currentCount >= maxSeats) {
+      throw new SeatLimitError(maxSeats);
+    }
+  }
+}
