@@ -1,0 +1,146 @@
+import type { ObjectId } from "mongodb";
+
+// ── Collection constants ────────────────────────────────────────────
+
+export const PROVIDERS_COLLECTION = "providers";
+export const MODELS_COLLECTION = "models";
+
+// ── Provider ────────────────────────────────────────────────────────
+
+export interface ProviderDocument {
+  _id: ObjectId;
+  name: string;
+  slug: string;
+  apiBaseUrl: string;
+  authMethod: string;
+  regions: string[];
+  dataProcessingLocations: string[];
+  complianceCertifications: string[];
+  termsUrl: string;
+  status: "active" | "inactive";
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// ── Model sub-types ─────────────────────────────────────────────────
+
+export interface ModelPricing {
+  input1kTokens: number;
+  output1kTokens: number;
+  currency: string;
+}
+
+export interface ModelCompliance {
+  hipaa: boolean;
+  gdpr: boolean;
+  soc2: boolean;
+  dataResidency: string[];
+}
+
+export interface ModelBenchmarks {
+  mmlu?: number;
+  humanEval?: number;
+  [key: string]: number | undefined;
+}
+
+// ── Model document ──────────────────────────────────────────────────
+
+export interface ModelDocument {
+  _id: ObjectId;
+  providerId: ObjectId;
+  identifier: string;
+  displayName: string;
+  capabilities: string[];
+  contextWindow: number;
+  pricing: ModelPricing;
+  benchmarks: ModelBenchmarks;
+  deploymentOptions: string[];
+  compliance: ModelCompliance;
+  status: "active" | "deprecated" | "preview";
+  dataQuality: "complete" | "partial" | "unverified";
+  releasedAt?: Date;
+  deprecatedAt?: Date;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// ── Joined view (model + inline provider) ───────────────────────────
+
+export interface ModelWithProvider extends ModelDocument {
+  provider: {
+    name: string;
+    slug: string;
+    regions: string[];
+    complianceCertifications: string[];
+  };
+}
+
+// ── Filter / pagination types ───────────────────────────────────────
+
+export interface ModelFilters {
+  provider?: string;
+  capabilities?: string[];
+  minContextWindow?: number;
+  maxPriceInput?: number;
+  maxPriceOutput?: number;
+  benchmarks?: Record<string, number>;
+  compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
+  status?: ModelDocument["status"];
+  search?: string;
+  sort?: string;
+  order?: "asc" | "desc";
+  limit?: number;
+  offset?: number;
+}
+
+export interface PaginatedModels {
+  models: ModelWithProvider[];
+  total: number;
+  limit: number;
+  offset: number;
+}
+
+// ── Input types (admin CRUD) ────────────────────────────────────────
+
+export interface CreateModelInput {
+  providerId: string;
+  identifier: string;
+  displayName: string;
+  capabilities: string[];
+  contextWindow: number;
+  pricing: ModelPricing;
+  benchmarks: ModelBenchmarks;
+  deploymentOptions: string[];
+  compliance: ModelCompliance;
+  status?: ModelDocument["status"];
+  dataQuality?: ModelDocument["dataQuality"];
+  releasedAt?: string;
+}
+
+export interface UpdateModelInput {
+  displayName?: string;
+  capabilities?: string[];
+  contextWindow?: number;
+  pricing?: ModelPricing;
+  benchmarks?: ModelBenchmarks;
+  deploymentOptions?: string[];
+  compliance?: ModelCompliance;
+  status?: ModelDocument["status"];
+  dataQuality?: ModelDocument["dataQuality"];
+}
+
+// ── Error classes ───────────────────────────────────────────────────
+
+export class ModelNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Model "${id}" not found`);
+    this.name = "ModelNotFoundError";
+  }
+}
+
+export class ProviderNotFoundError extends Error {
+  constructor(identifier: string) {
+    super(`Provider "${identifier}" not found`);
+    this.name = "ProviderNotFoundError";
+  }
+}

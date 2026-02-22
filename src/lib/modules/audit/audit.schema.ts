@@ -70,6 +70,11 @@ export const AUDIT_ACTIONS = [
   "apikey.create",
   "apikey.revoke",
 
+  // Model registry (superadmin)
+  "model.create",
+  "model.update",
+  "model.deprecate",
+
   // System configuration
   "system.config_update",
 

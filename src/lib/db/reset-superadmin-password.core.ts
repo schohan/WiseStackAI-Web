@@ -37,7 +37,7 @@ export async function resetSuperadminPassword(
   const now = new Date();
 
   const result = await accountsCollection.updateOne(
-    { userId: existingUser._id, providerId: "credential" },
+    { userId: existingUser._id.toString(), providerId: "credential" },
     { $set: { password: hashedPassword, updatedAt: now } },
   );
 

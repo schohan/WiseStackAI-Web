@@ -51,7 +51,7 @@ describe("superadmin password reset", () => {
 
     const user = await db.collection("user").findOne({ email: TEST_EMAIL });
     const account = await db.collection("account").findOne({
-      userId: user!._id,
+      userId: user!._id.toString(),
       providerId: "credential",
     });
 
@@ -75,7 +75,7 @@ describe("superadmin password reset", () => {
 
     const user = await db.collection("user").findOne({ email: TEST_EMAIL });
     const account = await db.collection("account").findOne({
-      userId: user!._id,
+      userId: user!._id.toString(),
       providerId: "credential",
     });
 
@@ -87,7 +87,7 @@ describe("superadmin password reset", () => {
 
     const user = await db.collection("user").findOne({ email: TEST_EMAIL });
     const accountBefore = await db.collection("account").findOne({
-      userId: user!._id,
+      userId: user!._id.toString(),
       providerId: "credential",
     });
     const updatedAtBefore = accountBefore!.updatedAt as Date;
@@ -95,7 +95,7 @@ describe("superadmin password reset", () => {
     await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
 
     const accountAfter = await db.collection("account").findOne({
-      userId: user!._id,
+      userId: user!._id.toString(),
       providerId: "credential",
     });
     const updatedAtAfter = accountAfter!.updatedAt as Date;
@@ -138,7 +138,7 @@ describe("repeated password resets", () => {
 
     const user = await db.collection("user").findOne({ email: TEST_EMAIL });
     const account = await db.collection("account").findOne({
-      userId: user!._id,
+      userId: user!._id.toString(),
       providerId: "credential",
     });
 
@@ -217,7 +217,7 @@ describe("password reset error handling", () => {
 
     const user = await db.collection("user").findOne({ email: TEST_EMAIL });
     await db.collection("account").deleteMany({
-      userId: user!._id,
+      userId: user!._id.toString(),
     });
 
     await expect(
@@ -244,7 +244,7 @@ describe("password reset error handling", () => {
 
     const user = await db.collection("user").findOne({ email: TEST_EMAIL });
     await db.collection("account").deleteMany({
-      userId: user!._id,
+      userId: user!._id.toString(),
     });
 
     try {

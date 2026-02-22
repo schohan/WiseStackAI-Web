@@ -1,0 +1,152 @@
+---
+import Layout from "./Layout.astro";
+
+interface Props {
+	title: string;
+	userEmail?: string;
+}
+
+const { title, userEmail } = Astro.props;
+const currentPath = Astro.url.pathname;
+
+interface NavItem {
+	label: string;
+	href: string;
+	icon: string;
+}
+
+const navItems: NavItem[] = [
+	{
+		label: "Dashboard",
+		href: "/app",
+		icon: "M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6",
+	},
+	{
+		label: "Model Registry",
+		href: "/app/registry",
+		icon: "M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m5.231 13.481L15 17.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v16.5c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9zm3.75 11.625a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
+	},
+	{
+		label: "Members",
+		href: "/app/members",
+		icon: "M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
+	},
+];
+
+function isActive(href: string): boolean {
+	if (href === "/app") return currentPath === "/app" || currentPath === "/app/";
+	return currentPath.startsWith(href);
+}
+---
+<Layout title={title}>
+	<div class="min-h-screen bg-slate-50 dark:bg-gray-950">
+		<!-- Top navbar -->
+		<header class="sticky top-0 z-30 border-b border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900">
+			<div class="px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
+				<div class="flex items-center gap-4">
+					<!-- Mobile sidebar toggle -->
+					<button
+						id="sidebar-toggle"
+						class="lg:hidden p-1.5 -ml-1.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 rounded-md"
+						aria-label="Toggle sidebar"
+					>
+						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+						</svg>
+					</button>
+					<a href="/app" class="flex items-center gap-1.5 text-lg font-bold">
+						<span class="text-brand-600">WiseStack</span>
+						<span class="text-slate-900 dark:text-white">AI</span>
+					</a>
+				</div>
+				<div class="flex items-center gap-3">
+					{userEmail && (
+						<span class="hidden sm:block text-sm text-slate-500 dark:text-slate-400">
+							{userEmail}
+						</span>
+					)}
+					<form action="/api/auth/sign-out" method="post">
+						<button type="submit" class="btn btn--ghost text-sm py-1.5 px-3">
+							Sign out
+						</button>
+					</form>
+				</div>
+			</div>
+		</header>
+
+		<div class="flex">
+			<!-- Sidebar backdrop (mobile) -->
+			<div
+				id="sidebar-backdrop"
+				class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm hidden lg:hidden"
+			></div>
+
+			<!-- Sidebar -->
+			<aside
+				id="sidebar"
+				class="
+					fixed inset-y-0 left-0 z-50 w-56 bg-white dark:bg-gray-900
+					border-r border-slate-200 dark:border-gray-800
+					pt-14 transform -translate-x-full transition-transform duration-200
+					lg:sticky lg:z-auto lg:translate-x-0 lg:pt-0
+					lg:top-14 lg:h-[calc(100vh-3.5rem)]
+					overflow-y-auto
+				"
+			>
+				<nav class="p-3 space-y-0.5">
+					{navItems.map((item) => {
+						const active = isActive(item.href);
+						return (
+							<a
+								href={item.href}
+								class:list={[
+									"flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+									active
+										? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+										: "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800",
+								]}
+								aria-current={active ? "page" : undefined}
+							>
+								<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" d={item.icon} />
+								</svg>
+								{item.label}
+							</a>
+						);
+					})}
+				</nav>
+			</aside>
+
+			<!-- Main content -->
+			<main class="flex-1 min-w-0">
+				<slot />
+			</main>
+		</div>
+	</div>
+</Layout>
+
+<script>
+	const toggle = document.getElementById("sidebar-toggle");
+	const sidebar = document.getElementById("sidebar");
+	const backdrop = document.getElementById("sidebar-backdrop");
+
+	function openSidebar() {
+		sidebar?.classList.remove("-translate-x-full");
+		sidebar?.classList.add("translate-x-0");
+		backdrop?.classList.remove("hidden");
+	}
+
+	function closeSidebar() {
+		sidebar?.classList.add("-translate-x-full");
+		sidebar?.classList.remove("translate-x-0");
+		backdrop?.classList.add("hidden");
+	}
+
+	toggle?.addEventListener("click", () => {
+		const isOpen = sidebar?.classList.contains("translate-x-0");
+		if (isOpen) closeSidebar();
+		else openSidebar();
+	});
+
+	backdrop?.addEventListener("click", closeSidebar);
+</script>

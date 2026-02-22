@@ -1,0 +1,13 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import RegistryBrowser from "../../components/registry/RegistryBrowser.svelte";
+import { getAuth } from "../../lib/auth";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+---
+<AppLayout title="Model Registry — WiseStackAI" userEmail={session.user?.email}>
+	<RegistryBrowser client:load />
+</AppLayout>

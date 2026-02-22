@@ -42,3 +42,28 @@
 - **Feature anchors**: Added a small anchor block in `features.astro` (Section `id="tiers"`) with `#model-registry`, `#evaluations`, `#drift-monitoring` so footer links scroll to the tiers section.
 - **New pages**: All use `MarketingLayout`, `Section`/`SectionHeading`/`Container` where specified; legal pages use `Container` + `max-w-3xl` + `mkt-prose` like `terms.astro`/`privacy.astro`.
 - **Build**: `npm run build` completes; all new routes prerender.
+
+---
+
+# Phase 3 — Task 3.2: Model Registry API + UI
+
+## Plan
+
+- [x] **Schema** — Add `ModelFilters`, `PaginatedModels`, `ModelWithProvider`, error classes to `model-registry.schema.ts`
+- [x] **Repository** — `model-registry.repository.ts` with paginated/filtered queries + superadmin CRUD
+- [x] **Service** — `model-registry.service.ts` with `browseModels`, `getModelDetail`, `compareModels`, admin methods + audit logging
+- [x] **Browse APIs** — `GET /api/models`, `GET /api/models/[modelId]`, `GET /api/models/compare`, `GET /api/providers`
+- [x] **Admin APIs** — `POST /api/admin/models`, `PUT /api/admin/models/[modelId]`, `DELETE /api/admin/models/[modelId]`
+- [x] **Registry page** — `src/pages/app/registry.astro` with auth check + `RegistryBrowser` Svelte island
+- [x] **FilterSidebar** — Provider, capability, price, compliance, benchmark filters
+- [x] **ModelCard** — Model summary card with badges and key metrics
+- [x] **ModelDetail** — Full model profile slide-over panel
+- [x] **RegistryBrowser** — Orchestrator: search, filters, sort, grid/list view, pagination
+
+## Results
+
+- **Backend**: Repository with dynamic MongoDB filter building (provider, capabilities, price, context window, benchmarks, compliance, status, search). Service joins provider details onto models. Admin methods have audit logging.
+- **API routes**: 7 routes total — 4 browse (auth-only) + 3 admin (superadmin). Follows existing middleware pattern.
+- **Frontend**: 4 Svelte 5 components using `$state`, `$derived`, `$effect`. Responsive layout, dark mode, grid/list toggle, debounced search, pagination.
+- **Audit**: Added `model.create`, `model.update`, `model.deprecate` actions to audit schema.
+- **Build**: `astro check` passes with zero new errors or warnings.

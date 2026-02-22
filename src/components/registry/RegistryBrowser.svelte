@@ -1,0 +1,363 @@
+<script lang="ts">
+	import FilterSidebar from "./FilterSidebar.svelte";
+	import ModelCard from "./ModelCard.svelte";
+	import ModelDetail from "./ModelDetail.svelte";
+
+	interface Provider {
+		_id: string;
+		name: string;
+		slug: string;
+	}
+
+	interface ModelWithProvider {
+		_id: string;
+		identifier: string;
+		displayName: string;
+		capabilities: string[];
+		contextWindow: number;
+		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
+		benchmarks: Record<string, number | undefined>;
+		deploymentOptions: string[];
+		compliance: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency: string[] };
+		status: string;
+		dataQuality: string;
+		releasedAt?: string;
+		provider: { name: string; slug: string; regions: string[]; complianceCertifications: string[] };
+	}
+
+	let providers = $state<Provider[]>([]);
+	let models = $state<ModelWithProvider[]>([]);
+	let total = $state(0);
+	let loading = $state(false);
+	let error = $state<string | null>(null);
+	let selectedModel = $state<ModelWithProvider | null>(null);
+	let viewMode = $state<"grid" | "list">("grid");
+	let sidebarOpen = $state(false);
+
+	let filters = $state({
+		provider: "",
+		capabilities: [] as string[],
+		minContextWindow: "",
+		maxPriceInput: "",
+		maxPriceOutput: "",
+		hipaa: false,
+		gdpr: false,
+		soc2: false,
+		mmlu: "",
+		humanEval: "",
+		status: "",
+	});
+
+	let search = $state("");
+	let sortField = $state("displayName");
+	let sortOrder = $state<"asc" | "desc">("asc");
+	let currentOffset = $state(0);
+	let pageSize = $state(20);
+
+	let totalPages = $derived(Math.ceil(total / pageSize));
+	let currentPage = $derived(Math.floor(currentOffset / pageSize) + 1);
+
+	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+
+	function debouncedFetch() {
+		clearTimeout(debounceTimer);
+		debounceTimer = setTimeout(() => {
+			currentOffset = 0;
+			fetchModels();
+		}, 300);
+	}
+
+	function buildQueryParams(): URLSearchParams {
+		const params = new URLSearchParams();
+
+		if (filters.provider) params.set("provider", filters.provider);
+		for (const cap of filters.capabilities) params.append("capability", cap);
+		if (filters.minContextWindow) params.set("minContext", filters.minContextWindow);
+		if (filters.maxPriceInput) params.set("maxPriceInput", filters.maxPriceInput);
+		if (filters.maxPriceOutput) params.set("maxPriceOutput", filters.maxPriceOutput);
+		if (filters.hipaa) params.set("hipaa", "true");
+		if (filters.gdpr) params.set("gdpr", "true");
+		if (filters.soc2) params.set("soc2", "true");
+		if (filters.status) params.set("status", filters.status);
+
+		const benchmarks: Record<string, number> = {};
+		if (filters.mmlu) benchmarks.mmlu = Number(filters.mmlu);
+		if (filters.humanEval) benchmarks.humanEval = Number(filters.humanEval);
+		if (Object.keys(benchmarks).length) params.set("benchmark", JSON.stringify(benchmarks));
+
+		if (search.trim()) params.set("search", search.trim());
+		params.set("sort", sortField);
+		params.set("order", sortOrder);
+		params.set("limit", String(pageSize));
+		params.set("offset", String(currentOffset));
+
+		return params;
+	}
+
+	async function fetchModels() {
+		loading = true;
+		error = null;
+
+		try {
+			const params = buildQueryParams();
+			const res = await fetch(`/api/models?${params.toString()}`);
+			if (!res.ok) {
+				const data = await res.json().catch(() => ({}));
+				throw new Error((data as Record<string, string>).error ?? `HTTP ${res.status}`);
+			}
+			const data = await res.json() as { models: ModelWithProvider[]; total: number };
+			models = data.models;
+			total = data.total;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load models";
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function fetchProviders() {
+		try {
+			const res = await fetch("/api/providers");
+			if (res.ok) {
+				const data = await res.json() as { providers: Provider[] };
+				providers = data.providers;
+			}
+		} catch {
+			// providers are non-critical; sidebar will work without them
+		}
+	}
+
+	function handleSort(field: string) {
+		if (sortField === field) {
+			sortOrder = sortOrder === "asc" ? "desc" : "asc";
+		} else {
+			sortField = field;
+			sortOrder = "asc";
+		}
+		currentOffset = 0;
+		fetchModels();
+	}
+
+	function goToPage(page: number) {
+		currentOffset = (page - 1) * pageSize;
+		fetchModels();
+	}
+
+	$effect(() => {
+		fetchProviders();
+		fetchModels();
+	});
+
+	const SORT_OPTIONS = [
+		{ value: "displayName", label: "Name" },
+		{ value: "pricing.input1kTokens", label: "Price (Input)" },
+		{ value: "pricing.output1kTokens", label: "Price (Output)" },
+		{ value: "contextWindow", label: "Context Window" },
+		{ value: "benchmarks.mmlu", label: "MMLU Score" },
+	];
+</script>
+
+<main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<!-- Page header -->
+	<div class="mb-6">
+		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Registry</h1>
+		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+			Browse and compare {total} AI models across {providers.length} providers
+		</p>
+	</div>
+
+	<!-- Toolbar -->
+	<div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
+		<!-- Search -->
+		<div class="relative flex-1 w-full sm:max-w-md">
+			<svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+			</svg>
+			<input
+				type="text"
+				placeholder="Search models..."
+				class="form-input pl-10"
+				bind:value={search}
+				oninput={debouncedFetch}
+			/>
+		</div>
+
+		<!-- Sort -->
+		<div class="flex items-center gap-2">
+			<label for="sort-select" class="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">Sort by</label>
+			<select
+				id="sort-select"
+				class="form-select text-sm py-1.5 pr-8"
+				bind:value={sortField}
+				onchange={() => { currentOffset = 0; fetchModels(); }}
+			>
+				{#each SORT_OPTIONS as opt}
+					<option value={opt.value}>{opt.label}</option>
+				{/each}
+			</select>
+			<button
+				class="btn btn--ghost p-1.5"
+				onclick={() => handleSort(sortField)}
+				title="Toggle sort order"
+			>
+				{#if sortOrder === "asc"}
+					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12" />
+					</svg>
+				{:else}
+					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4h13M3 8h9m-9 4h9m5-4v12m0 0l-4-4m4 4l4-4" />
+					</svg>
+				{/if}
+			</button>
+		</div>
+
+		<!-- View mode toggle -->
+		<div class="flex items-center gap-1 border border-slate-200 dark:border-gray-700 rounded-md p-0.5">
+			<button
+				class="p-1.5 rounded {viewMode === 'grid' ? 'bg-slate-100 dark:bg-gray-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}"
+				onclick={() => (viewMode = "grid")}
+				title="Grid view"
+			>
+				<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+					<path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
+				</svg>
+			</button>
+			<button
+				class="p-1.5 rounded {viewMode === 'list' ? 'bg-slate-100 dark:bg-gray-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}"
+				onclick={() => (viewMode = "list")}
+				title="List view"
+			>
+				<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
+					<path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" />
+				</svg>
+			</button>
+		</div>
+
+		<!-- Mobile filter toggle -->
+		<button
+			class="btn btn--secondary lg:hidden"
+			onclick={() => (sidebarOpen = true)}
+		>
+			<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
+			</svg>
+			Filters
+		</button>
+	</div>
+
+	<!-- Main content area -->
+	<div class="flex gap-6">
+		<!-- Sidebar -->
+		<div class="hidden lg:block w-72 shrink-0">
+			<FilterSidebar
+				{providers}
+				bind:filters
+				onchange={debouncedFetch}
+				bind:open={sidebarOpen}
+			/>
+		</div>
+
+		<!-- Mobile sidebar -->
+		<div class="lg:hidden">
+			<FilterSidebar
+				{providers}
+				bind:filters
+				onchange={debouncedFetch}
+				bind:open={sidebarOpen}
+			/>
+		</div>
+
+		<!-- Results -->
+		<div class="flex-1 min-w-0">
+			{#if error}
+				<div class="card p-6 text-center">
+					<p class="text-sm text-danger">{error}</p>
+					<button class="btn btn--secondary mt-3 text-sm" onclick={fetchModels}>Retry</button>
+				</div>
+			{:else if loading && models.length === 0}
+				<div class="grid {viewMode === 'grid' ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'} gap-4">
+					{#each Array(6) as _}
+						<div class="card p-4 animate-pulse">
+							<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/3 mb-3"></div>
+							<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-2/3 mb-4"></div>
+							<div class="grid grid-cols-2 gap-2 mb-3">
+								<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
+								<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
+							</div>
+							<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/2 mb-2"></div>
+							<div class="flex gap-1">
+								<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-12"></div>
+								<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-10"></div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			{:else if models.length === 0}
+				<div class="card p-12 text-center">
+					<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+					</svg>
+					<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters.</p>
+					<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try adjusting your search or filter criteria.</p>
+				</div>
+			{:else}
+				<!-- Model grid/list -->
+				<div class="grid {viewMode === 'grid' ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'} gap-4 {loading ? 'opacity-60' : ''}">
+					{#each models as model (model._id)}
+						<ModelCard
+							{model}
+							onclick={() => (selectedModel = model)}
+						/>
+					{/each}
+				</div>
+
+				<!-- Pagination -->
+				{#if totalPages > 1}
+					<div class="flex items-center justify-between mt-6 pt-4 border-t border-slate-200 dark:border-gray-800">
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Showing {currentOffset + 1}–{Math.min(currentOffset + pageSize, total)} of {total}
+						</p>
+						<div class="flex items-center gap-1">
+							<button
+								class="btn btn--ghost text-sm px-2 py-1"
+								disabled={currentPage <= 1}
+								onclick={() => goToPage(currentPage - 1)}
+							>
+								Previous
+							</button>
+							{#each Array(Math.min(totalPages, 7)) as _, i}
+								{@const page = totalPages <= 7 ? i + 1 : (
+									currentPage <= 4 ? i + 1 :
+									currentPage >= totalPages - 3 ? totalPages - 6 + i :
+									currentPage - 3 + i
+								)}
+								<button
+									class="text-sm px-2.5 py-1 rounded-md transition-colors {currentPage === page ? 'bg-brand-600 text-white font-medium' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800'}"
+									onclick={() => goToPage(page)}
+								>
+									{page}
+								</button>
+							{/each}
+							<button
+								class="btn btn--ghost text-sm px-2 py-1"
+								disabled={currentPage >= totalPages}
+								onclick={() => goToPage(currentPage + 1)}
+							>
+								Next
+							</button>
+						</div>
+					</div>
+				{/if}
+			{/if}
+		</div>
+	</div>
+</main>
+
+<!-- Model detail slide-over -->
+{#if selectedModel}
+	<ModelDetail
+		model={selectedModel}
+		onclose={() => (selectedModel = null)}
+	/>
+{/if}

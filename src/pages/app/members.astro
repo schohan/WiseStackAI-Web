@@ -1,0 +1,45 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import MemberManager from "../../components/members/MemberManager.svelte";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+import { ObjectId } from "mongodb";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const membership = await db
+	.collection("memberships")
+	.findOne({ userId: new ObjectId(session.user.id) });
+
+if (!membership) return Astro.redirect("/app/onboarding");
+
+const orgId = membership.organizationId.toString();
+
+const role = await db.collection("roles").findOne({ _id: membership.roleId });
+const isAdmin = role?.name === "org_admin" || role?.name === "superadmin";
+
+const rolesRaw = await db
+	.collection("roles")
+	.find({ name: { $ne: "superadmin" } })
+	.toArray();
+
+const roles = rolesRaw.map((r) => ({
+	_id: r._id.toString(),
+	name: r.name as string,
+	scope: r.scope as string,
+	description: r.description as string,
+}));
+---
+<AppLayout title="Members — WiseStackAI" userEmail={session.user?.email}>
+	<MemberManager
+		client:load
+		{orgId}
+		{isAdmin}
+		currentUserId={session.user.id}
+		{roles}
+	/>
+</AppLayout>
