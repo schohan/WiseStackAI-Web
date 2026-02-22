@@ -60,9 +60,9 @@ export const seed002Superadmin: Seed = {
     const accountId = new ObjectId();
     await accountsCollection.insertOne({
       _id: accountId,
-      userId: userId.toString(),
+      userId,
       providerId: "credential",
-      accountId: userId.toString(),
+      accountId: userId,
       password: hashedPassword,
       createdAt: now,
       updatedAt: now,
