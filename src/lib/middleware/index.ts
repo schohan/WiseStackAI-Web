@@ -1,9 +1,11 @@
 export {
   requireAuth,
   optionalAuth,
+  isApiKeyAuth,
   type AuthSession,
   type AuthUser,
   type AuthSessionData,
+  type ApiKeyAuthSession,
 } from "./auth";
 
 export {

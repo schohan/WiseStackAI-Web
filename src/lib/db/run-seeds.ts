@@ -8,10 +8,12 @@
 import { MongoClient } from "mongodb";
 import { seed001Rbac, type Seed } from "./seeds/001-rbac.js";
 import { seed002Superadmin } from "./seeds/002-superadmin.js";
+import { seed003SystemConfig } from "./seeds/003-system-config.js";
+import { seed004BillingTiers } from "./seeds/004-billing-tiers.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
-const ALL_SEEDS: Seed[] = [seed001Rbac, seed002Superadmin];
+const ALL_SEEDS: Seed[] = [seed001Rbac, seed002Superadmin, seed003SystemConfig, seed004BillingTiers];
 
 function buildConnectionUrl(): string {
   if (process.env.DATABASE_URL) {

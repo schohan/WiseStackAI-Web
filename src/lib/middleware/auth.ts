@@ -1,4 +1,11 @@
+import { createHash } from "node:crypto";
 import { getAuth } from "../auth";
+import { getMongoDb } from "../db-config";
+import { ApiKeyAuthRepository } from "../modules/api-key/api-key.repository";
+import {
+  API_KEY_PREFIX,
+  type ApiKeyDocument,
+} from "../modules/api-key/api-key.schema";
 
 export interface AuthUser {
   id: string;
@@ -24,11 +31,68 @@ export interface AuthSession {
   user: AuthUser;
 }
 
+export interface ApiKeyAuthSession extends AuthSession {
+  apiKey: {
+    id: string;
+    organizationId: string;
+    permissions: string[];
+    scope: string;
+  };
+}
+
 function errorResponse(error: string, code: string, status: number): Response {
   return new Response(JSON.stringify({ error, code }), {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+function extractBearerToken(request: Request): string | null {
+  const header = request.headers.get("authorization");
+  if (!header?.startsWith("Bearer ")) return null;
+  return header.slice(7);
+}
+
+async function authenticateWithApiKey(
+  token: string,
+): Promise<ApiKeyAuthSession | null> {
+  if (!token.startsWith(API_KEY_PREFIX)) return null;
+
+  const hashed = createHash("sha256").update(token).digest("hex");
+  const db = getMongoDb();
+  const repo = new ApiKeyAuthRepository(db);
+  const keyDoc = await repo.findByHashedKey(hashed);
+
+  if (!keyDoc) return null;
+  if (keyDoc.status !== "active") return null;
+  if (keyDoc.expiresAt && keyDoc.expiresAt <= new Date()) return null;
+
+  await repo.updateLastUsed(keyDoc._id);
+
+  return {
+    session: {
+      id: `apikey_${keyDoc._id.toString()}`,
+      userId: keyDoc.createdBy.toString(),
+      expiresAt: keyDoc.expiresAt ?? new Date(Date.now() + 86400000),
+      token: keyDoc.prefix,
+      createdAt: keyDoc.createdAt,
+      updatedAt: keyDoc.createdAt,
+    },
+    user: {
+      id: keyDoc.createdBy.toString(),
+      email: "",
+      name: `API Key (${keyDoc.label})`,
+      emailVerified: true,
+      createdAt: keyDoc.createdAt,
+      updatedAt: keyDoc.createdAt,
+    },
+    apiKey: {
+      id: keyDoc._id.toString(),
+      organizationId: keyDoc.organizationId.toString(),
+      permissions: keyDoc.permissions,
+      scope: keyDoc.scope,
+    },
+  };
 }
 
 export async function requireAuth(
@@ -39,14 +103,20 @@ export async function requireAuth(
       headers: request.headers,
     });
 
-    if (!session) {
-      return errorResponse("Unauthorized", "AUTH_REQUIRED", 401);
+    if (session) {
+      return session as unknown as AuthSession;
     }
-
-    return session as unknown as AuthSession;
   } catch {
-    return errorResponse("Unauthorized", "AUTH_REQUIRED", 401);
+    // Session auth failed — fall through to API key check
   }
+
+  const token = extractBearerToken(request);
+  if (token) {
+    const apiKeySession = await authenticateWithApiKey(token);
+    if (apiKeySession) return apiKeySession;
+  }
+
+  return errorResponse("Unauthorized", "AUTH_REQUIRED", 401);
 }
 
 export async function optionalAuth(
@@ -56,8 +126,21 @@ export async function optionalAuth(
     const session = await getAuth().api.getSession({
       headers: request.headers,
     });
-    return (session as unknown as AuthSession) ?? null;
+    if (session) return session as unknown as AuthSession;
   } catch {
-    return null;
+    // Session auth failed — fall through to API key check
   }
+
+  const token = extractBearerToken(request);
+  if (token) {
+    return authenticateWithApiKey(token);
+  }
+
+  return null;
+}
+
+export function isApiKeyAuth(
+  session: AuthSession,
+): session is ApiKeyAuthSession {
+  return "apiKey" in session;
 }
