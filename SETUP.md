@@ -40,6 +40,12 @@ pnpm db:seed
 SUPERADMIN_EMAIL=<admin@someemail.com> SUPERADMIN_PASSWORD=<password> pnpm db:seed
 ```
 
+5. Reset superadmin password (if needed)
+
+```
+SUPERADMIN_EMAIL=<admin@someemail.com> SUPERADMIN_PASSWORD=<new-password> pnpm db:reset-password
+```
+
 Test to ensure that schema is all good. 
 NOTE: This does not test any application code as none has been generated yet.
 
