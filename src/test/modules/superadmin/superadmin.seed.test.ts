@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import type { Db } from "mongodb";
 import { verifyPassword } from "better-auth/crypto";
+import { AUTH_COLLECTIONS } from "../../../lib/modules/auth/auth.schema.js";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
 import { seed001Rbac } from "../../../lib/db/seeds/001-rbac.js";
 import { seed002Superadmin } from "../../../lib/db/seeds/002-superadmin.js";
@@ -37,7 +38,7 @@ describe("superadmin user creation", () => {
   it("should create a user document with correct fields", async () => {
     await runBothSeeds();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     expect(user).not.toBeNull();
     expect(user!.name).toBe(TEST_NAME);
     expect(user!.email).toBe(TEST_EMAIL);
@@ -49,8 +50,8 @@ describe("superadmin user creation", () => {
   it("should create a credential account with a valid password hash", async () => {
     await runBothSeeds();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    const account = await db.collection("account").findOne({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
       providerId: "credential",
     });
@@ -64,8 +65,8 @@ describe("superadmin user creation", () => {
   it("should not store the password in plain text", async () => {
     await runBothSeeds();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    const account = await db.collection("account").findOne({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
     });
 
@@ -79,8 +80,8 @@ describe("superadmin credential verification (Better Auth compatible)", () => {
   it("should verify the correct password against the stored hash", async () => {
     await runBothSeeds();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    const account = await db.collection("account").findOne({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
       providerId: "credential",
     });
@@ -95,8 +96,8 @@ describe("superadmin credential verification (Better Auth compatible)", () => {
   it("should reject an incorrect password", async () => {
     await runBothSeeds();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    const account = await db.collection("account").findOne({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
       providerId: "credential",
     });
@@ -115,7 +116,7 @@ describe("superadmin membership", () => {
   it("should create a membership linked to the superadmin role", async () => {
     await runBothSeeds();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const superadminRole = await db.collection("roles").findOne({ name: "superadmin" });
 
     const membership = await db.collection("memberships").findOne({
@@ -129,7 +130,7 @@ describe("superadmin membership", () => {
   it("should have system-wide scope (no organizationId)", async () => {
     await runBothSeeds();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const membership = await db.collection("memberships").findOne({
       userId: user!._id,
     });
@@ -176,7 +177,7 @@ describe("idempotency", () => {
     await runBothSeeds();
     await seed002Superadmin.run(db);
 
-    const users = await db.collection("user").find({ email: TEST_EMAIL }).toArray();
+    const users = await db.collection(AUTH_COLLECTIONS.users).find({ email: TEST_EMAIL }).toArray();
     expect(users).toHaveLength(1);
   });
 
@@ -184,7 +185,7 @@ describe("idempotency", () => {
     await runBothSeeds();
     await seed002Superadmin.run(db);
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const memberships = await db
       .collection("memberships")
       .find({ userId: user!._id })
@@ -235,7 +236,7 @@ describe("error handling", () => {
     delete process.env.SUPERADMIN_NAME;
     await runBothSeeds();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     expect(user!.name).toBe("Superadmin");
   });
 });

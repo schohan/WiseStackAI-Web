@@ -5,6 +5,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  getSuperadminUserIds,
 } from "../../../../../lib/middleware";
 import { PresetService } from "../../../../../lib/modules/presets/preset.service";
 import {
@@ -58,6 +59,19 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const preset = await service.getPreset(presetOid);
 
     if (!preset) {
+      return jsonResponse(
+        { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+        404,
+      );
+    }
+
+    const superadminUserIds = await getSuperadminUserIds(db);
+    const currentUserOid = new ObjectId(session.user.id);
+    const isSuperadmin = superadminUserIds.some((id) => id.equals(currentUserOid));
+    const createdBySuperadmin = superadminUserIds.some((id) =>
+      id.equals(preset.createdBy),
+    );
+    if (!isSuperadmin && createdBySuperadmin) {
       return jsonResponse(
         { error: "Preset not found", code: "PRESET_NOT_FOUND" },
         404,
@@ -140,6 +154,24 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new PresetService(db, orgId);
+    const existing = await service.getPreset(presetOid);
+    if (existing) {
+      const superadminUserIds = await getSuperadminUserIds(db);
+      const currentUserOid = new ObjectId(session.user.id);
+      const isSuperadmin = superadminUserIds.some((id) =>
+        id.equals(currentUserOid),
+      );
+      const createdBySuperadmin = superadminUserIds.some((id) =>
+        id.equals(existing.createdBy),
+      );
+      if (!isSuperadmin && createdBySuperadmin) {
+        return jsonResponse(
+          { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+          404,
+        );
+      }
+    }
+
     const updated = await service.updatePreset(
       presetOid,
       input as {
@@ -200,6 +232,24 @@ export async function DELETE({
 
   try {
     const service = new PresetService(db, orgId);
+    const existing = await service.getPreset(presetOid);
+    if (existing) {
+      const superadminUserIds = await getSuperadminUserIds(db);
+      const currentUserOid = new ObjectId(session.user.id);
+      const isSuperadmin = superadminUserIds.some((id) =>
+        id.equals(currentUserOid),
+      );
+      const createdBySuperadmin = superadminUserIds.some((id) =>
+        id.equals(existing.createdBy),
+      );
+      if (!isSuperadmin && createdBySuperadmin) {
+        return jsonResponse(
+          { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+          404,
+        );
+      }
+    }
+
     await service.deletePreset(presetOid, {
       headers: request.headers,
       actorId: new ObjectId(session.user.id),

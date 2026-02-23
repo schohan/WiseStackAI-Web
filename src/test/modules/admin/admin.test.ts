@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { type Db, ObjectId } from "mongodb";
+import { AUTH_COLLECTIONS } from "../../../lib/modules/auth/auth.schema.js";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
 import {
   listOrganizations,
@@ -242,8 +243,8 @@ describe("getPlatformHealth()", () => {
     expect(health.totalOrganizations).toBe(2);
   });
 
-  it("should count users from the Better Auth 'user' collection", async () => {
-    await db.collection("user").insertMany([
+  it("should count users from the Better Auth 'users' collection", async () => {
+    await db.collection(AUTH_COLLECTIONS.users).insertMany([
       { _id: new ObjectId(), email: "a@test.com", name: "A", createdAt: new Date(), updatedAt: new Date() },
       { _id: new ObjectId(), email: "b@test.com", name: "B", createdAt: new Date(), updatedAt: new Date() },
     ]);
@@ -257,7 +258,7 @@ describe("getPlatformHealth()", () => {
     const future = new Date(Date.now() + 60 * 60 * 1000);
     const past = new Date(Date.now() - 60 * 60 * 1000);
 
-    await db.collection("session").insertMany([
+    await db.collection(AUTH_COLLECTIONS.sessions).insertMany([
       { _id: new ObjectId(), userId: "u1", token: "t1", expiresAt: future, createdAt: new Date(), updatedAt: new Date() },
       { _id: new ObjectId(), userId: "u2", token: "t2", expiresAt: future, createdAt: new Date(), updatedAt: new Date() },
       { _id: new ObjectId(), userId: "u3", token: "t3", expiresAt: past, createdAt: new Date(), updatedAt: new Date() },

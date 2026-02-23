@@ -1,6 +1,7 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import type { Db } from "mongodb";
 import { verifyPassword } from "better-auth/crypto";
+import { AUTH_COLLECTIONS } from "../../../lib/modules/auth/auth.schema.js";
 import {
   setupTestDb,
   teardownTestDb,
@@ -49,8 +50,8 @@ describe("superadmin password reset", () => {
 
     await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    const account = await db.collection("account").findOne({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
       providerId: "credential",
     });
@@ -73,8 +74,8 @@ describe("superadmin password reset", () => {
 
     await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    const account = await db.collection("account").findOne({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
       providerId: "credential",
     });
@@ -85,8 +86,8 @@ describe("superadmin password reset", () => {
   it("should update the account's updatedAt timestamp", async () => {
     await seedSuperadmin();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    const accountBefore = await db.collection("account").findOne({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    const accountBefore = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
       providerId: "credential",
     });
@@ -94,7 +95,7 @@ describe("superadmin password reset", () => {
 
     await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
 
-    const accountAfter = await db.collection("account").findOne({
+    const accountAfter = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
       providerId: "credential",
     });
@@ -109,13 +110,13 @@ describe("superadmin password reset", () => {
     await seedSuperadmin();
 
     const userBefore = await db
-      .collection("user")
+      .collection(AUTH_COLLECTIONS.users)
       .findOne({ email: TEST_EMAIL });
 
     await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
 
     const userAfter = await db
-      .collection("user")
+      .collection(AUTH_COLLECTIONS.users)
       .findOne({ email: TEST_EMAIL });
 
     expect(userAfter!.name).toBe(userBefore!.name);
@@ -136,8 +137,8 @@ describe("repeated password resets", () => {
     await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
     await resetSuperadminPassword(db, TEST_EMAIL, secondPassword);
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    const account = await db.collection("account").findOne({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id.toString(),
       providerId: "credential",
     });
@@ -215,8 +216,8 @@ describe("password reset error handling", () => {
   it("should throw CredentialAccountNotFoundError when account is missing", async () => {
     await seedSuperadmin();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    await db.collection("account").deleteMany({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    await db.collection(AUTH_COLLECTIONS.accounts).deleteMany({
       userId: user!._id.toString(),
     });
 
@@ -242,8 +243,8 @@ describe("password reset error handling", () => {
   it("should not create an audit log when credential account is missing", async () => {
     await seedSuperadmin();
 
-    const user = await db.collection("user").findOne({ email: TEST_EMAIL });
-    await db.collection("account").deleteMany({
+    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+    await db.collection(AUTH_COLLECTIONS.accounts).deleteMany({
       userId: user!._id.toString(),
     });
 

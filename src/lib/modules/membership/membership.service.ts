@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { RoleDocument } from "../rbac/rbac.schema";
@@ -228,7 +229,7 @@ export class MembershipService {
 
   private async validateUserExists(userId: ObjectId): Promise<void> {
     const user = await this.db
-      .collection("user")
+      .collection(AUTH_COLLECTIONS.users)
       .findOne({ _id: userId });
 
     if (!user) {

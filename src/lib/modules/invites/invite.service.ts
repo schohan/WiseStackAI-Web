@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { MembershipDoc } from "../../middleware/rbac";
@@ -211,7 +212,7 @@ export class InviteService {
     teamId: ObjectId | null,
   ): Promise<void> {
     const user = await this.db
-      .collection("user")
+      .collection(AUTH_COLLECTIONS.users)
       .findOne({ email });
 
     if (!user) return;

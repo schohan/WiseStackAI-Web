@@ -5,6 +5,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  getSuperadminUserIds,
 } from "../../../../../lib/middleware";
 import { PresetService } from "../../../../../lib/modules/presets/preset.service";
 import {
@@ -44,9 +45,15 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       ? new ObjectId(teamIdParam)
       : undefined;
 
+  const superadminUserIds = await getSuperadminUserIds(db);
+  const currentUserOid = new ObjectId(session.user.id);
+  const isSuperadmin = superadminUserIds.some((id) => id.equals(currentUserOid));
+
   try {
     const service = new PresetService(db, orgId);
-    const presets = await service.listPresets(teamId);
+    const presets = await service.listPresets(teamId, {
+      excludeCreatedByUserIds: isSuperadmin ? undefined : superadminUserIds,
+    });
     return jsonResponse({ presets });
   } catch {
     return jsonResponse(
@@ -91,11 +98,19 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  if (typeof body.teamId !== "string" || !ObjectId.isValid(body.teamId)) {
-    return jsonResponse(
-      { error: "teamId must be a valid ObjectId", code: "VALIDATION_ERROR" },
-      400,
-    );
+  if (body.teamId !== undefined && body.teamId !== null) {
+    if (typeof body.teamId !== "string") {
+      return jsonResponse(
+        { error: "teamId must be a string when provided", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+    if (body.teamId.trim() !== "" && !ObjectId.isValid(body.teamId)) {
+      return jsonResponse(
+        { error: "teamId must be a valid ObjectId when provided", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
   }
 
   if (
@@ -140,9 +155,16 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new PresetService(db, orgId);
+    const teamId =
+      typeof body.teamId === "string" &&
+      body.teamId.trim() !== "" &&
+      ObjectId.isValid(body.teamId)
+        ? (body.teamId as string)
+        : undefined;
+
     const preset = await service.createPreset(
       {
-        teamId: body.teamId as string,
+        teamId: teamId ?? undefined,
         projectId: body.projectId as string | undefined,
         name: (body.name as string).trim(),
         description:
@@ -150,7 +172,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
             ? body.description.trim()
             : undefined,
         requirements: body.requirements as CreatePresetInput["requirements"],
-        visibility: body.visibility as "team" | "org" | undefined,
+        visibility: (body.visibility as "team" | "org" | undefined) ?? "org",
       },
       {
         headers: request.headers,

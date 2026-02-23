@@ -3,6 +3,7 @@ import type { Migration } from "../migration-runner.js";
 
 const GLOBAL_COLLECTIONS = [
   "users",
+  "accounts",
   "permissions",
   "roles",
   "rolePermissions",
@@ -90,6 +91,7 @@ async function createIndexes(db: Db): Promise<void> {
 
   // ── Global unique indexes ────────────────────────────────────────
   await ensureIndex(db, "users", { email: 1 }, { unique: true });
+  await ensureIndex(db, "accounts", { userId: 1, providerId: 1 }, { unique: true });
   await ensureIndex(db, "permissions", { key: 1 }, { unique: true });
   await ensureIndex(db, "roles", { name: 1 }, { unique: true });
 

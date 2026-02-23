@@ -1,6 +1,7 @@
 import { ObjectId, type Db } from "mongodb";
 import type { Seed } from "./001-rbac.js";
 import { superadmin as superadminConfig } from "../../config.js";
+import { AUTH_COLLECTIONS } from "../../modules/auth/auth.schema.js";
 import { OrganizationRepository } from "../../modules/organization/organization.repository.js";
 
 const DEFAULT_ORG_SLUG = "default";
@@ -9,7 +10,7 @@ export const seed006SuperadminDefaultOrg: Seed = {
   name: "superadmin-default-org",
   version: 6,
   async run(db: Db): Promise<void> {
-    const usersCollection = db.collection("user");
+    const usersCollection = db.collection(AUTH_COLLECTIONS.users);
     const membershipsCollection = db.collection("memberships");
     const rolesCollection = db.collection("roles");
 

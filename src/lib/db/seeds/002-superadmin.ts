@@ -1,7 +1,8 @@
 import { ObjectId, type Db } from "mongodb";
 import { hashPassword } from "better-auth/crypto";
+import { AUTH_COLLECTIONS } from "../../modules/auth/auth.schema.js";
 import type { Seed } from "./001-rbac.js";
-import { superadmin as superadminConfig } from "../../config";
+import { superadmin as superadminConfig } from "../../config.js";
 
 export const seed002Superadmin: Seed = {
   name: "bootstrap-superadmin",
@@ -11,10 +12,8 @@ export const seed002Superadmin: Seed = {
     const password = superadminConfig.password;
     const name = superadminConfig.name;
 
-    // Better Auth uses `user` collection by default (singular).
-    // If the auth config sets `usePlural: true`, update to `users` / `accounts`.
-    const usersCollection = db.collection("user");
-    const accountsCollection = db.collection("account");
+    const usersCollection = db.collection(AUTH_COLLECTIONS.users);
+    const accountsCollection = db.collection(AUTH_COLLECTIONS.accounts);
     const membershipsCollection = db.collection("memberships");
     const rolesCollection = db.collection("roles");
     const auditLogsCollection = db.collection("auditLogs");
@@ -57,13 +56,13 @@ export const seed002Superadmin: Seed = {
     console.log(`  ✓ Created superadmin user: ${email}`);
 
     // ── Create credential account (Better Auth stores passwords here)
-    // Better Auth's MongoDB adapter stores userId/accountId as strings.
+    // Better Auth's MongoDB adapter queries userId/accountId as ObjectId, not strings.
     const accountId = new ObjectId();
     await accountsCollection.insertOne({
       _id: accountId,
-      userId: userId.toString(),
+      userId,
       providerId: "credential",
-      accountId: userId.toString(),
+      accountId: userId,
       password: hashedPassword,
       createdAt: now,
       updatedAt: now,

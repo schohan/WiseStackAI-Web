@@ -29,13 +29,23 @@ export class PresetRepository {
       .toArray();
   }
 
-  async findAccessible(teamId?: ObjectId): Promise<PresetDocument[]> {
+  async findAccessible(
+    teamId?: ObjectId,
+    options?: { excludeCreatedByUserIds?: ObjectId[] },
+  ): Promise<PresetDocument[]> {
     const filter: Record<string, unknown> = {
       organizationId: this.orgId,
     };
 
     if (teamId) {
-      filter.$or = [{ teamId }, { visibility: "org" }];
+      filter.$or = [{ teamId }, { visibility: "org" }, { teamId: null }];
+    }
+
+    if (
+      options?.excludeCreatedByUserIds?.length &&
+      options.excludeCreatedByUserIds.length > 0
+    ) {
+      filter.createdBy = { $nin: options.excludeCreatedByUserIds };
     }
 
     return this.db
@@ -64,18 +74,33 @@ export class PresetRepository {
       });
   }
 
+  async findByNameInOrg(name: string): Promise<PresetDocument | null> {
+    return this.db
+      .collection<PresetDocument>(PRESETS_COLLECTION)
+      .findOne({
+        organizationId: this.orgId,
+        teamId: null,
+        name: { $regex: `^${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`, $options: "i" },
+      });
+  }
+
   async create(
     input: CreatePresetInput,
     createdBy: ObjectId,
   ): Promise<PresetDocument> {
     const now = new Date();
 
+    const teamId =
+      input.teamId && input.teamId.trim() !== ""
+        ? new ObjectId(input.teamId)
+        : null;
+
     const doc: Omit<PresetDocument, "_id"> = {
       organizationId: this.orgId,
-      teamId: new ObjectId(input.teamId),
+      teamId,
       name: input.name,
       requirements: input.requirements,
-      visibility: input.visibility ?? "team",
+      visibility: input.visibility ?? "org",
       createdBy,
       createdAt: now,
       updatedAt: now,

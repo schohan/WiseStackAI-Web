@@ -4,8 +4,8 @@ import type { ObjectId } from "mongodb";
  * Better Auth manages these collections directly. These interfaces provide
  * type safety when querying auth-related data from application code.
  *
- * Collection names are singular (Better Auth defaults):
- * `user`, `session`, `account`, `verification`
+ * Collection names are plural to match migration schema:
+ * `users`, `sessions`, `accounts`, `verifications`
  */
 
 export interface UserDocument {
@@ -55,10 +55,10 @@ export interface VerificationDocument {
 }
 
 export const AUTH_COLLECTIONS = {
-  users: "user",
-  sessions: "session",
-  accounts: "account",
-  verifications: "verification",
+  users: "users",
+  sessions: "sessions",
+  accounts: "accounts",
+  verifications: "verifications",
 } as const;
 
 export type AuthCollectionName = (typeof AUTH_COLLECTIONS)[keyof typeof AUTH_COLLECTIONS];

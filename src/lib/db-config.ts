@@ -86,5 +86,5 @@ export function getMongoDb(): Db {
 
 export function getBetterAuthDatabaseAdapter() {
   const db = getMongoDb();
-  return mongodbAdapter(db);
+  return mongodbAdapter(db, { usePlural: true });
 }

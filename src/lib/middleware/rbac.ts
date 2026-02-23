@@ -1,5 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import type { PermissionKey } from "../modules/rbac/rbac.schema";
+import { parseUserId } from "./ids";
 
 export interface MembershipDoc {
   _id: ObjectId;
@@ -17,13 +18,20 @@ function errorResponse(error: string, code: string, status: number): Response {
   });
 }
 
+/**
+ * Require the user to have the given permission in the org.
+ * Superadmin has ALL permissions (cascading) and bypasses the permission check.
+ */
 export async function requirePermission(
   db: Db,
   userId: string | ObjectId,
   orgId: string | ObjectId,
   permission: PermissionKey,
 ): Promise<MembershipDoc | Response> {
-  const userOid = typeof userId === "string" ? new ObjectId(userId) : userId;
+  const userOidResult = parseUserId(userId);
+  if (userOidResult instanceof Response) return userOidResult;
+  const userOid = userOidResult;
+
   const orgOid = typeof orgId === "string" ? new ObjectId(orgId) : orgId;
 
   const superadminRole = await db
@@ -78,7 +86,9 @@ export async function requireSuperadmin(
   db: Db,
   userId: string | ObjectId,
 ): Promise<MembershipDoc | Response> {
-  const userOid = typeof userId === "string" ? new ObjectId(userId) : userId;
+  const userOidResult = parseUserId(userId);
+  if (userOidResult instanceof Response) return userOidResult;
+  const userOid = userOidResult;
 
   const superadminRole = await db
     .collection("roles")
@@ -97,4 +107,25 @@ export async function requireSuperadmin(
   }
 
   return membership;
+}
+
+/**
+ * Returns user IDs that have the superadmin role. Used to hide presets (and
+ * other resources) created by superadmins from non-superadmin users.
+ */
+export async function getSuperadminUserIds(db: Db): Promise<ObjectId[]> {
+  const superadminRole = await db
+    .collection("roles")
+    .findOne({ name: "superadmin" });
+
+  if (!superadminRole) return [];
+
+  const memberships = await db
+    .collection<MembershipDoc>("memberships")
+    .find({ roleId: superadminRole._id })
+    .toArray();
+
+  return memberships.map((m) =>
+    m.userId instanceof ObjectId ? m.userId : new ObjectId(m.userId),
+  );
 }

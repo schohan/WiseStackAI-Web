@@ -26,7 +26,10 @@ export function getAuth(): ReturnType<typeof betterAuth> {
     baseURL: authConfig.baseURL,
     secret: authConfig.secret,
     trustedOrigins: getTrustedOrigins(),
-    database: mongodbAdapter(db, isProduction ? { client } : undefined),
+    database: mongodbAdapter(db, {
+      ...(isProduction ? { client } : {}),
+      usePlural: true,
+    }),
     emailAndPassword: {
       enabled: true,
     },

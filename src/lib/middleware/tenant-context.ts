@@ -1,5 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import type { AuthSession } from "./auth";
+import { parseUserId } from "./ids";
 
 function errorResponse(error: string, code: string, status: number): Response {
   return new Response(JSON.stringify({ error, code }), {
@@ -31,14 +32,16 @@ export async function resolveTenantContext(
     );
   }
 
+  const userOidResult = parseUserId(session.user.id);
+  if (userOidResult instanceof Response) return userOidResult;
+  const userOid = userOidResult;
+
   const orgId = new ObjectId(rawOrgId);
 
   const org = await db.collection("organizations").findOne({ _id: orgId });
   if (!org) {
     return errorResponse("Organization not found", "ORG_NOT_FOUND", 404);
   }
-
-  const userOid = new ObjectId(session.user.id);
 
   const membership = await db.collection("memberships").findOne({
     userId: userOid,

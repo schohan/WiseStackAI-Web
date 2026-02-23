@@ -18,7 +18,7 @@
 	interface Preset {
 		_id: string;
 		organizationId: string;
-		teamId: string;
+		teamId: string | null;
 		name: string;
 		description?: string;
 		requirements: PresetRequirements;
@@ -46,8 +46,8 @@
 	const initial = {
 		name: preset?.name ?? "",
 		description: preset?.description ?? "",
-		teamId: preset?.teamId ?? teams[0]?._id ?? "",
-		visibility: (preset?.visibility ?? "team") as "team" | "org",
+		teamId: preset?.teamId ?? "",
+		visibility: (preset?.visibility ?? "org") as "team" | "org",
 		taskType: preset?.requirements.taskType ?? "chat",
 		mmlu: preset?.requirements.minPerformance?.mmlu?.toString() ?? "",
 		humanEval: preset?.requirements.minPerformance?.humanEval?.toString() ?? "",
@@ -141,10 +141,6 @@
 			formError = "Preset name is required";
 			return;
 		}
-		if (!selectedTeamId) {
-			formError = "Please select a team";
-			return;
-		}
 
 		saving = true;
 		formError = null;
@@ -168,16 +164,19 @@
 					throw new Error(data.error ?? "Failed to update preset");
 				}
 			} else {
+				const body: Record<string, unknown> = {
+					name: name.trim(),
+					description: description.trim() || undefined,
+					requirements,
+					visibility,
+				};
+				if (selectedTeamId && selectedTeamId.trim() !== "") {
+					body.teamId = selectedTeamId;
+				}
 				const res = await fetch(`/api/orgs/${orgId}/presets`, {
 					method: "POST",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						teamId: selectedTeamId,
-						name: name.trim(),
-						description: description.trim() || undefined,
-						requirements,
-						visibility,
-					}),
+					body: JSON.stringify(body),
 				});
 				if (!res.ok) {
 					const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -278,9 +277,10 @@
 				{#if !isEditing}
 					<div>
 						<label for="preset-team" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-							Team <span class="text-danger">*</span>
+							Team
 						</label>
 						<select id="preset-team" class="form-input w-full" bind:value={selectedTeamId}>
+							<option value="">Entire organization</option>
 							{#each teams as team (team._id)}
 								<option value={team._id}>{team.name}</option>
 							{/each}

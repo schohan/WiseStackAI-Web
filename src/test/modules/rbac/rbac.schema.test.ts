@@ -36,6 +36,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   org_admin: [
     "org.manage", "team.create", "team.manage", "team.delete",
     "member.invite", "member.remove", "member.manage",
+    "preset.read",
     "billing.manage", "audit.read", "apikey.create", "apikey.revoke",
   ],
   org_member: [
@@ -44,7 +45,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   ],
   team_admin: [
     "project.create", "project.update", "project.delete",
-    "member.invite", "preset.create", "preset.update",
+    "member.invite", "preset.create", "preset.read", "preset.update",
     "dataset.create", "dataset.update", "evaluation.run",
   ],
   team_member: [

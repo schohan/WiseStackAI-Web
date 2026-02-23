@@ -63,11 +63,19 @@ export class PresetService {
     input: CreatePresetInput,
     ctx: PresetContext,
   ): Promise<PresetDocument> {
-    const teamId = new ObjectId(input.teamId);
-
-    const existing = await this.repo.findByNameInTeam(teamId, input.name);
-    if (existing) {
-      throw new PresetNameConflictError(input.name);
+    if (input.teamId && input.teamId.trim() !== "") {
+      const existing = await this.repo.findByNameInTeam(
+        new ObjectId(input.teamId),
+        input.name,
+      );
+      if (existing) {
+        throw new PresetNameConflictError(input.name);
+      }
+    } else {
+      const existing = await this.repo.findByNameInOrg(input.name);
+      if (existing) {
+        throw new PresetNameConflictError(input.name);
+      }
     }
 
     await this.checkPresetLimit();
@@ -100,10 +108,9 @@ export class PresetService {
     }
 
     if (input.name !== undefined && input.name !== before.name) {
-      const existing = await this.repo.findByNameInTeam(
-        before.teamId,
-        input.name,
-      );
+      const existing = before.teamId
+        ? await this.repo.findByNameInTeam(before.teamId, input.name)
+        : await this.repo.findByNameInOrg(input.name);
       if (existing && !existing._id.equals(presetId)) {
         throw new PresetNameConflictError(input.name);
       }
@@ -161,8 +168,11 @@ export class PresetService {
     return this.repo.findById(presetId);
   }
 
-  async listPresets(teamId?: ObjectId): Promise<PresetDocument[]> {
-    return this.repo.findAccessible(teamId);
+  async listPresets(
+    teamId?: ObjectId,
+    options?: { excludeCreatedByUserIds?: ObjectId[] },
+  ): Promise<PresetDocument[]> {
+    return this.repo.findAccessible(teamId, options);
   }
 
   async clonePreset(
@@ -175,16 +185,22 @@ export class PresetService {
       throw new PresetNotFoundError(presetId.toString());
     }
 
-    const teamId = source.teamId;
-    const existing = await this.repo.findByNameInTeam(teamId, newName);
-    if (existing) {
-      throw new PresetNameConflictError(newName);
+    if (source.teamId) {
+      const existing = await this.repo.findByNameInTeam(source.teamId, newName);
+      if (existing) {
+        throw new PresetNameConflictError(newName);
+      }
+    } else {
+      const existing = await this.repo.findByNameInOrg(newName);
+      if (existing) {
+        throw new PresetNameConflictError(newName);
+      }
     }
 
     await this.checkPresetLimit();
 
     const cloneInput: CreatePresetInput = {
-      teamId: source.teamId.toString(),
+      teamId: source.teamId ? source.teamId.toString() : undefined,
       projectId: source.projectId?.toString(),
       name: newName,
       description: source.description

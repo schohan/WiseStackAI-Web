@@ -5,6 +5,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  getSuperadminUserIds,
 } from "../../../../../../lib/middleware";
 import { PresetService } from "../../../../../../lib/modules/presets/preset.service";
 import { PresetNotFoundError } from "../../../../../../lib/modules/presets/preset.schema";
@@ -45,7 +46,29 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new PresetService(db, orgId);
-    const matches = await service.matchPresetToModels(new ObjectId(presetId));
+    const presetOid = new ObjectId(presetId);
+    const preset = await service.getPreset(presetOid);
+    if (!preset) {
+      return jsonResponse(
+        { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+        404,
+      );
+    }
+    const superadminUserIds = await getSuperadminUserIds(db);
+    const currentUserOid = new ObjectId(session.user.id);
+    const isSuperadmin = superadminUserIds.some((id) =>
+      id.equals(currentUserOid),
+    );
+    const createdBySuperadmin = superadminUserIds.some((id) =>
+      id.equals(preset.createdBy),
+    );
+    if (!isSuperadmin && createdBySuperadmin) {
+      return jsonResponse(
+        { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+        404,
+      );
+    }
+    const matches = await service.matchPresetToModels(presetOid);
     return jsonResponse({ matches });
   } catch (err) {
     if (err instanceof PresetNotFoundError) {

@@ -1,5 +1,6 @@
 import type { Db } from "mongodb";
 import { hashPassword } from "better-auth/crypto";
+import { AUTH_COLLECTIONS } from "../modules/auth/auth.schema.js";
 
 export class UserNotFoundError extends Error {
   constructor(email: string) {
@@ -24,8 +25,8 @@ export async function resetSuperadminPassword(
   email: string,
   newPassword: string,
 ): Promise<void> {
-  const usersCollection = db.collection("user");
-  const accountsCollection = db.collection("account");
+  const usersCollection = db.collection(AUTH_COLLECTIONS.users);
+  const accountsCollection = db.collection(AUTH_COLLECTIONS.accounts);
   const auditLogsCollection = db.collection("auditLogs");
 
   const existingUser = await usersCollection.findOne({ email });
@@ -37,7 +38,7 @@ export async function resetSuperadminPassword(
   const now = new Date();
 
   const result = await accountsCollection.updateOne(
-    { userId: existingUser._id.toString(), providerId: "credential" },
+    { userId: existingUser._id, providerId: "credential" },
     { $set: { password: hashedPassword, updatedAt: now } },
   );
 

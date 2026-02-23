@@ -11,10 +11,13 @@ export {
 export {
   requirePermission,
   requireSuperadmin,
+  getSuperadminUserIds,
   type MembershipDoc,
 } from "./rbac";
 
 export { resolveTenantContext } from "./tenant-context";
+
+export { parseUserId, parseObjectId } from "./ids";
 
 export {
   checkRateLimit,

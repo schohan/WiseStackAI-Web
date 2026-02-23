@@ -61,7 +61,8 @@ export interface PresetRequirements {
 export interface PresetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
-  teamId: ObjectId;
+  /** Null for org-level presets (visible to entire organization). */
+  teamId: ObjectId | null;
   projectId?: ObjectId;
   name: string;
   description?: string;
@@ -75,7 +76,8 @@ export interface PresetDocument {
 // ── Input types ──────────────────────────────────────────────────────
 
 export interface CreatePresetInput {
-  teamId: string;
+  /** Omit or null for org-level preset (visible to entire organization). */
+  teamId?: string | null;
   projectId?: string;
   name: string;
   description?: string;

@@ -17,7 +17,7 @@ function createTestAuth() {
   return betterAuth({
     baseURL: "http://localhost:4321",
     secret: "test-secret-for-vitest-only",
-    database: mongodbAdapter(db),
+    database: mongodbAdapter(db, { usePlural: true }),
     emailAndPassword: {
       enabled: true,
     },
@@ -40,19 +40,19 @@ beforeEach(async () => {
 
 describe("AUTH_COLLECTIONS constants", () => {
   it("should map 'users' to Better Auth's 'user' collection", () => {
-    expect(AUTH_COLLECTIONS.users).toBe("user");
+    expect(AUTH_COLLECTIONS.users).toBe("users");
   });
 
-  it("should map 'sessions' to Better Auth's 'session' collection", () => {
-    expect(AUTH_COLLECTIONS.sessions).toBe("session");
+  it("should map 'sessions' to Better Auth's 'sessions' collection", () => {
+    expect(AUTH_COLLECTIONS.sessions).toBe("sessions");
   });
 
   it("should map 'accounts' to Better Auth's 'account' collection", () => {
-    expect(AUTH_COLLECTIONS.accounts).toBe("account");
+    expect(AUTH_COLLECTIONS.accounts).toBe("accounts");
   });
 
-  it("should map 'verifications' to Better Auth's 'verification' collection", () => {
-    expect(AUTH_COLLECTIONS.verifications).toBe("verification");
+  it("should map 'verifications' to Better Auth's 'verifications' collection", () => {
+    expect(AUTH_COLLECTIONS.verifications).toBe("verifications");
   });
 
   it("should have exactly 4 collection mappings", () => {

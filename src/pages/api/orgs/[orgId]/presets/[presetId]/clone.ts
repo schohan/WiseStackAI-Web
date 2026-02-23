@@ -5,6 +5,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  getSuperadminUserIds,
 } from "../../../../../../lib/middleware";
 import { PresetService } from "../../../../../../lib/modules/presets/preset.service";
 import {
@@ -66,12 +67,34 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new PresetService(db, orgId);
+    const presetOid = new ObjectId(presetId);
+    const preset = await service.getPreset(presetOid);
+    if (!preset) {
+      return jsonResponse(
+        { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+        404,
+      );
+    }
+    const superadminUserIds = await getSuperadminUserIds(db);
+    const currentUserOid = new ObjectId(session.user.id);
+    const isSuperadmin = superadminUserIds.some((id) =>
+      id.equals(currentUserOid),
+    );
+    const createdBySuperadmin = superadminUserIds.some((id) =>
+      id.equals(preset.createdBy),
+    );
+    if (!isSuperadmin && createdBySuperadmin) {
+      return jsonResponse(
+        { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+        404,
+      );
+    }
     const cloned = await service.clonePreset(
-      new ObjectId(presetId),
+      presetOid,
       (body.name as string).trim(),
       {
         headers: request.headers,
-        actorId: new ObjectId(session.user.id),
+        actorId: currentUserOid,
       },
     );
 

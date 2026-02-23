@@ -21,7 +21,7 @@
 	interface Preset {
 		_id: string;
 		organizationId: string;
-		teamId: string;
+		teamId: string | null;
 		projectId?: string;
 		name: string;
 		description?: string;
@@ -188,7 +188,8 @@
 		return type.charAt(0).toUpperCase() + type.slice(1);
 	}
 
-	function getTeamName(teamIdVal: string): string {
+	function getTeamName(teamIdVal: string | null | undefined): string {
+		if (teamIdVal == null || teamIdVal === "") return "Entire organization";
 		return teams.find((t) => t._id === teamIdVal)?.name ?? "Unknown Team";
 	}
 

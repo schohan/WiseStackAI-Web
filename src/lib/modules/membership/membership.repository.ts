@@ -35,7 +35,7 @@ export class MembershipRepository {
           { $limit: options.limit },
           {
             $lookup: {
-              from: "user",
+              from: "users",
               localField: "userId",
               foreignField: "_id",
               as: "_user",
@@ -87,7 +87,7 @@ export class MembershipRepository {
         { $sort: { createdAt: -1 } },
         {
           $lookup: {
-            from: "user",
+            from: "users",
             localField: "userId",
             foreignField: "_id",
             as: "_user",
@@ -153,7 +153,7 @@ export class MembershipRepository {
         { $match: { _id: id, organizationId: this.orgId } },
         {
           $lookup: {
-            from: "user",
+            from: "users",
             localField: "userId",
             foreignField: "_id",
             as: "_user",
