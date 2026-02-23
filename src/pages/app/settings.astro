@@ -1,8 +1,8 @@
 ---
 import AppLayout from "../../layouts/AppLayout.astro";
+import { getAppUserContext } from "../../lib/app-user-context";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
-import { ObjectId } from "mongodb";
 
 export const prerender = false;
 
@@ -10,17 +10,10 @@ const session = await getAuth().api.getSession({ headers: Astro.request.headers 
 if (!session) return Astro.redirect("/login");
 
 const db = getMongoDb();
-const membership = await db
-	.collection("memberships")
-	.findOne({ userId: new ObjectId(session.user.id) });
-
-if (!membership?.organizationId) return Astro.redirect("/app/onboarding");
-
-const orgId = membership.organizationId.toString();
-const org = await db.collection("organizations").findOne({ _id: membership.organizationId });
-const orgName = org?.name as string | undefined;
+const ctx = await getAppUserContext(db, session);
+if (!ctx.orgId) return Astro.redirect("/app");
 ---
-<AppLayout title="Settings — WiseStackAI" userEmail={session.user?.email} {orgName} {orgId}>
+<AppLayout title="Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId}>
 	<div class="p-6 lg:p-8">
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-6">
 			Settings
@@ -31,11 +24,11 @@ const orgName = org?.name as string | undefined;
 				<div class="space-y-4">
 					<div>
 						<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Organization name</label>
-						<p class="mt-0.5 text-slate-900 dark:text-white">{orgName ?? "—"}</p>
+						<p class="mt-0.5 text-slate-900 dark:text-white">{ctx.orgName ?? "—"}</p>
 					</div>
 					<div>
 						<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Organization ID</label>
-						<p class="mt-0.5 font-mono text-sm text-slate-700 dark:text-slate-300">{orgId}</p>
+						<p class="mt-0.5 font-mono text-sm text-slate-700 dark:text-slate-300">{ctx.orgId}</p>
 					</div>
 				</div>
 			</section>

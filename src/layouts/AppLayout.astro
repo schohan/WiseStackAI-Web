@@ -92,9 +92,16 @@ function isActive(href: string): boolean {
 								</svg>
 							</summary>
 							<div
-								class="absolute right-0 mt-1 w-48 py-1 rounded-md border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg z-50"
+								class="absolute right-0 mt-1 w-56 py-1 rounded-md border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg z-50"
 								role="menu"
 							>
+								{(orgName ?? orgId) && (
+									<div class="px-4 py-2 border-b border-slate-200 dark:border-gray-700" role="none">
+										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Current organization</p>
+										{orgName && <p class="mt-0.5 text-sm font-medium text-slate-700 dark:text-slate-200 truncate" title={orgName}>{orgName}</p>}
+										{orgId && <p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400 truncate" title={orgId}>{orgId}</p>}
+									</div>
+								)}
 								<a
 									href="/app/profile"
 									class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800"
