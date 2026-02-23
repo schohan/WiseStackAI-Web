@@ -11,10 +11,18 @@ import { seed002Superadmin } from "./seeds/002-superadmin.js";
 import { seed003SystemConfig } from "./seeds/003-system-config.js";
 import { seed004BillingTiers } from "./seeds/004-billing-tiers.js";
 import { seed005ModelRegistry } from "./seeds/005-model-registry.js";
+import { seed006SuperadminDefaultOrg } from "./seeds/006-superadmin-default-org.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
-const ALL_SEEDS: Seed[] = [seed001Rbac, seed002Superadmin, seed003SystemConfig, seed004BillingTiers, seed005ModelRegistry];
+const ALL_SEEDS: Seed[] = [
+  seed001Rbac,
+  seed002Superadmin,
+  seed003SystemConfig,
+  seed004BillingTiers,
+  seed005ModelRegistry,
+  seed006SuperadminDefaultOrg,
+];
 
 function buildConnectionUrl(): string {
   if (process.env.DATABASE_URL) {

@@ -11,9 +11,9 @@ const session = await getAuth().api.getSession({ headers: Astro.request.headers 
 if (!session) return Astro.redirect("/login");
 
 const db = getMongoDb();
-const ctx = await getAppUserContext(db, session);
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId) return Astro.redirect("/app");
 ---
-<AppLayout title="Model Registry — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId}>
+<AppLayout title="Model Registry — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
 	<RegistryBrowser client:load />
 </AppLayout>

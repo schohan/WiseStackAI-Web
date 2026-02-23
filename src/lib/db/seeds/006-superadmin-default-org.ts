@@ -1,0 +1,77 @@
+import { ObjectId, type Db } from "mongodb";
+import type { Seed } from "./001-rbac.js";
+import { superadmin as superadminConfig } from "../../config.js";
+import { OrganizationRepository } from "../../modules/organization/organization.repository.js";
+
+const DEFAULT_ORG_SLUG = "default";
+
+export const seed006SuperadminDefaultOrg: Seed = {
+  name: "superadmin-default-org",
+  version: 6,
+  async run(db: Db): Promise<void> {
+    const usersCollection = db.collection("user");
+    const membershipsCollection = db.collection("memberships");
+    const rolesCollection = db.collection("roles");
+
+    const email = superadminConfig.email;
+    const superadminUser = await usersCollection.findOne({ email });
+    if (!superadminUser) {
+      console.log(
+        "  – Superadmin user not found. Run 002-superadmin seed first. Skipping.",
+      );
+      return;
+    }
+
+    const userId =
+      typeof superadminUser._id === "string"
+        ? new ObjectId(superadminUser._id)
+        : (superadminUser._id as ObjectId);
+
+    const orgRepo = new OrganizationRepository(db);
+    let defaultOrg = await orgRepo.findBySlug(DEFAULT_ORG_SLUG);
+    if (!defaultOrg) {
+      defaultOrg = await orgRepo.create(
+        {
+          name: "Default",
+          slug: DEFAULT_ORG_SLUG,
+          plan: "free",
+          ownerEmail: "",
+        },
+        null,
+      );
+      console.log("  ✓ Created default organization");
+    } else {
+      console.log("  – Default organization already exists");
+    }
+
+    const orgAdminRole = await rolesCollection.findOne({ name: "org_admin" });
+    if (!orgAdminRole) {
+      throw new Error(
+        "[seed-006] org_admin role not found. Ensure 001-rbac seed has run.",
+      );
+    }
+
+    const existingMembership = await membershipsCollection.findOne({
+      userId,
+      organizationId: defaultOrg._id,
+      teamId: null,
+    });
+    if (existingMembership) {
+      console.log("  – Superadmin already has membership in default org.");
+      return;
+    }
+
+    const now = new Date();
+    await membershipsCollection.insertOne({
+      userId,
+      organizationId: defaultOrg._id,
+      teamId: null,
+      roleId: orgAdminRole._id,
+      createdAt: now,
+      updatedAt: now,
+    });
+    console.log("  ✓ Added superadmin to default organization");
+
+    console.log("[seed-006] Superadmin default org seed complete.");
+  },
+};

@@ -11,11 +11,11 @@ const session = await getAuth().api.getSession({ headers: Astro.request.headers 
 if (!session) return Astro.redirect("/login");
 
 const db = getMongoDb();
-const ctx = await getAppUserContext(db, session);
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (ctx.isSuperadmin || ctx.orgId) return Astro.redirect("/app");
 
 const userName = session.user?.name ?? session.user?.email ?? "there";
 ---
-<AppLayout title="Get Started — WiseStackAI" userEmail={session.user?.email}>
+<AppLayout title="Get Started — WiseStackAI" userEmail={session.user?.email} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
 	<OnboardingWizard client:load userName={userName} />
 </AppLayout>

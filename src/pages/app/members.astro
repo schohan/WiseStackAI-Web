@@ -11,7 +11,7 @@ const session = await getAuth().api.getSession({ headers: Astro.request.headers 
 if (!session) return Astro.redirect("/login");
 
 const db = getMongoDb();
-const ctx = await getAppUserContext(db, session);
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId) return Astro.redirect("/app");
 
 const role = await db.collection("roles").findOne({ _id: ctx.membership!.roleId });
@@ -29,7 +29,7 @@ const roles = rolesRaw.map((r) => ({
 	description: r.description as string,
 }));
 ---
-<AppLayout title="Members — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId}>
+<AppLayout title="Members — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
 	<MemberManager
 		client:load
 		orgId={ctx.orgId!}
