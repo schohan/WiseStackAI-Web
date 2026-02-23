@@ -57,6 +57,10 @@ export const AUDIT_ACTIONS = [
   "evaluation.run",
   "evaluation.complete",
 
+  // Recommendation
+  "recommendation.generate",
+  "recommendation.select",
+
   // Compliance
   "compliance.policy_create",
   "compliance.policy_update",

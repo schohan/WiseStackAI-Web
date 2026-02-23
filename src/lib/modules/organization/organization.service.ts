@@ -53,10 +53,12 @@ export class OrganizationService {
     const orgId = org._id;
 
     await this.createBillingAccount(orgId, input.plan);
-    await this.createDefaultTeam(orgId, ctx.actorId);
+    const defaultTeamId = await this.createDefaultTeam(orgId, ctx.actorId);
 
     if (owner) {
-      await this.createOwnerMembership(orgId, new ObjectId(owner._id));
+      const ownerOid = new ObjectId(owner._id);
+      await this.createOwnerMembership(orgId, ownerOid);
+      await this.createTeamAdminMembership(orgId, defaultTeamId, ownerOid);
     } else {
       await this.createOwnerInvite(orgId, input.ownerEmail, ctx.actorId);
     }
@@ -211,12 +213,38 @@ export class OrganizationService {
       throw new Error("org_admin role not found — ensure RBAC seeds have run");
     }
 
+    const now = new Date();
     await this.db.collection("memberships").insertOne({
       userId,
       organizationId: orgId,
       teamId: null,
       roleId: orgAdminRole._id,
-      createdAt: new Date(),
+      createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  private async createTeamAdminMembership(
+    orgId: ObjectId,
+    teamId: ObjectId,
+    userId: ObjectId,
+  ): Promise<void> {
+    const role = await this.db
+      .collection("roles")
+      .findOne({ name: "team_admin" });
+
+    if (!role) {
+      throw new Error("team_admin role not found — ensure RBAC seeds have run");
+    }
+
+    const now = new Date();
+    await this.db.collection("memberships").insertOne({
+      userId,
+      organizationId: orgId,
+      teamId,
+      roleId: role._id,
+      createdAt: now,
+      updatedAt: now,
     });
   }
 

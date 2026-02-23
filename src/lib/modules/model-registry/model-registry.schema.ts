@@ -43,6 +43,12 @@ export interface ModelBenchmarks {
   [key: string]: number | undefined;
 }
 
+export interface ModelLatency {
+  p50: number;
+  p95: number;
+  p99: number;
+}
+
 // ── Model document ──────────────────────────────────────────────────
 
 export interface ModelDocument {
@@ -54,6 +60,7 @@ export interface ModelDocument {
   contextWindow: number;
   pricing: ModelPricing;
   benchmarks: ModelBenchmarks;
+  latency?: ModelLatency;
   deploymentOptions: string[];
   compliance: ModelCompliance;
   status: "active" | "deprecated" | "preview";
@@ -110,6 +117,7 @@ export interface CreateModelInput {
   contextWindow: number;
   pricing: ModelPricing;
   benchmarks: ModelBenchmarks;
+  latency?: ModelLatency;
   deploymentOptions: string[];
   compliance: ModelCompliance;
   status?: ModelDocument["status"];
@@ -123,6 +131,7 @@ export interface UpdateModelInput {
   contextWindow?: number;
   pricing?: ModelPricing;
   benchmarks?: ModelBenchmarks;
+  latency?: ModelLatency;
   deploymentOptions?: string[];
   compliance?: ModelCompliance;
   status?: ModelDocument["status"];

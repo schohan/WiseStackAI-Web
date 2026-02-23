@@ -133,6 +133,7 @@ export class ModelRegistryRepository {
       contextWindow: input.contextWindow,
       pricing: input.pricing,
       benchmarks: input.benchmarks,
+      latency: input.latency,
       deploymentOptions: input.deploymentOptions,
       compliance: input.compliance,
       status: input.status ?? "active",
@@ -160,6 +161,7 @@ export class ModelRegistryRepository {
     if (input.contextWindow !== undefined) updates.contextWindow = input.contextWindow;
     if (input.pricing !== undefined) updates.pricing = input.pricing;
     if (input.benchmarks !== undefined) updates.benchmarks = input.benchmarks;
+    if (input.latency !== undefined) updates.latency = input.latency;
     if (input.deploymentOptions !== undefined) updates.deploymentOptions = input.deploymentOptions;
     if (input.compliance !== undefined) updates.compliance = input.compliance;
     if (input.status !== undefined) updates.status = input.status;

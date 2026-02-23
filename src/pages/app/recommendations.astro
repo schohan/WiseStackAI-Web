@@ -1,0 +1,26 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import RecommendationView from "../../components/recommendations/RecommendationView.svelte";
+import { getAppUserContext } from "../../lib/app-user-context";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+
+const presetId = Astro.url.searchParams.get("presetId");
+if (!presetId) return Astro.redirect("/app");
+---
+<AppLayout title="Recommendations — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
+	<RecommendationView
+		client:load
+		orgId={ctx.orgId}
+		presetId={presetId}
+	/>
+</AppLayout>
