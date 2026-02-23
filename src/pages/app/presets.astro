@@ -15,9 +15,11 @@ const membership = await db
 	.collection("memberships")
 	.findOne({ userId: new ObjectId(session.user.id) });
 
-if (!membership) return Astro.redirect("/app/onboarding");
+if (!membership?.organizationId) return Astro.redirect("/app/onboarding");
 
 const orgId = membership.organizationId.toString();
+const org = await db.collection("organizations").findOne({ _id: membership.organizationId });
+const orgName = org?.name as string | undefined;
 const teamId = membership.teamId?.toString() ?? "";
 
 const role = await db.collection("roles").findOne({ _id: membership.roleId });
@@ -36,7 +38,7 @@ const teamList = teams.map((t) => ({
 	name: t.name as string,
 }));
 ---
-<AppLayout title="Presets — WiseStackAI" userEmail={session.user?.email}>
+<AppLayout title="Presets — WiseStackAI" userEmail={session.user?.email} {orgName} {orgId}>
 	<PresetManager
 		client:load
 		{orgId}

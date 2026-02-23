@@ -4,9 +4,11 @@ import Layout from "./Layout.astro";
 interface Props {
 	title: string;
 	userEmail?: string;
+	orgName?: string;
+	orgId?: string;
 }
 
-const { title, userEmail } = Astro.props;
+const { title, userEmail, orgName, orgId } = Astro.props;
 const currentPath = Astro.url.pathname;
 
 interface NavItem {
@@ -65,16 +67,57 @@ function isActive(href: string): boolean {
 					</a>
 				</div>
 				<div class="flex items-center gap-3">
-					{userEmail && (
-						<span class="hidden sm:block text-sm text-slate-500 dark:text-slate-400">
-							{userEmail}
-						</span>
+					{(orgName ?? orgId) && (
+						<div class="hidden sm:flex flex-col items-end text-sm">
+							{orgName && (
+								<span class="text-slate-700 dark:text-slate-200 font-medium">{orgName}</span>
+							)}
+							{orgId && (
+								<span class="text-slate-500 dark:text-slate-400 text-xs font-mono">{orgId}</span>
+							)}
+						</div>
 					)}
-					<form action="/api/auth/sign-out" method="post">
-						<button type="submit" class="btn btn--ghost text-sm py-1.5 px-3">
-							Sign out
-						</button>
-					</form>
+					<div class="relative" id="user-menu-container">
+						<details class="group">
+							<summary
+								class="list-none flex items-center gap-2 py-1.5 px-3 rounded-md text-sm font-medium text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800 cursor-pointer"
+								aria-haspopup="true"
+								aria-expanded="false"
+							>
+								<span class="max-w-[120px] sm:max-w-[180px] truncate" title={userEmail}>
+									{userEmail ?? "Account"}
+								</span>
+								<svg class="w-4 h-4 shrink-0 opacity-70 group-open:rotate-180 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+								</svg>
+							</summary>
+							<div
+								class="absolute right-0 mt-1 w-48 py-1 rounded-md border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg z-50"
+								role="menu"
+							>
+								<a
+									href="/app/profile"
+									class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800"
+									role="menuitem"
+								>
+									Profile
+								</a>
+								<a
+									href="/app/settings"
+									class="block px-4 py-2 text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800"
+									role="menuitem"
+								>
+									Settings
+								</a>
+								<div role="none" class="border-t border-slate-200 dark:border-gray-700 my-1" />
+								<form action="/api/auth/sign-out" method="post" class="[&_button]:w-full [&_button]:text-left [&_button]:px-4 [&_button]:py-2">
+									<button type="submit" class="text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800 rounded-b-md" role="menuitem">
+										Sign out
+									</button>
+								</form>
+							</div>
+						</details>
+					</div>
 				</div>
 			</div>
 		</header>

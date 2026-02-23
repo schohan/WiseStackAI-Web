@@ -2,12 +2,25 @@
 import AppLayout from "../../layouts/AppLayout.astro";
 import RegistryBrowser from "../../components/registry/RegistryBrowser.svelte";
 import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+import { ObjectId } from "mongodb";
 
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const membership = await db
+	.collection("memberships")
+	.findOne({ userId: new ObjectId(session.user.id) });
+
+if (!membership?.organizationId) return Astro.redirect("/app/onboarding");
+
+const orgId = membership.organizationId.toString();
+const org = await db.collection("organizations").findOne({ _id: membership.organizationId });
+const orgName = org?.name as string | undefined;
 ---
-<AppLayout title="Model Registry — WiseStackAI" userEmail={session.user?.email}>
+<AppLayout title="Model Registry — WiseStackAI" userEmail={session.user?.email} {orgName} {orgId}>
 	<RegistryBrowser client:load />
 </AppLayout>
