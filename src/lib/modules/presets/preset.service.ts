@@ -1,0 +1,445 @@
+import { type Db, ObjectId } from "mongodb";
+import { AuditLogRepository } from "../audit/audit.repository";
+import { createAuditEntry } from "../audit/audit.helper";
+import type { OrganizationPlan } from "../organization/organization.schema";
+import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
+import type {
+  ModelDocument,
+  ProviderDocument,
+} from "../model-registry/model-registry.schema";
+import { PresetRepository } from "./preset.repository";
+import {
+  TIER_PRESET_LIMITS,
+  type CreatePresetInput,
+  type UpdatePresetInput,
+  type PresetDocument,
+  type PresetMatchResult,
+  type PresetMatchCriteria,
+  type PresetRequirements,
+  PresetNameConflictError,
+  PresetNotFoundError,
+  PresetLimitError,
+} from "./preset.schema";
+
+// ── Types ────────────────────────────────────────────────────────────
+
+interface PresetContext {
+  headers: Headers;
+  actorId: ObjectId;
+}
+
+// ── Task type → capability mapping ──────────────────────────────────
+
+const TASK_CAPABILITY_MAP: Record<string, string[]> = {
+  chat: ["chat", "conversation"],
+  code: ["code", "code-generation", "code-completion"],
+  embedding: ["embedding", "embeddings"],
+  vision: ["vision", "image-understanding", "multimodal"],
+  summarization: ["summarization", "text-generation"],
+  classification: ["classification", "text-generation"],
+  extraction: ["extraction", "text-generation"],
+  translation: ["translation", "text-generation"],
+  reasoning: ["reasoning", "text-generation"],
+  multimodal: ["multimodal", "vision", "audio"],
+};
+
+// ── Service ──────────────────────────────────────────────────────────
+
+export class PresetService {
+  private repo: PresetRepository;
+  private auditRepo: AuditLogRepository;
+  private modelRepo: ModelRegistryRepository;
+
+  constructor(
+    private db: Db,
+    private orgId: ObjectId,
+  ) {
+    this.repo = new PresetRepository(db, orgId);
+    this.auditRepo = new AuditLogRepository(db);
+    this.modelRepo = new ModelRegistryRepository(db);
+  }
+
+  async createPreset(
+    input: CreatePresetInput,
+    ctx: PresetContext,
+  ): Promise<PresetDocument> {
+    const teamId = new ObjectId(input.teamId);
+
+    const existing = await this.repo.findByNameInTeam(teamId, input.name);
+    if (existing) {
+      throw new PresetNameConflictError(input.name);
+    }
+
+    await this.checkPresetLimit();
+
+    const preset = await this.repo.create(input, ctx.actorId);
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "preset.create",
+        resourceType: "preset",
+        resourceId: preset._id,
+        after: preset as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+
+    return preset;
+  }
+
+  async updatePreset(
+    presetId: ObjectId,
+    input: UpdatePresetInput,
+    ctx: PresetContext,
+  ): Promise<PresetDocument> {
+    const before = await this.repo.findById(presetId);
+    if (!before) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    if (input.name !== undefined && input.name !== before.name) {
+      const existing = await this.repo.findByNameInTeam(
+        before.teamId,
+        input.name,
+      );
+      if (existing && !existing._id.equals(presetId)) {
+        throw new PresetNameConflictError(input.name);
+      }
+    }
+
+    const updated = await this.repo.update(presetId, input);
+    if (!updated) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "preset.update",
+        resourceType: "preset",
+        resourceId: presetId,
+        before: before as unknown as Record<string, unknown>,
+        after: updated as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
+  }
+
+  async deletePreset(
+    presetId: ObjectId,
+    ctx: PresetContext,
+  ): Promise<void> {
+    const before = await this.repo.findById(presetId);
+    if (!before) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    const deleted = await this.repo.delete(presetId);
+    if (!deleted) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "preset.delete",
+        resourceType: "preset",
+        resourceId: presetId,
+        before: before as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+  }
+
+  async getPreset(presetId: ObjectId): Promise<PresetDocument | null> {
+    return this.repo.findById(presetId);
+  }
+
+  async listPresets(teamId?: ObjectId): Promise<PresetDocument[]> {
+    return this.repo.findAccessible(teamId);
+  }
+
+  async clonePreset(
+    presetId: ObjectId,
+    newName: string,
+    ctx: PresetContext,
+  ): Promise<PresetDocument> {
+    const source = await this.repo.findById(presetId);
+    if (!source) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    const teamId = source.teamId;
+    const existing = await this.repo.findByNameInTeam(teamId, newName);
+    if (existing) {
+      throw new PresetNameConflictError(newName);
+    }
+
+    await this.checkPresetLimit();
+
+    const cloneInput: CreatePresetInput = {
+      teamId: source.teamId.toString(),
+      projectId: source.projectId?.toString(),
+      name: newName,
+      description: source.description
+        ? `Cloned from "${source.name}". ${source.description}`
+        : `Cloned from "${source.name}"`,
+      requirements: { ...source.requirements },
+      visibility: source.visibility,
+    };
+
+    const cloned = await this.repo.create(cloneInput, ctx.actorId);
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "preset.create",
+        resourceType: "preset",
+        resourceId: cloned._id,
+        after: cloned as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+
+    return cloned;
+  }
+
+  async matchPresetToModels(
+    presetId: ObjectId,
+  ): Promise<PresetMatchResult[]> {
+    const preset = await this.repo.findById(presetId);
+    if (!preset) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    const { models } = await this.modelRepo.findModels({
+      status: "active",
+      limit: 100,
+    });
+
+    const providers = await this.modelRepo.findProviders();
+    const providerMap = new Map<string, ProviderDocument>(
+      providers.map((p) => [p._id.toString(), p]),
+    );
+
+    const results: PresetMatchResult[] = [];
+
+    for (const model of models) {
+      const criteria = this.evaluateCriteria(
+        model,
+        providerMap.get(model.providerId.toString()),
+        preset.requirements,
+      );
+      const fitScore = this.calculateFitScore(criteria);
+
+      if (fitScore > 0) {
+        const provider = providerMap.get(model.providerId.toString());
+        results.push({
+          modelId: model._id.toString(),
+          modelName: model.displayName,
+          providerName: provider?.name ?? "Unknown",
+          fitScore,
+          criteriaMet: criteria,
+          pricing: model.pricing,
+          contextWindow: model.contextWindow,
+        });
+      }
+    }
+
+    results.sort((a, b) => b.fitScore - a.fitScore);
+
+    return results;
+  }
+
+  // ── Private helpers ──────────────────────────────────────────────
+
+  private evaluateCriteria(
+    model: ModelDocument,
+    provider: ProviderDocument | undefined,
+    req: PresetRequirements,
+  ): PresetMatchCriteria {
+    return {
+      taskType: this.matchesTaskType(model, req.taskType),
+      performance: this.matchesPerformance(model, req.minPerformance),
+      latency: true, // Latency data requires runtime benchmarks; always passes for registry matching
+      budget: this.matchesBudget(model, req.maxBudget),
+      compliance: this.matchesCompliance(model, req.compliance),
+      providers: this.matchesProviderPrefs(model, provider, req.providers),
+      deployment: this.matchesDeployment(model, provider, req.deployment),
+      contextWindow: this.matchesContextWindow(model, req.minContextWindow),
+    };
+  }
+
+  private matchesTaskType(model: ModelDocument, taskType: string): boolean {
+    const requiredCaps = TASK_CAPABILITY_MAP[taskType] ?? [taskType];
+    return requiredCaps.some((cap) =>
+      model.capabilities.some(
+        (mc) => mc.toLowerCase() === cap.toLowerCase(),
+      ),
+    );
+  }
+
+  private matchesPerformance(
+    model: ModelDocument,
+    minPerf?: Record<string, number | undefined>,
+  ): boolean {
+    if (!minPerf) return true;
+
+    for (const [key, threshold] of Object.entries(minPerf)) {
+      if (threshold == null) continue;
+      const modelScore = model.benchmarks[key];
+      if (modelScore == null || modelScore < threshold) return false;
+    }
+    return true;
+  }
+
+  private matchesBudget(
+    model: ModelDocument,
+    maxBudget?: { monthlyUsd?: number; perRequestUsd?: number },
+  ): boolean {
+    if (!maxBudget) return true;
+
+    if (maxBudget.perRequestUsd != null) {
+      const avgCostPerRequest =
+        (model.pricing.input1kTokens + model.pricing.output1kTokens) / 2;
+      if (avgCostPerRequest > maxBudget.perRequestUsd) return false;
+    }
+
+    return true;
+  }
+
+  private matchesCompliance(
+    model: ModelDocument,
+    compliance?: {
+      hipaa?: boolean;
+      gdpr?: boolean;
+      soc2?: boolean;
+      dataResidency?: string[];
+    },
+  ): boolean {
+    if (!compliance) return true;
+
+    if (compliance.hipaa && !model.compliance.hipaa) return false;
+    if (compliance.gdpr && !model.compliance.gdpr) return false;
+    if (compliance.soc2 && !model.compliance.soc2) return false;
+
+    if (compliance.dataResidency?.length) {
+      const modelRegions = model.compliance.dataResidency ?? [];
+      const hasRequired = compliance.dataResidency.every((r) =>
+        modelRegions.some((mr) => mr.toLowerCase() === r.toLowerCase()),
+      );
+      if (!hasRequired) return false;
+    }
+
+    return true;
+  }
+
+  private matchesProviderPrefs(
+    model: ModelDocument,
+    provider: ProviderDocument | undefined,
+    prefs?: { preferred?: string[]; excluded?: string[] },
+  ): boolean {
+    if (!prefs || !provider) return true;
+
+    if (prefs.excluded?.length) {
+      if (
+        prefs.excluded.some(
+          (e) => e.toLowerCase() === provider.slug.toLowerCase(),
+        )
+      )
+        return false;
+    }
+
+    if (prefs.preferred?.length) {
+      return prefs.preferred.some(
+        (p) => p.toLowerCase() === provider.slug.toLowerCase(),
+      );
+    }
+
+    return true;
+  }
+
+  private matchesDeployment(
+    model: ModelDocument,
+    provider: ProviderDocument | undefined,
+    deployment?: { type?: string; regions?: string[] },
+  ): boolean {
+    if (!deployment) return true;
+
+    if (deployment.type) {
+      const hasType = model.deploymentOptions.some(
+        (opt) => opt.toLowerCase() === deployment.type!.toLowerCase(),
+      );
+      if (!hasType) return false;
+    }
+
+    if (deployment.regions?.length && provider) {
+      const hasRegion = deployment.regions.some((r) =>
+        provider.regions.some(
+          (pr) => pr.toLowerCase() === r.toLowerCase(),
+        ),
+      );
+      if (!hasRegion) return false;
+    }
+
+    return true;
+  }
+
+  private matchesContextWindow(
+    model: ModelDocument,
+    minContextWindow?: number,
+  ): boolean {
+    if (minContextWindow == null) return true;
+    return model.contextWindow >= minContextWindow;
+  }
+
+  private calculateFitScore(criteria: PresetMatchCriteria): number {
+    const weights: Record<keyof PresetMatchCriteria, number> = {
+      taskType: 25,
+      performance: 20,
+      budget: 15,
+      compliance: 15,
+      contextWindow: 10,
+      providers: 5,
+      deployment: 5,
+      latency: 5,
+    };
+
+    let score = 0;
+    let totalWeight = 0;
+
+    for (const [key, weight] of Object.entries(weights)) {
+      totalWeight += weight;
+      if (criteria[key as keyof PresetMatchCriteria]) {
+        score += weight;
+      }
+    }
+
+    return Math.round((score / totalWeight) * 100);
+  }
+
+  private async checkPresetLimit(): Promise<void> {
+    const org = await this.db
+      .collection("organizations")
+      .findOne({ _id: this.orgId });
+
+    if (!org) return;
+
+    const plan = org.plan as OrganizationPlan;
+    const limit = TIER_PRESET_LIMITS[plan];
+
+    if (limit === -1) return;
+
+    const currentCount = await this.repo.countByOrg();
+    if (currentCount >= limit) {
+      throw new PresetLimitError(limit);
+    }
+  }
+}

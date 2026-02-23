@@ -67,3 +67,28 @@
 - **Frontend**: 4 Svelte 5 components using `$state`, `$derived`, `$effect`. Responsive layout, dark mode, grid/list toggle, debounced search, pagination.
 - **Audit**: Added `model.create`, `model.update`, `model.deprecate` actions to audit schema.
 - **Build**: `astro check` passes with zero new errors or warnings.
+
+---
+
+# Phase 3 — Task 3.5: Preset Module
+
+## Plan
+
+- [x] **Schema** — `preset.schema.ts`: PresetDocument, requirements sub-types, input types, error classes, tier limits, task type constants
+- [x] **Repository** — `preset.repository.ts`: CRUD, findByTeam, findByOrg, findAccessible, countByOrg, findByNameInTeam
+- [x] **Service** — `preset.service.ts`: createPreset, updatePreset, deletePreset, clonePreset, matchPresetToModels, tier limit enforcement, audit logging
+- [x] **API routes** — `index.ts` (GET list, POST create), `[presetId].ts` (GET detail + matches, PUT update, DELETE), `match.ts` (GET re-match), `clone.ts` (POST clone)
+- [x] **Presets page** — `presets.astro` with auth check + PresetManager island
+- [x] **PresetManager** — List/detail/editor view orchestrator with card grid, delete/clone modals
+- [x] **PresetEditor** — Full form: basic info, task type, performance, budget, compliance, providers, deployment
+- [x] **PresetMatchResults** — Ranked model matches with full/partial split, fit scores, unmet criteria
+- [x] **AppLayout nav** — Added Presets nav item (adjustable sliders icon)
+
+## Results
+
+- **Backend**: Schema with full requirement shape (performance, latency, budget, compliance, providers, deployment). Repository with org-scoped queries. Service with weighted matching algorithm (task type 25%, performance 20%, budget 15%, compliance 15%, context 10%, providers 5%, deployment 5%, latency 5%). Tier limits enforced (free: 3, team+: unlimited).
+- **API routes**: 4 routes — list/create, detail+matches/update/delete, re-match, clone. All follow existing middleware pattern (auth → tenant context → permission → business logic → response).
+- **Frontend**: 3 Svelte 5 components using `$state`, `$derived`, `$effect`. Card grid for presets, multi-section form editor, match results with full/partial split and unmet criteria highlighting.
+- **Audit**: Uses existing `preset.create`, `preset.update`, `preset.delete` actions.
+- **RBAC**: Uses existing `preset.create`, `preset.read`, `preset.update`, `preset.delete` permissions.
+- **Build**: `astro check` passes with zero new errors.

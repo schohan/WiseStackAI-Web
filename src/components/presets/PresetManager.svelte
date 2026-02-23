@@ -1,0 +1,499 @@
+<script lang="ts">
+	import PresetEditor from "./PresetEditor.svelte";
+	import PresetMatchResults from "./PresetMatchResults.svelte";
+
+	interface Team {
+		_id: string;
+		name: string;
+	}
+
+	interface PresetRequirements {
+		taskType: string;
+		minPerformance?: Record<string, number | undefined>;
+		maxLatency?: { p50?: number; p95?: number; p99?: number };
+		maxBudget?: { monthlyUsd?: number; perRequestUsd?: number };
+		compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean; dataResidency?: string[] };
+		providers?: { preferred?: string[]; excluded?: string[] };
+		deployment?: { type?: string; regions?: string[] };
+		minContextWindow?: number;
+	}
+
+	interface Preset {
+		_id: string;
+		organizationId: string;
+		teamId: string;
+		projectId?: string;
+		name: string;
+		description?: string;
+		requirements: PresetRequirements;
+		visibility: "team" | "org";
+		createdBy: string;
+		createdAt: string;
+		updatedAt: string;
+	}
+
+	interface MatchResult {
+		modelId: string;
+		modelName: string;
+		providerName: string;
+		fitScore: number;
+		criteriaMet: Record<string, boolean>;
+		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
+		contextWindow: number;
+	}
+
+	interface Props {
+		orgId: string;
+		teamId: string;
+		canCreate: boolean;
+		canEdit: boolean;
+		canDelete: boolean;
+		teams: Team[];
+	}
+
+	let { orgId, teamId, canCreate, canEdit, canDelete, teams }: Props = $props();
+
+	let presets = $state<Preset[]>([]);
+	let loading = $state(true);
+	let error = $state<string | null>(null);
+
+	let view = $state<"list" | "editor" | "detail">("list");
+	let editingPreset = $state<Preset | null>(null);
+	let selectedPreset = $state<Preset | null>(null);
+	let selectedMatches = $state<MatchResult[]>([]);
+	let detailLoading = $state(false);
+
+	let confirmDelete = $state<Preset | null>(null);
+	let actionLoading = $state(false);
+	let actionError = $state<string | null>(null);
+
+	let cloneTarget = $state<Preset | null>(null);
+	let cloneName = $state("");
+	let cloneLoading = $state(false);
+
+	async function fetchPresets() {
+		loading = true;
+		error = null;
+		try {
+			const url = teamId
+				? `/api/orgs/${orgId}/presets?teamId=${teamId}`
+				: `/api/orgs/${orgId}/presets`;
+			const res = await fetch(url);
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? `HTTP ${res.status}`);
+			}
+			const data = (await res.json()) as { presets: Preset[] };
+			presets = data.presets;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load presets";
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function viewPresetDetail(preset: Preset) {
+		selectedPreset = preset;
+		selectedMatches = [];
+		detailLoading = true;
+		view = "detail";
+
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/presets/${preset._id}`);
+			if (!res.ok) throw new Error("Failed to load details");
+			const data = (await res.json()) as { preset: Preset; matches: MatchResult[] };
+			selectedMatches = data.matches;
+		} catch {
+			selectedMatches = [];
+		} finally {
+			detailLoading = false;
+		}
+	}
+
+	async function handleDeletePreset() {
+		if (!confirmDelete) return;
+		actionLoading = true;
+		actionError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/presets/${confirmDelete._id}`, {
+				method: "DELETE",
+			});
+			if (!res.ok && res.status !== 204) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to delete preset");
+			}
+			const deletedId = confirmDelete._id;
+			confirmDelete = null;
+			if (selectedPreset?._id === deletedId) {
+				view = "list";
+				selectedPreset = null;
+			}
+			await fetchPresets();
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Failed to delete preset";
+		} finally {
+			actionLoading = false;
+		}
+	}
+
+	async function handleClone() {
+		if (!cloneTarget || !cloneName.trim()) return;
+		cloneLoading = true;
+		actionError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/presets/${cloneTarget._id}/clone`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ name: cloneName.trim() }),
+			});
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to clone preset");
+			}
+			cloneTarget = null;
+			cloneName = "";
+			await fetchPresets();
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Failed to clone preset";
+		} finally {
+			cloneLoading = false;
+		}
+	}
+
+	function handleEditorSave() {
+		view = "list";
+		editingPreset = null;
+		fetchPresets();
+	}
+
+	function handleEditorCancel() {
+		view = selectedPreset ? "detail" : "list";
+		editingPreset = null;
+	}
+
+	function openEditor(preset?: Preset | null) {
+		editingPreset = preset ?? null;
+		view = "editor";
+	}
+
+	function formatDate(dateStr: string): string {
+		return new Date(dateStr).toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+		});
+	}
+
+	function formatTaskType(type: string): string {
+		return type.charAt(0).toUpperCase() + type.slice(1);
+	}
+
+	function getTeamName(teamIdVal: string): string {
+		return teams.find((t) => t._id === teamIdVal)?.name ?? "Unknown Team";
+	}
+
+	function dismissError() {
+		actionError = null;
+	}
+
+	$effect(() => {
+		fetchPresets();
+	});
+</script>
+
+{#if view === "editor"}
+	<PresetEditor
+		{orgId}
+		{teams}
+		preset={editingPreset}
+		onsave={handleEditorSave}
+		oncancel={handleEditorCancel}
+	/>
+{:else if view === "detail" && selectedPreset}
+	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		<!-- Back button -->
+		<button
+			class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 mb-4"
+			onclick={() => { view = "list"; selectedPreset = null; }}
+		>
+			<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+			</svg>
+			Back to presets
+		</button>
+
+		<!-- Preset header -->
+		<div class="flex items-start justify-between mb-6">
+			<div>
+				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{selectedPreset.name}</h1>
+				{#if selectedPreset.description}
+					<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">{selectedPreset.description}</p>
+				{/if}
+				<div class="flex items-center gap-3 mt-2">
+					<span class="badge badge--info">{formatTaskType(selectedPreset.requirements.taskType)}</span>
+					<span class="badge {selectedPreset.visibility === 'org' ? 'badge--warning' : 'badge--success'}">
+						{selectedPreset.visibility === "org" ? "Org-wide" : "Team"}
+					</span>
+					<span class="text-xs text-slate-500 dark:text-slate-400">
+						{getTeamName(selectedPreset.teamId)}
+					</span>
+				</div>
+			</div>
+			<div class="flex items-center gap-2">
+				{#if canEdit}
+					<button class="btn btn--secondary text-sm" onclick={() => openEditor(selectedPreset)}>
+						Edit
+					</button>
+				{/if}
+				<button
+					class="btn btn--secondary text-sm"
+					onclick={() => { cloneTarget = selectedPreset; cloneName = `${selectedPreset!.name} (Copy)`; }}
+				>
+					Clone
+				</button>
+				{#if canDelete}
+					<button
+						class="btn btn--ghost text-sm text-danger"
+						onclick={() => (confirmDelete = selectedPreset)}
+					>
+						Delete
+					</button>
+				{/if}
+			</div>
+		</div>
+
+		<!-- Requirements summary -->
+		<div class="card p-5 mb-6">
+			<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">Requirements</h2>
+			<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-sm">
+				{#if selectedPreset.requirements.minContextWindow}
+					<div>
+						<span class="text-slate-500 dark:text-slate-400">Min Context Window</span>
+						<p class="font-medium text-slate-900 dark:text-white">{selectedPreset.requirements.minContextWindow.toLocaleString()} tokens</p>
+					</div>
+				{/if}
+				{#if selectedPreset.requirements.maxBudget?.perRequestUsd}
+					<div>
+						<span class="text-slate-500 dark:text-slate-400">Max per Request</span>
+						<p class="font-medium text-slate-900 dark:text-white">${selectedPreset.requirements.maxBudget.perRequestUsd}</p>
+					</div>
+				{/if}
+				{#if selectedPreset.requirements.maxBudget?.monthlyUsd}
+					<div>
+						<span class="text-slate-500 dark:text-slate-400">Max Monthly</span>
+						<p class="font-medium text-slate-900 dark:text-white">${selectedPreset.requirements.maxBudget.monthlyUsd}</p>
+					</div>
+				{/if}
+				{#if selectedPreset.requirements.compliance?.hipaa || selectedPreset.requirements.compliance?.gdpr || selectedPreset.requirements.compliance?.soc2}
+					<div>
+						<span class="text-slate-500 dark:text-slate-400">Compliance</span>
+						<div class="flex gap-1 mt-0.5">
+							{#if selectedPreset.requirements.compliance?.hipaa}
+								<span class="badge badge--info text-xs">HIPAA</span>
+							{/if}
+							{#if selectedPreset.requirements.compliance?.gdpr}
+								<span class="badge badge--info text-xs">GDPR</span>
+							{/if}
+							{#if selectedPreset.requirements.compliance?.soc2}
+								<span class="badge badge--info text-xs">SOC2</span>
+							{/if}
+						</div>
+					</div>
+				{/if}
+				{#if selectedPreset.requirements.providers?.preferred?.length}
+					<div>
+						<span class="text-slate-500 dark:text-slate-400">Preferred Providers</span>
+						<p class="font-medium text-slate-900 dark:text-white">{selectedPreset.requirements.providers.preferred.join(", ")}</p>
+					</div>
+				{/if}
+				{#if selectedPreset.requirements.deployment?.type}
+					<div>
+						<span class="text-slate-500 dark:text-slate-400">Deployment</span>
+						<p class="font-medium text-slate-900 dark:text-white">{selectedPreset.requirements.deployment.type}</p>
+					</div>
+				{/if}
+			</div>
+		</div>
+
+		<!-- Match results -->
+		<PresetMatchResults matches={selectedMatches} loading={detailLoading} />
+	</div>
+{:else}
+	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		<!-- Header -->
+		<div class="flex items-center justify-between mb-6">
+			<div>
+				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Presets</h1>
+				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+					{presets.length} preset{presets.length !== 1 ? "s" : ""} — define requirements, get instant model recommendations
+				</p>
+			</div>
+			{#if canCreate}
+				<button class="btn btn--primary" onclick={() => openEditor()}>
+					<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15" />
+					</svg>
+					Create Preset
+				</button>
+			{/if}
+		</div>
+
+		<!-- Action error banner -->
+		{#if actionError}
+			<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 flex items-center justify-between">
+				<p class="text-sm text-red-800 dark:text-red-200">{actionError}</p>
+				<button class="text-red-500 hover:text-red-700 p-1" onclick={dismissError} aria-label="Dismiss error">
+					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+					</svg>
+				</button>
+			</div>
+		{/if}
+
+		<!-- Content -->
+		{#if error}
+			<div class="card p-6 text-center">
+				<p class="text-sm text-danger mb-3">{error}</p>
+				<button class="btn btn--secondary text-sm" onclick={fetchPresets}>Retry</button>
+			</div>
+		{:else if loading && presets.length === 0}
+			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				{#each Array(6) as _}
+					<div class="card p-5 animate-pulse">
+						<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-3/4 mb-3"></div>
+						<div class="h-3 bg-slate-100 dark:bg-gray-800 rounded w-full mb-2"></div>
+						<div class="h-3 bg-slate-100 dark:bg-gray-800 rounded w-1/2 mb-4"></div>
+						<div class="flex gap-2">
+							<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-16"></div>
+							<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-12"></div>
+						</div>
+					</div>
+				{/each}
+			</div>
+		{:else if presets.length === 0}
+			<div class="card p-12 text-center">
+				<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
+				</svg>
+				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No presets yet</h3>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+					Create a preset to define your requirements and get instant model recommendations.
+				</p>
+				{#if canCreate}
+					<button class="btn btn--primary text-sm" onclick={() => openEditor()}>
+						Create your first preset
+					</button>
+				{/if}
+			</div>
+		{:else}
+			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+				{#each presets as preset (preset._id)}
+					<button
+						class="card p-5 text-left hover:shadow-md transition-shadow cursor-pointer"
+						onclick={() => viewPresetDetail(preset)}
+					>
+						<div class="flex items-start justify-between mb-2">
+							<h3 class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">{preset.name}</h3>
+							<span class="badge {preset.visibility === 'org' ? 'badge--warning' : 'badge--success'} text-xs shrink-0 ml-2">
+								{preset.visibility === "org" ? "Org" : "Team"}
+							</span>
+						</div>
+						{#if preset.description}
+							<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3">{preset.description}</p>
+						{/if}
+						<div class="flex items-center gap-2 flex-wrap mb-3">
+							<span class="badge badge--info text-xs">{formatTaskType(preset.requirements.taskType)}</span>
+							{#if preset.requirements.compliance?.hipaa}
+								<span class="badge text-xs bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200">HIPAA</span>
+							{/if}
+							{#if preset.requirements.compliance?.gdpr}
+								<span class="badge text-xs bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-200">GDPR</span>
+							{/if}
+							{#if preset.requirements.minContextWindow}
+								<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">
+									{(preset.requirements.minContextWindow / 1000).toFixed(0)}K ctx
+								</span>
+							{/if}
+						</div>
+						<div class="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
+							<span>{getTeamName(preset.teamId)}</span>
+							<span>{formatDate(preset.createdAt)}</span>
+						</div>
+					</button>
+				{/each}
+			</div>
+		{/if}
+	</div>
+{/if}
+
+<!-- Delete Confirmation Modal -->
+{#if confirmDelete}
+	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+	<div class="modal" onclick={() => (confirmDelete = null)} role="presentation">
+		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+		<div class="modal-panel max-w-sm" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Confirm delete preset" tabindex="-1">
+			<div class="modal-body text-center py-6">
+				<div class="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/40 flex items-center justify-center mb-4">
+					<svg class="w-6 h-6 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+					</svg>
+				</div>
+				<h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">Delete preset?</h3>
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					<strong>{confirmDelete.name}</strong> will be permanently deleted. This action cannot be undone.
+				</p>
+			</div>
+			<div class="modal-footer justify-center">
+				<button class="btn btn--secondary" onclick={() => (confirmDelete = null)} disabled={actionLoading}>
+					Cancel
+				</button>
+				<button class="btn btn--danger" onclick={handleDeletePreset} disabled={actionLoading}>
+					{#if actionLoading}
+						Deleting...
+					{:else}
+						Delete
+					{/if}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Clone Modal -->
+{#if cloneTarget}
+	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+	<div class="modal" onclick={() => { cloneTarget = null; cloneName = ""; }} role="presentation">
+		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+		<div class="modal-panel max-w-sm" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Clone preset" tabindex="-1">
+			<div class="modal-body py-5">
+				<h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Clone Preset</h3>
+				<label for="clone-name" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+					New preset name
+				</label>
+				<input
+					id="clone-name"
+					type="text"
+					class="form-input w-full"
+					bind:value={cloneName}
+					placeholder="Enter name for the cloned preset"
+				/>
+			</div>
+			<div class="modal-footer justify-end">
+				<button class="btn btn--secondary" onclick={() => { cloneTarget = null; cloneName = ""; }} disabled={cloneLoading}>
+					Cancel
+				</button>
+				<button
+					class="btn btn--primary"
+					onclick={handleClone}
+					disabled={cloneLoading || !cloneName.trim()}
+				>
+					{#if cloneLoading}
+						Cloning...
+					{:else}
+						Clone
+					{/if}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}

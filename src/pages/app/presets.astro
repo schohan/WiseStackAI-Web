@@ -1,0 +1,49 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import PresetManager from "../../components/presets/PresetManager.svelte";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+import { ObjectId } from "mongodb";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const membership = await db
+	.collection("memberships")
+	.findOne({ userId: new ObjectId(session.user.id) });
+
+if (!membership) return Astro.redirect("/app/onboarding");
+
+const orgId = membership.organizationId.toString();
+const teamId = membership.teamId?.toString() ?? "";
+
+const role = await db.collection("roles").findOne({ _id: membership.roleId });
+const canCreate = role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
+const canEdit = role?.name === "org_admin" || role?.name === "team_admin";
+const canDelete = role?.name === "org_admin" || role?.name === "team_admin";
+
+const teams = await db
+	.collection("teams")
+	.find({ organizationId: membership.organizationId })
+	.project({ _id: 1, name: 1 })
+	.toArray();
+
+const teamList = teams.map((t) => ({
+	_id: t._id.toString(),
+	name: t.name as string,
+}));
+---
+<AppLayout title="Presets — WiseStackAI" userEmail={session.user?.email}>
+	<PresetManager
+		client:load
+		{orgId}
+		{teamId}
+		{canCreate}
+		{canEdit}
+		{canDelete}
+		teams={teamList}
+	/>
+</AppLayout>
