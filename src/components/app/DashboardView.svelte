@@ -1,0 +1,361 @@
+<script lang="ts">
+	interface Props {
+		orgId: string;
+		userName: string;
+	}
+
+	let { orgId, userName }: Props = $props();
+
+	interface EvalStats {
+		total: number;
+		completed: number;
+		running: number;
+	}
+
+	interface DashboardStats {
+		evaluations: EvalStats;
+		presets: { total: number };
+		members: { total: number };
+		decisions: { total: number };
+		datasets: { total: number };
+	}
+
+	interface RecentDecision {
+		evaluationId: string;
+		evaluationName: string;
+		status: string;
+		completedAt: string | null;
+		createdAt: string;
+		tierChosen: string | null;
+		modelName: string | null;
+		providerName: string | null;
+	}
+
+	interface GettingStarted {
+		hasPreset: boolean;
+		hasDataset: boolean;
+		hasEvaluation: boolean;
+	}
+
+	interface DashboardData {
+		stats: DashboardStats;
+		recentDecisions: RecentDecision[];
+		gettingStarted: GettingStarted;
+	}
+
+	let data = $state<DashboardData | null>(null);
+	let loading = $state(true);
+	let error = $state<string | null>(null);
+
+	let isNewUser = $derived(
+		data ? !data.gettingStarted.hasPreset && !data.gettingStarted.hasDataset && !data.gettingStarted.hasEvaluation : false,
+	);
+
+	let completedSteps = $derived(
+		data
+			? [data.gettingStarted.hasPreset, data.gettingStarted.hasDataset, data.gettingStarted.hasEvaluation].filter(Boolean).length
+			: 0,
+	);
+
+	$effect(() => {
+		fetchDashboard();
+	});
+
+	async function fetchDashboard() {
+		loading = true;
+		error = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/dashboard`);
+			if (!res.ok) {
+				const body = await res.json().catch(() => null);
+				error = body?.error ?? `Failed to load dashboard (${res.status})`;
+				return;
+			}
+			data = await res.json();
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load dashboard";
+		} finally {
+			loading = false;
+		}
+	}
+
+	function formatDate(iso: string | null): string {
+		if (!iso) return "—";
+		const d = new Date(iso);
+		return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
+	}
+
+	function timeAgo(iso: string | null): string {
+		if (!iso) return "";
+		const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+		if (seconds < 60) return "just now";
+		const minutes = Math.floor(seconds / 60);
+		if (minutes < 60) return `${minutes}m ago`;
+		const hours = Math.floor(minutes / 60);
+		if (hours < 24) return `${hours}h ago`;
+		const days = Math.floor(hours / 24);
+		return `${days}d ago`;
+	}
+
+	const statCards: { key: string; label: string; icon: string; href: string; color: string }[] = [
+		{
+			key: "evaluations",
+			label: "Evaluations",
+			icon: "M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z",
+			href: "/app/evaluations",
+			color: "text-brand-600",
+		},
+		{
+			key: "presets",
+			label: "Presets",
+			icon: "M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75",
+			href: "/app/presets",
+			color: "text-purple-600 dark:text-purple-400",
+		},
+		{
+			key: "datasets",
+			label: "Datasets",
+			icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
+			href: "/app/datasets",
+			color: "text-emerald-600 dark:text-emerald-400",
+		},
+		{
+			key: "members",
+			label: "Team Members",
+			icon: "M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
+			href: "/app/members",
+			color: "text-amber-600 dark:text-amber-400",
+		},
+	];
+
+	function getStatValue(key: string): number {
+		if (!data) return 0;
+		switch (key) {
+			case "evaluations": return data.stats.evaluations.total;
+			case "presets": return data.stats.presets.total;
+			case "datasets": return data.stats.datasets.total;
+			case "members": return data.stats.members.total;
+			default: return 0;
+		}
+	}
+
+	function getStatSub(key: string): string | null {
+		if (!data) return null;
+		if (key === "evaluations") {
+			const { completed, running } = data.stats.evaluations;
+			const parts: string[] = [];
+			if (completed > 0) parts.push(`${completed} completed`);
+			if (running > 0) parts.push(`${running} running`);
+			return parts.length > 0 ? parts.join(", ") : null;
+		}
+		return null;
+	}
+</script>
+
+<div class="p-6 lg:p-8 space-y-8">
+	<!-- Welcome header -->
+	<div>
+		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+			Welcome back, {userName}
+		</h1>
+		<p class="text-slate-600 dark:text-slate-400 mt-1">
+			Here's what's happening across your organization.
+		</p>
+	</div>
+
+	{#if error}
+		<div class="card card-body">
+			<div class="flex items-center gap-3 text-danger">
+				<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" d="M12 9v3.75m9-.75a9 9 0 11-18 0 9 9 0 0118 0zm-9 3.75h.008v.008H12v-.008z" />
+				</svg>
+				<p class="text-sm">{error}</p>
+				<button class="btn btn--ghost text-sm ml-auto" onclick={fetchDashboard}>Retry</button>
+			</div>
+		</div>
+	{/if}
+
+	<!-- Stats grid -->
+	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+		{#each statCards as card}
+			<a href={card.href} class="card card-body hover:shadow-md group">
+				{#if loading}
+					<div class="animate-pulse space-y-3">
+						<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-20"></div>
+						<div class="h-8 bg-slate-200 dark:bg-gray-700 rounded w-12"></div>
+					</div>
+				{:else}
+					<div class="flex items-start justify-between">
+						<div>
+							<p class="text-sm font-medium text-slate-500 dark:text-slate-400">{card.label}</p>
+							<p class="text-3xl font-bold text-slate-900 dark:text-white mt-1">
+								{getStatValue(card.key)}
+							</p>
+							{#if getStatSub(card.key)}
+								<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{getStatSub(card.key)}</p>
+							{/if}
+						</div>
+						<div class="{card.color} opacity-80 group-hover:opacity-100 transition-opacity">
+							<svg class="w-8 h-8" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" d={card.icon} />
+							</svg>
+						</div>
+					</div>
+				{/if}
+			</a>
+		{/each}
+	</div>
+
+	<!-- Two-column layout: Recent decisions + Quick actions / Getting started -->
+	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+		<!-- Recent decisions (wider) -->
+		<div class="lg:col-span-2 card">
+			<div class="card-header flex items-center justify-between">
+				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent Evaluations</h2>
+				<a href="/app/evaluations" class="text-sm text-brand-600 hover:text-brand-500 font-medium">View all</a>
+			</div>
+			<div class="card-body">
+				{#if loading}
+					<div class="space-y-4">
+						{#each Array(3) as _}
+							<div class="animate-pulse flex gap-4">
+								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded flex-1"></div>
+								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-20"></div>
+								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-16"></div>
+							</div>
+						{/each}
+					</div>
+				{:else if data && data.recentDecisions.length > 0}
+					<div class="divide-y divide-slate-100 dark:divide-gray-700 -my-2">
+						{#each data.recentDecisions as decision}
+							<div class="py-3 flex items-center gap-4">
+								<div class="flex-1 min-w-0">
+									<p class="text-sm font-medium text-slate-900 dark:text-white truncate">
+										{decision.evaluationName}
+									</p>
+									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+										{#if decision.modelName}
+											{decision.modelName}
+											{#if decision.providerName}
+												<span class="text-slate-400 dark:text-slate-500">via {decision.providerName}</span>
+											{/if}
+										{:else}
+											Completed evaluation
+										{/if}
+									</p>
+								</div>
+								{#if decision.tierChosen}
+									<span class="badge badge--info shrink-0">{decision.tierChosen}</span>
+								{/if}
+								<span class="text-xs text-slate-400 dark:text-slate-500 shrink-0 tabular-nums">
+									{timeAgo(decision.completedAt ?? decision.createdAt)}
+								</span>
+							</div>
+						{/each}
+					</div>
+				{:else}
+					<div class="text-center py-8">
+						<svg class="w-10 h-10 text-slate-300 dark:text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+						</svg>
+						<p class="text-sm text-slate-500 dark:text-slate-400">No evaluations yet</p>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Run your first evaluation to see results here</p>
+					</div>
+				{/if}
+			</div>
+		</div>
+
+		<!-- Right column: Quick actions + Getting started -->
+		<div class="space-y-6">
+			<!-- Quick actions -->
+			<div class="card">
+				<div class="card-header">
+					<h2 class="text-base font-semibold text-slate-900 dark:text-white">Quick Actions</h2>
+				</div>
+				<div class="card-body space-y-2">
+					<a href="/app/presets" class="btn btn--primary w-full justify-start gap-2">
+						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+						</svg>
+						New Preset
+					</a>
+					<a href="/app/datasets" class="btn btn--secondary w-full justify-start gap-2">
+						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+						</svg>
+						Upload Dataset
+					</a>
+					<a href="/app/evaluations" class="btn btn--secondary w-full justify-start gap-2">
+						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
+						</svg>
+						Run Evaluation
+					</a>
+				</div>
+			</div>
+
+			<!-- Getting started checklist -->
+			{#if !loading && data && (isNewUser || completedSteps < 3)}
+				<div class="card">
+					<div class="card-header">
+						<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting Started</h2>
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{completedSteps} of 3 complete</p>
+					</div>
+					<div class="card-body">
+						<!-- Progress bar -->
+						<div class="h-1.5 bg-slate-100 dark:bg-gray-700 rounded-full mb-4 overflow-hidden">
+							<div
+								class="h-full bg-brand-600 rounded-full transition-all duration-500"
+								style="width: {(completedSteps / 3) * 100}%"
+							></div>
+						</div>
+						<div class="space-y-3">
+							<a
+								href="/app/presets"
+								class="flex items-center gap-3 text-sm group"
+							>
+								{#if data.gettingStarted.hasPreset}
+									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
+										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+									</span>
+									<span class="text-slate-400 dark:text-slate-500 line-through">Create a preset</span>
+								{:else}
+									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
+									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Create a preset</span>
+								{/if}
+							</a>
+							<a
+								href="/app/datasets"
+								class="flex items-center gap-3 text-sm group"
+							>
+								{#if data.gettingStarted.hasDataset}
+									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
+										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+									</span>
+									<span class="text-slate-400 dark:text-slate-500 line-through">Upload a dataset</span>
+								{:else}
+									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
+									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Upload a dataset</span>
+								{/if}
+							</a>
+							<a
+								href="/app/evaluations"
+								class="flex items-center gap-3 text-sm group"
+							>
+								{#if data.gettingStarted.hasEvaluation}
+									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
+										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+									</span>
+									<span class="text-slate-400 dark:text-slate-500 line-through">Run an evaluation</span>
+								{:else}
+									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
+									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Run an evaluation</span>
+								{/if}
+							</a>
+						</div>
+					</div>
+				</div>
+			{/if}
+		</div>
+	</div>
+</div>

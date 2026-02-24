@@ -163,3 +163,25 @@
 - **Navigation**: Added "Decisions" nav item (clock icon) to AppLayout sidebar.
 - **RBAC**: Uses existing `evaluation.read` permission (decisions are read-only historical records).
 - **Lints**: All 7 new/modified files pass lint checks. `astro check` shows no new errors (7 pre-existing errors in audit.test.ts are unchanged).
+
+---
+
+# Phase 3 — Task 3.12: App Layout, Dashboard, and Navigation
+
+## Plan
+
+- [x] **Sidebar nav** — Added Datasets, Evaluations, Settings nav items to AppLayout.astro (8 total, matching spec order)
+- [x] **Sidebar collapse** — Desktop collapse/expand toggle with localStorage persistence, icon-only mode at 64px
+- [x] **Top bar** — Search placeholder (⌘K hint) and notification bell icon between logo and user menu
+- [x] **Dashboard API** — `GET /api/orgs/[orgId]/dashboard` aggregate endpoint: stats, recentDecisions, gettingStarted
+- [x] **DashboardView** — `DashboardView.svelte` Svelte 5 component: stats grid, recent evaluations, quick actions, getting started checklist
+- [x] **Dashboard page** — `app/index.astro` renders DashboardView as Svelte island with `client:load`
+- [x] **Register redirect** — RegisterForm.svelte now redirects to `/app/onboarding` instead of `/app`
+
+## Results
+
+- **Backend**: New `/api/orgs/[orgId]/dashboard` endpoint aggregates `countDocuments` across evaluations (total, completed, running), presets, memberships, datasets via `Promise.all`. Returns recent completed evaluations with recommendations and a `gettingStarted` checklist. Follows existing middleware pattern (auth → tenant context → business logic → response).
+- **Frontend**: `DashboardView.svelte` (Svelte 5 runes) fetches from dashboard API on mount, shows loading skeletons, 4 stat cards (evaluations, presets, datasets, members), recent evaluations list with time-ago display, quick action buttons, and conditional getting-started checklist with progress bar.
+- **Layout**: Sidebar now has 8 nav items (Dashboard, Model Registry, Presets, Datasets, Evaluations, Decisions, Members, Settings). Desktop collapse toggle persists to localStorage, hides labels and shrinks to icon-only width. Collapse icon rotates 180° when collapsed. Top bar gains search placeholder and notification bell.
+- **Auth fix**: RegisterForm.svelte redirects to `/app/onboarding` per spec (was `/app`).
+- **Build**: `astro build` succeeds. `astro check` shows no new errors (7 pre-existing in audit.test.ts unchanged).

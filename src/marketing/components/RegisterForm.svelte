@@ -52,12 +52,12 @@
 			callbackURL: "/app",
 		})
 			.then((res) => {
-				if (res.error) {
-					error = res.error.message ?? "Registration failed. Please try again.";
-					loading = false;
-					return;
-				}
-				window.location.href = "/app";
+			if (res.error) {
+				error = res.error.message ?? "Registration failed. Please try again.";
+				loading = false;
+				return;
+			}
+			window.location.href = "/app/onboarding";
 			})
 			.catch((err) => {
 				error = err?.message ?? "Registration failed. Please try again.";
