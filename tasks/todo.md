@@ -92,3 +92,74 @@
 - **Audit**: Uses existing `preset.create`, `preset.update`, `preset.delete` actions.
 - **RBAC**: Uses existing `preset.create`, `preset.read`, `preset.update`, `preset.delete` permissions.
 - **Build**: `astro check` passes with zero new errors.
+
+---
+
+# Phase 3 — Task 3.9: Evaluation Module
+
+## Plan
+
+- [x] **Schema** — `evaluation.schema.ts`: EvaluationDocument, EvaluationResultDocument, EvaluationConfig, EvaluationSummary, input types, error classes, tier limits, available metrics
+- [x] **Repository** — `evaluation.repository.ts`: findByTeam, findByProject, findById, create, updateStatus, saveSummary, saveRecommendations, saveResults (bulk), getResults (paginated), countThisMonth
+- [x] **Service** — `evaluation.service.ts`: createEvaluation, runEvaluation (mock scores), getEvaluationReport, getResults, cancelEvaluation, listEvaluations, mock engine, summary computation, audit logging
+- [x] **API routes** — `index.ts` (GET list, POST create), `[evaluationId].ts` (GET detail, DELETE cancel), `[evaluationId]/run.ts` (POST trigger), `[evaluationId]/results.ts` (GET per-sample)
+- [x] **Evaluations page** — `evaluations.astro` with auth check + EvaluationManager island
+- [x] **EvaluationManager** — List view with status badges, model/metric counts, cancel modal, navigation to setup/report
+- [x] **EvaluationSetup** — 4-step wizard: select models, select dataset, configure metrics/params, review & run
+- [x] **EvaluationReport** — Summary tab (model rankings table, stats), Per-Model tab (scores + latency/cost), Per-Sample tab (expandable rows), embedded RecommendationView, CSV export
+- [x] **Audit schema** — Added `evaluation.create` and `evaluation.cancel` actions
+
+## Results
+
+- **Backend**: Schema with two collections (evaluations, evaluationResults). Repository with org-scoped queries and bulk result insertion. Service with mock evaluation engine generating realistic random scores per metric per model per sample, composite scoring with hallucinationRate inversion, model ranking. Tier limits enforced (free: 0, team: 50, platform: 200, enterprise: unlimited).
+- **API routes**: 4 routes following existing middleware pattern (auth → tenant context → permission → service → response). Proper error handling with custom error classes.
+- **Frontend**: 3 Svelte 5 components using `$state`, `$derived`, `$effect`. Step wizard for setup, tabbed report with rankings/per-model/per-sample views, CSV export, embedded RecommendationView for preset-linked evaluations.
+- **Audit**: Added `evaluation.create` and `evaluation.cancel` to existing audit actions array.
+- **RBAC**: Uses existing `evaluation.run` and `evaluation.read` permissions.
+- **Lints**: All 10 new files pass lint checks with zero warnings. TypeScript type check shows no new errors.
+
+---
+
+# Phase 3 — Task 3.10: Share & Export Evaluation Results
+
+## Plan
+
+- [x] **Schema** — Added `SharedWith` interface, `ShareEvaluationInput` type, `sharedWith` field on `EvaluationDocument`
+- [x] **Audit schema** — Added `evaluation.share` and `evaluation.export` actions
+- [x] **Repository** — Added `addSharedWith`, `getSharedWith`, `findSharedWithUser` to `evaluation.repository.ts`
+- [x] **Service** — Added `exportAsCSV`, `exportAsJSON`, `shareEvaluation`, `getSharedWith` to `evaluation.service.ts`
+- [x] **Export API** — `[evaluationId]/export.ts` (GET with `?format=csv|json`, Content-Disposition download headers)
+- [x] **Share API** — `[evaluationId]/share.ts` (GET shared-with list, POST share with userIds)
+- [x] **ExportMenu** — `ExportMenu.svelte`: dropdown with CSV and JSON export options, triggers server-side download
+- [x] **ShareModal** — `ShareModal.svelte`: modal with org member picker, search filter, already-shared list
+- [x] **Report integration** — Replaced client-side CSV export in `EvaluationReport.svelte` with `ExportMenu` + added `Share` button with `ShareModal`
+
+## Results
+
+- **Backend**: `SharedWith` interface on evaluation schema. Repository with `$addToSet` for deduplicating shared entries. Service with server-side CSV/JSON export (model name resolution via loadModels) and share functionality with org membership validation. Audit logging on share and export actions.
+- **API routes**: 2 new routes following existing middleware pattern (auth → tenant context → permission → service → response). Export returns `Content-Disposition: attachment` for file downloads. Share validates userIds are active org members.
+- **Frontend**: `ExportMenu.svelte` (dropdown with CSV/JSON options) and `ShareModal.svelte` (member picker with search, already-shared list, checkbox selection). Both use Svelte 5 runes. Integrated into `EvaluationReport.svelte` header replacing the old client-side CSV button.
+- **Audit**: Added `evaluation.share` and `evaluation.export` to audit actions.
+- **Lints**: All new/modified files pass lint checks. `astro check` shows no new errors.
+
+---
+
+# Phase 3 — Task 3.11: Decision History
+
+## Plan
+
+- [x] **Service** — `decision-history.service.ts`: getDecisionHistory (paginated, filtered), getDecisionDetail (full evaluation + recommendations), searchDecisions (model name, preset name, date range, team member)
+- [x] **API routes** — `decisions/index.ts` (GET list with filters), `decisions/[evaluationId].ts` (GET detail)
+- [x] **Page** — `decisions.astro` with auth check + DecisionHistory island
+- [x] **DecisionHistory** — Chronological log with filters (date range, team, model, search text), click to expand
+- [x] **DecisionDetailView** — Full decision context: all three recommendations, which was chosen and why, timeline
+- [x] **AppLayout nav** — Add Decisions nav item
+
+## Results
+
+- **Backend**: `DecisionHistoryService` queries evaluations where `recommendations.selectedTier` exists. Supports paginated listing with filters (date range, team, search text across model name / preset name / evaluation name / provider name). Detail endpoint resolves model names, dataset name, user name, and builds a chronological timeline.
+- **API routes**: 2 routes following existing middleware pattern (auth → tenant context → permission → service → response). List supports pagination, date range, team, and text search filters. Detail returns full evaluation with enriched context.
+- **Frontend**: 2 Svelte 5 components using `$state`, `$derived`, `$effect`. `DecisionHistory` shows a filterable, paginated chronological log with search, team, and date filters. `DecisionDetailView` shows full decision context: all three recommendation tiers (with selected tier highlighted), decision metadata, evaluation context with model rankings, and event timeline.
+- **Navigation**: Added "Decisions" nav item (clock icon) to AppLayout sidebar.
+- **RBAC**: Uses existing `evaluation.read` permission (decisions are read-only historical records).
+- **Lints**: All 7 new/modified files pass lint checks. `astro check` shows no new errors (7 pre-existing errors in audit.test.ts are unchanged).

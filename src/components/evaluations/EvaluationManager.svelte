@@ -1,0 +1,323 @@
+<script lang="ts">
+	import EvaluationSetup from "./EvaluationSetup.svelte";
+	import EvaluationReport from "./EvaluationReport.svelte";
+
+	interface Team {
+		_id: string;
+		name: string;
+	}
+
+	interface ModelResult {
+		modelId: string;
+		scores: Record<string, number>;
+		rank: number;
+	}
+
+	interface Evaluation {
+		_id: string;
+		organizationId: string;
+		teamId: string;
+		projectId?: string;
+		name: string;
+		description?: string;
+		presetId?: string;
+		datasetId: string;
+		datasetVersion: number;
+		modelIds: string[];
+		config: {
+			metrics: string[];
+			runsPerSample: number;
+			temperature?: number;
+		};
+		status: "pending" | "running" | "completed" | "failed" | "cancelled";
+		startedAt?: string;
+		completedAt?: string;
+		summary?: { modelResults: ModelResult[] };
+		createdBy: string;
+		createdAt: string;
+		updatedAt: string;
+	}
+
+	interface Props {
+		orgId: string;
+		canRun: boolean;
+		teams: Team[];
+	}
+
+	let { orgId, canRun, teams }: Props = $props();
+
+	let evaluations = $state<Evaluation[]>([]);
+	let loading = $state(true);
+	let error = $state<string | null>(null);
+
+	let view = $state<"list" | "setup" | "report">("list");
+	let selectedEvaluation = $state<Evaluation | null>(null);
+
+	let confirmCancel = $state<Evaluation | null>(null);
+	let actionLoading = $state(false);
+	let actionError = $state<string | null>(null);
+
+	const statusConfig: Record<
+		Evaluation["status"],
+		{ label: string; class: string }
+	> = {
+		pending: { label: "Pending", class: "badge--warning" },
+		running: { label: "Running", class: "badge--info" },
+		completed: { label: "Completed", class: "badge--success" },
+		failed: { label: "Failed", class: "badge--danger" },
+		cancelled: { label: "Cancelled", class: "bg-slate-200 text-slate-600 dark:bg-gray-700 dark:text-slate-400" },
+	};
+
+	async function fetchEvaluations() {
+		loading = true;
+		error = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/evaluations`);
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? `HTTP ${res.status}`);
+			}
+			const data = (await res.json()) as { evaluations: Evaluation[] };
+			evaluations = data.evaluations;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load evaluations";
+		} finally {
+			loading = false;
+		}
+	}
+
+	function openSetup() {
+		view = "setup";
+	}
+
+	function viewReport(evaluation: Evaluation) {
+		selectedEvaluation = evaluation;
+		view = "report";
+	}
+
+	function handleSetupComplete() {
+		view = "list";
+		fetchEvaluations();
+	}
+
+	function handleSetupCancel() {
+		view = "list";
+	}
+
+	function handleReportBack() {
+		view = "list";
+		selectedEvaluation = null;
+		fetchEvaluations();
+	}
+
+	async function handleCancelEvaluation() {
+		if (!confirmCancel) return;
+		actionLoading = true;
+		actionError = null;
+		try {
+			const res = await fetch(
+				`/api/orgs/${orgId}/evaluations/${confirmCancel._id}`,
+				{ method: "DELETE" },
+			);
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to cancel evaluation");
+			}
+			confirmCancel = null;
+			await fetchEvaluations();
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Failed to cancel evaluation";
+		} finally {
+			actionLoading = false;
+		}
+	}
+
+	function dismissError() {
+		actionError = null;
+	}
+
+	function formatDate(dateStr: string): string {
+		return new Date(dateStr).toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+			year: "numeric",
+		});
+	}
+
+	function getTeamName(teamIdVal: string): string {
+		return teams.find((t) => t._id === teamIdVal)?.name ?? "Unknown Team";
+	}
+
+	$effect(() => {
+		fetchEvaluations();
+	});
+</script>
+
+{#if view === "setup"}
+	<EvaluationSetup
+		{orgId}
+		{teams}
+		oncomplete={handleSetupComplete}
+		oncancel={handleSetupCancel}
+	/>
+{:else if view === "report" && selectedEvaluation}
+	<EvaluationReport
+		{orgId}
+		evaluationId={selectedEvaluation._id}
+		onback={handleReportBack}
+	/>
+{:else}
+	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		<!-- Header -->
+		<div class="flex items-center justify-between mb-6">
+			<div>
+				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Evaluations</h1>
+				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+					{evaluations.length} evaluation{evaluations.length !== 1 ? "s" : ""} — run model evaluations against golden datasets
+				</p>
+			</div>
+			{#if canRun}
+				<button class="btn btn--primary" onclick={openSetup}>
+					<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15" />
+					</svg>
+					New Evaluation
+				</button>
+			{/if}
+		</div>
+
+		<!-- Action error banner -->
+		{#if actionError}
+			<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 flex items-center justify-between">
+				<p class="text-sm text-red-800 dark:text-red-200">{actionError}</p>
+				<button class="text-red-500 hover:text-red-700 p-1" onclick={dismissError} aria-label="Dismiss error">
+					<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+					</svg>
+				</button>
+			</div>
+		{/if}
+
+		<!-- Content -->
+		{#if error}
+			<div class="card p-6 text-center">
+				<p class="text-sm text-danger mb-3">{error}</p>
+				<button class="btn btn--secondary text-sm" onclick={fetchEvaluations}>Retry</button>
+			</div>
+		{:else if loading && evaluations.length === 0}
+			<div class="space-y-3">
+				{#each Array(4) as _}
+					<div class="card p-5 animate-pulse">
+						<div class="flex items-center justify-between">
+							<div class="space-y-2 flex-1">
+								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-1/3"></div>
+								<div class="h-3 bg-slate-100 dark:bg-gray-800 rounded w-1/2"></div>
+							</div>
+							<div class="h-6 bg-slate-200 dark:bg-gray-700 rounded w-20"></div>
+						</div>
+					</div>
+				{/each}
+			</div>
+		{:else if evaluations.length === 0}
+			<div class="card p-12 text-center">
+				<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
+				</svg>
+				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No evaluations yet</h3>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+					Run an evaluation to compare AI models against your golden datasets.
+				</p>
+				{#if canRun}
+					<button class="btn btn--primary text-sm" onclick={openSetup}>
+						Run your first evaluation
+					</button>
+				{/if}
+			</div>
+		{:else}
+			<div class="space-y-3">
+				{#each evaluations as evaluation (evaluation._id)}
+					{@const status = statusConfig[evaluation.status]}
+					<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+					<div
+						class="card p-5 w-full text-left hover:shadow-md transition-shadow cursor-pointer"
+						onclick={() => viewReport(evaluation)}
+						role="button"
+						tabindex="0"
+					>
+						<div class="flex items-center justify-between">
+							<div class="min-w-0 flex-1">
+								<div class="flex items-center gap-3 mb-1">
+									<h3 class="text-sm font-semibold text-slate-900 dark:text-white truncate">
+										{evaluation.name}
+									</h3>
+									<span class="badge {status.class} text-xs shrink-0">{status.label}</span>
+								</div>
+								{#if evaluation.description}
+									<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mb-2">{evaluation.description}</p>
+								{/if}
+								<div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
+									<span>{getTeamName(evaluation.teamId)}</span>
+									<span>&middot;</span>
+									<span>{evaluation.modelIds.length} model{evaluation.modelIds.length !== 1 ? "s" : ""}</span>
+									<span>&middot;</span>
+									<span>{evaluation.config.metrics.length} metric{evaluation.config.metrics.length !== 1 ? "s" : ""}</span>
+									<span>&middot;</span>
+									<span>{formatDate(evaluation.createdAt)}</span>
+								</div>
+							</div>
+							<div class="flex items-center gap-2 ml-4 shrink-0">
+								{#if evaluation.status === "completed" && evaluation.summary}
+									<span class="text-xs text-slate-500 dark:text-slate-400">
+										Top: #{evaluation.summary.modelResults[0]?.rank ?? "—"}
+									</span>
+								{/if}
+								{#if (evaluation.status === "pending" || evaluation.status === "running") && canRun}
+									<button
+										class="btn btn--ghost btn--sm text-danger"
+										onclick={(e) => { e.stopPropagation(); confirmCancel = evaluation; }}
+										aria-label="Cancel evaluation"
+									>
+										Cancel
+									</button>
+								{/if}
+							</div>
+						</div>
+					</div>
+				{/each}
+			</div>
+		{/if}
+	</div>
+{/if}
+
+<!-- Cancel Confirmation Modal -->
+{#if confirmCancel}
+	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+	<div class="modal" onclick={() => (confirmCancel = null)} role="presentation">
+		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+		<div class="modal-panel max-w-sm" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Confirm cancel evaluation" tabindex="-1">
+			<div class="modal-body text-center py-6">
+				<div class="mx-auto w-12 h-12 rounded-full bg-red-100 dark:bg-red-900/40 flex items-center justify-center mb-4">
+					<svg class="w-6 h-6 text-danger" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v3.75m-9.303 3.376c-.866 1.5.217 3.374 1.948 3.374h14.71c1.73 0 2.813-1.874 1.948-3.374L13.949 3.378c-.866-1.5-3.032-1.5-3.898 0L2.697 16.126zM12 15.75h.007v.008H12v-.008z" />
+					</svg>
+				</div>
+				<h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">Cancel evaluation?</h3>
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					<strong>{confirmCancel.name}</strong> will be cancelled. This action cannot be undone.
+				</p>
+			</div>
+			<div class="modal-footer justify-center">
+				<button class="btn btn--secondary" onclick={() => (confirmCancel = null)} disabled={actionLoading}>
+					Keep Running
+				</button>
+				<button class="btn btn--danger" onclick={handleCancelEvaluation} disabled={actionLoading}>
+					{#if actionLoading}
+						Cancelling...
+					{:else}
+						Cancel Evaluation
+					{/if}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}

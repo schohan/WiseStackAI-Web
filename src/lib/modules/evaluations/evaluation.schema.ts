@@ -1,0 +1,164 @@
+import type { ObjectId } from "mongodb";
+import type { OrganizationPlan } from "../organization/organization.schema";
+import type { RecommendationSetDocument } from "../recommendation-engine/recommendation.schema";
+
+// ── Collections ─────────────────────────────────────────────────────
+
+export const EVALUATIONS_COLLECTION = "evaluations";
+export const EVALUATION_RESULTS_COLLECTION = "evaluationResults";
+
+// ── Status ──────────────────────────────────────────────────────────
+
+export type EvaluationStatus =
+  | "pending"
+  | "running"
+  | "completed"
+  | "failed"
+  | "cancelled";
+
+// ── Config ──────────────────────────────────────────────────────────
+
+export interface EvaluationConfig {
+  metrics: string[];
+  runsPerSample: number;
+  temperature?: number;
+}
+
+// ── Sharing ─────────────────────────────────────────────────────────
+
+export interface SharedWith {
+  userId: ObjectId;
+  sharedAt: Date;
+  sharedBy: ObjectId;
+}
+
+export interface ShareEvaluationInput {
+  userIds: string[];
+}
+
+// ── Summary ─────────────────────────────────────────────────────────
+
+export interface ModelResult {
+  modelId: ObjectId;
+  scores: Record<string, number>;
+  rank: number;
+}
+
+export interface EvaluationSummary {
+  modelResults: ModelResult[];
+}
+
+// ── Evaluation document ─────────────────────────────────────────────
+
+export interface EvaluationDocument {
+  _id: ObjectId;
+  organizationId: ObjectId;
+  teamId: ObjectId;
+  projectId?: ObjectId;
+  name: string;
+  description?: string;
+  presetId?: ObjectId;
+  datasetId: ObjectId;
+  datasetVersion: number;
+  modelIds: ObjectId[];
+  config: EvaluationConfig;
+  status: EvaluationStatus;
+  startedAt?: Date;
+  completedAt?: Date;
+  summary?: EvaluationSummary;
+  recommendations?: RecommendationSetDocument;
+  sharedWith?: SharedWith[];
+  createdBy: ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+// ── Evaluation result document (per sample per model per run) ───────
+
+export interface EvaluationResultDocument {
+  _id: ObjectId;
+  evaluationId: ObjectId;
+  organizationId: ObjectId;
+  modelId: ObjectId;
+  sampleIndex: number;
+  runIndex: number;
+  input: string;
+  expectedOutput: string;
+  actualOutput: string;
+  scores: Record<string, number>;
+  metadata: {
+    latencyMs: number;
+    tokenCount: number;
+    cost: number;
+  };
+  createdAt: Date;
+}
+
+// ── Input types ─────────────────────────────────────────────────────
+
+export interface CreateEvaluationInput {
+  teamId: string;
+  projectId?: string;
+  name: string;
+  description?: string;
+  presetId?: string;
+  datasetId: string;
+  datasetVersion: number;
+  modelIds: string[];
+  config: {
+    metrics: string[];
+    runsPerSample: number;
+    temperature?: number;
+  };
+}
+
+// ── Tier limits (evaluations per month per org) ─────────────────────
+// -1 means unlimited
+
+export const TIER_EVALUATION_LIMITS: Record<OrganizationPlan, number> = {
+  free: 0,
+  team: 50,
+  platform: 200,
+  enterprise: -1,
+};
+
+// ── Available metrics ───────────────────────────────────────────────
+
+export const AVAILABLE_METRICS = [
+  "accuracy",
+  "completeness",
+  "relevance",
+  "coherence",
+  "hallucinationRate",
+  "formatCompliance",
+  "latency",
+] as const;
+
+export type EvaluationMetric = (typeof AVAILABLE_METRICS)[number];
+
+// ── Error classes ───────────────────────────────────────────────────
+
+export class EvaluationNotFoundError extends Error {
+  constructor(id: string) {
+    super(`Evaluation "${id}" not found`);
+    this.name = "EvaluationNotFoundError";
+  }
+}
+
+export class EvaluationLimitError extends Error {
+  constructor(limit: number) {
+    super(
+      `Organization has reached the monthly evaluation limit (${limit}) for its current plan. Please upgrade to run more evaluations.`,
+    );
+    this.name = "EvaluationLimitError";
+  }
+}
+
+export class EvaluationInvalidStateError extends Error {
+  constructor(currentStatus: string, attemptedAction: string) {
+    super(
+      `Cannot ${attemptedAction} an evaluation with status "${currentStatus}"`,
+    );
+    this.name = "EvaluationInvalidStateError";
+  }
+}

@@ -54,8 +54,12 @@ export const AUDIT_ACTIONS = [
   "dataset.delete",
 
   // Evaluation
+  "evaluation.create",
   "evaluation.run",
   "evaluation.complete",
+  "evaluation.cancel",
+  "evaluation.share",
+  "evaluation.export",
 
   // Recommendation
   "recommendation.generate",

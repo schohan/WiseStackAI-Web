@@ -1,0 +1,87 @@
+import type { APIContext } from "astro";
+import { getMongoDb } from "../../../../../lib/db-config";
+import {
+  requireAuth,
+  requirePermission,
+  resolveTenantContext,
+} from "../../../../../lib/middleware";
+import { DecisionHistoryService } from "../../../../../lib/modules/evaluations/decision-history.service";
+
+export const prerender = false;
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export async function GET({
+  params,
+  request,
+  url,
+}: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+
+  const permCheck = await requirePermission(
+    db,
+    session.user.id,
+    orgId,
+    "evaluation.read",
+  );
+  if (permCheck instanceof Response) return permCheck;
+
+  const limit = Math.min(
+    Math.max(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 1),
+    100,
+  );
+  const offset = Math.max(
+    parseInt(url.searchParams.get("offset") ?? "0", 10) || 0,
+    0,
+  );
+
+  const fromParam = url.searchParams.get("from");
+  const toParam = url.searchParams.get("to");
+  const teamId = url.searchParams.get("teamId") ?? undefined;
+  const search = url.searchParams.get("search") ?? undefined;
+
+  const from = fromParam ? new Date(fromParam) : undefined;
+  const to = toParam ? new Date(toParam) : undefined;
+
+  if (from && isNaN(from.getTime())) {
+    return jsonResponse(
+      { error: "Invalid 'from' date", code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+  if (to && isNaN(to.getTime())) {
+    return jsonResponse(
+      { error: "Invalid 'to' date", code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+
+  try {
+    const service = new DecisionHistoryService(db, orgId);
+    const result = await service.getDecisionHistory({
+      from,
+      to,
+      teamId,
+      search,
+      limit,
+      offset,
+    });
+    return jsonResponse(result);
+  } catch {
+    return jsonResponse(
+      { error: "Internal server error", code: "INTERNAL_ERROR" },
+      500,
+    );
+  }
+}
