@@ -1,0 +1,273 @@
+# Superadmin User Flows
+
+End-to-end journeys for the **Superadmin** (WiseStackAI Platform Administrator). This persona manages the platform at system level: tenants, global registry, platform health, billing, and support tools including role assumption to act on behalf of customers.
+
+**Source:** [personas.md](../personas.md), [use-cases.md](../use-cases.md), [problem.md](../problem.md).
+
+---
+
+## 1. Tenant & Organization Management
+
+### Flow 1.1: Provision a New Customer Organization (Tenant)
+
+**Trigger:** A new customer has signed up or been approved for onboarding.  
+**Outcome:** A new tenant is provisioned; the designated Org Admin can log in and begin setup.
+
+```mermaid
+flowchart TD
+    A[Superadmin navigates to Tenant Management] --> B[Click Create Organization]
+    B --> C[Enter org name, billing tier, usage limits]
+    C --> D[System provisions isolated tenant]
+    D --> D1[Database / storage / config]
+    D1 --> E[System generates invite link for Org Admin]
+    E --> F[Superadmin sends invite to customer Org Admin]
+    F --> G[Organization exists with default settings]
+    G --> H[Org Admin can log in and begin setup]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open tenant management | Admin → Tenants |
+| 2 | Create new organization | Form: name, billing tier, limits |
+| 3 | System provisions tenant | Background: DB, storage, config |
+| 4 | Copy or send invite link | Invite modal / email |
+| 5 | Send to customer Org Admin | Email or shared link |
+
+**Alternatives:** Organization already exists → error. Billing tier requires approval → org created in pending state.
+
+---
+
+### Flow 1.2: Suspend or Deactivate a Tenant
+
+**Trigger:** Customer churns, contract ends, or compliance/abuse issue.  
+**Outcome:** Tenant is suspended or deactivated; access is revoked while data is retained per policy.
+
+```mermaid
+flowchart TD
+    A[Superadmin opens tenant list] --> B[Select organization]
+    B --> C[Choose Suspend or Deactivate]
+    C --> D{Action type?}
+    D -->|Suspend| E[Set suspension reason and duration]
+    D -->|Deactivate| F[Confirm deactivation and data retention]
+    E --> G[System revokes access for all org users]
+    F --> G
+    G --> H[Optional: notify Org Admin]
+    H --> I[Audit log updated]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open tenant details | Admin → Tenants → [Org] |
+| 2 | Choose Suspend or Deactivate | Actions menu |
+| 3 | Enter reason / confirm | Modal |
+| 4 | System revokes access | Background |
+| 5 | Audit trail updated | Governance audit log |
+
+---
+
+## 2. Global Model Registry
+
+### Flow 2.1: Add or Update Provider/Model in Global Registry
+
+**Trigger:** New provider or model launch; pricing or metadata change.  
+**Outcome:** All customer organizations see the new or updated model data.
+
+```mermaid
+flowchart TD
+    A[Superadmin opens Global Model Registry] --> B[Add provider or select existing]
+    B --> C[Enter or update metadata]
+    C --> C1[Pricing: input/output tokens]
+    C --> C2[Capabilities, context window]
+    C --> C3[Benchmarks: MMLU, HumanEval, etc.]
+    C --> C4[Deployment options, compliance metadata]
+    C1 --> D[Set refresh schedule]
+    C2 --> D
+    C3 --> D
+    C4 --> D
+    D --> E[Publish update]
+    E --> F[All tenants see new/updated data]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open registry | Admin → Global Model Registry |
+| 2 | Add provider/model or edit existing | Form / table |
+| 3 | Enter pricing, capabilities, benchmarks, compliance | Metadata form |
+| 4 | Set manual or automated refresh | Config |
+| 5 | Publish | Publish button |
+
+**Alternatives:** Automated scrape detects pricing change → flag for Superadmin review before publish. Model deprecated → mark deprecated; system triggers drift alerts for affected customers.
+
+---
+
+## 3. Platform Health & Monitoring
+
+### Flow 3.1: Monitor Platform Health and Resolve Issues
+
+**Trigger:** Routine check or alert; anomaly detected.  
+**Outcome:** Platform issues are identified and resolved; impact to customers is minimized.
+
+```mermaid
+flowchart TD
+    A[Superadmin opens System Health Dashboard] --> B[View uptime, API latency, error rates, active tenants]
+    B --> C{Anomaly detected?}
+    C -->|No| D[Continue monitoring]
+    C -->|Yes| E[Drill into affected tenant or service]
+    E --> F[Identify root cause]
+    F --> G[Take corrective action]
+    G --> G1[Restart service]
+    G --> G2[Scale resources]
+    G --> G3[Notify affected customers]
+    G1 --> H[Verify resolution]
+    G2 --> H
+    G3 --> H
+    H --> I[Log in audit trail]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open health dashboard | Admin → Platform Health |
+| 2 | Review metrics and alerts | Dashboard widgets |
+| 3 | Drill into tenant or service | Links / filters |
+| 4 | Apply fix or escalate | Runbooks / actions |
+| 5 | Confirm resolution | Dashboard / logs |
+
+**Alternatives:** Automated alerting notifies Superadmin before manual check. Maintenance window → schedule and notify customers.
+
+---
+
+## 4. Billing and Subscriptions
+
+### Flow 4.1: Manage Billing and Subscriptions Across Organizations
+
+**Trigger:** Need to review usage, change tier, or resolve billing dispute.  
+**Outcome:** All organizations are on correct tiers with accurate billing.
+
+```mermaid
+flowchart TD
+    A[Superadmin opens Billing Dashboard] --> B[View all organizations]
+    B --> C[Review usage vs tier limits]
+    C --> C1[Evaluations run, datasets, seats]
+    C1 --> D{Action needed?}
+    D -->|Upgrade/Downgrade| E[Change tier for organization]
+    D -->|Dispute/Overage| F[Resolve billing issue]
+    D -->|None| G[Done]
+    E --> H[System applies new limits]
+    F --> H
+    H --> I[Audit log updated]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open billing dashboard | Admin → Billing |
+| 2 | Filter by org, tier, or usage | Table / filters |
+| 3 | Change tier or resolve dispute | Org detail / actions |
+| 4 | Confirm and save | Modal |
+| 5 | Usage/limits enforced | Background |
+
+**Alternatives:** Org exceeds usage limits → soft (warning) or hard (feature gating) enforcement.
+
+---
+
+## 5. Assume Role / Impersonate Tenant (Support)
+
+### Flow 5.1: Assume Role to View or Manage Content on Behalf of a Tenant
+
+**Trigger:** Support escalation or need to reproduce issue in customer context.  
+**Outcome:** Superadmin operates inside the tenant as a chosen role; all actions are audited.
+
+```mermaid
+flowchart TD
+    A[Superadmin opens Support / Impersonation] --> B[Select organization]
+    B --> C[Select user or role to assume]
+    C --> D[Enter reason for impersonation]
+    D --> E[System creates audit log entry]
+    E --> F[Superadmin is now in tenant context]
+    F --> G[View or manage as Org Admin / Engineer / etc.]
+    G --> G1[View presets, evaluations, teams]
+    G --> G2[Reproduce issue]
+    G --> G3[Apply one-off fix if policy allows]
+    G1 --> H[Exit impersonation]
+    G2 --> H
+    G3 --> H
+    H --> I[Audit log: session end and actions taken]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open impersonation tool | Admin → Support → Assume role |
+| 2 | Select org and user/role | Dropdowns |
+| 3 | Enter reason (required) | Text field |
+| 4 | Start session | Confirm |
+| 5 | Work inside tenant | Tenant UI with banner “Impersonating …” |
+| 6 | Exit impersonation | Banner → Exit |
+
+**Alternatives:** Policy may restrict which roles can be assumed or which actions are allowed (e.g. view-only). All actions during session are immutable in audit trail.
+
+---
+
+### Flow 5.2: View Tenant Content and Diagnostics (Read-Only Assume)
+
+**Trigger:** Diagnose issue or verify configuration without making changes.  
+**Outcome:** Superadmin sees tenant’s presets, evaluations, and config in context; no edits.
+
+```mermaid
+flowchart TD
+    A[Superadmin starts read-only impersonation] --> B[Select org and role with read access]
+    B --> C[Enter reason and start session]
+    C --> D[View tenant dashboard, presets, evaluations]
+    D --> E[Review config, compliance, drift state]
+    E --> F[Export or copy diagnostics if needed]
+    F --> G[Exit session]
+    G --> H[Audit: read-only session logged]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Assume role (read-only) | Support → Assume role → Read-only |
+| 2 | Navigate tenant UI | Same as tenant user |
+| 3 | Review content and diagnostics | Dashboards, presets, evaluations |
+| 4 | Exit and log | Exit impersonation |
+
+---
+
+## 6. User Management (System-Level)
+
+### Flow 6.1: Manage System-Level Users and Access
+
+**Trigger:** Onboard or offboard platform operators; rotate access.  
+**Outcome:** Only authorized Superadmins have system-level access; changes are audited.
+
+```mermaid
+flowchart TD
+    A[Superadmin opens System User Management] --> B[View list of Superadmins]
+    B --> C{Action?}
+    C -->|Invite| D[Invite new Superadmin by email]
+    C -->|Revoke| E[Revoke system access for user]
+    C -->|Audit| F[View audit log for system actions]
+    D --> G[Invitee accepts and gains system access]
+    E --> H[User loses platform admin access]
+    F --> I[Review who did what]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open system user management | Admin → System Users |
+| 2 | Invite, revoke, or audit | Table actions / audit tab |
+| 3 | Confirm sensitive actions | Confirm modal |
+| 4 | Audit log updated | Governance audit |
+
+---
+
+## Summary: Superadmin Flows by Area
+
+| Area | Flows |
+|------|--------|
+| **Tenant & org** | 1.1 Provision tenant, 1.2 Suspend/deactivate tenant |
+| **Global registry** | 2.1 Add/update provider or model |
+| **Platform health** | 3.1 Monitor health and resolve issues |
+| **Billing** | 4.1 Manage billing and subscriptions |
+| **Support / assume role** | 5.1 Assume role to manage/view on behalf of tenant, 5.2 Read-only assume for diagnostics |
+| **System users** | 6.1 Manage system-level users and access |
+
+All actions are recorded in the platform’s governance audit trail for compliance and support.
