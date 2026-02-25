@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CreditBalance from "./CreditBalance.svelte";
+
 	interface Props {
 		orgId: string;
 		userName: string;
@@ -161,6 +163,9 @@
 		<p class="text-slate-600 dark:text-slate-400 mt-1">
 			Here's what's happening across your organization.
 		</p>
+		<div class="mt-3">
+			<CreditBalance orgId={orgId} compact={false} showLink={true} />
+		</div>
 	</div>
 
 	{#if error}

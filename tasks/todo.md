@@ -331,3 +331,28 @@
 - **BillingView**: `src/components/billing/BillingView.svelte` (Svelte 5 runes). Fetches GET billing, GET plans, GET credit-packs; shows Plan & credits, Payment & invoices (portal), Subscription (cancel/re-subscribe), Add-ons (Drift enable/cancel), Purchase credits (pack buttons). Confirm modal for cancel subscription; Stripe configured inferred from plans with priceId.
 - **APIs**: `subscription/cancel.ts` and `subscription/reactivate.ts` now persist `cancelAtPeriodEnd` via `repo.updateStripeFields()` for immediate UI consistency.
 - **Verification**: Build passes. Billing tests require MongoDB (MongoMemoryServer); manual verification: Org Admin can open Settings → Billing, see plan/credits, open portal for payment/invoices, cancel with confirm and re-subscribe, manage drift add-on, purchase credits when on paid plan.
+
+---
+
+# Phase 4 — Task 4.8: Credit Display and Evaluation Run UX
+
+## Plan
+
+- [x] **Header credit display** — Create `CreditBalance.svelte` (Svelte 5): fetch GET `.../billing/credits` when orgId present; show "X credits" with link to Billing; hide on 403/error
+- [x] **AppLayout** — Add CreditBalance in header (pass orgId), client:load
+- [x] **Dashboard** — Show credit balance in DashboardView (fetch credits; link to Billing)
+- [x] **EvaluationSetup step 4** — Show estimated credits (models × samples), fetch balance; show "Your balance: Y"; if insufficient, block Run and show CTAs (Top up / Upgrade)
+- [x] **EvaluationSetup submit** — On 402 INSUFFICIENT_CREDITS, show error message with balance/required and CTAs to top-up or upgrade
+
+## Results
+
+- **CreditBalance.svelte**: Svelte 5 component in `src/components/app/`. Accepts `orgId`, `compact`, `showLink`. Fetches GET `.../billing/credits`; shows "X credits" (compact pill for header) or "X credits remaining · Billing →" (dashboard). Renders nothing on 403/error so users without `billing.view` don't see the widget.
+- **AppLayout**: CreditBalance added in header between search and notification bell when `orgId` is present.
+- **DashboardView**: Credit balance line under welcome message via CreditBalance with `compact={false}`.
+- **EvaluationSetup**: Step 4 (Review) shows "Estimated credits" (models × samples, matches backend) and "Your balance" (fetched when step is 4). If balance < estimatedCredits, amber alert with "Top up credits" and "Upgrade plan" links to `/app/settings/billing`, and Run button disabled with label "Insufficient credits". On POST run returning 402 with `code: INSUFFICIENT_CREDITS`, same alert and CTAs shown; button stays disabled.
+
+## Verification
+
+- User sees current credit balance in header (when org context and billing.view) and on dashboard
+- Evaluation run flow shows estimate and balance on review step; prevents run when insufficient credits with clear next steps; 402 response shows same CTAs
+- `npm run build` completes successfully

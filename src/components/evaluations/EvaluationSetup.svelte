@@ -99,6 +99,27 @@
 		selectedModelIds.size * selectedSampleCount() * runsPerSample,
 	);
 
+	/** Estimated credits (models × samples); matches backend EvaluationService.estimateCreditCost. */
+	let estimatedCredits = $derived(
+		selectedModelIds.size * selectedSampleCount(),
+	);
+
+	// Step 4: credit balance for review (Flow 2.2)
+	let creditBalance = $state<number | null>(null);
+	let creditBalanceLoading = $state(false);
+	let insufficientCreditsFromSubmit = $state<{ balance: number; required: number } | null>(null);
+
+	let insufficientCredits = $derived(
+		(creditBalance !== null && creditBalance < estimatedCredits) ||
+		insufficientCreditsFromSubmit !== null,
+	);
+	let insufficientRequired = $derived(
+		insufficientCreditsFromSubmit?.required ?? estimatedCredits,
+	);
+	let insufficientBalance = $derived(
+		insufficientCreditsFromSubmit?.balance ?? creditBalance ?? 0,
+	);
+
 	// ── Data fetching ───────────────────────────────────────────────
 	async function fetchModels() {
 		modelsLoading = true;
@@ -175,6 +196,7 @@
 		submitting = true;
 		submitError = null;
 
+		insufficientCreditsFromSubmit = null;
 		try {
 			const createRes = await fetch(`/api/orgs/${orgId}/evaluations`, {
 				method: "POST",
@@ -206,6 +228,21 @@
 				{ method: "POST" },
 			);
 
+			if (runRes.status === 402) {
+				const data = (await runRes.json().catch(() => ({}))) as {
+					code?: string;
+					balance?: number;
+					required?: number;
+				};
+				if (data.code === "INSUFFICIENT_CREDITS" && typeof data.balance === "number" && typeof data.required === "number") {
+					insufficientCreditsFromSubmit = { balance: data.balance, required: data.required };
+					submitError = `Insufficient credits. This run requires ${data.required.toLocaleString()} credits but your balance is ${data.balance.toLocaleString()}.`;
+				} else {
+					submitError = "Insufficient credits. Top up or upgrade to run this evaluation.";
+				}
+				return;
+			}
+
 			if (!runRes.ok) {
 				const data = (await runRes.json().catch(() => ({}))) as Record<string, string>;
 				throw new Error(data.error ?? "Failed to run evaluation");
@@ -227,6 +264,27 @@
 
 	$effect(() => {
 		fetchModels();
+	});
+
+	// Fetch credit balance when on review step (Flow 2.2)
+	$effect(() => {
+		if (step !== 4 || !orgId) {
+			return;
+		}
+		creditBalanceLoading = true;
+		creditBalance = null;
+		fetch(`/api/orgs/${orgId}/billing/credits`)
+			.then((res) => {
+				if (!res.ok) return;
+				return res.json() as Promise<{ balance: number }>;
+			})
+			.then((data) => {
+				if (data != null) creditBalance = data.balance;
+			})
+			.catch(() => {})
+			.finally(() => {
+				creditBalanceLoading = false;
+			});
 	});
 </script>
 
@@ -541,10 +599,41 @@
 							<p class="text-sm text-slate-900 dark:text-white">{estimatedCalls.toLocaleString()}</p>
 						</div>
 					</div>
+
+					<!-- Credit estimate and balance (Flow 2.2) -->
+					<div class="grid gap-4 sm:grid-cols-2 pt-2 border-t border-slate-100 dark:border-gray-700">
+						<div>
+							<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Estimated credits</p>
+							<p class="text-sm text-slate-900 dark:text-white">{estimatedCredits.toLocaleString()}</p>
+						</div>
+						<div>
+							<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">Your balance</p>
+							{#if creditBalanceLoading}
+								<p class="text-sm text-slate-500 dark:text-slate-400">Loading…</p>
+							{:else if creditBalance !== null}
+								<p class="text-sm text-slate-900 dark:text-white">{creditBalance.toLocaleString()} credits</p>
+							{:else}
+								<p class="text-sm text-slate-500 dark:text-slate-400">—</p>
+							{/if}
+						</div>
+					</div>
 				</div>
 			</div>
 
-			{#if submitError}
+			{#if insufficientCredits}
+				<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-3">
+					<p class="text-sm font-medium text-amber-800 dark:text-amber-200">Insufficient credits</p>
+					<p class="text-sm text-amber-700 dark:text-amber-300 mt-1">
+						This run requires {insufficientRequired.toLocaleString()} credits but your balance is {insufficientBalance.toLocaleString()}. Top up or upgrade to continue.
+					</p>
+					<div class="mt-3 flex flex-wrap gap-3">
+						<a href="/app/settings/billing" class="btn btn--primary text-sm">Top up credits</a>
+						<a href="/app/settings/billing" class="btn btn--secondary text-sm">Upgrade plan</a>
+					</div>
+				</div>
+			{/if}
+
+			{#if submitError && !insufficientCredits}
 				<div class="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-4 py-3">
 					<p class="text-sm text-red-700 dark:text-red-300">{submitError}</p>
 				</div>
@@ -553,9 +642,15 @@
 
 		<div class="mt-8 flex justify-between">
 			<button class="btn btn--secondary" onclick={prevStep} disabled={submitting}>Back</button>
-			<button class="btn btn--primary" onclick={handleSubmit} disabled={submitting}>
+			<button
+				class="btn btn--primary"
+				onclick={handleSubmit}
+				disabled={submitting || insufficientCredits}
+			>
 				{#if submitting}
 					Running Evaluation...
+				{:else if insufficientCredits}
+					Insufficient credits
 				{:else}
 					Run Evaluation
 				{/if}

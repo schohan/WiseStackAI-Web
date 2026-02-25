@@ -1,6 +1,7 @@
 ---
 import Layout from "./Layout.astro";
 import AssumeOrgSwitcher from "../components/superadmin/AssumeOrgSwitcher.svelte";
+import CreditBalance from "../components/app/CreditBalance.svelte";
 
 interface Props {
 	title: string;
@@ -103,6 +104,7 @@ function isActive(href: string): boolean {
 						<span class="hidden md:inline">Search...</span>
 						<kbd class="hidden lg:inline-flex items-center rounded border border-slate-300 dark:border-gray-600 px-1.5 text-xs text-slate-400 font-mono">&#8984;K</kbd>
 					</button>
+					{orgId && <CreditBalance client:load orgId={orgId} compact={true} showLink={true} />}
 					<!-- Notification bell -->
 					<button
 						class="relative p-1.5 rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-gray-800 transition-colors"
