@@ -309,3 +309,25 @@
 - **Backend**: Drift add-on is a second subscription item on the main plan subscription. Enable adds the item via Stripe and sets driftTrackingEnabled + driftAddOnSubscriptionItemId. Cancel sets driftAddOnCancelAtPeriodEnd (no immediate Stripe delete); when period has ended, getBillingStatus triggers reconciliation which deletes the item (proration_behavior: none) and clears drift state. Webhook subscription.updated syncs drift state from subscription items; subscription.deleted clears drift fields.
 - **APIs**: POST `.../billing/add-ons/drift/enable` (403 UPGRADE_REQUIRED for free, 400 NO_SUBSCRIPTION/ALREADY_ENABLED when applicable). POST `.../billing/add-ons/drift/cancel` (400 NOT_ENABLED/INVALID_STATE when applicable). GET `.../billing` returns billing account including driftTrackingEnabled, driftAddOnCancelAtPeriodEnd for UI (Task 4.7).
 - **Verification**: Enabling drift add-on activates feature flag; cancelling schedules removal at period end; reconciliation disables at period end with no refund. All 55 billing tests pass (28 in billing-stripe.test.ts).
+
+---
+
+# Phase 4 — Task 4.7: Billing UI (Subscription, Payment, Invoices, Cancel)
+
+## Plan
+
+- [x] **Settings structure** — Add Settings sub-nav (Organization | Billing); create `/app/settings/billing` page
+- [x] **BillingView component** — Svelte 5 component: fetch billing status, plans, credit-packs; display current plan, next billing date, credit summary
+- [x] **Subscription section** — Current plan, next billing date; "Upgrade" / "Change plan" (checkout or plan selector); "Cancel subscription" / "Re-subscribe" with confirm modal when cancelAtPeriodEnd
+- [x] **Payment & invoices** — "Update payment method" and "View invoices" open Stripe Customer Portal (POST portal with returnUrl)
+- [x] **Cancel/downgrade** — "Cancel subscription" with confirm; show "Active until &lt;date&gt;" and "Re-subscribe" when cancelling
+- [x] **Add-ons** — Drift tracking status; Enable / Cancel (POST add-ons/drift/enable, add-ons/drift/cancel)
+- [x] **Credits** — Credit balance summary; link "Purchase credits" (checkout with packId or credit-packs modal)
+- [x] **Persistence** — subscription/cancel and subscription/reactivate persist cancelAtPeriodEnd in DB for immediate UI
+
+## Results
+
+- **Settings**: Sub-nav (Organization | Billing) added to `settings.astro` and new `settings/billing.astro`; both use same AppLayout and nav.
+- **BillingView**: `src/components/billing/BillingView.svelte` (Svelte 5 runes). Fetches GET billing, GET plans, GET credit-packs; shows Plan & credits, Payment & invoices (portal), Subscription (cancel/re-subscribe), Add-ons (Drift enable/cancel), Purchase credits (pack buttons). Confirm modal for cancel subscription; Stripe configured inferred from plans with priceId.
+- **APIs**: `subscription/cancel.ts` and `subscription/reactivate.ts` now persist `cancelAtPeriodEnd` via `repo.updateStripeFields()` for immediate UI consistency.
+- **Verification**: Build passes. Billing tests require MongoDB (MongoMemoryServer); manual verification: Org Admin can open Settings → Billing, see plan/credits, open portal for payment/invoices, cancel with confirm and re-subscribe, manage drift add-on, purchase credits when on paid plan.

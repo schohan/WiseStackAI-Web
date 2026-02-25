@@ -18,6 +18,20 @@ if (!ctx.orgId) return Astro.redirect("/app");
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-6">
 			Settings
 		</h1>
+		<nav class="flex gap-1 border-b border-slate-200 dark:border-gray-800 mb-6" aria-label="Settings sections">
+			<a
+				href="/app/settings"
+				class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-brand-600 text-brand-600 dark:border-brand-500 dark:text-brand-400 bg-white dark:bg-gray-900 -mb-px"
+			>
+				Organization
+			</a>
+			<a
+				href="/app/settings/billing"
+				class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors"
+			>
+				Billing
+			</a>
+		</nav>
 		<div class="max-w-xl space-y-6">
 			<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Organization</h2>
