@@ -9,6 +9,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/orgs/:orgId/billing` | Get billing overview (plan, usage, limits) |
+| GET | `/api/orgs/:orgId/billing/credits` | Get credit balance and optional usage history (UC-P.2, Flow 2.1) |
 | GET | `/api/orgs/:orgId/billing/usage` | Get detailed usage breakdown |
 | PUT | `/api/orgs/:orgId/billing/plan` | Request plan change (upgrade/downgrade) |
 | GET | `/api/orgs/:orgId/billing/invoices` | List invoices |
@@ -22,7 +23,8 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 
 | Collection | Access | Purpose |
 | --- | --- | --- |
-| `billingAccounts` | Read/Write | Subscription state, usage counters, Stripe IDs |
+| `billingAccounts` | Read/Write | Subscription state, usage counters, credit balance, Stripe IDs |
+| `creditUsageRecords` | Read/Write | Per-transaction credit usage history (deduct/add with reason, evaluationId) |
 | `organizations` | Read | Org plan and tier info |
 
 ## Dependencies
@@ -72,20 +74,20 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 {
   _id, organizationId,
   plan, tier,
-  limits: {
-    maxSeats, maxEvaluationsPerMonth,
-    maxDatasetStorageMb, maxProjectsPerTeam
-  },
+  limits: { ... },
   usage: {
     currentSeats, evaluationsThisMonth,
     datasetStorageUsedMb
   },
+  creditBalance,  // evaluation credits (UC-P.2)
   stripeCustomerId, stripeSubscriptionId,
   status: "active" | "trial" | "past_due" | "cancelled",
   trialEndsAt, currentPeriodEndsAt,
   createdAt, updatedAt
 }
 ```
+
+Credit usage records (creditUsageRecords): `{ _id, organizationId, amount (signed), reason, evaluationId?, referenceId?, createdAt }`.
 
 ## Key Files
 
@@ -96,6 +98,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | `src/lib/modules/billing/billing.service.ts` | Usage tracking, limit enforcement, plan changes |
 | `src/lib/modules/billing/stripe.ts` | Stripe client wrapper and webhook processing |
 | `src/pages/api/orgs/[orgId]/billing/index.ts` | GET billing overview |
+| `src/pages/api/orgs/[orgId]/billing/credits.ts` | GET credit balance + optional usage history |
 | `src/pages/api/orgs/[orgId]/billing/usage.ts` | GET usage breakdown |
 | `src/pages/api/orgs/[orgId]/billing/plan.ts` | PUT plan change |
 | `src/pages/api/orgs/[orgId]/billing/portal.ts` | POST Stripe portal session |

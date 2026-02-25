@@ -8,9 +8,13 @@ import {
   TIER_LIMITS,
   type BillingAccountDocument,
   type LimitCheckResult,
+  type CreditUsageHistoryFilters,
+  type CreditUsageRecordDocument,
+  type CreditUsageReason,
   BillingAccountNotFoundError,
   BillingLimitExceededError,
   InvalidPlanError,
+  InsufficientCreditsError,
 } from "./billing.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -152,6 +156,94 @@ export class BillingService {
     }
   }
 
+  /** Current evaluation credit balance (0 if no account). */
+  async getBalance(): Promise<number> {
+    return this.repo.getBalance();
+  }
+
+  /** Credit usage history with optional filters. */
+  async getUsageHistory(
+    filters: CreditUsageHistoryFilters = {},
+  ): Promise<CreditUsageRecordDocument[]> {
+    return this.repo.getUsageHistory(filters);
+  }
+
+  /**
+   * Deduct credits (e.g. on evaluation run). Throws InsufficientCreditsError if balance too low.
+   */
+  async deductCredits(
+    amount: number,
+    reason: CreditUsageReason,
+    options: { evaluationId?: ObjectId; referenceId?: string } = {},
+    ctx?: BillingContext,
+  ): Promise<number> {
+    if (amount <= 0) {
+      throw new Error("deductCredits amount must be positive");
+    }
+    const newBalance = await this.repo.deductCredits(amount, reason, options);
+    if (newBalance === null) {
+      const current = await this.repo.getBalance();
+      throw new InsufficientCreditsError(current, amount);
+    }
+    if (ctx) {
+      await this.auditRepo.log(
+        createAuditEntry({
+          organizationId: this.orgId,
+          actor: { userId: ctx.actorId, type: "user" },
+          action: "billing.credit_deduct",
+          resourceType: "billingAccount",
+          resourceId: null,
+          before: null,
+          after: {
+            amount,
+            reason,
+            newBalance,
+            ...(options.evaluationId && {
+              evaluationId: options.evaluationId.toString(),
+            }),
+          },
+          headers: ctx.headers,
+        }),
+      );
+    }
+    return newBalance;
+  }
+
+  /**
+   * Add credits (e.g. top-up, plan allowance). Throws if billing account missing.
+   */
+  async addCredits(
+    amount: number,
+    reason: CreditUsageReason,
+    options: { referenceId?: string } = {},
+    ctx?: BillingContext,
+  ): Promise<number> {
+    if (amount <= 0) {
+      throw new Error("addCredits amount must be positive");
+    }
+    const newBalance = await this.repo.addCredits(amount, reason, options);
+    if (ctx) {
+      await this.auditRepo.log(
+        createAuditEntry({
+          organizationId: this.orgId,
+          actor: { userId: ctx.actorId, type: "user" },
+          action: "billing.credit_add",
+          resourceType: "billingAccount",
+          resourceId: null,
+          before: null,
+          after: {
+            amount,
+            reason,
+            newBalance,
+            ...(options.referenceId && { referenceId: options.referenceId }),
+          },
+          headers: ctx.headers,
+        }),
+      );
+    }
+    return newBalance;
+  }
+
   async getBillingStatus(): Promise<
     BillingAccountDocument & { usagePercentages: Record<string, number> }
   > {
@@ -185,6 +277,7 @@ export class BillingService {
 
     return {
       ...account,
+      creditBalance: account.creditBalance ?? 0,
       usage: { ...account.usage, currentSeats },
       usagePercentages,
     };

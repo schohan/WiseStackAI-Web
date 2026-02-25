@@ -52,14 +52,14 @@ describe("superadmin user creation", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
       providerId: "credential",
     });
 
     expect(account).not.toBeNull();
     expect(account!.password).toBeDefined();
     expect(typeof account!.password).toBe("string");
-    expect(account!.accountId).toBe(user!._id.toString());
+    expect(account!.accountId).toEqual(user!._id);
   });
 
   it("should not store the password in plain text", async () => {
@@ -67,7 +67,7 @@ describe("superadmin user creation", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
     });
 
     expect(account!.password).not.toBe(TEST_PASSWORD);
@@ -82,7 +82,7 @@ describe("superadmin credential verification (Better Auth compatible)", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
       providerId: "credential",
     });
 
@@ -98,7 +98,7 @@ describe("superadmin credential verification (Better Auth compatible)", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
       providerId: "credential",
     });
 

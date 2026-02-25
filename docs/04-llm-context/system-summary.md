@@ -61,7 +61,7 @@ Lower layers cannot import from higher layers. No circular dependencies.
 
 **Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `models`
 
-**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `goldenDatasets`, `evaluations`, `evaluationResults`, `billingAccounts`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
+**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `goldenDatasets`, `evaluations`, `evaluationResults`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
 
 ---
 

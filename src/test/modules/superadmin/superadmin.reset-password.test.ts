@@ -52,7 +52,7 @@ describe("superadmin password reset", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
       providerId: "credential",
     });
 
@@ -76,7 +76,7 @@ describe("superadmin password reset", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
       providerId: "credential",
     });
 
@@ -88,7 +88,7 @@ describe("superadmin password reset", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const accountBefore = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
       providerId: "credential",
     });
     const updatedAtBefore = accountBefore!.updatedAt as Date;
@@ -96,7 +96,7 @@ describe("superadmin password reset", () => {
     await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
 
     const accountAfter = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
       providerId: "credential",
     });
     const updatedAtAfter = accountAfter!.updatedAt as Date;
@@ -139,7 +139,7 @@ describe("repeated password resets", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
-      userId: user!._id.toString(),
+      userId: user!._id,
       providerId: "credential",
     });
 
@@ -218,7 +218,7 @@ describe("password reset error handling", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     await db.collection(AUTH_COLLECTIONS.accounts).deleteMany({
-      userId: user!._id.toString(),
+      userId: user!._id,
     });
 
     await expect(
@@ -245,7 +245,7 @@ describe("password reset error handling", () => {
 
     const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     await db.collection(AUTH_COLLECTIONS.accounts).deleteMany({
-      userId: user!._id.toString(),
+      userId: user!._id,
     });
 
     try {

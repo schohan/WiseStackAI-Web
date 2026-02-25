@@ -185,3 +185,22 @@
 - **Layout**: Sidebar now has 8 nav items (Dashboard, Model Registry, Presets, Datasets, Evaluations, Decisions, Members, Settings). Desktop collapse toggle persists to localStorage, hides labels and shrinks to icon-only width. Collapse icon rotates 180° when collapsed. Top bar gains search placeholder and notification bell.
 - **Auth fix**: RegisterForm.svelte redirects to `/app/onboarding` per spec (was `/app`).
 - **Build**: `astro build` succeeds. `astro check` shows no new errors (7 pre-existing in audit.test.ts unchanged).
+
+---
+
+# Phase 4 — Task 4.1: Evaluation Credits Model and API
+
+## Plan
+
+- [x] **Schema** — Extend billing: `creditBalance` on BillingAccountDocument; `CreditUsageRecordDocument`, `creditUsageRecords` collection; `CreditUsageReason`, `CreditUsageHistoryFilters`, `InsufficientCreditsError`
+- [x] **Migration** — Add `creditUsageRecords` to tenant collections and index `{ organizationId: 1, createdAt: -1 }`
+- [x] **Repository** — `getBalance()`, `getUsageHistory(filters)`, `deductCredits(amount, reason, options)` (atomic), `addCredits(amount, reason, options)` (atomic)
+- [x] **Service** — `getBalance()`, `getUsageHistory(filters)`, `deductCredits(…, ctx?)`, `addCredits(…, ctx?)` with audit logging
+- [x] **API** — `GET /api/orgs/:orgId/billing/credits` with optional `includeHistory`, `limit`, `offset`, `from`, `to`
+- [x] **Audit** — `billing.credit_add`, `billing.credit_deduct` actions
+
+## Results
+
+- **Backend**: Credit balance stored on billing account; usage history in `creditUsageRecords` (signed amount, reason, optional evaluationId/referenceId). Deduct is atomic (condition + $inc); add appends record. Service throws `InsufficientCreditsError` when deduct would go negative. Existing billing accounts without `creditBalance` are treated as 0 (no data migration required).
+- **API**: `GET /api/orgs/:orgId/billing/credits` returns `{ balance }`; with `includeHistory=true` adds `usageHistory` (paginated, filterable by from/to/limit/offset). Permission: `billing.view`.
+- **Verification**: Billing account exposes credit balance and usage history via API; credits can be deducted and added atomically; balance and history stay consistent.

@@ -31,6 +31,32 @@ export interface BillingUsage {
   datasetStorageUsedMb: number;
 }
 
+// ── Evaluation credits (UC-P.2, Flow 2.1) ───────────────────────────
+
+/** Reason for a credit balance change. */
+export type CreditUsageReason =
+  | "evaluation_run"
+  | "top_up"
+  | "plan_allowance"
+  | "refund"
+  | "adjustment";
+
+/** Single credit transaction: amount is signed (negative = deduct, positive = add). */
+export interface CreditUsageRecordDocument {
+  _id: ObjectId;
+  organizationId: ObjectId;
+  /** Signed: negative = deduction, positive = addition */
+  amount: number;
+  reason: CreditUsageReason;
+  /** When reason is evaluation_run, link to evaluation. */
+  evaluationId?: ObjectId;
+  /** Optional reference (e.g. Stripe payment id for top_up). */
+  referenceId?: string;
+  createdAt: Date;
+}
+
+export const CREDIT_USAGE_RECORDS_COLLECTION = "creditUsageRecords";
+
 // ── Document ─────────────────────────────────────────────────────────
 
 export interface BillingAccountDocument {
@@ -39,6 +65,8 @@ export interface BillingAccountDocument {
   plan: OrganizationPlan;
   limits: BillingLimits;
   usage: BillingUsage;
+  /** Evaluation credit balance (consumable). Per org; deducted on run, added on top-up/plan allowance. */
+  creditBalance: number;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
   status: BillingAccountStatus;
@@ -129,4 +157,27 @@ export class InvalidPlanError extends Error {
     super(`Invalid billing plan: "${plan}"`);
     this.name = "InvalidPlanError";
   }
+}
+
+export class InsufficientCreditsError extends Error {
+  constructor(
+    public readonly balance: number,
+    public readonly required: number,
+  ) {
+    super(
+      `Insufficient credits: balance ${balance}, required ${required}. Please top up or upgrade your plan.`,
+    );
+    this.name = "InsufficientCreditsError";
+  }
+}
+
+// ── Credit usage history filters ─────────────────────────────────────
+
+export interface CreditUsageHistoryFilters {
+  limit?: number;
+  offset?: number;
+  from?: Date;
+  to?: Date;
+  evaluationId?: ObjectId;
+  reason?: CreditUsageReason;
 }

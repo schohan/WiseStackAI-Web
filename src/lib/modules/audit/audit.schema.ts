@@ -73,6 +73,8 @@ export const AUDIT_ACTIONS = [
   // Billing
   "billing.tier_change",
   "billing.payment",
+  "billing.credit_add",
+  "billing.credit_deduct",
 
   // API key lifecycle
   "apikey.create",

@@ -23,6 +23,7 @@ const TENANT_COLLECTIONS = [
   "evaluations",
   "evaluationResults",
   "billingAccounts",
+  "creditUsageRecords",
   "compliancePolicies",
   "driftAlerts",
   "auditLogs",
@@ -130,6 +131,11 @@ async function createIndexes(db: Db): Promise<void> {
   );
   await ensureIndex(db, "evaluationResults", { evaluationId: 1 });
   await ensureIndex(db, "billingAccounts", { organizationId: 1 });
+  await ensureIndex(
+    db,
+    "creditUsageRecords",
+    { organizationId: 1, createdAt: -1 },
+  );
   await ensureIndex(db, "compliancePolicies", { organizationId: 1 });
   await ensureIndex(db, "driftAlerts", { organizationId: 1, status: 1 });
   await ensureIndex(
