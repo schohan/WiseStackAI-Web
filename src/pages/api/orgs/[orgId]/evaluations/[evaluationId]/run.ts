@@ -6,11 +6,15 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
+import { BillingRepository } from "../../../../../../lib/modules/billing/billing.repository";
+import { InsufficientCreditsError } from "../../../../../../lib/modules/billing/billing.schema";
 import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
 import {
   EvaluationNotFoundError,
   EvaluationInvalidStateError,
 } from "../../../../../../lib/modules/evaluations/evaluation.schema";
+
+const LOW_BALANCE_WARNING_THRESHOLD = 10;
 
 export const prerender = false;
 
@@ -59,7 +63,16 @@ export async function POST({
       },
     );
 
-    return jsonResponse(evaluation);
+    const payload: Record<string, unknown> = { ...evaluation };
+
+    const billingRepo = new BillingRepository(db, orgId);
+    const balanceAfterRun = await billingRepo.getBalance();
+    if (balanceAfterRun < LOW_BALANCE_WARNING_THRESHOLD) {
+      payload.lowBalanceWarning = true;
+      payload.balanceAfterRun = balanceAfterRun;
+    }
+
+    return jsonResponse(payload);
   } catch (err) {
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse(
@@ -71,6 +84,17 @@ export async function POST({
       return jsonResponse(
         { error: err.message, code: "INVALID_STATE" },
         409,
+      );
+    }
+    if (err instanceof InsufficientCreditsError) {
+      return jsonResponse(
+        {
+          error: err.message,
+          code: "INSUFFICIENT_CREDITS",
+          balance: err.balance,
+          required: err.required,
+        },
+        402,
       );
     }
     return jsonResponse(

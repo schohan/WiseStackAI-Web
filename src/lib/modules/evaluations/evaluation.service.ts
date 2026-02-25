@@ -2,6 +2,8 @@ import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { OrganizationPlan } from "../organization/organization.schema";
+import { BillingRepository } from "../billing/billing.repository";
+import { InsufficientCreditsError } from "../billing/billing.schema";
 import { GoldenDatasetRepository } from "../golden-datasets/golden-dataset.repository";
 import {
   MODELS_COLLECTION,
@@ -21,6 +23,12 @@ import {
   EvaluationInvalidStateError,
 } from "./evaluation.schema";
 
+/** Credits per (model × sample). Used for estimated cost and deduction. */
+const CREDITS_PER_MODEL_SAMPLE = 1;
+
+/** Balance below this after a run triggers a low-balance warning. */
+const LOW_BALANCE_WARNING_THRESHOLD = 10;
+
 // ── Types ────────────────────────────────────────────────────────────
 
 interface EvaluationContext {
@@ -34,6 +42,7 @@ export class EvaluationService {
   private repo: EvaluationRepository;
   private datasetRepo: GoldenDatasetRepository;
   private auditRepo: AuditLogRepository;
+  private billingRepo: BillingRepository;
 
   constructor(
     private db: Db,
@@ -42,6 +51,15 @@ export class EvaluationService {
     this.repo = new EvaluationRepository(db, orgId);
     this.datasetRepo = new GoldenDatasetRepository(db, orgId);
     this.auditRepo = new AuditLogRepository(db);
+    this.billingRepo = new BillingRepository(db, orgId);
+  }
+
+  /**
+   * Compute estimated credit cost for an evaluation (models × samples).
+   * Used before run to check balance and for UI estimate.
+   */
+  static estimateCreditCost(modelCount: number, sampleCount: number): number {
+    return modelCount * sampleCount * CREDITS_PER_MODEL_SAMPLE;
   }
 
   async createEvaluation(
@@ -99,6 +117,33 @@ export class EvaluationService {
       throw new EvaluationInvalidStateError(evaluation.status, "run");
     }
 
+    const versionDoc = await this.datasetRepo.getVersionByNumber(
+      evaluation.datasetId,
+      evaluation.datasetVersion,
+    );
+    const samples = versionDoc?.samples ?? [];
+    const modelCount = evaluation.modelIds.length;
+    const sampleCount = samples.length;
+    const creditCost = EvaluationService.estimateCreditCost(
+      modelCount,
+      sampleCount,
+    );
+
+    if (creditCost > 0) {
+      const balance = await this.billingRepo.getBalance();
+      if (balance < creditCost) {
+        throw new InsufficientCreditsError(balance, creditCost);
+      }
+      const newBalance = await this.billingRepo.deductCredits(
+        creditCost,
+        "evaluation_run",
+        { evaluationId },
+      );
+      if (newBalance === null) {
+        throw new InsufficientCreditsError(balance, creditCost);
+      }
+    }
+
     await this.repo.updateStatus(evaluationId, "running", {
       startedAt: new Date(),
     });
@@ -117,12 +162,6 @@ export class EvaluationService {
     );
 
     try {
-      const versionDoc = await this.datasetRepo.getVersionByNumber(
-        evaluation.datasetId,
-        evaluation.datasetVersion,
-      );
-
-      const samples = versionDoc?.samples ?? [];
       const models = await this.loadModels(evaluation.modelIds);
 
       const results = this.generateMockResults(
@@ -162,6 +201,11 @@ export class EvaluationService {
       return completed ?? evaluation;
     } catch (err) {
       await this.repo.updateStatus(evaluationId, "failed");
+      if (creditCost > 0) {
+        await this.billingRepo.addCredits(creditCost, "refund", {
+          referenceId: evaluationId.toString(),
+        });
+      }
       throw err;
     }
   }
@@ -170,6 +214,30 @@ export class EvaluationService {
     evaluationId: ObjectId,
   ): Promise<EvaluationDocument | null> {
     return this.repo.findById(evaluationId);
+  }
+
+  /**
+   * Returns estimated credit cost for an evaluation (for UI / Flow 2.2).
+   * Based on models × samples.
+   */
+  async getEstimatedCreditCost(
+    evaluationId: ObjectId,
+  ): Promise<{ estimatedCredits: number; modelCount: number; sampleCount: number }> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+    const versionDoc = await this.datasetRepo.getVersionByNumber(
+      evaluation.datasetId,
+      evaluation.datasetVersion,
+    );
+    const sampleCount = versionDoc?.samples?.length ?? 0;
+    const modelCount = evaluation.modelIds.length;
+    const estimatedCredits = EvaluationService.estimateCreditCost(
+      modelCount,
+      sampleCount,
+    );
+    return { estimatedCredits, modelCount, sampleCount };
   }
 
   async getEvaluationReport(

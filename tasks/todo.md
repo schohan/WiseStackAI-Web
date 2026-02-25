@@ -95,6 +95,26 @@
 
 ---
 
+# Phase 4 — Task 4.2: Enforce Credits in Evaluation Run
+
+## Plan
+
+- [x] **Credit estimate** — `EvaluationService.estimateCreditCost(modelCount, sampleCount)` (1 credit per model×sample); `getEstimatedCreditCost(evaluationId)` for UI
+- [x] **Pre-run check** — Before starting run: load version/samples, compute cost; if balance < cost throw `InsufficientCreditsError`; reserve credits via `deductCredits(..., "evaluation_run", { evaluationId })`
+- [x] **Deduction on success** — Credits already deducted at start (reserve); usage record linked to evaluation id
+- [x] **Refund on failure** — In runEvaluation catch block: if creditCost > 0, `addCredits(cost, "refund", { referenceId: evaluationId })`
+- [x] **Run API** — Handle `InsufficientCreditsError`: return 402 with `code: "INSUFFICIENT_CREDITS"`, `balance`, `required`; optional `lowBalanceWarning` and `balanceAfterRun` when balance < threshold after success
+- [x] **Estimate API** — GET `.../evaluations/[evaluationId]/estimate` returns `{ estimatedCredits, modelCount, sampleCount }`
+- [x] **Tests** — `evaluation-run-credits.test.ts`: estimateCreditCost, getEstimatedCreditCost, insufficient credits throws, success deducts and usage history, refund on failure, zero cost runs without deducting
+
+## Results
+
+- **Service**: BillingRepository integrated in EvaluationService. Credit cost = models × samples (configurable via CREDITS_PER_MODEL_SAMPLE). Reserve-at-start pattern: deduct before "running", refund in catch on failure. `getEstimatedCreditCost()` for UI.
+- **API**: Run route returns 402 with INSUFFICIENT_CREDITS when balance < required; success response may include `lowBalanceWarning` and `balanceAfterRun` when balance < 10. New GET `.../estimate` for Flow 2.2.
+- **Verification**: Running an evaluation blocks when insufficient credits with clear error; after run balance decreases and usage history shows the run with evaluationId; failed run refunds credits. All 7 new tests pass.
+
+---
+
 # Phase 3 — Task 3.9: Evaluation Module
 
 ## Plan
