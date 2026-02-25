@@ -7,10 +7,16 @@ import {
 } from "../../../../../lib/middleware";
 import {
   createCheckoutSession,
+  getPriceIdForPlan,
+  getCreditPackById,
   isStripeConfigured,
 } from "../../../../../lib/modules/billing/stripe";
+import type { OrganizationPlan } from "../../../../../lib/modules/organization/organization.schema";
+import { BillingRepository } from "../../../../../lib/modules/billing/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../../../../lib/modules/organization/organization.schema";
+
+const PAID_PLANS: OrganizationPlan[] = ["team", "platform"];
 
 export const prerender = false;
 
@@ -45,7 +51,15 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  let body: { mode?: string; priceId?: string; successUrl?: string; cancelUrl?: string; creditsAmount?: number };
+  let body: {
+    mode?: string;
+    priceId?: string;
+    plan?: string;
+    packId?: string;
+    successUrl?: string;
+    cancelUrl?: string;
+    creditsAmount?: number;
+  };
   try {
     body = await request.json();
   } catch {
@@ -56,18 +70,36 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   const mode = body.mode === "one_time" ? "one_time" : "subscription";
-  const priceId = typeof body.priceId === "string" ? body.priceId : undefined;
-  const successUrl = typeof body.successUrl === "string" ? body.successUrl : undefined;
-  const cancelUrl = typeof body.cancelUrl === "string" ? body.cancelUrl : undefined;
-  const creditsAmount =
+  let priceId = typeof body.priceId === "string" ? body.priceId : undefined;
+  let creditsAmount: number | undefined =
     mode === "one_time" && typeof body.creditsAmount === "number"
       ? body.creditsAmount
       : undefined;
 
+  if (mode === "subscription" && !priceId && body.plan && PAID_PLANS.includes(body.plan as OrganizationPlan)) {
+    priceId = getPriceIdForPlan(body.plan as OrganizationPlan);
+  }
+
+  // Task 4.5: one-time credit top-up — allow packId to resolve to priceId + creditsAmount
+  if (mode === "one_time" && typeof body.packId === "string") {
+    const pack = getCreditPackById(body.packId);
+    if (!pack) {
+      return jsonResponse(
+        { error: "Invalid or unavailable credit pack", code: "INVALID_PACK" },
+        400,
+      );
+    }
+    priceId = pack.priceId;
+    creditsAmount = pack.credits;
+  }
+
+  const successUrl = typeof body.successUrl === "string" ? body.successUrl : undefined;
+  const cancelUrl = typeof body.cancelUrl === "string" ? body.cancelUrl : undefined;
+
   if (!priceId || !successUrl || !cancelUrl) {
     return jsonResponse(
       {
-        error: "Missing required fields: priceId, successUrl, cancelUrl",
+        error: "Missing required fields: priceId, plan (subscription), or packId (one_time); successUrl; cancelUrl",
         code: "MISSING_FIELDS",
       },
       400,
@@ -76,9 +108,30 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   if (mode === "one_time" && (creditsAmount == null || creditsAmount <= 0)) {
     return jsonResponse(
-      { error: "creditsAmount required and must be positive for one_time", code: "INVALID_CREDITS" },
+      { error: "creditsAmount or packId required for one_time checkout", code: "INVALID_CREDITS" },
       400,
     );
+  }
+
+  // Policy: one-time credit purchase only for paid plans (UC-P.3)
+  if (mode === "one_time") {
+    const repo = new BillingRepository(db, orgId);
+    const account = await repo.findByOrg();
+    if (!account) {
+      return jsonResponse(
+        { error: "Billing account not found", code: "BILLING_NOT_FOUND" },
+        404,
+      );
+    }
+    if (!PAID_PLANS.includes(account.plan)) {
+      return jsonResponse(
+        {
+          error: "Credit packs are available only on paid plans. Upgrade to purchase credits.",
+          code: "UPGRADE_REQUIRED",
+        },
+        403,
+      );
+    }
   }
 
   try {

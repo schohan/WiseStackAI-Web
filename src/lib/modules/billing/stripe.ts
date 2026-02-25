@@ -9,8 +9,73 @@ import { stripe as stripeConfig } from "../../config";
 import { BillingRepository } from "./billing.repository";
 import { BillingAccountNotFoundError } from "./billing.schema";
 import type { OrganizationPlan } from "../organization/organization.schema";
-import { TIER_LIMITS } from "./billing.schema";
+import { TIER_LIMITS, type BillingLimits } from "./billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../organization/organization.schema";
+
+// ── Plan order (for upgrade comparison) ─────────────────────────────────
+
+const PLAN_ORDER: Record<OrganizationPlan, number> = {
+  free: 0,
+  team: 1,
+  platform: 2,
+  enterprise: 3,
+};
+
+/** Compare plans for upgrade: returns true if newPlan is strictly higher than currentPlan. */
+export function isUpgrade(
+  currentPlan: OrganizationPlan,
+  newPlan: OrganizationPlan,
+): boolean {
+  return PLAN_ORDER[newPlan] > PLAN_ORDER[currentPlan];
+}
+
+// ── Available plans (for plan selection UI) ─────────────────────────────
+
+export interface AvailablePlan {
+  plan: OrganizationPlan;
+  name: string;
+  limits: BillingLimits;
+  /** Set when Stripe is configured and plan has a self-serve price. */
+  priceId?: string;
+  /** When true, upgrade requires contact sales (no priceId). */
+  contactSales: boolean;
+}
+
+/**
+ * Returns plans available for display and upgrade. Free is always first;
+ * team and platform have priceIds when Stripe is configured; enterprise is contact-sales only.
+ */
+export function getAvailablePlans(): AvailablePlan[] {
+  const plans: AvailablePlan[] = [
+    {
+      plan: "free",
+      name: "Free",
+      limits: TIER_LIMITS.free,
+      contactSales: false,
+    },
+    {
+      plan: "team",
+      name: "Team",
+      limits: TIER_LIMITS.team,
+      priceId: stripeConfig.priceIdTeam,
+      contactSales: false,
+    },
+    {
+      plan: "platform",
+      name: "Platform",
+      limits: TIER_LIMITS.platform,
+      priceId: stripeConfig.priceIdPlatform,
+      contactSales: false,
+    },
+    {
+      plan: "enterprise",
+      name: "Enterprise",
+      limits: TIER_LIMITS.enterprise,
+      contactSales: true,
+    },
+  ];
+  return plans;
+}
 
 // ── Client ─────────────────────────────────────────────────────────────
 
@@ -45,6 +110,60 @@ function planFromPriceId(priceId: string): OrganizationPlan | undefined {
   if (priceId === stripeConfig.priceIdTeam) return "team";
   if (priceId === stripeConfig.priceIdPlatform) return "platform";
   return undefined;
+}
+
+/** Returns Stripe price ID for a paid plan, or undefined if not configured or not self-serve. */
+export function getPriceIdForPlan(plan: OrganizationPlan): string | undefined {
+  if (plan === "team") return stripeConfig.priceIdTeam;
+  if (plan === "platform") return stripeConfig.priceIdPlatform;
+  return undefined;
+}
+
+// ── Credit packs (Task 4.5: one-time top-up) ─────────────────────────────
+
+export interface CreditPack {
+  id: string;
+  credits: number;
+  priceId: string;
+  label: string;
+}
+
+type CreditPackConfigKey =
+  | "priceIdCredits100"
+  | "priceIdCredits500"
+  | "priceIdCredits2000";
+
+const CREDIT_PACK_DEFS: { id: string; credits: number; configKey: CreditPackConfigKey }[] = [
+  { id: "100", credits: 100, configKey: "priceIdCredits100" },
+  { id: "500", credits: 500, configKey: "priceIdCredits500" },
+  { id: "2000", credits: 2000, configKey: "priceIdCredits2000" },
+];
+
+/**
+ * Returns available credit packs (only those with a configured Stripe price).
+ * Used by GET credit-packs and by checkout when packId is provided.
+ */
+export function getCreditPacks(): CreditPack[] {
+  const packs: CreditPack[] = [];
+  for (const def of CREDIT_PACK_DEFS) {
+    const priceId = stripeConfig[def.configKey];
+    if (typeof priceId === "string") {
+      packs.push({
+        id: def.id,
+        credits: def.credits,
+        priceId,
+        label: `${def.credits} credits`,
+      });
+    }
+  }
+  return packs;
+}
+
+/**
+ * Returns a single credit pack by id, or undefined if not found or not configured.
+ */
+export function getCreditPackById(packId: string): CreditPack | undefined {
+  return getCreditPacks().find((p) => p.id === packId);
 }
 
 // ── Customer ───────────────────────────────────────────────────────────
@@ -158,6 +277,110 @@ export async function createPortalSession(
   return { url: session.url };
 }
 
+// ── Subscription: upgrade (change plan) and cancel ────────────────────────
+
+/**
+ * Updates an existing subscription to a new price (e.g. Team → Platform).
+ * Stripe prorates automatically. Call this when org already has a subscription.
+ */
+export async function updateSubscriptionToPlan(
+  subscriptionId: string,
+  newPriceId: string,
+): Promise<void> {
+  const client = getStripe();
+  const sub = await client.subscriptions.retrieve(subscriptionId, {
+    expand: ["items.data.price"],
+  });
+  const itemId = sub.items?.data?.[0]?.id;
+  if (!itemId) {
+    throw new Error("Subscription has no items");
+  }
+  await client.subscriptionItems.update(itemId, { price: newPriceId });
+}
+
+/**
+ * Sets the subscription to cancel at the end of the current billing period.
+ * Access continues until currentPeriodEndsAt; then customer.subscription.deleted fires.
+ */
+export async function cancelSubscriptionAtPeriodEnd(
+  subscriptionId: string,
+): Promise<void> {
+  const client = getStripe();
+  await client.subscriptions.update(subscriptionId, {
+    cancel_at_period_end: true,
+  });
+}
+
+/**
+ * Clears cancel_at_period_end so the subscription renews normally.
+ */
+export async function reactivateSubscription(
+  subscriptionId: string,
+): Promise<void> {
+  const client = getStripe();
+  await client.subscriptions.update(subscriptionId, {
+    cancel_at_period_end: false,
+  });
+}
+
+// ── Drift add-on (Task 4.6 — UC-P.4) ───────────────────────────────────
+
+/** Returns Stripe price ID for drift tracking add-on (monthly), or undefined if not configured. */
+export function getDriftAddOnPriceId(): string | undefined {
+  return stripeConfig.priceIdDriftAddOnMonthly;
+}
+
+/** Whether the drift add-on can be offered (Stripe configured and price set). */
+export function isDriftAddOnAvailable(): boolean {
+  return Boolean(stripeConfig.priceIdDriftAddOnMonthly);
+}
+
+/**
+ * Adds the drift tracking add-on as a subscription item to an existing subscription.
+ * Caller must ensure org has a paid plan and active subscription.
+ * Returns the new subscription item id for storing (cancel at period end).
+ */
+export async function addDriftAddOnToSubscription(
+  subscriptionId: string,
+): Promise<{ subscriptionItemId: string }> {
+  const priceId = getDriftAddOnPriceId();
+  if (!priceId) {
+    throw new Error(
+      "Drift add-on is not configured. Set STRIPE_PRICE_DRIFT_ADDON_MONTHLY.",
+    );
+  }
+  const client = getStripe();
+  const item = await client.subscriptionItems.create({
+    subscription: subscriptionId,
+    price: priceId,
+    quantity: 1,
+  });
+  return { subscriptionItemId: item.id };
+}
+
+/**
+ * Schedules removal of the drift add-on at period end (no refund per UC-P.4).
+ * We set a flag; the actual Stripe item is deleted when the period has ended
+ * (reconciliation in billing service/repo when currentPeriodEndsAt < now).
+ */
+export function cancelDriftAddOnAtPeriodEnd(): void {
+  // No Stripe call: we only persist driftAddOnCancelAtPeriodEnd in the repo.
+  // Reconciliation (e.g. on getBillingStatus or cron) will delete the item when period ended.
+}
+
+/**
+ * Removes the drift add-on subscription item from Stripe (no proration).
+ * Call when driftAddOnCancelAtPeriodEnd is true and currentPeriodEndsAt has passed.
+ */
+export async function deleteDriftAddOnSubscriptionItem(
+  subscriptionItemId: string,
+): Promise<void> {
+  const client = getStripe();
+  await client.subscriptionItems.del(subscriptionItemId, {
+    proration_behavior: "none",
+  });
+}
+
 // ── Webhook ────────────────────────────────────────────────────────────
 
 /**
@@ -257,23 +480,37 @@ async function onSubscriptionCreatedOrUpdated(
   );
   if (!account) return;
 
-  const priceId = sub.items?.data?.[0]?.price?.id;
-  const plan = priceId ? planFromPriceId(priceId) : undefined;
+  // First item is the plan (team/platform); others are add-ons
+  const items = sub.items?.data ?? [];
+  const planPriceId = items[0]?.price?.id;
+  const plan = planPriceId ? planFromPriceId(planPriceId) : undefined;
   if (!plan) return;
 
   const orgId = account.organizationId;
   const repo = new BillingRepository(db, orgId);
 
-  const subObj = sub as { current_period_end?: number };
+  const subObj = sub as { current_period_end?: number; cancel_at_period_end?: boolean };
   const periodEnd = subObj.current_period_end
     ? new Date(subObj.current_period_end * 1000)
+    : undefined;
+
+  const driftPriceId = getDriftAddOnPriceId();
+  const driftItem = driftPriceId
+    ? items.find((i) => (i.price as { id?: string })?.id === driftPriceId)
     : undefined;
 
   await repo.updateStripeFields({
     stripeSubscriptionId: sub.id,
     currentPeriodEndsAt: periodEnd ?? null,
+    cancelAtPeriodEnd: subObj.cancel_at_period_end ?? false,
     status: sub.status === "active" ? "active" : account.status,
+    driftTrackingEnabled: Boolean(driftItem),
+    driftAddOnSubscriptionItemId: driftItem?.id ?? null,
+    ...(driftItem ? {} : { driftAddOnCancelAtPeriodEnd: false }),
   });
+
+  const planChanged = account.plan !== plan;
+  const isNewSubscription = !account.stripeSubscriptionId;
 
   await repo.updatePlan(plan);
   await db
@@ -283,12 +520,14 @@ async function onSubscriptionCreatedOrUpdated(
       { $set: { plan, updatedAt: new Date() } },
     );
 
-  // Add plan allowance credits on new subscription or renewal (first item = main plan)
-  const allowance = TIER_LIMITS[plan].maxEvaluationsPerMonth;
-  if (allowance > 0) {
-    await repo.addCredits(allowance, "plan_allowance", {
-      referenceId: sub.id,
-    });
+  // Add plan allowance credits only when plan actually changed or new subscription (avoid double-credit on unrelated updates)
+  if (planChanged || isNewSubscription) {
+    const allowance = TIER_LIMITS[plan].maxEvaluationsPerMonth;
+    if (allowance > 0) {
+      await repo.addCredits(allowance, "plan_allowance", {
+        referenceId: sub.id,
+      });
+    }
   }
 }
 
@@ -305,7 +544,11 @@ async function onSubscriptionDeleted(
   await repo.updateStripeFields({
     stripeSubscriptionId: null,
     currentPeriodEndsAt: null,
+    cancelAtPeriodEnd: false,
     status: "cancelled",
+    driftTrackingEnabled: false,
+    driftAddOnSubscriptionItemId: null,
+    driftAddOnCancelAtPeriodEnd: false,
   });
   await repo.updatePlan("free");
   await db

@@ -1,0 +1,163 @@
+import type { APIContext } from "astro";
+import { getMongoDb } from "../../../../../../lib/db-config";
+import {
+  requireAuth,
+  requirePermission,
+  resolveTenantContext,
+} from "../../../../../../lib/middleware";
+import {
+  updateSubscriptionToPlan,
+  getPriceIdForPlan,
+  isUpgrade,
+  isStripeConfigured,
+} from "../../../../../../lib/modules/billing/stripe";
+import { BillingRepository } from "../../../../../../lib/modules/billing/billing.repository";
+import { BillingAccountNotFoundError } from "../../../../../../lib/modules/billing/billing.schema";
+import { logAudit, parseObjectId } from "../../../../../../lib/middleware";
+import { createAuditEntry } from "../../../../../../lib/modules/audit/audit.helper";
+import type { OrganizationPlan } from "../../../../../../lib/modules/organization/organization.schema";
+
+export const prerender = false;
+
+const VALID_UPGRADE_PLANS: OrganizationPlan[] = ["team", "platform"];
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+/**
+ * Upgrade to a higher paid plan (e.g. Team → Platform).
+ * Use checkout session for free → paid; use this endpoint when org already has a subscription.
+ */
+export async function POST({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+
+  const permCheck = await requirePermission(
+    db,
+    session.user.id,
+    orgId,
+    "billing.manage",
+  );
+  if (permCheck instanceof Response) return permCheck;
+
+  if (!isStripeConfigured()) {
+    return jsonResponse(
+      { error: "Billing is not configured", code: "STRIPE_NOT_CONFIGURED" },
+      503,
+    );
+  }
+
+  let body: { plan?: string };
+  try {
+    body = await request.json();
+  } catch {
+    return jsonResponse(
+      { error: "Invalid JSON body", code: "INVALID_BODY" },
+      400,
+    );
+  }
+
+  const plan = body.plan;
+  if (
+    !plan ||
+    !VALID_UPGRADE_PLANS.includes(plan as OrganizationPlan)
+  ) {
+    return jsonResponse(
+      {
+        error: "plan must be one of: team, platform",
+        code: "INVALID_PLAN",
+      },
+      400,
+    );
+  }
+
+  const targetPlan = plan as OrganizationPlan;
+  const priceId = getPriceIdForPlan(targetPlan);
+  if (!priceId) {
+    return jsonResponse(
+      {
+        error: "Selected plan is not configured for self-serve upgrade",
+        code: "PLAN_NOT_AVAILABLE",
+      },
+      400,
+    );
+  }
+
+  try {
+    const repo = new BillingRepository(db, orgId);
+    const account = await repo.findByOrg();
+    if (!account) {
+      throw new BillingAccountNotFoundError(orgId.toString());
+    }
+
+    if (!account.stripeSubscriptionId) {
+      return jsonResponse(
+        {
+          error:
+            "No active subscription. Use checkout to subscribe to a plan.",
+          code: "NO_SUBSCRIPTION",
+        },
+        400,
+      );
+    }
+
+    if (!isUpgrade(account.plan, targetPlan)) {
+      return jsonResponse(
+        {
+          error:
+            "Use cancel endpoint to downgrade. This endpoint is for upgrades only.",
+          code: "NOT_AN_UPGRADE",
+        },
+        400,
+      );
+    }
+
+    await updateSubscriptionToPlan(
+      account.stripeSubscriptionId,
+      priceId,
+    );
+
+    const actorId = parseObjectId(session.user.id);
+    await logAudit(
+      db,
+      createAuditEntry({
+        organizationId: orgId,
+        actor: { userId: actorId, type: "user" },
+        action: "billing.tier_change",
+        resourceType: "billingAccount",
+        resourceId: account._id,
+        before: { plan: account.plan },
+        after: { plan: targetPlan },
+        headers: request.headers,
+      }),
+    );
+
+    return jsonResponse(
+      {
+        message:
+          "Plan change requested. Your subscription will be updated; proration may apply.",
+      },
+      200,
+    );
+  } catch (err) {
+    if (err instanceof BillingAccountNotFoundError) {
+      return jsonResponse(
+        { error: err.message, code: "BILLING_NOT_FOUND" },
+        404,
+      );
+    }
+    return jsonResponse(
+      { error: "Failed to update subscription", code: "INTERNAL_ERROR" },
+      500,
+    );
+  }
+}

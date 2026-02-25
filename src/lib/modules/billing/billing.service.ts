@@ -5,6 +5,10 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { BillingRepository } from "./billing.repository";
 import {
+  deleteDriftAddOnSubscriptionItem,
+  isStripeConfigured,
+} from "./stripe";
+import {
   TIER_LIMITS,
   type BillingAccountDocument,
   type LimitCheckResult,
@@ -244,6 +248,37 @@ export class BillingService {
     return newBalance;
   }
 
+  /**
+   * If drift add-on was set to cancel at period end and the period has ended,
+   * remove the subscription item in Stripe and clear drift state (UC-P.4).
+   */
+  async reconcileDriftAddOnAtPeriodEnd(): Promise<void> {
+    const account = await this.repo.findByOrg();
+    if (!account) return;
+    if (
+      !account.driftAddOnCancelAtPeriodEnd ||
+      !account.driftAddOnSubscriptionItemId ||
+      !account.currentPeriodEndsAt ||
+      account.currentPeriodEndsAt > new Date()
+    ) {
+      return;
+    }
+    if (!isStripeConfigured()) return;
+
+    try {
+      await deleteDriftAddOnSubscriptionItem(
+        account.driftAddOnSubscriptionItemId,
+      );
+    } catch {
+      // Item may already be deleted (e.g. subscription cancelled); clear state anyway
+    }
+    await this.repo.updateStripeFields({
+      driftTrackingEnabled: false,
+      driftAddOnSubscriptionItemId: null,
+      driftAddOnCancelAtPeriodEnd: false,
+    });
+  }
+
   async getBillingStatus(): Promise<
     BillingAccountDocument & { usagePercentages: Record<string, number> }
   > {
@@ -251,6 +286,10 @@ export class BillingService {
     if (!account) {
       throw new BillingAccountNotFoundError(this.orgId.toString());
     }
+
+    await this.reconcileDriftAddOnAtPeriodEnd();
+    const accountAfter = await this.repo.findByOrg();
+    const current = accountAfter ?? account;
 
     const currentSeats = await this.db
       .collection("memberships")
@@ -262,23 +301,23 @@ export class BillingService {
     >;
 
     for (const key of limitKeys) {
-      const limit = account.limits[key];
+      const limit = current.limits[key];
       if (limit === -1) {
         usagePercentages[key] = 0;
         continue;
       }
-      const current = key === "maxSeats"
+      const usageValue = key === "maxSeats"
         ? currentSeats
-        : this.resolveCurrentUsage(account, key);
+        : this.resolveCurrentUsage(current, key);
       usagePercentages[key] = limit > 0
-        ? Math.round((current / limit) * 100)
+        ? Math.round((usageValue / limit) * 100)
         : 0;
     }
 
     return {
-      ...account,
-      creditBalance: account.creditBalance ?? 0,
-      usage: { ...account.usage, currentSeats },
+      ...current,
+      creditBalance: current.creditBalance ?? 0,
+      usage: { ...current.usage, currentSeats },
       usagePercentages,
     };
   }

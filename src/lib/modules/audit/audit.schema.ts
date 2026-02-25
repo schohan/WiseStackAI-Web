@@ -75,6 +75,8 @@ export const AUDIT_ACTIONS = [
   "billing.payment",
   "billing.credit_add",
   "billing.credit_deduct",
+  "billing.addon_enable",
+  "billing.addon_cancel",
 
   // API key lifecycle
   "apikey.create",

@@ -85,9 +85,19 @@ export const stripe = {
   get priceIdPlatform(): string | undefined {
     return getEnv("STRIPE_PRICE_PLATFORM_MONTHLY");
   },
-  /** Optional: one-time price for credit packs (e.g. 100 credits). */
+  /** Optional: one-time price for credit packs (e.g. 100, 500, 2000 credits). */
   get priceIdCredits100(): string | undefined {
     return getEnv("STRIPE_PRICE_CREDITS_100");
+  },
+  get priceIdCredits500(): string | undefined {
+    return getEnv("STRIPE_PRICE_CREDITS_500");
+  },
+  get priceIdCredits2000(): string | undefined {
+    return getEnv("STRIPE_PRICE_CREDITS_2000");
+  },
+  /** Optional: price ID for drift tracking add-on (monthly). Task 4.6 — UC-P.4. */
+  get priceIdDriftAddOnMonthly(): string | undefined {
+    return getEnv("STRIPE_PRICE_DRIFT_ADDON_MONTHLY");
   },
   /** Whether Stripe is configured (has secret key). */
   get isConfigured(): boolean {

@@ -246,3 +246,66 @@
 - **Stripe module**: `src/lib/modules/billing/stripe.ts` — Stripe client, get/create customer, checkout (subscription or payment mode), portal session, webhook construct + handle. Price-to-plan mapping via env (STRIPE_PRICE_TEAM_MONTHLY, STRIPE_PRICE_PLATFORM_MONTHLY).
 - **Routes**: POST `.../billing/checkout` (body: mode, priceId, successUrl, cancelUrl, optional creditsAmount); POST `.../billing/portal` (body: returnUrl); POST `/api/webhooks/stripe` (raw body + Stripe-Signature).
 - **Verification**: 11 new tests in `billing-stripe.test.ts` pass; all 38 billing tests pass. No new astro check errors in Task 4.3 files.
+
+---
+
+# Phase 4 — Task 4.4: Upgrade and Downgrade Plan Flows
+
+## Plan
+
+- [x] **Plan selection API** — GET `/api/orgs/[orgId]/billing/plans` returns available plans (from TIER_LIMITS + config), with `current` flag and optional `priceId` for self-serve
+- [x] **Stripe helpers** — `getAvailablePlans()`, `isUpgrade(current, new)`, `getPriceIdForPlan(plan)`, `updateSubscriptionToPlan(subId, priceId)`, `cancelSubscriptionAtPeriodEnd(subId)`, `reactivateSubscription(subId)`
+- [x] **Checkout** — POST checkout accepts `plan` ("team" | "platform") for subscription mode in addition to `priceId`
+- [x] **Upgrade (existing subscription)** — POST `/api/orgs/[orgId]/billing/subscription/change-plan` with `{ plan }` for Team → Platform (Stripe proration)
+- [x] **Cancel at period end** — POST `/api/orgs/[orgId]/billing/subscription/cancel`; webhook stores `cancelAtPeriodEnd`; subscription.deleted reverts to free
+- [x] **Reactivate** — POST `/api/orgs/[orgId]/billing/subscription/reactivate` clears cancel_at_period_end
+- [x] **Schema** — `cancelAtPeriodEnd` on BillingAccountDocument; webhook subscription.updated/deleted sets it
+- [x] **Audit** — billing.tier_change for change-plan, cancel, reactivate
+- [x] **Tests** — updateStripeFields(cancelAtPeriodEnd), subscription.updated with cancel_at_period_end, getAvailablePlans/isUpgrade/getPriceIdForPlan
+
+## Results
+
+- **APIs**: GET `.../billing/plans` (plans + currentPlan). POST `.../billing/subscription/change-plan` (upgrade only, requires existing subscription). POST `.../billing/subscription/cancel` (cancel at period end). POST `.../billing/subscription/reactivate`. Checkout accepts `plan` for subscription mode.
+- **Flow**: Free → paid via checkout (plan or priceId). Lower paid → higher paid via change-plan (Stripe subscription update, proration). Cancel/downgrade via cancel endpoint; access until period end; webhook subscription.deleted sets plan to free.
+- **Verification**: Self-serve upgrade from free to paid uses checkout; upgrade from Team to higher tier uses change-plan; cancel keeps access until period end then webhook reverts.
+
+---
+
+# Phase 4 — Task 4.5: Purchase or Top-Up Evaluation Credits
+
+## Plan
+
+- [x] **Credit pack config** — Add `STRIPE_PRICE_CREDITS_500`, `STRIPE_PRICE_CREDITS_2000` (100 already existed); stripe config getters for all three
+- [x] **Stripe module** — `CreditPack` interface; `getCreditPacks()` (returns only packs with configured priceId); `getCreditPackById(packId)` for checkout
+- [x] **List packs API** — GET `/api/orgs/[orgId]/billing/credit-packs` returns `{ creditPacks, allowed }`; `allowed` true only when Stripe configured and org on team/platform; permission `billing.view`
+- [x] **Checkout** — POST checkout accepts `packId` for one_time mode (resolves to priceId + creditsAmount); policy: one-time credit purchase only for paid plans (403 UPGRADE_REQUIRED for free)
+- [x] **Tests** — getCreditPacks / getCreditPackById (env-driven, only configured packs returned; getCreditPackById undefined for unknown/unconfigured)
+
+## Results
+
+- **Config**: `stripe.priceIdCredits100`, `priceIdCredits500`, `priceIdCredits2000` from env (STRIPE_PRICE_CREDITS_100, _500, _2000).
+- **Stripe**: `getCreditPacks()` returns array of `{ id, credits, priceId, label }` for each configured pack; `getCreditPackById(id)` for checkout resolution.
+- **API**: GET `.../billing/credit-packs` returns `creditPacks` (available packs) and `allowed` (true when Stripe configured and plan is team or platform). UI can show packs and disable purchase or show "Upgrade to purchase" when `allowed` is false.
+- **Checkout**: For `mode: "one_time"`, body may include `packId` (e.g. "100", "500", "2000") instead of `priceId` + `creditsAmount`; invalid pack returns 400 INVALID_PACK. Paid-plan policy: free/enterprise orgs get 403 UPGRADE_REQUIRED when attempting one-time credit checkout. Webhook (existing) adds credits on checkout.session.completed and records in usage history (reason top_up).
+- **Verification**: One-time credit purchase adds to balance and appears in usage history (existing webhook test). Receipt/invoice via Stripe Checkout/customer portal. All 21 billing-stripe tests pass.
+
+---
+
+# Phase 4 — Task 4.6: Drift Tracking Optional Add-On
+
+## Plan
+
+- [x] **Schema** — Add `driftTrackingEnabled`, `driftAddOnSubscriptionItemId`, `driftAddOnCancelAtPeriodEnd` to BillingAccountDocument
+- [x] **Config** — `STRIPE_PRICE_DRIFT_ADDON_MONTHLY` (optional) in stripe config
+- [x] **Stripe** — `getDriftAddOnPriceId()`, `isDriftAddOnAvailable()`, `addDriftAddOnToSubscription(subId)`, `deleteDriftAddOnSubscriptionItem(itemId)`; webhook subscription.updated/deleted syncs drift state from subscription items
+- [x] **Repo** — updateStripeFields accepts drift fields; reconciliation: when driftAddOnCancelAtPeriodEnd && currentPeriodEndsAt &lt; now, delete item in Stripe and clear drift state
+- [x] **Service** — `reconcileDriftAddOnAtPeriodEnd()` called from getBillingStatus so period-end removal runs on next billing read
+- [x] **API** — POST `.../billing/add-ons/drift/enable` (paid plan + subscription required); POST `.../billing/add-ons/drift/cancel` (sets cancel at period end)
+- [x] **Audit** — billing.addon_enable, billing.addon_cancel
+- [x] **Tests** — updateStripeFields(drift fields), webhook with/without drift item, subscription.deleted clears drift, getDriftAddOnPriceId/isDriftAddOnAvailable
+
+## Results
+
+- **Backend**: Drift add-on is a second subscription item on the main plan subscription. Enable adds the item via Stripe and sets driftTrackingEnabled + driftAddOnSubscriptionItemId. Cancel sets driftAddOnCancelAtPeriodEnd (no immediate Stripe delete); when period has ended, getBillingStatus triggers reconciliation which deletes the item (proration_behavior: none) and clears drift state. Webhook subscription.updated syncs drift state from subscription items; subscription.deleted clears drift fields.
+- **APIs**: POST `.../billing/add-ons/drift/enable` (403 UPGRADE_REQUIRED for free, 400 NO_SUBSCRIPTION/ALREADY_ENABLED when applicable). POST `.../billing/add-ons/drift/cancel` (400 NOT_ENABLED/INVALID_STATE when applicable). GET `.../billing` returns billing account including driftTrackingEnabled, driftAddOnCancelAtPeriodEnd for UI (Task 4.7).
+- **Verification**: Enabling drift add-on activates feature flag; cancelling schedules removal at period end; reconciliation disables at period end with no refund. All 55 billing tests pass (28 in billing-stripe.test.ts).

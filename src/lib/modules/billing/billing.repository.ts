@@ -90,14 +90,18 @@ export class BillingRepository {
   }
 
   /**
-   * Update Stripe-related fields (customer id, subscription id, period end, status).
+   * Update Stripe-related fields (customer id, subscription id, period end, status, drift add-on).
    * Used after checkout and by webhook handlers.
    */
   async updateStripeFields(fields: {
     stripeCustomerId?: string;
     stripeSubscriptionId?: string | null;
     currentPeriodEndsAt?: Date | null;
+    cancelAtPeriodEnd?: boolean;
     status?: BillingAccountDocument["status"];
+    driftTrackingEnabled?: boolean;
+    driftAddOnSubscriptionItemId?: string | null;
+    driftAddOnCancelAtPeriodEnd?: boolean;
   }): Promise<BillingAccountDocument | null> {
     const set: Record<string, unknown> = { updatedAt: new Date() };
     if (fields.stripeCustomerId !== undefined)
@@ -106,7 +110,16 @@ export class BillingRepository {
       set.stripeSubscriptionId = fields.stripeSubscriptionId ?? null;
     if (fields.currentPeriodEndsAt !== undefined)
       set.currentPeriodEndsAt = fields.currentPeriodEndsAt ?? null;
+    if (fields.cancelAtPeriodEnd !== undefined)
+      set.cancelAtPeriodEnd = fields.cancelAtPeriodEnd;
     if (fields.status !== undefined) set.status = fields.status;
+    if (fields.driftTrackingEnabled !== undefined)
+      set.driftTrackingEnabled = fields.driftTrackingEnabled;
+    if (fields.driftAddOnSubscriptionItemId !== undefined)
+      set.driftAddOnSubscriptionItemId =
+        fields.driftAddOnSubscriptionItemId ?? null;
+    if (fields.driftAddOnCancelAtPeriodEnd !== undefined)
+      set.driftAddOnCancelAtPeriodEnd = fields.driftAddOnCancelAtPeriodEnd;
 
     return this.db
       .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)

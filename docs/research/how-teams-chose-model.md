@@ -2,6 +2,58 @@
 
 how are software teams chosing models for their AI projects? what goes into decision making? how do they make sure they are evaluating all similar models for their criteria like cost and performance
 
+## Table of contents
+
+### Perplexity answer
+- [What goes into the decision](#what-goes-into-the-decision)
+- [How teams narrow the candidate list](#how-teams-narrow-the-candidate-list)
+- [How evaluation is usually structured](#how-evaluation-is-usually-structured)
+- [Comparing similar models on cost and performance](#comparing-similar-models-on-cost-and-performance)
+- [Practical starting approach you could adopt](#practical-starting-approach-you-could-adopt)
+
+### ChatGPT answer
+- [1. How Teams Actually Choose Models (In Practice)](#1-how-teams-actually-choose-models-in-practice)
+  - [Level 1 — "Default to Big Provider"](#level-1--default-to-big-provider)
+  - [Level 2 — Feature-Based Comparison](#level-2--feature-based-comparison)
+  - [Level 3 — Evaluation-Driven Selection (Best Practice)](#level-3--evaluation-driven-selection-best-practice)
+- [2. What Goes Into Decision-Making](#2-what-goes-into-decision-making)
+  - [Performance Quality](#1-performance-quality)
+  - [Cost](#2-cost)
+  - [Latency & Throughput](#3-latency--throughput)
+  - [Reliability & Stability](#4-reliability--stability)
+  - [Governance & Compliance](#5-governance--compliance)
+- [3. How Teams Ensure They're Evaluating "All Similar Models"](#3-how-teams-ensure-theyre-evaluating-all-similar-models)
+  - [Strategy A — Manual Spreadsheet Comparison](#strategy-a--manual-spreadsheet-comparison-common-fragile)
+  - [Strategy B — SDK Abstraction Layer](#strategy-b--sdk-abstraction-layer)
+  - [Strategy C — Evaluation Frameworks](#strategy-c--evaluation-frameworks-better)
+  - [Strategy D — Registry + Automated Sweep](#strategy-d--registry--automated-sweep-most-mature)
+- [4. The Real Problem: Normalization](#4-the-real-problem-normalization)
+- [5. How Mature Teams Prevent Missing Comparable Models](#5-how-mature-teams-prevent-missing-comparable-models)
+- [6. Emerging Trend (2025)](#6-emerging-trend-2025)
+- [7. Where Most Teams Fail](#7-where-most-teams-fail)
+- [8. What Enterprise Engineering Leaders Care About](#8-what-enterprise-engineering-leaders-care-about)
+- [9. What This Means for WiseStackAI](#9-what-this-means-for-wisestackai)
+
+### Gemini response
+- [The Decision-Making Framework](#1-the-decision-making-framework)
+- [Core Selection Criteria](#2-core-selection-criteria)
+- [Pain Points: What the "Chatter" is Saying](#3-pain-points-what-the-chatter-is-saying)
+- [Summary for Business Problem Mapping](#4-summary-for-business-problem-mapping)
+
+### Claude
+- [How Software Teams Choose AI Models: Pain Points, Decision Factors & Gaps](#how-software-teams-choose-ai-models-pain-points-decision-factors--gaps)
+  - [The Big Picture](#the-big-picture)
+  - [How Teams Actually Make the Decision](#how-teams-actually-make-the-decision)
+  - [The Core Decision Criteria](#the-core-decision-criteria-ranked-by-what-teams-actually-care-about)
+  - [The Major Pain Points Teams Are Hitting](#the-major-pain-points-teams-are-hitting)
+  - [Who Is Winning in the Market](#who-is-winning-in-the-market-and-why)
+  - [What This Means for Understanding the Business Problem](#what-this-means-for-understanding-the-business-problem)
+
+### Cursor Sonic
+- [Cursor Sonic](#cursor-sonic)
+
+---
+
 ## perplexity answer
 Software teams usually treat model choice as an engineering/product decision, not just a “which model is coolest” question. [learn.microsoft](https://learn.microsoft.com/en-us/azure/architecture/ai-ml/guide/choose-ai-model)
 
@@ -555,13 +607,10 @@ To turn these pain points into a solution strategy, focus on these three "Busine
 
 
 
----
-
-**Would you like me to create a comparison matrix for the top 5 models currently leading in 2026 for specific use cases like "Coding Assistants" or "Customer Support"?**
 
 ---
 
-## Claude
+# Claude answer
 
 This is a rich body of research. Let me synthesize it into a clear, well-structured summary.
 
@@ -659,3 +708,63 @@ The clearest opportunity is in **structured model evaluation and selection tooli
 - **Decision playbooks** for different use case categories (coding, RAG, agents, customer support) with recommended starting points
 
 The underlying problem is that teams are making expensive, consequential model choices based on vibes, Twitter consensus, or whoever evangelized loudest internally — and then discovering the mismatch only after they've built around it.
+
+
+## Cursor Sonic
+
+Framework for Choosing the Right AI Model
+1. Define the Task Category First
+Not all tasks need the same model. Categorize your use cases:
+
+Latency-sensitive, high-volume tasks (autocomplete, short summaries, classification): Use fast, cheap models.
+Complex reasoning tasks (architecture decisions, debugging deep logic, long-context analysis): Use frontier/reasoning models that "think" longer, even at higher cost.
+Multimodal tasks (image input, voice): Choose models with those specific modalities.
+The documentation is explicit: some models are fast and cheap but cannot solve deeper problems, while others are slower and more expensive but can handle complicated tasks.
+
+2. Evaluate Along Four Axes
+For each candidate model, score it on:
+
+Axis	What to measure
+Intelligence / Capability	Can it handle the complexity of your task reliably?
+Speed (TPS)	Is the tokens-per-second rate acceptable for your UX?
+Cost	Input tokens + output tokens (output typically costs 2-4x more)
+Reliability / Hallucination rate	How often does it confidently produce wrong answers?
+No single model is best on all four. The right model is the one that hits your acceptable threshold on all axes for a given task.
+
+3. Build a Decision Matrix Per Use Case
+A practical tool is a simple matrix:
+
+Use Case | Acceptable Latency | Max Cost/1k tokens | Complexity Level | Model Candidate
+---------|-------------------|-------------------|-----------------|----------------
+Autocomplete | <200ms | low | low | fast/small model
+Code review  | <5s    | medium | medium | mid-tier model
+Arch planning | <30s  | high | high | frontier/reasoning model
+Run this for every distinct AI-powered feature in your product.
+
+4. Account for the Probabilistic Nature of Models
+Models are not deterministic. The same prompt can yield different outputs across runs. This means:
+
+Never evaluate a model on a single run. Run benchmarks over a sample set of real prompts (50-100+).
+Track failure modes: hallucinations, instruction-following failures, format violations.
+Set up feedback loops: route model errors (wrong imports, bad syntax, failed tests) back as signals.
+5. Watch the Knowledge Cutoff
+Models have a training cutoff date. If your application involves recent libraries, APIs, or frameworks released after that date, the model will hallucinate with confidence. Mitigate this by:
+
+Injecting up-to-date documentation as context (retrieval-augmented generation).
+Using models with more recent cutoffs when working on bleeding-edge stacks.
+6. Optimize Token Usage Strategically
+Since pricing is per token (input + output):
+
+Cache repeated system prompts or boilerplate context.
+Be intentional about how much context you include per request.
+Instruct the model to be concise when verbosity is not needed.
+Monitor token usage per task type to identify cost outliers.
+7. Build a Model Evaluation Pipeline
+For AI Engineers specifically, implement:
+
+Evals: automated tests that score model output quality on representative inputs.
+A/B routing: send the same prompt to two models and compare outputs systematically.
+Cost tracking dashboards: track spend by model, task type, and team.
+Regression tests: when a new model version is released (roughly monthly), re-run evals before switching.
+Summary for CTOs
+The key decision rule is: match model capability to task complexity, then optimize for cost and speed within that capability tier. Do not default to the most powerful model for every task. Build infrastructure to evaluate, monitor, and swap models as the state of the art changes rapidly, with new models releasing nearly every month.
