@@ -67,6 +67,34 @@ export const databaseEnv = {
   DATABASE_AUTH_SOURCE: getEnv("DATABASE_AUTH_SOURCE"),
 } as const;
 
+// ─── Stripe (billing, subscriptions, webhooks) ────────────────────────────
+
+export const stripe = {
+  /** Secret key for Stripe API (server-only). Required for checkout/portal/webhooks. */
+  get secretKey(): string | undefined {
+    return getEnv("STRIPE_SECRET_KEY");
+  },
+  /** Webhook signing secret (e.g. whsec_...). Required to verify webhook signatures. */
+  get webhookSecret(): string | undefined {
+    return getEnv("STRIPE_WEBHOOK_SECRET");
+  },
+  /** Optional: price IDs for subscription plans (monthly). Used by checkout session. */
+  get priceIdTeam(): string | undefined {
+    return getEnv("STRIPE_PRICE_TEAM_MONTHLY");
+  },
+  get priceIdPlatform(): string | undefined {
+    return getEnv("STRIPE_PRICE_PLATFORM_MONTHLY");
+  },
+  /** Optional: one-time price for credit packs (e.g. 100 credits). */
+  get priceIdCredits100(): string | undefined {
+    return getEnv("STRIPE_PRICE_CREDITS_100");
+  },
+  /** Whether Stripe is configured (has secret key). */
+  get isConfigured(): boolean {
+    return Boolean(stripe.secretKey);
+  },
+} as const;
+
 // ─── Superadmin (seeds / bootstrap) ───────────────────────────────────────
 
 export const superadmin = {

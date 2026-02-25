@@ -224,3 +224,25 @@
 - **Backend**: Credit balance stored on billing account; usage history in `creditUsageRecords` (signed amount, reason, optional evaluationId/referenceId). Deduct is atomic (condition + $inc); add appends record. Service throws `InsufficientCreditsError` when deduct would go negative. Existing billing accounts without `creditBalance` are treated as 0 (no data migration required).
 - **API**: `GET /api/orgs/:orgId/billing/credits` returns `{ balance }`; with `includeHistory=true` adds `usageHistory` (paginated, filterable by from/to/limit/offset). Permission: `billing.view`.
 - **Verification**: Billing account exposes credit balance and usage history via API; credits can be deducted and added atomically; balance and history stay consistent.
+
+---
+
+# Phase 4 — Task 4.3: Payment Provider Integration (Stripe)
+
+## Plan
+
+- [x] **Stripe SDK & config** — Add `stripe` package; `config.stripe` (secretKey, webhookSecret, optional price IDs)
+- [x] **Billing repo** — `updateStripeFields()`, `findByStripeCustomerId()`, `findByStripeSubscriptionId()`
+- [x] **stripe.ts** — getStripe(), getOrCreateCustomer(), createCheckoutSession(), createPortalSession(), constructWebhookEvent(), handleStripeWebhookEvent()
+- [x] **Webhook mapping** — subscription created/updated → update tier + plan allowance credits; subscription deleted → revert to free; invoice.payment_failed → past_due; checkout.session.completed → one-time credits
+- [x] **API** — POST `/api/orgs/[orgId]/billing/checkout` (checkout session), POST `/api/orgs/[orgId]/billing/portal` (portal session)
+- [x] **API** — POST `/api/webhooks/stripe` (raw body, signature verification, no session auth)
+- [x] **Tests** — `billing-stripe.test.ts`: repo Stripe fields, webhook handlers (subscription created/deleted, invoice failed, checkout completed)
+
+## Results
+
+- **Config**: `src/lib/config.ts` — `stripe.secretKey`, `stripe.webhookSecret`, `stripe.priceIdTeam`, `stripe.priceIdPlatform`, `stripe.priceIdCredits100`, `stripe.isConfigured`.
+- **Repo**: `BillingRepository.updateStripeFields()`, static `findByStripeCustomerId(db, id)`, `findByStripeSubscriptionId(db, id)`.
+- **Stripe module**: `src/lib/modules/billing/stripe.ts` — Stripe client, get/create customer, checkout (subscription or payment mode), portal session, webhook construct + handle. Price-to-plan mapping via env (STRIPE_PRICE_TEAM_MONTHLY, STRIPE_PRICE_PLATFORM_MONTHLY).
+- **Routes**: POST `.../billing/checkout` (body: mode, priceId, successUrl, cancelUrl, optional creditsAmount); POST `.../billing/portal` (body: returnUrl); POST `/api/webhooks/stripe` (raw body + Stripe-Signature).
+- **Verification**: 11 new tests in `billing-stripe.test.ts` pass; all 38 billing tests pass. No new astro check errors in Task 4.3 files.

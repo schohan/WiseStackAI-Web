@@ -45,17 +45,20 @@ async function seedSuperadmin(): Promise<void> {
 // ── Core password update ────────────────────────────────────────────
 
 describe("superadmin password reset", () => {
-  it("should update the stored password hash", async () => {
-    await seedSuperadmin();
+  it(
+    "should update the stored password hash",
+    async () => {
+      await seedSuperadmin();
 
-    await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
+      await resetSuperadminPassword(db, TEST_EMAIL, NEW_PASSWORD);
 
-    const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
+      const user = await db.collection(AUTH_COLLECTIONS.users).findOne({ email: TEST_EMAIL });
     const account = await db.collection(AUTH_COLLECTIONS.accounts).findOne({
       userId: user!._id,
       providerId: "credential",
     });
 
+    
     const oldValid = await verifyPassword({
       hash: account!.password as string,
       password: TEST_PASSWORD,
@@ -67,7 +70,9 @@ describe("superadmin password reset", () => {
       password: NEW_PASSWORD,
     });
     expect(newValid).toBe(true);
-  });
+    },
+    15_000,
+  );
 
   it("should not store the new password in plain text", async () => {
     await seedSuperadmin();

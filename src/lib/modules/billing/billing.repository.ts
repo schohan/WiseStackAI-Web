@@ -1,4 +1,4 @@
-import { type Db, ObjectId } from "mongodb";
+import { type Db, type OptionalUnlessRequiredId, ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../organization/organization.schema";
 import {
   BILLING_ACCOUNTS_COLLECTION,
@@ -16,6 +16,26 @@ export class BillingRepository {
     private db: Db,
     private orgId: ObjectId,
   ) {}
+
+  /** Find billing account by Stripe customer id (for webhook handlers). */
+  static async findByStripeCustomerId(
+    db: Db,
+    stripeCustomerId: string,
+  ): Promise<BillingAccountDocument | null> {
+    return db
+      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ stripeCustomerId });
+  }
+
+  /** Find billing account by Stripe subscription id (for webhook handlers). */
+  static async findByStripeSubscriptionId(
+    db: Db,
+    stripeSubscriptionId: string,
+  ): Promise<BillingAccountDocument | null> {
+    return db
+      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ stripeSubscriptionId });
+  }
 
   async findByOrg(): Promise<BillingAccountDocument | null> {
     return this.db
@@ -65,6 +85,34 @@ export class BillingRepository {
             updatedAt: new Date(),
           },
         },
+        { returnDocument: "after" },
+      );
+  }
+
+  /**
+   * Update Stripe-related fields (customer id, subscription id, period end, status).
+   * Used after checkout and by webhook handlers.
+   */
+  async updateStripeFields(fields: {
+    stripeCustomerId?: string;
+    stripeSubscriptionId?: string | null;
+    currentPeriodEndsAt?: Date | null;
+    status?: BillingAccountDocument["status"];
+  }): Promise<BillingAccountDocument | null> {
+    const set: Record<string, unknown> = { updatedAt: new Date() };
+    if (fields.stripeCustomerId !== undefined)
+      set.stripeCustomerId = fields.stripeCustomerId;
+    if (fields.stripeSubscriptionId !== undefined)
+      set.stripeSubscriptionId = fields.stripeSubscriptionId ?? null;
+    if (fields.currentPeriodEndsAt !== undefined)
+      set.currentPeriodEndsAt = fields.currentPeriodEndsAt ?? null;
+    if (fields.status !== undefined) set.status = fields.status;
+
+    return this.db
+      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+      .findOneAndUpdate(
+        { organizationId: this.orgId },
+        { $set: set },
         { returnDocument: "after" },
       );
   }
@@ -171,7 +219,7 @@ export class BillingRepository {
 
     if (!result) return null;
 
-    const record: Omit<CreditUsageRecordDocument, "_id"> = {
+    const record = {
       organizationId: this.orgId,
       amount: -amount,
       reason,
@@ -181,7 +229,7 @@ export class BillingRepository {
     };
     await this.db
       .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
-      .insertOne(record);
+      .insertOne(record as OptionalUnlessRequiredId<CreditUsageRecordDocument>);
 
     return result.creditBalance ?? 0;
   }
@@ -214,7 +262,7 @@ export class BillingRepository {
       );
     }
 
-    const record: Omit<CreditUsageRecordDocument, "_id"> = {
+    const record = {
       organizationId: this.orgId,
       amount,
       reason,
@@ -223,7 +271,7 @@ export class BillingRepository {
     };
     await this.db
       .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
-      .insertOne(record);
+      .insertOne(record as OptionalUnlessRequiredId<CreditUsageRecordDocument>);
 
     return result.creditBalance ?? 0;
   }
