@@ -6,6 +6,7 @@ import {
   listOrganizations,
   getOrganizationDetail,
   getPlatformHealth,
+  listUsers,
   runAllMigrations,
   runAllSeeds,
 } from "../../../lib/modules/admin/admin.service.js";
@@ -32,7 +33,7 @@ function makeOrg(overrides?: Record<string, unknown>) {
     name: "Test Org",
     slug: "test-org",
     status: "active",
-    tier: "team",
+    plan: "team",
     createdAt: new Date(),
     updatedAt: new Date(),
     ...overrides,
@@ -75,6 +76,7 @@ describe("listOrganizations()", () => {
     expect(result.total).toBe(1);
     expect(result.organizations[0].name).toBe("Test Org");
     expect(result.organizations[0].memberCount).toBe(2);
+    expect(result.organizations[0].plan).toBe("team");
   });
 
   it("should include billing status when a billing account exists", async () => {
@@ -149,6 +151,123 @@ describe("listOrganizations()", () => {
   });
 });
 
+// ── listUsers ────────────────────────────────────────────────────────
+
+function makeUser(overrides?: Record<string, unknown>) {
+  return {
+    _id: new ObjectId(),
+    email: "user@test.com",
+    name: "Test User",
+    emailVerified: false,
+    image: null,
+    createdAt: new Date(),
+    updatedAt: new Date(),
+    ...overrides,
+  };
+}
+
+describe("listUsers()", () => {
+  it("should return an empty list when no users exist", async () => {
+    const result = await listUsers(db, { limit: 50, offset: 0 });
+
+    expect(result.users).toHaveLength(0);
+    expect(result.total).toBe(0);
+  });
+
+  it("should return users with expected summary fields", async () => {
+    const user = makeUser({ email: "alice@test.com", name: "Alice" });
+    await db.collection(AUTH_COLLECTIONS.users).insertOne(user);
+
+    const result = await listUsers(db, { limit: 50, offset: 0 });
+
+    expect(result.users).toHaveLength(1);
+    expect(result.total).toBe(1);
+    expect(result.users[0]._id).toEqual(user._id);
+    expect(result.users[0].email).toBe("alice@test.com");
+    expect(result.users[0].name).toBe("Alice");
+    expect(result.users[0].emailVerified).toBe(false);
+    expect(result.users[0].createdAt).toEqual(user.createdAt);
+    expect(result.users[0]).not.toHaveProperty("image");
+    expect(result.users[0]).not.toHaveProperty("updatedAt");
+  });
+
+  it("should respect limit and offset for pagination", async () => {
+    const users = Array.from({ length: 5 }, (_, i) =>
+      makeUser({
+        email: `user${i}@test.com`,
+        name: `User ${i}`,
+        createdAt: new Date(Date.now() - i * 1000),
+      }),
+    );
+    await db.collection(AUTH_COLLECTIONS.users).insertMany(users);
+
+    const page1 = await listUsers(db, { limit: 2, offset: 0 });
+    const page2 = await listUsers(db, { limit: 2, offset: 2 });
+    const page3 = await listUsers(db, { limit: 2, offset: 4 });
+
+    expect(page1.users).toHaveLength(2);
+    expect(page1.total).toBe(5);
+    expect(page2.users).toHaveLength(2);
+    expect(page3.users).toHaveLength(1);
+  });
+
+  it("should sort users newest-first", async () => {
+    await db.collection(AUTH_COLLECTIONS.users).insertMany([
+      makeUser({ email: "old@test.com", name: "Old", createdAt: new Date("2024-01-01"), updatedAt: new Date("2024-01-01") }),
+      makeUser({ email: "new@test.com", name: "New", createdAt: new Date("2025-06-01"), updatedAt: new Date("2025-06-01") }),
+    ]);
+
+    const result = await listUsers(db, { limit: 50, offset: 0 });
+
+    expect(result.users[0].name).toBe("New");
+    expect(result.users[0].email).toBe("new@test.com");
+    expect(result.users[1].name).toBe("Old");
+  });
+
+  it("should filter users by search term (email)", async () => {
+    await db.collection(AUTH_COLLECTIONS.users).insertMany([
+      makeUser({ email: "alice@acme.com", name: "Alice" }),
+      makeUser({ email: "bob@beta.com", name: "Bob" }),
+    ]);
+
+    const result = await listUsers(db, {
+      limit: 50,
+      offset: 0,
+      search: "acme",
+    });
+
+    expect(result.users).toHaveLength(1);
+    expect(result.users[0].email).toBe("alice@acme.com");
+    expect(result.total).toBe(1);
+  });
+
+  it("should filter users by search term (name)", async () => {
+    await db.collection(AUTH_COLLECTIONS.users).insertMany([
+      makeUser({ email: "a@test.com", name: "Alice Smith" }),
+      makeUser({ email: "b@test.com", name: "Bob Jones" }),
+    ]);
+
+    const result = await listUsers(db, {
+      limit: 50,
+      offset: 0,
+      search: "Alice",
+    });
+
+    expect(result.users).toHaveLength(1);
+    expect(result.users[0].name).toBe("Alice Smith");
+    expect(result.total).toBe(1);
+  });
+
+  it("should ignore empty or whitespace-only search", async () => {
+    await db.collection(AUTH_COLLECTIONS.users).insertOne(makeUser());
+
+    const result = await listUsers(db, { limit: 50, offset: 0, search: "   " });
+
+    expect(result.users).toHaveLength(1);
+    expect(result.total).toBe(1);
+  });
+});
+
 // ── getOrganizationDetail ────────────────────────────────────────────
 
 describe("getOrganizationDetail()", () => {
@@ -181,6 +300,7 @@ describe("getOrganizationDetail()", () => {
     expect(result!.name).toBe("Test Org");
     expect(result!.memberCount).toBe(3);
     expect(result!.teamCount).toBe(2);
+    expect(result!.plan).toBe("team");
   });
 
   it("should include billing data when present", async () => {

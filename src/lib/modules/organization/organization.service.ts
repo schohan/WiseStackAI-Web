@@ -155,6 +155,36 @@ export class OrganizationService {
     return updated;
   }
 
+  async activateOrganization(
+    orgId: ObjectId,
+    ctx: ProvisionContext,
+  ): Promise<OrganizationDocument> {
+    const before = await this.repo.findById(orgId);
+    if (!before) {
+      throw new OrgNotFoundError(orgId.toString());
+    }
+
+    const updated = await this.repo.updateStatus(orgId, "active");
+    if (!updated) {
+      throw new OrgNotFoundError(orgId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "org.activate",
+        resourceType: "organization",
+        resourceId: orgId,
+        before: { status: before.status },
+        after: { status: "active" },
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
+  }
+
   // ── Private helpers ──────────────────────────────────────────────
 
   private async createBillingAccount(

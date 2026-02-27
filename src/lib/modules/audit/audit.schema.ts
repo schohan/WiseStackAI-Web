@@ -25,6 +25,7 @@ export const AUDIT_ACTIONS = [
   "org.create",
   "org.update",
   "org.suspend",
+  "org.activate",
   "org.deactivate",
 
   // Team CRUD

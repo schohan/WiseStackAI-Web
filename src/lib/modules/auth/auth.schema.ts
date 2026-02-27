@@ -8,6 +8,7 @@ import type { ObjectId } from "mongodb";
  * `users`, `sessions`, `accounts`, `verifications`
  */
 
+/** Platform-specific fields are added via Better Auth user.additionalFields (timezone, locale). */
 export interface UserDocument {
   _id: ObjectId;
   email: string;
@@ -16,6 +17,8 @@ export interface UserDocument {
   image: string | null;
   createdAt: Date;
   updatedAt: Date;
+  timezone?: string;
+  locale?: string;
 }
 
 export interface SessionDocument {

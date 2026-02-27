@@ -2,6 +2,7 @@ import { betterAuth } from "better-auth";
 import { getMongoDb, getMongoClient } from "./db-config";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { auth as authConfig, isProduction } from "./config";
+import { mockEmailVerificationService } from "./modules/auth/mock-email-verification.service";
 
 /** Origins allowed for cross-origin auth (CORS + CSRF). From BETTER_AUTH_URL + BETTER_AUTH_TRUSTED_ORIGINS. */
 export function getTrustedOrigins(): string[] {
@@ -19,6 +20,12 @@ let authInstance: ReturnType<typeof betterAuth> | null = null;
 export function getAuth(): ReturnType<typeof betterAuth> {
   if (authInstance) return authInstance;
 
+  if (isProduction && authConfig.secret === "change-this-in-production") {
+    throw new Error(
+      "BETTER_AUTH_SECRET must be set to a secure value in production. Do not use the default.",
+    );
+  }
+
   const db = getMongoDb();
   const client = getMongoClient();
 
@@ -30,8 +37,23 @@ export function getAuth(): ReturnType<typeof betterAuth> {
       ...(isProduction ? { client } : {}),
       usePlural: true,
     }),
+    user: {
+      additionalFields: {
+        timezone: { type: "string", required: false },
+        locale: { type: "string", required: false },
+      },
+    },
     emailAndPassword: {
       enabled: true,
+    },
+    emailVerification: {
+      sendVerificationEmail: async (data, request) => {
+        await mockEmailVerificationService.sendVerificationEmail(
+          { user: data.user, url: data.url, token: data.token },
+          request,
+        );
+      },
+      // sendOnSignUp: false — keep disabled until real email service is wired
     },
     socialProviders:
       Object.keys(authConfig.socialProviders).length > 0 ? authConfig.socialProviders : undefined,

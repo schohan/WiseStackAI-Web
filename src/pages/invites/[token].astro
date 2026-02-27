@@ -1,0 +1,68 @@
+---
+import { ObjectId } from "mongodb";
+import Layout from "../../layouts/Layout.astro";
+import AcceptInvite from "../../components/invites/AcceptInvite.svelte";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+import { InviteService } from "../../lib/modules/invites/invite.service";
+
+export const prerender = false;
+
+const { token } = Astro.params;
+if (!token) {
+  return Astro.redirect("/");
+}
+
+const db = getMongoDb();
+const inviteService = new InviteService(db, new ObjectId());
+const details = await inviteService.getInviteByToken(token);
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+const isAuthenticated = !!session;
+
+// Valid invite and not authenticated → redirect to register with email and invite
+if (details && !details.expired && !details.accepted && !isAuthenticated) {
+  const registerUrl = new URL("/register", Astro.url.origin);
+  registerUrl.searchParams.set("email", details.email);
+  registerUrl.searchParams.set("invite", token);
+  return Astro.redirect(registerUrl.toString());
+}
+
+// Otherwise render (invalid/expired/accepted error, or authenticated accept UI)
+---
+
+<Layout title="Accept invitation">
+  <div class="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-gray-950 px-4 py-12">
+    <div class="w-full max-w-md text-center">
+      {!details ? (
+        <div>
+          <h1 class="text-xl font-bold text-slate-900 dark:text-white">Invite not found</h1>
+          <p class="text-slate-600 dark:text-slate-400 mt-2">This invite link is invalid or has been removed.</p>
+          <a href="/app" class="btn btn--primary mt-6">Go to Dashboard</a>
+        </div>
+      ) : details.expired ? (
+        <div>
+          <h1 class="text-xl font-bold text-slate-900 dark:text-white">Invite expired</h1>
+          <p class="text-slate-600 dark:text-slate-400 mt-2">This invite has expired. Ask your admin for a new one.</p>
+          <a href="/app" class="btn btn--primary mt-6">Go to Dashboard</a>
+        </div>
+      ) : details.accepted ? (
+        <div>
+          <h1 class="text-xl font-bold text-slate-900 dark:text-white">Already accepted</h1>
+          <p class="text-slate-600 dark:text-slate-400 mt-2">You have already accepted this invite.</p>
+          <a href="/app" class="btn btn--primary mt-6">Go to Dashboard</a>
+        </div>
+      ) : (
+        <div>
+          <h1 class="text-xl font-bold text-slate-900 dark:text-white">Join {details.organizationName}</h1>
+          <p class="text-slate-600 dark:text-slate-400 mt-2">
+            You've been invited to join as <strong>{details.role}</strong>.
+          </p>
+          <div class="mt-8">
+            <AcceptInvite client:load token={token} />
+          </div>
+        </div>
+      )}
+    </div>
+  </div>
+</Layout>

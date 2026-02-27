@@ -1,8 +1,11 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
-import { getMongoDb } from "../../../../lib/db-config";
-import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
-import { getOrganizationDetail } from "../../../../lib/modules/admin/admin.service";
+import { getMongoDb } from "../../../../../lib/db-config";
+import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
+import {
+  OrganizationService,
+  OrgNotFoundError,
+} from "../../../../../lib/modules/organization/organization.service";
 
 export const prerender = false;
 
@@ -13,7 +16,7 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-export async function GET({ params, request }: APIContext): Promise<Response> {
+export async function PUT({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
   if (session instanceof Response) return session;
 
@@ -29,14 +32,17 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   }
 
   try {
-    const detail = await getOrganizationDetail(db, orgId);
+    const service = new OrganizationService(db);
+    const updated = await service.suspendOrganization(new ObjectId(orgId), {
+      headers: request.headers,
+      actorId: new ObjectId(session.user.id),
+    });
 
-    if (!detail) {
-      return jsonResponse({ error: "Organization not found", code: "ORG_NOT_FOUND" }, 404);
+    return jsonResponse(updated);
+  } catch (err) {
+    if (err instanceof OrgNotFoundError) {
+      return jsonResponse({ error: err.message, code: "ORG_NOT_FOUND" }, 404);
     }
-
-    return jsonResponse(detail);
-  } catch {
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
   }
 }

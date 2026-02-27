@@ -154,3 +154,65 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     );
   }
 }
+
+export async function DELETE({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+
+  const superadminCheck = await requireSuperadmin(db, session.user.id);
+  if (superadminCheck instanceof Response) return superadminCheck;
+
+  const key = params.key;
+  if (!key) {
+    return jsonResponse(
+      { error: "key parameter is required", code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+
+  const url = new URL(request.url);
+  const scope = url.searchParams.get("scope") as ConfigScope | null;
+  const scopeId = url.searchParams.get("scopeId") ?? undefined;
+
+  if (!scope || !VALID_SCOPES.includes(scope)) {
+    return jsonResponse(
+      { error: `scope is required and must be one of: ${VALID_SCOPES.join(", ")}`, code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+  if ((scope === "tier" || scope === "org") && (!scopeId || typeof scopeId !== "string")) {
+    return jsonResponse(
+      { error: "scopeId is required for tier and org scopes", code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+
+  try {
+    const service = new SystemConfigService(db);
+    const deleted = await service.deleteConfig(
+      key,
+      scope,
+      scope === "global" ? undefined : scopeId,
+      {
+        headers: request.headers,
+        actorId: new ObjectId(session.user.id),
+      },
+    );
+
+    if (!deleted) {
+      return jsonResponse(
+        { error: `Config key "${key}" not found for the given scope`, code: "NOT_FOUND" },
+        404,
+      );
+    }
+
+    return jsonResponse({ deleted: true, entry: deleted });
+  } catch {
+    return jsonResponse(
+      { error: "Internal server error", code: "INTERNAL_ERROR" },
+      500,
+    );
+  }
+}

@@ -6,10 +6,15 @@ import { getAuth } from "../lib/auth";
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
-if (session) return Astro.redirect("/app");
+if (session) {
+  const redirect = Astro.url.searchParams.get("redirect");
+  if (redirect?.startsWith("/")) return Astro.redirect(redirect);
+  return Astro.redirect("/app");
+}
+const redirectUrl = Astro.url.searchParams.get("redirect") ?? undefined;
 ---
 <Layout title="Log In">
 	<div class="min-h-screen flex items-center justify-center bg-slate-50 dark:bg-gray-950 px-4">
-		<LoginForm client:load />
+		<LoginForm client:load redirectUrl={redirectUrl} />
 	</div>
 </Layout>

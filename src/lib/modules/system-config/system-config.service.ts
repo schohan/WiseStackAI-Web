@@ -10,6 +10,7 @@ import {
   type ConfigScope,
   type ConfigValueType,
   type FeatureFlagKey,
+  type SystemConfigDocument,
   type UpsertConfigInput,
   ConfigNotFoundError,
   ConfigValidationError,
@@ -171,6 +172,34 @@ export class SystemConfigService {
 
   async getByKey(key: string, scope?: ConfigScope, scopeId?: string) {
     return this.repo.findByKey(key, scope, scopeId);
+  }
+
+  async deleteConfig(
+    key: string,
+    scope: ConfigScope,
+    scopeId: string | undefined,
+    ctx: ConfigContext,
+  ): Promise<SystemConfigDocument | null> {
+    const before = await this.repo.findByKey(key, scope, scopeId);
+    if (!before) return null;
+
+    const deleted = await this.repo.delete(key, scope, scopeId);
+    if (!deleted) return null;
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: null,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "system.config_update",
+        resourceType: "systemConfig",
+        resourceId: key,
+        before: before as unknown as Record<string, unknown>,
+        after: null,
+        headers: ctx.headers,
+      }),
+    );
+
+    return deleted;
   }
 
   // ── Private helpers ──────────────────────────────────────────────

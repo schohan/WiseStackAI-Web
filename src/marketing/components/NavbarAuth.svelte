@@ -1,14 +1,6 @@
 <script lang="ts">
 	import { authClient } from "../../lib/auth-client";
-
-	interface SessionUser {
-		name: string;
-		email: string;
-		image?: string | null;
-	}
-
-	let session = $state<{ user: SessionUser } | null>(null);
-	let loading = $state(true);
+	import { getAuthState, initAuthState, refreshAuthState } from "../../lib/auth-state.svelte";
 
 	interface Props {
 		/** When true, layout is vertical (e.g. mobile menu). */
@@ -17,17 +9,10 @@
 	let { vertical = false }: Props = $props();
 
 	$effect(() => {
-		authClient.getSession()
-			.then((res) => {
-				session = res.data ?? null;
-			})
-			.catch(() => {
-				session = null;
-			})
-			.finally(() => {
-				loading = false;
-			});
+		initAuthState();
 	});
+
+	const authState = $derived(getAuthState());
 
 	function getInitial(name: string): string {
 		const parts = name.trim().split(/\s+/);
@@ -39,11 +24,12 @@
 
 	async function handleSignOut() {
 		await authClient.signOut();
+		refreshAuthState();
 		window.location.href = "/";
 	}
 </script>
 
-{#if loading}
+{#if authState.isPending}
 	<!-- Skeleton to avoid layout shift -->
 	<div
 		class="flex items-center gap-4 min-h-10"
@@ -54,7 +40,7 @@
 		<span class="invisible text-sm px-4 py-2">Log in</span>
 		<span class="invisible btn btn--primary text-sm px-4 py-2">Get Started Free</span>
 	</div>
-{:else if session?.user}
+{:else if authState.user}
 	<div
 		class="flex items-center gap-4"
 		class:flex-col={vertical}
@@ -66,9 +52,9 @@
 			class:w-full={vertical}
 			class:justify-center={vertical}
 		>
-			{#if session.user.image}
+			{#if authState.user.image}
 				<img
-					src={session.user.image}
+					src={authState.user.image}
 					alt=""
 					class="w-6 h-6 rounded-full shrink-0"
 					width="24"
@@ -79,7 +65,7 @@
 					class="w-6 h-6 rounded-full bg-brand-200 dark:bg-brand-800 text-brand-700 dark:text-brand-200 text-xs font-medium flex items-center justify-center shrink-0"
 					aria-hidden="true"
 				>
-					{getInitial(session.user.name ?? session.user.email)}
+					{getInitial(authState.user.name ?? authState.user.email)}
 				</span>
 			{/if}
 			Go to Dashboard

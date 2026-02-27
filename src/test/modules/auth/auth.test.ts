@@ -10,6 +10,11 @@ import {
   type AccountDocument,
   type VerificationDocument,
 } from "../../../lib/modules/auth/auth.schema.js";
+import type { IEmailVerificationService } from "../../../lib/modules/auth/email-verification.interface.js";
+import {
+  MockEmailVerificationService,
+  mockEmailVerificationService,
+} from "../../../lib/modules/auth/mock-email-verification.service.js";
 
 let db: Db;
 
@@ -536,5 +541,46 @@ describe("multi-user isolation", () => {
 
     expect(users).toHaveLength(2);
     expect(accounts).toHaveLength(2);
+  });
+});
+
+// ── Email verification (MockEmailVerificationService) ──────────────────
+
+describe("MockEmailVerificationService", () => {
+  it("should implement IEmailVerificationService", () => {
+    const service: IEmailVerificationService = new MockEmailVerificationService();
+    expect(service).toBeDefined();
+    expect(typeof service.sendVerificationEmail).toBe("function");
+  });
+
+  it("should resolve sendVerificationEmail without throwing", async () => {
+    const service = new MockEmailVerificationService();
+    await expect(
+      service.sendVerificationEmail({
+        user: { id: "u1", email: "u@example.com", name: "User" },
+        url: "https://example.com/verify?token=abc",
+        token: "abc",
+      }),
+    ).resolves.toBeUndefined();
+  });
+
+  it("should accept optional request parameter", async () => {
+    const service = new MockEmailVerificationService();
+    const request = new Request("https://example.com");
+    await expect(
+      service.sendVerificationEmail(
+        {
+          user: { id: "u1", email: "u@example.com", name: "User" },
+          url: "https://example.com/verify",
+          token: "tok",
+        },
+        request,
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it("should expose singleton mockEmailVerificationService", () => {
+    expect(mockEmailVerificationService).toBeInstanceOf(MockEmailVerificationService);
+    expect(typeof mockEmailVerificationService.sendVerificationEmail).toBe("function");
   });
 });

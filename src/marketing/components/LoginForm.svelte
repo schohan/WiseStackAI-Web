@@ -1,6 +1,14 @@
 <script lang="ts">
 	import { authClient } from "../../lib/auth-client";
 
+	interface Props {
+		/** After successful login, redirect here (e.g. /invites/[token] for invite flow). */
+		redirectUrl?: string;
+	}
+	let { redirectUrl = "" }: Props = $props();
+
+	const callbackUrl = redirectUrl && redirectUrl.startsWith("/") ? redirectUrl : "/app";
+
 	let email = $state("");
 	let password = $state("");
 	let error = $state<string | null>(null);
@@ -25,14 +33,14 @@
 			return;
 		}
 		loading = true;
-		authClient.signIn.email({ email: email.trim(), password })
+		authClient.signIn.email({ email: email.trim(), password, callbackURL: callbackUrl })
 			.then((res) => {
 				if (res.error) {
 					error = res.error.message ?? "Sign in failed. Please try again.";
 					loading = false;
 					return;
 				}
-				window.location.href = "/app";
+				window.location.href = callbackUrl;
 			})
 			.catch((err) => {
 				error = err?.message ?? "Sign in failed. Please try again.";
@@ -42,17 +50,17 @@
 
 	function loginGoogle() {
 		error = null;
-		authClient.signIn.social({ provider: "google", callbackURL: "/app" });
+		authClient.signIn.social({ provider: "google", callbackURL: callbackUrl });
 	}
 
 	function loginGitHub() {
 		error = null;
-		authClient.signIn.social({ provider: "github", callbackURL: "/app" });
+		authClient.signIn.social({ provider: "github", callbackURL: callbackUrl });
 	}
 
 	function loginTwitter() {
 		error = null;
-		authClient.signIn.social({ provider: "twitter", callbackURL: "/app" });
+		authClient.signIn.social({ provider: "twitter", callbackURL: callbackUrl });
 	}
 </script>
 

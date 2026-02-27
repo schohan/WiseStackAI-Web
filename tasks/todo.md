@@ -1,3 +1,102 @@
+# Admin Module — Gaps & Enhancement Implementation
+
+## Plan (from implementation-status.md + Enhancement Context)
+
+**Gaps to implement:**
+
+- [x] **G1** Fix tier vs plan in `admin.service`: org documents use `plan`; service currently reads `org.tier` (undefined) and defaults to `"free"`. Use `org.plan` and expose as `plan` in list/detail responses.
+- [x] **G2** PUT `/api/admin/organizations/[orgId]`: Expose org update for superadmin (delegate to `OrganizationService.updateOrganization`).
+- [x] **G3** PUT `/api/admin/organizations/[orgId]/suspend`: Add route; delegate to `OrganizationService.suspendOrganization`.
+- [x] **G4** PUT `/api/admin/organizations/[orgId]/activate`: Add `activateOrganization` to `OrganizationService` (call `repo.updateStatus(orgId, "active")` + audit), then add route.
+- [x] **G5** GET `/api/admin/users`: List all users (paginated, superadmin-only); use `AUTH_COLLECTIONS.users`, return safe fields (id, email, name, createdAt, etc.).
+- [x] **G6** DELETE `/api/admin/config/[key]`: Add `deleteConfig` to `SystemConfigService` (repo.delete + audit), then DELETE handler in `config/[key].ts` (scope/scopeId query params to identify entry).
+
+**Enhancement Context (implement):**
+
+- [x] **E1** Path naming: Add alias routes under `/api/admin/orgs` so design spec path is supported: `orgs/index.ts`, `orgs/[orgId]/index.ts`, `orgs/[orgId]/suspend.ts`, `orgs/[orgId]/activate.ts` that delegate to same logic as `organizations/*`.
+- [x] **E2** Tier vs plan: Covered by G1.
+- [x] **E3** Config DELETE: Covered by G6.
+
+**Explicitly not implementing (Future Enhancements):**
+
+- User impersonation (`POST /api/admin/impersonate/:userId`); assume-org remains org-level only.
+
+## Results
+
+- **admin.service**: `OrganizationSummary` and `OrganizationDetail` now use `plan` (from `org.plan`); added `listUsers` with pagination and search.
+- **OrganizationService**: Added `activateOrganization(orgId, ctx)` with audit action `org.activate`; audit schema extended with `org.activate`.
+- **Admin org routes**: PUT update on `organizations/[orgId]/index.ts`; suspend and activate at `organizations/[orgId]/suspend.ts` and `activate.ts`. Same routes under `orgs/` as aliases. Dynamic segment is folder `[orgId]/` with `index.ts` so suspend/activate can coexist.
+- **GET /api/admin/users**: New route and `listUsers` in admin.service; paginated, optional search.
+- **DELETE /api/admin/config/[key]**: `SystemConfigService.deleteConfig` (repo.delete + audit); DELETE handler with scope (required) and scopeId (for tier/org).
+- **implementation-status.md**: Updated with new endpoints, code structure, resolved gaps, and enhancement context.
+
+## Verification
+
+- Build: `npm run build` completes successfully.
+- All new/updated admin routes require superadmin.
+- PUT update/suspend/activate use `OrganizationService` and audit.
+- GET users returns paginated list from auth users collection.
+- DELETE config removes entry and logs audit.
+- `/api/admin/orgs` and `/api/admin/organizations` both work for list/detail/update/suspend/activate.
+
+---
+
+# Auth Module — Gaps & Enhancement Implementation (Plan — Pending Approval)
+
+**Sources:** `docs/03-modules/auth/module-context.md`, `docs/03-modules/auth/implementation-status.md`.  
+**Scope:** Implement gaps from "Gaps: Design vs Implementation"; implement from "Enhancement Context" where actionable. **Do NOT** implement "Future Enhancements" (none listed in auth impl-status).
+
+## Gaps to Implement
+
+1. **Email verification**
+   - Create **interface** `IEmailVerificationService` in `src/lib/modules/auth/` with methods: `sendVerificationEmail(params: { user, url, token }, request?: Request): Promise<void>` (and optionally `verifyToken(token: string): Promise<{ userId: string } | null>` if needed for future).
+   - Create **mock implementation** `MockEmailVerificationService` that no-ops (or logs in dev).
+   - Wire auth to use the interface (dependency injection or getter) so that when Better Auth email verification plugin is added later, it can call the real implementation. For now: add `emailVerification: { sendVerificationEmail: async (data, req) => { await emailVerificationService.sendVerificationEmail(data, req); } }` only if we inject the service; otherwise document the integration point and keep mock in place without enabling `sendOnSignUp` so behavior is unchanged.
+   - **Deliverables:** `auth/email-verification.interface.ts`, `auth/mock-email-verification.service.ts`, optional wiring in `auth.ts` with mock (or doc comment in auth.ts pointing to interface).
+
+2. **Platform-specific user fields**
+   - Add Better Auth `user.additionalFields` in `src/lib/auth.ts` for platform-specific fields (e.g. `timezone`, `locale`, or a minimal set per product docs). Extend `UserDocument` in `auth.schema.ts` to include these fields so application code can type them.
+   - **Deliverables:** `auth.ts` updated with `user: { additionalFields: { ... } }`; `auth.schema.ts` extended; run/mention migrations if required.
+
+3. **Auth state usage**
+   - Switch client components to use centralized auth state from `auth-state.svelte.ts` instead of calling `authClient.getSession()` directly.
+   - **Components to update:** `NavbarAuth.svelte` (use `initAuthState`, `getAuthState` / `getUser`, `refreshAuthState`; remove direct `authClient.getSession()`). Optionally `LoginForm.svelte` / `RegisterForm.svelte` to call `refreshAuthState()` after sign-in/sign-up success so navbar and other consumers see updated state without full reload (already redirecting; optional).
+   - Ensure auth state is initialized once at app shell (e.g. root layout or a top-level client component that mounts early). If no single shell, call `initAuthState()` from `NavbarAuth.svelte` on mount so session is fetched once.
+   - **Deliverables:** `NavbarAuth.svelte` uses auth-state; `initAuthState()` invoked at app entry (layout or NavbarAuth); no duplicate session fetches.
+
+4. **Invite flow integration**
+   - **Register page & form:**  
+     - `register.astro`: Read `email` and `invite` from URL search params; pass to `RegisterForm` as props.  
+     - `RegisterForm.svelte`: Accept optional props `prefillEmail?: string`, `inviteToken?: string`. Pre-fill email field when `prefillEmail` is set; after successful `signUp.email`, if `inviteToken` is present, call `POST /api/invites/[token]` (with cookies) then redirect to `/app/onboarding` (or `/app`). If no invite token, keep current redirect to `/app/onboarding`.
+   - **Invite acceptance entry point:**  
+     - Add page `src/pages/invites/[token].astro` (or `accept-invite/[token].astro`): Server-side fetch `GET /api/invites/[token]` (or use InviteService in Astro); if token invalid/expired, show error. If valid and user not authenticated, redirect to `/register?email={inviteEmail}&invite={token}`. If valid and user authenticated, either show "Accept" button that POSTs to `/api/invites/[token]` then redirects to `/app`, or auto-POST accept then redirect (simpler UX).
+   - **Login redirect for invite:**  
+     - If user lands on invite page and is not logged in, redirect to register with email+invite. If we want "existing user: login then accept", add `/login?redirect=/invites/[token]` and have login page after success redirect to `redirect` param; invite page then auto-accepts when opened with session. Optional for this phase: add `redirect` support to `login.astro` and `LoginForm.svelte`.
+   - **Deliverables:** `register.astro` and `RegisterForm.svelte` support email + invite params and post-registration accept; new invite acceptance page; optional login redirect for invite flow.
+
+## Enhancement Context (actionable only)
+
+- **Token secret validation:** In production, fail fast if `BETTER_AUTH_SECRET` is missing or equals default. Add check in `src/lib/auth.ts` (or `config.ts`) when `getAuth()` is first called in production: if `auth.secret === "change-this-in-production"` and `isProduction`, throw or log error and refuse to start. **Deliverable:** One-time check in auth init or config.
+
+- **MongoDB transactions, social providers, sign-out redirect, user collection global, Enterprise SAML:** No code changes; these are already as described (informational).
+
+## Explicitly Out of Scope
+
+- **Future Enhancements** section: Not present in auth implementation-status; nothing to skip.
+- **Enterprise SAML/OIDC:** Tier 3; do not implement.
+
+## Summary Checklist (for approval)
+
+- [x] **G1** Email verification: interface + mock service (+ optional wiring in auth.ts).
+- [x] **G2** Platform-specific user fields: Better Auth `additionalFields` + schema extension.
+- [x] **G3** Auth state usage: NavbarAuth (and app shell) use auth-state.svelte.ts.
+- [x] **G4** Invite flow: register/RegisterForm email+invite params, post-registration accept, invite acceptance page; optional login redirect.
+- [x] **E1** Enhancement: Production check for BETTER_AUTH_SECRET.
+
+**Done.** Implemented in order G1 → G2 → G3 → G4 → E1; updated `docs/03-modules/auth/implementation-status.md`; build passes.
+
+---
+
 # Phase M3 — Auth & Conversion
 
 ## Plan
@@ -356,3 +455,47 @@
 - User sees current credit balance in header (when org context and billing.view) and on dashboard
 - Evaluation run flow shows estimate and balance on review step; prevents run when insufficient credits with clear next steps; 402 response shows same CTAs
 - `npm run build` completes successfully
+
+---
+
+# Module Implementation Context Documentation
+
+## Plan
+
+- [x] Create `implementation-status.md` for foundation modules: auth, rbac, audit, admin
+- [x] Create `implementation-status.md` for tenant lifecycle modules: organization, membership, teams, project
+- [x] Create `implementation-status.md` for core domain modules: model-registry, presets, analysis, recommendation-engine
+- [x] Create `implementation-status.md` for complex modules: evaluations, golden-datasets, billing, invites
+- [x] Create `implementation-status.md` for system-config
+- [x] Create `unimplemented-modules.md` summary for compliance, drift, notification, report, webhook
+- [x] Verify all 19 files exist with correct structure and accurate gap analysis
+
+## Results
+
+Created 18 `implementation-status.md` files alongside existing `module-context.md` design specs in `docs/03-modules/`, plus 1 summary file for unimplemented modules (19 files total).
+
+Each file documents: implemented capabilities, actual API endpoints, code structure with line counts, supported workflows, gaps between design and implementation, integration points, and enhancement context.
+
+### Files Created
+
+| Module | Status | Key Gaps |
+| --- | --- | --- |
+| auth | Partially Implemented | Email verification not configured, auth-state unused, invite pre-fill missing |
+| rbac | Partially Implemented | No caching, no team-scoped checks, no custom roles |
+| audit | Partially Implemented | No read API, no retention/TTL, manual logging (no auto-middleware) |
+| admin | Partially Implemented | No suspend/activate routes, no user impersonation, no user list |
+| organization | Partially Implemented | No list-my-orgs, no deactivate, no status enforcement |
+| membership | Implemented | Invite acceptance bypasses MembershipService |
+| team | Implemented | Archived projects block delete, no default preset/project |
+| project | Implemented | Archived projects not read-only, no org status check |
+| model-registry | Partially Implemented | No provider CRUD, no registry refresher, no drift notification |
+| preset | Partially Implemented | No share endpoint, no project filter, no org compliance integration |
+| analysis | Partially Implemented | No design spec exists; missing recommendations, export, audit |
+| recommendation-engine | Partially Implemented | No evaluation-based recommendations, no scoring.ts |
+| evaluation | Partially Implemented | Synchronous execution (no job queue), no recommendation generation, mock results |
+| golden-dataset | Implemented (deviations) | Samples in MongoDB not S3, no download endpoint |
+| billing | Partially Implemented | No invoices API, no monthly reset cron, limit enforcement not wired |
+| invite | Partially Implemented | No email sending, no resend, no auto-accept after registration |
+| api-key | Partially Implemented | No admin system keys, no permission subset validation |
+| system-config | Partially Implemented | No DELETE route, no public flags endpoint, no caching |
+| **unimplemented-modules.md** | Summary | compliance, drift, notification, report, webhook |

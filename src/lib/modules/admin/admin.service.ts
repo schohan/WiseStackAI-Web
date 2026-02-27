@@ -18,7 +18,7 @@ export interface OrganizationSummary {
   name: string;
   slug: string;
   status: string;
-  tier: string;
+  plan: string;
   createdAt: Date;
   memberCount: number;
   billingStatus: string | null;
@@ -29,7 +29,7 @@ export interface OrganizationDetail {
   name: string;
   slug: string;
   status: string;
-  tier: string;
+  plan: string;
   createdAt: Date;
   updatedAt: Date;
   memberCount: number;
@@ -43,6 +43,20 @@ export interface PlatformHealth {
   activeSessions: number;
   recentErrors: number;
   timestamp: Date;
+}
+
+export interface ListUsersOptions {
+  limit: number;
+  offset: number;
+  search?: string;
+}
+
+export interface UserSummary {
+  _id: ObjectId;
+  email: string;
+  name: string;
+  emailVerified: boolean;
+  createdAt: Date;
 }
 
 interface MigrationResult {
@@ -109,7 +123,7 @@ export async function listOrganizations(
     name: org.name as string,
     slug: org.slug as string,
     status: (org.status as string) ?? "active",
-    tier: (org.tier as string) ?? "free",
+    plan: (org.plan as string) ?? "free",
     createdAt: org.createdAt as Date,
     memberCount: memberCountMap.get(org._id.toString()) ?? 0,
     billingStatus: (billingMap.get(org._id.toString())?.status as string) ?? null,
@@ -138,7 +152,7 @@ export async function getOrganizationDetail(
     name: org.name as string,
     slug: org.slug as string,
     status: (org.status as string) ?? "active",
-    tier: (org.tier as string) ?? "free",
+    plan: (org.plan as string) ?? "free",
     createdAt: org.createdAt as Date,
     updatedAt: org.updatedAt as Date,
     memberCount,
@@ -173,6 +187,49 @@ export async function getPlatformHealth(db: Db): Promise<PlatformHealth> {
     recentErrors,
     timestamp: now,
   };
+}
+
+export async function listUsers(
+  db: Db,
+  options: ListUsersOptions,
+): Promise<{ users: UserSummary[]; total: number }> {
+  const filter: Record<string, unknown> = {};
+
+  if (options.search?.trim()) {
+    const search = options.search.trim();
+    filter.$or = [
+      { email: { $regex: search, $options: "i" } },
+      { name: { $regex: search, $options: "i" } },
+    ];
+  }
+
+  const [users, total] = await Promise.all([
+    db
+      .collection(AUTH_COLLECTIONS.users)
+      .find(filter)
+      .sort({ createdAt: -1 })
+      .skip(options.offset)
+      .limit(options.limit)
+      .project<{ _id: ObjectId; email: string; name: string; emailVerified: boolean; createdAt: Date }>({
+        _id: 1,
+        email: 1,
+        name: 1,
+        emailVerified: 1,
+        createdAt: 1,
+      })
+      .toArray(),
+    db.collection(AUTH_COLLECTIONS.users).countDocuments(filter),
+  ]);
+
+  const summaries: UserSummary[] = users.map((u) => ({
+    _id: u._id,
+    email: u.email,
+    name: u.name,
+    emailVerified: u.emailVerified,
+    createdAt: u.createdAt,
+  }));
+
+  return { users: summaries, total };
 }
 
 export async function runAllMigrations(db: Db): Promise<MigrationResult> {

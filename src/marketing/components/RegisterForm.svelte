@@ -1,8 +1,16 @@
 <script lang="ts">
 	import { authClient } from "../../lib/auth-client";
 
+	interface Props {
+		/** Pre-fill email (e.g. from invite link). */
+		prefillEmail?: string;
+		/** Invite token; after successful registration, accept invite then redirect. */
+		inviteToken?: string;
+	}
+	let { prefillEmail = "", inviteToken = "" }: Props = $props();
+
 	let name = $state("");
-	let email = $state("");
+	let email = $state(prefillEmail);
 	let password = $state("");
 	let confirmPassword = $state("");
 	let error = $state<string | null>(null);
@@ -51,13 +59,27 @@
 			name: name.trim(),
 			callbackURL: "/app",
 		})
-			.then((res) => {
-			if (res.error) {
-				error = res.error.message ?? "Registration failed. Please try again.";
-				loading = false;
-				return;
-			}
-			window.location.href = "/app/onboarding";
+			.then(async (res) => {
+				if (res.error) {
+					error = res.error.message ?? "Registration failed. Please try again.";
+					loading = false;
+					return;
+				}
+				if (inviteToken) {
+					try {
+						const acceptRes = await fetch(`/api/invites/${inviteToken}`, {
+							method: "POST",
+							credentials: "include",
+							headers: { "Content-Type": "application/json" },
+						});
+						if (!acceptRes.ok) {
+							// Invite may be expired or already accepted; still go to app
+						}
+					} catch {
+						// Network error; still redirect to onboarding
+					}
+				}
+				window.location.href = "/app/onboarding";
 			})
 			.catch((err) => {
 				error = err?.message ?? "Registration failed. Please try again.";
@@ -215,7 +237,10 @@
 	<!-- Login link -->
 	<p class="text-center text-sm text-slate-600 dark:text-slate-400 mt-6">
 		Already have an account?
-		<a href="/login" class="text-brand-600 hover:text-brand-500 font-medium">
+		<a
+			href={inviteToken ? `/login?redirect=${encodeURIComponent(`/invites/${inviteToken}`)}` : "/login"}
+			class="text-brand-600 hover:text-brand-500 font-medium"
+		>
 			Sign in
 		</a>
 	</p>
