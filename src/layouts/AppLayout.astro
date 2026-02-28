@@ -93,17 +93,6 @@ function isActive(href: string): boolean {
 					</a>
 				</div>
 			<div class="flex items-center gap-3">
-					<!-- Search placeholder -->
-					<button
-						class="hidden sm:flex items-center gap-2 px-3 py-1.5 rounded-md border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-800 text-slate-400 dark:text-slate-500 text-sm hover:border-slate-300 dark:hover:border-gray-600 transition-colors"
-						aria-label="Search"
-					>
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z" />
-						</svg>
-						<span class="hidden md:inline">Search...</span>
-						<kbd class="hidden lg:inline-flex items-center rounded border border-slate-300 dark:border-gray-600 px-1.5 text-xs text-slate-400 font-mono">&#8984;K</kbd>
-					</button>
 					{orgId && <CreditBalance client:load orgId={orgId} compact={true} showLink={true} />}
 					<!-- Notification bell -->
 					<button
@@ -115,16 +104,6 @@ function isActive(href: string): boolean {
 						</svg>
 					</button>
 					<AssumeOrgSwitcher client:load isSuperadmin={isSuperadmin} assumedOrg={assumedOrg} orgName={orgName} />
-					{(orgName ?? orgId) && (
-						<div class="hidden sm:flex flex-col items-end text-sm">
-							{orgName && (
-								<span class="text-slate-700 dark:text-slate-200 font-medium">{orgName}</span>
-							)}
-							{orgId && (
-								<span class="text-slate-500 dark:text-slate-400 text-xs font-mono">{orgId}</span>
-							)}
-						</div>
-					)}
 					<div class="relative" id="user-menu-container">
 						<details class="group">
 							<summary
@@ -165,7 +144,7 @@ function isActive(href: string): boolean {
 									Settings
 								</a>
 								<div role="none" class="border-t border-slate-200 dark:border-gray-700 my-1" />
-								<form action="/api/auth/sign-out" method="post" class="[&_button]:w-full [&_button]:text-left [&_button]:px-4 [&_button]:py-2">
+								<form id="app-sign-out-form" action="/api/auth/sign-out" method="post" class="[&_button]:w-full [&_button]:text-left [&_button]:px-4 [&_button]:py-2">
 									<button type="submit" class="text-sm text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-800 rounded-b-md" role="menuitem">
 										Sign out
 									</button>
@@ -300,5 +279,18 @@ function isActive(href: string): boolean {
 	collapseToggle?.addEventListener("click", () => {
 		const isCollapsed = sidebar?.classList.contains("lg:w-16");
 		setCollapsed(!isCollapsed);
+	});
+
+	// Sign-out: POST with application/json (Better Auth requires it), then redirect to home
+	const signOutForm = document.getElementById("app-sign-out-form");
+	signOutForm?.addEventListener("submit", async (e) => {
+		e.preventDefault();
+		await fetch("/api/auth/sign-out", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: "{}",
+			credentials: "include",
+		});
+		window.location.href = "/";
 	});
 </script>

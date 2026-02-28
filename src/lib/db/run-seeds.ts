@@ -14,6 +14,10 @@ import { seed004BillingTiers } from "./seeds/004-billing-tiers.js";
 import { seed005ModelRegistry } from "./seeds/005-model-registry.js";
 import { seed006SuperadminDefaultOrg } from "./seeds/006-superadmin-default-org.js";
 import { seed007RbacPresetRead } from "./seeds/007-rbac-preset-read.js";
+import { seed008RbacPresetCreate } from "./seeds/008-rbac-preset-create.js";
+import { seed009RbacDatasetPermissions } from "./seeds/009-rbac-dataset-permissions.js";
+import { seed010RbacEvaluationPermissions } from "./seeds/010-rbac-evaluation-permissions.js";
+import { seed011RbacBillingViewOrgAdmin } from "./seeds/011-rbac-billing-view-org-admin.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -25,6 +29,10 @@ const ALL_SEEDS: Seed[] = [
   seed005ModelRegistry,
   seed006SuperadminDefaultOrg,
   seed007RbacPresetRead,
+  seed008RbacPresetCreate,
+  seed009RbacDatasetPermissions,
+  seed010RbacEvaluationPermissions,
+  seed011RbacBillingViewOrgAdmin,
 ];
 
 async function main(): Promise<void> {

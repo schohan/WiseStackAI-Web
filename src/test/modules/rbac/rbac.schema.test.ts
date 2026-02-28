@@ -36,22 +36,27 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   org_admin: [
     "org.manage", "team.create", "team.manage", "team.delete",
     "member.invite", "member.remove", "member.manage",
-    "preset.read",
-    "billing.manage", "audit.read", "apikey.create", "apikey.revoke",
+    "preset.create", "preset.read", "preset.update", "preset.delete",
+    "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
+    "evaluation.run", "evaluation.read", "evaluation.export",
+    "billing.manage", "billing.view", "audit.read", "apikey.create", "apikey.revoke",
   ],
   org_member: [
     "team.view", "project.create", "project.read",
-    "preset.read", "model.browse", "audit.read",
+    "preset.create", "preset.read", "dataset.create", "dataset.read",
+    "evaluation.run", "evaluation.read", "evaluation.export",
+    "model.browse", "audit.read",
   ],
   team_admin: [
     "project.create", "project.update", "project.delete",
     "member.invite", "preset.create", "preset.read", "preset.update",
-    "dataset.create", "dataset.update", "evaluation.run",
+    "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
+    "evaluation.run", "evaluation.read", "evaluation.export",
   ],
   team_member: [
     "project.create", "project.read", "project.update",
     "preset.create", "preset.read", "dataset.create",
-    "dataset.read", "evaluation.run", "evaluation.read",
+    "dataset.read", "evaluation.run", "evaluation.read", "evaluation.export",
   ],
   viewer: [
     "project.read", "preset.read", "dataset.read", "evaluation.read",
