@@ -1,3 +1,46 @@
+# Admin Module — Superadmin Tenant Management UI
+
+## Plan (superadmin-only; visible only to superadmin users)
+
+**Context:** `docs/03-modules/auth/module-context.md`, `docs/03-modules/admin/implementation-status.md`. Admin APIs already exist: GET/POST `/api/admin/organizations`, GET/PUT `/api/admin/organizations/[orgId]`, suspend/activate, GET `/api/admin/billing/[orgId]`, PUT change plan. All require superadmin.
+
+**Scope:** UI for superadmin to view and manage tenants (organizations), view usage, member counts, billing. **Only visible to users with superadmin role.**
+
+### 1. Access control and navigation
+
+- [ ] **1.1** Create admin area route(s) under `/app/admin/` (e.g. `/app/admin/tenants` as main tenant list). Each page: require session → `getAppUserContext` → if `!ctx.isSuperadmin` redirect to `/app` (or 404). No client-only guard; server-side redirect is the enforcement (API already enforces superadmin).
+- [ ] **1.2** In `AppLayout.astro`: add a nav item (e.g. "Admin" or "Tenants") that is **only rendered when `isSuperadmin === true`**. Use same pattern as existing nav (icon + label). Link to `/app/admin/tenants` (or chosen path). Place it at the bottom of the sidebar or in a distinct "Admin" section so it’s clear it’s superadmin-only.
+
+### 2. Tenant list page
+
+- [ ] **2.1** Page: `src/pages/app/admin/tenants.astro` (or `app/admin/index.astro`). Uses AppLayout with `isSuperadmin={true}`. Pass any needed props (e.g. `title`) to layout.
+- [ ] **2.2** Svelte component (e.g. `TenantList.svelte` or `AdminTenantList.svelte`): fetches `GET /api/admin/organizations?limit=&offset=&search=`. Display a table (or card list) with: **name**, **slug**, **status**, **plan**, **member count**, **billing status** (from API). Support **search** (query param) and **pagination** (limit/offset). Each row links to tenant detail (e.g. `/app/admin/tenants/[orgId]`).
+- [ ] **2.3** "New tenant" (provision) button that opens a form (modal or inline): **name**, **slug**, **plan**, **ownerEmail**. On submit: `POST /api/admin/organizations` with JSON body; on success refresh list or navigate to new org detail; on conflict/validation show error (e.g. slug conflict, validation message).
+
+### 3. Tenant detail page
+
+- [ ] **3.1** Page: `src/pages/app/admin/tenants/[orgId].astro`. Server-side: resolve session and `getAppUserContext`; if not superadmin redirect. Load org id from params; optionally pre-fetch org detail server-side for SSR or leave to client.
+- [ ] **3.2** Svelte component (e.g. `TenantDetail.svelte`): fetches `GET /api/admin/organizations/[orgId]` and optionally `GET /api/admin/billing/[orgId]`. Display: **name**, **slug**, **status**, **plan**, **member count**, **team count**, **billing** (plan, status, credit balance if exposed by billing API). Show **Suspend** / **Activate** based on status; call `PUT .../organizations/[orgId]/suspend` or `.../activate`, then refresh. **Assume org**: link or button that calls `POST /api/superadmin/assume-org` with `{ organizationId: orgId }` then redirects to `/app` (existing assume-org flow). Optional: **Edit** (e.g. name, settings, plan) via `PUT /api/admin/organizations/[orgId]` and optional plan change via `PUT /api/admin/billing/[orgId]` if needed.
+
+### 4. Verification and docs
+
+- [ ] **4.1** Manual verification: as superadmin, open Admin → Tenants; see list with usage/member counts; search and paginate; create tenant; open detail; suspend/activate; assume org. As non-superadmin, confirm Admin nav item is hidden and direct URL `/app/admin/tenants` redirects to `/app`.
+- [ ] **4.2** Update `docs/03-modules/admin/implementation-status.md`: add "Tenant management UI" under Implemented Capabilities; list new pages and components; note "Superadmin-only; nav and pages visible only when user has superadmin role."
+
+## Summary checklist
+
+- [ ] 1.1 Admin route(s) + server-side superadmin redirect
+- [ ] 1.2 AppLayout nav item for Admin (superadmin only)
+- [ ] 2.1 Tenant list page (Astro)
+- [ ] 2.2 Tenant list component (fetch, table, search, pagination, link to detail)
+- [ ] 2.3 Provision form (New tenant: name, slug, plan, ownerEmail → POST)
+- [ ] 3.1 Tenant detail page (Astro)
+- [ ] 3.2 Tenant detail component (info, member/team counts, billing, Suspend/Activate, Assume org)
+- [ ] 4.1 Manual verification (superadmin vs non-superadmin)
+- [ ] 4.2 Update implementation-status.md
+
+---
+
 # Admin Module — Gaps & Enhancement Implementation
 
 ## Plan (from implementation-status.md + Enhancement Context)
