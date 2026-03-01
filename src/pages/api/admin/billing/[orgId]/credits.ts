@@ -1,0 +1,81 @@
+import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
+import { getMongoDb } from "../../../../../lib/db-config";
+import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
+import { BillingService } from "../../../../../lib/modules/billing/billing.service";
+import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+
+export const prerender = false;
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export async function POST({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+
+  const superadminCheck = await requireSuperadmin(db, session.user.id);
+  if (superadminCheck instanceof Response) return superadminCheck;
+
+  const { orgId } = params;
+  if (!orgId || !ObjectId.isValid(orgId)) {
+    return jsonResponse(
+      { error: "Invalid organization ID", code: "INVALID_ORG_ID" },
+      400,
+    );
+  }
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse(
+      { error: "Invalid JSON body", code: "INVALID_BODY" },
+      400,
+    );
+  }
+
+  const amount = body.amount;
+  if (typeof amount !== "number" || amount <= 0 || !Number.isInteger(amount)) {
+    return jsonResponse(
+      { error: "amount must be a positive integer", code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+
+  const note =
+    typeof body.note === "string" && body.note.trim().length > 0
+      ? body.note.trim().slice(0, 500)
+      : undefined;
+
+  try {
+    const service = new BillingService(db, new ObjectId(orgId));
+    const newBalance = await service.addCredits(
+      amount,
+      "admin_grant",
+      { referenceId: note },
+      {
+        headers: request.headers,
+        actorId: new ObjectId(session.user.id),
+      },
+    );
+    return jsonResponse({ balance: newBalance, added: amount });
+  } catch (err) {
+    if (err instanceof BillingAccountNotFoundError) {
+      return jsonResponse(
+        { error: err.message, code: "BILLING_NOT_FOUND" },
+        404,
+      );
+    }
+    return jsonResponse(
+      { error: "Internal server error", code: "INTERNAL_ERROR" },
+      500,
+    );
+  }
+}

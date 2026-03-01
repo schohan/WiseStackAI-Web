@@ -37,7 +37,44 @@ flowchart TD
 
 ---
 
-### Flow 1.2: Suspend or Deactivate a Tenant
+### Flow 1.2: Manage Tenant from Detail Page (Add / Edit / Activate / Deactivate / Add Credits)
+
+**Trigger:** Superadmin needs to manage a specific tenant from the tenant detail page.  
+**Outcome:** Tenant is updated (edit metadata, plan, status) or credits are added; all actions are audited.
+
+**Screen:** `app/admin/tenants/<id>` (tenant detail page).
+
+```mermaid
+flowchart TD
+    A[Superadmin opens tenant detail] --> B[View org name, slug, status, plan, billing, usage]
+    B --> C{Action?}
+    C -->|Edit| D[Update name, settings, or plan via form]
+    C -->|Activate| E[Click Activate; confirm]
+    C -->|Deactivate/Suspend| F[Click Suspend; enter reason; confirm]
+    C -->|Add credits| G[Enter credit amount and reason; submit]
+    D --> H[PUT org or billing; refresh]
+    E --> I[PUT activate; refresh]
+    F --> I
+    G --> J[Admin add-credits API; balance updated]
+    H --> K[Audit log updated]
+    I --> K
+    J --> K
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open tenant detail | Admin → Tenants → [Org] |
+| 2 | View current status, plan, billing, usage | Tenant detail page |
+| 3 | Edit: update name, settings, or plan | Edit form / modal |
+| 4 | Activate or Suspend | Action buttons; confirm modal for suspend |
+| 5 | Add credits | Add-credits form (amount, optional reason); submit |
+| 6 | Confirm and refresh | Detail refreshes; audit trail updated |
+
+**Alternatives:** Suspend requires reason (mandatory). Add-credits may be gated by policy (e.g. max per transaction). All actions recorded in governance audit trail.
+
+---
+
+### Flow 1.3: Suspend or Deactivate a Tenant
 
 **Trigger:** Customer churns, contract ends, or compliance/abuse issue.  
 **Outcome:** Tenant is suspended or deactivated; access is revoked while data is retained per policy.
@@ -231,9 +268,37 @@ flowchart TD
 
 ---
 
-## 6. User Management (System-Level)
+## 6. Tenant Audit Data
 
-### Flow 6.1: Manage System-Level Users and Access
+### Flow 6.1: View Audit Data for Tenants
+
+**Trigger:** Compliance review, support investigation, or platform oversight.  
+**Outcome:** Superadmin sees a chronological audit log of tenant (and optionally system) actions; can filter by tenant, date, action type, or actor.
+
+```mermaid
+flowchart TD
+    A[Superadmin opens Audit from sidebar] --> B[View audit list / dashboard]
+    B --> C[Filter by tenant, date range, action type, actor]
+    C --> D[Browse chronological log]
+    D --> E[Drill into event for before/after or context]
+    E --> F[Export for compliance if needed]
+```
+
+| Step | Action | Screen / area |
+|------|--------|----------------|
+| 1 | Open audit | Admin → Audit (sidebar, after Tenants) |
+| 2 | Filter by tenant, date, action, actor | Filters / search |
+| 3 | Browse log | Table or timeline |
+| 4 | Open event detail | Row click / expand |
+| 5 | Export | Export button (optional) |
+
+**Alternatives:** Audit data may be scoped to tenants only or include system-level actions (e.g. superadmin bootstrap, config changes). Retention and export format are policy-dependent.
+
+---
+
+## 7. User Management (System-Level)
+
+### Flow 7.1: Manage System-Level Users and Access
 
 **Trigger:** Onboard or offboard platform operators; rotate access.  
 **Outcome:** Only authorized Superadmins have system-level access; changes are audited.
@@ -263,11 +328,12 @@ flowchart TD
 
 | Area | Flows |
 |------|--------|
-| **Tenant & org** | 1.1 Provision tenant, 1.2 Suspend/deactivate tenant |
+| **Tenant & org** | 1.1 Provision tenant, 1.2 Manage tenant from detail page (edit/activate/deactivate/add credits), 1.3 Suspend/deactivate tenant |
 | **Global registry** | 2.1 Add/update provider or model |
 | **Platform health** | 3.1 Monitor health and resolve issues |
 | **Billing** | 4.1 Manage billing and subscriptions |
 | **Support / assume role** | 5.1 Assume role to manage/view on behalf of tenant, 5.2 Read-only assume for diagnostics |
-| **System users** | 6.1 Manage system-level users and access |
+| **Tenant audit** | 6.1 View audit data for tenants |
+| **System users** | 7.1 Manage system-level users and access |
 
 All actions are recorded in the platform’s governance audit trail for compliance and support.

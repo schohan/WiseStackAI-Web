@@ -47,6 +47,8 @@ The Admin module provides superadmin operations for tenant management, platform 
 | DELETE | `/api/admin/config/[key]` | Yes | superadmin | Delete config entry (query: scope, scopeId for tier/org) |
 | GET | `/api/admin/billing/[orgId]` | Yes | superadmin | Get org billing status |
 | PUT | `/api/admin/billing/[orgId]` | Yes | superadmin | Change org plan |
+| POST | `/api/admin/billing/[orgId]/credits` | Yes | superadmin | Add credits to tenant (admin_grant; promotions/trials) |
+| GET | `/api/admin/audit` | Yes | superadmin | List audit log (organizationId, from, to, action, limit, offset) |
 | POST | `/api/superadmin/assume-org` | Yes | superadmin | Set/clear assumed-org cookie |
 | GET | `/api/superadmin/organizations` | Yes | superadmin | List orgs for assume-org dropdown |
 
@@ -71,6 +73,8 @@ The Admin module provides superadmin operations for tenant management, platform 
 | `src/pages/api/admin/config/index.ts` | GET list, POST create |
 | `src/pages/api/admin/config/[key].ts` | GET by key, PUT update, DELETE (scope/scopeId query) |
 | `src/pages/api/admin/billing/[orgId].ts` | GET billing, PUT change plan |
+| `src/pages/api/admin/billing/[orgId]/credits.ts` | POST add credits (admin_grant) |
+| `src/pages/api/admin/audit/index.ts` | GET audit log (paginated, filterable) |
 | `src/pages/api/superadmin/assume-org.ts` | POST set/clear assumed org |
 | `src/pages/api/superadmin/organizations/index.ts` | GET org list for assume-org |
 
@@ -79,13 +83,15 @@ The Admin module provides superadmin operations for tenant management, platform 
 | User Flow | Status | Notes |
 |-----------|--------|-------|
 | **1.1 Provision a New Customer Organization** | Supported | POST `/api/admin/organizations` or `/api/admin/orgs` with name, slug, plan, ownerEmail; SYS-5 flow (org, billing, default team, invite/membership) |
-| **1.2 Suspend or Deactivate a Tenant** | Supported | PUT `/api/admin/organizations/[orgId]/suspend`, PUT `/api/admin/organizations/[orgId]/activate` (and `/api/admin/orgs/...` aliases); OrganizationService.suspendOrganization and activateOrganization |
+| **1.2 Manage tenant from detail page** | Supported | TenantDetail UI: Edit (name, plan), Activate, Suspend, Add credits; POST `/api/admin/billing/[orgId]/credits` for admin_grant credits |
+| **1.3 Suspend or Deactivate a Tenant** | Supported | PUT `/api/admin/organizations/[orgId]/suspend`, PUT `/api/admin/organizations/[orgId]/activate` (and `/api/admin/orgs/...` aliases); OrganizationService.suspendOrganization and activateOrganization |
 | **2.1 Add or Update Provider/Model in Global Registry** | Partially supported | Create/update/deprecate models via admin APIs; no provider CRUD; no UI |
 | **3.1 Monitor Platform Health** | Supported | GET `/api/admin/health` returns orgs, users, sessions, recent errors |
 | **4.1 Manage Billing and Subscriptions** | Partially supported | GET/PUT billing per org; no cross-org billing dashboard |
 | **5.1 Assume Role to View or Manage Content** | Partially supported | Assume-org (org context) implemented; user-level impersonation not implemented |
 | **5.2 Read-Only Assume** | Partially supported | Same assume-org mechanism; no explicit read-only mode |
-| **6.1 Manage System-Level Users and Access** | Partially supported | GET `/api/admin/users` lists all users (paginated, search); no invite/revoke superadmin flows |
+| **6.1 View audit data for tenants** | Supported | GET `/api/admin/audit`; Admin Audit page with tenant/date filters and pagination |
+| **6.2 Manage System-Level Users and Access** | Partially supported | GET `/api/admin/users` lists all users (paginated, search); no invite/revoke superadmin flows |
 
 ## Gaps: Design vs Implementation
 
@@ -126,7 +132,7 @@ Remaining gaps:
 - **Superadmin check**: All admin routes use `requireSuperadmin(db, session.user.id)` which checks for a membership with `superadmin` role (no org scope).
 - **Setup bootstrap**: When no users exist, setup runs without auth; otherwise requires superadmin.
 - **Config DELETE**: DELETE by key implemented in config/[key].ts (query params: scope required, scopeId for tier/org); SystemConfigService.deleteConfig with audit.
-
+- **Client access**: Admin API calls from the browser require the session cookie. All `fetch()` calls to `/api/admin/*` and `/api/superadmin/*` must use `credentials: "include"` so the request sends cookies; otherwise `requireAuth` returns 401 Unauthorized. Admin Audit page and TenantDetail (and any other admin UI) use `credentials: "include"` for all admin fetches.
 
 ## Future enhancements
 - **Assume-org vs impersonate**: Assume-org switches org context for the current superadmin session. User impersonation would create a separate session as another user — not implemented.

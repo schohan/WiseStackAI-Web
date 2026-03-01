@@ -39,7 +39,8 @@ export type CreditUsageReason =
   | "top_up"
   | "plan_allowance"
   | "refund"
-  | "adjustment";
+  | "adjustment"
+  | "admin_grant";
 
 /** Single credit transaction: amount is signed (negative = deduct, positive = add). */
 export interface CreditUsageRecordDocument {

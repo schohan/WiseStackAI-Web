@@ -103,6 +103,19 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 
 ---
 
+### UC-0.5: Manage Tenant from Detail Page
+
+| Field | Description |
+| --- | --- |
+| **Actor** | Superadmin |
+| **Goal** | Add, manage, activate, deactivate, or add credits for a tenant from the tenant detail page so all lifecycle and billing actions are available in one place |
+| **Preconditions** | Superadmin is logged in. Tenant exists. |
+| **Main flow** | 1. Superadmin navigates to **app/admin/tenants/<id>** (tenant detail page). 2. Views tenant info: name, slug, status, plan, member/team counts, billing (plan, status, usage, credit balance). 3. **Edit:** updates name, settings, or plan via form; system persists and audits. 4. **Activate:** clicks Activate for a suspended tenant; system sets status to active and audits. 5. **Deactivate/Suspend:** clicks Suspend; enters reason (required); confirms; system revokes access and audits. 6. **Add credits:** enters credit amount and optional reason; submits; system adds to tenant billing account and records in audit. |
+| **Postconditions** | Tenant metadata, status, plan, or credit balance is updated as requested. All actions are recorded in the governance audit trail. |
+| **Alternatives** | Suspend requires a reason. Add-credits may have policy limits (e.g. max per transaction). Billing plan change may use existing PUT admin billing endpoint. |
+
+---
+
 # Tier 1: Team Plan (MVP)
 
 **Problems solved:** P1 (Decision complexity at scale) and P2 (Re-evaluation burden)
@@ -536,7 +549,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 
 | Persona | Tier 0 | Tier 1 (MVP) | Tier 2 (Platform/FinOps) | Tier 3 (Enterprise) |
 | --- | --- | --- | --- | --- |
-| **Superadmin** | Primary (all UC-0.x) | — | — | — |
+| **Superadmin** | Primary (UC-0.1–UC-0.5: provision, registry, health, billing, tenant detail management) | — | — | — |
 | **Org Admin** | — | UC-1.1, UC-1.10 | — | UC-3.6, UC-3.7, UC-3.8 |
 | **AI/ML Engineer** | — | UC-1.2 – UC-1.9 (primary user) | UC-2.5, UC-2.7 | — |
 | **Engineering Leader** | — | UC-1.5, UC-1.8, UC-1.9 | UC-2.1 | UC-3.2, UC-3.3, UC-3.4 |

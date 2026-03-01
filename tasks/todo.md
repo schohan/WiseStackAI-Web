@@ -1,3 +1,32 @@
+# Superadmin: User Flows, Use Case, and Audit Nav
+
+## Plan (from user request)
+
+1. **User flow file for superadmin** — Ensure superadmin user flows document tenant detail page actions and tenant audit. User flows live in `docs/01-a-user-flows/` (superadmin-user-flows.md already existed).
+2. **Use case** — Add a use case for superadmin to add/manage/activate/deactivate/add-credits from `app/admin/tenants/<id>`.
+3. **Navigation** — Add a new nav link after "Tenants" for superadmin to view audit data for tenants; add placeholder page for `/app/admin/audit`.
+
+### Tasks
+
+- [x] **S1** Add Flow 1.2 "Manage Tenant from Detail Page" (edit, activate, deactivate, add credits) and Flow 6.1 "View Audit Data for Tenants" to `docs/01-a-user-flows/superadmin-user-flows.md`; renumber existing Flow 1.2 → 1.3 (Suspend/Deactivate) and section 6 → 7 (System users); update summary table.
+- [x] **S2** Add UC-0.5 "Manage Tenant from Detail Page" to `docs/01-product/use-cases.md` (Tier 0); update Persona-to-Tier table for Superadmin.
+- [x] **S3** In `AppLayout.astro`: replace single `adminNavItem` with `adminNavItems` array (Tenants, Audit); render both in sidebar after separator. Create `src/pages/app/admin/audit.astro` with superadmin check and placeholder content.
+- [x] **S4** Update `docs/01-a-user-flows/README.md` summary for Superadmin to mention tenant detail management and tenant audit.
+
+## Results
+
+- **User flows:** Flow 1.2 (Manage tenant from detail), Flow 1.3 (Suspend/deactivate), Flow 6.1 (View audit data for tenants), Flow 7.1 (System users). Summary table updated.
+- **Use case:** UC-0.5 added; Persona-to-Tier map updated.
+- **Nav:** Sidebar shows Tenants then Audit for superadmin; `/app/admin/audit` placeholder page with superadmin redirect.
+- **README:** Superadmin row in README updated.
+
+## Verification
+
+- `npm run build` (optional): run to confirm no regressions.
+- Docs are consistent: use-cases ↔ user flows ↔ README.
+
+---
+
 # Membership Module — Gaps Implementation
 
 ## Plan (from docs/03-modules/membership)

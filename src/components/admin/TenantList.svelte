@@ -31,7 +31,7 @@
 				offset: String(offset),
 			});
 			if (search.trim()) params.set("search", search.trim());
-			const res = await fetch(`/api/admin/organizations?${params}`);
+			const res = await fetch(`/api/admin/organizations?${params}`, { credentials: "include" });
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 				throw new Error(data.error ?? `HTTP ${res.status}`);

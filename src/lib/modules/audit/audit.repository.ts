@@ -70,4 +70,46 @@ export class AuditLogRepository {
       .sort({ timestamp: -1 })
       .toArray();
   }
+
+  /**
+   * List audit entries for superadmin. Optional filter by organizationId;
+   * when omitted, returns entries across all tenants (and system).
+   */
+  async findForAdmin(options: {
+    organizationId?: ObjectId | null;
+    from?: Date;
+    to?: Date;
+    action?: AuditLogEntry["action"];
+    actorId?: ObjectId;
+    limit: number;
+    offset: number;
+  }): Promise<{ entries: AuditLogEntry[]; total: number }> {
+    const filter: Filter<AuditLogEntry> = {};
+
+    if (options.organizationId !== undefined && options.organizationId !== null) {
+      filter.organizationId = options.organizationId;
+    }
+
+    if (options.from ?? options.to) {
+      filter.timestamp = {};
+      if (options.from) filter.timestamp.$gte = options.from;
+      if (options.to) filter.timestamp.$lte = options.to;
+    }
+
+    if (options.action) filter.action = options.action;
+    if (options.actorId) filter["actor.userId"] = options.actorId;
+
+    const [entries, total] = await Promise.all([
+      this.db
+        .collection<AuditLogEntry>(AUDIT_LOGS_COLLECTION)
+        .find(filter)
+        .sort({ timestamp: -1 })
+        .skip(options.offset)
+        .limit(options.limit)
+        .toArray(),
+      this.db.collection<AuditLogEntry>(AUDIT_LOGS_COLLECTION).countDocuments(filter),
+    ]);
+
+    return { entries, total };
+  }
 }
