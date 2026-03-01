@@ -8,32 +8,44 @@ End-to-end journeys for the **Superadmin** (WiseStackAI Platform Administrator).
 
 ## 1. Tenant & Organization Management
 
-### Flow 1.1: Provision a New Customer Organization (Tenant)
+### Flow 1.1: Create New Tenant (Org + Invite Org Admin)
 
-**Trigger:** A new customer has signed up or been approved for onboarding.  
-**Outcome:** A new tenant is provisioned; the designated Org Admin can log in and begin setup.
+**Trigger:** A new customer is approved for onboarding; superadmin needs to create a tenant and designate the org admin.  
+**Outcome:** A new organization (tenant) is created and an invite is sent to the org admin email so they can log in and complete setup.
+
+This flow combines **creating the organization** and **sending an invite to the org admin** in one action: the superadmin enters the org admin email as part of tenant creation, and the system creates the org and either creates an invite for that email (if the user does not yet exist) or adds them as the org owner (if they already have an account).
 
 ```mermaid
 flowchart TD
-    A[Superadmin navigates to Tenant Management] --> B[Click Create Organization]
-    B --> C[Enter org name, billing tier, usage limits]
-    C --> D[System provisions isolated tenant]
-    D --> D1[Database / storage / config]
-    D1 --> E[System generates invite link for Org Admin]
-    E --> F[Superadmin sends invite to customer Org Admin]
-    F --> G[Organization exists with default settings]
-    G --> H[Org Admin can log in and begin setup]
+    A[Superadmin opens Admin → Tenants] --> B[Click Create new tenant / Create Organization]
+    B --> C[Enter tenant details]
+    C --> C1[Org name, slug, plan]
+    C --> C2[Org Admin email]
+    C1 --> D[Submit form]
+    C2 --> D
+    D --> E[System creates organization]
+    E --> E1[Billing account, default team]
+    E1 --> F{User exists for email?}
+    F -->|Yes| G[Add as org owner / org_admin]
+    F -->|No| H[Create invite for Org Admin email]
+    G --> I[Org Admin can log in and access org]
+    H --> J[Superadmin or system sends invite to email]
+    J --> K[Recipient accepts invite and becomes Org Admin]
+    I --> L[Tenant ready for use]
+    K --> L
 ```
 
 | Step | Action | Screen / area |
 |------|--------|----------------|
 | 1 | Open tenant management | Admin → Tenants |
-| 2 | Create new organization | Form: name, billing tier, limits |
-| 3 | System provisions tenant | Background: DB, storage, config |
-| 4 | Copy or send invite link | Invite modal / email |
-| 5 | Send to customer Org Admin | Email or shared link |
+| 2 | Start create flow | **Create new tenant** or **Create Organization** button |
+| 3 | Enter org details | Form: **org name**, **slug**, **plan** (billing tier), optional usage limits |
+| 4 | Enter org admin email | **Org Admin email** (invite will be sent to this address) |
+| 5 | Submit | System creates org, billing account, default team |
+| 6 | System creates invite or membership | If email has no account → invite created; if account exists → added as org owner |
+| 7 | Send invite to org admin | Copy invite link from UI and send to customer, or use in-app/email send if available |
 
-**Alternatives:** Organization already exists → error. Billing tier requires approval → org created in pending state.
+**Alternatives:** Organization already exists (duplicate slug) → error. Billing tier requires approval → org created in pending state. If org admin email already has an account → user is added as org owner without an invite.
 
 ---
 
@@ -328,7 +340,7 @@ flowchart TD
 
 | Area | Flows |
 |------|--------|
-| **Tenant & org** | 1.1 Provision tenant, 1.2 Manage tenant from detail page (edit/activate/deactivate/add credits), 1.3 Suspend/deactivate tenant |
+| **Tenant & org** | 1.1 Create new tenant (org + invite org admin), 1.2 Manage tenant from detail page (edit/activate/deactivate/add credits), 1.3 Suspend/deactivate tenant |
 | **Global registry** | 2.1 Add/update provider or model |
 | **Platform health** | 3.1 Monitor health and resolve issues |
 | **Billing** | 4.1 Manage billing and subscriptions |

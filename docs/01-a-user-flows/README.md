@@ -18,7 +18,7 @@ Comprehensive user flows for each WiseStackAI persona. Each file contains end-to
 
 | Persona | File | Summary |
 |--------|------|--------|
-| **Superadmin** | [superadmin-user-flows.md](./superadmin-user-flows.md) | Tenant provisioning, **manage tenant from detail page** (edit/activate/deactivate/add credits), global model registry, platform health, billing, assume role/impersonate for support, **tenant audit**, system users |
+| **Superadmin** | [superadmin-user-flows.md](./superadmin-user-flows.md) | **Create new tenant** (org + invite org admin), manage tenant from detail page (edit/activate/deactivate/add credits), global model registry, platform health, billing, assume role/impersonate for support, tenant audit, system users |
 | **Org Admin** | [org-admin-user-flows.md](./org-admin-user-flows.md) | Onboard org, invite team, manage users/roles, **team flows** (create team, invite to team, accept/reject invitation, remove from team), billing, SSO, RBAC, audit, integrations |
 | **Engineering Leader** | [engineering-leader-user-flows.md](./engineering-leader-user-flows.md) | Executive dashboard, approve/override three-tier recommendations, decision history, audit-ready reports, governance audit trail, drift alerts, view team context (read-only) |
 | **AI/ML Engineer** | [aiml-engineer-user-flows.md](./aiml-engineer-user-flows.md) | Browse registry, create presets, multi-dimensional analysis, three-tier recommendations, golden datasets, custom evaluation, share/export, decision history, drift, **team flows** (create team, invite, accept/reject, switch team), trace view |

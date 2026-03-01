@@ -11,6 +11,7 @@
 	}
 
 	const LIMIT = 20;
+	const PLANS = ["free", "team", "platform", "enterprise"] as const;
 
 	let organizations = $state<OrgSummary[]>([]);
 	let total = $state(0);
@@ -21,6 +22,90 @@
 	let offset = $state(0);
 	let page = $derived(Math.floor(offset / LIMIT) + 1);
 	let totalPages = $derived(Math.max(1, Math.ceil(total / LIMIT)));
+
+	let createOpen = $state(false);
+	let createName = $state("");
+	let createSlug = $state("");
+	let createPlan = $state<"free" | "team" | "platform" | "enterprise">("free");
+	let createOwnerEmail = $state("");
+	let createSubmitting = $state(false);
+	let createError = $state<string | null>(null);
+
+	function slugFromName(name: string): string {
+		return name
+			.trim()
+			.toLowerCase()
+			.replace(/\s+/g, "-")
+			.replace(/[^a-z0-9-]/g, "");
+	}
+
+	function syncSlugFromName() {
+		createSlug = slugFromName(createName);
+	}
+
+	async function submitCreate() {
+		createError = null;
+		const name = createName.trim();
+		const slug = createSlug.trim();
+		const email = createOwnerEmail.trim().toLowerCase();
+		if (!name) {
+			createError = "Name is required.";
+			return;
+		}
+		if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) {
+			createError = "Slug must be lowercase letters, numbers, and hyphens only (e.g. my-org).";
+			return;
+		}
+		if (!email || !email.includes("@")) {
+			createError = "Org Admin email is required and must be valid.";
+			return;
+		}
+		createSubmitting = true;
+		try {
+			const res = await fetch("/api/admin/organizations", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				credentials: "include",
+				body: JSON.stringify({
+					name,
+					slug,
+					plan: createPlan,
+					ownerEmail: email,
+				}),
+			});
+			const data = (await res.json().catch(() => ({}))) as Record<string, string> & { _id?: string };
+			if (!res.ok) {
+				if (res.status === 409) {
+					createError = data.error ?? "This slug is already in use. Choose another.";
+				} else {
+					createError = data.error ?? `Request failed (${res.status}).`;
+				}
+				return;
+			}
+			createOpen = false;
+			createName = "";
+			createSlug = "";
+			createPlan = "free";
+			createOwnerEmail = "";
+			await fetchList();
+			if (data._id) {
+				window.location.href = `/app/admin/tenants/${data._id}`;
+			}
+		} catch (err) {
+			createError = err instanceof Error ? err.message : "Failed to create tenant";
+		} finally {
+			createSubmitting = false;
+		}
+	}
+
+	function openCreate() {
+		createError = null;
+		createName = "";
+		createSlug = "";
+		createPlan = "free";
+		createOwnerEmail = "";
+		createOpen = true;
+	}
 
 	async function fetchList() {
 		loading = true;
@@ -80,6 +165,13 @@
 				Search
 			</button>
 		</div>
+		<button
+			type="button"
+			onclick={openCreate}
+			class="shrink-0 px-4 py-2 rounded-md border border-brand-600 dark:border-brand-500 bg-white dark:bg-gray-800 text-brand-600 dark:text-brand-400 text-sm font-medium hover:bg-brand-50 dark:hover:bg-brand-950/30"
+		>
+			Create new tenant
+		</button>
 	</div>
 
 	{#if error}
@@ -160,5 +252,91 @@
 				</div>
 			</div>
 		{/if}
+	{/if}
+
+	{#if createOpen}
+		<div
+			class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="create-tenant-title"
+		>
+			<div class="w-full max-w-md rounded-lg bg-white dark:bg-gray-900 shadow-xl p-5">
+				<h2 id="create-tenant-title" class="text-lg font-semibold text-slate-900 dark:text-white">Create new tenant</h2>
+				<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+					Create an organization and send an invite to the org admin email. They can accept and complete setup.
+				</p>
+				<form
+					class="mt-4 space-y-4"
+					onsubmit={(e) => { e.preventDefault(); submitCreate(); }}
+				>
+					<div>
+						<label for="create-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Org name</label>
+						<input
+							id="create-name"
+							type="text"
+							bind:value={createName}
+							oninput={syncSlugFromName}
+							placeholder="Acme Corp"
+							class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+						/>
+					</div>
+					<div>
+						<label for="create-slug" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Slug</label>
+						<input
+							id="create-slug"
+							type="text"
+							bind:value={createSlug}
+							placeholder="acme-corp"
+							class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm font-mono text-slate-900 dark:text-white"
+						/>
+						<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Lowercase letters, numbers, hyphens only.</p>
+					</div>
+					<div>
+						<label for="create-plan" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Plan</label>
+						<select
+							id="create-plan"
+							bind:value={createPlan}
+							class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+						>
+							{#each PLANS as p}
+								<option value={p}>{p}</option>
+							{/each}
+						</select>
+					</div>
+					<div>
+						<label for="create-email" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Org Admin email</label>
+						<input
+							id="create-email"
+							type="email"
+							bind:value={createOwnerEmail}
+							placeholder="admin@customer.com"
+							class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+						/>
+						<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Invite will be sent to this address (or they’ll be added as owner if they already have an account).</p>
+					</div>
+					{#if createError}
+						<p class="text-sm text-red-600 dark:text-red-400">{createError}</p>
+					{/if}
+					<div class="flex justify-end gap-2 pt-2">
+						<button
+							type="button"
+							disabled={createSubmitting}
+							onclick={() => (createOpen = false)}
+							class="rounded-md border border-slate-300 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-700 disabled:opacity-50"
+						>
+							Cancel
+						</button>
+						<button
+							type="submit"
+							disabled={createSubmitting}
+							class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+						>
+							{createSubmitting ? "Creating…" : "Create tenant"}
+						</button>
+					</div>
+				</form>
+			</div>
+		</div>
 	{/if}
 </div>
