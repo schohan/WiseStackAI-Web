@@ -1,3 +1,32 @@
+# Membership Module — Gaps Implementation
+
+## Plan (from docs/03-modules/membership)
+
+**Sources:** `docs/03-modules/membership/implementation-status.md`, `docs/03-modules/membership/module-context.md`.
+
+**Gaps identified:**
+
+| Gap | Description | Resolution |
+|-----|-------------|------------|
+| Invite acceptance creates membership | Invite service uses direct `insertOne`; bypasses MembershipService; **no `updatedAt` set** (schema expects it). | Use `MembershipRepository.create()` from InviteService so document shape and timestamps are centralized. Invite module continues to own flow and audit `member.accept`. |
+| Document structure | Repository `create` sets both timestamps; invite direct insert may omit `updatedAt`. | Same fix: single code path for creating membership documents. |
+
+**Out of scope (per implementation-status):** POST add org member (design: org members via invite only); GET team members (implemented); seat limits (billing); `member.accept` audit (invite owns it). No new endpoints or UI.
+
+### Tasks
+
+- [x] **M1** In `invite.service.ts` `acceptInvite`: replace direct `db.collection("memberships").insertOne(...)` with `MembershipRepository.create()`. Instantiate repo with `(db, invite.organizationId)`, call `create({ userId, roleId: role._id, teamId: invite.teamId ?? null })`. Add import for `MembershipRepository` from membership module; remove `MembershipDoc` import from rbac if no longer needed.
+- [x] **M2** Update `docs/03-modules/membership/implementation-status.md`: in "Gaps: Design vs Implementation", mark "Invite acceptance creates membership" and "Document structure" as resolved; add note that invite flow now uses `MembershipRepository.create` for consistent timestamps and document shape.
+- [x] **M3** Verification: run invite tests (`invite.test.ts`); optionally add assertion that created membership has `updatedAt`; run `npm run build`.
+
+## Summary checklist
+
+- [x] M1 Invite acceptance uses MembershipRepository.create
+- [x] M2 implementation-status.md updated
+- [x] M3 Tests and build pass
+
+---
+
 # Admin Module — Superadmin Tenant Management UI
 
 ## Plan (superadmin-only; visible only to superadmin users)

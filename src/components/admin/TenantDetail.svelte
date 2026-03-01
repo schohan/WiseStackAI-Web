@@ -5,6 +5,31 @@
 
 	let { orgId }: Props = $props();
 
+	interface BillingLimits {
+		maxSeats?: number;
+		maxEvaluationsPerMonth?: number;
+		maxDatasetStorageMb?: number;
+		maxProjectsPerTeam?: number;
+	}
+
+	interface BillingUsage {
+		currentSeats?: number;
+		evaluationsThisMonth?: number;
+		datasetStorageUsedMb?: number;
+	}
+
+	interface BillingInfo {
+		plan?: string;
+		tier?: string;
+		status?: string;
+		limits?: BillingLimits;
+		usage?: BillingUsage;
+		currentPeriodEndsAt?: string | null;
+		trialEndsAt?: string | null;
+		stripeCustomerId?: string | null;
+		stripeSubscriptionId?: string | null;
+	}
+
 	interface OrgDetail {
 		_id: string;
 		name: string;
@@ -15,7 +40,16 @@
 		updatedAt: string;
 		memberCount: number;
 		teamCount: number;
-		billing: Record<string, unknown> | null;
+		billing: BillingInfo | null;
+	}
+
+	function formatDate(iso: string | null | undefined): string {
+		if (!iso) return "—";
+		try {
+			return new Date(iso).toLocaleDateString(undefined, { dateStyle: "medium" });
+		} catch {
+			return "—";
+		}
 	}
 
 	let org = $state<OrgDetail | null>(null);
@@ -110,12 +144,85 @@
 					<dd class="mt-0.5 text-sm text-slate-900 dark:text-white">{org.teamCount}</dd>
 				</div>
 			</dl>
-			{#if org.billing && Object.keys(org.billing).length > 0}
-				<div>
-					<dt class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Billing</dt>
-					<dd class="text-sm text-slate-700 dark:text-slate-300">
-						<pre class="p-3 rounded bg-slate-100 dark:bg-gray-800 overflow-x-auto text-xs">{JSON.stringify(org.billing, null, 2)}</pre>
-					</dd>
+			{#if org.billing}
+				<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-800/50 p-4 space-y-4">
+					<h2 class="text-sm font-medium text-slate-700 dark:text-slate-300">Billing</h2>
+					<dl class="grid grid-cols-1 gap-3 sm:grid-cols-2">
+						<div>
+							<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Billing status</dt>
+							<dd class="mt-0.5">
+								<span
+									class:list={[
+										"inline-flex px-2 py-0.5 text-xs font-medium rounded",
+										org.billing.status === "active"
+											? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-300"
+											: "bg-slate-100 text-slate-800 dark:bg-slate-800 dark:text-slate-300",
+									]}
+								>
+									{org.billing.status ?? "—"}
+								</span>
+							</dd>
+						</div>
+						<div>
+							<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Plan / tier</dt>
+							<dd class="mt-0.5 text-sm text-slate-900 dark:text-white">{org.billing.plan ?? org.billing.tier ?? "—"}</dd>
+						</div>
+						{#if org.billing.currentPeriodEndsAt}
+							<div>
+								<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Current period ends</dt>
+								<dd class="mt-0.5 text-sm text-slate-700 dark:text-slate-300">{formatDate(org.billing.currentPeriodEndsAt)}</dd>
+							</div>
+						{/if}
+						{#if org.billing.trialEndsAt}
+							<div>
+								<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Trial ends</dt>
+								<dd class="mt-0.5 text-sm text-slate-700 dark:text-slate-300">{formatDate(org.billing.trialEndsAt)}</dd>
+							</div>
+						{/if}
+						{#if org.billing.stripeCustomerId || org.billing.stripeSubscriptionId}
+							<div class="sm:col-span-2">
+								<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Stripe</dt>
+								<dd class="mt-0.5 text-sm text-slate-700 dark:text-slate-300">
+									{org.billing.stripeSubscriptionId ? "Subscription active" : org.billing.stripeCustomerId ? "Customer linked" : "—"}
+								</dd>
+							</div>
+						{/if}
+					</dl>
+					{#if org.billing.limits && Object.keys(org.billing.limits).length > 0}
+						<div>
+							<dt class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Limits</dt>
+							<dd class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-sm text-slate-700 dark:text-slate-300">
+								{#if org.billing.limits.maxSeats != null}
+									<span>Max seats: {org.billing.limits.maxSeats}</span>
+								{/if}
+								{#if org.billing.limits.maxEvaluationsPerMonth != null}
+									<span>Evals/month: {org.billing.limits.maxEvaluationsPerMonth}</span>
+								{/if}
+								{#if org.billing.limits.maxDatasetStorageMb != null}
+									<span>Storage: {org.billing.limits.maxDatasetStorageMb} MB</span>
+								{/if}
+								{#if org.billing.limits.maxProjectsPerTeam != null}
+									<span>Projects/team: {org.billing.limits.maxProjectsPerTeam}</span>
+								{/if}
+							</dd>
+						</div>
+					{/if}
+					{#if org.billing.usage && Object.keys(org.billing.usage).length > 0}
+						<div>
+							<dt class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Usage</dt>
+							<dd class="grid grid-cols-2 sm:grid-cols-3 gap-2 text-sm text-slate-700 dark:text-slate-300">
+								{#if org.billing.usage.currentSeats != null}
+									<span>Seats: {org.billing.usage.currentSeats}</span>
+								{/if}
+								{#if org.billing.usage.evaluationsThisMonth != null}
+									<span>Evals this month: {org.billing.usage.evaluationsThisMonth}</span>
+								{/if}
+								{#if org.billing.usage.datasetStorageUsedMb != null}
+									<span>Storage used: {org.billing.usage.datasetStorageUsedMb} MB</span>
+								{/if}
+							</dd>
+						</div>
+					{/if}
 				</div>
 			{/if}
 			<div class="pt-2">

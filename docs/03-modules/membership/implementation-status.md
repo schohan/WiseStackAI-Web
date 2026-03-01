@@ -59,9 +59,9 @@ The Membership module manages user-to-organization and user-to-team role assignm
 | POST add org member | Not in design | Design specifies org members via invite acceptance only; no `POST /api/orgs/:orgId/members`. Implementation matches — org members added via Invite module acceptance. |
 | GET team members | Not explicitly in design Public API table | Implemented as `GET /api/orgs/:orgId/teams/:teamId/members` — useful for listing before add; design implies it. |
 | Seat limits: Free 2, Team 10, Platform 50, Enterprise unlimited | Reads `billingAccounts.limits.maxSeats` | Implementation delegates to billing; tier limits must be set correctly in billing setup. `-1` = unlimited. |
-| Invite acceptance creates membership | Invite service uses direct `insertOne` | Bypasses MembershipService; no `updatedAt` set on insert (membership schema expects it). Minor schema consistency. |
+| Invite acceptance creates membership | Invite service calls `MembershipRepository.create()` | **Resolved.** Invite flow uses membership repo for consistent document shape and timestamps (`createdAt`, `updatedAt`). Invite module still owns flow and audits `member.accept`. |
 | `member.accept` audit | Invite service logs `member.accept` | Membership module does not log it; invite module owns acceptance flow. Correct separation. |
-| Document structure `{ _id, userId, organizationId, teamId, roleId, createdAt, updatedAt }` | Matches | Repository `create` sets both timestamps; invite direct insert may omit `updatedAt`. |
+| Document structure `{ _id, userId, organizationId, teamId, roleId, createdAt, updatedAt }` | Matches | **Resolved.** All membership documents created via `MembershipRepository.create()` (including invite acceptance); both timestamps set. |
 
 ## Integration Points
 
@@ -73,7 +73,7 @@ The Membership module manages user-to-organization and user-to-team role assignm
 | **Billing** | `checkSeatLimit` reads `billingAccounts.limits.maxSeats` before adding org-level member |
 | **Audit** | `createAuditEntry` + `AuditLogRepository.log` for `member.invite`, `member.role_change`, `member.remove` |
 | **Auth** | `requireAuth` on all routes; `AUTH_COLLECTIONS.users` for `validateUserExists` |
-| **Invite** | Invite acceptance creates membership via direct insert; membership module not called. Invite creation checks seat limit. |
+| **Invite** | Invite acceptance creates membership via `MembershipRepository.create()` (consistent timestamps and document shape). Invite creation checks seat limit. |
 
 ## Enhancement Context
 

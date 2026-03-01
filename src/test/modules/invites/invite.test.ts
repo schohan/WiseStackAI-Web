@@ -233,6 +233,8 @@ describe("InviteService.acceptInvite()", () => {
     expect(membership).not.toBeNull();
     expect(membership!.roleId).toEqual(role._id);
     expect(membership!.teamId).toBeNull();
+    expect(membership!.createdAt).toBeInstanceOf(Date);
+    expect(membership!.updatedAt).toBeInstanceOf(Date);
   });
 
   it("should write audit log on accept", async () => {

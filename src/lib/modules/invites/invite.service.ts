@@ -2,7 +2,7 @@ import { type Db, ObjectId } from "mongodb";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
-import type { MembershipDoc } from "../../middleware/rbac";
+import { MembershipRepository } from "../membership/membership.repository";
 import { InviteRepository } from "./invite.repository";
 import {
   ORG_SCOPED_ROLES,
@@ -110,13 +110,12 @@ export class InviteService {
       );
     }
 
-    await this.db.collection<MembershipDoc>("memberships").insertOne({
+    const membershipRepo = new MembershipRepository(this.db, invite.organizationId);
+    await membershipRepo.create({
       userId,
-      organizationId: invite.organizationId,
-      teamId: invite.teamId,
       roleId: role._id,
-      createdAt: new Date(),
-    } as MembershipDoc);
+      teamId: invite.teamId ?? null,
+    });
 
     const accepted = await this.repo.accept(token, userId);
     if (!accepted) {
