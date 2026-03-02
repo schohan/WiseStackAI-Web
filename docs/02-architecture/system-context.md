@@ -134,11 +134,11 @@ The codebase separates the public marketing website from the authenticated SaaS 
 │   └── test/                     # Vitest tests
 │
 ├── docs/
-│   ├── 00-platform/              # System use cases, bootstrapping
-│   ├── 01-product/               # Personas, use cases, problem, flows
+│   ├── 01-platform/              # System use cases, bootstrapping
+│   ├── 00-product/               # Personas, use cases, problem, flows
 │   ├── 02-architecture/          # C4 diagrams, this file
 │   ├── 03-modules/               # Per-module context docs
-│   ├── 04-llm-context/           # LLM summaries, coding standards, prompt templates
+│   ├── 00-llm-context/           # LLM summaries, coding standards, prompt templates
 │   └── 05-project-plan/          # Phased build plan with code-generation prompts
 │
 ├── package.json

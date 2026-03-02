@@ -2,7 +2,7 @@
 
 The system context diagram shows WiseStackAI as a whole and the people and external systems it interacts with. This is the highest zoom level — a single box for the entire platform.
 
-**Source documents:** [use-cases-system.md](../00-platform/use-cases-system.md), [personas.md](../01-product/personas.md), [use-cases.md](../01-product/use-cases.md)
+**Source documents:** [use-cases-system.md](../01-platform/use-cases-system.md), [personas.md](../00-product/personas.md), [use-cases.md](../00-product/use-cases.md)
 
 ---
 

@@ -4,7 +4,7 @@ The container diagram zooms into WiseStackAI and shows the major deployable unit
 
 **Tech stack:** Astro (SSR + API routes), Svelte 5 (client components), Better Auth, MongoDB, Node.js runtime.
 
-**Source documents:** [use-cases-system.md](../00-platform/use-cases-system.md), [multi-tenant-arch.md](../architecture/multi-tenant-arch.md)
+**Source documents:** [use-cases-system.md](../01-platform/use-cases-system.md), [multi-tenant-arch.md](../architecture/multi-tenant-arch.md)
 
 ---
 
@@ -102,7 +102,7 @@ Jobs are enqueued by the API layer and processed asynchronously. Failed jobs are
 | **Technology** | MongoDB (Atlas in production, local for development) |
 | **Responsibility** | All persistent application state |
 | **Tenant isolation** | Shared database, strict `organizationId` filtering on every query |
-| **Key collections** | 20+ collections (see [use-cases-system.md SYS-2](../00-platform/use-cases-system.md#sys-2-initialize-database-schema--indexes)) |
+| **Key collections** | 20+ collections (see [use-cases-system.md SYS-2](../01-platform/use-cases-system.md#sys-2-initialize-database-schema--indexes)) |
 
 Indexes are designed upfront for primary query patterns. TTL indexes handle invite expiry. Audit logs are append-only.
 

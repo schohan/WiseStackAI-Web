@@ -51,9 +51,9 @@ Better Auth is integrated for user registration, login, session management, and 
 
 ## Supported Workflows
 
-- **Login / Register (self-serve)** — Functional. `LoginForm.svelte` and `RegisterForm.svelte` use `authClient` for email and social sign-in/sign-up. Redirect to `/app` or `redirect` param (e.g. `/invites/[token]`) after success. See `docs/01-product/user-flows/org-admin-user-flows.md` Flow 1.1 (Org Admin logs in).
-- **Bootstrap Superadmin (SYS-1)** — Implemented via seed script `src/lib/db/seeds/002-superadmin.ts`, not the Auth module. Creates user in `users`, credential in `accounts`, membership in `memberships`. Superadmin can log in with email/password. See `docs/01-product/user-flows/superadmin-user-flows.md` (tenant management, etc. assume Superadmin can log in).
-- **Invite & Onboard (SYS-7)** — Implemented. Invite acceptance page at `/invites/[token]` validates token; unauthenticated users are redirected to `/register?email=...&invite=...`. `RegisterForm` pre-fills email and after successful sign-up POSTs to `/api/invites/[token]` then redirects to `/app/onboarding`. Existing users can use `/login?redirect=/invites/[token]` to log in then auto-accept. See `docs/01-product/user-flows/org-admin-user-flows.md` Flows 1.1, 2.1, 3.2–3.4.
+- **Login / Register (self-serve)** — Functional. `LoginForm.svelte` and `RegisterForm.svelte` use `authClient` for email and social sign-in/sign-up. Redirect to `/app` or `redirect` param (e.g. `/invites/[token]`) after success. See `docs/00-product/user-flows/org-admin-user-flows.md` Flow 1.1 (Org Admin logs in).
+- **Bootstrap Superadmin (SYS-1)** — Implemented via seed script `src/lib/db/seeds/002-superadmin.ts`, not the Auth module. Creates user in `users`, credential in `accounts`, membership in `memberships`. Superadmin can log in with email/password. See `docs/00-product/user-flows/superadmin-user-flows.md` (tenant management, etc. assume Superadmin can log in).
+- **Invite & Onboard (SYS-7)** — Implemented. Invite acceptance page at `/invites/[token]` validates token; unauthenticated users are redirected to `/register?email=...&invite=...`. `RegisterForm` pre-fills email and after successful sign-up POSTs to `/api/invites/[token]` then redirects to `/app/onboarding`. Existing users can use `/login?redirect=/invites/[token]` to log in then auto-accept. See `docs/00-product/user-flows/org-admin-user-flows.md` Flows 1.1, 2.1, 3.2–3.4.
 
 ## Resolved Gaps (previously Design vs Implementation)
 

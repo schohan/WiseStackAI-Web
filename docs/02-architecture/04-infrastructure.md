@@ -2,7 +2,7 @@
 
 This document covers the deployment architecture, environment strategy, and infrastructure topology. It separates what runs where from the application logic described in the container and component diagrams.
 
-**Source documents:** [use-cases-system.md](../00-platform/use-cases-system.md), [02-containers.md](./02-containers.md)
+**Source documents:** [use-cases-system.md](../01-platform/use-cases-system.md), [02-containers.md](./02-containers.md)
 
 ---
 
@@ -189,7 +189,7 @@ graph LR
 
 ## Bootstrapping Sequence (First Deploy)
 
-This maps directly to the system use case dependency chain from [use-cases-system.md](../00-platform/use-cases-system.md).
+This maps directly to the system use case dependency chain from [use-cases-system.md](../01-platform/use-cases-system.md).
 
 ```mermaid
 graph TD
