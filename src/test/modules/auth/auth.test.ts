@@ -10,11 +10,11 @@ import {
   type AccountDocument,
   type VerificationDocument,
 } from "../../../lib/modules/auth/auth.schema.js";
-import type { IEmailVerificationService } from "../../../lib/modules/auth/email-verification.interface.js";
+import type { IEmailVerificationService } from "../../../lib/shared/email/email-verification.interface.js";
 import {
   MockEmailVerificationService,
   mockEmailVerificationService,
-} from "../../../lib/modules/auth/mock-email-verification.service.js";
+} from "../../../lib/shared/email/mock-email-verification.service.js";
 
 let db: Db;
 

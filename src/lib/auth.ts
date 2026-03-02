@@ -2,7 +2,7 @@ import { betterAuth } from "better-auth";
 import { getMongoDb, getMongoClient } from "./db-config";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { auth as authConfig, isProduction } from "./config";
-import { mockEmailVerificationService } from "./modules/auth/mock-email-verification.service";
+import { mockEmailVerificationService } from "./shared/email/mock-email-verification.service";
 
 /** Origins allowed for cross-origin auth (CORS + CSRF). From BETTER_AUTH_URL + BETTER_AUTH_TRUSTED_ORIGINS. */
 export function getTrustedOrigins(): string[] {

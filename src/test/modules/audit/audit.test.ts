@@ -310,11 +310,16 @@ describe("append-only invariant", () => {
     expect((repo as Record<string, unknown>)["remove"]).toBeUndefined();
   });
 
-  it("should only expose log, findByOrg, and findByResource as public methods", () => {
+  it("should only expose log, findByOrg, findByResource, and findForAdmin as public methods", () => {
     const proto = Object.getOwnPropertyNames(AuditLogRepository.prototype);
     const publicMethods = proto.filter((name) => name !== "constructor");
 
-    expect(publicMethods.sort()).toEqual(["findByOrg", "findByResource", "log"]);
+    expect(publicMethods.sort()).toEqual([
+      "findByOrg",
+      "findByResource",
+      "findForAdmin",
+      "log",
+    ]);
   });
 });
 
