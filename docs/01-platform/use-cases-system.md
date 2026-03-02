@@ -2,6 +2,8 @@
 
 System-level use cases that must be implemented before any application feature can function. These cover infrastructure bootstrapping, schema provisioning, tenant lifecycle, authentication, authorization, and the foundational data structures that every tier depends on.
 
+**Tier:** These use cases are part of **Tier 0** (Platform Foundation). See [use-cases/README.md](../00-product/use-cases/README.md) and [tier0.md](../00-product/use-cases/tier0.md).
+
 **Source documents:** [problem.md](../00-product/problem.md), [personas.md](../00-product/personas.md), [use-cases (index)](../00-product/use-cases/README.md), [multi-tenant-arch.md](../archive/architecture/multi-tenant-arch.md)
 
 ---

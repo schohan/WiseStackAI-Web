@@ -72,3 +72,26 @@
 | **Alternatives** | Suspend requires a reason. Add-credits may have policy limits (e.g. max per transaction). Billing plan change may use existing PUT admin billing endpoint. |
 
 ---
+
+## System use cases (Tier 0)
+
+Tier 0 also includes **system use cases (SYS-1–SYS-12)** — infrastructure and bootstrap prerequisites that must be implemented before any application feature can function. They are part of the same tiered release as UC-0.1–UC-0.5.
+
+| ID | Use case | Actor |
+| --- | --- | --- |
+| SYS-1 | Bootstrap Superadmin account | System / DevOps |
+| SYS-2 | Initialize database schema & indexes | System |
+| SYS-3 | Seed RBAC roles & permissions | System |
+| SYS-4 | Seed global model registry | System / Superadmin |
+| SYS-5 | Provision organization (tenant) | Superadmin |
+| SYS-6 | Create team | Org Admin |
+| SYS-7 | Invite & onboard user | Org Admin / Team Admin |
+| SYS-8 | Create project | AI/ML Engineer / Team Admin / Org Admin |
+| SYS-9 | Configure system settings & feature flags | Superadmin |
+| SYS-10 | Set up billing & subscription tiers | Superadmin |
+| SYS-11 | Provision API keys | Superadmin / Org Admin |
+| SYS-12 | Initialize audit log infrastructure | System |
+
+**Full spec:** [../../01-platform/use-cases-system.md](../../01-platform/use-cases-system.md)
+
+---

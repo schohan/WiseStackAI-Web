@@ -12,7 +12,7 @@
 
 > "This is your 'board-level justification' feature." — ChatGPT research
 
-**Prerequisite:** All Tier 1 and Tier 2 use cases are available.
+**Prerequisite:** All Tier 1 and Tier 2 use cases are available (including purchase/upgrade UC-P.1–UC-P.5). Tier 3 adds enterprise governance on top of the Platform/FinOps and purchase capabilities.
 
 ---
 
