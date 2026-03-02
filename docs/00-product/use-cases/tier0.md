@@ -92,6 +92,6 @@ Tier 0 also includes **system use cases (SYS-1–SYS-12)** — infrastructure an
 | SYS-11 | Provision API keys | Superadmin / Org Admin |
 | SYS-12 | Initialize audit log infrastructure | System |
 
-**Full spec:** [../../01-platform/use-cases-system.md](../../01-platform/use-cases-system.md)
+**Full spec:** [../../00-product/use-cases/use-cases-system.md](../../00-product/use-cases/use-cases-system.md)
 
 ---
