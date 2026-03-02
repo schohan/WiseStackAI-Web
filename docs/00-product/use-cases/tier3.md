@@ -1,6 +1,6 @@
 # Tier 3: Enterprise Governance Plan
 
-> **Excerpt for bounded context.** Canonical source: [../use-cases.md](../use-cases.md). When you change a use case, edit the canonical file; refresh this excerpt only when this tier's structure changes.
+> **Canonical spec** for this tier. Single source of truth — edit here. See [README.md](README.md) for index.
 
 **Problems solved:** P3 (Compliance and governance risk) and P5 (Fragmented tooling and tribal knowledge)
 

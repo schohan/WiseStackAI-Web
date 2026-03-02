@@ -1,6 +1,6 @@
 # Tier 1: Team Plan (MVP)
 
-> **Excerpt for bounded context.** Canonical source: [../use-cases.md](../use-cases.md). When you change a use case, edit the canonical file; refresh this excerpt only when this tier's structure changes.
+> **Canonical spec** for this tier. Single source of truth — edit here. See [README.md](README.md) for index.
 
 **Problems solved:** P1 (Decision complexity at scale) and P2 (Re-evaluation burden)
 

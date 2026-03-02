@@ -11,7 +11,7 @@
 - docs/00-llm-context/system-summary.md
 - docs/00-llm-context/coding-standards.md
 - docs/03-modules/[module]/module-context.md (if it exists)
-- The **tier excerpt** for that module (e.g. docs/00-product/use-cases/tier1.md) or docs/00-product/use-cases.md with instruction to focus on the relevant UC IDs (from docs/00-product/use-cases/README.md). For SYS-x: docs/01-platform/use-cases-system.md (only the relevant SYS section).
+- The **tier excerpt(s)** for that module from docs/00-product/use-cases/ (e.g. tier1.md, purchase.md) — see docs/00-product/use-cases/README.md Module overview for which specs apply. For SYS-x: docs/01-platform/use-cases-system.md (only the relevant SYS section).
 
 ## Task
 Generate the [module name] module for the WiseStackAI platform.

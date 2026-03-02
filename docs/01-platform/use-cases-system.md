@@ -2,7 +2,7 @@
 
 System-level use cases that must be implemented before any application feature can function. These cover infrastructure bootstrapping, schema provisioning, tenant lifecycle, authentication, authorization, and the foundational data structures that every tier depends on.
 
-**Source documents:** [problem.md](./problem.md), [personas.md](./personas.md), [use-cases.md](./use-cases.md), [multi-tenant-arch.md](../architecture/multi-tenant-arch.md)
+**Source documents:** [problem.md](../00-product/problem.md), [personas.md](../00-product/personas.md), [use-cases (index)](../00-product/use-cases/README.md), [multi-tenant-arch.md](../archive/architecture/multi-tenant-arch.md)
 
 ---
 
@@ -415,7 +415,7 @@ SYS-12: Initialize Audit Log Infrastructure
 
 ## System Use Case to Application Use Case Mapping
 
-This table shows which system use cases are prerequisites for which application-level use cases (from [use-cases.md](./use-cases.md)).
+This table shows which system use cases are prerequisites for which application-level use cases (from [use-cases (index)](../00-product/use-cases/README.md)).
 
 | System Use Case | Required By (Application Use Cases) |
 | --- | --- |

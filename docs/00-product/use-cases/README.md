@@ -1,12 +1,49 @@
 # Use Cases — Index
 
-**Canonical specs (single source of truth):**
+**Canonical specs (single source of truth)** — all application and purchase use cases live in this folder. No duplication: the broken-down files below are the only source. Legacy single-file versions are in [../archive/](../archive/) ([use-cases.md](../archive/use-cases.md), [use-cases-purchase-and-upgrade.md](../archive/use-cases-purchase-and-upgrade.md)) for reference only.
 
-- **Application use cases (UC-0.x–UC-3.x):** [../use-cases.md](../use-cases.md)
-- **Purchase use cases (UC-P.x):** [../use-cases-purchase-and-upgrade.md](../use-cases-purchase-and-upgrade.md)
-- **System use cases (SYS-1–SYS-12):** [../../01-platform/use-cases-system.md](../../01-platform/use-cases-system.md)
+| Spec | Scope | File |
+| --- | --- | --- |
+| Tier 0 | Platform Foundation | [tier0.md](tier0.md) |
+| Tier 1 | Team Plan (MVP) | [tier1.md](tier1.md) |
+| Tier 2 | Platform / FinOps | [tier2.md](tier2.md) |
+| Tier 3 | Enterprise Governance | [tier3.md](tier3.md) |
+| Purchase | UC-P.x (billing / upgrade) | [purchase.md](purchase.md) |
+| System | SYS-1–SYS-12 (infrastructure) | [../../01-platform/use-cases-system.md](../../01-platform/use-cases-system.md) |
 
-**Bounded context:** When working on a module, attach the **tier excerpt** (tier0.md, tier1.md, tier2.md, tier3.md) that contains that module's use cases instead of the full use-cases.md. When you change a use case, edit only the canonical file; refresh tier excerpts only when that tier's structure changes.
+**Bounded context:** When working on a module, open the **tier excerpt** (tier0–tier3) or **purchase.md** that contains that module's use cases. When you change a use case, edit the file in this folder only.
+
+---
+
+## Module overview
+
+Use this when working inside a module or moving code: it shows which tiers and full specs impact each module, so you know what features are affected.
+
+| Module | Tier(s) | Full spec(s) |
+| --- | --- | --- |
+| admin | T0, SYS | [tier0.md](tier0.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| analysis | T1, T2 | [tier1.md](tier1.md), [tier2.md](tier2.md) |
+| api-key | T3, SYS | [tier3.md](tier3.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| audit | T3, SYS | [tier3.md](tier3.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| auth | T3, SYS | [tier3.md](tier3.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| billing | T0, T2, Purchase, SYS | [tier0.md](tier0.md), [tier2.md](tier2.md), [purchase.md](purchase.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| compliance | T3 | [tier3.md](tier3.md) |
+| drift | T2 | [tier2.md](tier2.md) |
+| evaluation | T1 | [tier1.md](tier1.md) |
+| golden-dataset | T1 | [tier1.md](tier1.md) |
+| invite | T1, SYS | [tier1.md](tier1.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| membership | T1, T3, SYS | [tier1.md](tier1.md), [tier3.md](tier3.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| model-registry | T0, T1 | [tier0.md](tier0.md), [tier1.md](tier1.md) |
+| notification | T2, T3 | [tier2.md](tier2.md), [tier3.md](tier3.md) |
+| organization | T0, T1, SYS | [tier0.md](tier0.md), [tier1.md](tier1.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| preset | T1, T2 | [tier1.md](tier1.md), [tier2.md](tier2.md) |
+| project | T1, SYS | [tier1.md](tier1.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| rbac | T3, SYS | [tier3.md](tier3.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| recommendation-engine | T1 | [tier1.md](tier1.md) |
+| report | T1, T2, T3 | [tier1.md](tier1.md), [tier2.md](tier2.md), [tier3.md](tier3.md) |
+| system-config | T2, SYS | [tier2.md](tier2.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| team | T1, SYS | [tier1.md](tier1.md), [use-cases-system.md](../../01-platform/use-cases-system.md) |
+| webhook | T3 | [tier3.md](tier3.md) |
 
 ---
 
@@ -14,11 +51,11 @@
 
 | Tier | Name | Full spec |
 | --- | --- | --- |
-| T0 | Platform Foundation | [../use-cases.md](../use-cases.md) § Tier 0 |
-| T1 | Team Plan (MVP) | [../use-cases.md](../use-cases.md) § Tier 1 |
-| T2 | Platform / FinOps | [../use-cases.md](../use-cases.md) § Tier 2 |
-| T3 | Enterprise Governance | [../use-cases.md](../use-cases.md) § Tier 3 |
-| Purchase | UC-P.x | [../use-cases-purchase-and-upgrade.md](../use-cases-purchase-and-upgrade.md) |
+| T0 | Platform Foundation | [tier0.md](tier0.md) |
+| T1 | Team Plan (MVP) | [tier1.md](tier1.md) |
+| T2 | Platform / FinOps | [tier2.md](tier2.md) |
+| T3 | Enterprise Governance | [tier3.md](tier3.md) |
+| Purchase | UC-P.x | [purchase.md](purchase.md) |
 
 ---
 
@@ -56,7 +93,11 @@
 | UC-3.6 SSO/SAML Integration | auth (future) | T3 |
 | UC-3.7 RBAC | rbac, membership | T3 |
 | UC-3.8 Integration Channels | api-key, webhook, notification | T3 |
-| UC-P.1–UC-P.5 Purchase and upgrade | billing | — |
+| UC-P.1 Upgrade to a Paid Account | billing | Purchase |
+| UC-P.2 View and Use Evaluation Credits | billing | Purchase |
+| UC-P.3 Purchase or Top-Up Evaluation Credits | billing | Purchase |
+| UC-P.4 Subscribe to Drift Tracking (Optional Add-On) | billing | Purchase |
+| UC-P.5 Manage Subscription and Payment Method | billing | Purchase |
 
 ---
 

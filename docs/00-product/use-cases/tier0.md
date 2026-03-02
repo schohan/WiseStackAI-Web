@@ -1,6 +1,6 @@
 # Tier 0: Platform Foundation (Internal)
 
-> **Excerpt for bounded context.** Canonical source: [../use-cases.md](../use-cases.md). When you change a use case, edit the canonical file; refresh this excerpt only when this tier's structure changes.
+> **Canonical spec** for this tier. Single source of truth — edit here. See [README.md](README.md) for index.
 
 **Purpose:** Infrastructure use cases required for the platform to operate. Not customer-facing features — these are the internal capabilities that enable all other tiers.
 
