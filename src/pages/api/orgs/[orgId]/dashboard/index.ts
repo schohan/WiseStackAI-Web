@@ -5,9 +5,12 @@ import {
   resolveTenantContext,
 } from "../../../../../lib/middleware";
 
+import { logger } from "../../../../../lib/shared/logger";
+
 export const prerender = false;
 
 function jsonResponse(data: unknown, status = 200): Response {
+  logger.info({ data }, "jsonResponse");
   return new Response(JSON.stringify(data), {
     status,
     headers: { "Content-Type": "application/json" },
@@ -32,6 +35,8 @@ export async function GET({
   params,
   request,
 }: APIContext): Promise<Response> {
+  logger.info({ params, request }, "GET /api/orgs/[orgId]/dashboard");
+  
   const session = await requireAuth(request);
   if (session instanceof Response) return session;
 
