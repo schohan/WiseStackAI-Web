@@ -1,0 +1,32 @@
+#!/usr/bin/env bash
+#
+# Start the application (Astro dev server) using test config: connect to the
+# test database and use test env vars (auth, stripe, etc.). Uses .env.test if
+# present, otherwise .env.e2e.
+#
+# Usage: from repo root:
+#   ./scripts/dev-test
+#   or: pnpm run dev:test
+#
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
+
+if [ -f ".env.test" ]; then
+  ENV_FILE=".env.test"
+elif [ -f ".env.e2e" ]; then
+  ENV_FILE=".env.e2e"
+else
+  echo "[dev-test] No .env.test or .env.e2e found." >&2
+  exit 1
+fi
+
+echo "[dev-test] Using $ENV_FILE (test database config)"
+set -a
+# shellcheck source=/dev/null
+. "./$ENV_FILE"
+set +a
+
+exec pnpm exec astro dev

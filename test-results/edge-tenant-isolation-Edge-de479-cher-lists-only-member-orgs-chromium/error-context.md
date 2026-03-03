@@ -26,6 +26,7 @@
         - generic [ref=e34]: Email address
         - textbox "Email address" [ref=e35]:
           - /placeholder: you@company.com
+          - text: admin@test-org.com
       - generic [ref=e36]:
         - generic [ref=e37]:
           - generic [ref=e38]: Password
@@ -34,24 +35,26 @@
         - generic [ref=e40]:
           - textbox "Password" [ref=e41]:
             - /placeholder: ••••••••
+            - text: OrgAdmin123!
           - button "Show password" [ref=e42]:
             - img [ref=e43]
-      - button "Sign in" [ref=e46]
-    - paragraph [ref=e47]:
+      - alert [ref=e46]: Invalid email or password
+      - button "Sign in" [ref=e47]
+    - paragraph [ref=e48]:
       - text: Don't have an account?
-      - link "Get started free" [ref=e48] [cursor=pointer]:
+      - link "Get started free" [ref=e49] [cursor=pointer]:
         - /url: /register
-  - generic [ref=e51]:
-    - button "Menu" [ref=e52]:
-      - img [ref=e54]
+  - generic [ref=e52]:
+    - button "Menu" [ref=e53]:
+      - img [ref=e55]
       - generic: Menu
-    - button "Inspect" [ref=e58]:
-      - img [ref=e60]
+    - button "Inspect" [ref=e59]:
+      - img [ref=e61]
       - generic: Inspect
-    - button "Audit" [ref=e62]:
-      - img [ref=e64]
+    - button "Audit" [ref=e63]:
+      - img [ref=e65]
       - generic: Audit
-    - button "Settings" [ref=e67]:
-      - img [ref=e69]
+    - button "Settings" [ref=e68]:
+      - img [ref=e70]
       - generic: Settings
 ```

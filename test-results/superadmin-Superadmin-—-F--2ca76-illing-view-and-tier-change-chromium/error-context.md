@@ -2,59 +2,135 @@
 
 ```yaml
 - generic [active] [ref=e1]:
-  - generic [ref=e4]:
-    - generic [ref=e5]:
-      - link "WiseStack AI" [ref=e6] [cursor=pointer]:
-        - /url: /
-        - generic [ref=e7]: WiseStack
-        - generic [ref=e8]: AI
-      - heading "Welcome back" [level=1] [ref=e9]
-      - paragraph [ref=e10]: Sign in to your account to continue
-    - generic [ref=e11]:
-      - button "Continue with Google" [ref=e12]:
-        - img [ref=e14]
-        - text: Continue with Google
-      - button "Continue with GitHub" [ref=e19]:
-        - img [ref=e21]
-        - text: Continue with GitHub
-      - button "Continue with X" [ref=e23]:
-        - img [ref=e25]
-        - text: Continue with X
-    - generic [ref=e31]: Or continue with email
-    - generic [ref=e32]:
-      - generic [ref=e33]:
-        - generic [ref=e34]: Email address
-        - textbox "Email address" [ref=e35]:
-          - /placeholder: you@company.com
-          - text: admin@wisestackai.test
-      - generic [ref=e36]:
-        - generic [ref=e37]:
-          - generic [ref=e38]: Password
-          - link "Forgot password?" [ref=e39] [cursor=pointer]:
-            - /url: /forgot-password
-        - generic [ref=e40]:
-          - textbox "Password" [ref=e41]:
-            - /placeholder: ••••••••
-            - text: SuperSecurePass123!
-          - button "Show password" [ref=e42]:
-            - img [ref=e43]
-      - alert [ref=e46]: Invalid email or password
-      - button "Sign in" [ref=e47]
-    - paragraph [ref=e48]:
-      - text: Don't have an account?
-      - link "Get started free" [ref=e49] [cursor=pointer]:
-        - /url: /register
-  - generic [ref=e52]:
-    - button "Menu" [ref=e53]:
-      - img [ref=e55]
+  - generic [ref=e2]:
+    - banner [ref=e3]:
+      - generic [ref=e4]:
+        - link "WiseStack AI" [ref=e6] [cursor=pointer]:
+          - /url: /app
+          - generic [ref=e7]: WiseStack
+          - generic [ref=e8]: AI
+        - generic [ref=e9]:
+          - link "0 credits" [ref=e11] [cursor=pointer]:
+            - /url: /app/settings/billing
+            - img [ref=e12]
+            - generic [ref=e14]: 0 credits
+          - button "Notifications" [ref=e15]:
+            - img [ref=e16]
+          - button "Assume organization" [ref=e21]
+          - group [ref=e23]:
+            - generic "admin@wisestackai.test" [ref=e24] [cursor=pointer]:
+              - generic "admin@wisestackai.test" [ref=e25]
+              - img [ref=e26]
+    - generic [ref=e28]:
+      - complementary [ref=e29]:
+        - navigation [ref=e30]:
+          - link "Dashboard" [ref=e31] [cursor=pointer]:
+            - /url: /app
+            - img [ref=e32]
+            - generic [ref=e34]: Dashboard
+          - link "Model Registry" [ref=e35] [cursor=pointer]:
+            - /url: /app/registry
+            - img [ref=e36]
+            - generic [ref=e38]: Model Registry
+          - link "Presets" [ref=e39] [cursor=pointer]:
+            - /url: /app/presets
+            - img [ref=e40]
+            - generic [ref=e42]: Presets
+          - link "Datasets" [ref=e43] [cursor=pointer]:
+            - /url: /app/datasets
+            - img [ref=e44]
+            - generic [ref=e46]: Datasets
+          - link "Evaluations" [ref=e47] [cursor=pointer]:
+            - /url: /app/evaluations
+            - img [ref=e48]
+            - generic [ref=e50]: Evaluations
+          - link "Decisions" [ref=e51] [cursor=pointer]:
+            - /url: /app/decisions
+            - img [ref=e52]
+            - generic [ref=e54]: Decisions
+          - link "Members" [ref=e55] [cursor=pointer]:
+            - /url: /app/members
+            - img [ref=e56]
+            - generic [ref=e58]: Members
+          - link "Settings" [ref=e59] [cursor=pointer]:
+            - /url: /app/settings
+            - img [ref=e60]
+            - generic [ref=e62]: Settings
+          - separator [ref=e63]
+          - link "Tenants" [ref=e64] [cursor=pointer]:
+            - /url: /app/admin/tenants
+            - img [ref=e65]
+            - generic [ref=e67]: Tenants
+          - link "Audit" [ref=e68] [cursor=pointer]:
+            - /url: /app/admin/audit
+            - img [ref=e69]
+            - generic [ref=e71]: Audit
+        - button "Toggle sidebar" [ref=e73]:
+          - img [ref=e74]
+          - generic [ref=e76]: Collapse
+      - main [ref=e77]:
+        - generic [ref=e80]:
+          - link "← Back to tenants" [ref=e81] [cursor=pointer]:
+            - /url: /app/admin/tenants
+          - generic [ref=e82]:
+            - generic [ref=e83]:
+              - heading "E2E Test Org 1772581789394" [level=1] [ref=e84]
+              - generic [ref=e85]:
+                - button "Edit" [ref=e86]
+                - button "Suspend" [ref=e87]
+            - generic [ref=e88]:
+              - generic [ref=e89]:
+                - term [ref=e90]: Slug
+                - definition [ref=e91]: e2e-1772581789394
+              - generic [ref=e92]:
+                - term [ref=e93]: Status
+                - definition [ref=e94]: active
+              - generic [ref=e95]:
+                - term [ref=e96]: Plan
+                - definition [ref=e97]: free
+              - generic [ref=e98]:
+                - term [ref=e99]: Members
+                - definition [ref=e100]: "0"
+              - generic [ref=e101]:
+                - term [ref=e102]: Teams
+                - definition [ref=e103]: "1"
+            - generic [ref=e104]:
+              - heading "Billing" [level=2] [ref=e105]
+              - generic [ref=e106]:
+                - generic [ref=e107]:
+                  - term [ref=e108]: Billing status
+                  - definition [ref=e109]: active
+                - generic [ref=e110]:
+                  - term [ref=e111]: Plan / tier
+                  - definition [ref=e112]: free
+              - generic [ref=e113]:
+                - term [ref=e114]: Limits
+                - definition [ref=e115]:
+                  - generic [ref=e116]: "Max seats: 5"
+                  - generic [ref=e117]: "Evals/month: 10"
+                  - generic [ref=e118]: "Storage: 100 MB"
+                  - generic [ref=e119]: "Projects/team: 3"
+              - generic [ref=e120]:
+                - term [ref=e121]: Usage
+                - definition [ref=e122]:
+                  - generic [ref=e123]: "Seats: 0"
+                  - generic [ref=e124]: "Evals this month: 0"
+                  - generic [ref=e125]: "Storage used: 0 MB"
+              - button "Add credits" [ref=e127]
+            - button "Assume this org" [ref=e129]
+  - generic [ref=e132]:
+    - button "Menu" [ref=e133]:
+      - img [ref=e135]
       - generic: Menu
-    - button "Inspect" [ref=e59]:
-      - img [ref=e61]
+    - button "Inspect" [ref=e139]:
+      - img [ref=e141]
       - generic: Inspect
-    - button "Audit" [ref=e63]:
-      - img [ref=e65]
+    - button "Audit" [ref=e143]:
+      - generic [ref=e144]:
+        - img [ref=e145]
+        - img [ref=e148]
       - generic: Audit
-    - button "Settings" [ref=e68]:
-      - img [ref=e70]
+    - button "Settings" [ref=e151]:
+      - img [ref=e153]
       - generic: Settings
 ```
