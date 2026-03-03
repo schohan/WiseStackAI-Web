@@ -1,0 +1,32 @@
+# E2E Tests (Playwright)
+
+Tests are derived from [docs/00-product/user-flows/0-end2end-tests.md](../../docs/00-product/user-flows/0-end2end-tests.md).
+
+## Setup
+
+1. Install browsers (once): `pnpm exec playwright install chromium`
+2. Start the app: `pnpm dev` (default http://localhost:4321)
+3. Optional: set `PLAYWRIGHT_BASE_URL` and auth in `.env`:
+   - `PLAYWRIGHT_BASE_URL=http://localhost:4321`
+   - `E2E_SUPERADMIN_EMAIL`, `E2E_SUPERADMIN_PASSWORD`
+   - `E2E_ORG_ADMIN_EMAIL`, `E2E_ORG_ADMIN_PASSWORD`
+
+Seeded users (e.g. from `pnpm db:seed`) must exist for login-based tests.
+
+## Commands
+
+- `pnpm test:e2e` — run all E2E tests
+- `pnpm test:e2e:ui` — run with Playwright UI
+- `pnpm test:e2e:headed` — run in headed browser
+
+## Structure
+
+- `fixtures/auth.ts` — login helpers and auth credentials from env
+- `superadmin.spec.ts` — F-1 to F-5 (tenant provision, manage, registry, health, billing)
+- `org-admin.spec.ts` — F-6, F-7 (onboard, invite, members)
+- `engineering-leader.spec.ts` — F-8 (dashboard, approve, export, decisions)
+- `aiml-engineer.spec.ts` — F-9 to F-16 (registry, presets, compare, recommendations, datasets, evaluations, share, decisions)
+- `platform-lead.spec.ts` — F-17 (reports, decision history)
+- `finance-user.spec.ts` — F-18 (cost, budget, export)
+- `purchase-upgrade.spec.ts` — F-19 to F-21 (billing, add-ons, credits)
+- `edge-tenant-isolation.spec.ts` — tenant lifecycle (suspend/reactivate) and cross-tenant isolation

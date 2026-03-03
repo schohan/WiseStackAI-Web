@@ -1,0 +1,59 @@
+#!/usr/bin/env bash
+#
+# Idempotent database initialization: run migrations (schema + indexes) then seeds
+# (superadmin user, RBAC, system config, billing tiers, model registry, etc.).
+# Safe to run multiple times — migrations and seeds track applied versions and skip
+# already-applied steps.
+#
+# Usage: from repo root:
+#   ./scripts/initdb [env]
+#   or: pnpm run initdb [env]
+#   or: pnpm run initdb:dev   (dev)
+#   or: pnpm run initdb:e2e  (e2e/test)
+#
+# [env]  One of: dev (default), e2e, test. Chooses which env file to load for
+#        database (and related) configuration.
+#
+# Database configuration per environment (env file is loaded and exported before
+# running migrations and seeds; db-config reads DATABASE_* from process.env):
+#
+#   dev   → .env           (default app / local dev database)
+#   e2e   → .env.e2e       (e2e/test database, e.g. wisestackai-test)
+#   test  → .env.e2e       (same as e2e)
+#
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
+
+# ─── Database / env configuration per environment ─────────────────────────
+ENV_NAME="${1:-dev}"
+case "$ENV_NAME" in
+  dev)
+    ENV_FILE=".env"
+    ;;
+  e2e|test)
+    ENV_FILE=".env.e2e"
+    ;;
+  *)
+    echo "[initdb] Unknown environment: $ENV_NAME. Use: dev, e2e, or test." >&2
+    exit 1
+    ;;
+esac
+
+if [ ! -f "$ENV_FILE" ]; then
+  echo "[initdb] Env file not found: $ENV_FILE" >&2
+  exit 1
+fi
+
+echo "[initdb] Environment: $ENV_NAME (loading $ENV_FILE)"
+set -a
+# shellcheck source=/dev/null
+. "./$ENV_FILE"
+set +a
+
+echo "[initdb] Initializing MongoDB (migrations + seeds) …"
+pnpm db:migrate
+pnpm db:seed
+echo "[initdb] Done."

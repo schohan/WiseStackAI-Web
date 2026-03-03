@@ -1,0 +1,57 @@
+# Page snapshot
+
+```yaml
+- generic [active] [ref=e1]:
+  - generic [ref=e4]:
+    - generic [ref=e5]:
+      - link "WiseStack AI" [ref=e6] [cursor=pointer]:
+        - /url: /
+        - generic [ref=e7]: WiseStack
+        - generic [ref=e8]: AI
+      - heading "Welcome back" [level=1] [ref=e9]
+      - paragraph [ref=e10]: Sign in to your account to continue
+    - generic [ref=e11]:
+      - button "Continue with Google" [ref=e12]:
+        - img [ref=e14]
+        - text: Continue with Google
+      - button "Continue with GitHub" [ref=e19]:
+        - img [ref=e21]
+        - text: Continue with GitHub
+      - button "Continue with X" [ref=e23]:
+        - img [ref=e25]
+        - text: Continue with X
+    - generic [ref=e31]: Or continue with email
+    - generic [ref=e32]:
+      - generic [ref=e33]:
+        - generic [ref=e34]: Email address
+        - textbox "Email address" [ref=e35]:
+          - /placeholder: you@company.com
+      - generic [ref=e36]:
+        - generic [ref=e37]:
+          - generic [ref=e38]: Password
+          - link "Forgot password?" [ref=e39] [cursor=pointer]:
+            - /url: /forgot-password
+        - generic [ref=e40]:
+          - textbox "Password" [ref=e41]:
+            - /placeholder: ••••••••
+          - button "Show password" [ref=e42]:
+            - img [ref=e43]
+      - button "Sign in" [ref=e46]
+    - paragraph [ref=e47]:
+      - text: Don't have an account?
+      - link "Get started free" [ref=e48] [cursor=pointer]:
+        - /url: /register
+  - generic [ref=e51]:
+    - button "Menu" [ref=e52]:
+      - img [ref=e54]
+      - generic: Menu
+    - button "Inspect" [ref=e58]:
+      - img [ref=e60]
+      - generic: Inspect
+    - button "Audit" [ref=e62]:
+      - img [ref=e64]
+      - generic: Audit
+    - button "Settings" [ref=e67]:
+      - img [ref=e69]
+      - generic: Settings
+```
