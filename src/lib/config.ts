@@ -105,6 +105,23 @@ export const stripe = {
   },
 } as const;
 
+// ─── Invitation / onboarding emails ───────────────────────────────────────
+
+export const email = {
+  /**
+   * When true, invitation emails are sent via the configured provider (Resend if RESEND_API_KEY is set).
+   * When false, invitation email content is only printed to the server console (no send).
+   */
+  get useRealEmailService(): boolean {
+    const v = getEnv("USE_REAL_EMAIL_SERVICE");
+    return v === "true" || v === "1";
+  },
+  /** Optional. Required when useRealEmailService is true to send via Resend. */
+  get resendApiKey(): string | undefined {
+    return getEnv("RESEND_API_KEY");
+  },
+} as const;
+
 // ─── Superadmin (seeds / bootstrap) ───────────────────────────────────────
 
 export const superadmin = {

@@ -600,3 +600,30 @@ Each file documents: implemented capabilities, actual API endpoints, code struct
 | api-key | Partially Implemented | No admin system keys, no permission subset validation |
 | system-config | Partially Implemented | No DELETE route, no public flags endpoint, no caching |
 | **unimplemented-modules.md** | Summary | compliance, drift, notification, report, webhook |
+
+---
+
+# Onboarding: Invitation emails from templates
+
+## Plan
+
+1. **Config** — Add `USE_REAL_EMAIL_SERVICE` (boolean). When `false`: invitation emails are not sent; rendered HTML is printed to console. When `true`: send via real provider (Resend REST API when `RESEND_API_KEY` is set; otherwise log warning and skip).
+2. **Template loading** — Load `src/templates/onboarding/invite-to-join.html` from disk (path relative to module via `import.meta.url` + `readFileSync`).
+3. **Invitation email sender** — New module (e.g. `src/lib/shared/email/invitation-email.ts`): build invite URL from auth base URL, load template, fill placeholders with `fillPlaceholders` from templates/onboarding, optionally fetch inviter name from DB. If `USE_REAL_EMAIL_SERVICE` is false: `console.log` subject + summary or HTML. If true and `RESEND_API_KEY` set: POST to Resend API; if true and no key: log warning and skip.
+4. **Wire invite flow** — After successful `createInvite` in `POST /api/orgs/[orgId]/invites`, call the invitation email sender with invite document, org name, base URL, and inviter ID (to resolve name). Do not await in a way that blocks the response; fire-and-forget or `waitUntil`-style so API returns 201 immediately and email is sent asynchronously where possible.
+5. **Verification** — Build passes; with `USE_REAL_EMAIL_SERVICE=false`, sending an invite logs the email to console; with `true` and key, email is sent (or warning logged if no key).
+
+### Tasks
+
+- [x] **O1** Add `USE_REAL_EMAIL_SERVICE` and optional `RESEND_API_KEY` to `src/lib/config.ts`.
+- [x] **O2** Add embedded template `invite-to-join.embed.ts` and invitation email sender in `src/lib/shared/email/invitation-email.ts` (render + console vs Resend).
+- [x] **O3** In `POST /api/orgs/[orgId]/invites`, after `createInvite` success: get org name, inviter name, build invite URL; call sender (fire-and-forget). Do not fail the request if email send fails or is skipped.
+- [x] **O4** Verification: build; test with USE_REAL_EMAIL_SERVICE=false (console output); optionally test with true + RESEND_API_KEY.
+
+## Results
+
+- **Config:** `config.email.useRealEmailService` (env `USE_REAL_EMAIL_SERVICE` = "true"|"1") and `config.email.resendApiKey` (env `RESEND_API_KEY`).
+- **Template:** Invite email uses `src/templates/onboarding/invite-to-join.html` via embedded copy in `invite-to-join.embed.ts`; rendered with `fillPlaceholders` from onboarding/render.
+- **Sender:** `src/lib/shared/email/invitation-email.ts` — when `useRealEmailService` is false, logs subject/to/org/role/url and HTML preview to console; when true and `resendApiKey` set, POSTs to Resend API; when true and no key, logs warning and skips.
+- **API:** After successful `createInvite`, POST handler fetches org name and inviter name, builds invite URL from `authPublicBaseURL`, calls `sendInvitationEmail` fire-and-forget; 201 response unchanged on send failure.
+- **Build:** `npm run build` completes successfully.
