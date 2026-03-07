@@ -77,6 +77,14 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    // Creator always has access; private presets are only visible to the creator
+    const isCreator = preset.createdBy.equals(currentUserOid);
+    if (!isCreator && preset.visibility === "private") {
+      return jsonResponse(
+        { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+        404,
+      );
+    }
 
     const matches = await service.matchPresetToModels(presetOid);
 
@@ -130,11 +138,15 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 
   if (
     body.visibility !== undefined &&
+    body.visibility !== "private" &&
     body.visibility !== "team" &&
     body.visibility !== "org"
   ) {
     return jsonResponse(
-      { error: "visibility must be 'team' or 'org'", code: "VALIDATION_ERROR" },
+      {
+        error: "visibility must be 'private', 'team', or 'org'",
+        code: "VALIDATION_ERROR",
+      },
       400,
     );
   }
@@ -144,6 +156,12 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   if (body.description !== undefined) input.description = body.description;
   if (body.requirements !== undefined) input.requirements = body.requirements;
   if (body.visibility !== undefined) input.visibility = body.visibility;
+  if (body.teamId !== undefined) {
+    input.teamId =
+      body.teamId === null || body.teamId === ""
+        ? null
+        : (body.teamId as string);
+  }
 
   if (Object.keys(input).length === 0) {
     return jsonResponse(
@@ -170,6 +188,13 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
           404,
         );
       }
+      const isCreator = existing.createdBy.equals(currentUserOid);
+      if (!isCreator && existing.visibility === "private") {
+        return jsonResponse(
+          { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+          404,
+        );
+      }
     }
 
     const updated = await service.updatePreset(
@@ -178,7 +203,8 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         name?: string;
         description?: string;
         requirements?: Record<string, unknown>;
-        visibility?: "team" | "org";
+        visibility?: "private" | "team" | "org";
+        teamId?: string | null;
       },
       {
         headers: request.headers,
@@ -243,6 +269,13 @@ export async function DELETE({
         id.equals(existing.createdBy),
       );
       if (!isSuperadmin && createdBySuperadmin) {
+        return jsonResponse(
+          { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+          404,
+        );
+      }
+      const isCreator = existing.createdBy.equals(currentUserOid);
+      if (!isCreator && existing.visibility === "private") {
         return jsonResponse(
           { error: "Preset not found", code: "PRESET_NOT_FOUND" },
           404,

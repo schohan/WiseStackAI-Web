@@ -14,7 +14,7 @@ const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 ---
-<AppLayout title="Compare Models — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
+<AppLayout title="Compare Models — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
 	<CompareView
 		client:load
 		orgId={ctx.orgId}

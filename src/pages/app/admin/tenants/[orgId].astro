@@ -24,6 +24,7 @@ if (!orgId) return Astro.redirect("/app/admin/tenants");
 	orgId={ctx.orgId}
 	isSuperadmin={true}
 	assumedOrg={ctx.assumedOrg}
+	permissionKeys={ctx.permissionKeys}
 >
 	<div class="p-4 sm:p-6 lg:p-8">
 		<TenantDetail client:load orgId={orgId} />

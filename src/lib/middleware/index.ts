@@ -10,6 +10,7 @@ export {
 
 export {
   requirePermission,
+  requireAnyPermission,
   requireSuperadmin,
   getSuperadminUserIds,
   type MembershipDoc,

@@ -68,6 +68,13 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    const isCreator = preset.createdBy.equals(currentUserOid);
+    if (!isCreator && preset.visibility === "private") {
+      return jsonResponse(
+        { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+        404,
+      );
+    }
     const matches = await service.matchPresetToModels(presetOid);
     return jsonResponse({ matches });
   } catch (err) {

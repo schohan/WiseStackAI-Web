@@ -10,6 +10,7 @@ import {
   type MembershipDocument,
   type MembershipWithDetails,
   type MembershipQueryOptions,
+  type OrgMemberWithTeams,
   MembershipNotFoundError,
   LastOrgAdminError,
   DuplicateMembershipError,
@@ -171,8 +172,19 @@ export class MembershipService {
 
   async listOrgMembers(
     options: MembershipQueryOptions,
-  ): Promise<{ members: MembershipWithDetails[]; total: number }> {
-    return this.repo.findByOrg(options);
+  ): Promise<{ members: OrgMemberWithTeams[]; total: number }> {
+    const { members, total } = await this.repo.findByOrg(options);
+    const userIds = [...new Set(members.map((m) => m.userId))];
+    const teamSummaries = await this.repo.findTeamSummariesByUserIds(userIds);
+    const teamsByUserId = new Map<string, OrgMemberWithTeams["teams"]>();
+    for (const row of teamSummaries) {
+      teamsByUserId.set(row.userId.toString(), row.teams);
+    }
+    const membersWithTeams: OrgMemberWithTeams[] = members.map((m) => ({
+      ...m,
+      teams: teamsByUserId.get(m.userId.toString()) ?? [],
+    }));
+    return { members: membersWithTeams, total };
   }
 
   async listTeamMembers(

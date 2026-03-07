@@ -28,7 +28,7 @@ const teamList = teams.map((t) => ({
 	name: t.name as string,
 }));
 ---
-<AppLayout title="Evaluations — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
+<AppLayout title="Evaluations — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
 	<EvaluationManager
 		client:load
 		orgId={ctx.orgId}

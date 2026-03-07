@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
   requirePermission,
+  requireAnyPermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
 import {
@@ -32,11 +33,11 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   const orgId = await resolveTenantContext(db, params, session);
   if (orgId instanceof Response) return orgId;
 
-  const permCheck = await requirePermission(
+  const permCheck = await requireAnyPermission(
     db,
     session.user.id,
     orgId,
-    "team.view",
+    ["team.view", "team.manage"],
   );
   if (permCheck instanceof Response) return permCheck;
 

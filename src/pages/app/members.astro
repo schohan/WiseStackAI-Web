@@ -29,7 +29,7 @@ const roles = rolesRaw.map((r) => ({
 	description: r.description as string,
 }));
 ---
-<AppLayout title="Members — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
+<AppLayout title="Members — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
 	<MemberManager
 		client:load
 		orgId={ctx.orgId!}

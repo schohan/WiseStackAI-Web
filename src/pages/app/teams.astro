@@ -1,0 +1,22 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import TeamManager from "../../components/teams/TeamManager.svelte";
+import { getAppUserContext } from "../../lib/app-user-context";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId) return Astro.redirect("/app");
+
+const canViewTeams = ctx.isSuperadmin || (ctx.permissionKeys?.includes("team.view") ?? false) || (ctx.permissionKeys?.includes("team.manage") ?? false);
+if (!canViewTeams) return Astro.redirect("/app");
+---
+<AppLayout title="Teams — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys ?? []}>
+	<TeamManager client:load orgId={ctx.orgId!} permissionKeys={ctx.permissionKeys ?? []} />
+</AppLayout>

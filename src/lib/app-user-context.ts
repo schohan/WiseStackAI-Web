@@ -1,8 +1,30 @@
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
-
+import { getPermissionsForUserInOrg } from "./middleware/rbac";
 /** Cookie name for superadmin "assume org" (session-only, no DB change). */
 export const ASSUMED_ORG_COOKIE_NAME = "wisestack_assumed_org_id";
+
+/** One org in the user's settings summary: org-level role + team memberships. */
+export interface SettingsOrgSummary {
+	orgId: string;
+	orgName: string;
+	/** Role at org level (null if user only has team memberships in this org). */
+	orgRole: string | null;
+	teams: { teamId: string; teamName: string; roleName: string }[];
+}
+
+/** Full summary for the settings page: user info + all orgs/teams/roles. */
+export interface SettingsUserSummary {
+	user: {
+		id: string;
+		name: string | null;
+		email: string | null;
+		image: string | null;
+	};
+	/** Role name in the current org context (from ctx). */
+	currentRoleName: string | null;
+	organizations: SettingsOrgSummary[];
+}
 
 export interface AppUserContext {
 	/** User has the superadmin role (system-wide, no org). */
@@ -15,6 +37,8 @@ export interface AppUserContext {
 	orgName: string | undefined;
 	/** True when superadmin is viewing/acting as another org (assumed org). No DB change. */
 	assumedOrg?: boolean;
+	/** Permission keys for the current org (undefined when no org or superadmin without org). Used for UI visibility. */
+	permissionKeys?: string[];
 }
 
 function getAssumedOrgIdFromRequest(request: Request | undefined): string | undefined {
@@ -59,6 +83,7 @@ export async function getAppUserContext(
 		const org = await db.collection("organizations").findOne({ _id: assumedOrgOid });
 		if (org) {
 			const orgAdminRole = await rolesCollection.findOne({ name: "org_admin" });
+			const permissionKeys = await getPermissionsForUserInOrg(db, session.user.id, assumedOrgOid.toString());
 			return {
 				isSuperadmin: true,
 				membership: {
@@ -69,6 +94,7 @@ export async function getAppUserContext(
 				orgId: assumedOrgOid.toString(),
 				orgName: (org.name as string) ?? undefined,
 				assumedOrg: true,
+				permissionKeys,
 			};
 		}
 	}
@@ -108,6 +134,12 @@ export async function getAppUserContext(
 		.collection("organizations")
 		.findOne({ _id: orgMembership.organizationId });
 
+	const permissionKeys = await getPermissionsForUserInOrg(
+		db,
+		session.user.id,
+		orgMembership.organizationId.toString(),
+	);
+
 	return {
 		isSuperadmin,
 		membership: {
@@ -117,5 +149,113 @@ export async function getAppUserContext(
 		},
 		orgId: orgMembership.organizationId.toString(),
 		orgName: (org?.name as string) ?? undefined,
+		permissionKeys,
+	};
+}
+
+/**
+ * Load full user summary for the settings page: user profile plus all organizations,
+ * teams, and roles the user belongs to. Call after getAppUserContext.
+ */
+export async function getSettingsUserSummary(
+	db: Db,
+	session: { user: { id: string; name?: string | null; email?: string | null; image?: string | null } },
+	options?: { currentRoleId?: ObjectId },
+): Promise<SettingsUserSummary> {
+	const userId =
+		typeof session.user.id === "string"
+			? new ObjectId(session.user.id)
+			: (session.user.id as unknown as ObjectId);
+
+	const memberships = await db
+		.collection("memberships")
+		.aggregate<{
+			organizationId: ObjectId;
+			teamId: ObjectId | null;
+			roleId: ObjectId;
+			_orgName?: string;
+			_teamName?: string;
+			_roleName?: string;
+		}>([
+			{ $match: { userId } },
+			{
+				$lookup: {
+					from: "organizations",
+					localField: "organizationId",
+					foreignField: "_id",
+					as: "_org",
+				},
+			},
+			{
+				$lookup: {
+					from: "teams",
+					localField: "teamId",
+					foreignField: "_id",
+					as: "_team",
+				},
+			},
+			{
+				$lookup: {
+					from: "roles",
+					localField: "roleId",
+					foreignField: "_id",
+					as: "_role",
+				},
+			},
+			{
+				$addFields: {
+					_orgName: { $arrayElemAt: ["$_org.name", 0] },
+					_teamName: { $arrayElemAt: ["$_team.name", 0] },
+					_roleName: { $arrayElemAt: ["$_role.name", 0] },
+				},
+			},
+			{ $project: { organizationId: 1, teamId: 1, roleId: 1, _orgName: 1, _teamName: 1, _roleName: 1 } },
+		])
+		.toArray();
+
+	const orgMap = new Map<
+		string,
+		{ orgId: string; orgName: string; orgRole: string | null; teams: { teamId: string; teamName: string; roleName: string }[] }
+	>();
+
+	for (const m of memberships) {
+		const orgId = m.organizationId.toString();
+		const orgName = (m._orgName as string) ?? "—";
+		const roleName = (m._roleName as string) ?? "—";
+
+		if (!orgMap.has(orgId)) {
+			orgMap.set(orgId, { orgId, orgName, orgRole: null, teams: [] });
+		}
+		const entry = orgMap.get(orgId)!;
+		if (m.teamId == null) {
+			entry.orgRole = roleName;
+		} else {
+			entry.teams.push({
+				teamId: m.teamId.toString(),
+				teamName: (m._teamName as string) ?? "—",
+				roleName,
+			});
+		}
+	}
+
+	const organizations: SettingsOrgSummary[] = Array.from(orgMap.values()).sort((a, b) =>
+		a.orgName.localeCompare(b.orgName),
+	);
+
+	let currentRoleName: string | null = null;
+	if (options?.currentRoleId) {
+		const role = await db.collection("roles").findOne({ _id: options.currentRoleId }, { projection: { name: 1 } });
+		currentRoleName = (role?.name as string) ?? null;
+	}
+
+	return {
+		user: {
+			id: session.user.id,
+			name: session.user.name ?? null,
+			email: session.user.email ?? null,
+			image: session.user.image ?? null,
+		},
+		currentRoleName,
+		organizations,
 	};
 }

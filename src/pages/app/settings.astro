@@ -1,6 +1,6 @@
 ---
 import AppLayout from "../../layouts/AppLayout.astro";
-import { getAppUserContext } from "../../lib/app-user-context";
+import { getAppUserContext, getSettingsUserSummary } from "../../lib/app-user-context";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
 
@@ -11,9 +11,13 @@ if (!session) return Astro.redirect("/login");
 
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
-if (!ctx.orgId) return Astro.redirect("/app");
+if (!ctx.orgId && !ctx.isSuperadmin) return Astro.redirect("/app");
+
+const summary = await getSettingsUserSummary(db, session, {
+	currentRoleId: ctx.membership?.roleId,
+});
 ---
-<AppLayout title="Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
+<AppLayout title="Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
 	<div class="p-6 lg:p-8">
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-6">
 			Settings
@@ -25,30 +29,142 @@ if (!ctx.orgId) return Astro.redirect("/app");
 			>
 				Organization
 			</a>
-			<a
-				href="/app/settings/billing"
-				class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors"
-			>
-				Billing
-			</a>
+			{(ctx.isSuperadmin || (ctx.permissionKeys && ctx.permissionKeys.includes("billing.manage"))) && (
+				<a
+					href="/app/settings/billing"
+					class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors"
+				>
+					Billing
+				</a>
+			)}
 		</nav>
-		<div class="max-w-xl space-y-6">
+		<div class="max-w-2xl space-y-6">
+			<!-- User card -->
 			<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Organization</h2>
-				<div class="space-y-4">
-					<div>
-						<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Organization name</label>
-						<p class="mt-0.5 text-slate-900 dark:text-white">{ctx.orgName ?? "—"}</p>
-					</div>
-					<div>
-						<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Organization ID</label>
-						<p class="mt-0.5 font-mono text-sm text-slate-700 dark:text-slate-300">{ctx.orgId}</p>
+				<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Your account</h2>
+				<div class="flex flex-wrap items-start gap-4">
+					{summary.user.image && (
+						<img
+							src={summary.user.image}
+							alt=""
+							class="h-14 w-14 rounded-full object-cover bg-slate-200 dark:bg-gray-700"
+							width="56"
+							height="56"
+						/>
+					)}
+					<div class="flex-1 min-w-0 space-y-3">
+						<div>
+							<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Name</label>
+							<p class="mt-0.5 text-slate-900 dark:text-white">{summary.user.name ?? "—"}</p>
+						</div>
+						<div>
+							<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Email</label>
+							<p class="mt-0.5 text-slate-900 dark:text-white">{summary.user.email ?? "—"}</p>
+						</div>
+						<div>
+							<label class="text-sm font-medium text-slate-500 dark:text-slate-400">User ID</label>
+							<p class="mt-0.5 font-mono text-sm text-slate-700 dark:text-slate-300 break-all">{summary.user.id}</p>
+						</div>
+						{ctx.isSuperadmin && (
+							<div>
+								<span class="inline-flex items-center rounded-md bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 text-xs font-medium text-amber-800 dark:text-amber-200">
+									Superadmin
+								</span>
+								{ctx.assumedOrg && (
+									<span class="ml-2 inline-flex items-center rounded-md bg-slate-200 dark:bg-gray-600 px-2 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+										Viewing as org
+									</span>
+								)}
+							</div>
+						)}
 					</div>
 				</div>
 			</section>
-			<p class="text-sm text-slate-500 dark:text-slate-400">
-				More settings options will be available here soon.
-			</p>
+
+			<!-- Current context (org + role) -->
+			{(ctx.orgId || summary.currentRoleName) && (
+				<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Current context</h2>
+					<div class="space-y-4">
+						{ctx.orgId && (
+							<>
+								<div>
+									<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Organization</label>
+									<p class="mt-0.5 text-slate-900 dark:text-white">{ctx.orgName ?? "—"}</p>
+									<p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">{ctx.orgId}</p>
+								</div>
+								{summary.currentRoleName && (
+									<div>
+										<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Role in this organization</label>
+										<p class="mt-0.5 text-slate-900 dark:text-white">{summary.currentRoleName}</p>
+									</div>
+								)}
+							</>
+						)}
+						{!ctx.orgId && ctx.isSuperadmin && (
+							<p class="text-sm text-slate-500 dark:text-slate-400">No organization selected. Use the org switcher or assume an org to view org-specific settings.</p>
+						)}
+					</div>
+				</section>
+			)}
+
+			<!-- Organizations & teams membership -->
+			<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
+				<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Organizations & teams</h2>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+					Organizations you belong to and your role in each. Team memberships are listed under each organization.
+				</p>
+				{summary.organizations.length === 0 ? (
+					<p class="text-sm text-slate-600 dark:text-slate-300">You are not a member of any organization yet.</p>
+				) : (
+					<ul class="space-y-5">
+						{summary.organizations.map((org) => (
+							<li class="border border-slate-200 dark:border-gray-700 rounded-lg p-4 bg-slate-50/50 dark:bg-gray-800/50">
+								<div class="flex flex-wrap items-baseline justify-between gap-2">
+									<div>
+										<span class="font-medium text-slate-900 dark:text-white">{org.orgName}</span>
+										<span class="ml-2 font-mono text-xs text-slate-500 dark:text-slate-400">{org.orgId}</span>
+									</div>
+									{org.orgRole && (
+										<span class="inline-flex items-center rounded-md bg-brand-100 dark:bg-brand-900/30 px-2 py-0.5 text-xs font-medium text-brand-800 dark:text-brand-200">
+											{org.orgRole}
+										</span>
+									)}
+								</div>
+								{org.teams.length > 0 && (
+									<ul class="mt-3 ml-2 space-y-2 border-l-2 border-slate-200 dark:border-gray-600 pl-3">
+										{org.teams.map((t) => (
+											<li class="flex items-center justify-between gap-2 text-sm">
+												<span class="text-slate-700 dark:text-slate-300">{t.teamName}</span>
+												<span class="inline-flex items-center rounded bg-slate-200 dark:bg-gray-600 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-200">
+													{t.roleName}
+												</span>
+											</li>
+										))}
+									</ul>
+								)}
+							</li>
+						))}
+					</ul>
+				)}
+			</section>
+
+			<!-- Legacy org details when in an org -->
+			{ctx.orgId && (
+				<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Organization details</h2>
+					<div class="space-y-4">
+						<div>
+							<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Organization name</label>
+							<p class="mt-0.5 text-slate-900 dark:text-white">{ctx.orgName ?? "—"}</p>
+						</div>
+						<div>
+							<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Organization ID</label>
+							<p class="mt-0.5 font-mono text-sm text-slate-700 dark:text-slate-300">{ctx.orgId}</p>
+						</div>
+					</div>
+				</section>
+			)}
 		</div>
 	</div>
 </AppLayout>

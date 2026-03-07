@@ -5,6 +5,7 @@ import {
   type MembershipWithDetails,
   type CreateMembershipInput,
   type MembershipQueryOptions,
+  type MemberTeamSummary,
 } from "./membership.schema";
 
 export class MembershipRepository {
@@ -18,6 +19,75 @@ export class MembershipRepository {
       .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
       .find({ userId, organizationId: this.orgId })
       .toArray();
+  }
+
+  /**
+   * Returns team memberships (teamId, teamName, roleName) for the given user IDs in this org.
+   * Used to enrich org members list with "teams this user belongs to".
+   */
+  async findTeamSummariesByUserIds(
+    userIds: ObjectId[],
+  ): Promise<{ userId: ObjectId; teams: MemberTeamSummary[] }[]> {
+    if (userIds.length === 0) return [];
+
+    const results = await this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .aggregate<{ userId: ObjectId; teams: MemberTeamSummary[] }>([
+        {
+          $match: {
+            organizationId: this.orgId,
+            teamId: { $ne: null },
+            userId: { $in: userIds },
+          },
+        },
+        {
+          $lookup: {
+            from: "teams",
+            localField: "teamId",
+            foreignField: "_id",
+            as: "_team",
+          },
+        },
+        {
+          $lookup: {
+            from: "roles",
+            localField: "roleId",
+            foreignField: "_id",
+            as: "_role",
+          },
+        },
+        { $unwind: { path: "$_team", preserveNullAndEmptyArrays: true } },
+        { $unwind: { path: "$_role", preserveNullAndEmptyArrays: true } },
+        {
+          $group: {
+            _id: "$userId",
+            teams: {
+              $push: {
+                teamId: { $toString: "$teamId" },
+                teamName: { $ifNull: ["$_team.name", "—"] },
+                roleName: { $ifNull: ["$_role.name", "—"] },
+              },
+            },
+          },
+        },
+        {
+          $project: {
+            userId: "$_id",
+            teams: 1,
+            _id: 0,
+          },
+        },
+      ])
+      .toArray();
+
+    return results.map((r) => ({
+      userId: r.userId,
+      teams: r.teams.map((t) => ({
+        teamId: t.teamId,
+        teamName: t.teamName ?? "—",
+        roleName: t.roleName ?? "—",
+      })),
+    }));
   }
 
   async findByOrg(

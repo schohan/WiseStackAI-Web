@@ -170,7 +170,10 @@ export class PresetService {
 
   async listPresets(
     teamId?: ObjectId,
-    options?: { excludeCreatedByUserIds?: ObjectId[] },
+    options?: {
+      excludeCreatedByUserIds?: ObjectId[];
+      userId?: ObjectId;
+    },
   ): Promise<PresetDocument[]> {
     return this.repo.findAccessible(teamId, options);
   }

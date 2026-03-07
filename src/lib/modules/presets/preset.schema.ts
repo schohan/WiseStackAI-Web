@@ -7,7 +7,7 @@ export const PRESETS_COLLECTION = "presets";
 
 // ── Visibility ───────────────────────────────────────────────────────
 
-export type PresetVisibility = "team" | "org";
+export type PresetVisibility = "private" | "team" | "org";
 
 // ── Requirement sub-types ────────────────────────────────────────────
 
@@ -90,6 +90,8 @@ export interface UpdatePresetInput {
   description?: string;
   requirements?: Partial<PresetRequirements>;
   visibility?: PresetVisibility;
+  /** When visibility is "team", set to team id; otherwise set to null to clear. */
+  teamId?: string | null;
 }
 
 // ── Match result ─────────────────────────────────────────────────────

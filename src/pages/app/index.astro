@@ -16,7 +16,8 @@ if (!ctx.isSuperadmin && !ctx.orgId) return Astro.redirect("/app/onboarding");
 
 const userName = session.user?.name ?? session.user?.email ?? "there";
 const orgId = ctx.orgId ?? "";
+const showMembersCard = ctx.isSuperadmin || (ctx.permissionKeys?.includes("member.manage") ?? false) || (ctx.permissionKeys?.includes("org.view") ?? false);
 ---
-<AppLayout title="Dashboard — WiseStackAI" userEmail={session.user?.email} orgName={ctx.isSuperadmin ? "All organizations" : ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg}>
-	<DashboardView client:load orgId={orgId} userName={userName} />
+<AppLayout title="Dashboard — WiseStackAI" userEmail={session.user?.email} orgName={ctx.isSuperadmin ? "All organizations" : ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
+	<DashboardView client:load orgId={orgId} userName={userName} showMembersCard={showMembersCard} />
 </AppLayout>

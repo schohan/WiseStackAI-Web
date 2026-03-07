@@ -9,6 +9,12 @@
 		description: string;
 	}
 
+	interface MemberTeam {
+		teamId: string;
+		teamName: string;
+		roleName: string;
+	}
+
 	interface Member {
 		_id: string;
 		userId: string;
@@ -16,6 +22,7 @@
 		createdAt: string;
 		user: { id: string; name: string; email: string; image?: string | null };
 		role: { name: string; scope: string; description: string };
+		teams?: MemberTeam[];
 	}
 
 	interface Invite {
@@ -25,6 +32,11 @@
 		teamId: string | null;
 		expiresAt: string;
 		createdAt: string;
+	}
+
+	interface Team {
+		_id: string;
+		name: string;
 	}
 
 	interface Props {
@@ -49,12 +61,25 @@
 	let invitesError = $state<string | null>(null);
 
 	let showInviteModal = $state(false);
+	let detailMember = $state<Member | null>(null);
+	let addToTeamMember = $state<Member | null>(null);
+	let addToTeamTeams = $state<Team[]>([]);
+	let addToTeamTeamId = $state("");
+	let addToTeamRoleId = $state("");
+	let addToTeamSubmitting = $state(false);
+	let addToTeamError = $state<string | null>(null);
 	let confirmRemove = $state<Member | null>(null);
 	let confirmRevoke = $state<Invite | null>(null);
 	let actionError = $state<string | null>(null);
 	let actionLoading = $state(false);
 
 	let orgRoles = $derived(roles.filter((r) => r.scope === "organization"));
+	let teamRoles = $derived(roles.filter((r) => r.name === "team_admin" || r.name === "team_member"));
+	let addToTeamAvailableTeams = $derived(
+		addToTeamMember
+			? addToTeamTeams.filter((t) => !addToTeamMember!.teams?.some((mt) => mt.teamId === t._id))
+			: [],
+	);
 
 	async function fetchMembers() {
 		membersLoading = true;
@@ -209,6 +234,64 @@
 		actionError = null;
 	}
 
+	/** Short summary of teams for table cell (e.g. "Engineering, Product" or "2 teams"). */
+	function getTeamsSummary(member: Member): string {
+		const teams = member.teams ?? [];
+		if (teams.length === 0) return "—";
+		if (teams.length <= 2) {
+			return teams.map((t) => `${t.teamName} (${formatRoleName(t.roleName)})`).join(", ");
+		}
+		return `${teams.length} teams`;
+	}
+
+	async function fetchTeamsForAdd() {
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/teams`);
+			if (res.ok) {
+				const data = (await res.json()) as { teams: Team[] };
+				addToTeamTeams = data.teams;
+			}
+		} catch {
+			// Non-critical
+		}
+	}
+
+	function openAddToTeam(member: Member) {
+		addToTeamMember = member;
+		addToTeamTeamId = "";
+		addToTeamRoleId = teamRoles[0]?._id ?? "";
+		addToTeamError = null;
+		fetchTeamsForAdd();
+	}
+
+	async function handleAddToTeam(e: SubmitEvent) {
+		e.preventDefault();
+		if (!addToTeamMember || !addToTeamTeamId || !addToTeamRoleId) return;
+		addToTeamSubmitting = true;
+		addToTeamError = null;
+		actionError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/teams/${addToTeamTeamId}/members`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					userId: addToTeamMember.user.id,
+					roleId: addToTeamRoleId,
+				}),
+			});
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to add to team");
+			}
+			addToTeamMember = null;
+			await fetchMembers();
+		} catch (err) {
+			addToTeamError = err instanceof Error ? err.message : "Failed to add to team";
+		} finally {
+			addToTeamSubmitting = false;
+		}
+	}
+
 	$effect(() => {
 		fetchMembers();
 		if (isAdmin) fetchInvites();
@@ -308,7 +391,9 @@
 						<tr class="table-header">
 							<th class="table-cell">Member</th>
 							<th class="table-cell">Role</th>
+							<th class="table-cell hidden md:table-cell max-w-[200px]">Teams</th>
 							<th class="table-cell hidden sm:table-cell">Joined</th>
+							<th class="table-cell w-0"></th>
 							{#if isAdmin}
 								<th class="table-cell text-right">Actions</th>
 							{/if}
@@ -350,19 +435,42 @@
 										</span>
 									{/if}
 								</td>
+								<td class="table-cell hidden md:table-cell text-sm text-slate-600 dark:text-slate-300 max-w-[200px] truncate" title={getTeamsSummary(member)}>
+									{getTeamsSummary(member)}
+								</td>
 								<td class="table-cell hidden sm:table-cell text-sm text-slate-500 dark:text-slate-400">
 									{formatDate(member.createdAt)}
+								</td>
+								<td class="table-cell w-0">
+									<button
+										type="button"
+										class="btn btn--ghost text-sm text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 px-2 py-1"
+										onclick={() => (detailMember = member)}
+										aria-label="Show more details"
+									>
+										Show more
+									</button>
 								</td>
 								{#if isAdmin}
 									<td class="table-cell text-right">
 										{#if !isSelf(member)}
-											<button
-												class="btn btn--ghost text-sm text-danger px-2 py-1"
-												onclick={() => (confirmRemove = member)}
-												disabled={actionLoading}
-											>
-												Remove
-											</button>
+											<div class="flex items-center justify-end gap-1">
+												<button
+													type="button"
+													class="btn btn--ghost text-sm text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 px-2 py-1"
+													onclick={() => openAddToTeam(member)}
+													disabled={actionLoading}
+												>
+													Add to team
+												</button>
+												<button
+													class="btn btn--ghost text-sm text-danger px-2 py-1"
+													onclick={() => (confirmRemove = member)}
+													disabled={actionLoading}
+												>
+													Remove
+												</button>
+											</div>
 										{/if}
 									</td>
 								{/if}
@@ -460,6 +568,73 @@
 	/>
 {/if}
 
+<!-- Add to team modal -->
+{#if addToTeamMember}
+	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+	<div class="modal" onclick={() => (addToTeamMember = null)} role="presentation">
+		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+		<div class="modal-panel max-w-md w-full" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Add member to team" tabindex="-1">
+			<form onsubmit={handleAddToTeam}>
+				<div class="modal-body py-6">
+					<h3 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">Add to team</h3>
+					<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+						Add <strong>{addToTeamMember.user.name || addToTeamMember.user.email}</strong> to a team.
+					</p>
+					{#if addToTeamError}
+						<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-2">
+							<p class="text-sm text-red-800 dark:text-red-200">{addToTeamError}</p>
+						</div>
+					{/if}
+					<div class="space-y-4">
+						<div>
+							<label for="add-to-team-team" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Team</label>
+							<select
+								id="add-to-team-team"
+								class="form-input w-full"
+								bind:value={addToTeamTeamId}
+								required
+							>
+								<option value="">Select a team</option>
+								{#each addToTeamAvailableTeams as team (team._id)}
+									<option value={team._id}>{team.name}</option>
+								{/each}
+							</select>
+							{#if addToTeamTeams.length > 0 && addToTeamAvailableTeams.length === 0}
+								<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">This member is already in all teams.</p>
+							{/if}
+						</div>
+						<div>
+							<label for="add-to-team-role" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">Role in team</label>
+							<select
+								id="add-to-team-role"
+								class="form-input w-full"
+								bind:value={addToTeamRoleId}
+								required
+							>
+								{#each teamRoles as r (r._id)}
+									<option value={r._id}>{formatRoleName(r.name)}</option>
+								{/each}
+							</select>
+						</div>
+					</div>
+				</div>
+				<div class="modal-footer justify-end border-t border-slate-200 dark:border-gray-700 pt-4">
+					<button type="button" class="btn btn--secondary" onclick={() => (addToTeamMember = null)} disabled={addToTeamSubmitting}>
+						Cancel
+					</button>
+					<button type="submit" class="btn btn--primary" disabled={addToTeamSubmitting || addToTeamAvailableTeams.length === 0}>
+						{#if addToTeamSubmitting}
+							Adding...
+						{:else}
+							Add to team
+						{/if}
+					</button>
+				</div>
+			</form>
+		</div>
+	</div>
+{/if}
+
 <!-- Remove Member Confirmation -->
 {#if confirmRemove}
 	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
@@ -515,6 +690,81 @@
 					{:else}
 						Revoke
 					{/if}
+				</button>
+			</div>
+		</div>
+	</div>
+{/if}
+
+<!-- Member details dialog -->
+{#if detailMember}
+	<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+	<div class="modal" onclick={() => (detailMember = null)} role="presentation">
+		<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
+		<div class="modal-panel max-w-md w-full" onclick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label="Member details" tabindex="-1">
+			<div class="modal-body py-6">
+				<div class="flex items-center justify-between mb-5">
+					<h3 class="text-lg font-semibold text-slate-900 dark:text-white">Member details</h3>
+					<button
+						type="button"
+						class="p-1.5 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 hover:bg-slate-100 dark:hover:bg-gray-700"
+						onclick={() => (detailMember = null)}
+						aria-label="Close"
+					>
+						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+						</svg>
+					</button>
+				</div>
+				<div class="flex items-center gap-4 mb-5">
+					<div class="w-12 h-12 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 flex items-center justify-center text-lg font-medium shrink-0">
+						{(detailMember.user.name?.[0] ?? detailMember.user.email[0]).toUpperCase()}
+					</div>
+					<div class="min-w-0">
+						<p class="text-base font-medium text-slate-900 dark:text-white">
+							{detailMember.user.name || detailMember.user.email}
+							{#if isSelf(detailMember)}
+								<span class="text-sm text-slate-400 dark:text-slate-500 ml-1">(you)</span>
+							{/if}
+						</p>
+						<p class="text-sm text-slate-500 dark:text-slate-400">{detailMember.user.email}</p>
+					</div>
+				</div>
+				<dl class="space-y-3 text-sm">
+					<div>
+						<dt class="text-slate-500 dark:text-slate-400 font-medium">Organization role</dt>
+						<dd class="mt-0.5">
+							<span class="badge {getRoleBadgeClass(detailMember.role.name)}">
+								{formatRoleName(detailMember.role.name)}
+							</span>
+						</dd>
+					</div>
+					<div>
+						<dt class="text-slate-500 dark:text-slate-400 font-medium">Joined</dt>
+						<dd class="mt-0.5 text-slate-700 dark:text-slate-300">{formatDate(detailMember.createdAt)}</dd>
+					</div>
+					<div>
+						<dt class="text-slate-500 dark:text-slate-400 font-medium mb-1.5">Teams</dt>
+						<dd class="mt-0.5">
+							{#if detailMember.teams && detailMember.teams.length > 0}
+								<ul class="space-y-2">
+									{#each detailMember.teams as team (team.teamId)}
+										<li class="flex items-center justify-between gap-2 py-1.5 px-2 rounded-md bg-slate-50 dark:bg-gray-800/60">
+											<span class="text-slate-700 dark:text-slate-300 font-medium">{team.teamName}</span>
+											<span class="badge badge--success text-xs">{formatRoleName(team.roleName)}</span>
+										</li>
+									{/each}
+								</ul>
+							{:else}
+								<p class="text-slate-500 dark:text-slate-400">Not in any team</p>
+							{/if}
+						</dd>
+					</div>
+				</dl>
+			</div>
+			<div class="modal-footer justify-end border-t border-slate-200 dark:border-gray-700 pt-4">
+				<button type="button" class="btn btn--secondary" onclick={() => (detailMember = null)}>
+					Close
 				</button>
 			</div>
 		</div>

@@ -82,6 +82,71 @@ export async function requirePermission(
   return memberships[0];
 }
 
+/**
+ * Require the user to have at least one of the given permissions in the org.
+ * Superadmin bypasses. Use when multiple permissions grant the same access (e.g. team.view or team.manage).
+ */
+export async function requireAnyPermission(
+  db: Db,
+  userId: string | ObjectId,
+  orgId: string | ObjectId,
+  permissions: PermissionKey[],
+): Promise<MembershipDoc | Response> {
+  const userOidResult = parseUserId(userId);
+  if (userOidResult instanceof Response) return userOidResult;
+  const userOid = userOidResult;
+
+  const orgOid = typeof orgId === "string" ? new ObjectId(orgId) : orgId;
+
+  const superadminRole = await db
+    .collection("roles")
+    .findOne({ name: "superadmin" });
+
+  if (superadminRole) {
+    const superadminMembership = await db
+      .collection<MembershipDoc>("memberships")
+      .findOne({ userId: userOid, roleId: superadminRole._id });
+
+    if (superadminMembership) {
+      return superadminMembership;
+    }
+  }
+
+  const memberships = await db
+    .collection<MembershipDoc>("memberships")
+    .find({ userId: userOid, organizationId: orgOid })
+    .toArray();
+
+  if (memberships.length === 0) {
+    return errorResponse("Forbidden", "NO_MEMBERSHIP", 403);
+  }
+
+  const roleIds = [
+    ...new Set(memberships.map((m) => m.roleId.toString())),
+  ].map((id) => new ObjectId(id));
+
+  const rolePerms = await db
+    .collection("rolePermissions")
+    .find({ roleId: { $in: roleIds } })
+    .toArray();
+
+  const permissionIds = rolePerms.map((rp) => rp.permissionId as ObjectId);
+
+  const perms = await db
+    .collection("permissions")
+    .find({ _id: { $in: permissionIds } })
+    .toArray();
+
+  const keys = new Set(perms.map((p) => p.key as string));
+  const hasAny = permissions.some((p) => keys.has(p));
+
+  if (!hasAny) {
+    return errorResponse("Forbidden", "INSUFFICIENT_PERMISSION", 403);
+  }
+
+  return memberships[0];
+}
+
 export async function requireSuperadmin(
   db: Db,
   userId: string | ObjectId,
@@ -107,6 +172,42 @@ export async function requireSuperadmin(
   }
 
   return membership;
+}
+
+/**
+ * Returns permission keys for the user in the given org (all roles combined).
+ * Used for UI visibility (e.g. sidebar, settings tabs). Superadmin is not
+ * given all keys here; callers should treat superadmin as "show all" when needed.
+ */
+export async function getPermissionsForUserInOrg(
+	db: Db,
+	userId: string | ObjectId,
+	orgId: string | ObjectId,
+): Promise<string[]> {
+	const userOidResult = parseUserId(userId);
+	if (userOidResult instanceof Response) return [];
+	const userOid = userOidResult;
+	const orgOid = typeof orgId === "string" ? new ObjectId(orgId) : orgId;
+
+	const memberships = await db
+		.collection<MembershipDoc>("memberships")
+		.find({ userId: userOid, organizationId: orgOid })
+		.toArray();
+	if (memberships.length === 0) return [];
+
+	const roleIds = [...new Set(memberships.map((m) => m.roleId.toString()))].map(
+		(id) => new ObjectId(id),
+	);
+	const rolePerms = await db
+		.collection("rolePermissions")
+		.find({ roleId: { $in: roleIds } })
+		.toArray();
+	const permissionIds = rolePerms.map((rp) => rp.permissionId as ObjectId);
+	const permissions = await db
+		.collection("permissions")
+		.find({ _id: { $in: permissionIds } })
+		.toArray();
+	return [...new Set(permissions.map((p) => p.key as string))];
 }
 
 /**

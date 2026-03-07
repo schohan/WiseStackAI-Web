@@ -22,18 +22,19 @@
 		name: string;
 		description?: string;
 		requirements: PresetRequirements;
-		visibility: "team" | "org";
+		visibility: "private" | "team" | "org";
 	}
 
 	interface Props {
 		orgId: string;
+		orgName: string | undefined;
 		teams: Team[];
 		preset?: Preset | null;
 		onsave: () => void;
 		oncancel: () => void;
 	}
 
-	let { orgId, teams, preset = null, onsave, oncancel }: Props = $props();
+	let { orgId, orgName, teams, preset = null, onsave, oncancel }: Props = $props();
 
 	const TASK_TYPES = [
 		"chat", "code", "embedding", "vision", "summarization",
@@ -47,7 +48,7 @@
 		name: preset?.name ?? "",
 		description: preset?.description ?? "",
 		teamId: preset?.teamId ?? "",
-		visibility: (preset?.visibility ?? "org") as "team" | "org",
+		visibility: (preset?.visibility ?? "org") as "private" | "team" | "org",
 		taskType: preset?.requirements.taskType ?? "chat",
 		mmlu: preset?.requirements.minPerformance?.mmlu?.toString() ?? "",
 		humanEval: preset?.requirements.minPerformance?.humanEval?.toString() ?? "",
@@ -67,7 +68,7 @@
 	let name = $state(initial.name);
 	let description = $state(initial.description);
 	let selectedTeamId = $state(initial.teamId);
-	let visibility = $state<"team" | "org">(initial.visibility);
+	let visibility = $state<"private" | "team" | "org">(initial.visibility);
 	let taskType = $state(initial.taskType);
 
 	let mmlu = $state<string>(initial.mmlu);
@@ -149,15 +150,17 @@
 			const requirements = buildRequirements();
 
 			if (isEditing && preset) {
+				const body: Record<string, unknown> = {
+					name: name.trim(),
+					description: description.trim() || undefined,
+					requirements,
+					visibility,
+					teamId: visibility === "team" ? (selectedTeamId?.trim() || null) : null,
+				};
 				const res = await fetch(`/api/orgs/${orgId}/presets/${preset._id}`, {
 					method: "PUT",
 					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						name: name.trim(),
-						description: description.trim() || undefined,
-						requirements,
-						visibility,
-					}),
+					body: JSON.stringify(body),
 				});
 				if (!res.ok) {
 					const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -170,7 +173,7 @@
 					requirements,
 					visibility,
 				};
-				if (selectedTeamId && selectedTeamId.trim() !== "") {
+				if (visibility === "team" && selectedTeamId && selectedTeamId.trim() !== "") {
 					body.teamId = selectedTeamId;
 				}
 				const res = await fetch(`/api/orgs/${orgId}/presets`, {
@@ -214,6 +217,13 @@
 	$effect(() => {
 		if (isEditing && preset) {
 			previewMatchCount();
+		}
+	});
+
+	// Clear team selection when visibility is not team (field is hidden)
+	$effect(() => {
+		if (visibility !== "team") {
+			selectedTeamId = "";
 		}
 	});
 </script>
@@ -274,28 +284,29 @@
 						placeholder="Optional description of this preset's purpose"
 					></textarea>
 				</div>
-				{#if !isEditing}
+				<div>
+					<label for="preset-visibility" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+						Visibility
+					</label>
+					<select id="preset-visibility" class="form-input w-full" bind:value={visibility}>
+						<option value="private">Private</option>
+						<option value="team">Team only</option>
+						<option value="org">Org-wide</option>
+					</select>
+				</div>
+				{#if visibility === "team"}
 					<div>
 						<label for="preset-team" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
 							Team
 						</label>
 						<select id="preset-team" class="form-input w-full" bind:value={selectedTeamId}>
-							<option value="">Entire organization</option>
+							<option value="">{orgName ?? "Organization"}</option>
 							{#each teams as team (team._id)}
 								<option value={team._id}>{team.name}</option>
 							{/each}
 						</select>
 					</div>
 				{/if}
-				<div>
-					<label for="preset-visibility" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
-						Visibility
-					</label>
-					<select id="preset-visibility" class="form-input w-full" bind:value={visibility}>
-						<option value="team">Team only</option>
-						<option value="org">Org-wide</option>
-					</select>
-				</div>
 			</div>
 		</div>
 

@@ -31,14 +31,43 @@ export class PresetRepository {
 
   async findAccessible(
     teamId?: ObjectId,
-    options?: { excludeCreatedByUserIds?: ObjectId[] },
+    options?: {
+      excludeCreatedByUserIds?: ObjectId[];
+      /** When provided, private presets created by this user are included; other users' private presets are excluded. */
+      userId?: ObjectId;
+    },
   ): Promise<PresetDocument[]> {
     const filter: Record<string, unknown> = {
       organizationId: this.orgId,
     };
 
+    const userId = options?.userId;
     if (teamId) {
-      filter.$or = [{ teamId }, { visibility: "org" }, { teamId: null }];
+      // Team context: presets for this team, org-wide presets, this user's private presets, or any preset created by this user
+      const orConditions: Record<string, unknown>[] = [
+        { teamId },
+        { visibility: "org" },
+      ];
+      if (userId) {
+        orConditions.push(
+          { visibility: "private" as PresetVisibility, createdBy: userId },
+          { createdBy: userId },
+        );
+      }
+      filter.$or = orConditions;
+    } else {
+      // Org context: org-wide presets, this user's private presets, or any preset created by this user
+      const orConditions: Record<string, unknown>[] = [{ visibility: "org" }];
+      if (userId) {
+        orConditions.push(
+          { visibility: "private" as PresetVisibility, createdBy: userId },
+          { createdBy: userId },
+        );
+      }
+      filter.$or = orConditions;
+      if (!userId) {
+        filter.visibility = { $ne: "private" };
+      }
     }
 
     if (
@@ -142,6 +171,12 @@ export class PresetRepository {
     }
     if (input.visibility !== undefined) {
       setFields.visibility = input.visibility;
+    }
+    if (input.teamId !== undefined) {
+      setFields.teamId =
+        input.teamId === null || input.teamId === ""
+          ? null
+          : new ObjectId(input.teamId);
     }
 
     return this.db

@@ -53,6 +53,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
     const service = new PresetService(db, orgId);
     const presets = await service.listPresets(teamId, {
       excludeCreatedByUserIds: isSuperadmin ? undefined : superadminUserIds,
+      userId: currentUserOid,
     });
     return jsonResponse({ presets });
   } catch {
@@ -144,11 +145,15 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   if (
     body.visibility !== undefined &&
+    body.visibility !== "private" &&
     body.visibility !== "team" &&
     body.visibility !== "org"
   ) {
     return jsonResponse(
-      { error: "visibility must be 'team' or 'org'", code: "VALIDATION_ERROR" },
+      {
+        error: "visibility must be 'private', 'team', or 'org'",
+        code: "VALIDATION_ERROR",
+      },
       400,
     );
   }
@@ -172,7 +177,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
             ? body.description.trim()
             : undefined,
         requirements: body.requirements as CreatePresetInput["requirements"],
-        visibility: (body.visibility as "team" | "org" | undefined) ?? "org",
+        visibility:
+          (body.visibility as "private" | "team" | "org" | undefined) ?? "org",
       },
       {
         headers: request.headers,

@@ -152,6 +152,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
     permissions: [
       "org.manage",
       "team.create",
+      "team.view",
       "team.manage",
       "team.delete",
       "member.invite",
@@ -178,8 +179,9 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
   {
     name: "org_member",
     scope: "organization",
-    description: "Browses model registry, views teams, and creates projects",
+    description: "Browses model registry, views teams, creates teams and projects",
     permissions: [
+      "team.create",
       "team.view",
       "project.create",
       "project.read",

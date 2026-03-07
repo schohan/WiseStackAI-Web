@@ -26,7 +26,7 @@
 		name: string;
 		description?: string;
 		requirements: PresetRequirements;
-		visibility: "team" | "org";
+		visibility: "private" | "team" | "org";
 		createdBy: string;
 		createdAt: string;
 		updatedAt: string;
@@ -44,6 +44,7 @@
 
 	interface Props {
 		orgId: string;
+		orgName: string | undefined;
 		teamId: string;
 		canCreate: boolean;
 		canEdit: boolean;
@@ -51,7 +52,7 @@
 		teams: Team[];
 	}
 
-	let { orgId, teamId, canCreate, canEdit, canDelete, teams }: Props = $props();
+	let { orgId, orgName, teamId, canCreate, canEdit, canDelete, teams }: Props = $props();
 
 	let presets = $state<Preset[]>([]);
 	let loading = $state(true);
@@ -189,7 +190,7 @@
 	}
 
 	function getTeamName(teamIdVal: string | null | undefined): string {
-		if (teamIdVal == null || teamIdVal === "") return "Entire organization";
+		if (teamIdVal == null || teamIdVal === "") return orgName ?? "Organization";
 		return teams.find((t) => t._id === teamIdVal)?.name ?? "Unknown Team";
 	}
 
@@ -205,6 +206,7 @@
 {#if view === "editor"}
 	<PresetEditor
 		{orgId}
+		{orgName}
 		{teams}
 		preset={editingPreset}
 		onsave={handleEditorSave}
@@ -232,8 +234,18 @@
 				{/if}
 				<div class="flex items-center gap-3 mt-2">
 					<span class="badge badge--info">{formatTaskType(selectedPreset.requirements.taskType)}</span>
-					<span class="badge {selectedPreset.visibility === 'org' ? 'badge--warning' : 'badge--success'}">
-						{selectedPreset.visibility === "org" ? "Org-wide" : "Team"}
+					<span
+						class="badge {selectedPreset.visibility === 'org'
+							? 'badge--warning'
+							: selectedPreset.visibility === 'team'
+								? 'badge--success'
+								: 'badge--info'}"
+					>
+						{selectedPreset.visibility === "org"
+							? "Org-wide"
+							: selectedPreset.visibility === "team"
+								? "Team"
+								: "Private"}
 					</span>
 					<span class="text-xs text-slate-500 dark:text-slate-400">
 						{getTeamName(selectedPreset.teamId)}
@@ -395,8 +407,18 @@
 					>
 						<div class="flex items-start justify-between mb-2">
 							<h3 class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">{preset.name}</h3>
-							<span class="badge {preset.visibility === 'org' ? 'badge--warning' : 'badge--success'} text-xs shrink-0 ml-2">
-								{preset.visibility === "org" ? "Org" : "Team"}
+							<span
+								class="badge {preset.visibility === 'org'
+									? 'badge--warning'
+									: preset.visibility === 'team'
+										? 'badge--success'
+										: 'badge--info'} text-xs shrink-0 ml-2"
+							>
+								{preset.visibility === "org"
+									? "Org"
+									: preset.visibility === "team"
+										? "Team"
+										: "Private"}
 							</span>
 						</div>
 						{#if preset.description}

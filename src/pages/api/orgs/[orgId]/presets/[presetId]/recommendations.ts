@@ -7,6 +7,7 @@ import {
   resolveTenantContext,
   parseUserId,
 } from "../../../../../../lib/middleware";
+import { PresetService } from "../../../../../../lib/modules/presets/preset.service";
 import { RecommendationService } from "../../../../../../lib/modules/recommendation-engine/recommendation.service";
 import {
   RECOMMENDATION_TIERS,
@@ -54,6 +55,22 @@ export async function GET({
 
   const actorId = parseUserId(session.user.id);
   if (actorId instanceof Response) return actorId;
+
+  const presetService = new PresetService(db, orgId);
+  const preset = await presetService.getPreset(new ObjectId(presetId));
+  if (!preset) {
+    return jsonResponse(
+      { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+      404,
+    );
+  }
+  const isCreator = preset.createdBy.equals(actorId);
+  if (!isCreator && preset.visibility === "private") {
+    return jsonResponse(
+      { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+      404,
+    );
+  }
 
   try {
     const service = new RecommendationService(db, orgId);
@@ -132,6 +149,22 @@ export async function POST({
 
   const actorId = parseUserId(session.user.id);
   if (actorId instanceof Response) return actorId;
+
+  const presetService = new PresetService(db, orgId);
+  const preset = await presetService.getPreset(new ObjectId(presetId));
+  if (!preset) {
+    return jsonResponse(
+      { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+      404,
+    );
+  }
+  const isCreator = preset.createdBy.equals(actorId);
+  if (!isCreator && preset.visibility === "private") {
+    return jsonResponse(
+      { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+      404,
+    );
+  }
 
   try {
     const service = new RecommendationService(db, orgId);

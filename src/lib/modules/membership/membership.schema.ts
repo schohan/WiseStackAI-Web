@@ -61,6 +61,17 @@ export interface MembershipWithDetails extends MembershipDocument {
   };
 }
 
+/** Team membership summary for display (e.g. on org members list). */
+export interface MemberTeamSummary {
+  teamId: string;
+  teamName: string;
+  roleName: string;
+}
+
+export interface OrgMemberWithTeams extends MembershipWithDetails {
+  teams: MemberTeamSummary[];
+}
+
 // ── Error classes ────────────────────────────────────────────────────
 
 export class MembershipNotFoundError extends Error {

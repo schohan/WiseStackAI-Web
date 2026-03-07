@@ -4,9 +4,11 @@
 	interface Props {
 		orgId: string;
 		userName: string;
+		/** When false, the Team Members stat card is hidden (e.g. for viewer role). */
+		showMembersCard?: boolean;
 	}
 
-	let { orgId, userName }: Props = $props();
+	let { orgId, userName, showMembersCard = true }: Props = $props();
 
 	interface EvalStats {
 		total: number;
@@ -99,7 +101,7 @@
 		return `${days}d ago`;
 	}
 
-	const statCards: { key: string; label: string; icon: string; href: string; color: string }[] = [
+	const baseStatCards = [
 		{
 			key: "evaluations",
 			label: "Evaluations",
@@ -128,7 +130,10 @@
 			href: "/app/members",
 			color: "text-amber-600 dark:text-amber-400",
 		},
-	];
+	] as const;
+	const statCards = $derived(
+		showMembersCard ? baseStatCards : baseStatCards.filter((c) => c.key !== "members"),
+	);
 
 	function getStatValue(key: string): number {
 		if (!data) return 0;

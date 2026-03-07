@@ -89,6 +89,13 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    const isCreator = preset.createdBy.equals(currentUserOid);
+    if (!isCreator && preset.visibility === "private") {
+      return jsonResponse(
+        { error: "Preset not found", code: "PRESET_NOT_FOUND" },
+        404,
+      );
+    }
     const cloned = await service.clonePreset(
       presetOid,
       (body.name as string).trim(),
