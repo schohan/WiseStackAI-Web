@@ -94,6 +94,63 @@ export class MembershipService {
     await this.softDeleteMember(membershipId, ctx);
   }
 
+  /**
+   * Remove user entirely from the organization: soft-delete all their
+   * memberships (org-level and team-level). Caller should revoke sessions
+   * for the user after this. Throws LastOrgAdminError if user is the last org_admin.
+   */
+  async removeUserFromOrg(
+    userId: ObjectId,
+    ctx: MembershipContext,
+  ): Promise<{ removedCount: number }> {
+    const memberships = await this.repo.findByUser(userId);
+    if (memberships.length === 0) {
+      return { removedCount: 0 };
+    }
+
+    // Before removing, ensure we're not removing the last org_admin
+    const orgLevelMemberships = memberships.filter((m) => !m.teamId);
+    for (const m of orgLevelMemberships) {
+      const role = await this.db
+        .collection<RoleDocument>("roles")
+        .findOne({ _id: m.roleId }, { projection: { name: 1 } });
+      if (role?.name === "org_admin") {
+        await this.ensureNotLastOrgAdmin(m);
+        break;
+      }
+    }
+
+    const now = new Date();
+    const membershipIds: ObjectId[] = [];
+
+    for (const m of memberships) {
+      const updated = await this.repo.setStatus(m._id, MEMBERSHIP_STATUS.deleted, {
+        deletedAt: now,
+      });
+      if (updated) {
+        membershipIds.push(m._id);
+      }
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "member.remove_user",
+        resourceType: "user",
+        resourceId: userId,
+        before: { membershipIds: memberships.map((x) => x._id.toString()) },
+        after: {
+          removedCount: membershipIds.length,
+          membershipIds: membershipIds.map((id) => id.toString()),
+        },
+        headers: ctx.headers,
+      }),
+    );
+
+    return { removedCount: membershipIds.length };
+  }
+
   /** Soft-delete org membership (reversible via restoreMember). */
   async softDeleteMember(
     membershipId: ObjectId,

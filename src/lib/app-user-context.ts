@@ -1,6 +1,12 @@
 import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
+import { MEMBERSHIP_STATUS } from "./modules/membership/membership.schema";
 import { getPermissionsForUserInOrg } from "./middleware/rbac";
+
+/** Only active memberships grant access. Missing status is treated as active. */
+const ACTIVE_MEMBERSHIP_FILTER = {
+	$or: [{ status: MEMBERSHIP_STATUS.active }, { status: { $exists: false } }],
+};
 /** Cookie name for superadmin "assume org" (session-only, no DB change). */
 export const ASSUMED_ORG_COOKIE_NAME = "wisestack_assumed_org_id";
 
@@ -99,14 +105,18 @@ export async function getAppUserContext(
 		}
 	}
 
-	// Org membership: any membership with an organizationId
+	// Org membership: any active membership with an organizationId
 	let orgMembership = await membershipsCollection.findOne({
 		userId,
 		organizationId: { $exists: true, $ne: null },
+		...ACTIVE_MEMBERSHIP_FILTER,
 	});
 	// Fallback: some memberships may have been created with the field omitted; find by userId and use if it has org
 	if (!orgMembership) {
-		const anyMembership = await membershipsCollection.findOne({ userId });
+		const anyMembership = await membershipsCollection.findOne({
+			userId,
+			...ACTIVE_MEMBERSHIP_FILTER,
+		});
 		if (anyMembership?.organizationId != null) {
 			orgMembership = anyMembership;
 		}
@@ -177,7 +187,7 @@ export async function getSettingsUserSummary(
 			_teamName?: string;
 			_roleName?: string;
 		}>([
-			{ $match: { userId } },
+			{ $match: { userId, ...ACTIVE_MEMBERSHIP_FILTER } },
 			{
 				$lookup: {
 					from: "organizations",
@@ -258,4 +268,41 @@ export async function getSettingsUserSummary(
 		currentRoleName,
 		organizations,
 	};
+}
+
+/**
+ * True only when the user is the sole member in every organization they belong to.
+ * Used to show "Delete account" only to self-signup org owners with no other members.
+ */
+export async function canDeleteOwnAccount(
+	db: Db,
+	userId: string | ObjectId,
+): Promise<boolean> {
+	const userOid = typeof userId === "string" ? new ObjectId(userId) : userId;
+	const membershipsCollection = db.collection("memberships");
+
+	const activeMemberships = await membershipsCollection
+		.find({
+			userId: userOid,
+			...ACTIVE_MEMBERSHIP_FILTER,
+			organizationId: { $exists: true, $ne: null },
+		})
+		.toArray();
+
+	const orgIds = [
+		...new Set(
+			activeMemberships.map((m: { organizationId?: ObjectId }) => m.organizationId).filter(Boolean),
+		),
+	] as ObjectId[];
+
+	if (orgIds.length === 0) return false;
+
+	for (const orgId of orgIds) {
+		const count = await membershipsCollection.countDocuments({
+			organizationId: orgId,
+			...ACTIVE_MEMBERSHIP_FILTER,
+		});
+		if (count !== 1) return false;
+	}
+	return true;
 }

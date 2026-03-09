@@ -93,7 +93,7 @@ SYS-12: Initialize Audit Log Infrastructure
 
 ### User and membership lifecycle (soft delete, deactivate, restore)
 
-- **User accounts:** Deletion is **soft delete only**. Set `deletedAt` on the `users` document; revoke sessions and org access. Do not hard-delete user or audit records. See UC-1.11 (Delete own account).
+- **User accounts:** Deletion is **soft delete only**. Set `deletedAt` on the `users` document; revoke sessions and org access. Do not hard-delete user or audit records. A deleted user who logs in again can **restore** their account (clear `deletedAt`) via the dashboard without signing up again. See UC-1.11 (Delete own account).
 - **Organization members:** Org Admin can **deactivate** (temporary loss of access, reversible), **reactivate**, **soft-delete** (mark membership as deleted, e.g. `deletedAt` on membership or equivalent), and **restore** (revert soft-delete). All actions are audited. See UC-1.10 (Manage organization users and roles).
 
 ---

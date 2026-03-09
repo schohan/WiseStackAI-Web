@@ -50,6 +50,9 @@
 	let data = $state<DashboardData | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	let accountDeleted = $state(false);
+	let restoreLoading = $state(false);
+	let restoreError = $state<string | null>(null);
 
 	let isNewUser = $derived(
 		data ? !data.gettingStarted.hasPreset && !data.gettingStarted.hasDataset && !data.gettingStarted.hasEvaluation : false,
@@ -68,10 +71,15 @@
 	async function fetchDashboard() {
 		loading = true;
 		error = null;
+		accountDeleted = false;
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/dashboard`);
 			if (!res.ok) {
-				const body = await res.json().catch(() => null);
+				const body = (await res.json().catch(() => null)) as { error?: string; code?: string } | null;
+				if (res.status === 401 && body?.code === "ACCOUNT_DELETED") {
+					accountDeleted = true;
+					return;
+				}
 				error = body?.error ?? `Failed to load dashboard (${res.status})`;
 				return;
 			}
@@ -80,6 +88,26 @@
 			error = err instanceof Error ? err.message : "Failed to load dashboard";
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function handleRestoreAccount() {
+		restoreError = null;
+		restoreLoading = true;
+		try {
+			const res = await fetch("/api/account/restore", { method: "POST" });
+			const body = (await res.json().catch(() => null)) as { ok?: boolean; error?: string; code?: string } | null;
+			if (!res.ok) {
+				restoreError = body?.error ?? "Failed to restore account.";
+				restoreLoading = false;
+				return;
+			}
+			accountDeleted = false;
+			restoreLoading = false;
+			fetchDashboard();
+		} catch (e) {
+			restoreError = e instanceof Error ? e.message : "Failed to restore account.";
+			restoreLoading = false;
 		}
 	}
 
@@ -173,7 +201,27 @@
 		</div>
 	</div>
 
-	{#if error}
+	{#if accountDeleted}
+		<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-6">
+			<h2 class="text-lg font-semibold text-amber-900 dark:text-amber-100">Account deleted</h2>
+			<p class="mt-2 text-sm text-slate-700 dark:text-slate-300">
+				Your account has been deleted. You can restore it now to continue using the app with the same account, or sign up again later with a new account.
+			</p>
+			<div class="mt-4 flex flex-wrap items-center gap-3">
+				<button
+					type="button"
+					onclick={handleRestoreAccount}
+					disabled={restoreLoading}
+					class="inline-flex items-center justify-center rounded-md bg-brand-600 px-4 py-2 text-sm font-medium text-white hover:bg-brand-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-900"
+				>
+					{restoreLoading ? "Restoring…" : "Restore account"}
+				</button>
+			</div>
+			{#if restoreError}
+				<p class="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">{restoreError}</p>
+			{/if}
+		</div>
+	{:else if error}
 		<div class="card card-body">
 			<div class="flex items-center gap-3 text-danger">
 				<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">

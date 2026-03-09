@@ -1,6 +1,7 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
+import { AUTH_COLLECTIONS } from "../../../../../lib/modules/auth/auth.schema";
 import {
   requireAuth,
   requirePermission,
@@ -182,10 +183,23 @@ export async function DELETE({
 
   try {
     const service = new MembershipService(db, orgId);
-    await service.removeMember(memberOid, {
+    const member = await service.getMember(memberOid);
+    if (!member) {
+      return jsonResponse(
+        { error: "Membership not found", code: "MEMBERSHIP_NOT_FOUND" },
+        404,
+      );
+    }
+
+    const userId = new ObjectId(member.user.id);
+    await service.removeUserFromOrg(userId, {
       headers: request.headers,
       actorId: new ObjectId(session.user.id),
     });
+
+    await db
+      .collection(AUTH_COLLECTIONS.sessions)
+      .deleteMany({ userId });
 
     return new Response(null, { status: 204 });
   } catch (err) {

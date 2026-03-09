@@ -12,7 +12,7 @@ if (!session) return Astro.redirect("/login");
 
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
-if (!ctx.isSuperadmin && !ctx.orgId) return Astro.redirect("/app/onboarding");
+if (!ctx.isSuperadmin && !ctx.orgId) return Astro.redirect("/app/no-access");
 
 const userName = session.user?.name ?? session.user?.email ?? "there";
 const orgId = ctx.orgId ?? "";

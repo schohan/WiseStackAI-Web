@@ -1,3 +1,117 @@
+# Org Removal, Delete-Account Visibility, and Invite-Only Join/Leave
+
+## Plan (from user request)
+
+**Requirements:**
+
+1. **When org admin removes a user from an organization:** System must remove all association of that user from the organization. Organizational users must not have access to the system using the email that was used to invite them (after removal).
+2. **Delete account button:** Only users who signed up on their own and set up their own organization **without any other members** (sole member) should see the "Delete account" button. Organizational (invited) users must not see it.
+3. **Organizational users:** Must not have control over when they join or leave an organization — only by accepting the invite link from org admin. (No "leave organization" action for org members.)
+
+**Documentation reviewed:** UC-1.10 (Manage Organization Users), UC-1.11 (Delete Own Account), SYS-7 (Invite & Onboard), use-cases-system.md (membership lifecycle, soft delete). **Code reviewed:** `membership.service` (softDeleteMember, removeMember), `app-user-context` (no active-only filter on memberships), `getSettingsUserSummary` (no status filter), DELETE `orgs/[orgId]/members/[memberId]` (removes one membership only), `account/delete.ts` (revokes sessions), settings.astro (DeleteAccountSection always shown), app index (redirect no-org to onboarding).
+
+---
+
+### 1. Remove all associations when org admin removes a user
+
+**Current behavior:** DELETE `/api/orgs/[orgId]/members/[memberId]` soft-deletes a single membership. A user can have multiple memberships in the same org (org-level + team-level); removing one does not remove the user entirely.
+
+**Target behavior:** When org admin removes a user (clicks Remove on any membership row for that user), the system must:
+- Soft-delete **all** active memberships for that user in that organization (org-level and all team-level).
+- Revoke **all sessions** for that user so they are logged out and cannot use the app until they have an active org again (or are told they have no access).
+
+**Tasks:**
+
+- [x] **R1** In `MembershipService`: add `removeUserFromOrg(userId: ObjectId, ctx: MembershipContext): Promise<{ removedCount: number }>` that finds all active memberships for `userId` in `this.orgId`, soft-deletes each (reuse `softDeleteMember` logic or add batch setStatus to deleted), audits each (or one audit entry "member.remove_user" with list of membership ids), and returns count. Ensure last-org-admin check: if any of the memberships is org_admin, call `ensureNotLastOrgAdmin` before proceeding.
+- [x] **R2** In `MembershipRepository`: add method to find all active membership ids for a user in the org, and a method to soft-delete multiple memberships by id (or use existing setStatus in a loop). Alternatively, implement in service by iterating over memberships and calling existing `softDeleteMember` for each (after ensuring we don't leave last org admin).
+- [x] **R3** In DELETE handler `pages/api/orgs/[orgId]/members/[memberId].ts`: (1) resolve membership by `memberId` to get `userId`; (2) call `MembershipService.removeUserFromOrg(userId, ctx)` to soft-delete all memberships for that user in the org; (3) revoke all sessions for `userId` (same as in `account/delete.ts`: `db.collection(AUTH_COLLECTIONS.sessions).deleteMany({ userId })`). Return 204. Handle `LastOrgAdminError` (403).
+- [ ] **R4** Optional: In team member DELETE `orgs/[orgId]/teams/[teamId]/members/[memberId].ts`: decide whether "remove from team" should only remove that team membership or also remove user from org. Per requirement "remove all association", the org-level remove should cascade; for team-only remove we can keep current behavior (remove one membership). So no change for team member DELETE unless product wants "remove from team" to be team-only (current) and "remove from org" to be the full removal — which is what we get if we only change the org-level members DELETE to removeUserFromOrg + revoke sessions. So R1–R3 apply to org members DELETE; team member DELETE can stay as-is (removes one membership). If the UI only has "Remove" on the org members list (which lists org-level members), then we need to ensure when we DELETE that membership we also remove all other memberships for that user in the org. So R3 uses the membership id to get userId, then removeUserFromOrg(userId).
+
+---
+
+### 2. App context and settings: active memberships only
+
+**Current behavior:** `getAppUserContext` and `getSettingsUserSummary` do not filter by membership status. Deleted/deactivated members would still get org context or appear in settings.
+
+**Tasks:**
+
+- [x] **R5** In `getAppUserContext`: when querying for org membership (`membershipsCollection.findOne({ userId, organizationId: { $exists: true, $ne: null } })`), add filter for active membership only: `$or: [{ status: 'active' }, { status: { $exists: false } }]` (reuse same as RBAC `ACTIVE_MEMBERSHIP_FILTER`). So removed users get no org and will redirect to no-access.
+- [x] **R6** In `getSettingsUserSummary`: in the aggregation `$match: { userId }`, add same active-only filter so deleted/deactivated memberships are not listed in "Organizations & teams".
+
+---
+
+### 3. Revoke sessions and no-access for removed users
+
+**Current behavior:** When a user has no org, app index redirects to `/app/onboarding`. Removed users (sessions revoked) who log in again would have no org and land on onboarding.
+
+**Tasks:**
+
+- [x] **R7** Create page `src/pages/app/no-access.astro`: requires auth; uses `getAppUserContext`; if user has org or is superadmin, redirect to `/app`. Otherwise render a simple view (with AppLayout or minimal layout): message "You don't have access to any organization. If you were removed from an organization, contact your admin. You can sign out and use a different account." and a Sign out button/link. No sidebar org-dependent nav needed; minimal layout is acceptable.
+- [x] **R8** In `src/pages/app/index.astro`: change redirect when `!ctx.isSuperadmin && !ctx.orgId` from `/app/onboarding` to `/app/no-access`. So removed users (and any user with no org) see the no-access page instead of onboarding. Onboarding remains for invite flow (user lands with invite token and no org yet).
+- [ ] **R9** Session revoke is done in R3 (in DELETE member handler after removeUserFromOrg). No separate task.
+
+---
+
+### 4. Delete account button: only for sole-org owners
+
+**Current behavior:** `DeleteAccountSection` is always rendered on Settings → Profile for any authenticated user.
+
+**Target behavior:** Show "Delete account" only when the user is the **sole member** in every organization they belong to. So: (1) user has at least one org; (2) for every org they have an active membership in, that org has exactly one active member (themselves). If they have zero orgs or any org has more than one member, hide the section.
+
+**Tasks:**
+
+- [x] **R10** Add helper (e.g. in `app-user-context.ts` or a small `account-delete.helper.ts`): `canDeleteOwnAccount(db, userId): Promise<boolean>`. Logic: get all active memberships for userId; group by organizationId; for each org, count active members (memberships with that org, status active or missing); if any org has count !== 1, return false; if no orgs, return false; else return true. Use same ACTIVE_ONLY filter for "active memberships" and "count members in org".
+- [x] **R11** In `src/pages/app/settings.astro`: call `canDeleteOwnAccount(db, session.user.id)` (or get from a shared context if already loaded). Pass a prop `showDeleteAccount: boolean` to the profile tab content; render `<DeleteAccountSection />` only when `showDeleteAccount === true`. If we don't have a shared helper that runs after getAppUserContext, we can add a second small query in settings.astro for canDeleteOwnAccount.
+
+---
+
+### 5. Organizational users: no leave-org control
+
+**Current behavior:** No "Leave organization" button or API was found in the codebase. Users join only via invite acceptance.
+
+**Tasks:**
+
+- [x] **R12** Confirm there is no "Leave organization" or "Leave org" link/button in the UI (settings, profile, or elsewhere). If any exists, remove it so that organizational users cannot leave on their own; only org admin can remove them. (Search for "leave", "leave org", "remove myself".) Document in plan that we do not add leave-org for org members; join/leave is controlled by org admin via invite and remove.
+
+---
+
+### 6. Documentation and verification
+
+- [x] **R13** Update docs: In `docs/00-product/use-cases/tier1.md` UC-1.10, add a note that when org admin removes a user, all memberships for that user in the org are soft-deleted and the user's sessions are revoked; they cannot access the app with that email until re-invited. In UC-1.11, add a note that "Delete my account" is shown only to users who are the sole member in all their organizations (e.g. self-signup org owners with no other members).
+- [x] **R14** Verification: (1) As org admin, remove a user from org → user has no org memberships and all sessions revoked; user logs in again → lands on no-access. (2) User who is sole member in one org sees Delete account; user in org with 2+ members does not. (3) No leave-org action for org members. (4) Build and any existing membership/auth tests pass.
+
+---
+
+## Summary checklist
+
+| ID   | Task |
+|------|------|
+| R1   | MembershipService.removeUserFromOrg(userId) — soft-delete all memberships for user in org |
+| R2   | MembershipRepository support (find all active by user+org, batch soft-delete or loop) |
+| R3   | DELETE org member API: get userId from membership, removeUserFromOrg, revoke sessions |
+| R4   | Team member DELETE unchanged (optional; keep single-membership remove for team) |
+| R5   | getAppUserContext: filter memberships by active status only |
+| R6   | getSettingsUserSummary: filter memberships by active status only |
+| R7   | Create /app/no-access page (message + sign out) |
+| R8   | App index: redirect no-org to /app/no-access |
+| R9   | Sessions revoke in R3 |
+| R10  | canDeleteOwnAccount(db, userId) helper |
+| R11  | Settings: show DeleteAccountSection only when canDeleteOwnAccount |
+| R12  | Confirm no leave-org UI; document policy |
+| R13  | Update tier1 use-case docs (UC-1.10, UC-1.11) |
+| R14  | Verification and build |
+
+## Results
+
+- **R1–R3:** `MembershipService.removeUserFromOrg(userId, ctx)` soft-deletes all active memberships for the user in the org (with last-org-admin check and audit `member.remove_user`). DELETE `/api/orgs/[orgId]/members/[memberId]` resolves the membership to get `userId`, calls `removeUserFromOrg`, then revokes all sessions for that user.
+- **R5–R6:** `getAppUserContext` and `getSettingsUserSummary` now filter by active membership only (`ACTIVE_MEMBERSHIP_FILTER`).
+- **R7–R8:** New page `/app/no-access` with message and sign out; app index redirects no-org users to `/app/no-access` instead of onboarding.
+- **R10–R11:** `canDeleteOwnAccount(db, userId)` in app-user-context; Settings shows `DeleteAccountSection` only when `showDeleteAccount` is true.
+- **R12:** Confirmed no leave-org UI (search for "leave", "leave org", "remove myself" found only unrelated matches).
+- **R13:** UC-1.10 and UC-1.11 updated in tier1.md with removal/session-revoke and delete-button visibility notes.
+
+---
+
 # Superadmin: User Flows, Use Case, and Audit Nav
 
 ## Plan (from user request)

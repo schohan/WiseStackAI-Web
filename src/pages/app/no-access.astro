@@ -1,0 +1,48 @@
+---
+import AppLayout from "../../layouts/AppLayout.astro";
+import { getAppUserContext } from "../../lib/app-user-context";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (ctx.isSuperadmin || ctx.orgId) return Astro.redirect("/app");
+---
+<AppLayout title="No access — WiseStackAI" userEmail={session.user?.email}>
+	<div class="p-6 lg:p-8 max-w-xl mx-auto">
+		<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-6">
+			<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-3">
+				You don't have access to any organization
+			</h1>
+			<p class="text-slate-600 dark:text-slate-400 mb-4">
+				If you were removed from an organization, contact your organization admin for access. You can sign out and use a different account to sign up or accept another invite.
+			</p>
+			<form id="no-access-sign-out" method="post" class="inline">
+				<button
+					type="submit"
+					class="btn btn--primary"
+				>
+					Sign out
+				</button>
+			</form>
+		</div>
+	</div>
+</AppLayout>
+<script is:inline>
+	// Sign out via API, then redirect to Sign Up page
+	document.getElementById("no-access-sign-out")?.addEventListener("submit", async (e) => {
+		e.preventDefault();
+		await fetch("/api/auth/sign-out", {
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: "{}",
+			credentials: "include",
+		});
+		window.location.href = "/register";
+	});
+</script>
