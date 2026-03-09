@@ -14,9 +14,11 @@ interface Props {
 	assumedOrg?: boolean;
 	/** Permission keys for current org; when set, sidebar items (e.g. Members) are filtered by permission. */
 	permissionKeys?: string[];
+	/** When true, hide main app nav (sidebar) so user stays in onboarding / no-access flow until org is set up. */
+	hideAppNav?: boolean;
 }
 
-const { title, userEmail, orgName, orgId, isSuperadmin = false, assumedOrg = false, permissionKeys = [] } = Astro.props;
+const { title, userEmail, orgName, orgId, isSuperadmin = false, assumedOrg = false, permissionKeys = [], hideAppNav = false } = Astro.props;
 const currentPath = Astro.url.pathname;
 
 interface NavItem {
@@ -105,33 +107,39 @@ const visibleNavItems = navItems.filter((item) => {
 		<header class="sticky top-0 z-30 border-b border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900">
 			<div class="px-4 sm:px-6 lg:px-8 h-14 flex items-center justify-between">
 				<div class="flex items-center gap-4">
-					<!-- Mobile sidebar toggle -->
-					<button
-						id="sidebar-toggle"
-						class="lg:hidden p-1.5 -ml-1.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 rounded-md"
-						aria-label="Toggle sidebar"
-					>
-						<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
-						</svg>
-					</button>
-					<a href="/app" class="flex items-center gap-1.5 text-lg font-bold">
+					{!hideAppNav && (
+						<!-- Mobile sidebar toggle -->
+						<button
+							id="sidebar-toggle"
+							class="lg:hidden p-1.5 -ml-1.5 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 rounded-md"
+							aria-label="Toggle sidebar"
+						>
+							<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16" />
+							</svg>
+						</button>
+					)}
+					<a href={hideAppNav ? "/app/onboarding" : "/app"} class="flex items-center gap-1.5 text-lg font-bold">
 						<span class="text-brand-600">WiseStack</span>
 						<span class="text-slate-900 dark:text-white">AI</span>
 					</a>
 				</div>
 			<div class="flex items-center gap-3">
-					{orgId && <CreditBalance client:load orgId={orgId} compact={true} showLink={true} />}
-					<!-- Notification bell -->
-					<button
-						class="relative p-1.5 rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-gray-800 transition-colors"
-						aria-label="Notifications"
-					>
-						<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
-						</svg>
-					</button>
-					<AssumeOrgSwitcher client:load isSuperadmin={isSuperadmin} assumedOrg={assumedOrg} orgName={orgName} />
+					{orgId && !hideAppNav && <CreditBalance client:load orgId={orgId} compact={true} showLink={true} />}
+					{!hideAppNav && (
+						<>
+							<!-- Notification bell -->
+							<button
+								class="relative p-1.5 rounded-md text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-gray-800 transition-colors"
+								aria-label="Notifications"
+							>
+								<svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+									<path stroke-linecap="round" stroke-linejoin="round" d="M14.857 17.082a23.848 23.848 0 005.454-1.31A8.967 8.967 0 0118 9.75v-.7V9A6 6 0 006 9v.75a8.967 8.967 0 01-2.312 6.022c1.733.64 3.56 1.085 5.455 1.31m5.714 0a24.255 24.255 0 01-5.714 0m5.714 0a3 3 0 11-5.714 0" />
+								</svg>
+							</button>
+							<AssumeOrgSwitcher client:load isSuperadmin={isSuperadmin} assumedOrg={assumedOrg} orgName={orgName} />
+						</>
+					)}
 					<div class="relative" id="user-menu-container">
 						<details class="group">
 							<summary
@@ -178,6 +186,8 @@ const visibleNavItems = navItems.filter((item) => {
 		</header>
 
 		<div class="flex">
+			{!hideAppNav && (
+				<>
 			<!-- Sidebar backdrop (mobile) -->
 			<div
 				id="sidebar-backdrop"
@@ -259,6 +269,8 @@ const visibleNavItems = navItems.filter((item) => {
 					</button>
 				</div>
 			</aside>
+				</>
+			)}
 
 			<!-- Main content -->
 			<main class="flex-1 min-w-0">

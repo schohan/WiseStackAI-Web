@@ -16,6 +16,6 @@ if (ctx.isSuperadmin || ctx.orgId) return Astro.redirect("/app");
 
 const userName = session.user?.name ?? session.user?.email ?? "there";
 ---
-<AppLayout title="Get Started — WiseStackAI" userEmail={session.user?.email} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
+<AppLayout title="Get Started — WiseStackAI" userEmail={session.user?.email} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys} hideAppNav={true}>
 	<OnboardingWizard client:load userName={userName} />
 </AppLayout>

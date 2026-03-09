@@ -13,23 +13,25 @@ const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (ctx.isSuperadmin || ctx.orgId) return Astro.redirect("/app");
 ---
-<AppLayout title="No access — WiseStackAI" userEmail={session.user?.email}>
+<AppLayout title="No access — WiseStackAI" userEmail={session.user?.email} hideAppNav={true}>
 	<div class="p-6 lg:p-8 max-w-xl mx-auto">
 		<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50/50 dark:bg-amber-950/20 p-6">
 			<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-3">
 				You don't have access to any organization
 			</h1>
 			<p class="text-slate-600 dark:text-slate-400 mb-4">
-				If you were removed from an organization, contact your organization admin for access. You can sign out and use a different account to sign up or accept another invite.
+				Set up your organization to get started, or sign out if you were removed from an organization and need to use a different account.
 			</p>
-			<form id="no-access-sign-out" method="post" class="inline">
-				<button
-					type="submit"
-					class="btn btn--primary"
-				>
-					Sign out
-				</button>
-			</form>
+			<div class="flex flex-wrap gap-3">
+				<a href="/app/onboarding" class="btn btn--primary">
+					Set up your organization
+				</a>
+				<form id="no-access-sign-out" method="post" class="inline">
+					<button type="submit" class="btn btn--secondary">
+						Sign out
+					</button>
+				</form>
+			</div>
 		</div>
 	</div>
 </AppLayout>

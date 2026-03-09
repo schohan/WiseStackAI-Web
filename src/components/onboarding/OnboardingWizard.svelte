@@ -14,12 +14,7 @@
 		slug: string;
 	}
 
-	interface TeamResult {
-		_id: string;
-		name: string;
-	}
-
-	const STEPS = ["Organization", "Team", "Invite", "Done"] as const;
+	const STEPS = ["Organization", "Invite", "Done"] as const;
 
 	const INDUSTRIES = [
 		"Technology",
@@ -51,21 +46,15 @@
 	let industry = $state("");
 	let teamSize = $state("");
 
-	// Step 2 state
-	let teamName = $state("");
-	let teamDescription = $state("");
-
-	// Step 3 state
+	// Step 2 state (Invite)
 	let invites = $state<InviteRow[]>([{ email: "", role: "org_member" }]);
 
 	// Results tracked across steps
 	let createdOrg = $state<OrgResult | null>(null);
-	let createdTeam = $state<TeamResult | null>(null);
 	let sentInvites = $state<string[]>([]);
 
 	let step1Valid = $derived(orgName.trim().length > 0);
-	let step2Valid = $derived(teamName.trim().length > 0);
-	let step3Valid = $derived(
+	let step2Valid = $derived(
 		invites.some((inv) => inv.email.trim().length > 0 && inv.email.includes("@")),
 	);
 
@@ -105,7 +94,7 @@
 			}
 
 			createdOrg = { _id: data._id, name: data.name, slug: data.slug };
-			currentStep = 1;
+			currentStep = 1; // Go to Invite step
 		} catch {
 			error = "Network error. Please try again.";
 		} finally {
@@ -114,36 +103,6 @@
 	}
 
 	async function submitStep2() {
-		if (!step2Valid || !createdOrg) return;
-		loading = true;
-		error = null;
-
-		try {
-			const res = await fetch(`/api/orgs/${createdOrg._id}/teams`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					name: teamName.trim(),
-					description: teamDescription.trim() || undefined,
-				}),
-			});
-
-			const data = await res.json();
-			if (!res.ok) {
-				error = data.error ?? "Failed to create team";
-				return;
-			}
-
-			createdTeam = { _id: data._id, name: data.name };
-			currentStep = 2;
-		} catch {
-			error = "Network error. Please try again.";
-		} finally {
-			loading = false;
-		}
-	}
-
-	async function submitStep3() {
 		if (!createdOrg) return;
 		loading = true;
 		error = null;
@@ -192,7 +151,7 @@
 			error = `Some invites failed: ${errors.join("; ")}`;
 		}
 
-		currentStep = 3;
+		currentStep = 2; // Done
 		loading = false;
 	}
 
@@ -270,18 +229,23 @@
 		{#if currentStep === 0}
 			<div class="card-header">
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Organization Profile</h2>
-				<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">Tell us about your organization.</p>
+				<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
+					Create your workspace. You can name it anything — a company, a project, or your name if you're working solo.
+				</p>
 			</div>
 			<div class="card-body space-y-5">
 				<div class="form-group">
 					<label for="org-name" class="form-label">
 						Organization Name <span class="text-danger">*</span>
 					</label>
+					<p class="mb-1.5 text-xs text-slate-500 dark:text-slate-400">
+						Use any name you like (e.g. "Acme Inc", "My ML Project", or "Jane Smith" for personal use).
+					</p>
 					<input
 						id="org-name"
 						type="text"
 						class="form-input"
-						placeholder="e.g. Acme AI Labs"
+						placeholder="e.g. Acme AI Labs, My Project, or your name"
 						bind:value={orgName}
 					/>
 				</div>
@@ -321,61 +285,10 @@
 				</div>
 			</div>
 
-		<!-- Step 2: Create Team -->
+		<!-- Step 2: Invite Members -->
 		{:else if currentStep === 1}
 			<div class="card-header">
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Create a Team</h2>
-				<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-					A default "General" team was created. Add another if you'd like.
-				</p>
-			</div>
-			<div class="card-body space-y-5">
-				<div class="form-group">
-					<label for="team-name" class="form-label">
-						Team Name <span class="text-danger">*</span>
-					</label>
-					<input
-						id="team-name"
-						type="text"
-						class="form-input"
-						placeholder="e.g. ML Research"
-						bind:value={teamName}
-					/>
-				</div>
-
-				<div class="form-group">
-					<label for="team-desc" class="form-label">Description</label>
-					<textarea
-						id="team-desc"
-						class="form-input"
-						rows="3"
-						placeholder="What does this team work on?"
-						bind:value={teamDescription}
-					></textarea>
-				</div>
-
-				<div class="flex justify-between pt-2">
-					<button class="btn btn--ghost" onclick={() => skipStep()}>
-						Skip
-					</button>
-					<button
-						class="btn btn--primary"
-						disabled={!step2Valid || loading}
-						onclick={submitStep2}
-					>
-						{#if loading}
-							Creating…
-						{:else}
-							Create Team
-						{/if}
-					</button>
-				</div>
-			</div>
-
-		<!-- Step 3: Invite Members -->
-		{:else if currentStep === 2}
-			<div class="card-header">
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Invite Team Members</h2>
+				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Invite Members</h2>
 				<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
 					Invite colleagues to join your organization.
 				</p>
@@ -426,8 +339,8 @@
 					</button>
 					<button
 						class="btn btn--primary"
-						disabled={!step3Valid || loading}
-						onclick={submitStep3}
+						disabled={!step2Valid || loading}
+						onclick={submitStep2}
 					>
 						{#if loading}
 							Sending…
@@ -438,8 +351,8 @@
 				</div>
 			</div>
 
-		<!-- Step 4: Confirmation -->
-		{:else if currentStep === 3}
+		<!-- Step 3: Confirmation -->
+		{:else if currentStep === 2}
 			<div class="card-body py-8 text-center">
 				<div class="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 dark:bg-emerald-900/40">
 					<svg class="h-7 w-7 text-emerald-600 dark:text-emerald-400" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -460,17 +373,6 @@
 							<div>
 								<p class="text-sm font-medium text-slate-900 dark:text-white">{createdOrg.name}</p>
 								<p class="text-xs text-slate-500 dark:text-slate-400">Organization created</p>
-							</div>
-						</div>
-					{/if}
-					{#if createdTeam}
-						<div class="flex items-center gap-3 rounded-lg bg-slate-50 px-4 py-3 dark:bg-gray-900">
-							<svg class="h-5 w-5 shrink-0 text-brand-600" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-								<path stroke-linecap="round" stroke-linejoin="round" d="M18 18.72a9.094 9.094 0 003.741-.479 3 3 0 00-4.682-2.72m.94 3.198l.001.031c0 .225-.012.447-.037.666A11.944 11.944 0 0112 21c-2.17 0-4.207-.576-5.963-1.584A6.062 6.062 0 016 18.719m12 0a5.971 5.971 0 00-.941-3.197m0 0A5.995 5.995 0 0012 12.75a5.995 5.995 0 00-5.058 2.772m0 0a3 3 0 00-4.681 2.72 8.986 8.986 0 003.74.477m.94-3.197a5.971 5.971 0 00-.94 3.197M15 6.75a3 3 0 11-6 0 3 3 0 016 0zm6 3a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0zm-13.5 0a2.25 2.25 0 11-4.5 0 2.25 2.25 0 014.5 0z" />
-							</svg>
-							<div>
-								<p class="text-sm font-medium text-slate-900 dark:text-white">{createdTeam.name}</p>
-								<p class="text-xs text-slate-500 dark:text-slate-400">Team created</p>
 							</div>
 						</div>
 					{/if}
