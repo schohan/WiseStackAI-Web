@@ -5,6 +5,7 @@ import { createAuditEntry } from "../audit/audit.helper";
 import type { RoleDocument } from "../rbac/rbac.schema";
 import { MembershipRepository } from "./membership.repository";
 import {
+  MEMBERSHIP_STATUS,
   ORG_LEVEL_ROLES,
   TEAM_LEVEL_ROLES,
   type MembershipDocument,
@@ -90,21 +91,31 @@ export class MembershipService {
     membershipId: ObjectId,
     ctx: MembershipContext,
   ): Promise<void> {
-    const membership = await this.repo.findById(membershipId);
+    await this.softDeleteMember(membershipId, ctx);
+  }
+
+  /** Soft-delete org membership (reversible via restoreMember). */
+  async softDeleteMember(
+    membershipId: ObjectId,
+    ctx: MembershipContext,
+  ): Promise<MembershipDocument> {
+    const membership = await this.repo.findByIdIncludeInactive(membershipId);
     if (!membership) {
       throw new MembershipNotFoundError(membershipId.toString());
     }
-
+    if (membership.status === MEMBERSHIP_STATUS.deleted) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
     if (!membership.teamId) {
       await this.ensureNotLastOrgAdmin(membership);
     }
-
-    if (!membership.teamId) {
-      await this.repo.deleteAllForUser(membership.userId);
-    } else {
-      await this.repo.delete(membershipId);
+    const now = new Date();
+    const updated = await this.repo.setStatus(membershipId, MEMBERSHIP_STATUS.deleted, {
+      deletedAt: now,
+    });
+    if (!updated) {
+      throw new MembershipNotFoundError(membershipId.toString());
     }
-
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
@@ -113,9 +124,113 @@ export class MembershipService {
         resourceType: "membership",
         resourceId: membershipId,
         before: membership as unknown as Record<string, unknown>,
+        after: updated as unknown as Record<string, unknown>,
         headers: ctx.headers,
       }),
     );
+    return updated;
+  }
+
+  async deactivateMember(
+    membershipId: ObjectId,
+    ctx: MembershipContext,
+  ): Promise<MembershipDocument> {
+    const membership = await this.repo.findByIdIncludeInactive(membershipId);
+    if (!membership) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+    if (membership.status === MEMBERSHIP_STATUS.deactivated) {
+      return membership;
+    }
+    if (membership.status === MEMBERSHIP_STATUS.deleted) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+    if (!membership.teamId) {
+      await this.ensureNotLastOrgAdmin(membership);
+    }
+    const now = new Date();
+    const updated = await this.repo.setStatus(membershipId, MEMBERSHIP_STATUS.deactivated, {
+      deactivatedAt: now,
+    });
+    if (!updated) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "member.deactivate",
+        resourceType: "membership",
+        resourceId: membershipId,
+        before: membership as unknown as Record<string, unknown>,
+        after: updated as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+    return updated;
+  }
+
+  async reactivateMember(
+    membershipId: ObjectId,
+    ctx: MembershipContext,
+  ): Promise<MembershipDocument> {
+    const membership = await this.repo.findByIdIncludeInactive(membershipId);
+    if (!membership) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+    if (membership.status !== MEMBERSHIP_STATUS.deactivated) {
+      return membership;
+    }
+    const updated = await this.repo.setStatus(membershipId, MEMBERSHIP_STATUS.active);
+    if (!updated) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "member.reactivate",
+        resourceType: "membership",
+        resourceId: membershipId,
+        before: membership as unknown as Record<string, unknown>,
+        after: updated as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+    return updated;
+  }
+
+  async restoreMember(
+    membershipId: ObjectId,
+    ctx: MembershipContext,
+  ): Promise<MembershipDocument> {
+    const membership = await this.repo.findByIdIncludeInactive(membershipId);
+    if (!membership) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+    if (membership.status !== MEMBERSHIP_STATUS.deleted) {
+      return membership;
+    }
+    if (!membership.teamId) {
+      await this.checkSeatLimit();
+    }
+    const updated = await this.repo.setStatus(membershipId, MEMBERSHIP_STATUS.active);
+    if (!updated) {
+      throw new MembershipNotFoundError(membershipId.toString());
+    }
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "member.restore",
+        resourceType: "membership",
+        resourceId: membershipId,
+        before: membership as unknown as Record<string, unknown>,
+        after: updated as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+    return updated;
   }
 
   async changeRole(

@@ -69,10 +69,10 @@ SYS-12: Initialize Audit Log Infrastructure
 
 | Collection | Scope | Tenant-Isolated | Purpose |
 | --- | --- | :---: | --- |
-| `users` | Global | No | User accounts (not tenant-bound) |
+| `users` | Global | No | User accounts (not tenant-bound). **Soft delete only:** set `deletedAt`; no hard delete. |
 | `organizations` | Global | No | Tenant records |
 | `teams` | Per-org | Yes | Teams within organizations |
-| `memberships` | Per-org | Yes | User-to-org/team role assignments |
+| `memberships` | Per-org | Yes | User-to-org/team role assignments. Supports **deactivated** (reversible) and **soft-deleted** (restorable); use `status` and/or `deletedAt` as needed. |
 | `invites` | Per-org | Yes | Pending user invitations |
 | `permissions` | Global | No | Granular permission definitions |
 | `roles` | Global + Per-org | Partial | System roles (global) + custom roles (per-org) |
@@ -90,6 +90,11 @@ SYS-12: Initialize Audit Log Infrastructure
 | `driftAlerts` | Per-org | Yes | Drift detection events |
 | `compliancePolicies` | Per-org | Yes | Org-wide compliance rules |
 | `billingAccounts` | Per-org | Yes | Subscription and usage tracking |
+
+### User and membership lifecycle (soft delete, deactivate, restore)
+
+- **User accounts:** Deletion is **soft delete only**. Set `deletedAt` on the `users` document; revoke sessions and org access. Do not hard-delete user or audit records. See UC-1.11 (Delete own account).
+- **Organization members:** Org Admin can **deactivate** (temporary loss of access, reversible), **reactivate**, **soft-delete** (mark membership as deleted, e.g. `deletedAt` on membership or equivalent), and **restore** (revert soft-delete). All actions are audited. See UC-1.10 (Manage organization users and roles).
 
 ---
 
@@ -396,7 +401,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | System (automated on deploy) |
 | **Goal** | Establish the immutable audit log so every significant action across the platform is recorded from day one |
 | **Preconditions** | Database schema is initialized (SYS-2). |
-| **Main flow** | 1. Audit log collection is created with write-only semantics (application code cannot update or delete entries). 2. System configures audit middleware that intercepts and logs: authentication events (login, logout, failed login), membership changes (invite, accept, role change, removal), organization lifecycle (create, suspend, deactivate), team and project CRUD, preset and dataset CRUD, evaluation runs and results, compliance policy changes, billing and tier changes, API key lifecycle (create, revoke), system configuration changes, permission and role modifications. 3. Each audit entry captures: timestamp, actor (userId or "system"), action (verb), resource type and ID, organization context, before/after state (for mutations), IP address and user agent, request correlation ID. 4. Configures retention policy (e.g., 3 years for enterprise, 1 year for other tiers). |
+| **Main flow** | 1. Audit log collection is created with write-only semantics (application code cannot update or delete entries). 2. System configures audit middleware that intercepts and logs: authentication events (login, logout, failed login), **user account deletion (soft delete, per UC-1.11)**, membership changes (invite, accept, role change, removal, **deactivate, reactivate, delete, restore** per UC-1.10), organization lifecycle (create, suspend, deactivate), team and project CRUD, preset and dataset CRUD, evaluation runs and results, compliance policy changes, billing and tier changes, API key lifecycle (create, revoke), system configuration changes, permission and role modifications. 3. Each audit entry captures: timestamp, actor (userId or "system"), action (verb), resource type and ID, organization context, before/after state (for mutations), IP address and user agent, request correlation ID. 4. Configures retention policy (e.g., 3 years for enterprise, 1 year for other tiers). |
 | **Postconditions** | Every significant platform action is recorded. Audit logs are immutable and queryable. Retention is enforced. |
 | **Alternatives** | Audit write fails → event is queued for retry (never silently dropped). Storage limits approached → alert Superadmin, archive older logs to cold storage. |
 

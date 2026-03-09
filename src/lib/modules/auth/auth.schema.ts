@@ -8,7 +8,7 @@ import type { ObjectId } from "mongodb";
  * `users`, `sessions`, `accounts`, `verifications`
  */
 
-/** Platform-specific fields are added via Better Auth user.additionalFields (timezone, locale). */
+/** Platform-specific fields are added via Better Auth user.additionalFields (timezone, locale, deletedAt). */
 export interface UserDocument {
   _id: ObjectId;
   email: string;
@@ -19,6 +19,8 @@ export interface UserDocument {
   updatedAt: Date;
   timezone?: string;
   locale?: string;
+  /** Set when user requests account deletion (soft delete only). User cannot sign in. */
+  deletedAt?: Date;
 }
 
 export interface SessionDocument {

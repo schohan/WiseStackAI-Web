@@ -38,6 +38,9 @@ export const AUDIT_ACTIONS = [
   "member.accept",
   "member.role_change",
   "member.remove",
+  "member.deactivate",
+  "member.reactivate",
+  "member.restore",
 
   // Project CRUD
   "project.create",
@@ -101,6 +104,7 @@ export const AUDIT_ACTIONS = [
   "user.create",
   "user.update",
   "user.deactivate",
+  "user.delete",
 ] as const;
 
 export type AuditAction = (typeof AUDIT_ACTIONS)[number];

@@ -146,10 +146,23 @@
 | Field | Description |
 | --- | --- |
 | **Actor** | Org Admin |
-| **Goal** | Control who has access to the organization and what they can do |
-| **Preconditions** | Organization is provisioned. |
-| **Main flow** | 1. Org Admin navigates to user management. 2. Invites a new user via email and assigns a role: **Engineer** (run evaluations, create presets), **Leader** (read-only dashboards, approve recommendations), **Viewer** (read-only access). 3. Assigns user to one or more teams. 4. User accepts invite and gains scoped access. 5. Org Admin can later change roles, reassign teams, or deactivate users. |
-| **Postconditions** | User has correct access level. All changes are logged. |
-| **Alternatives** | Org Admin removes a user → their evaluations and presets remain accessible to the team. User leaves the organization → Org Admin deactivates. |
+| **Goal** | Control who has access to the organization and what they can do, including deactivating, reactivating, and soft-deleting/restoring user accounts within the organization |
+| **Preconditions** | Organization is provisioned. Actor has `member.manage` (and related) permissions. |
+| **Main flow** | 1. Org Admin navigates to user management. 2. **Invite:** Invites a new user via email and assigns a role (Engineer, Leader, Viewer). Assigns user to one or more teams. User accepts invite and gains scoped access. 3. **Deactivate:** Org Admin deactivates a user → user immediately loses access to the organization; membership remains but is marked inactive. 4. **Reactivate:** Org Admin reactivates a previously deactivated user → user regains access with same role and team assignments. 5. **Delete (soft):** Org Admin deletes a user from the organization → membership is soft-deleted only (e.g. `deletedAt` set); user record and org data are retained for audit and compliance; user loses access. 6. **Restore:** Org Admin restores a soft-deleted user → membership is restored; user regains access with previous role and team assignments (or Org Admin re-assigns). All actions are logged to the audit trail. |
+| **Postconditions** | User has correct access level. Deactivated/deleted users cannot access the org until reactivated or restored. All changes are logged. |
+| **Alternatives** | Org Admin removes a user (soft delete) → their evaluations and presets remain accessible to the team; membership is recoverable via Restore. User leaves the organization → Org Admin deactivates or soft-deletes. Last Org Admin cannot be deactivated or deleted until another Org Admin exists. |
+
+---
+
+### UC-1.11: Delete Own Account (Soft Delete)
+
+| Field | Description |
+| --- | --- |
+| **Actor** | Any authenticated user |
+| **Goal** | Permanently request deletion of their own account so their data is no longer actively accessible, while retaining records for audit and compliance |
+| **Preconditions** | User is authenticated. |
+| **Main flow** | 1. User navigates to account or security settings. 2. Selects "Delete my account" (or equivalent). 3. System displays consequences: loss of access to all organizations, teams, and data; action is reversible only within any configured grace period (if offered). 4. User confirms (e.g. re-enters password or confirms via email). 5. System **soft-deletes** the user: sets `deletedAt` (or equivalent) on the user record; revokes all sessions and API keys; does **not** hard-delete the user or related audit data. 6. User is logged out and can no longer sign in. Org memberships may be marked inactive or soft-deleted per org policy. |
+| **Postconditions** | User account is soft-deleted. User cannot log in. Data is retained for audit/compliance; no hard delete of user or audit records. |
+| **Alternatives** | User has sole Org Admin role in an org → system may require transferring org admin or deleting the org first. Grace period (e.g. 30 days) may allow user to cancel deletion before permanent soft-delete. |
 
 ---

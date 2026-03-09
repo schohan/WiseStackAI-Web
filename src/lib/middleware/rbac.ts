@@ -1,5 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import type { PermissionKey } from "../modules/rbac/rbac.schema";
+import { MEMBERSHIP_STATUS } from "../modules/membership/membership.schema";
 import { parseUserId } from "./ids";
 
 export interface MembershipDoc {
@@ -8,8 +9,14 @@ export interface MembershipDoc {
   organizationId: ObjectId | null;
   teamId: ObjectId | null;
   roleId: ObjectId;
+  status?: string;
   createdAt: Date;
 }
+
+/** Only active memberships grant access. Missing status is treated as active. */
+const ACTIVE_MEMBERSHIP_FILTER = {
+  $or: [{ status: MEMBERSHIP_STATUS.active }, { status: { $exists: false } }],
+};
 
 function errorResponse(error: string, code: string, status: number): Response {
   return new Response(JSON.stringify({ error, code }), {
@@ -50,7 +57,7 @@ export async function requirePermission(
 
   const memberships = await db
     .collection<MembershipDoc>("memberships")
-    .find({ userId: userOid, organizationId: orgOid })
+    .find({ userId: userOid, organizationId: orgOid, ...ACTIVE_MEMBERSHIP_FILTER })
     .toArray();
 
   if (memberships.length === 0) {
@@ -114,7 +121,7 @@ export async function requireAnyPermission(
 
   const memberships = await db
     .collection<MembershipDoc>("memberships")
-    .find({ userId: userOid, organizationId: orgOid })
+    .find({ userId: userOid, organizationId: orgOid, ...ACTIVE_MEMBERSHIP_FILTER })
     .toArray();
 
   if (memberships.length === 0) {
@@ -191,7 +198,7 @@ export async function getPermissionsForUserInOrg(
 
 	const memberships = await db
 		.collection<MembershipDoc>("memberships")
-		.find({ userId: userOid, organizationId: orgOid })
+		.find({ userId: userOid, organizationId: orgOid, ...ACTIVE_MEMBERSHIP_FILTER })
 		.toArray();
 	if (memberships.length === 0) return [];
 

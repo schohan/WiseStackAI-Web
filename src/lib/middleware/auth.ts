@@ -104,6 +104,10 @@ export async function requireAuth(
     });
 
     if (session) {
+      const user = session.user as AuthUser & { deletedAt?: Date };
+      if (user?.deletedAt) {
+        return errorResponse("Account is deleted", "ACCOUNT_DELETED", 401);
+      }
       return session as unknown as AuthSession;
     }
   } catch {

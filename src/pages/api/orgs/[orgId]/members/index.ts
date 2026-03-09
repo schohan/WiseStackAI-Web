@@ -50,10 +50,16 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     parseInt(url.searchParams.get("offset") ?? "0", 10) || 0,
     0,
   );
+  const includeInactive =
+    url.searchParams.get("includeInactive") === "true" || url.searchParams.get("includeInactive") === "1";
 
   try {
     const service = new MembershipService(db, orgId);
-    const result = await service.listOrgMembers({ limit, offset });
+    const result = await service.listOrgMembers({
+      limit,
+      offset,
+      includeInactive,
+    });
     return jsonResponse(result);
   } catch {
     return jsonResponse(

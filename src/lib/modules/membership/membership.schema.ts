@@ -4,6 +4,17 @@ import type { ObjectId } from "mongodb";
 
 export const MEMBERSHIPS_COLLECTION = "memberships";
 
+// ── Membership status (org user lifecycle) ───────────────────────────
+
+export const MEMBERSHIP_STATUS = {
+  active: "active",
+  deactivated: "deactivated",
+  deleted: "deleted",
+} as const;
+
+export type MembershipStatus =
+  (typeof MEMBERSHIP_STATUS)[keyof typeof MEMBERSHIP_STATUS];
+
 // ── Document interface ───────────────────────────────────────────────
 
 export interface MembershipDocument {
@@ -12,6 +23,10 @@ export interface MembershipDocument {
   organizationId: ObjectId;
   teamId: ObjectId | null;
   roleId: ObjectId;
+  /** active = full access; deactivated = no access, reversible; deleted = soft-deleted, restorable */
+  status?: MembershipStatus;
+  deactivatedAt?: Date;
+  deletedAt?: Date;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -27,6 +42,8 @@ export interface CreateMembershipInput {
 export interface MembershipQueryOptions {
   limit: number;
   offset: number;
+  /** If true, include deactivated and soft-deleted members (for org admin list). */
+  includeInactive?: boolean;
 }
 
 // ── Role scope constants ─────────────────────────────────────────────

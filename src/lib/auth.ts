@@ -41,6 +41,7 @@ export function getAuth(): ReturnType<typeof betterAuth> {
       additionalFields: {
         timezone: { type: "string", required: false },
         locale: { type: "string", required: false },
+        deletedAt: { type: "date", required: false },
       },
     },
     emailAndPassword: {

@@ -77,6 +77,7 @@ All use cases are part of **tiered releases**. System use cases (SYS-1–SYS-12)
 | UC-1.8 Share and Export Evaluation Results | evaluation, report | T1 |
 | UC-1.9 View Decision History | evaluation | T1 |
 | UC-1.10 Manage Organization Users and Roles | membership | T1 |
+| UC-1.11 Delete Own Account (Soft Delete) | auth, membership | T1 |
 | UC-2.1 View TCO Dashboard | billing (TCO) | T2 |
 | UC-2.2 Model Cost Simulation | billing / analysis | T2 |
 | UC-2.3 Set Cost Guardrails | billing / system-config | T2 |
@@ -108,6 +109,7 @@ All use cases are part of **tiered releases**. System use cases (SYS-1–SYS-12)
 | admin | UC-0.1, UC-0.3, UC-0.5, SYS-1, SYS-5 |
 | analysis | UC-1.4, UC-2.2 |
 | api-key | SYS-11, UC-3.8 |
+| auth | UC-1.11, UC-3.6 |
 | audit | UC-3.4, SYS-12 |
 | billing | UC-0.4, UC-P.1–UC-P.5, SYS-10, UC-2.1, UC-2.2, UC-2.3 |
 | compliance | UC-3.1, UC-3.2, UC-3.5 |
@@ -115,7 +117,7 @@ All use cases are part of **tiered releases**. System use cases (SYS-1–SYS-12)
 | evaluation | UC-1.4, UC-1.7, UC-1.8, UC-1.9 |
 | golden-dataset | UC-1.6 |
 | invite | UC-1.1, SYS-7 |
-| membership | UC-1.10, SYS-3, SYS-7 |
+| membership | UC-1.10, UC-1.11, SYS-3, SYS-7 |
 | model-registry | UC-0.2, UC-1.2, UC-1.4 |
 | notification | UC-2.5, UC-3.8 |
 | organization | UC-0.1, UC-1.1, SYS-5 |

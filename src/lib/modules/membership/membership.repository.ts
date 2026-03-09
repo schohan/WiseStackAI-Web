@@ -1,12 +1,18 @@
-import { type Db, ObjectId } from "mongodb";
+import { type Db, type Filter, ObjectId } from "mongodb";
 import {
   MEMBERSHIPS_COLLECTION,
+  MEMBERSHIP_STATUS,
   type MembershipDocument,
   type MembershipWithDetails,
   type CreateMembershipInput,
   type MembershipQueryOptions,
   type MemberTeamSummary,
 } from "./membership.schema";
+
+/** Filter for memberships that grant access (active only). Treats missing status as active. */
+const ACTIVE_ONLY: Filter<MembershipDocument> = {
+  $or: [{ status: MEMBERSHIP_STATUS.active }, { status: { $exists: false } }],
+};
 
 export class MembershipRepository {
   constructor(
@@ -17,7 +23,7 @@ export class MembershipRepository {
   async findByUser(userId: ObjectId): Promise<MembershipDocument[]> {
     return this.db
       .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
-      .find({ userId, organizationId: this.orgId })
+      .find({ userId, organizationId: this.orgId, ...ACTIVE_ONLY })
       .toArray();
   }
 
@@ -38,6 +44,7 @@ export class MembershipRepository {
             organizationId: this.orgId,
             teamId: { $ne: null },
             userId: { $in: userIds },
+            ...ACTIVE_ONLY,
           },
         },
         {
@@ -93,7 +100,12 @@ export class MembershipRepository {
   async findByOrg(
     options: MembershipQueryOptions,
   ): Promise<{ members: MembershipWithDetails[]; total: number }> {
-    const filter = { organizationId: this.orgId, teamId: null };
+    const includeInactive = options.includeInactive === true;
+    const filter: Filter<MembershipDocument> = {
+      organizationId: this.orgId,
+      teamId: null,
+      ...(includeInactive ? {} : ACTIVE_ONLY),
+    };
 
     const [members, total] = await Promise.all([
       this.db
@@ -153,7 +165,7 @@ export class MembershipRepository {
     return this.db
       .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
       .aggregate<MembershipWithDetails>([
-        { $match: { organizationId: this.orgId, teamId } },
+        { $match: { organizationId: this.orgId, teamId, ...ACTIVE_ONLY } },
         { $sort: { createdAt: -1 } },
         {
           $lookup: {
@@ -197,10 +209,11 @@ export class MembershipRepository {
     userId: ObjectId,
     teamId?: ObjectId | null,
   ): Promise<MembershipDocument | null> {
-    const filter: Record<string, unknown> = {
+    const filter: Filter<MembershipDocument> = {
       userId,
       organizationId: this.orgId,
       teamId: teamId ?? null,
+      ...ACTIVE_ONLY,
     };
 
     return this.db
@@ -268,6 +281,7 @@ export class MembershipRepository {
       userId: input.userId,
       roleId: input.roleId,
       teamId: input.teamId ?? null,
+      status: MEMBERSHIP_STATUS.active,
       createdAt: now,
       updatedAt: now,
     };
@@ -310,6 +324,38 @@ export class MembershipRepository {
     return result.deletedCount;
   }
 
+  async setStatus(
+    membershipId: ObjectId,
+    status: MembershipDocument["status"],
+    extra: { deactivatedAt?: Date; deletedAt?: Date } = {},
+  ): Promise<MembershipDocument | null> {
+    const update: Record<string, unknown> = {
+      status,
+      updatedAt: new Date(),
+      ...extra,
+    };
+    if (status === MEMBERSHIP_STATUS.active) {
+      update.deactivatedAt = null;
+      update.deletedAt = null;
+    }
+    const result = await this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: membershipId, organizationId: this.orgId },
+        { $set: update },
+        { returnDocument: "after" },
+      );
+    return result ?? null;
+  }
+
+  async findByIdIncludeInactive(
+    id: ObjectId,
+  ): Promise<MembershipDocument | null> {
+    return this.db
+      .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
+      .findOne({ _id: id, organizationId: this.orgId });
+  }
+
   async countOrgAdmins(): Promise<number> {
     const orgAdminRole = await this.db
       .collection("roles")
@@ -323,12 +369,13 @@ export class MembershipRepository {
         organizationId: this.orgId,
         teamId: null,
         roleId: orgAdminRole._id,
+        ...ACTIVE_ONLY,
       });
   }
 
   async countOrgMembers(): Promise<number> {
     return this.db
       .collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
-      .countDocuments({ organizationId: this.orgId });
+      .countDocuments({ organizationId: this.orgId, ...ACTIVE_ONLY });
   }
 }
