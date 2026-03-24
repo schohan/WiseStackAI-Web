@@ -247,7 +247,7 @@
 	</div>
 
 	<!-- Main content area -->
-	<div class="flex gap-6">
+	<div class="flex gap-8 lg:gap-10">
 		<!-- Sidebar -->
 		<div class="hidden lg:block w-72 shrink-0">
 			<FilterSidebar

@@ -53,6 +53,14 @@
 		model.dataQuality === "partial" ? "badge--warning" :
 		"badge--danger"
 	);
+
+	/** Values may be 0–1 (e.g. MMLU) or 0–100; bar and label are always 0–100%. */
+	function benchmarkPercent(value: number): number {
+		const v = Number.isFinite(value) ? value : 0;
+		if (v <= 0) return 0;
+		const raw = v <= 1 ? v * 100 : v;
+		return Math.min(100, raw);
+	}
 </script>
 
 <div class="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true">
@@ -153,15 +161,16 @@
 					</div>
 					<div class="card-body space-y-3">
 						{#each benchmarkEntries as [name, value]}
+							{@const pct = benchmarkPercent(value ?? 0)}
 							<div>
 								<div class="flex items-center justify-between mb-1">
 									<span class="text-xs font-medium text-slate-700 dark:text-slate-300 uppercase">{name}</span>
-									<span class="text-xs font-semibold text-slate-900 dark:text-white">{((value ?? 0) * 100).toFixed(1)}%</span>
+									<span class="text-xs font-semibold text-slate-900 dark:text-white">{pct.toFixed(1)}%</span>
 								</div>
-								<div class="w-full bg-slate-100 dark:bg-gray-800 rounded-full h-2">
+								<div class="w-full bg-slate-100 dark:bg-gray-800 rounded-full h-2 overflow-hidden">
 									<div
-										class="bg-brand-500 h-2 rounded-full transition-all"
-										style="width: {(value ?? 0) * 100}%"
+										class="bg-brand-500 h-full min-w-0 rounded-full transition-all"
+										style="width: {pct}%"
 									></div>
 								</div>
 							</div>

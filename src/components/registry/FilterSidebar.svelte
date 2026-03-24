@@ -85,10 +85,10 @@
 
 <aside
 	class="
-		fixed inset-y-0 left-0 z-50 w-80 bg-white dark:bg-gray-900
+		fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] bg-white dark:bg-gray-900
 		border-r border-slate-200 dark:border-gray-800 overflow-y-auto
 		transform transition-transform duration-200 ease-in-out
-		lg:static lg:z-auto lg:translate-x-0 lg:border-r-0
+		lg:static lg:z-auto lg:translate-x-0 lg:border-r-0 lg:w-full lg:max-w-none
 		{open ? 'translate-x-0' : '-translate-x-full'}
 	"
 >
