@@ -1,0 +1,128 @@
+# WiseStackAI — Product Requirements Document (PRD)
+
+**Status:** Living document  
+**Audience:** Product, engineering, design, and executive stakeholders  
+**Canonical detail:** Problem definition, personas, and use cases live in [`docs/00-product/`](../00-product/); this PRD summarizes and orients.
+
+---
+
+## 1. Executive summary
+
+**WiseStackAI** is a **vendor-neutral decision intelligence platform** for enterprise AI teams. It replaces weeks of fragmented research and one-off evaluations with a **single system of record**: a continuously updated model registry, structured requirements (**presets**), workload-grounded evaluation (**golden datasets**), **multi-dimensional** comparison (performance, cost, compliance, latency), and **three-tier** recommendations (Performance, Budget, Balanced). The product reduces time-to-decision, surfaces overspend, and supports governance through **audit trails**, **drift awareness**, and (in higher tiers) **compliance and FinOps** capabilities.
+
+**One-line value:** Define requirements once; get ongoing, data-backed recommendations as the LLM market changes.
+
+---
+
+## 2. Problem we solve
+
+Enterprises face a fast-moving market (**100+ models, 20+ providers**), **no single source of truth**, and **constant change** in pricing and capabilities. That drives five overlapping pains:
+
+| # | Pain | Effect |
+|---|------|--------|
+| P1 | Decision complexity at scale | 40–80 hours of research per new AI initiative |
+| P2 | Re-evaluation burden | Golden-set reruns and compute cost; “best” choice goes stale quickly |
+| P3 | Compliance and governance risk | Manual mapping of HIPAA, GDPR, SOC2, residency, etc. |
+| P4 | Cost leakage | Typical 3–5× overspend from poor model–provider fit |
+| P5 | Fragmented tooling | Spreadsheets, Slack, tribal knowledge; weak auditability |
+
+**Who feels it (summary):** engineering leaders (defensible ROI), AI/ML engineers (trial-and-error), platform teams (guardrails), finance (TCO and forecast).
+
+---
+
+## 3. Product vision & positioning
+
+- **Vision:** Be the place where enterprises **compare, evaluate, monitor, and govern** LLM choices—with decisions tied to **evidence**, not anecdotes.
+- **Positioning:** Decision platform, not a single-model wrapper: **neutral scoring**, **continuous registry**, **drift-aware** operations, and **exportable** rationale for leadership and auditors.
+
+---
+
+## 4. In-product personas (who uses the app)
+
+Roles below map to RBAC and primary workflows. Full behavior: [`personas.md`](../00-product/personas.md).
+
+| Persona | Role | Primary job in WiseStackAI |
+|---------|------|----------------------------|
+| **Superadmin** | Platform operator (WiseStackAI) | Tenants, global registry, system health, cross-org billing admin |
+| **Org Admin** | Customer org administrator | Users, teams, billing/SSO (where applicable), org settings |
+| **Engineering Leader** | CTO / VP Eng / Head of AI | Executive visibility, approve high-stakes recommendations, exports |
+| **AI/ML Engineer** | IC / data scientist | Presets, golden datasets, evaluations, analysis, traces |
+| **Platform Lead** | Platform / MLOps | Policies, guardrails, drift config, org-wide oversight |
+| **Finance User** | FinOps / procurement | TCO views, forecasts, financial exports (tier-dependent) |
+
+**Buyer / economic personas (GTM context):** For budget ownership and deal dynamics (Strategic Technologist, Practitioner, Guardian, Optimizer, Risk Officer), see [`personas-for-marketing.md`](../00-product/personas-for-marketing.md).
+
+---
+
+## 5. Scope: tiered releases
+
+Capabilities roll out in **four tiers**. Canonical IDs and flows: [`use-cases/README.md`](../00-product/use-cases/README.md), [`user-flows/0-traceability-persona-goal-flow-uc.md`](../00-product/user-flows/0-traceability-persona-goal-flow-uc.md).
+
+### Tier 0 — Platform foundation
+
+Internal and system prerequisites: tenant provisioning, global model registry curation, platform health, billing administration, **SYS-1–SYS-12** (schema, RBAC seed, registry seed, org/team/invite/project lifecycle, system config, billing tiers, API keys, audit infrastructure). **Not** end-user “features” in the marketing sense; **required** for all higher tiers.
+
+### Tier 1 — Team plan (MVP)
+
+**Problems emphasized:** P1, P2.  
+**Core outcomes:** Onboarding; **browse/filter registry**; **presets**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets**; **custom evaluation**; **share/export results**; **decision history**; org **user/role** management.
+
+### Tier 2 — Platform / FinOps
+
+**Problems emphasized:** P4, P2 (via drift). **Prerequisite:** Tier 1.  
+**Core outcomes:** **TCO dashboard**; **cost simulation/forecasting**; **cost guardrails**; **drift monitoring and alerts**; **financial report export**; **multi-workload presets**; **purchase/upgrade** flows (paid plans, credits, subscription management, optional drift add-on — **UC-P.1–UC-P.5**).
+
+### Tier 3 — Enterprise governance
+
+**Problems emphasized:** P3, P5. **Prerequisite:** Tier 1 + Tier 2 (including commercial flows as specified in tier docs).  
+**Core outcomes:** **Compliance policies**; **compliance dashboard**; **audit-ready reports**; **governance audit trail**; **data residency** filtering; **SSO/SAML**; **RBAC** depth; **integration channels** (e.g. API keys, webhooks, notifications).
+
+---
+
+## 6. Core product capabilities (requirements themes)
+
+These themes cut across tiers; implementation is gated by tier and feature flags (see system/tier specs).
+
+1. **Continuous model registry** — Providers and models with pricing, capabilities, benchmarks, compliance metadata; kept current for trustworthy recommendations.
+2. **Presets & matching** — Encode requirements once; reuse across initiatives and teams.
+3. **Evaluation on golden data** — Application-specific signal instead of generic benchmarks alone.
+4. **Multi-dimensional analysis & three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
+5. **Decision history & reporting** — Shareable outputs and traceability for leaders and cross-team learning.
+6. **FinOps (Tier 2+)** — TCO visibility, simulation, guardrails, economic drift, CFO-ready exports.
+7. **Governance (Tier 3)** — Policy-driven filtering, dashboards, audit trails, residency, SSO/RBAC, integrations.
+
+Non-functional expectations called out in platform specs include **multi-tenant isolation**, **immutable audit logging** for governed actions, and **idempotent** bootstrap/migrations.
+
+---
+
+## 7. Success measures (directional)
+
+Metrics should be validated with product analytics and customer research; targets below align with [`problem.md`](../00-product/problem.md) and tier intent.
+
+| Theme | Indicator examples |
+|-------|-------------------|
+| Speed | Reduction in time from “new initiative” to shortlist/decision vs. baseline research |
+| Cost | Identified savings or avoidance from better model fit; forecast accuracy (FinOps) |
+| Risk | Compliance filtering coverage; audit completeness for reviewed decisions |
+| Adoption | Active presets, evaluations, and returning use (not one-off) |
+| Continuity | Drift alerts acknowledged and follow-up evaluations when relevant |
+
+---
+
+## 8. Dependencies & traceability
+
+- **Problem ↔ solution:** [`problem.md`](../00-product/problem.md)  
+- **Roles & permissions:** [`personas.md`](../00-product/personas.md)  
+- **Use case IDs & module mapping:** [`use-cases/README.md`](../00-product/use-cases/README.md)  
+- **Persona → goal → flow → UC:** [`user-flows/0-traceability-persona-goal-flow-uc.md`](../00-product/user-flows/0-traceability-persona-goal-flow-uc.md)  
+- **Per-tier specs:** [`use-cases/tier0.md`](../00-product/use-cases/tier0.md) through [`tier3.md`](../00-product/use-cases/tier3.md)
+
+---
+
+## 9. Document control
+
+| Version | Date | Notes |
+|---------|------|--------|
+| 1.0 | 2025-03-24 | Initial PRD from `00-product` sources (excludes `archive/`). |
+
+When problem statements, personas, or tier boundaries change, **update the canonical files in `docs/00-product/` first**, then refresh this summary.
