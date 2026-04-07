@@ -24,6 +24,10 @@ export class ModelRegistryRepository {
       if (ObjectId.isValid(filters.provider)) {
         query.providerId = new ObjectId(filters.provider);
       }
+    } else if (filters.activeProviderIds?.length) {
+      query.providerId = {
+        $in: filters.activeProviderIds.map((id) => new ObjectId(id)),
+      };
     }
 
     if (filters.capabilities?.length) {

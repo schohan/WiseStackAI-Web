@@ -28,14 +28,31 @@ export class ModelRegistryService {
   }
 
   async browseModels(filters: ModelFilters): Promise<PaginatedModels> {
+    const emptyResult = { models: [] as ModelWithProvider[], total: 0, limit: filters.limit ?? 20, offset: filters.offset ?? 0 };
+
+    const activeProviders = await this.repo.findProviders();
+    if (activeProviders.length === 0) return emptyResult;
+
+    const activeProviderIds = activeProviders.map((p) => p._id.toString());
+
     if (filters.provider && !ObjectId.isValid(filters.provider)) {
       const provider = await this.repo.findProviderBySlug(filters.provider);
-      if (provider) {
+      if (provider && activeProviderIds.includes(provider._id.toString())) {
         filters = { ...filters, provider: provider._id.toString() };
       } else {
-        return { models: [], total: 0, limit: filters.limit ?? 20, offset: filters.offset ?? 0 };
+        return emptyResult;
+      }
+    } else if (filters.provider && ObjectId.isValid(filters.provider)) {
+      if (!activeProviderIds.includes(filters.provider)) {
+        return emptyResult;
       }
     }
+
+    filters = {
+      ...filters,
+      activeProviderIds,
+      status: filters.status || "active",
+    };
 
     const result = await this.repo.findModels(filters);
     const models = await this.attachProviders(result.models);

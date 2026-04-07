@@ -12,7 +12,9 @@ interface DatabaseConfig {
   password?: string;
 }
 
-export function getDatabaseConfig(): DatabaseConfig {
+let cachedDatabaseConfig: DatabaseConfig | null = null;
+
+function buildDatabaseConfig(): DatabaseConfig {
   const env = databaseEnv;
 
   if (env.DATABASE_URL) {
@@ -35,11 +37,13 @@ export function getDatabaseConfig(): DatabaseConfig {
     }
   }
 
-  const host = env.DATABASE_HOST || "localhost";
+  const host = env.DATABASE_HOST || "";
   const port = parseInt(env.DATABASE_PORT || "27017", 10);
-  const database = env.DATABASE_NAME || "wisestackai";
+  const database = env.DATABASE_NAME || "";
   const username = env.DATABASE_USER || "";
   const password = env.DATABASE_PASSWORD || "";
+
+  console.log("Using Database:  ", database);
 
   let url: string;
 
@@ -62,6 +66,14 @@ export function getDatabaseConfig(): DatabaseConfig {
     username,
     password,
   };
+}
+
+/** Resolved once per process; same object on subsequent calls. */
+export function getDatabaseConfig(): DatabaseConfig {
+  if (!cachedDatabaseConfig) {
+    cachedDatabaseConfig = buildDatabaseConfig();
+  }
+  return cachedDatabaseConfig;
 }
 
 let mongoClient: MongoClient | null = null;

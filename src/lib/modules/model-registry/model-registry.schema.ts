@@ -6,6 +6,7 @@ export const PROVIDERS_COLLECTION = "providers";
 export const MODELS_COLLECTION = "models";
 
 // ── Provider ────────────────────────────────────────────────────────
+export type ProviderStatus = "active" | "inactive";
 
 export interface ProviderDocument {
   _id: ObjectId;
@@ -17,12 +18,32 @@ export interface ProviderDocument {
   dataProcessingLocations: string[];
   complianceCertifications: string[];
   termsUrl: string;
-  status: "active" | "inactive";
+  status: ProviderStatus;
   createdAt: Date;
   updatedAt: Date;
 }
 
 // ── Model sub-types ─────────────────────────────────────────────────
+
+export type ModelStatus = "active" | "deprecated" | "preview";
+
+export type DataQuality = "complete" | "partial" | "unverified";
+
+export interface ModelLatency {
+  medianTimeToFirstTokenSeconds?: number | null;
+  medianOutputTokensPerSecond?: number | null;
+}
+
+export interface ModelMeta {
+  modelId: string;
+  modelSlug: string;
+  evaluations: Record<string, number>;
+  pricing: Record<string, unknown>;
+  medianOutputTokensPerSecond?: number | null;
+  medianTimeToFirstTokenSeconds?: number | null;
+  medianTimeToFirstAnswerToken?: number | null;
+  promptOptions?: Record<string, unknown> | null;
+}
 
 export interface ModelPricing {
   input1kTokens: number;
@@ -63,8 +84,9 @@ export interface ModelDocument {
   latency?: ModelLatency;
   deploymentOptions: string[];
   compliance: ModelCompliance;
-  status: "active" | "deprecated" | "preview";
-  dataQuality: "complete" | "partial" | "unverified";
+  modelMeta?: ModelMeta | null;
+  status: ModelStatus;
+  dataQuality: DataQuality;
   releasedAt?: Date;
   deprecatedAt?: Date;
   createdAt: Date;
@@ -86,13 +108,14 @@ export interface ModelWithProvider extends ModelDocument {
 
 export interface ModelFilters {
   provider?: string;
+  activeProviderIds?: string[];
   capabilities?: string[];
   minContextWindow?: number;
   maxPriceInput?: number;
   maxPriceOutput?: number;
   benchmarks?: Record<string, number>;
   compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
-  status?: ModelDocument["status"];
+  status?: ModelStatus;
   search?: string;
   sort?: string;
   order?: "asc" | "desc";
@@ -120,8 +143,8 @@ export interface CreateModelInput {
   latency?: ModelLatency;
   deploymentOptions: string[];
   compliance: ModelCompliance;
-  status?: ModelDocument["status"];
-  dataQuality?: ModelDocument["dataQuality"];
+  status?: ModelStatus;
+  dataQuality?: DataQuality;
   releasedAt?: string;
 }
 
@@ -134,8 +157,8 @@ export interface UpdateModelInput {
   latency?: ModelLatency;
   deploymentOptions?: string[];
   compliance?: ModelCompliance;
-  status?: ModelDocument["status"];
-  dataQuality?: ModelDocument["dataQuality"];
+  status?: ModelStatus;
+  dataQuality?: DataQuality;
 }
 
 // ── Error classes ───────────────────────────────────────────────────
