@@ -183,7 +183,7 @@ export class AnalysisService {
     return percentiles.map((percentile) => {
       const entries: LatencyEntry[] = models.map((m) => ({
         modelId: m._id.toString(),
-        p50: m.latency?.p50 ?? null,
+        p50: latencyP50Ms(m),
         p95: m.latency?.p95 ?? null,
         p99: m.latency?.p99 ?? null,
       }));
@@ -214,4 +214,10 @@ export class AnalysisService {
 
 function round4(n: number): number {
   return Math.round(n * 10_000) / 10_000;
+}
+
+function latencyP50Ms(model: ModelDocument): number | null {
+  if (model.latency?.p50 != null) return model.latency.p50;
+  const ttftSeconds = model.latency?.medianTimeToFirstTokenSeconds;
+  return ttftSeconds != null ? Math.round(ttftSeconds * 1000) : null;
 }

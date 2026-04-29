@@ -101,7 +101,7 @@ export class ModelRegistryRepository {
   async findProviders(): Promise<ProviderDocument[]> {
     return this.db
       .collection<ProviderDocument>(PROVIDERS_COLLECTION)
-      .find({ status: "active" })
+      .find({ status: { $ne: "inactive" } })
       .sort({ name: 1 })
       .toArray();
   }
@@ -136,10 +136,19 @@ export class ModelRegistryRepository {
       capabilities: input.capabilities,
       contextWindow: input.contextWindow,
       pricing: input.pricing,
+      pricingByModality: input.pricingByModality,
       benchmarks: input.benchmarks,
       latency: input.latency,
       deploymentOptions: input.deploymentOptions,
       compliance: input.compliance,
+      modelCategory: input.modelCategory ?? "llm_text",
+      supportsLlmText: input.supportsLlmText ?? false,
+      supportsTextToImage: input.supportsTextToImage ?? false,
+      supportsImageEditing: input.supportsImageEditing ?? false,
+      supportsTextToSpeech: input.supportsTextToSpeech ?? false,
+      supportsTextToVideo: input.supportsTextToVideo ?? false,
+      supportsImageToVideo: input.supportsImageToVideo ?? false,
+      artificialAnalysis: input.artificialAnalysis,
       status: input.status ?? "active",
       dataQuality: input.dataQuality ?? "unverified",
       releasedAt: input.releasedAt ? new Date(input.releasedAt) : undefined,
@@ -164,10 +173,19 @@ export class ModelRegistryRepository {
     if (input.capabilities !== undefined) updates.capabilities = input.capabilities;
     if (input.contextWindow !== undefined) updates.contextWindow = input.contextWindow;
     if (input.pricing !== undefined) updates.pricing = input.pricing;
+    if (input.pricingByModality !== undefined) updates.pricingByModality = input.pricingByModality;
     if (input.benchmarks !== undefined) updates.benchmarks = input.benchmarks;
     if (input.latency !== undefined) updates.latency = input.latency;
     if (input.deploymentOptions !== undefined) updates.deploymentOptions = input.deploymentOptions;
     if (input.compliance !== undefined) updates.compliance = input.compliance;
+    if (input.modelCategory !== undefined) updates.modelCategory = input.modelCategory;
+    if (input.supportsLlmText !== undefined) updates.supportsLlmText = input.supportsLlmText;
+    if (input.supportsTextToImage !== undefined) updates.supportsTextToImage = input.supportsTextToImage;
+    if (input.supportsImageEditing !== undefined) updates.supportsImageEditing = input.supportsImageEditing;
+    if (input.supportsTextToSpeech !== undefined) updates.supportsTextToSpeech = input.supportsTextToSpeech;
+    if (input.supportsTextToVideo !== undefined) updates.supportsTextToVideo = input.supportsTextToVideo;
+    if (input.supportsImageToVideo !== undefined) updates.supportsImageToVideo = input.supportsImageToVideo;
+    if (input.artificialAnalysis !== undefined) updates.artificialAnalysis = input.artificialAnalysis;
     if (input.status !== undefined) updates.status = input.status;
     if (input.dataQuality !== undefined) updates.dataQuality = input.dataQuality;
 

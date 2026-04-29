@@ -1,3 +1,38 @@
+# Requirement Summary Documentation
+
+---
+
+# Web Catalog Schema Mapping
+
+## Plan
+
+- [x] **C1** Update the model registry schema to match MongoDB documents written by the Python backend for `providers` and `models`.
+- [x] **C2** Allow backend-ingested provider statuses such as `reference` to participate in catalog browsing instead of filtering them out as inactive.
+- [x] **C3** Update downstream model registry consumers for backend model status and latency fields.
+- [x] **C4** Verify the TypeScript/build surface and document the result.
+
+## Results
+
+- Updated registry collection types for backend provider fields (`website`, `sourceKeys`, `crawlStatus`) and model fields (`modelCategory`, modality support flags, `pricingByModality`, backend latency, `artificialAnalysis`, `inactive` status).
+- Changed provider discovery to exclude only `inactive` providers, so backend-ingested `reference` providers can map to model records and the registry no longer returns empty solely because providers are not `active`.
+- Updated model status filtering, admin model create/update mapping, and latency consumers to understand backend `medianTimeToFirstTokenSeconds` as p50 milliseconds where the UI expects p50 latency.
+- Verification: `npm run build` passes. `npm run astro -- check` still fails on pre-existing unrelated type errors in auth/billing/audit/e2e test areas; no edited catalog files reported new type errors.
+
+---
+
+## Plan
+
+- [x] Review `docs/` product, tier, architecture, and module context/status files.
+- [x] Create `docs/requirement-summary.md` as a simplified feature/workflow summary for developers.
+- [x] Verify the new summary clearly separates web-app responsibilities from backend-owned execution, reporting, refresh, and integration work.
+
+## Results
+
+- Created `docs/requirement-summary.md` with product overview, ownership split, core workflows, release scope, data objects, backend alignment notes, and module map.
+- Confirmed the document calls out backend ownership of evaluation execution, reporting, registry refresh, public configuration, drift scanning, notifications, audit, and persistence while keeping user-facing configuration and review flows in the web app.
+
+---
+
 # Org Removal, Delete-Account Visibility, and Invite-Only Join/Leave
 
 ## Plan (from user request)

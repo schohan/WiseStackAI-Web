@@ -217,7 +217,7 @@ function buildRecommendation(
   };
 
   const latencyEstimates: LatencyEstimates = {
-    p50: model.latency?.p50 ?? null,
+    p50: latencyP50Ms(model),
     p95: model.latency?.p95 ?? null,
     p99: model.latency?.p99 ?? null,
   };
@@ -331,4 +331,10 @@ function describeUnsatisfiedConstraints(
 
 function round2(n: number): number {
   return Math.round(n * 100) / 100;
+}
+
+function latencyP50Ms(model: ModelDocument): number | null {
+  if (model.latency?.p50 != null) return model.latency.p50;
+  const ttftSeconds = model.latency?.medianTimeToFirstTokenSeconds;
+  return ttftSeconds != null ? Math.round(ttftSeconds * 1000) : null;
 }

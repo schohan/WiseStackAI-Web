@@ -9,8 +9,12 @@ import { MongoClient } from "mongodb";
 import { getDatabaseConfig } from "../db-config.js";
 import { runMigrations } from "./migration-runner.js";
 import { migration001InitSchema } from "./migrations/001-init-schema.js";
+import { migration002ProviderStatusActiveInactive } from "./migrations/002-provider-status-active-inactive.js";
 
-const ALL_MIGRATIONS = [migration001InitSchema];
+const ALL_MIGRATIONS = [
+  migration001InitSchema,
+  migration002ProviderStatusActiveInactive,
+];
 
 async function main(): Promise<void> {
   const config = getDatabaseConfig();

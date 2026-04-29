@@ -157,6 +157,7 @@
 				<option value="active">Active</option>
 				<option value="preview">Preview</option>
 				<option value="deprecated">Deprecated</option>
+				<option value="inactive">Inactive</option>
 			</select>
 		</div>
 

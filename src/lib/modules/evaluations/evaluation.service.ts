@@ -559,7 +559,7 @@ export class EvaluationService {
   }
 
   private mockLatency(model: ModelDocument): number {
-    const base = model.latency?.p50 ?? 200;
+    const base = latencyP50Ms(model) ?? 200;
     const jitter = base * (0.8 + Math.random() * 0.6);
     return Math.round(jitter);
   }
@@ -712,4 +712,10 @@ export class EvaluationService {
       throw new EvaluationLimitError(limit);
     }
   }
+}
+
+function latencyP50Ms(model: ModelDocument): number | null {
+  if (model.latency?.p50 != null) return model.latency.p50;
+  const ttftSeconds = model.latency?.medianTimeToFirstTokenSeconds;
+  return ttftSeconds != null ? Math.round(ttftSeconds * 1000) : null;
 }

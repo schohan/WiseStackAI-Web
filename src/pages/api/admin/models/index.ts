@@ -37,8 +37,10 @@ export async function POST({ request }: APIContext): Promise<Response> {
   }
 
   const { providerId, identifier, displayName, capabilities, contextWindow,
-    pricing, benchmarks, deploymentOptions, compliance, status, dataQuality,
-    releasedAt } = body;
+    pricing, pricingByModality, benchmarks, latency, deploymentOptions, compliance,
+    modelCategory, supportsLlmText, supportsTextToImage, supportsImageEditing,
+    supportsTextToSpeech, supportsTextToVideo, supportsImageToVideo,
+    artificialAnalysis, status, dataQuality, releasedAt } = body;
 
   if (!providerId || typeof providerId !== "string") {
     return jsonResponse({ error: "providerId is required", code: "VALIDATION_ERROR" }, 400);
@@ -72,9 +74,19 @@ export async function POST({ request }: APIContext): Promise<Response> {
     capabilities: capabilities as string[],
     contextWindow: contextWindow as number,
     pricing: pricing as CreateModelInput["pricing"],
+    pricingByModality: pricingByModality as CreateModelInput["pricingByModality"],
     benchmarks: (benchmarks ?? {}) as CreateModelInput["benchmarks"],
+    latency: latency as CreateModelInput["latency"],
     deploymentOptions: (deploymentOptions ?? []) as string[],
     compliance: compliance as CreateModelInput["compliance"],
+    modelCategory: modelCategory as string | undefined,
+    supportsLlmText: supportsLlmText as boolean | undefined,
+    supportsTextToImage: supportsTextToImage as boolean | undefined,
+    supportsImageEditing: supportsImageEditing as boolean | undefined,
+    supportsTextToSpeech: supportsTextToSpeech as boolean | undefined,
+    supportsTextToVideo: supportsTextToVideo as boolean | undefined,
+    supportsImageToVideo: supportsImageToVideo as boolean | undefined,
+    artificialAnalysis: artificialAnalysis as CreateModelInput["artificialAnalysis"],
     status: status as CreateModelInput["status"],
     dataQuality: dataQuality as CreateModelInput["dataQuality"],
     releasedAt: releasedAt as string | undefined,

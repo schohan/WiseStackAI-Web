@@ -30,7 +30,7 @@ interface ModelSeed {
   benchmarks: ModelBenchmarks;
   deploymentOptions: string[];
   compliance: ModelCompliance;
-  status: "active" | "deprecated" | "preview";
+  status: "active" | "deprecated" | "preview" | "inactive";
   dataQuality: "complete" | "partial" | "unverified";
   releasedAt?: Date;
 }

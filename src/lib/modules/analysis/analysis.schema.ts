@@ -12,7 +12,7 @@ export interface ComparisonModel {
   providerName: string;
   providerSlug: string;
   contextWindow: number;
-  status: "active" | "deprecated" | "preview";
+  status: "active" | "deprecated" | "preview" | "inactive";
   dataQuality: "complete" | "partial" | "unverified";
 }
 

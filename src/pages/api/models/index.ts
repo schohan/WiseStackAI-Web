@@ -57,7 +57,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
   }
 
   const status = url.searchParams.get("status");
-  if (status === "active" || status === "deprecated" || status === "preview") {
+  if (status === "active" || status === "deprecated" || status === "preview" || status === "inactive") {
     filters.status = status;
   }
 

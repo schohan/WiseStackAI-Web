@@ -25,6 +25,20 @@
 		oncompare?: (id: string) => void;
 	} = $props();
 
+	const pricing = $derived(
+		model.pricing ?? { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
+	);
+	const compliance = $derived({
+		hipaa: model.compliance?.hipaa ?? false,
+		gdpr: model.compliance?.gdpr ?? false,
+		soc2: model.compliance?.soc2 ?? false,
+		dataResidency: model.compliance?.dataResidency ?? [],
+	});
+	const capabilities = $derived(model.capabilities ?? []);
+	const deploymentOptions = $derived(model.deploymentOptions ?? []);
+	const providerRegions = $derived(model.provider?.regions ?? []);
+	const providerCerts = $derived(model.provider?.complianceCertifications ?? []);
+
 	function formatPrice(price: number): string {
 		if (price === 0) return "Free";
 		if (price < 0.001) return `$${price.toFixed(4)}`;
@@ -37,7 +51,7 @@
 	}
 
 	let benchmarkEntries = $derived(
-		Object.entries(model.benchmarks)
+		Object.entries(model.benchmarks ?? {})
 			.filter(([, v]) => v != null)
 			.sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
 	);
@@ -78,7 +92,7 @@
 		<!-- Header -->
 		<div class="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 px-6 py-4 flex items-center justify-between">
 			<div class="min-w-0">
-				<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{model.provider.name}</p>
+				<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{model.provider?.name ?? "—"}</p>
 				<h2 class="text-lg font-bold text-slate-900 dark:text-white truncate">{model.displayName}</h2>
 			</div>
 			<div class="flex items-center gap-2 shrink-0">
@@ -130,17 +144,17 @@
 						<div>
 							<p class="text-xs text-slate-500 dark:text-slate-400">Input (per 1K tokens)</p>
 							<p class="text-lg font-bold text-slate-900 dark:text-white">
-								{formatPrice(model.pricing.input1kTokens)}
+								{formatPrice(pricing.input1kTokens)}
 							</p>
 						</div>
 						<div>
 							<p class="text-xs text-slate-500 dark:text-slate-400">Output (per 1K tokens)</p>
 							<p class="text-lg font-bold text-slate-900 dark:text-white">
-								{formatPrice(model.pricing.output1kTokens)}
+								{formatPrice(pricing.output1kTokens)}
 							</p>
 						</div>
 					</div>
-					<p class="mt-2 text-xs text-slate-400">Currency: {model.pricing.currency}</p>
+					<p class="mt-2 text-xs text-slate-400">Currency: {pricing.currency}</p>
 				</div>
 			</div>
 
@@ -183,18 +197,18 @@
 			<div>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Capabilities</p>
 				<div class="flex flex-wrap gap-1.5">
-					{#each model.capabilities as cap}
+					{#each capabilities as cap}
 						<span class="badge badge--info">{cap}</span>
 					{/each}
 				</div>
 			</div>
 
 			<!-- Deployment options -->
-			{#if model.deploymentOptions.length > 0}
+			{#if deploymentOptions.length > 0}
 				<div>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Deployment Options</p>
 					<div class="flex flex-wrap gap-1.5">
-						{#each model.deploymentOptions as opt}
+						{#each deploymentOptions as opt}
 							<span class="badge bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-slate-300">{opt}</span>
 						{/each}
 					</div>
@@ -209,24 +223,24 @@
 				<div class="card-body">
 					<div class="grid grid-cols-3 gap-3 mb-3">
 						<div class="text-center">
-							<div class="badge {model.compliance.hipaa ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
+							<div class="badge {compliance.hipaa ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
 								HIPAA
 							</div>
 						</div>
 						<div class="text-center">
-							<div class="badge {model.compliance.gdpr ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
+							<div class="badge {compliance.gdpr ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
 								GDPR
 							</div>
 						</div>
 						<div class="text-center">
-							<div class="badge {model.compliance.soc2 ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
+							<div class="badge {compliance.soc2 ? 'badge--success' : 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'} w-full justify-center py-1">
 								SOC 2
 							</div>
 						</div>
 					</div>
-					{#if model.compliance.dataResidency?.length > 0}
+					{#if compliance.dataResidency?.length > 0}
 						<p class="text-xs text-slate-500 dark:text-slate-400">
-							Data residency: {model.compliance.dataResidency.join(", ")}
+							Data residency: {compliance.dataResidency.join(", ")}
 						</p>
 					{/if}
 				</div>
@@ -236,12 +250,12 @@
 			<div>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mb-2">Provider Details</p>
 				<div class="text-sm text-slate-700 dark:text-slate-300 space-y-1">
-					<p><span class="font-medium">Name:</span> {model.provider.name}</p>
-					{#if model.provider.regions.length > 0}
-						<p><span class="font-medium">Regions:</span> {model.provider.regions.join(", ")}</p>
+					<p><span class="font-medium">Name:</span> {model.provider?.name ?? "—"}</p>
+					{#if providerRegions.length > 0}
+						<p><span class="font-medium">Regions:</span> {providerRegions.join(", ")}</p>
 					{/if}
-					{#if model.provider.complianceCertifications.length > 0}
-						<p><span class="font-medium">Certifications:</span> {model.provider.complianceCertifications.join(", ")}</p>
+					{#if providerCerts.length > 0}
+						<p><span class="font-medium">Certifications:</span> {providerCerts.join(", ")}</p>
 					{/if}
 				</div>
 			</div>

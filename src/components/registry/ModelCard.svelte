@@ -21,6 +21,17 @@
 		onclick: () => void;
 	} = $props();
 
+	const capabilities = $derived(model.capabilities ?? []);
+	const pricing = $derived(
+		model.pricing ?? { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
+	);
+	const compliance = $derived({
+		hipaa: model.compliance?.hipaa ?? false,
+		gdpr: model.compliance?.gdpr ?? false,
+		soc2: model.compliance?.soc2 ?? false,
+	});
+	const benchmarks = $derived(model.benchmarks ?? {});
+
 	function formatPrice(price: number): string {
 		if (price === 0) return "Free";
 		if (price < 0.001) return `$${price.toFixed(4)}`;
@@ -33,7 +44,7 @@
 	}
 
 	let topBenchmark = $derived(() => {
-		const entries = Object.entries(model.benchmarks).filter(([, v]) => v != null);
+		const entries = Object.entries(benchmarks).filter(([, v]) => v != null);
 		if (entries.length === 0) return null;
 		entries.sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
 		return { name: entries[0][0], value: entries[0][1] };
@@ -68,13 +79,13 @@
 		<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
 			<span class="text-slate-500 dark:text-slate-400">Input</span>
 			<p class="font-semibold text-slate-900 dark:text-white">
-				{formatPrice(model.pricing.input1kTokens)}
+				{formatPrice(pricing.input1kTokens)}
 			</p>
 		</div>
 		<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
 			<span class="text-slate-500 dark:text-slate-400">Output</span>
 			<p class="font-semibold text-slate-900 dark:text-white">
-				{formatPrice(model.pricing.output1kTokens)}
+				{formatPrice(pricing.output1kTokens)}
 			</p>
 		</div>
 	</div>
@@ -93,24 +104,24 @@
 
 	<!-- Capabilities -->
 	<div class="flex flex-wrap gap-1 mb-2">
-		{#each model.capabilities.slice(0, 4) as cap}
+		{#each capabilities.slice(0, 4) as cap}
 			<span class="badge bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-slate-300">{cap}</span>
 		{/each}
-		{#if model.capabilities.length > 4}
-			<span class="badge bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-slate-400">+{model.capabilities.length - 4}</span>
+		{#if capabilities.length > 4}
+			<span class="badge bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-slate-400">+{capabilities.length - 4}</span>
 		{/if}
 	</div>
 
 	<!-- Compliance -->
-	{#if model.compliance.hipaa || model.compliance.gdpr || model.compliance.soc2}
+	{#if compliance.hipaa || compliance.gdpr || compliance.soc2}
 		<div class="flex gap-1 pt-2 border-t border-slate-100 dark:border-gray-700">
-			{#if model.compliance.hipaa}
+			{#if compliance.hipaa}
 				<span class="badge badge--success">HIPAA</span>
 			{/if}
-			{#if model.compliance.gdpr}
+			{#if compliance.gdpr}
 				<span class="badge badge--success">GDPR</span>
 			{/if}
-			{#if model.compliance.soc2}
+			{#if compliance.soc2}
 				<span class="badge badge--success">SOC2</span>
 			{/if}
 		</div>

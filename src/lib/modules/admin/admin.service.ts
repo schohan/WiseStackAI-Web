@@ -1,6 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { runMigrations, type Migration } from "../../db/migration-runner.js";
 import { migration001InitSchema } from "../../db/migrations/001-init-schema.js";
+import { migration002ProviderStatusActiveInactive } from "../../db/migrations/002-provider-status-active-inactive.js";
 import { seed001Rbac, type Seed } from "../../db/seeds/001-rbac.js";
 import { seed002Superadmin } from "../../db/seeds/002-superadmin.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema.js";
@@ -69,7 +70,10 @@ interface SeedResult {
 
 // ── Constants ────────────────────────────────────────────────────────
 
-const ALL_MIGRATIONS: Migration[] = [migration001InitSchema];
+const ALL_MIGRATIONS: Migration[] = [
+  migration001InitSchema,
+  migration002ProviderStatusActiveInactive,
+];
 const ALL_SEEDS: Seed[] = [seed001Rbac, seed002Superadmin];
 const SEEDS_COLLECTION = "_seeds";
 

@@ -8,16 +8,28 @@ export const MODELS_COLLECTION = "models";
 // ── Provider ────────────────────────────────────────────────────────
 export type ProviderStatus = "active" | "inactive";
 
+export type ProviderCrawlStatus =
+  | "pending"
+  | "queued"
+  | "crawling"
+  | "review_ready"
+  | "approved"
+  | "recrawl_requested";
+
 export interface ProviderDocument {
   _id: ObjectId;
   name: string;
   slug: string;
-  apiBaseUrl: string;
-  authMethod: string;
+  website?: string | null;
+  apiBaseUrl?: string;
+  authMethod?: string;
   regions: string[];
   dataProcessingLocations: string[];
   complianceCertifications: string[];
-  termsUrl: string;
+  termsUrl?: string | null;
+  sourceKeys?: Record<string, string>;
+  aaProviderDetailUrl?: string | null;
+  crawlStatus?: ProviderCrawlStatus;
   status: ProviderStatus;
   createdAt: Date;
   updatedAt: Date;
@@ -25,24 +37,16 @@ export interface ProviderDocument {
 
 // ── Model sub-types ─────────────────────────────────────────────────
 
-export type ModelStatus = "active" | "deprecated" | "preview";
+export type ModelStatus = "active" | "deprecated" | "preview" | "inactive";
 
 export type DataQuality = "complete" | "partial" | "unverified";
 
 export interface ModelLatency {
   medianTimeToFirstTokenSeconds?: number | null;
   medianOutputTokensPerSecond?: number | null;
-}
-
-export interface ModelMeta {
-  modelId: string;
-  modelSlug: string;
-  evaluations: Record<string, number>;
-  pricing: Record<string, unknown>;
-  medianOutputTokensPerSecond?: number | null;
-  medianTimeToFirstTokenSeconds?: number | null;
-  medianTimeToFirstAnswerToken?: number | null;
-  promptOptions?: Record<string, unknown> | null;
+  p50?: number | null;
+  p95?: number | null;
+  p99?: number | null;
 }
 
 export interface ModelPricing {
@@ -64,10 +68,68 @@ export interface ModelBenchmarks {
   [key: string]: number | undefined;
 }
 
-export interface ModelLatency {
-  p50: number;
-  p95: number;
-  p99: number;
+export interface ModalityPricing {
+  currency: string;
+  input1mTokens?: number | null;
+  cachedInput1mTokens?: number | null;
+  output1mTokens?: number | null;
+}
+
+export interface PricingByModality {
+  text?: ModalityPricing | null;
+  audio?: ModalityPricing | null;
+  image?: ModalityPricing | null;
+  video?: ModalityPricing | null;
+}
+
+export interface ArtificialAnalysisCreator {
+  name: string;
+  slug: string;
+}
+
+export interface ArtificialAnalysisPricing {
+  inputPer1m?: number | null;
+  outputPer1m?: number | null;
+  blendedPer1m?: number | null;
+}
+
+export interface ArtificialAnalysisSpeed {
+  tokensPerSecond?: number | null;
+  timeToFirstTokenMs?: number | null;
+  timeToFirstAnswerToken?: number | null;
+}
+
+export interface ArtificialAnalysisModelMeta {
+  modelId: string;
+  name?: string | null;
+  modelSlug: string;
+  releaseDate?: string | null;
+  creator?: ArtificialAnalysisCreator | null;
+  benchmarks?: ModelBenchmarks | null;
+  pricingSummary?: ArtificialAnalysisPricing | null;
+  speed?: ArtificialAnalysisSpeed | null;
+  evaluations: Record<string, unknown>;
+  pricing: Record<string, unknown>;
+  medianOutputTokensPerSecond?: number | null;
+  medianTimeToFirstTokenSeconds?: number | null;
+  medianTimeToFirstAnswerToken?: number | null;
+  promptOptions?: Record<string, unknown> | null;
+  endpointKey?: string | null;
+  modelCategory?: string | null;
+  elo?: number | null;
+  rank?: number | null;
+  ci95?: string | null;
+  appearances?: number | null;
+  categories?: Record<string, unknown>[];
+  modelDetailRaw?: Record<string, unknown> | null;
+  modelDetailSourceUrl?: string | null;
+  modelDetailSourceUrls?: string[];
+  modelDetailCrawledAt?: Date | string | null;
+  reasoning?: boolean | null;
+  nonReasoningVariantMayExist?: boolean | null;
+  inputModalities?: string[];
+  outputModalities?: string[];
+  knowledgeCutoff?: string | null;
 }
 
 // ── Model document ──────────────────────────────────────────────────
@@ -80,11 +142,19 @@ export interface ModelDocument {
   capabilities: string[];
   contextWindow: number;
   pricing: ModelPricing;
+  pricingByModality?: PricingByModality | null;
   benchmarks: ModelBenchmarks;
   latency?: ModelLatency;
   deploymentOptions: string[];
   compliance: ModelCompliance;
-  modelMeta?: ModelMeta | null;
+  modelCategory?: string;
+  supportsLlmText?: boolean;
+  supportsTextToImage?: boolean;
+  supportsImageEditing?: boolean;
+  supportsTextToSpeech?: boolean;
+  supportsTextToVideo?: boolean;
+  supportsImageToVideo?: boolean;
+  artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   status: ModelStatus;
   dataQuality: DataQuality;
   releasedAt?: Date;
@@ -139,10 +209,19 @@ export interface CreateModelInput {
   capabilities: string[];
   contextWindow: number;
   pricing: ModelPricing;
+  pricingByModality?: PricingByModality | null;
   benchmarks: ModelBenchmarks;
   latency?: ModelLatency;
   deploymentOptions: string[];
   compliance: ModelCompliance;
+  modelCategory?: string;
+  supportsLlmText?: boolean;
+  supportsTextToImage?: boolean;
+  supportsImageEditing?: boolean;
+  supportsTextToSpeech?: boolean;
+  supportsTextToVideo?: boolean;
+  supportsImageToVideo?: boolean;
+  artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   status?: ModelStatus;
   dataQuality?: DataQuality;
   releasedAt?: string;
@@ -153,10 +232,19 @@ export interface UpdateModelInput {
   capabilities?: string[];
   contextWindow?: number;
   pricing?: ModelPricing;
+  pricingByModality?: PricingByModality | null;
   benchmarks?: ModelBenchmarks;
   latency?: ModelLatency;
   deploymentOptions?: string[];
   compliance?: ModelCompliance;
+  modelCategory?: string;
+  supportsLlmText?: boolean;
+  supportsTextToImage?: boolean;
+  supportsImageEditing?: boolean;
+  supportsTextToSpeech?: boolean;
+  supportsTextToVideo?: boolean;
+  supportsImageToVideo?: boolean;
+  artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   status?: ModelStatus;
   dataQuality?: DataQuality;
 }
