@@ -98,6 +98,21 @@ export class ModelRegistryRepository {
       .toArray();
   }
 
+  async findModelsByArtificialAnalysisSlugs(
+    slugs: string[],
+  ): Promise<ModelDocument[]> {
+    if (slugs.length === 0) return [];
+    return this.db
+      .collection<ModelDocument>(MODELS_COLLECTION)
+      .find({
+        $or: [
+          { "artificialAnalysis.modelSlug": { $in: slugs } },
+          { modelSlug: { $in: slugs } },
+        ],
+      })
+      .toArray();
+  }
+
   async findProviders(): Promise<ProviderDocument[]> {
     return this.db
       .collection<ProviderDocument>(PROVIDERS_COLLECTION)

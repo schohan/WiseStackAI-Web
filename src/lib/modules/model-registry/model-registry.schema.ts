@@ -138,6 +138,8 @@ export interface ModelDocument {
   _id: ObjectId;
   providerId: ObjectId;
   identifier: string;
+  /** Optional slug aligned with inference catalog (suffix after `/` in OpenRouter id). */
+  modelSlug?: string;
   displayName: string;
   capabilities: string[];
   contextWindow: number;

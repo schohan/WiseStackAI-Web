@@ -1,7 +1,6 @@
 <script lang="ts">
 	import FilterSidebar from "./FilterSidebar.svelte";
 	import ModelCard from "./ModelCard.svelte";
-	import ModelDetail from "./ModelDetail.svelte";
 
 	interface Provider {
 		_id: string;
@@ -9,28 +8,25 @@
 		slug: string;
 	}
 
-	interface ModelWithProvider {
-		_id: string;
-		identifier: string;
-		displayName: string;
-		capabilities: string[];
-		contextWindow: number;
+	interface RegistryInferenceRow {
+		inferenceId: string;
+		name: string;
+		outputModalities: string[];
+		contextTokens: number;
 		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
 		benchmarks: Record<string, number | undefined>;
-		deploymentOptions: string[];
-		compliance: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency: string[] };
-		status: string;
-		dataQuality: string;
-		releasedAt?: string;
-		provider: { name: string; slug: string; regions: string[]; complianceCertifications: string[] };
+		status?: string;
+		providerLabel: string;
 	}
 
 	let providers = $state<Provider[]>([]);
-	let models = $state<ModelWithProvider[]>([]);
+	let models = $state<RegistryInferenceRow[]>([]);
 	let total = $state(0);
+	/** Documents in `inferenceModels` before filters (from API). */
+	let inferenceSourceCount = $state<number | null>(null);
+	let inferenceRecognizedCount = $state<number | null>(null);
 	let loading = $state(false);
 	let error = $state<string | null>(null);
-	let selectedModel = $state<ModelWithProvider | null>(null);
 	let viewMode = $state<"grid" | "list">("grid");
 	let sidebarOpen = $state(false);
 
@@ -100,14 +96,25 @@
 
 		try {
 			const params = buildQueryParams();
-			const res = await fetch(`/api/models?${params.toString()}`);
+			const res = await fetch(`/api/registry/inference-models?${params.toString()}`);
 			if (!res.ok) {
 				const data = await res.json().catch(() => ({}));
 				throw new Error((data as Record<string, string>).error ?? `HTTP ${res.status}`);
 			}
-			const data = await res.json() as { models: ModelWithProvider[]; total: number };
-			models = data.models;
-			total = data.total;
+			const data = await res.json() as {
+				models: RegistryInferenceRow[];
+				total: number;
+				inferenceSourceCount?: number;
+				inferenceRecognizedCount?: number;
+			};
+			models = data.models ?? [];
+			total = data.total ?? 0;
+			inferenceSourceCount =
+				typeof data.inferenceSourceCount === "number" ? data.inferenceSourceCount : null;
+			inferenceRecognizedCount =
+				typeof data.inferenceRecognizedCount === "number"
+					? data.inferenceRecognizedCount
+					: null;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load models";
 		} finally {
@@ -162,7 +169,7 @@
 	<div class="mb-6">
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Registry</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-			Browse and compare {total} AI models across {providers.length} providers
+			{total} models in the inference catalog — capabilities and pricing from OpenRouter-style records; benchmarks from the registry when the slug matches.
 		</p>
 	</div>
 
@@ -298,16 +305,31 @@
 					<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
 					</svg>
-					<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters.</p>
-					<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try adjusting your search or filter criteria.</p>
+					{#if inferenceSourceCount === 0}
+						<p class="text-sm text-slate-500 dark:text-slate-400">No documents found in the <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModels</code> collection.</p>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Load or sync inference catalog data into MongoDB, then refresh this page.</p>
+					{:else if inferenceSourceCount != null && inferenceSourceCount > 0 && inferenceRecognizedCount === 0}
+						<p class="text-sm text-slate-500 dark:text-slate-400">
+							Found {inferenceSourceCount} document(s) in <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModels</code>, but none have a recognizable model id.
+						</p>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">
+							Ensure each document exposes <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">id</code> or <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">slug</code> (OpenRouter style), or nest fields under <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModel</code> / <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">data</code>.
+						</p>
+					{:else if inferenceSourceCount != null && inferenceSourceCount > 0}
+						<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters ({inferenceRecognizedCount ?? inferenceSourceCount} with ids in catalog).</p>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try clearing filters or search.</p>
+					{:else}
+						<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters.</p>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try adjusting your search or filter criteria.</p>
+					{/if}
 				</div>
 			{:else}
 				<!-- Model grid/list -->
 				<div class="grid {viewMode === 'grid' ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'} gap-4 {loading ? 'opacity-60' : ''}">
-					{#each models as model (model._id)}
+					{#each models as model (model.inferenceId)}
 						<ModelCard
 							{model}
-							onclick={() => (selectedModel = model)}
+							href={`/app/registry/${model.inferenceId.split("/").map(encodeURIComponent).join("/")}`}
 						/>
 					{/each}
 				</div>
@@ -353,11 +375,3 @@
 		</div>
 	</div>
 </main>
-
-<!-- Model detail slide-over -->
-{#if selectedModel}
-	<ModelDetail
-		model={selectedModel}
-		onclose={() => (selectedModel = null)}
-	/>
-{/if}
