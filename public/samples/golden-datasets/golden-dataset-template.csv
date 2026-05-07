@@ -1,0 +1,2 @@
+input,expectedOutput,evaluationCriteria
+"Replace with user or system message","Replace with reference output","optional;criteria;semicolon-separated"

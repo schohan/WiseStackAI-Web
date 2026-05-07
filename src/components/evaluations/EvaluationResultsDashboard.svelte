@@ -1,0 +1,484 @@
+<script lang="ts">
+	interface ModelResult {
+		modelId: string;
+		scores: Record<string, number>;
+		rank: number;
+	}
+
+	interface Recommendation {
+		tier: "performance" | "budget" | "balanced";
+		modelId: string;
+		modelName: string;
+		providerName: string;
+		projectedMonthlyCost: number;
+		performanceScores: Record<string, number>;
+		latencyEstimates: { p50: number | null; p95: number | null; p99: number | null };
+		complianceStatus: Record<string, boolean>;
+		rationale: string;
+	}
+
+	interface RecommendationSet {
+		presetName: string;
+		generatedAt: string;
+		recommendations: Recommendation[];
+		selectedTier?: Recommendation["tier"];
+		selectedAt?: string;
+		overrideReason?: string;
+		metadata: { totalModelsConsidered: number; modelsExcluded: number };
+	}
+
+	interface Evaluation {
+		_id: string;
+		name: string;
+		description?: string;
+		scenarioId?: string;
+		datasetId: string;
+		datasetVersion: number;
+		modelIds: string[];
+		runMode?: "full" | "sample";
+		evaluationPreset?: "performance" | "cost" | "balanced";
+		config: { metrics: string[]; runsPerSample: number; temperature?: number };
+		status: "pending" | "running" | "completed" | "failed" | "cancelled";
+		startedAt?: string;
+		completedAt?: string;
+		summary?: { modelResults: ModelResult[] };
+		recommendations?: RecommendationSet;
+		createdAt: string;
+	}
+
+	interface EvaluationResult {
+		_id: string;
+		modelId: string;
+		sampleIndex: number;
+		runIndex: number;
+		input: string;
+		expectedOutput: string;
+		actualOutput: string;
+		scores: Record<string, number>;
+		metadata: { latencyMs: number; tokenCount: number; cost: number };
+	}
+
+	interface Model {
+		_id: string;
+		displayName: string;
+		provider: { name: string };
+	}
+
+	interface Props {
+		orgId: string;
+		evaluationId: string;
+		onback: () => void;
+	}
+
+	let { orgId, evaluationId, onback }: Props = $props();
+
+	let evaluation = $state<Evaluation | null>(null);
+	let results = $state<EvaluationResult[]>([]);
+	let modelNames = $state<Record<string, string>>({});
+	let modelProviders = $state<Record<string, string>>({});
+	let loading = $state(true);
+	let error = $state<string | null>(null);
+	let activeTab = $state<"overview" | "errors" | "records">("overview");
+	let expandedSample = $state<number | null>(null);
+	let selectingTier = $state<Recommendation["tier"] | null>(null);
+	let selectionReason = $state("");
+	let selectionError = $state<string | null>(null);
+
+	const tierLabels: Record<Recommendation["tier"], string> = {
+		performance: "Best Performance",
+		budget: "Best Cost Efficiency",
+		balanced: "Recommended",
+	};
+
+	const sortedModelResults = $derived(
+		evaluation?.summary?.modelResults
+			? [...evaluation.summary.modelResults].sort((a, b) => a.rank - b.rank)
+			: [],
+	);
+
+	const recommendations = $derived(
+		evaluation?.recommendations?.recommendations ?? [],
+	);
+
+	const bestOverall = $derived(
+		recommendations.find((rec) => rec.tier === "performance") ?? null,
+	);
+	const cheapest = $derived(
+		recommendations.find((rec) => rec.tier === "budget") ?? null,
+	);
+	const balanced = $derived(
+		recommendations.find((rec) => rec.tier === "balanced") ?? null,
+	);
+
+	const lowScoreFindings = $derived(
+		results
+			.flatMap((result) =>
+				Object.entries(result.scores)
+					.filter(([metric, value]) => effectiveScore(metric, value) < 0.65)
+					.map(([metric, value]) => ({ result, metric, value })),
+			)
+			.slice(0, 8),
+	);
+
+	const uniqueSamples = $derived(
+		[...new Set(results.map((result) => result.sampleIndex))].sort((a, b) => a - b),
+	);
+
+	async function fetchDashboard() {
+		loading = true;
+		error = null;
+		try {
+			const [evalRes, resultsRes, modelsRes] = await Promise.all([
+				fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`),
+				fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}/results?limit=500`),
+				fetch("/api/models?status=active&limit=200"),
+			]);
+
+			if (!evalRes.ok) {
+				const data = (await evalRes.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to load evaluation");
+			}
+
+			evaluation = (await evalRes.json()) as Evaluation;
+
+			if (resultsRes.ok) {
+				const data = (await resultsRes.json()) as { results: EvaluationResult[] };
+				results = data.results;
+			}
+
+			if (modelsRes.ok) {
+				const data = (await modelsRes.json()) as { models: Model[] };
+				modelNames = Object.fromEntries(
+					data.models.map((model) => [model._id, model.displayName]),
+				);
+				modelProviders = Object.fromEntries(
+					data.models.map((model) => [model._id, model.provider.name]),
+				);
+			}
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load dashboard";
+		} finally {
+			loading = false;
+		}
+	}
+
+	function effectiveScore(metric: string, value: number): number {
+		return metric === "hallucinationRate" ? 1 - value : value;
+	}
+
+	function formatScore(value: number, metric = ""): string {
+		const score = metric === "hallucinationRate" ? value : value;
+		return `${(score * 100).toFixed(1)}%`;
+	}
+
+	function scoreClass(value: number, metric: string): string {
+		const effective = effectiveScore(metric, value);
+		if (effective >= 0.8) return "text-green-600 dark:text-green-400";
+		if (effective >= 0.65) return "text-yellow-600 dark:text-yellow-400";
+		return "text-red-600 dark:text-red-400";
+	}
+
+	function modelName(modelId: string): string {
+		return modelNames[modelId] ?? modelId.slice(-6);
+	}
+
+	function providerName(modelId: string): string {
+		return modelProviders[modelId] ?? "Unknown";
+	}
+
+	function modelResults(modelId: string): EvaluationResult[] {
+		return results.filter((result) => result.modelId === modelId);
+	}
+
+	function avgLatency(modelId: string): number {
+		const items = modelResults(modelId);
+		if (items.length === 0) return 0;
+		return Math.round(items.reduce((sum, result) => sum + result.metadata.latencyMs, 0) / items.length);
+	}
+
+	function totalCost(modelId: string): number {
+		return modelResults(modelId).reduce((sum, result) => sum + result.metadata.cost, 0);
+	}
+
+	function sampleResults(sampleIndex: number): EvaluationResult[] {
+		return results.filter((result) => result.sampleIndex === sampleIndex);
+	}
+
+	async function selectRecommendation(tier: Recommendation["tier"]) {
+		selectionError = null;
+		try {
+			const res = await fetch(
+				`/api/orgs/${orgId}/evaluations/${evaluationId}/recommendations/select`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						tier,
+						reason: selectionReason.trim() || undefined,
+					}),
+				},
+			);
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to select recommendation");
+			}
+			const updated = (await res.json()) as RecommendationSet;
+			if (evaluation) {
+				evaluation = { ...evaluation, recommendations: updated };
+			}
+			selectingTier = null;
+			selectionReason = "";
+		} catch (err) {
+			selectionError = err instanceof Error ? err.message : "Failed to select recommendation";
+		}
+	}
+
+	$effect(() => {
+		fetchDashboard();
+	});
+</script>
+
+<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<div class="flex items-center justify-between mb-6">
+		<div class="flex items-center gap-3">
+			<button class="btn btn--ghost p-1.5" onclick={onback} aria-label="Back to evaluations">
+				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+				</svg>
+			</button>
+			<div>
+				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{evaluation?.name ?? "Evaluation Results"}</h1>
+				{#if evaluation}
+					<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+						{evaluation.scenarioId ?? "Custom scenario"} - Dataset v{evaluation.datasetVersion}
+					</p>
+				{/if}
+			</div>
+		</div>
+	</div>
+
+	{#if error}
+		<div class="card p-6 text-center">
+			<p class="text-sm text-danger mb-3">{error}</p>
+			<button class="btn btn--secondary text-sm" onclick={fetchDashboard}>Retry</button>
+		</div>
+	{:else if loading}
+		<div class="space-y-4">
+			<div class="card p-6 animate-pulse h-32"></div>
+			<div class="grid gap-4 sm:grid-cols-3">
+				<div class="card p-5 animate-pulse h-40"></div>
+				<div class="card p-5 animate-pulse h-40"></div>
+				<div class="card p-5 animate-pulse h-40"></div>
+			</div>
+		</div>
+	{:else if evaluation && evaluation.status !== "completed"}
+		<div class="card p-12 text-center">
+			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2">Evaluation {evaluation.status}</h2>
+			<p class="text-sm text-slate-500 dark:text-slate-400">Results will appear after the run completes.</p>
+		</div>
+	{:else if evaluation}
+		<div class="grid gap-4 sm:grid-cols-3 mb-6">
+			<div class="card p-5">
+				<p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Best Overall</p>
+				<p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{bestOverall?.modelName ?? "-"}</p>
+			</div>
+			<div class="card p-5">
+				<p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Cheapest</p>
+				<p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{cheapest?.modelName ?? "-"}</p>
+			</div>
+			<div class="card p-5">
+				<p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Balanced</p>
+				<p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{balanced?.modelName ?? "-"}</p>
+			</div>
+		</div>
+
+		<div class="flex border-b border-slate-200 dark:border-gray-700 mb-6">
+			{#each [{ id: "overview", label: "Overview" }, { id: "errors", label: "Errors" }, { id: "records", label: "Records" }] as tab (tab.id)}
+				<button
+					class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px {activeTab === tab.id ? 'border-primary text-primary' : 'border-transparent text-slate-500'}"
+					onclick={() => (activeTab = tab.id as typeof activeTab)}
+				>
+					{tab.label}
+				</button>
+			{/each}
+		</div>
+
+		{#if activeTab === "overview"}
+			<div class="space-y-6">
+				<div class="card overflow-hidden">
+					<div class="card-header">
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Model Comparison</h2>
+					</div>
+					<div class="overflow-x-auto">
+						<table class="w-full text-sm">
+							<thead>
+								<tr class="border-b border-slate-200 dark:border-gray-700">
+									<th class="text-left px-4 py-3">Rank</th>
+									<th class="text-left px-4 py-3">Model</th>
+									{#each evaluation.config.metrics as metric (metric)}
+										<th class="text-right px-4 py-3">{metric}</th>
+									{/each}
+									<th class="text-right px-4 py-3">Cost</th>
+									<th class="text-right px-4 py-3">Latency</th>
+								</tr>
+							</thead>
+							<tbody>
+								{#each sortedModelResults as result (result.modelId)}
+									<tr class="border-b border-slate-100 dark:border-gray-800">
+										<td class="px-4 py-3">#{result.rank}</td>
+										<td class="px-4 py-3">
+											<p class="font-medium text-slate-900 dark:text-white">{modelName(result.modelId)}</p>
+											<p class="text-xs text-slate-500 dark:text-slate-400">{providerName(result.modelId)}</p>
+										</td>
+										{#each evaluation.config.metrics as metric (metric)}
+											<td class="px-4 py-3 text-right font-mono {scoreClass(result.scores[metric] ?? 0, metric)}">
+												{formatScore(result.scores[metric] ?? 0, metric)}
+											</td>
+										{/each}
+										<td class="px-4 py-3 text-right">${totalCost(result.modelId).toFixed(4)}</td>
+										<td class="px-4 py-3 text-right">{avgLatency(result.modelId)}ms</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				</div>
+
+				<div class="grid gap-4 lg:grid-cols-3">
+					{#each recommendations as rec (rec.tier)}
+						<div class="card p-5">
+							<div class="flex items-center justify-between mb-3">
+								<span class="badge {rec.tier === 'performance' ? 'badge--info' : rec.tier === 'budget' ? 'badge--success' : 'badge--warning'}">{tierLabels[rec.tier]}</span>
+								{#if evaluation.recommendations?.selectedTier === rec.tier}
+									<span class="text-xs font-medium text-green-600 dark:text-green-400">Selected</span>
+								{/if}
+							</div>
+							<h3 class="text-base font-semibold text-slate-900 dark:text-white">{rec.modelName}</h3>
+							<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">{rec.providerName}</p>
+							<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{rec.rationale}</p>
+							<div class="text-sm space-y-1 mb-4">
+								<div class="flex justify-between"><span>Projected cost</span><span>${rec.projectedMonthlyCost.toFixed(2)}</span></div>
+								<div class="flex justify-between"><span>p50 latency</span><span>{rec.latencyEstimates.p50 ?? "-"}ms</span></div>
+							</div>
+							<button class="btn btn--secondary w-full text-sm" onclick={() => (selectingTier = rec.tier)}>
+								{evaluation.recommendations?.selectedTier === rec.tier ? "Update reason" : "Select this recommendation"}
+							</button>
+						</div>
+					{/each}
+				</div>
+			</div>
+		{:else if activeTab === "errors"}
+			<div class="grid gap-6 lg:grid-cols-2">
+				<div class="card">
+					<div class="card-header">
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Error Breakdown</h2>
+					</div>
+					<div class="card-body space-y-3">
+						{#if lowScoreFindings.length === 0}
+							<p class="text-sm text-slate-500 dark:text-slate-400">No low-score records in the loaded sample.</p>
+						{:else}
+							{#each lowScoreFindings as finding (`${finding.result._id}-${finding.metric}`)}
+								<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-3">
+									<p class="text-sm font-medium text-slate-900 dark:text-white">
+										{modelName(finding.result.modelId)} - {finding.metric}
+									</p>
+									<p class="text-xs text-red-600 dark:text-red-400 mt-1">
+										Score: {formatScore(finding.value, finding.metric)}
+									</p>
+									<p class="text-sm text-slate-600 dark:text-slate-400 mt-2 line-clamp-2">{finding.result.input}</p>
+								</div>
+							{/each}
+						{/if}
+					</div>
+				</div>
+				<div class="card">
+					<div class="card-header">
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Cost vs Accuracy</h2>
+					</div>
+					<div class="card-body space-y-3">
+						{#each sortedModelResults as result (result.modelId)}
+							{@const firstMetric = evaluation.config.metrics[0] ?? "accuracy"}
+							<div>
+								<div class="flex justify-between text-sm mb-1">
+									<span>{modelName(result.modelId)}</span>
+									<span>${totalCost(result.modelId).toFixed(4)} / {formatScore(result.scores[firstMetric] ?? 0, firstMetric)}</span>
+								</div>
+								<div class="h-2 rounded bg-slate-100 dark:bg-gray-800">
+									<div class="h-2 rounded bg-primary" style={`width: ${Math.round(effectiveScore(firstMetric, result.scores[firstMetric] ?? 0) * 100)}%`}></div>
+								</div>
+							</div>
+						{/each}
+					</div>
+				</div>
+			</div>
+		{:else if activeTab === "records"}
+			<div class="space-y-3">
+				{#each uniqueSamples as sampleIndex (sampleIndex)}
+					{@const items = sampleResults(sampleIndex)}
+					{@const first = items[0]}
+					<div class="card">
+						<button class="w-full p-4 text-left flex items-center justify-between" onclick={() => (expandedSample = expandedSample === sampleIndex ? null : sampleIndex)}>
+							<div>
+								<p class="text-xs font-medium text-slate-500 dark:text-slate-400">Record {sampleIndex + 1}</p>
+								<p class="text-sm text-slate-900 dark:text-white line-clamp-1">{first?.input}</p>
+							</div>
+							<span class="text-slate-400">{expandedSample === sampleIndex ? "Hide" : "Show"}</span>
+						</button>
+						{#if expandedSample === sampleIndex && first}
+							<div class="border-t border-slate-200 dark:border-gray-700 p-4 space-y-4">
+								<div class="grid gap-3 lg:grid-cols-2">
+									<div>
+										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Input</p>
+										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{first.input}</p>
+									</div>
+									<div>
+										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Expected</p>
+										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{first.expectedOutput}</p>
+									</div>
+								</div>
+								{#each items as item (item._id)}
+									<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-3">
+										<div class="flex justify-between gap-3 mb-2 text-xs">
+											<span class="font-medium text-slate-700 dark:text-slate-300">{modelName(item.modelId)} - Run {item.runIndex + 1}</span>
+											<span class="text-slate-500">{item.metadata.latencyMs}ms - ${item.metadata.cost.toFixed(4)}</span>
+										</div>
+										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap mb-2">{item.actualOutput}</p>
+										<div class="flex flex-wrap gap-2">
+											{#each Object.entries(item.scores) as [metric, score] (metric)}
+												<span class="text-xs font-mono {scoreClass(score, metric)}">{metric}: {formatScore(score, metric)}</span>
+											{/each}
+										</div>
+									</div>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{/each}
+			</div>
+		{/if}
+	{/if}
+</div>
+
+{#if selectingTier}
+	<div class="modal" role="dialog" aria-modal="true">
+		<div class="modal-panel max-w-md">
+			<div class="modal-header">
+				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Record decision</h2>
+				<button class="btn btn--ghost p-1" onclick={() => (selectingTier = null)}>Close</button>
+			</div>
+			<div class="modal-body space-y-4">
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					Select the {tierLabels[selectingTier]} recommendation. This will appear in Decision History.
+				</p>
+				<textarea class="form-input" rows="3" placeholder="Optional reason" bind:value={selectionReason}></textarea>
+				{#if selectionError}
+					<p class="text-sm text-danger">{selectionError}</p>
+				{/if}
+			</div>
+			<div class="modal-footer">
+				<button class="btn btn--secondary" onclick={() => (selectingTier = null)}>Cancel</button>
+				<button class="btn btn--primary" onclick={() => selectRecommendation(selectingTier)}>Confirm Selection</button>
+			</div>
+		</div>
+	</div>
+{/if}

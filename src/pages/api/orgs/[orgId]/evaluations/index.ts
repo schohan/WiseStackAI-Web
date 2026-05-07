@@ -10,6 +10,7 @@ import { EvaluationService } from "../../../../../lib/modules/evaluations/evalua
 import {
   EvaluationNotFoundError,
   EvaluationLimitError,
+  type EvaluationStatus,
 } from "../../../../../lib/modules/evaluations/evaluation.schema";
 
 export const prerender = false;
@@ -54,9 +55,21 @@ export async function GET({
       ? new ObjectId(projectIdParam)
       : undefined;
 
+  const statusParam = url.searchParams.get("status");
+  const validStatuses: EvaluationStatus[] = [
+    "pending",
+    "running",
+    "completed",
+    "failed",
+    "cancelled",
+  ];
+  const status = validStatuses.includes(statusParam as EvaluationStatus)
+    ? (statusParam as EvaluationStatus)
+    : undefined;
+
   try {
     const service = new EvaluationService(db, orgId);
-    const evaluations = await service.listEvaluations(teamId, projectId);
+    const evaluations = await service.listEvaluations(teamId, projectId, status);
     return jsonResponse({ evaluations });
   } catch {
     return jsonResponse(
@@ -159,12 +172,11 @@ export async function POST({
 
   if (
     !Array.isArray(config.metrics) ||
-    config.metrics.length === 0 ||
     !config.metrics.every((m: unknown) => typeof m === "string")
   ) {
     return jsonResponse(
       {
-        error: "config.metrics must be a non-empty array of strings",
+        error: "config.metrics must be an array of strings",
         code: "VALIDATION_ERROR",
       },
       400,
@@ -203,15 +215,43 @@ export async function POST({
           body.presetId && typeof body.presetId === "string"
             ? body.presetId
             : undefined,
+        scenarioId:
+          body.scenarioId && typeof body.scenarioId === "string"
+            ? body.scenarioId
+            : undefined,
         datasetId: body.datasetId as string,
         datasetVersion: body.datasetVersion as number,
         modelIds: body.modelIds as string[],
+        runMode: body.runMode === "sample" ? "sample" : "full",
+        evaluationPreset:
+          body.evaluationPreset === "performance" ||
+          body.evaluationPreset === "cost" ||
+          body.evaluationPreset === "balanced"
+            ? body.evaluationPreset
+            : "balanced",
+        options:
+          body.options && typeof body.options === "object"
+            ? {
+                enableConfidenceScoring:
+                  (body.options as Record<string, unknown>).enableConfidenceScoring ===
+                  true,
+                trackLatencyBreakdown:
+                  (body.options as Record<string, unknown>).trackLatencyBreakdown !==
+                  false,
+                storeRawOutputs:
+                  (body.options as Record<string, unknown>).storeRawOutputs !== false,
+              }
+            : undefined,
         config: {
           metrics: config.metrics as string[],
           runsPerSample: config.runsPerSample as number,
           temperature:
             typeof config.temperature === "number"
               ? config.temperature
+              : undefined,
+          inferenceSettings:
+            config.inferenceSettings && typeof config.inferenceSettings === "object"
+              ? (config.inferenceSettings as Record<string, unknown>)
               : undefined,
         },
       },

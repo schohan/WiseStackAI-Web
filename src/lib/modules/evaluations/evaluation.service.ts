@@ -7,8 +7,15 @@ import { InsufficientCreditsError } from "../billing/billing.schema";
 import { GoldenDatasetRepository } from "../golden-datasets/golden-dataset.repository";
 import {
   MODELS_COLLECTION,
+  PROVIDERS_COLLECTION,
   type ModelDocument,
+  type ProviderDocument,
 } from "../model-registry/model-registry.schema";
+import { EvaluationScenarioService } from "../evaluation-scenarios/evaluation-scenario.service";
+import type {
+  Recommendation,
+  RecommendationTier,
+} from "../recommendation-engine/recommendation.schema";
 import { EvaluationRepository } from "./evaluation.repository";
 import {
   TIER_EVALUATION_LIMITS,
@@ -43,6 +50,7 @@ export class EvaluationService {
   private datasetRepo: GoldenDatasetRepository;
   private auditRepo: AuditLogRepository;
   private billingRepo: BillingRepository;
+  private scenarioService: EvaluationScenarioService;
 
   constructor(
     private db: Db,
@@ -52,6 +60,7 @@ export class EvaluationService {
     this.datasetRepo = new GoldenDatasetRepository(db, orgId);
     this.auditRepo = new AuditLogRepository(db);
     this.billingRepo = new BillingRepository(db, orgId);
+    this.scenarioService = new EvaluationScenarioService(db);
   }
 
   /**
@@ -66,6 +75,13 @@ export class EvaluationService {
     input: CreateEvaluationInput,
     ctx: EvaluationContext,
   ): Promise<EvaluationDocument> {
+    if (input.scenarioId) {
+      const scenario = await this.scenarioService.getScenario(input.scenarioId);
+      if (input.config.metrics.length === 0) {
+        input.config.metrics = scenario.evalMetrics;
+      }
+    }
+
     const dataset = await this.datasetRepo.findById(
       new ObjectId(input.datasetId),
     );
@@ -179,6 +195,13 @@ export class EvaluationService {
       );
 
       await this.repo.saveSummary(evaluationId, summary);
+      const recommendations = await this.generateEvaluationRecommendations(
+        evaluation,
+        summary,
+        results,
+        models,
+      );
+      await this.repo.saveRecommendations(evaluationId, recommendations);
 
       const completed = await this.repo.updateStatus(
         evaluationId,
@@ -273,6 +296,59 @@ export class EvaluationService {
     return this.repo.getResults(evaluationId, skip, limit);
   }
 
+  async getRecommendations(
+    evaluationId: ObjectId,
+  ): Promise<EvaluationDocument["recommendations"] | null> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+    return evaluation.recommendations ?? null;
+  }
+
+  async selectRecommendation(
+    evaluationId: ObjectId,
+    tier: RecommendationTier,
+    reason: string | undefined,
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+    if (evaluation.status !== "completed") {
+      throw new EvaluationInvalidStateError(evaluation.status, "select recommendation");
+    }
+    if (!evaluation.recommendations?.recommendations.some((r) => r.tier === tier)) {
+      throw new Error(`Recommendation tier "${tier}" is not available`);
+    }
+
+    const updated = await this.repo.selectRecommendation(
+      evaluationId,
+      tier,
+      ctx.actorId,
+      reason,
+    );
+    if (!updated) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.recommendation.select",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        before: { selectedTier: evaluation.recommendations.selectedTier },
+        after: { selectedTier: tier, overrideReason: reason },
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
+  }
+
   async cancelEvaluation(
     evaluationId: ObjectId,
     ctx: EvaluationContext,
@@ -310,14 +386,15 @@ export class EvaluationService {
   async listEvaluations(
     teamId?: ObjectId,
     projectId?: ObjectId,
+    status?: EvaluationDocument["status"],
   ): Promise<EvaluationDocument[]> {
     if (projectId) {
-      return this.repo.findByProject(projectId);
+      return this.repo.findByProject(projectId, status);
     }
     if (teamId) {
-      return this.repo.findByTeam(teamId);
+      return this.repo.findByTeam(teamId, status);
     }
-    return this.repo.findAll();
+    return this.repo.findAll(status);
   }
 
   // ── Export ───────────────────────────────────────────────────────
@@ -656,6 +733,136 @@ export class EvaluationService {
     return sum / entries.length;
   }
 
+  // ── Evaluation-scoped recommendations ─────────────────────────────
+
+  private async generateEvaluationRecommendations(
+    evaluation: EvaluationDocument,
+    summary: EvaluationSummary,
+    results: Omit<EvaluationResultDocument, "_id">[],
+    models: ModelDocument[],
+  ): Promise<NonNullable<EvaluationDocument["recommendations"]>> {
+    const providers = await this.loadProviders(models);
+    const modelById = new Map(models.map((m) => [m._id.toString(), m]));
+    const scored = summary.modelResults
+      .map((modelResult) => {
+        const model = modelById.get(modelResult.modelId.toString());
+        if (!model) return null;
+        const modelResults = results.filter((r) =>
+          r.modelId.equals(modelResult.modelId),
+        );
+        const totalCost = modelResults.reduce((sum, r) => sum + r.metadata.cost, 0);
+        const avgLatency =
+          modelResults.length > 0
+            ? Math.round(
+                modelResults.reduce((sum, r) => sum + r.metadata.latencyMs, 0) /
+                  modelResults.length,
+              )
+            : latencyP50Ms(model);
+        return {
+          model,
+          modelResult,
+          quality: this.compositeScore(modelResult.scores),
+          totalCost,
+          avgLatency,
+        };
+      })
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+
+    const recommendations: Recommendation[] = [];
+    const performance = [...scored].sort((a, b) => b.quality - a.quality)[0];
+    const budget = [...scored].sort((a, b) => a.totalCost - b.totalCost)[0];
+    const balanced = [...scored].sort((a, b) => {
+      const aRatio = a.totalCost > 0 ? a.quality / a.totalCost : a.quality;
+      const bRatio = b.totalCost > 0 ? b.quality / b.totalCost : b.quality;
+      return bRatio - aRatio;
+    })[0];
+
+    if (performance) {
+      recommendations.push(
+        this.buildEvaluationRecommendation(
+          "performance",
+          performance,
+          providers,
+          "Highest aggregate score across the selected evaluation metrics.",
+        ),
+      );
+    }
+    if (budget && budget.model._id.toString() !== performance?.model._id.toString()) {
+      recommendations.push(
+        this.buildEvaluationRecommendation(
+          "budget",
+          budget,
+          providers,
+          "Lowest observed evaluation cost among the models in this run.",
+        ),
+      );
+    } else if (budget) {
+      recommendations.push(
+        this.buildEvaluationRecommendation(
+          "budget",
+          budget,
+          providers,
+          "Lowest observed cost; also tied with the top evaluated model.",
+        ),
+      );
+    }
+    if (balanced) {
+      recommendations.push(
+        this.buildEvaluationRecommendation(
+          "balanced",
+          balanced,
+          providers,
+          "Best quality-per-dollar tradeoff for the selected scenario.",
+        ),
+      );
+    }
+
+    return {
+      presetName: evaluation.scenarioId ?? evaluation.name,
+      generatedAt: new Date(),
+      recommendations,
+      metadata: {
+        totalModelsConsidered: models.length,
+        modelsExcluded: Math.max(0, models.length - scored.length),
+      },
+    };
+  }
+
+  private buildEvaluationRecommendation(
+    tier: RecommendationTier,
+    entry: {
+      model: ModelDocument;
+      modelResult: ModelResult;
+      quality: number;
+      totalCost: number;
+      avgLatency: number | null;
+    },
+    providers: Map<string, ProviderDocument>,
+    rationale: string,
+  ): Recommendation {
+    const provider = providers.get(entry.model.providerId.toString());
+    return {
+      tier,
+      modelId: entry.model._id.toString(),
+      providerId: entry.model.providerId.toString(),
+      modelName: entry.model.displayName,
+      providerName: provider?.name ?? "Unknown",
+      projectedMonthlyCost: round2(entry.totalCost * 1000),
+      performanceScores: entry.modelResult.scores,
+      complianceStatus: {
+        hipaa: entry.model.compliance.hipaa,
+        gdpr: entry.model.compliance.gdpr,
+        soc2: entry.model.compliance.soc2,
+      },
+      latencyEstimates: {
+        p50: entry.avgLatency,
+        p95: entry.model.latency?.p95 ?? null,
+        p99: entry.model.latency?.p99 ?? null,
+      },
+      rationale,
+    };
+  }
+
   // ── Validation helpers ────────────────────────────────────────────
 
   private async validateModelsExist(modelIds: string[]): Promise<void> {
@@ -677,6 +884,20 @@ export class EvaluationService {
       .collection<ModelDocument>(MODELS_COLLECTION)
       .find({ _id: { $in: modelIds } })
       .toArray();
+  }
+
+  private async loadProviders(
+    models: ModelDocument[],
+  ): Promise<Map<string, ProviderDocument>> {
+    const providerIds = [...new Set(models.map((m) => m.providerId.toString()))].map(
+      (id) => new ObjectId(id),
+    );
+    if (providerIds.length === 0) return new Map();
+    const providers = await this.db
+      .collection<ProviderDocument>(PROVIDERS_COLLECTION)
+      .find({ _id: { $in: providerIds } })
+      .toArray();
+    return new Map(providers.map((p) => [p._id.toString(), p]));
   }
 
   private async validateOrgMembers(userIds: string[]): Promise<void> {
@@ -718,4 +939,8 @@ function latencyP50Ms(model: ModelDocument): number | null {
   if (model.latency?.p50 != null) return model.latency.p50;
   const ttftSeconds = model.latency?.medianTimeToFirstTokenSeconds;
   return ttftSeconds != null ? Math.round(ttftSeconds * 1000) : null;
+}
+
+function round2(value: number): number {
+  return Math.round(value * 100) / 100;
 }

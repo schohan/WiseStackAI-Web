@@ -1,0 +1,12 @@
+[
+  {
+    "input": "Contact me at jane.doe@company.com about the invoice.",
+    "expectedOutput": "{\"entities\":[{\"type\":\"EMAIL\",\"value\":\"jane.doe@company.com\"}]}",
+    "evaluationCriteria": ["entity_extraction"]
+  },
+  {
+    "input": "Ship order #9921 to 400 Broad St, Seattle, WA 98109.",
+    "expectedOutput": "{\"entities\":[{\"type\":\"ORDER_ID\",\"value\":\"9921\"},{\"type\":\"ADDRESS\",\"value\":\"400 Broad St, Seattle, WA 98109\"}]}",
+    "evaluationCriteria": ["entity_extraction"]
+  }
+]

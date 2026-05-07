@@ -1,0 +1,7 @@
+[
+  {
+    "input": "Replace with the prompt or user message your model should answer or classify.",
+    "expectedOutput": "Replace with the reference answer, label, or expected model output. Use a JSON string for structured labels, e.g. {\"approved\": true}.",
+    "evaluationCriteria": ["Replace with optional scoring dimensions, or remove this field"]
+  }
+]

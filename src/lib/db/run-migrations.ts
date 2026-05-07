@@ -10,10 +10,12 @@ import { getDatabaseConfig } from "../db-config.js";
 import { runMigrations } from "./migration-runner.js";
 import { migration001InitSchema } from "./migrations/001-init-schema.js";
 import { migration002ProviderStatusActiveInactive } from "./migrations/002-provider-status-active-inactive.js";
+import { migration003EvaluationScenarios } from "./migrations/003-evaluation-scenarios.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
   migration002ProviderStatusActiveInactive,
+  migration003EvaluationScenarios,
 ];
 
 async function main(): Promise<void> {

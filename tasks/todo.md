@@ -1,3 +1,25 @@
+# Active Plan: Evaluation Platform 4-Bucket Architecture
+
+The detailed implementation plan for re-architecting the evaluation pipeline per `docs/scratch/eval-requirements.md` lives in **[`tasks/eval-implementation-plan.md`](./eval-implementation-plan.md)**.
+
+Per-module specs live in `design.md` files inside each newly-created module:
+
+- `contracts/design.md` — cross-service JSON Schemas
+- `infra/design.md` — local docker-compose stack
+- `src/lib/modules/cross-service-contracts/design.md`
+- `src/lib/modules/eval-orchestrator/design.md`
+- `src/lib/modules/trace-metadata/design.md`
+- `src/lib/modules/metrics-aggregation/design.md`
+- `src/lib/modules/realtime/design.md`
+- `src/components/evaluations/trace/design.md`
+- `src/components/evaluations/metrics/design.md`
+- `services/execution-plane/design.md`
+- `services/sandbox-runtime/design.md`
+
+Suggested build order (Phase A → G in the master plan): contracts + infra → control plane orchestrator → Python execution plane MVP → sandbox runtime → trace metadata + realtime UI → real inference + adapters → metrics aggregation + trend UI.
+
+---
+
 # Requirement Summary Documentation
 
 ---

@@ -250,7 +250,7 @@ describe("requirePermission", () => {
     expect((result as { userId: ObjectId }).userId).toEqual(userId);
   });
 
-  it("should fail for org_member with team.create", async () => {
+  it("should pass for org_member with team.create", async () => {
     const userId = new ObjectId();
     const orgId = new ObjectId();
     await db.collection("memberships").insertOne({
@@ -262,6 +262,23 @@ describe("requirePermission", () => {
     });
 
     const result = await requirePermission(db, userId, orgId, "team.create");
+
+    expect(result).not.toBeInstanceOf(Response);
+    expect((result as { userId: ObjectId }).userId).toEqual(userId);
+  });
+
+  it("should fail for org_member with team.manage", async () => {
+    const userId = new ObjectId();
+    const orgId = new ObjectId();
+    await db.collection("memberships").insertOne({
+      userId,
+      organizationId: orgId,
+      teamId: null,
+      roleId: roleMap.get("org_member")!,
+      createdAt: new Date(),
+    });
+
+    const result = await requirePermission(db, userId, orgId, "team.manage");
 
     expect(result).toBeInstanceOf(Response);
     const response = result as Response;

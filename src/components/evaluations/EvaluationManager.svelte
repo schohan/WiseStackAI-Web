@@ -87,12 +87,11 @@
 	}
 
 	function openSetup() {
-		view = "setup";
+		window.location.href = "/app/evaluations/new";
 	}
 
 	function viewReport(evaluation: Evaluation) {
-		selectedEvaluation = evaluation;
-		view = "report";
+		window.location.href = `/app/evaluations/${evaluation._id}`;
 	}
 
 	function handleSetupComplete() {

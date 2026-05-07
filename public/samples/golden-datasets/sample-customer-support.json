@@ -1,0 +1,17 @@
+[
+  {
+    "input": "Why was I charged twice for my subscription?",
+    "expectedOutput": "I understand duplicate charges are frustrating. Please check your billing history in Settings → Billing; if both charges posted, contact support with the transaction IDs and we will reconcile within 2 business days.",
+    "evaluationCriteria": ["accuracy", "empathy", "actionable_next_steps"]
+  },
+  {
+    "input": "How do I export my data?",
+    "expectedOutput": "Go to Settings → Privacy → Export data. You will receive a download link by email within 24 hours.",
+    "evaluationCriteria": ["accuracy", "brevity"]
+  },
+  {
+    "input": "Your app crashed when I opened settings.",
+    "expectedOutput": "Sorry for the trouble. Please try updating to the latest version from the store. If it still crashes, send us your device model and OS version from Help → Report a bug.",
+    "evaluationCriteria": ["empathy", "actionable_next_steps"]
+  }
+]

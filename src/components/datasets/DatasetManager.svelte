@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DatasetUploader from "./DatasetUploader.svelte";
 	import DatasetViewer from "./DatasetViewer.svelte";
+	import GoldenDatasetHelp from "./GoldenDatasetHelp.svelte";
 
 	interface Team {
 		_id: string;
@@ -238,6 +239,9 @@
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
 					Upload a golden dataset to evaluate model performance against your domain-specific test data.
 				</p>
+				<div class="max-w-md mx-auto mb-6">
+					<GoldenDatasetHelp variant="compact" />
+				</div>
 				{#if canCreate}
 					<button class="btn btn--primary text-sm" onclick={openUploader}>
 						Upload your first dataset

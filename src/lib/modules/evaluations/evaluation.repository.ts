@@ -18,26 +18,32 @@ export class EvaluationRepository {
 
   // ── Evaluation CRUD ───────────────────────────────────────────────
 
-  async findByTeam(teamId: ObjectId): Promise<EvaluationDocument[]> {
+  async findByTeam(
+    teamId: ObjectId,
+    status?: EvaluationStatus,
+  ): Promise<EvaluationDocument[]> {
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
-      .find({ organizationId: this.orgId, teamId })
+      .find({ organizationId: this.orgId, teamId, ...(status ? { status } : {}) })
       .sort({ createdAt: -1 })
       .toArray();
   }
 
-  async findByProject(projectId: ObjectId): Promise<EvaluationDocument[]> {
+  async findByProject(
+    projectId: ObjectId,
+    status?: EvaluationStatus,
+  ): Promise<EvaluationDocument[]> {
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
-      .find({ organizationId: this.orgId, projectId })
+      .find({ organizationId: this.orgId, projectId, ...(status ? { status } : {}) })
       .sort({ createdAt: -1 })
       .toArray();
   }
 
-  async findAll(): Promise<EvaluationDocument[]> {
+  async findAll(status?: EvaluationStatus): Promise<EvaluationDocument[]> {
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
-      .find({ organizationId: this.orgId })
+      .find({ organizationId: this.orgId, ...(status ? { status } : {}) })
       .sort({ createdAt: -1 })
       .toArray();
   }
@@ -64,8 +70,18 @@ export class EvaluationRepository {
       config: {
         metrics: input.config.metrics,
         runsPerSample: input.config.runsPerSample,
+        inferenceSettings: input.config.inferenceSettings,
+      },
+      runMode: input.runMode ?? "full",
+      evaluationPreset: input.evaluationPreset ?? "balanced",
+      options: {
+        enableConfidenceScoring: input.options?.enableConfidenceScoring ?? true,
+        trackLatencyBreakdown: input.options?.trackLatencyBreakdown ?? true,
+        storeRawOutputs: input.options?.storeRawOutputs ?? true,
+        continuousEvaluation: input.options?.continuousEvaluation,
       },
       status: "pending",
+      progress: { completed: 0, total: 0 },
       createdBy,
       createdAt: now,
       updatedAt: now,
@@ -79,6 +95,9 @@ export class EvaluationRepository {
     }
     if (input.presetId) {
       doc.presetId = new ObjectId(input.presetId);
+    }
+    if (input.scenarioId) {
+      doc.scenarioId = input.scenarioId;
     }
     if (input.config.temperature !== undefined) {
       doc.config.temperature = input.config.temperature;
@@ -134,6 +153,32 @@ export class EvaluationRepository {
       .updateOne(
         { _id: id, organizationId: this.orgId },
         { $set: { recommendations, updatedAt: new Date() } },
+      );
+  }
+
+  async selectRecommendation(
+    id: ObjectId,
+    tier: NonNullable<EvaluationDocument["recommendations"]>["selectedTier"],
+    selectedBy: ObjectId,
+    reason?: string,
+  ): Promise<EvaluationDocument | null> {
+    const setFields: Record<string, unknown> = {
+      "recommendations.selectedTier": tier,
+      "recommendations.selectedBy": selectedBy,
+      "recommendations.selectedAt": new Date(),
+      updatedAt: new Date(),
+    };
+
+    if (reason) {
+      setFields["recommendations.overrideReason"] = reason;
+    }
+
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        { $set: setFields },
+        { returnDocument: "after" },
       );
   }
 

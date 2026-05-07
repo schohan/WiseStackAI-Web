@@ -1,6 +1,10 @@
 import type { ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../organization/organization.schema";
-import type { RecommendationSetDocument } from "../recommendation-engine/recommendation.schema";
+import type {
+  Recommendation,
+  RecommendationMetadata,
+  RecommendationTier,
+} from "../recommendation-engine/recommendation.schema";
 
 // ── Collections ─────────────────────────────────────────────────────
 
@@ -22,6 +26,36 @@ export interface EvaluationConfig {
   metrics: string[];
   runsPerSample: number;
   temperature?: number;
+  inferenceSettings?: Record<string, unknown>;
+}
+
+export type EvaluationRunMode = "full" | "sample";
+export type EvaluationPreset = "performance" | "cost" | "balanced";
+
+export interface EvaluationOptions {
+  enableConfidenceScoring: boolean;
+  trackLatencyBreakdown: boolean;
+  storeRawOutputs: boolean;
+  continuousEvaluation?: {
+    enabled: boolean;
+    trigger: "weekly" | "model_release" | "dataset_version" | "drift_detection";
+  };
+}
+
+export interface EvaluationProgress {
+  completed: number;
+  total: number;
+}
+
+export interface EvaluationRecommendationSet {
+  presetName: string;
+  generatedAt: Date;
+  recommendations: Recommendation[];
+  metadata: RecommendationMetadata;
+  selectedTier?: RecommendationTier;
+  selectedBy?: ObjectId;
+  selectedAt?: Date;
+  overrideReason?: string;
 }
 
 // ── Sharing ─────────────────────────────────────────────────────────
@@ -57,16 +91,21 @@ export interface EvaluationDocument {
   projectId?: ObjectId;
   name: string;
   description?: string;
+  scenarioId?: string;
   presetId?: ObjectId;
   datasetId: ObjectId;
   datasetVersion: number;
   modelIds: ObjectId[];
   config: EvaluationConfig;
+  runMode: EvaluationRunMode;
+  evaluationPreset: EvaluationPreset;
+  options: EvaluationOptions;
   status: EvaluationStatus;
+  progress?: EvaluationProgress;
   startedAt?: Date;
   completedAt?: Date;
   summary?: EvaluationSummary;
-  recommendations?: RecommendationSetDocument;
+  recommendations?: EvaluationRecommendationSet;
   sharedWith?: SharedWith[];
   createdBy: ObjectId;
   createdAt: Date;
@@ -105,10 +144,15 @@ export interface CreateEvaluationInput {
   datasetId: string;
   datasetVersion: number;
   modelIds: string[];
+  scenarioId?: string;
+  runMode?: EvaluationRunMode;
+  evaluationPreset?: EvaluationPreset;
+  options?: Partial<EvaluationOptions>;
   config: {
     metrics: string[];
     runsPerSample: number;
     temperature?: number;
+    inferenceSettings?: Record<string, unknown>;
   };
 }
 

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import GoldenDatasetHelp from "./GoldenDatasetHelp.svelte";
+
 	interface Team {
 		_id: string;
 		name: string;
@@ -254,6 +256,8 @@
 	</div>
 
 	<div class="space-y-6">
+		<GoldenDatasetHelp variant="full" />
+
 		<!-- Name & Description (only for new datasets) -->
 		{#if !isNewVersion}
 			<div class="card p-5 space-y-4">
