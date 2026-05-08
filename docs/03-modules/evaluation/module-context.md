@@ -2,79 +2,90 @@
 
 ## Responsibility
 
-Orchestrates model evaluation runs against golden datasets — creating evaluation records, enqueuing execution jobs, storing per-sample results, and generating three-tier recommendations.
+Orchestrates **custom evaluation runs** against golden datasets in the **Control Plane** (this repo): create evaluation records, **enqueue** work to BullMQ, accept **internal callbacks** from the **Execution Plane** (Python, separate repo), store per-sample results and three-tier recommendations, and expose progress to the UI (polling and, when implemented, SSE).
 
-## Public API
+**Execution** (inference, sandbox/tool loops, trace emission) does **not** run inside the Astro API process. See [`docs/02-architecture/05-eval-pipeline.md`](../../02-architecture/05-eval-pipeline.md) and [`tasks/eval-implementation-plan.md`](../../../tasks/eval-implementation-plan.md).
+
+## Public API (user-facing)
 
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/orgs/:orgId/evaluations` | List evaluations (filterable by team/project/status) |
-| POST | `/api/orgs/:orgId/evaluations` | Create and enqueue a new evaluation run |
-| GET | `/api/orgs/:orgId/evaluations/:evalId` | Get evaluation details, status, and results |
-| DELETE | `/api/orgs/:orgId/evaluations/:evalId` | Cancel a queued/running evaluation or delete a completed one |
-| GET | `/api/orgs/:orgId/evaluations/:evalId/results` | Get detailed per-sample results |
-| GET | `/api/orgs/:orgId/evaluations/:evalId/recommendations` | Get the three-tier recommendations for a completed evaluation |
-| POST | `/api/orgs/:orgId/evaluations/:evalId/export` | Export evaluation report as PDF/CSV |
-| POST | `/api/orgs/:orgId/evaluations/:evalId/share` | Share evaluation results with other users/teams |
+| POST | `/api/orgs/:orgId/evaluations` | Create evaluation configuration (draft / ready to run per product rules) |
+| GET | `/api/orgs/:orgId/evaluations/:evalId` | Get evaluation details, status, and summary |
+| DELETE | `/api/orgs/:orgId/evaluations/:evalId` | Cancel queued/running evaluation or delete completed |
+| POST | `/api/orgs/:orgId/evaluations/:evalId/run` | **Enqueue** a run; returns **202 Accepted** with **`runId`** (not inline results) |
+| GET | `/api/orgs/:orgId/evaluations/:evalId/results` | Per-sample results |
+| GET | `/api/orgs/:orgId/evaluations/:evalId/recommendations` | Three-tier recommendations when completed |
+| GET | `/api/orgs/:orgId/evaluations/:runId/stream` | **(Planned)** SSE for live status/trace — see realtime module plan |
+| POST | `/api/orgs/:orgId/evaluations/:evalId/export` | Export evaluation report |
+| POST | `/api/orgs/:orgId/evaluations/:evalId/share` | Share results with users/teams |
+
+## Internal API (Execution Plane → Control Plane)
+
+Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate against [`contracts/`](../../../contracts/).
+
+| Method | Path | Body schema (conceptual) |
+| --- | --- | --- |
+| POST | `/api/internal/evaluations/:runId/status` | `ExecutionStatusUpdate` |
+| POST | `/api/internal/evaluations/:runId/trace` | Batched `TraceEvent` |
+| POST | `/api/internal/evaluations/:runId/result` | `EvaluationResult` (idempotent apply) |
 
 ## Collections
 
 | Collection | Access | Purpose |
 | --- | --- | --- |
-| `evaluations` | Read/Write | Evaluation run records with status and configuration |
+| `evaluations` | Read/Write | Evaluation run records, status, `progress`, recommendations |
 | `evaluationResults` | Read/Write | Per-sample scores and model responses |
-| `presets` | Read | Load preset requirements for the evaluation |
-| `goldenDatasets` | Read | Load dataset samples for execution |
-| `models` | Read | Load model configuration for inference |
+| `presets` | Read | Preset requirements |
+| `goldenDatasets` | Read | Dataset samples / refs for execution |
+| `models` | Read | Model metadata for requests and reporting |
+| `traces` / `traceEvents` | Read/Write | **(Planned)** trace metadata store — see trace-metadata module |
 
 ## Dependencies
 
 | Dependency | Purpose |
 | --- | --- |
-| Preset module | Loads preset requirements to determine which models to evaluate |
-| Golden Dataset module | Loads dataset samples for evaluation execution |
-| Model Registry module | Loads model metadata and API configuration |
-| Recommendation Engine | Generates three-tier recommendations from evaluation scores |
-| Background Worker | Executes the evaluation asynchronously (calls AI provider APIs) |
-| Job Queue | Enqueues evaluation execution jobs |
-| Billing module | Checks tier limits on evaluations per month |
-| Audit module | Logs evaluation creation, completion, and sharing |
+| Preset / Golden Dataset / Model Registry | Configuration and inputs for `EvalRunRequest` |
+| **cross-service-contracts** | Zod parsers for wire payloads (`EvalRunRequest`, callbacks) |
+| **eval-orchestrator** | BullMQ enqueue, `ExecutionPlaneClient`, status monitor **(per implementation plan)** |
+| Execution Plane (HTTP) | `POST /internal/eval/run` — URL from **`EXECUTION_PLANE_URL`** |
+| Billing | Credits / tier limits |
+| Audit | Creation, completion, sharing |
+| **realtime** | **(Planned)** SSE bus for live UI |
+| **trace-metadata** | **(Planned)** persist trace events |
+| **metrics-aggregation** | **(Planned)** rollups and trend queries |
 
 ## Permissions Required
 
 | Permission | Used By |
 | --- | --- |
 | `evaluation.run` | Create and execute an evaluation |
-| `evaluation.read` | View evaluation details and results |
-| `evaluation.export` | Export evaluation report |
+| `evaluation.read` | View details and results |
+| `evaluation.export` | Export report |
 
 ## Invariants
 
 - Evaluations are scoped to `organizationId`, with optional `teamId` and `projectId`.
-- Evaluation creation validates: preset exists, dataset exists, selected models exist, user has permissions, and monthly evaluation limit is not exceeded.
-- Evaluation statuses: `queued` -> `running` -> `complete` | `failed`. Status transitions are one-directional.
-- The API returns `202 Accepted` with the evaluation ID when a run is enqueued. Clients poll for status.
-- Per-sample results are stored individually in `evaluationResults` for granular analysis.
-- Completed evaluations are linked to the preset version and dataset version used (for reproducibility).
-- Evaluation count per month is enforced by tier limits (Free: 0, Team: 50, Platform: 200, Enterprise: unlimited).
-- Failed evaluations include error details per model (rate limit, timeout, API error).
+- Creation validates preset, dataset, models, permissions, and tier/credit limits.
+- **Statuses:** `queued` → `running` → `completed` | `failed` | `cancelled`. Transitions are monotonic; callback handlers reject regressions (**409**) where specified.
+- **Run response:** `POST .../run` returns **202** with **`runId`**; clients poll evaluation status or subscribe via realtime when available.
+- **`progress`:** `{ completed, total }` updated from status callbacks.
+- **Per-model errors** stored where applicable (`errorDetails`).
+- Completed runs link preset/dataset versions used (reproducibility).
+- Failed evaluations include error detail per model when available.
 
 ## Document Structures
 
-### Evaluation
+### Evaluation (illustrative)
 
 ```
 {
   _id, organizationId, teamId, projectId,
   presetId, datasetId, datasetVersion,
   modelIds: [],
-  config: {
-    metrics: [],
-    runsPerSample: number,
-    temperature: number,
-    inferenceSettings: {}
-  },
-  status: "queued" | "running" | "complete" | "failed",
+  config: { metrics, runsPerSample, temperature, inferenceSettings, ... },
+  status: "queued" | "running" | "completed" | "failed" | "cancelled",
   progress: { completed: number, total: number },
   recommendations: {
     performance: { modelId, rationale, scores },
@@ -104,14 +115,12 @@ Orchestrates model evaluation runs against golden datasets — creating evaluati
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/evaluation/evaluation.schema.ts` | Interfaces for Evaluation, EvaluationResult, and config types |
-| `src/lib/modules/evaluation/evaluation.repository.ts` | Data access for evaluations and evaluationResults collections |
-| `src/lib/modules/evaluation/evaluation.service.ts` | Evaluation creation, validation, status management |
-| `src/pages/api/orgs/[orgId]/evaluations/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/evaluations/[evalId]/index.ts` | GET detail, DELETE |
-| `src/pages/api/orgs/[orgId]/evaluations/[evalId]/results.ts` | GET per-sample results |
-| `src/pages/api/orgs/[orgId]/evaluations/[evalId]/recommendations.ts` | GET three-tier recommendations |
-| `src/pages/api/orgs/[orgId]/evaluations/[evalId]/export.ts` | POST export report |
+| `src/lib/modules/evaluations/evaluation.schema.ts` | Evaluation types and status enum |
+| `src/lib/modules/evaluations/evaluation.repository.ts` | Persistence; `updateProgress`, `recordPerModelError` per plan |
+| `src/lib/modules/evaluations/evaluation.service.ts` | Validation, credit guard, **enqueue** (no in-process mock execution at target state) |
+| `src/lib/modules/cross-service-contracts/` | Shared contract parsers |
+| `src/pages/api/orgs/[orgId]/evaluations/...` | Org-scoped routes |
+| `src/pages/api/internal/evaluations/[runId]/...` | Callback routes |
 
 ## Application Use Cases
 

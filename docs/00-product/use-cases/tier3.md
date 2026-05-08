@@ -2,7 +2,7 @@
 
 > **Canonical spec** for this tier. Single source of truth — edit here. See [README.md](README.md) for index.
 
-**Problems solved:** P3 (Compliance and governance risk) and P5 (Fragmented tooling and tribal knowledge)
+**Problems solved:** **P3** (Compliance and governance risk) and **P5** (Fragmented tooling and tribal knowledge), per [PRD §5](../../00_-requirements/product-requirements-document.md).
 
 **Why users will pay:** Compliance is not optional in enterprise. HIPAA, GDPR, SOC2, EU AI Act — this is where legal blocks deals, security teams delay launches, and procurement stalls vendor onboarding. Budget comes from **risk mitigation** (not engineering discretionary spend), and fines can reach **7% of global annual turnover**. This tier justifies six-figure deals because it is the "board-level justification" feature set.
 

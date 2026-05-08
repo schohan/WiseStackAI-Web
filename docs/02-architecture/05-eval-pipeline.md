@@ -1,0 +1,76 @@
+# WiseStackAI — Evaluation pipeline (Control Plane vs Execution Plane)
+
+This document summarizes how **custom evaluations** cross the boundary between the **web monolith** (this repository) and the **Python services** (separate repository, `wisestackai-api`). It complements [02-containers.md](./02-containers.md) (C4 L2) and the evaluation module context in [`docs/03-modules/evaluation/module-context.md`](../03-modules/evaluation/module-context.md).
+
+**Authoritative build plans:**
+
+- Web (this repo): [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md)
+- Phased, mock-first execution: [`tasks/eval-phased-implementation-plan.md`](../../tasks/eval-phased-implementation-plan.md)
+- Python scaffold handoff: [`python-service-plan/IMPLEMENTATION-PLAN.md`](../../python-service-plan/IMPLEMENTATION-PLAN.md)
+
+**Canonical contracts:** [`contracts/README.md`](../../contracts/README.md) — seven JSON Schemas for payloads that cross service boundaries; mirrored and validated on both sides.
+
+---
+
+## 1. Logical architecture
+
+```
+Browser
+  │
+  ▼
+Astro SSR + API routes  ◄────────  SSE gateway (live trace / status)     ◄── this repo (Control Plane)
+  │  (Control Plane)                  ▲
+  ├── Evaluation domain service       │  trace events, status updates
+  ├── Eval orchestrator (BullMQ)      │
+  ├── Trace metadata / metrics (planned) │
+  └── Job queue (BullMQ + Redis)      │
+        │                             │
+        │  HTTP POST                   │  HTTP POST callbacks
+        │  /internal/eval/run          │  /api/internal/evaluations/...
+        ▼                             │
+  ╔════════════════════════════════════════════════╗
+  ║  Execution Plane (Python / FastAPI)          ║   ◄── separate project
+  ║  Sandbox Runtime (Docker)                    ║      (wisestackai-api)
+  ╚════════════════════════════════════════════════╝
+```
+
+---
+
+## 2. Hard rules
+
+| Rule | Meaning |
+| --- | --- |
+| No browser → Python | The frontend never calls Execution Plane URLs. Only Astro server routes and the worker do. |
+| No inline execution in Control Plane | The Astro API process does not run model inference or sandbox tool loops for evaluations; it **orchestrates** and **persists** via callbacks. |
+| No MongoDB in Python | Execution Plane and Sandbox do not write product data stores. Final results and status updates arrive through Control Plane endpoints. |
+| Contracts are law | Every cross-boundary payload validates against the shared JSON Schemas in `contracts/`. |
+
+Authentication between Control Plane and Execution Plane uses a shared **`INTERNAL_SERVICE_TOKEN`** (bearer) on internal routes only.
+
+---
+
+## 3. Request lifecycle (summary)
+
+1. User triggers a run → Control Plane validates tenancy/credits, builds an **`EvalRunRequest`**, enqueues a BullMQ job, returns **202 Accepted** with a **`runId`**.
+2. Worker dequeues → POSTs to Execution Plane **`POST /internal/eval/run`**.
+3. Execution Plane runs the scenario (eventually: real inference + sandbox); emits **`ExecutionStatusUpdate`**, batched **`TraceEvent`**s, and final **`EvaluationResult`** to Control Plane callback URLs.
+4. Control Plane updates MongoDB, publishes to the realtime bus (SSE) where implemented, and drives UI state.
+
+Statuses (target model): `queued` → `running` → `completed` | `failed` | `cancelled`. Existing `pending` data migrates to `queued` per migration plan in the web implementation tasks.
+
+---
+
+## 4. Local development and testing
+
+- **Mock Execution Plane:** [`mocks/execution-plane/`](../../mocks/execution-plane/) — same schemas and auth as production; enables web development without Python. Toggle is **`EXECUTION_PLANE_URL`** only (no `src/` branches on mock vs real).
+- **Isolation:** CI ensures `src/` never imports from `mocks/` (`scripts/check-mock-isolation.ts`).
+
+---
+
+## 5. Related documents
+
+| Topic | Location |
+| --- | --- |
+| Container diagram (Redis, worker, external Execution Plane) | [02-containers.md](./02-containers.md) |
+| Module routes and invariants | [evaluation/module-context.md](../03-modules/evaluation/module-context.md) |
+| LLM-oriented system overview | [00-llm-context/system-summary.md](../00-llm-context/system-summary.md) |

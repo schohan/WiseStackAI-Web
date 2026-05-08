@@ -1,8 +1,8 @@
 # AI/ML Engineer User Flows
 
-End-to-end journeys for the **AI/ML Engineer** (primary hands-on user). This persona browses the model registry, creates presets, uploads golden datasets, runs evaluations, gets three-tier recommendations, shares results, and acts on drift alerts. Team flows (create team, invite others, accept/reject invitation) are included.
+End-to-end journeys for the **AI/ML Engineer** (primary hands-on user). This persona browses the model registry, creates presets, uploads or imports golden datasets, runs evaluations (**asynchronous**: queued → running → completed via Control Plane + Execution Plane — see [05-eval-pipeline.md](../../../02-architecture/05-eval-pipeline.md)), gets three-tier recommendations, shares results, and acts on drift alerts. Team flows (create team, invite others, accept/reject invitation) are included.
 
-**Source:** [personas.md](../personas.md), [use-cases.md](../use-cases.md), [problem.md](../problem.md).
+**Source:** [personas.md](../../personas.md), [use-cases (index)](../../use-cases/README.md), [problem.md](../../problem.md).
 
 ---
 
@@ -151,23 +151,27 @@ flowchart TD
 flowchart TD
     A[Engineer opens Datasets] --> B[Click Create Dataset]
     B --> C[Enter name and description]
-    C --> D[Upload samples: inputs, expected outputs, criteria]
-    D --> D1[Accuracy, completeness, format compliance]
-    D1 --> E[System validates format; show summary]
-    E --> F[Version dataset e.g. v1.0]
-    F --> G[Dataset available for team evaluations]
+    C --> D{Add data}
+    D -->|Upload| E[Upload files: inputs, expected outputs, criteria]
+    D -->|Import| F[Pick sample from platform catalog → copy to team]
+    E --> G[Accuracy, completeness, format compliance]
+    F --> G
+    G --> H[System validates format; show summary]
+    H --> I[Version dataset e.g. v1.0]
+    I --> J[Dataset available for team evaluations]
 ```
 
 | Step | Action | Screen / area |
 |------|--------|----------------|
 | 1 | Open Datasets | Datasets |
 | 2 | Create dataset | Create |
-| 3 | Name, description, upload files | Form / upload |
-| 4 | Fix validation errors if any | Validation panel |
-| 5 | Version and save | Version / Save |
-| 6 | Use in evaluations | Evaluation config |
+| 3 | Name, description | Form |
+| 4 | Upload files **or** import from **sample catalog** | Upload / gallery |
+| 5 | Fix validation errors if any | Validation panel |
+| 6 | Version and save | Version / Save |
+| 7 | Use in evaluations | Evaluation config |
 
-**Alternatives:** Invalid format → validation errors and guidance. Large dataset → batch upload or API. Update → new version, old preserved.
+**Alternatives:** Invalid format → validation errors and guidance. Large dataset → batch upload or API. Update → new version, old preserved. Catalog import creates a **team-owned copy**; global catalog unchanged.
 
 ---
 
@@ -178,16 +182,17 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    A[Engineer selects models] --> B[Select golden dataset]
+    A[Engineer selects models] --> B[Select golden dataset version]
     B --> C[Configure evaluation]
     C --> C1[Metrics: accuracy, completeness, hallucination, format]
     C --> C2[Runs per sample, temperature, inference settings]
-    C1 --> D[Start evaluation run]
+    C1 --> D[Start run]
     C2 --> D
-    D --> E[System runs each model on dataset samples]
-    E --> F[Score vs ground truth; generate report]
-    F --> G[Report: per-sample, aggregate, model comparison, failure analysis]
-    G --> H[Save to team workspace; link preset and dataset version]
+    D --> E[202 + runId; status queued]
+    E --> F[UI: running, progress bar, optional live trace SSE]
+    F --> G[Execution Plane completes; results via callbacks]
+    G --> H[Report: per-sample, aggregate, comparison, failure analysis, recommendations]
+    H --> I[Save; link preset + dataset version + run]
 ```
 
 | Step | Action | Screen / area |
@@ -195,11 +200,11 @@ flowchart TD
 | 1 | Select models (preset or manual) | Evaluation setup |
 | 2 | Select dataset and version | Dataset picker |
 | 3 | Set metrics and parameters | Config form |
-| 4 | Start run | Run |
-| 5 | Monitor progress | Progress / logs |
-| 6 | Open report | Report link |
+| 4 | Start run | Run — **request returns immediately** (not blocking) |
+| 5 | Monitor **queued / running** | Progress; optional **Trace** tab (phased) |
+| 6 | Open completed report | Report link |
 
-**Alternatives:** Over compute budget → warn before run. Rate limit/unavailable API → retry then flag affected results.
+**Alternatives:** Insufficient credits → block; top-up (UC-P.3). Over budget → warn before run. Execution Plane or worker failure → **failed**, error detail; credits per refund policy. User cancel → **cancelled**. **Engineering:** payloads follow **`contracts/`**; dev may use **mock Execution Plane** (`EXECUTION_PLANE_URL`).
 
 ---
 
@@ -412,6 +417,8 @@ flowchart TD
 ---
 
 ## 7. Trace View and Debugging (Persona Feature)
+
+**Implementation note:** Rich **trace timelines** (tool calls, steps, diff vs expected) are delivered as **TraceEvent** streams from the Execution Plane and persisted by the Control Plane; the UI may update **live during a run** (SSE) or **after completion**, depending on release phase — see [eval implementation plan](../../../../tasks/eval-implementation-plan.md) Phases C–D.
 
 ### Flow 7.1: Investigate Model Underperformance with Trace View
 

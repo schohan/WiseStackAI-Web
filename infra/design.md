@@ -8,6 +8,12 @@ Compose the full 4-bucket stack for local development and CI. Defines the networ
 
 Once the platform is split into TS Control Plane + Python Execution Plane + Sandbox + Redis + Mongo, "just run `pnpm dev`" no longer works. A single source of truth for the local stack prevents drift between contributor laptops and CI.
 
+## Cross-project boundary
+
+> The Python services (`execution-plane`, `sandbox-runtime`) are **owned by a separate project** (`wisestackai-api`). This compose file references their published Docker images by tag (`wisestack/execution-plane:<tag>`, `wisestack/sandbox:<tag>`); we never build them from source here.
+>
+> Contributors who need to iterate on the Python side should run the Python project locally and point `EXECUTION_PLANE_URL` at their dev instance via `docker-compose.override.yml`. The web stack remains usable on its own with the published Python image.
+
 ## Dependencies
 
 - Docker (Engine 24+) and Docker Compose v2.
@@ -58,14 +64,16 @@ infra/
 
 ## Service Definitions (high-level — see `docker-compose.yml`)
 
-| Service | Image | Build Context | Depends On | Healthcheck |
-|---------|-------|---------------|------------|-------------|
-| `mongo` | `mongo:7` | — | — | `mongosh --eval 'db.runCommand({ ping: 1 })'` |
-| `redis` | `redis:7-alpine` | `infra/redis/` | — | `redis-cli ping` |
-| `web` | local build | `.` (project root) | mongo, redis | `curl -fsSL localhost:4321/api/health` |
-| `eval-worker` | local build | `.` (project root) | redis, execution-plane | `pgrep -f eval-worker` |
-| `execution-plane` | local build | `services/execution-plane/` | mongo (read-through) | `curl -fsSL localhost:8001/healthz` |
-| `sandbox-runtime` | local build | `services/sandbox-runtime/sandbox-image/` | — (build-only) | n/a |
+| Service | Image | Source | Depends On | Healthcheck |
+|---------|-------|--------|------------|-------------|
+| `mongo` | `mongo:7` | upstream | — | `mongosh --eval 'db.runCommand({ ping: 1 })'` |
+| `redis` | `redis:7-alpine` | `infra/redis/` (config volume) | — | `redis-cli ping` |
+| `web` | local build | `.` (this repo) | mongo, redis | `curl -fsSL localhost:4321/api/health` |
+| `eval-worker` | local build | `.` (this repo) | redis, execution-plane | `pgrep -f eval-worker` |
+| `execution-plane` | `wisestack/execution-plane:<tag>` | **`wisestackai-api` project (external)** — pulled from registry | redis (network reachability) | `curl -fsSL localhost:8001/healthz` |
+| `sandbox-runtime` | `wisestack/sandbox:<tag>` | **`wisestackai-api` project (external)** — pulled from registry; image-only | — | n/a (consumed by execution-plane via `docker run`) |
+
+The `execution-plane` and `sandbox-runtime` images are **not** built from source by this compose file. They are pulled from the registry and pinned by tag in `infra/env/shared.env` (`EXECUTION_PLANE_IMAGE_TAG`, `SANDBOX_IMAGE_TAG`).
 
 ## Env Variables (Cross-Service)
 
@@ -99,4 +107,19 @@ Out of scope for this folder. Production uses Fly.io / Render / K8s as documente
 ## Open Questions
 
 - Whether to bake the eval-worker into the `web` container or keep it as a separate service. Default: separate service (cleaner restarts; matches prod scaling).
-- Whether to use Docker-in-Docker for sandbox spawning, or mount the host Docker socket. Default: mount socket locally with a warning; in prod use a dedicated sandbox host or K8s Jobs.
+- Whether to use Docker-in-Docker for sandbox spawning, or mount the host Docker socket. Default: mount socket locally with a warning; in prod use a dedicated sandbox host or K8s Jobs. (This is a Python-project decision; we just need to know what `EXECUTION_PLANE_URL` to point at.)
+- Image registry: GHCR vs ECR vs a public Docker Hub tag during MVP. Default: a public `wisestack/execution-plane` tag while contracts churn; flip to ECR when production traffic starts.
+
+## Working with a local Python checkout
+
+If a contributor needs to develop the Python side and the web side simultaneously:
+
+```yaml
+# infra/docker-compose.override.yml
+services:
+  execution-plane:
+    image: ""
+    build: ../wisestackai-api/services/execution-plane
+```
+
+The override is intentionally not committed; document this pattern in `infra/README.md`.

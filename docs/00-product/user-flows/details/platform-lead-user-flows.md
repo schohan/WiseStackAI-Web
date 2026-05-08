@@ -2,7 +2,7 @@
 
 End-to-end journeys for the **Platform Lead** (Platform / Infra / MLOps Lead). This persona configures governance, compliance, cost guardrails, drift monitoring, data residency, RBAC, and integrations so the rest of the org operates within policy. Organization-wide configuration; does not manage billing (Org Admin).
 
-**Source:** [personas.md](../personas.md), [use-cases.md](../use-cases.md), [problem.md](../problem.md).
+**Source:** [personas.md](../../personas.md), [use-cases (index)](../../use-cases/README.md), [problem.md](../../problem.md). **Evaluations** run asynchronously through the **Execution Plane**; policies here filter what engineers can **select** before and during runs.
 
 ---
 

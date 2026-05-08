@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Meeting snippet 1: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 2: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 3: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 4: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 5: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 6: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 7: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 8: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 9: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 10: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 11: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  },
+  {
+    "input": "Meeting snippet 12: Alice will send the deck by Friday. Bob owns the API migration.",
+    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
+    "evaluationCriteria": [
+      "extraction"
+    ]
+  }
+]

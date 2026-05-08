@@ -9,9 +9,10 @@
 	interface Props {
 		orgId: string;
 		teams: Team[];
+		canCreateDataset?: boolean;
 	}
 
-	let { orgId, teams }: Props = $props();
+	let { orgId, teams, canCreateDataset = false }: Props = $props();
 
 	function goToList() {
 		window.location.href = "/app/evaluations";
@@ -21,6 +22,7 @@
 <EvaluationWizard
 	{orgId}
 	{teams}
+	canCreateDataset={canCreateDataset}
 	oncomplete={goToList}
 	oncancel={goToList}
 />

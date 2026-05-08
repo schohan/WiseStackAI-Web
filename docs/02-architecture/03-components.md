@@ -2,7 +2,7 @@
 
 The component diagram zooms into the API Layer and Background Worker containers to show the internal modules, their responsibilities, and how they collaborate. This is the level where system use cases map directly to code modules.
 
-**Source documents:** [use-cases-system.md](../01-platform/use-cases-system.md), [multi-tenant-arch.md](../architecture/multi-tenant-arch.md), [auth-context.md](../03-modules/auth/auth-context.md)
+**Source documents:** [use-cases-system.md](../00-product/use-cases/use-cases-system.md), [auth-context.md](../03-modules/auth/auth-context.md), [05-eval-pipeline.md](./05-eval-pipeline.md)
 
 ---
 
@@ -196,7 +196,7 @@ These implement the primary product features from Tier 1 onward.
 | **Project Module** | `/api/orgs/:orgId/teams/:teamId/projects/*` | CRUD for projects within teams. Scopes presets, datasets, evaluations. | SYS-8 |
 | **Preset Module** | `/api/orgs/:orgId/presets/*` | Create, edit, share, and match presets against the registry. | — (Tier 1) |
 | **Dataset Module** | `/api/orgs/:orgId/datasets/*` | Upload, version, validate golden datasets. Manages file storage references. | — (Tier 1) |
-| **Evaluation Module** | `/api/orgs/:orgId/evaluations/*` | Creates evaluation runs, enqueues execution jobs, stores results. | — (Tier 1) |
+| **Evaluation Module** | `/api/orgs/:orgId/evaluations/*`, `/api/internal/evaluations/*` | Creates evaluations, **enqueues** runs (202 + `runId`), accepts Execution Plane **callbacks**, stores results. Does not run inference in-process. | — (Tier 1) |
 | **Model Registry Module** | `/api/models/*`, `/api/providers/*` | Browse, filter, search the global model registry. Superadmin: add/update/deprecate. | SYS-4 |
 | **Recommendation Engine** | Internal (called by Evaluation Module) | Generates three-tier recommendations (Performance, Budget, Balanced) from evaluation results. | — (Tier 1) |
 
@@ -247,7 +247,7 @@ graph TB
     subgraph "Background Worker"
         DISPATCHER[Job Dispatcher]
 
-        EVAL_EXEC[Evaluation Executor]
+        EVAL_ORCH[Eval orchestration job]
         DRIFT_SCAN[Drift Scanner]
         REG_REFRESH[Registry Refresher]
         ALERT_SEND[Alert Sender]
@@ -255,16 +255,17 @@ graph TB
         CLEANUP[Cleanup Jobs]
     end
 
-    QUEUE[(Job Queue)] --> DISPATCHER
-    DISPATCHER --> EVAL_EXEC
+    QUEUE[(BullMQ / Redis)] --> DISPATCHER
+    DISPATCHER --> EVAL_ORCH
     DISPATCHER --> DRIFT_SCAN
     DISPATCHER --> REG_REFRESH
     DISPATCHER --> ALERT_SEND
     DISPATCHER --> REPORT_GEN
     DISPATCHER --> CLEANUP
 
-    EVAL_EXEC --> AI_API[AI Provider APIs]
-    EVAL_EXEC --> DB[(MongoDB)]
+    EVAL_ORCH --> EXEC_PLANE[Execution Plane HTTP]
+    EXEC_PLANE --> AI_API[AI Provider APIs]
+    EVAL_ORCH --> DB[(MongoDB)]
     DRIFT_SCAN --> DB
     REG_REFRESH --> DB
     ALERT_SEND --> EMAIL[Email Service]
@@ -275,7 +276,7 @@ graph TB
 
 | Worker Job | Trigger | What It Does |
 | --- | --- | --- |
-| **Evaluation Executor** | API enqueues after `POST /evaluations` | Runs each model against every sample in the golden dataset. Scores results. Generates three-tier recommendations. |
+| **Eval orchestration** | API enqueues after `POST .../evaluations/:id/run` | Builds **`EvalRunRequest`**, POSTs to Execution Plane **`/internal/eval/run`**. Does **not** call provider APIs directly; final scoring/recommendations arrive via **`/api/internal/.../result`** callback. |
 | **Drift Scanner** | Scheduled (cron) or triggered by registry update | Compares current registry state against active presets. Creates drift alerts when thresholds are breached. |
 | **Registry Refresher** | Scheduled (daily/weekly) | Scrapes provider pricing pages and benchmark sources. Flags changes for Superadmin review. |
 | **Alert Sender** | Triggered by drift alerts, evaluation completion, billing events | Delivers notifications to configured channels (email, Slack, Jira, webhooks). |

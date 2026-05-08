@@ -4,6 +4,8 @@
 
 **Purpose:** This document defines E2E test scenarios for each user flow. Each scenario is labeled with the flow ID (F-n) and use case ID(s) so tests can be traced back to the flow/UC. Scenarios are written to support LLM-driven generation of Playwright test code (selectors, assertions, URLs).
 
+**Evaluation runs (F-14):** The product target is **asynchronous** — after **Run**, the UI shows **queued** then **running** with progress (not a single blocking HTTP response). Full stack requires **Redis/BullMQ**, **worker**, and **Execution Plane** (or **mock**). See [05-eval-pipeline.md](../../02-architecture/05-eval-pipeline.md). Tests against a **legacy synchronous** mock may assert immediate completion until orchestration ships.
+
 **Conventions:**
 - **Flow label:** `[F-n]` — maps to Flow F-n in the traceability document.
 - **Use case:** `UC-x.y` or `UC-P.x` — mapped use case(s).
@@ -500,6 +502,25 @@
 
 ---
 
+### [F-13] E2E-F13-003 — Import golden dataset from sample catalog (optional)
+
+| Field | Value |
+|-------|--------|
+| **Flow** | F-13 |
+| **Use case** | UC-1.6 |
+| **Persona** | AI/ML Engineer |
+
+**Preconditions**
+- Sample catalog / gallery available in UI (e.g. "From sample" or gallery on Datasets).
+
+**Steps**
+- Open catalog → pick a sample → confirm import → new team dataset appears with expected row count.
+
+**Assertions**
+- Imported dataset is a **copy** in the org; editing it does not change the global catalog entry.
+
+---
+
 ### [F-13] E2E-F13-002 — Golden dataset — validation and versioning
 
 | Field | Value |
@@ -528,6 +549,7 @@
 
 **Preconditions**
 - At least one golden dataset and preset or model selection available; credits or evaluation quota available if required.
+- For **async** behavior: worker + Execution Plane (or mock) running; otherwise expect legacy synchronous completion.
 
 **Steps**
 
@@ -535,15 +557,16 @@
 |------|--------|-------------------|------------------|
 | 1 | Start new evaluation | "New evaluation" / "Run evaluation" | Evaluation setup page. |
 | 2 | Select models (from preset or manual) | Preset dropdown or model multi-select | Models selected. |
-| 3 | Select golden dataset | Dataset dropdown or list | Dataset selected. |
+| 3 | Select golden dataset | Dataset dropdown or list | Dataset (and version if shown) selected. |
 | 4 | Configure parameters (metrics, runs, inference) | Form fields | Parameters set. |
-| 5 | Start run | "Run" / "Start evaluation" | Run starts; progress or status visible. |
-| 6 | Wait for completion (or timeout) | Poll status or wait for "Complete" / "Results" | Report generated: per-sample scores, aggregates, model comparison, failure analysis. |
-| 7 | Open report | "View report" / results link | Report page with expected sections. |
+| 5 | Start run | "Run" / "Start evaluation" | **Target:** UI shows **queued** then **running**; optional progress fraction. **Legacy:** may jump straight to running/completed. |
+| 6 | Wait for terminal state | Poll list/detail or SSE | Status **completed**, **failed**, or **cancelled**. |
+| 7 | Open report | "View report" / results link | Report: per-sample scores, aggregates, model comparison, failure analysis (and recommendations if implemented). |
 
 **Assertions**
-- Evaluation run completes (or reaches a terminal state); report is generated.
+- Evaluation reaches a **terminal** state; report or explicit failure is shown.
 - Report shows at least: model comparison and aggregate metrics (or failure message if run failed).
+- If testing API directly: **POST run** may return **202** with **`runId`** (target) vs **200** (legacy); both may exist during migration.
 
 ---
 
@@ -730,7 +753,7 @@
 |------|--------|-------------------|------------------|
 | 1 | Check credit balance | Header or Billing page | Balance visible. |
 | 2 | Start evaluation | New evaluation flow (F-14) | Estimated credit cost shown before run (if implemented). |
-| 3 | Confirm and run | "Run" / "Start" | Run starts; on success credits deducted. |
+| 3 | Confirm and run | "Run" / "Start" | Run **accepted** (queued/async target); on **successful completion** credits deducted per policy. |
 | 4 | Verify balance and history | Billing → Credits or history | Balance decreased; transaction or history entry. |
 
 **Assertions**

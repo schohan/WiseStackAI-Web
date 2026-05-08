@@ -55,6 +55,7 @@ export const AUDIT_ACTIONS = [
 
   // Dataset CRUD
   "dataset.create",
+  "dataset.create.from_sample",
   "dataset.update",
   "dataset.delete",
 

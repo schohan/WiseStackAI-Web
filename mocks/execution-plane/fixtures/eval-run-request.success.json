@@ -1,0 +1,19 @@
+{
+  "run_id": "fixture-success-001",
+  "dataset": {
+    "samples": [
+      { "input": "What is 2+2?", "expected_output": "4" }
+    ]
+  },
+  "agent_config": {
+    "organization_id": "org_fixture",
+    "model_id": "model_fixture",
+    "provider_id": "openai"
+  },
+  "eval_config": {
+    "matching_mode": "ordered",
+    "timeout_seconds": 30,
+    "max_retries": 1,
+    "metrics": ["tool_accuracy", "completion_rate"]
+  }
+}

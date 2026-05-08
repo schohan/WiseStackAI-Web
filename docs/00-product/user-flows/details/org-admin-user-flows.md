@@ -2,7 +2,7 @@
 
 End-to-end journeys for the **Org Admin** (Organization Administrator). This persona manages the organization within WiseStackAI: onboarding, users, roles, teams, billing, SSO, and audit. Team flows (create team, invite members, accept/reject invitations) are included here and in the AI/ML Engineer flows where engineers participate.
 
-**Source:** [personas.md](../personas.md), [use-cases.md](../use-cases.md), [problem.md](../problem.md).
+**Source:** [personas.md](../../personas.md), [use-cases (index)](../../use-cases/README.md), [problem.md](../../problem.md).
 
 ---
 

@@ -1,0 +1,86 @@
+[
+  {
+    "input": "How do I change my billing plan?",
+    "expectedOutput": "billing",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "App crashes on launch",
+    "expectedOutput": "technical_bug",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Request GDPR data export",
+    "expectedOutput": "privacy",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Feature idea: dark mode",
+    "expectedOutput": "product_feedback",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Cannot log in after password reset",
+    "expectedOutput": "account_access",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Refund for duplicate charge",
+    "expectedOutput": "billing",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Slow performance on reports page",
+    "expectedOutput": "performance",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Partnership inquiry for enterprise",
+    "expectedOutput": "sales",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Where is order #7781?",
+    "expectedOutput": "order_status",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Harassment in community forum",
+    "expectedOutput": "trust_safety",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "API rate limit question",
+    "expectedOutput": "developer",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  },
+  {
+    "input": "Office wifi guest password?",
+    "expectedOutput": "internal_it",
+    "evaluationCriteria": [
+      "routing"
+    ]
+  }
+]

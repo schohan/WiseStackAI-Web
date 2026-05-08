@@ -6,6 +6,7 @@ import { GoldenDatasetRepository } from "./golden-dataset.repository";
 import {
   TIER_DATASET_LIMITS,
   TIER_DATASET_STORAGE_LIMITS,
+  TIER_SAMPLE_DATASET_CARVEOUT,
   type GoldenDatasetDocument,
   type GoldenDatasetVersionDocument,
   type GoldenDatasetSample,
@@ -19,7 +20,12 @@ import {
   DatasetStorageLimitError,
   DatasetInUseError,
   DatasetFormatError,
+  SampleAlreadyImportedError,
 } from "./golden-dataset.schema";
+import {
+  getCatalogEntry,
+  loadSampleRows,
+} from "./sample-catalog";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -55,10 +61,12 @@ export class GoldenDatasetService {
       throw new DatasetNameConflictError(input.name);
     }
 
-    await this.checkDatasetLimit();
+    await this.checkDatasetLimitForCreate(Boolean(input.isSample));
 
     const storageSizeMb = this.estimateStorageMb(samples);
-    await this.checkStorageLimit(storageSizeMb);
+    await this.checkStorageLimit(storageSizeMb, {
+      isSampleDataset: Boolean(input.isSample),
+    });
 
     const dataset = await this.repo.create(input, input.format, ctx.actorId);
 
@@ -91,15 +99,48 @@ export class GoldenDatasetService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "dataset.create",
+        action: input.isSample ? "dataset.create.from_sample" : "dataset.create",
         resourceType: "dataset",
         resourceId: dataset._id,
-        after: updated as unknown as Record<string, unknown>,
+        after: {
+          ...(updated as unknown as Record<string, unknown>),
+          ...(input.sampleId ? { sampleId: input.sampleId } : {}),
+        },
         headers: ctx.headers,
       }),
     );
 
     return updated ?? dataset;
+  }
+
+  async importSample(
+    input: { sampleId: string; teamId: string; projectId?: string },
+    ctx: DatasetContext,
+  ): Promise<GoldenDatasetDocument> {
+    const existing = await this.repo.findBySampleId(input.sampleId);
+    if (existing) {
+      throw new SampleAlreadyImportedError(input.sampleId);
+    }
+
+    const entry = getCatalogEntry(input.sampleId);
+    if (!entry) {
+      throw new DatasetFormatError(`Unknown sample id: ${input.sampleId}`);
+    }
+
+    const samples = await loadSampleRows(input.sampleId);
+    const parsed = GoldenDatasetService.parseSamples(samples, "json");
+
+    const createInput: CreateDatasetInput = {
+      teamId: input.teamId,
+      projectId: input.projectId,
+      name: entry.title,
+      description: entry.description,
+      format: "json",
+      isSample: true,
+      sampleId: input.sampleId,
+    };
+
+    return this.createDataset(createInput, parsed, ctx);
   }
 
   async getDataset(
@@ -177,7 +218,9 @@ export class GoldenDatasetService {
     }
 
     const storageSizeMb = this.estimateStorageMb(samples);
-    await this.checkStorageLimit(storageSizeMb);
+    await this.checkStorageLimit(storageSizeMb, {
+      isSampleDataset: Boolean(dataset.isSample),
+    });
 
     const nextVersion = dataset.currentVersion + 1;
     const metadata = this.computeMetadata(samples);
@@ -484,7 +527,11 @@ export class GoldenDatasetService {
     return parseFloat(((bytes * 1.3) / (1024 * 1024)).toFixed(3));
   }
 
-  private async checkDatasetLimit(): Promise<void> {
+  /**
+   * Free tier: dataset limit 0 for uploads, plus TIER_SAMPLE_DATASET_CARVEOUT
+   * sample imports. Paid tiers: total datasets (including samples) capped by plan.
+   */
+  private async checkDatasetLimitForCreate(isSample: boolean): Promise<void> {
     const org = await this.db
       .collection("organizations")
       .findOne({ _id: this.orgId });
@@ -492,17 +539,30 @@ export class GoldenDatasetService {
     if (!org) return;
 
     const plan = org.plan as OrganizationPlan;
-    const limit = TIER_DATASET_LIMITS[plan];
+    const regularLimit = TIER_DATASET_LIMITS[plan];
 
-    if (limit === -1) return;
+    if (regularLimit === -1) return;
 
-    const currentCount = await this.repo.countByOrg();
-    if (currentCount >= limit) {
-      throw new DatasetLimitError(limit);
+    const totalCount = await this.repo.countByOrg();
+    const sampleCount = await this.repo.countSampleDatasets();
+
+    if (plan === "free" && isSample) {
+      const bonus = TIER_SAMPLE_DATASET_CARVEOUT[plan];
+      if (sampleCount >= bonus) {
+        throw new DatasetLimitError(regularLimit);
+      }
+      return;
+    }
+
+    if (totalCount >= regularLimit) {
+      throw new DatasetLimitError(regularLimit);
     }
   }
 
-  private async checkStorageLimit(additionalMb: number): Promise<void> {
+  private async checkStorageLimit(
+    additionalMb: number,
+    opts?: { isSampleDataset?: boolean },
+  ): Promise<void> {
     const org = await this.db
       .collection("organizations")
       .findOne({ _id: this.orgId });
@@ -510,7 +570,16 @@ export class GoldenDatasetService {
     if (!org) return;
 
     const plan = org.plan as OrganizationPlan;
-    const limitMb = TIER_DATASET_STORAGE_LIMITS[plan];
+    let limitMb = TIER_DATASET_STORAGE_LIMITS[plan];
+
+    if (
+      limitMb === 0 &&
+      opts?.isSampleDataset === true &&
+      plan === "free" &&
+      additionalMb <= 2
+    ) {
+      limitMb = 2;
+    }
 
     if (limitMb === -1) return;
 

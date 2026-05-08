@@ -3,8 +3,11 @@ import { resolve } from 'path';
 
 export default defineConfig({
   test: {
-    // Only run unit tests under src/ — e2e tests live in test/e2e/ and use Playwright (pnpm test:e2e)
-    include: ['src/**/*.test.{ts,js,tsx,jsx}'],
+    // Unit tests under src/ + mocks/ — e2e tests live in test/e2e/ and use Playwright (pnpm test:e2e)
+    include: [
+      'src/**/*.test.{ts,js,tsx,jsx}',
+      'mocks/**/*.test.{ts,js}',
+    ],
     exclude: ['**/node_modules/**', '**/dist/**', 'test/**'],
     globals: true,
     environment: 'node',
@@ -27,6 +30,7 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': resolve(__dirname, './src'),
+      '@contracts': resolve(__dirname, './src/lib/modules/cross-service-contracts/index.ts'),
     },
   },
 });

@@ -60,6 +60,10 @@ export interface GoldenDatasetDocument {
   projectId?: ObjectId;
   name: string;
   description?: string;
+  /** True when created from the curated sample catalog (import flow). */
+  isSample?: boolean;
+  /** Stable id matching catalog entry / scenario (e.g. CONTENT_MODERATION). */
+  sampleId?: string;
   currentVersion: number;
   versions: DatasetVersionRef[];
   format: DatasetFormat;
@@ -77,6 +81,8 @@ export interface CreateDatasetInput {
   name: string;
   description?: string;
   format: DatasetFormat;
+  isSample?: boolean;
+  sampleId?: string;
 }
 
 export interface UpdateDatasetInput {
@@ -100,6 +106,14 @@ export const TIER_DATASET_STORAGE_LIMITS: Record<OrganizationPlan, number> = {
   team: 100,
   platform: 1024,
   enterprise: 10240,
+};
+
+/** Extra sample-import slots beyond TIER_DATASET_LIMITS (only free tier today). */
+export const TIER_SAMPLE_DATASET_CARVEOUT: Record<OrganizationPlan, number> = {
+  free: 1,
+  team: 0,
+  platform: 0,
+  enterprise: 0,
 };
 
 // ── Error classes ───────────────────────────────────────────────────
@@ -149,5 +163,12 @@ export class DatasetFormatError extends Error {
   constructor(detail: string) {
     super(`Invalid dataset format: ${detail}`);
     this.name = "DatasetFormatError";
+  }
+}
+
+export class SampleAlreadyImportedError extends Error {
+  constructor(sampleId: string) {
+    super(`Sample dataset "${sampleId}" is already imported for this organization`);
+    this.name = "SampleAlreadyImportedError";
   }
 }

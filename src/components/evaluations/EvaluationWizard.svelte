@@ -1,4 +1,6 @@
 <script lang="ts">
+	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
+
 	interface Team {
 		_id: string;
 		name: string;
@@ -30,16 +32,19 @@
 		currentVersion: number;
 		versions: Array<{ version: number; sampleCount: number }>;
 		teamId: string;
+		isSample?: boolean;
+		sampleId?: string;
 	}
 
 	interface Props {
 		orgId: string;
 		teams: Team[];
+		canCreateDataset?: boolean;
 		oncomplete: () => void;
 		oncancel: () => void;
 	}
 
-	let { orgId, teams, oncomplete, oncancel }: Props = $props();
+	let { orgId, teams, canCreateDataset = false, oncomplete, oncancel }: Props = $props();
 
 	const steps = [
 		"Scenario",
@@ -185,6 +190,11 @@
 	function selectDataset(dataset: Dataset) {
 		selectedDatasetId = dataset._id;
 		selectedDatasetVersion = dataset.currentVersion;
+	}
+
+	async function handleSampleImported(imported: Dataset) {
+		await fetchDatasets();
+		selectDataset(imported);
 	}
 
 	function toggleModel(modelId: string) {
@@ -371,9 +381,24 @@
 			{#if datasetsLoading}
 				<div class="card p-6 text-sm text-slate-500">Loading datasets...</div>
 			{:else if datasets.length === 0}
-				<div class="card p-8 text-center">
-					<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">No datasets are available for this team.</p>
-					<a href="/app/datasets" class="btn btn--primary">Upload Dataset</a>
+				<div class="space-y-6">
+					<div class="card p-6 text-center">
+						<p class="text-sm text-slate-500 dark:text-slate-400 mb-3">
+							No datasets for this team yet. Import a curated sample for <strong class="text-slate-800 dark:text-slate-200">{selectedScenario?.title ?? "this scenario"}</strong> or upload your own.
+						</p>
+						<div class="flex flex-wrap gap-2 justify-center">
+							<a href="/app/datasets" class="btn btn--secondary text-sm">Open Datasets</a>
+							<a href="/app/datasets" class="btn btn--primary text-sm">Upload dataset</a>
+						</div>
+					</div>
+					<SampleDatasetGallery
+						{orgId}
+						{teams}
+						canCreate={canCreateDataset}
+						scenarioIdFilter={selectedScenarioId}
+						importTeamId={selectedTeamId}
+						onimported={handleSampleImported}
+					/>
 				</div>
 			{:else}
 				<div class="space-y-3">

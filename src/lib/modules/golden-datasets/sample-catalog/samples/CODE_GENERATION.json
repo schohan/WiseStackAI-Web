@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 1.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 2.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 3.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 4.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 5.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 6.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 7.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 8.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 9.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 10.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 11.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  },
+  {
+    "input": "Write a TypeScript function sum(a:number,b:number):number for task 12.",
+    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
+    "evaluationCriteria": [
+      "correctness"
+    ]
+  }
+]

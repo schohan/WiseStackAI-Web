@@ -24,7 +24,11 @@ const teamList = teams.map((t) => ({
 	_id: t._id.toString(),
 	name: t.name as string,
 }));
+
+const role = await db.collection("roles").findOne({ _id: ctx.membership.roleId });
+const canCreateDataset =
+	role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
 ---
 <AppLayout title="New Evaluation — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
-	<EvaluationNewPage client:load orgId={ctx.orgId} teams={teamList} />
+	<EvaluationNewPage client:load orgId={ctx.orgId} teams={teamList} canCreateDataset={canCreateDataset} />
 </AppLayout>

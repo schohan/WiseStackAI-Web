@@ -2,6 +2,7 @@
 	import DatasetUploader from "./DatasetUploader.svelte";
 	import DatasetViewer from "./DatasetViewer.svelte";
 	import GoldenDatasetHelp from "./GoldenDatasetHelp.svelte";
+	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
 
 	interface Team {
 		_id: string;
@@ -23,6 +24,8 @@
 		organizationId: string;
 		teamId: string;
 		projectId?: string;
+		isSample?: boolean;
+		sampleId?: string;
 		name: string;
 		description?: string;
 		currentVersion: number;
@@ -48,7 +51,7 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	let view = $state<"list" | "upload" | "detail">("list");
+	let view = $state<"list" | "upload" | "samples" | "detail">("list");
 	let selectedDataset = $state<Dataset | null>(null);
 
 	let confirmDelete = $state<Dataset | null>(null);
@@ -75,6 +78,10 @@
 
 	function openUploader() {
 		view = "upload";
+	}
+
+	function openSamples() {
+		view = "samples";
 	}
 
 	function viewDataset(dataset: Dataset) {
@@ -169,6 +176,30 @@
 		onsave={handleUploadSave}
 		oncancel={handleUploadCancel}
 	/>
+{:else if view === "samples"}
+	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		<div class="flex items-center gap-3 mb-6">
+			<button
+				type="button"
+				class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
+				onclick={() => (view = "list")}
+			>
+				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
+				</svg>
+				Back
+			</button>
+		</div>
+		<SampleDatasetGallery
+			{orgId}
+			{teams}
+			{canCreate}
+			onimported={() => {
+				view = "list";
+				fetchDatasets();
+			}}
+		/>
+	</div>
 {:else if view === "detail" && selectedDataset}
 	<DatasetViewer
 		{orgId}
@@ -189,12 +220,17 @@
 				</p>
 			</div>
 			{#if canCreate}
-				<button class="btn btn--primary" onclick={openUploader}>
-					<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-					</svg>
-					Upload Dataset
-				</button>
+				<div class="flex flex-wrap gap-2 justify-end">
+					<button type="button" class="btn btn--secondary" onclick={openSamples}>
+						Browse samples
+					</button>
+					<button type="button" class="btn btn--primary" onclick={openUploader}>
+						<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
+						</svg>
+						Upload Dataset
+					</button>
+				</div>
 			{/if}
 		</div>
 
@@ -243,9 +279,14 @@
 					<GoldenDatasetHelp variant="compact" />
 				</div>
 				{#if canCreate}
-					<button class="btn btn--primary text-sm" onclick={openUploader}>
-						Upload your first dataset
-					</button>
+					<div class="flex flex-col sm:flex-row gap-2 justify-center">
+						<button type="button" class="btn btn--secondary text-sm" onclick={openSamples}>
+							Import a sample dataset
+						</button>
+						<button type="button" class="btn btn--primary text-sm" onclick={openUploader}>
+							Upload your first dataset
+						</button>
+					</div>
 				{/if}
 			</div>
 		{:else}
@@ -255,9 +296,14 @@
 						class="card p-5 text-left hover:shadow-md transition-shadow cursor-pointer"
 						onclick={() => viewDataset(dataset)}
 					>
-						<div class="flex items-start justify-between mb-2">
+						<div class="flex items-start justify-between mb-2 gap-2">
 							<h3 class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">{dataset.name}</h3>
-							<span class="badge badge--info text-xs shrink-0 ml-2 uppercase">{dataset.format}</span>
+							<div class="flex items-center gap-1 shrink-0">
+								{#if dataset.isSample}
+									<span class="badge text-xs bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">Sample</span>
+								{/if}
+								<span class="badge badge--info text-xs uppercase">{dataset.format}</span>
+							</div>
 						</div>
 						{#if dataset.description}
 							<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3">{dataset.description}</p>

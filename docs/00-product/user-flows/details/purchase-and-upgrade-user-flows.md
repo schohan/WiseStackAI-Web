@@ -1,6 +1,6 @@
 # Purchase and Upgrade User Flows
 
-End-to-end journeys for **purchase and upgrade**: upgrading to a paid account, using and topping up evaluation credits, and subscribing to optional drift tracking. These flows apply primarily to **Org Admin** (billing owner) and **AI/ML Engineer** (credit consumption); they implement the use cases in [use-cases-purchase-and-upgrade.md](../use-cases-purchase-and-upgrade.md).
+End-to-end journeys for **purchase and upgrade**: upgrading to a paid account, using and topping up evaluation credits, and subscribing to optional drift tracking. These flows apply primarily to **Org Admin** (billing owner) and **AI/ML Engineer** (credit consumption); canonical spec: **UC-P.1–UC-P.5** in [tier2.md](../../use-cases/tier2.md). Credits are consumed when evaluation runs **complete** successfully (async runs — see [05-eval-pipeline.md](../../../02-architecture/05-eval-pipeline.md)).
 
 ---
 

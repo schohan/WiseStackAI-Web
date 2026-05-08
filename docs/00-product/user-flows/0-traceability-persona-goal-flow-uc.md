@@ -2,7 +2,9 @@
 
 **Scope:** This document maps **all** use cases as **tiered releases**: **Tier 0** (platform foundation + **system use cases SYS-1–SYS-12**), **Tier 1** (MVP), **Tier 2** (Platform/FinOps + **purchase/upgrade UC-P.1–UC-P.5**), and **Tier 3** (Enterprise governance). Every use case appears in at least one flow and is traceable by persona or actor.
 
-**Note:** Superadmin flows **Assume role / Impersonate** (5.1, 5.2), **View tenant audit data** (6.1), and **Manage system-level users** (7.1) in [superadmin-user-flows.md](./superadmin-user-flows.md) are documented there but have no dedicated use case IDs in the canonical index; they are operational support flows.
+**Alignment:** [PRD](../../00_-requirements/product-requirements-document.md) (pains **P1–P5**, tiers), canonical use cases in [../use-cases/README.md](../use-cases/README.md). **UC-1.7** implementation: [05-eval-pipeline.md](../../02-architecture/05-eval-pipeline.md) (async run, **202** + **`runId`**, Execution Plane callbacks).
+
+**Note:** Superadmin flows **Assume role / Impersonate** (5.1, 5.2), **View tenant audit data** (6.1), and **Manage system-level users** (7.1) in [superadmin-user-flows.md](./details/superadmin-user-flows.md) are documented there but have no dedicated use case IDs in the canonical index; they are operational support flows.
 
 ---
 
@@ -71,7 +73,7 @@
 | AI/ML Engineer | Compare models across dimensions in one view | Run multi-dimensional model analysis | UC-1.4 | 1 | Evaluations, Model Registry |
 | AI/ML Engineer | Get data-grounded trade-off options | Get three-tier recommendations | UC-1.5 | 1 | Recommendations |
 | AI/ML Engineer | Ground evaluations in actual workload | Upload and manage golden datasets | UC-1.6 | 1 | Golden Datasets |
-| AI/ML Engineer | Produce application-specific performance reports | Run custom evaluation against golden dataset | UC-1.7 | 1 | Evaluations |
+| AI/ML Engineer | Produce application-specific performance reports | Run custom evaluation against golden dataset | UC-1.7 | 1 | Evaluations, Eval orchestrator, Execution Plane (async) |
 | AI/ML Engineer | Share results and get stakeholder approval | Share and export evaluation results | UC-1.8 | 1 | Reports, Decision History |
 | AI/ML Engineer | Review past decisions and rationale | View decision history | UC-1.9 | 1 | Decision History |
 | Platform Lead | Monitor compliance and evaluation outcomes across org | Review recommendations and decision history | UC-1.5, UC-1.8, UC-1.9 | 1 | Recommendations, Reports, Decision History |
@@ -107,7 +109,7 @@
 | System | Create collections, indexes, constraints | Initialize database schema & indexes | SYS-2 | 0 | db/migrations |
 | System | Populate default roles and permissions | Seed RBAC roles & permissions | SYS-3 | 0 | RBAC, Membership |
 | System / Superadmin | Populate model registry for evaluations | Seed global model registry | SYS-4 | 0 | Model-registry |
-| Superadmin | Create tenant with isolated data and Org Admin | Provision organization (tenant) | SYS-5 | 0 | Organization, Admin |
+| Superadmin | Create tenant with Org Admin (logical data isolation) | Provision organization (tenant) | SYS-5 | 0 | Organization, Admin |
 | Org Admin | Scope projects, presets, datasets per team | Create team | SYS-6 | 0 | Team, Organization |
 | Org Admin / Team Admin | Invite user to org/team with role | Invite & onboard user | SYS-7 | 0 | Invite, Membership, Auth |
 | AI/ML Engineer / Team Admin | Create workspace for presets, datasets, evaluations | Create project | SYS-8 | 0 | Project |
@@ -124,7 +126,7 @@
 
 ### Goal G-1: Ensure every customer has a healthy, correctly configured tenant
 
-**Description:** Provision and manage customer organizations so each has an isolated tenant, correct settings, and a designated Org Admin who can begin setup.
+**Description:** Provision and manage customer organizations so each has **logical isolation** (`organizationId` on shared infrastructure), correct settings, and a designated Org Admin who can begin setup.
 
 ---
 
@@ -136,7 +138,7 @@
 
 1. Superadmin navigates to tenant management.
 2. Creates a new organization with name, billing tier, and usage limits.
-3. System provisions isolated tenant (database, storage, config).
+3. System provisions the tenant on the **shared** platform datastore (org record, billing defaults, default team); **not** a separate physical database per customer unless a future deployment model requires it.
 4. System generates an invite link for the Org Admin.
 5. Superadmin sends invite to the customer's designated Org Admin.
 
@@ -147,7 +149,7 @@ flowchart TD
   f1_start["Trigger: New customer approved for onboarding"]
   f1_step1["1. Open tenant management"]
   f1_step2["2. Create organization with tier and limits"]
-  f1_step3["3. Provision isolated tenant resources"]
+  f1_step3["3. Provision tenant (logical isolation on shared infra)"]
   f1_step4["4. Generate Org Admin invite link"]
   f1_step5["5. Send invite to Org Admin"]
   f1_end["Tenant created and Org Admin invited"]
@@ -437,7 +439,7 @@ flowchart TD
 
 **Services:** User Management, RBAC
 
-**Team flows (covered by UC-1.1 and UC-1.10):** Create team, Invite to team, Accept/Reject invitation, Remove from team are described in [org-admin-user-flows.md](./org-admin-user-flows.md) (Flows 3.1–3.5) and [aiml-engineer-user-flows.md](./aiml-engineer-user-flows.md) (Flows 6.1–6.5). They are not separate use case IDs; onboarding and user/role management subsume these flows.
+**Team flows (covered by UC-1.1 and UC-1.10):** Create team, Invite to team, Accept/Reject invitation, Remove from team are described in [org-admin-user-flows.md](./details/org-admin-user-flows.md) (Flows 3.1–3.5) and [aiml-engineer-user-flows.md](./details/aiml-engineer-user-flows.md) (Flows 6.1–6.5). They are not separate use case IDs; onboarding and user/role management subsume these flows.
 
 ---
 
@@ -671,7 +673,7 @@ flowchart TD
 **User Steps:**
 
 1. Engineer creates a new golden dataset with name and description.
-2. Uploads sample documents: input prompts, expected outputs (ground truth), evaluation criteria.
+2. **Either** uploads sample documents (input prompts, expected outputs, evaluation criteria) **or** **imports from the platform sample catalog** into the team workspace (copy; does not mutate the global catalog).
 3. System validates format and displays summary (row count, stats).
 4. Engineer versions the dataset (e.g., v1.0).
 5. Dataset is available for all team evaluations.
@@ -682,7 +684,7 @@ flowchart TD
 flowchart TD
   f13_start["Trigger: Need domain-specific test data"]
   f13_step1["1. Create golden dataset with name and description"]
-  f13_step2["2. Upload samples and expected outputs"]
+  f13_step2["2a. Upload samples — or — 2b. Import from sample catalog"]
   f13_step3["3. Validate dataset and review summary"]
   f13_step4["4. Version the dataset"]
   f13_step5["5. Make dataset available for team evaluations"]
@@ -707,16 +709,16 @@ flowchart TD
 
 #### Flow F-14: Run custom evaluation against golden dataset
 
-**Trigger:** Golden dataset and model selection (preset or manual) are ready.
+**Trigger:** Golden dataset and model selection (preset or manual) are ready; org has credits/quota if required; **Execution Plane** reachable (or mock in dev).
 
 **User Steps:**
 
 1. Engineer selects models to evaluate (from preset or manual selection).
-2. Selects the golden dataset.
+2. Selects the golden dataset **version**.
 3. Configures evaluation parameters: metrics, runs per sample, inference settings.
-4. Initiates the evaluation run.
-5. System executes each model against every sample and scores against ground truth.
-6. System generates report: per-sample scores, aggregate metrics, model comparison, failure analysis.
+4. Initiates the evaluation run. **API accepts with 202** and a **`runId`**; status **`queued`**.
+5. **Control Plane** enqueues work (**BullMQ**); **worker** dispatches **`EvalRunRequest`** to **Execution Plane**; UI shows **`running`** and **progress** (and optional **live trace** via SSE when implemented).
+6. Execution Plane completes; **callbacks** persist final **`EvaluationResult`** (and optional traces). Report: per-sample scores, aggregate metrics, model comparison, failure analysis, **three-tier recommendations** when present.
 
 **Flow diagram:**
 
@@ -724,11 +726,11 @@ flowchart TD
 flowchart TD
   f14_start["Trigger: Models and golden dataset ready"]
   f14_step1["1. Select models to evaluate"]
-  f14_step2["2. Select golden dataset"]
+  f14_step2["2. Select golden dataset version"]
   f14_step3["3. Configure evaluation parameters"]
-  f14_step4["4. Start evaluation run"]
-  f14_step5["5. Execute models on dataset and score"]
-  f14_step6["6. Generate evaluation report"]
+  f14_step4["4. Start run → 202 + runId; status queued"]
+  f14_step5["5. Worker → Execution Plane; UI running + progress"]
+  f14_step6["6. Callbacks persist result; report ready"]
   f14_end["Evaluation results available for review"]
 
   f14_start --> f14_step1 --> f14_step2 --> f14_step3 --> f14_step4 --> f14_step5 --> f14_step6 --> f14_end
@@ -744,7 +746,7 @@ flowchart TD
 
 **Problems Addressed (if defined in Tier 1):** P2, P1
 
-**Services:** Evaluations
+**Services:** Evaluations, Eval orchestrator, cross-service contracts; **Execution Plane** (separate service). Detail: [05-eval-pipeline.md](../../02-architecture/05-eval-pipeline.md).
 
 ---
 
@@ -923,7 +925,7 @@ flowchart TD
 
 ## Purchase and Upgrade (Tier 2)
 
-Purchase use cases (UC-P.1–UC-P.5) are part of **Tier 2**. Primary actors: **Org Admin** (billing owner), **AI/ML Engineer** (credit consumption). Flows are in [purchase-and-upgrade-user-flows.md](./purchase-and-upgrade-user-flows.md); use cases in [tier2.md](../use-cases/tier2.md).
+Purchase use cases (UC-P.1–UC-P.5) are part of **Tier 2**. Primary actors: **Org Admin** (billing owner), **AI/ML Engineer** (credit consumption). Flows are in [purchase-and-upgrade-user-flows.md](./details/purchase-and-upgrade-user-flows.md); use cases in [tier2.md](../use-cases/tier2.md).
 
 ### Goal: Enable paid plan, credits, and subscription management (Org Admin)
 
@@ -1047,7 +1049,7 @@ flowchart TD
 
 ## Tier 2: Platform / FinOps
 
-Tier 2 use cases are documented in [finance-user-user-flows.md](./finance-user-user-flows.md), [platform-lead-user-flows.md](./platform-lead-user-flows.md), [engineering-leader-user-flows.md](./engineering-leader-user-flows.md), and [aiml-engineer-user-flows.md](./aiml-engineer-user-flows.md). Spec: [use-cases/tier2.md](../use-cases/tier2.md).
+Tier 2 use cases are documented in [finance-user-user-flows.md](./details/finance-user-user-flows.md), [platform-lead-user-flows.md](./details/platform-lead-user-flows.md), [engineering-leader-user-flows.md](./details/engineering-leader-user-flows.md), and [aiml-engineer-user-flows.md](./details/aiml-engineer-user-flows.md). Spec: [tier2.md](../use-cases/tier2.md).
 
 ### Finance User — TCO, simulation, reports, drift
 
@@ -1078,7 +1080,7 @@ Tier 2 use cases are documented in [finance-user-user-flows.md](./finance-user-u
 
 ## Tier 3: Enterprise Governance
 
-Tier 3 use cases are documented in [platform-lead-user-flows.md](./platform-lead-user-flows.md), [org-admin-user-flows.md](./org-admin-user-flows.md), and [engineering-leader-user-flows.md](./engineering-leader-user-flows.md). Spec: [use-cases/tier3.md](../use-cases/tier3.md).
+Tier 3 use cases are documented in [platform-lead-user-flows.md](./details/platform-lead-user-flows.md), [org-admin-user-flows.md](./details/org-admin-user-flows.md), and [engineering-leader-user-flows.md](./details/engineering-leader-user-flows.md). Spec: [tier3.md](../use-cases/tier3.md).
 
 ### Platform Lead — Compliance, audit, integrations
 
@@ -1111,7 +1113,7 @@ Tier 3 use cases are documented in [platform-lead-user-flows.md](./platform-lead
 
 ## System Use Cases (Tier 0 — SYS-1–SYS-12)
 
-System use cases are part of **Tier 0** (platform foundation). They are infrastructure and bootstrap prerequisites. Spec: [01-platform/use-cases-system.md](../../01-platform/use-cases-system.md) and [tier0.md](../use-cases/tier0.md).
+System use cases are part of **Tier 0** (platform foundation). They are infrastructure and bootstrap prerequisites. Spec: [use-cases-system.md](../use-cases/use-cases-system.md) and [tier0.md](../use-cases/tier0.md).
 
 | ID | Use Case | Actor | Tiers impacted |
 | --- | --- | --- | --- |

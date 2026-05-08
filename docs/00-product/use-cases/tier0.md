@@ -15,7 +15,7 @@
 | **Actor** | Superadmin |
 | **Goal** | Create a new customer organization (tenant) so their team can begin using WiseStackAI |
 | **Preconditions** | Customer has signed up or been approved for onboarding |
-| **Main flow** | 1. Superadmin navigates to tenant management. 2. Creates a new organization with name, billing tier, and usage limits. 3. System provisions isolated tenant (database, storage, config). 4. System generates an invite link for the Org Admin. 5. Superadmin sends invite to the customer's designated Org Admin. |
+| **Main flow** | 1. Superadmin navigates to tenant management. 2. Creates a new organization with name, billing tier, and usage limits. 3. System provisions the tenant in the **shared** platform database: `organizations` + billing defaults + default team; **logical isolation** via `organizationId` on all tenant-scoped data (not a separate database per customer unless a future enterprise deployment model says otherwise). 4. System generates an invite link for the Org Admin. 5. Superadmin sends invite to the customer's designated Org Admin. |
 | **Postconditions** | Organization exists with default settings. Org Admin can log in and begin setup. |
 | **Alternatives** | Organization already exists (error). Billing tier requires manual approval (pending state). |
 
@@ -92,6 +92,6 @@ Tier 0 also includes **system use cases (SYS-1–SYS-12)** — infrastructure an
 | SYS-11 | Provision API keys | Superadmin / Org Admin |
 | SYS-12 | Initialize audit log infrastructure | System |
 
-**Full spec:** [../../00-product/use-cases/use-cases-system.md](../../00-product/use-cases/use-cases-system.md)
+**Full spec:** [use-cases-system.md](use-cases-system.md)
 
 ---

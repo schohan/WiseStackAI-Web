@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Contract clause 1: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 2: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 3: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 4: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 5: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 6: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 7: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 8: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 9: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 10: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 11: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  },
+  {
+    "input": "Contract clause 12: Indemnity limited to fees paid in prior 12 months.",
+    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
+    "evaluationCriteria": [
+      "risk_coverage"
+    ]
+  }
+]

@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Workload prompt 1: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 2: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 3: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 4: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 5: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 6: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 7: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 8: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 9: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 10: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 11: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  },
+  {
+    "input": "Workload prompt 12: Summarize this 200-token changelog in one sentence.",
+    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
+    "evaluationCriteria": [
+      "cost_vs_quality"
+    ]
+  }
+]

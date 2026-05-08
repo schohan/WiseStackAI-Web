@@ -30,6 +30,11 @@
 | 20 | Audit | Middleware | — (internal middleware) | `auditLogs` | Planned |
 | 21 | System Config | Platform Admin | `/api/admin/config/*` | `systemConfig` | Planned |
 | 22 | Admin | Platform Admin | `/api/admin/*` | — (reads across collections) | Planned |
+| 23 | Cross-service contracts | Control Plane | — (imported by API/worker/mock) | — | Partial (schemas + Zod; see `contracts/`) |
+| 24 | Eval orchestrator | Control Plane | — (internal) + worker script | Redis job metadata | Planned (BullMQ path per `tasks/eval-implementation-plan.md`) |
+| 25 | Trace metadata | Control Plane | — (internal) + callback handlers | `traces`, `traceEvents` (planned) | Planned |
+| 26 | Realtime (SSE) | Control Plane | `/api/orgs/.../evaluations/:runId/stream` | — | Planned |
+| 27 | Metrics aggregation | Control Plane | — (internal) + UI consumption | `metrics_runs`, `metrics_rollups` (planned) | Planned |
 
 ---
 
@@ -158,16 +163,18 @@
 
 ### 10. Evaluation
 
-**Responsibility:** Orchestrate model evaluation runs against golden datasets.
+**Responsibility:** Orchestrate **custom** evaluation runs against golden datasets from the **Control Plane**.
 
 - Application use case: UC-1.7
-- API creates evaluation record (status: `queued`), enqueues job to background worker
-- Worker executes models against samples, scores results, generates three-tier recommendations
-- Results stored per-sample in `evaluationResults`
+- Run endpoint returns **202** with **`runId`**; evaluation status **`queued`**; worker dispatches **`EvalRunRequest`** to **Execution Plane** (Python) or mock via **`EXECUTION_PLANE_URL`**
+- Results and recommendations arrive via **internal callbacks** (`EvaluationResult`); optional trace batches via **`/trace`** (persisted when trace-metadata lands)
+- Per-sample rows in `evaluationResults`
 
-**Statuses:** `queued` → `running` → `complete` | `failed`
+**Statuses:** `queued` → `running` → `completed` | `failed` | `cancelled` (migrate legacy `pending` → `queued`)
 
-**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `presetId`, `datasetId`, `modelIds`, `status`, `results`, `recommendations`
+**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `presetId`, `datasetId`, `modelIds`, `status`, `progress`, `recommendations`, …
+
+**See:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/03-modules/evaluation/module-context.md`](../03-modules/evaluation/module-context.md)
 
 ---
 
@@ -228,3 +235,15 @@ These are Tier 2/3 features. Summary:
 | --- | --- |
 | **System Config** | Feature flags, rate limits, default settings, maintenance windows. Scoped to global/tier/org. |
 | **Admin** | Superadmin dashboard: tenant listing, platform health, registry management, support tools. |
+
+---
+
+### 23–27. Evaluation pipeline modules (Control Plane)
+
+| # | Module | Responsibility |
+| --- | --- | --- |
+| **23** | **Cross-service contracts** | Zod-validated TypeScript types aligned with `contracts/*.schema.json` for every cross-boundary payload. |
+| **24** | **Eval orchestrator** | BullMQ producer/consumer, HTTP client to Execution Plane, stuck-job monitor. |
+| **25** | **Trace metadata** | Store and query trace events for a run; diff expected vs actual. |
+| **26** | **Realtime** | SSE gateway for live progress/trace (in-process bus first; Redis pub/sub optional later). |
+| **27** | **Metrics aggregation** | Per-run metrics, trends, compare runs, Pareto-style views (fed from result callback). |

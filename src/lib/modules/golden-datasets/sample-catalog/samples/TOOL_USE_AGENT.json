@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Task 1: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 2: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 3: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 4: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 5: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 6: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 7: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 8: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 9: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 10: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 11: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  },
+  {
+    "input": "Task 12: Create ticket titled \"VPN outage\" and assign to Network team.",
+    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
+    "evaluationCriteria": [
+      "tool_accuracy"
+    ]
+  }
+]

@@ -2,7 +2,7 @@
 
 End-to-end journeys for the **Superadmin** (WiseStackAI Platform Administrator). This persona manages the platform at system level: tenants, global registry, platform health, billing, and support tools including role assumption to act on behalf of customers.
 
-**Source:** [personas.md](../personas.md), [use-cases.md](../use-cases.md), [problem.md](../problem.md).
+**Source:** [personas.md](../../personas.md), [use-cases (index)](../../use-cases/README.md), [problem.md](../../problem.md).
 
 ---
 

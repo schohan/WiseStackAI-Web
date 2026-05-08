@@ -8,7 +8,9 @@
 
 **Primary personas:** AI/ML Engineer (hands-on user), Org Admin (setup and management)
 
-**Secondary personas:** Engineering Leader (read-only dashboards)
+**Secondary personas:** Engineering Leader (read-only dashboards, approvals, exports), Finance User (lightweight cost visibility where Tier 1 exposes it before full TCO in Tier 2)
+
+**Cross-tier alignment:** Problems **P1** and **P2** per [PRD §5](../../00_-requirements/product-requirements-document.md).
 
 **Revenue:** Free tier for adoption → paid Team plan for evaluation volume and dataset storage.
 
@@ -93,9 +95,9 @@
 | **Goal** | Upload domain-specific test data so all evaluations are grounded in actual workload, not generic benchmarks |
 | **Problems addressed** | P2 (Re-evaluation burden — golden datasets enable instant, repeatable evaluation) |
 | **Preconditions** | User is logged in. Team workspace exists. |
-| **Main flow** | 1. Engineer creates a new golden dataset with a name and description (e.g., "Insurance Claims — Q4 2025"). 2. Uploads sample documents: input prompts, expected outputs (ground truth), and evaluation criteria (accuracy, completeness, format compliance). 3. System validates the dataset format and displays a summary (row count, input/output stats). 4. Engineer versions the dataset (v1.0). 5. Dataset is available for all team evaluations. |
+| **Main flow** | 1. Engineer creates a new golden dataset with a name and description (e.g., "Insurance Claims — Q4 2025"). 2. **Either** uploads file(s) with sample rows: input prompts, expected outputs (ground truth), and evaluation criteria (accuracy, completeness, format compliance) **or** **imports from the platform sample catalog** (curated starter datasets by use-case) into the team's workspace. 3. System validates the dataset format and displays a summary (row count, input/output stats). 4. Engineer versions the dataset (v1.0). 5. Dataset is available for all team evaluations. |
 | **Postconditions** | Golden dataset is stored, versioned, and ready for evaluation runs. Team members can see and use it. |
-| **Alternatives** | Invalid format → system shows validation errors with guidance. Large dataset → upload in batches or via API. Engineer updates the dataset → new version created, old version preserved. |
+| **Alternatives** | Invalid format → system shows validation errors with guidance. Large dataset → upload in batches or via API. Engineer updates the dataset → new version created, old version preserved. Sample catalog entry is a **copy** into the org — edits do not change the global catalog. |
 
 ---
 
@@ -106,10 +108,10 @@
 | **Actor** | AI/ML Engineer |
 | **Goal** | Evaluate one or more models against the team's golden dataset to produce application-specific performance reports — replacing generic benchmarks with production-relevant metrics |
 | **Problems addressed** | P2 (Re-evaluation burden — minutes instead of days), P1 (Decision complexity — objective, workload-specific comparison) |
-| **Preconditions** | At least one golden dataset is uploaded. Models are selected (via preset or manual). |
-| **Main flow** | 1. Engineer selects models to evaluate (from preset recommendations or manual selection). 2. Selects the golden dataset to evaluate against. 3. Configures evaluation parameters: metrics to measure (accuracy, completeness, hallucination rate, format compliance), number of runs per sample, temperature and other inference settings. 4. Initiates the evaluation run. 5. System executes each model against every sample in the golden dataset. 6. System scores results against ground truth and generates a detailed report: per-sample scores, aggregate metrics, model-by-model comparison, failure analysis (which samples each model got wrong and why). |
-| **Postconditions** | Evaluation report is saved to team workspace. Results are linked to the preset and dataset version for reproducibility. |
-| **Alternatives** | Evaluation exceeds compute budget → system warns before executing. Model API is rate-limited or unavailable → system retries, then flags affected results. |
+| **Preconditions** | At least one golden dataset exists (uploaded or imported from sample catalog). Models are selected (via preset or manual). Sufficient evaluation credits / tier limits (see UC-P.2). **Infrastructure:** Control Plane can reach **Redis** (job queue) and the configured **Execution Plane** URL (Python service in production, or **mock Execution Plane** in dev — see [eval pipeline](../../02-architecture/05-eval-pipeline.md)). |
+| **Main flow** | 1. Engineer selects models to evaluate (from preset recommendations or manual selection). 2. Selects the golden dataset and version. 3. Configures evaluation parameters: metrics (accuracy, completeness, hallucination rate, format compliance), runs per sample, temperature and other inference settings. 4. Initiates the run. **API returns immediately** with **202 Accepted** and a **`runId`**; evaluation status becomes **`queued`**. 5. **Control Plane** enqueues a job (**BullMQ**); **worker** sends a validated **`EvalRunRequest`** to the **Execution Plane** (`POST /internal/eval/run`). 6. Execution Plane runs inference/tooling per sample (outside this repo); streams **progress** and optional **trace events** back via authenticated **callbacks** (`ExecutionStatusUpdate`, batched `TraceEvent`, final `EvaluationResult`). 7. UI shows **`running`** → **`completed`** (or **`failed`** / **`cancelled`**); user may **poll** or use **SSE** (when implemented) for live progress and traces. 8. System persists per-sample results, aggregates, model-by-model comparison, failure analysis, and **three-tier recommendations** when included in the result payload. |
+| **Postconditions** | Evaluation report is saved to the team workspace. Results link **preset**, **dataset version**, and **run** identity for reproducibility. Wire payloads conform to repo **`contracts/*.schema.json`**. |
+| **Alternatives** | Insufficient credits → block with upgrade/top-up (UC-P.3). Queue/worker down → remains `queued` until retried or timed out per ops policy. Execution Plane error → `failed`, credits refunded per product rules, `errorDetails` per model where available. User cancels → `cancelled`. Regression callbacks (invalid status order) rejected by Control Plane (**409**). |
 
 ---
 

@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Query: vacation policy remote work? Context chunk 1: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 2: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 3: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 4: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 5: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 6: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 7: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 8: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 9: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 10: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 11: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  },
+  {
+    "input": "Query: vacation policy remote work? Context chunk 12: Remote employees may work from approved states.",
+    "expectedOutput": "Remote work is allowed for employees in approved states per HR policy.",
+    "evaluationCriteria": [
+      "groundedness"
+    ]
+  }
+]

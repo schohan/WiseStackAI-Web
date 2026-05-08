@@ -1,0 +1,98 @@
+[
+  {
+    "input": "Doc excerpt 1: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 2: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 3: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 4: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 5: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 6: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 7: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 8: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 9: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 10: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 11: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Doc excerpt 12: Our SLA is 99.9% uptime. Question: What is the SLA?",
+    "expectedOutput": "The stated SLA is 99.9% uptime.",
+    "evaluationCriteria": [
+      "groundedness",
+      "accuracy"
+    ]
+  }
+]

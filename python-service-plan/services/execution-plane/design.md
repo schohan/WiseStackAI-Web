@@ -1,18 +1,20 @@
 # Service: execution-plane (Python / FastAPI)
 
+> **Project:** This service lives in the **Python project** (`wisestackai-api`), separate from the web/Astro project (`wisestackai-web`). All wire formats with the web side are governed by the shared contracts in `contracts/` (mirror of the web repo's canonical contracts).
+
 ## Responsibility
 
-Execute evaluations against agent configurations. This is the **only** code in the platform that talks to AI provider APIs and orchestrates sandboxes. Stateless and horizontally scalable — every run is dispatched as a single HTTP call from the Control Plane and reported back via callbacks.
+Execute evaluations against agent configurations. This is the **only** code in the platform that talks to AI provider APIs and orchestrates sandboxes. Stateless and horizontally scalable — every run is dispatched as a single HTTP call from the web Control Plane and reported back via callbacks.
 
-Implements §3 of `eval-requirements.md`.
+Implements §3 of the cross-project requirements doc (origin: `wisestackai-web/docs/scratch/eval-requirements.md`).
 
 ## Position in the architecture
 
 ```
-Control Plane (TS)
+Web Control Plane (TypeScript / Astro)        ◄── separate project
    │  POST /internal/eval/run  (EvalRunRequest)
    ▼
-FastAPI app (this service)
+FastAPI app (this service)                    ◄── THIS PROJECT
    │
    ├── DatasetNormalizer.normalize(req.dataset)
    ├── EvaluationRuntime.run(req)
@@ -25,9 +27,9 @@ FastAPI app (this service)
    │     │
    │     └── ResultAggregator.aggregate(per_record_results)
    │
-   ├── ControlPlaneClient.post_status(...)        ← throughout
-   ├── ControlPlaneClient.post_trace_event(...)   ← throughout
-   └── ControlPlaneClient.post_result(...)        ← on completion
+   ├── ControlPlaneClient.post_status(...)        ← throughout (HTTP to web)
+   ├── ControlPlaneClient.post_trace_events(...)  ← throughout (HTTP to web)
+   └── ControlPlaneClient.post_result(...)        ← on completion (HTTP to web)
 ```
 
 ## Technology
@@ -54,9 +56,9 @@ FastAPI app (this service)
 | GET | `/healthz` | Liveness. Returns `{ status: "ok", version, sandbox_ready }`. | none |
 | GET | `/readyz` | Readiness. Returns `200` only when Docker socket reachable. | none |
 
-The service **never** exposes user-facing routes. The Control Plane is the only allowed caller of `/internal/*`.
+The service **never** exposes user-facing routes. The web Control Plane is the only allowed caller of `/internal/*`.
 
-## File Layout
+## File Layout (suggested, inside the Python project)
 
 ```
 services/execution-plane/
@@ -74,7 +76,7 @@ services/execution-plane/
 │   │   └── health.py                 # /healthz, /readyz
 │   ├── core/
 │   │   ├── __init__.py
-│   │   ├── schemas.py                # Pydantic models (generated from contracts/)
+│   │   ├── schemas.py                # Pydantic models (GENERATED from contracts/)
 │   │   ├── dataset_normalizer.py     # DatasetNormalizer
 │   │   ├── evaluation_runtime.py     # EvaluationRuntime
 │   │   ├── trace_recorder.py         # TraceRecorder
@@ -90,13 +92,13 @@ services/execution-plane/
 │   │   └── langsmith_adapter.py      # LangSmithAdapter
 │   ├── sandbox/
 │   │   ├── __init__.py
-│   │   └── sandbox_client.py         # SandboxClient — calls into services/sandbox-runtime
+│   │   └── sandbox_client.py         # SandboxClient — wraps SandboxManager from sandbox-runtime
 │   └── clients/
 │       ├── __init__.py
 │       └── control_plane_client.py   # ControlPlaneClient — async httpx wrapper
 ├── tests/
 │   ├── conftest.py
-│   ├── contracts/                    # shared JSON fixtures with TS side
+│   ├── contracts/                    # cross-language JSON fixtures (shared with web side)
 │   ├── test_dataset_normalizer.py
 │   ├── test_evaluation_runtime.py
 │   ├── test_evaluation_engine.py
@@ -125,7 +127,7 @@ async def get_eval_status(run_id: str) -> ExecutionStatusUpdate: ...
 
 | Method | Purpose |
 |--------|---------|
-| `normalize(raw: dict) -> NormalizedDataset` | Validate input shape; coerce inputs/expected outputs into a canonical record list. Handles JSON, CSV-as-list-of-rows, and the existing GoldenDataset format from this repo. |
+| `normalize(raw: dict) -> NormalizedDataset` | Validate input shape; coerce inputs/expected outputs into a canonical record list. Handles JSON, CSV-as-list-of-rows, and the existing GoldenDataset format from the web project. |
 | `validate(records: list[Record]) -> list[ValidationIssue]` | Pre-flight quality checks; non-fatal warnings surfaced via status updates. |
 
 ### `core.evaluation_runtime.EvaluationRuntime`
@@ -152,7 +154,7 @@ The orchestrator. One instance per run.
 
 ### `core.evaluation_engine.EvaluationEngine`
 
-Implements the metric scoring spec'd in §3 of `eval-requirements.md` (`tool_accuracy`, `completion_rate`, `task_success_rate`).
+Implements the metric scoring spec'd in §3 of the requirements doc (`tool_accuracy`, `completion_rate`, `task_success_rate`).
 
 | Method | Purpose |
 |--------|---------|
@@ -164,8 +166,8 @@ Implements the metric scoring spec'd in §3 of `eval-requirements.md` (`tool_acc
 
 | Method | Purpose |
 |--------|---------|
-| `build_evaluation_result(run_id, run_metrics, per_record, error_details, trace_id?) -> EvaluationResult` | Wraps everything into the canonical wire format that `cross-service-contracts` validates on the TS side. |
-| `build_recommendations(per_model_summary, providers) -> RecommendationSet` | Three-tier recommendation generation (performance, budget, balanced). Mirrors the existing TS implementation in `EvaluationService.generateEvaluationRecommendations`. |
+| `build_evaluation_result(run_id, run_metrics, per_record, error_details, trace_id?) -> EvaluationResult` | Wraps everything into the canonical wire format defined in `contracts/evaluation-result.schema.json` (validated by zod on the web side). |
+| `build_recommendations(per_model_summary, providers) -> RecommendationSet` | Three-tier recommendation generation (performance, budget, balanced). Mirrors the web project's existing TS implementation in `EvaluationService.generateEvaluationRecommendations`. |
 
 ### `core.inference_client.InferenceClient`
 
@@ -194,12 +196,16 @@ Concrete: `DeepEvalAdapter`, `TruLensAdapter`, `LangSmithAdapter`. All are optio
 
 ### `clients.control_plane_client.ControlPlaneClient`
 
-| Method | Purpose |
-|--------|---------|
-| `async post_status(self, run_id, status, progress?, message?) -> None` | POST /api/internal/evaluations/:run_id/status. Retries with exponential backoff. |
-| `async post_trace_events(self, run_id, events: list[TraceEvent]) -> None` | Bulk POST. |
-| `async post_result(self, run_id, result: EvaluationResult) -> None` | Final POST. Idempotent. |
-| `async post_recommendation_set(self, run_id, recs: RecommendationSet) -> None` | Optional separate POST when computed. |
+Talks to the **web project's** internal API:
+
+| Method | Purpose | Endpoint |
+|--------|---------|----------|
+| `async post_status(self, run_id, status, progress?, message?) -> None` | Status callback. Retries with exponential backoff. | `POST {control_plane_callback_url}/evaluations/{run_id}/status` |
+| `async post_trace_events(self, run_id, events: list[TraceEvent]) -> None` | Bulk POST trace events. | `POST {control_plane_callback_url}/evaluations/{run_id}/trace` |
+| `async post_result(self, run_id, result: EvaluationResult) -> None` | Final POST. Idempotent. | `POST {control_plane_callback_url}/evaluations/{run_id}/result` |
+| `async post_recommendation_set(self, run_id, recs: RecommendationSet) -> None` | Optional separate POST when computed. | (TBD with web team) |
+
+`control_plane_callback_url` is read from `Settings.control_plane_callback_url` (e.g. `https://app.wisestackai.com/api/internal`).
 
 ### `core.job_registry.JobRegistry`
 
@@ -214,7 +220,7 @@ Concrete: `DeepEvalAdapter`, `TruLensAdapter`, `LangSmithAdapter`. All are optio
 ```python
 class Settings(BaseSettings):
     internal_service_token: str
-    control_plane_callback_url: str        # e.g. https://web/api/internal
+    control_plane_callback_url: str        # e.g. https://app/api/internal
     sandbox_image_tag: str = "wisestack/sandbox:latest"
     sandbox_network: str = "none"
     sandbox_default_memory_mb: int = 512
@@ -230,8 +236,8 @@ Loaded from env (`EXEC_<UPPER>` prefix) and `.env`.
 
 ## Invariants
 
-- This service **never** writes to MongoDB. All persistence happens via the Control Plane callback.
-- This service is **stateless across processes**; in-memory `JobRegistry` is per-process and rebuilt on restart. Lost in-flight runs are reconciled by the Control Plane's `StatusMonitor`.
+- This service **never** writes to MongoDB. All persistence happens via the web Control Plane callback.
+- This service is **stateless across processes**; in-memory `JobRegistry` is per-process and rebuilt on restart. Lost in-flight runs are reconciled by the web Control Plane's `StatusMonitor`.
 - All inbound calls validated by the generated Pydantic models from `contracts/`.
 - All outbound HTTP calls include `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}`.
 - Bounded concurrency per run via `asyncio.Semaphore(max_concurrent_records_per_run)` to prevent provider rate-limit storms.
@@ -245,7 +251,7 @@ Loaded from env (`EXEC_<UPPER>` prefix) and `.env`.
 - `ControlPlaneClient`: retries on 5xx; gives up after N attempts; never retries on 4xx.
 - `JobRegistry.cancel` aborts in-flight `asyncio.Task` and tells `SandboxClient` to destroy.
 - `/internal/eval/run` returns 202 immediately and the Pydantic model rejects bad payloads with 422.
-- Cross-language fixture compatibility: Python pytest accepts the same JSON fixtures as the TS `cross-service-contracts` module.
+- Cross-language fixture compatibility: `tests/contracts/` accepts the same JSON fixtures the web project uses (sourced from `wisestackai-web/.../__tests__/fixtures/`).
 
 ## Deployment Notes
 

@@ -4,6 +4,14 @@
 
 The Evaluation module orchestrates model evaluation runs against golden datasets — creating evaluation records, executing runs (synchronously), storing per-sample results, and computing summaries. The design spec expects asynchronous execution via a job queue, three-tier recommendations generated from evaluation scores, and export as PDF/CSV. The implementation uses synchronous execution with mock results, computes a ranked summary but does not generate three-tier recommendations, and exports as CSV/JSON only. Decision history is implemented and filters evaluations that have `recommendations.selectedTier` populated (which the current run flow never does).
 
+### Roadmap alignment (PRD + eval plans)
+
+**Product intent** for Tier 1 evaluations is summarized in [`docs/00_-requirements/product-requirements-document.md`](../../00_-requirements/product-requirements-document.md) (golden datasets, custom evaluation, multi-dimensional analysis, three-tier recommendations, decision history).
+
+**Target technical architecture** for the web app is **Control Plane + external Execution Plane** (Python, separate repo): BullMQ enqueue, **202 + `runId`**, internal callbacks, statuses `queued` | `running` | `completed` | `failed` | `cancelled`. See [`docs/02-architecture/05-eval-pipeline.md`](../../02-architecture/05-eval-pipeline.md), [`tasks/eval-implementation-plan.md`](../../../tasks/eval-implementation-plan.md), and [`tasks/eval-phased-implementation-plan.md`](../../../tasks/eval-phased-implementation-plan.md).
+
+**Done toward that target (repo state):** canonical JSON Schemas under [`contracts/`](../../../contracts/), TypeScript validators in `src/lib/modules/cross-service-contracts/`, and a **mock Execution Plane** at [`mocks/execution-plane/`](../../../mocks/execution-plane/) (Phase 0 in the phased plan). The **application** flow below still describes the **legacy synchronous mock** path until orchestrator Phase 1 lands.
+
 ## Implementation Status: Partially Implemented
 
 ## Implemented Capabilities

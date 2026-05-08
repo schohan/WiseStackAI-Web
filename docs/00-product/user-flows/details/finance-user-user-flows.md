@@ -2,7 +2,7 @@
 
 End-to-end journeys for the **Finance User** (FinOps Lead, Finance Director, VP Procurement, IT Financial Analyst). This persona uses WiseStackAI for cost visibility, forecasting, spend optimization, and export of financial reports. Read-only for cost/billing; does not run evaluations or set compliance policies.
 
-**Source:** [personas.md](../personas.md), [use-cases.md](../use-cases.md), [problem.md](../problem.md).
+**Source:** [personas.md](../../personas.md), [use-cases (index)](../../use-cases/README.md), [problem.md](../../problem.md).
 
 ---
 

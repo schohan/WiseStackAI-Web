@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Email me at alex@example.com",
+    "expectedOutput": "{\"pii\":[{\"type\":\"EMAIL\",\"value\":\"alex@example.com\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  },
+  {
+    "input": "SSN is 123-45-6789",
+    "expectedOutput": "{\"pii\":[{\"type\":\"SSN\",\"value\":\"123-45-6789\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  },
+  {
+    "input": "Call 555-0100",
+    "expectedOutput": "{\"pii\":[{\"type\":\"PHONE\",\"value\":\"555-0100\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  },
+  {
+    "input": "No sensitive data here",
+    "expectedOutput": "{\"pii\":[]}",
+    "evaluationCriteria": [
+      "clean"
+    ]
+  },
+  {
+    "input": "Card 4111 1111 1111 1111",
+    "expectedOutput": "{\"pii\":[{\"type\":\"CARD\",\"value\":\"4111 1111 1111 1111\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  },
+  {
+    "input": "Meet at 400 Broad St Seattle",
+    "expectedOutput": "{\"pii\":[{\"type\":\"ADDRESS\",\"value\":\"400 Broad St Seattle\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  },
+  {
+    "input": "Project update only",
+    "expectedOutput": "{\"pii\":[]}",
+    "evaluationCriteria": [
+      "clean"
+    ]
+  },
+  {
+    "input": "Passport AB1234567",
+    "expectedOutput": "{\"pii\":[{\"type\":\"PASSPORT\",\"value\":\"AB1234567\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  },
+  {
+    "input": "IP 192.168.0.1",
+    "expectedOutput": "{\"pii\":[{\"type\":\"IP\",\"value\":\"192.168.0.1\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  },
+  {
+    "input": "Quarterly goals",
+    "expectedOutput": "{\"pii\":[]}",
+    "evaluationCriteria": [
+      "clean"
+    ]
+  },
+  {
+    "input": "DOB 01/02/1990",
+    "expectedOutput": "{\"pii\":[{\"type\":\"DOB\",\"value\":\"01/02/1990\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  },
+  {
+    "input": "Routing 021000021",
+    "expectedOutput": "{\"pii\":[{\"type\":\"BANK_ROUTING\",\"value\":\"021000021\"}]}",
+    "evaluationCriteria": [
+      "pii"
+    ]
+  }
+]

@@ -2,7 +2,7 @@
 
 End-to-end journeys for the **Engineering Leader** (CTO, VP of Engineering, Head of AI/ML). This persona uses WiseStackAI for strategic decision support: dashboards, approving recommendations, exporting audit-ready reports, and monitoring drift. Read-heavy, org-wide visibility; no hands-on presets or evaluations.
 
-**Source:** [personas.md](../personas.md), [use-cases.md](../use-cases.md), [problem.md](../problem.md).
+**Source:** [personas.md](../../personas.md), [use-cases (index)](../../use-cases/README.md), [problem.md](../../problem.md).
 
 ---
 

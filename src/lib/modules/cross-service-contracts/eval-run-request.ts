@@ -1,0 +1,45 @@
+import { z } from "zod";
+import { ContractValidationError } from "./errors";
+
+/**
+ * Wire format: Control Plane → Execution Plane.
+ * Mirrors `contracts/eval-run-request.schema.json` ($id v1).
+ */
+export const EvalRunRequestSchema = z
+  .object({
+    run_id: z.string().min(1),
+    dataset: z.record(z.unknown()),
+    agent_config: z
+      .object({
+        organization_id: z.string().min(1),
+        model_id: z.string().min(1),
+        provider_id: z.string().min(1),
+        inference_settings: z.record(z.unknown()).optional(),
+      })
+      .passthrough(),
+    eval_config: z
+      .object({
+        matching_mode: z.enum(["ordered", "flexible", "dag"]).optional(),
+        timeout_seconds: z.number().int().positive().optional(),
+        max_retries: z.number().int().min(0).optional(),
+        metrics: z.array(z.string()).optional(),
+        metadata: z.record(z.unknown()).optional(),
+      })
+      .passthrough()
+      .optional(),
+  })
+  .strict();
+
+export type EvalRunRequest = z.infer<typeof EvalRunRequestSchema>;
+
+export function parseEvalRunRequest(input: unknown): EvalRunRequest {
+  const result = EvalRunRequestSchema.safeParse(input);
+  if (!result.success) {
+    throw new ContractValidationError("EvalRunRequest", result.error, input);
+  }
+  return result.data;
+}
+
+export function safeParseEvalRunRequest(input: unknown) {
+  return EvalRunRequestSchema.safeParse(input);
+}

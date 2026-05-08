@@ -1,34 +1,36 @@
 # Service: sandbox-runtime
 
+> **Project:** This service lives in the **Python project** (`wisestackai-api`), separate from the web/Astro project. The web Control Plane never talks to the sandbox directly — only the Execution Plane does, in-process.
+
 ## Responsibility
 
 Provide **isolated, ephemeral execution environments** for agent runs and tool execution. The Execution Plane spawns a sandbox per agent task; the sandbox runs the agent, streams trace events, and is destroyed at the end of the run.
 
-Implements §4 of `eval-requirements.md` — isolation, determinism, security, lifecycle.
+Implements §4 of the requirements doc — isolation, determinism, security, lifecycle.
 
 ## Position in the architecture
 
 ```
-Execution Plane
+Execution Plane                                      ◄── same Python project
    │  SandboxClient.spawn(SandboxSpawnRequest)
    ▼
 SandboxManager (Python orchestrator, in-process inside Execution Plane container)
    │  docker run --rm --network=none --memory=... --cpus=... wisestack/sandbox:<tag>
    ▼
-Sandbox Container (ephemeral)
+Sandbox Container (ephemeral)                        ◄── this image
    │  entrypoint.py reads SandboxSpawnRequest from /work/spawn.json
    │  loads tool registry → instantiates agent → runs task
    │  emits TraceEvents on stdout (newline-delimited JSON)
    ▼
-Execution Plane reads stdout → forwards to TraceRecorder → batched to Control Plane
+Execution Plane reads stdout → forwards to TraceRecorder → batched HTTP to web Control Plane
 ```
 
-The sandbox runtime ships in two pieces:
+The sandbox runtime ships in two pieces, both inside the Python project:
 
 1. **`sandbox-image/`** — the Docker image that `docker build`s into `wisestack/sandbox:<tag>`. Self-contained Python entrypoint that runs inside the container.
 2. **`orchestrator/`** — Python module imported by the Execution Plane that manages container lifecycle (`SandboxManager`, `ToolInjector`, `ResourceLimiter`).
 
-`orchestrator/` lives here (not in `services/execution-plane/app/sandbox/`) so it can be vendored into a future K8s controller without coupling to FastAPI.
+`orchestrator/` lives here (not under `services/execution-plane/app/sandbox/`) so it can be vendored into a future K8s controller without coupling to FastAPI.
 
 ## Technology
 
@@ -42,7 +44,7 @@ The sandbox runtime ships in two pieces:
 | Network | `--network=none` by default; configurable per request | Spec: limit network access |
 | Filesystem | tmpfs `/work`, read-only root | Spec: prevent host filesystem access |
 
-## File Layout
+## File Layout (suggested, inside the Python project)
 
 ```
 services/sandbox-runtime/
@@ -58,7 +60,7 @@ services/sandbox-runtime/
 │   │   ├── agent_runner.py             # AgentRunner — instantiates + runs the agent
 │   │   ├── tool_loader.py              # ToolLoader — registers tools per request
 │   │   ├── deterministic.py            # seed control, time freeze, RNG hooks
-│   │   └── schemas.py                  # Pydantic mirror of SandboxSpawnRequest + TraceEvent
+│   │   └── schemas.py                  # Pydantic mirror of SandboxSpawnRequest + TraceEvent (from contracts/)
 │   └── adapters/
 │       ├── __init__.py
 │       ├── langchain_runner.py         # for LangChain agents
@@ -163,7 +165,7 @@ Concrete implementations: `LangChainAgentRunner`, `OpenAIAgentRunner`, `CustomAg
 
 ## Sandbox Spawn Request → Container Flow
 
-1. Execution Plane builds `SandboxSpawnRequest` (validated by `cross-service-contracts`).
+1. Execution Plane builds `SandboxSpawnRequest` (validated via the Pydantic model generated from `contracts/sandbox-spawn-request.schema.json`).
 2. `SandboxManager.spawn(req)`:
    - `ResourceLimiter.validate(req.limits)`.
    - `ToolInjector.materialize(req.tool_registry, policy=org_policy)` — selects mock vs real tools.
@@ -175,7 +177,7 @@ Concrete implementations: `LangChainAgentRunner`, `OpenAIAgentRunner`, `CustomAg
 6. Container exits when agent run completes (or on timeout — `ResourceLimiter` set `--stop-timeout`).
 7. `SandboxManager.destroy(sandbox_id)` removes the container.
 
-## Security Posture (per `eval-requirements.md` §Security)
+## Security Posture (per requirements §Security)
 
 | Requirement | Enforcement |
 |-------------|-------------|
@@ -187,7 +189,7 @@ Concrete implementations: `LangChainAgentRunner`, `OpenAIAgentRunner`, `CustomAg
 | User | Container runs as non-root (`USER 10001` in Dockerfile). |
 | Time bound | `--stop-timeout` + harness-side `asyncio.wait_for(..., timeout=req.limits.timeout_seconds)`. |
 
-## Determinism (per `eval-requirements.md` §Determinism)
+## Determinism (per requirements §Determinism)
 
 - Optional `agent_config.seed` propagates to `harness.deterministic.seed`.
 - Replayable runs require:

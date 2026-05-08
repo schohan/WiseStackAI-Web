@@ -1,5 +1,7 @@
 # Module: cross-service-contracts
 
+> **Cross-project context:** the JSON Schemas this module reads from are **shared with the Python project** (`wisestackai-api`). Schema changes are reviewed jointly. See [`contracts/README.md`](../../../../contracts/README.md) for the sync workflow and ownership table.
+
 ## Responsibility
 
 Single TypeScript module that exposes typed, runtime-validated payloads matching the canonical JSON Schemas in [`contracts/`](../../../../contracts/design.md). Every TS service (Control Plane API, eval-worker, realtime gateway, frontend Svelte islands that decode SSE messages) imports from here.

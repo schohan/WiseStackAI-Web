@@ -2,7 +2,7 @@
 
 > **Canonical spec** for this tier. Single source of truth — edit here. See [README.md](README.md) for index.
 
-**Problems solved:** P4 (Cost leakage) and P2 (Re-evaluation burden — automated via drift alerts)
+**Problems solved:** **P4** (Cost leakage) and **P2** (Re-evaluation burden — automated via drift alerts), per [PRD §5](../../00_-requirements/product-requirements-document.md).
 
 **Why users will pay:** This tier addresses the CFO's nightmare — 3-5x overspend on AI infrastructure with no visibility or forecasting. If WiseStackAI can demonstrate **40-70% cost reduction**, that's an immediate enterprise purchase trigger. Drift alerts make the platform a continuous system (not a one-time tool), creating operational dependency and driving renewal.
 
@@ -24,7 +24,7 @@
 | **Goal** | Understand the total cost of ownership across all AI initiatives in a single view — replacing multi-provider invoice reconciliation |
 | **Problems addressed** | P4 (Cost leakage — surfaces hidden costs and overspend) |
 | **Preconditions** | Organization has active presets and evaluations. Cost data is available from the model registry. |
-| **Main flow** | 1. Finance User opens the TCO dashboard. 2. Views aggregate spend broken down by: team, project, provider, model, time period. 3. Sees cost components: API pricing (input/output tokens), estimated inference volume, tokenizer efficiency variance, and total projected monthly/annual cost. 4. Identifies overspend: highlights where teams are using expensive models for workloads that cheaper alternatives could handle. 5. Drills into any dimension for detailed breakdown. |
+| **Main flow** | 1. Finance User opens the TCO dashboard. 2. Views aggregate spend broken down by: team, project, provider, model, time period. 3. Sees cost components: API pricing (input/output tokens), estimated inference volume, tokenizer efficiency variance, and total projected monthly/annual cost. **When available,** incorporates **historical evaluation metrics / rollups** from completed runs (see metrics-aggregation in [eval implementation plan](../../../tasks/eval-implementation-plan.md) Phase D). 4. Identifies overspend: highlights where teams are using expensive models for workloads that cheaper alternatives could handle. 5. Drills into any dimension for detailed breakdown. |
 | **Postconditions** | Finance User has a clear picture of AI spend with actionable overspend indicators. |
 | **Alternatives** | No evaluations run yet → dashboard shows projected costs from presets. Missing pricing data → flagged with "estimate pending." |
 

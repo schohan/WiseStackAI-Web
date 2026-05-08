@@ -1,0 +1,87 @@
+[
+  {
+    "input": "Why charged twice?",
+    "expectedOutput": "Check billing history; share transaction IDs for reconciliation.",
+    "evaluationCriteria": [
+      "accuracy",
+      "empathy"
+    ]
+  },
+  {
+    "input": "How export data?",
+    "expectedOutput": "Settings → Privacy → Export data; link within 24h.",
+    "evaluationCriteria": [
+      "accuracy"
+    ]
+  },
+  {
+    "input": "App crashes in settings",
+    "expectedOutput": "Update app; send device/OS via Report a bug.",
+    "evaluationCriteria": [
+      "empathy"
+    ]
+  },
+  {
+    "input": "Cancel subscription",
+    "expectedOutput": "Settings → Billing → Cancel; access until period end.",
+    "evaluationCriteria": [
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Wrong item shipped",
+    "expectedOutput": "We will send a return label and replacement.",
+    "evaluationCriteria": [
+      "empathy"
+    ]
+  },
+  {
+    "input": "Feature not working",
+    "expectedOutput": "Try cache clear; if persists share screen recording.",
+    "evaluationCriteria": [
+      "actionable"
+    ]
+  },
+  {
+    "input": "Upgrade plan",
+    "expectedOutput": "Billing → Change plan; proration applies.",
+    "evaluationCriteria": [
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Forgot password",
+    "expectedOutput": "Use Forgot password on login; check spam folder.",
+    "evaluationCriteria": [
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Invoice copy",
+    "expectedOutput": "Billing → Invoices → Download PDF.",
+    "evaluationCriteria": [
+      "brevity"
+    ]
+  },
+  {
+    "input": "Refund timeline",
+    "expectedOutput": "Refunds post in 5-7 business days after approval.",
+    "evaluationCriteria": [
+      "accuracy"
+    ]
+  },
+  {
+    "input": "Two-factor issues",
+    "expectedOutput": "Re-sync authenticator or use backup codes.",
+    "evaluationCriteria": [
+      "actionable"
+    ]
+  },
+  {
+    "input": "Contact human",
+    "expectedOutput": "Open ticket with order number for agent review.",
+    "evaluationCriteria": [
+      "accuracy"
+    ]
+  }
+]

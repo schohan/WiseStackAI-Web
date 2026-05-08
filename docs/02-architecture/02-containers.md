@@ -4,7 +4,7 @@ The container diagram zooms into WiseStackAI and shows the major deployable unit
 
 **Tech stack:** Astro (SSR + API routes), Svelte 5 (client components), Better Auth, MongoDB, Node.js runtime.
 
-**Source documents:** [use-cases-system.md](../01-platform/use-cases-system.md), [multi-tenant-arch.md](../architecture/multi-tenant-arch.md)
+**Source documents:** [use-cases-system.md](../00-product/use-cases/use-cases-system.md), [05-eval-pipeline.md](./05-eval-pipeline.md) (evaluation boundary). See also [tasks/eval-implementation-plan.md](../../tasks/eval-implementation-plan.md).
 
 ---
 
@@ -20,13 +20,14 @@ C4Container
         Container(webapp, "Web Application", "Astro SSR + Svelte 5", "Server-rendered pages and interactive client components. Handles routing, layout, and client-side state.")
         Container(api, "API Layer", "Astro API Routes (Node.js)", "REST endpoints for auth, CRUD, evaluations, recommendations, and all business logic. Runs in the same Astro process.")
         Container(auth, "Auth Service", "Better Auth", "Email/password + social OAuth (Google, GitHub, X). Session management, token lifecycle. Embedded in the API layer.")
-        Container(worker, "Background Worker", "Node.js", "Async jobs: evaluation execution, drift detection, registry refresh, alert delivery, report generation.")
+        Container(worker, "Background Worker", "Node.js + BullMQ consumer", "Async jobs: eval orchestration (dispatch to Execution Plane), drift detection, registry refresh, alert delivery, report generation.")
         Container(db, "Database", "MongoDB", "All application data: users, orgs, teams, memberships, presets, datasets, evaluations, audit logs. Shared database with tenant isolation via organizationId.")
         Container(filestore, "File Storage", "S3-compatible / Local FS", "Golden dataset files, exported reports, uploaded documents.")
-        Container(cache, "Cache", "Redis (optional)", "Session cache, permission cache, rate limiting counters, feature flag cache.")
+        Container(cache, "Redis", "BullMQ job queues for evaluations; optional session/permission/rate-limit caches.")
     }
 
-    System_Ext(aiproviders, "AI Provider APIs", "Model inference for evaluations")
+    System_Ext(execplane, "Execution Plane + Sandbox", "Python / Docker (separate repo)", "Runs eval workloads: inference, tool/sandbox steps, trace emission. Stateless; persists via Control Plane callbacks.")
+    System_Ext(aiproviders, "AI Provider APIs", "Model inference (invoked from Execution Plane during eval)")
     System_Ext(stripe, "Stripe", "Billing and subscriptions")
     System_Ext(email, "Email Service", "Transactional email")
     System_Ext(idp, "Identity Providers", "OAuth/OIDC/SAML")
@@ -37,10 +38,13 @@ C4Container
     Rel(api, auth, "Delegates auth", "Internal")
     Rel(api, db, "Reads/writes", "MongoDB protocol")
     Rel(api, filestore, "Stores/retrieves files", "S3 API or FS")
-    Rel(api, cache, "Reads/writes", "Redis protocol")
-    Rel(api, worker, "Enqueues jobs", "Job queue")
+    Rel(api, cache, "Queue + optional cache", "Redis protocol")
+    Rel(api, worker, "Enqueues jobs", "BullMQ / Redis")
+    Rel(worker, cache, "Consumes jobs", "BullMQ / Redis")
     Rel(worker, db, "Reads/writes", "MongoDB protocol")
-    Rel(worker, aiproviders, "Executes evaluations", "HTTPS")
+    Rel(worker, execplane, "POST eval run / cancel", "HTTPS")
+    Rel(execplane, api, "Status, trace, result callbacks", "HTTPS")
+    Rel(execplane, aiproviders, "Inference during eval", "HTTPS")
     Rel(worker, email, "Sends notifications", "SMTP/API")
     Rel(worker, integrations, "Delivers events", "HTTPS")
     Rel(api, stripe, "Manages subscriptions", "HTTPS")
@@ -88,12 +92,12 @@ Better Auth manages its own collections (`user`, `session`, `account`, `verifica
 
 | Attribute | Detail |
 | --- | --- |
-| **Technology** | Node.js process (separate from Astro, or using a job queue library) |
+| **Technology** | Node.js process (separate from Astro); **BullMQ** consumer backed by **Redis** for evaluation jobs |
 | **Responsibility** | Long-running and scheduled tasks that should not block API responses |
-| **Key jobs** | Evaluation execution (calling AI provider APIs), drift detection (registry scans), alert delivery (email, Slack, webhooks), report generation (PDF/CSV), registry refresh (pricing scrape), invite expiry cleanup |
-| **Runs as** | Separate Node.js process or serverless functions |
+| **Key jobs** | **Evaluation orchestration** (dequeue → HTTP dispatch to **Execution Plane** in `wisestackai-api`; results via callbacks to Astro internal routes), drift detection, alert delivery, report generation, registry refresh, invite expiry cleanup |
+| **Runs as** | Separate Node.js process (e.g. `scripts/eval-worker.ts`) |
 
-Jobs are enqueued by the API layer and processed asynchronously. Failed jobs are retried with exponential backoff. Job status is tracked in MongoDB.
+Jobs are enqueued by the API layer and processed asynchronously. Failed jobs are retried with exponential backoff. Evaluation **run** state lives in MongoDB; the worker does not run model inference in-process for custom evaluations (see [05-eval-pipeline.md](./05-eval-pipeline.md)).
 
 ### Database (MongoDB)
 
@@ -114,13 +118,13 @@ Indexes are designed upfront for primary query patterns. TTL indexes handle invi
 | **Responsibility** | Golden dataset files, exported reports (PDF/CSV), large evaluation outputs |
 | **Access** | Pre-signed URLs for uploads/downloads. Files are scoped to `organizationId/teamId/projectId`. |
 
-### Cache (Optional)
+### Redis
 
 | Attribute | Detail |
 | --- | --- |
 | **Technology** | Redis |
-| **Responsibility** | Session caching, RBAC permission caching, rate limiting, feature flag caching |
-| **Deployment** | Optional for MVP. Can use in-memory caching initially. |
+| **Responsibility** | **Required** for BullMQ evaluation queues in the target architecture; also usable for session cache, RBAC permission cache, rate limiting, feature flags |
+| **Deployment** | Local via `infra/docker-compose` for dev; managed Redis in production |
 
 ---
 
@@ -170,29 +174,31 @@ sequenceDiagram
     actor Engineer
     participant API as API Layer
     participant DB as MongoDB
-    participant Queue as Job Queue
-    participant Worker as Background Worker
-    participant AI as AI Provider API
+    participant Queue as BullMQ / Redis
+    participant Worker as Eval worker
+    participant EP as Execution Plane (Python)
+    participant CB as Internal callbacks (/api/internal/...)
 
-    Engineer->>API: POST /api/evaluations (preset, dataset, models)
-    API->>DB: Validate preset, dataset, permissions
-    API->>DB: Create evaluation record (status: queued)
-    API->>Queue: Enqueue evaluation job
-    API-->>Engineer: 202 Accepted (evaluation ID)
+    Engineer->>API: POST .../evaluations/:id/run
+    API->>DB: Validate credits, preset, dataset, permissions
+    API->>DB: Set evaluation status queued; allocate runId
+    API->>Queue: Enqueue EvalRunRequest job
+    API-->>Engineer: 202 Accepted (runId)
 
     Worker->>Queue: Dequeue job
-    Worker->>DB: Load evaluation config + dataset samples
+    Worker->>DB: Load evaluation config
+    Worker->>EP: POST /internal/eval/run (EvalRunRequest)
 
-    loop For each model x each sample
-        Worker->>AI: Send prompt (inference request)
-        AI-->>Worker: Model response
-        Worker->>DB: Store per-sample result
-    end
+    EP-->>CB: ExecutionStatusUpdate (running, progress, ...)
+    CB->>DB: Persist status / progress
 
-    Worker->>DB: Score results against ground truth
-    Worker->>DB: Generate three-tier recommendations
-    Worker->>DB: Update evaluation (status: complete)
-    Worker->>DB: Write audit log entry
+    EP-->>CB: Trace batches (optional; Phase C+)
+    CB->>DB: Persist trace metadata (when enabled)
+
+    EP-->>CB: EvaluationResult (final; idempotent)
+    CB->>DB: Persist results + recommendations; completed / failed
+
+    Note over EP: Inference and sandbox runs stay inside Execution Plane and Sandbox (separate repo).
 ```
 
 ---
@@ -204,7 +210,8 @@ sequenceDiagram
 | Web Application | UI for all SYS-5 through SYS-11 (org/team/project/user management) |
 | API Layer | SYS-5 (Provision Org), SYS-6 (Create Team), SYS-7 (Invite User), SYS-8 (Create Project), SYS-9 (System Settings), SYS-11 (API Keys) |
 | Auth Service | SYS-1 (Bootstrap Superadmin — initial user creation), SYS-7 (registration/login flow) |
-| Background Worker | SYS-4 (Registry refresh/scrape), SYS-12 (async audit log writes), drift detection, evaluation execution |
+| Background Worker | SYS-4 (Registry refresh/scrape), SYS-12 (async audit log writes), drift detection, **evaluation orchestration** (BullMQ → Execution Plane) |
+| Execution Plane (external) | Model inference and sandbox execution for evaluations; callbacks into API Layer |
 | Database | SYS-2 (Schema & Indexes — all collections), SYS-3 (RBAC seed data), SYS-4 (Registry data) |
 | File Storage | SYS-8 related (golden dataset files within projects) |
 | Cache | SYS-3 related (permission caching for RBAC performance) |

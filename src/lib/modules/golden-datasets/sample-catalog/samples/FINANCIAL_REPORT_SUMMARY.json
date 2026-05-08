@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Earnings note Q1: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q2: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q3: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q4: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q1: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q2: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q3: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q4: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q1: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q2: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q3: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  },
+  {
+    "input": "Earnings note Q4: Revenue grew 12% YoY; gross margin 48%.",
+    "expectedOutput": "Revenue +12% YoY; gross margin 48%.",
+    "evaluationCriteria": [
+      "numerical_accuracy"
+    ]
+  }
+]

@@ -2,7 +2,7 @@
 
 Comprehensive user flows for each WiseStackAI persona. Each file contains end-to-end journeys with Mermaid flow diagrams, step tables, and alternatives. Team flows (create team, invite, accept/reject) appear in **Org Admin** and **AI/ML Engineer** flows.
 
-**Sources:** [personas.md](../details/personas.md), [use-cases (index)](../details/use-cases/README.md), [problem.md](../details/problem.md).
+**Sources:** [personas.md](../personas.md), [use-cases (index)](../use-cases/README.md), [problem.md](../problem.md), [PRD](../../00_-requirements/product-requirements-document.md). **Custom evaluations** are asynchronous: Control Plane (web) + **Execution Plane** (Python); see [05-eval-pipeline.md](../../02-architecture/05-eval-pipeline.md) and [tier1.md](../use-cases/tier1.md) (UC-1.7).
 
 All use cases are part of **tiered releases**: Tier 0 (platform + system use cases SYS-1–SYS-12), Tier 1 (MVP), Tier 2 (Platform/FinOps + purchase UC-P.1–UC-P.5), Tier 3 (Enterprise).
 
@@ -12,7 +12,7 @@ All use cases are part of **tiered releases**: Tier 0 (platform + system use cas
 
 | File | Summary |
 |------|--------|
-| [purchase-and-upgrade-user-flows.md](./details/purchase-and-upgrade-user-flows.md) | **Upgrade to paid account** (self-serve), **evaluation credits** (view, use, top-up), **optional drift tracking subscription** (subscribe/cancel), manage payment method and invoices, cancel/downgrade. Primary actors: Org Admin, AI/ML Engineer. Use cases: [tier2.md](../details/use-cases/tier2.md) (UC-P.1–UC-P.5, **Tier 2**). |
+| [purchase-and-upgrade-user-flows.md](./details/purchase-and-upgrade-user-flows.md) | **Upgrade to paid account** (self-serve), **evaluation credits** (view, use, top-up), **optional drift tracking subscription** (subscribe/cancel), manage payment method and invoices, cancel/downgrade. Primary actors: Org Admin, AI/ML Engineer. Use cases: [tier2.md](../use-cases/tier2.md) (UC-P.1–UC-P.5, **Tier 2**). |
 
 ---
 
@@ -43,7 +43,7 @@ All use cases are part of **tiered releases**: Tier 0 (platform + system use cas
 
 All use cases are part of tiered releases. No separate "Purchase" or "System" bucket — they are Tier 2 and Tier 0 respectively.
 
-- **Tier 0 (Platform + System):** Superadmin flows; **system use cases SYS-1–SYS-12** (bootstrap, schema, RBAC seed, model registry seed, provision org, create team, invite user, create project, system config, billing tiers, API keys, audit log). See [use-cases-system.md](../details/../details/01-platform/use-cases-system.md) and [tier0.md](../details/use-cases/tier0.md).
+- **Tier 0 (Platform + System):** Superadmin flows; **system use cases SYS-1–SYS-12** (bootstrap, schema, RBAC seed, model registry seed, provision org, create team, invite user, create project, system config, billing tiers, API keys, audit log). See [use-cases-system.md](../use-cases/use-cases-system.md) and [tier0.md](../use-cases/tier0.md).
 - **Tier 1 (MVP):** Org Admin (onboarding, users, teams), AI/ML Engineer (registry, presets, evaluations, datasets, sharing, decision history), Engineering Leader (dashboard, approve, history)
-- **Tier 2 (Platform/FinOps + Purchase):** Platform Lead (guardrails, drift, multi-workload), Finance User (TCO, simulation, reports), AI/ML Engineer (act on drift); **purchase/upgrade UC-P.1–UC-P.5** (upgrade, credits, drift add-on, subscription management). See [tier2.md](../details/use-cases/tier2.md).
+- **Tier 2 (Platform/FinOps + Purchase):** Platform Lead (guardrails, drift, multi-workload), Finance User (TCO, simulation, reports), AI/ML Engineer (act on drift); **purchase/upgrade UC-P.1–UC-P.5** (upgrade, credits, drift add-on, subscription management). See [tier2.md](../use-cases/tier2.md).
 - **Tier 3 (Enterprise):** Org Admin (SSO, RBAC, integrations), Platform Lead (compliance, data residency, audit, approval workflows)

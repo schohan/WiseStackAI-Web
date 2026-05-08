@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Policy Q1: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q2: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q3: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q4: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q5: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q6: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q7: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q8: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q9: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q10: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q11: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  },
+  {
+    "input": "Policy Q12: Can I carry over more than 5 PTO days?",
+    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
+    "evaluationCriteria": [
+      "policy_accuracy"
+    ]
+  }
+]

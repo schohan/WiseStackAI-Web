@@ -14,14 +14,16 @@ WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 
 ## Architecture
 
-Modular monolith. Single Astro process serves SSR pages + REST API routes. A separate background worker handles async jobs (evaluations, drift scans, alerts). Both share the codebase.
+Modular monolith. Single Astro process serves SSR pages + REST API routes (**Control Plane**): auth, RBAC, persistence, internal callback routes, and job enqueue. A separate **Node worker** consumes **BullMQ** jobs on **Redis** and dispatches **custom evaluations** to the **Execution Plane** (Python FastAPI + Docker Sandbox, **separate repo** `wisestackai-api`). The Execution Plane POSTs status, traces, and final results back to token-gated **`/api/internal/evaluations/*`** routes; it does **not** write MongoDB. Wire formats are JSON Schemas in repo **`contracts/`**. Local dev may point **`EXECUTION_PLANE_URL`** at **`mocks/execution-plane/`** (same contracts). Detail: [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md).
 
 ```
-Browser → Astro SSR + API Routes → MongoDB
-                │                      ▲
-                ├── Better Auth         │
-                ├── RBAC Middleware     │
-                └── Job Queue → Background Worker → AI Provider APIs
+Browser → Astro SSR + API (Control Plane) → MongoDB
+                │                              ▲
+                ├── Better Auth                │
+                ├── RBAC                       │
+                └── Enqueue → Redis/BullMQ → Worker ──HTTP──► Execution Plane (Python)
+                                      ▲                         │
+                                      └──── callbacks ──────────┘
 ```
 
 **Multi-tenancy:** Shared MongoDB database. Every tenant-scoped query includes `organizationId`. No exceptions.
@@ -160,12 +162,14 @@ Attach only what you need so LLM context stays bounded.
 
 | Topic | Location |
 | --- | --- |
-| System use cases (SYS-1 to SYS-12) | `docs/01-platform/use-cases-system.md` |
+| System use cases (SYS-1 to SYS-12) | `docs/00-product/use-cases/use-cases-system.md` |
 | Application use cases (UC-0.x to UC-3.x) | `docs/00-product/use-cases.md` |
 | Use-case index (UC/module map, tier excerpts) | `docs/00-product/use-cases/README.md` |
 | Personas | `docs/00-product/personas.md` |
 | Problem statement | `docs/00-product/problem.md` |
-| C4 architecture diagrams | `docs/02-architecture/01–04-*.md` |
+| C4 architecture diagrams | `docs/02-architecture/01-*.md` … `04-*.md`, plus **`05-eval-pipeline.md`** |
+| Product requirements (summary) | `docs/00_-requirements/product-requirements-document.md` |
+| Eval implementation (web + mock plan) | `tasks/eval-implementation-plan.md`, `tasks/eval-phased-implementation-plan.md` |
 | Full system context (with code patterns) | `docs/02-architecture/system-context.md` |
 | Per-module context | `docs/03-modules/<module>/module-context.md` |
 | Coding standards | `docs/00-llm-context/coding-standards.md` |

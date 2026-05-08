@@ -1,11 +1,54 @@
 # Active Plan: Evaluation Platform 4-Bucket Architecture
 
-The detailed implementation plan for re-architecting the evaluation pipeline per `docs/scratch/eval-requirements.md` lives in **[`tasks/eval-implementation-plan.md`](./eval-implementation-plan.md)**.
+> **Execution plan (mock-first):** [`tasks/eval-phased-implementation-plan.md`](./eval-phased-implementation-plan.md) — phased sequencing of the work below, with a **mock Execution Plane** at `mocks/execution-plane/` so the web app is testable independently of the Python project. **Phase 0 complete; Phase 1 next.**
 
-Per-module specs live in `design.md` files inside each newly-created module:
+## Phase 0 — Contracts + Mock Foundation (DONE)
 
-- `contracts/design.md` — cross-service JSON Schemas
-- `infra/design.md` — local docker-compose stack
+### Deliverables
+
+- **`contracts/`** — 7 JSON Schemas with versioned `$id` (`eval-run-request`, `execution-status-update`, `trace-event`, `tool-call-payload`, `tool-result-payload`, `evaluation-result`, `sandbox-spawn-request`) + `.checksums.txt` manifest.
+- **`scripts/contracts-check.ts`** — sha256 drift detector; runs as `pnpm test:contracts`. Manifest format mirrors `shasum -a 256` so Python CI can consume it directly.
+- **`src/lib/modules/cross-service-contracts/`** — zod validators + `parse*` / `safeParse*` helpers + `ContractValidationError` for each of the 7 contracts; barrel `index.ts`.
+- **`mocks/execution-plane/`** — standalone Node `http` service (own `package.json`, `tsconfig.json` extending root). Routes: `POST /internal/eval/run`, `POST /internal/eval/cancel`, `GET /internal/eval/status/:run_id`, `GET /healthz`. Bearer auth via `INTERNAL_SERVICE_TOKEN`. In-memory `JobRegistry` with abort-controllers for cooperative cancel. `success-fast` scenario emits `running → completed` + final result envelope. `test-harness.ts` provides programmatic boot for vitest.
+- **Root tsconfig** — added `@contracts` / `@contracts/*` path alias so `src/` and `mocks/` import the zod schemas via the same identifier.
+- **vitest config** — includes `mocks/**/*.test.ts`; defines `@contracts` resolve alias.
+- **Scripts:** `mock:execution-plane`, `dev:full` (web + mock via `concurrently`), `test:contracts`, `check:isolation`.
+- **Isolation guard:** `scripts/check-mock-isolation.ts` rejects any `src/` import path that contains `mocks/`.
+- **`.env`** — adds `EXECUTION_PLANE_URL`, `INTERNAL_SERVICE_TOKEN`, `CONTROL_PLANE_CALLBACK_URL`, `MOCK_DEFAULT_SCENARIO`, `MOCK_LOG_LEVEL`.
+- **Deps:** `zod@^3.25` (runtime), `concurrently@^9.2` (dev).
+
+### Verification
+
+- ✅ `pnpm test:run` — 297 tests pass (26 new contract validators + 5 new mock e2e, 266 pre-existing unchanged).
+- ✅ `pnpm test:contracts` — checksum manifest matches all 7 schemas.
+- ✅ `pnpm check:isolation` — `src/` does not import from `mocks/`.
+- ✅ `pnpm build` succeeds.
+- ✅ `pnpm astro check` — zero new errors in Phase-0 files (22 pre-existing test-file errors unchanged).
+- ✅ Manual smoke: `pnpm mock:execution-plane` → `curl /healthz` → 200; `curl /internal/eval/run` with valid fixture → 202; without bearer → 401; SIGTERM → clean shutdown.
+
+### Decisions / deferred items
+
+- **Schema codegen** deferred. Hand-mirrored zod schemas + checksum drift detection are sufficient for Phase 0; promote to `datamodel-code-generator` parity check in a later phase if contracts churn.
+- **Mock state** intentionally in-memory only (matches the real Execution Plane's stateless design).
+- **Phase 0 scenario set:** only `success-fast`. Phase 1 adds `success-slow`, `cancel-while-running`, `fail-invalid-payload` once orchestrator end-to-end lands.
+
+The platform splits across **two projects**. Each has its own implementation plan:
+
+| Side | Plan | Scope |
+|---|---|---|
+| **Web / Astro** (this repo, `wisestackai-web`) | [`tasks/eval-implementation-plan.md`](./eval-implementation-plan.md) | UI, Astro API, BullMQ orchestrator, trace + metrics + realtime modules |
+| **Python services** (separate repo, `wisestackai-api`) | [`python-service-plan/IMPLEMENTATION-PLAN.md`](../python-service-plan/IMPLEMENTATION-PLAN.md) | FastAPI Execution Plane, Docker Sandbox Runtime |
+
+The `python-service-plan/` folder is a **handoff package** — a self-contained set of design docs + mirrored contracts intended to be copied into the Python project as its initial scaffold. See [`python-service-plan/README.md`](../python-service-plan/README.md).
+
+## Shared contracts
+
+The seven JSON Schemas under [`contracts/`](../contracts/) are the **canonical** wire formats between the two projects. They are mirrored into `python-service-plan/contracts/`. Both sides validate inbound and outbound payloads against them. Sync workflow lives in [`contracts/README.md`](../contracts/README.md).
+
+## Per-module specs (web side)
+
+- `contracts/design.md` — cross-service JSON Schemas (canonical)
+- `infra/design.md` — local docker-compose stack (Python images pulled from registry; not built here)
 - `src/lib/modules/cross-service-contracts/design.md`
 - `src/lib/modules/eval-orchestrator/design.md`
 - `src/lib/modules/trace-metadata/design.md`
@@ -13,10 +56,23 @@ Per-module specs live in `design.md` files inside each newly-created module:
 - `src/lib/modules/realtime/design.md`
 - `src/components/evaluations/trace/design.md`
 - `src/components/evaluations/metrics/design.md`
-- `services/execution-plane/design.md`
-- `services/sandbox-runtime/design.md`
 
-Suggested build order (Phase A → G in the master plan): contracts + infra → control plane orchestrator → Python execution plane MVP → sandbox runtime → trace metadata + realtime UI → real inference + adapters → metrics aggregation + trend UI.
+## Per-service specs (Python handoff package)
+
+- `python-service-plan/README.md` — handoff overview
+- `python-service-plan/IMPLEMENTATION-PLAN.md` — Python project's phased plan
+- `python-service-plan/contracts/README.md` — mirror of contracts (with sync rules)
+- `python-service-plan/contracts/design.md` — Python perspective (Pydantic bindings)
+- `python-service-plan/services/execution-plane/design.md`
+- `python-service-plan/services/sandbox-runtime/design.md`
+
+## Suggested build order
+
+**Web phases (A → E):** contracts + infra → control plane orchestrator → trace + realtime → metrics + trend UI → production hardening.
+
+**Python phases (1 → 5):** contracts + scaffold → runtime + engine (mock inference) → sandbox runtime → real inference → hardening.
+
+**Sync points:** web Phase A ↔ python Phase 1 (schemas frozen); web Phase B ↔ python Phase 1 (callbacks live); web Phase C ↔ python Phase 3 (real trace events); web Phase D ↔ python Phase 4 (real metrics).
 
 ---
 
@@ -798,3 +854,14 @@ Each file documents: implemented capabilities, actual API endpoints, code struct
 - **Sender:** `src/lib/shared/email/invitation-email.ts` — when `useRealEmailService` is false, logs subject/to/org/role/url and HTML preview to console; when true and `resendApiKey` set, POSTs to Resend API; when true and no key, logs warning and skips.
 - **API:** After successful `createInvite`, POST handler fetches org name and inviter name, builds invite URL from `authPublicBaseURL`, calls `sendInvitationEmail` fire-and-forget; 201 response unchanged on send failure.
 - **Build:** `npm run build` completes successfully.
+
+---
+
+## Sample dataset catalog + import (DONE)
+
+- **Catalog:** [`src/lib/modules/golden-datasets/sample-catalog/`](./../src/lib/modules/golden-datasets/sample-catalog/) — one `samples/<SCENARIO_ID>.json` per row in `EVALUATION_SCENARIO_SEEDS` (17 scenarios), lazy-loaded via `import.meta.glob`.
+- **API:** `GET /api/sample-datasets`, `GET /api/sample-datasets/[sampleId]` (preview), `POST /api/orgs/[orgId]/datasets/from-sample` (`dataset.create`). Datasets store `isSample` + `sampleId`; audit action `dataset.create.from_sample`.
+- **Limits:** Free plan — one sample import beyond dataset count 0 (`TIER_SAMPLE_DATASET_CARVEOUT`); paid tiers count samples toward normal caps. Org-wide dedupe on `sampleId` (`SampleAlreadyImportedError`). Free zero storage: sample imports allowed up to ~2MB effective cap in `checkStorageLimit`.
+- **UI:** [`SampleDatasetGallery.svelte`](../src/components/datasets/SampleDatasetGallery.svelte) — category filter, preview, import; [`DatasetManager.svelte`](../src/components/datasets/DatasetManager.svelte) “Browse samples” + empty-state CTA + Sample badge; [`EvaluationWizard.svelte`](../src/components/evaluations/EvaluationWizard.svelte) step 2 empty state + `importTeamId`; [`evaluations/new.astro`](../src/pages/app/evaluations/new.astro) passes `canCreateDataset`.
+- **Tests:** [`golden-dataset-import-sample.test.ts`](../src/test/modules/golden-datasets/golden-dataset-import-sample.test.ts); audit schema test regex updated for multi-segment action keys.
+- **Verification:** `pnpm test:run` (302 tests), `pnpm build`.

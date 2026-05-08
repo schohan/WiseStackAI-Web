@@ -1,0 +1,24 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wisestackai.com/contracts/v1/tool-call-payload.json",
+  "title": "ToolCallPayload",
+  "description": "Nested in TraceEvent.payload when event_type === 'tool_call'.",
+  "type": "object",
+  "required": ["tool_name", "arguments"],
+  "additionalProperties": false,
+  "properties": {
+    "tool_name": {
+      "type": "string",
+      "minLength": 1
+    },
+    "arguments": {
+      "type": "object",
+      "description": "Tool invocation arguments.",
+      "additionalProperties": true
+    },
+    "call_id": {
+      "type": "string",
+      "description": "Links this call to its eventual ToolResult event."
+    }
+  }
+}

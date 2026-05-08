@@ -1,0 +1,62 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wisestackai.com/contracts/v1/eval-run-request.json",
+  "title": "EvalRunRequest",
+  "description": "Control Plane → Execution Plane. Issued when an evaluation is dispatched for execution.",
+  "type": "object",
+  "required": ["run_id", "dataset", "agent_config"],
+  "additionalProperties": false,
+  "properties": {
+    "run_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Canonical identifier of the evaluation run (matches evaluations._id on the web side)."
+    },
+    "dataset": {
+      "type": "object",
+      "description": "Normalized dataset payload. Shape is owned by the Execution Plane's DatasetNormalizer.",
+      "additionalProperties": true
+    },
+    "agent_config": {
+      "type": "object",
+      "required": ["organization_id", "model_id", "provider_id"],
+      "additionalProperties": true,
+      "properties": {
+        "organization_id": { "type": "string", "minLength": 1 },
+        "model_id": { "type": "string", "minLength": 1 },
+        "provider_id": { "type": "string", "minLength": 1 },
+        "inference_settings": {
+          "type": "object",
+          "additionalProperties": true
+        }
+      }
+    },
+    "eval_config": {
+      "type": "object",
+      "additionalProperties": true,
+      "properties": {
+        "matching_mode": {
+          "type": "string",
+          "enum": ["ordered", "flexible", "dag"]
+        },
+        "timeout_seconds": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "max_retries": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "metrics": {
+          "type": "array",
+          "items": { "type": "string" }
+        },
+        "metadata": {
+          "type": "object",
+          "additionalProperties": true,
+          "description": "Pass-through bag for orchestrator-only hints (e.g. mock_scenario). Real Execution Plane ignores unknown keys."
+        }
+      }
+    }
+  }
+}

@@ -63,6 +63,24 @@ export class GoldenDatasetRepository {
       });
   }
 
+  async findBySampleId(sampleId: string): Promise<GoldenDatasetDocument | null> {
+    return this.db
+      .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
+      .findOne({
+        organizationId: this.orgId,
+        sampleId,
+        status: "active",
+      });
+  }
+
+  async countSampleDatasets(): Promise<number> {
+    return this.db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({
+      organizationId: this.orgId,
+      status: "active",
+      isSample: true,
+    });
+  }
+
   async create(
     input: CreateDatasetInput,
     format: DatasetFormat,
@@ -88,6 +106,12 @@ export class GoldenDatasetRepository {
     }
     if (input.description) {
       doc.description = input.description;
+    }
+    if (input.isSample === true) {
+      doc.isSample = true;
+    }
+    if (input.sampleId) {
+      doc.sampleId = input.sampleId;
     }
 
     const result = await this.db

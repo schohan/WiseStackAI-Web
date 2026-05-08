@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Baseline vs current for case 1: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 2: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 3: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 4: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 5: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 6: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 7: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 8: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 9: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 10: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 11: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  },
+  {
+    "input": "Baseline vs current for case 12: accuracy dropped from 0.92 to 0.84.",
+    "expectedOutput": "{\"drift_score\":0.35,\"alert\":\"regression_detected\"}",
+    "evaluationCriteria": [
+      "drift_score"
+    ]
+  }
+]

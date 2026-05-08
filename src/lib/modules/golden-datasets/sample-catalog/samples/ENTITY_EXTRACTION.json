@@ -1,0 +1,86 @@
+[
+  {
+    "input": "Contact jane.doe@company.com",
+    "expectedOutput": "{\"entities\":[{\"type\":\"EMAIL\",\"value\":\"jane.doe@company.com\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "Order #9921 to 400 Broad St",
+    "expectedOutput": "{\"entities\":[{\"type\":\"ORDER_ID\",\"value\":\"9921\"},{\"type\":\"ADDRESS\",\"value\":\"400 Broad St\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "Invoice INV-2024-009 from Acme Corp",
+    "expectedOutput": "{\"entities\":[{\"type\":\"INVOICE\",\"value\":\"INV-2024-009\"},{\"type\":\"ORG\",\"value\":\"Acme Corp\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "CEO Maria Chen at TechCo",
+    "expectedOutput": "{\"entities\":[{\"type\":\"PERSON\",\"value\":\"Maria Chen\"},{\"type\":\"ORG\",\"value\":\"TechCo\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "SKU ABC-1002 quantity 3",
+    "expectedOutput": "{\"entities\":[{\"type\":\"SKU\",\"value\":\"ABC-1002\"},{\"type\":\"QTY\",\"value\":\"3\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "Flight UA154 departs SFO",
+    "expectedOutput": "{\"entities\":[{\"type\":\"FLIGHT\",\"value\":\"UA154\"},{\"type\":\"LOC\",\"value\":\"SFO\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "Patient ID P-77821",
+    "expectedOutput": "{\"entities\":[{\"type\":\"PATIENT_ID\",\"value\":\"P-77821\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "No entities in this line",
+    "expectedOutput": "{\"entities\":[]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "Wire to IBAN DE89370400440532013000",
+    "expectedOutput": "{\"entities\":[{\"type\":\"IBAN\",\"value\":\"DE89370400440532013000\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "Ticket #4412 escalated",
+    "expectedOutput": "{\"entities\":[{\"type\":\"TICKET\",\"value\":\"4412\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "Warehouse WH-07 Seattle",
+    "expectedOutput": "{\"entities\":[{\"type\":\"WAREHOUSE\",\"value\":\"WH-07\"},{\"type\":\"CITY\",\"value\":\"Seattle\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  },
+  {
+    "input": "Policy POL-HR-003 section 2",
+    "expectedOutput": "{\"entities\":[{\"type\":\"POLICY\",\"value\":\"POL-HR-003\"}]}",
+    "evaluationCriteria": [
+      "entity_extraction"
+    ]
+  }
+]

@@ -2,7 +2,7 @@
 
 This is the single-document architectural context for the WiseStackAI platform. It is designed to be included in LLM prompts when generating or maintaining code for any module. Read this before writing code.
 
-For detailed breakdowns, see: [01-system-context.md](./01-system-context.md) (C4 L1), [02-containers.md](./02-containers.md) (C4 L2), [03-components.md](./03-components.md) (C4 L3), [04-infrastructure.md](./04-infrastructure.md) (deployment).
+For detailed breakdowns, see: [01-system-context.md](./01-system-context.md) (C4 L1), [02-containers.md](./02-containers.md) (C4 L2), [03-components.md](./03-components.md) (C4 L3), [04-infrastructure.md](./04-infrastructure.md) (deployment), [05-eval-pipeline.md](./05-eval-pipeline.md) (Control Plane vs Execution Plane).
 
 ---
 
@@ -32,7 +32,7 @@ Core capabilities: model registry, presets (saved requirement profiles), golden 
 
 ## 3. Architecture Overview
 
-**Pattern:** Modular monolith. One Astro process serves SSR pages and API routes. A separate background worker process handles async jobs. Both share the same codebase and repository layer.
+**Pattern:** Modular monolith **for the Control Plane**. One Astro process serves SSR pages and API routes (including **internal callback** routes for evaluations). A separate **Node worker** consumes **BullMQ** jobs from **Redis** and calls the **Execution Plane** (Python + Sandbox, **separate repository**) over HTTP for **custom evaluations**. Execution Plane POSTs **`ExecutionStatusUpdate`**, **`TraceEvent`** batches, and **`EvaluationResult`** back to the web app; it does not write MongoDB. Shared JSON Schemas live in **`contracts/`** (see [`05-eval-pipeline.md`](./05-eval-pipeline.md), [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md)).
 
 ```
 Browser
@@ -42,12 +42,17 @@ Astro (SSR + API Routes)  ──►  MongoDB
   │                               ▲
   ├── Better Auth (embedded)      │
   ├── RBAC Middleware              │
-  └── Enqueue jobs ──►  Background Worker
-                            │
-                            ├── AI Provider APIs
-                            ├── Email Service
-                            └── Slack / Webhooks
+  └── Enqueue eval jobs ──►  Redis / BullMQ ──►  Worker
+          ▲                                        │
+          │         callbacks                     HTTP
+          └──────── (status / trace / result) ◄───┘
+                                                   ▼
+                                        Execution Plane (Python)
+                                                   │
+                                        AI Provider APIs, Sandbox
 ```
+
+Other worker jobs (drift, reports, registry refresh) follow the same queue pattern where applicable; only the **evaluation executor** path is split across repos as above.
 
 **Multi-tenancy:** Shared database, strict tenant isolation. Every query on tenant-scoped data **must** include `organizationId`. No exceptions.
 

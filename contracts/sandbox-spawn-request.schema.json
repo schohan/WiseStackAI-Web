@@ -1,0 +1,47 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wisestackai.com/contracts/v1/sandbox-spawn-request.json",
+  "title": "SandboxSpawnRequest",
+  "description": "Execution Plane → Sandbox Runtime. Owned by the Python project; consumed only by tests/types on the TS side.",
+  "type": "object",
+  "required": ["sandbox_id", "agent_config", "task"],
+  "additionalProperties": false,
+  "properties": {
+    "sandbox_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "agent_config": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Model + provider keys (delivered via short-lived secrets) + system prompt."
+    },
+    "task": {
+      "type": "object",
+      "additionalProperties": true,
+      "description": "Single dataset record under evaluation."
+    },
+    "tool_registry": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["name", "type"],
+        "additionalProperties": true,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "type": { "type": "string", "enum": ["mock", "real", "hybrid"] },
+          "spec": { "type": "object", "additionalProperties": true }
+        }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "memory_mb": { "type": "integer", "minimum": 1 },
+        "cpu_limit": { "type": "number", "minimum": 0 },
+        "timeout_seconds": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}
