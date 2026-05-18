@@ -1,6 +1,12 @@
 <script lang="ts">
 	import FilterSidebar from "./FilterSidebar.svelte";
 	import ModelCard from "./ModelCard.svelte";
+	import {
+		REGISTRY_PRICE_INPUT_MAX,
+		REGISTRY_PRICE_OUTPUT_MAX,
+		defaultRegistryFilters,
+		type RegistryFilters,
+	} from "./registry-filter-config";
 
 	interface Provider {
 		_id: string;
@@ -30,19 +36,7 @@
 	let viewMode = $state<"grid" | "list">("grid");
 	let sidebarOpen = $state(false);
 
-	let filters = $state({
-		provider: "",
-		capabilities: [] as string[],
-		minContextWindow: "",
-		maxPriceInput: "",
-		maxPriceOutput: "",
-		hipaa: false,
-		gdpr: false,
-		soc2: false,
-		mmlu: "",
-		humanEval: "",
-		status: "",
-	});
+	let filters = $state<RegistryFilters>(defaultRegistryFilters());
 
 	let search = $state("");
 	let sortField = $state("displayName");
@@ -68,18 +62,27 @@
 
 		if (filters.provider) params.set("provider", filters.provider);
 		for (const cap of filters.capabilities) params.append("capability", cap);
-		if (filters.minContextWindow) params.set("minContext", filters.minContextWindow);
-		if (filters.maxPriceInput) params.set("maxPriceInput", filters.maxPriceInput);
-		if (filters.maxPriceOutput) params.set("maxPriceOutput", filters.maxPriceOutput);
-		if (filters.hipaa) params.set("hipaa", "true");
-		if (filters.gdpr) params.set("gdpr", "true");
-		if (filters.soc2) params.set("soc2", "true");
+		if (filters.minContextTokens > 0) {
+			params.set("minContext", String(filters.minContextTokens));
+		}
+		if (filters.maxPriceInput < REGISTRY_PRICE_INPUT_MAX) {
+			params.set("maxPriceInput", String(filters.maxPriceInput));
+		}
+		if (filters.maxPriceOutput < REGISTRY_PRICE_OUTPUT_MAX) {
+			params.set("maxPriceOutput", String(filters.maxPriceOutput));
+		}
 		if (filters.status) params.set("status", filters.status);
 
 		const benchmarks: Record<string, number> = {};
-		if (filters.mmlu) benchmarks.mmlu = Number(filters.mmlu);
-		if (filters.humanEval) benchmarks.humanEval = Number(filters.humanEval);
-		if (Object.keys(benchmarks).length) params.set("benchmark", JSON.stringify(benchmarks));
+		if (filters.minMmluPercent > 0) {
+			benchmarks.mmlu = filters.minMmluPercent / 100;
+		}
+		if (filters.minHumanEvalPercent > 0) {
+			benchmarks.humanEval = filters.minHumanEvalPercent / 100;
+		}
+		if (Object.keys(benchmarks).length) {
+			params.set("benchmark", JSON.stringify(benchmarks));
+		}
 
 		if (search.trim()) params.set("search", search.trim());
 		params.set("sort", sortField);

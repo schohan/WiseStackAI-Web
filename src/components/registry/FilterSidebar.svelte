@@ -1,5 +1,21 @@
 <script lang="ts">
 	import { REGISTRY_CAPABILITY_FILTER_OPTIONS } from "../../lib/modules/model-registry/registry-capabilities";
+	import FilterSlider from "./FilterSlider.svelte";
+	import {
+		REGISTRY_BENCHMARK_SLIDER_MAX,
+		REGISTRY_BENCHMARK_STEP,
+		REGISTRY_CONTEXT_MAX,
+		REGISTRY_CONTEXT_STEP,
+		REGISTRY_PRICE_INPUT_MAX,
+		REGISTRY_PRICE_OUTPUT_MAX,
+		REGISTRY_PRICE_STEP,
+		countActiveRegistryFilters,
+		defaultRegistryFilters,
+		formatBenchmarkFilterMin,
+		formatContextFilterValue,
+		formatPriceFilterMax,
+		type RegistryFilters,
+	} from "./registry-filter-config";
 
 	interface Provider {
 		_id: string;
@@ -7,28 +23,22 @@
 		slug: string;
 	}
 
-	interface Filters {
-		provider: string;
-		capabilities: string[];
-		minContextWindow: string;
-		maxPriceInput: string;
-		maxPriceOutput: string;
-		hipaa: boolean;
-		gdpr: boolean;
-		soc2: boolean;
-		mmlu: string;
-		humanEval: string;
-		status: string;
-	}
+	const STATUS_OPTIONS: { value: string; label: string }[] = [
+		{ value: "", label: "All" },
+		{ value: "active", label: "Active" },
+		{ value: "preview", label: "Preview" },
+		{ value: "deprecated", label: "Deprecated" },
+		{ value: "inactive", label: "Inactive" },
+	];
 
 	let {
 		providers = [],
-		filters = $bindable<Filters>(),
+		filters = $bindable<RegistryFilters>(defaultRegistryFilters()),
 		onchange,
 		open = $bindable(false),
 	}: {
 		providers: Provider[];
-		filters: Filters;
+		filters: RegistryFilters;
 		onchange?: () => void;
 		open: boolean;
 	} = $props();
@@ -42,34 +52,17 @@
 		onchange?.();
 	}
 
-	function clearAll() {
-		filters.provider = "";
-		filters.capabilities = [];
-		filters.minContextWindow = "";
-		filters.maxPriceInput = "";
-		filters.maxPriceOutput = "";
-		filters.hipaa = false;
-		filters.gdpr = false;
-		filters.soc2 = false;
-		filters.mmlu = "";
-		filters.humanEval = "";
-		filters.status = "";
+	function setStatus(value: string) {
+		filters.status = value;
 		onchange?.();
 	}
 
-	let activeCount = $derived(
-		(filters.provider ? 1 : 0) +
-		filters.capabilities.length +
-		(filters.minContextWindow ? 1 : 0) +
-		(filters.maxPriceInput ? 1 : 0) +
-		(filters.maxPriceOutput ? 1 : 0) +
-		(filters.hipaa ? 1 : 0) +
-		(filters.gdpr ? 1 : 0) +
-		(filters.soc2 ? 1 : 0) +
-		(filters.mmlu ? 1 : 0) +
-		(filters.humanEval ? 1 : 0) +
-		(filters.status ? 1 : 0)
-	);
+	function clearAll() {
+		Object.assign(filters, defaultRegistryFilters());
+		onchange?.();
+	}
+
+	let activeCount = $derived(countActiveRegistryFilters(filters));
 </script>
 
 <!-- Mobile overlay -->
@@ -92,29 +85,40 @@
 		{open ? 'translate-x-0' : '-translate-x-full'}
 	"
 >
-	<div class="p-4 space-y-5">
+	<div class="p-4 space-y-6">
 		<!-- Header -->
-		<div class="flex items-center justify-between">
+		<div class="flex items-center justify-between gap-2">
 			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">
 				Filters
 				{#if activeCount > 0}
 					<span class="ml-1.5 badge badge--info">{activeCount}</span>
 				{/if}
 			</h2>
-			{#if activeCount > 0}
-				<button class="text-xs text-brand-600 hover:text-brand-500 font-medium" onclick={clearAll}>
-					Clear all
+			<div class="flex items-center gap-2">
+				{#if activeCount > 0}
+					<button
+						type="button"
+						class="text-xs text-brand-600 hover:text-brand-500 font-medium"
+						onclick={clearAll}
+					>
+						Clear all
+					</button>
+				{/if}
+				<button
+					type="button"
+					class="lg:hidden p-1 text-slate-400 hover:text-slate-600"
+					onclick={() => (open = false)}
+					aria-label="Close filters"
+				>
+					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+					</svg>
 				</button>
-			{/if}
-			<button class="lg:hidden p-1 text-slate-400 hover:text-slate-600" onclick={() => (open = false)} aria-label="Close filters">
-				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-				</svg>
-			</button>
+			</div>
 		</div>
 
 		<!-- Provider -->
-		<div class="form-group">
+		<section class="space-y-2">
 			<label for="filter-provider" class="form-label">Provider</label>
 			<select
 				id="filter-provider"
@@ -127,14 +131,31 @@
 					<option value={p.slug}>{p.name}</option>
 				{/each}
 			</select>
-		</div>
+		</section>
+
+		<!-- Status -->
+		<section class="space-y-2">
+			<p class="form-label mb-0">Status</p>
+			<div class="flex flex-wrap gap-1.5">
+				{#each STATUS_OPTIONS as opt}
+					<button
+						type="button"
+						class="badge cursor-pointer select-none transition-colors {filters.status === opt.value ? 'badge--info' : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+						onclick={() => setStatus(opt.value)}
+					>
+						{opt.label}
+					</button>
+				{/each}
+			</div>
+		</section>
 
 		<!-- Capabilities -->
-		<fieldset class="form-group">
-			<legend class="form-label mb-2">Capabilities</legend>
-			<div class="flex flex-wrap gap-2">
+		<section class="space-y-2">
+			<p class="form-label mb-0">Capabilities</p>
+			<div class="flex flex-wrap gap-1.5">
 				{#each REGISTRY_CAPABILITY_FILTER_OPTIONS as cap}
 					<button
+						type="button"
 						class="badge cursor-pointer select-none transition-colors {filters.capabilities.includes(cap) ? 'badge--info' : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
 						onclick={() => toggleCapability(cap)}
 					>
@@ -142,125 +163,87 @@
 					</button>
 				{/each}
 			</div>
-		</fieldset>
+		</section>
 
-		<!-- Status -->
-		<div class="form-group">
-			<label for="filter-status" class="form-label">Status</label>
-			<select
-				id="filter-status"
-				class="form-select"
-				bind:value={filters.status}
-				onchange={() => onchange?.()}
-			>
-				<option value="">All</option>
-				<option value="active">Active</option>
-				<option value="preview">Preview</option>
-				<option value="deprecated">Deprecated</option>
-				<option value="inactive">Inactive</option>
-			</select>
-		</div>
-
-		<!-- Price range -->
-		<fieldset class="form-group">
-			<legend class="form-label mb-2">Max price (per 1K tokens)</legend>
-			<div class="grid grid-cols-2 gap-2">
-				<div>
-					<label for="filter-price-in" class="text-xs text-slate-500 dark:text-slate-400">Input</label>
-					<input
-						id="filter-price-in"
-						type="number"
-						step="0.001"
-						min="0"
-						placeholder="$ max"
-						class="form-input"
-						bind:value={filters.maxPriceInput}
-						onchange={() => onchange?.()}
-					/>
-				</div>
-				<div>
-					<label for="filter-price-out" class="text-xs text-slate-500 dark:text-slate-400">Output</label>
-					<input
-						id="filter-price-out"
-						type="number"
-						step="0.001"
-						min="0"
-						placeholder="$ max"
-						class="form-input"
-						bind:value={filters.maxPriceOutput}
-						onchange={() => onchange?.()}
-					/>
-				</div>
-			</div>
-		</fieldset>
-
-		<!-- Context window -->
-		<div class="form-group">
-			<label for="filter-context" class="form-label">Min context window</label>
-			<input
-				id="filter-context"
-				type="number"
-				step="1000"
-				min="0"
-				placeholder="e.g. 128000"
-				class="form-input"
-				bind:value={filters.minContextWindow}
-				onchange={() => onchange?.()}
+		<!-- Context -->
+		<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-3 bg-slate-50/50 dark:bg-gray-900/40">
+			<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				Context window
+			</p>
+			<FilterSlider
+				id="filter-context-min"
+				label="Minimum tokens"
+				min={0}
+				max={REGISTRY_CONTEXT_MAX}
+				step={REGISTRY_CONTEXT_STEP}
+				bind:value={filters.minContextTokens}
+				formatValue={formatContextFilterValue}
+				{onchange}
 			/>
-		</div>
+		</section>
 
-		<!-- Compliance -->
-		<fieldset class="form-group">
-			<legend class="form-label mb-2">Compliance</legend>
-			<div class="space-y-2">
-				<label class="flex items-center gap-2 cursor-pointer">
-					<input type="checkbox" class="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" bind:checked={filters.hipaa} onchange={() => onchange?.()} />
-					<span class="text-sm text-slate-700 dark:text-slate-300">HIPAA</span>
-				</label>
-				<label class="flex items-center gap-2 cursor-pointer">
-					<input type="checkbox" class="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" bind:checked={filters.gdpr} onchange={() => onchange?.()} />
-					<span class="text-sm text-slate-700 dark:text-slate-300">GDPR</span>
-				</label>
-				<label class="flex items-center gap-2 cursor-pointer">
-					<input type="checkbox" class="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500" bind:checked={filters.soc2} onchange={() => onchange?.()} />
-					<span class="text-sm text-slate-700 dark:text-slate-300">SOC 2</span>
-				</label>
+		<!-- Price -->
+		<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-4 bg-slate-50/50 dark:bg-gray-900/40">
+			<div>
+				<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+					Price per 1K tokens
+				</p>
+				<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+					Drag left to set a maximum — right end means no limit
+				</p>
 			</div>
-		</fieldset>
+			<FilterSlider
+				id="filter-price-input-max"
+				label="Input"
+				min={0}
+				max={REGISTRY_PRICE_INPUT_MAX}
+				step={REGISTRY_PRICE_STEP}
+				bind:value={filters.maxPriceInput}
+				formatValue={(n) => formatPriceFilterMax(n, REGISTRY_PRICE_INPUT_MAX)}
+				{onchange}
+			/>
+			<FilterSlider
+				id="filter-price-output-max"
+				label="Output"
+				min={0}
+				max={REGISTRY_PRICE_OUTPUT_MAX}
+				step={REGISTRY_PRICE_STEP}
+				bind:value={filters.maxPriceOutput}
+				formatValue={(n) => formatPriceFilterMax(n, REGISTRY_PRICE_OUTPUT_MAX)}
+				{onchange}
+			/>
+		</section>
 
 		<!-- Benchmarks -->
-		<fieldset class="form-group">
-			<legend class="form-label mb-2">Benchmark thresholds</legend>
-			<div class="space-y-2">
-				<div>
-					<label for="filter-mmlu" class="text-xs text-slate-500 dark:text-slate-400">MMLU (0-1)</label>
-					<input
-						id="filter-mmlu"
-						type="number"
-						step="0.01"
-						min="0"
-						max="1"
-						placeholder="e.g. 0.85"
-						class="form-input"
-						bind:value={filters.mmlu}
-						onchange={() => onchange?.()}
-					/>
-				</div>
-				<div>
-					<label for="filter-humaneval" class="text-xs text-slate-500 dark:text-slate-400">HumanEval (0-1)</label>
-					<input
-						id="filter-humaneval"
-						type="number"
-						step="0.01"
-						min="0"
-						max="1"
-						placeholder="e.g. 0.80"
-						class="form-input"
-						bind:value={filters.humanEval}
-						onchange={() => onchange?.()}
-					/>
-				</div>
+		<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-4 bg-slate-50/50 dark:bg-gray-900/40">
+			<div>
+				<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+					Benchmarks
+				</p>
+				<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+					Minimum score — only models with catalog benchmark data
+				</p>
 			</div>
-		</fieldset>
+			<FilterSlider
+				id="filter-mmlu-min"
+				label="MMLU"
+				min={0}
+				max={REGISTRY_BENCHMARK_SLIDER_MAX}
+				step={REGISTRY_BENCHMARK_STEP}
+				bind:value={filters.minMmluPercent}
+				formatValue={formatBenchmarkFilterMin}
+				{onchange}
+			/>
+			<FilterSlider
+				id="filter-humaneval-min"
+				label="HumanEval"
+				min={0}
+				max={REGISTRY_BENCHMARK_SLIDER_MAX}
+				step={REGISTRY_BENCHMARK_STEP}
+				bind:value={filters.minHumanEvalPercent}
+				formatValue={formatBenchmarkFilterMin}
+				{onchange}
+			/>
+		</section>
 	</div>
 </aside>
