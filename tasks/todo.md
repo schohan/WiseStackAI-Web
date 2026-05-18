@@ -1,5 +1,16 @@
 # Active Plan: Evaluation Platform 4-Bucket Architecture
 
+## Preset governance API + UI (2026-05-08)
+
+**Goal:** Align with tier1 + module docs: `PUT .../canonical-dataset`, `POST .../accept-evaluation`, evaluation fields `triggeredByDriftAlertId` / `acceptedForPresetId`; UI for canonical dataset on preset, validated selection on evaluation report.
+
+- [x] Plan: extend `PresetDocument`, repository + service; evaluation schema/repo; two API routes; fix `EvaluationReport` (evaluation-scoped recommendations, not preset registry); `EvaluationResultsDashboard` + `PresetManager` detail governance UX.
+- [x] Verify: `pnpm test:run` + `pnpm build`.
+
+---
+
+# Active Plan: Evaluation Platform 4-Bucket Architecture
+
 > **Execution plan (mock-first):** [`tasks/eval-phased-implementation-plan.md`](./eval-phased-implementation-plan.md) — phased sequencing of the work below, with a **mock Execution Plane** at `mocks/execution-plane/` so the web app is testable independently of the Python project. **Phase 0 complete; Phase 1 next.**
 
 ## Phase 0 — Contracts + Mock Foundation (DONE)
@@ -121,7 +132,7 @@ The seven JSON Schemas under [`contracts/`](../contracts/) are the **canonical**
 2. **Delete account button:** Only users who signed up on their own and set up their own organization **without any other members** (sole member) should see the "Delete account" button. Organizational (invited) users must not see it.
 3. **Organizational users:** Must not have control over when they join or leave an organization — only by accepting the invite link from org admin. (No "leave organization" action for org members.)
 
-**Documentation reviewed:** UC-1.10 (Manage Organization Users), UC-1.11 (Delete Own Account), SYS-7 (Invite & Onboard), use-cases-system.md (membership lifecycle, soft delete). **Code reviewed:** `membership.service` (softDeleteMember, removeMember), `app-user-context` (no active-only filter on memberships), `getSettingsUserSummary` (no status filter), DELETE `orgs/[orgId]/members/[memberId]` (removes one membership only), `account/delete.ts` (revokes sessions), settings.astro (DeleteAccountSection always shown), app index (redirect no-org to onboarding).
+**Documentation reviewed:** UC-1.10 (Manage Organization Users), UC-1.11 (Delete Own Account), SYS-7 (Invite & Onboard), `docs/00-product/system-use-cases.md` (membership lifecycle, soft delete). **Code reviewed:** `membership.service` (softDeleteMember, removeMember), `app-user-context` (no active-only filter on memberships), `getSettingsUserSummary` (no status filter), DELETE `orgs/[orgId]/members/[memberId]` (removes one membership only), `account/delete.ts` (revokes sessions), settings.astro (DeleteAccountSection always shown), app index (redirect no-org to onboarding).
 
 ---
 
@@ -190,7 +201,7 @@ The seven JSON Schemas under [`contracts/`](../contracts/) are the **canonical**
 
 ### 6. Documentation and verification
 
-- [x] **R13** Update docs: In `docs/00-product/use-cases/tier1.md` UC-1.10, add a note that when org admin removes a user, all memberships for that user in the org are soft-deleted and the user's sessions are revoked; they cannot access the app with that email until re-invited. In UC-1.11, add a note that "Delete my account" is shown only to users who are the sole member in all their organizations (e.g. self-signup org owners with no other members).
+- [x] **R13** Update docs: UC-1.10 / UC-1.11 behavior documented in `docs/00-product/user-stories-by-module.md` §4 (soft-delete memberships, session revoke, delete-account visibility).
 - [x] **R14** Verification: (1) As org admin, remove a user from org → user has no org memberships and all sessions revoked; user logs in again → lands on no-access. (2) User who is sole member in one org sees Delete account; user in org with 2+ members does not. (3) No leave-org action for org members. (4) Build and any existing membership/auth tests pass.
 
 ---
@@ -221,7 +232,7 @@ The seven JSON Schemas under [`contracts/`](../contracts/) are the **canonical**
 - **R7–R8:** New page `/app/no-access` with message and sign out; app index redirects no-org users to `/app/no-access` instead of onboarding.
 - **R10–R11:** `canDeleteOwnAccount(db, userId)` in app-user-context; Settings shows `DeleteAccountSection` only when `showDeleteAccount` is true.
 - **R12:** Confirmed no leave-org UI (search for "leave", "leave org", "remove myself" found only unrelated matches).
-- **R13:** UC-1.10 and UC-1.11 updated in tier1.md with removal/session-revoke and delete-button visibility notes.
+- **R13:** UC-1.10 and UC-1.11 captured in `user-stories-by-module.md` §4.
 
 ---
 
@@ -250,7 +261,7 @@ The seven JSON Schemas under [`contracts/`](../contracts/) are the **canonical**
 ## Verification
 
 - `npm run build` (optional): run to confirm no regressions.
-- Docs are consistent: use-cases ↔ user flows ↔ README.
+- Docs are consistent: user-stories-by-module ↔ system-use-cases ↔ README.
 
 ---
 

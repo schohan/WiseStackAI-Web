@@ -6,9 +6,9 @@
 
 ## Product
 
-WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define requirements once (as presets) and receive continuous, data-driven recommendations for LLM model/provider selection across performance, cost, compliance, and latency dimensions.
+WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define application scenarios once (as scenario presets), progressively add evidence, shortlist candidate models, run evaluations, promote final model selections, and receive continuous, data-driven recommendations for LLM model/provider choices across performance, cost, latency, and scenario-fit dimensions.
 
-**Core workflow:** Browse registry → Create preset → Upload golden dataset → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Monitor for drift.
+**Core workflow:** Define scenario → Get initial matches → Refine with more data → Shortlist candidates → Upload/link golden dataset → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
 ---
 
@@ -132,8 +132,8 @@ Marketing pages import only from `src/marketing/` and `src/components/ui/`. They
 | Tier | Name | What it unlocks |
 | --- | --- | --- |
 | T0 | Platform Foundation | Schema, RBAC, tenant provisioning, registry seeding |
-| T1 | Team Plan (MVP) | Presets, golden datasets, evaluations, recommendations, decision history |
-| T2 | Platform / FinOps | TCO dashboards, cost guardrails, drift monitoring, financial reports |
+| T1 | Team Plan (MVP) | Scenario presets, shortlists, golden datasets, evaluations, recommendations, final model selection, decision history |
+| T2 | Platform / FinOps | TCO dashboards, cost guardrails, drift/new-model watch, financial reports |
 | T3 | Enterprise Governance | Compliance policies, audit reports, SSO/SAML, RBAC customization |
 
 ---
@@ -145,9 +145,9 @@ Attach only what you need so LLM context stays bounded.
 | Task | Attach |
 | --- | --- |
 | **Any codegen** | `system-summary.md`, `coding-standards.md` |
-| **Module work (new or change)** | Above + `03-modules/<module>/module-context.md` + the **tier excerpt** for that module (e.g. `00-product/use-cases/tier1.md`) or `00-product/use-cases.md` with instruction to focus on the relevant UC IDs (see `00-product/use-cases/README.md` for module → UC map). If the module implements a SYS-x, attach the relevant section of `01-platform/use-cases-system.md`. |
-| **New Svelte/UI only** | system-summary + coding-standards; optionally the use-case tier or UC slice for the feature being built. |
-| **No need to attach** | Full use-cases.md, all of 03-modules, or all of use-cases/ for a single-module task. |
+| **Module work (new or change)** | Above + `03-modules/<module>/module-context.md` + the relevant sections of `00-product/user-stories-by-module.md` for the UC IDs that module implements. If the module implements a SYS-x, attach the relevant section of `00-product/system-use-cases.md`. |
+| **New Svelte/UI only** | system-summary + coding-standards; optionally the UC slice from `user-stories-by-module.md` for the feature being built. |
+| **No need to attach** | Entire `user-stories-by-module.md` or all of `03-modules` for a single-module task. |
 
 ---
 
@@ -162,9 +162,9 @@ Attach only what you need so LLM context stays bounded.
 
 | Topic | Location |
 | --- | --- |
-| System use cases (SYS-1 to SYS-12) | `docs/00-product/use-cases/use-cases-system.md` |
-| Application use cases (UC-0.x to UC-3.x) | `docs/00-product/use-cases.md` |
-| Use-case index (UC/module map, tier excerpts) | `docs/00-product/use-cases/README.md` |
+| System use cases (SYS-1 to SYS-12) | `docs/00-product/system-use-cases.md` |
+| User stories / application UCs (UC-0.x to UC-3.x, UC-P.*) | `docs/00-product/user-stories-by-module.md` |
+| E2E scenarios (F-n) | `docs/00-product/e2e-test-scenarios.md` |
 | Personas | `docs/00-product/personas.md` |
 | Problem statement | `docs/00-product/problem.md` |
 | C4 architecture diagrams | `docs/02-architecture/01-*.md` … `04-*.md`, plus **`05-eval-pipeline.md`** |

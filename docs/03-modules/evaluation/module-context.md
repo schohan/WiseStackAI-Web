@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Orchestrates **custom evaluation runs** against golden datasets in the **Control Plane** (this repo): create evaluation records, **enqueue** work to BullMQ, accept **internal callbacks** from the **Execution Plane** (Python, separate repo), store per-sample results and three-tier recommendations, and expose progress to the UI (polling and, when implemented, SSE).
+Orchestrates **custom evaluation runs** against golden datasets in the **Control Plane** (this repo): create evaluation records from a scenario preset shortlist or all matching scenario models, **enqueue** work to BullMQ, accept **internal callbacks** from the **Execution Plane** (Python, separate repo), store per-sample results and three-tier recommendations, support final model promotion for the scenario, and expose progress to the UI (polling and, when implemented, SSE).
 
 **Execution** (inference, sandbox/tool loops, trace emission) does **not** run inside the Astro API process. See [`docs/02-architecture/05-eval-pipeline.md`](../../02-architecture/05-eval-pipeline.md) and [`tasks/eval-implementation-plan.md`](../../../tasks/eval-implementation-plan.md).
 
@@ -46,12 +46,14 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 
 | Dependency | Purpose |
 | --- | --- |
-| Preset / Golden Dataset / Model Registry | Configuration and inputs for `EvalRunRequest` |
+| Preset / Golden Dataset / Model Registry | Scenario preset, shortlist/all-matching candidate source, and inputs for `EvalRunRequest` |
 | **cross-service-contracts** | Zod parsers for wire payloads (`EvalRunRequest`, callbacks) |
 | **eval-orchestrator** | BullMQ enqueue, `ExecutionPlaneClient`, status monitor **(per implementation plan)** |
 | Execution Plane (HTTP) | `POST /internal/eval/run` — URL from **`EXECUTION_PLANE_URL`** |
 | Billing | Credits / tier limits |
 | Audit | Creation, completion, sharing |
+| **Preset module** | Writes `acceptedForPresetId` back to evaluation on accept; clears previous evaluation's `acceptedForPresetId` when a new one is accepted |
+| **Drift module** | Reads `triggeredByDriftAlertId` on evaluation creation when a drift re-evaluate flow creates the evaluation |
 | **realtime** | **(Planned)** SSE bus for live UI |
 | **trace-metadata** | **(Planned)** persist trace events |
 | **metrics-aggregation** | **(Planned)** rollups and trend queries |
@@ -67,13 +69,16 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 ## Invariants
 
 - Evaluations are scoped to `organizationId`, with optional `teamId` and `projectId`.
-- Creation validates preset, dataset, models, permissions, and tier/credit limits.
+- Creation validates preset, dataset, models, candidate source, permissions, and tier/credit limits.
+- Evaluation model ids may come from a scenario preset shortlist; if no shortlist exists, the user can explicitly run against all models matching the scenario preset.
 - **Statuses:** `queued` → `running` → `completed` | `failed` | `cancelled`. Transitions are monotonic; callback handlers reject regressions (**409**) where specified.
 - **Run response:** `POST .../run` returns **202** with **`runId`**; clients poll evaluation status or subscribe via realtime when available.
 - **`progress`:** `{ completed, total }` updated from status callbacks.
 - **Per-model errors** stored where applicable (`errorDetails`).
 - Completed runs link preset/dataset versions used (reproducibility).
 - Failed evaluations include error detail per model when available.
+- **`triggeredByDriftAlertId`:** set at creation time only (immutable); provides lineage from drift event to evaluation run.
+- **`acceptedForPresetId`:** set via `POST /presets/:presetId/accept-evaluation` (not directly writable on the evaluation); at most one evaluation per preset has this field set at any time — accepting a new evaluation for a preset clears the field on the previously accepted evaluation.
 
 ## Document Structures
 
@@ -84,6 +89,7 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
   _id, organizationId, teamId, projectId,
   presetId, datasetId, datasetVersion,
   modelIds: [],
+  candidateSource: "shortlist" | "all_matching_scenario" | "manual",
   config: { metrics, runsPerSample, temperature, inferenceSettings, ... },
   status: "queued" | "running" | "completed" | "failed" | "cancelled",
   progress: { completed: number, total: number },
@@ -94,6 +100,16 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
   },
   startedAt, completedAt,
   createdBy,
+
+  // Set when this evaluation was created by a drift alert re-evaluate action.
+  // Provides full lineage: drift event → evaluation → potential new validated selection.
+  triggeredByDriftAlertId?: string,
+
+  // Set when this evaluation's result has been accepted as the validated/final
+  // selection on a scenario preset (via POST /presets/:presetId/accept-evaluation).
+  // Cleared if a later evaluation is accepted for the same preset.
+  acceptedForPresetId?: string,
+
   createdAt, updatedAt
 }
 ```
@@ -115,8 +131,8 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/evaluations/evaluation.schema.ts` | Evaluation types and status enum |
-| `src/lib/modules/evaluations/evaluation.repository.ts` | Persistence; `updateProgress`, `recordPerModelError` per plan |
+| `src/lib/modules/evaluations/evaluation.schema.ts` | Evaluation types and status enum; `triggeredByDriftAlertId`, `acceptedForPresetId` fields |
+| `src/lib/modules/evaluations/evaluation.repository.ts` | Persistence; `updateProgress`, `recordPerModelError` per plan; `setAcceptedForPreset`, `clearAcceptedForPreset` |
 | `src/lib/modules/evaluations/evaluation.service.ts` | Validation, credit guard, **enqueue** (no in-process mock execution at target state) |
 | `src/lib/modules/cross-service-contracts/` | Shared contract parsers |
 | `src/pages/api/orgs/[orgId]/evaluations/...` | Org-scoped routes |
@@ -126,6 +142,6 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 
 - **UC-1.4:** Run Multi-Dimensional Model Analysis
 - **UC-1.5:** Get Three-Tier Recommendations
-- **UC-1.7:** Run Custom Evaluation Against Golden Dataset
+- **UC-1.7:** Run Custom Evaluation Against Golden Dataset (shortlist or all matching scenario models)
 - **UC-1.8:** Share and Export Evaluation Results
 - **UC-1.9:** View Decision History

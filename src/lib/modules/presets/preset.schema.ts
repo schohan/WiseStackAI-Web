@@ -1,5 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../organization/organization.schema";
+import type { RecommendationTier } from "../recommendation-engine/recommendation.schema";
 
 // ── Collection ───────────────────────────────────────────────────────
 
@@ -58,6 +59,23 @@ export interface PresetRequirements {
 
 // ── Document ─────────────────────────────────────────────────────────
 
+/** Golden dataset designated as the canonical validation suite for this preset (optional). */
+export interface CanonicalDatasetLink {
+  datasetId: ObjectId;
+  datasetVersion: number;
+  linkedAt: Date;
+  linkedBy: ObjectId;
+}
+
+/** Model promoted from a completed evaluation (“current champion”) for this preset. */
+export interface ValidatedSelection {
+  evaluationId: string;
+  modelId: string;
+  tier: RecommendationTier;
+  acceptedAt: Date;
+  acceptedBy: ObjectId;
+}
+
 export interface PresetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
@@ -68,6 +86,8 @@ export interface PresetDocument {
   description?: string;
   requirements: PresetRequirements;
   visibility: PresetVisibility;
+  canonicalDataset?: CanonicalDatasetLink;
+  validatedSelection?: ValidatedSelection;
   createdBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -166,5 +186,21 @@ export class PresetLimitError extends Error {
       `Organization has reached the preset limit (${limit}) for its current plan. Please upgrade to create more presets.`,
     );
     this.name = "PresetLimitError";
+  }
+}
+
+export class PresetDatasetTeamMismatchError extends Error {
+  constructor() {
+    super(
+      "The selected dataset belongs to a different team than this preset. Choose a dataset from the same team, or use an org-wide preset.",
+    );
+    this.name = "PresetDatasetTeamMismatchError";
+  }
+}
+
+export class PresetAcceptEvaluationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PresetAcceptEvaluationError";
   }
 }

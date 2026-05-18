@@ -1,8 +1,8 @@
 # End-to-End Test Scenarios — Traceability Persona Goal Flows
 
-**Source:** [0-traceability-persona-goal-flow-uc.md](./0-traceability-persona-goal-flow-uc.md)
+**Source / traceability:** [user-stories-by-module.md](user-stories-by-module.md) (UC and SYS IDs).
 
-**Purpose:** This document defines E2E test scenarios for each user flow. Each scenario is labeled with the flow ID (F-n) and use case ID(s) so tests can be traced back to the flow/UC. Scenarios are written to support LLM-driven generation of Playwright test code (selectors, assertions, URLs).
+**Purpose:** E2E scenarios labeled **F-n** with **UC-x.y** / **UC-P.x** IDs. For Playwright-oriented steps (selectors, assertions, URLs).
 
 **Evaluation runs (F-14):** The product target is **asynchronous** — after **Run**, the UI shows **queued** then **running** with progress (not a single blocking HTTP response). Full stack requires **Redis/BullMQ**, **worker**, and **Execution Plane** (or **mock**). See [05-eval-pipeline.md](../../02-architecture/05-eval-pipeline.md). Tests against a **legacy synchronous** mock may assert immediate completion until orchestration ships.
 
@@ -362,15 +362,15 @@
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open model registry | Nav "Models" / "Model registry" or URL for registry | Registry list with model metadata (provider, pricing, context window, etc.). |
-| 2 | Apply filter: provider | Filter dropdown or facet "Provider"; select one | List filtered by provider. |
-| 3 | Apply filter: price range or context window (if UI exists) | Slider or inputs for price/context | Results update. |
-| 4 | Sort by price, performance, or latency | Sort dropdown or column header | List re-ordered. |
+| 1 | Open model registry or model discovery | Nav "Models" / "Model registry" / "Discover models" or URL for registry | Registry list or scenario discovery entry point loads with model metadata. |
+| 2 | Select or enter an application scenario | Scenario selector/input, e.g. "Customer support chatbot" | Initial model matches appear even with limited scenario input. |
+| 3 | Add scenario detail or refinement filters | Controls for capability, context window, latency target, provider preference, evaluation criteria | Results update with improved fit/rationale. |
+| 4 | Sort by scenario fit, price, performance, or latency | Sort dropdown or column header | List re-ordered. |
 | 5 | Open detailed model profile | Click model row or "View details" | Detail page with benchmark breakdown, pricing (and history if available). |
 
 **Assertions**
 - Registry list loads; at least one model row visible.
-- After filter/sort, list content changes or stays consistent with selection.
+- After scenario/refinement input, list content changes or stays consistent with selection and shows scenario fit.
 - Model detail page shows expected metadata and benchmarks.
 
 ---
@@ -392,14 +392,15 @@
 |------|--------|-------------------|------------------|
 | 1 | Navigate to presets | "Presets" link or URL `/app/org/<id>/presets` (or under project) | Preset list or empty state. |
 | 2 | Create new preset | "Create preset" / "New preset" | Preset editor/form opens. |
-| 3 | Enter name and description | e.g. "Customer Support Chatbot — HIPAA" | Name and description filled. |
-| 4 | Set requirements | Task type, performance thresholds, latency, budget ceiling, compliance, providers, deployment (as available) | Requirements set. |
-| 5 | Save preset | "Save" / "Create" | Preset saved; appears in list; optional ranked recommendations shown. |
-| 6 | Share or set as template (if option exists) | "Share" / "Make template" | Success or visibility updated. |
+| 3 | Enter name and description | e.g. "Customer Support Chatbot" | Name and description filled. |
+| 4 | Set scenario and optional refinements | Scenario/task, quality targets, latency target, provider preference, context window, evaluation criteria (as available) | Scenario preset is configured. |
+| 5 | Save preset | "Save" / "Create" | Preset saved; appears in list; ranked scenario matches shown. |
+| 6 | Shortlist candidate models | "Add to shortlist" / checkboxes on matching models | Shortlisted models are saved on the scenario preset. |
+| 7 | Share or set as template (if option exists) | "Share" / "Make template" | Success or visibility updated. |
 
 **Assertions**
 - New preset appears in list with given name.
-- After save, recommendations or "Match" result may be visible (if implemented).
+- After save, scenario matches and shortlist controls may be visible (if implemented).
 
 ---
 
@@ -435,9 +436,9 @@
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open compare/analysis | "Compare models" / "Analysis" or URL for comparison | Comparison setup or preset/model selector. |
-| 2 | Select preset or pick 2–10 models | Preset dropdown or model checkboxes | Selection confirmed. |
-| 3 | Generate comparison | "Compare" / "Run analysis" | Comparison table/charts load (performance, cost, compliance, latency). |
+| 1 | Open compare/analysis | "Compare models" / "Analysis" or URL for comparison | Comparison setup or scenario preset/model selector. |
+| 2 | Select scenario preset and shortlist or pick 2–10 models | Preset dropdown, shortlist, or model checkboxes | Selection confirmed. |
+| 3 | Generate comparison | "Compare" / "Run analysis" | Comparison table/charts load (performance, cost, latency, scenario fit). |
 | 4 | Drill into dimension | Click dimension or "View details" | Detailed breakdown visible. |
 | 5 | Re-rank or filter by priority metric | Filter/sort control | View updates. |
 
@@ -462,14 +463,14 @@
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open preset or analysis result | Preset detail or analysis result page | Recommendations section or "Get recommendations" action. |
-| 2 | Trigger or view three-tier recommendations | "Get recommendations" or already shown | Performance, Budget, Balanced options with model, cost, performance, compliance, latency, rationale. |
-| 3 | Select one recommendation | "Select" / "Choose" on one option | Selection saved; optional redirect or confirmation. |
+| 1 | Open scenario preset or analysis result | Preset detail or analysis result page | Recommendations section or "Get recommendations" action. |
+| 2 | Trigger or view three-tier recommendations | "Get recommendations" or already shown | Performance, Budget, Balanced options with model, cost, performance, latency, scenario fit, rationale. |
+| 3 | Select one or more recommended models as final | "Select" / "Choose" / "Add to final models" on one option | Final model list for the scenario is saved; optional redirect or confirmation. |
 | 4 | Verify decision history | Open decision history | New entry for selected recommendation visible. |
 
 **Assertions**
 - Three options (Performance, Budget, Balanced) are present with expected fields.
-- Selected recommendation appears in decision history.
+- Selected final model appears in decision history and on the scenario preset.
 
 ---
 
@@ -556,16 +557,18 @@
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | Start new evaluation | "New evaluation" / "Run evaluation" | Evaluation setup page. |
-| 2 | Select models (from preset or manual) | Preset dropdown or model multi-select | Models selected. |
+| 2 | Select models (from preset shortlist or manual) | Preset dropdown, shortlist, or model multi-select | Models selected; if no shortlist exists, user can choose all models matching the scenario preset. |
 | 3 | Select golden dataset | Dataset dropdown or list | Dataset (and version if shown) selected. |
 | 4 | Configure parameters (metrics, runs, inference) | Form fields | Parameters set. |
 | 5 | Start run | "Run" / "Start evaluation" | **Target:** UI shows **queued** then **running**; optional progress fraction. **Legacy:** may jump straight to running/completed. |
 | 6 | Wait for terminal state | Poll list/detail or SSE | Status **completed**, **failed**, or **cancelled**. |
 | 7 | Open report | "View report" / results link | Report: per-sample scores, aggregates, model comparison, failure analysis (and recommendations if implemented). |
+| 8 | Promote recommendation to scenario final list | "Accept" / "Add to final models" | Selected model is saved as a final model for the scenario/preset. |
 
 **Assertions**
 - Evaluation reaches a **terminal** state; report or explicit failure is shown.
 - Report shows at least: model comparison and aggregate metrics (or failure message if run failed).
+- Accepted evaluation can update the scenario/preset final model list.
 - If testing API directly: **POST run** may return **202** with **`runId`** (target) vs **200** (legacy); both may exist during migration.
 
 ---
@@ -641,12 +644,13 @@
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | Open shared evaluation reports / recommendations | Dashboard or "Reports" / "Recommendations" (read-only) | Reports and three-tier recommendations visible. |
-| 2 | Open decision history | "Decision history" / "Decisions" | List across teams: model selected, preset, dataset, rationale. |
-| 3 | Search by date, project, or team | Filters/search | Results filtered for compliance/review. |
+| 2 | Open decision history | "Decision history" / "Decisions" | List across teams: final model selected, scenario preset, dataset, rationale. |
+| 3 | Open scenario watch configuration if available | "Watch" / "Drift monitoring" action on a final model or selected evaluation | Watch settings show schedule, thresholds, and new-model matching options. |
+| 4 | Search by date, project, or team | Filters/search | Results filtered for governance/review. |
 
 **Assertions**
 - Reports and recommendations are read-only (no edit/delete for this role if enforced).
-- Decision history shows cross-team data and search works.
+- Decision history shows cross-team scenario decisions and search works.
 
 ---
 
@@ -728,7 +732,8 @@
 |------|--------|-------------------|------------------|
 | 1 | Open Billing → Add-ons | "Add-ons" tab or link | Drift tracking add-on option visible. |
 | 2 | Enable drift tracking | Toggle or "Enable" + confirm | Add-on active; success or badge. |
-| 3 | Cancel add-on | "Cancel" drift add-on + confirm | Message: effective at end of billing period. |
+| 3 | Confirm watch capability is available | Navigate to drift/watch settings or scenario final model | User can configure scheduled monitoring for selected evaluations/final models. |
+| 4 | Cancel add-on | "Cancel" drift add-on + confirm | Message: effective at end of billing period. |
 
 **Assertions**
 - After enable, drift add-on shown as active.

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Evaluation module orchestrates model evaluation runs against golden datasets — creating evaluation records, executing runs (synchronously), storing per-sample results, and computing summaries. The design spec expects asynchronous execution via a job queue, three-tier recommendations generated from evaluation scores, and export as PDF/CSV. The implementation uses synchronous execution with mock results, computes a ranked summary but does not generate three-tier recommendations, and exports as CSV/JSON only. Decision history is implemented and filters evaluations that have `recommendations.selectedTier` populated (which the current run flow never does).
+The Evaluation module orchestrates model evaluation runs against golden datasets — creating evaluation records, executing runs (synchronously today), storing per-sample results, and computing summaries. The target product flow creates evaluations from a scenario preset shortlist, or from all models matching that scenario when no shortlist exists, then lets users promote recommendations to the scenario's final model list. The design spec expects asynchronous execution via a job queue, three-tier recommendations generated from evaluation scores, and export as PDF/CSV. The implementation uses synchronous execution with mock results, computes a ranked summary but does not generate three-tier recommendations, and exports as CSV/JSON only. Decision history is implemented and filters evaluations that have `recommendations.selectedTier` populated (which the current run flow never does).
 
 ### Roadmap alignment (PRD + eval plans)
 
@@ -75,7 +75,7 @@ The Evaluation module orchestrates model evaluation runs against golden datasets
 |-----------|--------|------|
 | **Flow 2.2: Run Multi-Dimensional Model Analysis** | Partially supported | Evaluation runs with mock results; no real AI inference; summary computed but not three-tier recommendations |
 | **Flow 2.3: Get Three-Tier Recommendations** | Not supported | No `GET /evaluations/:evalId/recommendations`; evaluation run never generates or saves recommendations; decision history expects evaluations with recommendations |
-| **Flow 3.2: Run Custom Evaluation Against Golden Dataset** | Partially supported | Create + run flow works; mock engine generates synthetic scores; no real model inference; no failure analysis per model |
+| **Flow 3.2: Run Custom Evaluation Against Golden Dataset** | Partially supported | Create + run flow works with explicit `modelIds`; target shortlist/all-matching scenario candidate source is not implemented; mock engine generates synthetic scores; no real model inference; no failure analysis per model |
 | **Flow 4.1: Share and Export Evaluation Results** | Partially supported | Share with users implemented; export CSV/JSON; no PDF; no share with teams/org; Leader approval not implemented |
 | **Flow 4.2: View Decision History** | Partially supported | API and service implemented; filters evaluations with `recommendations.selectedTier` — but run flow never populates this, so decision history is empty unless data seeded manually |
 | **UC-1.4: Run Multi-Dimensional Model Analysis** | Partially supported | Evaluation creation and run work; mock comparison only |
@@ -117,6 +117,7 @@ The Evaluation module orchestrates model evaluation runs against golden datasets
 
 | Design Spec | Implementation | Gap |
 |-------------|----------------|------|
+| Evaluation model set can come from scenario preset shortlist or all matching models when no shortlist exists | Request must include explicit `modelIds`; preset is optional metadata only | No candidate-source handling or automatic model resolution from scenario presets. |
 | Evaluation creation validates **preset exists** | `createEvaluation` validates dataset, dataset version, models, tier limit; does **not** validate preset when `presetId` provided | Preset validation missing. |
 | Preset module loads preset requirements to determine models | Preset not used in create or run | Models come from request `modelIds`; preset is optional metadata only. |
 | Failed evaluations include error details per model (rate limit, timeout, API error) | `updateStatus(..., "failed")` on catch; no per-model error details stored | No structured error details per model. |
@@ -168,7 +169,9 @@ The Evaluation module orchestrates model evaluation runs against golden datasets
 - **Async execution** — Introduce a job queue (e.g. BullMQ, Inngest) and Background Worker. POST create could enqueue; POST run could trigger worker. Return 202 when enqueued; clients poll GET evaluation for status.
 - **Real inference** — Replace `generateMockResults` with actual AI provider API calls. Design dependencies: Model Registry for API config, Golden Dataset for samples.
 - **Export** — Add PDF export; consider POST for export if design alignment is required; use `evaluation.export` permission on export route.
+- **Scenario candidate source** — When `presetId` is provided, validate the scenario preset and derive or validate `modelIds` from `shortlistedModelIds`; if no shortlist exists, support an explicit `all_matching_scenario` candidate source.
 - **Preset validation** — When `presetId` is provided on create, validate preset exists. Optionally load preset to derive or validate `modelIds`.
+- **Final model promotion** — After recommendations are accepted, update the scenario preset final model list and audit the promotion.
 - **Status filter** — Add `?status=pending|running|completed|failed|cancelled` to GET list.
 - **Share with teams/org** — Extend share to accept `teamIds` or org-wide share.
 - **Progress tracking** — Add `progress: { completed, total }` for long-running evaluations; update during execution.

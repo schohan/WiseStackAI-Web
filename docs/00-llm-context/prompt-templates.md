@@ -11,7 +11,7 @@
 - docs/00-llm-context/system-summary.md
 - docs/00-llm-context/coding-standards.md
 - docs/03-modules/[module]/module-context.md (if it exists)
-- The **tier excerpt(s)** for that module from docs/00-product/use-cases/ (e.g. tier1.md, tier2.md) — see docs/00-product/use-cases/README.md Module overview for which specs apply. For SYS-x: docs/01-platform/use-cases-system.md (only the relevant SYS section).
+- The relevant sections of docs/00-product/user-stories-by-module.md for the UC IDs this module implements. For SYS-x: docs/00-product/system-use-cases.md (only the relevant SYS section).
 
 ## Task
 Generate the [module name] module for the WiseStackAI platform.
@@ -180,7 +180,7 @@ Modify the [module] module to [describe the change].
 ```
 ## Context files (attach these)
 - docs/00-llm-context/system-summary.md
-- docs/01-platform/use-cases-system.md (relevant SYS-x section)
+- docs/00-product/system-use-cases.md (relevant SYS-x section)
 
 ## Task
 Generate a [migration / seed] script for [SYS-x: description].

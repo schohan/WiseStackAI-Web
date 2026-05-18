@@ -1,6 +1,6 @@
 /**
  * Platform Lead E2E tests — Flow F-17.
- * Source: docs/00-product/user-flows/0-end2end-tests.md
+ * Source: docs/00-product/e2e-test-scenarios.md
  */
 import { test, expect } from "@playwright/test";
 import { loginAs, auth } from "./fixtures/auth";

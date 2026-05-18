@@ -10,7 +10,8 @@ Your task is to generate a **strict traceability mapping** between:
 * Use Cases 
 
 You MUST NOT invent new use cases.
-You MUST map only to existing UC IDs from 
+You MUST map only to existing UC IDs from the attached `user-stories-by-module.md` (and SYS IDs from `system-use-cases.md`).
+
 ---
 
 ## INPUT FILES
@@ -18,11 +19,8 @@ You MUST map only to existing UC IDs from
 You are provided:
 
 1. `personas.md` (e.g. `docs/00-product/personas.md`)
-2. `tier0.md` (`docs/00-product/use-cases/tier0.md`)
-3. `tier1.md` (`docs/00-product/use-cases/tier1.md`)
-4. `tier2.md` (`docs/00-product/use-cases/tier2.md`) — includes UC-P.1–UC-P.5 purchase/upgrade
-5. `tier3.md` (`docs/00-product/use-cases/tier3.md`)
-6. `use-cases-system.md` (e.g. `docs/01-platform/use-cases-system.md`)
+2. `user-stories-by-module.md` (`docs/00-product/user-stories-by-module.md`) — all application UC IDs by module/tier
+3. `system-use-cases.md` (`docs/00-product/system-use-cases.md`) — SYS-1–SYS-12
 
 These are canonical specs.
 

@@ -219,6 +219,12 @@ export async function POST({
           body.scenarioId && typeof body.scenarioId === "string"
             ? body.scenarioId
             : undefined,
+        triggeredByDriftAlertId:
+          body.triggeredByDriftAlertId &&
+          typeof body.triggeredByDriftAlertId === "string" &&
+          ObjectId.isValid(body.triggeredByDriftAlertId as string)
+            ? (body.triggeredByDriftAlertId as string)
+            : undefined,
         datasetId: body.datasetId as string,
         datasetVersion: body.datasetVersion as number,
         modelIds: body.modelIds as string[],

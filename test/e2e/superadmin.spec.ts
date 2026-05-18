@@ -1,6 +1,6 @@
 /**
  * Superadmin E2E tests — Flows F-1 to F-5.
- * Source: docs/00-product/user-flows/0-end2end-tests.md
+ * Source: docs/00-product/e2e-test-scenarios.md
  */
 import { test, expect } from "@playwright/test";
 import { loginAs, auth } from "./fixtures/auth";

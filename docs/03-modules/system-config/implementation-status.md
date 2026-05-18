@@ -62,7 +62,7 @@ From `module-context.md` and design spec:
 
 ### SYS-9 Use Case Gaps
 
-From `use-cases-system.md` SYS-9:
+From `docs/00-product/system-use-cases.md` SYS-9:
 
 | SYS-9 Requirement | Implementation | Gap |
 |-------------------|-----------------|-----|

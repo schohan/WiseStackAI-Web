@@ -2,9 +2,9 @@
 
 System-level use cases that must be implemented before any application feature can function. These cover infrastructure bootstrapping, schema provisioning, tenant lifecycle, authentication, authorization, and the foundational data structures that every tier depends on.
 
-**Tier:** These use cases are part of **Tier 0** (Platform Foundation). See [README.md](README.md) and [tier0.md](tier0.md).
+**Tier:** These use cases are part of **Tier 0** (Platform Foundation). See [user-stories-by-module.md](user-stories-by-module.md) for application UCs and tier overview.
 
-**Source documents:** [problem.md](../problem.md), [personas.md](../personas.md), [use-cases (index)](README.md), [multi-tenant-arch.md](../../archive/architecture/multi-tenant-arch.md). Product summary: [../../00_-requirements/product-requirements-document.md](../../00_-requirements/product-requirements-document.md).
+**Source documents:** [problem.md](problem.md), [personas.md](personas.md), [user-stories-by-module.md](user-stories-by-module.md), [multi-tenant-arch.md](../archive/architecture/multi-tenant-arch.md). Product summary: [../00_-requirements/product-requirements-document.md](../00_-requirements/product-requirements-document.md).
 
 ---
 
@@ -302,7 +302,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | Superadmin |
 | **Goal** | Configure platform-wide defaults, rate limits, and feature flags so the platform behaves correctly for all tenants |
 | **Preconditions** | Superadmin is authenticated (SYS-1). Database schema is initialized (SYS-2). |
-| **Main flow** | 1. Superadmin navigates to system configuration. 2. Configures platform defaults: default evaluation timeout, maximum concurrent evaluations per org, maximum golden dataset size, rate limits (API requests per minute per org), maintenance window schedule. **Operational:** environment must provide **Redis** (or equivalent) when **asynchronous evaluation orchestration** (BullMQ) is enabled; **Execution Plane** base URL and **internal service token** for callbacks must be configured per deployment (see [05-eval-pipeline.md](../../02-architecture/05-eval-pipeline.md)). 3. Configures feature flags per tier: `enableCustomEvaluation` (Team+), `enableDriftMonitoring` (Platform+), `enableComplianceDashboard` (Enterprise), `enableSsoSaml` (Enterprise), `enableAuditExport` (Enterprise), `enableCostGuardrails` (Platform+). 4. Saves configuration to `systemConfig`. 5. Changes take effect immediately (or on next request cycle). 6. Logs all changes to `auditLogs`. |
+| **Main flow** | 1. Superadmin navigates to system configuration. 2. Configures platform defaults: default evaluation timeout, maximum concurrent evaluations per org, maximum golden dataset size, rate limits (API requests per minute per org), maintenance window schedule. **Operational:** environment must provide **Redis** (or equivalent) when **asynchronous evaluation orchestration** (BullMQ) is enabled; **Execution Plane** base URL and **internal service token** for callbacks must be configured per deployment (see [05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md)). 3. Configures feature flags per tier: `enableCustomEvaluation` (Team+), `enableDriftMonitoring` (Platform+), `enableComplianceDashboard` (Enterprise), `enableSsoSaml` (Enterprise), `enableAuditExport` (Enterprise), `enableCostGuardrails` (Platform+). 4. Saves configuration to `systemConfig`. 5. Changes take effect immediately (or on next request cycle). 6. Logs all changes to `auditLogs`. |
 | **Postconditions** | Platform operates within configured limits. Feature flags control tier-appropriate access. |
 | **Alternatives** | Invalid configuration value → validation error with allowed range. Feature flag change affects active users → system queues the change for next session refresh or applies gracefully. |
 
@@ -424,7 +424,7 @@ SYS-12: Initialize Audit Log Infrastructure
 
 ## System Use Case to Application Use Case Mapping
 
-This table shows which system use cases are prerequisites for which application-level use cases (from [use-cases (index)](README.md)).
+This table shows which system use cases are prerequisites for which application-level use cases (see [user-stories-by-module.md](user-stories-by-module.md)).
 
 | System Use Case | Required By (Application Use Cases) |
 | --- | --- |

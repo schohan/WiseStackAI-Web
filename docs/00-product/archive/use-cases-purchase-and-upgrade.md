@@ -1,8 +1,8 @@
 # WiseStackAI — Purchase and Upgrade Use Cases
 
-Use cases for **customer-facing purchase and upgrade flows**: upgrading to a paid account, evaluation credits, and optional drift-tracking subscription. These complement the tier-based use cases in [use-cases.md](./use-cases.md) by defining the concrete user journeys and system behavior for billing and monetization.
+Use cases for **customer-facing purchase and upgrade flows**: upgrading to a paid account, evaluation credits, and optional drift-tracking subscription. These complement tier-based stories in [user-stories-by-module.md](../user-stories-by-module.md) §10.
 
-**Source documents:** [problem.md](./problem.md), [personas.md](./personas.md), [use-cases.md](./use-cases.md).
+**Source documents:** [problem.md](./problem.md), [personas.md](./personas.md), [user-stories-by-module.md](../user-stories-by-module.md).
 
 ---
 
@@ -96,6 +96,6 @@ Use cases for **customer-facing purchase and upgrade flows**: upgrading to a pai
 
 ## Link to Existing Use Cases
 
-- **Tier 1 (use-cases.md):** UC-1.x assume a free/paid Team plan; UC-P.1 and UC-P.2/UC-P.3 define how users get and use **credits** for evaluations.
-- **Tier 2 (use-cases.md):** UC-2.4 (Configure drift monitoring) and UC-2.5 (Act on drift alert) describe drift behavior; **UC-P.4** defines how the org **subscribes** to drift tracking as an optional add-on and how it is billed.
+- **Tier 1:** UC-1.x assume a free/paid Team plan; UC-P.1 and UC-P.2/UC-P.3 define how users get and use **credits** for evaluations.
+- **Tier 2:** UC-2.4 (Configure drift monitoring) and UC-2.5 (Act on drift alert) describe drift behavior; **UC-P.4** defines how the org **subscribes** to drift tracking as an optional add-on and how it is billed.
 - **UC-0.4 (Superadmin billing):** Superadmin still manages tiers and overrides at platform level; UC-P.x are **customer self-serve** flows. Enterprise/quote-based upgrades can defer to sales and then Superadmin or provisioning automation.

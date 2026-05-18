@@ -32,6 +32,9 @@
 		name: string;
 		description?: string;
 		scenarioId?: string;
+		presetId?: string;
+		acceptedForPresetId?: string;
+		triggeredByDriftAlertId?: string;
 		datasetId: string;
 		datasetVersion: number;
 		modelIds: string[];
@@ -83,6 +86,10 @@
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
 	let selectionReason = $state("");
 	let selectionError = $state<string | null>(null);
+	let canonicalLinkHint = $state<{
+		datasetId: string;
+		datasetVersion: number;
+	} | null>(null);
 
 	const tierLabels: Record<Recommendation["tier"], string> = {
 		performance: "Best Performance",
@@ -207,29 +214,66 @@
 	async function selectRecommendation(tier: Recommendation["tier"]) {
 		selectionError = null;
 		try {
-			const res = await fetch(
-				`/api/orgs/${orgId}/evaluations/${evaluationId}/recommendations/select`,
-				{
-					method: "POST",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({
-						tier,
-						reason: selectionReason.trim() || undefined,
-					}),
-				},
-			);
-			if (!res.ok) {
-				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? "Failed to select recommendation");
-			}
-			const updated = (await res.json()) as RecommendationSet;
-			if (evaluation) {
-				evaluation = { ...evaluation, recommendations: updated };
+			if (evaluation?.presetId) {
+				const res = await fetch(
+					`/api/orgs/${orgId}/presets/${evaluation.presetId}/accept-evaluation`,
+					{
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							evaluationId,
+							tier,
+							reason: selectionReason.trim() || undefined,
+						}),
+					},
+				);
+				const data = (await res.json().catch(() => ({}))) as Record<string, unknown> & {
+					evaluation?: Evaluation;
+					suggestLinkCanonicalDataset?: boolean;
+					linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
+				};
+				if (!res.ok) {
+					throw new Error(
+						(data as Record<string, string>).error ?? "Failed to accept validated selection",
+					);
+				}
+				if (data.evaluation) {
+					evaluation = data.evaluation as Evaluation;
+				}
+				if (data.suggestLinkCanonicalDataset && data.linkCanonicalDatasetHint) {
+					canonicalLinkHint = {
+						datasetId: data.linkCanonicalDatasetHint.datasetId,
+						datasetVersion: data.linkCanonicalDatasetHint.datasetVersion,
+					};
+				} else {
+					canonicalLinkHint = null;
+				}
+			} else {
+				const res = await fetch(
+					`/api/orgs/${orgId}/evaluations/${evaluationId}/recommendations/select`,
+					{
+						method: "POST",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({
+							tier,
+							reason: selectionReason.trim() || undefined,
+						}),
+					},
+				);
+				if (!res.ok) {
+					const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+					throw new Error(data.error ?? "Failed to select recommendation");
+				}
+				const updated = (await res.json()) as RecommendationSet;
+				if (evaluation) {
+					evaluation = { ...evaluation, recommendations: updated };
+				}
+				canonicalLinkHint = null;
 			}
 			selectingTier = null;
 			selectionReason = "";
 		} catch (err) {
-			selectionError = err instanceof Error ? err.message : "Failed to select recommendation";
+			selectionError = err instanceof Error ? err.message : "Failed to record decision";
 		}
 	}
 
@@ -277,6 +321,22 @@
 			<p class="text-sm text-slate-500 dark:text-slate-400">Results will appear after the run completes.</p>
 		</div>
 	{:else if evaluation}
+		{#if canonicalLinkHint}
+			<div
+				class="card p-4 mb-6 border-amber-200 dark:border-amber-900/50 bg-amber-50/80 dark:bg-amber-900/20"
+			>
+				<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
+					Link a canonical validation dataset
+				</p>
+				<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
+					This preset does not have a canonical golden dataset yet. Link dataset version
+					{canonicalLinkHint.datasetVersion} in Presets so drift re-evaluation can use it automatically.
+				</p>
+				<a class="btn btn--secondary text-sm inline-flex" href="/app/presets">
+					Open presets
+				</a>
+			</div>
+		{/if}
 		<div class="grid gap-4 sm:grid-cols-3 mb-6">
 			<div class="card p-5">
 				<p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Best Overall</p>
@@ -361,7 +421,11 @@
 								<div class="flex justify-between"><span>p50 latency</span><span>{rec.latencyEstimates.p50 ?? "-"}ms</span></div>
 							</div>
 							<button class="btn btn--secondary w-full text-sm" onclick={() => (selectingTier = rec.tier)}>
-								{evaluation.recommendations?.selectedTier === rec.tier ? "Update reason" : "Select this recommendation"}
+								{evaluation.recommendations?.selectedTier === rec.tier
+									? "Update reason"
+									: evaluation.presetId
+										? "Set as validated selection"
+										: "Select this recommendation"}
 							</button>
 						</div>
 					{/each}
@@ -468,7 +532,12 @@
 			</div>
 			<div class="modal-body space-y-4">
 				<p class="text-sm text-slate-600 dark:text-slate-400">
-					Select the {tierLabels[selectingTier]} recommendation. This will appear in Decision History.
+					{#if evaluation.presetId}
+						Confirm the {tierLabels[selectingTier]} tier as the <strong>validated selection</strong> for this
+						preset (current champion). This is recorded on the preset and in decision history.
+					{:else}
+						Select the {tierLabels[selectingTier]} recommendation. This will appear in Decision History.
+					{/if}
 				</p>
 				<textarea class="form-input" rows="3" placeholder="Optional reason" bind:value={selectionReason}></textarea>
 				{#if selectionError}

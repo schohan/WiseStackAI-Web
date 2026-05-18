@@ -8,9 +8,9 @@
 
 ## 1. Executive summary
 
-**WiseStackAI** is a **vendor-neutral decision intelligence platform** for enterprise AI teams. It replaces weeks of fragmented research and one-off evaluations with a **single system of record**: a continuously updated model registry, structured requirements (**presets**), workload-grounded evaluation (**golden datasets**), **multi-dimensional** comparison (performance, cost, compliance, latency), and **three-tier** recommendations (Performance, Budget, Balanced). The product reduces time-to-decision, surfaces overspend, and supports governance through **audit trails**, **drift awareness**, and (in higher tiers) **compliance and FinOps** capabilities.
+**WiseStackAI** is a **vendor-neutral decision intelligence platform** for enterprise AI teams. It replaces weeks of fragmented research and one-off evaluations with a **single system of record**: a continuously updated model registry, scenario-based presets, progressive model discovery, workload-grounded evaluation (**golden datasets**), **multi-dimensional** comparison (performance, cost, latency, scenario fit), and **three-tier** recommendations (Performance, Budget, Balanced). The product reduces time-to-decision, surfaces overspend, and supports governance through **audit trails**, **drift/new-model watch**, and (in higher tiers) **compliance and FinOps** capabilities.
 
-**One-line value:** Define requirements once; get ongoing, data-backed recommendations as the LLM market changes.
+**One-line value:** Define a scenario once; improve recommendations as evidence grows; keep final model choices current as the LLM market changes.
 
 ---
 
@@ -56,7 +56,7 @@ Roles below map to RBAC and primary workflows. Full behavior: [`personas.md`](..
 
 ## 5. Scope: tiered releases
 
-Capabilities roll out in **four tiers**. Canonical IDs and flows: [`use-cases/README.md`](../00-product/use-cases/README.md), [`user-flows/0-traceability-persona-goal-flow-uc.md`](../00-product/user-flows/0-traceability-persona-goal-flow-uc.md).
+Capabilities roll out in **four tiers**. Canonical user stories and UC IDs: [`user-stories-by-module.md`](../00-product/user-stories-by-module.md); system bootstrap (SYS-*): [`system-use-cases.md`](../00-product/system-use-cases.md).
 
 ### Tier 0 — Platform foundation
 
@@ -65,31 +65,32 @@ Internal and system prerequisites: tenant provisioning, global model registry cu
 ### Tier 1 — Team plan (MVP)
 
 **Problems emphasized:** P1, P2.  
-**Core outcomes:** Onboarding; **browse/filter registry**; **presets**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets**; **custom evaluation**; **share/export results**; **decision history**; org **user/role** management.
+**Core outcomes:** Onboarding; **scenario-based model discovery**; **scenario presets**; candidate **shortlists**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets**; **custom evaluation**; final model selection per scenario; **share/export results**; **decision history**; org **user/role** management.
 
 ### Tier 2 — Platform / FinOps
 
 **Problems emphasized:** P4, P2 (via drift). **Prerequisite:** Tier 1.  
-**Core outcomes:** **TCO dashboard**; **cost simulation/forecasting**; **cost guardrails**; **drift monitoring and alerts**; **financial report export**; **multi-workload presets**; **purchase/upgrade** flows (paid plans, credits, subscription management, optional drift add-on — **UC-P.1–UC-P.5**).
+**Core outcomes:** **TCO dashboard**; **cost simulation/forecasting**; **cost guardrails**; scheduled **drift/new-model watch** and alerts for selected evaluations/final scenario models; **financial report export**; **multi-scenario presets**; **purchase/upgrade** flows (paid plans, credits, subscription management, optional drift add-on — **UC-P.1–UC-P.5**).
 
 ### Tier 3 — Enterprise governance
 
-**Problems emphasized:** P3, P5. **Prerequisite:** Tier 1 + Tier 2 (including commercial flows as specified in tier docs).  
-**Core outcomes:** **Compliance policies**; **compliance dashboard**; **audit-ready reports**; **governance audit trail**; **data residency** filtering; **SSO/SAML**; **RBAC** depth; **integration channels** (e.g. API keys, webhooks, notifications).
+**Problems emphasized:** P3, P5. **Prerequisite:** Tier 1 + Tier 2 (including **UC-P.1–UC-P.5**).  
+**Core outcomes:** **Compliance policies**; **compliance dashboard**; **audit-ready reports**; **governance audit trail**; **data residency** filtering; **SSO/SAML**; **RBAC** depth; **integration channels** (e.g. API keys, webhooks, notifications). Detail: [user-stories-by-module.md](../00-product/user-stories-by-module.md) §13–§15.
 
 ---
 
 ## 6. Core product capabilities (requirements themes)
 
-These themes cut across tiers; implementation is gated by tier and feature flags (see system/tier specs).
+These themes cut across tiers; implementation is gated by tier and feature flags (see [system-use-cases.md](../00-product/system-use-cases.md) and [user-stories-by-module.md](../00-product/user-stories-by-module.md)).
 
 1. **Continuous model registry** — Providers and models with pricing, capabilities, benchmarks, compliance metadata; kept current for trustworthy recommendations.
-2. **Presets & matching** — Encode requirements once; reuse across initiatives and teams.
-3. **Evaluation on golden data** — Application-specific signal instead of generic benchmarks alone.
-4. **Multi-dimensional analysis & three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
-5. **Decision history & reporting** — Shareable outputs and traceability for leaders and cross-team learning.
-6. **FinOps (Tier 2+)** — TCO visibility, simulation, guardrails, economic drift, CFO-ready exports.
-7. **Governance (Tier 3)** — Policy-driven filtering, dashboards, audit trails, residency, SSO/RBAC, integrations.
+2. **Scenario presets & matching** — Encode an application scenario once; get an initial answer with limited input and improve ranking as more data is added.
+3. **Candidate shortlist & final model list** — Let users shortlist models for a scenario, evaluate those candidates, and promote recommended models into the final scenario list.
+4. **Evaluation on golden data** — Application-specific signal instead of generic benchmarks alone; if no shortlist exists, evaluations can run on all models matching the scenario preset.
+5. **Multi-dimensional analysis & three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
+6. **Decision history & reporting** — Shareable outputs and traceability for leaders and cross-team learning.
+7. **FinOps (Tier 2+)** — TCO visibility, simulation, guardrails, economic drift, CFO-ready exports.
+8. **Governance (Tier 3)** — Policy-driven controls, dashboards, audit trails, residency, SSO/RBAC, integrations.
 
 Non-functional expectations called out in platform specs include **multi-tenant isolation**, **immutable audit logging** for governed actions, and **idempotent** bootstrap/migrations.
 
@@ -101,11 +102,11 @@ Metrics should be validated with product analytics and customer research; target
 
 | Theme | Indicator examples |
 |-------|-------------------|
-| Speed | Reduction in time from “new initiative” to shortlist/decision vs. baseline research |
+| Speed | Reduction in time from “new scenario” to shortlist/final decision vs. baseline research |
 | Cost | Identified savings or avoidance from better model fit; forecast accuracy (FinOps) |
 | Risk | Compliance filtering coverage; audit completeness for reviewed decisions |
-| Adoption | Active presets, evaluations, and returning use (not one-off) |
-| Continuity | Drift alerts acknowledged and follow-up evaluations when relevant |
+| Adoption | Active scenario presets, shortlists, evaluations, final model lists, and returning use (not one-off) |
+| Continuity | Watches configured, drift/new-model alerts acknowledged, and follow-up evaluations when relevant |
 
 ---
 
@@ -113,9 +114,9 @@ Metrics should be validated with product analytics and customer research; target
 
 - **Problem ↔ solution:** [`problem.md`](../00-product/problem.md)  
 - **Roles & permissions:** [`personas.md`](../00-product/personas.md)  
-- **Use case IDs & module mapping:** [`use-cases/README.md`](../00-product/use-cases/README.md)  
-- **Persona → goal → flow → UC:** [`user-flows/0-traceability-persona-goal-flow-uc.md`](../00-product/user-flows/0-traceability-persona-goal-flow-uc.md)  
-- **Per-tier specs:** [`use-cases/tier0.md`](../00-product/use-cases/tier0.md) through [`tier3.md`](../00-product/use-cases/tier3.md)
+- **User stories & UC/SYS IDs:** [`user-stories-by-module.md`](../00-product/user-stories-by-module.md)  
+- **System use cases (SYS-1–SYS-12):** [`system-use-cases.md`](../00-product/system-use-cases.md)  
+- **E2E scenario IDs (F-n):** [`e2e-test-scenarios.md`](../00-product/e2e-test-scenarios.md)
 
 ---
 

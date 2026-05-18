@@ -5,15 +5,24 @@ import type {
   ModelBenchmarks,
   ModelCompliance,
   ModelDocument,
+  ModelPricing,
+  ModalityPricing,
+  PricingByModality,
 } from "./model-registry.schema";
 import {
   INFERENCE_SYNTHETIC_ID_PREFIX,
+  normalizeRegistrySlug,
   openRouterSlugTail,
   type InferenceModelDocument,
   type InferenceRegistryFilters,
   type RegistryInferenceDetail,
   type RegistryInferenceListRow,
 } from "./inference-model.schema";
+import {
+  INFERENCE_SUPPORT_FLAGS,
+  MODALITY_LABELS,
+  registryCapabilityMatchesFilter,
+} from "./registry-capabilities";
 
 function jsonPlain(v: unknown): unknown {
   try {
@@ -128,19 +137,131 @@ export function nameFromInferenceDoc(doc: InferenceModelDocument): string {
   );
 }
 
+function formatCapabilityLabel(raw: string): string {
+  const s = raw.trim();
+  if (!s) return "";
+  const low = s.toLowerCase();
+  const known: Record<string, string> = {
+    chat: "Chat",
+    code: "Code",
+    vision: "Vision",
+    "function-calling": "Function calling",
+    reasoning: "Reasoning",
+    embedding: "Embedding",
+  };
+  return known[low] ?? s.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+}
+
+function modalityToLabel(modality: string): string {
+  const key = modality.trim().toLowerCase();
+  return MODALITY_LABELS[key] ?? formatCapabilityLabel(modality);
+}
+
+function modalityStringsFromUnknown(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return raw.filter((x): x is string => typeof x === "string");
+}
+
 export function outputModalitiesFromInferenceDoc(
   doc: InferenceModelDocument,
 ): string[] {
-  const top = doc.output_modalities;
-  if (Array.isArray(top)) {
-    return top.filter((x): x is string => typeof x === "string");
+  const d = doc as Record<string, unknown>;
+  const out: string[] = [];
+
+  for (const m of modalityStringsFromUnknown(d.output_modalities ?? d.outputModalities)) {
+    out.push(modalityToLabel(m));
   }
-  const arch = doc.architecture as Record<string, unknown> | undefined;
-  const fromArch = arch?.output_modalities;
-  if (Array.isArray(fromArch)) {
-    return fromArch.filter((x): x is string => typeof x === "string");
+
+  const arch = d.architecture;
+  if (arch && typeof arch === "object" && !Array.isArray(arch)) {
+    const a = arch as Record<string, unknown>;
+    for (const field of [
+      "output_modalities",
+      "outputModalities",
+      "input_modalities",
+      "inputModalities",
+    ]) {
+      for (const m of modalityStringsFromUnknown(a[field])) {
+        out.push(modalityToLabel(m));
+      }
+    }
   }
-  return [];
+
+  return [...new Set(out)];
+}
+
+export function capabilitiesFromInferenceDoc(
+  doc: InferenceModelDocument,
+): string[] {
+  const d = doc as Record<string, unknown>;
+  const caps = [...outputModalitiesFromInferenceDoc(doc)];
+
+  for (const [field, label] of INFERENCE_SUPPORT_FLAGS) {
+    if (d[field] === true && !caps.includes(label)) caps.push(label);
+  }
+
+  for (const c of modalityStringsFromUnknown(d.capabilities)) {
+    const label = formatCapabilityLabel(c);
+    if (label && !caps.includes(label)) caps.push(label);
+  }
+
+  if (d.reasoning === true && !caps.includes("Reasoning")) caps.push("Reasoning");
+
+  const category = str(d.modelCategory) ?? str(d.model_category);
+  if (category) {
+    const label = formatCapabilityLabel(category);
+    if (label && !caps.includes(label)) caps.push(label);
+  }
+
+  return caps;
+}
+
+export function capabilitiesFromCatalogModel(
+  m: ModelDocument | undefined,
+): string[] {
+  if (!m) return [];
+  const caps: string[] = [];
+
+  for (const c of m.capabilities ?? []) {
+    const label = formatCapabilityLabel(c);
+    if (label && !caps.includes(label)) caps.push(label);
+  }
+
+  const flags = m as unknown as Record<string, unknown>;
+  for (const [field, label] of INFERENCE_SUPPORT_FLAGS) {
+    if (flags[field] === true && !caps.includes(label)) caps.push(label);
+  }
+
+  const aa = m.artificialAnalysis;
+  for (const list of [aa?.inputModalities, aa?.outputModalities]) {
+    for (const mod of list ?? []) {
+      const label = modalityToLabel(mod);
+      if (label && !caps.includes(label)) caps.push(label);
+    }
+  }
+
+  if (aa?.reasoning === true && !caps.includes("Reasoning")) caps.push("Reasoning");
+
+  const category = aa?.modelCategory;
+  if (category) {
+    const label = formatCapabilityLabel(category);
+    if (label && !caps.includes(label)) caps.push(label);
+  }
+
+  return caps;
+}
+
+/** Card/filter labels: inference supports* flags and OpenRouter modalities, then catalog. */
+export function resolveRegistryCapabilities(
+  doc: InferenceModelDocument,
+  catalog?: ModelDocument,
+): string[] {
+  return [
+    ...new Set([
+      ...capabilitiesFromInferenceDoc(doc),
+      ...capabilitiesFromCatalogModel(catalog),
+    ]),
+  ];
 }
 
 export function contextTokensFromInferenceDoc(
@@ -161,21 +282,151 @@ export function contextTokensFromInferenceDoc(
   return 0;
 }
 
-export function pricingPer1kFromInferenceDoc(
-  doc: InferenceModelDocument,
-): { input1kTokens: number; output1kTokens: number; currency: string } {
-  const p = doc.pricing as Record<string, unknown> | undefined;
-  const currency = str(p?.currency) ?? "USD";
-  let inPerTok = numFromUnknown(p?.prompt);
-  let outPerTok = numFromUnknown(p?.completion);
-  if (inPerTok == null) inPerTok = numFromUnknown(p?.input);
-  if (outPerTok == null) outPerTok = numFromUnknown(p?.output);
+const EMPTY_PRICING: ModelPricing = {
+  input1kTokens: 0,
+  output1kTokens: 0,
+  currency: "USD",
+};
+
+function per1mToPer1k(per1m: number | null): number {
+  return per1m == null ? 0 : per1m / 1000;
+}
+
+function pricingHasValue(p: ModelPricing): boolean {
+  return p.input1kTokens > 0 || p.output1kTokens > 0;
+}
+
+function pricingFromModalityBlock(
+  block: ModalityPricing | null | undefined,
+): ModelPricing | null {
+  if (!block) return null;
+  const currency = block.currency ?? "USD";
+  const in1m = numFromUnknown(block.input1mTokens);
+  const out1m = numFromUnknown(block.output1mTokens);
+  if (in1m == null && out1m == null) return null;
+  return {
+    input1kTokens: per1mToPer1k(in1m),
+    output1kTokens: per1mToPer1k(out1m),
+    currency,
+  };
+}
+
+function pricingFromByModality(
+  raw: unknown,
+): ModelPricing | null {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return null;
+  const pb = raw as PricingByModality;
+  for (const block of [pb.text, pb.audio, pb.image, pb.video]) {
+    const p = pricingFromModalityBlock(block);
+    if (p && pricingHasValue(p)) return p;
+  }
+  return pricingFromModalityBlock(pb.text);
+}
+
+function pricingFromOpenRouterBlock(
+  p: Record<string, unknown> | undefined,
+): ModelPricing | null {
+  if (!p) return null;
+  const currency = str(p.currency) ?? "USD";
+
+  const in1kDirect = numFromUnknown(p.input1kTokens);
+  const out1kDirect = numFromUnknown(p.output1kTokens);
+  if (in1kDirect != null || out1kDirect != null) {
+    return {
+      input1kTokens: in1kDirect ?? 0,
+      output1kTokens: out1kDirect ?? 0,
+      currency,
+    };
+  }
+
+  const in1m = numFromUnknown(
+    p.input1mTokens ?? p.inputPer1m ?? p.input_per_million,
+  );
+  const out1m = numFromUnknown(
+    p.output1mTokens ?? p.outputPer1m ?? p.output_per_million,
+  );
+  if (in1m != null || out1m != null) {
+    return {
+      input1kTokens: per1mToPer1k(in1m),
+      output1kTokens: per1mToPer1k(out1m),
+      currency,
+    };
+  }
+
+  let inPerTok = numFromUnknown(p.prompt);
+  let outPerTok = numFromUnknown(p.completion);
+  if (inPerTok == null) inPerTok = numFromUnknown(p.input);
+  if (outPerTok == null) outPerTok = numFromUnknown(p.output);
+  if (inPerTok == null && outPerTok == null) return null;
+
   const to1k = (x: number | null) => (x == null ? 0 : x * 1000);
   return {
     input1kTokens: to1k(inPerTok),
     output1kTokens: to1k(outPerTok),
     currency,
   };
+}
+
+/** Catalog `models` pricing: top-level, modality blocks, or AA summary. */
+export function pricingFromCatalogModel(
+  m: ModelDocument | undefined,
+): ModelPricing | null {
+  if (!m) return null;
+
+  if (m.pricing && pricingHasValue(m.pricing)) return m.pricing;
+
+  const fromModality = pricingFromByModality(m.pricingByModality);
+  if (fromModality && pricingHasValue(fromModality)) return fromModality;
+
+  const summary = m.artificialAnalysis?.pricingSummary;
+  if (summary) {
+    const currency = "USD";
+    const in1m = numFromUnknown(summary.inputPer1m);
+    const out1m = numFromUnknown(summary.outputPer1m);
+    if (in1m != null || out1m != null) {
+      const p: ModelPricing = {
+        input1kTokens: per1mToPer1k(in1m),
+        output1kTokens: per1mToPer1k(out1m),
+        currency,
+      };
+      if (pricingHasValue(p)) return p;
+    }
+  }
+
+  const aaPricing = pricingFromOpenRouterBlock(
+    m.artificialAnalysis?.pricing as Record<string, unknown> | undefined,
+  );
+  if (aaPricing && pricingHasValue(aaPricing)) return aaPricing;
+
+  return null;
+}
+
+export function pricingPer1kFromInferenceDoc(
+  doc: InferenceModelDocument,
+): ModelPricing {
+  const d = doc as Record<string, unknown>;
+
+  const fromOpenRouter = pricingFromOpenRouterBlock(
+    d.pricing as Record<string, unknown> | undefined,
+  );
+  if (fromOpenRouter && pricingHasValue(fromOpenRouter)) return fromOpenRouter;
+
+  const fromModality = pricingFromByModality(
+    d.pricingByModality ?? d.pricing_by_modality,
+  );
+  if (fromModality && pricingHasValue(fromModality)) return fromModality;
+
+  return fromOpenRouter ?? fromModality ?? EMPTY_PRICING;
+}
+
+/** Inference catalog first; fall back to matched `models` row when inference has no rates. */
+export function resolveRegistryPricing(
+  doc: InferenceModelDocument,
+  catalog?: ModelDocument,
+): ModelPricing {
+  const fromInference = pricingPer1kFromInferenceDoc(doc);
+  if (pricingHasValue(fromInference)) return fromInference;
+  return pricingFromCatalogModel(catalog) ?? fromInference;
 }
 
 /** Registry list/detail status from inference fields only (not `models` collection). */
@@ -251,7 +502,26 @@ function dataQualityFromInferenceDoc(
   return str(d.data_quality) ?? str(d.dataQuality);
 }
 
-/** Benchmarks only: `models` / AA secondary source keyed by slug tail (see `openRouterSlugTail`). */
+function sanitizeBenchmarks(raw: ModelBenchmarks): ModelBenchmarks {
+  const out: ModelBenchmarks = {};
+  for (const [key, value] of Object.entries(raw)) {
+    if (typeof value === "number" && Number.isFinite(value) && value > 0) {
+      out[key] = value;
+    }
+  }
+  return out;
+}
+
+function benchmarksFromInferenceDoc(doc: InferenceModelDocument): ModelBenchmarks {
+  const d = doc as Record<string, unknown>;
+  const top = d.benchmarks;
+  if (top && typeof top === "object" && !Array.isArray(top)) {
+    return sanitizeBenchmarks(top as ModelBenchmarks);
+  }
+  return {};
+}
+
+/** Benchmarks from `models` / AA keyed by slug tail (see `openRouterSlugTail`). */
 function benchmarksFromCatalogModel(
   m: ModelDocument | undefined,
 ): ModelBenchmarks {
@@ -262,7 +532,17 @@ function benchmarksFromCatalogModel(
     aa && typeof aa === "object" && !Array.isArray(aa)
       ? (aa as ModelBenchmarks)
       : {};
-  return { ...fromAa, ...top };
+  return sanitizeBenchmarks({ ...fromAa, ...top });
+}
+
+export function resolveRegistryBenchmarks(
+  doc: InferenceModelDocument,
+  catalog?: ModelDocument,
+): ModelBenchmarks {
+  return sanitizeBenchmarks({
+    ...benchmarksFromInferenceDoc(doc),
+    ...benchmarksFromCatalogModel(catalog),
+  });
 }
 
 function providerLabelFromId(openRouterId: string): string {
@@ -285,56 +565,73 @@ function benchmarkScore(
 }
 
 function catalogPrefScore(m: ModelDocument): number {
-  const b = m.benchmarks ?? {};
-  return Object.keys(b).filter((k) => b[k] != null).length;
+  const merged = {
+    ...(m.artificialAnalysis?.benchmarks ?? {}),
+    ...(m.benchmarks ?? {}),
+  };
+  let score = 0;
+  for (const v of Object.values(merged)) {
+    if (typeof v === "number" && v > 0) score += 10;
+    else if (v != null) score += 1;
+  }
+  score += (m.capabilities?.length ?? 0) * 2;
+  if (m.pricing && pricingHasValue(m.pricing)) score += 5;
+  return score;
 }
 
 function catalogSlugKey(m: ModelDocument): string | undefined {
   return m.modelSlug ?? m.artificialAnalysis?.modelSlug;
 }
 
-function bestCatalogBySlug(
+function putCatalogEntry(
+  map: Map<string, ModelDocument>,
+  key: string,
+  m: ModelDocument,
+): void {
+  if (!key) return;
+  const prev = map.get(key);
+  if (!prev || catalogPrefScore(m) > catalogPrefScore(prev)) {
+    map.set(key, m);
+  }
+}
+
+function buildCatalogLookup(
   models: ModelDocument[],
 ): Map<string, ModelDocument> {
   const map = new Map<string, ModelDocument>();
   for (const m of models) {
     const slug = catalogSlugKey(m);
     if (!slug) continue;
-    const prev = map.get(slug);
-    if (!prev || catalogPrefScore(m) > catalogPrefScore(prev)) {
-      map.set(slug, m);
-    }
+    putCatalogEntry(map, slug, m);
+    putCatalogEntry(map, normalizeRegistrySlug(slug), m);
   }
   return map;
 }
 
-function modalityFilterMatch(cap: string, modalities: string[]): boolean {
-  const joint = modalities.join(" ").toLowerCase();
-  switch (cap) {
-    case "chat":
-      return joint.includes("text");
-    case "vision":
-      return joint.includes("image");
-    case "embedding":
-      return joint.includes("embed");
-    case "function-calling":
-      return joint.includes("tool") || joint.includes("json");
-    case "reasoning":
-      return joint.includes("reason");
-    case "code":
-      return joint.includes("text") || joint.includes("code");
-    default:
-      return modalities.some((m) => m.toLowerCase().includes(cap.toLowerCase()));
+function lookupCatalogModel(
+  map: Map<string, ModelDocument>,
+  inferenceTail: string,
+): ModelDocument | undefined {
+  return (
+    map.get(inferenceTail) ?? map.get(normalizeRegistrySlug(inferenceTail))
+  );
+}
+
+function catalogSlugQueryKeys(tails: string[]): string[] {
+  const keys = new Set<string>();
+  for (const tail of tails) {
+    if (!tail) continue;
+    keys.add(tail);
+    keys.add(normalizeRegistrySlug(tail));
   }
+  return [...keys];
 }
 
 function rowPassesCapabilityFilters(
   row: RegistryInferenceListRow,
   caps: string[] | undefined,
 ): boolean {
-  if (!caps?.length) return true;
-  const mods = row.outputModalities;
-  return caps.every((c) => modalityFilterMatch(c, mods));
+  return registryCapabilityMatchesFilter(row.outputModalities, caps ?? []);
 }
 
 function rowPassesCompliance(
@@ -421,8 +718,10 @@ export class InferenceRegistryService {
       ),
     ];
     const catalogMatches =
-      await this.catalogRepo.findModelsByArtificialAnalysisSlugs(tails);
-    const bySlug = bestCatalogBySlug(catalogMatches);
+      await this.catalogRepo.findModelsByArtificialAnalysisSlugs(
+        catalogSlugQueryKeys(tails),
+      );
+    const bySlug = buildCatalogLookup(catalogMatches);
 
     let rows: RegistryInferenceListRow[] = [];
     for (const doc of docs) {
@@ -430,8 +729,8 @@ export class InferenceRegistryService {
       if (!inferenceId) continue;
 
       const tail = openRouterSlugTail(inferenceId);
-      const catalog = bySlug.get(tail);
-      const benchmarks = benchmarksFromCatalogModel(catalog);
+      const catalog = lookupCatalogModel(bySlug, tail);
+      const benchmarks = resolveRegistryBenchmarks(doc, catalog);
 
       const search = filters.search?.trim().toLowerCase();
       if (search) {
@@ -456,7 +755,7 @@ export class InferenceRegistryService {
         continue;
       }
 
-      const pricing = pricingPer1kFromInferenceDoc(doc);
+      const pricing = resolveRegistryPricing(doc, catalog);
       if (
         filters.maxPriceInput != null &&
         pricing.input1kTokens > filters.maxPriceInput
@@ -473,7 +772,7 @@ export class InferenceRegistryService {
       const row: RegistryInferenceListRow = {
         inferenceId,
         name: nameFromInferenceDoc(doc),
-        outputModalities: outputModalitiesFromInferenceDoc(doc),
+        outputModalities: resolveRegistryCapabilities(doc, catalog),
         contextTokens,
         pricing,
         benchmarks,
@@ -529,17 +828,19 @@ export class InferenceRegistryService {
 
     const tail = openRouterSlugTail(inferenceId);
     const catalogMatches =
-      await this.catalogRepo.findModelsByArtificialAnalysisSlugs([tail]);
-    const catalog = bestCatalogBySlug(catalogMatches).get(tail);
+      await this.catalogRepo.findModelsByArtificialAnalysisSlugs(
+        catalogSlugQueryKeys([tail]),
+      );
+    const catalog = lookupCatalogModel(buildCatalogLookup(catalogMatches), tail);
 
-    const benchmarks = benchmarksFromCatalogModel(catalog);
-    const pricing = pricingPer1kFromInferenceDoc(doc);
+    const benchmarks = resolveRegistryBenchmarks(doc, catalog);
+    const pricing = resolveRegistryPricing(doc, catalog);
     const contextTokens = contextTokensFromInferenceDoc(doc);
 
     const row: RegistryInferenceDetail = {
       inferenceId,
       name: nameFromInferenceDoc(doc),
-      outputModalities: outputModalitiesFromInferenceDoc(doc),
+      outputModalities: resolveRegistryCapabilities(doc, catalog),
       contextTokens,
       pricing,
       benchmarks,

@@ -99,6 +99,11 @@ export class EvaluationRepository {
     if (input.scenarioId) {
       doc.scenarioId = input.scenarioId;
     }
+    if (input.triggeredByDriftAlertId) {
+      doc.triggeredByDriftAlertId = new ObjectId(
+        input.triggeredByDriftAlertId,
+      );
+    }
     if (input.config.temperature !== undefined) {
       doc.config.temperature = input.config.temperature;
     }
@@ -279,5 +284,28 @@ export class EvaluationRepository {
         organizationId: this.orgId,
         createdAt: { $gte: startOfMonth },
       });
+  }
+
+  /** Clears `acceptedForPresetId` on any evaluation previously marked for this preset. */
+  async clearAcceptedForPresetForPreset(presetId: ObjectId): Promise<void> {
+    await this.db.collection(EVALUATIONS_COLLECTION).updateMany(
+      { organizationId: this.orgId, acceptedForPresetId: presetId },
+      {
+        $unset: { acceptedForPresetId: "" },
+        $set: { updatedAt: new Date() },
+      },
+    );
+  }
+
+  async setAcceptedForPreset(
+    evaluationId: ObjectId,
+    presetId: ObjectId,
+  ): Promise<void> {
+    await this.db.collection(EVALUATIONS_COLLECTION).updateOne(
+      { _id: evaluationId, organizationId: this.orgId },
+      {
+        $set: { acceptedForPresetId: presetId, updatedAt: new Date() },
+      },
+    );
   }
 }

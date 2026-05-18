@@ -193,7 +193,7 @@ System-level use cases that must be implemented before any product feature can f
 
 | File | Purpose |
 | --- | --- |
-| [use-cases-system.md](docs/00-platform/use-cases-system.md) | 12 system use cases (SYS-1 through SYS-12) with dependency map, document structures, implementation priority, and non-functional requirements |
+| [system-use-cases.md](docs/00-product/system-use-cases.md) | 12 system use cases (SYS-1 through SYS-12) with dependency map, document structures, implementation priority, and non-functional requirements |
 | [project-organization.md](docs/00-platform/project-organization.md) | How the repository is structured for long-term maintainability and LLM regeneration |
 | [project-organization-ext.md](docs/00-platform/project-organization-ext.md) | Extended structure for the Astro/Svelte SaaS monolith with route separation strategy |
 
@@ -208,8 +208,8 @@ Stable product artifacts that define the problem, the users, and the features.
 | [problem.md](docs/01-product/problem.md) | Problem statement, market reality, five enterprise pain points, quantified value proposition |
 | [personas.md](docs/01-product/personas.md) | Six user personas (Superadmin, Org Admin, AI/ML Engineer, Engineering Leader, Platform Lead, Finance User) |
 | [personas-for-marketing.md](docs/01-product/personas-for-marketing.md) | Persona buying triggers and messaging angles for marketing |
-| [use-cases.md](docs/01-product/use-cases.md) | All application use cases organized by release tier (T0&ndash;T3), persona-to-tier mapping, release strategy |
-| [user-flows.md](docs/01-product/user-flows.md) | End-to-end user journeys (template, to be filled per flow) |
+| [user-stories-by-module.md](docs/00-product/user-stories-by-module.md) | User stories and UC IDs by module and tier (T0&ndash;T3) |
+| [e2e-test-scenarios.md](docs/00-product/e2e-test-scenarios.md) | E2E scenario IDs (F-n) traced to UCs |
 | [feature-matrix.md](docs/01-product/feature-matrix.md) | Feature status by area (template, to be filled as features ship) |
 | [glossary.md](docs/01-product/glossary.md) | Domain terminology |
 
@@ -302,7 +302,7 @@ Phased development plan with ordered task lists and ready-to-use prompts for cod
 
 Each task includes: which use case it implements, what files get built, which context files to attach, a complete prompt for code generation, and verification steps.
 
-**How it was created:** Organized from the implementation priority in `use-cases-system.md` and the tier structure in `use-cases.md`. Tasks are ordered by their dependency graph &mdash; each task's prerequisites are already built by earlier tasks.
+**How it was created:** Organized from the implementation priority in `docs/00-product/system-use-cases.md` and the tier structure in `docs/00-product/user-stories-by-module.md`. Tasks are ordered by their dependency graph &mdash; each task's prerequisites are already built by earlier tasks.
 
 ---
 
@@ -337,7 +337,7 @@ Prompts used to create earlier documentation are recorded in [docs/prompts/](doc
 
 ### 1. Define the feature
 
-Write or update the relevant use case in [docs/01-product/use-cases.md](docs/01-product/use-cases.md) using the existing format (actor, goal, preconditions, flow, postconditions, alternatives).
+Write or update the relevant story in [docs/00-product/user-stories-by-module.md](docs/00-product/user-stories-by-module.md) (and [docs/00-product/system-use-cases.md](docs/00-product/system-use-cases.md) for SYS-*).
 
 ### 2. Identify the module
 

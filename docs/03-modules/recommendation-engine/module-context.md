@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Generates three-tier recommendations (Performance, Budget, Balanced) from evaluation results or preset-to-registry matching.
+Generates three-tier recommendations (Performance, Budget, Balanced) from evaluation results or scenario preset-to-registry matching. Recommendations are tied to a scenario candidate set and can be promoted into the scenario preset's final model list.
 
 ## Public API
 
@@ -10,8 +10,8 @@ No public routes — this is an internal module called by the Evaluation module 
 
 | Function | Purpose |
 | --- | --- |
-| `generateFromEvaluation(evaluationId)` | Produces three-tier recommendations from completed evaluation scores |
-| `generateFromPresetMatch(presetId, matchedModels)` | Produces three-tier recommendations from registry matching (no golden dataset) |
+| `generateFromEvaluation(evaluationId)` | Produces three-tier recommendations from completed evaluation scores for the evaluated scenario candidates |
+| `generateFromPresetMatch(presetId, matchedModels)` | Produces initial three-tier recommendations from scenario registry matching (no golden dataset) |
 
 ## Collections
 
@@ -39,7 +39,9 @@ None — internal module. Access is controlled by the calling modules (Evaluatio
   - **Performance:** Maximum capability, regardless of cost.
   - **Budget:** Cost-optimized, meets minimum thresholds.
   - **Balanced:** Best value — optimal performance per dollar.
-- Each recommendation includes: selected model, projected monthly cost, performance scores, compliance status, latency estimates, and a rationale summary.
+- Each recommendation includes: selected model, projected monthly cost, performance scores, scenario fit/confidence, compliance status where governed by policy, latency estimates, and a rationale summary.
+- Recommendations operate over a candidate set: a scenario preset's shortlist, all matching scenario models when no shortlist exists, or a manually selected model set.
+- Accepted recommendations can be promoted to the preset's final model selections; the recommendation engine itself remains deterministic and side-effect free.
 - If only one model qualifies, a single recommendation is returned with an explanation.
 - If no models qualify, an empty result is returned with a message explaining which constraints eliminated all candidates.
 - Compliance policies are applied — non-compliant models are excluded from recommendations.
@@ -52,7 +54,8 @@ None — internal module. Access is controlled by the calling modules (Evaluatio
   performance: {
     modelId, providerId, displayName,
     projectedMonthlyCost,
-    scores: { accuracy, completeness, latency },
+    scores: { accuracy, completeness, latency, scenarioFit },
+    confidence,
     complianceStatus: {},
     rationale: string
   },

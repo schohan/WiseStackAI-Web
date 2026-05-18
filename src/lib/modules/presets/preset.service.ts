@@ -7,6 +7,16 @@ import type {
   ModelDocument,
   ProviderDocument,
 } from "../model-registry/model-registry.schema";
+import { GoldenDatasetRepository } from "../golden-datasets/golden-dataset.repository";
+import { DatasetNotFoundError } from "../golden-datasets/golden-dataset.schema";
+import { EvaluationRepository } from "../evaluations/evaluation.repository";
+import { EvaluationService } from "../evaluations/evaluation.service";
+import {
+  EvaluationInvalidStateError,
+  EvaluationNotFoundError,
+  type EvaluationDocument,
+} from "../evaluations/evaluation.schema";
+import type { RecommendationTier } from "../recommendation-engine/recommendation.schema";
 import { PresetRepository } from "./preset.repository";
 import {
   TIER_PRESET_LIMITS,
@@ -16,9 +26,13 @@ import {
   type PresetMatchResult,
   type PresetMatchCriteria,
   type PresetRequirements,
+  type CanonicalDatasetLink,
+  type ValidatedSelection,
   PresetNameConflictError,
   PresetNotFoundError,
   PresetLimitError,
+  PresetDatasetTeamMismatchError,
+  PresetAcceptEvaluationError,
 } from "./preset.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -228,6 +242,194 @@ export class PresetService {
     );
 
     return cloned;
+  }
+
+  async linkCanonicalDataset(
+    presetId: ObjectId,
+    input: { datasetId: string; datasetVersion: number } | null,
+    ctx: PresetContext,
+  ): Promise<PresetDocument> {
+    const before = await this.repo.findById(presetId);
+    if (!before) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    if (input === null) {
+      const updated = await this.repo.setCanonicalDataset(presetId, null);
+      if (!updated) {
+        throw new PresetNotFoundError(presetId.toString());
+      }
+      await this.auditRepo.log(
+        createAuditEntry({
+          organizationId: this.orgId,
+          actor: { userId: ctx.actorId, type: "user" },
+          action: "preset.update",
+          resourceType: "preset",
+          resourceId: presetId,
+          before: { canonicalDataset: before.canonicalDataset },
+          after: { canonicalDataset: null },
+          headers: ctx.headers,
+        }),
+      );
+      return updated;
+    }
+
+    const datasetRepo = new GoldenDatasetRepository(this.db, this.orgId);
+    const dataset = await datasetRepo.findById(new ObjectId(input.datasetId));
+    if (!dataset) {
+      throw new DatasetNotFoundError(input.datasetId);
+    }
+
+    const versionOk = dataset.versions.some(
+      (v) => v.version === input.datasetVersion,
+    );
+    if (!versionOk) {
+      throw new PresetAcceptEvaluationError(
+        `Dataset version ${input.datasetVersion} not found for this dataset`,
+      );
+    }
+
+    if (before.teamId && !dataset.teamId.equals(before.teamId)) {
+      throw new PresetDatasetTeamMismatchError();
+    }
+
+    const link: CanonicalDatasetLink = {
+      datasetId: dataset._id,
+      datasetVersion: input.datasetVersion,
+      linkedAt: new Date(),
+      linkedBy: ctx.actorId,
+    };
+
+    const updated = await this.repo.setCanonicalDataset(presetId, link);
+    if (!updated) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "preset.update",
+        resourceType: "preset",
+        resourceId: presetId,
+        before: { canonicalDataset: before.canonicalDataset },
+        after: { canonicalDataset: link },
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
+  }
+
+  async acceptEvaluation(
+    presetId: ObjectId,
+    input: {
+      evaluationId: ObjectId;
+      tier: RecommendationTier;
+      reason?: string;
+    },
+    ctx: PresetContext,
+  ): Promise<{
+    preset: PresetDocument;
+    evaluation: EvaluationDocument;
+    suggestLinkCanonicalDataset: boolean;
+    linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
+  }> {
+    const preset = await this.repo.findById(presetId);
+    if (!preset) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    const evalRepo = new EvaluationRepository(this.db, this.orgId);
+    const evalService = new EvaluationService(this.db, this.orgId);
+
+    const evaluation = await evalRepo.findById(input.evaluationId);
+    if (!evaluation) {
+      throw new EvaluationNotFoundError(input.evaluationId.toString());
+    }
+
+    if (evaluation.status !== "completed") {
+      throw new PresetAcceptEvaluationError(
+        `Evaluation must be completed (current status: ${evaluation.status})`,
+      );
+    }
+
+    if (!evaluation.presetId || !evaluation.presetId.equals(presetId)) {
+      throw new PresetAcceptEvaluationError(
+        "This evaluation is not linked to this preset. Run the evaluation with this preset selected, then accept a tier.",
+      );
+    }
+
+    const tierRec = evaluation.recommendations?.recommendations.find(
+      (r) => r.tier === input.tier,
+    );
+    if (!tierRec) {
+      throw new PresetAcceptEvaluationError(
+        `Recommendation tier "${input.tier}" is not available for this evaluation`,
+      );
+    }
+
+    const hadCanonical = Boolean(preset.canonicalDataset);
+
+    await evalRepo.clearAcceptedForPresetForPreset(presetId);
+
+    let updatedEval;
+    try {
+      updatedEval = await evalService.selectRecommendation(
+        input.evaluationId,
+        input.tier,
+        input.reason,
+        ctx,
+      );
+    } catch (err) {
+      if (err instanceof EvaluationInvalidStateError) {
+        throw new PresetAcceptEvaluationError(err.message);
+      }
+      throw err;
+    }
+
+    const selection: ValidatedSelection = {
+      evaluationId: input.evaluationId.toString(),
+      modelId: tierRec.modelId,
+      tier: input.tier,
+      acceptedAt: new Date(),
+      acceptedBy: ctx.actorId,
+    };
+
+    const updatedPreset = await this.repo.setValidatedSelection(
+      presetId,
+      selection,
+    );
+    if (!updatedPreset) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    await evalRepo.setAcceptedForPreset(input.evaluationId, presetId);
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "preset.update",
+        resourceType: "preset",
+        resourceId: presetId,
+        before: { validatedSelection: preset.validatedSelection },
+        after: { validatedSelection: selection },
+        headers: ctx.headers,
+      }),
+    );
+
+    return {
+      preset: updatedPreset,
+      evaluation: updatedEval,
+      suggestLinkCanonicalDataset: !hadCanonical,
+      linkCanonicalDatasetHint: hadCanonical
+        ? undefined
+        : {
+            datasetId: evaluation.datasetId.toString(),
+            datasetVersion: evaluation.datasetVersion,
+          },
+    };
   }
 
   async matchPresetToModels(

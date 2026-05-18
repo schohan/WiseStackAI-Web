@@ -107,6 +107,10 @@ export interface EvaluationDocument {
   summary?: EvaluationSummary;
   recommendations?: EvaluationRecommendationSet;
   sharedWith?: SharedWith[];
+  /** Set when this run was created from a drift alert re-evaluate action. */
+  triggeredByDriftAlertId?: ObjectId;
+  /** Preset that currently claims this evaluation as its validated selection (at most one eval per preset). */
+  acceptedForPresetId?: ObjectId;
   createdBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -145,6 +149,7 @@ export interface CreateEvaluationInput {
   datasetVersion: number;
   modelIds: string[];
   scenarioId?: string;
+  triggeredByDriftAlertId?: string;
   runMode?: EvaluationRunMode;
   evaluationPreset?: EvaluationPreset;
   options?: Partial<EvaluationOptions>;

@@ -39,8 +39,8 @@ Organization CRUD and self-service provisioning are implemented: create org (POS
 
 ## Supported Workflows
 
-- **Flow 1.1: Onboard Organization and Invite First Team** (from `docs/00-product/user-flows/org-admin-user-flows.md`) — Partially supported. Org creation (step 2: complete org profile with name, industry, size) works via POST `/api/orgs`. Default team "General" is created automatically. Invite users and assign roles (steps 4–5) are handled by the Invite and Membership modules, not the Organization module.
-- **SYS-5: Provision Organization (Tenant)** (from `docs/01-platform/use-cases-system.md`) — Implemented. createOrganization performs: validate slug uniqueness; create organizations document; create billingAccounts document; create default "General" team; create memberships (org_admin + team_admin) or invite if owner email not found; log to auditLogs.
+- **UC-1.1 / org onboarding** (`docs/00-product/user-stories-by-module.md` §3) — Partially supported. Org creation (profile: name, industry, size) works via POST `/api/orgs`. Default team "General" is created automatically. Invite users and assign roles are handled by the Invite and Membership modules, not the Organization module.
+- **SYS-5: Provision Organization (Tenant)** (`docs/00-product/system-use-cases.md`) — Implemented. createOrganization performs: validate slug uniqueness; create organizations document; create billingAccounts document; create default "General" team; create memberships (org_admin + team_admin) or invite if owner email not found; log to auditLogs.
 - **SYS-6: Create Team** — The default team is created during org provisioning. Additional team creation is handled by the Team module (POST `/api/orgs/:orgId/teams`), not the Organization module.
 
 ## Gaps: Design vs Implementation

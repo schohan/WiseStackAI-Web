@@ -27,8 +27,8 @@ See the **"Context by task"** section in [00-llm-context/system-summary.md](00-l
 **Summary:**
 
 - **Any codegen:** Always attach `system-summary.md`, `coding-standards.md`.
-- **Module work:** Also attach `03-modules/<module>/module-context.md` and the **tier excerpt** for that module from `00-product/use-cases/` (e.g. `tier1.md`, `tier2.md`) per the module → spec map in [00-product/use-cases/README.md](00-product/use-cases/README.md).
-- **SYS-x work:** Also attach the relevant section of `01-platform/use-cases-system.md`.
+- **Module work:** Also attach `03-modules/<module>/module-context.md` and the relevant sections of [00-product/user-stories-by-module.md](00-product/user-stories-by-module.md) for the UC IDs that module implements.
+- **SYS-x work:** Also attach the relevant section of [00-product/system-use-cases.md](00-product/system-use-cases.md).
 
 ---
 

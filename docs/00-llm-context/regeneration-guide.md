@@ -6,7 +6,7 @@
 
 ## Before You Touch Any Code
 
-**When returning after time away:** read system-summary, main-modules-summary, then the one module you are touching (module-context + implementation-status) and its tier excerpt. Attach only the tier excerpt (or relevant slice) for the module you are changing.
+**When returning after time away:** read system-summary, main-modules-summary, then the one module you are touching (module-context + implementation-status) and the relevant slice of `docs/00-product/user-stories-by-module.md` (and `system-use-cases.md` for SYS-x).
 
 Read these files in this order. Total time: 10–15 minutes.
 
@@ -16,7 +16,7 @@ Read these files in this order. Total time: 10–15 minutes.
 | 2 | `docs/00-llm-context/main-modules-summary.md` | Understand current module boundaries, status, and dependencies |
 | 3 | `docs/00-llm-context/coding-standards.md` | Refresh the patterns and conventions before generating code |
 | 4 | `docs/03-modules/<module>/module-context.md` | Read the context for the specific module you are working on |
-| 5 | The relevant use case from `docs/01-platform/use-cases-system.md` or `docs/00-product/use-cases.md` | Understand the feature requirements and business rules |
+| 5 | The relevant section of `docs/00-product/user-stories-by-module.md` and/or `docs/00-product/system-use-cases.md` | Understand the feature requirements and business rules |
 
 ---
 
@@ -149,8 +149,8 @@ Run through this every 3 months (or when returning to the project after a break)
 - [ ] `main-modules-summary.md` — Module statuses correct? Any new modules to add? Any deprecated?
 - [ ] `coding-standards.md` — Any new patterns adopted? Any old patterns deprecated?
 - [ ] `docs/03-modules/*/module-context.md` — For each implemented module: does the context match the code?
-- [ ] `docs/00-product/use-cases.md` — Any new use cases added? Any priorities shifted?
-- [ ] `docs/01-platform/use-cases-system.md` — Any system use cases completed or changed?
+- [ ] `docs/00-product/user-stories-by-module.md` — Any new UCs or stories added? Priorities shifted?
+- [ ] `docs/00-product/system-use-cases.md` — Any system use cases completed or changed?
 
 ---
 

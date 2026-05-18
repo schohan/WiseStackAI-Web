@@ -28,7 +28,7 @@ All three pages can be built in parallel once M1 is complete.
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
 - `docs/00-product/personas-for-marketing.md`
-- `docs/00-product/use-cases.md` (Enterprise Problems Reference, Tier Overview)
+- `docs/00-product/user-stories-by-module.md` (Enterprise Problems Reference, Tier Overview)
 - `src/styles/features/marketing.css`
 - `src/styles/theme.css`
 - `src/marketing/layouts/MarketingLayout.astro`
@@ -42,7 +42,7 @@ All three pages can be built in parallel once M1 is complete.
 - docs/00-llm-context/system-summary.md
 - docs/00-llm-context/coding-standards.md (Astro pages, CSS section)
 - docs/00-product/personas-for-marketing.md (5 personas with pain points and buying triggers)
-- docs/00-product/use-cases.md (Enterprise Problems Reference at the top, feature tiers)
+- docs/00-product/user-stories-by-module.md (Enterprise Problems Reference at the top, feature tiers)
 - src/styles/features/marketing.css (all mkt-* classes)
 - src/styles/theme.css (design tokens)
 - src/marketing/layouts/MarketingLayout.astro
@@ -65,7 +65,7 @@ It helps teams:
 - Enforce compliance and cost guardrails across all teams
 - Maintain an audit trail of every AI infrastructure decision
 
-The five enterprise problems (from use-cases.md):
+The five enterprise problems (from PRD / `user-stories-by-module.md` context):
 1. Decision complexity at scale — 40-80 hours per AI initiative
 2. Re-evaluation burden — best choice goes stale within days
 3. Compliance and governance risk — 60-80% of options non-compliant
@@ -110,7 +110,7 @@ The five enterprise problems (from use-cases.md):
      - Problem name
      - Quantified pain metric (e.g., "40-80 hours" or "3-5x overspend")
      - One-line description
-   - Use data from the Enterprise Problems Reference in use-cases.md
+   - Use data from the Enterprise Problems Reference in the PRD and `user-stories-by-module.md`
    - Cards use mkt-feature-card styling
 
 3. **Solution section** at `src/marketing/components/SolutionSection.astro`
@@ -236,7 +236,7 @@ The five enterprise problems (from use-cases.md):
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
-- `docs/00-product/use-cases.md` (all tiers and use cases)
+- `docs/00-product/user-stories-by-module.md` (all tiers and use cases)
 - `docs/00-product/personas-for-marketing.md` (persona-to-feature mapping)
 - `src/styles/features/marketing.css`
 - `src/marketing/layouts/MarketingLayout.astro`
@@ -249,7 +249,7 @@ The five enterprise problems (from use-cases.md):
 ## Context files (attached)
 - docs/00-llm-context/system-summary.md
 - docs/00-llm-context/coding-standards.md (Svelte 5 runes, CSS section)
-- docs/00-product/use-cases.md (all tiers T1-T3 with use cases and features)
+- docs/00-product/user-stories-by-module.md (all tiers T1-T3 with use cases and features)
 - docs/00-product/personas-for-marketing.md (Persona-to-Feature Mapping table)
 - src/styles/features/marketing.css
 - src/marketing/layouts/MarketingLayout.astro
@@ -260,7 +260,7 @@ The five enterprise problems (from use-cases.md):
 Build the features page for WiseStackAI. This page showcases all product capabilities
 organized by pricing tier, making it easy for each persona to find what matters to them.
 
-### Product tiers and key features (from use-cases.md)
+### Product tiers and key features (from `user-stories-by-module.md`)
 
 **Tier 1 — Team Plan (MVP)**
 Target: AI/ML Engineers, Org Admins
@@ -394,7 +394,7 @@ Target: Engineering Leaders, Platform Leads, Org Admins
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
-- `docs/00-product/use-cases.md` (tier overview, revenue model)
+- `docs/00-product/user-stories-by-module.md` (tier overview, revenue model)
 - `docs/00-product/personas-for-marketing.md` (revenue alignment table)
 - `src/styles/features/marketing.css`
 - `src/marketing/layouts/MarketingLayout.astro`
@@ -407,7 +407,7 @@ Target: Engineering Leaders, Platform Leads, Org Admins
 ## Context files (attached)
 - docs/00-llm-context/system-summary.md
 - docs/00-llm-context/coding-standards.md (Svelte 5 runes, CSS section)
-- docs/00-product/use-cases.md (tier overview and revenue model)
+- docs/00-product/user-stories-by-module.md (tier overview and revenue model)
 - docs/00-product/personas-for-marketing.md (Revenue Alignment table)
 - src/styles/features/marketing.css (mkt-pricing-* classes)
 - src/marketing/layouts/MarketingLayout.astro
@@ -418,7 +418,7 @@ Target: Engineering Leaders, Platform Leads, Org Admins
 Build the pricing page for WiseStackAI. This page must clearly communicate the value at each
 tier and make it easy for visitors to choose the right plan.
 
-### Pricing tiers (from use-cases.md)
+### Pricing tiers (from PRD / billing stories)
 
 **Free Tier**
 - For individual practitioners to try the platform

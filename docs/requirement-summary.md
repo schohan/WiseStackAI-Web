@@ -2,7 +2,7 @@
 
 **Purpose:** This document is a simplified feature and workflow summary for developers. Use it alongside the backend requirements document to understand which workflows are handled by the backend application, which are implemented by the web app, and how the major modules fit together.
 
-**Source of truth:** Detailed product use cases remain in `docs/00-product/use-cases/`. Architecture and module boundaries remain in `docs/02-architecture/` and `docs/03-modules/`.
+**Source of truth:** Product behavior in `docs/00-product/user-stories-by-module.md` and `docs/00-product/system-use-cases.md`. Architecture and module boundaries in `docs/02-architecture/` and `docs/03-modules/`.
 
 ---
 
@@ -11,9 +11,10 @@
 WiseStackAI helps enterprise AI teams choose the right LLM by combining:
 
 - A continuously refreshed model registry with pricing, benchmarks, capabilities, latency, compliance, and provider metadata.
-- Reusable presets that capture model-selection requirements for a task or workload.
+- Scenario-based presets that capture the application need and improve matching as users add more evidence.
+- Candidate shortlists and final model lists for each scenario.
 - Golden datasets that let teams evaluate models against their own real-world examples.
-- Multi-dimensional comparison across performance, cost, compliance, latency, and data quality.
+- Multi-dimensional comparison across performance, cost, latency, scenario fit, and data quality.
 - Three recommendation options: **Performance**, **Budget**, and **Balanced**.
 - Decision history, exports, audit trails, drift monitoring, and governance workflows.
 
@@ -34,7 +35,7 @@ The backend application owns long-running work, trusted data, and system-of-reco
 - Execute evaluations against golden datasets through background jobs.
 - Score evaluation results and generate Performance, Budget, and Balanced recommendations.
 - Generate reports asynchronously, including evaluation, financial, compliance, and audit-ready reports.
-- Run drift monitoring against active presets and model selections.
+- Run scheduled drift/new-model watches against selected evaluations and final scenario model selections.
 - Send notifications for evaluation completion, drift alerts, billing events, and report readiness.
 - Enforce tenant isolation, permissions, tier limits, audit logging, and immutable decision history.
 
@@ -44,7 +45,7 @@ The web app owns the user-facing workflows and presentation layer:
 
 - Render onboarding, dashboards, settings, registry, presets, datasets, evaluations, reports, billing, and governance screens.
 - Let users browse, search, filter, compare, and inspect models from backend-provided registry data.
-- Let users create and manage presets, upload and version golden datasets, configure evaluations, and request exports.
+- Let users create and manage scenario presets, shortlist candidate models, upload and version golden datasets, configure evaluations, promote final model selections, and request exports.
 - Trigger backend actions through APIs, such as creating evaluations, requesting reports, configuring drift monitoring, and starting billing checkout.
 - Poll or subscribe to backend status for evaluations, report generation, drift alerts, and other async workflows.
 - Display backend-generated recommendations, analysis results, decision history, audit trails, and report downloads.
@@ -72,38 +73,39 @@ The web app owns the user-facing workflows and presentation layer:
 - Session revocation when users are removed.
 - Permission checks and audit logging for access changes.
 
-### 3.2 Model Registry Browsing
+### 3.2 Scenario-Based Model Discovery
 
 **Primary users:** AI/ML Engineer, Engineering Leader, Superadmin.
 
 **Web app handles:**
 
-- Registry browser, search, filters, sorting, pagination, and model detail views.
+- Scenario selection/input, progressive refinement, registry browser, search, sorting, pagination, and model detail views.
+- Shortlist actions from scenario-matched results.
 - Comparison UI for selected models.
 - Superadmin UI for adding, updating, and deprecating models if enabled.
 
 **Backend handles:**
 
 - Registry APIs for models and providers.
-- Filters by provider, capability, compliance flags, status, pricing, benchmarks, context window, latency, and data quality.
+- Scenario matching and optional refinement filters by provider, capability, status, pricing, benchmarks, context window, latency, and data quality.
 - Scheduled or configured refresh jobs for pricing and benchmark data.
 - Audit logs for registry management.
 
-### 3.3 Presets
+### 3.3 Scenario Presets
 
 **Primary users:** AI/ML Engineer, Platform Lead.
 
 **Web app handles:**
 
 - Preset create, edit, clone, delete, and share screens.
-- Form capture for task type, performance thresholds, latency limits, budget ceiling, compliance requirements, provider preferences, deployment constraints, and project/team scope.
-- Display of matched models and unmet requirements.
+- Form capture for scenario/task, quality targets, latency targets, provider preferences, context window, evaluation criteria, and project/team scope.
+- Display of matched models, confidence/rationale, shortlist controls, and final model list.
 
 **Backend handles:**
 
-- Preset storage and versioned requirement state.
-- Matching presets against the current model registry.
-- Applying org policies, tier limits, and compliance constraints.
+- Preset storage, versioned scenario state, shortlisted model ids, and final model selections.
+- Matching scenario presets against the current model registry.
+- Applying org policies and tier limits.
 - Persisting audit events for preset changes.
 
 ### 3.4 Golden Datasets
@@ -129,13 +131,13 @@ The web app owns the user-facing workflows and presentation layer:
 
 **Web app handles:**
 
-- Model selection from presets or manual choices.
-- Comparison tables and charts across performance, cost, compliance, latency, and data quality.
+- Model selection from scenario preset shortlist, all matching scenario models, or manual choices.
+- Comparison tables and charts across performance, cost, latency, scenario fit, and data quality.
 - Drill-down, re-ranking, and missing-data presentation.
 
 **Backend handles:**
 
-- Structured comparison results from registry, preset, and evaluation data.
+- Structured comparison results from registry, scenario preset, shortlist, and evaluation data.
 - Cost projections based on token pricing and workload assumptions.
 - Benchmark normalization and missing-data flags.
 - Compliance and latency dimensions used by the UI.
@@ -147,14 +149,14 @@ The web app owns the user-facing workflows and presentation layer:
 **Web app handles:**
 
 - Evaluation setup wizard.
-- Model and dataset selection.
+- Model and dataset selection, defaulting to shortlisted scenario candidates or all matching scenario models when no shortlist exists.
 - Metric and inference-parameter configuration.
 - Credit estimate display and run confirmation.
 - Status display, progress, result exploration, and retry/cancel actions where allowed.
 
 **Backend handles:**
 
-- Evaluation record creation and validation.
+- Evaluation record creation and validation, including candidate model set source.
 - Credit and tier-limit checks.
 - Job queueing and asynchronous execution.
 - Calling provider APIs for evaluation runs only, not proxying customer production inference.
@@ -169,14 +171,14 @@ The web app owns the user-facing workflows and presentation layer:
 
 - Displaying the Performance, Budget, and Balanced recommendation cards.
 - Showing rationale, trade-offs, cost projections, compliance status, and latency estimates.
-- Approval, selection, override reason, and share flows.
+- Approval, final model selection, override reason, and share flows.
 
 **Backend handles:**
 
 - Deterministic recommendation generation from preset matches or completed evaluation results.
 - Selection of top candidates for each recommendation type.
 - Rationale generation and metadata about excluded models.
-- Saving chosen recommendation and decision context for history and audit.
+- Saving chosen recommendation/final model selection and decision context for history and audit.
 
 ### 3.8 Sharing, Reports, and Decision History
 
@@ -194,7 +196,7 @@ The web app owns the user-facing workflows and presentation layer:
 - Report generation jobs and file storage.
 - PDF, CSV, and structured-data exports.
 - Evaluation reports, financial reports, compliance reports, and decision audit reports.
-- Immutable decision history with actor, timestamp, preset, dataset version, models considered, recommendation rationale, and final selection.
+- Immutable decision history with actor, timestamp, scenario preset, dataset version, models considered, recommendation rationale, and final model selection.
 - Notifications when reports are ready.
 
 ### 3.9 FinOps and Billing
@@ -213,20 +215,20 @@ The web app owns the user-facing workflows and presentation layer:
 - Cost forecasts and TCO calculations.
 - Cost guardrail enforcement during presets, evaluations, and recommendations.
 
-### 3.10 Drift Monitoring
+### 3.10 Drift and New-Model Watch
 
 **Primary users:** Platform Lead, Finance User, AI/ML Engineer.
 
 **Web app handles:**
 
-- Drift setup screens for alert types, thresholds, channels, and escalation paths.
+- Watch setup screens for alert types, thresholds, channels, escalation paths, schedules, and newly released scenario-matching model checks.
 - Alert inbox and alert detail pages.
-- Actions such as acknowledge, dismiss, re-evaluate, or initiate switch workflow.
+- Actions such as acknowledge, dismiss, re-evaluate, add challenger to shortlist, or initiate switch workflow.
 
 **Backend handles:**
 
-- Scheduled drift scanning against active presets and current model selections.
-- Detecting economic, pricing, capability, deprecation, and terms/compliance drift.
+- Scheduled drift scanning against selected evaluations and final model selections for scenario presets.
+- Detecting economic, pricing, capability, deprecation, terms/compliance, workload drift, and newly released models that match the scenario.
 - Alert creation, deduplication, status lifecycle, and notification delivery.
 - Triggering re-evaluation when the user chooses that action.
 
@@ -274,7 +276,8 @@ Core product experience:
 
 - Onboarding and team invites.
 - Browse and filter model registry.
-- Create and manage presets.
+- Create and manage scenario presets.
+- Shortlist candidate models and promote final model selections.
 - Multi-dimensional model analysis.
 - Performance, Budget, and Balanced recommendations.
 - Upload and manage golden datasets.
@@ -290,7 +293,7 @@ Cost and continuous monitoring:
 - TCO dashboard.
 - Model cost simulation and forecasting.
 - Cost guardrails.
-- Drift monitoring and drift alerts.
+- Scheduled drift/new-model watch and alerts.
 - Financial report export.
 - Multi-workload presets.
 - Paid plans, evaluation credits, credit top-ups, subscription management, and optional drift add-on.
@@ -317,15 +320,16 @@ Compliance and enterprise control:
 - **Project:** Scope for presets, datasets, evaluations, and decision history.
 - **Model:** Registry entry containing provider, capabilities, pricing, benchmarks, latency, compliance, status, and data quality.
 - **Provider:** Vendor metadata, regions, compliance, terms, and status.
-- **Preset:** Saved requirements profile for a workload or task type.
+- **Scenario Preset:** Saved scenario profile for an application need, including optional refinements, shortlisted models, and final model selections.
 - **Golden Dataset:** Versioned test data used for workload-specific evaluations.
-- **Evaluation:** Run configuration, status, progress, linked preset/dataset/model set, and final results.
+- **Evaluation:** Run configuration, status, progress, linked scenario preset/dataset/model set, and final results.
 - **Evaluation Result:** Per-sample, per-model response and scoring data.
-- **Recommendation:** Performance, Budget, and Balanced output with rationale.
+- **Recommendation:** Performance, Budget, and Balanced output with rationale for a scenario candidate set.
+- **Watch Configuration:** Schedule and thresholds for monitoring selected evaluations/final models against drift and newly released scenario-matching models.
 - **Report:** Generated export with status, scope, file reference, and snapshot metadata.
 - **Decision History Entry:** Durable record of what was selected, why, by whom, and using which evidence.
 - **Audit Log:** Immutable record of governed actions and before/after state.
-- **Drift Alert:** Change event that may require acknowledgment, re-evaluation, or model switch.
+- **Drift Alert:** Watch event that may require acknowledgment, re-evaluation, shortlist update, or model switch.
 
 ---
 

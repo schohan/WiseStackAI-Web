@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Manages the global catalog of 100+ AI models across 20+ providers, including pricing, benchmarks, compliance metadata, and deployment options. Read by all authenticated users, write by superadmin only.
+Manages the global catalog of 100+ AI models across 20+ providers, including pricing, benchmarks, compliance metadata, and deployment options. Read by all authenticated users, write by superadmin only. Scenario preset matching and new-model watches read this catalog to find models that map to application scenarios.
 
 ## Public API
 
@@ -19,6 +19,7 @@ Manages the global catalog of 100+ AI models across 20+ providers, including pri
 | PUT | `/api/providers/:providerId` | Update provider metadata (superadmin only) |
 | GET | `/api/models/compare` | Compare 2-10 models across all dimensions |
 | GET | `/api/models/search` | Full-text search across model names, capabilities, providers |
+| GET | `/api/models/scenario-match` | Target: return models matching a scenario preset with optional refinement filters |
 
 ## Collections
 
@@ -52,6 +53,7 @@ Manages the global catalog of 100+ AI models across 20+ providers, including pri
 - Benchmark scores include standardized tests: MMLU, HumanEval, and domain-specific benchmarks.
 - `dataQuality` field flags incomplete data: `complete`, `partial`, `unverified`.
 - Registry changes trigger drift detection for all active presets that reference affected models.
+- Newly released active models are evaluated by the drift/new-model watch flow against watched scenario presets.
 
 ## Document Structures
 
@@ -102,5 +104,5 @@ Manages the global catalog of 100+ AI models across 20+ providers, including pri
 
 - **SYS-4:** Seed Global Model Registry
 - **UC-0.2:** Manage the Global Model Registry
-- **UC-1.2:** Browse and Filter the Model Registry
+- **UC-1.2:** Scenario-Based Model Discovery and Registry Browsing
 - **UC-1.4:** Run Multi-Dimensional Model Analysis

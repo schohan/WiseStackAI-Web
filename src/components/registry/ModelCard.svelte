@@ -36,8 +36,10 @@
 		return `${Math.round(tokens / 1_000)}K`;
 	}
 
-	let topBenchmark = $derived(() => {
-		const entries = Object.entries(benchmarks).filter(([, v]) => v != null);
+	let topBenchmark = $derived.by(() => {
+		const entries = Object.entries(benchmarks).filter(
+			([, v]) => typeof v === "number" && v > 0,
+		);
 		if (entries.length === 0) return null;
 		entries.sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0));
 		return { name: entries[0][0], value: entries[0][1] };
@@ -88,9 +90,9 @@
 		<span class="text-slate-600 dark:text-slate-400">
 			Context: <span class="font-medium text-slate-900 dark:text-white">{formatContext(model.contextTokens)}</span>
 		</span>
-		{#if topBenchmark()}
+		{#if topBenchmark}
 			<span class="text-slate-600 dark:text-slate-400">
-				{topBenchmark()?.name}: <span class="font-medium text-slate-900 dark:text-white">{((topBenchmark()?.value ?? 0) <= 1 ? (topBenchmark()?.value ?? 0) * 100 : (topBenchmark()?.value ?? 0)).toFixed(1)}%</span>
+				{topBenchmark.name}: <span class="font-medium text-slate-900 dark:text-white">{((topBenchmark.value ?? 0) <= 1 ? (topBenchmark.value ?? 0) * 100 : (topBenchmark.value ?? 0)).toFixed(1)}%</span>
 			</span>
 		{:else}
 			<span class="text-slate-400 dark:text-slate-500 text-[11px]">No benchmark match</span>

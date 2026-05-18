@@ -2,7 +2,7 @@
 
 The component diagram zooms into the API Layer and Background Worker containers to show the internal modules, their responsibilities, and how they collaborate. This is the level where system use cases map directly to code modules.
 
-**Source documents:** [use-cases-system.md](../00-product/use-cases/use-cases-system.md), [auth-context.md](../03-modules/auth/auth-context.md), [05-eval-pipeline.md](./05-eval-pipeline.md)
+**Source documents:** [system-use-cases.md](../00-product/system-use-cases.md), [user-stories-by-module.md](../00-product/user-stories-by-module.md), [auth-context.md](../03-modules/auth/auth-context.md), [05-eval-pipeline.md](./05-eval-pipeline.md)
 
 ---
 

@@ -4,7 +4,7 @@ The container diagram zooms into WiseStackAI and shows the major deployable unit
 
 **Tech stack:** Astro (SSR + API routes), Svelte 5 (client components), Better Auth, MongoDB, Node.js runtime.
 
-**Source documents:** [use-cases-system.md](../00-product/use-cases/use-cases-system.md), [05-eval-pipeline.md](./05-eval-pipeline.md) (evaluation boundary). See also [tasks/eval-implementation-plan.md](../../tasks/eval-implementation-plan.md).
+**Source documents:** [system-use-cases.md](../00-product/system-use-cases.md), [05-eval-pipeline.md](./05-eval-pipeline.md) (evaluation boundary). See also [tasks/eval-implementation-plan.md](../../tasks/eval-implementation-plan.md).
 
 ---
 
@@ -20,8 +20,8 @@ C4Container
         Container(webapp, "Web Application", "Astro SSR + Svelte 5", "Server-rendered pages and interactive client components. Handles routing, layout, and client-side state.")
         Container(api, "API Layer", "Astro API Routes (Node.js)", "REST endpoints for auth, CRUD, evaluations, recommendations, and all business logic. Runs in the same Astro process.")
         Container(auth, "Auth Service", "Better Auth", "Email/password + social OAuth (Google, GitHub, X). Session management, token lifecycle. Embedded in the API layer.")
-        Container(worker, "Background Worker", "Node.js + BullMQ consumer", "Async jobs: eval orchestration (dispatch to Execution Plane), drift detection, registry refresh, alert delivery, report generation.")
-        Container(db, "Database", "MongoDB", "All application data: users, orgs, teams, memberships, presets, datasets, evaluations, audit logs. Shared database with tenant isolation via organizationId.")
+        Container(worker, "Background Worker", "Node.js + BullMQ consumer", "Async jobs: eval orchestration (dispatch to Execution Plane), drift/new-model watches, registry refresh, alert delivery, report generation.")
+        Container(db, "Database", "MongoDB", "All application data: users, orgs, teams, memberships, scenario presets, shortlists, final model selections, datasets, evaluations, audit logs. Shared database with tenant isolation via organizationId.")
         Container(filestore, "File Storage", "S3-compatible / Local FS", "Golden dataset files, exported reports, uploaded documents.")
         Container(cache, "Redis", "BullMQ job queues for evaluations; optional session/permission/rate-limit caches.")
     }
@@ -61,10 +61,10 @@ C4Container
 | --- | --- |
 | **Technology** | Astro with SSR adapter (Node.js), Svelte 5 for interactive components |
 | **Responsibility** | Server-rendered pages, client-side interactivity, routing, layout |
-| **Key pages** | Dashboard, Model Registry, Preset Builder, Evaluation Runner, Reports, Admin Console |
+| **Key pages** | Dashboard, Scenario Discovery, Model Registry, Preset Builder, Evaluation Runner, Reports, Admin Console |
 | **Runs as** | Part of the Astro monolith process |
 
-The web application renders pages server-side for performance and SEO, then hydrates Svelte 5 components for interactive features (evaluation configuration, filter builders, comparison views, real-time dashboards).
+The web application renders pages server-side for performance and SEO, then hydrates Svelte 5 components for interactive features (scenario discovery, shortlist controls, evaluation configuration, comparison views, real-time dashboards).
 
 ### API Layer (Astro API Routes)
 
@@ -94,7 +94,7 @@ Better Auth manages its own collections (`user`, `session`, `account`, `verifica
 | --- | --- |
 | **Technology** | Node.js process (separate from Astro); **BullMQ** consumer backed by **Redis** for evaluation jobs |
 | **Responsibility** | Long-running and scheduled tasks that should not block API responses |
-| **Key jobs** | **Evaluation orchestration** (dequeue → HTTP dispatch to **Execution Plane** in `wisestackai-api`; results via callbacks to Astro internal routes), drift detection, alert delivery, report generation, registry refresh, invite expiry cleanup |
+| **Key jobs** | **Evaluation orchestration** (dequeue → HTTP dispatch to **Execution Plane** in `wisestackai-api`; results via callbacks to Astro internal routes), drift/new-model watch scans, alert delivery, report generation, registry refresh, invite expiry cleanup |
 | **Runs as** | Separate Node.js process (e.g. `scripts/eval-worker.ts`) |
 
 Jobs are enqueued by the API layer and processed asynchronously. Failed jobs are retried with exponential backoff. Evaluation **run** state lives in MongoDB; the worker does not run model inference in-process for custom evaluations (see [05-eval-pipeline.md](./05-eval-pipeline.md)).
@@ -106,7 +106,7 @@ Jobs are enqueued by the API layer and processed asynchronously. Failed jobs are
 | **Technology** | MongoDB (Atlas in production, local for development) |
 | **Responsibility** | All persistent application state |
 | **Tenant isolation** | Shared database, strict `organizationId` filtering on every query |
-| **Key collections** | 20+ collections (see [use-cases-system.md SYS-2](../01-platform/use-cases-system.md#sys-2-initialize-database-schema--indexes)) |
+| **Key collections** | 20+ collections (see [system-use-cases.md SYS-2](../00-product/system-use-cases.md#sys-2-initialize-database-schema--indexes)) |
 
 Indexes are designed upfront for primary query patterns. TTL indexes handle invite expiry. Audit logs are append-only.
 
@@ -210,7 +210,7 @@ sequenceDiagram
 | Web Application | UI for all SYS-5 through SYS-11 (org/team/project/user management) |
 | API Layer | SYS-5 (Provision Org), SYS-6 (Create Team), SYS-7 (Invite User), SYS-8 (Create Project), SYS-9 (System Settings), SYS-11 (API Keys) |
 | Auth Service | SYS-1 (Bootstrap Superadmin — initial user creation), SYS-7 (registration/login flow) |
-| Background Worker | SYS-4 (Registry refresh/scrape), SYS-12 (async audit log writes), drift detection, **evaluation orchestration** (BullMQ → Execution Plane) |
+| Background Worker | SYS-4 (Registry refresh/scrape), SYS-12 (async audit log writes), drift/new-model watch scans, **evaluation orchestration** (BullMQ → Execution Plane) |
 | Execution Plane (external) | Model inference and sandbox execution for evaluations; callbacks into API Layer |
 | Database | SYS-2 (Schema & Indexes — all collections), SYS-3 (RBAC seed data), SYS-4 (Registry data) |
 | File Storage | SYS-8 related (golden dataset files within projects) |

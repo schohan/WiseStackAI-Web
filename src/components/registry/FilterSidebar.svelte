@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { REGISTRY_CAPABILITY_FILTER_OPTIONS } from "../../lib/modules/model-registry/registry-capabilities";
+
 	interface Provider {
 		_id: string;
 		name: string;
@@ -30,8 +32,6 @@
 		onchange?: () => void;
 		open: boolean;
 	} = $props();
-
-	const CAPABILITIES = ["chat", "code", "vision", "embedding", "function-calling", "reasoning"];
 
 	function toggleCapability(cap: string) {
 		if (filters.capabilities.includes(cap)) {
@@ -133,7 +133,7 @@
 		<fieldset class="form-group">
 			<legend class="form-label mb-2">Capabilities</legend>
 			<div class="flex flex-wrap gap-2">
-				{#each CAPABILITIES as cap}
+				{#each REGISTRY_CAPABILITY_FILTER_OPTIONS as cap}
 					<button
 						class="badge cursor-pointer select-none transition-colors {filters.capabilities.includes(cap) ? 'badge--info' : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
 						onclick={() => toggleCapability(cap)}

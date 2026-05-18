@@ -1,7 +1,7 @@
 /**
  * Edge cases: Tenant lifecycle (deactivated tenant blocks login, reactivation restores)
  * and tenant isolation (user cannot access another tenant's UI/API).
- * Source: docs/00-product/user-flows/0-end2end-tests.md
+ * Source: docs/00-product/e2e-test-scenarios.md
  */
 import { test, expect } from "@playwright/test";
 import { loginAs, auth, logout } from "./fixtures/auth";

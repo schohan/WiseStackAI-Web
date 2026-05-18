@@ -201,8 +201,9 @@ Stable product artifacts.
 
 ```
 personas.md
-use-cases.md
-user-flows.md
+user-stories-by-module.md
+system-use-cases.md
+e2e-test-scenarios.md
 feature-matrix.md
 glossary.md
 ```

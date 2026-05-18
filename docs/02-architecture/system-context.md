@@ -10,7 +10,7 @@ For detailed breakdowns, see: [01-system-context.md](./01-system-context.md) (C4
 
 WiseStackAI is a **vendor-neutral decision intelligence platform** for enterprise AI infrastructure. It helps teams compare, evaluate, and monitor 100+ LLM models across 20+ providers — replacing weeks of manual research with structured, repeatable workflows.
 
-Core capabilities: model registry, presets (saved requirement profiles), golden dataset evaluation, three-tier recommendations (Performance / Budget / Balanced), drift monitoring, compliance filtering, TCO dashboards, and an immutable audit trail.
+Core capabilities: model registry, scenario presets, progressive scenario-based model discovery, candidate shortlists, golden dataset evaluation, three-tier recommendations (Performance / Budget / Balanced), final model selection, drift/new-model watch, compliance controls, TCO dashboards, and an immutable audit trail.
 
 ---
 
@@ -52,7 +52,7 @@ Astro (SSR + API Routes)  ──►  MongoDB
                                         AI Provider APIs, Sandbox
 ```
 
-Other worker jobs (drift, reports, registry refresh) follow the same queue pattern where applicable; only the **evaluation executor** path is split across repos as above.
+Other worker jobs (drift/new-model watches, reports, registry refresh) follow the same queue pattern where applicable; only the **evaluation executor** path is split across repos as above.
 
 **Multi-tenancy:** Shared database, strict tenant isolation. Every query on tenant-scoped data **must** include `organizationId`. No exceptions.
 

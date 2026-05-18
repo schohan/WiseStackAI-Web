@@ -1,6 +1,6 @@
 # E2E Tests (Playwright)
 
-Tests are derived from [docs/00-product/user-flows/0-end2end-tests.md](../../docs/00-product/user-flows/0-end2end-tests.md).
+Tests are derived from [docs/00-product/e2e-test-scenarios.md](../../docs/00-product/e2e-test-scenarios.md).
 
 ## Setup
 

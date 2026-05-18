@@ -9,8 +9,8 @@
 **Per documentation**
 
 - **Auth module context:** `org_admin` has **Manage** on the Team module (create, update, delete, configure).
-- **SYS-6 (use-cases-system.md):** Actor is **Org Admin**; precondition is `team.create` permission.
-- **Org Admin flows (org-admin-user-flows.md):** Flow 3.1 — Org Admin opens Teams → Create Team.
+- **SYS-6** (`docs/00-product/system-use-cases.md`): Actor is **Org Admin**; precondition is `team.create` permission.
+- **UC-1.1 / teams** (`docs/00-product/user-stories-by-module.md` §3): Org Admin creates teams and invites members.
 - **E2E (0-end2end-tests.md):** F-6 — Org Admin creates team(s) during onboarding.
 
 **In code**

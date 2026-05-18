@@ -159,7 +159,7 @@ src/
 | `docs/00-llm-context/system-summary.md` | Always — architecture, stack, route separation |
 | `docs/00-llm-context/coding-standards.md` | Always for code generation — especially CSS & Svelte 5 sections |
 | `docs/00-product/personas-for-marketing.md` | When building persona-targeted content or CTAs |
-| `docs/00-product/use-cases.md` | When referencing features by tier |
+| `docs/00-product/user-stories-by-module.md` | When referencing features by tier (UC IDs) |
 | `src/styles/theme.css` | Always — design tokens that must be used |
 | `src/styles/components.css` | Always — existing shared component classes |
 | `src/styles/base.css` | Reference for base styles |

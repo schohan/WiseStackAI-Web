@@ -1,5 +1,4 @@
 <script lang="ts">
-	import RecommendationView from "../recommendations/RecommendationView.svelte";
 	import ExportMenu from "./ExportMenu.svelte";
 	import ShareModal from "./ShareModal.svelte";
 
@@ -23,6 +22,15 @@
 		createdAt: string;
 	}
 
+	interface EvalRecommendation {
+		tier: "performance" | "budget" | "balanced";
+		modelId: string;
+		modelName: string;
+		providerName: string;
+		rationale: string;
+		projectedMonthlyCost: number;
+	}
+
 	interface Evaluation {
 		_id: string;
 		name: string;
@@ -41,6 +49,11 @@
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
+		recommendations?: {
+			presetName: string;
+			generatedAt: string;
+			recommendations: EvalRecommendation[];
+		};
 		createdAt: string;
 	}
 
@@ -312,14 +325,41 @@
 						<p class="text-2xl font-bold text-slate-900 dark:text-white">{metrics.length}</p>
 					</div>
 				</div>
-				<!-- Recommendations (when linked to a preset) -->
-				{#if evaluation.presetId}
+				{#if evaluation.recommendations?.recommendations?.length}
 					<div class="card">
 						<div class="card-header">
-							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recommendations</h3>
+							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">
+								Three-tier recommendations
+							</h3>
+							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+								From this evaluation run
+								{#if evaluation.recommendations.presetName}
+									&middot; {evaluation.recommendations.presetName}
+								{/if}
+							</p>
 						</div>
-						<div class="card-body">
-							<RecommendationView {orgId} presetId={evaluation.presetId} />
+						<div class="card-body grid gap-4 sm:grid-cols-3">
+							{#each evaluation.recommendations.recommendations as rec (rec.tier)}
+								<div
+									class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-2"
+								>
+									<span
+										class="inline-block text-xs font-semibold uppercase tracking-wide px-2 py-0.5 rounded bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-300"
+									>
+										{rec.tier}
+									</span>
+									<p class="text-sm font-semibold text-slate-900 dark:text-white">
+										{rec.modelName}
+									</p>
+									<p class="text-xs text-slate-500 dark:text-slate-400">{rec.providerName}</p>
+									<p class="text-sm text-slate-600 dark:text-slate-400 leading-snug">
+										{rec.rationale}
+									</p>
+									<p class="text-xs text-slate-500">
+										Proj. monthly cost: ${rec.projectedMonthlyCost.toFixed(2)}
+									</p>
+								</div>
+							{/each}
 						</div>
 					</div>
 				{/if}

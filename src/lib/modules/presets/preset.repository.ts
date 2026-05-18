@@ -5,6 +5,8 @@ import {
   type CreatePresetInput,
   type UpdatePresetInput,
   type PresetVisibility,
+  type CanonicalDatasetLink,
+  type ValidatedSelection,
 } from "./preset.schema";
 
 export class PresetRepository {
@@ -200,5 +202,67 @@ export class PresetRepository {
     return this.db
       .collection(PRESETS_COLLECTION)
       .countDocuments({ organizationId: this.orgId });
+  }
+
+  async setCanonicalDataset(
+    id: ObjectId,
+    link: CanonicalDatasetLink | null,
+  ): Promise<PresetDocument | null> {
+    if (link === null) {
+      return this.db
+        .collection<PresetDocument>(PRESETS_COLLECTION)
+        .findOneAndUpdate(
+          { _id: id, organizationId: this.orgId },
+          {
+            $unset: { canonicalDataset: "" },
+            $set: { updatedAt: new Date() },
+          },
+          { returnDocument: "after" },
+        );
+    }
+
+    return this.db
+      .collection<PresetDocument>(PRESETS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        {
+          $set: {
+            canonicalDataset: link,
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after" },
+      );
+  }
+
+  async setValidatedSelection(
+    id: ObjectId,
+    selection: ValidatedSelection | null,
+  ): Promise<PresetDocument | null> {
+    if (selection === null) {
+      return this.db
+        .collection<PresetDocument>(PRESETS_COLLECTION)
+        .findOneAndUpdate(
+          { _id: id, organizationId: this.orgId },
+          {
+            $unset: { validatedSelection: "" },
+            $set: { updatedAt: new Date() },
+          },
+          { returnDocument: "after" },
+        );
+    }
+
+    return this.db
+      .collection<PresetDocument>(PRESETS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        {
+          $set: {
+            validatedSelection: selection,
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after" },
+      );
   }
 }

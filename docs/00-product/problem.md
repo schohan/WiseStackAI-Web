@@ -1,6 +1,6 @@
 # WiseStackAI — Problem & Value Proposition
 
-**One-liner:** Enterprise AI teams waste weeks and overspend 3-5x on LLM infrastructure because they lack a single place to compare, evaluate, and monitor providers and models. WiseStackAI lets them define requirements once and get continuous, data-driven recommendations — reducing decision time from weeks to minutes.
+**One-liner:** Enterprise AI teams waste weeks and overspend 3-5x on LLM infrastructure because they lack a single place to compare, evaluate, and monitor providers and models for the application scenarios they actually ship. WiseStackAI lets them describe a scenario, progressively add evidence, shortlist candidates, evaluate on golden data, and keep final model choices under watch — reducing decision time from weeks to minutes.
 
 ---
 
@@ -49,11 +49,13 @@ Despite this flexibility, enterprise AI teams face five compounding challenges:
 
 WiseStackAI is a **vendor-neutral decision intelligence platform** that lets enterprise teams define their needs once and receive ongoing, data-driven recommendations.
 
-- **Presets and intelligent matching** — Teams create presets with provider preferences, model requirements, SLAs, and budget constraints. WiseStackAI matches these against the full market and suggests the best provider/model combinations.
+- **Scenario-first discovery** — Teams start with the application scenario they care about (for example support chat, code generation, extraction, summarization, or multimodal review). Limited input produces an initial answer; additional traffic assumptions, quality goals, latency needs, and golden datasets improve confidence and ranking.
+- **Scenario presets and intelligent matching** — Teams save scenario-based presets with the core application need and optional refinement filters such as provider preference, capability, context window, latency target, and evaluation criteria. WiseStackAI maps each scenario to matching provider/model combinations.
 - **Continuous model registry** — 100+ models tracked in real time. Pricing, capabilities, benchmarks, and compliance metadata are refreshed continuously so decisions are never based on stale data.
 - **Multi-dimensional analysis** — Every recommendation is scored across performance (MMLU, HumanEval, domain benchmarks), cost (API pricing, infrastructure, operational overhead), compliance (HIPAA, GDPR, SOC2, data residency), and latency (P50, P95, P99 by region).
 - **Three-tier recommendations** — Each analysis produces three options: **Performance** (maximum capability), **Budget** (cost-optimized), and **Balanced** (best value) — so stakeholders can make trade-offs explicitly.
-- **Drift tracking and proactive alerts** — WiseStackAI monitors the landscape and notifies teams when a better or cheaper option becomes available, or when a provider changes terms that affect their workload.
+- **Shortlist, evaluate, and finalize** — Users can shortlist matching models for a scenario before running evaluations. If they do not shortlist, they can run against all models matching the scenario preset. After evaluation, they promote recommended models into the final model list for that scenario.
+- **Drift and new-model watch** — WiseStackAI monitors selected evaluations and final scenario models on a schedule, including newly released models that match the scenario, so teams can reduce token cost without losing target quality, latency, or other metrics.
 - **Custom evaluation with golden datasets** — Teams upload sample documents and golden datasets so WiseStackAI produces application-specific reports grounded in their actual workload, not generic benchmarks.
 
 ---
@@ -62,10 +64,10 @@ WiseStackAI is a **vendor-neutral decision intelligence platform** that lets ent
 
 | Value pillar | What changes | Quantified impact |
 |-------------|-------------|-------------------|
-| **Time to decision** | Infrastructure evaluation goes from weeks of research to minutes of structured input. | 40-80 hours saved per AI initiative. |
+| **Time to decision** | Model discovery starts from the application scenario and improves as the team adds evidence. | 40-80 hours saved per AI initiative. |
 | **Cost optimization** | Intelligent model-provider matching eliminates overspend. | 40-70% reduction in AI infrastructure cost. |
 | **Risk reduction** | Compliance mapping and vendor-neutral scoring de-risk deployments before commitment. | Eliminates 60-80% of non-compliant options automatically. |
-| **Operational continuity** | Drift alerts and proactive monitoring ensure teams are never caught off-guard by provider changes. | Continuous — no manual landscape scanning. |
+| **Operational continuity** | Scheduled watches compare final scenario models and selected evaluations against drift and newly released matching models. | Continuous — no manual landscape scanning. |
 | **Governance and auditability** | Shareable reports, saved configurations, and decision history create an audit trail across teams. | One system of record for all AI infrastructure decisions. |
 
 **Positioning:** WiseStackAI is the essential decision platform for every enterprise deploying AI at scale — delivering the clarity, speed, and confidence that fragmented research, vendor docs, and one-off evaluations cannot.

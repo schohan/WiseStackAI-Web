@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Preset module manages reusable requirement profiles that define what the user needs from an LLM — task type, performance thresholds, latency, budget, compliance, and provider preferences — and matches them against the model registry. Presets are scoped to organization, optionally to team and project. The implementation provides CRUD operations, model matching, cloning, and three-tier recommendations via the recommendation engine. Sharing (share with another team or make org-wide) is not implemented.
+The Preset module target is **scenario-based presets**: users describe the application scenario, progressively add evidence, receive ranked matching models, shortlist candidates, run evaluations, and promote final model selections per scenario. Presets are scoped to organization, optionally to team and project. The current implementation provides CRUD operations, model matching, cloning, and three-tier recommendations via the recommendation engine. It still uses a legacy requirement shape internally and does not yet persist shortlist/final-model lifecycle state. Sharing (share with another team or make org-wide) is not implemented.
 
 ## Implementation Status: Partially Implemented
 
@@ -17,7 +17,7 @@ The Preset module manages reusable requirement profiles that define what the use
 - **Clone preset** — `POST /api/orgs/:orgId/presets/:presetId/clone` with `name` in body; creates new preset with same requirements and visibility; audits
 - **Three-tier recommendations** — `GET /api/orgs/:orgId/presets/:presetId/recommendations` generates and returns Performance/Budget/Balanced tiers; `POST` selects a recommendation tier
 - **Document structure** — `_id`, `organizationId`, `teamId`, `projectId`, `name`, `description`, `requirements`, `visibility`, `createdBy`, `createdAt`, `updatedAt`
-- **Requirements schema** — `taskType`, `minPerformance`, `maxLatency`, `maxBudget`, `compliance`, `providers`, `deployment`, `minContextWindow`
+- **Requirements schema (legacy implementation)** — `taskType`, `minPerformance`, `maxLatency`, `maxBudget`, `compliance`, `providers`, `deployment`, `minContextWindow`; target docs now frame the user-facing workflow as scenario + optional refinements, not separate Compliance/Deployment/Budget filter sections.
 - **Matching logic** — Task type (capability mapping), performance (benchmarks), budget (per-request cost), compliance (HIPAA, GDPR, SOC2, data residency), provider preferences (preferred/excluded), deployment (type, regions), context window
 - **Fit score** — Weighted criteria (taskType 25, performance 20, budget 15, compliance 15, contextWindow 10, providers 5, deployment 5, latency 5); models with fitScore > 0 returned, sorted by score
 - **Tier limits** — `TIER_PRESET_LIMITS`: Free 3, Team/Platform/Enterprise unlimited; enforced on create and clone
@@ -56,10 +56,10 @@ The Preset module manages reusable requirement profiles that define what the use
 
 | User Flow | Status | Notes |
 |-----------|--------|------|
-| **Flow 2.1: Create and Manage a Preset** | Supported | Create preset with name, requirements, team/project; save; view recommendations; clone and edit. Share with team or make org template not implemented. |
-| **Flow 2.2: Run Multi-Dimensional Model Analysis** | Partially supported | Preset matching returns ranked models with fit scores. Dedicated analysis view (compare 2–10 models) is in the analysis module. |
+| **Flow 2.1: Create and Manage a Scenario Preset** | Partially supported | Create preset with name, requirement shape, team/project; save; view recommendations; clone and edit. Target shortlist/final model fields and share with team or make org template are not implemented. |
+| **Flow 2.2: Run Multi-Dimensional Model Analysis** | Partially supported | Preset matching returns ranked models with fit scores. Target behavior is scenario-based matching with optional refinements and shortlist-driven comparison. Dedicated analysis view (compare 2–10 models) is in the analysis module. |
 | **Flow 2.3: Get Three-Tier Recommendations** | Supported | GET recommendations returns Performance/Budget/Balanced; POST selects tier; decision logged. |
-| **UC-1.3: Create and Manage Presets** | Supported | CRUD, clone, match, recommendations. Share endpoint missing. |
+| **UC-1.3: Create and Manage Scenario Presets** | Partially supported | CRUD, clone, match, recommendations. Scenario-first UX, shortlist persistence, final model list, and share endpoint missing. |
 | **UC-1.4: Run Multi-Dimensional Model Analysis** | Partially supported | Preset matching provides multi-dimensional criteria; analysis module provides comparison UI. |
 | **UC-1.5: Get Three-Tier Recommendations** | Supported | Via recommendations endpoint |
 | **UC-2.7: Manage Presets with Multi-Workload Support** | Supported | Task types support chat, code, embedding, vision, summarization, etc.; matching supports multiple workloads |
@@ -68,14 +68,14 @@ The Preset module manages reusable requirement profiles that define what the use
 
 | Design Spec | Implementation | Gap |
 |-------------|----------------|-----|
+| **Scenario preset lifecycle: initial matches → shortlist → evaluation → final model list** | CRUD + match + recommendations only | No persisted `shortlistedModelIds`, `finalModelSelections`, or evaluation candidate-source semantics on presets. |
 | **POST `/api/orgs/:orgId/presets/:presetId/share`** | No share endpoint | Design: "Share a preset with another team or make it org-wide." No share API or service method. |
 | **POST `/api/orgs/:orgId/presets/:presetId/match`** | GET `match.ts` | Design specifies POST for re-match. Implementation uses GET. Semantically re-match is idempotent; GET is acceptable but diverges from spec. |
 | **Document structure: `sharing: { scope, sharedWith }`** | `visibility: "team" \| "org"` | Design: `sharing: { scope: "team" \| "org", sharedWith: [] }`. Implementation: `visibility` only. No `sharedWith` array for per-team sharing. |
 | **Shared presets read-only for non-owning teams** | Not implemented | Design: "Shared presets are read-only for non-owning teams." No sharing concept, so no read-only enforcement. |
 | **Auto-match on save** | Match on GET detail | Design: "When a preset is saved or updated, it is automatically matched against the registry to produce initial recommendations." Implementation: matches are computed on every GET detail and GET recommendations; not stored or cached. |
 | **`compliancePolicies` collection** | Per-preset compliance only | Design: "`compliancePolicies` — Read: Org compliance policies filter non-compliant models." Implementation: uses preset-level `requirements.compliance` only; no org-level compliance policy filtering. |
-| **`budgetCeiling`** | `maxBudget` | Design: `maxLatency: { p50, p95, p99 }`, `budgetCeiling`. Implementation: `maxLatency`, `maxBudget` (monthlyUsd, perRequestUsd). Naming differs; `maxBudget` covers budget ceiling. |
-| **`deploymentConstraints: { regions, onPrem }`** | `deployment: { type, regions }` | Design: `onPrem: boolean`. Implementation: `type?: "api" \| "on-prem" \| "cloud-marketplace"`, `regions`. Type covers on-prem; structure differs. |
+| **Removed user-facing filter sections** | Legacy schema still exposes `maxBudget`, `compliance`, and `deployment` | UI/product docs should use scenario + optional refinements; code still needs schema migration or compatibility handling. |
 | **Key files path: `preset/`** | `presets/` | Design: `src/lib/modules/preset/preset.schema.ts`. Implementation: `src/lib/modules/presets/` (plural). |
 | **Latency matching** | Always passes | Design: `maxLatency: { p50, p95, p99 }`. Implementation: `matchesLatency` returns `true` always — "Latency data requires runtime benchmarks; always passes for registry matching." |
 | **List filter by project** | `teamId` only | Design: "filterable by team/project". Implementation: GET list accepts `?teamId=` only; no `projectId` filter. |
@@ -93,7 +93,8 @@ The Preset module manages reusable requirement profiles that define what the use
 
 - **Share endpoint** — Implement `POST /api/orgs/:orgId/presets/:presetId/share` to support sharing with teams or making org-wide; add `sharedWith` or extend `visibility` semantics
 - **Read-only shared presets** — When sharing is implemented, enforce read-only for non-owning teams on update/delete
-- **Org compliance policies** — Integrate `compliancePolicies` collection to filter models during matching; design states "Compliance policies are applied during matching — non-compliant models are excluded unless explicitly overridden"
+- **Scenario lifecycle persistence** — Add shortlist and final model selection fields to presets, with audit events for add/remove/promote actions.
+- **Org compliance policies** — Integrate `compliancePolicies` collection as governed policy controls during matching; avoid reintroducing removed Compliance Requirements as a user-facing preset filter.
 - **Match HTTP method** — Align with design: change match route to POST if design compliance is required
 - **Latency matching** — When runtime benchmarks are available, implement `matchesLatency` using `maxLatency.p50`, `p95`, `p99`
 - **Cached recommendations** — Design implies auto-match on save; consider caching match results or recommendations on create/update

@@ -36,6 +36,11 @@ export function openRouterSlugTail(openRouterId: string): string {
   return openRouterId.slice(idx + 1);
 }
 
+/** Align inference tails (`claude-opus-4.7`) with catalog slugs (`claude-opus-4-7`). */
+export function normalizeRegistrySlug(slug: string): string {
+  return slug.trim().toLowerCase().replace(/[._]/g, "-");
+}
+
 export interface RegistryInferenceListRow {
   inferenceId: string;
   name: string;

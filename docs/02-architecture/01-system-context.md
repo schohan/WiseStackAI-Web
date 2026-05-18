@@ -2,7 +2,7 @@
 
 The system context diagram shows WiseStackAI as a whole and the people and external systems it interacts with. This is the highest zoom level — a single box for the entire platform.
 
-**Source documents:** [use-cases-system.md](../00-product/use-cases/use-cases-system.md), [personas.md](../00-product/personas.md), [use-cases.md](../00-product/use-cases.md). Evaluation boundary: [05-eval-pipeline.md](./05-eval-pipeline.md).
+**Source documents:** [system-use-cases.md](../00-product/system-use-cases.md), [user-stories-by-module.md](../00-product/user-stories-by-module.md), [personas.md](../00-product/personas.md). Evaluation boundary: [05-eval-pipeline.md](./05-eval-pipeline.md).
 
 ---
 
@@ -14,12 +14,12 @@ C4Context
 
     Person(superadmin, "Superadmin", "WiseStackAI platform operator. Provisions tenants, manages global registry, monitors health.")
     Person(orgadmin, "Org Admin", "Customer org administrator. Manages users, teams, billing, policies.")
-    Person(engineer, "AI/ML Engineer", "Hands-on user. Runs evaluations, creates presets, uploads datasets.")
-    Person(leader, "Engineering Leader", "CTO / VP Eng. Reviews dashboards, approves recommendations, exports reports.")
-    Person(platformlead, "Platform Lead", "Configures guardrails, compliance policies, drift monitoring.")
+    Person(engineer, "AI/ML Engineer", "Hands-on user. Defines scenarios, shortlists models, runs evaluations, uploads datasets.")
+    Person(leader, "Engineering Leader", "CTO / VP Eng. Reviews dashboards, approves final model recommendations, exports reports.")
+    Person(platformlead, "Platform Lead", "Configures guardrails, compliance policies, drift/new-model watches.")
     Person(finance, "Finance User", "Views TCO dashboards, cost analytics, spend forecasts.")
 
-    System(wisestackai, "WiseStackAI Platform", "Vendor-neutral decision intelligence platform for enterprise AI infrastructure evaluation, selection, and monitoring.")
+    System(wisestackai, "WiseStackAI Platform", "Vendor-neutral decision intelligence platform for scenario-based AI infrastructure evaluation, selection, and monitoring.")
 
     System_Ext(aiproviders, "AI Provider APIs", "OpenAI, Anthropic, Google, Meta, Mistral, Cohere, AWS Bedrock, Azure OpenAI — model inference endpoints for evaluation runs.")
     System_Ext(stripe, "Stripe", "Payment processing, subscription management, usage-based billing.")
@@ -29,9 +29,9 @@ C4Context
 
     Rel(superadmin, wisestackai, "Manages platform, tenants, registry")
     Rel(orgadmin, wisestackai, "Manages org users, billing, settings")
-    Rel(engineer, wisestackai, "Creates presets, uploads datasets, runs evaluations")
-    Rel(leader, wisestackai, "Reviews dashboards, approves decisions, exports reports")
-    Rel(platformlead, wisestackai, "Configures compliance, cost guardrails, drift rules")
+    Rel(engineer, wisestackai, "Defines scenarios, shortlists models, uploads datasets, runs evaluations")
+    Rel(leader, wisestackai, "Reviews dashboards, approves final model decisions, exports reports")
+    Rel(platformlead, wisestackai, "Configures compliance, cost guardrails, watch rules")
     Rel(finance, wisestackai, "Views TCO, forecasts spend, exports cost reports")
 
     Rel(wisestackai, aiproviders, "Sends evaluation prompts, receives inference results", "HTTPS/REST")
@@ -49,9 +49,9 @@ C4Context
 | --- | --- | --- |
 | Superadmin | Internal user | Full system access. Provisions tenants, curates model registry, monitors platform health. |
 | Org Admin | Customer user | Manages their organization — users, teams, billing, SSO, org-level settings. |
-| AI/ML Engineer | Customer user | Primary hands-on user. Creates presets, uploads golden datasets, runs evaluations. |
-| Engineering Leader | Customer user | Read-heavy. Reviews dashboards, approves recommendations, exports audit reports. |
-| Platform Lead | Customer user | Configures compliance policies, cost guardrails, drift monitoring, integrations. |
+| AI/ML Engineer | Customer user | Primary hands-on user. Defines scenarios, shortlists models, uploads golden datasets, runs evaluations. |
+| Engineering Leader | Customer user | Read-heavy. Reviews dashboards, approves final model recommendations, exports audit reports. |
+| Platform Lead | Customer user | Configures compliance policies, cost guardrails, drift/new-model watches, integrations. |
 | Finance User | Customer user | Read-heavy. Views TCO dashboards, forecasts spend, exports financial reports. |
 
 ---

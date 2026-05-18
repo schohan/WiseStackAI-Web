@@ -18,6 +18,21 @@
 		minContextWindow?: number;
 	}
 
+	interface CanonicalDatasetLink {
+		datasetId: string;
+		datasetVersion: number;
+		linkedAt: string;
+		linkedBy: string;
+	}
+
+	interface ValidatedSelection {
+		evaluationId: string;
+		modelId: string;
+		tier: string;
+		acceptedAt: string;
+		acceptedBy: string;
+	}
+
 	interface Preset {
 		_id: string;
 		organizationId: string;
@@ -27,9 +42,18 @@
 		description?: string;
 		requirements: PresetRequirements;
 		visibility: "private" | "team" | "org";
+		canonicalDataset?: CanonicalDatasetLink;
+		validatedSelection?: ValidatedSelection;
 		createdBy: string;
 		createdAt: string;
 		updatedAt: string;
+	}
+
+	interface OrgDatasetListItem {
+		_id: string;
+		name: string;
+		currentVersion: number;
+		versions: Array<{ version: number; status?: string }>;
 	}
 
 	interface MatchResult {
@@ -72,6 +96,13 @@
 	let cloneName = $state("");
 	let cloneLoading = $state(false);
 
+	let governanceDatasets = $state<OrgDatasetListItem[]>([]);
+	let governanceDatasetsLoading = $state(false);
+	let canonicalDatasetId = $state("");
+	let canonicalDatasetVersion = $state(1);
+	let canonicalSaving = $state(false);
+	let canonicalError = $state<string | null>(null);
+
 	async function fetchPresets() {
 		loading = true;
 		error = null;
@@ -93,23 +124,115 @@
 		}
 	}
 
+	function normalizeId(raw: unknown): string {
+		if (typeof raw === "string") return raw;
+		if (raw && typeof raw === "object" && "$oid" in (raw as object)) {
+			return String((raw as { $oid: string }).$oid);
+		}
+		return "";
+	}
+
 	async function viewPresetDetail(preset: Preset) {
 		selectedPreset = preset;
 		selectedMatches = [];
 		detailLoading = true;
+		canonicalError = null;
 		view = "detail";
 
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/presets/${preset._id}`);
 			if (!res.ok) throw new Error("Failed to load details");
 			const data = (await res.json()) as { preset: Preset; matches: MatchResult[] };
+			selectedPreset = data.preset;
 			selectedMatches = data.matches;
+			const cd = data.preset.canonicalDataset;
+			if (cd) {
+				canonicalDatasetId = normalizeId(cd.datasetId as unknown) || String(cd.datasetId);
+				canonicalDatasetVersion = cd.datasetVersion;
+			} else {
+				canonicalDatasetId = "";
+				canonicalDatasetVersion = 1;
+			}
 		} catch {
 			selectedMatches = [];
 		} finally {
 			detailLoading = false;
 		}
 	}
+
+	async function loadGovernanceDatasets() {
+		if (!selectedPreset) return;
+		governanceDatasetsLoading = true;
+		canonicalError = null;
+		try {
+			const q =
+				selectedPreset.teamId && selectedPreset.teamId.length > 0
+					? `?teamId=${encodeURIComponent(selectedPreset.teamId)}`
+					: "";
+			const res = await fetch(`/api/orgs/${orgId}/datasets${q}`);
+			if (!res.ok) throw new Error("Failed to load datasets");
+			const data = (await res.json()) as { datasets: OrgDatasetListItem[] };
+			governanceDatasets = data.datasets ?? [];
+		} catch (e) {
+			governanceDatasets = [];
+			canonicalError = e instanceof Error ? e.message : "Failed to load datasets";
+		} finally {
+			governanceDatasetsLoading = false;
+		}
+	}
+
+	function onCanonicalDatasetPicked() {
+		const d = governanceDatasets.find((x) => x._id === canonicalDatasetId);
+		if (d) canonicalDatasetVersion = d.currentVersion;
+	}
+
+	async function saveCanonicalDataset() {
+		if (!selectedPreset || !canEdit) return;
+		canonicalSaving = true;
+		canonicalError = null;
+		try {
+			const body =
+				!canonicalDatasetId || canonicalDatasetId.trim() === ""
+					? { datasetId: null }
+					: {
+							datasetId: canonicalDatasetId.trim(),
+							datasetVersion: canonicalDatasetVersion,
+						};
+			const res = await fetch(
+				`/api/orgs/${orgId}/presets/${selectedPreset._id}/canonical-dataset`,
+				{
+					method: "PUT",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify(body),
+				},
+			);
+			const raw = (await res.json().catch(() => ({}))) as Record<string, string> & Preset;
+			if (!res.ok) {
+				throw new Error(raw.error ?? `Save failed (${res.status})`);
+			}
+			const updated = raw as Preset;
+			if (updated.canonicalDataset) {
+				updated.canonicalDataset = {
+					...updated.canonicalDataset,
+					datasetId:
+						normalizeId(updated.canonicalDataset.datasetId as unknown) ||
+						String(updated.canonicalDataset.datasetId),
+				};
+			}
+			selectedPreset = updated;
+			await fetchPresets();
+		} catch (e) {
+			canonicalError = e instanceof Error ? e.message : "Failed to save";
+		} finally {
+			canonicalSaving = false;
+		}
+	}
+
+	$effect(() => {
+		if (view === "detail" && selectedPreset) {
+			void loadGovernanceDatasets();
+		}
+	});
 
 	async function handleDeletePreset() {
 		if (!confirmDelete) return;
@@ -273,6 +396,127 @@
 					</button>
 				{/if}
 			</div>
+		</div>
+
+		<!-- Validation & governance -->
+		<div class="card p-5 mb-6">
+			<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+				Validation suite &amp; champion model
+			</h2>
+			<p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
+				Link a golden dataset as the canonical validation suite for drift-aware re-evaluation. After you accept an
+				evaluation for this preset, the winning model is shown here as the validated selection.
+			</p>
+
+			{#if selectedPreset.validatedSelection}
+				<div class="rounded-lg border border-green-200 dark:border-green-900/50 bg-green-50/50 dark:bg-green-900/20 px-4 py-3 mb-4">
+					<p class="text-xs font-medium text-green-800 dark:text-green-200 uppercase tracking-wide mb-1">
+						Validated selection
+					</p>
+					<p class="text-sm text-slate-800 dark:text-slate-200">
+						Model <span class="font-mono">{selectedPreset.validatedSelection.modelId}</span>
+						&middot; tier <span class="capitalize">{selectedPreset.validatedSelection.tier}</span>
+						&middot; evaluation{" "}
+						<a
+							class="text-brand-600 hover:underline font-mono text-xs"
+							href={`/app/evaluations/${selectedPreset.validatedSelection.evaluationId}`}
+						>
+							{selectedPreset.validatedSelection.evaluationId.slice(-8)}
+						</a>
+					</p>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+						Accepted {formatDate(selectedPreset.validatedSelection.acceptedAt)}
+					</p>
+				</div>
+			{:else}
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+					No validated selection yet. Run an evaluation with this preset and accept a recommendation tier on the
+					evaluation results page.
+				</p>
+			{/if}
+
+			{#if canEdit}
+				<h3 class="text-xs font-semibold text-slate-700 dark:text-slate-300 uppercase tracking-wide mb-2">
+					Canonical golden dataset
+				</h3>
+				{#if canonicalError}
+					<p class="text-sm text-danger mb-2">{canonicalError}</p>
+				{/if}
+				{#if governanceDatasetsLoading}
+					<p class="text-sm text-slate-500">Loading datasets…</p>
+				{:else}
+					<div class="grid gap-3 sm:grid-cols-2">
+						<div>
+							<label for="gov-dataset" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">
+								Dataset
+							</label>
+							<select
+								id="gov-dataset"
+								class="form-input w-full text-sm"
+								bind:value={canonicalDatasetId}
+								onchange={onCanonicalDatasetPicked}
+							>
+								<option value="">— Not linked —</option>
+								{#each governanceDatasets as d (d._id)}
+									<option value={d._id}>{d.name} (v{d.currentVersion})</option>
+								{/each}
+							</select>
+						</div>
+						<div>
+							<label
+								for="gov-version"
+								class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1"
+							>
+								Version
+							</label>
+							<input
+								id="gov-version"
+								type="number"
+								min="1"
+								class="form-input w-full text-sm"
+								bind:value={canonicalDatasetVersion}
+							/>
+						</div>
+					</div>
+					<div class="flex flex-wrap gap-2 mt-3">
+						<button
+							type="button"
+							class="btn btn--primary text-sm"
+							disabled={canonicalSaving}
+							onclick={saveCanonicalDataset}
+						>
+							{#if canonicalSaving}
+								Saving…
+							{:else}
+								Save canonical link
+							{/if}
+						</button>
+						{#if selectedPreset.canonicalDataset}
+							<button
+								type="button"
+								class="btn btn--secondary text-sm"
+								disabled={canonicalSaving}
+								onclick={() => {
+									canonicalDatasetId = "";
+									void saveCanonicalDataset();
+								}}
+							>
+								Remove link
+							</button>
+						{/if}
+					</div>
+				{/if}
+			{:else}
+				{#if selectedPreset.canonicalDataset}
+					<p class="text-sm text-slate-700 dark:text-slate-300">
+						Canonical dataset:{" "}
+						<span class="font-mono text-xs">{normalizeId(selectedPreset.canonicalDataset.datasetId as unknown)}</span>
+						&middot; v{selectedPreset.canonicalDataset.datasetVersion}
+					</p>
+				{:else}
+					<p class="text-sm text-slate-500">No canonical dataset linked.</p>
+				{/if}
+			{/if}
 		</div>
 
 		<!-- Requirements summary -->
