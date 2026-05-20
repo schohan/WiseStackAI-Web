@@ -1,6 +1,8 @@
 <script lang="ts">
 	import PresetEditor from "./PresetEditor.svelte";
 	import PresetMatchResults from "./PresetMatchResults.svelte";
+	import DriftWatchPanel from "../find/DriftWatchPanel.svelte";
+	import WorkspaceFlowExplainer from "../find/WorkspaceFlowExplainer.svelte";
 	import {
 		FIND_ROUTES,
 		getWorkspaceProgress,
@@ -54,6 +56,7 @@
 		visibility: "private" | "team" | "org";
 		canonicalDataset?: CanonicalDatasetLink;
 		validatedSelection?: ValidatedSelection;
+		driftWatch?: { enabled: boolean; types?: string[] };
 		createdBy: string;
 		createdAt: string;
 		updatedAt: string;
@@ -341,6 +344,7 @@
 			shortlistedModelIds: preset.shortlistedModelIds,
 			lastEvaluationId: preset.lastEvaluationId,
 			validatedSelection: preset.validatedSelection,
+			driftWatch: preset.driftWatch,
 			createdAt: preset.createdAt,
 			updatedAt: preset.updatedAt,
 		};
@@ -464,6 +468,21 @@
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
 						Accepted {formatDate(selectedPreset.validatedSelection.acceptedAt)}
 					</p>
+				</div>
+
+				<div class="mt-4">
+					<DriftWatchPanel
+						{orgId}
+						workspaceId={selectedPreset._id}
+						hasSavedModel={true}
+						driftWatch={selectedPreset.driftWatch}
+						compact
+						onupdated={(watch) => {
+							if (selectedPreset) {
+								selectedPreset = { ...selectedPreset, driftWatch: watch };
+							}
+						}}
+					/>
 				</div>
 			{:else}
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
@@ -633,6 +652,10 @@
 					</button>
 				{/if}
 			</div>
+		</div>
+
+		<div class="mb-6">
+			<WorkspaceFlowExplainer compact />
 		</div>
 
 		<!-- Action error banner -->

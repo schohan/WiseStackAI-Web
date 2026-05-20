@@ -2,11 +2,13 @@
 	import JourneyStepper from "./JourneyStepper.svelte";
 	import JourneySelectionsSummary from "./JourneySelectionsSummary.svelte";
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
+	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
+	import WorkspaceFlowExplainer from "./WorkspaceFlowExplainer.svelte";
+	import { FIND_ROUTES } from "../../lib/find";
 	import { formatModelSelectionLabel } from "../../lib/find/journey-selections";
 	import type { JourneySelectionRow } from "./JourneySelectionsSummary.svelte";
 	import CandidateModelList from "./CandidateModelList.svelte";
 	import CandidateActionBar from "./CandidateActionBar.svelte";
-	import { FIND_ROUTES } from "../../lib/find";
 	import type { PresetMatchResult, ScenarioWorkspace } from "../../lib/find";
 	import {
 		fetchWorkspace,
@@ -106,20 +108,46 @@
 		}
 	}
 
-	async function evaluateCandidates() {
-		if (selectedIds.size === 0) {
+	async function evaluateCandidates(modelIdsOverride?: string[]) {
+		const ids = modelIdsOverride ?? Array.from(selectedIds);
+		if (ids.length === 0) {
 			error = "Select at least one model to evaluate.";
+			return;
+		}
+		if (!modelIdsOverride) {
+			selectedIds = new Set(ids);
+		}
+		const ok = await saveShortlist();
+		if (!ok) return;
+		const scenarioId = workspace?.scenarioId ?? "";
+		window.location.href = FIND_ROUTES.evaluate(workspaceId, {
+			scenarioId,
+			modelIds: ids.join(","),
+		});
+	}
+
+	async function evaluateAllMatches() {
+		const allIds = matches.map((m) => m.modelId);
+		selectedIds = new Set(allIds);
+		await evaluateCandidates(allIds);
+	}
+
+	async function skipEvaluation() {
+		if (selectedIds.size === 0) {
+			error = "Select at least one model to save a shortlist.";
 			return;
 		}
 		const ok = await saveShortlist();
 		if (!ok) return;
-		const modelIds = Array.from(selectedIds).join(",");
-		const scenarioId = workspace?.scenarioId ?? "";
-		window.location.href = FIND_ROUTES.evaluate(workspaceId, {
-			scenarioId,
-			modelIds,
-		});
+		saveMessage =
+			"Shortlist saved. You can evaluate later from this workspace or My scenarios.";
 	}
+
+	const creditsHint = $derived(
+		selectedIds.size > 0
+			? `Evaluations use ~1 credit per model × dataset sample (e.g. ${selectedIds.size} models × 500 samples ≈ ${(selectedIds.size * 500).toLocaleString()} credits). Exact cost shown in the wizard.`
+			: null,
+	);
 
 	$effect(() => {
 		load();
@@ -131,11 +159,13 @@
 >
 	{#if workspace}
 		<JourneyStepper currentStep="candidates" workspaceId={workspaceId} />
-		<JourneySelectionsSummary rows={selectionRows} />
+		<WorkspaceFlowExplainer compact />
 		<WorkspaceContextHeader
 			{workspace}
-			subtitle="Review registry matches and shortlist candidates for evaluation."
+			subtitle="Review registry matches and shortlist candidates. Evaluations you run here stay linked to this workspace."
 		/>
+		<WorkspaceStatusRail {orgId} {workspace} />
+		<JourneySelectionsSummary rows={selectionRows} />
 	{/if}
 
 	{#if error}
@@ -158,11 +188,15 @@
 			onClearSelection={clearSelection}
 		/>
 		<CandidateActionBar
+			{workspaceId}
 			selectedCount={selectedIds.size}
 			totalCount={matches.length}
 			{saving}
+			estimatedCreditsHint={creditsHint}
 			onSaveShortlist={saveShortlist}
-			onEvaluate={evaluateCandidates}
+			onEvaluate={() => evaluateCandidates()}
+			onEvaluateAll={evaluateAllMatches}
+			onSkipEvaluation={skipEvaluation}
 		/>
 	</div>
 </div>

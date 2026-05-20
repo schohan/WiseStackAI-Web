@@ -16,7 +16,7 @@ export interface JourneyStep {
 
 export const JOURNEY_STEPS: JourneyStep[] = [
 	{ id: "scenario", label: "Scenario", path: "new" },
-	{ id: "candidates", label: "Candidates", path: "candidates" },
+	{ id: "candidates", label: "Shortlist", path: "candidates" },
 	{ id: "evaluate", label: "Evaluate", path: "evaluate" },
 	{ id: "results", label: "Results", path: "results" },
 	{ id: "saved", label: "Saved", path: "saved" },
@@ -43,6 +43,22 @@ export interface WorkspaceCanonicalDataset {
 	datasetVersion: number;
 }
 
+/** Per-scenario drift watch (mirrors preset.driftWatch). */
+export interface WorkspaceDriftWatch {
+	enabled: boolean;
+	enabledAt?: string;
+	types?: string[];
+}
+
+/** Subset of preset requirements shown on workspace UI. */
+export interface WorkspaceRequirements {
+	taskType: string;
+	maxLatency?: { p50?: number; p95?: number; p99?: number };
+	maxBudget?: { monthlyUsd?: number; perRequestUsd?: number };
+	compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
+	minContextWindow?: number;
+}
+
 /** Workspace = org preset linked to a catalog scenario. */
 export interface ScenarioWorkspace {
 	_id: string;
@@ -50,6 +66,7 @@ export interface ScenarioWorkspace {
 	description?: string;
 	scenarioId?: string;
 	teamId: string | null;
+	requirements?: WorkspaceRequirements;
 	shortlistedModelIds?: string[];
 	canonicalDataset?: WorkspaceCanonicalDataset;
 	lastEvaluationId?: string;
@@ -59,6 +76,7 @@ export interface ScenarioWorkspace {
 		tier: string;
 		acceptedAt: string;
 	};
+	driftWatch?: WorkspaceDriftWatch;
 	createdAt: string;
 	updatedAt: string;
 }
@@ -67,7 +85,8 @@ export type WorkspaceProgressStage =
 	| "discovering"
 	| "shortlisted"
 	| "evaluated"
-	| "saved";
+	| "saved"
+	| "monitoring";
 
 export interface WorkspaceProgress {
 	stage: WorkspaceProgressStage;

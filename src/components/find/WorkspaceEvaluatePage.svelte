@@ -1,6 +1,8 @@
 <script lang="ts">
 	import JourneyStepper from "./JourneyStepper.svelte";
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
+	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
+	import WorkspaceFlowExplainer from "./WorkspaceFlowExplainer.svelte";
 	import EvaluationWizard from "../evaluations/EvaluationWizard.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import type { ScenarioWorkspace } from "../../lib/find";
@@ -89,16 +91,21 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400">Loading evaluation…</p>
 		</div>
 	{:else if workspace}
+		<WorkspaceFlowExplainer compact />
 		<WorkspaceContextHeader
 			{workspace}
-			subtitle="Attach a golden dataset and run your shortlisted candidates."
+			subtitle="This evaluation run will be linked to your workspace — view it anytime under Evaluations for this scenario."
 		/>
+		<WorkspaceStatusRail {orgId} {workspace} />
 		{#if wizardReady}
 			<EvaluationWizard
 				{orgId}
 				{teams}
 				{canCreateDataset}
 				initialModelIds={workspace.shortlistedModelIds ?? []}
+				initialTeamId={workspace.teamId}
+				initialDatasetId={workspace.canonicalDataset?.datasetId}
+				initialDatasetVersion={workspace.canonicalDataset?.datasetVersion ?? 0}
 				oncomplete={goToEvaluations}
 				oncancel={goToCandidates}
 			/>

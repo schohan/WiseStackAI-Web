@@ -41,6 +41,20 @@ describe("getWorkspaceProgress", () => {
 		};
 		expect(getWorkspaceProgress(ws).stage).toBe("saved");
 	});
+
+	it("returns monitoring when drift watch is enabled on a saved model", () => {
+		const ws = {
+			...base,
+			validatedSelection: {
+				evaluationId: "eval-1",
+				modelId: "m1",
+				tier: "balanced",
+				acceptedAt: "2026-01-03",
+			},
+			driftWatch: { enabled: true },
+		};
+		expect(getWorkspaceProgress(ws).stage).toBe("monitoring");
+	});
 });
 
 describe("getWorkspaceResumeUrl", () => {

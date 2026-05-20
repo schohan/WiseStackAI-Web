@@ -323,7 +323,10 @@
 						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try clearing filters or search.</p>
 					{:else}
 						<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters.</p>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try adjusting your search or filter criteria.</p>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
+							Try adjusting your search or filter criteria, or start from an application scenario.
+						</p>
+						<a href="/app/find" class="btn btn--secondary text-sm inline-flex">Find models by scenario</a>
 					{/if}
 				</div>
 			{:else}

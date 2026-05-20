@@ -7,6 +7,7 @@ import {
   type PresetVisibility,
   type CanonicalDatasetLink,
   type ValidatedSelection,
+  type DriftWatchConfig,
 } from "./preset.schema";
 
 export class PresetRepository {
@@ -193,12 +194,25 @@ export class PresetRepository {
     if (input.lastEvaluationId !== undefined) {
       setFields.lastEvaluationId = input.lastEvaluationId;
     }
+    const unsetFields: Record<string, ""> = {};
+    if (input.driftWatch !== undefined) {
+      if (input.driftWatch === null) {
+        unsetFields.driftWatch = "";
+      } else {
+        setFields.driftWatch = input.driftWatch;
+      }
+    }
+
+    const updateDoc: Record<string, unknown> = { $set: setFields };
+    if (Object.keys(unsetFields).length > 0) {
+      updateDoc.$unset = unsetFields;
+    }
 
     return this.db
       .collection<PresetDocument>(PRESETS_COLLECTION)
       .findOneAndUpdate(
         { _id: id, organizationId: this.orgId },
-        { $set: setFields },
+        updateDoc,
         { returnDocument: "after" },
       );
   }
@@ -241,6 +255,37 @@ export class PresetRepository {
         {
           $set: {
             canonicalDataset: link,
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after" },
+      );
+  }
+
+  async setDriftWatch(
+    id: ObjectId,
+    config: DriftWatchConfig | null,
+  ): Promise<PresetDocument | null> {
+    if (config === null) {
+      return this.db
+        .collection<PresetDocument>(PRESETS_COLLECTION)
+        .findOneAndUpdate(
+          { _id: id, organizationId: this.orgId },
+          {
+            $unset: { driftWatch: "" },
+            $set: { updatedAt: new Date() },
+          },
+          { returnDocument: "after" },
+        );
+    }
+
+    return this.db
+      .collection<PresetDocument>(PRESETS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        {
+          $set: {
+            driftWatch: config,
             updatedAt: new Date(),
           },
         },

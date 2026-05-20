@@ -1,4 +1,6 @@
 <script lang="ts">
+	import AddToScenarioShortlist from "../find/AddToScenarioShortlist.svelte";
+
 	interface DetailModel {
 		inferenceId: string;
 		name: string;
@@ -14,7 +16,20 @@
 		catalogModelId?: string;
 	}
 
-	let { modelRef }: { modelRef: string } = $props();
+	let {
+		orgId,
+		modelRef,
+	}: {
+		orgId: string;
+		modelRef: string;
+	} = $props();
+
+	let workspaceIdFromUrl = $state("");
+
+	function readWorkspaceFromUrl() {
+		if (typeof window === "undefined") return;
+		workspaceIdFromUrl = new URLSearchParams(window.location.search).get("workspaceId") ?? "";
+	}
 
 	let model = $state<DetailModel | null>(null);
 	let loadError = $state<string | null>(null);
@@ -79,6 +94,7 @@
 	}
 
 	$effect(() => {
+		readWorkspaceFromUrl();
 		void modelRef;
 		load();
 	});
@@ -212,6 +228,13 @@
 					</div>
 				</div>
 			{/if}
+
+			<AddToScenarioShortlist
+				{orgId}
+				catalogModelId={model.catalogModelId}
+				modelName={model.name}
+				workspaceId={workspaceIdFromUrl}
+			/>
 
 			{#if model.compliance}
 				<div class="card">

@@ -73,4 +73,7 @@
 			</li>
 		{/each}
 	</ol>
+	<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+		Each step updates your scenario workspace. Evaluations and saved models stay linked to the same workspace.
+	</p>
 </nav>

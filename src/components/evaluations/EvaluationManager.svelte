@@ -1,5 +1,4 @@
 <script lang="ts">
-	import EvaluationSetup from "./EvaluationSetup.svelte";
 	import EvaluationReport from "./EvaluationReport.svelte";
 	import { FIND_ROUTES, evaluationsHref } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
@@ -54,7 +53,7 @@
 	let workspaceFilterId = $state("");
 	let workspaceFilterName = $state("");
 
-	let view = $state<"list" | "setup" | "report">("list");
+	let view = $state<"list" | "report">("list");
 	let selectedEvaluation = $state<Evaluation | null>(null);
 
 	let confirmCancel = $state<Evaluation | null>(null);
@@ -120,15 +119,6 @@
 		window.location.href = `/app/evaluations/${evaluation._id}`;
 	}
 
-	function handleSetupComplete() {
-		view = "list";
-		fetchEvaluations();
-	}
-
-	function handleSetupCancel() {
-		view = "list";
-	}
-
 	function handleReportBack() {
 		view = "list";
 		selectedEvaluation = null;
@@ -180,14 +170,7 @@
 	});
 </script>
 
-{#if view === "setup"}
-	<EvaluationSetup
-		{orgId}
-		{teams}
-		oncomplete={handleSetupComplete}
-		oncancel={handleSetupCancel}
-	/>
-{:else if view === "report" && selectedEvaluation}
+{#if view === "report" && selectedEvaluation}
 	<EvaluationReport
 		{orgId}
 		evaluationId={selectedEvaluation._id}
@@ -202,10 +185,11 @@
 			>
 				<div class="min-w-0">
 					<p class="text-sm font-medium text-slate-900 dark:text-white">
-						Filtered by scenario: {workspaceFilterName || "…"}
+						Evaluations for workspace: {workspaceFilterName || "…"}
 					</p>
 					<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-						Showing evaluations for this workspace only.
+						Each run tests your shortlist on a golden dataset. Results feed into your saved production
+						model for this scenario.
 					</p>
 				</div>
 				<div class="flex flex-wrap gap-2 shrink-0">
@@ -279,12 +263,13 @@
 				</svg>
 				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No evaluations yet</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-					Run an evaluation to compare AI models against your golden datasets.
+					Start from Find models: choose a scenario, shortlist candidates, then optionally validate on your
+					golden dataset.
 				</p>
 				{#if canRun}
-					<button class="btn btn--primary text-sm" onclick={openSetup}>
-						Run your first evaluation
-					</button>
+					<a href="/app/find" class="btn btn--primary text-sm inline-flex">
+						Find models for a scenario
+					</a>
 				{/if}
 			</div>
 		{:else}

@@ -123,9 +123,11 @@
 			</div>
 		{:else if matches.length === 0}
 			<div class="p-8 text-center">
-				<p class="text-sm text-slate-500 dark:text-slate-400">
-					No models match this scenario yet. Try refining requirements in My scenarios.
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-2">
+					No models match this scenario yet. Refine requirements in My scenarios, or add models from the
+					registry to your shortlist.
 				</p>
+				<a href="/app/registry" class="text-sm text-primary hover:underline">Browse model registry</a>
 			</div>
 		{:else}
 			<div class="divide-y divide-slate-100 dark:divide-gray-800">

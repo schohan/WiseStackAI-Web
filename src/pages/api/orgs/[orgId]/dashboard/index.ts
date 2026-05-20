@@ -6,6 +6,9 @@ import {
 } from "../../../../../lib/middleware";
 
 import { logger } from "../../../../../lib/shared/logger";
+import { getDriftAccess } from "../../../../../lib/modules/drift/drift-access";
+import { DriftRepository } from "../../../../../lib/modules/drift/drift.repository";
+import type { DriftAlertSummary } from "../../../../../lib/modules/drift/drift.schema";
 
 export const prerender = false;
 
@@ -29,6 +32,12 @@ interface GettingStarted {
   hasPreset: boolean;
   hasDataset: boolean;
   hasEvaluation: boolean;
+}
+
+interface MonitoringWorkspace {
+  presetId: string;
+  name: string;
+  scenarioId?: string;
 }
 
 export async function GET({
@@ -101,7 +110,46 @@ export async function GET({
       hasEvaluation: evaluationsTotal > 0,
     };
 
-    return jsonResponse({ stats, recentDecisions, gettingStarted });
+    const driftAccess = await getDriftAccess(db, orgId);
+    let driftNotifications: DriftAlertSummary[] = [];
+    if (driftAccess.canConfigureWatch) {
+      const driftRepo = new DriftRepository(db, orgId);
+      driftNotifications = await driftRepo.listRecentAlerts(5);
+    }
+
+    const monitoringPresets = await db
+      .collection<{
+        _id: { toString(): string };
+        name: string;
+        scenarioId?: string;
+        driftWatch?: { enabled?: boolean };
+        validatedSelection?: unknown;
+      }>("presets")
+      .find({
+        organizationId: orgId,
+        "driftWatch.enabled": true,
+        validatedSelection: { $exists: true },
+      })
+      .project({ name: 1, scenarioId: 1 })
+      .limit(8)
+      .toArray();
+
+    const monitoringWorkspaces: MonitoringWorkspace[] = monitoringPresets.map(
+      (p) => ({
+        presetId: p._id.toString(),
+        name: p.name,
+        scenarioId: p.scenarioId,
+      }),
+    );
+
+    return jsonResponse({
+      stats,
+      recentDecisions,
+      gettingStarted,
+      driftNotifications,
+      driftAccess,
+      monitoringWorkspaces,
+    });
   } catch {
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },

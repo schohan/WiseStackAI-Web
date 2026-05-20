@@ -1,7 +1,9 @@
 <script lang="ts">
 	import FindModelsJourneyBanner from "../find/FindModelsJourneyBanner.svelte";
+	import DriftWatchPanel from "../find/DriftWatchPanel.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
+	import type { WorkspaceDriftWatch } from "../../lib/find/types";
 
 	interface ModelResult {
 		modelId: string;
@@ -81,6 +83,8 @@
 	let { orgId, evaluationId, workspaceId = "", onback }: Props = $props();
 
 	let workspaceName = $state<string | undefined>(undefined);
+	let workspaceDriftWatch = $state<WorkspaceDriftWatch | undefined>(undefined);
+	let workspaceHasSavedModel = $state(false);
 
 	let evaluation = $state<Evaluation | null>(null);
 	let results = $state<EvaluationResult[]>([]);
@@ -225,6 +229,8 @@
 		fetchWorkspace(orgId, workspaceId)
 			.then(({ workspace: ws }) => {
 				workspaceName = ws.name;
+				workspaceDriftWatch = ws.driftWatch;
+				workspaceHasSavedModel = Boolean(ws.validatedSelection);
 			})
 			.catch(() => {
 				workspaceName = undefined;
@@ -260,6 +266,12 @@
 				if (data.evaluation) {
 					evaluation = data.evaluation as Evaluation;
 				}
+				workspaceHasSavedModel = true;
+				void fetchWorkspace(orgId, linkedPresetId)
+					.then(({ workspace: ws }) => {
+						workspaceDriftWatch = ws.driftWatch;
+					})
+					.catch(() => {});
 				if (data.suggestLinkCanonicalDataset && data.linkCanonicalDatasetHint) {
 					canonicalLinkHint = {
 						datasetId: data.linkCanonicalDatasetHint.datasetId,
@@ -429,11 +441,12 @@
 				{#if workspaceId}
 					<div class="card p-4 mb-2 border-primary/30 bg-primary/5 dark:bg-primary/10">
 						<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
-							Save model for this scenario
+							Complete your scenario workspace
 						</p>
 						<p class="text-sm text-slate-600 dark:text-slate-400">
-							Choose a tier below to record your production model on this scenario workspace. You can
-							enable drift monitoring from My scenarios (Tier 2).
+							This evaluation is linked to your workspace. Pick a tier below to save your production
+							model — that choice becomes the “Saved model” step in your journey. Then enable drift
+							watch to get alerts when better options appear.
 						</p>
 						{#if linkedPresetId}
 							<a
@@ -475,6 +488,20 @@
 						</div>
 					{/each}
 				</div>
+
+				{#if linkedPresetId}
+					<DriftWatchPanel
+						{orgId}
+						workspaceId={linkedPresetId}
+						hasSavedModel={workspaceHasSavedModel ||
+							Boolean(evaluation.recommendations?.selectedTier)}
+						driftWatch={workspaceDriftWatch}
+						onupdated={(watch) => {
+							workspaceDriftWatch = watch;
+							workspaceHasSavedModel = true;
+						}}
+					/>
+				{/if}
 			</div>
 		{:else if activeTab === "errors"}
 			<div class="grid gap-6 lg:grid-cols-2">

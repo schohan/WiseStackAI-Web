@@ -2,6 +2,9 @@ import { FIND_ROUTES } from "./routes";
 import type { ScenarioWorkspace, WorkspaceProgress, WorkspaceProgressStage } from "./types";
 
 export function getWorkspaceProgress(workspace: ScenarioWorkspace): WorkspaceProgress {
+	if (workspace.validatedSelection && workspace.driftWatch?.enabled) {
+		return { stage: "monitoring", label: "Monitoring", stepIndex: 5 };
+	}
 	if (workspace.validatedSelection) {
 		return { stage: "saved", label: "Saved model", stepIndex: 4 };
 	}
@@ -31,6 +34,8 @@ export function getWorkspaceResumeUrl(workspace: ScenarioWorkspace): string {
 
 export function progressStageClass(stage: WorkspaceProgressStage): string {
 	switch (stage) {
+		case "monitoring":
+			return "badge--success";
 		case "saved":
 			return "badge--success";
 		case "evaluated":

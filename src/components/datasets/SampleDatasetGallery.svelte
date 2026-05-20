@@ -138,10 +138,20 @@
 		}
 	}
 
+	function findImportedDataset(sampleId: string): OrgDataset | undefined {
+		return orgDatasets.find((d) => d.isSample && d.sampleId === sampleId);
+	}
+
 	async function selectSample(id: string) {
 		selectedSampleId = id;
-		previewLoading = true;
 		importError = null;
+
+		const existing = findImportedDataset(id);
+		if (existing) {
+			onimported?.(existing);
+		}
+
+		previewLoading = true;
 		try {
 			const res = await fetch(`/api/sample-datasets/${encodeURIComponent(id)}`);
 			if (!res.ok) {

@@ -12,6 +12,9 @@ function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 		description: raw.description ? String(raw.description) : undefined,
 		scenarioId: raw.scenarioId ? String(raw.scenarioId) : undefined,
 		teamId: raw.teamId != null ? String(raw.teamId) : null,
+		requirements: raw.requirements
+			? (raw.requirements as ScenarioWorkspace["requirements"])
+			: undefined,
 		shortlistedModelIds: Array.isArray(raw.shortlistedModelIds)
 			? raw.shortlistedModelIds.map(String)
 			: undefined,
@@ -27,6 +30,17 @@ function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 			: undefined,
 		lastEvaluationId: raw.lastEvaluationId ? String(raw.lastEvaluationId) : undefined,
 		validatedSelection: raw.validatedSelection as ScenarioWorkspace["validatedSelection"],
+		driftWatch: raw.driftWatch
+			? {
+					enabled: Boolean((raw.driftWatch as Record<string, unknown>).enabled),
+					enabledAt: (raw.driftWatch as Record<string, unknown>).enabledAt
+						? String((raw.driftWatch as Record<string, unknown>).enabledAt)
+						: undefined,
+					types: Array.isArray((raw.driftWatch as Record<string, unknown>).types)
+						? ((raw.driftWatch as Record<string, unknown>).types as unknown[]).map(String)
+						: undefined,
+				}
+			: undefined,
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
 	};
@@ -145,4 +159,22 @@ export async function updateWorkspaceShortlist(
 	}
 	const preset = (await res.json()) as Record<string, unknown>;
 	return parseWorkspace(preset);
+}
+
+export async function updateWorkspaceDriftWatch(
+	orgId: string,
+	workspaceId: string,
+	payload: { enabled: boolean; types?: string[] },
+): Promise<ScenarioWorkspace> {
+	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}/drift-watch`, {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	});
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to update drift watch");
+	}
+	const data = (await res.json()) as { preset: Record<string, unknown> };
+	return parseWorkspace(data.preset);
 }

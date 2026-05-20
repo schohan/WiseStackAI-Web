@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
+	import DatasetImportSlideOver from "../datasets/DatasetImportSlideOver.svelte";
 	import JourneySelectionsSummary from "../find/JourneySelectionsSummary.svelte";
 	import type { JourneySelectionRow } from "../find/JourneySelectionsSummary.svelte";
 	import { formatModelSelectionLabel } from "../../lib/find/journey-selections";
@@ -46,6 +47,11 @@
 		canCreateDataset?: boolean;
 		/** Pre-selected from Find models shortlist (workspace API or URL). */
 		initialModelIds?: string[];
+		/** Workspace team (Find journey). */
+		initialTeamId?: string | null;
+		/** Linked golden dataset from workspace or return URL. */
+		initialDatasetId?: string;
+		initialDatasetVersion?: number;
 		oncomplete: () => void;
 		oncancel: () => void;
 	}
@@ -55,6 +61,9 @@
 		teams,
 		canCreateDataset = false,
 		initialModelIds = [],
+		initialTeamId = null,
+		initialDatasetId = "",
+		initialDatasetVersion = 0,
 		oncomplete,
 		oncancel,
 	}: Props = $props();
@@ -68,6 +77,8 @@
 		"Results",
 		"Recommendation",
 	];
+
+	const journeySteps = ["Dataset", "Models", "Settings", "Execution", "Results", "Recommendation"];
 
 	let step = $state(1);
 
@@ -105,6 +116,19 @@
 	let journeyModelIds = $state<string[]>([]);
 	let pendingDatasetId = $state("");
 	let journeyContextReady = $state(false);
+	let showDatasetImport = $state(false);
+
+	const isJourneyEmbed = $derived(Boolean(linkedPresetId));
+
+	const visibleSteps = $derived(isJourneyEmbed ? journeySteps : steps);
+
+	/** Maps internal step (1–7) to label index for journey progress bar. */
+	const progressStepIndex = $derived.by(() => {
+		if (!isJourneyEmbed) return step - 1;
+		if (step <= 1) return 0;
+		if (step <= 4) return step - 1;
+		return Math.min(step - 1, journeySteps.length - 1);
+	});
 
 	const hasJourneyShortlist = $derived(
 		journeyModelIds.length > 0 && selectedModelIds.size > 0,
@@ -130,7 +154,7 @@
 		datasets.find((dataset) => dataset._id === selectedDatasetId) ?? null,
 	);
 
-	let selectedSampleCount = $derived(() => {
+	let selectedSampleCount = $derived.by(() => {
 		const version = selectedDataset?.versions.find(
 			(item) => item.version === selectedDatasetVersion,
 		);
@@ -138,19 +162,56 @@
 	});
 
 	let estimatedCalls = $derived(
-		selectedModelIds.size * selectedSampleCount() * runsPerSample,
+		selectedModelIds.size * selectedSampleCount * runsPerSample,
 	);
 
 	let estimatedCredits = $derived(
-		selectedModelIds.size * selectedSampleCount(),
+		selectedModelIds.size * selectedSampleCount,
 	);
 
-	let canContinue = $derived(() => {
-		if (step === 1) return Boolean(selectedScenarioId && selectedTeamId && name.trim());
-		if (step === 2) return Boolean(selectedDatasetId && selectedDatasetVersion > 0);
-		if (step === 3) return selectedModelIds.size > 0;
-		if (step === 4) return selectedMetrics.size > 0 && runsPerSample >= 1;
-		return true;
+	type WizardRequirement = { step: number; message: string };
+
+	function getWizardRequirements(): WizardRequirement[] {
+		const reqs: WizardRequirement[] = [];
+		if (!selectedScenarioId) {
+			reqs.push({ step: 1, message: "Select a scenario" });
+		}
+		if (!selectedTeamId) {
+			reqs.push({ step: 1, message: "Select a team" });
+		}
+		if (!name.trim()) {
+			reqs.push({ step: 1, message: "Enter an evaluation name" });
+		}
+		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
+			reqs.push({ step: 2, message: "Select a golden dataset" });
+		}
+		if (selectedModelIds.size === 0) {
+			reqs.push({ step: 3, message: "Select at least one model" });
+		}
+		if (selectedMetrics.size === 0) {
+			reqs.push({ step: 4, message: "Select at least one metric" });
+		}
+		if (runsPerSample < 1) {
+			reqs.push({ step: 4, message: "Runs per sample must be at least 1" });
+		}
+		return reqs;
+	}
+
+	function canAdvanceFrom(currentStep: number): boolean {
+		return !getWizardRequirements().some((req) => req.step <= currentStep);
+	}
+
+	function firstBlockedStep(): number | null {
+		const reqs = getWizardRequirements();
+		if (reqs.length === 0) return null;
+		return Math.min(...reqs.map((req) => req.step));
+	}
+
+	let canContinue = $derived(canAdvanceFrom(step));
+
+	let continueBlockerMessage = $derived.by(() => {
+		const blocking = getWizardRequirements().filter((req) => req.step <= step);
+		return blocking[0]?.message ?? "";
 	});
 
 	const journeySelectionRows = $derived.by((): JourneySelectionRow[] => {
@@ -192,7 +253,7 @@
 	function readJourneySearchParams() {
 		const params = new URLSearchParams(window.location.search);
 		linkedPresetId = params.get("presetId") ?? "";
-		pendingDatasetId = params.get("datasetId") ?? "";
+		pendingDatasetId = params.get("datasetId") ?? initialDatasetId;
 		const requestedScenario = params.get("scenarioId");
 		const modelIdsParam = params.get("modelIds");
 		const fromUrl = modelIdsParam
@@ -219,11 +280,46 @@
 	}
 
 	function applyPendingDatasetSelection() {
-		if (!pendingDatasetId || datasets.length === 0) return;
+		if (!pendingDatasetId) return;
 		const match = datasets.find((dataset) => dataset._id === pendingDatasetId);
 		if (match) {
-			selectDataset(match);
+			const version =
+				initialDatasetVersion > 0 &&
+				match.versions.some((v) => v.version === initialDatasetVersion)
+					? initialDatasetVersion
+					: undefined;
+			selectDataset(match, version);
 			pendingDatasetId = "";
+		}
+	}
+
+	async function resolvePendingDatasetById() {
+		if (!pendingDatasetId || selectedDatasetId === pendingDatasetId) return;
+		applyPendingDatasetSelection();
+		if (!pendingDatasetId) return;
+
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/datasets/${pendingDatasetId}`);
+			if (!res.ok) return;
+			const data = (await res.json()) as { dataset: Dataset };
+			const dataset = data.dataset;
+			if (!dataset?._id) return;
+
+			if (dataset.teamId && teams.some((t) => t._id === dataset.teamId)) {
+				selectedTeamId = dataset.teamId;
+			}
+			if (!datasets.some((d) => d._id === dataset._id)) {
+				datasets = [...datasets, dataset];
+			}
+			const version =
+				initialDatasetVersion > 0 &&
+				dataset.versions.some((v) => v.version === initialDatasetVersion)
+					? initialDatasetVersion
+					: undefined;
+			selectDataset(dataset, version);
+			pendingDatasetId = "";
+		} catch {
+			// Leave pending; user can pick manually on step 2
 		}
 	}
 
@@ -242,15 +338,21 @@
 			if (res.ok) {
 				const data = (await res.json()) as { scenarios: EvaluationScenario[] };
 				scenarios = data.scenarios;
-				selectedScenarioId =
+				const scenarioId =
 					data.scenarios.find((scenario) => scenario.id === requestedScenario)?.id ??
 					data.scenarios[0]?.id ??
 					"";
-				if (linkedPresetId && requestedScenario && journeyModelIds.length > 0) {
+				if (scenarioId) {
+					applyScenarioSelection(scenarioId);
+				}
+				if (
+					linkedPresetId &&
+					requestedScenario &&
+					journeyModelIds.length > 0 &&
+					canAdvanceFrom(1)
+				) {
 					step = 2;
-					if (selectedTeamId) {
-						void fetchDatasets();
-					}
+					void fetchDatasets();
 				}
 			}
 		} finally {
@@ -281,24 +383,32 @@
 				const data = (await res.json()) as { datasets: Dataset[] };
 				datasets = data.datasets;
 				applyPendingDatasetSelection();
+				if (pendingDatasetId) {
+					await resolvePendingDatasetById();
+				}
 			}
 		} finally {
 			datasetsLoading = false;
 		}
 	}
 
-	function selectScenario(id: string) {
+	function applyScenarioSelection(id: string) {
 		selectedScenarioId = id;
 		const scenario = scenarios.find((item) => item.id === id);
-		selectedMetrics = new Set(scenario?.evalMetrics ?? []);
-		if (!name.trim() && scenario) {
+		if (!scenario) return;
+		selectedMetrics = new Set(scenario.evalMetrics ?? []);
+		if (!name.trim()) {
 			name = `${scenario.title} Evaluation`;
 		}
 	}
 
-	function selectDataset(dataset: Dataset) {
+	function selectScenario(id: string) {
+		applyScenarioSelection(id);
+	}
+
+	function selectDataset(dataset: Dataset, version?: number) {
 		selectedDatasetId = dataset._id;
-		selectedDatasetVersion = dataset.currentVersion;
+		selectedDatasetVersion = version ?? dataset.currentVersion;
 	}
 
 	async function handleSampleImported(imported: Dataset) {
@@ -321,10 +431,11 @@
 	}
 
 	function nextStep() {
-		if (step === 1) fetchDatasets();
+		if (!canAdvanceFrom(step)) return;
+		if (step === 1) void fetchDatasets();
 		if (step === 2 && journeyModelIds.length > 0) {
 			applyJourneyModelSelection();
-			if (selectedModelIds.size > 0) {
+			if (selectedModelIds.size > 0 && canAdvanceFrom(3)) {
 				step = 4;
 				return;
 			}
@@ -333,14 +444,23 @@
 	}
 
 	function prevStep() {
-		if (step === 4 && hasJourneyShortlist) {
-			step = 2;
+		if (isJourneyEmbed && step === 2) {
+			oncancel();
 			return;
 		}
 		step = Math.max(1, step - 1);
 	}
 
 	async function runEvaluation() {
+		const blockedAt = firstBlockedStep();
+		if (blockedAt !== null) {
+			step = blockedAt;
+			submitError =
+				getWizardRequirements().find((req) => req.step === blockedAt)?.message ??
+				"Complete all required fields before running.";
+			return;
+		}
+
 		submitting = true;
 		submitError = null;
 		try {
@@ -424,8 +544,29 @@
 	});
 
 	$effect(() => {
-		if (step === 2 && selectedTeamId) {
+		if (selectedScenarioId && scenarios.length > 0 && !name.trim()) {
+			const scenario = scenarios.find((item) => item.id === selectedScenarioId);
+			if (scenario) {
+				name = `${scenario.title} Evaluation`;
+			}
+		}
+	});
+
+	$effect(() => {
+		if (initialTeamId && teams.some((t) => t._id === initialTeamId) && !selectedTeamId) {
+			selectedTeamId = initialTeamId;
+		}
+	});
+
+	$effect(() => {
+		if (selectedTeamId && (step === 2 || (pendingDatasetId && !selectedDatasetId))) {
 			void fetchDatasets();
+		}
+	});
+
+	$effect(() => {
+		if (pendingDatasetId && !selectedDatasetId) {
+			void resolvePendingDatasetById();
 		}
 	});
 </script>
@@ -433,18 +574,30 @@
 <div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 	<div class="flex items-center justify-between mb-6">
 		<div>
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Run an Evaluation</h1>
+			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+				{isJourneyEmbed ? "Evaluate on your data" : "Run an Evaluation"}
+			</h1>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-				Step {step} of {steps.length}: {steps[step - 1]}
+				{#if isJourneyEmbed}
+					Proof step for your scenario workspace — evaluation results stay linked to your shortlist.
+				{:else}
+					Step {step} of {steps.length}: {steps[step - 1]}
+				{/if}
 			</p>
 		</div>
-		<button class="btn btn--secondary" onclick={oncancel}>Cancel</button>
+		<button class="btn btn--secondary" onclick={oncancel}>
+			{isJourneyEmbed ? "Back to shortlist" : "Cancel"}
+		</button>
 	</div>
 
 	<div class="flex items-center gap-2 mb-8">
-		{#each steps as label, index (label)}
-			<div class="flex-1">
-				<div class="h-1.5 rounded-full {index + 1 <= step ? 'bg-brand-600' : 'bg-slate-200 dark:bg-gray-700'}"></div>
+		{#each visibleSteps as label, index (label)}
+			<div class="flex-1" title={label}>
+				<div
+					class="h-1.5 rounded-full {index <= progressStepIndex
+						? 'bg-brand-600'
+						: 'bg-slate-200 dark:bg-gray-700'}"
+				></div>
 			</div>
 		{/each}
 	</div>
@@ -453,17 +606,63 @@
 		<JourneySelectionsSummary rows={journeySelectionRows} />
 	{/if}
 
-	{#if step === 1}
+	{#if step === 1 && isJourneyEmbed}
+		<div class="space-y-4">
+			<div class="card p-4 border-primary/20 bg-primary/5 dark:bg-primary/10">
+				<p class="text-sm text-slate-700 dark:text-slate-300">
+					Scenario and models come from your workspace shortlist. Name this evaluation run — it will appear
+					under Evaluations for this scenario.
+				</p>
+			</div>
+			<div class="grid gap-4 sm:grid-cols-2">
+				<div class="form-group">
+					<label class="form-label" for="evaluation-name-journey">Evaluation name <span class="text-danger">*</span></label>
+					<input
+						id="evaluation-name-journey"
+						class="form-input"
+						bind:value={name}
+						placeholder="PII model comparison"
+						required
+					/>
+				</div>
+				<div class="form-group">
+					<label class="form-label" for="evaluation-team-journey">Team <span class="text-danger">*</span></label>
+					<select id="evaluation-team-journey" class="form-input" bind:value={selectedTeamId} required>
+						<option value="">Select a team</option>
+						{#each teams as team (team._id)}
+							<option value={team._id}>{team.name}</option>
+						{/each}
+					</select>
+				</div>
+			</div>
+			<div class="form-group">
+				<label class="form-label" for="evaluation-description-journey">Description</label>
+				<textarea
+					id="evaluation-description-journey"
+					class="form-input"
+					rows="2"
+					bind:value={description}
+					placeholder="Optional note for your team"
+				></textarea>
+			</div>
+		</div>
+	{:else if step === 1}
 		<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">
 			<div class="space-y-4">
 				<div class="grid gap-4 sm:grid-cols-2">
 					<div class="form-group">
-						<label class="form-label" for="evaluation-name">Evaluation name</label>
-						<input id="evaluation-name" class="form-input" bind:value={name} placeholder="PII model comparison" />
+						<label class="form-label" for="evaluation-name">Evaluation name <span class="text-danger">*</span></label>
+						<input
+							id="evaluation-name"
+							class="form-input"
+							bind:value={name}
+							placeholder="PII model comparison"
+							required
+						/>
 					</div>
 					<div class="form-group">
-						<label class="form-label" for="evaluation-team">Team</label>
-						<select id="evaluation-team" class="form-input" bind:value={selectedTeamId}>
+						<label class="form-label" for="evaluation-team">Team <span class="text-danger">*</span></label>
+						<select id="evaluation-team" class="form-input" bind:value={selectedTeamId} required>
 							<option value="">Select a team</option>
 							{#each teams as team (team._id)}
 								<option value={team._id}>{team.name}</option>
@@ -514,10 +713,25 @@
 		</div>
 	{:else if step === 2}
 		<div class="space-y-4">
-			<div class="flex items-center justify-between">
+			<div class="flex flex-wrap items-center justify-between gap-2">
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Attach Golden Dataset</h2>
-				<a href={datasetsFlowHref()} class="btn btn--secondary text-sm">Create or import dataset</a>
+				<div class="flex flex-wrap gap-2">
+					<button
+						type="button"
+						class="btn btn--primary text-sm"
+						disabled={!selectedTeamId}
+						onclick={() => (showDatasetImport = true)}
+					>
+						Upload or import
+					</button>
+					<a href={datasetsFlowHref()} class="btn btn--ghost text-sm">Open dataset library</a>
+				</div>
 			</div>
+			{#if !selectedTeamId}
+				<p class="text-sm text-amber-700 dark:text-amber-300" role="status">
+					Select a team on step 1 before uploading a dataset.
+				</p>
+			{/if}
 			{#if datasetsLoading}
 				<div class="card p-6 text-sm text-slate-500">Loading datasets...</div>
 			{:else if datasets.length === 0}
@@ -527,8 +741,15 @@
 							No datasets for this team yet. Import a curated sample for <strong class="text-slate-800 dark:text-slate-200">{selectedScenario?.title ?? "this scenario"}</strong> or upload your own.
 						</p>
 						<div class="flex flex-wrap gap-2 justify-center">
-							<a href={datasetsFlowHref()} class="btn btn--secondary text-sm">Open Datasets</a>
-							<a href={datasetsFlowHref("upload")} class="btn btn--primary text-sm">Upload dataset</a>
+							<button
+								type="button"
+								class="btn btn--primary text-sm"
+								disabled={!selectedTeamId}
+								onclick={() => (showDatasetImport = true)}
+							>
+								Upload or import dataset
+							</button>
+							<a href={datasetsFlowHref()} class="btn btn--secondary text-sm">Open dataset library</a>
 						</div>
 					</div>
 					<SampleDatasetGallery
@@ -643,14 +864,16 @@
 			{:else if submitError}
 				<h2 class="text-lg font-semibold text-danger mb-2">Evaluation failed</h2>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{submitError}</p>
-				<button class="btn btn--secondary" onclick={() => (step = 4)}>Back to settings</button>
+				<button class="btn btn--secondary" onclick={() => (step = firstBlockedStep() ?? 4)}>
+					Fix and retry
+				</button>
 			{/if}
 		</div>
 	{:else if step === 6}
 		<div class="card p-8 text-center">
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2">Results Ready</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-				Compared {selectedModelIds.size} models across {selectedSampleCount()} records.
+				Compared {selectedModelIds.size} models across {selectedSampleCount} records.
 			</p>
 			<button class="btn btn--primary" onclick={() => (step = 7)}>Review Recommendation</button>
 		</div>
@@ -665,16 +888,43 @@
 	{/if}
 
 	{#if step <= 4}
-		<div class="mt-8 flex items-center justify-between">
-			<button class="btn btn--secondary" disabled={step === 1} onclick={prevStep}>Back</button>
-			<div class="text-sm text-slate-500 dark:text-slate-400">
-				Est. {estimatedCalls.toLocaleString()} calls - {estimatedCredits.toLocaleString()} credits
-			</div>
-			{#if step < 4}
-				<button class="btn btn--primary" disabled={!canContinue()} onclick={nextStep}>Next</button>
-			{:else}
-				<button class="btn btn--primary" disabled={!canContinue() || submitting} onclick={runEvaluation}>Run Evaluation</button>
+		<div class="mt-8 space-y-3">
+			{#if !canContinue && continueBlockerMessage}
+				<p class="text-sm text-amber-700 dark:text-amber-300 text-right" role="status">
+					{continueBlockerMessage}
+				</p>
 			{/if}
+			<div class="flex items-center justify-between">
+				<button
+					class="btn btn--secondary"
+					disabled={step === 1 && !isJourneyEmbed}
+					onclick={prevStep}
+				>
+					{isJourneyEmbed && step === 2 ? "Back to shortlist" : "Back"}
+				</button>
+				<div class="text-sm text-slate-500 dark:text-slate-400">
+					Est. {estimatedCalls.toLocaleString()} calls - {estimatedCredits.toLocaleString()} credits
+				</div>
+				{#if step < 4}
+					<button class="btn btn--primary" disabled={!canContinue} onclick={nextStep}>Next</button>
+				{:else}
+					<button class="btn btn--primary" disabled={!canContinue || submitting} onclick={runEvaluation}>
+						Run Evaluation
+					</button>
+				{/if}
+			</div>
 		</div>
+	{/if}
+
+	{#if showDatasetImport}
+		<DatasetImportSlideOver
+			{orgId}
+			{teams}
+			canCreate={canCreateDataset}
+			importTeamId={selectedTeamId}
+			scenarioId={selectedScenarioId}
+			onimported={handleSampleImported}
+			onclose={() => (showDatasetImport = false)}
+		/>
 	{/if}
 </div>

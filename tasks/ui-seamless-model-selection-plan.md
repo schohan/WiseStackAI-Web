@@ -263,18 +263,18 @@ Keep for power users and cross-team assets, but:
 
 **Goal:** Close the loop to marketing’s step 6.
 
-- [ ] After save: “Monitor for drift” toggle → drift watch config (Tier 2)
-- [ ] My scenarios status includes “Monitoring”
-- [ ] Notifications surface on dashboard
+- [x] After save: “Monitor for drift” toggle → drift watch config (Tier 2)
+- [x] My scenarios status includes “Monitoring”
+- [x] Notifications surface on dashboard
 
 **Acceptance:** Saved model from evaluation can enable watch in same session.
 
 ### Phase 4 — Polish & power-user paths
 
-- [ ] Registry “Add to scenario shortlist” from model detail
-- [ ] Inline dataset upload in wizard slide-over
-- [ ] Empty states and onboarding copy aligned to journey
-- [ ] Delete legacy `EvaluationSetup` and consolidate evaluation entry to `/app/find/.../evaluate` and `/app/evaluations/new` (redirect)
+- [x] Registry “Add to scenario shortlist” from model detail
+- [x] Inline dataset upload in wizard slide-over
+- [x] Empty states and onboarding copy aligned to journey
+- [x] Delete legacy `EvaluationSetup` and consolidate evaluation entry to `/app/find/.../evaluate` and `/app/evaluations/new` (redirect)
 
 ---
 

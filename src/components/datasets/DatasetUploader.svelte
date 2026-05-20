@@ -16,11 +16,13 @@
 		orgId: string;
 		teams: Team[];
 		datasetId?: string;
+		/** Pre-select team (e.g. evaluation wizard). */
+		defaultTeamId?: string;
 		onsave: (datasetId?: string) => void;
 		oncancel: () => void;
 	}
 
-	let { orgId, teams, datasetId, onsave, oncancel }: Props = $props();
+	let { orgId, teams, datasetId, defaultTeamId = "", onsave, oncancel }: Props = $props();
 
 	let isNewVersion = $derived(!!datasetId);
 
@@ -28,7 +30,7 @@
 	let name = $state("");
 	let description = $state("");
 	// svelte-ignore state_referenced_locally
-	let selectedTeamId = $state(teams[0]?._id ?? "");
+	let selectedTeamId = $state(defaultTeamId || (teams[0]?._id ?? ""));
 
 	// File state
 	let file = $state<File | null>(null);

@@ -76,6 +76,34 @@ export interface ValidatedSelection {
   acceptedBy: ObjectId;
 }
 
+export const DRIFT_WATCH_TYPES = [
+  "economic",
+  "pricing",
+  "capability",
+  "deprecation",
+  "terms",
+  "workload",
+  "new_model",
+] as const;
+
+export type DriftWatchType = (typeof DRIFT_WATCH_TYPES)[number];
+
+/** Per-preset drift / new-model watch (Tier 2). */
+export interface DriftWatchConfig {
+  enabled: boolean;
+  enabledAt?: Date;
+  enabledBy?: ObjectId;
+  types?: DriftWatchType[];
+}
+
+export const DEFAULT_DRIFT_WATCH_TYPES: DriftWatchType[] = [
+  "economic",
+  "pricing",
+  "capability",
+  "deprecation",
+  "new_model",
+];
+
 export interface PresetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
@@ -94,6 +122,7 @@ export interface PresetDocument {
   lastEvaluationId?: string;
   canonicalDataset?: CanonicalDatasetLink;
   validatedSelection?: ValidatedSelection;
+  driftWatch?: DriftWatchConfig;
   createdBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -122,6 +151,7 @@ export interface UpdatePresetInput {
   teamId?: string | null;
   shortlistedModelIds?: string[];
   lastEvaluationId?: string;
+  driftWatch?: DriftWatchConfig | null;
 }
 
 // ── Match result ─────────────────────────────────────────────────────
@@ -212,5 +242,12 @@ export class PresetAcceptEvaluationError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "PresetAcceptEvaluationError";
+  }
+}
+
+export class PresetDriftWatchError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PresetDriftWatchError";
   }
 }

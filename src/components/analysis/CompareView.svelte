@@ -473,8 +473,8 @@
 
 		<!-- Actions -->
 		<div class="mt-6 flex items-center gap-3">
-			<a href="/app/recommendations" class="btn btn--primary">
-				Get Recommendations
+			<a href="/app/find" class="btn btn--primary">
+				Find models for a scenario
 			</a>
 			<button class="btn btn--secondary" onclick={runComparison}>
 				Re-run Comparison

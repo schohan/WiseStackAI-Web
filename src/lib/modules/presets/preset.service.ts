@@ -18,8 +18,11 @@ import {
 } from "../evaluations/evaluation.schema";
 import type { RecommendationTier } from "../recommendation-engine/recommendation.schema";
 import { PresetRepository } from "./preset.repository";
+import { getDriftAccess } from "../drift/drift-access";
 import {
   TIER_PRESET_LIMITS,
+  DRIFT_WATCH_TYPES,
+  DEFAULT_DRIFT_WATCH_TYPES,
   type CreatePresetInput,
   type UpdatePresetInput,
   type PresetDocument,
@@ -28,11 +31,14 @@ import {
   type PresetRequirements,
   type CanonicalDatasetLink,
   type ValidatedSelection,
+  type DriftWatchConfig,
+  type DriftWatchType,
   PresetNameConflictError,
   PresetNotFoundError,
   PresetLimitError,
   PresetDatasetTeamMismatchError,
   PresetAcceptEvaluationError,
+  PresetDriftWatchError,
 } from "./preset.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -180,6 +186,86 @@ export class PresetService {
 
   async getPreset(presetId: ObjectId): Promise<PresetDocument | null> {
     return this.repo.findById(presetId);
+  }
+
+  async setDriftWatch(
+    presetId: ObjectId,
+    input: { enabled: boolean; types?: DriftWatchType[] },
+    ctx: PresetContext,
+  ): Promise<PresetDocument> {
+    const before = await this.repo.findById(presetId);
+    if (!before) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    if (input.enabled) {
+      if (!before.validatedSelection) {
+        throw new PresetDriftWatchError(
+          "Save a production model for this scenario before enabling drift monitoring.",
+        );
+      }
+
+      const access = await getDriftAccess(this.db, this.orgId);
+      if (!access.canConfigureWatch) {
+        throw new PresetDriftWatchError(
+          "Drift monitoring requires the Platform plan and the drift tracking add-on.",
+        );
+      }
+
+      const types =
+        input.types && input.types.length > 0
+          ? input.types.filter((t) =>
+              (DRIFT_WATCH_TYPES as readonly string[]).includes(t),
+            )
+          : DEFAULT_DRIFT_WATCH_TYPES;
+
+      const config: DriftWatchConfig = {
+        enabled: true,
+        enabledAt: before.driftWatch?.enabledAt ?? new Date(),
+        enabledBy: before.driftWatch?.enabledBy ?? ctx.actorId,
+        types,
+      };
+
+      const updated = await this.repo.setDriftWatch(presetId, config);
+      if (!updated) {
+        throw new PresetNotFoundError(presetId.toString());
+      }
+
+      await this.auditRepo.log(
+        createAuditEntry({
+          organizationId: this.orgId,
+          actor: { userId: ctx.actorId, type: "user" },
+          action: "preset.update",
+          resourceType: "preset",
+          resourceId: presetId,
+          before: { driftWatch: before.driftWatch },
+          after: { driftWatch: config },
+          headers: ctx.headers,
+        }),
+      );
+
+      return updated;
+    }
+
+    const updated = await this.repo.setDriftWatch(presetId, null);
+    if (!updated) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "preset.update",
+        resourceType: "preset",
+        resourceId: presetId,
+        before: { driftWatch: before.driftWatch },
+        after: { driftWatch: null },
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
   }
 
   async listPresets(

@@ -1,5 +1,13 @@
 <script lang="ts">
 	import CreditBalance from "./CreditBalance.svelte";
+	import WorkspaceFlowExplainer from "../find/WorkspaceFlowExplainer.svelte";
+	import {
+		listWorkspaces,
+		getWorkspaceProgress,
+		getWorkspaceResumeUrl,
+		progressStageClass,
+		type ScenarioWorkspace,
+	} from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -41,15 +49,43 @@
 		hasEvaluation: boolean;
 	}
 
+	interface DriftNotification {
+		alertId: string;
+		type: string;
+		severity: string;
+		status: string;
+		presetId?: string;
+		presetName?: string;
+		message: string;
+		detectedAt: string;
+	}
+
+	interface MonitoringWorkspace {
+		presetId: string;
+		name: string;
+		scenarioId?: string;
+	}
+
 	interface DashboardData {
 		stats: DashboardStats;
 		recentDecisions: RecentDecision[];
 		gettingStarted: GettingStarted;
+		driftNotifications?: DriftNotification[];
+		monitoringWorkspaces?: MonitoringWorkspace[];
 	}
 
 	let data = $state<DashboardData | null>(null);
+	let workspaces = $state<ScenarioWorkspace[]>([]);
+	let workspacesLoading = $state(true);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+
+	const inProgressWorkspaces = $derived(
+		workspaces.filter((w) => {
+			const stage = getWorkspaceProgress(w).stage;
+			return stage !== "saved" && stage !== "monitoring";
+		}),
+	);
 	let accountDeleted = $state(false);
 	let restoreLoading = $state(false);
 	let restoreError = $state<string | null>(null);
@@ -68,10 +104,22 @@
 		fetchDashboard();
 	});
 
+	async function fetchWorkspaces() {
+		workspacesLoading = true;
+		try {
+			workspaces = await listWorkspaces(orgId);
+		} catch {
+			workspaces = [];
+		} finally {
+			workspacesLoading = false;
+		}
+	}
+
 	async function fetchDashboard() {
 		loading = true;
 		error = null;
 		accountDeleted = false;
+		void fetchWorkspaces();
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/dashboard`);
 			if (!res.ok) {
@@ -139,7 +187,7 @@
 		},
 		{
 			key: "presets",
-			label: "Presets",
+			label: "My scenarios",
 			icon: "M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75",
 			href: "/app/presets",
 			color: "text-purple-600 dark:text-purple-400",
@@ -233,6 +281,60 @@
 		</div>
 	{/if}
 
+	<!-- Find models journey -->
+	<div class="card overflow-hidden border-primary/20">
+		<div class="card-header bg-gradient-to-r from-brand-50/80 to-transparent dark:from-brand-950/30">
+			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+				<div>
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Find models</h2>
+					<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+						One workspace per scenario — shortlist, evaluate, save, and monitor together.
+					</p>
+				</div>
+				<a href="/app/find" class="btn btn--primary shrink-0">Find models for a scenario</a>
+			</div>
+		</div>
+		<div class="card-body space-y-4">
+			<WorkspaceFlowExplainer compact dismissible={false} />
+			{#if workspacesLoading}
+				<div class="h-16 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
+			{:else if inProgressWorkspaces.length > 0}
+				<div>
+					<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
+						Resume ({inProgressWorkspaces.length} in progress)
+					</p>
+					<ul class="space-y-2">
+						{#each inProgressWorkspaces.slice(0, 5) as ws (ws._id)}
+							{@const progress = getWorkspaceProgress(ws)}
+							<li>
+								<a
+									href={getWorkspaceResumeUrl(ws)}
+									class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-gray-700 px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800/50"
+								>
+									<span class="text-sm font-medium text-slate-900 dark:text-white truncate">
+										{ws.name}
+									</span>
+									<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
+										{progress.label}
+									</span>
+								</a>
+							</li>
+						{/each}
+					</ul>
+					{#if inProgressWorkspaces.length > 5}
+						<a href="/app/find" class="text-xs text-primary mt-2 inline-block hover:underline">
+							View all workspaces →
+						</a>
+					{/if}
+				</div>
+			{:else}
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					No active workspaces yet. Pick a scenario to start shortlisting models.
+				</p>
+			{/if}
+		</div>
+	</div>
+
 	<!-- Stats grid -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 		{#each statCards as card}
@@ -263,6 +365,62 @@
 			</a>
 		{/each}
 	</div>
+
+	{#if !loading && data && (data.driftNotifications?.length ?? 0) > 0}
+		<div class="card border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20">
+			<div class="card-header flex items-center justify-between">
+				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Drift alerts</h2>
+				<a href="/app/presets" class="text-sm text-brand-600 hover:text-brand-500 font-medium">
+					My scenarios
+				</a>
+			</div>
+			<div class="card-body divide-y divide-amber-100 dark:divide-amber-900/30 -my-2">
+				{#each data.driftNotifications ?? [] as alert (alert.alertId)}
+					<div class="py-3 flex items-start gap-3">
+						<span
+							class="badge text-xs shrink-0 {alert.severity === 'critical'
+								? 'badge--danger'
+								: alert.severity === 'warning'
+									? 'badge--warning'
+									: 'badge--info'}"
+						>
+							{alert.type.replace('_', ' ')}
+						</span>
+						<div class="min-w-0 flex-1">
+							<p class="text-sm font-medium text-slate-900 dark:text-white">
+								{alert.presetName ?? 'Scenario workspace'}
+							</p>
+							<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{alert.message}</p>
+						</div>
+						<span class="text-xs text-slate-400 shrink-0 tabular-nums">
+							{timeAgo(alert.detectedAt)}
+						</span>
+					</div>
+				{/each}
+			</div>
+		</div>
+	{/if}
+
+	{#if !loading && data && (data.monitoringWorkspaces?.length ?? 0) > 0}
+		<div class="card">
+			<div class="card-header">
+				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Monitoring</h2>
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					Scenarios with drift watch enabled
+				</p>
+			</div>
+			<div class="card-body flex flex-wrap gap-2">
+				{#each data.monitoringWorkspaces ?? [] as ws (ws.presetId)}
+					<a
+						href={`/app/find/${ws.presetId}/candidates`}
+						class="badge badge--success text-xs hover:opacity-90"
+					>
+						{ws.name}
+					</a>
+				{/each}
+			</div>
+		</div>
+	{/if}
 
 	<!-- Two-column layout: Recent decisions + Quick actions / Getting started -->
 	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
@@ -317,7 +475,10 @@
 							<path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
 						</svg>
 						<p class="text-sm text-slate-500 dark:text-slate-400">No evaluations yet</p>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Run your first evaluation to see results here</p>
+						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
+							Complete the Find models journey to compare candidates on your data
+						</p>
+						<a href="/app/find" class="btn btn--primary text-sm inline-flex">Find models</a>
 					</div>
 				{/if}
 			</div>
@@ -356,8 +517,10 @@
 			{#if !loading && data && (isNewUser || completedSteps < 3)}
 				<div class="card">
 					<div class="card-header">
-						<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting Started</h2>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{completedSteps} of 3 complete</p>
+						<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting started</h2>
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+							{completedSteps} of 3 · Find models journey
+						</p>
 					</div>
 					<div class="card-body">
 						<!-- Progress bar -->
@@ -376,10 +539,10 @@
 									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
 										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
 									</span>
-									<span class="text-slate-400 dark:text-slate-500 line-through">Choose a scenario</span>
+									<span class="text-slate-400 dark:text-slate-500 line-through">Scenario & shortlist</span>
 								{:else}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Choose a scenario</span>
+									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Scenario & shortlist</span>
 								{/if}
 							</a>
 							<a
@@ -390,24 +553,21 @@
 									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
 										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
 									</span>
-									<span class="text-slate-400 dark:text-slate-500 line-through">Upload a dataset</span>
+									<span class="text-slate-400 dark:text-slate-500 line-through">Golden dataset (optional)</span>
 								{:else}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Upload a dataset</span>
+									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Golden dataset (optional)</span>
 								{/if}
 							</a>
-							<a
-								href="/app/evaluations"
-								class="flex items-center gap-3 text-sm group"
-							>
+							<a href="/app/find" class="flex items-center gap-3 text-sm group">
 								{#if data.gettingStarted.hasEvaluation}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
 										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
 									</span>
-									<span class="text-slate-400 dark:text-slate-500 line-through">Run an evaluation</span>
+									<span class="text-slate-400 dark:text-slate-500 line-through">Evaluate on your data</span>
 								{:else}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Run an evaluation</span>
+									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Evaluate on your data</span>
 								{/if}
 							</a>
 						</div>
