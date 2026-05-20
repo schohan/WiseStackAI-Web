@@ -462,14 +462,19 @@ export class PresetService {
 
       if (fitScore > 0) {
         const provider = providerMap.get(model.providerId.toString());
+        const pricing = model.pricing ?? {
+          input1kTokens: 0,
+          output1kTokens: 0,
+          currency: "USD",
+        };
         results.push({
           modelId: model._id.toString(),
-          modelName: model.displayName,
+          modelName: model.displayName ?? model.identifier,
           providerName: provider?.name ?? "Unknown",
           fitScore,
           criteriaMet: criteria,
-          pricing: model.pricing,
-          contextWindow: model.contextWindow,
+          pricing,
+          contextWindow: model.contextWindow ?? 0,
         });
       }
     }
@@ -499,11 +504,10 @@ export class PresetService {
   }
 
   private matchesTaskType(model: ModelDocument, taskType: string): boolean {
+    const capabilities = model.capabilities ?? [];
     const requiredCaps = TASK_CAPABILITY_MAP[taskType] ?? [taskType];
     return requiredCaps.some((cap) =>
-      model.capabilities.some(
-        (mc) => mc.toLowerCase() === cap.toLowerCase(),
-      ),
+      capabilities.some((mc) => mc.toLowerCase() === cap.toLowerCase()),
     );
   }
 
@@ -513,9 +517,10 @@ export class PresetService {
   ): boolean {
     if (!minPerf) return true;
 
+    const benchmarks = model.benchmarks ?? {};
     for (const [key, threshold] of Object.entries(minPerf)) {
       if (threshold == null) continue;
-      const modelScore = model.benchmarks[key];
+      const modelScore = benchmarks[key];
       if (modelScore == null || modelScore < threshold) return false;
     }
     return true;
@@ -528,8 +533,10 @@ export class PresetService {
     if (!maxBudget) return true;
 
     if (maxBudget.perRequestUsd != null) {
+      const pricing = model.pricing;
+      if (!pricing) return false;
       const avgCostPerRequest =
-        (model.pricing.input1kTokens + model.pricing.output1kTokens) / 2;
+        (pricing.input1kTokens + pricing.output1kTokens) / 2;
       if (avgCostPerRequest > maxBudget.perRequestUsd) return false;
     }
 
@@ -547,12 +554,19 @@ export class PresetService {
   ): boolean {
     if (!compliance) return true;
 
-    if (compliance.hipaa && !model.compliance.hipaa) return false;
-    if (compliance.gdpr && !model.compliance.gdpr) return false;
-    if (compliance.soc2 && !model.compliance.soc2) return false;
+    const modelCompliance = model.compliance ?? {
+      hipaa: false,
+      gdpr: false,
+      soc2: false,
+      dataResidency: [],
+    };
+
+    if (compliance.hipaa && !modelCompliance.hipaa) return false;
+    if (compliance.gdpr && !modelCompliance.gdpr) return false;
+    if (compliance.soc2 && !modelCompliance.soc2) return false;
 
     if (compliance.dataResidency?.length) {
-      const modelRegions = model.compliance.dataResidency ?? [];
+      const modelRegions = modelCompliance.dataResidency ?? [];
       const hasRequired = compliance.dataResidency.every((r) =>
         modelRegions.some((mr) => mr.toLowerCase() === r.toLowerCase()),
       );
@@ -594,18 +608,19 @@ export class PresetService {
   ): boolean {
     if (!deployment) return true;
 
+    const deploymentOptions = model.deploymentOptions ?? [];
+
     if (deployment.type) {
-      const hasType = model.deploymentOptions.some(
+      const hasType = deploymentOptions.some(
         (opt) => opt.toLowerCase() === deployment.type!.toLowerCase(),
       );
       if (!hasType) return false;
     }
 
     if (deployment.regions?.length && provider) {
+      const providerRegions = provider.regions ?? [];
       const hasRegion = deployment.regions.some((r) =>
-        provider.regions.some(
-          (pr) => pr.toLowerCase() === r.toLowerCase(),
-        ),
+        providerRegions.some((pr) => pr.toLowerCase() === r.toLowerCase()),
       );
       if (!hasRegion) return false;
     }
@@ -618,7 +633,8 @@ export class PresetService {
     minContextWindow?: number,
   ): boolean {
     if (minContextWindow == null) return true;
-    return model.contextWindow >= minContextWindow;
+    const contextWindow = model.contextWindow ?? 0;
+    return contextWindow >= minContextWindow;
   }
 
   private calculateFitScore(criteria: PresetMatchCriteria): number {

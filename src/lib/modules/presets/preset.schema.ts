@@ -84,8 +84,14 @@ export interface PresetDocument {
   projectId?: ObjectId;
   name: string;
   description?: string;
+  /** Catalog evaluation scenario this workspace was created from. */
+  scenarioId?: string;
   requirements: PresetRequirements;
   visibility: PresetVisibility;
+  /** User-curated candidate models before evaluation (Find models journey). */
+  shortlistedModelIds?: string[];
+  /** Most recent evaluation linked to this workspace (for resume / progress). */
+  lastEvaluationId?: string;
   canonicalDataset?: CanonicalDatasetLink;
   validatedSelection?: ValidatedSelection;
   createdBy: ObjectId;
@@ -101,6 +107,7 @@ export interface CreatePresetInput {
   projectId?: string;
   name: string;
   description?: string;
+  scenarioId?: string;
   requirements: PresetRequirements;
   visibility?: PresetVisibility;
 }
@@ -108,10 +115,13 @@ export interface CreatePresetInput {
 export interface UpdatePresetInput {
   name?: string;
   description?: string;
+  scenarioId?: string;
   requirements?: Partial<PresetRequirements>;
   visibility?: PresetVisibility;
   /** When visibility is "team", set to team id; otherwise set to null to clear. */
   teamId?: string | null;
+  shortlistedModelIds?: string[];
+  lastEvaluationId?: string;
 }
 
 // ── Match result ─────────────────────────────────────────────────────

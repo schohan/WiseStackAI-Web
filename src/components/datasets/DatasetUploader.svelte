@@ -16,7 +16,7 @@
 		orgId: string;
 		teams: Team[];
 		datasetId?: string;
-		onsave: () => void;
+		onsave: (datasetId?: string) => void;
 		oncancel: () => void;
 	}
 
@@ -224,12 +224,16 @@
 				body: JSON.stringify(payload),
 			});
 
+			const created = (await res.json().catch(() => ({}))) as { _id?: string } & Record<
+				string,
+				string
+			>;
+
 			if (!res.ok) {
-				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? `Upload failed (HTTP ${res.status})`);
+				throw new Error(created.error ?? `Upload failed (HTTP ${res.status})`);
 			}
 
-			onsave();
+			onsave(created._id);
 		} catch (err) {
 			uploadError = err instanceof Error ? err.message : "Upload failed";
 		} finally {

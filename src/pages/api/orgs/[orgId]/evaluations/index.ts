@@ -67,9 +67,21 @@ export async function GET({
     ? (statusParam as EvaluationStatus)
     : undefined;
 
+  const presetIdParam =
+    url.searchParams.get("presetId") ?? url.searchParams.get("workspaceId");
+  const presetId =
+    presetIdParam && ObjectId.isValid(presetIdParam)
+      ? new ObjectId(presetIdParam)
+      : undefined;
+
   try {
     const service = new EvaluationService(db, orgId);
-    const evaluations = await service.listEvaluations(teamId, projectId, status);
+    const evaluations = await service.listEvaluations(
+      teamId,
+      projectId,
+      status,
+      presetId,
+    );
     return jsonResponse({ evaluations });
   } catch {
     return jsonResponse(

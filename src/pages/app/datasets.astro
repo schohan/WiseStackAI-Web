@@ -4,6 +4,7 @@ import DatasetManager from "../../components/datasets/DatasetManager.svelte";
 import { getAppUserContext } from "../../lib/app-user-context";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
+import { sanitizeReturnTo } from "../../lib/navigation/return-to";
 
 export const prerender = false;
 
@@ -29,6 +30,11 @@ const teamList = teams.map((t) => ({
 	_id: t._id.toString(),
 	name: t.name as string,
 }));
+
+const returnTo = sanitizeReturnTo(Astro.url.searchParams.get("returnTo"));
+const viewParam = Astro.url.searchParams.get("view");
+const initialView =
+	viewParam === "upload" || viewParam === "samples" ? viewParam : null;
 ---
 <AppLayout title="Datasets — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
 	<DatasetManager
@@ -38,5 +44,7 @@ const teamList = teams.map((t) => ({
 		{canEdit}
 		{canDelete}
 		teams={teamList}
+		{returnTo}
+		{initialView}
 	/>
 </AppLayout>

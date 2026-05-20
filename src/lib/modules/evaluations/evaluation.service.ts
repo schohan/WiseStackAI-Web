@@ -16,6 +16,7 @@ import type {
   Recommendation,
   RecommendationTier,
 } from "../recommendation-engine/recommendation.schema";
+import { PresetRepository } from "../presets/preset.repository";
 import { EvaluationRepository } from "./evaluation.repository";
 import {
   TIER_EVALUATION_LIMITS,
@@ -209,6 +210,13 @@ export class EvaluationService {
         { completedAt: new Date() },
       );
 
+      if (evaluation.presetId) {
+        const presetRepo = new PresetRepository(this.db, this.orgId);
+        await presetRepo.update(evaluation.presetId, {
+          lastEvaluationId: evaluationId.toString(),
+        });
+      }
+
       await this.auditRepo.log(
         createAuditEntry({
           organizationId: this.orgId,
@@ -387,7 +395,11 @@ export class EvaluationService {
     teamId?: ObjectId,
     projectId?: ObjectId,
     status?: EvaluationDocument["status"],
+    presetId?: ObjectId,
   ): Promise<EvaluationDocument[]> {
+    if (presetId) {
+      return this.repo.findByPreset(presetId, status);
+    }
     if (projectId) {
       return this.repo.findByProject(projectId, status);
     }

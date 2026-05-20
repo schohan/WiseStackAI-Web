@@ -1,6 +1,13 @@
 <script lang="ts">
 	import PresetEditor from "./PresetEditor.svelte";
 	import PresetMatchResults from "./PresetMatchResults.svelte";
+	import {
+		FIND_ROUTES,
+		getWorkspaceProgress,
+		getWorkspaceResumeUrl,
+		progressStageClass,
+		type ScenarioWorkspace,
+	} from "../../lib/find";
 
 	interface Team {
 		_id: string;
@@ -40,6 +47,9 @@
 		projectId?: string;
 		name: string;
 		description?: string;
+		scenarioId?: string;
+		shortlistedModelIds?: string[];
+		lastEvaluationId?: string;
 		requirements: PresetRequirements;
 		visibility: "private" | "team" | "org";
 		canonicalDataset?: CanonicalDatasetLink;
@@ -321,6 +331,33 @@
 		actionError = null;
 	}
 
+	function toWorkspace(preset: Preset): ScenarioWorkspace {
+		return {
+			_id: preset._id,
+			name: preset.name,
+			description: preset.description,
+			scenarioId: preset.scenarioId,
+			teamId: preset.teamId,
+			shortlistedModelIds: preset.shortlistedModelIds,
+			lastEvaluationId: preset.lastEvaluationId,
+			validatedSelection: preset.validatedSelection,
+			createdAt: preset.createdAt,
+			updatedAt: preset.updatedAt,
+		};
+	}
+
+	function openPreset(preset: Preset) {
+		if (preset.scenarioId) {
+			window.location.href = getWorkspaceResumeUrl(toWorkspace(preset));
+			return;
+		}
+		void viewPresetDetail(preset);
+	}
+
+	function isScenarioWorkspace(preset: Preset): boolean {
+		return Boolean(preset.scenarioId);
+	}
+
 	$effect(() => {
 		fetchPresets();
 	});
@@ -580,19 +617,22 @@
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-6">
 			<div>
-				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Presets</h1>
+				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">My scenarios</h1>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-					{presets.length} preset{presets.length !== 1 ? "s" : ""} — define requirements, get instant model recommendations
+					{presets.length} scenario workspace{presets.length !== 1 ? "s" : ""} — shortlist candidates, evaluate, and save your model choice
 				</p>
 			</div>
-			{#if canCreate}
-				<button class="btn btn--primary" onclick={() => openEditor()}>
-					<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15" />
-					</svg>
-					Create Preset
-				</button>
-			{/if}
+			<div class="flex items-center gap-2">
+				<a href={FIND_ROUTES.new} class="btn btn--secondary text-sm">Find models</a>
+				{#if canCreate}
+					<button class="btn btn--primary" onclick={() => openEditor()}>
+						<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15" />
+						</svg>
+						New workspace
+					</button>
+				{/if}
+			</div>
 		</div>
 
 		<!-- Action error banner -->
@@ -632,38 +672,45 @@
 				<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75" />
 				</svg>
-				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No presets yet</h3>
+				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No scenarios yet</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-					Create a preset to define your requirements and get instant model recommendations.
+					Start from Find models to pick an application scenario and build a shortlist.
 				</p>
-				{#if canCreate}
-					<button class="btn btn--primary text-sm" onclick={() => openEditor()}>
-						Create your first preset
-					</button>
-				{/if}
+				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm">Find models</a>
 			</div>
 		{:else}
 			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 				{#each presets as preset (preset._id)}
+					{@const progress = isScenarioWorkspace(preset)
+						? getWorkspaceProgress(toWorkspace(preset))
+						: null}
 					<button
 						class="card p-5 text-left hover:shadow-md transition-shadow cursor-pointer"
-						onclick={() => viewPresetDetail(preset)}
+						onclick={() => openPreset(preset)}
 					>
-						<div class="flex items-start justify-between mb-2">
+						<div class="flex items-start justify-between gap-2 mb-2">
 							<h3 class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">{preset.name}</h3>
-							<span
-								class="badge {preset.visibility === 'org'
-									? 'badge--warning'
-									: preset.visibility === 'team'
-										? 'badge--success'
-										: 'badge--info'} text-xs shrink-0 ml-2"
-							>
-								{preset.visibility === "org"
-									? "Org"
-									: preset.visibility === "team"
-										? "Team"
-										: "Private"}
-							</span>
+							<div class="flex flex-col items-end gap-1 shrink-0">
+								{#if progress}
+									<span class="badge text-xs {progressStageClass(progress.stage)}">
+										{progress.label}
+									</span>
+								{:else}
+									<span
+										class="badge {preset.visibility === 'org'
+											? 'badge--warning'
+											: preset.visibility === 'team'
+												? 'badge--success'
+												: 'badge--info'} text-xs"
+									>
+										{preset.visibility === "org"
+											? "Org"
+											: preset.visibility === "team"
+												? "Team"
+												: "Private"}
+									</span>
+								{/if}
+							</div>
 						</div>
 						{#if preset.description}
 							<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3">{preset.description}</p>
@@ -683,8 +730,20 @@
 							{/if}
 						</div>
 						<div class="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-							<span>{getTeamName(preset.teamId)}</span>
-							<span>{formatDate(preset.createdAt)}</span>
+							<span>
+								{#if preset.shortlistedModelIds?.length}
+									{preset.shortlistedModelIds.length} shortlisted
+								{:else}
+									{getTeamName(preset.teamId)}
+								{/if}
+							</span>
+							<span>
+								{#if isScenarioWorkspace(preset)}
+									Resume →
+								{:else}
+									{formatDate(preset.createdAt)}
+								{/if}
+							</span>
 						</div>
 					</button>
 				{/each}

@@ -61,12 +61,12 @@ Modules that have design specifications in `docs/03-modules/` but no code implem
 `docs/03-modules/drift/module-context.md`
 
 ### Planned Capabilities
-- Monitor model registry for changes affecting active presets
-- Drift types: economic, pricing, capability, deprecation, terms
-- Configurable thresholds (e.g., alert if 20%+ cheaper alternative appears)
+- Monitor **selected evaluations and final model selections** on **scenario presets** (unwatched presets do not consume scheduled budget)
+- Drift types: `economic`, `pricing`, `capability`, `deprecation`, `terms`, `workload` (validated model scores decline on canonical golden dataset), `new_model` (newly released active model that matches the same scenario)
+- Configurable thresholds per type (e.g., alert if 20%+ cheaper alternative appears; alert if accuracy drops >5%)
 - Alert lifecycle: new → acknowledged | dismissed | re_evaluating | resolved
-- Re-evaluation trigger from drift alerts
-- Escalation paths per drift type (e.g., economic → Finance User)
+- **Evaluation-aware re-evaluate** from drift/new-model alerts (auto-builds champion-vs-challenger evaluation when preset has canonical dataset + validated selection)
+- Escalation paths per drift type (e.g., economic → Finance User; workload → AI/ML Engineer)
 - Notification channels: in-app, email, Slack, webhook
 
 ### Planned Routes
@@ -80,10 +80,10 @@ Modules that have design specifications in `docs/03-modules/` but no code implem
 | POST | `/api/orgs/:orgId/drift/alerts/:alertId/re-evaluate` | Trigger re-evaluation |
 
 ### Blocked User Flows
-- **UC-2.4:** Configure Drift Monitoring and Alerts
-- **UC-2.5:** Receive and Act on Drift Alert
-- **Platform Lead Flow 3.1:** Configure Drift Monitoring and Alerts
-- **Platform Lead Flow 3.2:** Receive and Act on Drift Alert
+- **UC-2.4:** Configure Drift / New-Model Watch and Alerts (thresholds, schedule, channels, escalation)
+- **UC-2.5:** Receive and Act on Drift / New-Model Alert (evaluation-aware re-evaluate)
+- **Platform Lead Flow 3.1:** Configure Drift / New-Model Watch and Alerts
+- **Platform Lead Flow 3.2:** Receive and Act on Drift / New-Model Alert
 - **Finance User Flow 4.1:** Receive and Act on Economic Drift Alert
 - **Finance User Flow 4.2:** Review Drift Digest (Cost-Related)
 

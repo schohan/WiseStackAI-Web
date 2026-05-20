@@ -31,7 +31,7 @@ const teamList = teams.map((t) => ({
 	name: t.name as string,
 }));
 ---
-<AppLayout title="Presets — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
+<AppLayout title="My Scenarios — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
 	<PresetManager
 		client:load
 		orgId={ctx.orgId}

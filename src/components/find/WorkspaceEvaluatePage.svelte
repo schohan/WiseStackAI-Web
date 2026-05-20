@@ -1,0 +1,106 @@
+<script lang="ts">
+	import JourneyStepper from "./JourneyStepper.svelte";
+	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
+	import EvaluationWizard from "../evaluations/EvaluationWizard.svelte";
+	import { FIND_ROUTES } from "../../lib/find";
+	import type { ScenarioWorkspace } from "../../lib/find";
+	import { fetchWorkspace } from "../../lib/find/workspace-api";
+
+	interface Team {
+		_id: string;
+		name: string;
+	}
+
+	interface Props {
+		orgId: string;
+		workspaceId: string;
+		teams: Team[];
+		canCreateDataset?: boolean;
+	}
+
+	let { orgId, workspaceId, teams, canCreateDataset = false }: Props = $props();
+
+	let workspace = $state<ScenarioWorkspace | null>(null);
+	let loading = $state(true);
+	let error = $state<string | null>(null);
+	let wizardReady = $state(false);
+
+	function syncWizardQueryParams(ws: ScenarioWorkspace) {
+		if (typeof window === "undefined") return;
+		const params = new URLSearchParams(window.location.search);
+		let changed = false;
+		if (!params.has("presetId")) {
+			params.set("presetId", workspaceId);
+			changed = true;
+		}
+		if (ws.scenarioId && !params.has("scenarioId")) {
+			params.set("scenarioId", ws.scenarioId);
+			changed = true;
+		}
+		if (ws.shortlistedModelIds?.length && !params.has("modelIds")) {
+			params.set("modelIds", ws.shortlistedModelIds.join(","));
+			changed = true;
+		}
+		if (changed) {
+			const qs = params.toString();
+			history.replaceState(null, "", `${window.location.pathname}?${qs}`);
+		}
+		wizardReady = true;
+	}
+
+	async function load() {
+		loading = true;
+		error = null;
+		wizardReady = false;
+		try {
+			const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
+			workspace = ws;
+			syncWizardQueryParams(ws);
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load workspace";
+		} finally {
+			loading = false;
+		}
+	}
+
+	function goToCandidates() {
+		window.location.href = FIND_ROUTES.candidates(workspaceId);
+	}
+
+	function goToEvaluations() {
+		window.location.href = FIND_ROUTES.hub;
+	}
+
+	$effect(() => {
+		load();
+	});
+</script>
+
+<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<JourneyStepper currentStep="evaluate" {workspaceId} />
+
+	{#if error}
+		<div class="card p-4 mb-4 border-danger/30 bg-danger/5">
+			<p class="text-sm text-danger">{error}</p>
+			<button type="button" class="btn btn--secondary text-sm mt-3" onclick={load}>Retry</button>
+		</div>
+	{:else if loading}
+		<div class="card p-8 text-center">
+			<p class="text-sm text-slate-600 dark:text-slate-400">Loading evaluation…</p>
+		</div>
+	{:else if workspace}
+		<WorkspaceContextHeader
+			{workspace}
+			subtitle="Attach a golden dataset and run your shortlisted candidates."
+		/>
+		{#if wizardReady}
+			<EvaluationWizard
+				{orgId}
+				{teams}
+				{canCreateDataset}
+				oncomplete={goToEvaluations}
+				oncancel={goToCandidates}
+			/>
+		{/if}
+	{/if}
+</div>

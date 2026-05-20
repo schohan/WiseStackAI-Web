@@ -48,6 +48,21 @@ export class EvaluationRepository {
       .toArray();
   }
 
+  async findByPreset(
+    presetId: ObjectId,
+    status?: EvaluationStatus,
+  ): Promise<EvaluationDocument[]> {
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .find({
+        organizationId: this.orgId,
+        presetId,
+        ...(status ? { status } : {}),
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+  }
+
   async findById(id: ObjectId): Promise<EvaluationDocument | null> {
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)

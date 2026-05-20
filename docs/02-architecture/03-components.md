@@ -97,7 +97,7 @@ graph TD
 | **Platform Admin** | Admin, System Config | Data layer only |
 | **Tenant Lifecycle** | Organization, Team, Membership, Invite | Platform Admin (for config) |
 | **Core Domain** | Project, Preset, Dataset, Evaluation, Registry, Recommendations | Tenant Lifecycle (orgId/teamId context) |
-| **Governance & Finance** | Compliance, Drift, Billing, Report | Core Domain (filters presets, watches evaluations) |
+| **Governance & Finance** | Compliance, Drift, Billing, Report | Core Domain (filters scenario presets; watches selected evaluations and final model selections) |
 | **Integration** | API Key, Webhook, Notification | Core Domain + Governance (delivers events outbound) |
 
 ---
@@ -194,16 +194,17 @@ These implement the primary product features from Tier 1 onward.
 | Module | Routes | Responsibility | System Use Cases |
 | --- | --- | --- | --- |
 | **Project Module** | `/api/orgs/:orgId/teams/:teamId/projects/*` | CRUD for projects within teams. Scopes presets, datasets, evaluations. | SYS-8 |
-| **Preset Module** | `/api/orgs/:orgId/presets/*` | Create, edit, share, and match presets against the registry. | — (Tier 1) |
+| **Preset Module** | `/api/orgs/:orgId/presets/*` | CRUD for **scenario presets**; progressive scenario-based matching against the registry; manages **candidate shortlists**, optional canonical dataset link, and **final model selections** (promote accepted evaluations as validated selections). | — (Tier 1) |
 | **Dataset Module** | `/api/orgs/:orgId/datasets/*` | Upload, version, validate golden datasets. Manages file storage references. | — (Tier 1) |
-| **Evaluation Module** | `/api/orgs/:orgId/evaluations/*`, `/api/internal/evaluations/*` | Creates evaluations, **enqueues** runs (202 + `runId`), accepts Execution Plane **callbacks**, stores results. Does not run inference in-process. | — (Tier 1) |
-| **Model Registry Module** | `/api/models/*`, `/api/providers/*` | Browse, filter, search the global model registry. Superadmin: add/update/deprecate. | SYS-4 |
-| **Recommendation Engine** | Internal (called by Evaluation Module) | Generates three-tier recommendations (Performance, Budget, Balanced) from evaluation results. | — (Tier 1) |
+| **Evaluation Module** | `/api/orgs/:orgId/evaluations/*`, `/api/internal/evaluations/*` | Creates evaluations from a scenario preset (candidate source = `shortlist`, `all_matching_scenario`, or `manual`), **enqueues** runs (202 + `runId`), accepts Execution Plane **callbacks**, stores per-sample results and three-tier recommendations. Does not run inference in-process. | — (Tier 1) |
+| **Model Registry Module** | `/api/models/*`, `/api/providers/*` | Browse, filter, search the global model registry; powers scenario-preset matching and new-model watch. Superadmin: add/update/deprecate. | SYS-4 |
+| **Recommendation Engine** | Internal (called by Evaluation and Preset modules) | Generates three-tier recommendations (Performance, Budget, Balanced) over a scenario candidate set — from evaluation results when available, or from scenario preset-to-registry matching as the initial answer. Accepted recommendations can be promoted to the preset's final model list. | — (Tier 1) |
 
 ```mermaid
 graph TB
     subgraph "Core Domain — Data Ownership"
-        PROJECT[Project Module] --> PRESET_DATA[("presets")]
+        PROJECT[Project Module] --> PRESET_DATA[("presets
+        (scenario + shortlist + finalModelSelections)")]
         PROJECT --> DATASET_DATA[("goldenDatasets")]
         PROJECT --> EVAL_DATA[("evaluations")]
         PROJECT --> RESULT_DATA[("evaluationResults")]
@@ -212,9 +213,10 @@ graph TB
         REGISTRY --> PROVIDER_DATA[("providers")]
     end
 
-    PRESET_DATA -.->|matched against| MODEL_DATA
+    PRESET_DATA -.->|scenario-matched against| MODEL_DATA
     EVAL_DATA -.->|uses| DATASET_DATA
     EVAL_DATA -.->|scored against| MODEL_DATA
+    EVAL_DATA -.->|accepted → final selection| PRESET_DATA
 ```
 
 ---
@@ -224,9 +226,9 @@ graph TB
 | Module | Routes | Responsibility | System Use Cases |
 | --- | --- | --- | --- |
 | **Compliance Module** | `/api/orgs/:orgId/compliance/*` | Compliance policy CRUD, data residency filtering, compliance dashboard data. | — (Tier 3) |
-| **Drift Module** | `/api/orgs/:orgId/drift/*` | Drift configuration, alert rules, threshold management, alert lifecycle. | — (Tier 2) |
-| **Billing Module** | `/api/orgs/:orgId/billing/*`, `/api/admin/billing/*` | Subscription management, usage tracking, tier enforcement, Stripe integration. | SYS-10 |
-| **Report Module** | `/api/orgs/:orgId/reports/*` | Generates audit reports, compliance reports, financial reports. PDF/CSV export. | — (Tier 2/3) |
+| **Drift Module** | `/api/orgs/:orgId/drift/*` | **Drift / new-model watch** for selected evaluations and final scenario model selections. Configuration, thresholds, alert lifecycle (economic, pricing, capability, deprecation, terms, workload, new_model). Evaluation-aware re-evaluate uses preset canonical dataset when available. | — (Tier 2) |
+| **Billing Module** | `/api/orgs/:orgId/billing/*`, `/api/admin/billing/*` | Subscription management, usage tracking, tier enforcement, credits, drift add-on, Stripe integration. | SYS-10 |
+| **Report Module** | `/api/orgs/:orgId/reports/*` | Async PDF/CSV generation: decision audit, compliance conformity, cost impact, evaluation reports. | — (Tier 2/3) |
 
 ---
 
@@ -277,9 +279,9 @@ graph TB
 | Worker Job | Trigger | What It Does |
 | --- | --- | --- |
 | **Eval orchestration** | API enqueues after `POST .../evaluations/:id/run` | Builds **`EvalRunRequest`**, POSTs to Execution Plane **`/internal/eval/run`**. Does **not** call provider APIs directly; final scoring/recommendations arrive via **`/api/internal/.../result`** callback. |
-| **Drift Scanner** | Scheduled (cron) or triggered by registry update | Compares current registry state against active presets. Creates drift alerts when thresholds are breached. |
+| **Drift / new-model Scanner** | Scheduled (cron) or triggered by registry update | Compares current registry state, newly released scenario-matching models, and recent re-evaluation scores against **watched evaluations and final model selections** on scenario presets. Creates alerts when thresholds are breached (economic, pricing, capability, deprecation, terms, workload, new_model). |
 | **Registry Refresher** | Scheduled (daily/weekly) | Scrapes provider pricing pages and benchmark sources. Flags changes for Superadmin review. |
-| **Alert Sender** | Triggered by drift alerts, evaluation completion, billing events | Delivers notifications to configured channels (email, Slack, Jira, webhooks). |
+| **Alert Sender** | Triggered by drift/new-model alerts, evaluation completion, billing events | Delivers notifications to configured channels (email, Slack, Jira, webhooks). |
 | **Report Generator** | API enqueues after report request | Generates PDF/CSV reports asynchronously. Stores in file storage. Notifies requester when ready. |
 | **Cleanup Jobs** | Scheduled | Expires invites (TTL), archives old audit logs, prunes orphaned files. |
 
@@ -290,7 +292,7 @@ graph TB
 1. **Middleware modules** have no business logic dependencies — they depend only on the database and cache.
 2. **Tenant Lifecycle modules** depend on each other in order: Organization → Team → Membership/Invite.
 3. **Core Domain modules** depend on Tenant Lifecycle (they require orgId/teamId context) and on the Registry module.
-4. **Governance modules** depend on Core Domain (compliance filters presets, drift watches presets).
+4. **Governance modules** depend on Core Domain (compliance filters scenario presets; drift/new-model watches selected evaluations and final model selections on scenario presets).
 5. **Integration modules** are leaf nodes — they are called by other modules but don't call back.
 6. **Background Worker jobs** read from and write to the same database as the API layer. They share repository code but not route handlers.
 7. **No circular dependencies.** If Module A depends on Module B, Module B must not depend on Module A.

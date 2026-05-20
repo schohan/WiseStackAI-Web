@@ -1,0 +1,6 @@
+---
+export const prerender = false;
+
+const { workspaceId } = Astro.params;
+if (!workspaceId) return Astro.redirect("/app/find");
+return Astro.redirect(`/app/find/${workspaceId}/candidates`);

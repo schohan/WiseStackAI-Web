@@ -145,6 +145,10 @@ export class PresetRepository {
       doc.description = input.description;
     }
 
+    if (input.scenarioId) {
+      doc.scenarioId = input.scenarioId;
+    }
+
     const result = await this.db
       .collection(PRESETS_COLLECTION)
       .insertOne(doc);
@@ -179,6 +183,15 @@ export class PresetRepository {
         input.teamId === null || input.teamId === ""
           ? null
           : new ObjectId(input.teamId);
+    }
+    if (input.scenarioId !== undefined) {
+      setFields.scenarioId = input.scenarioId;
+    }
+    if (input.shortlistedModelIds !== undefined) {
+      setFields.shortlistedModelIds = input.shortlistedModelIds;
+    }
+    if (input.lastEvaluationId !== undefined) {
+      setFields.lastEvaluationId = input.lastEvaluationId;
     }
 
     return this.db

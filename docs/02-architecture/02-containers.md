@@ -61,10 +61,10 @@ C4Container
 | --- | --- |
 | **Technology** | Astro with SSR adapter (Node.js), Svelte 5 for interactive components |
 | **Responsibility** | Server-rendered pages, client-side interactivity, routing, layout |
-| **Key pages** | Dashboard, Scenario Discovery, Model Registry, Preset Builder, Evaluation Runner, Reports, Admin Console |
+| **Key pages** | Dashboard, Scenario Discovery, Model Registry, Scenario Preset Builder (shortlist + final model list), Evaluation Runner, Drift / New-Model Watch, TCO & FinOps (T2), Compliance Dashboard (T3), Decision History, Reports, Admin Console |
 | **Runs as** | Part of the Astro monolith process |
 
-The web application renders pages server-side for performance and SEO, then hydrates Svelte 5 components for interactive features (scenario discovery, shortlist controls, evaluation configuration, comparison views, real-time dashboards).
+The web application renders pages server-side for performance and SEO, then hydrates Svelte 5 components for interactive features (progressive scenario discovery, shortlist controls, evaluation configuration, three-tier recommendation views, final model promotion, drift/new-model alerts, real-time dashboards).
 
 ### API Layer (Astro API Routes)
 
@@ -72,7 +72,7 @@ The web application renders pages server-side for performance and SEO, then hydr
 | --- | --- |
 | **Technology** | Astro API routes (`src/pages/api/`), Node.js runtime |
 | **Responsibility** | All business logic, CRUD operations, authorization enforcement, request validation |
-| **Key route groups** | `/api/auth/*`, `/api/orgs/*`, `/api/teams/*`, `/api/projects/*`, `/api/presets/*`, `/api/datasets/*`, `/api/evaluations/*`, `/api/models/*`, `/api/admin/*`, `/api/billing/*` |
+| **Key route groups** | `/api/auth/*`, `/api/admin/*`, `/api/models/*`, `/api/providers/*`, `/api/orgs/:orgId/*` (teams, members, invites, projects, presets, datasets, evaluations, recommendations, drift, compliance, reports, billing, api-keys, webhooks), `/api/internal/evaluations/:runId/*` (Execution Plane callbacks) |
 | **Runs as** | Same Astro process as the web application |
 
 Every API request passes through auth middleware (session validation) and RBAC middleware (permission check against memberships). All tenant-scoped queries include `organizationId`.
@@ -94,7 +94,7 @@ Better Auth manages its own collections (`user`, `session`, `account`, `verifica
 | --- | --- |
 | **Technology** | Node.js process (separate from Astro); **BullMQ** consumer backed by **Redis** for evaluation jobs |
 | **Responsibility** | Long-running and scheduled tasks that should not block API responses |
-| **Key jobs** | **Evaluation orchestration** (dequeue → HTTP dispatch to **Execution Plane** in `wisestackai-api`; results via callbacks to Astro internal routes), drift/new-model watch scans, alert delivery, report generation, registry refresh, invite expiry cleanup |
+| **Key jobs** | **Evaluation orchestration** (dequeue → HTTP dispatch to **Execution Plane** in `wisestackai-api`; results via callbacks to Astro internal routes); scheduled **drift / new-model watch** scans of selected evaluations and final scenario model selections; alert delivery; report generation; registry refresh; invite expiry cleanup |
 | **Runs as** | Separate Node.js process (e.g. `scripts/eval-worker.ts`) |
 
 Jobs are enqueued by the API layer and processed asynchronously. Failed jobs are retried with exponential backoff. Evaluation **run** state lives in MongoDB; the worker does not run model inference in-process for custom evaluations (see [05-eval-pipeline.md](./05-eval-pipeline.md)).
@@ -207,11 +207,11 @@ sequenceDiagram
 
 | Container | System Use Cases Handled |
 | --- | --- |
-| Web Application | UI for all SYS-5 through SYS-11 (org/team/project/user management) |
-| API Layer | SYS-5 (Provision Org), SYS-6 (Create Team), SYS-7 (Invite User), SYS-8 (Create Project), SYS-9 (System Settings), SYS-11 (API Keys) |
+| Web Application | UI for all SYS-5 through SYS-11 (org/team/project/user management); end-user surfaces for scenario discovery, presets/shortlists/final-model lists, evaluations, recommendations, drift/new-model alerts, FinOps and compliance dashboards |
+| API Layer | SYS-5 (Provision Org), SYS-6 (Create Team), SYS-7 (Invite User), SYS-8 (Create Project), SYS-9 (System Settings), SYS-11 (API Keys); all Tier 1–3 product CRUD and orchestration endpoints |
 | Auth Service | SYS-1 (Bootstrap Superadmin — initial user creation), SYS-7 (registration/login flow) |
-| Background Worker | SYS-4 (Registry refresh/scrape), SYS-12 (async audit log writes), drift/new-model watch scans, **evaluation orchestration** (BullMQ → Execution Plane) |
+| Background Worker | SYS-4 (Registry refresh/scrape), SYS-12 (async audit log writes), scheduled drift/new-model watch scans, **evaluation orchestration** (BullMQ → Execution Plane), report generation |
 | Execution Plane (external) | Model inference and sandbox execution for evaluations; callbacks into API Layer |
 | Database | SYS-2 (Schema & Indexes — all collections), SYS-3 (RBAC seed data), SYS-4 (Registry data) |
-| File Storage | SYS-8 related (golden dataset files within projects) |
-| Cache | SYS-3 related (permission caching for RBAC performance) |
+| File Storage | SYS-8 related (golden dataset files within projects); generated reports |
+| Cache | SYS-3 related (permission caching for RBAC performance); BullMQ queue backbone for evaluations |

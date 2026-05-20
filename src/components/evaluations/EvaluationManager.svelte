@@ -1,6 +1,8 @@
 <script lang="ts">
 	import EvaluationSetup from "./EvaluationSetup.svelte";
 	import EvaluationReport from "./EvaluationReport.svelte";
+	import { FIND_ROUTES, evaluationsHref } from "../../lib/find";
+	import { fetchWorkspace } from "../../lib/find/workspace-api";
 
 	interface Team {
 		_id: string;
@@ -49,6 +51,8 @@
 	let evaluations = $state<Evaluation[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	let workspaceFilterId = $state("");
+	let workspaceFilterName = $state("");
 
 	let view = $state<"list" | "setup" | "report">("list");
 	let selectedEvaluation = $state<Evaluation | null>(null);
@@ -68,11 +72,33 @@
 		cancelled: { label: "Cancelled", class: "bg-slate-200 text-slate-600 dark:bg-gray-700 dark:text-slate-400" },
 	};
 
+	function readWorkspaceFilterFromUrl() {
+		if (typeof window === "undefined") return;
+		const params = new URLSearchParams(window.location.search);
+		workspaceFilterId = params.get("workspaceId") ?? params.get("presetId") ?? "";
+	}
+
+	async function loadWorkspaceFilterLabel() {
+		if (!workspaceFilterId) {
+			workspaceFilterName = "";
+			return;
+		}
+		try {
+			const { workspace } = await fetchWorkspace(orgId, workspaceFilterId);
+			workspaceFilterName = workspace.name;
+		} catch {
+			workspaceFilterName = "Scenario workspace";
+		}
+	}
+
 	async function fetchEvaluations() {
 		loading = true;
 		error = null;
 		try {
-			const res = await fetch(`/api/orgs/${orgId}/evaluations`);
+			const url = workspaceFilterId
+				? `/api/orgs/${orgId}/evaluations?presetId=${encodeURIComponent(workspaceFilterId)}`
+				: `/api/orgs/${orgId}/evaluations`;
+			const res = await fetch(url);
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 				throw new Error(data.error ?? `HTTP ${res.status}`);
@@ -87,7 +113,7 @@
 	}
 
 	function openSetup() {
-		window.location.href = "/app/evaluations/new";
+		window.location.href = "/app/find";
 	}
 
 	function viewReport(evaluation: Evaluation) {
@@ -148,7 +174,9 @@
 	}
 
 	$effect(() => {
-		fetchEvaluations();
+		readWorkspaceFilterFromUrl();
+		void loadWorkspaceFilterLabel();
+		void fetchEvaluations();
 	});
 </script>
 
@@ -167,12 +195,39 @@
 	/>
 {:else}
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		{#if workspaceFilterId}
+			<div
+				class="mb-4 card p-4 border-primary/30 bg-primary/5 dark:bg-primary/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
+				role="status"
+			>
+				<div class="min-w-0">
+					<p class="text-sm font-medium text-slate-900 dark:text-white">
+						Filtered by scenario: {workspaceFilterName || "…"}
+					</p>
+					<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+						Showing evaluations for this workspace only.
+					</p>
+				</div>
+				<div class="flex flex-wrap gap-2 shrink-0">
+					<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="btn btn--secondary text-sm">
+						Back to candidates
+					</a>
+					<a href={evaluationsHref()} class="btn btn--ghost text-sm">Show all evaluations</a>
+				</div>
+			</div>
+		{/if}
+
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-6">
 			<div>
 				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Evaluations</h1>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-					{evaluations.length} evaluation{evaluations.length !== 1 ? "s" : ""} — run model evaluations against golden datasets
+					{evaluations.length} evaluation{evaluations.length !== 1 ? "s" : ""}
+					{#if workspaceFilterId}
+						for this scenario
+					{:else}
+						— run model evaluations against golden datasets
+					{/if}
 				</p>
 			</div>
 			{#if canRun}

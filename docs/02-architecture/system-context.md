@@ -207,8 +207,8 @@ Modules are grouped by dependency layer. Lower layers cannot import from higher 
 | **Middleware** | Auth, RBAC, Tenant Context, Rate Limiter, Audit | Cross-cutting request processing. No business logic. |
 | **Platform Admin** | Admin, System Config | Superadmin operations, feature flags, platform health. |
 | **Tenant Lifecycle** | Organization, Team, Membership, Invite | Multi-tenant structure. Org/team CRUD, user invites, RBAC assignments. |
-| **Core Domain** | Project, Preset, Dataset, Evaluation, Model Registry, Recommendation Engine | Primary product features. Evaluation workflows, golden datasets, recommendations. |
-| **Governance & Finance** | Compliance, Drift, Billing, Report | Policy enforcement, cost tracking, audit reports. |
+| **Core Domain** | Project, Preset, Dataset, Evaluation, Model Registry, Recommendation Engine | Primary product features. **Scenario presets** with progressive matching, **candidate shortlists**, golden datasets, async evaluations on the candidate set, three-tier recommendations, and **final model selection** per scenario. |
+| **Governance & Finance** | Compliance, Drift, Billing, Report | Compliance policies and residency filtering; **drift / new-model watch** on selected evaluations and final model selections; subscriptions, credits, tier limits; audit/compliance/financial reports. |
 | **Integration** | API Key, Webhook, Notification | Outbound event delivery, programmatic access. |
 
 ---

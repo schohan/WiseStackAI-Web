@@ -331,11 +331,11 @@
 					<h2 class="text-base font-semibold text-slate-900 dark:text-white">Quick Actions</h2>
 				</div>
 				<div class="card-body space-y-2">
-					<a href="/app/presets" class="btn btn--primary w-full justify-start gap-2">
+					<a href="/app/find" class="btn btn--primary w-full justify-start gap-2">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
+							<path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z" />
 						</svg>
-						New Preset
+						Find models
 					</a>
 					<a href="/app/datasets" class="btn btn--secondary w-full justify-start gap-2">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -343,11 +343,11 @@
 						</svg>
 						Upload Dataset
 					</a>
-					<a href="/app/evaluations" class="btn btn--secondary w-full justify-start gap-2">
+					<a href="/app/find/new" class="btn btn--secondary w-full justify-start gap-2">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
 						</svg>
-						Run Evaluation
+						New scenario
 					</a>
 				</div>
 			</div>
@@ -369,17 +369,17 @@
 						</div>
 						<div class="space-y-3">
 							<a
-								href="/app/presets"
+								href="/app/find/new"
 								class="flex items-center gap-3 text-sm group"
 							>
 								{#if data.gettingStarted.hasPreset}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
 										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
 									</span>
-									<span class="text-slate-400 dark:text-slate-500 line-through">Create a preset</span>
+									<span class="text-slate-400 dark:text-slate-500 line-through">Choose a scenario</span>
 								{:else}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Create a preset</span>
+									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Choose a scenario</span>
 								{/if}
 							</a>
 							<a

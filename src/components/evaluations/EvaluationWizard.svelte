@@ -1,5 +1,6 @@
 <script lang="ts">
 	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
+	import { buildDatasetsHref, currentReturnPath } from "../../lib/navigation/return-to";
 
 	interface Team {
 		_id: string;
@@ -88,6 +89,9 @@
 	let submitting = $state(false);
 	let submitError = $state<string | null>(null);
 	let createdEvaluationId = $state<string | null>(null);
+	let linkedPresetId = $state("");
+	let journeyModelIds = $state<string[]>([]);
+	let pendingDatasetId = $state("");
 
 	let filteredScenarios = $derived(
 		scenarios.filter((scenario) => {
@@ -132,6 +136,43 @@
 		return true;
 	});
 
+	function readJourneySearchParams() {
+		const params = new URLSearchParams(window.location.search);
+		linkedPresetId = params.get("presetId") ?? "";
+		pendingDatasetId = params.get("datasetId") ?? "";
+		const requestedScenario = params.get("scenarioId");
+		const modelIdsParam = params.get("modelIds");
+		journeyModelIds = modelIdsParam
+			? modelIdsParam.split(",").map((id) => id.trim()).filter(Boolean)
+			: [];
+		return requestedScenario;
+	}
+
+	function datasetsFlowHref(view?: "upload" | "samples") {
+		return buildDatasetsHref({
+			returnTo: currentReturnPath(),
+			view,
+			teamId: selectedTeamId || undefined,
+		});
+	}
+
+	function applyPendingDatasetSelection() {
+		if (!pendingDatasetId || datasets.length === 0) return;
+		const match = datasets.find((dataset) => dataset._id === pendingDatasetId);
+		if (match) {
+			selectDataset(match);
+			pendingDatasetId = "";
+		}
+	}
+
+	function applyJourneyModelSelection() {
+		if (journeyModelIds.length === 0 || models.length === 0) return;
+		const valid = journeyModelIds.filter((id) => models.some((m) => m._id === id));
+		if (valid.length > 0) {
+			selectedModelIds = new Set(valid);
+		}
+	}
+
 	async function fetchScenarios() {
 		scenariosLoading = true;
 		try {
@@ -139,12 +180,17 @@
 			if (res.ok) {
 				const data = (await res.json()) as { scenarios: EvaluationScenario[] };
 				scenarios = data.scenarios;
-				const params = new URLSearchParams(window.location.search);
-				const requestedScenario = params.get("scenarioId");
+				const requestedScenario = readJourneySearchParams();
 				selectedScenarioId =
 					data.scenarios.find((scenario) => scenario.id === requestedScenario)?.id ??
 					data.scenarios[0]?.id ??
 					"";
+				if (linkedPresetId && requestedScenario && journeyModelIds.length > 0) {
+					step = 2;
+					if (selectedTeamId) {
+						void fetchDatasets();
+					}
+				}
 			}
 		} finally {
 			scenariosLoading = false;
@@ -158,6 +204,7 @@
 			if (res.ok) {
 				const data = (await res.json()) as { models: Model[] };
 				models = data.models;
+				applyJourneyModelSelection();
 			}
 		} finally {
 			modelsLoading = false;
@@ -172,6 +219,7 @@
 			if (res.ok) {
 				const data = (await res.json()) as { datasets: Dataset[] };
 				datasets = data.datasets;
+				applyPendingDatasetSelection();
 			}
 		} finally {
 			datasetsLoading = false;
@@ -232,6 +280,7 @@
 					name: name.trim(),
 					description: description.trim() || undefined,
 					teamId: selectedTeamId,
+					presetId: linkedPresetId || undefined,
 					scenarioId: selectedScenarioId,
 					datasetId: selectedDatasetId,
 					datasetVersion: selectedDatasetVersion,
@@ -276,7 +325,10 @@
 
 	function viewResults() {
 		if (createdEvaluationId) {
-			window.location.href = `/app/evaluations/${createdEvaluationId}`;
+			const qs = linkedPresetId
+				? `?workspaceId=${encodeURIComponent(linkedPresetId)}`
+				: "";
+			window.location.href = `/app/evaluations/${createdEvaluationId}${qs}`;
 			return;
 		}
 		oncomplete();
@@ -290,6 +342,12 @@
 	$effect(() => {
 		if (selectedScenario && selectedMetrics.size === 0) {
 			selectedMetrics = new Set(selectedScenario.evalMetrics);
+		}
+	});
+
+	$effect(() => {
+		if (step === 2 && selectedTeamId) {
+			void fetchDatasets();
 		}
 	});
 </script>
@@ -376,7 +434,7 @@
 		<div class="space-y-4">
 			<div class="flex items-center justify-between">
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Attach Golden Dataset</h2>
-				<a href="/app/datasets" class="btn btn--secondary text-sm">Create or import dataset</a>
+				<a href={datasetsFlowHref()} class="btn btn--secondary text-sm">Create or import dataset</a>
 			</div>
 			{#if datasetsLoading}
 				<div class="card p-6 text-sm text-slate-500">Loading datasets...</div>
@@ -387,8 +445,8 @@
 							No datasets for this team yet. Import a curated sample for <strong class="text-slate-800 dark:text-slate-200">{selectedScenario?.title ?? "this scenario"}</strong> or upload your own.
 						</p>
 						<div class="flex flex-wrap gap-2 justify-center">
-							<a href="/app/datasets" class="btn btn--secondary text-sm">Open Datasets</a>
-							<a href="/app/datasets" class="btn btn--primary text-sm">Upload dataset</a>
+							<a href={datasetsFlowHref()} class="btn btn--secondary text-sm">Open Datasets</a>
+							<a href={datasetsFlowHref("upload")} class="btn btn--primary text-sm">Upload dataset</a>
 						</div>
 					</div>
 					<SampleDatasetGallery

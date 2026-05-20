@@ -68,7 +68,11 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
-    const isCreator = preset.createdBy.equals(currentUserOid);
+    const createdByOid =
+      preset.createdBy instanceof ObjectId
+        ? preset.createdBy
+        : new ObjectId(String(preset.createdBy));
+    const isCreator = createdByOid.equals(currentUserOid);
     if (!isCreator && preset.visibility === "private") {
       return jsonResponse(
         { error: "Preset not found", code: "PRESET_NOT_FOUND" },
@@ -84,6 +88,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
         404,
       );
     }
+    console.error("[presets/match]", err);
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

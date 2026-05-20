@@ -3,6 +3,8 @@
 	import DatasetViewer from "./DatasetViewer.svelte";
 	import GoldenDatasetHelp from "./GoldenDatasetHelp.svelte";
 	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
+	import FlowReturnBanner from "../shared/FlowReturnBanner.svelte";
+	import { appendQueryParam } from "../../lib/navigation/return-to";
 
 	interface Team {
 		_id: string;
@@ -43,16 +45,35 @@
 		canEdit: boolean;
 		canDelete: boolean;
 		teams: Team[];
+		/** When set, user came from evaluation/find flow and can return to continue. */
+		returnTo?: string | null;
+		initialView?: "upload" | "samples" | null;
 	}
 
-	let { orgId, canCreate, canEdit, canDelete, teams }: Props = $props();
+	let {
+		orgId,
+		canCreate,
+		canEdit,
+		canDelete,
+		teams,
+		returnTo = null,
+		initialView = null,
+	}: Props = $props();
 
 	let datasets = $state<Dataset[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	let view = $state<"list" | "upload" | "samples" | "detail">("list");
+	let view = $state<"list" | "upload" | "samples" | "detail">(
+		initialView === "upload" || initialView === "samples" ? initialView : "list",
+	);
 	let selectedDataset = $state<Dataset | null>(null);
+
+	function continueToFlow(datasetId?: string) {
+		if (!returnTo) return;
+		const href = datasetId ? appendQueryParam(returnTo, "datasetId", datasetId) : returnTo;
+		window.location.href = href;
+	}
 
 	let confirmDelete = $state<Dataset | null>(null);
 	let actionLoading = $state(false);
@@ -89,12 +110,20 @@
 		view = "detail";
 	}
 
-	function handleUploadSave() {
+	function handleUploadSave(datasetId?: string) {
+		if (returnTo) {
+			continueToFlow(datasetId);
+			return;
+		}
 		view = "list";
 		fetchDatasets();
 	}
 
 	function handleUploadCancel() {
+		if (returnTo) {
+			continueToFlow();
+			return;
+		}
 		view = "list";
 	}
 
@@ -170,47 +199,67 @@
 </script>
 
 {#if view === "upload"}
-	<DatasetUploader
-		{orgId}
-		{teams}
-		onsave={handleUploadSave}
-		oncancel={handleUploadCancel}
-	/>
+	<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		{#if returnTo}
+			<FlowReturnBanner returnHref={returnTo} />
+		{/if}
+		<DatasetUploader {orgId} {teams} onsave={handleUploadSave} oncancel={handleUploadCancel} />
+	</div>
 {:else if view === "samples"}
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		{#if returnTo}
+			<FlowReturnBanner returnHref={returnTo} />
+		{/if}
 		<div class="flex items-center gap-3 mb-6">
 			<button
 				type="button"
 				class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-				onclick={() => (view = "list")}
+				onclick={() => (returnTo ? continueToFlow() : (view = "list"))}
 			>
 				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
 				</svg>
-				Back
+				{returnTo ? "Back to evaluation" : "Back"}
 			</button>
 		</div>
 		<SampleDatasetGallery
 			{orgId}
 			{teams}
 			{canCreate}
-			onimported={() => {
+			onimported={(dataset) => {
+				if (returnTo) {
+					continueToFlow(dataset._id);
+					return;
+				}
 				view = "list";
 				fetchDatasets();
 			}}
 		/>
 	</div>
 {:else if view === "detail" && selectedDataset}
-	<DatasetViewer
-		{orgId}
-		dataset={selectedDataset}
-		{canEdit}
-		{canDelete}
-		onback={handleViewerBack}
-		ondelete={(d) => (confirmDelete = d)}
-	/>
+	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		{#if returnTo}
+			<FlowReturnBanner returnHref={returnTo} />
+			<div class="mb-4">
+				<button type="button" class="btn btn--primary text-sm" onclick={() => continueToFlow(selectedDataset!._id)}>
+					Use this dataset in evaluation
+				</button>
+			</div>
+		{/if}
+		<DatasetViewer
+			{orgId}
+			dataset={selectedDataset}
+			{canEdit}
+			{canDelete}
+			onback={handleViewerBack}
+			ondelete={(d) => (confirmDelete = d)}
+		/>
+	</div>
 {:else}
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+		{#if returnTo}
+			<FlowReturnBanner returnHref={returnTo} />
+		{/if}
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-6">
 			<div>
@@ -294,7 +343,7 @@
 				{#each datasets as dataset (dataset._id)}
 					<button
 						class="card p-5 text-left hover:shadow-md transition-shadow cursor-pointer"
-						onclick={() => viewDataset(dataset)}
+						onclick={() => (returnTo ? continueToFlow(dataset._id) : viewDataset(dataset))}
 					>
 						<div class="flex items-start justify-between mb-2 gap-2">
 							<h3 class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">{dataset.name}</h3>

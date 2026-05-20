@@ -1,0 +1,138 @@
+import { taskTypeForScenarioCategory } from "./scenario-task-type";
+import type {
+	EvaluationScenarioSummary,
+	PresetMatchResult,
+	ScenarioWorkspace,
+} from "./types";
+
+function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
+	return {
+		_id: String(raw._id),
+		name: String(raw.name),
+		description: raw.description ? String(raw.description) : undefined,
+		scenarioId: raw.scenarioId ? String(raw.scenarioId) : undefined,
+		teamId: raw.teamId != null ? String(raw.teamId) : null,
+		shortlistedModelIds: Array.isArray(raw.shortlistedModelIds)
+			? raw.shortlistedModelIds.map(String)
+			: undefined,
+		lastEvaluationId: raw.lastEvaluationId ? String(raw.lastEvaluationId) : undefined,
+		validatedSelection: raw.validatedSelection as ScenarioWorkspace["validatedSelection"],
+		createdAt: String(raw.createdAt),
+		updatedAt: String(raw.updatedAt),
+	};
+}
+
+export async function fetchScenarios(orgId: string): Promise<EvaluationScenarioSummary[]> {
+	const res = await fetch(`/api/orgs/${orgId}/evaluation-scenarios`);
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to load scenarios");
+	}
+	const data = (await res.json()) as { scenarios: EvaluationScenarioSummary[] };
+	return data.scenarios;
+}
+
+export async function listWorkspaces(orgId: string, teamId?: string): Promise<ScenarioWorkspace[]> {
+	const url = teamId
+		? `/api/orgs/${orgId}/presets?teamId=${encodeURIComponent(teamId)}`
+		: `/api/orgs/${orgId}/presets`;
+	const res = await fetch(url);
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to load scenarios");
+	}
+	const data = (await res.json()) as { presets: Record<string, unknown>[] };
+	return data.presets
+		.filter((p) => p.scenarioId)
+		.map((p) => parseWorkspace(p));
+}
+
+export async function fetchWorkspace(
+	orgId: string,
+	workspaceId: string,
+): Promise<{ workspace: ScenarioWorkspace; matches?: PresetMatchResult[] }> {
+	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}`);
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Workspace not found");
+	}
+	const data = (await res.json()) as {
+		preset?: Record<string, unknown>;
+		matches?: PresetMatchResult[];
+	};
+	const raw = data.preset ?? (data as unknown as Record<string, unknown>);
+	return {
+		workspace: parseWorkspace(raw),
+		matches: data.matches,
+	};
+}
+
+export async function fetchWorkspaceMatches(
+	orgId: string,
+	workspaceId: string,
+): Promise<PresetMatchResult[]> {
+	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}/match`);
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to load matching models");
+	}
+	const data = (await res.json()) as { matches: PresetMatchResult[] };
+	return data.matches ?? [];
+}
+
+/**
+ * Find an existing workspace for this catalog scenario, or create one.
+ */
+export async function ensureWorkspaceForScenario(
+	orgId: string,
+	scenario: EvaluationScenarioSummary,
+	options: { teamId?: string | null } = {},
+): Promise<{ workspace: ScenarioWorkspace; created: boolean }> {
+	const existing = (await listWorkspaces(orgId, options.teamId ?? undefined)).find(
+		(w) => w.scenarioId === scenario.id,
+	);
+	if (existing) {
+		return { workspace: existing, created: false };
+	}
+
+	const res = await fetch(`/api/orgs/${orgId}/presets`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({
+			name: scenario.title,
+			description: scenario.description,
+			scenarioId: scenario.id,
+			teamId: options.teamId ?? null,
+			visibility: "org",
+			requirements: {
+				taskType: taskTypeForScenarioCategory(scenario.category),
+			},
+		}),
+	});
+
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to create scenario workspace");
+	}
+
+	const preset = (await res.json()) as Record<string, unknown>;
+	return { workspace: parseWorkspace(preset), created: true };
+}
+
+export async function updateWorkspaceShortlist(
+	orgId: string,
+	workspaceId: string,
+	modelIds: string[],
+): Promise<ScenarioWorkspace> {
+	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}`, {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ shortlistedModelIds: modelIds }),
+	});
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to update shortlist");
+	}
+	const preset = (await res.json()) as Record<string, unknown>;
+	return parseWorkspace(preset);
+}

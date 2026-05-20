@@ -4,13 +4,23 @@
 	interface Props {
 		orgId: string;
 		evaluationId: string;
+		workspaceId?: string;
 	}
 
-	let { orgId, evaluationId }: Props = $props();
+	let { orgId, evaluationId, workspaceId: workspaceIdProp }: Props = $props();
+
+	let workspaceId = $state(workspaceIdProp ?? "");
+
+	$effect(() => {
+		if (!workspaceId && typeof window !== "undefined") {
+			const fromUrl = new URLSearchParams(window.location.search).get("workspaceId");
+			if (fromUrl) workspaceId = fromUrl;
+		}
+	});
 
 	function goToList() {
 		window.location.href = "/app/evaluations";
 	}
 </script>
 
-<EvaluationResultsDashboard {orgId} {evaluationId} onback={goToList} />
+<EvaluationResultsDashboard {orgId} {evaluationId} {workspaceId} onback={goToList} />

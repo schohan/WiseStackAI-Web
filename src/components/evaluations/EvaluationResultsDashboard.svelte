@@ -1,4 +1,8 @@
 <script lang="ts">
+	import FindModelsJourneyBanner from "../find/FindModelsJourneyBanner.svelte";
+	import { FIND_ROUTES } from "../../lib/find";
+	import { fetchWorkspace } from "../../lib/find/workspace-api";
+
 	interface ModelResult {
 		modelId: string;
 		scores: Record<string, number>;
@@ -70,10 +74,13 @@
 	interface Props {
 		orgId: string;
 		evaluationId: string;
+		workspaceId?: string;
 		onback: () => void;
 	}
 
-	let { orgId, evaluationId, onback }: Props = $props();
+	let { orgId, evaluationId, workspaceId = "", onback }: Props = $props();
+
+	let workspaceName = $state<string | undefined>(undefined);
 
 	let evaluation = $state<Evaluation | null>(null);
 	let results = $state<EvaluationResult[]>([]);
@@ -211,12 +218,25 @@
 		return results.filter((result) => result.sampleIndex === sampleIndex);
 	}
 
+	const linkedPresetId = $derived(evaluation?.presetId ?? workspaceId ?? "");
+
+	$effect(() => {
+		if (!workspaceId) return;
+		fetchWorkspace(orgId, workspaceId)
+			.then(({ workspace: ws }) => {
+				workspaceName = ws.name;
+			})
+			.catch(() => {
+				workspaceName = undefined;
+			});
+	});
+
 	async function selectRecommendation(tier: Recommendation["tier"]) {
 		selectionError = null;
 		try {
-			if (evaluation?.presetId) {
+			if (linkedPresetId) {
 				const res = await fetch(
-					`/api/orgs/${orgId}/presets/${evaluation.presetId}/accept-evaluation`,
+					`/api/orgs/${orgId}/presets/${linkedPresetId}/accept-evaluation`,
 					{
 						method: "POST",
 						headers: { "Content-Type": "application/json" },
@@ -283,6 +303,8 @@
 </script>
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<FindModelsJourneyBanner workspaceId={workspaceId || undefined} workspaceName={workspaceName} />
+
 	<div class="flex items-center justify-between mb-6">
 		<div class="flex items-center gap-3">
 			<button class="btn btn--ghost p-1.5" onclick={onback} aria-label="Back to evaluations">
@@ -404,6 +426,26 @@
 					</div>
 				</div>
 
+				{#if workspaceId}
+					<div class="card p-4 mb-2 border-primary/30 bg-primary/5 dark:bg-primary/10">
+						<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
+							Save model for this scenario
+						</p>
+						<p class="text-sm text-slate-600 dark:text-slate-400">
+							Choose a tier below to record your production model on this scenario workspace. You can
+							enable drift monitoring from My scenarios (Tier 2).
+						</p>
+						{#if linkedPresetId}
+							<a
+								href={FIND_ROUTES.candidates(linkedPresetId)}
+								class="text-xs text-primary mt-2 inline-block hover:underline"
+							>
+								← Back to candidates
+							</a>
+						{/if}
+					</div>
+				{/if}
+
 				<div class="grid gap-4 lg:grid-cols-3">
 					{#each recommendations as rec (rec.tier)}
 						<div class="card p-5">
@@ -420,11 +462,14 @@
 								<div class="flex justify-between"><span>Projected cost</span><span>${rec.projectedMonthlyCost.toFixed(2)}</span></div>
 								<div class="flex justify-between"><span>p50 latency</span><span>{rec.latencyEstimates.p50 ?? "-"}ms</span></div>
 							</div>
-							<button class="btn btn--secondary w-full text-sm" onclick={() => (selectingTier = rec.tier)}>
+							<button
+								class="btn {linkedPresetId ? 'btn--primary' : 'btn--secondary'} w-full text-sm"
+								onclick={() => (selectingTier = rec.tier)}
+							>
 								{evaluation.recommendations?.selectedTier === rec.tier
 									? "Update reason"
-									: evaluation.presetId
-										? "Set as validated selection"
+									: linkedPresetId
+										? "Save to scenario"
 										: "Select this recommendation"}
 							</button>
 						</div>
@@ -532,9 +577,9 @@
 			</div>
 			<div class="modal-body space-y-4">
 				<p class="text-sm text-slate-600 dark:text-slate-400">
-					{#if evaluation.presetId}
-						Confirm the {tierLabels[selectingTier]} tier as the <strong>validated selection</strong> for this
-						preset (current champion). This is recorded on the preset and in decision history.
+					{#if linkedPresetId}
+						Confirm the {tierLabels[selectingTier]} tier as the <strong>saved model</strong> for this
+						scenario. This is recorded on your workspace and in decision history.
 					{:else}
 						Select the {tierLabels[selectingTier]} recommendation. This will appear in Decision History.
 					{/if}

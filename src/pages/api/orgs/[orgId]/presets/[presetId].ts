@@ -78,7 +78,11 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       );
     }
     // Creator always has access; private presets are only visible to the creator
-    const isCreator = preset.createdBy.equals(currentUserOid);
+    const createdByOid =
+      preset.createdBy instanceof ObjectId
+        ? preset.createdBy
+        : new ObjectId(String(preset.createdBy));
+    const isCreator = createdByOid.equals(currentUserOid);
     if (!isCreator && preset.visibility === "private") {
       return jsonResponse(
         { error: "Preset not found", code: "PRESET_NOT_FOUND" },
@@ -89,7 +93,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const matches = await service.matchPresetToModels(presetOid);
 
     return jsonResponse({ preset, matches });
-  } catch {
+  } catch (err) {
+    console.error("[presets/get]", err);
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
@@ -162,6 +167,24 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         ? null
         : (body.teamId as string);
   }
+  if (body.scenarioId !== undefined) {
+    if (typeof body.scenarioId !== "string" || body.scenarioId.trim().length === 0) {
+      return jsonResponse(
+        { error: "scenarioId must be a non-empty string", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+    input.scenarioId = (body.scenarioId as string).trim();
+  }
+  if (body.shortlistedModelIds !== undefined) {
+    if (!Array.isArray(body.shortlistedModelIds)) {
+      return jsonResponse(
+        { error: "shortlistedModelIds must be an array", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+    input.shortlistedModelIds = body.shortlistedModelIds.map(String);
+  }
 
   if (Object.keys(input).length === 0) {
     return jsonResponse(
@@ -202,9 +225,12 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
       input as {
         name?: string;
         description?: string;
+        scenarioId?: string;
         requirements?: Record<string, unknown>;
         visibility?: "private" | "team" | "org";
         teamId?: string | null;
+        shortlistedModelIds?: string[];
+        lastEvaluationId?: string;
       },
       {
         headers: request.headers,

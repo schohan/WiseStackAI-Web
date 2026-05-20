@@ -176,6 +176,10 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
           body.description && typeof body.description === "string"
             ? body.description.trim()
             : undefined,
+        scenarioId:
+          body.scenarioId && typeof body.scenarioId === "string"
+            ? body.scenarioId.trim()
+            : undefined,
         requirements: body.requirements as CreatePresetInput["requirements"],
         visibility:
           (body.visibility as "private" | "team" | "org" | undefined) ?? "org",
