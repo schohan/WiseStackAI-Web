@@ -1,5 +1,8 @@
 <script lang="ts">
 	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
+	import JourneySelectionsSummary from "../find/JourneySelectionsSummary.svelte";
+	import type { JourneySelectionRow } from "../find/JourneySelectionsSummary.svelte";
+	import { formatModelSelectionLabel } from "../../lib/find/journey-selections";
 	import { buildDatasetsHref, currentReturnPath } from "../../lib/navigation/return-to";
 
 	interface Team {
@@ -148,6 +151,42 @@
 		if (step === 3) return selectedModelIds.size > 0;
 		if (step === 4) return selectedMetrics.size > 0 && runsPerSample >= 1;
 		return true;
+	});
+
+	const journeySelectionRows = $derived.by((): JourneySelectionRow[] => {
+		if (!linkedPresetId) return [];
+		const rows: JourneySelectionRow[] = [];
+		if (selectedScenario) {
+			rows.push({ key: "scenario", label: "Scenario", value: selectedScenario.title });
+		}
+		if (selectedModelIds.size > 0) {
+			const matchLabels = models
+				.filter((m) => selectedModelIds.has(m._id))
+				.map((m) => ({ modelId: m._id, modelName: m.displayName }));
+			rows.push({
+				key: "models",
+				label: "Shortlisted models",
+				value: formatModelSelectionLabel(
+					Array.from(selectedModelIds),
+					matchLabels,
+				),
+			});
+		}
+		if (selectedDataset) {
+			rows.push({
+				key: "dataset",
+				label: "Golden dataset",
+				value: `${selectedDataset.name} (v${selectedDatasetVersion})`,
+			});
+		} else if (step >= 2 && step <= 4) {
+			rows.push({
+				key: "dataset",
+				label: "Golden dataset",
+				value: null,
+				pending: true,
+			});
+		}
+		return rows;
 	});
 
 	function readJourneySearchParams() {
@@ -405,10 +444,14 @@
 	<div class="flex items-center gap-2 mb-8">
 		{#each steps as label, index (label)}
 			<div class="flex-1">
-				<div class="h-1.5 rounded-full {index + 1 <= step ? 'bg-primary' : 'bg-slate-200 dark:bg-gray-700'}"></div>
+				<div class="h-1.5 rounded-full {index + 1 <= step ? 'bg-brand-600' : 'bg-slate-200 dark:bg-gray-700'}"></div>
 			</div>
 		{/each}
 	</div>
+
+	{#if linkedPresetId && journeySelectionRows.length > 0 && step <= 4}
+		<JourneySelectionsSummary rows={journeySelectionRows} />
+	{/if}
 
 	{#if step === 1}
 		<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem]">

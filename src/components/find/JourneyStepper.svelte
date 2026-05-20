@@ -33,7 +33,7 @@
 						href={href}
 						class="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium transition-colors
 							{isActive
-							? 'bg-primary text-white'
+							? 'bg-brand-600 text-white hover:bg-brand-500'
 							: 'bg-slate-100 text-slate-700 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700'}"
 					>
 						<span
@@ -48,7 +48,7 @@
 					<span
 						class="flex items-center gap-2 rounded-full px-3 py-1.5 text-xs font-medium
 							{isActive
-							? 'bg-primary text-white'
+							? 'bg-brand-600 text-white'
 							: isComplete
 								? 'text-slate-600 dark:text-slate-400'
 								: 'text-slate-400 dark:text-slate-500'}"

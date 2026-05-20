@@ -1,6 +1,9 @@
 <script lang="ts">
 	import JourneyStepper from "./JourneyStepper.svelte";
+	import JourneySelectionsSummary from "./JourneySelectionsSummary.svelte";
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
+	import { formatModelSelectionLabel } from "../../lib/find/journey-selections";
+	import type { JourneySelectionRow } from "./JourneySelectionsSummary.svelte";
 	import CandidateModelList from "./CandidateModelList.svelte";
 	import CandidateActionBar from "./CandidateActionBar.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
@@ -25,6 +28,28 @@
 	let saving = $state(false);
 	let saveMessage = $state<string | null>(null);
 	let error = $state<string | null>(null);
+
+	const selectionRows = $derived.by(() => {
+		if (!workspace) return [];
+		const rows: JourneySelectionRow[] = [
+			{ key: "scenario", label: "Scenario", value: workspace.name },
+		];
+		const savedIds = workspace.shortlistedModelIds ?? [];
+		if (savedIds.length > 0) {
+			rows.push({
+				key: "models",
+				label: "Shortlisted models",
+				value: formatModelSelectionLabel(savedIds, matches),
+			});
+		} else if (selectedIds.size > 0) {
+			rows.push({
+				key: "models",
+				label: "Shortlisted models",
+				value: formatModelSelectionLabel(Array.from(selectedIds), matches),
+			});
+		}
+		return rows;
+	});
 
 	async function load() {
 		loading = true;
@@ -106,6 +131,7 @@
 >
 	{#if workspace}
 		<JourneyStepper currentStep="candidates" workspaceId={workspaceId} />
+		<JourneySelectionsSummary rows={selectionRows} />
 		<WorkspaceContextHeader
 			{workspace}
 			subtitle="Review registry matches and shortlist candidates for evaluation."

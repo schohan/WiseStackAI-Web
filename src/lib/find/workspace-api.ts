@@ -15,6 +15,16 @@ function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 		shortlistedModelIds: Array.isArray(raw.shortlistedModelIds)
 			? raw.shortlistedModelIds.map(String)
 			: undefined,
+		canonicalDataset: raw.canonicalDataset
+			? {
+					datasetId: String(
+						(raw.canonicalDataset as Record<string, unknown>).datasetId,
+					),
+					datasetVersion: Number(
+						(raw.canonicalDataset as Record<string, unknown>).datasetVersion,
+					),
+				}
+			: undefined,
 		lastEvaluationId: raw.lastEvaluationId ? String(raw.lastEvaluationId) : undefined,
 		validatedSelection: raw.validatedSelection as ScenarioWorkspace["validatedSelection"],
 		createdAt: String(raw.createdAt),

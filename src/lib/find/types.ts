@@ -37,6 +37,12 @@ export interface EvaluationScenarioSummary {
 	typicalUseCases: string[];
 }
 
+/** Golden dataset linked to a workspace for validation runs. */
+export interface WorkspaceCanonicalDataset {
+	datasetId: string;
+	datasetVersion: number;
+}
+
 /** Workspace = org preset linked to a catalog scenario. */
 export interface ScenarioWorkspace {
 	_id: string;
@@ -45,6 +51,7 @@ export interface ScenarioWorkspace {
 	scenarioId?: string;
 	teamId: string | null;
 	shortlistedModelIds?: string[];
+	canonicalDataset?: WorkspaceCanonicalDataset;
 	lastEvaluationId?: string;
 	validatedSelection?: {
 		evaluationId: string;
