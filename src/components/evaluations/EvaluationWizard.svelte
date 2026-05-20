@@ -41,11 +41,20 @@
 		orgId: string;
 		teams: Team[];
 		canCreateDataset?: boolean;
+		/** Pre-selected from Find models shortlist (workspace API or URL). */
+		initialModelIds?: string[];
 		oncomplete: () => void;
 		oncancel: () => void;
 	}
 
-	let { orgId, teams, canCreateDataset = false, oncomplete, oncancel }: Props = $props();
+	let {
+		orgId,
+		teams,
+		canCreateDataset = false,
+		initialModelIds = [],
+		oncomplete,
+		oncancel,
+	}: Props = $props();
 
 	const steps = [
 		"Scenario",
@@ -92,6 +101,11 @@
 	let linkedPresetId = $state("");
 	let journeyModelIds = $state<string[]>([]);
 	let pendingDatasetId = $state("");
+	let journeyContextReady = $state(false);
+
+	const hasJourneyShortlist = $derived(
+		journeyModelIds.length > 0 && selectedModelIds.size > 0,
+	);
 
 	let filteredScenarios = $derived(
 		scenarios.filter((scenario) => {
@@ -142,9 +156,18 @@
 		pendingDatasetId = params.get("datasetId") ?? "";
 		const requestedScenario = params.get("scenarioId");
 		const modelIdsParam = params.get("modelIds");
-		journeyModelIds = modelIdsParam
+		const fromUrl = modelIdsParam
 			? modelIdsParam.split(",").map((id) => id.trim()).filter(Boolean)
 			: [];
+		const merged = [...new Set([...fromUrl, ...initialModelIds])];
+		journeyModelIds = merged;
+		return requestedScenario;
+	}
+
+	function initJourneyContext() {
+		if (typeof window === "undefined") return null;
+		const requestedScenario = readJourneySearchParams();
+		journeyContextReady = true;
 		return requestedScenario;
 	}
 
@@ -173,14 +196,13 @@
 		}
 	}
 
-	async function fetchScenarios() {
+	async function fetchScenarios(requestedScenario: string | null) {
 		scenariosLoading = true;
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/evaluation-scenarios`);
 			if (res.ok) {
 				const data = (await res.json()) as { scenarios: EvaluationScenario[] };
 				scenarios = data.scenarios;
-				const requestedScenario = readJourneySearchParams();
 				selectedScenarioId =
 					data.scenarios.find((scenario) => scenario.id === requestedScenario)?.id ??
 					data.scenarios[0]?.id ??
@@ -261,10 +283,21 @@
 
 	function nextStep() {
 		if (step === 1) fetchDatasets();
+		if (step === 2 && journeyModelIds.length > 0) {
+			applyJourneyModelSelection();
+			if (selectedModelIds.size > 0) {
+				step = 4;
+				return;
+			}
+		}
 		step = Math.min(steps.length, step + 1);
 	}
 
 	function prevStep() {
+		if (step === 4 && hasJourneyShortlist) {
+			step = 2;
+			return;
+		}
 		step = Math.max(1, step - 1);
 	}
 
@@ -335,8 +368,14 @@
 	}
 
 	$effect(() => {
-		fetchScenarios();
-		fetchModels();
+		const requestedScenario = initJourneyContext();
+		void fetchScenarios(requestedScenario);
+		void fetchModels();
+	});
+
+	$effect(() => {
+		if (!journeyContextReady || models.length === 0 || journeyModelIds.length === 0) return;
+		applyJourneyModelSelection();
 	});
 
 	$effect(() => {
@@ -477,6 +516,11 @@
 	{:else if step === 3}
 		<div class="space-y-4">
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Select Models / Providers</h2>
+			{#if hasJourneyShortlist}
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					Using {selectedModelIds.size} model{selectedModelIds.size === 1 ? "" : "s"} from your Find models shortlist. Adjust below if needed.
+				</p>
+			{/if}
 			{#if modelsLoading}
 				<div class="card p-6 text-sm text-slate-500">Loading models...</div>
 			{:else}

@@ -98,6 +98,7 @@
 				{orgId}
 				{teams}
 				{canCreateDataset}
+				initialModelIds={workspace.shortlistedModelIds ?? []}
 				oncomplete={goToEvaluations}
 				oncancel={goToCandidates}
 			/>
