@@ -74,4 +74,17 @@ describe("getWorkspaceResumeUrl", () => {
 			"/app/evaluations/eval-abc?workspaceId=ws1",
 		);
 	});
+
+	it("links to saved page when model is saved", () => {
+		const ws = {
+			...base,
+			validatedSelection: {
+				evaluationId: "eval-1",
+				modelId: "m1",
+				tier: "balanced",
+				acceptedAt: "2026-01-03",
+			},
+		};
+		expect(getWorkspaceResumeUrl(ws)).toBe("/app/find/ws1/saved");
+	});
 });

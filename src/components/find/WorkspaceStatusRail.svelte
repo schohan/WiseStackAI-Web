@@ -93,7 +93,7 @@
 	{/if}
 
 	<a
-		href={FIND_ROUTES.myScenarios}
+		href={FIND_ROUTES.saved(workspace._id)}
 		class="flex-1 min-w-[8rem] rounded-lg border px-3 py-2 transition-colors
 			{hasSavedModel || isMonitoring
 			? 'border-emerald-300/50 bg-emerald-50/50 dark:bg-emerald-950/20'

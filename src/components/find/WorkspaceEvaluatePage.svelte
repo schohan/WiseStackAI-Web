@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import JourneyStepper from "./JourneyStepper.svelte";
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
 	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
@@ -70,6 +71,13 @@
 	}
 
 	function goToEvaluations() {
+		if (workspace?.lastEvaluationId) {
+			window.location.href = FIND_ROUTES.evaluationResults(
+				workspace.lastEvaluationId,
+				workspaceId,
+			);
+			return;
+		}
 		window.location.href = FIND_ROUTES.hub;
 	}
 
@@ -78,8 +86,13 @@
 	});
 </script>
 
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-	<JourneyStepper currentStep="evaluate" {workspaceId} />
+<FindModelsWorkspaceLayout {orgId} {workspaceId}>
+<div>
+	<JourneyStepper
+		currentStep="evaluate"
+		{workspaceId}
+		lastEvaluationId={workspace?.lastEvaluationId}
+	/>
 
 	{#if error}
 		<div class="card p-4 mb-4 border-danger/30 bg-danger/5">
@@ -112,3 +125,4 @@
 		{/if}
 	{/if}
 </div>
+</FindModelsWorkspaceLayout>

@@ -14,14 +14,13 @@
 
 	const progress = $derived(getWorkspaceProgress(workspace));
 	const chips = $derived(requirementChipsFrom(workspace.requirements));
-	const refineHref = `${FIND_ROUTES.myScenarios}?preset=${workspace._id}`;
 </script>
 
 <header class="mb-4">
 	<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
 		<div class="min-w-0">
 			<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
-				Scenario workspace
+				Workspace
 			</p>
 			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
 				{scenarioTitle ?? workspace.name}
@@ -40,15 +39,14 @@
 							{chip.label}
 						</span>
 					{/each}
-					<a href={refineHref} class="text-xs text-primary hover:underline font-medium">
-						Edit requirements
-					</a>
 				</div>
-			{:else}
-				<a href={refineHref} class="text-xs text-primary hover:underline font-medium mt-2 inline-block">
-					Refine latency, budget & compliance
-				</a>
 			{/if}
+			<a
+				href={FIND_ROUTES.hubTab("catalog")}
+				class="text-xs text-primary hover:underline font-medium mt-2 inline-block"
+			>
+				Change scenario
+			</a>
 		</div>
 		<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
 			{progress.label}

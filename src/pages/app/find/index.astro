@@ -13,7 +13,11 @@ if (!session) return Astro.redirect("/login");
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+
+const tabParam = Astro.url.searchParams.get("tab");
+const initialTab = tabParam === "catalog" ? "catalog" : "workspaces";
+const initialScenarioId = Astro.url.searchParams.get("scenarioId") ?? undefined;
 ---
 <AppLayout title="Find Models — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
-	<FindModelsHub client:load orgId={ctx.orgId} />
+	<FindModelsHub client:load orgId={ctx.orgId} initialTab={initialTab} initialScenarioId={initialScenarioId} />
 </AppLayout>

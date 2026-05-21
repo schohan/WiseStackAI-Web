@@ -2,6 +2,7 @@
 	import CreditBalance from "./CreditBalance.svelte";
 	import WorkspaceFlowExplainer from "../find/WorkspaceFlowExplainer.svelte";
 	import {
+		FIND_ROUTES,
 		listWorkspaces,
 		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
@@ -187,9 +188,9 @@
 		},
 		{
 			key: "presets",
-			label: "My scenarios",
+			label: "Workspaces",
 			icon: "M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75",
-			href: "/app/presets",
+			href: FIND_ROUTES.hubTab("workspaces"),
 			color: "text-purple-600 dark:text-purple-400",
 		},
 		{
@@ -291,7 +292,7 @@
 						One workspace per scenario — shortlist, evaluate, save, and monitor together.
 					</p>
 				</div>
-				<a href="/app/find" class="btn btn--primary shrink-0">Find models for a scenario</a>
+				<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--primary shrink-0">Find models for a scenario</a>
 			</div>
 		</div>
 		<div class="card-body space-y-4">
@@ -322,7 +323,7 @@
 						{/each}
 					</ul>
 					{#if inProgressWorkspaces.length > 5}
-						<a href="/app/find" class="text-xs text-primary mt-2 inline-block hover:underline">
+						<a href={FIND_ROUTES.hubTab("workspaces")} class="text-xs text-primary mt-2 inline-block hover:underline">
 							View all workspaces →
 						</a>
 					{/if}
@@ -370,8 +371,8 @@
 		<div class="card border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20">
 			<div class="card-header flex items-center justify-between">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Drift alerts</h2>
-				<a href="/app/presets" class="text-sm text-brand-600 hover:text-brand-500 font-medium">
-					My scenarios
+				<a href={FIND_ROUTES.hubTab("workspaces")} class="text-sm text-brand-600 hover:text-brand-500 font-medium">
+					Your workspaces
 				</a>
 			</div>
 			<div class="card-body divide-y divide-amber-100 dark:divide-amber-900/30 -my-2">
@@ -412,7 +413,7 @@
 			<div class="card-body flex flex-wrap gap-2">
 				{#each data.monitoringWorkspaces ?? [] as ws (ws.presetId)}
 					<a
-						href={`/app/find/${ws.presetId}/candidates`}
+						href={FIND_ROUTES.saved(ws.presetId)}
 						class="badge badge--success text-xs hover:opacity-90"
 					>
 						{ws.name}
@@ -504,7 +505,7 @@
 						</svg>
 						Upload Dataset
 					</a>
-					<a href="/app/find/new" class="btn btn--secondary w-full justify-start gap-2">
+					<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--secondary w-full justify-start gap-2">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
 						</svg>
@@ -532,7 +533,7 @@
 						</div>
 						<div class="space-y-3">
 							<a
-								href="/app/find/new"
+								href={FIND_ROUTES.hubTab("catalog")}
 								class="flex items-center gap-3 text-sm group"
 							>
 								{#if data.gettingStarted.hasPreset}

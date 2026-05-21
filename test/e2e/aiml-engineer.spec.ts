@@ -26,38 +26,28 @@ test.describe("AI/ML Engineer — F-9: Browse and filter model registry", () => 
   });
 });
 
-test.describe("AI/ML Engineer — F-10: Create and manage presets", () => {
+test.describe("AI/ML Engineer — F-10: Find models workspace", () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
   });
 
-  test("E2E-F10-001 — Create preset", async ({ page }) => {
+  test("E2E-F10-001 — Presets URL redirects to Find models", async ({ page }) => {
     await page.goto("/app/presets");
-    await expect(page).not.toHaveURL(/\/login/);
-    const createBtn = page.getByRole("button", { name: /create preset|new preset/i });
-    if (await createBtn.isVisible()) {
-      await createBtn.click();
-      await page.getByLabel(/name/i).first().fill("E2E Preset — HIPAA");
-      await page.getByLabel(/description/i).fill("E2E test preset");
-      await page.getByRole("button", { name: /save|create/i }).click();
-      await expect(page.getByText(/E2E Preset|HIPAA/i)).toBeVisible({ timeout: 10_000 });
-    }
+    await expect(page).toHaveURL(/\/app\/find/);
+    await expect(page.getByRole("heading", { name: /find models/i })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 
-  test("E2E-F10-002 — Edit and delete preset", async ({ page }) => {
-    await page.goto("/app/presets");
-    const editLink = page.getByRole("link", { name: /edit|view/i }).or(page.getByRole("button", { name: /edit/i })).first();
-    if (await editLink.isVisible()) {
-      await editLink.click();
-      await page.getByLabel(/name/i).first().fill("E2E Preset Updated");
-      await page.getByRole("button", { name: /save|update/i }).click();
-      await expect(page.getByText("E2E Preset Updated")).toBeVisible({ timeout: 10_000 }).catch(() => {});
-    }
-    const deleteBtn = page.getByRole("button", { name: /delete|remove/i }).first();
-    if (await deleteBtn.isVisible()) {
-      await deleteBtn.click();
-      await page.getByRole("button", { name: /confirm|yes|delete/i }).click();
-    }
+  test("E2E-F10-002 — Hub workspaces and catalog tabs", async ({ page }) => {
+    await page.goto("/app/find?tab=workspaces");
+    await expect(page.getByRole("heading", { name: /your workspaces/i })).toBeVisible({
+      timeout: 15_000,
+    });
+    await page.goto("/app/find?tab=catalog");
+    await expect(page.getByRole("heading", { name: /scenario catalog/i })).toBeVisible({
+      timeout: 15_000,
+    });
   });
 });
 

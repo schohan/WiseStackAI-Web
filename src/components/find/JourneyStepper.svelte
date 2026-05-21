@@ -4,19 +4,24 @@
 	interface Props {
 		currentStep: JourneyStepId;
 		workspaceId?: string;
+		lastEvaluationId?: string;
 	}
 
-	let { currentStep, workspaceId }: Props = $props();
+	let { currentStep, workspaceId, lastEvaluationId }: Props = $props();
 
 	const currentIndex = $derived(
 		JOURNEY_STEPS.findIndex((step) => step.id === currentStep),
 	);
 
 	function stepHref(step: (typeof JOURNEY_STEPS)[number]): string | null {
-		if (step.id === "scenario") return FIND_ROUTES.new;
+		if (step.id === "scenario") return FIND_ROUTES.hubTab("catalog");
 		if (!workspaceId) return null;
 		if (step.id === "candidates") return FIND_ROUTES.candidates(workspaceId);
 		if (step.id === "evaluate") return FIND_ROUTES.evaluate(workspaceId);
+		if (step.id === "results" && lastEvaluationId) {
+			return FIND_ROUTES.evaluationResults(lastEvaluationId, workspaceId);
+		}
+		if (step.id === "saved") return FIND_ROUTES.saved(workspaceId);
 		return null;
 	}
 </script>

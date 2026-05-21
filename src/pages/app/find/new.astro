@@ -1,21 +1,13 @@
 ---
-import AppLayout from "../../../layouts/AppLayout.astro";
-import FindModelsNewPage from "../../../components/find/FindModelsNewPage.svelte";
-import { getAppUserContext } from "../../../lib/app-user-context";
 import { getAuth } from "../../../lib/auth";
-import { getMongoDb } from "../../../lib/db-config";
 
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 if (!session) return Astro.redirect("/login");
 
-const db = getMongoDb();
-const ctx = await getAppUserContext(db, session, { request: Astro.request });
-if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
-
-const initialScenarioId = Astro.url.searchParams.get("scenarioId") ?? undefined;
+const params = new URLSearchParams(Astro.url.searchParams);
+params.set("tab", "catalog");
+const qs = params.toString();
+return Astro.redirect(`/app/find${qs ? `?${qs}` : "?tab=catalog"}`);
 ---
-<AppLayout title="Choose Scenario — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
-	<FindModelsNewPage client:load orgId={ctx.orgId} initialScenarioId={initialScenarioId} />
-</AppLayout>

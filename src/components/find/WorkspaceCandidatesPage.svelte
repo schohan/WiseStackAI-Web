@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import JourneyStepper from "./JourneyStepper.svelte";
 	import JourneySelectionsSummary from "./JourneySelectionsSummary.svelte";
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
@@ -140,7 +141,7 @@
 		const ok = await saveShortlist();
 		if (!ok) return;
 		saveMessage =
-			"Shortlist saved. You can evaluate later from this workspace or My scenarios.";
+			"Shortlist saved. You can evaluate later from this workspace.";
 	}
 
 	const creditsHint = $derived(
@@ -154,11 +155,14 @@
 	});
 </script>
 
-<div
-	class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6 flex flex-col min-h-[calc(100dvh-3.5rem)]"
->
+<FindModelsWorkspaceLayout {orgId} {workspaceId}>
+<div class="flex flex-col min-h-[calc(100dvh-8rem)]">
 	{#if workspace}
-		<JourneyStepper currentStep="candidates" workspaceId={workspaceId} />
+		<JourneyStepper
+			currentStep="candidates"
+			workspaceId={workspaceId}
+			lastEvaluationId={workspace.lastEvaluationId}
+		/>
 		<WorkspaceFlowExplainer compact />
 		<WorkspaceContextHeader
 			{workspace}
@@ -200,3 +204,4 @@
 		/>
 	</div>
 </div>
+</FindModelsWorkspaceLayout>

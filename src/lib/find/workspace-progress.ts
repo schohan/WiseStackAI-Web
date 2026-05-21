@@ -20,6 +20,9 @@ export function getWorkspaceProgress(workspace: ScenarioWorkspace): WorkspacePro
 /** Best route to resume an in-progress workspace. */
 export function getWorkspaceResumeUrl(workspace: ScenarioWorkspace): string {
 	const progress = getWorkspaceProgress(workspace);
+	if (progress.stage === "saved" || progress.stage === "monitoring") {
+		return FIND_ROUTES.saved(workspace._id);
+	}
 	if (progress.stage === "evaluated" && workspace.lastEvaluationId) {
 		return FIND_ROUTES.evaluationResults(workspace.lastEvaluationId, workspace._id);
 	}

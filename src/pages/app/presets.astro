@@ -1,45 +1,10 @@
 ---
-import AppLayout from "../../layouts/AppLayout.astro";
-import PresetManager from "../../components/presets/PresetManager.svelte";
-import { getAppUserContext } from "../../lib/app-user-context";
 import { getAuth } from "../../lib/auth";
-import { getMongoDb } from "../../lib/db-config";
 
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 if (!session) return Astro.redirect("/login");
 
-const db = getMongoDb();
-const ctx = await getAppUserContext(db, session, { request: Astro.request });
-if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
-
-const teamId = ctx.membership.teamId?.toString() ?? "";
-const role = await db.collection("roles").findOne({ _id: ctx.membership.roleId });
-const canCreate = role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
-const canEdit = role?.name === "org_admin" || role?.name === "team_admin";
-const canDelete = role?.name === "org_admin" || role?.name === "team_admin";
-
-const teams = await db
-	.collection("teams")
-	.find({ organizationId: ctx.membership.organizationId })
-	.project({ _id: 1, name: 1 })
-	.toArray();
-
-const teamList = teams.map((t) => ({
-	_id: t._id.toString(),
-	name: t.name as string,
-}));
+return Astro.redirect("/app/find");
 ---
-<AppLayout title="My Scenarios — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
-	<PresetManager
-		client:load
-		orgId={ctx.orgId}
-		orgName={ctx.orgName}
-		{teamId}
-		{canCreate}
-		{canEdit}
-		{canDelete}
-		teams={teamList}
-	/>
-</AppLayout>

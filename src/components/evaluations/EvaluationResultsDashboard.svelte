@@ -363,11 +363,12 @@
 					Link a canonical validation dataset
 				</p>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
-					This preset does not have a canonical golden dataset yet. Link dataset version
-					{canonicalLinkHint.datasetVersion} in Presets so drift re-evaluation can use it automatically.
+					This workspace does not have a canonical golden dataset yet. Upload or link dataset version
+					{canonicalLinkHint.datasetVersion} in your dataset library so drift re-evaluation can use it
+					automatically.
 				</p>
-				<a class="btn btn--secondary text-sm inline-flex" href="/app/presets">
-					Open presets
+				<a class="btn btn--secondary text-sm inline-flex" href="/app/datasets">
+					Manage datasets
 				</a>
 			</div>
 		{/if}

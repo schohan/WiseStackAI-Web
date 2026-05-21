@@ -1,11 +1,15 @@
 /** Route builders for the Find models journey — single source for hrefs. */
 
+export type FindHubTab = "workspaces" | "catalog";
+
 export const FIND_ROUTES = {
 	hub: "/app/find",
+	hubTab: (tab: FindHubTab) => `/app/find?tab=${tab}`,
+	/** @deprecated Use hubTab("catalog") — /app/find/new redirects */
 	new: "/app/find/new",
-	myScenarios: "/app/presets",
 	workspace: (workspaceId: string) => `/app/find/${workspaceId}`,
 	candidates: (workspaceId: string) => `/app/find/${workspaceId}/candidates`,
+	saved: (workspaceId: string) => `/app/find/${workspaceId}/saved`,
 	evaluate: (workspaceId: string, query?: Record<string, string>) => {
 		const base = `/app/find/${workspaceId}/evaluate`;
 		if (!query || Object.keys(query).length === 0) return base;
