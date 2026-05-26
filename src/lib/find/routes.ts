@@ -1,10 +1,16 @@
 /** Route builders for the Find models journey — single source for hrefs. */
 
+import type { WorkspaceListFilter } from "./workspace-stats";
+
 export type FindHubTab = "workspaces" | "catalog";
 
 export const FIND_ROUTES = {
 	hub: "/app/find",
-	hubTab: (tab: FindHubTab) => `/app/find?tab=${tab}`,
+	hubTab: (tab: FindHubTab, options?: { filter?: WorkspaceListFilter }) => {
+		const params = new URLSearchParams({ tab });
+		if (options?.filter) params.set("filter", options.filter);
+		return `/app/find?${params.toString()}`;
+	},
 	/** @deprecated Use hubTab("catalog") — /app/find/new redirects */
 	new: "/app/find/new",
 	workspace: (workspaceId: string) => `/app/find/${workspaceId}`,

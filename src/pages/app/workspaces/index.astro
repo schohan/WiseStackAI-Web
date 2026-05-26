@@ -1,0 +1,15 @@
+---
+import { getAuth } from "../../../lib/auth";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const filter = Astro.url.searchParams.get("filter");
+const params = new URLSearchParams({ tab: "workspaces" });
+if (filter === "all" || filter === "saved" || filter === "in_progress") {
+	params.set("filter", filter);
+}
+return Astro.redirect(`/app/find?${params.toString()}`);
+---

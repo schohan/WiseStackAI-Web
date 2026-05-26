@@ -7,6 +7,7 @@
 		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
 		progressStageClass,
+		formatWorkspaceStatsSubtitle,
 		type ScenarioWorkspace,
 	} from "../../lib/find";
 
@@ -25,9 +26,16 @@
 		running: number;
 	}
 
+	interface WorkspaceStats {
+		total: number;
+		inProgress: number;
+		saved: number;
+		monitoring: number;
+	}
+
 	interface DashboardStats {
 		evaluations: EvalStats;
-		presets: { total: number };
+		workspaces: WorkspaceStats;
 		members: { total: number };
 		decisions: { total: number };
 		datasets: { total: number };
@@ -45,7 +53,7 @@
 	}
 
 	interface GettingStarted {
-		hasPreset: boolean;
+		hasWorkspace: boolean;
 		hasDataset: boolean;
 		hasEvaluation: boolean;
 	}
@@ -92,12 +100,12 @@
 	let restoreError = $state<string | null>(null);
 
 	let isNewUser = $derived(
-		data ? !data.gettingStarted.hasPreset && !data.gettingStarted.hasDataset && !data.gettingStarted.hasEvaluation : false,
+		data ? !data.gettingStarted.hasWorkspace && !data.gettingStarted.hasDataset && !data.gettingStarted.hasEvaluation : false,
 	);
 
 	let completedSteps = $derived(
 		data
-			? [data.gettingStarted.hasPreset, data.gettingStarted.hasDataset, data.gettingStarted.hasEvaluation].filter(Boolean).length
+			? [data.gettingStarted.hasWorkspace, data.gettingStarted.hasDataset, data.gettingStarted.hasEvaluation].filter(Boolean).length
 			: 0,
 	);
 
@@ -187,10 +195,10 @@
 			color: "text-brand-600",
 		},
 		{
-			key: "presets",
+			key: "workspaces",
 			label: "Workspaces",
 			icon: "M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75",
-			href: FIND_ROUTES.hubTab("workspaces"),
+			href: FIND_ROUTES.hubTab("workspaces", { filter: "all" }),
 			color: "text-purple-600 dark:text-purple-400",
 		},
 		{
@@ -216,7 +224,7 @@
 		if (!data) return 0;
 		switch (key) {
 			case "evaluations": return data.stats.evaluations.total;
-			case "presets": return data.stats.presets.total;
+			case "workspaces": return data.stats.workspaces.total;
 			case "datasets": return data.stats.datasets.total;
 			case "members": return data.stats.members.total;
 			default: return 0;
@@ -231,6 +239,9 @@
 			if (completed > 0) parts.push(`${completed} completed`);
 			if (running > 0) parts.push(`${running} running`);
 			return parts.length > 0 ? parts.join(", ") : null;
+		}
+		if (key === "workspaces") {
+			return formatWorkspaceStatsSubtitle(data.stats.workspaces);
 		}
 		return null;
 	}
@@ -282,17 +293,25 @@
 		</div>
 	{/if}
 
-	<!-- Find models journey -->
+	<!-- Workspaces hub -->
 	<div class="card overflow-hidden border-primary/20">
 		<div class="card-header bg-gradient-to-r from-brand-50/80 to-transparent dark:from-brand-950/30">
 			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Find models</h2>
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Workspaces</h2>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-						One workspace per scenario — shortlist, evaluate, save, and monitor together.
+						Shortlist, evaluate, save, and monitor per application scenario — one workspace per scenario.
 					</p>
+					{#if !loading && data && data.stats.workspaces.total > 0}
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+							{data.stats.workspaces.total} workspace{data.stats.workspaces.total === 1 ? "" : "s"}
+							{#if formatWorkspaceStatsSubtitle(data.stats.workspaces)}
+								· {formatWorkspaceStatsSubtitle(data.stats.workspaces)}
+							{/if}
+						</p>
+					{/if}
 				</div>
-				<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--primary shrink-0">Find models for a scenario</a>
+				<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--primary shrink-0">Start a scenario</a>
 			</div>
 		</div>
 		<div class="card-body space-y-4">
@@ -323,8 +342,19 @@
 						{/each}
 					</ul>
 					{#if inProgressWorkspaces.length > 5}
-						<a href={FIND_ROUTES.hubTab("workspaces")} class="text-xs text-primary mt-2 inline-block hover:underline">
-							View all workspaces →
+						<a
+							href={FIND_ROUTES.hubTab("workspaces", { filter: "in_progress" })}
+							class="text-xs text-primary mt-2 inline-block hover:underline"
+						>
+							View all in progress →
+						</a>
+					{/if}
+					{#if inProgressWorkspaces.length > 0 && inProgressWorkspaces.length <= 5 && data && data.stats.workspaces.total > inProgressWorkspaces.length}
+						<a
+							href={FIND_ROUTES.hubTab("workspaces", { filter: "all" })}
+							class="text-xs text-primary mt-2 inline-block hover:underline"
+						>
+							View all {data.stats.workspaces.total} workspaces →
 						</a>
 					{/if}
 				</div>
@@ -371,13 +401,19 @@
 		<div class="card border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20">
 			<div class="card-header flex items-center justify-between">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Drift alerts</h2>
-				<a href={FIND_ROUTES.hubTab("workspaces")} class="text-sm text-brand-600 hover:text-brand-500 font-medium">
-					Your workspaces
+				<a
+					href={FIND_ROUTES.hubTab("workspaces", { filter: "all" })}
+					class="text-sm text-brand-600 hover:text-brand-500 font-medium"
+				>
+					All workspaces
 				</a>
 			</div>
 			<div class="card-body divide-y divide-amber-100 dark:divide-amber-900/30 -my-2">
 				{#each data.driftNotifications ?? [] as alert (alert.alertId)}
-					<div class="py-3 flex items-start gap-3">
+					<a
+						href={alert.presetId ? FIND_ROUTES.saved(alert.presetId) : FIND_ROUTES.hubTab("workspaces", { filter: "saved" })}
+						class="py-3 flex items-start gap-3 hover:bg-amber-100/50 dark:hover:bg-amber-950/30 -mx-2 px-2 rounded-lg transition-colors"
+					>
 						<span
 							class="badge text-xs shrink-0 {alert.severity === 'critical'
 								? 'badge--danger'
@@ -396,7 +432,7 @@
 						<span class="text-xs text-slate-400 shrink-0 tabular-nums">
 							{timeAgo(alert.detectedAt)}
 						</span>
-					</div>
+					</a>
 				{/each}
 			</div>
 		</div>
@@ -493,11 +529,11 @@
 					<h2 class="text-base font-semibold text-slate-900 dark:text-white">Quick Actions</h2>
 				</div>
 				<div class="card-body space-y-2">
-					<a href="/app/find" class="btn btn--primary w-full justify-start gap-2">
+					<a href={FIND_ROUTES.hubTab("workspaces", { filter: "in_progress" })} class="btn btn--primary w-full justify-start gap-2">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z" />
 						</svg>
-						Find models
+						Workspaces
 					</a>
 					<a href="/app/datasets" class="btn btn--secondary w-full justify-start gap-2">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
@@ -520,7 +556,7 @@
 					<div class="card-header">
 						<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting started</h2>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{completedSteps} of 3 · Find models journey
+							{completedSteps} of 3 · Model selection journey
 						</p>
 					</div>
 					<div class="card-body">
@@ -536,14 +572,14 @@
 								href={FIND_ROUTES.hubTab("catalog")}
 								class="flex items-center gap-3 text-sm group"
 							>
-								{#if data.gettingStarted.hasPreset}
+								{#if data.gettingStarted.hasWorkspace}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
 										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
 									</span>
-									<span class="text-slate-400 dark:text-slate-500 line-through">Scenario & shortlist</span>
+									<span class="text-slate-400 dark:text-slate-500 line-through">Create a workspace</span>
 								{:else}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Scenario & shortlist</span>
+									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Create a workspace</span>
 								{/if}
 							</a>
 							<a

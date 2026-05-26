@@ -26,10 +26,22 @@
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
 	<div class="mb-4">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Find models</h1>
+		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
+			{#if showHubTabs && hubTab === "catalog"}
+				Choose a scenario
+			{:else if showHubTabs}
+				Workspaces
+			{:else}
+				Find models
+			{/if}
+		</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-			Pick an application scenario, shortlist candidates, optionally evaluate on your data, and save your
-			production choice — one workspace per scenario.
+			{#if showHubTabs && hubTab === "catalog"}
+				Pick an application scenario to create a workspace and discover matching models.
+			{:else}
+				Shortlist candidates, evaluate on your data, save your production choice, and monitor drift — one
+				workspace per scenario.
+			{/if}
 		</p>
 	</div>
 
@@ -50,7 +62,9 @@
 			{#if showHubTabs}
 				<nav class="border-b border-slate-200 dark:border-gray-700 mb-6" aria-label="Find models sections">
 					<div class="flex gap-1">
-						<a href={FIND_ROUTES.hubTab("workspaces")} class={tabClass("workspaces")}>Your workspaces</a>
+						<a href={FIND_ROUTES.hubTab("workspaces", { filter: "in_progress" })} class={tabClass("workspaces")}
+							>Your workspaces</a
+						>
 						<a href={FIND_ROUTES.hubTab("catalog")} class={tabClass("catalog")}>Scenario catalog</a>
 					</div>
 				</nav>

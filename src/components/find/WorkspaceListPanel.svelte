@@ -2,33 +2,40 @@
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
 	import { getWorkspaceProgress, getWorkspaceResumeUrl, progressStageClass } from "../../lib/find";
-	import type { ScenarioWorkspace } from "../../lib/find";
-
-	type WorkspaceFilter = "in_progress" | "all" | "saved";
+	import {
+		computeWorkspaceStats,
+		workspaceMatchesFilter,
+		type WorkspaceListFilter,
+		type ScenarioWorkspace,
+	} from "../../lib/find";
 
 	interface Props {
 		orgId: string;
+		initialFilter?: WorkspaceListFilter;
 	}
 
-	let { orgId }: Props = $props();
+	let { orgId, initialFilter = "in_progress" }: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let filter = $state<WorkspaceFilter>("in_progress");
+	let filter = $state<WorkspaceListFilter>(initialFilter);
+
+	const workspaceStats = $derived(computeWorkspaceStats(workspaces));
 
 	const filteredWorkspaces = $derived(
-		workspaces.filter((w) => {
-			const stage = getWorkspaceProgress(w).stage;
-			if (filter === "in_progress") {
-				return stage !== "saved" && stage !== "monitoring";
-			}
-			if (filter === "saved") {
-				return stage === "saved" || stage === "monitoring";
-			}
-			return true;
-		}),
+		workspaces.filter((w) => workspaceMatchesFilter(w, filter)),
 	);
+
+	const filterCounts = $derived({
+		in_progress: workspaceStats.inProgress,
+		all: workspaceStats.total,
+		saved: workspaceStats.saved + workspaceStats.monitoring,
+	});
+
+	$effect(() => {
+		filter = initialFilter;
+	});
 
 	async function load() {
 		loading = true;
@@ -46,12 +53,25 @@
 		load();
 	});
 
+	function setFilter(next: WorkspaceListFilter) {
+		filter = next;
+		const url = new URL(window.location.href);
+		url.searchParams.set("tab", "workspaces");
+		url.searchParams.set("filter", next);
+		window.history.replaceState({}, "", url.pathname + url.search);
+	}
+
 	function filterButtonClass(active: boolean): string {
 		return `px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
 			active
 				? "bg-primary text-white"
 				: "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700"
 		}`;
+	}
+
+	function filterLabel(key: WorkspaceListFilter, label: string): string {
+		const count = filterCounts[key];
+		return count > 0 ? `${label} (${count})` : label;
 	}
 </script>
 
@@ -69,14 +89,18 @@
 	</div>
 
 	<div class="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Workspace filters">
-		<button type="button" class={filterButtonClass(filter === "in_progress")} onclick={() => (filter = "in_progress")}>
-			In progress
+		<button
+			type="button"
+			class={filterButtonClass(filter === "in_progress")}
+			onclick={() => setFilter("in_progress")}
+		>
+			{filterLabel("in_progress", "In progress")}
 		</button>
-		<button type="button" class={filterButtonClass(filter === "all")} onclick={() => (filter = "all")}>
-			All
+		<button type="button" class={filterButtonClass(filter === "all")} onclick={() => setFilter("all")}>
+			{filterLabel("all", "All")}
 		</button>
-		<button type="button" class={filterButtonClass(filter === "saved")} onclick={() => (filter = "saved")}>
-			Saved & monitoring
+		<button type="button" class={filterButtonClass(filter === "saved")} onclick={() => setFilter("saved")}>
+			{filterLabel("saved", "Saved & monitoring")}
 		</button>
 	</div>
 
@@ -94,12 +118,20 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
 				{#if filter === "in_progress"}
 					No in-progress workspaces.
+					{#if workspaceStats.total > 0}
+						You have {workspaceStats.total} workspace{workspaceStats.total === 1 ? "" : "s"} total.
+					{/if}
 				{:else if filter === "saved"}
 					No saved models yet. Complete an evaluation and promote a winner.
 				{:else}
 					No workspaces yet.
 				{/if}
 			</p>
+			{#if filter === "in_progress" && workspaceStats.total > 0}
+				<button type="button" class="btn btn--secondary text-sm mr-2" onclick={() => setFilter("all")}>
+					View all ({workspaceStats.total})
+				</button>
+			{/if}
 			<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--secondary text-sm">Browse scenario catalog</a>
 		</div>
 	{:else}

@@ -80,7 +80,7 @@
 	{/if}
 
 	<a
-		href={FIND_ROUTES.hubTab("workspaces")}
+		href={FIND_ROUTES.hubTab("workspaces", { filter: "all" })}
 		class="block text-xs text-slate-500 dark:text-slate-400 hover:text-primary pt-1"
 	>
 		View all workspaces →

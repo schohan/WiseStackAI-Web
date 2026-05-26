@@ -16,8 +16,15 @@ if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 
 const tabParam = Astro.url.searchParams.get("tab");
 const initialTab = tabParam === "catalog" ? "catalog" : "workspaces";
+const filterParam = Astro.url.searchParams.get("filter");
+const initialFilter =
+	filterParam === "all" || filterParam === "saved" || filterParam === "in_progress"
+		? filterParam
+		: "in_progress";
 const initialScenarioId = Astro.url.searchParams.get("scenarioId") ?? undefined;
+const pageTitle =
+	initialTab === "catalog" ? "Choose a scenario — WiseStackAI" : "Workspaces — WiseStackAI";
 ---
-<AppLayout title="Find Models — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
-	<FindModelsHub client:load orgId={ctx.orgId} initialTab={initialTab} initialScenarioId={initialScenarioId} />
+<AppLayout title={pageTitle} userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
+	<FindModelsHub client:load orgId={ctx.orgId} initialTab={initialTab} initialFilter={initialFilter} initialScenarioId={initialScenarioId} />
 </AppLayout>

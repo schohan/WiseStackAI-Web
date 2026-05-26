@@ -1,14 +1,22 @@
 import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
   resolveTenantContext,
+  getSuperadminUserIds,
 } from "../../../../../lib/middleware";
 
 import { logger } from "../../../../../lib/shared/logger";
 import { getDriftAccess } from "../../../../../lib/modules/drift/drift-access";
 import { DriftRepository } from "../../../../../lib/modules/drift/drift.repository";
 import type { DriftAlertSummary } from "../../../../../lib/modules/drift/drift.schema";
+import { PresetService } from "../../../../../lib/modules/presets/preset.service";
+import {
+  computeWorkspaceStats,
+  filterScenarioWorkspaces,
+  isScenarioWorkspace,
+} from "../../../../../lib/find/workspace-stats";
 
 export const prerender = false;
 
@@ -22,14 +30,19 @@ function jsonResponse(data: unknown, status = 200): Response {
 
 interface DashboardStats {
   evaluations: { total: number; completed: number; running: number };
-  presets: { total: number };
+  workspaces: {
+    total: number;
+    inProgress: number;
+    saved: number;
+    monitoring: number;
+  };
   members: { total: number };
   decisions: { total: number };
   datasets: { total: number };
 }
 
 interface GettingStarted {
-  hasPreset: boolean;
+  hasWorkspace: boolean;
   hasDataset: boolean;
   hasEvaluation: boolean;
 }
@@ -57,19 +70,22 @@ export async function GET({
   try {
     const orgFilter = { organizationId: orgId };
 
+    const currentUserOid = new ObjectId(session.user.id);
+    const superadminUserIds = await getSuperadminUserIds(db);
+    const isSuperadmin = superadminUserIds.some((id) => id.equals(currentUserOid));
+
     const [
       evaluationsTotal,
       evaluationsCompleted,
       evaluationsRunning,
-      presetsTotal,
       membersTotal,
       datasetsTotal,
       recentEvaluations,
+      accessiblePresets,
     ] = await Promise.all([
       db.collection("evaluations").countDocuments(orgFilter),
       db.collection("evaluations").countDocuments({ ...orgFilter, status: "completed" }),
       db.collection("evaluations").countDocuments({ ...orgFilter, status: "running" }),
-      db.collection("presets").countDocuments(orgFilter),
       db.collection("memberships").countDocuments({ organizationId: orgId, teamId: null }),
       db.collection("goldenDatasets").countDocuments(orgFilter),
       db.collection("evaluations")
@@ -77,7 +93,14 @@ export async function GET({
         .sort({ createdAt: -1 })
         .limit(5)
         .toArray(),
+      new PresetService(db, orgId).listPresets(undefined, {
+        excludeCreatedByUserIds: isSuperadmin ? undefined : superadminUserIds,
+        userId: currentUserOid,
+      }),
     ]);
+
+    const scenarioWorkspaces = filterScenarioWorkspaces(accessiblePresets);
+    const workspaceStats = computeWorkspaceStats(scenarioWorkspaces);
 
     const stats: DashboardStats = {
       evaluations: {
@@ -85,7 +108,7 @@ export async function GET({
         completed: evaluationsCompleted,
         running: evaluationsRunning,
       },
-      presets: { total: presetsTotal },
+      workspaces: workspaceStats,
       members: { total: membersTotal },
       decisions: { total: evaluationsCompleted },
       datasets: { total: datasetsTotal },
@@ -105,7 +128,7 @@ export async function GET({
       }));
 
     const gettingStarted: GettingStarted = {
-      hasPreset: presetsTotal > 0,
+      hasWorkspace: workspaceStats.total > 0,
       hasDataset: datasetsTotal > 0,
       hasEvaluation: evaluationsTotal > 0,
     };
@@ -127,6 +150,7 @@ export async function GET({
       }>("presets")
       .find({
         organizationId: orgId,
+        scenarioId: { $exists: true, $ne: "" },
         "driftWatch.enabled": true,
         validatedSelection: { $exists: true },
       })
@@ -134,13 +158,13 @@ export async function GET({
       .limit(8)
       .toArray();
 
-    const monitoringWorkspaces: MonitoringWorkspace[] = monitoringPresets.map(
-      (p) => ({
+    const monitoringWorkspaces: MonitoringWorkspace[] = monitoringPresets
+      .filter((p) => isScenarioWorkspace(p.scenarioId))
+      .map((p) => ({
         presetId: p._id.toString(),
         name: p.name,
         scenarioId: p.scenarioId,
-      }),
-    );
+      }));
 
     return jsonResponse({
       stats,
