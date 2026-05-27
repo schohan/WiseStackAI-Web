@@ -11,9 +11,11 @@
 	interface Props {
 		orgId: string;
 		workspaceId: string;
+		activeTeamId?: string;
+		activeTeamName?: string;
 	}
 
-	let { orgId, workspaceId }: Props = $props();
+	let { orgId, workspaceId, activeTeamId, activeTeamName }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let loading = $state(true);
@@ -43,7 +45,7 @@
 	});
 </script>
 
-<FindModelsWorkspaceLayout {orgId} {workspaceId} workspaceName={workspace?.name}>
+<FindModelsWorkspaceLayout {orgId} {workspaceId} {activeTeamId} {activeTeamName} workspaceName={workspace?.name}>
 	<JourneyStepper
 		currentStep="saved"
 		{workspaceId}

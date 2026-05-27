@@ -10,6 +10,8 @@
 		orgId: string;
 		workspaceId?: string;
 		workspaceName?: string;
+		activeTeamId?: string;
+		activeTeamName?: string;
 		mode?: WorkspacesShellMode;
 		children: Snippet;
 	}
@@ -18,6 +20,8 @@
 		orgId,
 		workspaceId,
 		workspaceName,
+		activeTeamId,
+		activeTeamName,
 		mode = workspaceId ? "workspace" : "hub",
 		children,
 	}: Props = $props();
@@ -31,7 +35,9 @@
 			? "Pick an application scenario to create a workspace and discover matching models."
 			: mode === "workspace"
 				? "Follow the steps below — shortlist, evaluate, save your production model, and monitor drift."
-				: "Resume in-progress work or start a new scenario workspace.",
+				: activeTeamName
+					? `Showing workspaces for ${activeTeamName}. Resume in-progress work or start a new scenario.`
+					: "Resume in-progress work or start a new scenario workspace.",
 	);
 </script>
 
@@ -67,7 +73,7 @@
 	<div class="grid gap-6 lg:grid-cols-[minmax(11rem,14rem)_minmax(0,1fr)]">
 		<div class="lg:sticky lg:top-20 lg:self-start">
 			<div class="card p-4">
-				<WorkspaceSwitcher {orgId} activeWorkspaceId={workspaceId} />
+				<WorkspaceSwitcher {orgId} {activeTeamId} activeWorkspaceId={workspaceId} />
 			</div>
 		</div>
 

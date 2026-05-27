@@ -46,18 +46,8 @@ export class PresetRepository {
 
     const userId = options?.userId;
     if (teamId) {
-      // Team context: presets for this team, org-wide presets, this user's private presets, or any preset created by this user
-      const orConditions: Record<string, unknown>[] = [
-        { teamId },
-        { visibility: "org" },
-      ];
-      if (userId) {
-        orConditions.push(
-          { visibility: "private" as PresetVisibility, createdBy: userId },
-          { createdBy: userId },
-        );
-      }
-      filter.$or = orConditions;
+      // Strict team scope: resources belong to the active team only.
+      filter.teamId = teamId;
     } else {
       // Org context: org-wide presets, this user's private presets, or any preset created by this user
       const orConditions: Record<string, unknown>[] = [{ visibility: "org" }];

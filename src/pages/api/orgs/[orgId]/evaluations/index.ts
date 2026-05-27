@@ -5,6 +5,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
 import { EvaluationService } from "../../../../../lib/modules/evaluations/evaluation.service";
 import {
@@ -43,11 +44,24 @@ export async function GET({
   );
   if (permCheck instanceof Response) return permCheck;
 
-  const teamIdParam = url.searchParams.get("teamId");
-  const teamId =
-    teamIdParam && ObjectId.isValid(teamIdParam)
-      ? new ObjectId(teamIdParam)
+  const presetIdParam =
+    url.searchParams.get("presetId") ?? url.searchParams.get("workspaceId");
+  const presetId =
+    presetIdParam && ObjectId.isValid(presetIdParam)
+      ? new ObjectId(presetIdParam)
       : undefined;
+
+  const teamIdResult = presetId
+    ? undefined
+    : await resolveTeamIdForRequest(
+        db,
+        request,
+        orgId,
+        session.user.id,
+        url.searchParams.get("teamId"),
+      );
+  if (teamIdResult instanceof Response) return teamIdResult;
+  const teamId = teamIdResult;
 
   const projectIdParam = url.searchParams.get("projectId");
   const projectId =
@@ -66,13 +80,6 @@ export async function GET({
   const status = validStatuses.includes(statusParam as EvaluationStatus)
     ? (statusParam as EvaluationStatus)
     : undefined;
-
-  const presetIdParam =
-    url.searchParams.get("presetId") ?? url.searchParams.get("workspaceId");
-  const presetId =
-    presetIdParam && ObjectId.isValid(presetIdParam)
-      ? new ObjectId(presetIdParam)
-      : undefined;
 
   try {
     const service = new EvaluationService(db, orgId);
@@ -128,12 +135,21 @@ export async function POST({
     );
   }
 
-  if (typeof body.teamId !== "string" || !ObjectId.isValid(body.teamId)) {
-    return jsonResponse(
-      { error: "teamId must be a valid ObjectId", code: "VALIDATION_ERROR" },
-      400,
-    );
-  }
+  const presetIdParamBody =
+    typeof body.presetId === "string" && ObjectId.isValid(body.presetId)
+      ? body.presetId
+      : undefined;
+
+  const bodyTeamId =
+    typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
+  const teamIdResult = await resolveTeamIdForRequest(
+    db,
+    request,
+    orgId,
+    session.user.id,
+    bodyTeamId,
+  );
+  if (teamIdResult instanceof Response) return teamIdResult;
 
   if (
     typeof body.datasetId !== "string" ||
@@ -213,7 +229,7 @@ export async function POST({
     const service = new EvaluationService(db, orgId);
     const evaluation = await service.createEvaluation(
       {
-        teamId: body.teamId as string,
+        teamId: teamIdResult.toString(),
         projectId:
           body.projectId && typeof body.projectId === "string"
             ? body.projectId

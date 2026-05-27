@@ -14,11 +14,13 @@
 	interface Props {
 		orgId: string;
 		userName: string;
+		activeTeamId?: string;
+		activeTeamName?: string;
 		/** When false, the Team Members stat card is hidden (e.g. for viewer role). */
 		showMembersCard?: boolean;
 	}
 
-	let { orgId, userName, showMembersCard = true }: Props = $props();
+	let { orgId, userName, activeTeamId, activeTeamName, showMembersCard = true }: Props = $props();
 
 	interface EvalStats {
 		total: number;
@@ -114,9 +116,13 @@
 	});
 
 	async function fetchWorkspaces() {
+		if (!activeTeamId) {
+			workspaces = [];
+			return;
+		}
 		workspacesLoading = true;
 		try {
-			workspaces = await listWorkspaces(orgId);
+			workspaces = await listWorkspaces(orgId, activeTeamId);
 		} catch {
 			workspaces = [];
 		} finally {

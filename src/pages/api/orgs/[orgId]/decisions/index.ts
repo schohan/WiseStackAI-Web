@@ -4,6 +4,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
 import { DecisionHistoryService } from "../../../../../lib/modules/evaluations/decision-history.service";
 
@@ -37,6 +38,15 @@ export async function GET({
   );
   if (permCheck instanceof Response) return permCheck;
 
+  const teamIdResult = await resolveTeamIdForRequest(
+    db,
+    request,
+    orgId,
+    session.user.id,
+    url.searchParams.get("teamId"),
+  );
+  if (teamIdResult instanceof Response) return teamIdResult;
+
   const limit = Math.min(
     Math.max(parseInt(url.searchParams.get("limit") ?? "20", 10) || 20, 1),
     100,
@@ -48,7 +58,7 @@ export async function GET({
 
   const fromParam = url.searchParams.get("from");
   const toParam = url.searchParams.get("to");
-  const teamId = url.searchParams.get("teamId") ?? undefined;
+  const teamId = teamIdResult.toString();
   const search = url.searchParams.get("search") ?? undefined;
 
   const from = fromParam ? new Date(fromParam) : undefined;

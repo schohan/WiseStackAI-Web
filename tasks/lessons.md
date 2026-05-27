@@ -10,4 +10,4 @@
 
 **Fix:** Added `createTeamAdminMembership()` call in `createOrganization()` to give the owner `team_admin` on the default team.
 
-**Note:** Existing orgs created before this fix will have owners without default team membership. A data migration may be needed.
+**Data fix:** Migration `004-backfill-team-scoped-data` assigns null/missing `teamId` on presets, datasets, evaluations, and projects to each org's General team; sets scenario workspace visibility to `team`; creates missing General teams; adds `team_admin` on General for org admins who lacked team membership.

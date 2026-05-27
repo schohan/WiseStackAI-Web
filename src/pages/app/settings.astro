@@ -12,6 +12,7 @@ if (!session) return Astro.redirect("/login");
 
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const tab = Astro.url.searchParams.get("tab") ?? "profile";
 const validTabs = ["profile", "organization", "billing"] as const;
@@ -35,7 +36,8 @@ function tabClass(t: string) {
 		: "px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors";
 }
 ---
-<AppLayout title="Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
+<AppLayout title="Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
 	<div class="p-6 lg:p-8">
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-6">
 			Settings

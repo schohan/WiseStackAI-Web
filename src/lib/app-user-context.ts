@@ -2,6 +2,8 @@ import type { Db } from "mongodb";
 import { ObjectId } from "mongodb";
 import { MEMBERSHIP_STATUS } from "./modules/membership/membership.schema";
 import { getPermissionsForUserInOrg } from "./middleware/rbac";
+import type { AccessibleTeam } from "./team-context";
+import { resolveTeamContext } from "./team-context";
 
 /** Only active memberships grant access. Missing status is treated as active. */
 const ACTIVE_MEMBERSHIP_FILTER = {
@@ -45,6 +47,13 @@ export interface AppUserContext {
 	assumedOrg?: boolean;
 	/** Permission keys for the current org (undefined when no org or superadmin without org). Used for UI visibility. */
 	permissionKeys?: string[];
+	/** Teams the user may switch to in the current org. */
+	accessibleTeams?: AccessibleTeam[];
+	/** Active team for workflow scoping (from cookie or auto-default). */
+	activeTeamId?: string;
+	activeTeamName?: string;
+	/** True when user must pick a team before using workflow screens. */
+	needsTeamSelection?: boolean;
 }
 
 function getAssumedOrgIdFromRequest(request: Request | undefined): string | undefined {
@@ -90,6 +99,7 @@ export async function getAppUserContext(
 		if (org) {
 			const orgAdminRole = await rolesCollection.findOne({ name: "org_admin" });
 			const permissionKeys = await getPermissionsForUserInOrg(db, session.user.id, assumedOrgOid.toString());
+			const teamCtx = await resolveTeamContext(db, assumedOrgOid, userId, options?.request);
 			return {
 				isSuperadmin: true,
 				membership: {
@@ -101,6 +111,10 @@ export async function getAppUserContext(
 				orgName: (org.name as string) ?? undefined,
 				assumedOrg: true,
 				permissionKeys,
+				accessibleTeams: teamCtx.accessibleTeams,
+				activeTeamId: teamCtx.activeTeamId,
+				activeTeamName: teamCtx.activeTeamName,
+				needsTeamSelection: teamCtx.needsTeamSelection,
 			};
 		}
 	}
@@ -150,6 +164,13 @@ export async function getAppUserContext(
 		orgMembership.organizationId.toString(),
 	);
 
+	const teamCtx = await resolveTeamContext(
+		db,
+		orgMembership.organizationId,
+		userId,
+		options?.request,
+	);
+
 	return {
 		isSuperadmin,
 		membership: {
@@ -160,6 +181,10 @@ export async function getAppUserContext(
 		orgId: orgMembership.organizationId.toString(),
 		orgName: (org?.name as string) ?? undefined,
 		permissionKeys,
+		accessibleTeams: teamCtx.accessibleTeams,
+		activeTeamId: teamCtx.activeTeamId,
+		activeTeamName: teamCtx.activeTeamName,
+		needsTeamSelection: teamCtx.needsTeamSelection,
 	};
 }
 

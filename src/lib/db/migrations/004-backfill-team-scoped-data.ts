@@ -1,0 +1,30 @@
+import type { Db } from "mongodb";
+import type { Migration } from "../migration-runner.js";
+import { backfillTeamScopedData } from "../backfill-team-scoped-data.js";
+
+export const migration004BackfillTeamScopedData: Migration = {
+	name: "backfill-team-scoped-data",
+	version: 4,
+	async up(db: Db): Promise<void> {
+		console.log("  Backfilling teamId on presets, datasets, evaluations, projects …");
+		const stats = await backfillTeamScopedData(db);
+		console.log(`  ✓ Orgs processed: ${stats.orgsProcessed}`);
+		if (stats.generalTeamsCreated > 0) {
+			console.log(`  ✓ General teams created: ${stats.generalTeamsCreated}`);
+		}
+		if (stats.orgAdminTeamMembershipsAdded > 0) {
+			console.log(
+				`  ✓ Org admin team memberships added: ${stats.orgAdminTeamMembershipsAdded}`,
+			);
+		}
+		console.log(`  ✓ Presets updated: ${stats.presetsUpdated}`);
+		if (stats.presetsVisibilityUpdated > 0) {
+			console.log(
+				`  ✓ Scenario preset visibility org→team: ${stats.presetsVisibilityUpdated}`,
+			);
+		}
+		console.log(`  ✓ Datasets updated: ${stats.datasetsUpdated}`);
+		console.log(`  ✓ Evaluations updated: ${stats.evaluationsUpdated}`);
+		console.log(`  ✓ Projects updated: ${stats.projectsUpdated}`);
+	},
+};

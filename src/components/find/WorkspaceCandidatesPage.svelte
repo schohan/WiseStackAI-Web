@@ -19,9 +19,11 @@
 	interface Props {
 		orgId: string;
 		workspaceId: string;
+		activeTeamId?: string;
+		activeTeamName?: string;
 	}
 
-	let { orgId, workspaceId }: Props = $props();
+	let { orgId, workspaceId, activeTeamId, activeTeamName }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let matches = $state<PresetMatchResult[]>([]);
@@ -154,7 +156,7 @@
 	});
 </script>
 
-<FindModelsWorkspaceLayout {orgId} {workspaceId} workspaceName={workspace?.name}>
+<FindModelsWorkspaceLayout {orgId} {workspaceId} {activeTeamId} {activeTeamName} workspaceName={workspace?.name}>
 <div class="flex flex-col min-h-[calc(100dvh-8rem)]">
 	{#if workspace}
 		<JourneyStepper

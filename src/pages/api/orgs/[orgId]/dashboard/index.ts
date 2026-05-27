@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
   resolveTenantContext,
+  resolveTeamIdForRequest,
   getSuperadminUserIds,
 } from "../../../../../lib/middleware";
 
@@ -56,6 +57,7 @@ interface MonitoringWorkspace {
 export async function GET({
   params,
   request,
+  url,
 }: APIContext): Promise<Response> {
   logger.info({ params, request }, "GET /api/orgs/[orgId]/dashboard");
   
@@ -67,8 +69,18 @@ export async function GET({
   const orgId = await resolveTenantContext(db, params, session);
   if (orgId instanceof Response) return orgId;
 
+  const teamIdResult = await resolveTeamIdForRequest(
+    db,
+    request,
+    orgId,
+    session.user.id,
+    url.searchParams.get("teamId"),
+  );
+  if (teamIdResult instanceof Response) return teamIdResult;
+  const teamFilter = { organizationId: orgId, teamId: teamIdResult };
+
   try {
-    const orgFilter = { organizationId: orgId };
+    const orgFilter = teamFilter;
 
     const currentUserOid = new ObjectId(session.user.id);
     const superadminUserIds = await getSuperadminUserIds(db);
@@ -93,7 +105,7 @@ export async function GET({
         .sort({ createdAt: -1 })
         .limit(5)
         .toArray(),
-      new PresetService(db, orgId).listPresets(undefined, {
+      new PresetService(db, orgId).listPresets(teamIdResult, {
         excludeCreatedByUserIds: isSuperadmin ? undefined : superadminUserIds,
         userId: currentUserOid,
       }),
@@ -150,6 +162,7 @@ export async function GET({
       }>("presets")
       .find({
         organizationId: orgId,
+        teamId: teamIdResult,
         scenarioId: { $exists: true, $ne: "" },
         "driftWatch.enabled": true,
         validatedSelection: { $exists: true },

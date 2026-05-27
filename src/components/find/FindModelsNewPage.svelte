@@ -9,9 +9,10 @@
 	interface Props {
 		orgId: string;
 		initialScenarioId?: string;
+		activeTeamId: string;
 	}
 
-	let { orgId, initialScenarioId }: Props = $props();
+	let { orgId, initialScenarioId, activeTeamId }: Props = $props();
 
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
@@ -20,7 +21,9 @@
 		submitting = true;
 		error = null;
 		try {
-			const { workspace } = await ensureWorkspaceForScenario(orgId, scenario);
+			const { workspace } = await ensureWorkspaceForScenario(orgId, scenario, {
+				teamId: activeTeamId,
+			});
 			window.location.href = FIND_ROUTES.candidates(workspace._id);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to start scenario";
@@ -29,7 +32,7 @@
 	}
 </script>
 
-<FindModelsShell {orgId} mode="new">
+<FindModelsShell {orgId} mode="new" {activeTeamId}>
 	<JourneyStepper currentStep="scenario" />
 
 	{#if error}

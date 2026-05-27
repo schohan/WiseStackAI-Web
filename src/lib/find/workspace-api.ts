@@ -56,10 +56,8 @@ export async function fetchScenarios(orgId: string): Promise<EvaluationScenarioS
 	return data.scenarios;
 }
 
-export async function listWorkspaces(orgId: string, teamId?: string): Promise<ScenarioWorkspace[]> {
-	const url = teamId
-		? `/api/orgs/${orgId}/presets?teamId=${encodeURIComponent(teamId)}`
-		: `/api/orgs/${orgId}/presets`;
+export async function listWorkspaces(orgId: string, teamId: string): Promise<ScenarioWorkspace[]> {
+	const url = `/api/orgs/${orgId}/presets?teamId=${encodeURIComponent(teamId)}`;
 	const res = await fetch(url);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -110,9 +108,9 @@ export async function fetchWorkspaceMatches(
 export async function ensureWorkspaceForScenario(
 	orgId: string,
 	scenario: EvaluationScenarioSummary,
-	options: { teamId?: string | null } = {},
+	options: { teamId: string },
 ): Promise<{ workspace: ScenarioWorkspace; created: boolean }> {
-	const existing = (await listWorkspaces(orgId, options.teamId ?? undefined)).find(
+	const existing = (await listWorkspaces(orgId, options.teamId)).find(
 		(w) => w.scenarioId === scenario.id,
 	);
 	if (existing) {
@@ -126,8 +124,8 @@ export async function ensureWorkspaceForScenario(
 			name: scenario.title,
 			description: scenario.description,
 			scenarioId: scenario.id,
-			teamId: options.teamId ?? null,
-			visibility: "org",
+			teamId: options.teamId,
+			visibility: "team",
 			requirements: {
 				taskType: taskTypeForScenarioCategory(scenario.category),
 			},

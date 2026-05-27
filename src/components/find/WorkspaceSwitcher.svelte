@@ -7,17 +7,23 @@
 	interface Props {
 		orgId: string;
 		activeWorkspaceId?: string;
+		activeTeamId?: string;
 	}
 
-	let { orgId, activeWorkspaceId }: Props = $props();
+	let { orgId, activeWorkspaceId, activeTeamId }: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
 	let loading = $state(true);
 
 	async function load() {
+		if (!activeTeamId) {
+			workspaces = [];
+			loading = false;
+			return;
+		}
 		loading = true;
 		try {
-			workspaces = await listWorkspaces(orgId);
+			workspaces = await listWorkspaces(orgId, activeTeamId);
 		} catch {
 			workspaces = [];
 		} finally {

@@ -2,6 +2,8 @@
 import Layout from "./Layout.astro";
 import AssumeOrgSwitcher from "../components/superadmin/AssumeOrgSwitcher.svelte";
 import CreditBalance from "../components/app/CreditBalance.svelte";
+import TeamContextSwitcher from "../components/app/TeamContextSwitcher.svelte";
+import TeamRequiredGate from "../components/app/TeamRequiredGate.svelte";
 
 interface Props {
 	title: string;
@@ -16,10 +18,32 @@ interface Props {
 	permissionKeys?: string[];
 	/** When true, hide main app nav (sidebar) so user stays in onboarding / no-access flow until org is set up. */
 	hideAppNav?: boolean;
+	activeTeamId?: string;
+	activeTeamName?: string;
+	accessibleTeams?: { id: string; name: string }[];
+	needsTeamSelection?: boolean;
+	/** When true, block workflow content until user picks a team. */
+	teamContextRequired?: boolean;
 }
 
-const { title, userEmail, orgName, orgId, isSuperadmin = false, assumedOrg = false, permissionKeys = [], hideAppNav = false } = Astro.props;
+const {
+	title,
+	userEmail,
+	orgName,
+	orgId,
+	isSuperadmin = false,
+	assumedOrg = false,
+	permissionKeys = [],
+	hideAppNav = false,
+	activeTeamId,
+	activeTeamName,
+	accessibleTeams = [],
+	needsTeamSelection = false,
+	teamContextRequired = false,
+} = Astro.props;
 const currentPath = Astro.url.pathname;
+const showTeamSwitcher = !hideAppNav && orgId && accessibleTeams.length > 0;
+const blockForTeamSelection = teamContextRequired && needsTeamSelection;
 
 interface NavItem {
 	label: string;
@@ -135,6 +159,14 @@ const visibleNavItems = navItems.filter((item) => {
 					</a>
 				</div>
 			<div class="flex items-center gap-3">
+					{showTeamSwitcher && (
+						<TeamContextSwitcher
+							client:load
+							teams={accessibleTeams}
+							activeTeamId={activeTeamId}
+							orgName={orgName}
+						/>
+					)}
 					{orgId && !hideAppNav && <CreditBalance client:load orgId={orgId} compact={true} showLink={true} />}
 					{!hideAppNav && (
 						<>
@@ -170,8 +202,13 @@ const visibleNavItems = navItems.filter((item) => {
 							>
 								{(orgName ?? orgId) && (
 									<div class="px-4 py-2 border-b border-slate-200 dark:border-gray-700" role="none">
-										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Current organization</p>
+										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Organization</p>
 										{orgName && <p class="mt-0.5 text-sm font-medium text-slate-700 dark:text-slate-200 truncate" title={orgName}>{orgName}</p>}
+										{activeTeamName && (
+											<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+												Team: <span class="font-medium text-slate-700 dark:text-slate-300">{activeTeamName}</span>
+											</p>
+										)}
 										{orgId && <p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400 truncate" title={orgId}>{orgId}</p>}
 									</div>
 								)}
@@ -284,7 +321,11 @@ const visibleNavItems = navItems.filter((item) => {
 
 			<!-- Main content -->
 			<main class="flex-1 min-w-0">
-				<slot />
+				{blockForTeamSelection ? (
+					<TeamRequiredGate client:load teams={accessibleTeams} orgName={orgName} />
+				) : (
+					<slot />
+				)}
 			</main>
 		</div>
 	</div>

@@ -45,6 +45,8 @@
 		canEdit: boolean;
 		canDelete: boolean;
 		teams: Team[];
+		activeTeamId?: string;
+		activeTeamName?: string;
 		/** When set, user came from evaluation/find flow and can return to continue. */
 		returnTo?: string | null;
 		initialView?: "upload" | "samples" | null;
@@ -56,6 +58,8 @@
 		canEdit,
 		canDelete,
 		teams,
+		activeTeamId,
+		activeTeamName,
 		returnTo = null,
 		initialView = null,
 	}: Props = $props();
@@ -203,7 +207,7 @@
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
-		<DatasetUploader {orgId} {teams} onsave={handleUploadSave} oncancel={handleUploadCancel} />
+		<DatasetUploader {orgId} {teams} defaultTeamId={activeTeamId} onsave={handleUploadSave} oncancel={handleUploadCancel} />
 	</div>
 {:else if view === "samples"}
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -226,6 +230,7 @@
 			{orgId}
 			{teams}
 			{canCreate}
+			importTeamId={activeTeamId}
 			onimported={(dataset) => {
 				if (returnTo) {
 					continueToFlow(dataset._id);
@@ -265,7 +270,11 @@
 			<div>
 				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Golden Datasets</h1>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-					{datasets.length} dataset{datasets.length !== 1 ? "s" : ""} — upload test data for model evaluations
+					{datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
+					{#if activeTeamName}
+						for {activeTeamName}
+					{/if}
+					— upload test data for model evaluations
 				</p>
 			</div>
 			{#if canCreate}

@@ -18,9 +18,11 @@
 		workspaceId: string;
 		teams: Team[];
 		canCreateDataset?: boolean;
+		activeTeamId?: string;
+		activeTeamName?: string;
 	}
 
-	let { orgId, workspaceId, teams, canCreateDataset = false }: Props = $props();
+	let { orgId, workspaceId, teams, canCreateDataset = false, activeTeamId, activeTeamName }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let loading = $state(true);
@@ -85,7 +87,7 @@
 	});
 </script>
 
-<FindModelsWorkspaceLayout {orgId} {workspaceId} workspaceName={workspace?.name}>
+<FindModelsWorkspaceLayout {orgId} {workspaceId} {activeTeamId} {activeTeamName} workspaceName={workspace?.name}>
 <div>
 	<JourneyStepper
 		currentStep="evaluate"

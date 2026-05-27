@@ -5,6 +5,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  resolveTeamIdForRequest,
   getSuperadminUserIds,
 } from "../../../../../lib/middleware";
 import { PresetService } from "../../../../../lib/modules/presets/preset.service";
@@ -39,11 +40,15 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   );
   if (permCheck instanceof Response) return permCheck;
 
-  const teamIdParam = url.searchParams.get("teamId");
-  const teamId =
-    teamIdParam && ObjectId.isValid(teamIdParam)
-      ? new ObjectId(teamIdParam)
-      : undefined;
+  const teamIdResult = await resolveTeamIdForRequest(
+    db,
+    request,
+    orgId,
+    session.user.id,
+    url.searchParams.get("teamId"),
+  );
+  if (teamIdResult instanceof Response) return teamIdResult;
+  const teamId = teamIdResult;
 
   const superadminUserIds = await getSuperadminUserIds(db);
   const currentUserOid = new ObjectId(session.user.id);
@@ -160,29 +165,36 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new PresetService(db, orgId);
-    const teamId =
-      typeof body.teamId === "string" &&
-      body.teamId.trim() !== "" &&
-      ObjectId.isValid(body.teamId)
-        ? (body.teamId as string)
-        : undefined;
+    const hasScenarioId =
+      body.scenarioId && typeof body.scenarioId === "string" && body.scenarioId.trim().length > 0;
+
+    const explicitTeamId =
+      typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
+
+    const teamIdResult = await resolveTeamIdForRequest(
+      db,
+      request,
+      orgId,
+      session.user.id,
+      explicitTeamId,
+    );
+    if (teamIdResult instanceof Response) return teamIdResult;
+
+    const defaultVisibility = hasScenarioId ? "team" : "org";
 
     const preset = await service.createPreset(
       {
-        teamId: teamId ?? undefined,
+        teamId: teamIdResult.toString(),
         projectId: body.projectId as string | undefined,
         name: (body.name as string).trim(),
         description:
           body.description && typeof body.description === "string"
             ? body.description.trim()
             : undefined,
-        scenarioId:
-          body.scenarioId && typeof body.scenarioId === "string"
-            ? body.scenarioId.trim()
-            : undefined,
+        scenarioId: hasScenarioId ? (body.scenarioId as string).trim() : undefined,
         requirements: body.requirements as CreatePresetInput["requirements"],
         visibility:
-          (body.visibility as "private" | "team" | "org" | undefined) ?? "org",
+          (body.visibility as "private" | "team" | "org" | undefined) ?? defaultVisibility,
       },
       {
         headers: request.headers,

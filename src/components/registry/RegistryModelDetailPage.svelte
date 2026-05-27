@@ -19,9 +19,11 @@
 	let {
 		orgId,
 		modelRef,
+		activeTeamId,
 	}: {
 		orgId: string;
 		modelRef: string;
+		activeTeamId?: string;
 	} = $props();
 
 	let workspaceIdFromUrl = $state("");
@@ -231,6 +233,7 @@
 
 			<AddToScenarioShortlist
 				{orgId}
+				{activeTeamId}
 				catalogModelId={model.catalogModelId}
 				modelName={model.name}
 				workspaceId={workspaceIdFromUrl}

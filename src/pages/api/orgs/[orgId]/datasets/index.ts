@@ -5,6 +5,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
 import { GoldenDatasetService } from "../../../../../lib/modules/golden-datasets/golden-dataset.service";
 import {
@@ -40,11 +41,14 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   );
   if (permCheck instanceof Response) return permCheck;
 
-  const teamIdParam = url.searchParams.get("teamId");
-  const teamId =
-    teamIdParam && ObjectId.isValid(teamIdParam)
-      ? new ObjectId(teamIdParam)
-      : undefined;
+  const teamIdResult = await resolveTeamIdForRequest(
+    db,
+    request,
+    orgId,
+    session.user.id,
+    url.searchParams.get("teamId"),
+  );
+  if (teamIdResult instanceof Response) return teamIdResult;
 
   const projectIdParam = url.searchParams.get("projectId");
   const projectId =
@@ -54,7 +58,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 
   try {
     const service = new GoldenDatasetService(db, orgId);
-    const datasets = await service.listDatasets(teamId, projectId);
+    const datasets = await service.listDatasets(teamIdResult, projectId);
     return jsonResponse({ datasets });
   } catch {
     return jsonResponse(
@@ -98,12 +102,16 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  if (typeof body.teamId !== "string" || !ObjectId.isValid(body.teamId)) {
-    return jsonResponse(
-      { error: "teamId must be a valid ObjectId", code: "VALIDATION_ERROR" },
-      400,
-    );
-  }
+  const bodyTeamId =
+    typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
+  const teamIdResult = await resolveTeamIdForRequest(
+    db,
+    request,
+    orgId,
+    session.user.id,
+    bodyTeamId,
+  );
+  if (teamIdResult instanceof Response) return teamIdResult;
 
   if (
     body.projectId !== undefined &&
@@ -139,7 +147,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     const service = new GoldenDatasetService(db, orgId);
     const dataset = await service.createDataset(
       {
-        teamId: body.teamId as string,
+        teamId: teamIdResult.toString(),
         projectId: body.projectId as string | undefined,
         name: (body.name as string).trim(),
         description:

@@ -12,9 +12,10 @@
 	interface Props {
 		orgId: string;
 		initialFilter?: WorkspaceListFilter;
+		activeTeamId: string;
 	}
 
-	let { orgId, initialFilter = "in_progress" }: Props = $props();
+	let { orgId, initialFilter = "in_progress", activeTeamId }: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
 	let loading = $state(true);
@@ -41,7 +42,7 @@
 		loading = true;
 		error = null;
 		try {
-			workspaces = await listWorkspaces(orgId);
+			workspaces = await listWorkspaces(orgId, activeTeamId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspaces";
 		} finally {

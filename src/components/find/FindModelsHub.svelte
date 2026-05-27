@@ -5,12 +5,14 @@
 
 	interface Props {
 		orgId: string;
+		activeTeamId: string;
+		activeTeamName?: string;
 		initialFilter?: WorkspaceListFilter;
 	}
 
-	let { orgId, initialFilter = "in_progress" }: Props = $props();
+	let { orgId, activeTeamId, activeTeamName, initialFilter = "in_progress" }: Props = $props();
 </script>
 
-<FindModelsShell {orgId} mode="hub">
-	<WorkspaceListPanel {orgId} {initialFilter} />
+<FindModelsShell {orgId} mode="hub" {activeTeamId} {activeTeamName}>
+	<WorkspaceListPanel {orgId} {activeTeamId} {initialFilter} />
 </FindModelsShell>

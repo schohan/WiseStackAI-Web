@@ -31,9 +31,11 @@
 	interface Props {
 		orgId: string;
 		teams: Team[];
+		activeTeamId?: string;
+		activeTeamName?: string;
 	}
 
-	let { orgId, teams }: Props = $props();
+	let { orgId, teams, activeTeamId, activeTeamName }: Props = $props();
 
 	let decisions = $state<DecisionSummary[]>([]);
 	let total = $state(0);
@@ -45,7 +47,7 @@
 
 	// Filters
 	let searchText = $state("");
-	let selectedTeamId = $state("");
+	let selectedTeamId = $state(activeTeamId ?? "");
 	let dateFrom = $state("");
 	let dateTo = $state("");
 
@@ -103,11 +105,6 @@
 		}, 300);
 	}
 
-	function handleTeamChange(e: Event) {
-		selectedTeamId = (e.target as HTMLSelectElement).value;
-		page = 0;
-	}
-
 	function handleDateFromChange(e: Event) {
 		dateFrom = (e.target as HTMLInputElement).value;
 		page = 0;
@@ -120,15 +117,12 @@
 
 	function clearFilters() {
 		searchText = "";
-		selectedTeamId = "";
 		dateFrom = "";
 		dateTo = "";
 		page = 0;
 	}
 
-	let hasFilters = $derived(
-		searchText.trim() !== "" || selectedTeamId !== "" || dateFrom !== "" || dateTo !== "",
-	);
+	let hasFilters = $derived(searchText.trim() !== "" || dateFrom !== "" || dateTo !== "");
 
 	function viewDetail(evaluationId: string) {
 		selectedEvaluationId = evaluationId;
@@ -204,18 +198,8 @@
 					/>
 				</div>
 				<div>
-					<label for="decision-team" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Team</label>
-					<select
-						id="decision-team"
-						class="w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-brand-500"
-						value={selectedTeamId}
-						onchange={handleTeamChange}
-					>
-						<option value="">All teams</option>
-						{#each teams as team (team._id)}
-							<option value={team._id}>{team.name}</option>
-						{/each}
-					</select>
+					<p class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">Team</p>
+					<p class="text-sm text-slate-900 dark:text-white py-1.5">{activeTeamName ?? "—"}</p>
 				</div>
 				<div>
 					<label for="decision-from" class="block text-xs font-medium text-slate-600 dark:text-slate-400 mb-1">From</label>

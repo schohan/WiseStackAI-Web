@@ -44,9 +44,11 @@
 		orgId: string;
 		canRun: boolean;
 		teams: Team[];
+		activeTeamId?: string;
+		activeTeamName?: string;
 	}
 
-	let { orgId, canRun, teams }: Props = $props();
+	let { orgId, canRun, teams, activeTeamId, activeTeamName }: Props = $props();
 
 	let evaluations = $state<Evaluation[]>([]);
 	let loading = $state(true);
@@ -241,6 +243,7 @@
 			<div class="mb-6">
 				<EvaluationWorkspacePicker
 					{orgId}
+					{activeTeamId}
 					suggestedWorkspaceId={workspaceFilterId || undefined}
 					onclose={closeWorkspacePicker}
 				/>
@@ -255,8 +258,8 @@
 					{evaluations.length} evaluation{evaluations.length !== 1 ? "s" : ""}
 					{#if workspaceFilterId}
 						for this workspace
-					{:else}
-						across all workspaces
+					{:else if activeTeamName}
+						for {activeTeamName}
 					{/if}
 				</p>
 			</div>

@@ -2,6 +2,7 @@
 import AppLayout from "../../layouts/AppLayout.astro";
 import DashboardView from "../../components/app/DashboardView.svelte";
 import { getAppUserContext } from "../../lib/app-user-context";
+import { teamPropsFromContext } from "../../lib/app-layout-props";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
 
@@ -13,11 +14,13 @@ if (!session) return Astro.redirect("/login");
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.isSuperadmin && !ctx.orgId) return Astro.redirect("/app/no-access");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const userName = session.user?.name ?? session.user?.email ?? "there";
 const orgId = ctx.orgId ?? "";
 const showMembersCard = ctx.isSuperadmin || (ctx.permissionKeys?.includes("member.manage") ?? false) || (ctx.permissionKeys?.includes("org.view") ?? false);
 ---
-<AppLayout title="Dashboard — WiseStackAI" userEmail={session.user?.email} orgName={ctx.isSuperadmin ? "All organizations" : ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
-	<DashboardView client:load orgId={orgId} userName={userName} showMembersCard={showMembersCard} />
+<AppLayout title="Dashboard — WiseStackAI" userEmail={session.user?.email} orgName={ctx.isSuperadmin ? "All organizations" : ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<DashboardView client:load orgId={orgId} userName={userName} showMembersCard={showMembersCard} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} />
 </AppLayout>

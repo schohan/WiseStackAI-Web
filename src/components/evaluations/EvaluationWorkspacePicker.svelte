@@ -7,10 +7,11 @@
 		orgId: string;
 		/** When set, pre-select or highlight this workspace in the list. */
 		suggestedWorkspaceId?: string;
+		activeTeamId?: string;
 		onclose?: () => void;
 	}
 
-	let { orgId, suggestedWorkspaceId, onclose }: Props = $props();
+	let { orgId, suggestedWorkspaceId, activeTeamId, onclose }: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
 	let loading = $state(true);
@@ -24,10 +25,15 @@
 	);
 
 	async function load() {
+		if (!activeTeamId) {
+			workspaces = [];
+			loading = false;
+			return;
+		}
 		loading = true;
 		error = null;
 		try {
-			workspaces = await listWorkspaces(orgId);
+			workspaces = await listWorkspaces(orgId, activeTeamId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspaces";
 		} finally {

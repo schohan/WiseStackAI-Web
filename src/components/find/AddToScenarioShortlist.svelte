@@ -13,6 +13,7 @@
 		modelName?: string;
 		/** Pre-select workspace (e.g. from `?workspaceId=` when opened from candidates). */
 		workspaceId?: string;
+		activeTeamId?: string;
 		compact?: boolean;
 	}
 
@@ -21,6 +22,7 @@
 		catalogModelId = "",
 		modelName = "This model",
 		workspaceId: initialWorkspaceId = "",
+		activeTeamId,
 		compact = false,
 	}: Props = $props();
 
@@ -38,10 +40,15 @@
 	});
 
 	async function loadWorkspaces() {
+		if (!activeTeamId) {
+			workspaces = [];
+			loading = false;
+			return;
+		}
 		loading = true;
 		error = null;
 		try {
-			workspaces = await listWorkspaces(orgId);
+			workspaces = await listWorkspaces(orgId, activeTeamId);
 			if (!selectedWorkspaceId && workspaces.length === 1) {
 				selectedWorkspaceId = workspaces[0]._id;
 			}

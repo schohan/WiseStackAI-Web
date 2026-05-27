@@ -18,6 +18,8 @@ export {
 
 export { resolveTenantContext } from "./tenant-context";
 
+export { resolveTeamIdForRequest, requireActiveTeamId } from "./active-team";
+
 export { parseUserId, parseObjectId } from "./ids";
 
 export {
