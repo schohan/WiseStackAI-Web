@@ -5,12 +5,13 @@
 	interface Props {
 		orgId: string;
 		workspaceId: string;
+		workspaceName?: string;
 		children: Snippet;
 	}
 
-	let { orgId, workspaceId, children }: Props = $props();
+	let { orgId, workspaceId, workspaceName, children }: Props = $props();
 </script>
 
-<FindModelsShell {orgId} {workspaceId}>
+<FindModelsShell {orgId} {workspaceId} {workspaceName} mode="workspace">
 	{@render children()}
 </FindModelsShell>

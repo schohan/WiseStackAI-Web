@@ -14,7 +14,7 @@
 		class="text-sm text-slate-500 dark:text-slate-400 mb-4 flex flex-wrap items-center gap-1"
 		aria-label="Breadcrumb"
 	>
-		<a href={FIND_ROUTES.hub} class="hover:text-primary">Find models</a>
+		<a href={FIND_ROUTES.hub} class="hover:text-primary">Workspaces</a>
 		<span aria-hidden="true">/</span>
 		<a href={FIND_ROUTES.candidates(workspaceId)} class="hover:text-primary truncate max-w-[12rem]">
 			{workspaceName ?? "Scenario"}

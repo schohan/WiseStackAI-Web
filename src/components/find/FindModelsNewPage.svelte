@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FindModelsShell from "./FindModelsShell.svelte";
 	import JourneyStepper from "./JourneyStepper.svelte";
 	import ScenarioPicker from "./ScenarioPicker.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
@@ -28,15 +29,8 @@
 	}
 </script>
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<FindModelsShell {orgId} mode="new">
 	<JourneyStepper currentStep="scenario" />
-
-	<div class="mb-6">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">What are you building?</h1>
-		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-			Select an application scenario to filter models that fit your use case.
-		</p>
-	</div>
 
 	{#if error}
 		<div class="card p-4 mb-4 border-danger/30 bg-danger/5">
@@ -44,15 +38,13 @@
 		</div>
 	{/if}
 
-	{#if submitting}
-		<div class="card p-8 text-center">
-			<p class="text-sm text-slate-600 dark:text-slate-400">Preparing your scenario workspace…</p>
-		</div>
-	{:else}
-		<ScenarioPicker
-			{orgId}
-			{initialScenarioId}
-			onselect={onScenarioSelected}
-		/>
-	{/if}
-</div>
+	<div class="card p-5">
+		{#if submitting}
+			<div class="py-8 text-center">
+				<p class="text-sm text-slate-600 dark:text-slate-400">Creating your workspace…</p>
+			</div>
+		{:else}
+			<ScenarioPicker {orgId} {initialScenarioId} onselect={onScenarioSelected} />
+		{/if}
+	</div>
+</FindModelsShell>

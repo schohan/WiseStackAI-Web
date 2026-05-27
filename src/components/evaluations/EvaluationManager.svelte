@@ -1,6 +1,7 @@
 <script lang="ts">
 	import EvaluationReport from "./EvaluationReport.svelte";
-	import { FIND_ROUTES, evaluationsHref } from "../../lib/find";
+	import EvaluationWorkspacePicker from "./EvaluationWorkspacePicker.svelte";
+	import { FIND_ROUTES, evaluationsHref, startEvaluationHref } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 
 	interface Team {
@@ -52,6 +53,7 @@
 	let error = $state<string | null>(null);
 	let workspaceFilterId = $state("");
 	let workspaceFilterName = $state("");
+	let showWorkspacePicker = $state(false);
 
 	let view = $state<"list" | "report">("list");
 	let selectedEvaluation = $state<Evaluation | null>(null);
@@ -75,6 +77,21 @@
 		if (typeof window === "undefined") return;
 		const params = new URLSearchParams(window.location.search);
 		workspaceFilterId = params.get("workspaceId") ?? params.get("presetId") ?? "";
+		showWorkspacePicker = params.get("pickWorkspace") === "1";
+	}
+
+	function clearPickWorkspaceParam() {
+		if (typeof window === "undefined") return;
+		const url = new URL(window.location.href);
+		if (!url.searchParams.has("pickWorkspace")) return;
+		url.searchParams.delete("pickWorkspace");
+		const qs = url.searchParams.toString();
+		window.history.replaceState({}, "", qs ? `${url.pathname}?${qs}` : url.pathname);
+	}
+
+	function closeWorkspacePicker() {
+		showWorkspacePicker = false;
+		clearPickWorkspaceParam();
 	}
 
 	async function loadWorkspaceFilterLabel() {
@@ -112,7 +129,14 @@
 	}
 
 	function openSetup() {
-		window.location.href = "/app/find";
+		if (workspaceFilterId) {
+			window.location.href = startEvaluationHref(workspaceFilterId);
+			return;
+		}
+		showWorkspacePicker = true;
+		const url = new URL(window.location.href);
+		url.searchParams.set("pickWorkspace", "1");
+		window.history.replaceState({}, "", url.pathname + url.search);
 	}
 
 	function viewReport(evaluation: Evaluation) {
@@ -193,11 +217,33 @@
 					</p>
 				</div>
 				<div class="flex flex-wrap gap-2 shrink-0">
-					<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="btn btn--secondary text-sm">
-						Back to candidates
+					<a href={startEvaluationHref(workspaceFilterId)} class="btn btn--primary text-sm">
+						Run evaluation
 					</a>
-					<a href={evaluationsHref()} class="btn btn--ghost text-sm">Show all evaluations</a>
+					<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="btn btn--secondary text-sm">
+						Shortlist
+					</a>
+					<a href={evaluationsHref()} class="btn btn--ghost text-sm">All workspaces</a>
 				</div>
+			</div>
+		{/if}
+
+		{#if !workspaceFilterId}
+			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+				Evaluation runs belong to a
+				<a href={FIND_ROUTES.hub} class="text-primary hover:underline">scenario workspace</a>
+				— shortlist models there, then validate on your golden dataset. This page is your run history across
+				workspaces.
+			</p>
+		{/if}
+
+		{#if showWorkspacePicker && canRun}
+			<div class="mb-6">
+				<EvaluationWorkspacePicker
+					{orgId}
+					suggestedWorkspaceId={workspaceFilterId || undefined}
+					onclose={closeWorkspacePicker}
+				/>
 			</div>
 		{/if}
 
@@ -208,19 +254,30 @@
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 					{evaluations.length} evaluation{evaluations.length !== 1 ? "s" : ""}
 					{#if workspaceFilterId}
-						for this scenario
+						for this workspace
 					{:else}
-						— run model evaluations against golden datasets
+						across all workspaces
 					{/if}
 				</p>
 			</div>
 			{#if canRun}
-				<button class="btn btn--primary" onclick={openSetup}>
-					<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4.5v15m7.5-7.5h-15" />
-					</svg>
-					New Evaluation
-				</button>
+				{#if showWorkspacePicker}
+					<button type="button" class="btn btn--ghost text-sm" onclick={closeWorkspacePicker}>
+						Hide picker
+					</button>
+				{:else}
+					<button type="button" class="btn btn--primary" onclick={openSetup}>
+						<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+							<path
+								stroke-linecap="round"
+								stroke-linejoin="round"
+								stroke-width="2"
+								d="M12 4.5v15m7.5-7.5h-15"
+							/>
+						</svg>
+						New evaluation
+					</button>
+				{/if}
 			{/if}
 		</div>
 
@@ -263,13 +320,22 @@
 				</svg>
 				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No evaluations yet</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-					Start from Find models: choose a scenario, shortlist candidates, then optionally validate on your
-					golden dataset.
+					{#if workspaceFilterId}
+						Shortlist models in this workspace, then run your first evaluation on a golden dataset.
+					{:else}
+						Pick a workspace with a shortlist, or create one from the scenario catalog.
+					{/if}
 				</p>
 				{#if canRun}
-					<a href="/app/find" class="btn btn--primary text-sm inline-flex">
-						Find models for a scenario
-					</a>
+					{#if workspaceFilterId}
+						<a href={startEvaluationHref(workspaceFilterId)} class="btn btn--primary text-sm inline-flex">
+							Run evaluation in this workspace
+						</a>
+					{:else}
+						<button type="button" class="btn btn--primary text-sm" onclick={openSetup}>
+							Choose workspace to evaluate
+						</button>
+					{/if}
 				{/if}
 			</div>
 		{:else}
@@ -294,7 +360,17 @@
 								{#if evaluation.description}
 									<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mb-2">{evaluation.description}</p>
 								{/if}
-								<div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500">
+								<div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500 flex-wrap">
+									{#if evaluation.presetId}
+										<a
+											href={evaluationsHref(evaluation.presetId)}
+											class="text-primary hover:underline"
+											onclick={(e) => e.stopPropagation()}
+										>
+											Workspace
+										</a>
+										<span>&middot;</span>
+									{/if}
 									<span>{getTeamName(evaluation.teamId)}</span>
 									<span>&middot;</span>
 									<span>{evaluation.modelIds.length} model{evaluation.modelIds.length !== 1 ? "s" : ""}</span>

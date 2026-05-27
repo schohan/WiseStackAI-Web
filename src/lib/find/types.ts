@@ -10,7 +10,7 @@ export type JourneyStepId =
 export interface JourneyStep {
 	id: JourneyStepId;
 	label: string;
-	/** Route segment under `/app/find/[workspaceId]`; hub scenario step uses `?tab=catalog`. */
+	/** Route segment under `/app/workspaces/[workspaceId]`; scenario step uses `/app/workspaces/new`. */
 	path: string;
 }
 

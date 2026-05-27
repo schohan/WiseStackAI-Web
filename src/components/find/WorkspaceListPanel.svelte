@@ -56,8 +56,12 @@
 	function setFilter(next: WorkspaceListFilter) {
 		filter = next;
 		const url = new URL(window.location.href);
-		url.searchParams.set("tab", "workspaces");
-		url.searchParams.set("filter", next);
+		url.searchParams.delete("tab");
+		if (next === "in_progress") {
+			url.searchParams.delete("filter");
+		} else {
+			url.searchParams.set("filter", next);
+		}
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
 
@@ -80,10 +84,10 @@
 		<div>
 			<h2 class="text-base font-semibold text-slate-900 dark:text-white">Your workspaces</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-				Shortlists, evaluations, and saved models for each application scenario.
+				Shortlists, evaluations, and saved models across your application scenarios.
 			</p>
 		</div>
-		<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--primary text-sm shrink-0">
+		<a href={FIND_ROUTES.new} class="btn btn--primary text-sm shrink-0">
 			Start new scenario
 		</a>
 	</div>
@@ -132,7 +136,7 @@
 					View all ({workspaceStats.total})
 				</button>
 			{/if}
-			<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--secondary text-sm">Browse scenario catalog</a>
+			<a href={FIND_ROUTES.new} class="btn btn--secondary text-sm">Browse scenario catalog</a>
 		</div>
 	{:else}
 		<ul class="space-y-2">

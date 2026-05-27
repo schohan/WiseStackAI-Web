@@ -1,13 +1,13 @@
 ---
 import { getAuth } from "../../lib/auth";
+import { FIND_ROUTES } from "../../lib/find";
 
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 if (!session) return Astro.redirect("/login");
 
-const params = new URLSearchParams(Astro.url.searchParams);
-params.set("tab", "catalog");
-const qs = params.toString();
-return Astro.redirect(`/app/find${qs ? `?${qs}` : "?tab=catalog"}`);
+const scenarioId = Astro.url.searchParams.get("scenarioId");
+const target = scenarioId ? `${FIND_ROUTES.new}?scenarioId=${encodeURIComponent(scenarioId)}` : FIND_ROUTES.new;
+return Astro.redirect(target);
 ---

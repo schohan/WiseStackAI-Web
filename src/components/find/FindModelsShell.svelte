@@ -2,51 +2,64 @@
 	import type { Snippet } from "svelte";
 	import WorkspaceFlowExplainer from "./WorkspaceFlowExplainer.svelte";
 	import WorkspaceSwitcher from "./WorkspaceSwitcher.svelte";
-	import { FIND_ROUTES, type FindHubTab } from "../../lib/find";
+	import { FIND_ROUTES } from "../../lib/find";
+
+	export type WorkspacesShellMode = "hub" | "new" | "workspace";
 
 	interface Props {
 		orgId: string;
 		workspaceId?: string;
-		hubTab?: FindHubTab;
-		showHubTabs?: boolean;
+		workspaceName?: string;
+		mode?: WorkspacesShellMode;
 		children: Snippet;
 	}
 
-	let { orgId, workspaceId, hubTab = "workspaces", showHubTabs = false, children }: Props = $props();
+	let {
+		orgId,
+		workspaceId,
+		workspaceName,
+		mode = workspaceId ? "workspace" : "hub",
+		children,
+	}: Props = $props();
 
-	function tabClass(tab: FindHubTab): string {
-		const active = hubTab === tab;
-		return `px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
-			active
-				? "border-primary text-primary"
-				: "border-transparent text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
-		}`;
-	}
+	const pageTitle = $derived(
+		mode === "new" ? "Choose a scenario" : mode === "workspace" ? (workspaceName ?? "Workspace") : "Workspaces",
+	);
+
+	const pageSubtitle = $derived(
+		mode === "new"
+			? "Pick an application scenario to create a workspace and discover matching models."
+			: mode === "workspace"
+				? "Follow the steps below — shortlist, evaluate, save your production model, and monitor drift."
+				: "Resume in-progress work or start a new scenario workspace.",
+	);
 </script>
 
 <div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-	<div class="mb-4">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
-			{#if showHubTabs && hubTab === "catalog"}
-				Choose a scenario
-			{:else if showHubTabs}
-				Workspaces
-			{:else}
-				Find models
+	<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400" aria-label="Breadcrumb">
+		<ol class="flex flex-wrap items-center gap-1.5">
+			<li>
+				<a href={FIND_ROUTES.hub} class="hover:text-primary font-medium">Workspaces</a>
+			</li>
+			{#if mode === "new"}
+				<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
+				<li class="text-slate-700 dark:text-slate-200 font-medium" aria-current="page">New workspace</li>
+			{:else if mode === "workspace" && workspaceId}
+				<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
+				<li class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-[16rem]" aria-current="page">
+					{workspaceName ?? "Loading…"}
+				</li>
 			{/if}
-		</h1>
-		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-			{#if showHubTabs && hubTab === "catalog"}
-				Pick an application scenario to create a workspace and discover matching models.
-			{:else}
-				Shortlist candidates, evaluate on your data, save your production choice, and monitor drift — one
-				workspace per scenario.
-			{/if}
-		</p>
+		</ol>
+	</nav>
+
+	<div class="mb-5">
+		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{pageTitle}</h1>
+		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">{pageSubtitle}</p>
 	</div>
 
-	{#if !workspaceId}
-		<div class="mb-4 -mt-2 w-full">
+	{#if mode === "hub"}
+		<div class="mb-5 -mt-1">
 			<WorkspaceFlowExplainer iconTrigger />
 		</div>
 	{/if}
@@ -59,17 +72,6 @@
 		</div>
 
 		<div class="min-w-0">
-			{#if showHubTabs}
-				<nav class="border-b border-slate-200 dark:border-gray-700 mb-6" aria-label="Find models sections">
-					<div class="flex gap-1">
-						<a href={FIND_ROUTES.hubTab("workspaces", { filter: "in_progress" })} class={tabClass("workspaces")}
-							>Your workspaces</a
-						>
-						<a href={FIND_ROUTES.hubTab("catalog")} class={tabClass("catalog")}>Scenario catalog</a>
-					</div>
-				</nav>
-			{/if}
-
 			{@render children()}
 		</div>
 	</div>

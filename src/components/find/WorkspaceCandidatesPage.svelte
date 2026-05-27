@@ -4,7 +4,6 @@
 	import JourneySelectionsSummary from "./JourneySelectionsSummary.svelte";
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
 	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
-	import WorkspaceFlowExplainer from "./WorkspaceFlowExplainer.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { formatModelSelectionLabel } from "../../lib/find/journey-selections";
 	import type { JourneySelectionRow } from "./JourneySelectionsSummary.svelte";
@@ -155,7 +154,7 @@
 	});
 </script>
 
-<FindModelsWorkspaceLayout {orgId} {workspaceId}>
+<FindModelsWorkspaceLayout {orgId} {workspaceId} workspaceName={workspace?.name}>
 <div class="flex flex-col min-h-[calc(100dvh-8rem)]">
 	{#if workspace}
 		<JourneyStepper
@@ -163,10 +162,10 @@
 			workspaceId={workspaceId}
 			lastEvaluationId={workspace.lastEvaluationId}
 		/>
-		<WorkspaceFlowExplainer compact />
 		<WorkspaceContextHeader
 			{workspace}
-			subtitle="Review registry matches and shortlist candidates. Evaluations you run here stay linked to this workspace."
+			compact
+			subtitle="Review registry matches and shortlist candidates for evaluation."
 		/>
 		<WorkspaceStatusRail {orgId} {workspace} />
 		<JourneySelectionsSummary rows={selectionRows} />

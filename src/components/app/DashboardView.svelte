@@ -198,7 +198,7 @@
 			key: "workspaces",
 			label: "Workspaces",
 			icon: "M10.5 6h9.75M10.5 6a1.5 1.5 0 11-3 0m3 0a1.5 1.5 0 10-3 0M3.75 6H7.5m3 12h9.75m-9.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-3.75 0H7.5m9-6h3.75m-3.75 0a1.5 1.5 0 01-3 0m3 0a1.5 1.5 0 00-3 0m-9.75 0h9.75",
-			href: FIND_ROUTES.hubTab("workspaces", { filter: "all" }),
+			href: FIND_ROUTES.hubWithFilter("all"),
 			color: "text-purple-600 dark:text-purple-400",
 		},
 		{
@@ -300,7 +300,7 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Workspaces</h2>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-						Shortlist, evaluate, save, and monitor per application scenario — one workspace per scenario.
+						Shortlist models, evaluate them, save your production choice, and monitor drift across application scenarios.
 					</p>
 					{#if !loading && data && data.stats.workspaces.total > 0}
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
@@ -311,7 +311,7 @@
 						</p>
 					{/if}
 				</div>
-				<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--primary shrink-0">Start a scenario</a>
+				<a href={FIND_ROUTES.new} class="btn btn--primary shrink-0">Start a scenario</a>
 			</div>
 		</div>
 		<div class="card-body space-y-4">
@@ -343,7 +343,7 @@
 					</ul>
 					{#if inProgressWorkspaces.length > 5}
 						<a
-							href={FIND_ROUTES.hubTab("workspaces", { filter: "in_progress" })}
+							href={FIND_ROUTES.hubWithFilter("in_progress")}
 							class="text-xs text-primary mt-2 inline-block hover:underline"
 						>
 							View all in progress →
@@ -351,7 +351,7 @@
 					{/if}
 					{#if inProgressWorkspaces.length > 0 && inProgressWorkspaces.length <= 5 && data && data.stats.workspaces.total > inProgressWorkspaces.length}
 						<a
-							href={FIND_ROUTES.hubTab("workspaces", { filter: "all" })}
+							href={FIND_ROUTES.hubWithFilter("all")}
 							class="text-xs text-primary mt-2 inline-block hover:underline"
 						>
 							View all {data.stats.workspaces.total} workspaces →
@@ -402,7 +402,7 @@
 			<div class="card-header flex items-center justify-between">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Drift alerts</h2>
 				<a
-					href={FIND_ROUTES.hubTab("workspaces", { filter: "all" })}
+					href={FIND_ROUTES.hubWithFilter("all")}
 					class="text-sm text-brand-600 hover:text-brand-500 font-medium"
 				>
 					All workspaces
@@ -411,7 +411,7 @@
 			<div class="card-body divide-y divide-amber-100 dark:divide-amber-900/30 -my-2">
 				{#each data.driftNotifications ?? [] as alert (alert.alertId)}
 					<a
-						href={alert.presetId ? FIND_ROUTES.saved(alert.presetId) : FIND_ROUTES.hubTab("workspaces", { filter: "saved" })}
+						href={alert.presetId ? FIND_ROUTES.saved(alert.presetId) : FIND_ROUTES.hubWithFilter("saved")}
 						class="py-3 flex items-start gap-3 hover:bg-amber-100/50 dark:hover:bg-amber-950/30 -mx-2 px-2 rounded-lg transition-colors"
 					>
 						<span
@@ -515,7 +515,7 @@
 						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
 							Complete the Find models journey to compare candidates on your data
 						</p>
-						<a href="/app/find" class="btn btn--primary text-sm inline-flex">Find models</a>
+						<a href="/app/workspaces" class="btn btn--primary text-sm inline-flex">Workspaces</a>
 					</div>
 				{/if}
 			</div>
@@ -529,7 +529,7 @@
 					<h2 class="text-base font-semibold text-slate-900 dark:text-white">Quick Actions</h2>
 				</div>
 				<div class="card-body space-y-2">
-					<a href={FIND_ROUTES.hubTab("workspaces", { filter: "in_progress" })} class="btn btn--primary w-full justify-start gap-2">
+					<a href={FIND_ROUTES.hubWithFilter("in_progress")} class="btn btn--primary w-full justify-start gap-2">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z" />
 						</svg>
@@ -541,7 +541,7 @@
 						</svg>
 						Upload Dataset
 					</a>
-					<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--secondary w-full justify-start gap-2">
+					<a href={FIND_ROUTES.new} class="btn btn--secondary w-full justify-start gap-2">
 						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
 						</svg>
@@ -569,7 +569,7 @@
 						</div>
 						<div class="space-y-3">
 							<a
-								href={FIND_ROUTES.hubTab("catalog")}
+								href={FIND_ROUTES.new}
 								class="flex items-center gap-3 text-sm group"
 							>
 								{#if data.gettingStarted.hasWorkspace}
@@ -596,7 +596,7 @@
 									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Golden dataset (optional)</span>
 								{/if}
 							</a>
-							<a href="/app/find" class="flex items-center gap-3 text-sm group">
+							<a href="/app/workspaces" class="flex items-center gap-3 text-sm group">
 								{#if data.gettingStarted.hasEvaluation}
 									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
 										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>

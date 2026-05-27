@@ -1,5 +1,7 @@
 ---
+import { FIND_ROUTES } from "../../lib/find";
+
 export const prerender = false;
 
-return Astro.redirect("/app/find");
+return Astro.redirect(FIND_ROUTES.hub);
 ---

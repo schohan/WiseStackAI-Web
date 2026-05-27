@@ -14,7 +14,7 @@
 	);
 
 	function stepHref(step: (typeof JOURNEY_STEPS)[number]): string | null {
-		if (step.id === "scenario") return FIND_ROUTES.hubTab("catalog");
+		if (step.id === "scenario") return FIND_ROUTES.new;
 		if (!workspaceId) return null;
 		if (step.id === "candidates") return FIND_ROUTES.candidates(workspaceId);
 		if (step.id === "evaluate") return FIND_ROUTES.evaluate(workspaceId);

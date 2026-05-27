@@ -113,7 +113,7 @@
 		<p class="text-sm text-slate-500 dark:text-slate-400 mb-3">
 			Create a scenario workspace first, then add models from the registry.
 		</p>
-		<a href={FIND_ROUTES.hubTab("catalog")} class="btn btn--primary text-sm">Choose a scenario</a>
+		<a href={FIND_ROUTES.new} class="btn btn--primary text-sm">Choose a scenario</a>
 	{:else}
 		<div class="flex flex-col sm:flex-row gap-2 sm:items-end">
 			<div class="form-group flex-1 mb-0">

@@ -1,37 +1,8 @@
 ---
-import AppLayout from "../../../../layouts/AppLayout.astro";
-import WorkspaceEvaluatePage from "../../../../components/find/WorkspaceEvaluatePage.svelte";
-import { getAppUserContext } from "../../../../lib/app-user-context";
-import { getAuth } from "../../../../lib/auth";
-import { getMongoDb } from "../../../../lib/db-config";
+import { migrateFindPath } from "../../../../lib/find/routes";
 
 export const prerender = false;
 
-const session = await getAuth().api.getSession({ headers: Astro.request.headers });
-if (!session) return Astro.redirect("/login");
-
-const db = getMongoDb();
-const ctx = await getAppUserContext(db, session, { request: Astro.request });
-if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
-
-const workspaceId = Astro.params.workspaceId;
-if (!workspaceId) return Astro.redirect("/app/find");
-
-const teams = await db
-	.collection("teams")
-	.find({ organizationId: ctx.membership.organizationId })
-	.project({ _id: 1, name: 1 })
-	.toArray();
-
-const teamList = teams.map((t) => ({
-	_id: t._id.toString(),
-	name: t.name as string,
-}));
-
-const role = await db.collection("roles").findOne({ _id: ctx.membership.roleId });
-const canCreateDataset =
-	role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
+const target = migrateFindPath(Astro.url.pathname, Astro.url.search);
+return Astro.redirect(target ?? "/app/workspaces");
 ---
-<AppLayout title="Evaluate — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
-	<WorkspaceEvaluatePage client:load orgId={ctx.orgId} {workspaceId} teams={teamList} canCreateDataset={canCreateDataset} />
-</AppLayout>

@@ -59,12 +59,12 @@ describe("getWorkspaceProgress", () => {
 
 describe("getWorkspaceResumeUrl", () => {
 	it("links to candidates when discovering", () => {
-		expect(getWorkspaceResumeUrl(base)).toBe("/app/find/ws1/candidates");
+		expect(getWorkspaceResumeUrl(base)).toBe("/app/workspaces/ws1/candidates");
 	});
 
 	it("links to evaluate when shortlisted", () => {
 		const ws = { ...base, scenarioId: "sc-1", shortlistedModelIds: ["m1"] };
-		expect(getWorkspaceResumeUrl(ws)).toContain("/app/find/ws1/evaluate");
+		expect(getWorkspaceResumeUrl(ws)).toContain("/app/workspaces/ws1/evaluate");
 		expect(getWorkspaceResumeUrl(ws)).toContain("modelIds=m1");
 	});
 
@@ -85,6 +85,6 @@ describe("getWorkspaceResumeUrl", () => {
 				acceptedAt: "2026-01-03",
 			},
 		};
-		expect(getWorkspaceResumeUrl(ws)).toBe("/app/find/ws1/saved");
+		expect(getWorkspaceResumeUrl(ws)).toBe("/app/workspaces/ws1/saved");
 	});
 });

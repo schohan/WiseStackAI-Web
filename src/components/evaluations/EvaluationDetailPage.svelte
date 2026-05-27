@@ -1,5 +1,6 @@
 <script lang="ts">
 	import EvaluationResultsDashboard from "./EvaluationResultsDashboard.svelte";
+	import { evaluationsHref } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -19,7 +20,7 @@
 	});
 
 	function goToList() {
-		window.location.href = "/app/evaluations";
+		window.location.href = workspaceId ? evaluationsHref(workspaceId) : "/app/evaluations";
 	}
 </script>
 

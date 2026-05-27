@@ -43,7 +43,7 @@
 	});
 </script>
 
-<FindModelsWorkspaceLayout {orgId} {workspaceId}>
+<FindModelsWorkspaceLayout {orgId} {workspaceId} workspaceName={workspace?.name}>
 	<JourneyStepper
 		currentStep="saved"
 		{workspaceId}
@@ -62,6 +62,7 @@
 	{:else if workspace}
 		<WorkspaceContextHeader
 			{workspace}
+			compact
 			subtitle="Your production model choice and optional drift monitoring for this scenario."
 		/>
 		<WorkspaceStatusRail {orgId} {workspace} />

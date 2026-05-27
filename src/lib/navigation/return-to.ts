@@ -1,7 +1,6 @@
 /** Safe return paths when leaving a flow to manage library assets (datasets, etc.). */
 
-const ALLOWED_RETURN_PREFIXES = ["/app/evaluations/new", "/app/find/"];
-// Covers /app/find/new, /app/find/[id]/candidates, /app/find/[id]/evaluate
+const ALLOWED_RETURN_PREFIXES = ["/app/evaluations", "/app/workspaces", "/app/find"];
 
 /**
  * Validate a return path from query params (must be an in-app relative path).
@@ -22,7 +21,7 @@ export function sanitizeReturnTo(raw: string | null | undefined): string | null 
 
 /** Current path + search, for use as returnTo when navigating away in the browser. */
 export function currentReturnPath(): string {
-	if (typeof window === "undefined") return "/app/evaluations/new";
+	if (typeof window === "undefined") return "/app/evaluations";
 	return window.location.pathname + window.location.search;
 }
 

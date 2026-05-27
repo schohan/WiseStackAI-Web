@@ -1,50 +1,25 @@
 <script lang="ts">
-	import EvaluationWizard from "./EvaluationWizard.svelte";
-	import { FIND_ROUTES } from "../../lib/find";
+	/**
+	 * Legacy client mount for /app/evaluations/new — server redirect in new.astro is preferred.
+	 * Kept as a fallback if the page is hit without SSR redirect.
+	 */
+	import { onMount } from "svelte";
+	import { FIND_ROUTES, evaluationsPickWorkspaceHref } from "../../lib/find";
 
-	interface Team {
-		_id: string;
-		name: string;
-	}
-
-	interface Props {
-		orgId: string;
-		teams: Team[];
-		canCreateDataset?: boolean;
-	}
-
-	let { orgId, teams, canCreateDataset = false }: Props = $props();
-
-	let showWizard = $state(false);
-
-	$effect(() => {
-		if (typeof window === "undefined") return;
+	onMount(() => {
 		const params = new URLSearchParams(window.location.search);
-		const presetId = params.get("presetId");
-		if (presetId) {
+		const workspaceId = params.get("presetId") ?? params.get("workspaceId");
+		if (workspaceId) {
 			params.delete("presetId");
+			params.delete("workspaceId");
 			const query = Object.fromEntries(params.entries());
-			window.location.replace(FIND_ROUTES.evaluate(presetId, query));
+			window.location.replace(FIND_ROUTES.evaluate(workspaceId, query));
 			return;
 		}
-		showWizard = true;
+		window.location.replace(evaluationsPickWorkspaceHref());
 	});
-
-	function goToList() {
-		window.location.href = "/app/evaluations";
-	}
 </script>
 
-{#if showWizard}
-	<EvaluationWizard
-		{orgId}
-		{teams}
-		{canCreateDataset}
-		oncomplete={goToList}
-		oncancel={goToList}
-	/>
-{:else}
-	<div class="max-w-5xl mx-auto px-4 py-12 text-center text-sm text-slate-500">
-		Redirecting to your scenario workspace…
-	</div>
-{/if}
+<div class="max-w-5xl mx-auto px-4 py-12 text-center text-sm text-slate-500">
+	Redirecting…
+</div>

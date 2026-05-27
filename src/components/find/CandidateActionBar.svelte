@@ -85,7 +85,7 @@
 			</div>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-xs border-t border-slate-100 dark:border-gray-800 pt-2">
-			<a href={FIND_ROUTES.hubTab("catalog")} class="text-slate-500 hover:text-primary hidden sm:inline">Change scenario</a>
+			<a href={FIND_ROUTES.new} class="text-slate-500 hover:text-primary hidden sm:inline">Change scenario</a>
 			{#if canEvaluateAll}
 				<span class="text-slate-300 dark:text-gray-600 hidden sm:inline" aria-hidden="true">·</span>
 				<button

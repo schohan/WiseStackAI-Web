@@ -326,7 +326,7 @@
 						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
 							Try adjusting your search or filter criteria, or start from an application scenario.
 						</p>
-						<a href="/app/find" class="btn btn--secondary text-sm inline-flex">Find models by scenario</a>
+						<a href="/app/workspaces/new" class="btn btn--secondary text-sm inline-flex">Find models by scenario</a>
 					{/if}
 				</div>
 			{:else}

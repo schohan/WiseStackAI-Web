@@ -36,7 +36,7 @@
 			Workspaces
 		</h2>
 		<a
-			href={FIND_ROUTES.hubTab("catalog")}
+			href={FIND_ROUTES.new}
 			class="text-xs font-medium text-primary hover:underline shrink-0"
 		>
 			+ New
@@ -51,7 +51,7 @@
 		</div>
 	{:else if workspaces.length === 0}
 		<p class="text-xs text-slate-500 dark:text-slate-400 px-1">
-			No workspaces yet. Pick a scenario from the catalog tab.
+			No workspaces yet. <a href={FIND_ROUTES.new} class="text-primary hover:underline">Start one</a>.
 		</p>
 	{:else}
 		<ul class="space-y-1 max-h-[min(24rem,50vh)] overflow-y-auto -mx-1 px-1">
@@ -80,7 +80,7 @@
 	{/if}
 
 	<a
-		href={FIND_ROUTES.hubTab("workspaces", { filter: "all" })}
+		href={FIND_ROUTES.hubWithFilter("all")}
 		class="block text-xs text-slate-500 dark:text-slate-400 hover:text-primary pt-1"
 	>
 		View all workspaces →

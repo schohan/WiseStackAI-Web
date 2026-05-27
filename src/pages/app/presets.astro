@@ -1,10 +1,11 @@
 ---
 import { getAuth } from "../../lib/auth";
+import { FIND_ROUTES } from "../../lib/find";
 
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 if (!session) return Astro.redirect("/login");
 
-return Astro.redirect("/app/find");
+return Astro.redirect(FIND_ROUTES.hub);
 ---

@@ -70,16 +70,16 @@
 			<div class="min-w-0">
 				{#if compact}
 					<p class="text-sm text-slate-700 dark:text-slate-300">
-						A <strong class="font-medium">scenario workspace</strong> holds your shortlist, evaluation
-						runs on your data, saved production model, and drift watch — all for one use case.
+						A <strong class="font-medium">workspace</strong> holds your shortlists, evaluation runs on
+						your data, saved production models, and drift watch across application scenarios.
 					</p>
 				{:else}
 					<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
 						What is a scenario workspace?
 					</p>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
-						Each workspace is your saved progress for one application scenario (e.g. PII detection).
-						Everything below stays linked so you can resume without starting over.
+						Each workspace groups your saved progress for application scenarios (e.g. PII detection,
+						summarization). Everything below stays linked so you can resume without starting over.
 					</p>
 					<ol
 						class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs text-slate-600 dark:text-slate-400"

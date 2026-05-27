@@ -1,9 +1,11 @@
 ---
+import { FIND_ROUTES } from "../../lib/find";
+
 export const prerender = false;
 
 const presetId = Astro.url.searchParams.get("presetId");
 if (presetId) {
-	return Astro.redirect(`/app/find/${presetId}/candidates`);
+	return Astro.redirect(FIND_ROUTES.candidates(presetId));
 }
-return Astro.redirect("/app/find");
+return Astro.redirect(FIND_ROUTES.hub);
 ---

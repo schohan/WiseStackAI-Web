@@ -26,26 +26,26 @@ test.describe("AI/ML Engineer — F-9: Browse and filter model registry", () => 
   });
 });
 
-test.describe("AI/ML Engineer — F-10: Find models workspace", () => {
+test.describe("AI/ML Engineer — F-10: Workspaces", () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
   });
 
-  test("E2E-F10-001 — Presets URL redirects to Find models", async ({ page }) => {
+  test("E2E-F10-001 — Presets URL redirects to Workspaces", async ({ page }) => {
     await page.goto("/app/presets");
-    await expect(page).toHaveURL(/\/app\/find/);
-    await expect(page.getByRole("heading", { name: /find models/i })).toBeVisible({
+    await expect(page).toHaveURL(/\/app\/workspaces/);
+    await expect(page.getByRole("heading", { name: /^workspaces$/i })).toBeVisible({
       timeout: 15_000,
     });
   });
 
-  test("E2E-F10-002 — Hub workspaces and catalog tabs", async ({ page }) => {
-    await page.goto("/app/find?tab=workspaces");
+  test("E2E-F10-002 — Hub list and new workspace flow", async ({ page }) => {
+    await page.goto("/app/workspaces");
     await expect(page.getByRole("heading", { name: /your workspaces/i })).toBeVisible({
       timeout: 15_000,
     });
-    await page.goto("/app/find?tab=catalog");
-    await expect(page.getByRole("heading", { name: /scenario catalog/i })).toBeVisible({
+    await page.goto("/app/workspaces/new");
+    await expect(page.getByRole("heading", { name: /choose a scenario/i })).toBeVisible({
       timeout: 15_000,
     });
   });

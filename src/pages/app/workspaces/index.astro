@@ -1,15 +1,25 @@
 ---
+import AppLayout from "../../../layouts/AppLayout.astro";
+import FindModelsHub from "../../../components/find/FindModelsHub.svelte";
+import { getAppUserContext } from "../../../lib/app-user-context";
 import { getAuth } from "../../../lib/auth";
+import { getMongoDb } from "../../../lib/db-config";
 
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 if (!session) return Astro.redirect("/login");
 
-const filter = Astro.url.searchParams.get("filter");
-const params = new URLSearchParams({ tab: "workspaces" });
-if (filter === "all" || filter === "saved" || filter === "in_progress") {
-	params.set("filter", filter);
-}
-return Astro.redirect(`/app/find?${params.toString()}`);
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+
+const filterParam = Astro.url.searchParams.get("filter");
+const initialFilter =
+	filterParam === "all" || filterParam === "saved" || filterParam === "in_progress"
+		? filterParam
+		: "in_progress";
 ---
+<AppLayout title="Workspaces — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}>
+	<FindModelsHub client:load orgId={ctx.orgId} initialFilter={initialFilter} />
+</AppLayout>
