@@ -1,18 +1,18 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
-import { getMongoDb } from "../../../../../../../lib/db-config";
+import { getMongoDb } from "../../../../../../lib/db-config";
 import {
   requireAuth,
   requireAnyPermission,
   resolveTenantContext,
   getSuperadminUserIds,
-} from "../../../../../../../lib/middleware";
-import { canAccessModelCollection } from "../../../../../../../lib/modules/model-collections/collection-access";
-import { COLLECTION_READ_PERMISSIONS } from "../../../../../../../lib/modules/model-collections/collection-permissions";
+} from "../../../../../../lib/middleware";
+import { canAccessModelCollection } from "../../../../../../lib/modules/model-collections/collection-access";
+import { COLLECTION_READ_PERMISSIONS } from "../../../../../../lib/modules/model-collections/collection-permissions";
 import {
   ModelCollectionService,
   serializeModelCollection,
-} from "../../../../../../../lib/modules/model-collections/model-collection.service";
+} from "../../../../../../lib/modules/model-collections/model-collection.service";
 
 export const prerender = false;
 
