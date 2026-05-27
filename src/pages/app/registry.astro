@@ -18,5 +18,5 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---
 <AppLayout title="Model Registry — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<RegistryBrowser client:load />
+	<RegistryBrowser client:load orgId={ctx.orgId} activeTeamId={ctx.activeTeamId} />
 </AppLayout>

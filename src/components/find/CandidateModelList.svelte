@@ -3,6 +3,9 @@
 
 	interface Props {
 		matches: PresetMatchResult[];
+		/** Models from a collection not already in scenario matches. */
+		collectionRows?: PresetMatchResult[];
+		collectionLabel?: string | null;
 		loading: boolean;
 		selectedIds: Set<string>;
 		onToggle: (modelId: string) => void;
@@ -12,6 +15,8 @@
 
 	let {
 		matches,
+		collectionRows = [],
+		collectionLabel = null,
 		loading,
 		selectedIds,
 		onToggle,
@@ -19,10 +24,12 @@
 		onClearSelection,
 	}: Props = $props();
 
+	const totalListCount = $derived(matches.length + collectionRows.length);
+
 	let sortBy = $state<"fitScore" | "price" | "contextWindow">("fitScore");
 
-	let sortedMatches = $derived.by(() => {
-		const sorted = [...matches];
+	function sortRows(rows: PresetMatchResult[]): PresetMatchResult[] {
+		const sorted = [...rows];
 		switch (sortBy) {
 			case "price":
 				sorted.sort(
@@ -39,7 +46,10 @@
 				sorted.sort((a, b) => b.fitScore - a.fitScore);
 		}
 		return sorted;
-	});
+	}
+
+	let sortedMatches = $derived(sortRows(matches));
+	let sortedCollectionRows = $derived(sortRows(collectionRows));
 
 	function fitScoreColor(score: number): string {
 		if (score >= 80) return "text-emerald-600 dark:text-emerald-400";
@@ -60,9 +70,59 @@
 	function formatContextWindow(tokens: number): string {
 		if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
 		if (tokens >= 1_000) return `${(tokens / 1_000).toFixed(0)}K`;
-		return tokens.toString();
+		return tokens > 0 ? tokens.toString() : "—";
+	}
+
+	function isCollectionRow(match: PresetMatchResult): boolean {
+		return match.fitScore < 0;
 	}
 </script>
+
+{#snippet modelRow(match: PresetMatchResult)}
+	<label
+		class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors
+			{selectedIds.has(match.modelId)
+			? 'bg-primary/5'
+			: 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
+	>
+		<input
+			type="checkbox"
+			class="form-checkbox shrink-0"
+			checked={selectedIds.has(match.modelId)}
+			onchange={() => onToggle(match.modelId)}
+		/>
+		{#if isCollectionRow(match)}
+			<div
+				class="w-10 h-10 rounded-lg bg-brand-100 dark:bg-brand-900/40 flex items-center justify-center shrink-0"
+			>
+				<span class="text-[10px] font-bold text-brand-700 dark:text-brand-300 leading-tight text-center px-0.5"
+					>Collection</span
+				>
+			</div>
+		{:else}
+			<div
+				class="w-10 h-10 rounded-lg {fitScoreBg(match.fitScore)} flex items-center justify-center shrink-0"
+			>
+				<span class="text-xs font-bold {fitScoreColor(match.fitScore)}">{match.fitScore}%</span>
+			</div>
+		{/if}
+		<div class="flex-1 min-w-0">
+			<div class="flex items-center gap-2 flex-wrap">
+				<span class="text-sm font-medium text-slate-900 dark:text-white">
+					{match.modelName}
+				</span>
+				<span class="text-xs text-slate-500 dark:text-slate-400">{match.providerName}</span>
+			</div>
+			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+				{#if isCollectionRow(match)}
+					Saved in your collection
+				{:else}
+					{formatPrice(match.pricing)} / 1K · {formatContextWindow(match.contextWindow)} ctx
+				{/if}
+			</p>
+		</div>
+	</label>
+{/snippet}
 
 <div class="card flex flex-col min-h-0 overflow-hidden">
 	<!-- Toolbar: stays visible above scrollable list -->
@@ -74,11 +134,14 @@
 				Matching models
 				{#if !loading}
 					<span class="font-normal text-slate-500 dark:text-slate-400">
-						· {matches.length} found
+						· {matches.length} scenario match{matches.length === 1 ? "" : "es"}
+						{#if collectionRows.length > 0}
+							· {collectionRows.length} from collection
+						{/if}
 					</span>
 				{/if}
 			</h2>
-			{#if !loading && matches.length > 0}
+			{#if !loading && totalListCount > 0}
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 					{selectedIds.size} selected for evaluation
 				</p>
@@ -121,47 +184,29 @@
 					<div class="h-14 bg-slate-100 dark:bg-gray-800 rounded-lg animate-pulse"></div>
 				{/each}
 			</div>
-		{:else if matches.length === 0}
+		{:else if totalListCount === 0}
 			<div class="p-8 text-center">
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-2">
-					No models match this scenario yet. Add models from the
-					registry to your shortlist.
+					No models match this scenario yet. Add models from a saved collection above or the
+					registry.
 				</p>
 				<a href="/app/registry" class="text-sm text-primary hover:underline">Browse model registry</a>
 			</div>
 		{:else}
 			<div class="divide-y divide-slate-100 dark:divide-gray-800">
 				{#each sortedMatches as match (match.modelId)}
-					<label
-						class="flex items-center gap-3 px-4 py-3 cursor-pointer transition-colors
-							{selectedIds.has(match.modelId)
-							? 'bg-primary/5'
-							: 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
-					>
-						<input
-							type="checkbox"
-							class="form-checkbox shrink-0"
-							checked={selectedIds.has(match.modelId)}
-							onchange={() => onToggle(match.modelId)}
-						/>
-						<div
-							class="w-10 h-10 rounded-lg {fitScoreBg(match.fitScore)} flex items-center justify-center shrink-0"
-						>
-							<span class="text-xs font-bold {fitScoreColor(match.fitScore)}">{match.fitScore}%</span>
-						</div>
-						<div class="flex-1 min-w-0">
-							<div class="flex items-center gap-2 flex-wrap">
-								<span class="text-sm font-medium text-slate-900 dark:text-white">
-									{match.modelName}
-								</span>
-								<span class="text-xs text-slate-500 dark:text-slate-400">{match.providerName}</span>
-							</div>
-							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-								{formatPrice(match.pricing)} / 1K · {formatContextWindow(match.contextWindow)} ctx
-							</p>
-						</div>
-					</label>
+					{@render modelRow(match)}
 				{/each}
+				{#if sortedCollectionRows.length > 0}
+					<div
+						class="px-4 py-2 bg-slate-50 dark:bg-gray-900/60 text-xs font-medium text-slate-600 dark:text-slate-400 sticky top-0 z-[1]"
+					>
+						From collection{collectionLabel ? `: ${collectionLabel}` : ""}
+					</div>
+					{#each sortedCollectionRows as match (`col-${match.modelId}`)}
+						{@render modelRow(match)}
+					{/each}
+				{/if}
 			</div>
 		{/if}
 	</div>

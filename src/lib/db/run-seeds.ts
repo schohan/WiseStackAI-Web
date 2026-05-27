@@ -21,6 +21,7 @@ import { seed011RbacBillingViewOrgAdmin } from "./seeds/011-rbac-billing-view-or
 import { seed012RbacTeamViewOrgAdmin } from "./seeds/012-rbac-team-view-org-admin.js";
 import { seed013RbacTeamCreateOrgMember } from "./seeds/013-rbac-team-create-org-member.js";
 import { seed014EvaluationScenarios } from "./seeds/014-evaluation-scenarios.js";
+import { seed015RbacCollectionPermissions } from "./seeds/015-rbac-collection-permissions.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -39,6 +40,7 @@ const ALL_SEEDS: Seed[] = [
   seed012RbacTeamViewOrgAdmin,
   seed013RbacTeamCreateOrgMember,
   seed014EvaluationScenarios,
+  seed015RbacCollectionPermissions,
 ];
 
 async function main(): Promise<void> {

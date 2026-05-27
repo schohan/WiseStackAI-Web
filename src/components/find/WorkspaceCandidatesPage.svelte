@@ -9,6 +9,7 @@
 	import type { JourneySelectionRow } from "./JourneySelectionsSummary.svelte";
 	import CandidateModelList from "./CandidateModelList.svelte";
 	import CandidateActionBar from "./CandidateActionBar.svelte";
+	import CollectionModelPicker from "./CollectionModelPicker.svelte";
 	import type { PresetMatchResult, ScenarioWorkspace } from "../../lib/find";
 	import {
 		fetchWorkspace,
@@ -32,6 +33,11 @@
 	let saving = $state(false);
 	let saveMessage = $state<string | null>(null);
 	let error = $state<string | null>(null);
+	let collectionRows = $state<PresetMatchResult[]>([]);
+	let collectionLabel = $state<string | null>(null);
+
+	const matchModelIds = $derived(new Set(matches.map((m) => m.modelId)));
+	const labelModels = $derived([...matches, ...collectionRows]);
 
 	const selectionRows = $derived.by(() => {
 		if (!workspace) return [];
@@ -43,13 +49,13 @@
 			rows.push({
 				key: "models",
 				label: "Shortlisted models",
-				value: formatModelSelectionLabel(savedIds, matches),
+				value: formatModelSelectionLabel(savedIds, labelModels),
 			});
 		} else if (selectedIds.size > 0) {
 			rows.push({
 				key: "models",
 				label: "Shortlisted models",
-				value: formatModelSelectionLabel(Array.from(selectedIds), matches),
+				value: formatModelSelectionLabel(Array.from(selectedIds), labelModels),
 			});
 		}
 		return rows;
@@ -92,6 +98,17 @@
 		if (next.has(modelId)) next.delete(modelId);
 		else next.add(modelId);
 		selectedIds = next;
+	}
+
+	function mergeSelection(modelIds: string[]) {
+		const next = new Set(selectedIds);
+		for (const id of modelIds) next.add(id);
+		selectedIds = next;
+	}
+
+	function handleCollectionRowsChange(rows: PresetMatchResult[], name: string | null) {
+		collectionRows = rows;
+		collectionLabel = name;
 	}
 
 	async function saveShortlist(): Promise<boolean> {
@@ -184,8 +201,18 @@
 	{/if}
 
 	<div class="flex flex-col flex-1 min-h-0 gap-0">
+		<CollectionModelPicker
+			{orgId}
+			{activeTeamId}
+			matchModelIds={matchModelIds}
+			{selectedIds}
+			onMergeSelection={mergeSelection}
+			onExtraRowsChange={handleCollectionRowsChange}
+		/>
 		<CandidateModelList
 			{matches}
+			{collectionRows}
+			{collectionLabel}
 			{loading}
 			{selectedIds}
 			onToggle={toggleModel}

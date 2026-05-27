@@ -234,8 +234,10 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
 				Evaluation runs belong to a
 				<a href={FIND_ROUTES.hub} class="text-primary hover:underline">scenario workspace</a>
-				— shortlist models there, then validate on your golden dataset. This page is your run history across
-				workspaces.
+				or a
+				<a href="/app/collections" class="text-primary hover:underline">model collection</a>
+				— curate candidates, then validate on your golden dataset when you need proof. This page is your run
+				history across workspaces.
 			</p>
 		{/if}
 

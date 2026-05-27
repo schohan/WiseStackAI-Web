@@ -1,12 +1,21 @@
 <script lang="ts">
 	import FilterSidebar from "./FilterSidebar.svelte";
 	import ModelCard from "./ModelCard.svelte";
+	import ModelCollectionsPanel from "./ModelCollectionsPanel.svelte";
+	import SaveToCollectionModal from "./SaveToCollectionModal.svelte";
 	import {
 		REGISTRY_PRICE_INPUT_MAX,
 		REGISTRY_PRICE_OUTPUT_MAX,
 		defaultRegistryFilters,
 		type RegistryFilters,
 	} from "./registry-filter-config";
+
+	interface Props {
+		orgId: string;
+		activeTeamId?: string;
+	}
+
+	let { orgId, activeTeamId }: Props = $props();
 
 	interface Provider {
 		_id: string;
@@ -23,6 +32,7 @@
 		benchmarks: Record<string, number | undefined>;
 		status?: string;
 		providerLabel: string;
+		catalogModelId?: string;
 	}
 
 	let providers = $state<Provider[]>([]);
@@ -35,6 +45,12 @@
 	let error = $state<string | null>(null);
 	let viewMode = $state<"grid" | "list">("grid");
 	let sidebarOpen = $state(false);
+	let selectionMode = $state(false);
+	let selectedIds = $state<Set<string>>(new Set());
+	let catalogIdByInference = $state<Map<string, string>>(new Map());
+	let saveModalOpen = $state(false);
+	let collectionsRefreshKey = $state(0);
+	let saveMessage = $state<string | null>(null);
 
 	let filters = $state<RegistryFilters>(defaultRegistryFilters());
 
@@ -153,6 +169,45 @@
 		fetchModels();
 	}
 
+	const selectedCount = $derived(selectedIds.size);
+	const selectedInferenceIds = $derived([...selectedIds]);
+	const selectedCatalogModelIds = $derived(
+		[...selectedIds]
+			.map((id) => catalogIdByInference.get(id))
+			.filter((id): id is string => Boolean(id)),
+	);
+
+	function toggleSelection(inferenceId: string, next: boolean, catalogModelId?: string) {
+		const nextSet = new Set(selectedIds);
+		const nextCatalog = new Map(catalogIdByInference);
+		if (next) {
+			nextSet.add(inferenceId);
+			if (catalogModelId) nextCatalog.set(inferenceId, catalogModelId);
+		} else {
+			nextSet.delete(inferenceId);
+			nextCatalog.delete(inferenceId);
+		}
+		selectedIds = nextSet;
+		catalogIdByInference = nextCatalog;
+	}
+
+	function clearSelection() {
+		selectedIds = new Set();
+		catalogIdByInference = new Map();
+		selectionMode = false;
+	}
+
+	function openSaveModal() {
+		if (selectedCount === 0) return;
+		saveModalOpen = true;
+	}
+
+	function handleSaved(message: string) {
+		saveMessage = message;
+		collectionsRefreshKey += 1;
+		clearSelection();
+	}
+
 	$effect(() => {
 		fetchProviders();
 		fetchModels();
@@ -174,7 +229,26 @@
 		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 			{total} models in the inference catalog — capabilities and pricing from OpenRouter-style records; benchmarks from the registry when the slug matches.
 		</p>
+		<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+			Select models and save them to named collections for your team — use later in evaluations or share for application work without a golden dataset.
+		</p>
 	</div>
+
+	{#if saveMessage}
+		<div
+			class="mb-4 rounded-md border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 px-4 py-2 text-sm text-emerald-800 dark:text-emerald-300"
+			role="status"
+		>
+			{saveMessage}
+			<button
+				type="button"
+				class="ml-2 text-emerald-700 dark:text-emerald-400 underline text-xs"
+				onclick={() => (saveMessage = null)}
+			>
+				Dismiss
+			</button>
+		</div>
+	{/if}
 
 	<!-- Toolbar -->
 	<div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
@@ -244,6 +318,17 @@
 			</button>
 		</div>
 
+		<button
+			type="button"
+			class="btn {selectionMode ? 'btn--primary' : 'btn--secondary'} text-sm"
+			onclick={() => {
+				selectionMode = !selectionMode;
+				if (!selectionMode) selectedIds = new Set();
+			}}
+		>
+			{selectionMode ? "Cancel selection" : "Select models"}
+		</button>
+
 		<!-- Mobile filter toggle -->
 		<button
 			class="btn btn--secondary lg:hidden"
@@ -259,7 +344,8 @@
 	<!-- Main content area -->
 	<div class="flex gap-8 lg:gap-10">
 		<!-- Sidebar -->
-		<div class="hidden lg:block w-72 shrink-0">
+		<div class="hidden lg:block w-72 shrink-0 space-y-4">
+			<ModelCollectionsPanel {orgId} {activeTeamId} refreshKey={collectionsRefreshKey} />
 			<FilterSidebar
 				{providers}
 				bind:filters
@@ -336,6 +422,9 @@
 						<ModelCard
 							{model}
 							href={`/app/registry/${model.inferenceId.split("/").map(encodeURIComponent).join("/")}`}
+							selectable={selectionMode}
+							selected={selectedIds.has(model.inferenceId)}
+							onToggle={toggleSelection}
 						/>
 					{/each}
 				</div>
@@ -380,4 +469,34 @@
 			{/if}
 		</div>
 	</div>
+
+	{#if selectionMode && selectedCount > 0}
+		<div
+			class="fixed bottom-0 inset-x-0 z-40 border-t border-slate-200 dark:border-gray-800 bg-white/95 dark:bg-gray-950/95 backdrop-blur px-4 py-3"
+		>
+			<div class="max-w-[1440px] mx-auto flex flex-wrap items-center justify-between gap-3">
+				<p class="text-sm font-medium text-slate-900 dark:text-white">
+					{selectedCount} model{selectedCount === 1 ? "" : "s"} selected
+				</p>
+				<div class="flex items-center gap-2">
+					<button type="button" class="btn btn--ghost text-sm" onclick={clearSelection}>
+						Clear
+					</button>
+					<button type="button" class="btn btn--primary text-sm" onclick={openSaveModal}>
+						Save to collection
+					</button>
+				</div>
+			</div>
+		</div>
+	{/if}
+
+	<SaveToCollectionModal
+		{orgId}
+		{activeTeamId}
+		selectedInferenceIds={selectedInferenceIds}
+		selectedCatalogModelIds={selectedCatalogModelIds}
+		open={saveModalOpen}
+		onclose={() => (saveModalOpen = false)}
+		onsaved={handleSaved}
+	/>
 </main>

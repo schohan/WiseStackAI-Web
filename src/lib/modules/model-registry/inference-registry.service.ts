@@ -856,4 +856,54 @@ export class InferenceRegistryService {
 
     return row;
   }
+
+  /** Map inference catalog ids to org `models` ids for evaluations. */
+  async resolveCatalogModelIds(inferenceIds: string[]): Promise<{
+    modelIds: string[];
+    unresolvedInferenceIds: string[];
+    byInferenceId: Record<string, string>;
+  }> {
+    const unique = [...new Set(inferenceIds.map((id) => id.trim()).filter(Boolean))];
+    if (unique.length === 0) {
+      return { modelIds: [], unresolvedInferenceIds: [], byInferenceId: {} };
+    }
+
+    const wanted = new Set(unique);
+    const rawDocs = await this.inferenceRepo.loadAllInferenceModels();
+    const docs = rawDocs
+      .map((d) => unwrapInferenceDocument(d))
+      .filter((d) => wanted.has(openRouterIdOf(d)));
+
+    const tails = [
+      ...new Set(
+        docs.map((d) => openRouterSlugTail(openRouterIdOf(d))).filter(Boolean),
+      ),
+    ];
+    const catalogMatches =
+      await this.catalogRepo.findModelsByArtificialAnalysisSlugs(
+        catalogSlugQueryKeys(tails),
+      );
+    const bySlug = buildCatalogLookup(catalogMatches);
+
+    const byInferenceId: Record<string, string> = {};
+    const modelIdSet = new Set<string>();
+
+    for (const doc of docs) {
+      const inferenceId = openRouterIdOf(doc);
+      if (!inferenceId) continue;
+      const catalog = lookupCatalogModel(bySlug, openRouterSlugTail(inferenceId));
+      if (!catalog) continue;
+      const catalogId = catalog._id.toString();
+      byInferenceId[inferenceId] = catalogId;
+      modelIdSet.add(catalogId);
+    }
+
+    const unresolvedInferenceIds = unique.filter((id) => !byInferenceId[id]);
+
+    return {
+      modelIds: [...modelIdSet],
+      unresolvedInferenceIds,
+      byInferenceId,
+    };
+  }
 }

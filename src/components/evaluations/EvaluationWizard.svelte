@@ -5,6 +5,11 @@
 	import type { JourneySelectionRow } from "../find/JourneySelectionsSummary.svelte";
 	import { formatModelSelectionLabel } from "../../lib/find/journey-selections";
 	import { buildDatasetsHref, currentReturnPath } from "../../lib/navigation/return-to";
+	import {
+		fetchCollectionEvalModels,
+		listModelCollections,
+		type ModelCollectionSummary,
+	} from "../../lib/registry/model-collection-api";
 
 	interface Team {
 		_id: string;
@@ -52,6 +57,8 @@
 		/** Linked golden dataset from workspace or return URL. */
 		initialDatasetId?: string;
 		initialDatasetVersion?: number;
+		/** Pre-fill models from a saved registry collection. */
+		initialCollectionId?: string;
 		oncomplete: () => void;
 		oncancel: () => void;
 	}
@@ -64,6 +71,7 @@
 		initialTeamId = null,
 		initialDatasetId = "",
 		initialDatasetVersion = 0,
+		initialCollectionId = "",
 		oncomplete,
 		oncancel,
 	}: Props = $props();
@@ -117,8 +125,14 @@
 	let pendingDatasetId = $state("");
 	let journeyContextReady = $state(false);
 	let showDatasetImport = $state(false);
+	let linkedCollectionId = $state("");
+	let collectionPrefillName = $state("");
+	let collectionsForPicker = $state<ModelCollectionSummary[]>([]);
+	let collectionPickerId = $state("");
+	let collectionPickerLoading = $state(false);
 
 	const isJourneyEmbed = $derived(Boolean(linkedPresetId));
+	const hasCollectionPrefill = $derived(Boolean(linkedCollectionId && collectionPrefillName));
 
 	const visibleSteps = $derived(isJourneyEmbed ? journeySteps : steps);
 
@@ -261,7 +275,39 @@
 			: [];
 		const merged = [...new Set([...fromUrl, ...initialModelIds])];
 		journeyModelIds = merged;
+		linkedCollectionId = params.get("collectionId") ?? initialCollectionId ?? "";
 		return requestedScenario;
+	}
+
+	async function loadCollectionsForPicker() {
+		if (!selectedTeamId) {
+			collectionsForPicker = [];
+			return;
+		}
+		try {
+			collectionsForPicker = await listModelCollections(orgId, selectedTeamId);
+		} catch {
+			collectionsForPicker = [];
+		}
+	}
+
+	async function applyCollectionToWizard(collectionId: string) {
+		if (!collectionId) return;
+		collectionPickerLoading = true;
+		try {
+			const data = await fetchCollectionEvalModels(orgId, collectionId);
+			linkedCollectionId = collectionId;
+			collectionPrefillName = data.collection.name;
+			journeyModelIds = data.modelIds;
+			applyJourneyModelSelection();
+		} finally {
+			collectionPickerLoading = false;
+		}
+	}
+
+	async function loadLinkedCollection() {
+		if (!linkedCollectionId) return;
+		await applyCollectionToWizard(linkedCollectionId);
 	}
 
 	function initJourneyContext() {
@@ -530,6 +576,15 @@
 		const requestedScenario = initJourneyContext();
 		void fetchScenarios(requestedScenario);
 		void fetchModels();
+		if (linkedCollectionId) {
+			void loadLinkedCollection();
+		}
+	});
+
+	$effect(() => {
+		if (step === 3 && selectedTeamId) {
+			void loadCollectionsForPicker();
+		}
 	});
 
 	$effect(() => {
@@ -780,7 +835,45 @@
 	{:else if step === 3}
 		<div class="space-y-4">
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Select Models / Providers</h2>
-			{#if hasJourneyShortlist}
+
+			<div class="card p-4 bg-slate-50/80 dark:bg-gray-900/40">
+				<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">
+					Load from a saved collection
+				</p>
+				<div class="flex flex-col sm:flex-row gap-2 sm:items-end">
+					<div class="form-group flex-1 mb-0">
+						<label for="collection-picker" class="form-label text-xs">Collection</label>
+						<select
+							id="collection-picker"
+							class="form-input text-sm"
+							bind:value={collectionPickerId}
+							disabled={collectionPickerLoading || !selectedTeamId}
+						>
+							<option value="">Choose a collection</option>
+							{#each collectionsForPicker as col (col._id)}
+								<option value={col._id}>{col.name} ({col.inferenceIds.length} models)</option>
+							{/each}
+						</select>
+					</div>
+					<button
+						type="button"
+						class="btn btn--secondary text-sm shrink-0"
+						disabled={!collectionPickerId || collectionPickerLoading}
+						onclick={() => applyCollectionToWizard(collectionPickerId)}
+					>
+						{collectionPickerLoading ? "Loading…" : "Apply collection"}
+					</button>
+					<a href="/app/collections" class="btn btn--ghost text-sm shrink-0">Manage</a>
+				</div>
+			</div>
+
+			{#if hasCollectionPrefill}
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					Using {selectedModelIds.size} model{selectedModelIds.size === 1 ? "" : "s"} from collection
+					<strong class="font-medium text-slate-800 dark:text-slate-200">{collectionPrefillName}</strong>.
+					Adjust below if needed.
+				</p>
+			{:else if hasJourneyShortlist}
 				<p class="text-sm text-slate-600 dark:text-slate-400">
 					Using {selectedModelIds.size} model{selectedModelIds.size === 1 ? "" : "s"} from your Find models shortlist. Adjust below if needed.
 				</p>

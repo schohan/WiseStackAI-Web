@@ -8,14 +8,21 @@
 		benchmarks: Record<string, number | undefined>;
 		status?: string;
 		providerLabel: string;
+		catalogModelId?: string;
 	}
 
 	let {
 		model,
 		href,
+		selectable = false,
+		selected = false,
+		onToggle,
 	}: {
 		model: RegistryInferenceRow;
 		href: string;
+		selectable?: boolean;
+		selected?: boolean;
+		onToggle?: (inferenceId: string, next: boolean, catalogModelId?: string) => void;
 	} = $props();
 
 	const modalities = $derived(model.outputModalities ?? []);
@@ -51,66 +58,92 @@
 		model.status === "deprecated" || model.status === "inactive" ? "badge--danger" :
 		"badge--info"
 	);
+
+	function handleCheckboxChange(e: Event) {
+		const target = e.currentTarget as HTMLInputElement;
+		onToggle?.(model.inferenceId, target.checked, model.catalogModelId);
+	}
 </script>
 
-<a
-	class="card p-4 text-left w-full hover:shadow-elevated hover:border-brand-300 dark:hover:border-brand-700 cursor-pointer transition-all block no-underline text-inherit"
-	{href}
+<div
+	class="card p-4 text-left w-full transition-all relative
+		{selectable && selected ? 'ring-2 ring-brand-500 border-brand-400 dark:border-brand-600' : ''}
+		{selectable ? '' : 'hover:shadow-elevated hover:border-brand-300 dark:hover:border-brand-700'}"
 >
-	<div class="flex items-start justify-between gap-2 mb-3">
-		<div class="min-w-0">
-			<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-0.5">
-				{model.providerLabel}
-			</p>
-			<h3 class="text-sm font-semibold text-slate-900 dark:text-white truncate">
-				{model.name}
-			</h3>
-		</div>
-		{#if model.status}
-			<span class="badge {statusClass} shrink-0">{model.status}</span>
-		{/if}
-	</div>
+	{#if selectable}
+		<label
+			class="absolute top-3 left-3 z-10 flex items-center gap-1.5 cursor-pointer"
+			onclick={(e) => e.stopPropagation()}
+		>
+			<input
+				type="checkbox"
+				class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+				checked={selected}
+				onchange={handleCheckboxChange}
+				aria-label={`Select ${model.name}`}
+			/>
+		</label>
+	{/if}
 
-	<div class="grid grid-cols-2 gap-2 mb-3 text-xs">
-		<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
-			<span class="text-slate-500 dark:text-slate-400">Input / 1K</span>
-			<p class="font-semibold text-slate-900 dark:text-white">
-				{formatPrice(pricing.input1kTokens)}
-			</p>
+	<a
+		class="block no-underline text-inherit {selectable ? 'pl-7' : ''} hover:opacity-95"
+		{href}
+	>
+		<div class="flex items-start justify-between gap-2 mb-3">
+			<div class="min-w-0">
+				<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-0.5">
+					{model.providerLabel}
+				</p>
+				<h3 class="text-sm font-semibold text-slate-900 dark:text-white truncate">
+					{model.name}
+				</h3>
+			</div>
+			{#if model.status}
+				<span class="badge {statusClass} shrink-0">{model.status}</span>
+			{/if}
 		</div>
-		<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
-			<span class="text-slate-500 dark:text-slate-400">Output / 1K</span>
-			<p class="font-semibold text-slate-900 dark:text-white">
-				{formatPrice(pricing.output1kTokens)}
-			</p>
-		</div>
-	</div>
 
-	<div class="flex items-center justify-between text-xs mb-3 gap-2 flex-wrap">
-		<span class="text-slate-600 dark:text-slate-400">
-			Context: <span class="font-medium text-slate-900 dark:text-white">{formatContext(model.contextTokens)}</span>
-		</span>
-		{#if topBenchmark}
+		<div class="grid grid-cols-2 gap-2 mb-3 text-xs">
+			<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
+				<span class="text-slate-500 dark:text-slate-400">Input / 1K</span>
+				<p class="font-semibold text-slate-900 dark:text-white">
+					{formatPrice(pricing.input1kTokens)}
+				</p>
+			</div>
+			<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
+				<span class="text-slate-500 dark:text-slate-400">Output / 1K</span>
+				<p class="font-semibold text-slate-900 dark:text-white">
+					{formatPrice(pricing.output1kTokens)}
+				</p>
+			</div>
+		</div>
+
+		<div class="flex items-center justify-between text-xs mb-3 gap-2 flex-wrap">
 			<span class="text-slate-600 dark:text-slate-400">
-				{topBenchmark.name}: <span class="font-medium text-slate-900 dark:text-white">{((topBenchmark.value ?? 0) <= 1 ? (topBenchmark.value ?? 0) * 100 : (topBenchmark.value ?? 0)).toFixed(1)}%</span>
+				Context: <span class="font-medium text-slate-900 dark:text-white">{formatContext(model.contextTokens)}</span>
 			</span>
-		{:else}
-			<span class="text-slate-400 dark:text-slate-500 text-[11px]">No benchmark match</span>
-		{/if}
-	</div>
-
-	<div class="mb-1">
-		<p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Capabilities</p>
-		<div class="flex flex-wrap gap-1">
-			{#each modalities.slice(0, 6) as cap}
-				<span class="badge bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-slate-300">{cap}</span>
-			{/each}
-			{#if modalities.length > 6}
-				<span class="badge bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-slate-400">+{modalities.length - 6}</span>
-			{/if}
-			{#if modalities.length === 0}
-				<span class="text-xs text-slate-400">—</span>
+			{#if topBenchmark}
+				<span class="text-slate-600 dark:text-slate-400">
+					{topBenchmark.name}: <span class="font-medium text-slate-900 dark:text-white">{((topBenchmark.value ?? 0) <= 1 ? (topBenchmark.value ?? 0) * 100 : (topBenchmark.value ?? 0)).toFixed(1)}%</span>
+				</span>
+			{:else}
+				<span class="text-slate-400 dark:text-slate-500 text-[11px]">No benchmark match</span>
 			{/if}
 		</div>
-	</div>
-</a>
+
+		<div class="mb-1">
+			<p class="text-[11px] font-medium text-slate-500 dark:text-slate-400 mb-1">Capabilities</p>
+			<div class="flex flex-wrap gap-1">
+				{#each modalities.slice(0, 6) as cap}
+					<span class="badge bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-slate-300">{cap}</span>
+				{/each}
+				{#if modalities.length > 6}
+					<span class="badge bg-slate-100 text-slate-500 dark:bg-gray-700 dark:text-slate-400">+{modalities.length - 6}</span>
+				{/if}
+				{#if modalities.length === 0}
+					<span class="text-xs text-slate-400">—</span>
+				{/if}
+			</div>
+		</div>
+	</a>
+</div>

@@ -53,6 +53,11 @@ export const AUDIT_ACTIONS = [
   "preset.update",
   "preset.delete",
 
+  // Model collection CRUD
+  "collection.create",
+  "collection.update",
+  "collection.delete",
+
   // Dataset CRUD
   "dataset.create",
   "dataset.create.from_sample",
