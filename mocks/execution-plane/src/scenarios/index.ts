@@ -1,13 +1,14 @@
 import type { ScenarioRunner } from "./types";
 import { successFast } from "./success-fast";
+import { successSlow } from "./success-slow";
+import { failRun } from "./fail-run";
+import { cancelWhileRunning } from "./cancel-while-running";
 
-/**
- * Scenario registry. Phase 0 ships only `success-fast`; Phase 1 will add
- * `success-slow`, `cancel-while-running`, `fail-invalid-payload`. Phase 2
- * adds the trace-rich set; Phase 3 adds trend scenarios.
- */
 const REGISTRY: Record<string, ScenarioRunner> = {
   "success-fast": successFast,
+  "success-slow": successSlow,
+  "fail-run": failRun,
+  "cancel-while-running": cancelWhileRunning,
 };
 
 export function getScenario(name: string): ScenarioRunner | undefined {

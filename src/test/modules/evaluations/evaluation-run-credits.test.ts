@@ -3,6 +3,9 @@
  * Tests: estimateCreditCost, getEstimatedCreditCost, runEvaluation credit check/deduction/refund.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import { startMockForTest } from "../../../../mocks/execution-plane/src/test-harness";
+import type { MockHandle } from "../../../../mocks/execution-plane/src/server";
+import { EvaluationBackendClient } from "../../../lib/modules/evaluation-backend-client/evaluation-backend.client";
 import { type Db, ObjectId } from "mongodb";
 import {
   setupTestDb,
@@ -27,6 +30,7 @@ import {
 import { MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
 
 let db: Db;
+let mockBackend: MockHandle;
 let testOrgId: ObjectId;
 let teamId: ObjectId;
 let datasetId: ObjectId;
@@ -41,11 +45,30 @@ const ctx = {
 
 beforeAll(async () => {
   db = await setupTestDb();
+  mockBackend = await startMockForTest({ internalServiceToken: "test-token" });
 });
 
 afterAll(async () => {
+  await mockBackend?.stop();
   await teardownTestDb();
 });
+
+function backendClient() {
+  return new EvaluationBackendClient(mockBackend.url, "test-token");
+}
+
+async function runAndSync(
+  service: EvaluationService,
+  evalId: ObjectId,
+) {
+  await service.runEvaluation(evalId, ctx);
+  for (let i = 0; i < 50; i++) {
+    const doc = await service.syncFromBackend(evalId, ctx);
+    if (doc?.status === "completed" || doc?.status === "failed") return doc;
+    await new Promise((r) => setTimeout(r, 80));
+  }
+  throw new Error("timeout waiting for evaluation completion");
+}
 
 beforeEach(async () => {
   await clearTestDb();
@@ -181,7 +204,7 @@ function insertModels(orgId: ObjectId) {
   ]);
 }
 
-function insertPendingEvaluation(orgId: ObjectId, modelIds: ObjectId[]) {
+function insertQueuedEvaluation(orgId: ObjectId, modelIds: ObjectId[]) {
   const now = new Date();
   return db.collection(EVALUATIONS_COLLECTION).insertOne({
     organizationId: orgId,
@@ -191,7 +214,7 @@ function insertPendingEvaluation(orgId: ObjectId, modelIds: ObjectId[]) {
     datasetVersion: 1,
     modelIds,
     config: { metrics: ["accuracy"], runsPerSample: 1 },
-    status: "pending",
+    status: "queued",
     createdBy: ctx.actorId,
     createdAt: now,
     updatedAt: now,
@@ -209,9 +232,9 @@ describe("EvaluationService (Task 4.2 — credits in run)", () => {
   });
 
   describe("getEstimatedCreditCost()", () => {
-    it("returns estimatedCredits, modelCount, sampleCount for a pending evaluation", async () => {
+    it("returns estimatedCredits, modelCount, sampleCount for a queued evaluation", async () => {
       await insertDatasetAndVersion(testOrgId, 4);
-      const { insertedId: evalId } = await insertPendingEvaluation(testOrgId, [
+      const { insertedId: evalId } = await insertQueuedEvaluation(testOrgId, [
         modelId1,
         modelId2,
       ]);
@@ -240,11 +263,13 @@ describe("EvaluationService (Task 4.2 — credits in run)", () => {
       await insertBillingAccount(testOrgId, 5);
       await insertDatasetAndVersion(testOrgId, 5);
       await insertModels(testOrgId);
-      const { insertedId: evalId } = await insertPendingEvaluation(testOrgId, [
+      const { insertedId: evalId } = await insertQueuedEvaluation(testOrgId, [
         modelId1,
         modelId2,
       ]);
-      const service = new EvaluationService(db, testOrgId);
+      const service = new EvaluationService(db, testOrgId, {
+        backendClient: backendClient(),
+      });
 
       await expect(
         service.runEvaluation(evalId, ctx),
@@ -261,13 +286,15 @@ describe("EvaluationService (Task 4.2 — credits in run)", () => {
       await insertBillingAccount(testOrgId, 100);
       await insertDatasetAndVersion(testOrgId, 3);
       await insertModels(testOrgId);
-      const { insertedId: evalId } = await insertPendingEvaluation(testOrgId, [
+      const { insertedId: evalId } = await insertQueuedEvaluation(testOrgId, [
         modelId1,
         modelId2,
       ]);
-      const service = new EvaluationService(db, testOrgId);
+      const service = new EvaluationService(db, testOrgId, {
+        backendClient: backendClient(),
+      });
 
-      const completed = await service.runEvaluation(evalId, ctx);
+      const completed = await runAndSync(service, evalId);
 
       expect(completed.status).toBe("completed");
       const billingRepo = new BillingRepository(db, testOrgId);
@@ -287,17 +314,31 @@ describe("EvaluationService (Task 4.2 — credits in run)", () => {
       await insertBillingAccount(testOrgId, 100);
       await insertDatasetAndVersion(testOrgId, 2);
       await insertModels(testOrgId);
-      const { insertedId: evalId } = await insertPendingEvaluation(testOrgId, [
+      const { insertedId: evalId } = await insertQueuedEvaluation(testOrgId, [
         modelId1,
       ]);
       const saveResultsSpy = vi
         .spyOn(EvaluationRepository.prototype, "saveResults")
         .mockRejectedValueOnce(new Error("Simulated failure"));
       try {
-        const service = new EvaluationService(db, testOrgId);
-        await expect(service.runEvaluation(evalId, ctx)).rejects.toThrow(
-          "Simulated failure",
-        );
+        const service = new EvaluationService(db, testOrgId, {
+          backendClient: backendClient(),
+        });
+        await service.runEvaluation(evalId, ctx);
+        let sawFailure = false;
+        for (let i = 0; i < 50; i++) {
+          try {
+            await service.syncFromBackend(evalId, ctx);
+          } catch (err) {
+            if (err instanceof Error && err.message.includes("Simulated failure")) {
+              sawFailure = true;
+              break;
+            }
+            throw err;
+          }
+          await new Promise((r) => setTimeout(r, 80));
+        }
+        expect(sawFailure).toBe(true);
 
         const billingRepo = new BillingRepository(db, testOrgId);
         const balance = await billingRepo.getBalance();
@@ -318,14 +359,16 @@ describe("EvaluationService (Task 4.2 — credits in run)", () => {
       await insertBillingAccount(testOrgId, 0);
       await insertDatasetAndVersion(testOrgId, 0);
       await insertModels(testOrgId);
-      const { insertedId: evalId } = await insertPendingEvaluation(testOrgId, [
+      const { insertedId: evalId } = await insertQueuedEvaluation(testOrgId, [
         modelId1,
       ]);
-      const service = new EvaluationService(db, testOrgId);
+      const service = new EvaluationService(db, testOrgId, {
+        backendClient: backendClient(),
+      });
 
-      const completed = await service.runEvaluation(evalId, ctx);
+      const completed = await runAndSync(service, evalId);
 
-      expect(completed.status).toBe("completed");
+      expect(completed?.status).toBe("completed");
       const billingRepo = new BillingRepository(db, testOrgId);
       const balance = await billingRepo.getBalance();
       expect(balance).toBe(0);

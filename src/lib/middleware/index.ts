@@ -12,6 +12,7 @@ export {
   requirePermission,
   requireAnyPermission,
   requireSuperadmin,
+  requireOrgAdmin,
   getSuperadminUserIds,
   type MembershipDoc,
 } from "./rbac";

@@ -14,8 +14,14 @@ if (!session) return Astro.redirect("/login");
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId) return Astro.redirect("/app");
----
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const role = ctx.membership?.roleId
+	? await db.collection("roles").findOne({ _id: ctx.membership.roleId })
+	: null;
+const canPurchaseCredits =
+	role?.name === "org_admin" || ctx.isSuperadmin;
+---
 <AppLayout title="Billing — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<div class="p-6 lg:p-8">
@@ -42,6 +48,6 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 				Billing
 			</a>
 		</nav>
-		<BillingView client:load orgId={ctx.orgId} />
+		<BillingView client:load orgId={ctx.orgId} canPurchaseCredits={canPurchaseCredits} />
 	</div>
 </AppLayout>

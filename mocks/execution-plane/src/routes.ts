@@ -1,38 +1,21 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
-import {
-  ContractValidationError,
-  parseEvalRunRequest,
-  type EvalRunRequest,
-  type ExecutionStatusUpdate,
-} from "@contracts";
+import { ContractValidationError } from "@contracts";
 import { checkBearer } from "./auth";
-import { CallbackClient } from "./callback-client";
 import type { MockConfig } from "./config";
 import type { JobRegistry } from "./job-registry";
 import type { Logger } from "./logger";
-import { getScenario, realClock } from "./scenarios";
+import { getScenario, listScenarios, realClock } from "./scenarios";
+import { parseEvalSubmitPayload } from "./submit-payload";
 
 interface Context {
   config: MockConfig;
   registry: JobRegistry;
   logger: Logger;
-  callback: CallbackClient;
 }
 
 export function buildContext(config: MockConfig, registry: JobRegistry, logger: Logger): Context {
-  return {
-    config,
-    registry,
-    logger,
-    callback: new CallbackClient(
-      config.controlPlaneCallbackUrl,
-      config.internalServiceToken,
-      logger,
-    ),
-  };
+  return { config, registry, logger };
 }
-
-// ── Helpers ─────────────────────────────────────────────────────────────
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -66,8 +49,6 @@ function requireAuth(req: IncomingMessage, res: ServerResponse, ctx: Context): b
   return true;
 }
 
-// ── Route table ─────────────────────────────────────────────────────────
-
 export async function dispatch(
   req: IncomingMessage,
   res: ServerResponse,
@@ -79,35 +60,43 @@ export async function dispatch(
 
   ctx.logger.debug({ method, path }, "request");
 
-  // Public health check (no auth).
   if (method === "GET" && path === "/healthz") {
-    return send(res, 200, { status: "ok", scenarios: ctx.registry.size() });
+    return send(res, 200, { status: "ok", scenarios: listScenarios().length });
   }
 
-  // /internal/* requires bearer.
-  if (path.startsWith("/internal/")) {
-    if (!requireAuth(req, res, ctx)) return;
+  const evalRunMatch = method === "POST" && path === "/evals/run";
+  const evalStatusMatch = path.match(/^\/evals\/([^/]+)\/status$/);
+  const evalResultsMatch = path.match(/^\/evals\/([^/]+)\/results$/);
+  const evalCancelMatch = path.match(/^\/evals\/([^/]+)\/cancel$/);
+
+  const needsAuth =
+    evalRunMatch ||
+    (evalStatusMatch && method === "GET") ||
+    (evalResultsMatch && method === "GET") ||
+    (evalCancelMatch && method === "POST");
+
+  if (needsAuth && !requireAuth(req, res, ctx)) return;
+
+  if (evalRunMatch) {
+    return await handleEvalRun(req, res, ctx);
   }
 
-  if (method === "POST" && path === "/internal/eval/run") {
-    return await handleRun(req, res, ctx);
+  if (method === "GET" && evalStatusMatch) {
+    return handleEvalStatus(res, ctx, decodeURIComponent(evalStatusMatch[1]));
   }
 
-  if (method === "POST" && path === "/internal/eval/cancel") {
-    return await handleCancel(req, res, ctx);
+  if (method === "GET" && evalResultsMatch) {
+    return handleEvalResults(res, ctx, decodeURIComponent(evalResultsMatch[1]));
   }
 
-  const statusMatch = path.match(/^\/internal\/eval\/status\/([^/]+)$/);
-  if (method === "GET" && statusMatch) {
-    return handleStatus(res, ctx, decodeURIComponent(statusMatch[1]));
+  if (method === "POST" && evalCancelMatch) {
+    return await handleEvalCancel(res, ctx, decodeURIComponent(evalCancelMatch[1]));
   }
 
   send(res, 404, { error: "not_found", path });
 }
 
-// ── Handlers ────────────────────────────────────────────────────────────
-
-async function handleRun(
+async function handleEvalRun(
   req: IncomingMessage,
   res: ServerResponse,
   ctx: Context,
@@ -119,9 +108,9 @@ async function handleRun(
     return send(res, 400, { error: "invalid_json" });
   }
 
-  let request: EvalRunRequest;
+  let payload;
   try {
-    request = parseEvalRunRequest(body);
+    payload = parseEvalSubmitPayload(body);
   } catch (err) {
     if (err instanceof ContractValidationError) {
       return send(res, 422, {
@@ -134,85 +123,89 @@ async function handleRun(
   }
 
   const scenarioName =
-    (request.eval_config?.metadata as Record<string, unknown> | undefined)?.[
+    (payload.eval_config?.metadata as Record<string, unknown> | undefined)?.[
       "mock_scenario"
     ]?.toString() ?? ctx.config.defaultScenario;
   const scenario = getScenario(scenarioName);
   if (!scenario) {
-    return send(res, 400, {
-      error: "unknown_scenario",
-      scenario: scenarioName,
-    });
+    return send(res, 400, { error: "unknown_scenario", scenario: scenarioName });
+  }
+
+  const existing = ctx.registry.get(payload.run_id);
+  if (existing && existing.status !== "completed" && existing.status !== "failed" && existing.status !== "cancelled") {
+    return send(res, 409, { error: "job_already_active", job_id: payload.run_id });
   }
 
   const entry = ctx.registry.register({
-    runId: request.run_id,
+    runId: payload.run_id,
     status: "queued",
     startedAt: Date.now(),
     scenarioName,
   });
 
-  // Respond 202 immediately; scenario runs detached.
-  send(res, 202, { run_id: request.run_id, scenario: scenarioName });
+  send(res, 202, { job_id: payload.run_id, status: "queued", scenario: scenarioName });
 
-  const child = ctx.logger.child({ runId: request.run_id, scenario: scenarioName });
+  const child = ctx.logger.child({ runId: payload.run_id, scenario: scenarioName });
   child.info("scenario starting");
-  scenario({
-    request,
-    callback: ctx.callback,
+  void scenario({
+    payload,
+    registry: ctx.registry,
     abortSignal: entry.abort.signal,
     clock: realClock,
     logger: child,
-  })
-    .then(() => {
-      ctx.registry.setStatus(request.run_id, "completed");
-      ctx.registry.remove(request.run_id);
-    })
-    .catch(async (err) => {
-      child.error({ err: (err as Error).message }, "scenario failed");
-      const failed: ExecutionStatusUpdate = {
-        run_id: request.run_id,
-        status: "failed",
-        message: (err as Error).message,
-        timestamp: new Date().toISOString(),
-      };
-      try {
-        await ctx.callback.postStatus(request.run_id, failed);
-      } finally {
-        ctx.registry.setStatus(request.run_id, "failed");
-        ctx.registry.remove(request.run_id);
-      }
-    });
+  }).catch((err) => {
+    child.error({ err: (err as Error).message }, "scenario failed");
+  });
 }
 
-async function handleCancel(
-  req: IncomingMessage,
-  res: ServerResponse,
-  ctx: Context,
-): Promise<void> {
-  let body: { run_id?: unknown };
-  try {
-    body = ((await readJson(req)) ?? {}) as { run_id?: unknown };
-  } catch {
-    return send(res, 400, { error: "invalid_json" });
-  }
-  const runId = typeof body.run_id === "string" ? body.run_id : undefined;
-  if (!runId) {
-    return send(res, 400, { error: "missing_run_id" });
-  }
-  const cancelled = ctx.registry.cancel(runId);
-  send(res, 200, { run_id: runId, cancelled });
-}
-
-function handleStatus(res: ServerResponse, ctx: Context, runId: string): void {
-  const entry = ctx.registry.get(runId);
+function handleEvalStatus(res: ServerResponse, ctx: Context, jobId: string): void {
+  const entry = ctx.registry.get(jobId);
   if (!entry) {
-    return send(res, 404, { run_id: runId, error: "not_found" });
+    return send(res, 404, { job_id: jobId, error: "not_found" });
   }
   send(res, 200, {
-    run_id: runId,
+    job_id: jobId,
     status: entry.status,
-    scenario: entry.scenarioName,
-    startedAt: new Date(entry.startedAt).toISOString(),
+    progress: entry.progress,
+    message: entry.message,
+    started_at: new Date(entry.startedAt).toISOString(),
+    completed_at: entry.completedAt ? new Date(entry.completedAt).toISOString() : undefined,
+    error_message: entry.errorMessage,
   });
+}
+
+function handleEvalResults(res: ServerResponse, ctx: Context, jobId: string): void {
+  const entry = ctx.registry.get(jobId);
+  if (!entry) {
+    return send(res, 404, { job_id: jobId, error: "not_found" });
+  }
+  if (entry.status !== "completed") {
+    return send(res, 409, {
+      job_id: jobId,
+      status: entry.status,
+      error: "results_not_ready",
+    });
+  }
+  if (!entry.results) {
+    return send(res, 500, { job_id: jobId, error: "results_missing" });
+  }
+  send(res, 200, {
+    job_id: jobId,
+    status: "completed",
+    summary: entry.results.summary,
+    results: entry.results.results,
+  });
+}
+
+async function handleEvalCancel(
+  res: ServerResponse,
+  ctx: Context,
+  jobId: string,
+): Promise<void> {
+  const entry = ctx.registry.get(jobId);
+  if (!entry) {
+    return send(res, 404, { job_id: jobId, error: "not_found" });
+  }
+  const cancelled = ctx.registry.cancel(jobId);
+  send(res, 200, { job_id: jobId, cancelled });
 }

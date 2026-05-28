@@ -71,7 +71,7 @@ export async function GET({
 
   const statusParam = url.searchParams.get("status");
   const validStatuses: EvaluationStatus[] = [
-    "pending",
+    "queued",
     "running",
     "completed",
     "failed",

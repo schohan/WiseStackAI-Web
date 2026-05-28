@@ -14,7 +14,7 @@ export const EVALUATION_RESULTS_COLLECTION = "evaluationResults";
 // ── Status ──────────────────────────────────────────────────────────
 
 export type EvaluationStatus =
-  | "pending"
+  | "queued"
   | "running"
   | "completed"
   | "failed"
@@ -164,8 +164,9 @@ export interface CreateEvaluationInput {
 // ── Tier limits (evaluations per month per org) ─────────────────────
 // -1 means unlimited
 
+/** @deprecated Use billing `TIER_LIMITS.maxEvaluationsPerMonth` — kept for docs/tests. */
 export const TIER_EVALUATION_LIMITS: Record<OrganizationPlan, number> = {
-  free: 0,
+  free: 5,
   team: 50,
   platform: 200,
   enterprise: -1,

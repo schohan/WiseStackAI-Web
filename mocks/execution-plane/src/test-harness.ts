@@ -12,7 +12,6 @@ import { createLogger } from "./logger";
  */
 export interface TestHarnessOptions {
   scenario?: string;
-  controlPlaneCallbackUrl?: string;
   internalServiceToken?: string;
   silent?: boolean;
 }
@@ -28,8 +27,6 @@ export async function startMockForTest(
       port: 0,
       host: "127.0.0.1",
       defaultScenario: options.scenario ?? "success-fast",
-      controlPlaneCallbackUrl:
-        options.controlPlaneCallbackUrl ?? "http://127.0.0.1:1",
       internalServiceToken: options.internalServiceToken ?? "test-token",
     },
   });

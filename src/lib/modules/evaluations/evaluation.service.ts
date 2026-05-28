@@ -3,8 +3,9 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { OrganizationPlan } from "../organization/organization.schema";
 import { BillingRepository } from "../billing/billing.repository";
-import { InsufficientCreditsError } from "../billing/billing.schema";
+import { InsufficientCreditsError, TIER_LIMITS } from "../billing/billing.schema";
 import { GoldenDatasetRepository } from "../golden-datasets/golden-dataset.repository";
+import { resolveModelPricing } from "../model-registry/model-pricing";
 import {
   MODELS_COLLECTION,
   PROVIDERS_COLLECTION,
@@ -16,10 +17,16 @@ import type {
   Recommendation,
   RecommendationTier,
 } from "../recommendation-engine/recommendation.schema";
+import { evaluationBackend } from "../../config";
+import { evaluationTrace } from "./evaluation-trace";
+import {
+  EvaluationBackendClient,
+  buildEvalSubmitPayload,
+  type EvalJobResultsResponse,
+} from "../evaluation-backend-client";
 import { PresetRepository } from "../presets/preset.repository";
 import { EvaluationRepository } from "./evaluation.repository";
 import {
-  TIER_EVALUATION_LIMITS,
   type EvaluationDocument,
   type EvaluationResultDocument,
   type EvaluationSummary,
@@ -52,16 +59,19 @@ export class EvaluationService {
   private auditRepo: AuditLogRepository;
   private billingRepo: BillingRepository;
   private scenarioService: EvaluationScenarioService;
+  private backendClient: EvaluationBackendClient;
 
   constructor(
     private db: Db,
     private orgId: ObjectId,
+    deps?: { backendClient?: EvaluationBackendClient },
   ) {
     this.repo = new EvaluationRepository(db, orgId);
     this.datasetRepo = new GoldenDatasetRepository(db, orgId);
     this.auditRepo = new AuditLogRepository(db);
     this.billingRepo = new BillingRepository(db, orgId);
     this.scenarioService = new EvaluationScenarioService(db);
+    this.backendClient = deps?.backendClient ?? new EvaluationBackendClient();
   }
 
   /**
@@ -125,12 +135,21 @@ export class EvaluationService {
     evaluationId: ObjectId,
     ctx: EvaluationContext,
   ): Promise<EvaluationDocument> {
+    const log = evaluationTrace("service.runEvaluation", {
+      orgId: this.orgId.toString(),
+      evaluationId: evaluationId.toString(),
+    });
+    log.info("run evaluation started");
+
     const evaluation = await this.repo.findById(evaluationId);
     if (!evaluation) {
+      log.warn("evaluation not found");
       throw new EvaluationNotFoundError(evaluationId.toString());
     }
 
-    if (evaluation.status !== "pending") {
+    const status = evaluation.status as string;
+    if (status !== "queued" && status !== "pending") {
+      log.warn({ status: evaluation.status }, "invalid state for run");
       throw new EvaluationInvalidStateError(evaluation.status, "run");
     }
 
@@ -161,9 +180,55 @@ export class EvaluationService {
       }
     }
 
-    await this.repo.updateStatus(evaluationId, "running", {
-      startedAt: new Date(),
+    const models = await this.loadModels(evaluation.modelIds);
+    if (models.length === 0) {
+      log.error(
+        { modelIds: evaluation.modelIds.map((id) => id.toString()) },
+        "no models resolved for evaluation",
+      );
+      throw new Error(
+        "No models found for this evaluation. Check that selected models still exist in the registry.",
+      );
+    }
+
+    const totalWork =
+      modelCount * sampleCount * evaluation.config.runsPerSample;
+    const payload = buildEvalSubmitPayload({
+      evaluation,
+      organizationId: this.orgId,
+      samples: samples.map((s) => ({
+        input: s.input,
+        expectedOutput: s.expectedOutput,
+      })),
+      models,
+      mockScenario: evaluationBackend.defaultMockScenario,
     });
+
+    log.info(
+      {
+        creditCost,
+        totalWork,
+        backendUrl: evaluationBackend.baseUrl,
+      },
+      "submitting to evaluation backend",
+    );
+
+    try {
+      await this.backendClient.submitRun(payload);
+    } catch (err) {
+      log.error({ err }, "evaluation backend submit failed");
+      if (creditCost > 0) {
+        await this.refundCreditsIfNeeded(evaluationId, evaluation);
+        log.info({ creditCost }, "credits refunded after submit failure");
+      }
+      throw err;
+    }
+
+    const queued = await this.repo.updateStatus(evaluationId, "queued", {
+      progress: { completed: 0, total: totalWork },
+    });
+
+    log.info({ status: "queued", totalWork }, "evaluation submitted");
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -172,79 +237,132 @@ export class EvaluationService {
         action: "evaluation.run",
         resourceType: "evaluation",
         resourceId: evaluationId,
-        before: { status: "pending" },
-        after: { status: "running" },
+        before: { status: "queued" },
+        after: { status: "queued", submitted: true },
         headers: ctx.headers,
       }),
     );
 
+    return queued ?? evaluation;
+  }
+
+  /**
+   * Pull latest job status from the evaluation backend and mirror into MongoDB.
+   * Fetches and persists results when the backend reports completed.
+   */
+  async syncFromBackend(
+    evaluationId: ObjectId,
+    ctx?: EvaluationContext,
+  ): Promise<EvaluationDocument | null> {
+    const log = evaluationTrace("service.syncFromBackend", {
+      orgId: this.orgId.toString(),
+      evaluationId: evaluationId.toString(),
+      jobId: evaluationId.toString(),
+    });
+
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    if (
+      evaluation.status === "completed" &&
+      (await this.repo.hasResults(evaluationId))
+    ) {
+      return evaluation;
+    }
+
+    if (
+      evaluation.status === "completed" ||
+      evaluation.status === "failed" ||
+      evaluation.status === "cancelled"
+    ) {
+      return evaluation;
+    }
+
+    const jobId = evaluationId.toString();
+    let remote;
     try {
-      const models = await this.loadModels(evaluation.modelIds);
-
-      const results = this.generateMockResults(
-        evaluation,
-        samples.map((s) => ({ input: s.input, expectedOutput: s.expectedOutput })),
-        models,
-      );
-
-      await this.repo.saveResults(results);
-
-      const summary = this.computeSummary(
-        results,
-        evaluation.modelIds,
-        evaluation.config.metrics,
-      );
-
-      await this.repo.saveSummary(evaluationId, summary);
-      const recommendations = await this.generateEvaluationRecommendations(
-        evaluation,
-        summary,
-        results,
-        models,
-      );
-      await this.repo.saveRecommendations(evaluationId, recommendations);
-
-      const completed = await this.repo.updateStatus(
-        evaluationId,
-        "completed",
-        { completedAt: new Date() },
-      );
-
-      if (evaluation.presetId) {
-        const presetRepo = new PresetRepository(this.db, this.orgId);
-        await presetRepo.update(evaluation.presetId, {
-          lastEvaluationId: evaluationId.toString(),
-        });
-      }
-
-      await this.auditRepo.log(
-        createAuditEntry({
-          organizationId: this.orgId,
-          actor: { userId: ctx.actorId, type: "user" },
-          action: "evaluation.complete",
-          resourceType: "evaluation",
-          resourceId: evaluationId,
-          after: { status: "completed", summary },
-          headers: ctx.headers,
-        }),
-      );
-
-      return completed ?? evaluation;
+      remote = await this.backendClient.getStatus(jobId);
     } catch (err) {
-      await this.repo.updateStatus(evaluationId, "failed");
-      if (creditCost > 0) {
-        await this.billingRepo.addCredits(creditCost, "refund", {
-          referenceId: evaluationId.toString(),
-        });
-      }
+      log.error({ err }, "sync getStatus failed");
       throw err;
     }
+    log.debug(
+      { remoteStatus: remote.status, progress: remote.progress },
+      "backend status received",
+    );
+    const total = evaluation.progress?.total ?? 0;
+    const completedUnits =
+      remote.progress != null && total > 0
+        ? Math.min(total, Math.round(remote.progress * total))
+        : evaluation.progress?.completed ?? 0;
+
+    const progress =
+      total > 0 ? { completed: completedUnits, total } : evaluation.progress;
+
+    if (remote.status === "running" || remote.status === "queued") {
+      return (
+        (await this.repo.updateStatus(evaluationId, remote.status, {
+          startedAt:
+            remote.status === "running" && !evaluation.startedAt
+              ? new Date()
+              : evaluation.startedAt,
+          progress,
+        })) ?? evaluation
+      );
+    }
+
+    if (remote.status === "failed" || remote.status === "cancelled") {
+      const updated = await this.repo.updateStatus(evaluationId, remote.status, {
+        completedAt: new Date(),
+        progress,
+      });
+      await this.refundCreditsIfNeeded(evaluationId, evaluation);
+      return updated;
+    }
+
+    if (remote.status === "completed") {
+      if (!(await this.repo.hasResults(evaluationId))) {
+        const remoteResults = await this.backendClient.getResults(jobId);
+        try {
+          return await this.persistBackendResults(
+            evaluation,
+            remoteResults,
+            ctx,
+          );
+        } catch (err) {
+          await this.repo.updateStatus(evaluationId, "failed", {
+            completedAt: new Date(),
+          });
+          await this.refundCreditsIfNeeded(evaluationId, evaluation);
+          throw err;
+        }
+      }
+      return (
+        (await this.repo.updateStatus(evaluationId, "completed", {
+          completedAt: evaluation.completedAt ?? new Date(),
+          progress: progress ?? { completed: total, total },
+        })) ?? evaluation
+      );
+    }
+
+    return evaluation;
   }
 
   async getEvaluation(
     evaluationId: ObjectId,
+    ctx?: EvaluationContext,
   ): Promise<EvaluationDocument | null> {
-    return this.repo.findById(evaluationId);
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) return null;
+    if (
+      evaluation.status === "queued" ||
+      evaluation.status === "running"
+    ) {
+      return this.syncFromBackend(evaluationId, ctx);
+    }
+    return evaluation;
   }
 
   /**
@@ -273,12 +391,13 @@ export class EvaluationService {
 
   async getEvaluationReport(
     evaluationId: ObjectId,
+    ctx?: EvaluationContext,
   ): Promise<{
     evaluation: EvaluationDocument;
     results: EvaluationResultDocument[];
     total: number;
   }> {
-    const evaluation = await this.repo.findById(evaluationId);
+    const evaluation = await this.getEvaluation(evaluationId, ctx);
     if (!evaluation) {
       throw new EvaluationNotFoundError(evaluationId.toString());
     }
@@ -292,14 +411,12 @@ export class EvaluationService {
     evaluationId: ObjectId,
     skip = 0,
     limit = 100,
+    ctx?: EvaluationContext,
   ): Promise<{
     results: EvaluationResultDocument[];
     total: number;
   }> {
-    const evaluation = await this.repo.findById(evaluationId);
-    if (!evaluation) {
-      throw new EvaluationNotFoundError(evaluationId.toString());
-    }
+    await this.getEvaluation(evaluationId, ctx);
 
     return this.repo.getResults(evaluationId, skip, limit);
   }
@@ -366,9 +483,19 @@ export class EvaluationService {
       throw new EvaluationNotFoundError(evaluationId.toString());
     }
 
-    if (evaluation.status !== "pending" && evaluation.status !== "running") {
+    if (
+      evaluation.status !== "queued" &&
+      evaluation.status !== "running"
+    ) {
       throw new EvaluationInvalidStateError(evaluation.status, "cancel");
     }
+
+    try {
+      await this.backendClient.cancelRun(evaluationId.toString());
+    } catch {
+      // Best-effort; local state still moves to cancelled.
+    }
+    await this.syncFromBackend(evaluationId, ctx);
 
     const updated = await this.repo.updateStatus(evaluationId, "cancelled");
 
@@ -579,7 +706,112 @@ export class EvaluationService {
     return this.repo.getSharedWith(evaluationId);
   }
 
-  // ── Mock evaluation engine ────────────────────────────────────────
+  // ── Backend sync helpers ───────────────────────────────────────────
+
+  private async persistBackendResults(
+    evaluation: EvaluationDocument,
+    remote: EvalJobResultsResponse,
+    ctx?: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const evaluationId = evaluation._id;
+    const now = new Date();
+    const resultDocs: Omit<EvaluationResultDocument, "_id">[] = remote.results.map(
+      (row) => ({
+        evaluationId,
+        organizationId: this.orgId,
+        modelId: new ObjectId(row.model_id),
+        sampleIndex: row.sample_index,
+        runIndex: row.run_index,
+        input: row.input,
+        expectedOutput: row.expected_output,
+        actualOutput: row.actual_output,
+        scores: row.scores,
+        metadata: {
+          latencyMs: row.metadata.latency_ms,
+          tokenCount: row.metadata.token_count,
+          cost: row.metadata.cost,
+        },
+        createdAt: now,
+      }),
+    );
+
+    await this.repo.saveResults(resultDocs);
+
+    const summary: EvaluationSummary = {
+      modelResults: remote.summary.model_results.map((mr) => ({
+        modelId: new ObjectId(mr.model_id),
+        scores: mr.scores,
+        rank: mr.rank,
+      })),
+    };
+
+    await this.repo.saveSummary(evaluationId, summary);
+
+    const models = await this.loadModels(evaluation.modelIds);
+    const recommendations = await this.generateEvaluationRecommendations(
+      evaluation,
+      summary,
+      resultDocs,
+      models,
+    );
+    await this.repo.saveRecommendations(evaluationId, recommendations);
+
+    const total = evaluation.progress?.total ?? resultDocs.length;
+    const completed = await this.repo.updateStatus(evaluationId, "completed", {
+      completedAt: new Date(),
+      progress: { completed: total, total },
+    });
+
+    if (evaluation.presetId) {
+      const presetRepo = new PresetRepository(this.db, this.orgId);
+      await presetRepo.update(evaluation.presetId, {
+        lastEvaluationId: evaluationId.toString(),
+      });
+    }
+
+    const actorId = ctx?.actorId ?? evaluation.createdBy;
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: actorId, type: "user" },
+        action: "evaluation.complete",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        after: { status: "completed", summary },
+        headers: ctx?.headers ?? new Headers(),
+      }),
+    );
+
+    return completed ?? evaluation;
+  }
+
+  private async refundCreditsIfNeeded(
+    evaluationId: ObjectId,
+    evaluation: EvaluationDocument,
+  ): Promise<void> {
+    const versionDoc = await this.datasetRepo.getVersionByNumber(
+      evaluation.datasetId,
+      evaluation.datasetVersion,
+    );
+    const sampleCount = versionDoc?.samples?.length ?? 0;
+    const creditCost = EvaluationService.estimateCreditCost(
+      evaluation.modelIds.length,
+      sampleCount,
+    );
+    if (creditCost <= 0) return;
+
+    const history = await this.billingRepo.getUsageHistory({
+      evaluationId,
+      reason: "refund",
+    });
+    if (history.length > 0) return;
+
+    await this.billingRepo.addCredits(creditCost, "refund", {
+      referenceId: evaluationId.toString(),
+    });
+  }
+
+  // ── Mock evaluation engine (used when persisting locally without backend rows) ──
 
   private generateMockResults(
     evaluation: EvaluationDocument,
@@ -659,10 +891,9 @@ export class EvaluationService {
 
   private mockCost(model: ModelDocument): number {
     const tokensPerCall = 500;
-    const inputCost =
-      (tokensPerCall / 1000) * model.pricing.input1kTokens;
-    const outputCost =
-      (tokensPerCall / 1000) * model.pricing.output1kTokens;
+    const pricing = resolveModelPricing(model.pricing);
+    const inputCost = (tokensPerCall / 1000) * pricing.input1kTokens;
+    const outputCost = (tokensPerCall / 1000) * pricing.output1kTokens;
     return parseFloat((inputCost + outputCost).toFixed(6));
   }
 
@@ -861,11 +1092,7 @@ export class EvaluationService {
       providerName: provider?.name ?? "Unknown",
       projectedMonthlyCost: round2(entry.totalCost * 1000),
       performanceScores: entry.modelResult.scores,
-      complianceStatus: {
-        hipaa: entry.model.compliance.hipaa,
-        gdpr: entry.model.compliance.gdpr,
-        soc2: entry.model.compliance.soc2,
-      },
+      complianceStatus: modelComplianceStatus(entry.model),
       latencyEstimates: {
         p50: entry.avgLatency,
         p95: entry.model.latency?.p95 ?? null,
@@ -929,22 +1156,40 @@ export class EvaluationService {
   }
 
   private async checkEvaluationLimit(): Promise<void> {
-    const org = await this.db
-      .collection("organizations")
-      .findOne({ _id: this.orgId });
+    const account = await this.billingRepo.findByOrg();
+    let limit: number;
 
-    if (!org) return;
+    if (account) {
+      limit = account.limits.maxEvaluationsPerMonth;
+    } else {
+      const org = await this.db
+        .collection("organizations")
+        .findOne({ _id: this.orgId });
+      const plan = (org?.plan ?? "free") as OrganizationPlan;
+      limit = TIER_LIMITS[plan].maxEvaluationsPerMonth;
+    }
 
-    const plan = org.plan as OrganizationPlan;
-    const limit = TIER_EVALUATION_LIMITS[plan];
-
-    if (limit === -1) return;
+    // -1 = unlimited; 0 = no monthly cap (runs are gated by credits only)
+    if (limit === -1 || limit === 0) return;
 
     const currentCount = await this.repo.countThisMonth();
     if (currentCount >= limit) {
       throw new EvaluationLimitError(limit);
     }
   }
+}
+
+function modelComplianceStatus(model: ModelDocument): {
+  hipaa: boolean;
+  gdpr: boolean;
+  soc2: boolean;
+} {
+  const c = model.compliance;
+  return {
+    hipaa: c?.hipaa ?? false,
+    gdpr: c?.gdpr ?? false,
+    soc2: c?.soc2 ?? false,
+  };
 }
 
 function latencyP50Ms(model: ModelDocument): number | null {

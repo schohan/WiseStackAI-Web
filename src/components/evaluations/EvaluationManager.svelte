@@ -31,7 +31,7 @@
 			runsPerSample: number;
 			temperature?: number;
 		};
-		status: "pending" | "running" | "completed" | "failed" | "cancelled";
+		status: "queued" | "running" | "completed" | "failed" | "cancelled";
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
@@ -68,7 +68,7 @@
 		Evaluation["status"],
 		{ label: string; class: string }
 	> = {
-		pending: { label: "Pending", class: "badge--warning" },
+		queued: { label: "Queued", class: "badge--warning" },
 		running: { label: "Running", class: "badge--info" },
 		completed: { label: "Completed", class: "badge--success" },
 		failed: { label: "Failed", class: "badge--danger" },
@@ -391,7 +391,7 @@
 										Top: #{evaluation.summary.modelResults[0]?.rank ?? "—"}
 									</span>
 								{/if}
-								{#if (evaluation.status === "pending" || evaluation.status === "running") && canRun}
+								{#if (evaluation.status === "queued" || evaluation.status === "running") && canRun}
 									<button
 										class="btn btn--ghost btn--sm text-danger"
 										onclick={(e) => { e.stopPropagation(); confirmCancel = evaluation; }}

@@ -95,7 +95,7 @@ export class EvaluationRepository {
         storeRawOutputs: input.options?.storeRawOutputs ?? true,
         continuousEvaluation: input.options?.continuousEvaluation,
       },
-      status: "pending",
+      status: "queued",
       progress: { completed: 0, total: 0 },
       createdBy,
       createdAt: now,
@@ -133,7 +133,7 @@ export class EvaluationRepository {
   async updateStatus(
     id: ObjectId,
     status: EvaluationStatus,
-    extra?: Partial<Pick<EvaluationDocument, "startedAt" | "completedAt">>,
+    extra?: Partial<Pick<EvaluationDocument, "startedAt" | "completedAt" | "progress">>,
   ): Promise<EvaluationDocument | null> {
     const setFields: Record<string, unknown> = {
       status,
@@ -141,6 +141,7 @@ export class EvaluationRepository {
     };
     if (extra?.startedAt) setFields.startedAt = extra.startedAt;
     if (extra?.completedAt) setFields.completedAt = extra.completedAt;
+    if (extra?.progress) setFields.progress = extra.progress;
 
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
@@ -254,6 +255,13 @@ export class EvaluationRepository {
       .insertMany(results);
 
     return res.insertedCount;
+  }
+
+  async hasResults(evaluationId: ObjectId): Promise<boolean> {
+    const count = await this.db
+      .collection(EVALUATION_RESULTS_COLLECTION)
+      .countDocuments({ evaluationId, organizationId: this.orgId }, { limit: 1 });
+    return count > 0;
   }
 
   async getResults(

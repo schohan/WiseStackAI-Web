@@ -1,0 +1,291 @@
+/**
+ * Integration: Control Plane submits to mock evaluation backend, syncs status, persists results.
+ */
+import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
+import { type Db, ObjectId } from "mongodb";
+import {
+  setupTestDb,
+  teardownTestDb,
+  clearTestDb,
+} from "../../helpers/mongodb.js";
+import { startMockForTest } from "../../../../mocks/execution-plane/src/test-harness.js";
+import type { MockHandle } from "../../../../mocks/execution-plane/src/server.js";
+import { EvaluationBackendClient } from "../../../lib/modules/evaluation-backend-client/evaluation-backend.client.js";
+import { EvaluationService } from "../../../lib/modules/evaluations/evaluation.service.js";
+import { EVALUATIONS_COLLECTION } from "../../../lib/modules/evaluations/evaluation.schema.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
+import {
+  GOLDEN_DATASETS_COLLECTION,
+  GOLDEN_DATASET_VERSIONS_COLLECTION,
+} from "../../../lib/modules/golden-datasets/golden-dataset.schema.js";
+import { MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
+
+let db: Db;
+let mock: MockHandle;
+let orgId: ObjectId;
+let teamId: ObjectId;
+const ctx = { headers: new Headers(), actorId: new ObjectId() };
+
+beforeAll(async () => {
+  db = await setupTestDb();
+  mock = await startMockForTest({ internalServiceToken: "test-token" });
+});
+
+afterAll(async () => {
+  await mock.stop();
+  await teardownTestDb();
+});
+
+beforeEach(async () => {
+  await clearTestDb();
+  orgId = new ObjectId();
+  teamId = new ObjectId();
+});
+
+async function seedEvalFixtures() {
+  const datasetId = new ObjectId();
+  const versionId = new ObjectId();
+  const modelId = new ObjectId();
+  const providerId = new ObjectId();
+  const now = new Date();
+
+  await db.collection(MODELS_COLLECTION).insertOne({
+    _id: modelId,
+    providerId,
+    identifier: "gpt-test",
+    displayName: "GPT Test",
+    capabilities: [],
+    contextWindow: 8192,
+    pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
+    benchmarks: {},
+    deploymentOptions: [],
+    compliance: { hipaa: false, gdpr: false, soc2: false, dataResidency: [] },
+    status: "active",
+    dataQuality: "complete",
+    organizationId: orgId,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
+    _id: datasetId,
+    organizationId: orgId,
+    teamId,
+    name: "Flow Dataset",
+    currentVersion: 1,
+    versions: [
+      {
+        version: 1,
+        versionId,
+        sampleCount: 2,
+        storageSizeMb: 0,
+        status: "ready",
+        createdBy: ctx.actorId,
+        createdAt: now,
+      },
+    ],
+    format: "json",
+    status: "active",
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).insertOne({
+    _id: versionId,
+    datasetId,
+    organizationId: orgId,
+    version: 1,
+    samples: [
+      { input: "a", expectedOutput: "A" },
+      { input: "b", expectedOutput: "B" },
+    ],
+    metadata: { sampleCount: 2, avgInputLength: 1, avgOutputLength: 1 },
+    storageSizeMb: 0,
+    status: "ready",
+    createdBy: ctx.actorId,
+    createdAt: now,
+  });
+
+  const { insertedId: evalId } = await db.collection(EVALUATIONS_COLLECTION).insertOne({
+    organizationId: orgId,
+    teamId,
+    name: "Flow Eval",
+    datasetId,
+    datasetVersion: 1,
+    modelIds: [modelId],
+    config: { metrics: ["accuracy"], runsPerSample: 1 },
+    runMode: "full",
+    evaluationPreset: "balanced",
+    options: {
+      enableConfidenceScoring: true,
+      trackLatencyBreakdown: true,
+      storeRawOutputs: true,
+    },
+    status: "queued",
+    progress: { completed: 0, total: 2 },
+    createdBy: ctx.actorId,
+    createdAt: now,
+    updatedAt: now,
+  });
+
+  return { evalId, modelId };
+}
+
+describe("evaluation async flow", () => {
+  it("submits, syncs status, and persists results from mock backend", async () => {
+    const { evalId } = await seedEvalFixtures();
+    await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+      organizationId: orgId,
+      plan: "team",
+      limits: {
+        maxSeats: 10,
+        maxTeams: 3,
+        maxProjectsPerTeam: 10,
+        maxPresets: -1,
+        maxGoldenDatasets: 5,
+        maxDatasetStorageMb: 100,
+        maxEvaluationsPerMonth: 50,
+        maxRecommendationsPerMonth: -1,
+      },
+      usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+      creditBalance: 100,
+      status: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const client = new EvaluationBackendClient(mock.url, "test-token");
+    const service = new EvaluationService(db, orgId, { backendClient: client });
+
+    const afterSubmit = await service.runEvaluation(evalId, ctx);
+    expect(afterSubmit.status).toBe("queued");
+
+    let completed = null;
+    for (let i = 0; i < 40; i++) {
+      completed = await service.syncFromBackend(evalId, ctx);
+      if (completed?.status === "completed") break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    expect(completed?.status).toBe("completed");
+    expect(completed?.summary?.modelResults.length).toBeGreaterThan(0);
+
+    const report = await service.getEvaluationReport(evalId, ctx);
+    expect(report.results.length).toBe(2);
+  });
+
+  it("persists results when models omit compliance metadata", async () => {
+    const datasetId = new ObjectId();
+    const versionId = new ObjectId();
+    const modelId = new ObjectId();
+    const providerId = new ObjectId();
+    const now = new Date();
+
+    await db.collection(MODELS_COLLECTION).insertOne({
+      _id: modelId,
+      providerId,
+      identifier: "no-compliance",
+      displayName: "No Compliance Meta",
+      capabilities: [],
+      contextWindow: 8192,
+      pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
+      benchmarks: {},
+      deploymentOptions: [],
+      status: "active",
+      dataQuality: "complete",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
+      _id: datasetId,
+      organizationId: orgId,
+      teamId,
+      name: "Flow Dataset",
+      currentVersion: 1,
+      versions: [
+        {
+          version: 1,
+          versionId,
+          sampleCount: 1,
+          storageSizeMb: 0,
+          status: "ready",
+          createdBy: ctx.actorId,
+          createdAt: now,
+        },
+      ],
+      format: "json",
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).insertOne({
+      _id: versionId,
+      datasetId,
+      organizationId: orgId,
+      version: 1,
+      samples: [{ input: "a", expectedOutput: "A" }],
+      metadata: { sampleCount: 1, avgInputLength: 1, avgOutputLength: 1 },
+      storageSizeMb: 0,
+      status: "ready",
+      createdBy: ctx.actorId,
+      createdAt: now,
+    });
+
+    const { insertedId: evalId } = await db.collection(EVALUATIONS_COLLECTION).insertOne({
+      organizationId: orgId,
+      teamId,
+      name: "Flow Eval",
+      datasetId,
+      datasetVersion: 1,
+      modelIds: [modelId],
+      config: { metrics: ["accuracy"], runsPerSample: 1 },
+      runMode: "full",
+      evaluationPreset: "balanced",
+      options: {
+        enableConfidenceScoring: true,
+        trackLatencyBreakdown: true,
+        storeRawOutputs: true,
+      },
+      status: "queued",
+      progress: { completed: 0, total: 1 },
+      createdBy: ctx.actorId,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+      organizationId: orgId,
+      plan: "team",
+      limits: {
+        maxSeats: 10,
+        maxTeams: 3,
+        maxProjectsPerTeam: 10,
+        maxPresets: -1,
+        maxGoldenDatasets: 5,
+        maxDatasetStorageMb: 100,
+        maxEvaluationsPerMonth: 50,
+        maxRecommendationsPerMonth: -1,
+      },
+      usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+      creditBalance: 100,
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    const client = new EvaluationBackendClient(mock.url, "test-token");
+    const service = new EvaluationService(db, orgId, { backendClient: client });
+    await service.runEvaluation(evalId, ctx);
+
+    let completed = null;
+    for (let i = 0; i < 40; i++) {
+      completed = await service.syncFromBackend(evalId, ctx);
+      if (completed?.status === "completed") break;
+      await new Promise((r) => setTimeout(r, 100));
+    }
+
+    expect(completed?.status).toBe("completed");
+    expect(completed?.recommendations?.recommendations.length).toBeGreaterThan(0);
+  });
+});

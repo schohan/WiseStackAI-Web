@@ -1,24 +1,29 @@
 import type { ExecutionStatus } from "@contracts";
+import type { StoredJobResults } from "./result-generator";
 
 /**
- * Per-process in-memory record of in-flight runs. Lost on restart.
- * That matches the real Execution Plane's contract: the Control Plane is
- * the durable source of truth, the Execution Plane is stateless.
+ * Per-process in-memory job store. Lost on restart.
  */
 
 export interface JobEntry {
   runId: string;
   status: ExecutionStatus;
+  progress: number;
+  message?: string;
   startedAt: number;
+  completedAt?: number;
   abort: AbortController;
   scenarioName: string;
+  results?: StoredJobResults;
+  errorMessage?: string;
 }
 
 export class JobRegistry {
   private readonly jobs = new Map<string, JobEntry>();
 
-  register(entry: Omit<JobEntry, "abort"> & { abort?: AbortController }): JobEntry {
+  register(entry: Omit<JobEntry, "abort" | "progress"> & { abort?: AbortController; progress?: number }): JobEntry {
     const full: JobEntry = {
+      progress: entry.progress ?? 0,
       ...entry,
       abort: entry.abort ?? new AbortController(),
     };
@@ -30,9 +35,15 @@ export class JobRegistry {
     return this.jobs.get(runId);
   }
 
-  setStatus(runId: string, status: ExecutionStatus): void {
+  setStatus(runId: string, status: ExecutionStatus, extra?: Partial<Pick<JobEntry, "message" | "progress" | "completedAt" | "results" | "errorMessage">>): void {
     const entry = this.jobs.get(runId);
-    if (entry) entry.status = status;
+    if (!entry) return;
+    entry.status = status;
+    if (extra?.message !== undefined) entry.message = extra.message;
+    if (extra?.progress !== undefined) entry.progress = extra.progress;
+    if (extra?.completedAt !== undefined) entry.completedAt = extra.completedAt;
+    if (extra?.results !== undefined) entry.results = extra.results;
+    if (extra?.errorMessage !== undefined) entry.errorMessage = extra.errorMessage;
   }
 
   cancel(runId: string): boolean {

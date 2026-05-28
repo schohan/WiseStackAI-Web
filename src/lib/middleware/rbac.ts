@@ -182,6 +182,52 @@ export async function requireSuperadmin(
 }
 
 /**
+ * Require organization admin (org_admin role in the org) or platform superadmin.
+ * Use for actions reserved to org admins (e.g. mock credit purchase).
+ */
+export async function requireOrgAdmin(
+  db: Db,
+  userId: string | ObjectId,
+  orgId: string | ObjectId,
+): Promise<MembershipDoc | Response> {
+  const userOidResult = parseUserId(userId);
+  if (userOidResult instanceof Response) return userOidResult;
+  const userOid = userOidResult;
+
+  const orgOid = typeof orgId === "string" ? new ObjectId(orgId) : orgId;
+
+  const superadminRole = await db.collection("roles").findOne({ name: "superadmin" });
+  if (superadminRole) {
+    const superadminMembership = await db
+      .collection<MembershipDoc>("memberships")
+      .findOne({ userId: userOid, roleId: superadminRole._id });
+    if (superadminMembership) return superadminMembership;
+  }
+
+  const orgAdminRole = await db.collection("roles").findOne({ name: "org_admin" });
+  if (!orgAdminRole) {
+    return errorResponse("Forbidden", "ORG_ADMIN_ROLE_MISSING", 403);
+  }
+
+  const membership = await db.collection<MembershipDoc>("memberships").findOne({
+    userId: userOid,
+    organizationId: orgOid,
+    roleId: orgAdminRole._id,
+    ...ACTIVE_MEMBERSHIP_FILTER,
+  });
+
+  if (!membership) {
+    return errorResponse(
+      "Only organization admins can perform this action",
+      "ORG_ADMIN_REQUIRED",
+      403,
+    );
+  }
+
+  return membership;
+}
+
+/**
  * Returns permission keys for the user in the given org (all roles combined).
  * Used for UI visibility (e.g. sidebar, settings tabs). Superadmin is not
  * given all keys here; callers should treat superadmin as "show all" when needed.

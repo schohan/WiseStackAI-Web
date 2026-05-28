@@ -51,7 +51,10 @@ export async function GET({
 
   try {
     const service = new EvaluationService(db, orgId);
-    const evaluation = await service.getEvaluation(new ObjectId(evalId));
+    const evaluation = await service.getEvaluation(new ObjectId(evalId), {
+      headers: request.headers,
+      actorId: new ObjectId(session.user.id),
+    });
 
     if (!evaluation) {
       return jsonResponse(
@@ -61,7 +64,8 @@ export async function GET({
     }
 
     return jsonResponse(evaluation);
-  } catch {
+  } catch (err) {
+    console.error("[evaluations.GET]", err);
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

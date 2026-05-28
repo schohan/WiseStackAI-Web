@@ -1,9 +1,13 @@
 <script lang="ts">
+	import MockCreditPurchaseForm from "./MockCreditPurchaseForm.svelte";
+
 	interface Props {
 		orgId: string;
+		/** Org admins (and superadmin) may use mock credit checkout. */
+		canPurchaseCredits?: boolean;
 	}
 
-	let { orgId }: Props = $props();
+	let { orgId, canPurchaseCredits = false }: Props = $props();
 
 	interface BillingStatus {
 		billing: {
@@ -520,18 +524,37 @@
 			</section>
 		{/if}
 
-		<!-- Credits: purchase -->
-		{#if stripeConfigured}
+		<!-- Credits: mock checkout (org admins) -->
+		{#if canPurchaseCredits}
+			<MockCreditPurchaseForm orgId={orgId} onPurchased={loadAll} />
+		{:else}
 			<section class="card">
 				<div class="card-header">
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">
 						Purchase credits
 					</h2>
 				</div>
+				<div class="card-body">
+					<p class="text-sm text-slate-500 dark:text-slate-400">
+						Only organization admins can purchase evaluation credits. Contact your
+						org admin if you need more credits.
+					</p>
+				</div>
+			</section>
+		{/if}
+
+		<!-- Credits: Stripe checkout (when configured) -->
+		{#if canPurchaseCredits && stripeConfigured}
+			<section class="card">
+				<div class="card-header">
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">
+						Purchase credits (Stripe)
+					</h2>
+				</div>
 				<div class="card-body space-y-4">
 					{#if creditPurchaseAllowed && creditPacks.length > 0}
 						<p class="text-sm text-slate-600 dark:text-slate-300">
-							Buy evaluation credits to run more evaluations.
+							Buy evaluation credits via Stripe checkout.
 						</p>
 						<div class="flex flex-wrap gap-2">
 							{#each creditPacks as pack}
@@ -552,7 +575,7 @@
 						<p class="text-sm text-slate-500 dark:text-slate-400">
 							{creditPurchaseAllowed
 								? "No credit packs available."
-								: "Upgrade to a paid plan to purchase evaluation credits."}
+								: "Upgrade to a paid plan to purchase evaluation credits via Stripe."}
 						</p>
 					{/if}
 				</div>

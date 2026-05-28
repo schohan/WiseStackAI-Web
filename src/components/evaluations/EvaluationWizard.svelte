@@ -10,6 +10,11 @@
 		listModelCollections,
 		type ModelCollectionSummary,
 	} from "../../lib/registry/model-collection-api";
+	import {
+		pollEvaluationUntilDone,
+		progressPercent,
+	} from "../../lib/evaluation-poll";
+	import type { EvaluationStatus } from "../../lib/modules/evaluations/evaluation.schema";
 
 	interface Team {
 		_id: string;
@@ -497,6 +502,9 @@
 		step = Math.max(1, step - 1);
 	}
 
+	let runStatus = $state<EvaluationStatus | null>(null);
+	let runProgressPct = $state<number | null>(null);
+
 	async function runEvaluation() {
 		const blockedAt = firstBlockedStep();
 		if (blockedAt !== null) {
@@ -509,6 +517,8 @@
 
 		submitting = true;
 		submitError = null;
+		runStatus = null;
+		runProgressPct = null;
 		try {
 			step = 5;
 			const createRes = await fetch(`/api/orgs/${orgId}/evaluations`, {
@@ -551,7 +561,27 @@
 			);
 			const payload = (await runRes.json().catch(() => ({}))) as Record<string, unknown>;
 			if (!runRes.ok) {
-				throw new Error(String(payload.error ?? "Failed to run evaluation"));
+				const code = payload.code ? ` (${String(payload.code)})` : "";
+				throw new Error(
+					String(payload.error ?? "Failed to run evaluation") + code,
+				);
+			}
+			if (runRes.status !== 202) {
+				throw new Error("Expected evaluation run to be accepted (202)");
+			}
+
+			const terminal = await pollEvaluationUntilDone(orgId, evaluation._id, {
+				intervalMs: 1200,
+				maxAttempts: 90,
+				onTick: (ev) => {
+					runStatus = ev.status as EvaluationStatus;
+					runProgressPct = progressPercent(
+						ev.progress as { completed: number; total: number } | undefined,
+					);
+				},
+			});
+			if (terminal.status === "failed" || terminal.status === "cancelled") {
+				throw new Error(`Evaluation ${terminal.status}`);
 			}
 			step = 6;
 		} catch (err) {
@@ -953,7 +983,24 @@
 			{#if submitting}
 				<div class="mx-auto w-12 h-12 rounded-full border-4 border-primary border-t-transparent animate-spin mb-4"></div>
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2">Running Evaluation</h2>
-				<p class="text-sm text-slate-500 dark:text-slate-400">Generating model outputs, scores, and recommendations.</p>
+				<p class="text-sm text-slate-500 dark:text-slate-400">
+					{#if runStatus === "queued"}
+						Job queued on the evaluation service…
+					{:else}
+						Generating model outputs, scores, and recommendations.
+					{/if}
+				</p>
+				{#if runProgressPct != null}
+					<div class="mt-4 max-w-xs mx-auto">
+						<div class="h-2 rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden">
+							<div
+								class="h-full bg-primary transition-all duration-300"
+								style="width: {runProgressPct}%"
+							></div>
+						</div>
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{runProgressPct}%</p>
+					</div>
+				{/if}
 			{:else if submitError}
 				<h2 class="text-lg font-semibold text-danger mb-2">Evaluation failed</h2>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{submitError}</p>

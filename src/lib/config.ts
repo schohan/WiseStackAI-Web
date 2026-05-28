@@ -122,6 +122,24 @@ export const email = {
   },
 } as const;
 
+// ─── Evaluation backend (job API; mock in dev via mocks/execution-plane) ───
+
+export const evaluationBackend = {
+  get baseUrl(): string {
+    return (
+      getEnv("EVALUATION_BACKEND_URL") ??
+      getEnv("EXECUTION_PLANE_URL") ??
+      "http://localhost:8001"
+    );
+  },
+  get token(): string {
+    return getEnv("INTERNAL_SERVICE_TOKEN") ?? "dev-token";
+  },
+  get defaultMockScenario(): string | undefined {
+    return getEnv("MOCK_DEFAULT_SCENARIO");
+  },
+} as const;
+
 // ─── Superadmin (seeds / bootstrap) ───────────────────────────────────────
 
 export const superadmin = {

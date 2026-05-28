@@ -1,5 +1,5 @@
-import type { EvalRunRequest } from "@contracts";
-import type { CallbackClient } from "../callback-client";
+import type { EvalSubmitPayload } from "../result-generator";
+import type { JobRegistry } from "../job-registry";
 import type { Logger } from "../logger";
 
 export interface Clock {
@@ -33,8 +33,8 @@ export const realClock: Clock = {
 };
 
 export interface ScenarioContext {
-  request: EvalRunRequest;
-  callback: CallbackClient;
+  payload: EvalSubmitPayload;
+  registry: JobRegistry;
   abortSignal: AbortSignal;
   clock: Clock;
   logger: Logger;

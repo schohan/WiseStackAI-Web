@@ -1,6 +1,7 @@
 <script lang="ts">
 	import ExportMenu from "./ExportMenu.svelte";
 	import ShareModal from "./ShareModal.svelte";
+	import { pollEvaluationUntilDone, progressPercent } from "../../lib/evaluation-poll";
 
 	interface ModelResult {
 		modelId: string;
@@ -45,7 +46,7 @@
 			runsPerSample: number;
 			temperature?: number;
 		};
-		status: "pending" | "running" | "completed" | "failed" | "cancelled";
+		status: "queued" | "running" | "completed" | "failed" | "cancelled";
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
@@ -74,6 +75,7 @@
 	let expandedSample = $state<number | null>(null);
 	let selectedModelFilter = $state<string>("all");
 	let showShareModal = $state(false);
+	let pollProgressPct = $state<number | null>(null);
 
 	let sortedModelResults = $derived(
 		evaluation?.summary?.modelResults
@@ -94,39 +96,6 @@
 			(a, b) => a - b,
 		),
 	);
-
-	async function fetchReport() {
-		loading = true;
-		error = null;
-
-		try {
-			const [evalRes, resultsRes] = await Promise.all([
-				fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`),
-				fetch(
-					`/api/orgs/${orgId}/evaluations/${evaluationId}/results?limit=500`,
-				),
-			]);
-
-			if (!evalRes.ok) {
-				const data = (await evalRes.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? `Failed to load evaluation`);
-			}
-
-			evaluation = (await evalRes.json()) as Evaluation;
-
-			if (resultsRes.ok) {
-				const data = (await resultsRes.json()) as {
-					results: EvaluationResult[];
-				};
-				results = data.results;
-			}
-		} catch (err) {
-			error =
-				err instanceof Error ? err.message : "Failed to load report";
-		} finally {
-			loading = false;
-		}
-	}
 
 	function toggleSample(index: number) {
 		expandedSample = expandedSample === index ? null : index;
@@ -167,8 +136,51 @@
 	}
 
 	$effect(() => {
-		fetchReport();
+		void loadReportWithPolling();
 	});
+
+	async function loadReportWithPolling() {
+		loading = true;
+		error = null;
+		pollProgressPct = null;
+		try {
+			const evalRes = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`);
+			if (!evalRes.ok) {
+				const data = (await evalRes.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? `Failed to load evaluation`);
+			}
+			let current = (await evalRes.json()) as Evaluation;
+			evaluation = current;
+
+			if (current.status === "queued" || current.status === "running") {
+				const terminal = await pollEvaluationUntilDone(orgId, evaluationId, {
+					onTick: (ev) => {
+						current = ev as unknown as Evaluation;
+						evaluation = current;
+						pollProgressPct = progressPercent(
+							ev.progress as { completed: number; total: number } | undefined,
+						);
+					},
+				});
+				evaluation = terminal.evaluation as unknown as Evaluation;
+			}
+
+			if (evaluation?.status === "completed") {
+				const resultsRes = await fetch(
+					`/api/orgs/${orgId}/evaluations/${evaluationId}/results?limit=500`,
+				);
+				if (resultsRes.ok) {
+					const data = (await resultsRes.json()) as { results: EvaluationResult[] };
+					results = data.results;
+				}
+			}
+		} catch (err) {
+			error =
+				err instanceof Error ? err.message : "Failed to load report";
+		} finally {
+			loading = false;
+		}
+	}
 </script>
 
 <div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -214,7 +226,7 @@
 	{#if error}
 		<div class="card p-6 text-center">
 			<p class="text-sm text-danger mb-3">{error}</p>
-			<button class="btn btn--secondary text-sm" onclick={fetchReport}>Retry</button>
+			<button class="btn btn--secondary text-sm" onclick={() => void loadReportWithPolling()}>Retry</button>
 		</div>
 
 	<!-- Loading -->
@@ -232,13 +244,20 @@
 	<!-- Non-completed states -->
 	{:else if evaluation && evaluation.status !== "completed"}
 		<div class="card p-12 text-center">
-			{#if evaluation.status === "running"}
+			{#if evaluation.status === "running" || evaluation.status === "queued"}
 				<div class="mx-auto w-12 h-12 rounded-full border-4 border-primary border-t-transparent animate-spin mb-4"></div>
-				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">Evaluation Running</h3>
+				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">
+					{evaluation.status === "queued" ? "Evaluation Queued" : "Evaluation Running"}
+				</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400">Results will appear here once complete.</p>
-			{:else if evaluation.status === "pending"}
-				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">Evaluation Pending</h3>
-				<p class="text-sm text-slate-500 dark:text-slate-400">This evaluation hasn't been started yet.</p>
+				{#if pollProgressPct != null}
+					<div class="mt-4 max-w-xs mx-auto">
+						<div class="h-2 rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden">
+							<div class="h-full bg-primary transition-all" style="width: {pollProgressPct}%"></div>
+						</div>
+						<p class="text-xs text-slate-500 mt-1">{pollProgressPct}%</p>
+					</div>
+				{/if}
 			{:else if evaluation.status === "failed"}
 				<h3 class="text-base font-medium text-danger mb-1">Evaluation Failed</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400">Something went wrong during the evaluation run.</p>

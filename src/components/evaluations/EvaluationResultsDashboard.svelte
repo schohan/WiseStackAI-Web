@@ -47,7 +47,7 @@
 		runMode?: "full" | "sample";
 		evaluationPreset?: "performance" | "cost" | "balanced";
 		config: { metrics: string[]; runsPerSample: number; temperature?: number };
-		status: "pending" | "running" | "completed" | "failed" | "cancelled";
+		status: "queued" | "running" | "completed" | "failed" | "cancelled";
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };

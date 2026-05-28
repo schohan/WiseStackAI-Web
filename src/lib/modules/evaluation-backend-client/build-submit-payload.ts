@@ -1,0 +1,101 @@
+import type { ObjectId } from "mongodb";
+import { resolveModelPricing } from "../model-registry/model-pricing";
+import type { ModelDocument } from "../model-registry/model-registry.schema";
+import type { EvaluationDocument } from "../evaluations/evaluation.schema";
+
+/** Omit null/invalid values so the execution plane contract accepts the payload. */
+export function wireInferenceSettings(
+  settings: Record<string, unknown> | null | undefined,
+): Record<string, unknown> | undefined {
+  if (settings != null && typeof settings === "object" && !Array.isArray(settings)) {
+    return settings;
+  }
+  return undefined;
+}
+
+export interface EvalSubmitPayload {
+  run_id: string;
+  dataset: {
+    samples: Array<{ input: string; expected_output: string }>;
+  };
+  agent_config: {
+    organization_id: string;
+    model_id: string;
+    provider_id: string;
+    inference_settings?: Record<string, unknown>;
+  };
+  eval_config: {
+    metrics: string[];
+    metadata?: Record<string, unknown>;
+  };
+  model_ids: string[];
+  runs_per_sample: number;
+  models: Array<{
+    model_id: string;
+    display_name: string;
+    provider_id: string;
+    pricing: { input1kTokens: number; output1kTokens: number };
+    latency_p50_ms?: number;
+  }>;
+}
+
+export function buildEvalSubmitPayload(input: {
+  evaluation: EvaluationDocument;
+  organizationId: ObjectId;
+  samples: Array<{ input: string; expectedOutput: string }>;
+  models: ModelDocument[];
+  mockScenario?: string;
+}): EvalSubmitPayload {
+  const { evaluation, organizationId, samples, models } = input;
+  const primary = models[0];
+  if (!primary) {
+    throw new Error("Evaluation requires at least one model");
+  }
+
+  const metadata: Record<string, unknown> = {};
+  if (input.mockScenario) {
+    metadata.mock_scenario = input.mockScenario;
+  }
+
+  const inferenceSettings = wireInferenceSettings(evaluation.config.inferenceSettings);
+  const runsPerSample = evaluation.config.runsPerSample;
+  const runs =
+    typeof runsPerSample === "number" && Number.isFinite(runsPerSample)
+      ? Math.max(1, Math.floor(runsPerSample))
+      : 1;
+
+  return {
+    run_id: evaluation._id.toString(),
+    dataset: {
+      samples: samples.map((s) => ({
+        input: s.input,
+        expected_output: s.expectedOutput,
+      })),
+    },
+    agent_config: {
+      organization_id: organizationId.toString(),
+      model_id: primary._id.toString(),
+      provider_id: primary.providerId.toString(),
+      ...(inferenceSettings ? { inference_settings: inferenceSettings } : {}),
+    },
+    eval_config: {
+      metrics: evaluation.config.metrics,
+      metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
+    },
+    model_ids: evaluation.modelIds.map((id) => id.toString()),
+    runs_per_sample: runs,
+    models: models.map((m) => {
+      const pricing = resolveModelPricing(m.pricing);
+      return {
+        model_id: m._id.toString(),
+        display_name: m.displayName,
+        provider_id: m.providerId.toString(),
+        pricing: {
+          input1kTokens: pricing.input1kTokens,
+          output1kTokens: pricing.output1kTokens,
+        },
+        latency_p50_ms: m.latency?.p50 ?? undefined,
+      };
+    }),
+  };
+}

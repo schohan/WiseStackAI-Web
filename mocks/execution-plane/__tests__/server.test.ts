@@ -1,101 +1,56 @@
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
-import { createServer, type Server } from "node:http";
 import { startMockForTest } from "../src/test-harness";
 import type { MockHandle } from "../src/server";
 
-/**
- * End-to-end test: boot the mock + a stub Control Plane callback receiver,
- * POST a valid EvalRunRequest, assert the mock posts running → completed →
- * result back to us in order.
- */
+const AUTH = { authorization: "Bearer test-token", "content-type": "application/json" };
 
-interface CapturedCall {
-  path: string;
-  body: unknown;
-  authHeader: string | undefined;
-}
-
-interface StubReceiver {
-  url: string;
-  calls: CapturedCall[];
-  /** Resolves once `n` calls have been captured. */
-  waitFor(n: number, timeoutMs?: number): Promise<CapturedCall[]>;
-  stop(): Promise<void>;
-}
-
-async function startStubReceiver(): Promise<StubReceiver> {
-  const calls: CapturedCall[] = [];
-  let resolveNext: (() => void) | null = null;
-
-  const server: Server = createServer((req, res) => {
-    const chunks: Buffer[] = [];
-    req.on("data", (c: Buffer) => chunks.push(c));
-    req.on("end", () => {
-      const raw = Buffer.concat(chunks).toString("utf-8");
-      calls.push({
-        path: req.url ?? "",
-        body: raw.length ? JSON.parse(raw) : null,
-        authHeader: typeof req.headers.authorization === "string" ? req.headers.authorization : undefined,
-      });
-      res.statusCode = 200;
-      res.setHeader("content-type", "application/json");
-      res.end("{}");
-      if (resolveNext) {
-        const fn = resolveNext;
-        resolveNext = null;
-        fn();
-      }
-    });
-  });
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      server.removeListener("error", reject);
-      resolve();
-    });
-  });
-  const addr = server.address();
-  const port = typeof addr === "object" && addr !== null ? addr.port : 0;
+function submitBody(runId: string, overrides: Record<string, unknown> = {}) {
   return {
-    url: `http://127.0.0.1:${port}`,
-    calls,
-    waitFor: async (n, timeoutMs = 5000) => {
-      const deadline = Date.now() + timeoutMs;
-      while (calls.length < n) {
-        if (Date.now() > deadline) {
-          throw new Error(
-            `timeout: expected ${n} callbacks but got ${calls.length}: ${JSON.stringify(calls.map((c) => c.path))}`,
-          );
-        }
-        await new Promise<void>((r) => {
-          resolveNext = r;
-          setTimeout(r, 50);
-        });
-      }
-      return calls;
+    run_id: runId,
+    dataset: {
+      samples: [{ input: "What is 2+2?", expected_output: "4" }],
     },
-    stop: () =>
-      new Promise<void>((resolve, reject) => {
-        server.close((err) => (err ? reject(err) : resolve()));
-      }),
+    agent_config: {
+      organization_id: "org_fixture",
+      model_id: "model_a",
+      provider_id: "openai",
+    },
+    model_ids: ["model_a", "model_b"],
+    runs_per_sample: 1,
+    eval_config: { metrics: ["accuracy"], metadata: { mock_scenario: "success-fast" } },
+    models: [
+      { model_id: "model_a", display_name: "Model A", provider_id: "openai" },
+      { model_id: "model_b", display_name: "Model B", provider_id: "openai" },
+    ],
+    ...overrides,
   };
 }
 
-describe("mock execution plane — end-to-end", () => {
-  let receiver: StubReceiver;
+async function waitForStatus(
+  mock: MockHandle,
+  jobId: string,
+  target: string,
+  timeoutMs = 5000,
+): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (Date.now() < deadline) {
+    const res = await fetch(`${mock.url}/evals/${jobId}/status`, { headers: AUTH });
+    const body = (await res.json()) as { status: string };
+    if (body.status === target) return;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  throw new Error(`timeout waiting for status ${target}`);
+}
+
+describe("mock evaluation backend — job API", () => {
   let mock: MockHandle;
 
   beforeEach(async () => {
-    receiver = await startStubReceiver();
-    mock = await startMockForTest({
-      controlPlaneCallbackUrl: receiver.url,
-      internalServiceToken: "test-token",
-    });
+    mock = await startMockForTest({ internalServiceToken: "test-token" });
   });
 
   afterEach(async () => {
     await mock.stop();
-    await receiver.stop();
   });
 
   it("returns 200 on /healthz without a bearer", async () => {
@@ -105,8 +60,8 @@ describe("mock execution plane — end-to-end", () => {
     expect(body.status).toBe("ok");
   });
 
-  it("rejects /internal/eval/run without a bearer", async () => {
-    const res = await fetch(`${mock.url}/internal/eval/run`, {
+  it("rejects POST /evals/run without a bearer", async () => {
+    const res = await fetch(`${mock.url}/evals/run`, {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({}),
@@ -114,99 +69,87 @@ describe("mock execution plane — end-to-end", () => {
     expect(res.status).toBe(401);
   });
 
-  it("rejects an invalid EvalRunRequest with 422", async () => {
-    const res = await fetch(`${mock.url}/internal/eval/run`, {
+  it("rejects an invalid submit payload with 422", async () => {
+    const res = await fetch(`${mock.url}/evals/run`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: "Bearer test-token",
-      },
+      headers: AUTH,
       body: JSON.stringify({ run_id: "x" }),
     });
     expect(res.status).toBe(422);
-    const body = (await res.json()) as { error: string };
-    expect(body.error).toBe("schema_violation");
   });
 
-  it("accepts a valid run and posts running → completed → result", async () => {
-    const runId = "run_test_001";
-    const res = await fetch(`${mock.url}/internal/eval/run`, {
+  it("accepts a run and serves status then results", async () => {
+    const jobId = "job_test_001";
+    const res = await fetch(`${mock.url}/evals/run`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: "Bearer test-token",
-      },
-      body: JSON.stringify({
-        run_id: runId,
-        dataset: { samples: [{ input: "hi", expected_output: "ok" }] },
-        agent_config: {
-          organization_id: "org",
-          model_id: "m",
-          provider_id: "p",
-        },
-      }),
+      headers: AUTH,
+      body: JSON.stringify(submitBody(jobId)),
     });
     expect(res.status).toBe(202);
-    const accepted = (await res.json()) as { run_id: string };
-    expect(accepted.run_id).toBe(runId);
+    const accepted = (await res.json()) as { job_id: string; status: string };
+    expect(accepted.job_id).toBe(jobId);
+    expect(accepted.status).toBe("queued");
 
-    const calls = await receiver.waitFor(3);
+    await waitForStatus(mock, jobId, "completed");
 
-    // running, completed (status), result
-    expect(calls).toHaveLength(3);
-    expect(calls[0].path).toBe(`/api/internal/evaluations/${runId}/status`);
-    expect((calls[0].body as { status: string }).status).toBe("running");
-    expect(calls[0].authHeader).toBe("Bearer test-token");
+    const statusRes = await fetch(`${mock.url}/evals/${jobId}/status`, { headers: AUTH });
+    expect(statusRes.status).toBe(200);
+    const statusBody = (await statusRes.json()) as { status: string; progress: number };
+    expect(statusBody.status).toBe("completed");
+    expect(statusBody.progress).toBe(1);
 
-    expect(calls[1].path).toBe(`/api/internal/evaluations/${runId}/status`);
-    expect((calls[1].body as { status: string }).status).toBe("completed");
-
-    expect(calls[2].path).toBe(`/api/internal/evaluations/${runId}/result`);
-    const result = calls[2].body as {
-      run_id: string;
-      status: string;
-      metrics: Record<string, number>;
+    const resultsRes = await fetch(`${mock.url}/evals/${jobId}/results`, { headers: AUTH });
+    expect(resultsRes.status).toBe(200);
+    const resultsBody = (await resultsRes.json()) as {
+      results: unknown[];
+      summary: { model_results: unknown[] };
     };
-    expect(result.run_id).toBe(runId);
-    expect(result.status).toBe("completed");
-    expect(result.metrics.tool_accuracy).toBeGreaterThan(0);
+    expect(resultsBody.results.length).toBeGreaterThan(0);
+    expect(resultsBody.summary.model_results.length).toBe(2);
   });
 
-  it("cancels an in-flight run and emits a cancelled status", async () => {
-    const runId = "run_test_cancel";
-    await fetch(`${mock.url}/internal/eval/run`, {
+  it("returns 409 for results when not completed", async () => {
+    const jobId = "job_test_pending";
+    await fetch(`${mock.url}/evals/run`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: "Bearer test-token",
-      },
-      body: JSON.stringify({
-        run_id: runId,
-        dataset: {},
-        agent_config: { organization_id: "o", model_id: "m", provider_id: "p" },
-      }),
+      headers: AUTH,
+      body: JSON.stringify(
+        submitBody(jobId, {
+          eval_config: {
+            metrics: ["accuracy"],
+            metadata: { mock_scenario: "success-slow" },
+          },
+        }),
+      ),
     });
 
-    // Wait for at least the running callback
-    await receiver.waitFor(1);
+    const resultsRes = await fetch(`${mock.url}/evals/${jobId}/results`, { headers: AUTH });
+    expect(resultsRes.status).toBe(409);
+  });
 
-    // Cancel mid-flight
-    const cancelRes = await fetch(`${mock.url}/internal/eval/cancel`, {
+  it("cancels an in-flight run", async () => {
+    const jobId = "job_test_cancel";
+    await fetch(`${mock.url}/evals/run`, {
       method: "POST",
-      headers: {
-        "content-type": "application/json",
-        authorization: "Bearer test-token",
-      },
-      body: JSON.stringify({ run_id: runId }),
+      headers: AUTH,
+      body: JSON.stringify(
+        submitBody(jobId, {
+          eval_config: {
+            metrics: ["accuracy"],
+            metadata: { mock_scenario: "cancel-while-running" },
+          },
+        }),
+      ),
+    });
+
+    await waitForStatus(mock, jobId, "running", 3000);
+
+    const cancelRes = await fetch(`${mock.url}/evals/${jobId}/cancel`, {
+      method: "POST",
+      headers: AUTH,
     });
     expect(cancelRes.status).toBe(200);
-    const cancelBody = (await cancelRes.json()) as { cancelled: boolean };
-    expect(cancelBody.cancelled).toBe(true);
 
-    // Wait for the cancelled status callback
-    const calls = await receiver.waitFor(2);
-    const last = calls[calls.length - 1];
-    expect(last.path).toBe(`/api/internal/evaluations/${runId}/status`);
-    expect((last.body as { status: string }).status).toBe("cancelled");
+    await waitForStatus(mock, jobId, "cancelled", 3000);
   });
 });

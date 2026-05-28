@@ -1,5 +1,9 @@
 # Module: eval-orchestrator
 
+> **Phase 1 (current):** Async evaluation uses [`evaluation-backend-client`](../evaluation-backend-client/) — HTTP submit/status/results against `EVALUATION_BACKEND_URL` (mock in dev). No BullMQ/Redis in this phase.
+>
+> **Future:** This module may implement the queue-based orchestrator below when product requires BullMQ + push callbacks.
+
 ## Responsibility
 
 Owns the **lifecycle of evaluation execution** from the Control Plane's point of view: enqueue runs, dispatch to the Python Execution Plane, monitor status, retry on transient failures, cancel running jobs, and surface progress to the rest of the platform. Replaces the synchronous body of `EvaluationService.runEvaluation`.

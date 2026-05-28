@@ -95,7 +95,7 @@ export const TIER_LIMITS: Record<OrganizationPlan, BillingLimits> = {
     maxPresets: 3,
     maxGoldenDatasets: 0,
     maxDatasetStorageMb: 0,
-    maxEvaluationsPerMonth: 0,
+    maxEvaluationsPerMonth: 5,
     maxRecommendationsPerMonth: 5,
   },
   team: {

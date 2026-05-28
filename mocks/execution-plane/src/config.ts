@@ -18,20 +18,12 @@ function envInt(key: string, fallback: number): number {
   return n;
 }
 
-function envBool(key: string, fallback: boolean): boolean {
-  const raw = process.env[key];
-  if (raw === undefined) return fallback;
-  return raw === "1" || raw.toLowerCase() === "true";
-}
-
 export interface MockConfig {
   port: number;
   host: string;
   internalServiceToken: string;
-  controlPlaneCallbackUrl: string;
   defaultScenario: string;
   logLevel: string;
-  controlEndpointsEnabled: boolean;
 }
 
 export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
@@ -41,14 +33,8 @@ export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
     internalServiceToken:
       overrides.internalServiceToken ??
       envStr("INTERNAL_SERVICE_TOKEN", "dev-token"),
-    controlPlaneCallbackUrl:
-      overrides.controlPlaneCallbackUrl ??
-      envStr("CONTROL_PLANE_CALLBACK_URL", "http://localhost:4321"),
     defaultScenario:
       overrides.defaultScenario ?? envStr("MOCK_DEFAULT_SCENARIO", "success-fast"),
     logLevel: overrides.logLevel ?? envStr("MOCK_LOG_LEVEL", "info"),
-    controlEndpointsEnabled:
-      overrides.controlEndpointsEnabled ??
-      envBool("MOCK_CONTROL_ENDPOINTS", false),
   };
 }
