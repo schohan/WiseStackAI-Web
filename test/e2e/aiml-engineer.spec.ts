@@ -41,13 +41,15 @@ test.describe("AI/ML Engineer — F-10: Workspaces", () => {
 
   test("E2E-F10-002 — Hub list and new workspace flow", async ({ page }) => {
     await page.goto("/app/workspaces");
-    await expect(page.getByRole("heading", { name: /your workspaces/i })).toBeVisible({
+    await expect(page.getByRole("heading", { name: /^workspaces$/i })).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.getByRole("tablist", { name: /workspace filters/i })).toBeVisible();
     await page.goto("/app/workspaces/new");
-    await expect(page.getByRole("heading", { name: /choose a scenario/i })).toBeVisible({
+    await expect(page.getByRole("heading", { name: /create workspace/i })).toBeVisible({
       timeout: 15_000,
     });
+    await expect(page.getByRole("searchbox", { name: /search scenarios/i })).toBeVisible();
   });
 });
 

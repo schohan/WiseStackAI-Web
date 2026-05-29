@@ -12,6 +12,9 @@
   --color-brand-900: oklch(0.3 0.13 260);
   --color-brand-950: oklch(0.23 0.1 260);
 
+  /* Primary accent — matches brand-600 for buttons, filters, and focus rings */
+  --color-primary: oklch(0.48 0.2 260);
+
   /* Semantic colors */
   --color-success: oklch(0.6 0.15 155);
   --color-warning: oklch(0.75 0.15 80);

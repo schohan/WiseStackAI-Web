@@ -4,6 +4,7 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
+    "dev:db": "mongostart",
     "dev:test": "./scripts/dev-test",
     "dev:full": "concurrently -k -n web,mock -c blue,magenta \"pnpm dev\" \"pnpm mock:execution-plane\"",
     "build": "astro build",

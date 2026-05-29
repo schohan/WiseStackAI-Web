@@ -273,17 +273,23 @@
 
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-6">
-			<div>
-				<h1 class="{embedded ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white">Evaluations</h1>
-				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+			{#if !embedded}
+				<div>
+					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Evaluations</h1>
+					<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+						{evaluations.length} evaluation{evaluations.length !== 1 ? "s" : ""}
+						{#if workspaceFilterId}
+							for this workspace
+						{:else if activeTeamName}
+							for {activeTeamName}
+						{/if}
+					</p>
+				</div>
+			{:else}
+				<p class="text-sm text-slate-600 dark:text-slate-400">
 					{evaluations.length} evaluation{evaluations.length !== 1 ? "s" : ""}
-					{#if workspaceFilterId}
-						for this workspace
-					{:else if activeTeamName}
-						for {activeTeamName}
-					{/if}
 				</p>
-			</div>
+			{/if}
 			{#if canRun}
 				{#if showWorkspacePicker}
 					<button type="button" class="btn btn--ghost text-sm" onclick={closeWorkspacePicker}>

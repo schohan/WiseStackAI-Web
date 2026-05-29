@@ -59,7 +59,7 @@
 	});
 </script>
 
-<FindModelsShell {orgId} mode="hub" {activeTeamId} {activeTeamName}>
+<FindModelsShell {orgId} mode="hub" {activeTeamId} {activeTeamName} hubSection={activeTab}>
 	<WorkspaceHubTabs {activeTab} />
 
 	{#if activeTab === "workspaces"}

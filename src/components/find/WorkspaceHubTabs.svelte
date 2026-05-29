@@ -8,16 +8,16 @@
 	let { activeTab }: Props = $props();
 
 	const tabs: { id: WorkspaceHubLibraryTab; label: string }[] = [
-		{ id: "workspaces", label: "My workspaces" },
-		{ id: "evaluations", label: "All evaluations" },
-		{ id: "datasets", label: "All datasets" },
-		{ id: "decisions", label: "All decisions" },
+		{ id: "workspaces", label: "Workspaces" },
+		{ id: "evaluations", label: "Evaluations" },
+		{ id: "datasets", label: "Datasets" },
+		{ id: "decisions", label: "Decisions" },
 	];
 </script>
 
 <nav
 	class="mb-6 flex flex-wrap gap-1 border-b border-slate-200 dark:border-gray-700"
-	aria-label="Workspaces hub"
+	aria-label="Library sections"
 >
 	{#each tabs as tab (tab.id)}
 		<a

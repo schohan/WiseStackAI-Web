@@ -69,7 +69,7 @@
 	function filterButtonClass(active: boolean): string {
 		return `px-3 py-1.5 text-xs font-medium rounded-full transition-colors ${
 			active
-				? "bg-primary text-white"
+				? "bg-brand-600 text-white shadow-sm dark:bg-brand-500"
 				: "bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700"
 		}`;
 	}
@@ -81,32 +81,31 @@
 </script>
 
 <div class="card p-5">
-	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">
-		<div>
-			<h2 class="text-base font-semibold text-slate-900 dark:text-white">Your workspaces</h2>
-			<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-				Shortlists, evaluations, and saved models across your application scenarios.
-			</p>
+	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+		<div class="flex flex-wrap gap-2" role="tablist" aria-label="Workspace filters">
+			<button
+				type="button"
+				class={filterButtonClass(filter === "in_progress")}
+				onclick={() => setFilter("in_progress")}
+			>
+				{filterLabel("in_progress", "In progress")}
+			</button>
+			<button type="button" class={filterButtonClass(filter === "all")} onclick={() => setFilter("all")}>
+				{filterLabel("all", "All")}
+			</button>
+			<button type="button" class={filterButtonClass(filter === "saved")} onclick={() => setFilter("saved")}>
+				{filterLabel("saved", "Saved & monitoring")}
+			</button>
 		</div>
-		<a href={FIND_ROUTES.new} class="btn btn--primary text-sm shrink-0">
-			Start new scenario
-		</a>
-	</div>
 
-	<div class="flex flex-wrap gap-2 mb-4" role="tablist" aria-label="Workspace filters">
-		<button
-			type="button"
-			class={filterButtonClass(filter === "in_progress")}
-			onclick={() => setFilter("in_progress")}
-		>
-			{filterLabel("in_progress", "In progress")}
-		</button>
-		<button type="button" class={filterButtonClass(filter === "all")} onclick={() => setFilter("all")}>
-			{filterLabel("all", "All")}
-		</button>
-		<button type="button" class={filterButtonClass(filter === "saved")} onclick={() => setFilter("saved")}>
-			{filterLabel("saved", "Saved & monitoring")}
-		</button>
+		{#if !loading && workspaceStats.total > 0}
+			<p class="text-xs text-slate-500 dark:text-slate-400">
+				{workspaceStats.total} workspace{workspaceStats.total === 1 ? "" : "s"}
+				{#if workspaceStats.inProgress > 0}
+					· {workspaceStats.inProgress} in progress
+				{/if}
+			</p>
+		{/if}
 	</div>
 
 	{#if error}
@@ -119,52 +118,78 @@
 			{/each}
 		</div>
 	{:else if filteredWorkspaces.length === 0}
-		<div class="rounded-lg border border-dashed border-slate-200 dark:border-gray-700 p-6 text-center">
-			<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
+		<div class="rounded-lg border border-dashed border-slate-200 dark:border-gray-700 p-8 text-center">
+			<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
 				{#if filter === "in_progress"}
-					No in-progress workspaces.
-					{#if workspaceStats.total > 0}
-						You have {workspaceStats.total} workspace{workspaceStats.total === 1 ? "" : "s"} total.
-					{/if}
+					Nothing in progress
 				{:else if filter === "saved"}
-					No saved models yet. Complete an evaluation and promote a winner.
+					No saved models yet
 				{:else}
-					No workspaces yet.
+					No workspaces yet
 				{/if}
 			</p>
-			{#if filter === "in_progress" && workspaceStats.total > 0}
-				<button type="button" class="btn btn--secondary text-sm mr-2" onclick={() => setFilter("all")}>
-					View all ({workspaceStats.total})
-				</button>
-			{/if}
-			<a href={FIND_ROUTES.new} class="btn btn--secondary text-sm">Browse scenario catalog</a>
+			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+				{#if filter === "in_progress"}
+					{#if workspaceStats.total > 0}
+						You have {workspaceStats.total} other workspace{workspaceStats.total === 1 ? "" : "s"}.
+					{:else}
+						Choose a use case to create your first workspace.
+					{/if}
+				{:else if filter === "saved"}
+					Complete an evaluation and promote a winner to production.
+				{:else}
+					Create a workspace to shortlist models, run evaluations, and save your production choice.
+				{/if}
+			</p>
+			<div class="flex flex-wrap items-center justify-center gap-2">
+				{#if filter === "in_progress" && workspaceStats.total > 0}
+					<button type="button" class="btn btn--secondary text-sm" onclick={() => setFilter("all")}>
+						View all ({workspaceStats.total})
+					</button>
+				{/if}
+				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm">Create workspace</a>
+			</div>
 		</div>
 	{:else}
-		<ul class="space-y-2">
+		<ul class="divide-y divide-slate-100 dark:divide-gray-800 -mx-1">
 			{#each filteredWorkspaces as workspace (workspace._id)}
 				{@const progress = getWorkspaceProgress(workspace)}
 				<li>
 					<a
 						href={getWorkspaceResumeUrl(workspace)}
-						class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-gray-700 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors"
+						class="flex items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors group"
 					>
-						<div class="min-w-0">
-							<span class="text-sm font-medium text-slate-900 dark:text-white truncate block">
-								{workspace.name}
+						<div class="min-w-0 flex items-start gap-3">
+							<span
+								class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+								aria-hidden="true"
+							>
+								<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+									<path
+										stroke-linecap="round"
+										stroke-linejoin="round"
+										d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z"
+									/>
+								</svg>
 							</span>
-							<span class="text-xs text-slate-500 dark:text-slate-400">
-								{#if workspace.shortlistedModelIds?.length}
-									{workspace.shortlistedModelIds.length} shortlisted
-								{:else}
-									No shortlist yet
-								{/if}
-								{#if workspace.lastEvaluationId}
-									· evaluation run
-								{/if}
-								{#if workspace.validatedSelection}
-									· saved model
-								{/if}
-							</span>
+							<div class="min-w-0">
+								<span class="text-sm font-medium text-slate-900 dark:text-white truncate block group-hover:text-brand-700 dark:group-hover:text-brand-300">
+									{workspace.name}
+								</span>
+								<span class="text-xs text-slate-500 dark:text-slate-400">
+									{#if workspace.shortlistedModelIds?.length}
+										{workspace.shortlistedModelIds.length} shortlisted
+									{:else}
+										No shortlist yet
+									{/if}
+									{#if workspace.lastEvaluationId}
+										· evaluation run
+									{/if}
+									{#if workspace.validatedSelection}
+										· saved model
+									{/if}
+								</span>
+							</div>
 						</div>
 						<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
 							{progress.label}

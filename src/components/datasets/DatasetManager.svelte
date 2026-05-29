@@ -274,18 +274,24 @@
 		{/if}
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-6">
-			<div>
-				<h1 class="{embedded ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white">Golden Datasets</h1>
-				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+			{#if !embedded}
+				<div>
+					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Golden Datasets</h1>
+					<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+						{datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
+						{#if workspaceFilterId}
+							linked to this workspace
+						{:else if activeTeamName}
+							for {activeTeamName}
+						{/if}
+						— upload test data for model evaluations
+					</p>
+				</div>
+			{:else}
+				<p class="text-sm text-slate-600 dark:text-slate-400">
 					{datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
-					{#if workspaceFilterId}
-						linked to this workspace
-					{:else if activeTeamName}
-						for {activeTeamName}
-					{/if}
-					— upload test data for model evaluations
 				</p>
-			</div>
+			{/if}
 			{#if canCreate}
 				<div class="flex flex-wrap gap-2 justify-end">
 					<button type="button" class="btn btn--secondary" onclick={openSamples}>

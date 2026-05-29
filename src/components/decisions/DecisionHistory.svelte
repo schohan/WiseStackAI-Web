@@ -187,17 +187,19 @@
 	/>
 {:else}
 	<div class="{embedded ? '' : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
-		<!-- Header -->
-		<div class="mb-6">
-			<h1 class="{embedded ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white">Decision History</h1>
-			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-				{#if workspaceFilterId}
-					Model selection decisions for this workspace.
-				{:else}
-					Chronological log of all model selection decisions for your team.
-				{/if}
-			</p>
-		</div>
+		{#if !embedded}
+			<!-- Header -->
+			<div class="mb-6">
+				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Decision History</h1>
+				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+					{#if workspaceFilterId}
+						Model selection decisions for this workspace.
+					{:else}
+						Chronological log of all model selection decisions for your team.
+					{/if}
+				</p>
+			</div>
+		{/if}
 
 		<!-- Filters -->
 		<div class="card p-4 mb-6">
