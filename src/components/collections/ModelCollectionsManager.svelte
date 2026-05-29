@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import {
 		collectionExportUrl,
 		createCollectionShareLink,
@@ -15,9 +16,10 @@
 		orgId: string;
 		activeTeamId?: string;
 		initialCollectionId?: string;
+		embedded?: boolean;
 	}
 
-	let { orgId, activeTeamId, initialCollectionId = "" }: Props = $props();
+	let { orgId, activeTeamId, initialCollectionId = "", embedded = false }: Props = $props();
 
 	let collections = $state<ModelCollectionSummary[]>([]);
 	let selectedId = $state("");
@@ -184,16 +186,16 @@
 	});
 </script>
 
-<div class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<div class="{embedded ? '' : 'max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
 	<div class="mb-6 flex flex-wrap items-start justify-between gap-4">
 		<div>
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model collections</h1>
+			<h1 class="{embedded ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white">Model collections</h1>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 				Named lists of registry models for evaluations or sharing with application teams — no golden
 				dataset required to curate.
 			</p>
 		</div>
-		<a href="/app/registry" class="btn btn--secondary text-sm">Add models from registry</a>
+		<a href={REGISTRY_ROUTES.tab("browse")} class="btn btn--secondary text-sm">Add models from registry</a>
 	</div>
 
 	{#if !activeTeamId}
@@ -208,7 +210,7 @@
 				{#if collections.length === 0}
 					<div class="card p-4 text-sm text-slate-500 dark:text-slate-400">
 						No collections yet.
-						<a href="/app/registry" class="text-primary hover:underline block mt-2">Browse registry →</a>
+						<a href={REGISTRY_ROUTES.tab("browse")} class="text-primary hover:underline block mt-2">Browse registry →</a>
 					</div>
 				{:else}
 					<ul class="space-y-1">

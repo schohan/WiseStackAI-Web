@@ -21,12 +21,22 @@ Manages the global catalog of 100+ AI models across 20+ providers, including pri
 | GET | `/api/models/search` | Full-text search across model names, capabilities, providers |
 | GET | `/api/models/scenario-match` | Target: return models matching a scenario preset with optional refinement filters |
 
-## Collections
+## App UI (browse + collections)
+
+| Tab | Route | Purpose |
+| --- | --- | --- |
+| Browse | `/app/registry` | Inference catalog grid (`RegistryBrowser`) |
+| Collections | `/app/registry?tab=collections` | Team model lists (`ModelCollectionsManager`) |
+
+Legacy `/app/collections` redirects to the Collections tab. See [model-collections/module-context.md](../model-collections/module-context.md).
+
+## Mongo collections
 
 | Collection | Access | Purpose |
 | --- | --- | --- |
 | `models` | Read/Write | Global model catalog |
 | `providers` | Read/Write | AI provider metadata |
+| `modelCollections` | Org-scoped | Named inference model lists (Collections tab) |
 
 ## Dependencies
 

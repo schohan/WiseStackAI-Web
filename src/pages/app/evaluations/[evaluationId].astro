@@ -8,6 +8,19 @@ import { getMongoDb } from "../../../lib/db-config";
 
 export const prerender = false;
 
+const evaluationId = Astro.params.evaluationId;
+if (!evaluationId) {
+	const params = new URLSearchParams(Astro.url.search);
+	params.set("tab", "evaluations");
+	return Astro.redirect(`/app/workspaces?${params.toString()}`);
+}
+
+const workspaceId =
+	Astro.url.searchParams.get("workspaceId") ?? Astro.url.searchParams.get("presetId");
+if (workspaceId) {
+	return Astro.redirect(`/app/workspaces/${workspaceId}/evaluations/${evaluationId}`);
+}
+
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 if (!session) return Astro.redirect("/login");
 
@@ -15,9 +28,6 @@ const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
-
-const evaluationId = Astro.params.evaluationId;
-if (!evaluationId) return Astro.redirect("/app/evaluations");
 ---
 <AppLayout title="Evaluation Results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>

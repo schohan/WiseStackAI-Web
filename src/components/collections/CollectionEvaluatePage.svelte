@@ -1,6 +1,8 @@
 <script lang="ts">
 	import EvaluationWizard from "../evaluations/EvaluationWizard.svelte";
+	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchCollectionEvalModels } from "../../lib/registry/model-collection-api";
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 
 	interface Team {
 		_id: string;
@@ -51,11 +53,11 @@
 	}
 
 	function cancel() {
-		window.location.href = "/app/collections";
+		window.location.href = REGISTRY_ROUTES.collections();
 	}
 
 	function complete() {
-		window.location.href = "/app/evaluations";
+		window.location.href = FIND_ROUTES.hubLibraryTab("evaluations");
 	}
 
 	$effect(() => {
@@ -71,7 +73,7 @@
 				<strong class="text-slate-900 dark:text-white">{collectionName}</strong>
 			{/if}
 		</p>
-		<a href="/app/collections" class="text-sm text-primary hover:underline">← Collections</a>
+		<a href={REGISTRY_ROUTES.collections()} class="text-sm text-primary hover:underline">← Collections</a>
 	</div>
 </div>
 
@@ -79,7 +81,7 @@
 	<div class="max-w-5xl mx-auto px-4 py-8">
 		<div class="card p-6 text-center">
 			<p class="text-sm text-danger mb-4">{loadError}</p>
-			<a href="/app/collections" class="btn btn--secondary text-sm">Back to collections</a>
+			<a href={REGISTRY_ROUTES.collections()} class="btn btn--secondary text-sm">Back to collections</a>
 		</div>
 	</div>
 {:else if ready}

@@ -146,11 +146,6 @@
 		selectedSampleId = id;
 		importError = null;
 
-		const existing = findImportedDataset(id);
-		if (existing) {
-			onimported?.(existing);
-		}
-
 		previewLoading = true;
 		try {
 			const res = await fetch(`/api/sample-datasets/${encodeURIComponent(id)}`);
@@ -171,6 +166,12 @@
 		} finally {
 			previewLoading = false;
 		}
+	}
+
+	function useExistingImport() {
+		if (!selectedSampleId) return;
+		const existing = findImportedDataset(selectedSampleId);
+		if (existing) onimported?.(existing);
 	}
 
 	async function importSelected() {
@@ -308,20 +309,30 @@
 							<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{previewEntry.description}</p>
 						</div>
 						{#if canCreate}
-							<button
-								type="button"
-								class="btn btn--primary text-sm shrink-0"
-								disabled={importLoading || importedSampleIds.has(previewEntry.id) || !effectiveTeamId}
-								onclick={importSelected}
-							>
-								{#if importLoading}
-									Importing…
-								{:else if importedSampleIds.has(previewEntry.id)}
-									Already imported
-								{:else}
-									Import dataset
-								{/if}
-							</button>
+							{#if importedSampleIds.has(previewEntry.id) && onimported}
+								<button
+									type="button"
+									class="btn btn--primary text-sm shrink-0"
+									onclick={useExistingImport}
+								>
+									Use this dataset
+								</button>
+							{:else}
+								<button
+									type="button"
+									class="btn btn--primary text-sm shrink-0"
+									disabled={importLoading || importedSampleIds.has(previewEntry.id) || !effectiveTeamId}
+									onclick={importSelected}
+								>
+									{#if importLoading}
+										Importing…
+									{:else if importedSampleIds.has(previewEntry.id)}
+										Already imported
+									{:else}
+										Import dataset
+									{/if}
+								</button>
+							{/if}
 						{/if}
 					</div>
 					<p class="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">Preview (first {previewRows.length} rows)</p>

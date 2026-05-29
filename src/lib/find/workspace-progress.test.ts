@@ -71,7 +71,7 @@ describe("getWorkspaceResumeUrl", () => {
 	it("links to results when evaluated", () => {
 		const ws = { ...base, lastEvaluationId: "eval-abc" };
 		expect(getWorkspaceResumeUrl(ws)).toBe(
-			"/app/evaluations/eval-abc?workspaceId=ws1",
+			"/app/workspaces/ws1/evaluations/eval-abc",
 		);
 	});
 

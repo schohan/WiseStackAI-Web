@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import {
 		fetchCollectionEvalModels,
 		listModelCollections,
@@ -143,7 +144,7 @@
 					Clear collection view
 				</button>
 			{/if}
-			<a href="/app/collections" class="btn btn--ghost text-sm">Manage</a>
+			<a href={REGISTRY_ROUTES.collections()} class="btn btn--ghost text-sm">Manage</a>
 		</div>
 	</div>
 	<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">

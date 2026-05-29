@@ -14,6 +14,7 @@ export interface DecisionHistoryOptions {
   from?: Date;
   to?: Date;
   teamId?: string;
+  presetId?: string;
   search?: string;
   limit: number;
   offset: number;
@@ -89,6 +90,10 @@ export class DecisionHistoryService {
 
     if (options.teamId && ObjectId.isValid(options.teamId)) {
       filter.teamId = new ObjectId(options.teamId);
+    }
+
+    if (options.presetId && ObjectId.isValid(options.presetId)) {
+      filter.presetId = new ObjectId(options.presetId);
     }
 
     if (options.search) {

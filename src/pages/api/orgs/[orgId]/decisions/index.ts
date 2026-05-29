@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
@@ -60,6 +61,10 @@ export async function GET({
   const toParam = url.searchParams.get("to");
   const teamId = teamIdResult.toString();
   const search = url.searchParams.get("search") ?? undefined;
+  const presetIdParam =
+    url.searchParams.get("presetId") ?? url.searchParams.get("workspaceId");
+  const presetId =
+    presetIdParam && ObjectId.isValid(presetIdParam) ? presetIdParam : undefined;
 
   const from = fromParam ? new Date(fromParam) : undefined;
   const to = toParam ? new Date(toParam) : undefined;
@@ -82,7 +87,8 @@ export async function GET({
     const result = await service.getDecisionHistory({
       from,
       to,
-      teamId,
+      teamId: presetId ? undefined : teamId,
+      presetId,
       search,
       limit,
       offset,

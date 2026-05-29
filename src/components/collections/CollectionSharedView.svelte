@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import {
 		createCollectionShareLink,
 		fetchCollectionByShareToken,
@@ -53,7 +54,7 @@
 	{:else if error || !data}
 		<div class="card p-6 text-center">
 			<p class="text-sm text-danger">{error ?? "Not found"}</p>
-			<a href="/app/collections" class="btn btn--secondary text-sm mt-4 inline-flex">My collections</a>
+			<a href={REGISTRY_ROUTES.collections()} class="btn btn--secondary text-sm mt-4 inline-flex">My collections</a>
 		</div>
 	{:else}
 		<div class="mb-6">
@@ -71,7 +72,7 @@
 			<a href="/app/workspaces" class="btn btn--primary text-sm">
 				Use in a workspace shortlist
 			</a>
-			<a href="/app/collections" class="btn btn--secondary text-sm">Manage collections</a>
+			<a href={REGISTRY_ROUTES.collections()} class="btn btn--secondary text-sm">Manage collections</a>
 			<button type="button" class="btn btn--ghost text-sm" onclick={copyLink}>
 				{copied ? "Link copied" : "Copy link"}
 			</button>

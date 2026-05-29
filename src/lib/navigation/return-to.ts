@@ -21,7 +21,7 @@ export function sanitizeReturnTo(raw: string | null | undefined): string | null 
 
 /** Current path + search, for use as returnTo when navigating away in the browser. */
 export function currentReturnPath(): string {
-	if (typeof window === "undefined") return "/app/evaluations";
+	if (typeof window === "undefined") return "/app/workspaces?tab=evaluations";
 	return window.location.pathname + window.location.search;
 }
 
@@ -48,5 +48,5 @@ export function buildDatasetsHref(options: {
 	params.set("returnTo", encodeReturnTo(options.returnTo));
 	if (options.view) params.set("view", options.view);
 	if (options.teamId) params.set("teamId", options.teamId);
-	return `/app/datasets?${params.toString()}`;
+	return `/app/workspaces?tab=datasets&${params.toString()}`;
 }

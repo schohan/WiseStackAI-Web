@@ -1,7 +1,7 @@
 <script lang="ts">
 	import FindModelsJourneyBanner from "../find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../find/DriftWatchPanel.svelte";
-	import { FIND_ROUTES } from "../../lib/find";
+	import { FIND_ROUTES, datasetsHref } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { WorkspaceDriftWatch } from "../../lib/find/types";
 
@@ -367,7 +367,7 @@
 					{canonicalLinkHint.datasetVersion} in your dataset library so drift re-evaluation can use it
 					automatically.
 				</p>
-				<a class="btn btn--secondary text-sm inline-flex" href="/app/datasets">
+				<a class="btn btn--secondary text-sm inline-flex" href={datasetsHref(workspaceId || undefined)}>
 					Manage datasets
 				</a>
 			</div>

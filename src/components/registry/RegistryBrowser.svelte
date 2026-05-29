@@ -13,9 +13,10 @@
 	interface Props {
 		orgId: string;
 		activeTeamId?: string;
+		embedded?: boolean;
 	}
 
-	let { orgId, activeTeamId }: Props = $props();
+	let { orgId, activeTeamId, embedded = false }: Props = $props();
 
 	interface Provider {
 		_id: string;
@@ -222,17 +223,23 @@
 	];
 </script>
 
-<main class="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<main class="{embedded ? '' : 'max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
 	<!-- Page header -->
-	<div class="mb-6">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Registry</h1>
-		<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-			{total} models in the inference catalog — capabilities and pricing from OpenRouter-style records; benchmarks from the registry when the slug matches.
+	{#if !embedded}
+		<div class="mb-6">
+			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Registry</h1>
+			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
+				{total} models in the inference catalog — capabilities and pricing from OpenRouter-style records; benchmarks from the registry when the slug matches.
+			</p>
+			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+				Select models and save them to named collections for your team — use later in evaluations or share for application work without a golden dataset.
+			</p>
+		</div>
+	{:else}
+		<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+			{total} models — filter, compare, and save to collections.
 		</p>
-		<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-			Select models and save them to named collections for your team — use later in evaluations or share for application work without a golden dataset.
-		</p>
-	</div>
+	{/if}
 
 	{#if saveMessage}
 		<div

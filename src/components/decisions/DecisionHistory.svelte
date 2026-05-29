@@ -33,9 +33,18 @@
 		teams: Team[];
 		activeTeamId?: string;
 		activeTeamName?: string;
+		workspaceFilterId?: string;
+		embedded?: boolean;
 	}
 
-	let { orgId, teams, activeTeamId, activeTeamName }: Props = $props();
+	let {
+		orgId,
+		teams,
+		activeTeamId,
+		activeTeamName,
+		workspaceFilterId = "",
+		embedded = false,
+	}: Props = $props();
 
 	let decisions = $state<DecisionSummary[]>([]);
 	let total = $state(0);
@@ -79,6 +88,9 @@
 				const end = new Date(dateTo);
 				end.setHours(23, 59, 59, 999);
 				params.set("to", end.toISOString());
+			}
+			if (workspaceFilterId) {
+				params.set("presetId", workspaceFilterId);
 			}
 
 			const res = await fetch(`/api/orgs/${orgId}/decisions?${params}`);
@@ -174,12 +186,16 @@
 		onback={handleDetailBack}
 	/>
 {:else}
-	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<div class="{embedded ? '' : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
 		<!-- Header -->
 		<div class="mb-6">
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Decision History</h1>
+			<h1 class="{embedded ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white">Decision History</h1>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-				Chronological log of all model selection decisions across your organization.
+				{#if workspaceFilterId}
+					Model selection decisions for this workspace.
+				{:else}
+					Chronological log of all model selection decisions for your team.
+				{/if}
 			</p>
 		</div>
 

@@ -373,3 +373,17 @@ Estimated touch: ~8–12 files, no new backend required for a credible demo (aut
 ---
 
 *Review this plan before implementation. Adjust open questions in §12, then track execution in `tasks/todo.md`.*
+
+---
+
+## Implemented IA v2 (workspace-centric UX)
+
+Supersedes parts of §3.1 (separate Datasets / Evaluations / Decisions / Collections nav items).
+
+- **Sidebar:** Dashboard → Workspaces → Model Registry → Teams / Members / Settings
+- **Workspaces hub tabs:** `?tab=evaluations|datasets|decisions`
+- **Workspace detail tabs:** overview, evaluations, datasets, decisions
+- **Results in workspace shell:** `/app/workspaces/:id/evaluations/:evalId`
+- **Collections under registry:** `/app/registry?tab=collections`
+
+Tracked in `tasks/workspace-ux-consolidation-plan.md`.

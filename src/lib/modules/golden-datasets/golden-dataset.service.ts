@@ -3,6 +3,8 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { OrganizationPlan } from "../organization/organization.schema";
 import { GoldenDatasetRepository } from "./golden-dataset.repository";
+import { PresetRepository } from "../presets/preset.repository";
+import { EvaluationRepository } from "../evaluations/evaluation.repository";
 import {
   TIER_DATASET_LIMITS,
   TIER_DATASET_STORAGE_LIMITS,
@@ -152,7 +154,11 @@ export class GoldenDatasetService {
   async listDatasets(
     teamId?: ObjectId,
     projectId?: ObjectId,
+    presetId?: ObjectId,
   ): Promise<GoldenDatasetDocument[]> {
+    if (presetId) {
+      return this.listDatasetsForWorkspace(presetId);
+    }
     if (projectId) {
       return this.repo.findByProject(projectId);
     }
@@ -160,6 +166,33 @@ export class GoldenDatasetService {
       return this.repo.findByTeam(teamId);
     }
     return this.repo.findAll();
+  }
+
+  /** Datasets linked to a scenario workspace (canonical + evaluation runs). */
+  async listDatasetsForWorkspace(presetId: ObjectId): Promise<GoldenDatasetDocument[]> {
+    const presetRepo = new PresetRepository(this.db, this.orgId);
+    const preset = await presetRepo.findById(presetId);
+    if (!preset) return [];
+
+    const datasetIds = new Set<string>();
+    if (preset.canonicalDataset?.datasetId) {
+      datasetIds.add(preset.canonicalDataset.datasetId.toString());
+    }
+
+    const evalRepo = new EvaluationRepository(this.db, this.orgId);
+    const evaluations = await evalRepo.findByPreset(presetId);
+    for (const evaluation of evaluations) {
+      datasetIds.add(evaluation.datasetId.toString());
+    }
+
+    const results: GoldenDatasetDocument[] = [];
+    for (const idStr of datasetIds) {
+      const dataset = await this.repo.findById(new ObjectId(idStr));
+      if (dataset) results.push(dataset);
+    }
+    return results.sort(
+      (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+    );
   }
 
   async getVersionSamples(

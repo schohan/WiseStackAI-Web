@@ -1,6 +1,6 @@
 # UI/UX flow for WiseStackAI's Evaluation System
 
-> **Current product IA (2026):** Model selection is a single **Find models** journey. Each **scenario workspace** (org preset + `scenarioId`) holds the shortlist, linked evaluations, saved production model, and drift watch. Routes: `/app/find`, `/app/find/[workspaceId]/candidates`, `/app/find/[workspaceId]/evaluate`, results at `/app/evaluations/[id]?workspaceId=`. See `tasks/ui-seamless-model-selection-plan.md`.
+> **Current product IA (2026):** Scenario work lives under **Workspaces** in the sidebar. Each **scenario workspace** (org preset + `scenarioId`) holds the shortlist, linked evaluations, saved production model, and drift watch. Routes: `/app/workspaces`, `/app/workspaces/[workspaceId]/candidates`, `/evaluate`, results at `/app/workspaces/[workspaceId]/evaluations/[evaluationId]`. Team-wide evaluation/dataset/decision lists: `/app/workspaces?tab=evaluations|datasets|decisions`. See `tasks/workspace-ux-consolidation-plan.md`.
 
 
 Below is a **complete UI/UX flow design for WiseStackAI’s evaluation system**, focused on how enterprise users:

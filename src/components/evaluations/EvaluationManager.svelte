@@ -2,6 +2,7 @@
 	import EvaluationReport from "./EvaluationReport.svelte";
 	import EvaluationWorkspacePicker from "./EvaluationWorkspacePicker.svelte";
 	import { FIND_ROUTES, evaluationsHref, startEvaluationHref } from "../../lib/find";
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 
 	interface Team {
@@ -46,9 +47,21 @@
 		teams: Team[];
 		activeTeamId?: string;
 		activeTeamName?: string;
+		/** When set, list is scoped to this workspace (overrides URL filter). */
+		workspaceFilterId?: string;
+		/** Hide outer page chrome when embedded in workspaces hub or workspace tab. */
+		embedded?: boolean;
 	}
 
-	let { orgId, canRun, teams, activeTeamId, activeTeamName }: Props = $props();
+	let {
+		orgId,
+		canRun,
+		teams,
+		activeTeamId,
+		activeTeamName,
+		workspaceFilterId: workspaceFilterIdProp,
+		embedded = false,
+	}: Props = $props();
 
 	let evaluations = $state<Evaluation[]>([]);
 	let loading = $state(true);
@@ -76,6 +89,11 @@
 	};
 
 	function readWorkspaceFilterFromUrl() {
+		if (workspaceFilterIdProp) {
+			workspaceFilterId = workspaceFilterIdProp;
+			showWorkspacePicker = false;
+			return;
+		}
 		if (typeof window === "undefined") return;
 		const params = new URLSearchParams(window.location.search);
 		workspaceFilterId = params.get("workspaceId") ?? params.get("presetId") ?? "";
@@ -142,7 +160,8 @@
 	}
 
 	function viewReport(evaluation: Evaluation) {
-		window.location.href = `/app/evaluations/${evaluation._id}`;
+		const wsId = workspaceFilterId || evaluation.presetId;
+		window.location.href = FIND_ROUTES.evaluationResults(evaluation._id, wsId || undefined);
 	}
 
 	function handleReportBack() {
@@ -203,7 +222,7 @@
 		onback={handleReportBack}
 	/>
 {:else}
-	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<div class="{embedded ? '' : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
 		{#if workspaceFilterId}
 			<div
 				class="mb-4 card p-4 border-primary/30 bg-primary/5 dark:bg-primary/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
@@ -225,17 +244,17 @@
 					<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="btn btn--secondary text-sm">
 						Shortlist
 					</a>
-					<a href={evaluationsHref()} class="btn btn--ghost text-sm">All workspaces</a>
+					<a href={FIND_ROUTES.hubLibraryTab("evaluations")} class="btn btn--ghost text-sm">All workspaces</a>
 				</div>
 			</div>
 		{/if}
 
-		{#if !workspaceFilterId}
+		{#if !workspaceFilterId && !embedded}
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
 				Evaluation runs belong to a
 				<a href={FIND_ROUTES.hub} class="text-primary hover:underline">scenario workspace</a>
 				or a
-				<a href="/app/collections" class="text-primary hover:underline">model collection</a>
+				<a href={REGISTRY_ROUTES.collections()} class="text-primary hover:underline">model collection</a>
 				— curate candidates, then validate on your golden dataset when you need proof. This page is your run
 				history across workspaces.
 			</p>
@@ -255,7 +274,7 @@
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-6">
 			<div>
-				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Evaluations</h1>
+				<h1 class="{embedded ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white">Evaluations</h1>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 					{evaluations.length} evaluation{evaluations.length !== 1 ? "s" : ""}
 					{#if workspaceFilterId}

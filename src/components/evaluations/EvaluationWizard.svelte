@@ -3,6 +3,8 @@
 	import DatasetImportSlideOver from "../datasets/DatasetImportSlideOver.svelte";
 	import JourneySelectionsSummary from "../find/JourneySelectionsSummary.svelte";
 	import type { JourneySelectionRow } from "../find/JourneySelectionsSummary.svelte";
+	import { FIND_ROUTES } from "../../lib/find";
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import { formatModelSelectionLabel } from "../../lib/find/journey-selections";
 	import { buildDatasetsHref, currentReturnPath } from "../../lib/navigation/return-to";
 	import {
@@ -593,10 +595,10 @@
 
 	function viewResults() {
 		if (createdEvaluationId) {
-			const qs = linkedPresetId
-				? `?workspaceId=${encodeURIComponent(linkedPresetId)}`
-				: "";
-			window.location.href = `/app/evaluations/${createdEvaluationId}${qs}`;
+			window.location.href = FIND_ROUTES.evaluationResults(
+				createdEvaluationId,
+				linkedPresetId || undefined,
+			);
 			return;
 		}
 		oncomplete();
@@ -893,7 +895,7 @@
 					>
 						{collectionPickerLoading ? "Loading…" : "Apply collection"}
 					</button>
-					<a href="/app/collections" class="btn btn--ghost text-sm shrink-0">Manage</a>
+					<a href={REGISTRY_ROUTES.collections()} class="btn btn--ghost text-sm shrink-0">Manage</a>
 				</div>
 			</div>
 

@@ -41,13 +41,22 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   );
   if (permCheck instanceof Response) return permCheck;
 
-  const teamIdResult = await resolveTeamIdForRequest(
-    db,
-    request,
-    orgId,
-    session.user.id,
-    url.searchParams.get("teamId"),
-  );
+  const presetIdParam =
+    url.searchParams.get("presetId") ?? url.searchParams.get("workspaceId");
+  const presetId =
+    presetIdParam && ObjectId.isValid(presetIdParam)
+      ? new ObjectId(presetIdParam)
+      : undefined;
+
+  const teamIdResult = presetId
+    ? undefined
+    : await resolveTeamIdForRequest(
+        db,
+        request,
+        orgId,
+        session.user.id,
+        url.searchParams.get("teamId"),
+      );
   if (teamIdResult instanceof Response) return teamIdResult;
 
   const projectIdParam = url.searchParams.get("projectId");
@@ -58,7 +67,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 
   try {
     const service = new GoldenDatasetService(db, orgId);
-    const datasets = await service.listDatasets(teamIdResult, projectId);
+    const datasets = await service.listDatasets(teamIdResult, projectId, presetId);
     return jsonResponse({ datasets });
   } catch {
     return jsonResponse(

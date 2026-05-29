@@ -50,6 +50,8 @@
 		/** When set, user came from evaluation/find flow and can return to continue. */
 		returnTo?: string | null;
 		initialView?: "upload" | "samples" | null;
+		workspaceFilterId?: string;
+		embedded?: boolean;
 	}
 
 	let {
@@ -62,6 +64,8 @@
 		activeTeamName,
 		returnTo = null,
 		initialView = null,
+		workspaceFilterId = "",
+		embedded = false,
 	}: Props = $props();
 
 	let datasets = $state<Dataset[]>([]);
@@ -87,7 +91,10 @@
 		loading = true;
 		error = null;
 		try {
-			const res = await fetch(`/api/orgs/${orgId}/datasets`);
+			const qs = workspaceFilterId
+				? `?presetId=${encodeURIComponent(workspaceFilterId)}`
+				: "";
+			const res = await fetch(`/api/orgs/${orgId}/datasets${qs}`);
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 				throw new Error(data.error ?? `HTTP ${res.status}`);
@@ -261,17 +268,19 @@
 		/>
 	</div>
 {:else}
-	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<div class="{embedded ? '' : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
 		<!-- Header -->
 		<div class="flex items-center justify-between mb-6">
 			<div>
-				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Golden Datasets</h1>
+				<h1 class="{embedded ? 'text-lg' : 'text-2xl'} font-bold text-slate-900 dark:text-white">Golden Datasets</h1>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 					{datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
-					{#if activeTeamName}
+					{#if workspaceFilterId}
+						linked to this workspace
+					{:else if activeTeamName}
 						for {activeTeamName}
 					{/if}
 					— upload test data for model evaluations

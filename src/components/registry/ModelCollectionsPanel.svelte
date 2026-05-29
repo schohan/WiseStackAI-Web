@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import {
 		listModelCollections,
 		type ModelCollectionSummary,
@@ -68,7 +69,7 @@
 			{:else if collections.length === 0}
 				<p class="text-xs text-slate-500 dark:text-slate-400">
 					No collections yet. Select models below and save them to a named collection, or
-					<a href="/app/collections" class="text-primary hover:underline">manage collections</a>.
+					<a href={REGISTRY_ROUTES.collections()} class="text-primary hover:underline">manage all collections</a>.
 				</p>
 			{:else}
 				<ul class="space-y-2 max-h-48 overflow-y-auto">

@@ -4,7 +4,7 @@
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
 	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
 	import DriftWatchPanel from "./DriftWatchPanel.svelte";
-	import { FIND_ROUTES, evaluationsHref } from "../../lib/find";
+	import { FIND_ROUTES, decisionsHref, evaluationsHref } from "../../lib/find";
 	import type { ScenarioWorkspace } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 
@@ -107,7 +107,7 @@
 					</div>
 				</dl>
 				<div class="flex flex-wrap gap-2 mt-4">
-					<a href="/app/decisions" class="btn btn--secondary text-sm">Decision history</a>
+					<a href={decisionsHref(workspaceId)} class="btn btn--secondary text-sm">Decision history</a>
 					<a href={evaluationsHref(workspaceId)} class="btn btn--ghost text-sm">All evaluations</a>
 				</div>
 			</div>
