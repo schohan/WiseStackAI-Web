@@ -17,12 +17,13 @@
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
 
-	async function onScenarioSelected(scenario: EvaluationScenarioSummary) {
+	async function onScenarioSelected(scenario: EvaluationScenarioSummary, workspaceName: string) {
 		submitting = true;
 		error = null;
 		try {
 			const { workspace } = await ensureWorkspaceForScenario(orgId, scenario, {
 				teamId: activeTeamId,
+				name: workspaceName,
 			});
 			window.location.href = FIND_ROUTES.candidates(workspace._id);
 		} catch (err) {

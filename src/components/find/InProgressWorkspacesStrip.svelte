@@ -14,9 +14,15 @@
 		activeTeamId: string;
 		/** Max workspaces to show in the strip. */
 		limit?: number;
+		/** Lighter layout for embedding in dashboard-style pages. */
+		embedded?: boolean;
 	}
 
-	let { orgId, activeTeamId, limit = 3 }: Props = $props();
+	let { orgId, activeTeamId, limit = 3, embedded = false }: Props = $props();
+
+	const sectionClass = $derived(
+		embedded ? "" : "mt-8 pt-6 border-t border-slate-200 dark:border-gray-800",
+	);
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
 	let loading = $state(true);
@@ -44,7 +50,7 @@
 </script>
 
 {#if loading}
-	<div class="mt-8 pt-6 border-t border-slate-200 dark:border-gray-800">
+	<div class={sectionClass}>
 		<div class="h-4 w-40 bg-slate-100 dark:bg-gray-800 rounded animate-pulse mb-3"></div>
 		<div class="grid gap-2 sm:grid-cols-3">
 			{#each Array(limit) as _}
@@ -53,13 +59,10 @@
 		</div>
 	</div>
 {:else if inProgress.length > 0}
-	<section
-		class="mt-8 pt-6 border-t border-slate-200 dark:border-gray-800"
-		aria-label="Resume an in-progress workspace"
-	>
+	<section class={sectionClass} aria-label="Resume an in-progress workspace">
 		<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
 			<h2 class="text-sm font-medium text-slate-900 dark:text-white">
-				Or resume where you left off
+				{embedded ? "Resume in progress" : "Or resume where you left off"}
 			</h2>
 			<a
 				href={FIND_ROUTES.hub}

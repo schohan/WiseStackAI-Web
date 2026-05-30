@@ -33,6 +33,10 @@
 	$effect(() => {
 		void loadWorkspaceName();
 	});
+
+	function onWorkspaceNameChange(name: string) {
+		workspaceName = name;
+	}
 </script>
 
 <FindModelsWorkspaceLayout
@@ -41,6 +45,7 @@
 	{activeTeamId}
 	{activeTeamName}
 	{workspaceName}
+	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 	<JourneyStepper currentStep="results" {workspaceId} lastEvaluationId={evaluationId} />
 	<EvaluationResultsDashboard

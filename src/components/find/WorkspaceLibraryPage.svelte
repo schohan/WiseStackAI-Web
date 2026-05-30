@@ -57,6 +57,10 @@
 	$effect(() => {
 		void load();
 	});
+
+	function onWorkspaceNameChange(name: string) {
+		if (workspace) workspace = { ...workspace, name };
+	}
 </script>
 
 <FindModelsWorkspaceLayout
@@ -65,6 +69,7 @@
 	{activeTeamId}
 	{activeTeamName}
 	workspaceName={workspace?.name}
+	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 	{#if !loading && workspace}
 		<WorkspaceSubNav {workspaceId} activeTab={tab} />

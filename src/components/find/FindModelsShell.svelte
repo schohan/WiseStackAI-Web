@@ -2,6 +2,7 @@
 	import type { Snippet } from "svelte";
 	import WorkspaceFlowExplainer from "./WorkspaceFlowExplainer.svelte";
 	import WorkspaceSwitcher from "./WorkspaceSwitcher.svelte";
+	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 
 	export type WorkspacesShellMode = "hub" | "new" | "workspace";
@@ -15,6 +16,7 @@
 		mode?: WorkspacesShellMode;
 		/** When set on hub mode, adjusts the page title for the active library tab. */
 		hubSection?: "workspaces" | "evaluations" | "datasets" | "decisions";
+		onWorkspaceNameChange?: (name: string) => void;
 		children: Snippet;
 	}
 
@@ -26,6 +28,7 @@
 		activeTeamName,
 		mode = workspaceId ? "workspace" : "hub",
 		hubSection = "workspaces",
+		onWorkspaceNameChange,
 		children,
 	}: Props = $props();
 
@@ -33,11 +36,17 @@
 	const isNew = $derived(mode === "new");
 	const isWorkspace = $derived(mode === "workspace");
 
+	let displayName = $state(workspaceName ?? "Workspace");
+
+	$effect(() => {
+		displayName = workspaceName ?? "Workspace";
+	});
+
 	const pageTitle = $derived(
 		mode === "new"
 			? "Create workspace"
 			: mode === "workspace"
-				? (workspaceName ?? "Workspace")
+				? displayName
 				: hubSection === "evaluations"
 					? "Evaluations"
 					: hubSection === "datasets"
@@ -85,7 +94,7 @@
 				{:else if isWorkspace && workspaceId}
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 					<li class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-[16rem]" aria-current="page">
-						{workspaceName ?? "Loading…"}
+						{displayName}
 					</li>
 				{/if}
 			</ol>
@@ -97,7 +106,20 @@
 			{#if isNew}
 				<p class="text-xs font-medium text-primary mb-1">Step 1 of 5 · Scenario</p>
 			{/if}
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{pageTitle}</h1>
+			{#if isWorkspace && workspaceId}
+				<WorkspaceNameEditor
+					{orgId}
+					workspaceId={workspaceId}
+					name={displayName}
+					variant="heading"
+					onsaved={(name) => {
+						displayName = name;
+						onWorkspaceNameChange?.(name);
+					}}
+				/>
+			{:else}
+				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{pageTitle}</h1>
+			{/if}
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">{pageSubtitle}</p>
 		</div>
 
@@ -117,7 +139,7 @@
 					{orgId}
 					{activeTeamId}
 					activeWorkspaceId={workspaceId}
-					activeWorkspaceName={workspaceName}
+					activeWorkspaceName={displayName}
 				/>
 			{/if}
 		</div>

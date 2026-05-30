@@ -108,7 +108,7 @@ export async function fetchWorkspaceMatches(
 export async function ensureWorkspaceForScenario(
 	orgId: string,
 	scenario: EvaluationScenarioSummary,
-	options: { teamId: string },
+	options: { teamId: string; name?: string },
 ): Promise<{ workspace: ScenarioWorkspace; created: boolean }> {
 	const existing = (await listWorkspaces(orgId, options.teamId)).find(
 		(w) => w.scenarioId === scenario.id,
@@ -121,7 +121,7 @@ export async function ensureWorkspaceForScenario(
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({
-			name: scenario.title,
+			name: options.name?.trim() || scenario.title,
 			description: scenario.description,
 			scenarioId: scenario.id,
 			teamId: options.teamId,
@@ -139,6 +139,24 @@ export async function ensureWorkspaceForScenario(
 
 	const preset = (await res.json()) as Record<string, unknown>;
 	return { workspace: parseWorkspace(preset), created: true };
+}
+
+export async function updateWorkspace(
+	orgId: string,
+	workspaceId: string,
+	payload: { name?: string; description?: string },
+): Promise<ScenarioWorkspace> {
+	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}`, {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(payload),
+	});
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to update workspace");
+	}
+	const preset = (await res.json()) as Record<string, unknown>;
+	return parseWorkspace(preset);
 }
 
 export async function updateWorkspaceShortlist(

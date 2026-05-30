@@ -1,15 +1,7 @@
 <script lang="ts">
 	import CreditBalance from "./CreditBalance.svelte";
-	import WorkspaceFlowExplainer from "../find/WorkspaceFlowExplainer.svelte";
-	import {
-		FIND_ROUTES,
-		listWorkspaces,
-		getWorkspaceProgress,
-		getWorkspaceResumeUrl,
-		progressStageClass,
-		formatWorkspaceStatsSubtitle,
-		type ScenarioWorkspace,
-	} from "../../lib/find";
+	import InProgressWorkspacesStrip from "../find/InProgressWorkspacesStrip.svelte";
+	import { FIND_ROUTES, formatWorkspaceStatsSubtitle } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -71,32 +63,17 @@
 		detectedAt: string;
 	}
 
-	interface MonitoringWorkspace {
-		presetId: string;
-		name: string;
-		scenarioId?: string;
-	}
-
 	interface DashboardData {
 		stats: DashboardStats;
 		recentDecisions: RecentDecision[];
 		gettingStarted: GettingStarted;
 		driftNotifications?: DriftNotification[];
-		monitoringWorkspaces?: MonitoringWorkspace[];
 	}
 
 	let data = $state<DashboardData | null>(null);
-	let workspaces = $state<ScenarioWorkspace[]>([]);
-	let workspacesLoading = $state(true);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	const inProgressWorkspaces = $derived(
-		workspaces.filter((w) => {
-			const stage = getWorkspaceProgress(w).stage;
-			return stage !== "saved" && stage !== "monitoring";
-		}),
-	);
 	let accountDeleted = $state(false);
 	let restoreLoading = $state(false);
 	let restoreError = $state<string | null>(null);
@@ -111,30 +88,18 @@
 			: 0,
 	);
 
+	let showGettingStarted = $derived(
+		!loading && data !== null && (isNewUser || completedSteps < 3),
+	);
+
 	$effect(() => {
 		fetchDashboard();
 	});
-
-	async function fetchWorkspaces() {
-		if (!activeTeamId) {
-			workspaces = [];
-			return;
-		}
-		workspacesLoading = true;
-		try {
-			workspaces = await listWorkspaces(orgId, activeTeamId);
-		} catch {
-			workspaces = [];
-		} finally {
-			workspacesLoading = false;
-		}
-	}
 
 	async function fetchDashboard() {
 		loading = true;
 		error = null;
 		accountDeleted = false;
-		void fetchWorkspaces();
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/dashboard`);
 			if (!res.ok) {
@@ -172,12 +137,6 @@
 			restoreError = e instanceof Error ? e.message : "Failed to restore account.";
 			restoreLoading = false;
 		}
-	}
-
-	function formatDate(iso: string | null): string {
-		if (!iso) return "—";
-		const d = new Date(iso);
-		return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" });
 	}
 
 	function timeAgo(iso: string | null): string {
@@ -253,17 +212,14 @@
 	}
 </script>
 
-<div class="p-6 lg:p-8 space-y-8">
+<div class="p-6 lg:p-8 space-y-6">
 	<!-- Welcome header -->
 	<div>
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
 			Welcome back, {userName}
 		</h1>
-		<p class="text-slate-600 dark:text-slate-400 mt-1">
-			Here's what's happening across your organization.
-		</p>
-		<div class="mt-3">
-			<CreditBalance orgId={orgId} compact={false} showLink={true} />
+		<div class="mt-2">
+			<CreditBalance orgId={orgId} compact={true} showLink={true} />
 		</div>
 	</div>
 
@@ -299,79 +255,6 @@
 		</div>
 	{/if}
 
-	<!-- Workspaces hub -->
-	<div class="card overflow-hidden border-primary/20">
-		<div class="card-header bg-gradient-to-r from-brand-50/80 to-transparent dark:from-brand-950/30">
-			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Workspaces</h2>
-					<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-						Shortlist models, evaluate them, save your production choice, and monitor drift across application scenarios.
-					</p>
-					{#if !loading && data && data.stats.workspaces.total > 0}
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-							{data.stats.workspaces.total} workspace{data.stats.workspaces.total === 1 ? "" : "s"}
-							{#if formatWorkspaceStatsSubtitle(data.stats.workspaces)}
-								· {formatWorkspaceStatsSubtitle(data.stats.workspaces)}
-							{/if}
-						</p>
-					{/if}
-				</div>
-				<a href={FIND_ROUTES.new} class="btn btn--primary shrink-0">Start a scenario</a>
-			</div>
-		</div>
-		<div class="card-body space-y-4">
-			<WorkspaceFlowExplainer compact dismissible={false} />
-			{#if workspacesLoading}
-				<div class="h-16 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
-			{:else if inProgressWorkspaces.length > 0}
-				<div>
-					<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-2">
-						Resume ({inProgressWorkspaces.length} in progress)
-					</p>
-					<ul class="space-y-2">
-						{#each inProgressWorkspaces.slice(0, 5) as ws (ws._id)}
-							{@const progress = getWorkspaceProgress(ws)}
-							<li>
-								<a
-									href={getWorkspaceResumeUrl(ws)}
-									class="flex items-center justify-between gap-3 rounded-lg border border-slate-200 dark:border-gray-700 px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800/50"
-								>
-									<span class="text-sm font-medium text-slate-900 dark:text-white truncate">
-										{ws.name}
-									</span>
-									<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
-										{progress.label}
-									</span>
-								</a>
-							</li>
-						{/each}
-					</ul>
-					{#if inProgressWorkspaces.length > 5}
-						<a
-							href={FIND_ROUTES.hubWithFilter("in_progress")}
-							class="text-xs text-primary mt-2 inline-block hover:underline"
-						>
-							View all in progress →
-						</a>
-					{/if}
-					{#if inProgressWorkspaces.length > 0 && inProgressWorkspaces.length <= 5 && data && data.stats.workspaces.total > inProgressWorkspaces.length}
-						<a
-							href={FIND_ROUTES.hubWithFilter("all")}
-							class="text-xs text-primary mt-2 inline-block hover:underline"
-						>
-							View all {data.stats.workspaces.total} workspaces →
-						</a>
-					{/if}
-				</div>
-			{:else}
-				<p class="text-sm text-slate-600 dark:text-slate-400">
-					No active workspaces yet. Pick a scenario to start shortlisting models.
-				</p>
-			{/if}
-		</div>
-	</div>
-
 	<!-- Stats grid -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 		{#each statCards as card}
@@ -402,6 +285,10 @@
 			</a>
 		{/each}
 	</div>
+
+	{#if activeTeamId}
+		<InProgressWorkspacesStrip orgId={orgId} activeTeamId={activeTeamId} limit={3} embedded />
+	{/if}
 
 	{#if !loading && data && (data.driftNotifications?.length ?? 0) > 0}
 		<div class="card border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20">
@@ -444,31 +331,9 @@
 		</div>
 	{/if}
 
-	{#if !loading && data && (data.monitoringWorkspaces?.length ?? 0) > 0}
-		<div class="card">
-			<div class="card-header">
-				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Monitoring</h2>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					Scenarios with drift watch enabled
-				</p>
-			</div>
-			<div class="card-body flex flex-wrap gap-2">
-				{#each data.monitoringWorkspaces ?? [] as ws (ws.presetId)}
-					<a
-						href={FIND_ROUTES.saved(ws.presetId)}
-						class="badge badge--success text-xs hover:opacity-90"
-					>
-						{ws.name}
-					</a>
-				{/each}
-			</div>
-		</div>
-	{/if}
-
-	<!-- Two-column layout: Recent decisions + Quick actions / Getting started -->
-	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-		<!-- Recent decisions (wider) -->
-		<div class="lg:col-span-2 card">
+	<!-- Recent evaluations + Getting started -->
+	<div class="grid grid-cols-1 {showGettingStarted ? 'lg:grid-cols-3' : ''} gap-6">
+		<div class="{showGettingStarted ? 'lg:col-span-2' : ''} card">
 			<div class="card-header flex items-center justify-between">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent Evaluations</h2>
 				<a href={FIND_ROUTES.hubLibraryTab("evaluations")} class="text-sm text-brand-600 hover:text-brand-500 font-medium">View all</a>
@@ -514,55 +379,21 @@
 					</div>
 				{:else}
 					<div class="text-center py-8">
-						<svg class="w-10 h-10 text-slate-300 dark:text-gray-600 mx-auto mb-3" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z" />
-						</svg>
 						<p class="text-sm text-slate-500 dark:text-slate-400">No evaluations yet</p>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
-							Complete the Find models journey to compare candidates on your data
-						</p>
-						<a href="/app/workspaces" class="btn btn--primary text-sm inline-flex">Workspaces</a>
+						<a href={FIND_ROUTES.new} class="text-sm text-brand-600 hover:text-brand-500 font-medium mt-2 inline-block">
+							Start a scenario →
+						</a>
 					</div>
 				{/if}
 			</div>
 		</div>
 
-		<!-- Right column: Quick actions + Getting started -->
-		<div class="space-y-6">
-			<!-- Quick actions -->
-			<div class="card">
-				<div class="card-header">
-					<h2 class="text-base font-semibold text-slate-900 dark:text-white">Quick Actions</h2>
-				</div>
-				<div class="card-body space-y-2">
-					<a href={FIND_ROUTES.hubWithFilter("in_progress")} class="btn btn--primary w-full justify-start gap-2">
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z" />
-						</svg>
-						Workspaces
-					</a>
-					<a href={FIND_ROUTES.hubLibraryTab("datasets")} class="btn btn--secondary w-full justify-start gap-2">
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-						</svg>
-						Upload Dataset
-					</a>
-					<a href={FIND_ROUTES.new} class="btn btn--secondary w-full justify-start gap-2">
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M5.25 5.653c0-.856.917-1.398 1.667-.986l11.54 6.347a1.125 1.125 0 010 1.972l-11.54 6.347a1.125 1.125 0 01-1.667-.986V5.653z" />
-						</svg>
-						New scenario
-					</a>
-				</div>
-			</div>
-
-			<!-- Getting started checklist -->
-			{#if !loading && data && (isNewUser || completedSteps < 3)}
+		{#if showGettingStarted && data}
 				<div class="card">
 					<div class="card-header">
 						<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting started</h2>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{completedSteps} of 3 · Model selection journey
+							{completedSteps} of 3 complete
 						</p>
 					</div>
 					<div class="card-body">
@@ -616,7 +447,6 @@
 						</div>
 					</div>
 				</div>
-			{/if}
-		</div>
+		{/if}
 	</div>
 </div>

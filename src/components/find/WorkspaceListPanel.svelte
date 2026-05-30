@@ -2,6 +2,7 @@
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
 	import { getWorkspaceProgress, getWorkspaceResumeUrl, progressStageClass } from "../../lib/find";
+	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import {
 		computeWorkspaceStats,
 		workspaceMatchesFilter,
@@ -21,6 +22,7 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let filter = $state<WorkspaceListFilter>(initialFilter);
+	let renamingWorkspaceId = $state<string | null>(null);
 
 	const workspaceStats = $derived(computeWorkspaceStats(workspaces));
 
@@ -77,6 +79,13 @@
 	function filterLabel(key: WorkspaceListFilter, label: string): string {
 		const count = filterCounts[key];
 		return count > 0 ? `${label} (${count})` : label;
+	}
+
+	function onWorkspaceRenamed(workspaceId: string, name: string) {
+		workspaces = workspaces.map((workspace) =>
+			workspace._id === workspaceId ? { ...workspace, name } : workspace,
+		);
+		renamingWorkspaceId = null;
 	}
 </script>
 
@@ -154,47 +163,81 @@
 		<ul class="divide-y divide-slate-100 dark:divide-gray-800 -mx-1">
 			{#each filteredWorkspaces as workspace (workspace._id)}
 				{@const progress = getWorkspaceProgress(workspace)}
-				<li>
-					<a
-						href={getWorkspaceResumeUrl(workspace)}
-						class="flex items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors group"
-					>
-						<div class="min-w-0 flex items-start gap-3">
-							<span
-								class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
-								aria-hidden="true"
+				<li class="group">
+					{#if renamingWorkspaceId === workspace._id}
+						<div class="rounded-lg px-3 py-3 bg-slate-50 dark:bg-gray-800/40">
+							<WorkspaceNameEditor
+								{orgId}
+								workspaceId={workspace._id}
+								name={workspace.name}
+								variant="inline"
+								initialEditing
+								onsaved={(name) => onWorkspaceRenamed(workspace._id, name)}
+								oncancel={() => {
+									renamingWorkspaceId = null;
+								}}
+							/>
+						</div>
+					{:else}
+						<div class="flex items-center gap-1">
+							<a
+								href={getWorkspaceResumeUrl(workspace)}
+								class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors min-w-0"
 							>
-								<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+								<div class="min-w-0 flex items-start gap-3">
+									<span
+										class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+										aria-hidden="true"
+									>
+										<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+											<path
+												stroke-linecap="round"
+												stroke-linejoin="round"
+												d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z"
+											/>
+										</svg>
+									</span>
+									<div class="min-w-0">
+										<span class="text-sm font-medium text-slate-900 dark:text-white truncate block group-hover:text-brand-700 dark:group-hover:text-brand-300">
+											{workspace.name}
+										</span>
+										<span class="text-xs text-slate-500 dark:text-slate-400">
+											{#if workspace.shortlistedModelIds?.length}
+												{workspace.shortlistedModelIds.length} shortlisted
+											{:else}
+												No shortlist yet
+											{/if}
+											{#if workspace.lastEvaluationId}
+												· evaluation run
+											{/if}
+											{#if workspace.validatedSelection}
+												· saved model
+											{/if}
+										</span>
+									</div>
+								</div>
+								<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
+									{progress.label}
+								</span>
+							</a>
+							<button
+								type="button"
+								class="inline-flex items-center justify-center rounded-md p-1.5 text-slate-400 opacity-0 group-hover:opacity-100 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-gray-800 shrink-0 transition-opacity"
+								aria-label="Rename workspace"
+								onclick={() => {
+									renamingWorkspaceId = workspace._id;
+								}}
+							>
+								<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
 									<path
 										stroke-linecap="round"
 										stroke-linejoin="round"
-										d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z"
+										d="M16.862 4.487l1.687-1.688a1.875 1.875 0 112.652 2.652L10.582 16.07a4.5 4.5 0 01-1.897 1.13L6 18l.8-2.685a4.5 4.5 0 011.13-1.897l8.932-8.931z"
 									/>
 								</svg>
-							</span>
-							<div class="min-w-0">
-								<span class="text-sm font-medium text-slate-900 dark:text-white truncate block group-hover:text-brand-700 dark:group-hover:text-brand-300">
-									{workspace.name}
-								</span>
-								<span class="text-xs text-slate-500 dark:text-slate-400">
-									{#if workspace.shortlistedModelIds?.length}
-										{workspace.shortlistedModelIds.length} shortlisted
-									{:else}
-										No shortlist yet
-									{/if}
-									{#if workspace.lastEvaluationId}
-										· evaluation run
-									{/if}
-									{#if workspace.validatedSelection}
-										· saved model
-									{/if}
-								</span>
-							</div>
+							</button>
 						</div>
-						<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
-							{progress.label}
-						</span>
-					</a>
+					{/if}
 				</li>
 			{/each}
 		</ul>

@@ -8,10 +8,12 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		workspaceName?: string;
+		onWorkspaceNameChange?: (name: string) => void;
 		children: Snippet;
 	}
 
-	let { orgId, workspaceId, activeTeamId, activeTeamName, workspaceName, children }: Props = $props();
+	let { orgId, workspaceId, activeTeamId, activeTeamName, workspaceName, onWorkspaceNameChange, children }: Props =
+		$props();
 </script>
 
 <FindModelsShell
@@ -20,6 +22,7 @@
 	{activeTeamId}
 	{activeTeamName}
 	workspaceName={workspaceName}
+	{onWorkspaceNameChange}
 	mode="workspace"
 >
 	{@render children()}

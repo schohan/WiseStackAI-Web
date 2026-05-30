@@ -40,12 +40,23 @@
 		if (workspace) workspace = { ...workspace, driftWatch: watch };
 	}
 
+	function onWorkspaceNameChange(name: string) {
+		if (workspace) workspace = { ...workspace, name };
+	}
+
 	$effect(() => {
 		load();
 	});
 </script>
 
-<FindModelsWorkspaceLayout {orgId} {workspaceId} {activeTeamId} {activeTeamName} workspaceName={workspace?.name}>
+<FindModelsWorkspaceLayout
+	{orgId}
+	{workspaceId}
+	{activeTeamId}
+	{activeTeamName}
+	workspaceName={workspace?.name}
+	onWorkspaceNameChange={onWorkspaceNameChange}
+>
 	<JourneyStepper
 		currentStep="saved"
 		{workspaceId}

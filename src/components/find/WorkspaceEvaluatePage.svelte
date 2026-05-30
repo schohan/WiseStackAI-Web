@@ -85,9 +85,20 @@
 	$effect(() => {
 		load();
 	});
+
+	function onWorkspaceNameChange(name: string) {
+		if (workspace) workspace = { ...workspace, name };
+	}
 </script>
 
-<FindModelsWorkspaceLayout {orgId} {workspaceId} {activeTeamId} {activeTeamName} workspaceName={workspace?.name}>
+<FindModelsWorkspaceLayout
+	{orgId}
+	{workspaceId}
+	{activeTeamId}
+	{activeTeamName}
+	workspaceName={workspace?.name}
+	onWorkspaceNameChange={onWorkspaceNameChange}
+>
 <div>
 	<JourneyStepper
 		currentStep="evaluate"

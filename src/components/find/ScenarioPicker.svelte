@@ -6,7 +6,7 @@
 		orgId: string;
 		initialScenarioId?: string;
 		compact?: boolean;
-		onselect?: (scenario: EvaluationScenarioSummary) => void;
+		onselect?: (scenario: EvaluationScenarioSummary, workspaceName: string) => void;
 	}
 
 	let { orgId, initialScenarioId, compact = false, onselect }: Props = $props();
@@ -17,6 +17,7 @@
 	let search = $state("");
 	let category = $state("");
 	let selectedId = $state<string | null>(null);
+	let workspaceName = $state("");
 
 	let categories = $derived(
 		[...new Set(scenarios.map((scenario) => scenario.category))].sort(),
@@ -69,7 +70,7 @@
 
 	function handleContinue() {
 		if (selectedScenario && onselect) {
-			onselect(selectedScenario);
+			onselect(selectedScenario, workspaceName.trim() || selectedScenario.title);
 		}
 	}
 
@@ -92,6 +93,12 @@
 			!filteredScenarios.some((s) => s.id === selectedId)
 		) {
 			selectedId = filteredScenarios[0]?.id ?? null;
+		}
+	});
+
+	$effect(() => {
+		if (selectedScenario) {
+			workspaceName = selectedScenario.title;
 		}
 	});
 </script>
@@ -260,6 +267,19 @@
 					{/if}
 
 					{#if onselect}
+						<div class="mb-4">
+							<label for="workspace-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+								Workspace name
+							</label>
+							<input
+								id="workspace-name"
+								type="text"
+								class="form-input text-sm w-full"
+								bind:value={workspaceName}
+								maxlength={120}
+								placeholder={selectedScenario.title}
+							/>
+						</div>
 						<button
 							type="button"
 							class="btn btn--primary w-full"
@@ -269,7 +289,7 @@
 							Create workspace & view models
 						</button>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-2 text-center">
-							You can change the scenario later from workspace settings.
+							You can rename this anytime from the workspace header.
 						</p>
 					{/if}
 				{:else}
