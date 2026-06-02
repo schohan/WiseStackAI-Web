@@ -151,7 +151,7 @@
 						</a>
 					{:else}
 						<a href={FIND_ROUTES.candidates(workspaceId)} class="btn btn--primary text-sm">
-							Build shortlist
+							Select models
 						</a>
 					{/if}
 				</div>

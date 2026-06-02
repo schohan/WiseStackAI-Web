@@ -2,7 +2,7 @@
 	import { FIND_ROUTES } from "../../lib/find";
 	import {
 		listWorkspaces,
-		updateWorkspaceShortlist,
+		updateWorkspaceModelSelection,
 		type ScenarioWorkspace,
 	} from "../../lib/find/workspace-api";
 
@@ -59,7 +59,7 @@
 		}
 	}
 
-	async function addToShortlist() {
+	async function addToModelSelection() {
 		if (!catalogModelId || !selectedWorkspaceId || saving) return;
 		saving = true;
 		error = null;
@@ -68,10 +68,10 @@
 			const ws = workspaces.find((w) => w._id === selectedWorkspaceId);
 			const existing = ws?.shortlistedModelIds ?? [];
 			if (existing.includes(catalogModelId)) {
-				success = `Already on the shortlist for ${ws?.name ?? "this scenario"}.`;
+				success = `Already selected for ${ws?.name ?? "this scenario"}.`;
 				return;
 			}
-			const updated = await updateWorkspaceShortlist(orgId, selectedWorkspaceId, [
+			const updated = await updateWorkspaceModelSelection(orgId, selectedWorkspaceId, [
 				...existing,
 				catalogModelId,
 			]);
@@ -83,9 +83,9 @@
 						: w,
 				);
 			}
-			success = `Added to ${updated.name} shortlist.`;
+			success = `Added to ${updated.name} model selection.`;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to update shortlist";
+			error = err instanceof Error ? err.message : "Failed to save model selection";
 		} finally {
 			saving = false;
 		}
@@ -100,16 +100,17 @@
 	class="card {compact ? 'p-4' : 'p-5'} border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40"
 >
 	<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-1">
-		Add to scenario shortlist
+		Add to workspace model selection
 	</h2>
 	<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
 		Save <strong class="font-medium text-slate-800 dark:text-slate-200">{modelName}</strong> to a
-		Find models workspace, then evaluate with your golden dataset.
+		workspace, then evaluate with your golden dataset.
 	</p>
 
 	{#if !canAdd}
 		<p class="text-sm text-slate-500 dark:text-slate-400">
-			This catalog entry is not linked to an org registry model yet, so it cannot be shortlisted.
+			This catalog entry is not linked to an org registry model yet, so it cannot be added to a
+			workspace selection.
 		</p>
 		<a href={FIND_ROUTES.hub} class="text-sm text-primary mt-2 inline-block hover:underline">
 			Start Find models →
@@ -124,9 +125,9 @@
 	{:else}
 		<div class="flex flex-col sm:flex-row gap-2 sm:items-end">
 			<div class="form-group flex-1 mb-0">
-				<label for="shortlist-workspace" class="form-label text-xs">Scenario workspace</label>
+				<label for="model-selection-workspace" class="form-label text-xs">Scenario workspace</label>
 				<select
-					id="shortlist-workspace"
+					id="model-selection-workspace"
 					class="form-input text-sm"
 					bind:value={selectedWorkspaceId}
 					disabled={saving}
@@ -141,9 +142,9 @@
 				type="button"
 				class="btn btn--primary text-sm shrink-0"
 				disabled={!selectedWorkspaceId || saving}
-				onclick={addToShortlist}
+				onclick={addToModelSelection}
 			>
-				{saving ? "Adding…" : "Add to shortlist"}
+				{saving ? "Adding…" : "Add to selection"}
 			</button>
 		</div>
 		{#if selectedWorkspaceId}
@@ -151,7 +152,7 @@
 				href={FIND_ROUTES.candidates(selectedWorkspaceId)}
 				class="text-xs text-primary mt-2 inline-block hover:underline"
 			>
-				Open candidates for this scenario →
+				Open model selection for this scenario →
 			</a>
 		{/if}
 	{/if}

@@ -70,7 +70,7 @@
 			<div class="min-w-0">
 				{#if compact}
 					<p class="text-sm text-slate-700 dark:text-slate-300">
-						A <strong class="font-medium">workspace</strong> holds your shortlists, evaluation runs on
+						A <strong class="font-medium">workspace</strong> holds your model selections, evaluation runs on
 						your data, saved production models, and drift watch across application scenarios.
 					</p>
 				{:else}
@@ -90,7 +90,7 @@
 								>1</span
 							>
 							<span
-								><strong class="text-slate-800 dark:text-slate-200">Shortlist</strong> — candidate
+								><strong class="text-slate-800 dark:text-slate-200">Models</strong> — candidate
 								models from the registry</span
 							>
 						</li>

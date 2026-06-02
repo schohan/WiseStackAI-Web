@@ -21,7 +21,7 @@ C4Container
         Container(api, "API Layer", "Astro API Routes (Node.js)", "REST endpoints for auth, CRUD, evaluations, recommendations, and all business logic. Runs in the same Astro process.")
         Container(auth, "Auth Service", "Better Auth", "Email/password + social OAuth (Google, GitHub, X). Session management, token lifecycle. Embedded in the API layer.")
         Container(worker, "Background Worker", "Node.js + BullMQ consumer", "Async jobs: eval orchestration (dispatch to Execution Plane), drift/new-model watches, registry refresh, alert delivery, report generation.")
-        Container(db, "Database", "MongoDB", "All application data: users, orgs, teams, memberships, scenario presets, shortlists, final model selections, datasets, evaluations, audit logs. Shared database with tenant isolation via organizationId.")
+        Container(db, "Database", "MongoDB", "All application data: users, orgs, teams, memberships, scenario presets, model selections, final model selections, datasets, evaluations, audit logs. Shared database with tenant isolation via organizationId.")
         Container(filestore, "File Storage", "S3-compatible / Local FS", "Golden dataset files, exported reports, uploaded documents.")
         Container(cache, "Redis", "BullMQ job queues for evaluations; optional session/permission/rate-limit caches.")
     }
@@ -61,10 +61,10 @@ C4Container
 | --- | --- |
 | **Technology** | Astro with SSR adapter (Node.js), Svelte 5 for interactive components |
 | **Responsibility** | Server-rendered pages, client-side interactivity, routing, layout |
-| **Key pages** | Dashboard, Scenario Discovery, Model Registry, Scenario Preset Builder (shortlist + final model list), Evaluation Runner, Drift / New-Model Watch, TCO & FinOps (T2), Compliance Dashboard (T3), Decision History, Reports, Admin Console |
+| **Key pages** | Dashboard, Scenario Discovery, Model Registry, Scenario Preset Builder (model selection + final model list), Evaluation Runner, Drift / New-Model Watch, TCO & FinOps (T2), Compliance Dashboard (T3), Decision History, Reports, Admin Console |
 | **Runs as** | Part of the Astro monolith process |
 
-The web application renders pages server-side for performance and SEO, then hydrates Svelte 5 components for interactive features (progressive scenario discovery, shortlist controls, evaluation configuration, three-tier recommendation views, final model promotion, drift/new-model alerts, real-time dashboards).
+The web application renders pages server-side for performance and SEO, then hydrates Svelte 5 components for interactive features (progressive scenario discovery, model selection controls, evaluation configuration, three-tier recommendation views, final model promotion, drift/new-model alerts, real-time dashboards).
 
 ### API Layer (Astro API Routes)
 
@@ -207,7 +207,7 @@ sequenceDiagram
 
 | Container | System Use Cases Handled |
 | --- | --- |
-| Web Application | UI for all SYS-5 through SYS-11 (org/team/project/user management); end-user surfaces for scenario discovery, presets/shortlists/final-model lists, evaluations, recommendations, drift/new-model alerts, FinOps and compliance dashboards |
+| Web Application | UI for all SYS-5 through SYS-11 (org/team/project/user management); end-user surfaces for scenario discovery, presets/model-selections/final-model lists, evaluations, recommendations, drift/new-model alerts, FinOps and compliance dashboards |
 | API Layer | SYS-5 (Provision Org), SYS-6 (Create Team), SYS-7 (Invite User), SYS-8 (Create Project), SYS-9 (System Settings), SYS-11 (API Keys); all Tier 1–3 product CRUD and orchestration endpoints |
 | Auth Service | SYS-1 (Bootstrap Superadmin — initial user creation), SYS-7 (registration/login flow) |
 | Background Worker | SYS-4 (Registry refresh/scrape), SYS-12 (async audit log writes), scheduled drift/new-model watch scans, **evaluation orchestration** (BullMQ → Execution Plane), report generation |

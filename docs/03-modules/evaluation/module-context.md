@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Orchestrates **custom evaluation runs** against golden datasets in the **Control Plane** (this repo): create evaluation records from a scenario preset shortlist or all matching scenario models, **enqueue** work to BullMQ, accept **internal callbacks** from the **Execution Plane** (Python, separate repo), store per-sample results and three-tier recommendations, support final model promotion for the scenario, and expose progress to the UI (polling and, when implemented, SSE).
+Orchestrates **custom evaluation runs** against golden datasets in the **Control Plane** (this repo): create evaluation records from a scenario preset model selection or all matching scenario models, **enqueue** work to BullMQ, accept **internal callbacks** from the **Execution Plane** (Python, separate repo), store per-sample results and three-tier recommendations, support final model promotion for the scenario, and expose progress to the UI (polling and, when implemented, SSE).
 
 **Execution** (inference, sandbox/tool loops, trace emission) does **not** run inside the Astro API process. See [`docs/02-architecture/05-eval-pipeline.md`](../../02-architecture/05-eval-pipeline.md) and [`tasks/eval-implementation-plan.md`](../../../tasks/eval-implementation-plan.md).
 
@@ -46,7 +46,7 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 
 | Dependency | Purpose |
 | --- | --- |
-| Preset / Golden Dataset / Model Registry | Scenario preset, shortlist/all-matching candidate source, and inputs for `EvalRunRequest` |
+| Preset / Golden Dataset / Model Registry | Scenario preset, model-selection/all-matching candidate source, and inputs for `EvalRunRequest` |
 | **cross-service-contracts** | Zod parsers for wire payloads (`EvalRunRequest`, callbacks) |
 | **eval-orchestrator** | BullMQ enqueue, `ExecutionPlaneClient`, status monitor **(per implementation plan)** |
 | Execution Plane (HTTP) | `POST /internal/eval/run` — URL from **`EXECUTION_PLANE_URL`** |
@@ -70,7 +70,7 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 
 - Evaluations are scoped to `organizationId`, with optional `teamId` and `projectId`.
 - Creation validates preset, dataset, models, candidate source, permissions, and tier/credit limits.
-- Evaluation model ids may come from a scenario preset shortlist; if no shortlist exists, the user can explicitly run against all models matching the scenario preset.
+- Evaluation model ids may come from a scenario preset model selection (`shortlistedModelIds`); if none is set, the user can explicitly run against all models matching the scenario preset.
 - **Statuses:** `queued` → `running` → `completed` | `failed` | `cancelled`. Transitions are monotonic; callback handlers reject regressions (**409**) where specified.
 - **Run response:** `POST .../run` returns **202** with **`runId`**; clients poll evaluation status or subscribe via realtime when available.
 - **`progress`:** `{ completed, total }` updated from status callbacks.
@@ -89,7 +89,7 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
   _id, organizationId, teamId, projectId,
   presetId, datasetId, datasetVersion,
   modelIds: [],
-  candidateSource: "shortlist" | "all_matching_scenario" | "manual",
+  candidateSource: "shortlist" | "all_matching_scenario" | "manual", // `shortlist` = workspace model selection (`shortlistedModelIds`)
   config: { metrics, runsPerSample, temperature, inferenceSettings, ... },
   status: "queued" | "running" | "completed" | "failed" | "cancelled",
   progress: { completed: number, total: number },
@@ -142,6 +142,6 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 
 - **UC-1.4:** Run Multi-Dimensional Model Analysis
 - **UC-1.5:** Get Three-Tier Recommendations
-- **UC-1.7:** Run Custom Evaluation Against Golden Dataset (shortlist or all matching scenario models)
+- **UC-1.7:** Run Custom Evaluation Against Golden Dataset (model selection or all matching scenario models)
 - **UC-1.8:** Share and Export Evaluation Results
 - **UC-1.9:** View Decision History

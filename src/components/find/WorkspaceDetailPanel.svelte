@@ -8,7 +8,6 @@
 	import {
 		FIND_ROUTES,
 		getWorkspaceProgress,
-		getWorkspaceResumeUrl,
 		progressStageClass,
 		type ScenarioWorkspace,
 	} from "../../lib/find";
@@ -49,7 +48,6 @@
 	let tab = $state<PanelTab>(initialTab);
 
 	const progress = $derived(workspace ? getWorkspaceProgress(workspace) : null);
-	const resumeUrl = $derived(workspace ? getWorkspaceResumeUrl(workspace) : null);
 
 	const panelTabs: { id: PanelTab; label: string }[] = [
 		{ id: "overview", label: "Overview" },
@@ -123,10 +121,7 @@
 				{/if}
 			</div>
 			<div class="flex items-center gap-2 shrink-0">
-				{#if resumeUrl && progress && progress.stage !== "saved" && progress.stage !== "monitoring"}
-					<a href={resumeUrl} class="btn btn--primary text-sm">Resume: {progress.label}</a>
-				{/if}
-				<a href={FIND_ROUTES.workspace(workspace._id)} class="btn btn--secondary text-sm">
+				<a href={FIND_ROUTES.workspace(workspace._id)} class="btn btn--primary text-sm">
 					Open workspace
 				</a>
 			</div>

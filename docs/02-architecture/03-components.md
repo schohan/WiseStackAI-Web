@@ -194,9 +194,9 @@ These implement the primary product features from Tier 1 onward.
 | Module | Routes | Responsibility | System Use Cases |
 | --- | --- | --- | --- |
 | **Project Module** | `/api/orgs/:orgId/teams/:teamId/projects/*` | CRUD for projects within teams. Scopes presets, datasets, evaluations. | SYS-8 |
-| **Preset Module** | `/api/orgs/:orgId/presets/*` | CRUD for **scenario presets**; progressive scenario-based matching against the registry; manages **candidate shortlists**, optional canonical dataset link, and **final model selections** (promote accepted evaluations as validated selections). | — (Tier 1) |
+| **Preset Module** | `/api/orgs/:orgId/presets/*` | CRUD for **scenario presets**; progressive scenario-based matching against the registry; manages **candidate model selections**, optional canonical dataset link, and **final model selections** (promote accepted evaluations as validated selections). | — (Tier 1) |
 | **Dataset Module** | `/api/orgs/:orgId/datasets/*` | Upload, version, validate golden datasets. Manages file storage references. | — (Tier 1) |
-| **Evaluation Module** | `/api/orgs/:orgId/evaluations/*`, `/api/internal/evaluations/*` | Creates evaluations from a scenario preset (candidate source = `shortlist`, `all_matching_scenario`, or `manual`), **enqueues** runs (202 + `runId`), accepts Execution Plane **callbacks**, stores per-sample results and three-tier recommendations. Does not run inference in-process. | — (Tier 1) |
+| **Evaluation Module** | `/api/orgs/:orgId/evaluations/*`, `/api/internal/evaluations/*` | Creates evaluations from a scenario preset (candidate source = `model selection`, `all_matching_scenario`, or `manual`), **enqueues** runs (202 + `runId`), accepts Execution Plane **callbacks**, stores per-sample results and three-tier recommendations. Does not run inference in-process. | — (Tier 1) |
 | **Model Registry Module** | `/api/models/*`, `/api/providers/*` | Browse, filter, search the global model registry; powers scenario-preset matching and new-model watch. Superadmin: add/update/deprecate. | SYS-4 |
 | **Recommendation Engine** | Internal (called by Evaluation and Preset modules) | Generates three-tier recommendations (Performance, Budget, Balanced) over a scenario candidate set — from evaluation results when available, or from scenario preset-to-registry matching as the initial answer. Accepted recommendations can be promoted to the preset's final model list. | — (Tier 1) |
 
@@ -204,7 +204,7 @@ These implement the primary product features from Tier 1 onward.
 graph TB
     subgraph "Core Domain — Data Ownership"
         PROJECT[Project Module] --> PRESET_DATA[("presets
-        (scenario + shortlist + finalModelSelections)")]
+        (scenario + model selection + finalModelSelections)")]
         PROJECT --> DATASET_DATA[("goldenDatasets")]
         PROJECT --> EVAL_DATA[("evaluations")]
         PROJECT --> RESULT_DATA[("evaluationResults")]

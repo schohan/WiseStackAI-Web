@@ -17,7 +17,7 @@
 	let loadingEvals = $state(false);
 
 	const progress = $derived(getWorkspaceProgress(workspace));
-	const shortlistCount = $derived(workspace.shortlistedModelIds?.length ?? 0);
+	const selectedModelCount = $derived(workspace.shortlistedModelIds?.length ?? 0);
 	const hasSavedModel = $derived(Boolean(workspace.validatedSelection));
 	const isMonitoring = $derived(Boolean(workspace.driftWatch?.enabled && hasSavedModel));
 
@@ -50,13 +50,13 @@
 	<a
 		href={FIND_ROUTES.candidates(workspace._id)}
 		class="flex-1 min-w-[8rem] rounded-lg border px-3 py-2 transition-colors
-			{progress.stage === 'discovering' || progress.stage === 'shortlisted'
+			{progress.stage === 'discovering' || progress.stage === 'models_selected'
 			? 'border-primary/40 bg-primary/5 dark:bg-primary/10'
 			: 'border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
 	>
-		<p class="font-medium text-slate-900 dark:text-white">Shortlist</p>
+		<p class="font-medium text-slate-900 dark:text-white">Models</p>
 		<p class="text-slate-500 dark:text-slate-400 mt-0.5">
-			{shortlistCount > 0 ? `${shortlistCount} model${shortlistCount === 1 ? "" : "s"}` : "Add candidates"}
+			{selectedModelCount > 0 ? `${selectedModelCount} selected` : "Select candidates"}
 		</p>
 	</a>
 

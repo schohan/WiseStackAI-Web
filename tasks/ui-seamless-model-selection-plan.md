@@ -14,7 +14,7 @@ Today the product exposes **five parallel sidebar destinations** (Presets, Datas
 |------|----------------------|
 | **Choppy mental model** | User must know whether to start at Scenarios, Presets, or Evaluations |
 | **Duplicate entry points** | Scenario catalog → wizard; Presets → instant match (no wizard); Dashboard → presets/datasets/evaluations (no scenarios) |
-| **Weak continuity** | `EvaluationWizard` supports `?scenarioId=` but not `?presetId=`; presets don’t launch evaluation with shortlist |
+| **Weak continuity** | `EvaluationWizard` supports `?scenarioId=` but not `?presetId=`; presets don’t launch evaluation with model selection |
 | **Marketing ≠ product** | `SolutionWorkflow` (6 steps ending in Drift) is not reflected in app nav or dashboard |
 | **Orphan routes** | `/app/compare`, `/app/recommendations` exist but are not in sidebar and barely linked |
 | **Dead paths** | `EvaluationSetup.svelte` and unused `EvaluationManager` views add maintenance noise |
@@ -32,7 +32,7 @@ One primary narrative, with **optional depth** at each stage (not five separate 
 flowchart LR
   A[Choose scenario] --> B[See matching models]
   B --> C{Need proof on my data?}
-  C -->|No| D[Shortlist / save for later]
+  C -->|No| D[Model selection / save for later]
   C -->|Yes| E[Attach golden dataset]
   E --> F[Run evaluation]
   F --> G[Pick tier / promote model]
@@ -44,7 +44,7 @@ flowchart LR
 | Stage | User goal | Depth | Existing building blocks |
 |-------|-----------|-------|---------------------------|
 | **1. Discover** | “What models fit this use case?” | Scenario pick + registry filters | `ScenarioCatalog`, evaluation-scenarios API, `PresetMatchResults` / preset match |
-| **2. Shortlist** | “These are my candidates” | Save 3–15 models to a scenario workspace | Preset shortlist (planned in module docs; UI partial) |
+| **2. Models** | “These are my candidates” | Save 3–15 models to a scenario workspace | Preset model selection (planned in module docs; UI partial) |
 | **3. Validate** (optional) | “Prove it on *my* workload” | Dataset upload/select + multi-model eval | `EvaluationWizard`, `DatasetManager`, `SampleDatasetGallery` |
 | **4. Decide** | “This is our production choice” | Three-tier pick + audit | `EvaluationResultsDashboard`, `DecisionHistory` |
 | **5. Monitor** (T2) | “Tell me when something better/cheaper appears” | Drift watch on saved models | Tier 2 drift stories; not in current sidebar |
@@ -65,7 +65,7 @@ Replace the flat list of artifact modules with **two zones**:
 |-------|-------|------|
 | **Dashboard** | `/app` | Resume in-progress journeys; getting-started aligned to stages |
 | **Find models** | `/app/find` (new) | Hub: start/resume progressive selection |
-| **My scenarios** | `/app/scenarios` | Saved scenario workspaces (presets + active shortlists + linked evals) |
+| **My scenarios** | `/app/scenarios` | Saved scenario workspaces (presets + active model selections + linked evals) |
 | **Decisions** | `/app/decisions` | Audit trail (unchanged purpose) |
 
 **Zone B — Library (supporting assets)**
@@ -90,7 +90,7 @@ Introduce a **workspace-centric** URL pattern so users can bookmark and resume:
 /app/find                          → landing: recent workspaces + “Start”
 /app/find/new                      → step 1: scenario catalog
 /app/find/[workspaceId]            → workspace shell (progress stepper)
-/app/find/[workspaceId]/candidates → step 2: filtered/shortlisted models
+/app/find/[workspaceId]/candidates → step 2: filtered/selected models
 /app/find/[workspaceId]/evaluate   → step 3–5: dataset + eval (wizard embed)
 /app/find/[workspaceId]/results      → redirect to /app/evaluations/[id] or embed
 ```
@@ -103,7 +103,7 @@ Introduce a **workspace-centric** URL pattern so users can bookmark and resume:
 - `validatedSelection` / final models (for drift)
 - `lastEvaluationId` (continuity)
 
-*If backend shortlist fields are not ready in Phase 1, workspace can be client-stored preset + scenario link until API catches up.*
+*If backend model selection fields are not ready in Phase 1, workspace can be client-stored preset + scenario link until API catches up.*
 
 ### 3.3 Deep links (preserve and extend)
 
@@ -123,14 +123,14 @@ Introduce a **workspace-centric** URL pattern so users can bookmark and resume:
 
 - Primary CTA: **Find models for a scenario**
 - Secondary: Resume **N in-progress scenarios** (workspaces with no final selection)
-- Getting-started checklist aligned to stages: Scenario → Shortlist → (optional) Dataset → Evaluation → Saved model
+- Getting-started checklist aligned to stages: Scenario → Model selection → (optional) Dataset → Evaluation → Saved model
 - Keep stats (evaluations, decisions) as supporting metrics, not primary CTAs
 
 ### 4.2 Find models hub (`/app/find`) — **new**
 
 **Layout:** Split view
 
-- **Left:** “Start new” + recent workspaces (name, scenario badge, progress pill: Discover | Shortlisted | Evaluated | Saved)
+- **Left:** “Start new” + recent workspaces (name, scenario badge, progress pill: Discover | Models selected | Evaluated | Saved)
 - **Right:** Quick scenario search (reuse `ScenarioCatalog` list UI, compact)
 
 **Actions:**
@@ -152,11 +152,11 @@ Unified view replacing disconnected preset match + registry browse:
 
 - **Header:** Scenario title + requirement chips + edit refinements
 - **Model grid/table:** From `GET presets/:id/match` (or scenario-based match when API supports scenario-only match)
-- **Actions per model:** Add/remove shortlist; open registry detail in drawer
+- **Actions per model:** Add/remove from selection; open registry detail in drawer
 - **Footer CTAs:**
-  - **Save shortlist** (stay in discover mode)
-  - **Evaluate on my data** → step 3 (enabled when ≥2 models shortlisted OR “evaluate all matches” with confirm)
-  - **Skip evaluation** (T1): save shortlist only; drift watch deferred
+  - **Save selection** (stay in discover mode)
+  - **Evaluate on my data** → step 3 (enabled when ≥2 models selected OR “evaluate all matches” with confirm)
+  - **Skip evaluation** (T1): save model selection only; drift watch deferred
 
 **UX detail:** Show estimated eval cost when user selects N models (reuse evaluation estimate API if available).
 
@@ -164,7 +164,7 @@ Unified view replacing disconnected preset match + registry browse:
 
 Do **not** rebuild the wizard; **embed** existing `EvaluationWizard` inside workspace shell:
 
-- Pre-fill: `scenarioId`, `presetId`/`workspaceId`, `selectedModelIds` from shortlist
+- Pre-fill: `scenarioId`, `presetId`/`workspaceId`, `selectedModelIds` from workspace model selection
 - Hide redundant scenario step OR show as read-only summary with “Change” link back to step 1
 - Dataset step: inline link “Manage in library” opens datasets in slide-over, not full navigation away
 - On complete: return to workspace with results linked
@@ -195,8 +195,8 @@ List **workspaces**, not raw presets:
 | Column | Content |
 |--------|---------|
 | Scenario | Catalog scenario name |
-| Status | Discovering / Shortlisted / Validated / Monitoring |
-| Models | Shortlist count or saved model chip |
+| Status | Discovering / Models selected / Validated / Monitoring |
+| Models | Model selection count or saved model chip |
 | Last eval | Link if exists |
 | Actions | Resume · Run again · Configure drift |
 
@@ -220,7 +220,7 @@ Keep for power users and cross-team assets, but:
 | Hub | New Find models landing | `src/components/find/FindModelsHub.svelte` (new) |
 | Workspace shell | Stepper + child routes | `src/components/find/ScenarioWorkspace.svelte` (new) |
 | Scenario pick | Extract/reuse catalog | Refactor `ScenarioCatalog.svelte` → shared `ScenarioPicker.svelte` |
-| Candidates | Shortlist UI | `src/components/find/CandidateShortlist.svelte` (new); reuse `PresetMatchResults` patterns |
+| Candidates | Model selection UI | `src/components/find/WorkspaceCandidatesPage.svelte`; reuse `PresetMatchResults` patterns |
 | Wizard | Embed + query params | `EvaluationWizard.svelte`, `EvaluationNewPage.svelte` |
 | Presets | Rename in UI only (Phase 1) | `PresetManager.svelte` labels/copy |
 | Results | Breadcrumb + save CTA | `EvaluationResultsDashboard.svelte` |
@@ -239,7 +239,7 @@ Keep for power users and cross-team assets, but:
 
 - [x] Add `/app/find` hub + “Find models” in sidebar
 - [x] Scenario catalog as step 1; create/link preset on scenario select
-- [x] `?presetId=` + `?scenarioId=` on evaluation wizard; pass shortlist model IDs when preset has them
+- [x] `?presetId=` + `?scenarioId=` on evaluation wizard; pass model selection model IDs when preset has them
 - [x] Dashboard + scenario CTAs point to `/app/find` instead of disparate routes
 - [x] Results page: breadcrumb + “Save to scenario” prominent
 - [x] Rename “Presets” → “My scenarios” in nav (route can stay `/app/presets` temporarily)
@@ -247,17 +247,17 @@ Keep for power users and cross-team assets, but:
 
 **Acceptance:** User can go Dashboard → Find models → Scenario → Match view → Evaluate → Save, without guessing which sidebar item to use.
 
-### Phase 2 — Workspace shell & shortlist UX
+### Phase 2 — Workspace shell & model selection UX
 
-**Goal:** Persistent progress and shortlist management.
+**Goal:** Persistent progress and model selection management.
 
 - [x] `/app/find/[workspaceId]` routes with stepper
-- [x] Candidate shortlist UI with add/remove and “Evaluate N models”
+- [x] Candidate model selection UI with add/remove and “Evaluate N models”
 - [x] API: persist `shortlistedModelIds` on preset (if not already)
 - [x] My scenarios list shows progress state
 - [x] Evaluations list filtered by workspace
 
-**Acceptance:** User can leave and resume; shortlist survives refresh.
+**Acceptance:** User can leave and resume; model selection survives refresh.
 
 ### Phase 3 — Drift & monitor loop (T2 alignment)
 
@@ -271,7 +271,7 @@ Keep for power users and cross-team assets, but:
 
 ### Phase 4 — Polish & power-user paths
 
-- [x] Registry “Add to scenario shortlist” from model detail
+- [x] Registry “Add to workspace model selection” from model detail
 - [x] Inline dataset upload in wizard slide-over
 - [x] Empty states and onboarding copy aligned to journey
 - [x] Delete legacy `EvaluationSetup` and consolidate evaluation entry to `/app/find/.../evaluate` and `/app/evaluations/new` (redirect)
@@ -309,7 +309,7 @@ Keep for power users and cross-team assets, but:
 |-----|-----|
 | Presets | My scenarios |
 | Evaluation Scenarios (page title) | Find models · Choose scenario |
-| Run Evaluation (from catalog) | Evaluate candidates (after shortlist) |
+| Run Evaluation (from catalog) | Evaluate candidates (after model selection) |
 | Match results (orphan on preset detail) | Candidates (step 2) |
 | Validated selection | Saved model for this scenario |
 | Decisions | Decision history (keep) |
@@ -321,8 +321,8 @@ Keep for power users and cross-team assets, but:
 | Metric | How to measure |
 |--------|----------------|
 | **Flow completion** | % workspaces that reach saved model within 7 days |
-| **Time to first shortlist** | Scenario select → shortlist save |
-| **Eval attach rate** | % workspaces that run evaluation vs shortlist-only |
+| **Time to first model selection** | Scenario select → model selection save |
+| **Eval attach rate** | % workspaces that run evaluation vs selection-only |
 | **Navigation confusion** | Reduction in direct hops: scenarios → datasets → evaluations without workspace |
 | **Resume rate** | Users returning to `/app/find/[id]` |
 
@@ -332,18 +332,18 @@ Keep for power users and cross-team assets, but:
 
 | Risk | Mitigation |
 |------|------------|
-| Shortlist API not implemented | Phase 1: session/local state + preset requirements only; Phase 2: persist |
+| Model selection API not implemented | Phase 1: session/local state + preset requirements only; Phase 2: persist |
 | Two names for same thing (preset vs scenario) | Single UI vocabulary; technical debt documented in preset module |
 | Wizard embed breaks layout | Dedicated layout slot in workspace shell; test mobile stepper |
 | Power users want direct dataset page | Keep library nav; add return context |
-| Large eval cost from “all matches” | Confirm modal + estimate; default to shortlist |
+| Large eval cost from “all matches” | Confirm modal + estimate; default to model selection |
 
 ---
 
 ## 12. Open questions (decide before Phase 2)
 
 1. **Auto-create preset** on every scenario pick, or explicit “Save scenario” action?
-2. **Minimum shortlist size** before evaluation (2? 1?) vs allow single-model eval?
+2. **Minimum model selection size** before evaluation (2? 1?) vs allow single-model eval?
 3. **Rename route** `/app/presets` → `/app/scenarios` immediately or redirect for bookmarks?
 4. **Team/project scoping** — Is workspace = team preset only, or org-wide scenario templates too?
 5. **Drift in T1 UI** — Show disabled “Monitor” with upgrade CTA, or hide until T2?
@@ -353,7 +353,7 @@ Keep for power users and cross-team assets, but:
 ## 13. Documentation updates (after implementation)
 
 - `docs/03-modules/evaluation/ui-flow-for-evaluation.md` — align IA section with journey nav
-- `docs/03-modules/preset/implementation-status.md` — shortlist + scenarioId linkage
+- `docs/03-modules/preset/implementation-status.md` — model selection + scenarioId linkage
 - PRD traceability — map UC-1.2, UC-1.3, UC-1.5, UC-1.7 to new routes
 
 ---

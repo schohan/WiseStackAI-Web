@@ -395,12 +395,12 @@
 | 3 | Enter name and description | e.g. "Customer Support Chatbot" | Name and description filled. |
 | 4 | Set scenario and optional refinements | Scenario/task, quality targets, latency target, provider preference, context window, evaluation criteria (as available) | Scenario preset is configured. |
 | 5 | Save preset | "Save" / "Create" | Preset saved; appears in list; ranked scenario matches shown. |
-| 6 | Shortlist candidate models | "Add to shortlist" / checkboxes on matching models | Shortlisted models are saved on the scenario preset. |
+| 6 | Model selection candidate models | "Add to model selection" / checkboxes on matching models | Models selected models are saved on the scenario preset. |
 | 7 | Share or set as template (if option exists) | "Share" / "Make template" | Success or visibility updated. |
 
 **Assertions**
 - New preset appears in list with given name.
-- After save, scenario matches and shortlist controls may be visible (if implemented).
+- After save, scenario matches and model selection controls may be visible (if implemented).
 
 ---
 
@@ -437,7 +437,7 @@
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | Open compare/analysis | "Compare models" / "Analysis" or URL for comparison | Comparison setup or scenario preset/model selector. |
-| 2 | Select scenario preset and shortlist or pick 2–10 models | Preset dropdown, shortlist, or model checkboxes | Selection confirmed. |
+| 2 | Select scenario preset and model selection or pick 2–10 models | Preset dropdown, model selection, or model checkboxes | Selection confirmed. |
 | 3 | Generate comparison | "Compare" / "Run analysis" | Comparison table/charts load (performance, cost, latency, scenario fit). |
 | 4 | Drill into dimension | Click dimension or "View details" | Detailed breakdown visible. |
 | 5 | Re-rank or filter by priority metric | Filter/sort control | View updates. |
@@ -557,7 +557,7 @@
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | Start new evaluation | "New evaluation" / "Run evaluation" | Evaluation setup page. |
-| 2 | Select models (from preset shortlist or manual) | Preset dropdown, shortlist, or model multi-select | Models selected; if no shortlist exists, user can choose all models matching the scenario preset. |
+| 2 | Select models (from preset model selection or manual) | Preset dropdown, model selection, or model multi-select | Models selected; if no model selection exists, user can choose all models matching the scenario preset. |
 | 3 | Select golden dataset | Dataset dropdown or list | Dataset (and version if shown) selected. |
 | 4 | Configure parameters (metrics, runs, inference) | Form fields | Parameters set. |
 | 5 | Start run | "Run" / "Start evaluation" | **Target:** UI shows **queued** then **running**; optional progress fraction. **Legacy:** may jump straight to running/completed. |

@@ -4,7 +4,7 @@ Product and engineering terminology for **workspaces** in WiseStackAI.
 
 ## Workspace (scenario workspace)
 
-A **workspace** is the org’s living record for one **application scenario**: requirements, shortlist, **evaluations** (and their runs/results), production model choice (`validatedSelection`), decision history, and optional **drift watch**. A workspace acts like a project: it **contains** one or more evaluations and attached data.
+A **workspace** is the org’s living record for one **application scenario**: requirements, **model selection** (`shortlistedModelIds`), **evaluations** (and their runs/results), production model choice (`validatedSelection`), decision history, and optional **drift watch**. A workspace acts like a project: it **contains** one or more evaluations and attached data.
 
 - **Persistence:** `presets` collection document with non-empty `scenarioId`
 - **Hub (master-detail):** `/app/workspaces` — a **workspace-only** list. Selecting a workspace opens its details (Overview, Evaluations, Decisions) inline on the same page. The hub has **no** evaluations/decisions library tabs anymore — workspaces contain those.
@@ -46,8 +46,8 @@ Run stored in `evaluations`, linked via `presetId` (workspace id). Accepting a w
 
 | Stage | Meaning |
 | --- | --- |
-| Discovering | No shortlist yet |
-| Shortlisted | `shortlistedModelIds` set |
+| Discovering | No models selected yet |
+| Models selected | `shortlistedModelIds` set |
 | Evaluated | `lastEvaluationId` set |
 | Saved | `validatedSelection` set |
 | Monitoring | Saved + `driftWatch.enabled` |

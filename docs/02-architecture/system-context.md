@@ -10,7 +10,7 @@ For detailed breakdowns, see: [01-system-context.md](./01-system-context.md) (C4
 
 WiseStackAI is a **vendor-neutral decision intelligence platform** for enterprise AI infrastructure. It helps teams compare, evaluate, and monitor 100+ LLM models across 20+ providers — replacing weeks of manual research with structured, repeatable workflows.
 
-Core capabilities: model registry, scenario presets, progressive scenario-based model discovery, candidate shortlists, golden dataset evaluation, three-tier recommendations (Performance / Budget / Balanced), final model selection, drift/new-model watch, compliance controls, TCO dashboards, and an immutable audit trail.
+Core capabilities: model registry, scenario presets, progressive scenario-based model discovery, candidate model selections, golden dataset evaluation, three-tier recommendations (Performance / Budget / Balanced), final model selection, drift/new-model watch, compliance controls, TCO dashboards, and an immutable audit trail.
 
 ---
 
@@ -207,7 +207,7 @@ Modules are grouped by dependency layer. Lower layers cannot import from higher 
 | **Middleware** | Auth, RBAC, Tenant Context, Rate Limiter, Audit | Cross-cutting request processing. No business logic. |
 | **Platform Admin** | Admin, System Config | Superadmin operations, feature flags, platform health. |
 | **Tenant Lifecycle** | Organization, Team, Membership, Invite | Multi-tenant structure. Org/team CRUD, user invites, RBAC assignments. |
-| **Core Domain** | Project, Preset, Dataset, Evaluation, Model Registry, Recommendation Engine | Primary product features. **Scenario presets** with progressive matching, **candidate shortlists**, golden datasets, async evaluations on the candidate set, three-tier recommendations, and **final model selection** per scenario. |
+| **Core Domain** | Project, Preset, Dataset, Evaluation, Model Registry, Recommendation Engine | Primary product features. **Scenario presets** with progressive matching, **candidate model selections**, golden datasets, async evaluations on the candidate set, three-tier recommendations, and **final model selection** per scenario. |
 | **Governance & Finance** | Compliance, Drift, Billing, Report | Compliance policies and residency filtering; **drift / new-model watch** on selected evaluations and final model selections; subscriptions, credits, tier limits; audit/compliance/financial reports. |
 | **Integration** | API Key, Webhook, Notification | Outbound event delivery, programmatic access. |
 

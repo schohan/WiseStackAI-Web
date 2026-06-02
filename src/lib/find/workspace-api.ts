@@ -180,7 +180,8 @@ export async function updateWorkspace(
 	return parseWorkspace(preset);
 }
 
-export async function updateWorkspaceShortlist(
+/** Persist workspace model selection (`shortlistedModelIds` on preset). */
+export async function updateWorkspaceModelSelection(
 	orgId: string,
 	workspaceId: string,
 	modelIds: string[],
@@ -192,7 +193,7 @@ export async function updateWorkspaceShortlist(
 	});
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-		throw new Error(data.error ?? "Failed to update shortlist");
+		throw new Error(data.error ?? "Failed to save model selection");
 	}
 	const preset = (await res.json()) as Record<string, unknown>;
 	return parseWorkspace(preset);

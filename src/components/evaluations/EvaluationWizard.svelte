@@ -57,7 +57,7 @@
 		orgId: string;
 		teams: Team[];
 		canCreateDataset?: boolean;
-		/** Pre-selected from Find models shortlist (workspace API or URL). */
+		/** Pre-selected from workspace model selection (API or URL). */
 		initialModelIds?: string[];
 		/** Workspace team (Find journey). */
 		initialTeamId?: string | null;
@@ -153,7 +153,7 @@
 		return Math.min(step - 1, journeySteps.length - 1);
 	});
 
-	const hasJourneyShortlist = $derived(
+	const hasJourneyModelSelection = $derived(
 		journeyModelIds.length > 0 && selectedModelIds.size > 0,
 	);
 
@@ -249,7 +249,7 @@
 				.map((m) => ({ modelId: m._id, modelName: m.displayName }));
 			rows.push({
 				key: "models",
-				label: "Shortlisted models",
+				label: "Selected models",
 				value: formatModelSelectionLabel(
 					Array.from(selectedModelIds),
 					matchLabels,
@@ -674,14 +674,14 @@
 			</h1>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
 				{#if isJourneyEmbed}
-					Proof step for your scenario workspace — evaluation results stay linked to your shortlist.
+					Proof step for your scenario workspace — evaluation results stay linked to your model selection.
 				{:else}
 					Step {step} of {steps.length}: {steps[step - 1]}
 				{/if}
 			</p>
 		</div>
 		<button class="btn btn--secondary" onclick={oncancel}>
-			{cancelLabel || (isJourneyEmbed ? "Back to shortlist" : "Cancel")}
+			{cancelLabel || (isJourneyEmbed ? "Back to models" : "Cancel")}
 		</button>
 	</div>
 
@@ -705,7 +705,7 @@
 		<div class="space-y-4">
 			<div class="card p-4 border-primary/20 bg-primary/5 dark:bg-primary/10">
 				<p class="text-sm text-slate-700 dark:text-slate-300">
-					Scenario and models come from your workspace shortlist. Name this evaluation run — it will appear
+					Scenario and models come from your workspace model selection. Name this evaluation run — it will appear
 					under Evaluations for this scenario.
 				</p>
 			</div>
@@ -913,9 +913,9 @@
 					<strong class="font-medium text-slate-800 dark:text-slate-200">{collectionPrefillName}</strong>.
 					Adjust below if needed.
 				</p>
-			{:else if hasJourneyShortlist}
+			{:else if hasJourneyModelSelection}
 				<p class="text-sm text-slate-600 dark:text-slate-400">
-					Using {selectedModelIds.size} model{selectedModelIds.size === 1 ? "" : "s"} from your Find models shortlist. Adjust below if needed.
+					Using {selectedModelIds.size} model{selectedModelIds.size === 1 ? "" : "s"} from your workspace selection. Adjust below if needed.
 				</p>
 			{/if}
 			{#if modelsLoading}
@@ -1050,7 +1050,7 @@
 					disabled={step === 1 && !isJourneyEmbed}
 					onclick={prevStep}
 				>
-					{isJourneyEmbed && step === 2 ? "Back to shortlist" : "Back"}
+					{isJourneyEmbed && step === 2 ? "Back to models" : "Back"}
 				</button>
 				<div class="text-sm text-slate-500 dark:text-slate-400">
 					Est. {estimatedCalls.toLocaleString()} calls - {estimatedCredits.toLocaleString()} credits

@@ -161,9 +161,9 @@
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
 
-	function viewReport(evaluation: Evaluation) {
+	function evaluationDetailHref(evaluation: Evaluation): string {
 		const wsId = workspaceFilterId || evaluation.presetId;
-		window.location.href = FIND_ROUTES.evaluationResults(evaluation._id, wsId || undefined);
+		return FIND_ROUTES.evaluationResults(evaluation._id, wsId || undefined);
 	}
 
 	function handleReportBack() {
@@ -225,7 +225,7 @@
 	/>
 {:else}
 	<div class="{embedded ? '' : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
-		{#if workspaceFilterId}
+		{#if workspaceFilterId && !embedded}
 			<div
 				class="mb-4 card p-4 border-primary/30 bg-primary/5 dark:bg-primary/10 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3"
 				role="status"
@@ -235,22 +235,23 @@
 						Evaluations for workspace: {workspaceFilterName || "…"}
 					</p>
 					<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-						Each run tests your shortlist on a golden dataset. Results feed into your saved production
+						Each run tests your selected models on a golden dataset. Results feed into your saved production
 						model for this scenario.
+						<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="text-primary hover:underline ml-1">
+							Models
+						</a>
+						<span class="text-slate-400 dark:text-slate-500">·</span>
+						<a href={FIND_ROUTES.hubWithFilter("all")} class="text-primary hover:underline">
+							All workspaces
+						</a>
 					</p>
 				</div>
-				<div class="flex flex-wrap gap-2 shrink-0">
-					<a
-						href={startEvaluationHref(workspaceFilterId, { returnTo: "evaluations" })}
-						class="btn btn--primary text-sm"
-					>
-						Run evaluation
-					</a>
-					<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="btn btn--secondary text-sm">
-						Shortlist
-					</a>
-					<a href={FIND_ROUTES.hubWithFilter("all")} class="btn btn--ghost text-sm">All workspaces</a>
-				</div>
+				<a
+					href={startEvaluationHref(workspaceFilterId, { returnTo: "evaluations" })}
+					class="btn btn--primary text-sm shrink-0"
+				>
+					Run evaluation
+				</a>
 			</div>
 		{/if}
 
@@ -356,9 +357,9 @@
 				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No evaluations yet</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
 					{#if workspaceFilterId}
-						Shortlist models in this workspace, then run your first evaluation on a golden dataset.
+						Select models in this workspace, then run your first evaluation on a golden dataset.
 					{:else}
-						Pick a workspace with a shortlist, or create one from the scenario catalog.
+						Pick a workspace with models selected, or create one from the scenario catalog.
 					{/if}
 				</p>
 				{#if canRun}
@@ -380,19 +381,16 @@
 			<div class="space-y-3">
 				{#each evaluations as evaluation (evaluation._id)}
 					{@const status = statusConfig[evaluation.status]}
-					<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
-					<div
-						class="card p-5 w-full text-left hover:shadow-md transition-shadow cursor-pointer"
-						onclick={() => viewReport(evaluation)}
-						role="button"
-						tabindex="0"
-					>
-						<div class="flex items-center justify-between">
+					<div class="card p-5 w-full text-left">
+						<div class="flex items-center justify-between gap-4">
 							<div class="min-w-0 flex-1">
 								<div class="flex items-center gap-3 mb-1">
-									<h3 class="text-sm font-semibold text-slate-900 dark:text-white truncate">
+									<a
+										href={evaluationDetailHref(evaluation)}
+										class="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-primary dark:hover:text-primary"
+									>
 										{evaluation.name}
-									</h3>
+									</a>
 									<span class="badge {status.class} text-xs shrink-0">{status.label}</span>
 								</div>
 								{#if evaluation.description}
@@ -418,16 +416,17 @@
 									<span>{formatDate(evaluation.createdAt)}</span>
 								</div>
 							</div>
-							<div class="flex items-center gap-2 ml-4 shrink-0">
+							<div class="flex items-center gap-2 shrink-0">
 								{#if evaluation.status === "completed" && evaluation.summary}
-									<span class="text-xs text-slate-500 dark:text-slate-400">
+									<span class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
 										Top: #{evaluation.summary.modelResults[0]?.rank ?? "—"}
 									</span>
 								{/if}
 								{#if (evaluation.status === "queued" || evaluation.status === "running") && canRun}
 									<button
+										type="button"
 										class="btn btn--ghost btn--sm text-danger"
-										onclick={(e) => { e.stopPropagation(); confirmCancel = evaluation; }}
+										onclick={() => (confirmCancel = evaluation)}
 										aria-label="Cancel evaluation"
 									>
 										Cancel

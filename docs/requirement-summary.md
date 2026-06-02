@@ -12,7 +12,7 @@ WiseStackAI helps enterprise AI teams choose the right LLM by combining:
 
 - A continuously refreshed model registry with pricing, benchmarks, capabilities, latency, compliance, and provider metadata.
 - Scenario-based presets that capture the application need and improve matching as users add more evidence.
-- Candidate shortlists and final model lists for each scenario.
+- Candidate model selections and final model lists for each scenario.
 - Golden datasets that let teams evaluate models against their own real-world examples.
 - Multi-dimensional comparison across performance, cost, latency, scenario fit, and data quality.
 - Three recommendation options: **Performance**, **Budget**, and **Balanced**.
@@ -45,7 +45,7 @@ The web app owns the user-facing workflows and presentation layer:
 
 - Render onboarding, dashboards, settings, registry, presets, datasets, evaluations, reports, billing, and governance screens.
 - Let users browse, search, filter, compare, and inspect models from backend-provided registry data.
-- Let users create and manage scenario presets, shortlist candidate models, upload and version golden datasets, configure evaluations, promote final model selections, and request exports.
+- Let users create and manage scenario presets, select candidate models, upload and version golden datasets, configure evaluations, promote final model selections, and request exports.
 - Trigger backend actions through APIs, such as creating evaluations, requesting reports, configuring drift monitoring, and starting billing checkout.
 - Poll or subscribe to backend status for evaluations, report generation, drift alerts, and other async workflows.
 - Display backend-generated recommendations, analysis results, decision history, audit trails, and report downloads.
@@ -80,7 +80,7 @@ The web app owns the user-facing workflows and presentation layer:
 **Web app handles:**
 
 - Scenario selection/input, progressive refinement, registry browser, search, sorting, pagination, and model detail views.
-- Shortlist actions from scenario-matched results.
+- Model selection actions from scenario-matched results.
 - Comparison UI for selected models.
 - Superadmin UI for adding, updating, and deprecating models if enabled.
 
@@ -99,11 +99,11 @@ The web app owns the user-facing workflows and presentation layer:
 
 - Preset create, edit, clone, delete, and share screens.
 - Form capture for scenario/task, quality targets, latency targets, provider preferences, context window, evaluation criteria, and project/team scope.
-- Display of matched models, confidence/rationale, shortlist controls, and final model list.
+- Display of matched models, confidence/rationale, model selection controls, and final model list.
 
 **Backend handles:**
 
-- Preset storage, versioned scenario state, shortlisted model ids, and final model selections.
+- Preset storage, versioned scenario state, selected model ids (shortlistedModelIds), and final model selections.
 - Matching scenario presets against the current model registry.
 - Applying org policies and tier limits.
 - Persisting audit events for preset changes.
@@ -131,13 +131,13 @@ The web app owns the user-facing workflows and presentation layer:
 
 **Web app handles:**
 
-- Model selection from scenario preset shortlist, all matching scenario models, or manual choices.
+- Model selection from scenario preset model selection, all matching scenario models, or manual choices.
 - Comparison tables and charts across performance, cost, latency, scenario fit, and data quality.
 - Drill-down, re-ranking, and missing-data presentation.
 
 **Backend handles:**
 
-- Structured comparison results from registry, scenario preset, shortlist, and evaluation data.
+- Structured comparison results from registry, scenario preset, model selection, and evaluation data.
 - Cost projections based on token pricing and workload assumptions.
 - Benchmark normalization and missing-data flags.
 - Compliance and latency dimensions used by the UI.
@@ -149,7 +149,7 @@ The web app owns the user-facing workflows and presentation layer:
 **Web app handles:**
 
 - Evaluation setup wizard.
-- Model and dataset selection, defaulting to shortlisted scenario candidates or all matching scenario models when no shortlist exists.
+- Model and dataset selection, defaulting to shortlisted scenario candidates or all matching scenario models when no model selection exists.
 - Metric and inference-parameter configuration.
 - Credit estimate display and run confirmation.
 - Status display, progress, result exploration, and retry/cancel actions where allowed.
@@ -223,7 +223,7 @@ The web app owns the user-facing workflows and presentation layer:
 
 - Watch setup screens for alert types, thresholds, channels, escalation paths, schedules, and newly released scenario-matching model checks.
 - Alert inbox and alert detail pages.
-- Actions such as acknowledge, dismiss, re-evaluate, add challenger to shortlist, or initiate switch workflow.
+- Actions such as acknowledge, dismiss, re-evaluate, add challenger to model selection, or initiate switch workflow.
 
 **Backend handles:**
 
@@ -277,7 +277,7 @@ Core product experience:
 - Onboarding and team invites.
 - Browse and filter model registry.
 - Create and manage scenario presets.
-- Shortlist candidate models and promote final model selections.
+- Model selection candidate models and promote final model selections.
 - Multi-dimensional model analysis.
 - Performance, Budget, and Balanced recommendations.
 - Upload and manage golden datasets.
@@ -320,7 +320,7 @@ Compliance and enterprise control:
 - **Project:** Scope for presets, datasets, evaluations, and decision history.
 - **Model:** Registry entry containing provider, capabilities, pricing, benchmarks, latency, compliance, status, and data quality.
 - **Provider:** Vendor metadata, regions, compliance, terms, and status.
-- **Scenario Preset:** Saved scenario profile for an application need, including optional refinements, shortlisted models, and final model selections.
+- **Scenario Preset:** Saved scenario profile for an application need, including optional refinements, selected models, and final model selections.
 - **Golden Dataset:** Versioned test data used for workload-specific evaluations.
 - **Evaluation:** Run configuration, status, progress, linked scenario preset/dataset/model set, and final results.
 - **Evaluation Result:** Per-sample, per-model response and scoring data.
@@ -329,7 +329,7 @@ Compliance and enterprise control:
 - **Report:** Generated export with status, scope, file reference, and snapshot metadata.
 - **Decision History Entry:** Durable record of what was selected, why, by whom, and using which evidence.
 - **Audit Log:** Immutable record of governed actions and before/after state.
-- **Drift Alert:** Watch event that may require acknowledgment, re-evaluation, shortlist update, or model switch.
+- **Drift Alert:** Watch event that may require acknowledgment, re-evaluation, model selection update, or model switch.
 
 ---
 

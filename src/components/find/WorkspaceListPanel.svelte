@@ -138,9 +138,9 @@
 			</span>
 			<span class="text-xs text-slate-500 dark:text-slate-400">
 				{#if workspace.shortlistedModelIds?.length}
-					{workspace.shortlistedModelIds.length} shortlisted
+					{workspace.shortlistedModelIds.length} selected
 				{:else}
-					No shortlist yet
+					No models selected
 				{/if}
 				{#if workspace.lastEvaluationId}
 					· evaluation run
@@ -214,7 +214,7 @@
 				{:else if filter === "saved"}
 					Complete an evaluation and promote a winner to production.
 				{:else}
-					Create a workspace to shortlist models, run evaluations, and save your production choice.
+					Create a workspace to select models, run evaluations, and save your production choice.
 				{/if}
 			</p>
 			<div class="flex flex-wrap items-center justify-center gap-2">

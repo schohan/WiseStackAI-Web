@@ -6,9 +6,9 @@
 
 ## Product
 
-WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define application scenarios once (as scenario presets), progressively add evidence, shortlist candidate models, run evaluations, promote final model selections, and receive continuous, data-driven recommendations for LLM model/provider choices across performance, cost, latency, and scenario-fit dimensions.
+WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define application scenarios once (as scenario presets), progressively add evidence, select candidate models, run evaluations, promote final model selections, and receive continuous, data-driven recommendations for LLM model/provider choices across performance, cost, latency, and scenario-fit dimensions.
 
-**Core workflow:** Define scenario → Get initial matches → Refine with more data → Shortlist candidates → Upload/link golden dataset → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
+**Core workflow:** Define scenario → Get initial matches → Refine with more data → Select models → Upload/link golden dataset → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
 ---
 
@@ -132,7 +132,7 @@ Marketing pages import only from `src/marketing/` and `src/components/ui/`. They
 | Tier | Name | What it unlocks |
 | --- | --- | --- |
 | T0 | Platform Foundation | Schema, RBAC, tenant provisioning, registry seeding |
-| T1 | Team Plan (MVP) | Scenario presets, shortlists, golden datasets, evaluations, recommendations, final model selection, decision history |
+| T1 | Team Plan (MVP) | Scenario presets, model selections, golden datasets, evaluations, recommendations, final model selection, decision history |
 | T2 | Platform / FinOps | TCO dashboards, cost guardrails, drift/new-model watch, financial reports |
 | T3 | Enterprise Governance | Compliance policies, audit reports, SSO/SAML, RBAC customization |
 

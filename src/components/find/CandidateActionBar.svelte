@@ -8,7 +8,7 @@
 		saving?: boolean;
 		/** Rough credit estimate per model when dataset size unknown (1 credit per model×sample). */
 		estimatedCreditsHint?: string | null;
-		onSaveShortlist: () => void | Promise<boolean>;
+		onSaveModelSelection: () => void | Promise<boolean>;
 		onEvaluate: () => void;
 		onEvaluateAll: () => void;
 		onSkipEvaluation: () => void | Promise<boolean>;
@@ -20,7 +20,7 @@
 		totalCount,
 		saving = false,
 		estimatedCreditsHint = null,
-		onSaveShortlist,
+		onSaveModelSelection,
 		onEvaluate,
 		onEvaluateAll,
 		onSkipEvaluation,
@@ -35,7 +35,7 @@
 <div
 	class="shrink-0 border-t border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-4 py-3 sm:px-5"
 	role="region"
-	aria-label="Shortlist actions"
+	aria-label="Model selection actions"
 >
 	<div class="flex flex-col gap-3">
 		<div class="flex flex-col sm:flex-row sm:items-center gap-3">
@@ -45,7 +45,7 @@
 				</p>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 					{#if hasSelection}
-						Save your shortlist, evaluate on your golden dataset, or skip evaluation and return later.
+						Save your model selection, evaluate on your golden dataset, or skip evaluation and return later.
 					{:else}
 						Select at least one model to continue.
 					{/if}
@@ -70,9 +70,9 @@
 					type="button"
 					class="btn btn--secondary text-sm"
 					disabled={saving || !hasSelection}
-					onclick={onSaveShortlist}
+					onclick={onSaveModelSelection}
 				>
-					{saving ? "Saving…" : "Save shortlist"}
+					{saving ? "Saving…" : "Save selection"}
 				</button>
 				<button
 					type="button"
@@ -113,7 +113,7 @@
 				Evaluate all matching models?
 			</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-				This will shortlist all {totalCount} models and start an evaluation. Larger runs use more credits
+				This will select all {totalCount} models and start an evaluation. Larger runs use more credits
 				(one credit per model × dataset sample).
 			</p>
 			<div class="flex justify-end gap-2">

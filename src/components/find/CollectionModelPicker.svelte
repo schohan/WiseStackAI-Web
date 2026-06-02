@@ -137,7 +137,7 @@
 				disabled={!pickerCollectionId || loadingModels}
 				onclick={loadCollectionIntoList}
 			>
-				{loadingModels ? "Loading…" : "Add to shortlist"}
+				{loadingModels ? "Loading…" : "Add to selection"}
 			</button>
 			{#if activeCollectionName}
 				<button type="button" class="btn btn--ghost text-sm" onclick={clearCollectionView}>

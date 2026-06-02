@@ -1,5 +1,5 @@
 <script lang="ts">
-	import AddToScenarioShortlist from "../find/AddToScenarioShortlist.svelte";
+	import AddToScenarioModelSelection from "../find/AddToScenarioModelSelection.svelte";
 
 	interface DetailModel {
 		inferenceId: string;
@@ -231,7 +231,7 @@
 				</div>
 			{/if}
 
-			<AddToScenarioShortlist
+			<AddToScenarioModelSelection
 				{orgId}
 				{activeTeamId}
 				catalogModelId={model.catalogModelId}

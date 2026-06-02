@@ -11,13 +11,13 @@ const base: ScenarioWorkspace = {
 };
 
 describe("getWorkspaceProgress", () => {
-	it("returns discovering when no shortlist or evaluation", () => {
+	it("returns discovering when no model selection or evaluation", () => {
 		expect(getWorkspaceProgress(base).stage).toBe("discovering");
 	});
 
-	it("returns shortlisted when models are saved", () => {
+	it("returns models_selected when models are saved", () => {
 		const ws = { ...base, shortlistedModelIds: ["m1", "m2"] };
-		expect(getWorkspaceProgress(ws).stage).toBe("shortlisted");
+		expect(getWorkspaceProgress(ws).stage).toBe("models_selected");
 	});
 
 	it("returns evaluated when last evaluation exists", () => {
@@ -62,7 +62,7 @@ describe("getWorkspaceResumeUrl", () => {
 		expect(getWorkspaceResumeUrl(base)).toBe("/app/workspaces/ws1/candidates");
 	});
 
-	it("links to evaluate when shortlisted", () => {
+	it("links to evaluate when models are selected", () => {
 		const ws = { ...base, scenarioId: "sc-1", shortlistedModelIds: ["m1"] };
 		expect(getWorkspaceResumeUrl(ws)).toContain("/app/workspaces/ws1/evaluate");
 		expect(getWorkspaceResumeUrl(ws)).toContain("modelIds=m1");

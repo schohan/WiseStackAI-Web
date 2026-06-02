@@ -20,7 +20,7 @@
 	const readyToEvaluate = $derived(
 		workspaces.filter((w) => (w.shortlistedModelIds?.length ?? 0) > 0),
 	);
-	const needsShortlist = $derived(
+	const needsModelSelection = $derived(
 		workspaces.filter((w) => (w.shortlistedModelIds?.length ?? 0) === 0),
 	);
 
@@ -62,7 +62,7 @@
 		<div class="min-w-0">
 			<h2 class="text-base font-semibold text-slate-900 dark:text-white">Choose a workspace</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-				Evaluations run inside a scenario workspace — they use your shortlist and golden dataset, then feed
+				Evaluations run inside a scenario workspace — they use your selected models and golden dataset, then feed
 				into your saved production model and drift watch.
 			</p>
 		</div>
@@ -90,7 +90,7 @@
 	{:else if workspaces.length === 0}
 		<div class="rounded-lg border border-dashed border-slate-200 dark:border-gray-700 p-6 text-center">
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
-				Create a workspace first: pick a scenario, shortlist models, then evaluate.
+				Create a workspace first: pick a scenario, select models, then evaluate.
 			</p>
 			<a href={FIND_ROUTES.new} class="btn btn--primary text-sm">Start from scenario catalog</a>
 		</div>
@@ -118,7 +118,7 @@
 									{workspace.shortlistedModelIds?.length ?? 0} model{(workspace.shortlistedModelIds
 										?.length ?? 0) === 1
 										? ""
-										: "s"} shortlisted
+										: "s"} selected
 									{#if workspace.canonicalDataset}
 										· dataset linked
 									{/if}
@@ -133,16 +133,16 @@
 			</ul>
 		{/if}
 
-		{#if needsShortlist.length > 0}
+		{#if needsModelSelection.length > 0}
 			<details class="group">
 				<summary
 					class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide cursor-pointer list-none flex items-center gap-1"
 				>
 					<span class="group-open:rotate-90 transition-transform" aria-hidden="true">▸</span>
-					Workspaces without a shortlist ({needsShortlist.length})
+					Workspaces without models selected ({needsModelSelection.length})
 				</summary>
 				<ul class="space-y-2 mt-2">
-					{#each needsShortlist as workspace (workspace._id)}
+					{#each needsModelSelection as workspace (workspace._id)}
 						<li>
 							<a
 								href={FIND_ROUTES.candidates(workspace._id)}
@@ -157,9 +157,9 @@
 			</details>
 		{/if}
 
-		{#if readyToEvaluate.length === 0 && needsShortlist.length > 0}
+		{#if readyToEvaluate.length === 0 && needsModelSelection.length > 0}
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-3">
-				Shortlist at least one model in a workspace before running an evaluation.
+				Select at least one model in a workspace before running an evaluation.
 			</p>
 		{/if}
 

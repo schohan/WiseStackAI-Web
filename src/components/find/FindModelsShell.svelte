@@ -33,10 +33,41 @@
 	const isNew = $derived(mode === "new");
 	const isWorkspace = $derived(mode === "workspace");
 
+	let pathname = $state("");
+
 	let displayName = $state(workspaceName ?? "Workspace");
+
+	/** Current journey segment for workspace sub-routes (e.g. Candidates). */
+	const workspaceStepLabel = $derived.by(() => {
+		if (!workspaceId || !pathname) return null;
+		const base = `/app/workspaces/${workspaceId}`;
+		if (pathname === base || pathname === `${base}/`) return null;
+		if (pathname.endsWith("/candidates")) return "Candidates";
+		if (pathname.endsWith("/evaluate")) return "Evaluate";
+		if (pathname.includes("/evaluations/")) return "Results";
+		if (pathname.endsWith("/evaluations")) return "Evaluations";
+		if (pathname.endsWith("/saved")) return "Saved model";
+		if (pathname.endsWith("/datasets")) return "Datasets";
+		if (pathname.endsWith("/decisions")) return "Decisions";
+		return null;
+	});
+
+	const hubWorkspaceHref = $derived(
+		workspaceId ? FIND_ROUTES.hubWorkspace(workspaceId) : FIND_ROUTES.hub,
+	);
 
 	$effect(() => {
 		displayName = workspaceName ?? "Workspace";
+	});
+
+	$effect(() => {
+		if (typeof window === "undefined") return;
+		pathname = window.location.pathname;
+		const syncPath = () => {
+			pathname = window.location.pathname;
+		};
+		window.addEventListener("popstate", syncPath);
+		return () => window.removeEventListener("popstate", syncPath);
 	});
 
 	const pageTitle = $derived(
@@ -45,9 +76,9 @@
 
 	const pageSubtitle = $derived(
 		mode === "new"
-			? "Pick the application scenario that best matches your use case. We'll set up a dedicated workspace to shortlist, evaluate, and save the right model."
+			? "Pick the application scenario that best matches your use case. We'll set up a dedicated workspace to select models, evaluate, and save the right one."
 			: mode === "workspace"
-				? "Follow the steps below — shortlist, evaluate, save your production model, and monitor drift."
+				? "Follow the steps below — select models, evaluate, save your production model, and monitor drift."
 				: activeTeamName
 					? `${activeTeamName} · select a workspace to view its evaluations, results, and decisions.`
 					: "Select a workspace to view its evaluations, results, and decisions.",
@@ -66,9 +97,25 @@
 					<li class="text-slate-700 dark:text-slate-200 font-medium" aria-current="page">New</li>
 				{:else if isWorkspace && workspaceId}
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
-					<li class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-[16rem]" aria-current="page">
-						{displayName}
-					</li>
+					{#if workspaceStepLabel}
+						<li class="truncate max-w-[12rem]">
+							<a href={hubWorkspaceHref} class="hover:text-primary font-medium">{displayName}</a>
+						</li>
+						<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
+						<li
+							class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-[12rem]"
+							aria-current="page"
+						>
+							{workspaceStepLabel}
+						</li>
+					{:else}
+						<li
+							class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-[16rem]"
+							aria-current="page"
+						>
+							{displayName}
+						</li>
+					{/if}
 				{/if}
 			</ol>
 		</nav>
@@ -108,6 +155,9 @@
 					Back to workspaces
 				</a>
 			{:else if isWorkspace && workspaceId}
+				<a href={hubWorkspaceHref} class="btn btn--secondary text-sm whitespace-nowrap">
+					Back to workspaces
+				</a>
 				<WorkspaceSwitcher
 					{orgId}
 					{activeTeamId}

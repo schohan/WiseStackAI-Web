@@ -65,14 +65,14 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 ## 5. Model registry & analysis (T1)
 
 - **UC-1.2** — As **AI/ML Engineer**, I discover models by starting from an application **scenario**; with limited input I get initial matches, and as I add more scenario detail the ranking and explanation improve. I can still browse/search/sort the registry and open profiles.
-- **UC-1.4** — As **Engineer**, I compare shortlisted or scenario-matched models on performance, cost, latency, data quality, and scenario fit.
+- **UC-1.4** — As **Engineer**, I compare selected or scenario-matched models on performance, cost, latency, data quality, and scenario fit.
 
 ---
 
 ## 6. Presets & portfolios (T1–T2)
 
-- **UC-1.3** — As **Engineer**, I create **scenario-based presets** that map to application needs, get ranked matching models, optionally add refinement filters (provider preference, capability, context window, latency target, evaluation criteria), shortlist candidate models, share/templates, and optionally link or unlink a **canonical dataset** for validation.
-- **UC-2.7** — As **Platform Lead / Engineer**, I work with portfolio-level scenario presets, shortlist overlap, final model lists, and consolidation signals across teams.
+- **UC-1.3** — As **Engineer**, I create **scenario-based presets** that map to application needs, get ranked matching models, optionally add refinement filters (provider preference, capability, context window, latency target, evaluation criteria), select candidate models, share/templates, and optionally link or unlink a **canonical dataset** for validation.
+- **UC-2.7** — As **Platform Lead / Engineer**, I work with portfolio-level scenario presets, model-selection overlap, final model lists, and consolidation signals across teams.
 
 ---
 
@@ -85,7 +85,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 ## 8. Evaluations & recommendations (T1)
 
 - **UC-1.5** — As **Engineer / Leader**, I get **Performance / Budget / Balanced** recommendations with rationale for the scenario; I can promote one or more recommended models into the scenario's final model list, and overrides are logged.
-- **UC-1.7** — As **Engineer**, I run **async** evaluations (queue, worker, Execution Plane) on shortlisted models for a scenario preset. If no shortlist exists, I can choose to run the evaluation on all models matching that scenario preset. I see status through completion, get reports, and may **accept a validated selection** on a preset and link canonical dataset if missing. Traces when shipped.
+- **UC-1.7** — As **Engineer**, I run **async** evaluations (queue, worker, Execution Plane) on selected models for a scenario preset. If no model selection exists, I can choose to run the evaluation on all models matching that scenario preset. I see status through completion, get reports, and may **accept a validated selection** on a preset and link canonical dataset if missing. Traces when shipped.
 - **Leader** — Executive dashboard, approve/override with reasons, compliance summary widgets (T1 visibility; T3 compliance depth).
 
 ---
@@ -118,7 +118,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 ## 12. Drift (T2)
 
 - **UC-2.4** — As **Platform Lead**, I configure drift types, thresholds, channels, escalation, and scheduled watches for selected evaluations/final models on scenario presets with canonical dataset + validated selection. Watches also compare newly released models that match the same scenario so teams can reduce token cost without losing target metrics.
-- **UC-2.5** — As **Engineer / Finance / Platform Lead**, I triage alerts: acknowledge, re-evaluate (pre-filled when applicable), switch, or add a newly released scenario-matching model to the shortlist/final list; workload drift compares baseline vs recent runs.
+- **UC-2.5** — As **Engineer / Finance / Platform Lead**, I triage alerts: acknowledge, re-evaluate (pre-filled when applicable), switch, or add a newly released scenario-matching model to the model selection/final list; workload drift compares baseline vs recent runs.
 
 ---
 

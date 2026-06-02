@@ -70,7 +70,7 @@
 
 		<div class="flex flex-wrap gap-2 mb-6">
 			<a href="/app/workspaces" class="btn btn--primary text-sm">
-				Use in a workspace shortlist
+				Use in workspace model selection
 			</a>
 			<a href={REGISTRY_ROUTES.collections()} class="btn btn--secondary text-sm">Manage collections</a>
 			<button type="button" class="btn btn--ghost text-sm" onclick={copyLink}>

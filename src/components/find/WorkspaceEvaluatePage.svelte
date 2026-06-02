@@ -134,7 +134,7 @@
 				<WorkspaceContextHeader
 					{workspace}
 					compact
-					subtitle="Configure dataset and run an evaluation on your shortlisted models."
+					subtitle="Configure dataset and run an evaluation on your selected models."
 				/>
 				<WorkspaceStatusRail {orgId} {workspace} />
 				{#if wizardReady}

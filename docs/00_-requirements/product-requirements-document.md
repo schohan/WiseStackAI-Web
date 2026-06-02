@@ -65,7 +65,7 @@ Internal and system prerequisites: tenant provisioning, global model registry cu
 ### Tier 1 — Team plan (MVP)
 
 **Problems emphasized:** P1, P2.  
-**Core outcomes:** Onboarding; **scenario-based model discovery**; **scenario presets**; candidate **shortlists**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets**; **custom evaluation**; final model selection per scenario; **share/export results**; **decision history**; org **user/role** management.
+**Core outcomes:** Onboarding; **scenario-based model discovery**; **scenario presets**; candidate **model selections**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets**; **custom evaluation**; final model selection per scenario; **share/export results**; **decision history**; org **user/role** management.
 
 ### Tier 2 — Platform / FinOps
 
@@ -85,8 +85,8 @@ These themes cut across tiers; implementation is gated by tier and feature flags
 
 1. **Continuous model registry** — Providers and models with pricing, capabilities, benchmarks, compliance metadata; kept current for trustworthy recommendations.
 2. **Scenario presets & matching** — Encode an application scenario once; get an initial answer with limited input and improve ranking as more data is added.
-3. **Candidate shortlist & final model list** — Let users shortlist models for a scenario, evaluate those candidates, and promote recommended models into the final scenario list.
-4. **Evaluation on golden data** — Application-specific signal instead of generic benchmarks alone; if no shortlist exists, evaluations can run on all models matching the scenario preset.
+3. **Candidate model selection & final model list** — Let users select models for a scenario, evaluate those candidates, and promote recommended models into the final scenario list.
+4. **Evaluation on golden data** — Application-specific signal instead of generic benchmarks alone; if no model selection exists, evaluations can run on all models matching the scenario preset.
 5. **Multi-dimensional analysis & three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
 6. **Decision history & reporting** — Shareable outputs and traceability for leaders and cross-team learning.
 7. **FinOps (Tier 2+)** — TCO visibility, simulation, guardrails, economic drift, CFO-ready exports.
@@ -102,10 +102,10 @@ Metrics should be validated with product analytics and customer research; target
 
 | Theme | Indicator examples |
 |-------|-------------------|
-| Speed | Reduction in time from “new scenario” to shortlist/final decision vs. baseline research |
+| Speed | Reduction in time from “new scenario” to model selection/final decision vs. baseline research |
 | Cost | Identified savings or avoidance from better model fit; forecast accuracy (FinOps) |
 | Risk | Compliance filtering coverage; audit completeness for reviewed decisions |
-| Adoption | Active scenario presets, shortlists, evaluations, final model lists, and returning use (not one-off) |
+| Adoption | Active scenario presets, model selections, evaluations, final model lists, and returning use (not one-off) |
 | Continuity | Watches configured, drift/new-model alerts acknowledged, and follow-up evaluations when relevant |
 
 ---

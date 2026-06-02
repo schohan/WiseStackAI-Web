@@ -14,7 +14,7 @@ C4Context
 
     Person(superadmin, "Superadmin", "WiseStackAI platform operator. Provisions tenants, manages global registry, monitors health.")
     Person(orgadmin, "Org Admin", "Customer org administrator. Manages users, teams, billing, policies.")
-    Person(engineer, "AI/ML Engineer", "Hands-on user. Defines scenarios, shortlists models, runs evaluations, uploads datasets.")
+    Person(engineer, "AI/ML Engineer", "Hands-on user. Defines scenarios, model selections models, runs evaluations, uploads datasets.")
     Person(leader, "Engineering Leader", "CTO / VP Eng. Reviews dashboards, approves final model recommendations, exports reports.")
     Person(platformlead, "Platform Lead", "Configures guardrails, compliance policies, drift/new-model watches.")
     Person(finance, "Finance User", "Views TCO dashboards, cost analytics, spend forecasts.")
@@ -29,7 +29,7 @@ C4Context
 
     Rel(superadmin, wisestackai, "Manages platform, tenants, registry")
     Rel(orgadmin, wisestackai, "Manages org users, billing, settings")
-    Rel(engineer, wisestackai, "Defines scenarios, shortlists models, uploads datasets, runs evaluations")
+    Rel(engineer, wisestackai, "Defines scenarios, model selections models, uploads datasets, runs evaluations")
     Rel(leader, wisestackai, "Reviews dashboards, approves final model decisions, exports reports")
     Rel(platformlead, wisestackai, "Configures compliance, cost guardrails, watch rules")
     Rel(finance, wisestackai, "Views TCO, forecasts spend, exports cost reports")
@@ -49,7 +49,7 @@ C4Context
 | --- | --- | --- |
 | Superadmin | Internal user | Full system access. Provisions tenants, curates model registry, monitors platform health. |
 | Org Admin | Customer user | Manages their organization — users, teams, billing, SSO, org-level settings. |
-| AI/ML Engineer | Customer user | Primary hands-on user. Defines scenarios, shortlists models, uploads golden datasets, runs evaluations. |
+| AI/ML Engineer | Customer user | Primary hands-on user. Defines scenarios, model selections models, uploads golden datasets, runs evaluations. |
 | Engineering Leader | Customer user | Read-heavy. Reviews dashboards, approves final model recommendations, exports audit reports. |
 | Platform Lead | Customer user | Configures compliance policies, cost guardrails, drift/new-model watches, integrations. |
 | Finance User | Customer user | Read-heavy. Views TCO dashboards, forecasts spend, exports financial reports. |

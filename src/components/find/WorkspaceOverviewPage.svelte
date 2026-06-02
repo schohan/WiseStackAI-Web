@@ -65,7 +65,7 @@
 				? "saved"
 				: progress?.stage === "evaluated"
 					? "results"
-					: progress?.stage === "shortlisted"
+					: progress?.stage === "models_selected"
 						? "evaluate"
 						: "candidates"}
 			{workspaceId}

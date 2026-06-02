@@ -16,7 +16,7 @@ export interface JourneyStep {
 
 export const JOURNEY_STEPS: JourneyStep[] = [
 	{ id: "scenario", label: "Scenario", path: "new" },
-	{ id: "candidates", label: "Shortlist", path: "candidates" },
+	{ id: "candidates", label: "Models", path: "candidates" },
 	{ id: "evaluate", label: "Evaluate", path: "evaluate" },
 	{ id: "results", label: "Results", path: "results" },
 	{ id: "saved", label: "Saved", path: "saved" },
@@ -67,6 +67,7 @@ export interface ScenarioWorkspace {
 	scenarioId?: string;
 	teamId: string | null;
 	requirements?: WorkspaceRequirements;
+	/** Workspace model selection (API field: `shortlistedModelIds`). */
 	shortlistedModelIds?: string[];
 	canonicalDataset?: WorkspaceCanonicalDataset;
 	lastEvaluationId?: string;
@@ -83,7 +84,7 @@ export interface ScenarioWorkspace {
 
 export type WorkspaceProgressStage =
 	| "discovering"
-	| "shortlisted"
+	| "models_selected"
 	| "evaluated"
 	| "saved"
 	| "monitoring";

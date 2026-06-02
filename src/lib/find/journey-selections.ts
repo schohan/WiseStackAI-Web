@@ -1,7 +1,7 @@
 /** Minimal shape for resolving model display names in journey summaries. */
 export type ModelLabelSource = { modelId: string; modelName: string };
 
-/** Human-readable shortlist label for the journey summary strip. */
+/** Human-readable model selection label for the journey summary strip. */
 export function formatModelSelectionLabel(
 	modelIds: string[],
 	matches: ModelLabelSource[] = [],

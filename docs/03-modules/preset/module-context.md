@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Manages reusable **scenario presets** that map a user's application scenario to matching LLM candidates. A preset can start with limited scenario input and become more precise as the user adds quality targets, latency targets, provider preferences, context needs, evaluation criteria, a shortlist, canonical dataset, and final model selections.
+Manages reusable **scenario presets** that map a user's application scenario to matching LLM candidates. A preset can start with limited scenario input and become more precise as the user adds quality targets, latency targets, provider preferences, context needs, evaluation criteria, a model selection, canonical dataset, and final model selections.
 
 ## Public API
 
@@ -40,7 +40,7 @@ Manages reusable **scenario presets** that map a user's application scenario to 
 | Organization module | Validates orgId and org-level settings |
 | Audit module | Logs preset CRUD operations |
 | Golden Dataset module | Validates canonical dataset exists and is accessible before linking |
-| Evaluation module | Validates evaluation is completed before accepting as validated selection; reads shortlist/all-matching candidate source, `modelIds`, and three-tier recommendations from the evaluation |
+| Evaluation module | Validates evaluation is completed before accepting as validated selection; reads model-selection/all-matching candidate source, `modelIds`, and three-tier recommendations from the evaluation |
 
 ## Permissions Required
 
@@ -56,7 +56,7 @@ Manages reusable **scenario presets** that map a user's application scenario to 
 - Presets are scoped to `organizationId`, optionally to `teamId` and `projectId`.
 - Preset names must be unique within their scope (team or project).
 - When a preset is saved or updated, it is automatically matched against the registry to produce initial scenario matches.
-- A preset may store `shortlistedModelIds`. Evaluations default to the shortlist; if no shortlist exists, the user can explicitly run on all models matching the scenario preset.
+- A preset may store `shortlistedModelIds`. Evaluations default to the model selection; if no model selection exists, the user can explicitly run on all models matching the scenario preset.
 - A preset may store `finalModelSelections`, the models accepted after recommendations/evaluations for the scenario.
 - Presets can be shared across teams (subject to org policy). Shared presets are read-only for non-owning teams.
 - Preset count is enforced by tier limits (Free: 3, others: unlimited).
@@ -131,10 +131,10 @@ Manages reusable **scenario presets** that map a user's application scenario to 
 
 ## Application Use Cases
 
-- **UC-1.3:** Create and Manage Scenario Presets (including shortlist and optional canonical dataset linkage)
+- **UC-1.3:** Create and Manage Scenario Presets (including model selection and optional canonical dataset linkage)
 - **UC-1.4:** Run Multi-Dimensional Model Analysis
 - **UC-1.5:** Get Three-Tier Recommendations
-- **UC-1.7:** Run Custom Evaluation Against Golden Dataset (shortlist or all matching scenario models; post-completion: accept as validated selection/final model)
+- **UC-1.7:** Run Custom Evaluation Against Golden Dataset (model selection or all matching scenario models; post-completion: accept as validated selection/final model)
 - **UC-1.9:** View Decision History (preset governance timeline — champion changes over time)
 - **UC-2.5:** Receive and Act on Drift Alert (evaluation-aware re-evaluate uses canonical dataset)
 - **UC-2.7:** Manage Presets with Multi-Workload Support

@@ -14,7 +14,7 @@
 	import {
 		fetchWorkspace,
 		fetchWorkspaceMatches,
-		updateWorkspaceShortlist,
+		updateWorkspaceModelSelection,
 	} from "../../lib/find/workspace-api";
 
 	interface Props {
@@ -48,13 +48,13 @@
 		if (savedIds.length > 0) {
 			rows.push({
 				key: "models",
-				label: "Shortlisted models",
+				label: "Selected models",
 				value: formatModelSelectionLabel(savedIds, labelModels),
 			});
 		} else if (selectedIds.size > 0) {
 			rows.push({
 				key: "models",
-				label: "Shortlisted models",
+				label: "Selected models",
 				value: formatModelSelectionLabel(Array.from(selectedIds), labelModels),
 			});
 		}
@@ -111,16 +111,16 @@
 		collectionLabel = name;
 	}
 
-	async function saveShortlist(): Promise<boolean> {
+	async function saveModelSelection(): Promise<boolean> {
 		saving = true;
 		error = null;
 		saveMessage = null;
 		try {
-			workspace = await updateWorkspaceShortlist(orgId, workspaceId, Array.from(selectedIds));
-			saveMessage = `Shortlist saved (${selectedIds.size} model${selectedIds.size === 1 ? "" : "s"}).`;
+			workspace = await updateWorkspaceModelSelection(orgId, workspaceId, Array.from(selectedIds));
+			saveMessage = `Model selection saved (${selectedIds.size} model${selectedIds.size === 1 ? "" : "s"}).`;
 			return true;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to save shortlist";
+			error = err instanceof Error ? err.message : "Failed to save model selection";
 			return false;
 		} finally {
 			saving = false;
@@ -136,7 +136,7 @@
 		if (!modelIdsOverride) {
 			selectedIds = new Set(ids);
 		}
-		const ok = await saveShortlist();
+		const ok = await saveModelSelection();
 		if (!ok) return;
 		const scenarioId = workspace?.scenarioId ?? "";
 		window.location.href = FIND_ROUTES.evaluate(workspaceId, {
@@ -153,13 +153,13 @@
 
 	async function skipEvaluation() {
 		if (selectedIds.size === 0) {
-			error = "Select at least one model to save a shortlist.";
+			error = "Select at least one model to save your selection.";
 			return;
 		}
-		const ok = await saveShortlist();
+		const ok = await saveModelSelection();
 		if (!ok) return;
 		saveMessage =
-			"Shortlist saved. You can evaluate later from this workspace.";
+			"Model selection saved. You can evaluate later from this workspace.";
 	}
 
 	const creditsHint = $derived(
@@ -195,7 +195,7 @@
 		<WorkspaceContextHeader
 			{workspace}
 			compact
-			subtitle="Review registry matches and shortlist candidates for evaluation."
+			subtitle="Review registry matches and select models to evaluate."
 		/>
 		<WorkspaceStatusRail {orgId} {workspace} />
 		<JourneySelectionsSummary rows={selectionRows} />
@@ -236,7 +236,7 @@
 			totalCount={matches.length}
 			{saving}
 			estimatedCreditsHint={creditsHint}
-			onSaveShortlist={saveShortlist}
+			onSaveModelSelection={saveModelSelection}
 			onEvaluate={() => evaluateCandidates()}
 			onEvaluateAll={evaluateAllMatches}
 			onSkipEvaluation={skipEvaluation}

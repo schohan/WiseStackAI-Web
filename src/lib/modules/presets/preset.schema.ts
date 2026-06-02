@@ -116,7 +116,7 @@ export interface PresetDocument {
   scenarioId?: string;
   requirements: PresetRequirements;
   visibility: PresetVisibility;
-  /** User-curated candidate models before evaluation (Find models journey). */
+  /** Workspace model selection before evaluation (API/UI field; journey step: Models). */
   shortlistedModelIds?: string[];
   /** Most recent evaluation linked to this workspace (for resume / progress). */
   lastEvaluationId?: string;
@@ -149,6 +149,7 @@ export interface UpdatePresetInput {
   visibility?: PresetVisibility;
   /** When visibility is "team", set to team id; otherwise set to null to clear. */
   teamId?: string | null;
+  /** Workspace model selection (UI: model selection / Models). */
   shortlistedModelIds?: string[];
   lastEvaluationId?: string;
   driftWatch?: DriftWatchConfig | null;

@@ -1,6 +1,6 @@
 # WiseStackAI — Problem & Value Proposition
 
-**One-liner:** Enterprise AI teams waste weeks and overspend 3-5x on LLM infrastructure because they lack a single place to compare, evaluate, and monitor providers and models for the application scenarios they actually ship. WiseStackAI lets them describe a scenario, progressively add evidence, shortlist candidates, evaluate on golden data, and keep final model choices under watch — reducing decision time from weeks to minutes.
+**One-liner:** Enterprise AI teams waste weeks and overspend 3-5x on LLM infrastructure because they lack a single place to compare, evaluate, and monitor providers and models for the application scenarios they actually ship. WiseStackAI lets them describe a scenario, progressively add evidence, select candidates, evaluate on golden data, and keep final model choices under watch — reducing decision time from weeks to minutes.
 
 ---
 
@@ -54,7 +54,7 @@ WiseStackAI is a **vendor-neutral decision intelligence platform** that lets ent
 - **Continuous model registry** — 100+ models tracked in real time. Pricing, capabilities, benchmarks, and compliance metadata are refreshed continuously so decisions are never based on stale data.
 - **Multi-dimensional analysis** — Every recommendation is scored across performance (MMLU, HumanEval, domain benchmarks), cost (API pricing, infrastructure, operational overhead), compliance (HIPAA, GDPR, SOC2, data residency), and latency (P50, P95, P99 by region).
 - **Three-tier recommendations** — Each analysis produces three options: **Performance** (maximum capability), **Budget** (cost-optimized), and **Balanced** (best value) — so stakeholders can make trade-offs explicitly.
-- **Shortlist, evaluate, and finalize** — Users can shortlist matching models for a scenario before running evaluations. If they do not shortlist, they can run against all models matching the scenario preset. After evaluation, they promote recommended models into the final model list for that scenario.
+- **Select models, evaluate, and finalize** — Users can select matching models for a scenario before running evaluations. If they do not select models, they can run against all models matching the scenario preset. After evaluation, they promote recommended models into the final model list for that scenario.
 - **Drift and new-model watch** — WiseStackAI monitors selected evaluations and final scenario models on a schedule, including newly released models that match the scenario, so teams can reduce token cost without losing target quality, latency, or other metrics.
 - **Custom evaluation with golden datasets** — Teams upload sample documents and golden datasets so WiseStackAI produces application-specific reports grounded in their actual workload, not generic benchmarks.
 

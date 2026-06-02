@@ -49,7 +49,7 @@ Capabilities roll out in **four tiers**. Canonical specs: [`user-stories-by-modu
 | Tier | Name | Emphasis |
 | --- | --- | --- |
 | **0** | Platform foundation | Tenant provisioning, global registry curation, RBAC seed, org/team/project lifecycle, billing tiers, API keys, audit infrastructure (**SYS-1–SYS-12**). Not end-user marketing features; required for higher tiers. |
-| **1** | Team plan (MVP) | Scenario-based discovery, **scenario presets**, candidate **shortlists**, **multi-dimensional analysis**, **three-tier recommendations**, **golden datasets**, **custom evaluation**, final model selection, share/export, **decision history**, org user/role management. Pains P1, P2. |
+| **1** | Team plan (MVP) | Scenario-based discovery, **scenario presets**, candidate **model selections**, **multi-dimensional analysis**, **three-tier recommendations**, **golden datasets**, **custom evaluation**, final model selection, share/export, **decision history**, org user/role management. Pains P1, P2. |
 | **2** | Platform / FinOps | TCO, cost simulation/forecasting, guardrails, scheduled **drift/new-model watch** for selected evaluations/final models, financial export, multi-scenario presets, purchase/upgrade flows. Pains P4, P2 (via drift). Requires Tier 1. |
 | **3** | Enterprise governance | Compliance policies and dashboard, audit-ready reports, governance trail, **data residency** filtering, **SSO/SAML**, RBAC depth, integrations (API keys, webhooks, notifications). Pains P3, P5. Requires Tier 1 + Tier 2 (including **UC-P.1–UC-P.5**). |
 
@@ -59,8 +59,8 @@ Capabilities roll out in **four tiers**. Canonical specs: [`user-stories-by-modu
 
 1. **Continuous model registry** — Providers and models with pricing, capabilities, benchmarks, compliance metadata.
 2. **Scenario presets and matching** — Encode an application scenario once; get an initial answer with limited input and improve rankings as more data is added.
-3. **Shortlist and final model selection** — Users shortlist candidates, evaluate them, then promote final models per scenario.
-4. **Evaluation on golden data** — Application-specific signal beyond generic benchmarks alone; if no shortlist exists, evaluations can use all models matching the scenario.
+3. **Model selection and final model promotion** — Users select candidates, evaluate them, then promote final models per scenario.
+4. **Evaluation on golden data** — Application-specific signal beyond generic benchmarks alone; if no model selection exists, evaluations can use all models matching the scenario.
 5. **Multi-dimensional analysis and three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
 6. **Decision history and reporting** — Shareable outputs and traceability.
 7. **FinOps (Tier 2+)** — TCO, simulation, guardrails, economic drift, CFO-ready exports.
@@ -74,10 +74,10 @@ Non-functional expectations (from platform specs): **multi-tenant isolation**, *
 
 | Theme | Indicators (examples) |
 | --- | --- |
-| Speed | Time from new scenario to shortlist/final decision vs. baseline research |
+| Speed | Time from new scenario to model selection/final decision vs. baseline research |
 | Cost | Savings from better model fit; forecast accuracy (FinOps) |
 | Risk | Compliance filtering coverage; audit completeness |
-| Adoption | Active scenario presets, shortlists, evaluations, final model lists, returning use |
+| Adoption | Active scenario presets, model selections, evaluations, final model lists, returning use |
 | Continuity | Watches configured; drift/new-model alerts acknowledged; follow-up evaluations when relevant |
 
 ---

@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Preset module target is **scenario-based presets**: users describe the application scenario, progressively add evidence, receive ranked matching models, shortlist candidates, run evaluations, and promote final model selections per scenario. Presets are scoped to organization, optionally to team and project. The current implementation provides CRUD operations, model matching, cloning, and three-tier recommendations via the recommendation engine. It still uses a legacy requirement shape internally and does not yet persist shortlist/final-model lifecycle state. Sharing (share with another team or make org-wide) is not implemented.
+The Preset module target is **scenario-based presets**: users describe the application scenario, progressively add evidence, receive ranked matching models, select candidates, run evaluations, and promote final model selections per scenario. Presets are scoped to organization, optionally to team and project. The current implementation provides CRUD operations, model matching, cloning, and three-tier recommendations via the recommendation engine. It still uses a legacy requirement shape internally and does not yet persist full model-selection/final-model lifecycle state. Sharing (share with another team or make org-wide) is not implemented.
 
 ## Implementation Status: Partially Implemented
 
@@ -57,9 +57,9 @@ The Preset module target is **scenario-based presets**: users describe the appli
 | User Flow | Status | Notes |
 |-----------|--------|------|
 | **Flow 2.1: Create and Manage a Scenario Preset** | Partially supported | Create preset with name, requirement shape, team/project; save; view recommendations; clone and edit. Target shortlist/final model fields and share with team or make org template are not implemented. |
-| **Flow 2.2: Run Multi-Dimensional Model Analysis** | Partially supported | Preset matching returns ranked models with fit scores. Target behavior is scenario-based matching with optional refinements and shortlist-driven comparison. Dedicated analysis view (compare 2–10 models) is in the analysis module. |
+| **Flow 2.2: Run Multi-Dimensional Model Analysis** | Partially supported | Preset matching returns ranked models with fit scores. Target behavior is scenario-based matching with optional refinements and model-selection-driven comparison. Dedicated analysis view (compare 2–10 models) is in the analysis module. |
 | **Flow 2.3: Get Three-Tier Recommendations** | Supported | GET recommendations returns Performance/Budget/Balanced; POST selects tier; decision logged. |
-| **UC-1.3: Create and Manage Scenario Presets** | Partially supported | CRUD, clone, match, recommendations. Scenario-first UX, shortlist persistence, final model list, and share endpoint missing. |
+| **UC-1.3: Create and Manage Scenario Presets** | Partially supported | CRUD, clone, match, recommendations. Scenario-first UX, model selection persistence, final model list, and share endpoint missing. |
 | **UC-1.4: Run Multi-Dimensional Model Analysis** | Partially supported | Preset matching provides multi-dimensional criteria; analysis module provides comparison UI. |
 | **UC-1.5: Get Three-Tier Recommendations** | Supported | Via recommendations endpoint |
 | **UC-2.7: Manage Presets with Multi-Workload Support** | Supported | Task types support chat, code, embedding, vision, summarization, etc.; matching supports multiple workloads |
@@ -68,7 +68,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 
 | Design Spec | Implementation | Gap |
 |-------------|----------------|-----|
-| **Scenario preset lifecycle: initial matches → shortlist → evaluation → final model list** | CRUD + match + recommendations only | No persisted `shortlistedModelIds`, `finalModelSelections`, or evaluation candidate-source semantics on presets. |
+| **Scenario preset lifecycle: initial matches → model selection → evaluation → final model list** | CRUD + match + recommendations only | No persisted `shortlistedModelIds`, `finalModelSelections`, or evaluation candidate-source semantics on presets. |
 | **POST `/api/orgs/:orgId/presets/:presetId/share`** | No share endpoint | Design: "Share a preset with another team or make it org-wide." No share API or service method. |
 | **POST `/api/orgs/:orgId/presets/:presetId/match`** | GET `match.ts` | Design specifies POST for re-match. Implementation uses GET. Semantically re-match is idempotent; GET is acceptable but diverges from spec. |
 | **Document structure: `sharing: { scope, sharedWith }`** | `visibility: "team" \| "org"` | Design: `sharing: { scope: "team" \| "org", sharedWith: [] }`. Implementation: `visibility` only. No `sharedWith` array for per-team sharing. |
@@ -93,7 +93,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 
 - **Share endpoint** — Implement `POST /api/orgs/:orgId/presets/:presetId/share` to support sharing with teams or making org-wide; add `sharedWith` or extend `visibility` semantics
 - **Read-only shared presets** — When sharing is implemented, enforce read-only for non-owning teams on update/delete
-- **Scenario lifecycle persistence** — Add shortlist and final model selection fields to presets, with audit events for add/remove/promote actions.
+- **Scenario lifecycle persistence** — Add model selection and final model selection fields to presets, with audit events for add/remove/promote actions.
 - **Org compliance policies** — Integrate `compliancePolicies` collection as governed policy controls during matching; avoid reintroducing removed Compliance Requirements as a user-facing preset filter.
 - **Match HTTP method** — Align with design: change match route to POST if design compliance is required
 - **Latency matching** — When runtime benchmarks are available, implement `matchesLatency` using `maxLatency.p50`, `p95`, `p99`

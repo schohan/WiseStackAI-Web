@@ -12,7 +12,7 @@ export function getWorkspaceProgress(workspace: ScenarioWorkspace): WorkspacePro
 		return { stage: "evaluated", label: "Evaluated", stepIndex: 3 };
 	}
 	if (workspace.shortlistedModelIds && workspace.shortlistedModelIds.length > 0) {
-		return { stage: "shortlisted", label: "Shortlisted", stepIndex: 2 };
+		return { stage: "models_selected", label: "Models selected", stepIndex: 2 };
 	}
 	return { stage: "discovering", label: "Discovering", stepIndex: 1 };
 }
@@ -26,7 +26,7 @@ export function getWorkspaceResumeUrl(workspace: ScenarioWorkspace): string {
 	if (progress.stage === "evaluated" && workspace.lastEvaluationId) {
 		return FIND_ROUTES.evaluationResults(workspace.lastEvaluationId, workspace._id);
 	}
-	if (progress.stage === "shortlisted") {
+	if (progress.stage === "models_selected") {
 		return FIND_ROUTES.evaluate(workspace._id, {
 			scenarioId: workspace.scenarioId ?? "",
 			modelIds: (workspace.shortlistedModelIds ?? []).join(","),
@@ -43,7 +43,7 @@ export function progressStageClass(stage: WorkspaceProgressStage): string {
 			return "badge--success";
 		case "evaluated":
 			return "badge--info";
-		case "shortlisted":
+		case "models_selected":
 			return "badge--warning";
 		default:
 			return "bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300";
