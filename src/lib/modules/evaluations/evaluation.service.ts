@@ -462,7 +462,7 @@ export class EvaluationService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "evaluation.recommendation.select",
+        action: "recommendation.select",
         resourceType: "evaluation",
         resourceId: evaluationId,
         before: { selectedTier: evaluation.recommendations.selectedTier },

@@ -17,14 +17,14 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-function parseOptionalInt(value: string | undefined): number | undefined {
-  if (value === undefined) return undefined;
+function parseOptionalInt(value: string | null | undefined): number | undefined {
+  if (value == null) return undefined;
   const n = parseInt(value, 10);
   return Number.isNaN(n) ? undefined : n;
 }
 
-function parseOptionalDate(value: string | undefined): Date | undefined {
-  if (value === undefined) return undefined;
+function parseOptionalDate(value: string | null | undefined): Date | undefined {
+  if (value == null) return undefined;
   const d = new Date(value);
   return Number.isNaN(d.getTime()) ? undefined : d;
 }

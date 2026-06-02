@@ -36,6 +36,7 @@ export interface UpdateModelCollectionInput {
   name?: string;
   description?: string;
   inferenceIds?: string[];
+  modelIds?: string[];
   visibility?: ModelCollectionVisibility;
   teamId?: string | null;
   /** Merged with existing inferenceIds (deduped). */

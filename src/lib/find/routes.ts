@@ -18,9 +18,14 @@ export const FIND_ROUTES = {
 		return `/app/workspaces?${params.toString()}`;
 	},
 	/** Deep-link to a specific workspace selected on the master-detail hub. */
-	hubWorkspace: (workspaceId: string, filter?: WorkspaceListFilter) => {
+	hubWorkspace: (
+		workspaceId: string,
+		filter?: WorkspaceListFilter,
+		tab?: WorkspaceDetailTab,
+	) => {
 		const params = new URLSearchParams({ workspace: workspaceId });
 		if (filter && filter !== "in_progress") params.set("filter", filter);
+		if (tab && tab !== "overview") params.set("tab", tab);
 		return `/app/workspaces?${params.toString()}`;
 	},
 	/** @deprecated Prefer `new` or `hubWithFilter`. Maps catalog → new, workspaces → hub. */

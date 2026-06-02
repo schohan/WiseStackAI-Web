@@ -11,7 +11,7 @@ describe("buildEvalSubmitPayload", () => {
       _id: new ObjectId(),
       config: { metrics: ["accuracy"], runsPerSample: 1 },
       modelIds: [new ObjectId()],
-    } as EvaluationDocument;
+    } as unknown as EvaluationDocument;
 
     const model = {
       _id: evaluation.modelIds[0],
@@ -38,7 +38,7 @@ describe("buildEvalSubmitPayload", () => {
       _id: new ObjectId(),
       config: { metrics: ["accuracy"], runsPerSample: 1, inferenceSettings: null },
       modelIds: [new ObjectId()],
-    } as EvaluationDocument;
+    } as unknown as EvaluationDocument;
 
     const model = {
       _id: evaluation.modelIds[0],

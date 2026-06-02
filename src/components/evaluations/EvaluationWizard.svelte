@@ -68,6 +68,7 @@
 		initialCollectionId?: string;
 		oncomplete: () => void;
 		oncancel: () => void;
+		cancelLabel?: string;
 	}
 
 	let {
@@ -81,6 +82,7 @@
 		initialCollectionId = "",
 		oncomplete,
 		oncancel,
+		cancelLabel = "",
 	}: Props = $props();
 
 	const steps = [
@@ -102,7 +104,7 @@
 	let scenarioSearch = $state("");
 	let selectedScenarioId = $state("");
 
-	let selectedTeamId = $state(teams.length === 1 ? teams[0]._id : "");
+	let selectedTeamId = $state("");
 	let name = $state("");
 	let description = $state("");
 
@@ -646,6 +648,12 @@
 	});
 
 	$effect(() => {
+		if (!selectedTeamId && teams.length === 1) {
+			selectedTeamId = teams[0]._id;
+		}
+	});
+
+	$effect(() => {
 		if (selectedTeamId && (step === 2 || (pendingDatasetId && !selectedDatasetId))) {
 			void fetchDatasets();
 		}
@@ -673,7 +681,7 @@
 			</p>
 		</div>
 		<button class="btn btn--secondary" onclick={oncancel}>
-			{isJourneyEmbed ? "Back to shortlist" : "Cancel"}
+			{cancelLabel || (isJourneyEmbed ? "Back to shortlist" : "Cancel")}
 		</button>
 	</div>
 

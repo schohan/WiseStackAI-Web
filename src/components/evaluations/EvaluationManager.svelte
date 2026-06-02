@@ -150,7 +150,9 @@
 
 	function openSetup() {
 		if (workspaceFilterId) {
-			window.location.href = startEvaluationHref(workspaceFilterId);
+			window.location.href = startEvaluationHref(workspaceFilterId, {
+				returnTo: "evaluations",
+			});
 			return;
 		}
 		showWorkspacePicker = true;
@@ -238,7 +240,10 @@
 					</p>
 				</div>
 				<div class="flex flex-wrap gap-2 shrink-0">
-					<a href={startEvaluationHref(workspaceFilterId)} class="btn btn--primary text-sm">
+					<a
+						href={startEvaluationHref(workspaceFilterId, { returnTo: "evaluations" })}
+						class="btn btn--primary text-sm"
+					>
 						Run evaluation
 					</a>
 					<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="btn btn--secondary text-sm">
@@ -358,7 +363,10 @@
 				</p>
 				{#if canRun}
 					{#if workspaceFilterId}
-						<a href={startEvaluationHref(workspaceFilterId)} class="btn btn--primary text-sm inline-flex">
+						<a
+							href={startEvaluationHref(workspaceFilterId, { returnTo: "evaluations" })}
+							class="btn btn--primary text-sm inline-flex"
+						>
 							Run evaluation in this workspace
 						</a>
 					{:else}

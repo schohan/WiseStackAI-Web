@@ -71,7 +71,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     await reactivateSubscription(account.stripeSubscriptionId);
     await repo.updateStripeFields({ cancelAtPeriodEnd: false });
 
-    const actorId = parseObjectId(session.user.id);
+    const actorId = parseObjectId(session.user.id, "userId");
+    if (actorId instanceof Response) return actorId;
     await logAudit(
       db,
       createAuditEntry({

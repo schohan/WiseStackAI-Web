@@ -54,9 +54,7 @@
 	);
 </script>
 
-<div
-	class="mx-auto px-4 sm:px-6 lg:px-8 py-6 {isNew ? 'max-w-4xl' : 'max-w-7xl'}"
->
+<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
 	{#if !isHub}
 		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400" aria-label="Breadcrumb">
 			<ol class="flex flex-wrap items-center gap-1.5">
@@ -107,7 +105,7 @@
 			{:else if isNew}
 				<WorkspaceFlowExplainer iconTrigger />
 				<a href={FIND_ROUTES.hub} class="btn btn--secondary text-sm whitespace-nowrap">
-					Cancel
+					Back to workspaces
 				</a>
 			{:else if isWorkspace && workspaceId}
 				<WorkspaceSwitcher

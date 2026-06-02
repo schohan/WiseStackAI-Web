@@ -275,11 +275,16 @@ describe("EvaluationService (Task 4.2 — credits in run)", () => {
         service.runEvaluation(evalId, ctx),
       ).rejects.toThrow(InsufficientCreditsError);
 
-      const err = await service
-        .runEvaluation(evalId, ctx)
-        .catch((e) => e as InsufficientCreditsError);
-      expect(err.balance).toBe(5);
-      expect(err.required).toBe(10);
+      let err: InsufficientCreditsError | undefined;
+      try {
+        await service.runEvaluation(evalId, ctx);
+      } catch (e: unknown) {
+        if (e instanceof InsufficientCreditsError) err = e;
+        else throw e;
+      }
+      expect(err).toBeDefined();
+      expect(err!.balance).toBe(5);
+      expect(err!.required).toBe(10);
     });
 
     it("deducts credits on success and records usage with evaluationId", async () => {

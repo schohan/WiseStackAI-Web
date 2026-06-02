@@ -2,7 +2,7 @@ import type { Db, ObjectId } from "mongodb";
 
 export const MISSING_TEAM_ID_FILTER = {
 	$or: [{ teamId: null }, { teamId: { $exists: false } }],
-} as const;
+};
 
 export interface BackfillTeamStats {
 	orgsProcessed: number;

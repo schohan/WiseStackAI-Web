@@ -298,16 +298,16 @@ describe("AuditLogRepository.findByResource()", () => {
 
 describe("append-only invariant", () => {
   it("should not expose an update method", () => {
-    expect((repo as Record<string, unknown>)["update"]).toBeUndefined();
-    expect((repo as Record<string, unknown>)["updateOne"]).toBeUndefined();
-    expect((repo as Record<string, unknown>)["findOneAndUpdate"]).toBeUndefined();
+    expect((repo as unknown as Record<string, unknown>)["update"]).toBeUndefined();
+    expect((repo as unknown as Record<string, unknown>)["updateOne"]).toBeUndefined();
+    expect((repo as unknown as Record<string, unknown>)["findOneAndUpdate"]).toBeUndefined();
   });
 
   it("should not expose a delete method", () => {
-    expect((repo as Record<string, unknown>)["delete"]).toBeUndefined();
-    expect((repo as Record<string, unknown>)["deleteOne"]).toBeUndefined();
-    expect((repo as Record<string, unknown>)["deleteMany"]).toBeUndefined();
-    expect((repo as Record<string, unknown>)["remove"]).toBeUndefined();
+    expect((repo as unknown as Record<string, unknown>)["delete"]).toBeUndefined();
+    expect((repo as unknown as Record<string, unknown>)["deleteOne"]).toBeUndefined();
+    expect((repo as unknown as Record<string, unknown>)["deleteMany"]).toBeUndefined();
+    expect((repo as unknown as Record<string, unknown>)["remove"]).toBeUndefined();
   });
 
   it("should only expose log, findByOrg, findByResource, and findForAdmin as public methods", () => {

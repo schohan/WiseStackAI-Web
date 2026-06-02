@@ -29,6 +29,7 @@
 		canRunEvaluations: boolean;
 		/** Tab to open first; resets when the selected workspace changes. */
 		initialTab?: PanelTab;
+		ontabchange?: (tab: PanelTab) => void;
 	}
 
 	let {
@@ -39,6 +40,7 @@
 		teams,
 		canRunEvaluations,
 		initialTab = "overview",
+		ontabchange,
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
@@ -69,11 +71,14 @@
 		}
 	}
 
-	// Reload and reset the active tab whenever the selected workspace changes.
+	// Reload only when the selected workspace changes; tab changes are URL state only.
 	$effect(() => {
 		void workspaceId;
-		tab = initialTab;
 		void load();
+	});
+
+	$effect(() => {
+		tab = initialTab;
 	});
 
 	function tabClass(active: boolean): string {
@@ -82,6 +87,11 @@
 				? "border-brand-600 text-brand-700 dark:text-brand-300"
 				: "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
 		}`;
+	}
+
+	function selectTab(nextTab: PanelTab) {
+		tab = nextTab;
+		ontabchange?.(nextTab);
 	}
 </script>
 
@@ -131,7 +141,7 @@
 					type="button"
 					class={tabClass(tab === t.id)}
 					aria-current={tab === t.id ? "page" : undefined}
-					onclick={() => (tab = t.id)}
+					onclick={() => selectTab(t.id)}
 				>
 					{t.label}
 				</button>

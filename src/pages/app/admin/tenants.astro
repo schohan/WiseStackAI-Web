@@ -14,8 +14,8 @@ if (!session) return Astro.redirect("/login");
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.isSuperadmin) return Astro.redirect("/app");
----
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+---
 <AppLayout
 	title="Tenants — WiseStackAI"
 	userEmail={session.user?.email}

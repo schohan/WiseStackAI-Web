@@ -16,7 +16,7 @@ const testUserId = "507f1f77bcf86cd799439011";
 
 const testDbRef = { current: null as Db | null };
 const orgAdminCheckRef = {
-  result: undefined as undefined | Record<string, unknown>,
+  result: undefined as undefined | Record<string, unknown> | Response,
 };
 
 vi.mock("../../../lib/db-config", () => ({

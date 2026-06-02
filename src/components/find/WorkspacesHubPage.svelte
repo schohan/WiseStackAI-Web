@@ -4,6 +4,8 @@
 	import WorkspaceDetailPanel from "./WorkspaceDetailPanel.svelte";
 	import { FIND_ROUTES, type ScenarioWorkspace, type WorkspaceListFilter } from "../../lib/find";
 
+	type PanelTab = "overview" | "evaluations" | "decisions";
+
 	interface Team {
 		_id: string;
 		name: string;
@@ -30,19 +32,32 @@
 	}: Props = $props();
 
 	let selectedId = $state<string | null>(initialWorkspaceId);
+	let selectedTab = $state<PanelTab>("overview");
 
 	function readWorkspaceFromUrl(): string | null {
 		if (typeof window === "undefined") return null;
 		return new URLSearchParams(window.location.search).get("workspace");
 	}
 
-	function syncSelectionToUrl(id: string | null) {
+	function readTabFromUrl(): PanelTab {
+		if (typeof window === "undefined") return "overview";
+		const tab = new URLSearchParams(window.location.search).get("tab");
+		return tab === "evaluations" || tab === "decisions" ? tab : "overview";
+	}
+
+	function syncSelectionToUrl(id: string | null, tab: PanelTab = selectedTab) {
 		if (typeof window === "undefined") return;
 		const url = new URL(window.location.href);
 		if (id) {
 			url.searchParams.set("workspace", id);
+			if (tab === "overview") {
+				url.searchParams.delete("tab");
+			} else {
+				url.searchParams.set("tab", tab);
+			}
 		} else {
 			url.searchParams.delete("workspace");
+			url.searchParams.delete("tab");
 		}
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
@@ -50,6 +65,11 @@
 	function selectWorkspace(id: string) {
 		selectedId = id;
 		syncSelectionToUrl(id);
+	}
+
+	function selectTab(tab: PanelTab) {
+		selectedTab = tab;
+		syncSelectionToUrl(selectedId, tab);
 	}
 
 	function onWorkspacesLoaded(workspaces: ScenarioWorkspace[]) {
@@ -66,9 +86,14 @@
 		if (typeof window === "undefined") return;
 		const onPop = () => {
 			selectedId = readWorkspaceFromUrl();
+			selectedTab = readTabFromUrl();
 		};
 		window.addEventListener("popstate", onPop);
 		return () => window.removeEventListener("popstate", onPop);
+	});
+
+	$effect(() => {
+		selectedTab = readTabFromUrl();
 	});
 </script>
 
@@ -95,6 +120,8 @@
 					{activeTeamName}
 					{teams}
 					{canRunEvaluations}
+					initialTab={selectedTab}
+					ontabchange={selectTab}
 				/>
 			{/key}
 		{:else}

@@ -1,4 +1,4 @@
-import { Page } from "@playwright/test";
+import type { Page } from "@playwright/test";
 
 /**
  * Credentials for E2E. Uses same env as app when available (SUPERADMIN_EMAIL, SUPERADMIN_PASSWORD from .env),

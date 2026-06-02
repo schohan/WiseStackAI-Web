@@ -316,9 +316,11 @@ export async function canDeleteOwnAccount(
 
 	const orgIds = [
 		...new Set(
-			activeMemberships.map((m: { organizationId?: ObjectId }) => m.organizationId).filter(Boolean),
+			activeMemberships
+				.map((m) => (m as { organizationId?: ObjectId }).organizationId)
+				.filter((id): id is ObjectId => id != null),
 		),
-	] as ObjectId[];
+	];
 
 	if (orgIds.length === 0) return false;
 

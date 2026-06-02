@@ -126,7 +126,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       priceId,
     );
 
-    const actorId = parseObjectId(session.user.id);
+    const actorId = parseObjectId(session.user.id, "userId");
+    if (actorId instanceof Response) return actorId;
     await logAudit(
       db,
       createAuditEntry({
