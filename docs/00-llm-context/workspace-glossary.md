@@ -36,7 +36,7 @@ Inside a workspace (`/app/workspaces/[id]/*`): **Overview**, **Evaluations**, **
 
 ## Scenario
 
-Catalog entry from `GET /api/orgs/:orgId/evaluation-scenarios` (~60 evaluation types). Starting a scenario creates or reopens a workspace for that `scenarioId`.
+Catalog entry from `GET /api/orgs/:orgId/evaluation-scenarios` (~60 evaluation types). **New workspace** (`/app/workspaces/new`) creates a preset with a user-chosen **display name** and a stable MongoDB **`_id`** (used in URLs and as `presetId` on evaluations). Multiple workspaces may reference the same `scenarioId`; renaming the display name does not change `_id` or break links.
 
 ## Evaluation
 

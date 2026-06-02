@@ -4,7 +4,7 @@
 	import InProgressWorkspacesStrip from "./InProgressWorkspacesStrip.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import type { EvaluationScenarioSummary } from "../../lib/find";
-	import { ensureWorkspaceForScenario } from "../../lib/find/workspace-api";
+	import { createScenarioWorkspace } from "../../lib/find/workspace-api";
 
 	interface Props {
 		orgId: string;
@@ -18,12 +18,18 @@
 	let error = $state<string | null>(null);
 
 	async function onScenarioSelected(scenario: EvaluationScenarioSummary, workspaceName: string) {
+		const name = workspaceName.trim();
+		if (!name) {
+			error = "Enter a workspace name before continuing.";
+			return;
+		}
+
 		submitting = true;
 		error = null;
 		try {
-			const { workspace } = await ensureWorkspaceForScenario(orgId, scenario, {
+			const workspace = await createScenarioWorkspace(orgId, scenario, {
 				teamId: activeTeamId,
-				name: workspaceName,
+				name,
 			});
 			window.location.href = FIND_ROUTES.candidates(workspace._id);
 		} catch (err) {

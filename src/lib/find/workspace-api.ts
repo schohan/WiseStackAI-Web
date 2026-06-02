@@ -103,25 +103,24 @@ export async function fetchWorkspaceMatches(
 }
 
 /**
- * Find an existing workspace for this catalog scenario, or create one.
+ * Create a new scenario workspace with a display name and stable `_id`.
+ * Multiple workspaces may share the same catalog `scenarioId`; associations use `_id`.
  */
-export async function ensureWorkspaceForScenario(
+export async function createScenarioWorkspace(
 	orgId: string,
 	scenario: EvaluationScenarioSummary,
-	options: { teamId: string; name?: string },
-): Promise<{ workspace: ScenarioWorkspace; created: boolean }> {
-	const existing = (await listWorkspaces(orgId, options.teamId)).find(
-		(w) => w.scenarioId === scenario.id,
-	);
-	if (existing) {
-		return { workspace: existing, created: false };
+	options: { teamId: string; name: string },
+): Promise<ScenarioWorkspace> {
+	const name = options.name.trim();
+	if (!name) {
+		throw new Error("Workspace name is required");
 	}
 
 	const res = await fetch(`/api/orgs/${orgId}/presets`, {
 		method: "POST",
 		headers: { "Content-Type": "application/json" },
 		body: JSON.stringify({
-			name: options.name?.trim() || scenario.title,
+			name,
 			description: scenario.description,
 			scenarioId: scenario.id,
 			teamId: options.teamId,
@@ -138,7 +137,29 @@ export async function ensureWorkspaceForScenario(
 	}
 
 	const preset = (await res.json()) as Record<string, unknown>;
-	return { workspace: parseWorkspace(preset), created: true };
+	return parseWorkspace(preset);
+}
+
+/**
+ * @deprecated Prefer {@link createScenarioWorkspace}. Kept for callers that reopen by scenario.
+ */
+export async function ensureWorkspaceForScenario(
+	orgId: string,
+	scenario: EvaluationScenarioSummary,
+	options: { teamId: string; name?: string },
+): Promise<{ workspace: ScenarioWorkspace; created: boolean }> {
+	const existing = (await listWorkspaces(orgId, options.teamId)).find(
+		(w) => w.scenarioId === scenario.id,
+	);
+	if (existing) {
+		return { workspace: existing, created: false };
+	}
+
+	const workspace = await createScenarioWorkspace(orgId, scenario, {
+		teamId: options.teamId,
+		name: options.name?.trim() || scenario.title,
+	});
+	return { workspace, created: true };
 }
 
 export async function updateWorkspace(

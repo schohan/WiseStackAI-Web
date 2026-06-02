@@ -18,6 +18,8 @@
 	let category = $state("");
 	let selectedId = $state<string | null>(null);
 	let workspaceName = $state("");
+	/** Scenario id we last prefilled a default name for (don't clobber user edits). */
+	let namePrefillScenarioId = $state<string | null>(null);
 
 	let categories = $derived(
 		[...new Set(scenarios.map((scenario) => scenario.category))].sort(),
@@ -69,9 +71,10 @@
 	}
 
 	function handleContinue() {
-		if (selectedScenario && onselect) {
-			onselect(selectedScenario, workspaceName.trim() || selectedScenario.title);
-		}
+		if (!selectedScenario || !onselect) return;
+		const name = workspaceName.trim();
+		if (!name) return;
+		onselect(selectedScenario, name);
 	}
 
 	function categoryPillClass(active: boolean): string {
@@ -97,8 +100,13 @@
 	});
 
 	$effect(() => {
-		if (selectedScenario) {
-			workspaceName = selectedScenario.title;
+		const id = selectedScenario?.id ?? null;
+		if (id && id !== namePrefillScenarioId) {
+			workspaceName = selectedScenario!.title;
+			namePrefillScenarioId = id;
+		}
+		if (!id) {
+			namePrefillScenarioId = null;
 		}
 	});
 </script>
@@ -283,7 +291,7 @@
 						<button
 							type="button"
 							class="btn btn--primary w-full"
-							disabled={!selectedScenario}
+							disabled={!selectedScenario || !workspaceName.trim()}
 							onclick={handleContinue}
 						>
 							Create workspace & view models
@@ -299,9 +307,27 @@
 				{/if}
 			</aside>
 		{:else if onselect && selectedScenario}
-			<button type="button" class="btn btn--primary w-full mt-4" onclick={handleContinue}>
-				Create workspace & view models
-			</button>
+			<div class="mt-4 space-y-3">
+				<label for="workspace-name-compact" class="block text-xs font-medium text-slate-500 dark:text-slate-400">
+					Workspace name
+				</label>
+				<input
+					id="workspace-name-compact"
+					type="text"
+					class="form-input text-sm w-full"
+					bind:value={workspaceName}
+					maxlength={120}
+					placeholder={selectedScenario.title}
+				/>
+				<button
+					type="button"
+					class="btn btn--primary w-full"
+					disabled={!workspaceName.trim()}
+					onclick={handleContinue}
+				>
+					Create workspace & view models
+				</button>
+			</div>
 		{/if}
 	</div>
 {/if}

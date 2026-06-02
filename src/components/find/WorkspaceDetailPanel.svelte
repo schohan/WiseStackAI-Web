@@ -1,5 +1,6 @@
 <script lang="ts">
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
+	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
 	import EvaluationManager from "../evaluations/EvaluationManager.svelte";
 	import DecisionHistory from "../decisions/DecisionHistory.svelte";
@@ -95,10 +96,16 @@
 		<button type="button" class="btn btn--secondary text-sm" onclick={load}>Retry</button>
 	{:else if workspace}
 		<div class="flex flex-wrap items-start justify-between gap-3 mb-4">
-			<div class="min-w-0">
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white truncate">
-					{workspace.name}
-				</h2>
+			<div class="min-w-0 flex-1">
+				<WorkspaceNameEditor
+					{orgId}
+					workspaceId={workspace._id}
+					name={workspace.name}
+					variant="inline"
+					onsaved={(name) => {
+						workspace = workspace ? { ...workspace, name } : workspace;
+					}}
+				/>
 				{#if progress}
 					<span class="badge text-xs mt-1 {progressStageClass(progress.stage)}">
 						{progress.label}
