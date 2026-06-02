@@ -72,7 +72,7 @@ test.describe("AI/ML Engineer — F-21: Credit balance and evaluations", () => {
     await page.goto("/app/settings/billing");
     await expect(page.getByText(/credit|balance|usage/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
 
-    await page.goto("/app/evaluations");
+    await page.goto("/app/workspaces?filter=all");
     const newEvalBtn = page.getByRole("button", { name: /new evaluation|run evaluation/i });
     if (await newEvalBtn.isVisible()) {
       await newEvalBtn.click();

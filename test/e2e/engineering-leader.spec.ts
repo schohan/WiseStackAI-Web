@@ -32,7 +32,7 @@ test.describe("Engineering Leader — F-8: Executive dashboard, approve recommen
       await page.getByRole("button", { name: /confirm|save/i }).click();
     }
 
-    await page.goto("/app/evaluations");
+    await page.goto("/app/workspaces?filter=all");
     const reportLink = page.getByRole("link", { name: /report|view|evaluation/i }).first();
     if (await reportLink.isVisible()) {
       await reportLink.click();
@@ -46,9 +46,9 @@ test.describe("Engineering Leader — F-8: Executive dashboard, approve recommen
       }
     }
 
-    await page.goto("/app/decisions");
+    await page.goto("/app/workspaces?filter=all");
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(page.getByText(/decision|history|rationale/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
+    await expect(page.getByText(/decision|history|rationale|workspace/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
     const viewLink = page.getByRole("link", { name: /view/i }).or(page.getByRole("button", { name: /view/i })).first();
     if (await viewLink.isVisible()) await viewLink.click();
   });

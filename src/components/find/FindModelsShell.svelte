@@ -14,8 +14,6 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		mode?: WorkspacesShellMode;
-		/** When set on hub mode, adjusts the page title for the active library tab. */
-		hubSection?: "workspaces" | "evaluations" | "datasets" | "decisions";
 		onWorkspaceNameChange?: (name: string) => void;
 		children: Snippet;
 	}
@@ -27,7 +25,6 @@
 		activeTeamId,
 		activeTeamName,
 		mode = workspaceId ? "workspace" : "hub",
-		hubSection = "workspaces",
 		onWorkspaceNameChange,
 		children,
 	}: Props = $props();
@@ -43,17 +40,7 @@
 	});
 
 	const pageTitle = $derived(
-		mode === "new"
-			? "Create workspace"
-			: mode === "workspace"
-				? displayName
-				: hubSection === "evaluations"
-					? "Evaluations"
-					: hubSection === "datasets"
-						? "Datasets"
-						: hubSection === "decisions"
-							? "Decisions"
-							: "Workspaces",
+		mode === "new" ? "Create workspace" : mode === "workspace" ? displayName : "Workspaces",
 	);
 
 	const pageSubtitle = $derived(
@@ -61,21 +48,9 @@
 			? "Pick the application scenario that best matches your use case. We'll set up a dedicated workspace to shortlist, evaluate, and save the right model."
 			: mode === "workspace"
 				? "Follow the steps below — shortlist, evaluate, save your production model, and monitor drift."
-				: hubSection === "evaluations"
-					? activeTeamName
-						? `${activeTeamName} · proof runs across all workspaces.`
-						: "Proof runs across all workspaces."
-					: hubSection === "datasets"
-						? activeTeamName
-							? `${activeTeamName} · golden datasets shared across evaluations.`
-							: "Golden datasets shared across evaluations."
-						: hubSection === "decisions"
-							? activeTeamName
-								? `${activeTeamName} · production model choices and audit trail.`
-								: "Production model choices and audit trail."
-							: activeTeamName
-								? `${activeTeamName} · resume in-progress work or start a new workspace.`
-								: "Resume in-progress work or start a new workspace.",
+				: activeTeamName
+					? `${activeTeamName} · select a workspace to view its evaluations, results, and decisions.`
+					: "Select a workspace to view its evaluations, results, and decisions.",
 	);
 </script>
 
@@ -124,7 +99,7 @@
 		</div>
 
 		<div class="flex items-center gap-2 shrink-0">
-			{#if isHub && hubSection === "workspaces"}
+			{#if isHub}
 				<WorkspaceFlowExplainer iconTrigger />
 				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm whitespace-nowrap">
 					New workspace

@@ -57,7 +57,7 @@
 	}
 
 	function complete() {
-		window.location.href = FIND_ROUTES.hubLibraryTab("evaluations");
+		window.location.href = FIND_ROUTES.hubWithFilter("all");
 	}
 
 	$effect(() => {

@@ -22,7 +22,7 @@
 	function goToList() {
 		window.location.href = workspaceId
 			? evaluationsHref(workspaceId)
-			: FIND_ROUTES.hubLibraryTab("evaluations");
+			: FIND_ROUTES.hubWithFilter("all");
 	}
 </script>
 

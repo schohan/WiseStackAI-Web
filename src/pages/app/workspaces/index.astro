@@ -5,8 +5,6 @@ import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
 import { getMongoDb } from "../../../lib/db-config";
-import { sanitizeReturnTo } from "../../../lib/navigation/return-to";
-import type { WorkspaceHubLibraryTab } from "../../../lib/find/routes";
 
 export const prerender = false;
 
@@ -24,18 +22,11 @@ const initialFilter =
 		? filterParam
 		: "in_progress";
 
-const tabParam = Astro.url.searchParams.get("tab");
-const initialTab: WorkspaceHubLibraryTab =
-	tabParam === "evaluations" || tabParam === "datasets" || tabParam === "decisions"
-		? tabParam
-		: "workspaces";
+const initialWorkspaceId = Astro.url.searchParams.get("workspace");
 
 const role = await db.collection("roles").findOne({ _id: ctx.membership.roleId });
 const canRunEvaluations =
 	role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
-const canCreateDataset = canRunEvaluations;
-const canEdit = role?.name === "org_admin" || role?.name === "team_admin";
-const canDelete = canEdit;
 
 const teams = await db
 	.collection("teams")
@@ -47,11 +38,6 @@ const teamList = teams.map((t) => ({
 	_id: t._id.toString(),
 	name: t.name as string,
 }));
-
-const returnTo = sanitizeReturnTo(Astro.url.searchParams.get("returnTo"));
-const viewParam = Astro.url.searchParams.get("view");
-const initialDatasetView =
-	viewParam === "upload" || viewParam === "samples" ? viewParam : null;
 ---
 <AppLayout title="Workspaces — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -59,15 +45,10 @@ const initialDatasetView =
 		client:load
 		orgId={ctx.orgId}
 		initialFilter={initialFilter}
-		initialTab={initialTab}
+		initialWorkspaceId={initialWorkspaceId}
 		activeTeamId={ctx.activeTeamId!}
 		activeTeamName={ctx.activeTeamName}
 		{canRunEvaluations}
-		canCreateDataset={canCreateDataset}
-		canEditDataset={canEdit}
-		canDeleteDataset={canDelete}
 		teams={teamList}
-		{returnTo}
-		{initialDatasetView}
 	/>
 </AppLayout>

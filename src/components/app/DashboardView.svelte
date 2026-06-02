@@ -156,7 +156,7 @@
 			key: "evaluations",
 			label: "Evaluations",
 			icon: "M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z",
-			href: FIND_ROUTES.hubLibraryTab("evaluations"),
+			href: FIND_ROUTES.hubWithFilter("all"),
 			color: "text-brand-600",
 		},
 		{
@@ -170,7 +170,7 @@
 			key: "datasets",
 			label: "Datasets",
 			icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
-			href: FIND_ROUTES.hubLibraryTab("datasets"),
+			href: FIND_ROUTES.datasets,
 			color: "text-emerald-600 dark:text-emerald-400",
 		},
 		{
@@ -336,7 +336,7 @@
 		<div class="{showGettingStarted ? 'lg:col-span-2' : ''} card">
 			<div class="card-header flex items-center justify-between">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent Evaluations</h2>
-				<a href={FIND_ROUTES.hubLibraryTab("evaluations")} class="text-sm text-brand-600 hover:text-brand-500 font-medium">View all</a>
+				<a href={FIND_ROUTES.hubWithFilter("all")} class="text-sm text-brand-600 hover:text-brand-500 font-medium">View all</a>
 			</div>
 			<div class="card-body">
 				{#if loading}
@@ -420,7 +420,7 @@
 								{/if}
 							</a>
 							<a
-								href={FIND_ROUTES.hubLibraryTab("datasets")}
+								href={FIND_ROUTES.datasets}
 								class="flex items-center gap-3 text-sm group"
 							>
 								{#if data.gettingStarted.hasDataset}

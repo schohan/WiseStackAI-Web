@@ -18,7 +18,7 @@ test.describe("Finance User — F-18: Budget recommendations and export reports"
     await page.goto("/app/recommendations");
     await expect(page.getByText(/budget|cost|recommendation|tier/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
 
-    await page.goto("/app/evaluations");
+    await page.goto("/app/workspaces?filter=all");
     const reportLink = page.getByRole("link", { name: /report|evaluation|view/i }).first();
     if (await reportLink.isVisible()) {
       await reportLink.click();

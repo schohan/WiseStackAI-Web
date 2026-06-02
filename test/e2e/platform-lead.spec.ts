@@ -19,9 +19,9 @@ test.describe("Platform Lead — F-17: Review recommendations and decision histo
     await expect(page).not.toHaveURL(/\/login/);
     await expect(page.getByText(/recommendation|performance|budget|balanced/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
 
-    await page.goto("/app/decisions");
+    await page.goto("/app/workspaces?filter=all");
     await expect(page).not.toHaveURL(/\/login/);
-    await expect(page.getByText(/decision|history|rationale|model|preset|dataset/i)).toBeVisible({ timeout: 15_000 }).catch(() => {});
+    await expect(page.getByText(/decision|history|rationale|model|preset|dataset|workspace/i)).toBeVisible({ timeout: 15_000 }).catch(() => {});
 
     const searchInput = page.getByPlaceholder(/search|filter|date/i);
     if (await searchInput.isVisible()) {

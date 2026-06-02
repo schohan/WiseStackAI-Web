@@ -4,26 +4,23 @@ import type { WorkspaceListFilter } from "./workspace-stats";
 
 export type FindHubTab = "workspaces" | "catalog";
 
-export type WorkspaceHubLibraryTab = "workspaces" | "evaluations" | "datasets" | "decisions";
-
+/** Tabs shown inside a single workspace (hub itself is workspace-only now). */
 export type WorkspaceDetailTab = "overview" | "evaluations" | "datasets" | "decisions";
 
 export const FIND_ROUTES = {
 	hub: "/app/workspaces",
 	new: "/app/workspaces/new",
+	/** Top-level, reusable golden datasets library. */
+	datasets: "/app/datasets",
 	hubWithFilter: (filter?: WorkspaceListFilter) => {
 		if (!filter || filter === "in_progress") return "/app/workspaces";
 		const params = new URLSearchParams({ filter });
 		return `/app/workspaces?${params.toString()}`;
 	},
-	hubLibraryTab: (tab: WorkspaceHubLibraryTab, query?: Record<string, string>) => {
-		if (tab === "workspaces") return FIND_ROUTES.hub;
-		const params = new URLSearchParams({ tab });
-		if (query) {
-			for (const [key, value] of Object.entries(query)) {
-				if (value) params.set(key, value);
-			}
-		}
+	/** Deep-link to a specific workspace selected on the master-detail hub. */
+	hubWorkspace: (workspaceId: string, filter?: WorkspaceListFilter) => {
+		const params = new URLSearchParams({ workspace: workspaceId });
+		if (filter && filter !== "in_progress") params.set("filter", filter);
 		return `/app/workspaces?${params.toString()}`;
 	},
 	/** @deprecated Prefer `new` or `hubWithFilter`. Maps catalog → new, workspaces → hub. */
@@ -68,44 +65,41 @@ export function isWorkspacesPath(pathname: string): boolean {
 	return (
 		pathname === "/app/workspaces" ||
 		pathname.startsWith("/app/workspaces/") ||
-		pathname === "/app/datasets" ||
-		pathname === "/app/evaluations" ||
 		pathname.startsWith("/app/evaluations/") ||
-		pathname === "/app/decisions"
+		pathname === "/app/find" ||
+		pathname.startsWith("/app/find/")
 	);
 }
 
 /** @deprecated Use `isWorkspacesPath`. */
 export function isFindModelsPath(pathname: string): boolean {
-	return isWorkspacesPath(pathname) || pathname === "/app/find" || pathname.startsWith("/app/find/");
+	return isWorkspacesPath(pathname);
 }
 
-export function parseWorkspaceHubTab(search: string): WorkspaceHubLibraryTab {
-	const tab = new URLSearchParams(search).get("tab");
-	if (tab === "evaluations" || tab === "datasets" || tab === "decisions") return tab;
-	return "workspaces";
+/** Top-level datasets library path matcher (own sidebar entry). */
+export function isDatasetsPath(pathname: string): boolean {
+	return pathname === "/app/datasets" || pathname.startsWith("/app/datasets/");
 }
 
+/**
+ * Evaluations always live inside a workspace. With a workspace id this points at
+ * the workspace's evaluations tab; without one it falls back to the workspace hub.
+ */
 export function evaluationsHref(workspaceId?: string): string {
 	if (workspaceId) return FIND_ROUTES.workspaceEvaluations(workspaceId);
-	return FIND_ROUTES.hubLibraryTab("evaluations");
+	return FIND_ROUTES.hubWithFilter("all");
 }
 
+/** Datasets are top-level/reusable; workspace-scoped view when an id is given. */
 export function datasetsHref(workspaceId?: string): string {
 	if (workspaceId) return FIND_ROUTES.workspaceDatasets(workspaceId);
-	return FIND_ROUTES.hubLibraryTab("datasets");
+	return FIND_ROUTES.datasets;
 }
 
+/** Decisions live inside a workspace; falls back to the workspace hub. */
 export function decisionsHref(workspaceId?: string): string {
 	if (workspaceId) return FIND_ROUTES.workspaceDecisions(workspaceId);
-	return FIND_ROUTES.hubLibraryTab("decisions");
-}
-
-/** Open evaluations list with workspace picker to start a new run. */
-export function evaluationsPickWorkspaceHref(workspaceId?: string): string {
-	const params = new URLSearchParams({ pickWorkspace: "1" });
-	if (workspaceId) params.set("workspaceId", workspaceId);
-	return `${FIND_ROUTES.hubLibraryTab("evaluations")}?${params.toString()}`;
+	return FIND_ROUTES.hubWithFilter("all");
 }
 
 /** Start or resume evaluation inside a workspace (preferred entry). */
@@ -131,26 +125,6 @@ export function migrateFindPath(pathname: string, search = ""): string | null {
 	}
 	if (pathname.startsWith("/app/find/")) {
 		return pathname.replace(/^\/app\/find/, "/app/workspaces") + search;
-	}
-	return null;
-}
-
-/** Map legacy library URLs into workspaces hub tabs. */
-export function migrateLibraryPath(pathname: string, search = ""): string | null {
-	if (pathname === "/app/datasets" || pathname === "/app/datasets/") {
-		const params = new URLSearchParams(search);
-		params.set("tab", "datasets");
-		return `/app/workspaces?${params.toString()}`;
-	}
-	if (pathname === "/app/evaluations" || pathname === "/app/evaluations/") {
-		const params = new URLSearchParams(search);
-		params.set("tab", "evaluations");
-		return `/app/workspaces?${params.toString()}`;
-	}
-	if (pathname === "/app/decisions" || pathname === "/app/decisions/") {
-		const params = new URLSearchParams(search);
-		params.set("tab", "decisions");
-		return `/app/workspaces?${params.toString()}`;
 	}
 	return null;
 }

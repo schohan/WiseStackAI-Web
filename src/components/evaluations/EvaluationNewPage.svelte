@@ -4,7 +4,7 @@
 	 * Kept as a fallback if the page is hit without SSR redirect.
 	 */
 	import { onMount } from "svelte";
-	import { FIND_ROUTES, evaluationsPickWorkspaceHref } from "../../lib/find";
+	import { FIND_ROUTES } from "../../lib/find";
 
 	onMount(() => {
 		const params = new URLSearchParams(window.location.search);
@@ -16,7 +16,7 @@
 			window.location.replace(FIND_ROUTES.evaluate(workspaceId, query));
 			return;
 		}
-		window.location.replace(evaluationsPickWorkspaceHref());
+		window.location.replace(FIND_ROUTES.hubWithFilter("all"));
 	});
 </script>
 

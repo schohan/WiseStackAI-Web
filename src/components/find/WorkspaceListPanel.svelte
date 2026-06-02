@@ -14,9 +14,25 @@
 		orgId: string;
 		initialFilter?: WorkspaceListFilter;
 		activeTeamId: string;
+		/** When true, rows select (callback) instead of navigating to the resume URL. */
+		selectable?: boolean;
+		/** Currently selected workspace id (controlled, only used when `selectable`). */
+		selectedId?: string | null;
+		/** Called with a workspace id when a row is selected. */
+		onselect?: (workspaceId: string) => void;
+		/** Called with the loaded, filtered workspaces after each load/filter change. */
+		onloaded?: (workspaces: ScenarioWorkspace[]) => void;
 	}
 
-	let { orgId, initialFilter = "in_progress", activeTeamId }: Props = $props();
+	let {
+		orgId,
+		initialFilter = "in_progress",
+		activeTeamId,
+		selectable = false,
+		selectedId = null,
+		onselect,
+		onloaded,
+	}: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
 	let loading = $state(true);
@@ -56,6 +72,14 @@
 		load();
 	});
 
+	$effect(() => {
+		if (!loading) onloaded?.(filteredWorkspaces);
+	});
+
+	function selectWorkspace(workspaceId: string) {
+		onselect?.(workspaceId);
+	}
+
 	function setFilter(next: WorkspaceListFilter) {
 		filter = next;
 		const url = new URL(window.location.href);
@@ -88,6 +112,49 @@
 		renamingWorkspaceId = null;
 	}
 </script>
+
+{#snippet rowBody(workspace: ScenarioWorkspace, progress: ReturnType<typeof getWorkspaceProgress>, isSelected: boolean)}
+	<div class="min-w-0 flex items-start gap-3">
+		<span
+			class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+			aria-hidden="true"
+		>
+			<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+				<path
+					stroke-linecap="round"
+					stroke-linejoin="round"
+					d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z"
+				/>
+			</svg>
+		</span>
+		<div class="min-w-0">
+			<span
+				class="text-sm font-medium truncate block
+					{isSelected
+						? 'text-brand-700 dark:text-brand-300'
+						: 'text-slate-900 dark:text-white group-hover:text-brand-700 dark:group-hover:text-brand-300'}"
+			>
+				{workspace.name}
+			</span>
+			<span class="text-xs text-slate-500 dark:text-slate-400">
+				{#if workspace.shortlistedModelIds?.length}
+					{workspace.shortlistedModelIds.length} shortlisted
+				{:else}
+					No shortlist yet
+				{/if}
+				{#if workspace.lastEvaluationId}
+					· evaluation run
+				{/if}
+				{#if workspace.validatedSelection}
+					· saved model
+				{/if}
+			</span>
+		</div>
+	</div>
+	<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
+		{progress.label}
+	</span>
+{/snippet}
 
 <div class="card p-5">
 	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
@@ -179,47 +246,28 @@
 							/>
 						</div>
 					{:else}
+						{@const isSelected = selectable && selectedId === workspace._id}
 						<div class="flex items-center gap-1">
-							<a
-								href={getWorkspaceResumeUrl(workspace)}
-								class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors min-w-0"
-							>
-								<div class="min-w-0 flex items-start gap-3">
-									<span
-										class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
-										aria-hidden="true"
-									>
-										<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
-											<path
-												stroke-linecap="round"
-												stroke-linejoin="round"
-												d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z"
-											/>
-										</svg>
-									</span>
-									<div class="min-w-0">
-										<span class="text-sm font-medium text-slate-900 dark:text-white truncate block group-hover:text-brand-700 dark:group-hover:text-brand-300">
-											{workspace.name}
-										</span>
-										<span class="text-xs text-slate-500 dark:text-slate-400">
-											{#if workspace.shortlistedModelIds?.length}
-												{workspace.shortlistedModelIds.length} shortlisted
-											{:else}
-												No shortlist yet
-											{/if}
-											{#if workspace.lastEvaluationId}
-												· evaluation run
-											{/if}
-											{#if workspace.validatedSelection}
-												· saved model
-											{/if}
-										</span>
-									</div>
-								</div>
-								<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
-									{progress.label}
-								</span>
-							</a>
+							{#if selectable}
+								<button
+									type="button"
+									onclick={() => selectWorkspace(workspace._id)}
+									aria-current={isSelected ? "true" : undefined}
+									class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors min-w-0
+										{isSelected
+											? 'bg-brand-50 dark:bg-brand-950/40 ring-1 ring-brand-200 dark:ring-brand-900'
+											: 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
+								>
+									{@render rowBody(workspace, progress, isSelected)}
+								</button>
+							{:else}
+								<a
+									href={getWorkspaceResumeUrl(workspace)}
+									class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors min-w-0"
+								>
+									{@render rowBody(workspace, progress, false)}
+								</a>
+							{/if}
 							<button
 								type="button"
 								class="inline-flex items-center justify-center rounded-md p-1.5 text-slate-400 opacity-0 group-hover:opacity-100 hover:text-slate-600 hover:bg-slate-100 dark:hover:text-slate-200 dark:hover:bg-gray-800 shrink-0 transition-opacity"

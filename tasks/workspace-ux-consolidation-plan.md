@@ -1,7 +1,15 @@
 # Workspace UX consolidation — execution checklist
 
-**Status:** Implemented (IA v2)  
+**Status:** Superseded by IA v3 (master-detail) — see `tasks/workspace-master-detail-plan.md`.  
 **Plan reference:** workspace-centric UX (sidebar + hub tabs + registry collections merge)
+
+> **IA v3 (2026, master-detail):** The hub library tabs from Phase 2 were removed.
+> `/app/workspaces` is now a **workspace-only master-detail** view (list + inline
+> `WorkspaceDetailPanel` with Overview / Evaluations / Decisions, deep-linked via
+> `?workspace=<id>`). Evaluations and decisions live **inside** a workspace. **Datasets
+> are promoted to a top-level, reusable sidebar item** at `/app/datasets`.
+> `/app/evaluations` (list) and `/app/decisions` were removed (404); the `/app/find/*`
+> and `/app/evaluations/[id]` redirects remain.
 
 ## Phases
 

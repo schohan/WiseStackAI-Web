@@ -1,6 +1,11 @@
 /** Safe return paths when leaving a flow to manage library assets (datasets, etc.). */
 
-const ALLOWED_RETURN_PREFIXES = ["/app/evaluations", "/app/workspaces", "/app/find"];
+const ALLOWED_RETURN_PREFIXES = [
+	"/app/evaluations",
+	"/app/workspaces",
+	"/app/datasets",
+	"/app/find",
+];
 
 /**
  * Validate a return path from query params (must be an in-app relative path).
@@ -21,7 +26,7 @@ export function sanitizeReturnTo(raw: string | null | undefined): string | null 
 
 /** Current path + search, for use as returnTo when navigating away in the browser. */
 export function currentReturnPath(): string {
-	if (typeof window === "undefined") return "/app/workspaces?tab=evaluations";
+	if (typeof window === "undefined") return "/app/workspaces";
 	return window.location.pathname + window.location.search;
 }
 
@@ -48,5 +53,5 @@ export function buildDatasetsHref(options: {
 	params.set("returnTo", encodeReturnTo(options.returnTo));
 	if (options.view) params.set("view", options.view);
 	if (options.teamId) params.set("teamId", options.teamId);
-	return `/app/workspaces?tab=datasets&${params.toString()}`;
+	return `/app/datasets?${params.toString()}`;
 }

@@ -244,7 +244,7 @@
 					<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="btn btn--secondary text-sm">
 						Shortlist
 					</a>
-					<a href={FIND_ROUTES.hubLibraryTab("evaluations")} class="btn btn--ghost text-sm">All workspaces</a>
+					<a href={FIND_ROUTES.hubWithFilter("all")} class="btn btn--ghost text-sm">All workspaces</a>
 				</div>
 			</div>
 		{/if}
