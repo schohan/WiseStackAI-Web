@@ -73,11 +73,11 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400">Loading workspace…</p>
 		</div>
 	{:else if workspace}
-		<WorkspaceContextHeader
+		<!-- <WorkspaceContextHeader
 			{workspace}
 			compact
 			subtitle="Your production model choice and optional drift monitoring for this scenario."
-		/>
+		/> -->
 		<WorkspaceStatusRail {orgId} {workspace} />
 
 		{#if hasSavedModel && workspace.validatedSelection}

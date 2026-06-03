@@ -1,7 +1,11 @@
 <script lang="ts">
 	import CreditBalance from "./CreditBalance.svelte";
-	import InProgressWorkspacesStrip from "../find/InProgressWorkspacesStrip.svelte";
+	import DashboardNotificationsPanel from "./DashboardNotificationsPanel.svelte";
+	import RecentlyUpdatedWorkspacesStrip from "../find/RecentlyUpdatedWorkspacesStrip.svelte";
+	import type { RecentWorkspaceItem } from "../find/RecentlyUpdatedWorkspacesStrip.svelte";
 	import { FIND_ROUTES, formatWorkspaceStatsSubtitle } from "../../lib/find";
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
+	import type { DashboardNotification } from "../../lib/dashboard/notifications";
 
 	interface Props {
 		orgId: string;
@@ -14,12 +18,6 @@
 
 	let { orgId, userName, activeTeamId, activeTeamName, showMembersCard = true }: Props = $props();
 
-	interface EvalStats {
-		total: number;
-		completed: number;
-		running: number;
-	}
-
 	interface WorkspaceStats {
 		total: number;
 		inProgress: number;
@@ -28,22 +26,10 @@
 	}
 
 	interface DashboardStats {
-		evaluations: EvalStats;
 		workspaces: WorkspaceStats;
 		members: { total: number };
-		decisions: { total: number };
 		datasets: { total: number };
-	}
-
-	interface RecentDecision {
-		evaluationId: string;
-		evaluationName: string;
-		status: string;
-		completedAt: string | null;
-		createdAt: string;
-		tierChosen: string | null;
-		modelName: string | null;
-		providerName: string | null;
+		collections: { total: number };
 	}
 
 	interface GettingStarted {
@@ -52,22 +38,11 @@
 		hasEvaluation: boolean;
 	}
 
-	interface DriftNotification {
-		alertId: string;
-		type: string;
-		severity: string;
-		status: string;
-		presetId?: string;
-		presetName?: string;
-		message: string;
-		detectedAt: string;
-	}
-
 	interface DashboardData {
 		stats: DashboardStats;
-		recentDecisions: RecentDecision[];
+		recentWorkspaces: RecentWorkspaceItem[];
 		gettingStarted: GettingStarted;
-		driftNotifications?: DriftNotification[];
+		notifications: DashboardNotification[];
 	}
 
 	let data = $state<DashboardData | null>(null);
@@ -91,6 +66,9 @@
 	let showGettingStarted = $derived(
 		!loading && data !== null && (isNewUser || completedSteps < 3),
 	);
+
+	let recentWorkspaces = $derived(data?.recentWorkspaces ?? []);
+	let notifications = $derived(data?.notifications ?? []);
 
 	$effect(() => {
 		fetchDashboard();
@@ -139,26 +117,7 @@
 		}
 	}
 
-	function timeAgo(iso: string | null): string {
-		if (!iso) return "";
-		const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
-		if (seconds < 60) return "just now";
-		const minutes = Math.floor(seconds / 60);
-		if (minutes < 60) return `${minutes}m ago`;
-		const hours = Math.floor(minutes / 60);
-		if (hours < 24) return `${hours}h ago`;
-		const days = Math.floor(hours / 24);
-		return `${days}d ago`;
-	}
-
 	const baseStatCards = [
-		{
-			key: "evaluations",
-			label: "Evaluations",
-			icon: "M3 13.125C3 12.504 3.504 12 4.125 12h2.25c.621 0 1.125.504 1.125 1.125v6.75C7.5 20.496 6.996 21 6.375 21h-2.25A1.125 1.125 0 013 19.875v-6.75zM9.75 8.625c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V8.625zM16.5 4.125c0-.621.504-1.125 1.125-1.125h2.25C20.496 3 21 3.504 21 4.125v15.75c0 .621-.504 1.125-1.125 1.125h-2.25a1.125 1.125 0 01-1.125-1.125V4.125z",
-			href: FIND_ROUTES.hubWithFilter("all"),
-			color: "text-brand-600",
-		},
 		{
 			key: "workspaces",
 			label: "Workspaces",
@@ -174,6 +133,13 @@
 			color: "text-emerald-600 dark:text-emerald-400",
 		},
 		{
+			key: "collections",
+			label: "Model collections",
+			icon: "M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z",
+			href: REGISTRY_ROUTES.collections(),
+			color: "text-sky-600 dark:text-sky-400",
+		},
+		{
 			key: "members",
 			label: "Team Members",
 			icon: "M15 19.128a9.38 9.38 0 002.625.372 9.337 9.337 0 004.121-.952 4.125 4.125 0 00-7.533-2.493M15 19.128v-.003c0-1.113-.285-2.16-.786-3.07M15 19.128v.106A12.318 12.318 0 018.624 21c-2.331 0-4.512-.645-6.374-1.766l-.001-.109a6.375 6.375 0 0111.964-3.07M12 6.375a3.375 3.375 0 11-6.75 0 3.375 3.375 0 016.75 0zm8.25 2.25a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
@@ -181,6 +147,7 @@
 			color: "text-amber-600 dark:text-amber-400",
 		},
 	] as const;
+
 	const statCards = $derived(
 		showMembersCard ? baseStatCards : baseStatCards.filter((c) => c.key !== "members"),
 	);
@@ -188,9 +155,9 @@
 	function getStatValue(key: string): number {
 		if (!data) return 0;
 		switch (key) {
-			case "evaluations": return data.stats.evaluations.total;
 			case "workspaces": return data.stats.workspaces.total;
 			case "datasets": return data.stats.datasets.total;
+			case "collections": return data.stats.collections.total;
 			case "members": return data.stats.members.total;
 			default: return 0;
 		}
@@ -198,29 +165,29 @@
 
 	function getStatSub(key: string): string | null {
 		if (!data) return null;
-		if (key === "evaluations") {
-			const { completed, running } = data.stats.evaluations;
-			const parts: string[] = [];
-			if (completed > 0) parts.push(`${completed} completed`);
-			if (running > 0) parts.push(`${running} running`);
-			return parts.length > 0 ? parts.join(", ") : null;
-		}
 		if (key === "workspaces") {
 			return formatWorkspaceStatsSubtitle(data.stats.workspaces);
+		}
+		if (key === "collections" && data.stats.collections.total > 0) {
+			return "View and manage";
 		}
 		return null;
 	}
 </script>
 
 <div class="p-6 lg:p-8 space-y-6">
-	<!-- Welcome header -->
 	<div>
 		<h1 class="text-2xl font-bold text-slate-900 dark:text-white">
 			Welcome back, {userName}
 		</h1>
-		<div class="mt-2">
+		{#if activeTeamName}
+			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+				Active Team: <strong>{activeTeamName}</strong>
+			</p>
+		{/if}
+		<!-- <div class="mt-2">
 			<CreditBalance orgId={orgId} compact={true} showLink={true} />
-		</div>
+		</div> -->
 	</div>
 
 	{#if accountDeleted}
@@ -255,7 +222,6 @@
 		</div>
 	{/if}
 
-	<!-- Stats grid -->
 	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
 		{#each statCards as card}
 			<a href={card.href} class="card card-body hover:shadow-md group">
@@ -286,167 +252,65 @@
 		{/each}
 	</div>
 
-	{#if activeTeamId}
-		<InProgressWorkspacesStrip orgId={orgId} activeTeamId={activeTeamId} limit={3} embedded />
-	{/if}
+	<RecentlyUpdatedWorkspacesStrip workspaces={recentWorkspaces} {loading} />
 
-	{#if !loading && data && (data.driftNotifications?.length ?? 0) > 0}
-		<div class="card border-amber-200 dark:border-amber-900/50 bg-amber-50/50 dark:bg-amber-950/20">
-			<div class="card-header flex items-center justify-between">
-				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Drift alerts</h2>
-				<a
-					href={FIND_ROUTES.hubWithFilter("all")}
-					class="text-sm text-brand-600 hover:text-brand-500 font-medium"
-				>
-					All workspaces
-				</a>
-			</div>
-			<div class="card-body divide-y divide-amber-100 dark:divide-amber-900/30 -my-2">
-				{#each data.driftNotifications ?? [] as alert (alert.alertId)}
-					<a
-						href={alert.presetId ? FIND_ROUTES.saved(alert.presetId) : FIND_ROUTES.hubWithFilter("saved")}
-						class="py-3 flex items-start gap-3 hover:bg-amber-100/50 dark:hover:bg-amber-950/30 -mx-2 px-2 rounded-lg transition-colors"
-					>
-						<span
-							class="badge text-xs shrink-0 {alert.severity === 'critical'
-								? 'badge--danger'
-								: alert.severity === 'warning'
-									? 'badge--warning'
-									: 'badge--info'}"
-						>
-							{alert.type.replace('_', ' ')}
-						</span>
-						<div class="min-w-0 flex-1">
-							<p class="text-sm font-medium text-slate-900 dark:text-white">
-								{alert.presetName ?? 'Scenario workspace'}
-							</p>
-							<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">{alert.message}</p>
-						</div>
-						<span class="text-xs text-slate-400 shrink-0 tabular-nums">
-							{timeAgo(alert.detectedAt)}
-						</span>
-					</a>
-				{/each}
-			</div>
-		</div>
-	{/if}
-
-	<!-- Recent evaluations + Getting started -->
-	<div class="grid grid-cols-1 {showGettingStarted ? 'lg:grid-cols-3' : ''} gap-6">
-		<div class="{showGettingStarted ? 'lg:col-span-2' : ''} card">
-			<div class="card-header flex items-center justify-between">
-				<h2 class="text-base font-semibold text-slate-900 dark:text-white">Recent Evaluations</h2>
-				<a href={FIND_ROUTES.hubWithFilter("all")} class="text-sm text-brand-600 hover:text-brand-500 font-medium">View all</a>
-			</div>
-			<div class="card-body">
-				{#if loading}
-					<div class="space-y-4">
-						{#each Array(3) as _}
-							<div class="animate-pulse flex gap-4">
-								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded flex-1"></div>
-								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-20"></div>
-								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-16"></div>
-							</div>
-						{/each}
-					</div>
-				{:else if data && data.recentDecisions.length > 0}
-					<div class="divide-y divide-slate-100 dark:divide-gray-700 -my-2">
-						{#each data.recentDecisions as decision}
-							<div class="py-3 flex items-center gap-4">
-								<div class="flex-1 min-w-0">
-									<p class="text-sm font-medium text-slate-900 dark:text-white truncate">
-										{decision.evaluationName}
-									</p>
-									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-										{#if decision.modelName}
-											{decision.modelName}
-											{#if decision.providerName}
-												<span class="text-slate-400 dark:text-slate-500">via {decision.providerName}</span>
-											{/if}
-										{:else}
-											Completed evaluation
-										{/if}
-									</p>
-								</div>
-								{#if decision.tierChosen}
-									<span class="badge badge--info shrink-0">{decision.tierChosen}</span>
-								{/if}
-								<span class="text-xs text-slate-400 dark:text-slate-500 shrink-0 tabular-nums">
-									{timeAgo(decision.completedAt ?? decision.createdAt)}
-								</span>
-							</div>
-						{/each}
-					</div>
-				{:else}
-					<div class="text-center py-8">
-						<p class="text-sm text-slate-500 dark:text-slate-400">No evaluations yet</p>
-						<a href={FIND_ROUTES.new} class="text-sm text-brand-600 hover:text-brand-500 font-medium mt-2 inline-block">
-							Start a scenario →
-						</a>
-					</div>
-				{/if}
-			</div>
+	<div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+		<div class="{showGettingStarted ? 'lg:col-span-2' : 'lg:col-span-3'}">
+			<DashboardNotificationsPanel {notifications} {loading} />
 		</div>
 
 		{#if showGettingStarted && data}
-				<div class="card">
-					<div class="card-header">
-						<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting started</h2>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{completedSteps} of 3 complete
-						</p>
+			<div class="card">
+				<div class="card-header">
+					<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting started</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						{completedSteps} of 3 complete
+					</p>
+				</div>
+				<div class="card-body">
+					<div class="h-1.5 bg-slate-100 dark:bg-gray-700 rounded-full mb-4 overflow-hidden">
+						<div
+							class="h-full bg-brand-600 rounded-full transition-all duration-500"
+							style="width: {(completedSteps / 3) * 100}%"
+						></div>
 					</div>
-					<div class="card-body">
-						<!-- Progress bar -->
-						<div class="h-1.5 bg-slate-100 dark:bg-gray-700 rounded-full mb-4 overflow-hidden">
-							<div
-								class="h-full bg-brand-600 rounded-full transition-all duration-500"
-								style="width: {(completedSteps / 3) * 100}%"
-							></div>
-						</div>
-						<div class="space-y-3">
-							<a
-								href={FIND_ROUTES.new}
-								class="flex items-center gap-3 text-sm group"
-							>
-								{#if data.gettingStarted.hasWorkspace}
-									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
-										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-									</span>
-									<span class="text-slate-400 dark:text-slate-500 line-through">Create a workspace</span>
-								{:else}
-									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Create a workspace</span>
-								{/if}
-							</a>
-							<a
-								href={FIND_ROUTES.datasets}
-								class="flex items-center gap-3 text-sm group"
-							>
-								{#if data.gettingStarted.hasDataset}
-									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
-										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-									</span>
-									<span class="text-slate-400 dark:text-slate-500 line-through">Golden dataset (optional)</span>
-								{:else}
-									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Golden dataset (optional)</span>
-								{/if}
-							</a>
-							<a href="/app/workspaces" class="flex items-center gap-3 text-sm group">
-								{#if data.gettingStarted.hasEvaluation}
-									<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
-										<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-									</span>
-									<span class="text-slate-400 dark:text-slate-500 line-through">Evaluate on your data</span>
-								{:else}
-									<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-									<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Evaluate on your data</span>
-								{/if}
-							</a>
-						</div>
+					<div class="space-y-3">
+						<a href={FIND_ROUTES.new} class="flex items-center gap-3 text-sm group">
+							{#if data.gettingStarted.hasWorkspace}
+								<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
+									<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+								</span>
+								<span class="text-slate-400 dark:text-slate-500 line-through">Create a workspace</span>
+							{:else}
+								<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
+								<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Create a workspace</span>
+							{/if}
+						</a>
+						<a href={FIND_ROUTES.datasets} class="flex items-center gap-3 text-sm group">
+							{#if data.gettingStarted.hasDataset}
+								<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
+									<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+								</span>
+								<span class="text-slate-400 dark:text-slate-500 line-through">Golden dataset (optional)</span>
+							{:else}
+								<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
+								<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Golden dataset (optional)</span>
+							{/if}
+						</a>
+						<a href="/app/workspaces" class="flex items-center gap-3 text-sm group">
+							{#if data.gettingStarted.hasEvaluation}
+								<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
+									<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
+								</span>
+								<span class="text-slate-400 dark:text-slate-500 line-through">Evaluate on your data</span>
+							{:else}
+								<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
+								<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Evaluate on your data</span>
+							{/if}
+						</a>
 					</div>
 				</div>
+			</div>
 		{/if}
 	</div>
 </div>

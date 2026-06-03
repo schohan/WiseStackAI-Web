@@ -4,21 +4,12 @@
 	import WorkspaceDetailPanel from "./WorkspaceDetailPanel.svelte";
 	import { FIND_ROUTES, type ScenarioWorkspace, type WorkspaceListFilter } from "../../lib/find";
 
-	type PanelTab = "overview" | "evaluations" | "decisions";
-
-	interface Team {
-		_id: string;
-		name: string;
-	}
-
 	interface Props {
 		orgId: string;
 		activeTeamId: string;
 		activeTeamName?: string;
 		initialFilter?: WorkspaceListFilter;
 		initialWorkspaceId?: string | null;
-		canRunEvaluations: boolean;
-		teams: Team[];
 	}
 
 	let {
@@ -27,38 +18,24 @@
 		activeTeamName,
 		initialFilter = "in_progress",
 		initialWorkspaceId = null,
-		canRunEvaluations,
-		teams,
 	}: Props = $props();
 
 	let selectedId = $state<string | null>(initialWorkspaceId);
-	let selectedTab = $state<PanelTab>("overview");
 
 	function readWorkspaceFromUrl(): string | null {
 		if (typeof window === "undefined") return null;
 		return new URLSearchParams(window.location.search).get("workspace");
 	}
 
-	function readTabFromUrl(): PanelTab {
-		if (typeof window === "undefined") return "overview";
-		const tab = new URLSearchParams(window.location.search).get("tab");
-		return tab === "evaluations" || tab === "decisions" ? tab : "overview";
-	}
-
-	function syncSelectionToUrl(id: string | null, tab: PanelTab = selectedTab) {
+	function syncSelectionToUrl(id: string | null) {
 		if (typeof window === "undefined") return;
 		const url = new URL(window.location.href);
 		if (id) {
 			url.searchParams.set("workspace", id);
-			if (tab === "overview") {
-				url.searchParams.delete("tab");
-			} else {
-				url.searchParams.set("tab", tab);
-			}
 		} else {
 			url.searchParams.delete("workspace");
-			url.searchParams.delete("tab");
 		}
+		url.searchParams.delete("tab");
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
 
@@ -67,13 +44,7 @@
 		syncSelectionToUrl(id);
 	}
 
-	function selectTab(tab: PanelTab) {
-		selectedTab = tab;
-		syncSelectionToUrl(selectedId, tab);
-	}
-
 	function onWorkspacesLoaded(workspaces: ScenarioWorkspace[]) {
-		// Keep selection valid; auto-select the first workspace on wide screens.
 		const stillExists = selectedId && workspaces.some((w) => w._id === selectedId);
 		if (!stillExists) {
 			const next = workspaces[0]?._id ?? null;
@@ -86,14 +57,9 @@
 		if (typeof window === "undefined") return;
 		const onPop = () => {
 			selectedId = readWorkspaceFromUrl();
-			selectedTab = readTabFromUrl();
 		};
 		window.addEventListener("popstate", onPop);
 		return () => window.removeEventListener("popstate", onPop);
-	});
-
-	$effect(() => {
-		selectedTab = readTabFromUrl();
 	});
 </script>
 
@@ -113,16 +79,7 @@
 
 		{#if selectedId}
 			{#key selectedId}
-				<WorkspaceDetailPanel
-					{orgId}
-					workspaceId={selectedId}
-					{activeTeamId}
-					{activeTeamName}
-					{teams}
-					{canRunEvaluations}
-					initialTab={selectedTab}
-					ontabchange={selectTab}
-				/>
+				<WorkspaceDetailPanel {orgId} workspaceId={selectedId} />
 			{/key}
 		{:else}
 			<div
@@ -132,8 +89,8 @@
 					Select a workspace
 				</p>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mb-4 max-w-sm">
-					Choose a workspace on the left to view its evaluations, runs, results, and
-					decision history — or create a new one to get started.
+					Choose a workspace on the left to preview its progress and jump back in — or
+					create a new one to get started.
 				</p>
 				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm">Create workspace</a>
 			</div>

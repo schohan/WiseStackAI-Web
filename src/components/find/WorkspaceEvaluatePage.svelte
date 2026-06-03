@@ -131,11 +131,7 @@
 					<p class="text-sm text-slate-600 dark:text-slate-400">Loading evaluation…</p>
 				</div>
 			{:else if workspace}
-				<WorkspaceContextHeader
-					{workspace}
-					compact
-					subtitle="Configure dataset and run an evaluation on your selected models."
-				/>
+				<WorkspaceContextHeader {workspace} compact showStageBadge={false} />
 				<WorkspaceStatusRail {orgId} {workspace} />
 				{#if wizardReady}
 					<EvaluationWizard

@@ -1,8 +1,20 @@
 ---
 import NavbarMobile from "./NavbarMobile.svelte";
 import NavbarAuth from "./NavbarAuth.svelte";
+import { getAuth } from "../../lib/auth";
+import type { NavAuthUser } from "../../lib/auth-state.svelte";
 
 const pathname = Astro.url.pathname;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+const initialUser: NavAuthUser | null = session?.user
+  ? {
+      id: session.user.id,
+      name: session.user.name,
+      email: session.user.email,
+      image: session.user.image ?? null,
+    }
+  : null;
 
 const navLinks = [
   { href: "/features", label: "Features" },
@@ -39,10 +51,10 @@ function isActive(href: string): boolean {
     </div>
 
     <div class="hidden md:flex items-center gap-4">
-      <NavbarAuth client:load />
+      <NavbarAuth client:load initialUser={initialUser} />
     </div>
 
-    <NavbarMobile client:load />
+    <NavbarMobile client:load initialUser={initialUser} />
   </div>
 </nav>
 

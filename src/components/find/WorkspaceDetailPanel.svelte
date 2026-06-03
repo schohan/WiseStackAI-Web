@@ -1,59 +1,29 @@
 <script lang="ts">
-	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
-	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
-	import EvaluationManager from "../evaluations/EvaluationManager.svelte";
-	import DecisionHistory from "../decisions/DecisionHistory.svelte";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
-		FIND_ROUTES,
+		formatWorkspaceCardSummary,
 		getWorkspaceProgress,
+		getWorkspaceResumeUrl,
 		progressStageClass,
 		type ScenarioWorkspace,
 	} from "../../lib/find";
-
-	type PanelTab = "overview" | "evaluations" | "decisions";
-
-	interface Team {
-		_id: string;
-		name: string;
-	}
+	import { requirementChipsFrom } from "../../lib/find/workspace-requirements";
 
 	interface Props {
 		orgId: string;
 		workspaceId: string;
-		activeTeamId?: string;
-		activeTeamName?: string;
-		teams: Team[];
-		canRunEvaluations: boolean;
-		/** Tab to open first; resets when the selected workspace changes. */
-		initialTab?: PanelTab;
-		ontabchange?: (tab: PanelTab) => void;
 	}
 
-	let {
-		orgId,
-		workspaceId,
-		activeTeamId,
-		activeTeamName,
-		teams,
-		canRunEvaluations,
-		initialTab = "overview",
-		ontabchange,
-	}: Props = $props();
+	let { orgId, workspaceId }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let tab = $state<PanelTab>(initialTab);
 
 	const progress = $derived(workspace ? getWorkspaceProgress(workspace) : null);
-
-	const panelTabs: { id: PanelTab; label: string }[] = [
-		{ id: "overview", label: "Overview" },
-		{ id: "evaluations", label: "Evaluations" },
-		{ id: "decisions", label: "Decisions" },
-	];
+	const chips = $derived(workspace ? requirementChipsFrom(workspace.requirements) : []);
+	const resumeUrl = $derived(workspace ? getWorkspaceResumeUrl(workspace) : "#");
 
 	async function load() {
 		loading = true;
@@ -69,102 +39,102 @@
 		}
 	}
 
-	// Reload only when the selected workspace changes; tab changes are URL state only.
 	$effect(() => {
 		void workspaceId;
 		void load();
 	});
 
-	$effect(() => {
-		tab = initialTab;
-	});
-
-	function tabClass(active: boolean): string {
-		return `px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors ${
-			active
-				? "border-brand-600 text-brand-700 dark:text-brand-300"
-				: "border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
-		}`;
+	function timeAgo(iso: string): string {
+		const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+		if (seconds < 60) return "just now";
+		const minutes = Math.floor(seconds / 60);
+		if (minutes < 60) return `${minutes}m ago`;
+		const hours = Math.floor(minutes / 60);
+		if (hours < 24) return `${hours}h ago`;
+		const days = Math.floor(hours / 24);
+		return `${days}d ago`;
 	}
 
-	function selectTab(nextTab: PanelTab) {
-		tab = nextTab;
-		ontabchange?.(nextTab);
+	function continueLabel(stage: string | undefined): string {
+		switch (stage) {
+			case "discovering":
+				return "Select models";
+			case "models_selected":
+				return "Run evaluation";
+			case "evaluated":
+				return "View results";
+			case "saved":
+			case "monitoring":
+				return "View saved model";
+			default:
+				return "Continue";
+		}
 	}
 </script>
 
-<div class="card p-5">
+<div class="card overflow-hidden">
 	{#if loading}
-		<div class="space-y-3">
+		<div class="space-y-3 p-5">
 			<div class="h-6 w-1/3 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
-			<div class="h-20 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
+			<div class="h-4 w-2/3 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
+			<div class="h-16 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
 		</div>
 	{:else if error}
-		<p class="text-sm text-danger mb-3">{error}</p>
-		<button type="button" class="btn btn--secondary text-sm" onclick={load}>Retry</button>
-	{:else if workspace}
-		<div class="flex flex-wrap items-start justify-between gap-3 mb-4">
-			<div class="min-w-0 flex-1">
-				<WorkspaceNameEditor
-					{orgId}
-					workspaceId={workspace._id}
-					name={workspace.name}
-					variant="inline"
-					onsaved={(name) => {
-						workspace = workspace ? { ...workspace, name } : workspace;
-					}}
-				/>
-				{#if progress}
-					<span class="badge text-xs mt-1 {progressStageClass(progress.stage)}">
-						{progress.label}
-					</span>
-				{/if}
-			</div>
-			<div class="flex items-center gap-2 shrink-0">
-				<a href={FIND_ROUTES.workspace(workspace._id)} class="btn btn--primary text-sm">
-					Open workspace
-				</a>
-			</div>
+		<div class="p-5">
+			<p class="text-sm text-danger mb-3">{error}</p>
+			<button type="button" class="btn btn--secondary text-sm" onclick={load}>Retry</button>
 		</div>
-
-		<nav
-			class="mb-6 flex flex-wrap gap-1 border-b border-slate-200 dark:border-gray-700"
-			aria-label="Workspace sections"
+	{:else if workspace && progress}
+		<a
+			href={resumeUrl}
+			class="group block p-5 transition-colors hover:bg-slate-50 dark:hover:bg-gray-800/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 focus-visible:ring-inset"
 		>
-			{#each panelTabs as t (t.id)}
-				<button
-					type="button"
-					class={tabClass(tab === t.id)}
-					aria-current={tab === t.id ? "page" : undefined}
-					onclick={() => selectTab(t.id)}
+			<div class="flex items-start justify-between gap-4">
+				<div class="min-w-0 flex-1">
+					<h2
+						class="text-lg font-semibold text-slate-900 dark:text-white transition-colors group-hover:text-brand-700 dark:group-hover:text-brand-300"
+					>
+						{workspace.name}
+					</h2>
+					{#if workspace.description}
+						<p class="text-sm text-slate-600 dark:text-slate-400 mt-1.5 line-clamp-3">
+							{workspace.description}
+						</p>
+					{/if}
+					<div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2.5">
+						<span class="badge text-xs {progressStageClass(progress.stage)}">
+							{progress.label}
+						</span>
+						<span class="text-xs text-slate-500 dark:text-slate-400">
+							{formatWorkspaceCardSummary(workspace)}
+						</span>
+						<span class="text-xs text-slate-400 dark:text-slate-500 tabular-nums">
+							· Updated {timeAgo(workspace.updatedAt)}
+						</span>
+					</div>
+					{#if chips.length > 0}
+						<div class="flex flex-wrap items-center gap-2 mt-3">
+							{#each chips as chip (chip.key)}
+								<span
+									class="badge text-xs {chip.className ??
+										'bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300'}"
+								>
+									{chip.label}
+								</span>
+							{/each}
+						</div>
+					{/if}
+				</div>
+				<span
+					class="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-400 mt-0.5 transition-all group-hover:gap-1.5"
+					aria-hidden="true"
 				>
-					{t.label}
-				</button>
-			{/each}
-		</nav>
-
-		{#if tab === "overview"}
-			<WorkspaceContextHeader {workspace} compact />
-			<WorkspaceStatusRail {orgId} {workspace} />
-		{:else if tab === "evaluations"}
-			<EvaluationManager
-				{orgId}
-				canRun={canRunEvaluations}
-				{teams}
-				{activeTeamId}
-				{activeTeamName}
-				workspaceFilterId={workspace._id}
-				embedded
-			/>
-		{:else if tab === "decisions"}
-			<DecisionHistory
-				{orgId}
-				{teams}
-				{activeTeamId}
-				{activeTeamName}
-				workspaceFilterId={workspace._id}
-				embedded
-			/>
-		{/if}
+					{continueLabel(progress.stage)}
+					<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+						<path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+					</svg>
+				</span>
+			</div>
+		</a>
 	{/if}
 </div>

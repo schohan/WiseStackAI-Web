@@ -24,20 +24,6 @@ const initialFilter =
 
 const initialWorkspaceId = Astro.url.searchParams.get("workspace");
 
-const role = await db.collection("roles").findOne({ _id: ctx.membership.roleId });
-const canRunEvaluations =
-	role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
-
-const teams = await db
-	.collection("teams")
-	.find({ organizationId: ctx.membership.organizationId })
-	.project({ _id: 1, name: 1 })
-	.toArray();
-
-const teamList = teams.map((t) => ({
-	_id: t._id.toString(),
-	name: t.name as string,
-}));
 ---
 <AppLayout title="Workspaces — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -48,7 +34,5 @@ const teamList = teams.map((t) => ({
 		initialWorkspaceId={initialWorkspaceId}
 		activeTeamId={ctx.activeTeamId!}
 		activeTeamName={ctx.activeTeamName}
-		{canRunEvaluations}
-		teams={teamList}
 	/>
 </AppLayout>

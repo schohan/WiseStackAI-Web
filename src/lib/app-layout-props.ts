@@ -7,6 +7,7 @@ export interface AppLayoutTeamProps {
 	accessibleTeams: { id: string; name: string }[];
 	needsTeamSelection: boolean;
 	teamContextRequired: boolean;
+	currentRoleName?: string;
 }
 
 export function teamPropsFromContext(
@@ -20,5 +21,6 @@ export function teamPropsFromContext(
 		accessibleTeams: ctx.accessibleTeams ?? [],
 		needsTeamSelection: ctx.needsTeamSelection ?? false,
 		teamContextRequired: !exempt && Boolean(ctx.orgId),
+		currentRoleName: ctx.currentRoleName,
 	};
 }

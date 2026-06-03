@@ -192,11 +192,7 @@
 			workspaceId={workspaceId}
 			lastEvaluationId={workspace.lastEvaluationId}
 		/>
-		<WorkspaceContextHeader
-			{workspace}
-			compact
-			subtitle="Review registry matches and select models to evaluate."
-		/>
+		<WorkspaceContextHeader {workspace} compact showStageBadge={false} />
 		<WorkspaceStatusRail {orgId} {workspace} />
 		<JourneySelectionsSummary rows={selectionRows} />
 	{/if}

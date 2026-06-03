@@ -2,6 +2,7 @@
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
 	import {
+		formatWorkspaceCardSummary,
 		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
 		progressStageClass,
@@ -77,13 +78,18 @@
 				<li>
 					<a
 						href={getWorkspaceResumeUrl(workspace)}
-						class="flex items-center justify-between gap-2 rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 px-3 py-3 hover:border-primary/40 hover:bg-primary/2 transition-colors"
+						class="flex flex-col gap-1 rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 px-3 py-3 hover:border-primary/40 hover:bg-primary/2 transition-colors"
 					>
-						<span class="text-sm font-medium text-slate-900 dark:text-white truncate min-w-0">
-							{workspace.name}
-						</span>
-						<span class="badge text-[10px] shrink-0 {progressStageClass(progress.stage)}">
-							{progress.label}
+						<div class="flex items-center justify-between gap-2 min-w-0">
+							<span class="text-sm font-medium text-slate-900 dark:text-white truncate min-w-0">
+								{workspace.name}
+							</span>
+							<span class="badge text-[10px] shrink-0 {progressStageClass(progress.stage)}">
+								{progress.label}
+							</span>
+						</div>
+						<span class="text-xs text-slate-500 dark:text-slate-400 truncate">
+							{formatWorkspaceCardSummary(workspace)}
 						</span>
 					</a>
 				</li>

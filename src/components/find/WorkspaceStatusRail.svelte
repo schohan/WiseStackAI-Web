@@ -9,9 +9,11 @@
 	interface Props {
 		orgId: string;
 		workspace: ScenarioWorkspace;
+		/** When true, omit outer margin (e.g. embedded in a preview card). */
+		embedded?: boolean;
 	}
 
-	let { orgId, workspace }: Props = $props();
+	let { orgId, workspace, embedded = false }: Props = $props();
 
 	let evaluationCount = $state<number | null>(null);
 	let loadingEvals = $state(false);
@@ -44,7 +46,7 @@
 </script>
 
 <nav
-	class="mb-6 flex flex-wrap items-stretch gap-2 text-xs"
+	class="flex flex-wrap items-stretch gap-2 text-xs {embedded ? '' : 'mb-6'}"
 	aria-label="Workspace progress links"
 >
 	<a
@@ -55,8 +57,8 @@
 			: 'border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
 	>
 		<p class="font-medium text-slate-900 dark:text-white">Models</p>
-		<p class="text-slate-500 dark:text-slate-400 mt-0.5">
-			{selectedModelCount > 0 ? `${selectedModelCount} selected` : "Select candidates"}
+		<p class="text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+			{selectedModelCount > 0 ? `${selectedModelCount} selected` : "—"}
 		</p>
 	</a>
 
@@ -67,17 +69,14 @@
 			? 'border-primary/40 bg-primary/5 dark:bg-primary/10'
 			: 'border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
 	>
-		<p class="font-medium text-slate-900 dark:text-white">Evaluations</p>
-		<p class="text-slate-500 dark:text-slate-400 mt-0.5">
+		<p class="font-medium text-slate-900 dark:text-white">Evaluate</p>
+		<p class="text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
 			{#if loadingEvals}
 				…
 			{:else if evaluationCount != null && evaluationCount > 0}
 				{evaluationCount} run{evaluationCount === 1 ? "" : "s"}
-				{#if workspace.lastEvaluationId}
-					· <span class="text-primary">view latest</span>
-				{/if}
 			{:else}
-				Optional proof on your data
+				—
 			{/if}
 		</p>
 	</a>
@@ -87,8 +86,8 @@
 			href={FIND_ROUTES.evaluationResults(workspace.lastEvaluationId, workspace._id)}
 			class="flex-1 min-w-[8rem] rounded-lg border border-slate-200 dark:border-gray-700 px-3 py-2 hover:bg-slate-50 dark:hover:bg-gray-800/50"
 		>
-			<p class="font-medium text-slate-900 dark:text-white">Latest results</p>
-			<p class="text-slate-500 dark:text-slate-400 mt-0.5">Pick a production model</p>
+			<p class="font-medium text-slate-900 dark:text-white">Results</p>
+			<p class="text-slate-500 dark:text-slate-400 mt-0.5">View run</p>
 		</a>
 	{/if}
 
@@ -99,15 +98,13 @@
 			? 'border-emerald-300/50 bg-emerald-50/50 dark:bg-emerald-950/20'
 			: 'border-slate-200 dark:border-gray-700 hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
 	>
-		<p class="font-medium text-slate-900 dark:text-white">Saved model</p>
+		<p class="font-medium text-slate-900 dark:text-white">Saved</p>
 		<p class="text-slate-500 dark:text-slate-400 mt-0.5">
 			{#if hasSavedModel}
-				{workspace.validatedSelection?.tier ?? "Chosen"} tier
-				{#if isMonitoring}
-					· monitoring on
-				{/if}
+				{workspace.validatedSelection?.tier ?? "—"}{#if isMonitoring}
+					· monitoring{/if}
 			{:else}
-				After you evaluate
+				—
 			{/if}
 		</p>
 	</a>

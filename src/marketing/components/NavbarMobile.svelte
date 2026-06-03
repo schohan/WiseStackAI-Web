@@ -1,5 +1,11 @@
 <script lang="ts">
   import NavbarAuth from "./NavbarAuth.svelte";
+  import type { NavAuthUser } from "../../lib/auth-state.svelte";
+
+  interface Props {
+    initialUser?: NavAuthUser | null;
+  }
+  let { initialUser = null }: Props = $props();
 
   let isOpen = $state(false);
 
@@ -95,7 +101,7 @@
 
       <!-- svelte-ignore a11y_click_events_have_key_events -->
       <div class="flex flex-col gap-3" onclick={close}>
-        <NavbarAuth vertical />
+        <NavbarAuth vertical initialUser={initialUser} />
       </div>
     </nav>
   </div>

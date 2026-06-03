@@ -4,6 +4,7 @@ import AssumeOrgSwitcher from "../components/superadmin/AssumeOrgSwitcher.svelte
 import CreditBalance from "../components/app/CreditBalance.svelte";
 import TeamContextSwitcher from "../components/app/TeamContextSwitcher.svelte";
 import TeamRequiredGate from "../components/app/TeamRequiredGate.svelte";
+import { formatRoleName } from "../lib/format-role-name";
 
 interface Props {
 	title: string;
@@ -24,6 +25,7 @@ interface Props {
 	needsTeamSelection?: boolean;
 	/** When true, block workflow content until user picks a team. */
 	teamContextRequired?: boolean;
+	currentRoleName?: string;
 }
 
 const {
@@ -40,10 +42,12 @@ const {
 	accessibleTeams = [],
 	needsTeamSelection = false,
 	teamContextRequired = false,
+	currentRoleName,
 } = Astro.props;
 const currentPath = Astro.url.pathname;
 const showTeamSwitcher = !hideAppNav && orgId && accessibleTeams.length > 0;
 const blockForTeamSelection = teamContextRequired && needsTeamSelection;
+const formattedRoleName = currentRoleName ? formatRoleName(currentRoleName) : undefined;
 
 interface NavItem {
 	label: string;
@@ -198,13 +202,20 @@ const visibleNavItems = navItems.filter((item) => {
 								class="absolute right-0 mt-1 w-56 py-1 rounded-md border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 shadow-lg z-50"
 								role="menu"
 							>
-								{(orgName ?? orgId) && (
+								{(orgName ?? orgId ?? formattedRoleName) && (
 									<div class="px-4 py-2 border-b border-slate-200 dark:border-gray-700" role="none">
-										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Organization</p>
+										{(orgName ?? orgId) && (
+											<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide">Organization</p>
+										)}
 										{orgName && <p class="mt-0.5 text-sm font-medium text-slate-700 dark:text-slate-200 truncate" title={orgName}>{orgName}</p>}
 										{activeTeamName && (
 											<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
 												Team: <span class="font-medium text-slate-700 dark:text-slate-300">{activeTeamName}</span>
+											</p>
+										)}
+										{formattedRoleName && (
+											<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+												Role: <span class="font-medium text-slate-700 dark:text-slate-300">{formattedRoleName}</span>
 											</p>
 										)}
 										{orgId && <p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400 truncate" title={orgId}>{orgId}</p>}

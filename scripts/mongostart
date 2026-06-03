@@ -1,0 +1,30 @@
+#!/usr/bin/env bash
+#
+# Start local MongoDB for development (default: localhost:27017).
+#
+# Usage: from repo root:
+#   ./scripts/mongostart
+#   or: pnpm run dev:db
+#
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
+
+if ! command -v brew >/dev/null 2>&1; then
+  echo "[mongostart] Homebrew not found. Start MongoDB manually, e.g.:" >&2
+  echo "  docker run -d -p 27017:27017 --name mongodb mongo:latest" >&2
+  exit 1
+fi
+
+for formula in mongodb-community@7.0 mongodb-community; do
+  if brew list --formula "$formula" &>/dev/null; then
+    echo "[mongostart] Starting $formula via Homebrew …"
+    exec brew services start "$formula"
+  fi
+done
+
+echo "[mongostart] No Homebrew MongoDB formula found (mongodb-community@7.0 or mongodb-community)." >&2
+echo "[mongostart] Install one, or run: docker run -d -p 27017:27017 --name mongodb mongo:latest" >&2
+exit 1

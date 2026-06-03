@@ -3,6 +3,7 @@ import AppLayout from "../../layouts/AppLayout.astro";
 import DeleteAccountSection from "../../components/app/DeleteAccountSection.svelte";
 import { getAppUserContext, getSettingsUserSummary, canDeleteOwnAccount } from "../../lib/app-user-context";
 import { teamPropsFromContext } from "../../lib/app-layout-props";
+import { formatRoleName } from "../../lib/format-role-name";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
 
@@ -29,6 +30,7 @@ const summary = await getSettingsUserSummary(db, session, {
 });
 
 const showDeleteAccount = await canDeleteOwnAccount(db, session.user.id);
+const formattedCurrentRole = ctx.currentRoleName ? formatRoleName(ctx.currentRoleName) : null;
 
 function tabClass(t: string) {
 	const active = t === currentTab;
@@ -97,6 +99,28 @@ function tabClass(t: string) {
 										)}
 									</div>
 								)}
+								{(ctx.orgName ?? ctx.orgId ?? formattedCurrentRole) && (
+									<div class="pt-1 border-t border-slate-200 dark:border-gray-700 space-y-3">
+										{ctx.orgName && (
+											<div>
+												<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Organization</label>
+												<p class="mt-0.5 text-slate-900 dark:text-white">{ctx.orgName}</p>
+											</div>
+										)}
+										{ctx.activeTeamName && (
+											<div>
+												<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Team</label>
+												<p class="mt-0.5 text-slate-900 dark:text-white">{ctx.activeTeamName}</p>
+											</div>
+										)}
+										{formattedCurrentRole && (
+											<div>
+												<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Role</label>
+												<p class="mt-0.5 text-slate-900 dark:text-white">{formattedCurrentRole}</p>
+											</div>
+										)}
+									</div>
+								)}
 							</div>
 						</div>
 					</section>
@@ -108,7 +132,7 @@ function tabClass(t: string) {
 			{currentTab === "organization" && (
 				<>
 					<!-- Current context (org + role) -->
-					{(ctx.orgId || summary.currentRoleName) && (
+					{(ctx.orgId || formattedCurrentRole) && (
 						<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
 							<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Current context</h2>
 							<div class="space-y-4">
@@ -119,10 +143,16 @@ function tabClass(t: string) {
 											<p class="mt-0.5 text-slate-900 dark:text-white">{ctx.orgName ?? "—"}</p>
 											<p class="mt-0.5 font-mono text-xs text-slate-500 dark:text-slate-400">{ctx.orgId}</p>
 										</div>
-										{summary.currentRoleName && (
+										{ctx.activeTeamName && (
 											<div>
-												<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Role in this organization</label>
-												<p class="mt-0.5 text-slate-900 dark:text-white">{summary.currentRoleName}</p>
+												<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Team</label>
+												<p class="mt-0.5 text-slate-900 dark:text-white">{ctx.activeTeamName}</p>
+											</div>
+										)}
+										{formattedCurrentRole && (
+											<div>
+												<label class="text-sm font-medium text-slate-500 dark:text-slate-400">Role</label>
+												<p class="mt-0.5 text-slate-900 dark:text-white">{formattedCurrentRole}</p>
 											</div>
 										)}
 									</>
@@ -153,7 +183,7 @@ function tabClass(t: string) {
 											</div>
 											{org.orgRole && (
 												<span class="inline-flex items-center rounded-md bg-brand-100 dark:bg-brand-900/30 px-2 py-0.5 text-xs font-medium text-brand-800 dark:text-brand-200">
-													{org.orgRole}
+													{formatRoleName(org.orgRole)}
 												</span>
 											)}
 										</div>
@@ -163,7 +193,7 @@ function tabClass(t: string) {
 													<li class="flex items-center justify-between gap-2 text-sm">
 														<span class="text-slate-700 dark:text-slate-300">{t.teamName}</span>
 														<span class="inline-flex items-center rounded bg-slate-200 dark:bg-gray-600 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-200">
-															{t.roleName}
+															{formatRoleName(t.roleName)}
 														</span>
 													</li>
 												))}

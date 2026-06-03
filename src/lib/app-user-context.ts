@@ -54,6 +54,8 @@ export interface AppUserContext {
 	activeTeamName?: string;
 	/** True when user must pick a team before using workflow screens. */
 	needsTeamSelection?: boolean;
+	/** Role slug in the current org/team context (e.g. org_admin, team_member). */
+	currentRoleName?: string;
 }
 
 function getAssumedOrgIdFromRequest(request: Request | undefined): string | undefined {
@@ -62,6 +64,67 @@ function getAssumedOrgIdFromRequest(request: Request | undefined): string | unde
 	if (!cookie) return undefined;
 	const match = cookie.match(new RegExp(`${ASSUMED_ORG_COOKIE_NAME}=([^;]+)`));
 	return match?.[1]?.trim() || undefined;
+}
+
+type AppUserContextBase = Omit<AppUserContext, "currentRoleName">;
+
+async function resolveCurrentRoleName(
+	db: Db,
+	userId: ObjectId,
+	ctx: AppUserContextBase,
+): Promise<string | undefined> {
+	if (ctx.isSuperadmin && !ctx.orgId) {
+		return "superadmin";
+	}
+	if (!ctx.orgId) return undefined;
+
+	const orgOid = new ObjectId(ctx.orgId);
+	const membershipsCollection = db.collection("memberships");
+	const rolesCollection = db.collection("roles");
+
+	let membership: { roleId: ObjectId } | null = null;
+
+	if (ctx.activeTeamId && ObjectId.isValid(ctx.activeTeamId)) {
+		const teamMembership = await membershipsCollection.findOne({
+			userId,
+			organizationId: orgOid,
+			teamId: new ObjectId(ctx.activeTeamId),
+			...ACTIVE_MEMBERSHIP_FILTER,
+		});
+		if (teamMembership?.roleId instanceof ObjectId) {
+			membership = { roleId: teamMembership.roleId };
+		}
+	}
+
+	if (!membership) {
+		const orgLevelMembership = await membershipsCollection.findOne({
+			userId,
+			organizationId: orgOid,
+			teamId: null,
+			...ACTIVE_MEMBERSHIP_FILTER,
+		});
+		if (orgLevelMembership?.roleId instanceof ObjectId) {
+			membership = { roleId: orgLevelMembership.roleId };
+		}
+	}
+
+	if (!membership && ctx.membership?.roleId) {
+		membership = { roleId: ctx.membership.roleId };
+	}
+
+	if (!membership) return undefined;
+
+	const role = await rolesCollection.findOne({ _id: membership.roleId }, { projection: { name: 1 } });
+	return (role?.name as string) ?? undefined;
+}
+
+async function withCurrentRoleName(
+	db: Db,
+	userId: ObjectId,
+	ctx: AppUserContextBase,
+): Promise<AppUserContext> {
+	const currentRoleName = await resolveCurrentRoleName(db, userId, ctx);
+	return { ...ctx, currentRoleName };
 }
 
 /**
@@ -100,7 +163,7 @@ export async function getAppUserContext(
 			const orgAdminRole = await rolesCollection.findOne({ name: "org_admin" });
 			const permissionKeys = await getPermissionsForUserInOrg(db, session.user.id, assumedOrgOid.toString());
 			const teamCtx = await resolveTeamContext(db, assumedOrgOid, userId, options?.request);
-			return {
+			return withCurrentRoleName(db, userId, {
 				isSuperadmin: true,
 				membership: {
 					organizationId: assumedOrgOid,
@@ -115,7 +178,7 @@ export async function getAppUserContext(
 				activeTeamId: teamCtx.activeTeamId,
 				activeTeamName: teamCtx.activeTeamName,
 				needsTeamSelection: teamCtx.needsTeamSelection,
-			};
+			});
 		}
 	}
 
@@ -137,21 +200,21 @@ export async function getAppUserContext(
 	}
 
 	if (isSuperadmin && !orgMembership) {
-		return {
+		return withCurrentRoleName(db, userId, {
 			isSuperadmin: true,
 			membership: null,
 			orgId: undefined,
 			orgName: undefined,
-		};
+		});
 	}
 
 	if (!orgMembership?.organizationId) {
-		return {
+		return withCurrentRoleName(db, userId, {
 			isSuperadmin: false,
 			membership: null,
 			orgId: undefined,
 			orgName: undefined,
-		};
+		});
 	}
 
 	const org = await db
@@ -171,7 +234,7 @@ export async function getAppUserContext(
 		options?.request,
 	);
 
-	return {
+	return withCurrentRoleName(db, userId, {
 		isSuperadmin,
 		membership: {
 			organizationId: orgMembership.organizationId,
@@ -185,7 +248,7 @@ export async function getAppUserContext(
 		activeTeamId: teamCtx.activeTeamId,
 		activeTeamName: teamCtx.activeTeamName,
 		needsTeamSelection: teamCtx.needsTeamSelection,
-	};
+	});
 }
 
 /**

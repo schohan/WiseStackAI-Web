@@ -9,9 +9,15 @@ import {
 } from "../../../../../lib/middleware";
 
 import { logger } from "../../../../../lib/shared/logger";
+import { buildDashboardNotifications } from "../../../../../lib/dashboard/notifications";
+import {
+  formatWorkspaceCardSummary,
+  getWorkspaceProgress,
+} from "../../../../../lib/find/workspace-progress";
 import { getDriftAccess } from "../../../../../lib/modules/drift/drift-access";
 import { DriftRepository } from "../../../../../lib/modules/drift/drift.repository";
 import type { DriftAlertSummary } from "../../../../../lib/modules/drift/drift.schema";
+import { ModelCollectionService } from "../../../../../lib/modules/model-collections/model-collection.service";
 import { PresetService } from "../../../../../lib/modules/presets/preset.service";
 import {
   computeWorkspaceStats,
@@ -30,7 +36,6 @@ function jsonResponse(data: unknown, status = 200): Response {
 }
 
 interface DashboardStats {
-  evaluations: { total: number; completed: number; running: number };
   workspaces: {
     total: number;
     inProgress: number;
@@ -38,8 +43,8 @@ interface DashboardStats {
     monitoring: number;
   };
   members: { total: number };
-  decisions: { total: number };
   datasets: { total: number };
+  collections: { total: number };
 }
 
 interface GettingStarted {
@@ -52,6 +57,15 @@ interface MonitoringWorkspace {
   presetId: string;
   name: string;
   scenarioId?: string;
+}
+
+interface RecentWorkspaceSummary {
+  id: string;
+  name: string;
+  updatedAt: string;
+  stage: string;
+  stageLabel: string;
+  summary: string;
 }
 
 export async function GET({
@@ -86,26 +100,29 @@ export async function GET({
     const superadminUserIds = await getSuperadminUserIds(db);
     const isSuperadmin = superadminUserIds.some((id) => id.equals(currentUserOid));
 
+    const collectionService = new ModelCollectionService(db, orgId);
+
     const [
       evaluationsTotal,
-      evaluationsCompleted,
-      evaluationsRunning,
       membersTotal,
       datasetsTotal,
       recentEvaluations,
       accessiblePresets,
+      modelCollections,
     ] = await Promise.all([
       db.collection("evaluations").countDocuments(orgFilter),
-      db.collection("evaluations").countDocuments({ ...orgFilter, status: "completed" }),
-      db.collection("evaluations").countDocuments({ ...orgFilter, status: "running" }),
       db.collection("memberships").countDocuments({ organizationId: orgId, teamId: null }),
       db.collection("goldenDatasets").countDocuments(orgFilter),
       db.collection("evaluations")
         .find(orgFilter)
-        .sort({ createdAt: -1 })
-        .limit(5)
+        .sort({ updatedAt: -1, createdAt: -1 })
+        .limit(8)
         .toArray(),
       new PresetService(db, orgId).listPresets(teamIdResult, {
+        excludeCreatedByUserIds: isSuperadmin ? undefined : superadminUserIds,
+        userId: currentUserOid,
+      }),
+      collectionService.listCollections(teamIdResult, {
         excludeCreatedByUserIds: isSuperadmin ? undefined : superadminUserIds,
         userId: currentUserOid,
       }),
@@ -115,29 +132,29 @@ export async function GET({
     const workspaceStats = computeWorkspaceStats(scenarioWorkspaces);
 
     const stats: DashboardStats = {
-      evaluations: {
-        total: evaluationsTotal,
-        completed: evaluationsCompleted,
-        running: evaluationsRunning,
-      },
       workspaces: workspaceStats,
       members: { total: membersTotal },
-      decisions: { total: evaluationsCompleted },
       datasets: { total: datasetsTotal },
+      collections: { total: modelCollections.length },
     };
 
-    const recentDecisions = recentEvaluations
-      .filter((e) => e.status === "completed" && e.recommendations)
-      .map((e) => ({
-        evaluationId: e._id.toString(),
-        evaluationName: e.name ?? "Untitled",
-        status: e.status,
-        completedAt: e.completedAt?.toISOString() ?? null,
-        createdAt: e.createdAt?.toISOString() ?? new Date().toISOString(),
-        tierChosen: e.recommendations?.selectedTier ?? null,
-        modelName: e.recommendations?.selectedModel?.modelName ?? null,
-        providerName: e.recommendations?.selectedModel?.providerName ?? null,
-      }));
+    const recentWorkspaces: RecentWorkspaceSummary[] = [...scenarioWorkspaces]
+      .sort(
+        (a, b) =>
+          new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+      )
+      .slice(0, 6)
+      .map((w) => {
+        const progress = getWorkspaceProgress(w);
+        return {
+          id: w._id,
+          name: w.name,
+          updatedAt: w.updatedAt,
+          stage: progress.stage,
+          stageLabel: progress.label,
+          summary: formatWorkspaceCardSummary(w),
+        };
+      });
 
     const gettingStarted: GettingStarted = {
       hasWorkspace: workspaceStats.total > 0,
@@ -179,11 +196,16 @@ export async function GET({
         scenarioId: p.scenarioId,
       }));
 
+    const notifications = buildDashboardNotifications(
+      driftNotifications,
+      recentEvaluations,
+    );
+
     return jsonResponse({
       stats,
-      recentDecisions,
+      recentWorkspaces,
       gettingStarted,
-      driftNotifications,
+      notifications,
       driftAccess,
       monitoringWorkspaces,
     });

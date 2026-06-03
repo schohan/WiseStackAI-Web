@@ -1,20 +1,48 @@
 import { FIND_ROUTES } from "./routes";
-import type { ScenarioWorkspace, WorkspaceProgress, WorkspaceProgressStage } from "./types";
+import {
+	JOURNEY_STEPS,
+	type JourneyStepId,
+	type ScenarioWorkspace,
+	type WorkspaceProgress,
+	type WorkspaceProgressStage,
+} from "./types";
+
+/** Maps internal progress to the journey step label shown in cards and badges. */
+const PROGRESS_STAGE_TO_JOURNEY: Record<WorkspaceProgressStage, JourneyStepId> = {
+	discovering: "candidates",
+	models_selected: "evaluate",
+	evaluated: "results",
+	saved: "saved",
+	monitoring: "saved",
+};
+
+function progressWithJourneyLabel(
+	stage: WorkspaceProgressStage,
+): WorkspaceProgress {
+	const journeyStepId = PROGRESS_STAGE_TO_JOURNEY[stage];
+	const stepIndex = JOURNEY_STEPS.findIndex((step) => step.id === journeyStepId) + 1;
+	const label = JOURNEY_STEPS.find((step) => step.id === journeyStepId)?.label ?? journeyStepId;
+	return { stage, label, stepIndex };
+}
+
+export function getWorkspaceJourneyStepId(workspace: ScenarioWorkspace): JourneyStepId {
+	return PROGRESS_STAGE_TO_JOURNEY[getWorkspaceProgress(workspace).stage];
+}
 
 export function getWorkspaceProgress(workspace: ScenarioWorkspace): WorkspaceProgress {
 	if (workspace.validatedSelection && workspace.driftWatch?.enabled) {
-		return { stage: "monitoring", label: "Monitoring", stepIndex: 5 };
+		return progressWithJourneyLabel("monitoring");
 	}
 	if (workspace.validatedSelection) {
-		return { stage: "saved", label: "Saved model", stepIndex: 4 };
+		return progressWithJourneyLabel("saved");
 	}
 	if (workspace.lastEvaluationId) {
-		return { stage: "evaluated", label: "Evaluated", stepIndex: 3 };
+		return progressWithJourneyLabel("evaluated");
 	}
 	if (workspace.shortlistedModelIds && workspace.shortlistedModelIds.length > 0) {
-		return { stage: "models_selected", label: "Models selected", stepIndex: 2 };
+		return progressWithJourneyLabel("models_selected");
 	}
-	return { stage: "discovering", label: "Discovering", stepIndex: 1 };
+	return progressWithJourneyLabel("discovering");
 }
 
 /** Best route to resume an in-progress workspace. */
@@ -33,6 +61,31 @@ export function getWorkspaceResumeUrl(workspace: ScenarioWorkspace): string {
 		});
 	}
 	return FIND_ROUTES.candidates(workspace._id);
+}
+
+/** One-line context for workspace cards (complements the journey stage badge). */
+export function formatWorkspaceCardSummary(workspace: ScenarioWorkspace): string {
+	const modelCount = workspace.shortlistedModelIds?.length ?? 0;
+
+	if (workspace.validatedSelection) {
+		const tier = workspace.validatedSelection.tier;
+		if (workspace.driftWatch?.enabled) {
+			return `${tier} · monitoring`;
+		}
+		return tier;
+	}
+
+	if (workspace.lastEvaluationId) {
+		return modelCount > 0
+			? `${modelCount} model${modelCount === 1 ? "" : "s"} · evaluation run`
+			: "Evaluation run";
+	}
+
+	if (modelCount > 0) {
+		return `${modelCount} model${modelCount === 1 ? "" : "s"} selected`;
+	}
+
+	return "No models selected";
 }
 
 export function progressStageClass(stage: WorkspaceProgressStage): string {

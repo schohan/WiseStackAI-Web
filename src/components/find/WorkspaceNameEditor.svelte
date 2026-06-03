@@ -1,14 +1,17 @@
 <script lang="ts">
 	import { updateWorkspace } from "../../lib/find/workspace-api";
+	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
 		workspaceId: string;
 		name: string;
+		description?: string;
+		allowDescription?: boolean;
 		/** heading = page title, inline = body text, icon = pencil on list rows */
 		variant?: "heading" | "inline" | "icon";
 		initialEditing?: boolean;
-		onsaved?: (name: string) => void;
+		onsaved?: (workspace: ScenarioWorkspace) => void;
 		oncancel?: () => void;
 	}
 
@@ -16,20 +19,30 @@
 		orgId,
 		workspaceId,
 		name,
+		description = "",
+		allowDescription = false,
 		variant = "inline",
 		initialEditing = false,
 		onsaved,
 		oncancel,
 	}: Props = $props();
 
-	let editing = $state(initialEditing);
-	let draft = $state(name);
+	let initialized = $state(false);
+	let editing = $state(false);
+	let draft = $state("");
+	let draftDescription = $state("");
 	let saving = $state(false);
 	let error = $state<string | null>(null);
 
 	$effect(() => {
-		if (!editing) {
+		if (!initialized) {
+			editing = initialEditing;
 			draft = name;
+			draftDescription = description;
+			initialized = true;
+		} else if (!editing) {
+			draft = name;
+			draftDescription = description;
 		}
 	});
 
@@ -37,6 +50,7 @@
 		event?.preventDefault();
 		event?.stopPropagation();
 		draft = name;
+		draftDescription = description;
 		error = null;
 		editing = true;
 	}
@@ -45,6 +59,7 @@
 		event?.preventDefault();
 		event?.stopPropagation();
 		draft = name;
+		draftDescription = description;
 		error = null;
 		editing = false;
 		oncancel?.();
@@ -58,19 +73,24 @@
 			error = "Name is required";
 			return;
 		}
-		if (trimmed === name) {
+		const trimmedDescription = draftDescription.trim();
+		if (trimmed === name && (!allowDescription || trimmedDescription === description)) {
 			editing = false;
+			oncancel?.();
 			return;
 		}
 
 		saving = true;
 		error = null;
 		try {
-			const workspace = await updateWorkspace(orgId, workspaceId, { name: trimmed });
-			onsaved?.(workspace.name);
+			const workspace = await updateWorkspace(orgId, workspaceId, {
+				name: trimmed,
+				...(allowDescription ? { description: trimmedDescription } : {}),
+			});
+			onsaved?.(workspace);
 			editing = false;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to rename workspace";
+			error = err instanceof Error ? err.message : "Failed to update workspace";
 		} finally {
 			saving = false;
 		}
@@ -90,18 +110,35 @@
 {#if editing}
 	<div
 		class="flex flex-col gap-1 min-w-0 {variant === 'heading' ? 'w-full max-w-md' : ''}"
+		role="presentation"
 		onclick={(event) => event.stopPropagation()}
+		onkeydown={(event) => event.stopPropagation()}
 	>
-		<div class="flex items-center gap-2 min-w-0">
-			<input
-				type="text"
-				class="form-input text-sm min-w-0 flex-1 {variant === 'heading' ? 'text-lg font-semibold' : ''}"
-				bind:value={draft}
-				disabled={saving}
-				maxlength={120}
-				aria-label="Workspace name"
-				onkeydown={onKeydown}
-			/>
+		<div class="flex items-start gap-2 min-w-0">
+			<div class="flex flex-col gap-2 min-w-0 flex-1">
+				<input
+					type="text"
+					class="form-input text-sm min-w-0 flex-1 {variant === 'heading' ? 'text-lg font-semibold' : ''}"
+					bind:value={draft}
+					disabled={saving}
+					maxlength={120}
+					aria-label="Workspace name"
+					onkeydown={onKeydown}
+				/>
+				{#if allowDescription}
+					<textarea
+						class="form-input text-sm min-h-20 resize-y"
+						bind:value={draftDescription}
+						disabled={saving}
+						maxlength={500}
+						aria-label="Workspace description"
+						placeholder="Add a short description"
+						onkeydown={(event) => {
+							if (event.key === "Escape") cancel();
+						}}
+					></textarea>
+				{/if}
+			</div>
 			<button
 				type="button"
 				class="btn btn--primary text-xs shrink-0"
@@ -154,12 +191,5 @@
 {:else}
 	<div class="flex items-center gap-2 min-w-0">
 		<p class="text-sm font-medium text-slate-900 dark:text-white truncate">{name}</p>
-		<button
-			type="button"
-			class="text-xs text-brand-600 hover:text-brand-500 font-medium shrink-0"
-			onclick={startEdit}
-		>
-			Rename
-		</button>
 	</div>
 {/if}

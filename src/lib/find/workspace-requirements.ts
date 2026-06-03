@@ -27,13 +27,6 @@ export function requirementChipsFrom(
 	if (!requirements) return [];
 	const chips: WorkspaceRequirementChip[] = [];
 
-	if (requirements.taskType) {
-		chips.push({
-			key: "taskType",
-			label: formatTaskTypeLabel(requirements.taskType),
-			className: "badge--info",
-		});
-	}
 	if (requirements.compliance?.hipaa) {
 		chips.push({ key: "hipaa", label: "HIPAA" });
 	}

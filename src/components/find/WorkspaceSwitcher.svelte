@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
-	import { getWorkspaceProgress, getWorkspaceResumeUrl, progressStageClass } from "../../lib/find";
+	import {
+		formatWorkspaceCardSummary,
+		getWorkspaceProgress,
+		getWorkspaceResumeUrl,
+		progressStageClass,
+	} from "../../lib/find";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {
@@ -132,7 +137,12 @@
 							aria-selected={isActive}
 							onclick={close}
 						>
-							<span class="font-medium truncate min-w-0">{workspace.name}</span>
+							<div class="min-w-0 flex-1">
+								<span class="font-medium truncate block">{workspace.name}</span>
+								<span class="text-[10px] text-slate-500 dark:text-slate-400 truncate block">
+									{formatWorkspaceCardSummary(workspace)}
+								</span>
+							</div>
 							<span class="badge text-[10px] shrink-0 {progressStageClass(progress.stage)}">
 								{progress.label}
 							</span>

@@ -10,9 +10,11 @@
 		subtitle?: string;
 		/** When true, omit large title — shell breadcrumb carries workspace name. */
 		compact?: boolean;
+		/** Hide stage badge when JourneyStepper (or another control) already shows step. */
+		showStageBadge?: boolean;
 	}
 
-	let { workspace, scenarioTitle, subtitle, compact = false }: Props = $props();
+	let { workspace, scenarioTitle, subtitle, compact = false, showStageBadge = true }: Props = $props();
 
 	const progress = $derived(getWorkspaceProgress(workspace));
 	const chips = $derived(requirementChipsFrom(workspace.requirements));
@@ -53,8 +55,10 @@
 				Change scenario
 			</a>
 		</div>
-		<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
-			{progress.label}
-		</span>
+		{#if showStageBadge}
+			<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
+				{progress.label}
+			</span>
+		{/if}
 	</div>
 </header>

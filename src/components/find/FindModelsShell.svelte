@@ -4,6 +4,7 @@
 	import WorkspaceSwitcher from "./WorkspaceSwitcher.svelte";
 	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
+	import type { ScenarioWorkspace } from "../../lib/find";
 
 	export type WorkspacesShellMode = "hub" | "new" | "workspace";
 
@@ -98,12 +99,12 @@
 				{:else if isWorkspace && workspaceId}
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 					{#if workspaceStepLabel}
-						<li class="truncate max-w-[12rem]">
+						<li class="truncate max-w-48">
 							<a href={hubWorkspaceHref} class="hover:text-primary font-medium">{displayName}</a>
 						</li>
 						<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
 						<li
-							class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-[12rem]"
+							class="text-slate-700 dark:text-slate-200 font-medium truncate max-w-48"
 							aria-current="page"
 						>
 							{workspaceStepLabel}
@@ -132,9 +133,9 @@
 					workspaceId={workspaceId}
 					name={displayName}
 					variant="heading"
-					onsaved={(name) => {
-						displayName = name;
-						onWorkspaceNameChange?.(name);
+					onsaved={(workspace: ScenarioWorkspace) => {
+						displayName = workspace.name;
+						onWorkspaceNameChange?.(workspace.name);
 					}}
 				/>
 			{:else}

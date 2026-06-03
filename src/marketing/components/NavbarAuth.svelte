@@ -1,12 +1,22 @@
 <script lang="ts">
 	import { authClient } from "../../lib/auth-client";
-	import { getAuthState, initAuthState, refreshAuthState } from "../../lib/auth-state.svelte";
+	import {
+		getAuthState,
+		initAuthState,
+		refreshAuthState,
+		seedAuthStateFromServer,
+		type NavAuthUser,
+	} from "../../lib/auth-state.svelte";
 
 	interface Props {
 		/** When true, layout is vertical (e.g. mobile menu). */
 		vertical?: boolean;
+		/** User from server-side session (SSR); ensures nav CTAs appear on first paint. */
+		initialUser?: NavAuthUser | null;
 	}
-	let { vertical = false }: Props = $props();
+	let { vertical = false, initialUser = null }: Props = $props();
+
+	seedAuthStateFromServer(initialUser);
 
 	$effect(() => {
 		initAuthState();

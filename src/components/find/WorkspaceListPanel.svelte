@@ -1,7 +1,12 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
-	import { getWorkspaceProgress, getWorkspaceResumeUrl, progressStageClass } from "../../lib/find";
+	import {
+		formatWorkspaceCardSummary,
+		getWorkspaceProgress,
+		getWorkspaceResumeUrl,
+		progressStageClass,
+	} from "../../lib/find";
 	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import {
 		computeWorkspaceStats,
@@ -105,9 +110,9 @@
 		return count > 0 ? `${label} (${count})` : label;
 	}
 
-	function onWorkspaceRenamed(workspaceId: string, name: string) {
+	function onWorkspaceSaved(updatedWorkspace: ScenarioWorkspace) {
 		workspaces = workspaces.map((workspace) =>
-			workspace._id === workspaceId ? { ...workspace, name } : workspace,
+			workspace._id === updatedWorkspace._id ? updatedWorkspace : workspace,
 		);
 		renamingWorkspaceId = null;
 	}
@@ -136,17 +141,11 @@
 			>
 				{workspace.name}
 			</span>
-			<span class="text-xs text-slate-500 dark:text-slate-400">
-				{#if workspace.shortlistedModelIds?.length}
-					{workspace.shortlistedModelIds.length} selected
+			<span class="text-xs text-slate-500 dark:text-slate-400 truncate block">
+				{#if workspace.description}
+					{workspace.description}
 				{:else}
-					No models selected
-				{/if}
-				{#if workspace.lastEvaluationId}
-					· evaluation run
-				{/if}
-				{#if workspace.validatedSelection}
-					· saved model
+					{formatWorkspaceCardSummary(workspace)}
 				{/if}
 			</span>
 		</div>
@@ -237,9 +236,11 @@
 								{orgId}
 								workspaceId={workspace._id}
 								name={workspace.name}
+								description={workspace.description ?? ""}
+								allowDescription
 								variant="inline"
 								initialEditing
-								onsaved={(name) => onWorkspaceRenamed(workspace._id, name)}
+								onsaved={onWorkspaceSaved}
 								oncancel={() => {
 									renamingWorkspaceId = null;
 								}}

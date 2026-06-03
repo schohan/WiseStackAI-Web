@@ -4,7 +4,7 @@
 	import JourneyStepper from "./JourneyStepper.svelte";
 	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
 	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
-	import { getWorkspaceProgress, getWorkspaceResumeUrl } from "../../lib/find";
+	import { getWorkspaceJourneyStepId } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
@@ -21,8 +21,7 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	const progress = $derived(workspace ? getWorkspaceProgress(workspace) : null);
-	const resumeUrl = $derived(workspace ? getWorkspaceResumeUrl(workspace) : null);
+	const journeyStep = $derived(workspace ? getWorkspaceJourneyStepId(workspace) : null);
 
 	async function load() {
 		loading = true;
@@ -61,22 +60,11 @@
 	{:else if workspace}
 		<WorkspaceSubNav {workspaceId} activeTab="overview" />
 		<JourneyStepper
-			currentStep={progress?.stage === "saved" || progress?.stage === "monitoring"
-				? "saved"
-				: progress?.stage === "evaluated"
-					? "results"
-					: progress?.stage === "models_selected"
-						? "evaluate"
-						: "candidates"}
+			currentStep={journeyStep ?? "candidates"}
 			{workspaceId}
 			lastEvaluationId={workspace.lastEvaluationId}
 		/>
-		<WorkspaceContextHeader {workspace} />
+		<WorkspaceContextHeader {workspace} showStageBadge={false} />
 		<WorkspaceStatusRail {orgId} {workspace} />
-		{#if resumeUrl && progress && progress.stage !== "saved" && progress.stage !== "monitoring"}
-			<div class="mt-6">
-				<a href={resumeUrl} class="btn btn--primary text-sm">Resume: {progress.label}</a>
-			</div>
-		{/if}
 	{/if}
 </FindModelsWorkspaceLayout>

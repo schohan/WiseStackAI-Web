@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { getWorkspaceProgress, getWorkspaceResumeUrl } from "./workspace-progress";
+import {
+	formatWorkspaceCardSummary,
+	getWorkspaceProgress,
+	getWorkspaceResumeUrl,
+} from "./workspace-progress";
 import type { ScenarioWorkspace } from "./types";
 
 const base: ScenarioWorkspace = {
@@ -12,12 +16,16 @@ const base: ScenarioWorkspace = {
 
 describe("getWorkspaceProgress", () => {
 	it("returns discovering when no model selection or evaluation", () => {
-		expect(getWorkspaceProgress(base).stage).toBe("discovering");
+		const progress = getWorkspaceProgress(base);
+		expect(progress.stage).toBe("discovering");
+		expect(progress.label).toBe("Models");
 	});
 
 	it("returns models_selected when models are saved", () => {
 		const ws = { ...base, shortlistedModelIds: ["m1", "m2"] };
-		expect(getWorkspaceProgress(ws).stage).toBe("models_selected");
+		const progress = getWorkspaceProgress(ws);
+		expect(progress.stage).toBe("models_selected");
+		expect(progress.label).toBe("Evaluate");
 	});
 
 	it("returns evaluated when last evaluation exists", () => {
@@ -26,7 +34,9 @@ describe("getWorkspaceProgress", () => {
 			shortlistedModelIds: ["m1"],
 			lastEvaluationId: "eval-1",
 		};
-		expect(getWorkspaceProgress(ws).stage).toBe("evaluated");
+		const progress = getWorkspaceProgress(ws);
+		expect(progress.stage).toBe("evaluated");
+		expect(progress.label).toBe("Results");
 	});
 
 	it("returns saved when validated selection exists", () => {
@@ -39,7 +49,9 @@ describe("getWorkspaceProgress", () => {
 				acceptedAt: "2026-01-03",
 			},
 		};
-		expect(getWorkspaceProgress(ws).stage).toBe("saved");
+		const progress = getWorkspaceProgress(ws);
+		expect(progress.stage).toBe("saved");
+		expect(progress.label).toBe("Saved");
 	});
 
 	it("returns monitoring when drift watch is enabled on a saved model", () => {
@@ -53,7 +65,41 @@ describe("getWorkspaceProgress", () => {
 			},
 			driftWatch: { enabled: true },
 		};
-		expect(getWorkspaceProgress(ws).stage).toBe("monitoring");
+		const progress = getWorkspaceProgress(ws);
+		expect(progress.stage).toBe("monitoring");
+		expect(progress.label).toBe("Saved");
+	});
+});
+
+describe("formatWorkspaceCardSummary", () => {
+	it("describes model selection state", () => {
+		expect(formatWorkspaceCardSummary(base)).toBe("No models selected");
+		expect(formatWorkspaceCardSummary({ ...base, shortlistedModelIds: ["m1", "m2"] })).toBe(
+			"2 models selected",
+		);
+	});
+
+	it("describes evaluation and saved state", () => {
+		expect(
+			formatWorkspaceCardSummary({
+				...base,
+				shortlistedModelIds: ["m1"],
+				lastEvaluationId: "eval-1",
+			}),
+		).toBe("1 model · evaluation run");
+		const saved = {
+			...base,
+			validatedSelection: {
+				evaluationId: "eval-1",
+				modelId: "m1",
+				tier: "production",
+				acceptedAt: "2026-01-03",
+			},
+		};
+		expect(formatWorkspaceCardSummary(saved)).toBe("production");
+		expect(
+			formatWorkspaceCardSummary({ ...saved, driftWatch: { enabled: true } }),
+		).toBe("production · monitoring");
 	});
 });
 
