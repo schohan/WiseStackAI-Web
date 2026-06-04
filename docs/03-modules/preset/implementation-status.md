@@ -20,7 +20,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 - **Requirements schema (legacy implementation)** — `taskType`, `minPerformance`, `maxLatency`, `maxBudget`, `compliance`, `providers`, `deployment`, `minContextWindow`; target docs now frame the user-facing workflow as scenario + optional refinements, not separate Compliance/Deployment/Budget filter sections.
 - **Matching logic** — Task type (capability mapping), performance (benchmarks), budget (per-request cost), compliance (HIPAA, GDPR, SOC2, data residency), provider preferences (preferred/excluded), deployment (type, regions), context window
 - **Fit score** — Weighted criteria (taskType 25, performance 20, budget 15, compliance 15, contextWindow 10, providers 5, deployment 5, latency 5); models with fitScore > 0 returned, sorted by score
-- **Tier limits** — `TIER_PRESET_LIMITS`: Free 3, Team/Platform/Enterprise unlimited; enforced on create and clone
+- **Tier limits** — `TIER_WORKSPACE_LIMITS`: Free 3, Team/Platform/Enterprise unlimited; enforced on create and clone
 - **Permissions** — `preset.create`, `preset.read`, `preset.update`, `preset.delete` enforced on all routes; `evaluation.run` for recommendation selection
 - **Audit logging** — `preset.create`, `preset.update`, `preset.delete` logged via AuditLogRepository
 - **Superadmin visibility** — Presets created by superadmins are hidden from non-superadmin users in list and get
@@ -43,7 +43,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 
 | File | Purpose |
 |------|---------|
-| `src/lib/modules/presets/preset.schema.ts` | `PresetDocument`, `PresetRequirements`, `CreatePresetInput`, `UpdatePresetInput`, `PresetMatchResult`, `PresetMatchCriteria`, `TIER_PRESET_LIMITS`, `TASK_TYPES`, error classes |
+| `src/lib/modules/presets/preset.schema.ts` | `PresetDocument`, `PresetRequirements`, `CreatePresetInput`, `UpdatePresetInput`, `PresetMatchResult`, `PresetMatchCriteria`, `TIER_WORKSPACE_LIMITS`, `TASK_TYPES`, error classes |
 | `src/lib/modules/presets/preset.repository.ts` | `findByTeam`, `findByOrg`, `findAccessible`, `findById`, `findByNameInTeam`, `findByNameInOrg`, `create`, `update`, `delete`, `countByOrg` |
 | `src/lib/modules/presets/preset.service.ts` | `createPreset`, `updatePreset`, `deletePreset`, `getPreset`, `listPresets`, `clonePreset`, `matchPresetToModels`; matching logic, tier limits, audit |
 | `src/pages/api/orgs/[orgId]/presets/index.ts` | GET list, POST create |
@@ -84,7 +84,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 
 - **Model Registry** — `ModelRegistryRepository` used for `findModels`, `findProviders`, `findModelsByIds`, `findProvidersByIds`; matching evaluates models against preset requirements
 - **Recommendation Engine** — `RecommendationService` uses `PresetService.getPreset` and `matchPresetToModels`; generates three-tier recommendations from matched models
-- **Organization** — `resolveTenantContext` validates org; `organizations.plan` used for tier limits in `checkPresetLimit`
+- **Organization** — `resolveTenantContext` validates org; `organizations.plan` used for tier limits in `checkWorkspaceLimit`
 - **Audit** — `PresetService` uses `AuditLogRepository` and `createAuditEntry` for `preset.create`, `preset.update`, `preset.delete`
 - **RBAC** — `preset.create`, `preset.read`, `preset.update`, `preset.delete` enforced via `requirePermission` on all routes
 - **Compliance** — No integration with `compliancePolicies` collection; org-level compliance policies are not applied during matching

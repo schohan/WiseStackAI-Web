@@ -36,7 +36,7 @@ function insertBillingAccount(orgId: ObjectId, overrides?: Record<string, unknow
   return db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
     organizationId: orgId,
     plan: "team",
-    limits: { maxSeats: 10, maxTeams: 3, maxProjectsPerTeam: 10, maxPresets: -1, maxGoldenDatasets: 5, maxDatasetStorageMb: 100, maxEvaluationsPerMonth: 50, maxRecommendationsPerMonth: -1 },
+    limits: { maxSeats: 10, maxTeams: 3, maxProjectsPerTeam: 10, maxWorkspaces: -1, maxGoldenDatasets: 5, maxDatasetStorageMb: 100, maxEvaluationsPerMonth: 50, maxRecommendationsPerMonth: -1 },
     usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
     creditBalance: 0,
     status: "active",
@@ -354,6 +354,51 @@ describe("BillingService (credits)", () => {
       await insertBillingAccount(testOrgId);
       const service = new BillingService(db, testOrgId);
       await expect(service.addCredits(0, "top_up")).rejects.toThrow("must be positive");
+    });
+  });
+
+  describe("applyMockPlanChange()", () => {
+    it("should update stored maxWorkspaces on billing account", async () => {
+      await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+        organizationId: testOrgId,
+        plan: "free",
+        limits: {
+          maxSeats: 2,
+          maxTeams: 1,
+          maxProjectsPerTeam: 2,
+          maxWorkspaces: 3,
+          maxGoldenDatasets: 0,
+          maxDatasetStorageMb: 0,
+          maxEvaluationsPerMonth: 5,
+          maxRecommendationsPerMonth: 5,
+        },
+        usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+        creditBalance: 0,
+        status: "active",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+      await db.collection("organizations").insertOne({
+        _id: testOrgId,
+        plan: "free",
+        name: "Test Org",
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      });
+
+      const service = new BillingService(db, testOrgId);
+      const result = await service.applyMockPlanChange("team", {
+        headers: new Headers(),
+        actorId: testOrgId,
+      });
+
+      expect(result.plan).toBe("team");
+      expect(result.limits.maxWorkspaces).toBe(-1);
+      expect(result.planChanged).toBe(true);
+      expect(result.creditBalance).toBe(50);
+
+      const org = await db.collection("organizations").findOne({ _id: testOrgId });
+      expect(org?.plan).toBe("team");
     });
   });
 });

@@ -1,11 +1,11 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
 	import { getWorkspaceProgress, progressStageClass } from "../../lib/find";
-	import { requirementChipsFrom } from "../../lib/find/workspace-requirements";
-	import type { ScenarioWorkspace } from "../../lib/find";
+	import type { ScenarioWorkspace, WorkspaceEvaluation } from "../../lib/find";
 
 	interface Props {
 		workspace: ScenarioWorkspace;
+		evaluations?: WorkspaceEvaluation[];
 		scenarioTitle?: string;
 		subtitle?: string;
 		/** When true, omit large title — shell breadcrumb carries workspace name. */
@@ -14,10 +14,16 @@
 		showStageBadge?: boolean;
 	}
 
-	let { workspace, scenarioTitle, subtitle, compact = false, showStageBadge = true }: Props = $props();
+	let {
+		workspace,
+		evaluations = [],
+		scenarioTitle,
+		subtitle,
+		compact = false,
+		showStageBadge = true,
+	}: Props = $props();
 
-	const progress = $derived(getWorkspaceProgress(workspace));
-	const chips = $derived(requirementChipsFrom(workspace.requirements));
+	const progress = $derived(getWorkspaceProgress(workspace, evaluations));
 	const displayName = $derived(scenarioTitle ?? workspace.name);
 </script>
 
@@ -39,21 +45,11 @@
 					{workspace.description}
 				</p>
 			{/if}
-			{#if chips.length > 0}
-				<div class="flex flex-wrap items-center gap-2 mt-3">
-					{#each chips as chip (chip.key)}
-						<span class="badge text-xs {chip.className ?? 'bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300'}">
-							{chip.label}
-						</span>
-					{/each}
-				</div>
+			{#if evaluations.length > 0}
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+					{evaluations.length} evaluation{evaluations.length === 1 ? "" : "s"} in this workspace
+				</p>
 			{/if}
-			<a
-				href={FIND_ROUTES.new}
-				class="text-xs text-primary hover:underline font-medium mt-2 inline-block"
-			>
-				Change scenario
-			</a>
 		</div>
 		{#if showStageBadge}
 			<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">

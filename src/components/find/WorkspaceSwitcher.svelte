@@ -1,13 +1,15 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
+	import { loadEvaluationsByWorkspace } from "../../lib/find/evaluation-api";
 	import {
 		formatWorkspaceCardSummary,
 		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
 		progressStageClass,
+		type ScenarioWorkspace,
+		type WorkspaceEvaluation,
 	} from "../../lib/find";
-	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -20,6 +22,7 @@
 	let { orgId, activeWorkspaceId, activeTeamId, activeWorkspaceName }: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
+	let evaluationsByWorkspace = $state<Record<string, WorkspaceEvaluation[]>>({});
 	let loading = $state(true);
 	let open = $state(false);
 
@@ -39,7 +42,12 @@
 		}
 		loading = true;
 		try {
-			workspaces = await listWorkspaces(orgId, activeTeamId);
+			const [ws, evals] = await Promise.all([
+				listWorkspaces(orgId, activeTeamId),
+				loadEvaluationsByWorkspace(orgId, activeTeamId),
+			]);
+			workspaces = ws;
+			evaluationsByWorkspace = evals;
 		} catch {
 			workspaces = [];
 		} finally {
@@ -125,10 +133,11 @@
 					</p>
 				{:else}
 					{#each workspaces as workspace (workspace._id)}
-						{@const progress = getWorkspaceProgress(workspace)}
+						{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
+						{@const progress = getWorkspaceProgress(workspace, evs)}
 						{@const isActive = workspace._id === activeWorkspaceId}
 						<a
-							href={getWorkspaceResumeUrl(workspace)}
+							href={getWorkspaceResumeUrl(workspace, evs)}
 							class="flex items-center justify-between gap-2 px-3 py-2 text-sm transition-colors
 								{isActive
 								? 'bg-primary/10 text-slate-900 dark:text-white'
@@ -140,7 +149,7 @@
 							<div class="min-w-0 flex-1">
 								<span class="font-medium truncate block">{workspace.name}</span>
 								<span class="text-[10px] text-slate-500 dark:text-slate-400 truncate block">
-									{formatWorkspaceCardSummary(workspace)}
+									{formatWorkspaceCardSummary(workspace, evs)}
 								</span>
 							</div>
 							<span class="badge text-[10px] shrink-0 {progressStageClass(progress.stage)}">

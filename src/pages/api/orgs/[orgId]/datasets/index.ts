@@ -48,7 +48,13 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       ? new ObjectId(presetIdParam)
       : undefined;
 
-  const teamIdResult = presetId
+  const evaluationIdParam = url.searchParams.get("evaluationId");
+  const evaluationId =
+    evaluationIdParam && ObjectId.isValid(evaluationIdParam)
+      ? new ObjectId(evaluationIdParam)
+      : undefined;
+
+  const teamIdResult = presetId || evaluationId
     ? undefined
     : await resolveTeamIdForRequest(
         db,
@@ -67,7 +73,12 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 
   try {
     const service = new GoldenDatasetService(db, orgId);
-    const datasets = await service.listDatasets(teamIdResult, projectId, presetId);
+    const datasets = await service.listDatasets(
+      teamIdResult ?? undefined,
+      projectId,
+      presetId,
+      evaluationId,
+    );
     return jsonResponse({ datasets });
   } catch {
     return jsonResponse(
@@ -111,16 +122,34 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
+  const scope =
+    body.scope === "org" || body.scope === "team" || body.scope === "evaluation"
+      ? body.scope
+      : "team";
+
   const bodyTeamId =
     typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
-  const teamIdResult = await resolveTeamIdForRequest(
-    db,
-    request,
-    orgId,
-    session.user.id,
-    bodyTeamId,
-  );
+  const teamIdResult =
+    scope === "org"
+      ? null
+      : await resolveTeamIdForRequest(
+          db,
+          request,
+          orgId,
+          session.user.id,
+          bodyTeamId,
+        );
   if (teamIdResult instanceof Response) return teamIdResult;
+
+  if (scope === "evaluation") {
+    const evaluationId = body.evaluationId;
+    if (typeof evaluationId !== "string" || !ObjectId.isValid(evaluationId)) {
+      return jsonResponse(
+        { error: "evaluationId is required for evaluation-scoped datasets", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+  }
 
   if (
     body.projectId !== undefined &&
@@ -156,7 +185,10 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     const service = new GoldenDatasetService(db, orgId);
     const dataset = await service.createDataset(
       {
-        teamId: teamIdResult.toString(),
+        scope,
+        teamId: teamIdResult ? teamIdResult.toString() : null,
+        evaluationId: body.evaluationId as string | undefined,
+        presetId: body.presetId as string | undefined,
         projectId: body.projectId as string | undefined,
         name: (body.name as string).trim(),
         description:

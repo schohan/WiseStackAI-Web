@@ -12,17 +12,41 @@
 		evaluationCriteria?: string[];
 	}
 
+	type DatasetScope = "org" | "team" | "evaluation";
+
 	interface Props {
 		orgId: string;
 		teams: Team[];
 		datasetId?: string;
 		/** Pre-select team (e.g. evaluation wizard). */
 		defaultTeamId?: string;
+		/** Default sharing scope for new datasets. */
+		defaultScope?: DatasetScope;
+		/** Workspace id when uploading evaluation-scoped data. */
+		presetId?: string;
+		/** Evaluation id when scope is evaluation. */
+		evaluationId?: string;
+		/** Show org-wide scope option (top-level datasets library). */
+		allowOrgScope?: boolean;
+		/** Show evaluation-only scope (workspace / eval flow). */
+		allowEvaluationScope?: boolean;
 		onsave: (datasetId?: string) => void;
 		oncancel: () => void;
 	}
 
-	let { orgId, teams, datasetId, defaultTeamId = "", onsave, oncancel }: Props = $props();
+	let {
+		orgId,
+		teams,
+		datasetId,
+		defaultTeamId = "",
+		defaultScope = "team",
+		presetId,
+		evaluationId,
+		allowOrgScope = false,
+		allowEvaluationScope = false,
+		onsave,
+		oncancel,
+	}: Props = $props();
 
 	let isNewVersion = $derived(!!datasetId);
 
@@ -31,6 +55,18 @@
 	let description = $state("");
 	// svelte-ignore state_referenced_locally
 	let selectedTeamId = $state(defaultTeamId || (teams[0]?._id ?? ""));
+	// svelte-ignore state_referenced_locally
+	let scope = $state<DatasetScope>(
+		allowEvaluationScope && evaluationId
+			? "evaluation"
+			: defaultScope === "org" && allowOrgScope
+				? "org"
+				: defaultScope,
+	);
+
+	const showScopePicker = $derived(
+		!isNewVersion && (allowOrgScope || allowEvaluationScope),
+	);
 
 	// File state
 	let file = $state<File | null>(null);
@@ -48,7 +84,11 @@
 		samples.length > 0 &&
 		format !== null &&
 		!uploading &&
-		(isNewVersion || (name.trim().length > 0 && selectedTeamId.length > 0))
+		(isNewVersion ||
+			(name.trim().length > 0 &&
+				(scope === "org" ||
+					(scope === "team" && selectedTeamId.length > 0) ||
+					(scope === "evaluation" && !!evaluationId && selectedTeamId.length > 0)))),
 	);
 
 	function detectFormat(f: File): "json" | "csv" | null {
@@ -214,7 +254,14 @@
 
 			if (!isNewVersion) {
 				payload.name = name.trim();
-				payload.teamId = selectedTeamId;
+				payload.scope = scope;
+				if (scope !== "org") {
+					payload.teamId = selectedTeamId;
+				}
+				if (scope === "evaluation" && evaluationId) {
+					payload.evaluationId = evaluationId;
+					if (presetId) payload.presetId = presetId;
+				}
 				if (description.trim()) {
 					payload.description = description.trim();
 				}
@@ -293,16 +340,65 @@
 					></textarea>
 				</div>
 
-				<div>
-					<label for="dataset-team" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
-						Team <span class="text-danger">*</span>
-					</label>
-					<select id="dataset-team" class="form-input w-full" bind:value={selectedTeamId}>
-						{#each teams as team (team._id)}
-							<option value={team._id}>{team.name}</option>
-						{/each}
-					</select>
-				</div>
+				{#if showScopePicker}
+					<fieldset>
+						<legend class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-2">
+							Visibility
+						</legend>
+						<div class="space-y-2">
+							{#if allowOrgScope}
+								<label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+									<input type="radio" name="dataset-scope" value="org" bind:group={scope} class="mt-0.5" />
+									<span>
+										<span class="font-medium">Organization</span>
+										<span class="block text-xs text-slate-500 dark:text-slate-400">
+											Reusable across all teams in this org
+										</span>
+									</span>
+								</label>
+							{/if}
+							<label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+								<input type="radio" name="dataset-scope" value="team" bind:group={scope} class="mt-0.5" />
+								<span>
+									<span class="font-medium">Team</span>
+									<span class="block text-xs text-slate-500 dark:text-slate-400">
+										Shared with members of the selected team
+									</span>
+								</span>
+							</label>
+							{#if allowEvaluationScope && evaluationId}
+								<label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
+									<input
+										type="radio"
+										name="dataset-scope"
+										value="evaluation"
+										bind:group={scope}
+										class="mt-0.5"
+									/>
+									<span>
+										<span class="font-medium">This evaluation only</span>
+										<span class="block text-xs text-slate-500 dark:text-slate-400">
+											Visible only for the current evaluation run
+										</span>
+									</span>
+								</label>
+							{/if}
+						</div>
+					</fieldset>
+				{/if}
+
+				{#if scope !== "org"}
+					<div>
+						<label for="dataset-team" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1.5">
+							Team <span class="text-danger">*</span>
+						</label>
+						<select id="dataset-team" class="form-input w-full" bind:value={selectedTeamId}>
+							{#each teams as team (team._id)}
+								<option value={team._id}>{team.name}</option>
+							{/each}
+						</select>
+					</div>
+				{/if}
 			</div>
 		{/if}
 

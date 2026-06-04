@@ -36,8 +36,11 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new BillingService(db, orgId);
-    const billing = await service.getBillingStatus();
-    return jsonResponse({ billing });
+    const [billing, planUsage] = await Promise.all([
+      service.getBillingStatus(),
+      service.getPlanUsageSummary(),
+    ]);
+    return jsonResponse({ billing, planUsage });
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {
       return jsonResponse(

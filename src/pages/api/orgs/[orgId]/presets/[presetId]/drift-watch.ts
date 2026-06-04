@@ -5,14 +5,14 @@ import {
 	requireAuth,
 	requirePermission,
 	resolveTenantContext,
-	getSuperadminUserIds,
 } from "../../../../../../lib/middleware";
-import { PresetService } from "../../../../../../lib/modules/presets/preset.service";
+import { EvaluationRepository } from "../../../../../../lib/modules/evaluations/evaluation.repository";
+import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
+import { EvaluationNotFoundError } from "../../../../../../lib/modules/evaluations/evaluation.schema";
 import {
-	PresetDriftWatchError,
-	PresetNotFoundError,
+	EvaluationDriftWatchError,
 	type DriftWatchType,
-} from "../../../../../../lib/modules/presets/preset.schema";
+} from "../../../../../../lib/modules/evaluations/evaluation-governance.schema";
 
 export const prerender = false;
 
@@ -69,39 +69,31 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 		);
 	}
 
+	const evalIdRaw = body.evaluationId;
+	if (typeof evalIdRaw !== "string" || !ObjectId.isValid(evalIdRaw)) {
+		return jsonResponse(
+			{ error: "evaluationId must be a valid ObjectId", code: "VALIDATION_ERROR" },
+			400,
+		);
+	}
+
 	const types = Array.isArray(body.types)
 		? (body.types as unknown[]).map(String)
 		: undefined;
 
 	try {
-		const service = new PresetService(db, orgId);
-		const existing = await service.getPreset(presetOid);
-		if (existing) {
-			const superadminUserIds = await getSuperadminUserIds(db);
-			const currentUserOid = new ObjectId(session.user.id);
-			const isSuperadmin = superadminUserIds.some((id) =>
-				id.equals(currentUserOid),
+		const evalRepo = new EvaluationRepository(db, orgId);
+		const evaluation = await evalRepo.findById(new ObjectId(evalIdRaw));
+		if (!evaluation?.presetId?.equals(presetOid)) {
+			return jsonResponse(
+				{ error: "Evaluation is not linked to this workspace", code: "INVALID_STATE" },
+				409,
 			);
-			const createdBySuperadmin = superadminUserIds.some((id) =>
-				id.equals(existing.createdBy),
-			);
-			if (!isSuperadmin && createdBySuperadmin) {
-				return jsonResponse(
-					{ error: "Preset not found", code: "PRESET_NOT_FOUND" },
-					404,
-				);
-			}
-			const isCreator = existing.createdBy.equals(currentUserOid);
-			if (!isCreator && existing.visibility === "private") {
-				return jsonResponse(
-					{ error: "Preset not found", code: "PRESET_NOT_FOUND" },
-					404,
-				);
-			}
 		}
 
-		const preset = await service.setDriftWatch(
-			presetOid,
+		const service = new EvaluationService(db, orgId);
+		const updated = await service.setDriftWatch(
+			new ObjectId(evalIdRaw),
 			{ enabled: body.enabled, types: types as DriftWatchType[] | undefined },
 			{
 				headers: request.headers,
@@ -109,15 +101,15 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 			},
 		);
 
-		return jsonResponse({ preset });
+		return jsonResponse({ evaluation: updated });
 	} catch (err) {
-		if (err instanceof PresetNotFoundError) {
+		if (err instanceof EvaluationNotFoundError) {
 			return jsonResponse(
-				{ error: err.message, code: "PRESET_NOT_FOUND" },
+				{ error: err.message, code: "NOT_FOUND" },
 				404,
 			);
 		}
-		if (err instanceof PresetDriftWatchError) {
+		if (err instanceof EvaluationDriftWatchError) {
 			const code = err.message.includes("add-on")
 				? "UPGRADE_REQUIRED"
 				: "VALIDATION_ERROR";

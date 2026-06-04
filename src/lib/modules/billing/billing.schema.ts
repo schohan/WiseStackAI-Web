@@ -16,7 +16,7 @@ export interface BillingLimits {
   maxSeats: number;
   maxTeams: number;
   maxProjectsPerTeam: number;
-  maxPresets: number;
+  maxWorkspaces: number;
   maxGoldenDatasets: number;
   maxDatasetStorageMb: number;
   maxEvaluationsPerMonth: number;
@@ -87,12 +87,38 @@ export interface BillingAccountDocument {
 
 // ── Tier limit constants (SYS-10) ───────────────────────────────────
 
+type StoredBillingLimits = Partial<BillingLimits> & { maxPresets?: number };
+
+/** Full tier caps for `plan`, filling gaps from legacy partial `billingAccounts.limits`. */
+export function resolveEffectiveLimits(
+  plan: OrganizationPlan,
+  stored?: StoredBillingLimits | null,
+): BillingLimits {
+  const tier = TIER_LIMITS[plan];
+  if (!stored) return { ...tier };
+
+  return {
+    maxSeats: stored.maxSeats ?? tier.maxSeats,
+    maxTeams: stored.maxTeams ?? tier.maxTeams,
+    maxProjectsPerTeam: stored.maxProjectsPerTeam ?? tier.maxProjectsPerTeam,
+    maxWorkspaces:
+      stored.maxWorkspaces ?? stored.maxPresets ?? tier.maxWorkspaces,
+    maxGoldenDatasets: stored.maxGoldenDatasets ?? tier.maxGoldenDatasets,
+    maxDatasetStorageMb:
+      stored.maxDatasetStorageMb ?? tier.maxDatasetStorageMb,
+    maxEvaluationsPerMonth:
+      stored.maxEvaluationsPerMonth ?? tier.maxEvaluationsPerMonth,
+    maxRecommendationsPerMonth:
+      stored.maxRecommendationsPerMonth ?? tier.maxRecommendationsPerMonth,
+  };
+}
+
 export const TIER_LIMITS: Record<OrganizationPlan, BillingLimits> = {
   free: {
     maxSeats: 2,
     maxTeams: 1,
     maxProjectsPerTeam: 2,
-    maxPresets: 3,
+    maxWorkspaces: 3,
     maxGoldenDatasets: 0,
     maxDatasetStorageMb: 0,
     maxEvaluationsPerMonth: 5,
@@ -102,7 +128,7 @@ export const TIER_LIMITS: Record<OrganizationPlan, BillingLimits> = {
     maxSeats: 10,
     maxTeams: 3,
     maxProjectsPerTeam: 10,
-    maxPresets: -1,
+    maxWorkspaces: -1,
     maxGoldenDatasets: 5,
     maxDatasetStorageMb: 100,
     maxEvaluationsPerMonth: 50,
@@ -112,7 +138,7 @@ export const TIER_LIMITS: Record<OrganizationPlan, BillingLimits> = {
     maxSeats: 50,
     maxTeams: 10,
     maxProjectsPerTeam: 25,
-    maxPresets: -1,
+    maxWorkspaces: -1,
     maxGoldenDatasets: 25,
     maxDatasetStorageMb: 1024,
     maxEvaluationsPerMonth: 200,
@@ -122,7 +148,7 @@ export const TIER_LIMITS: Record<OrganizationPlan, BillingLimits> = {
     maxSeats: -1,
     maxTeams: -1,
     maxProjectsPerTeam: -1,
-    maxPresets: -1,
+    maxWorkspaces: -1,
     maxGoldenDatasets: -1,
     maxDatasetStorageMb: -1,
     maxEvaluationsPerMonth: -1,

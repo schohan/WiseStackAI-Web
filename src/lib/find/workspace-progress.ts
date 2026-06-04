@@ -1,8 +1,9 @@
-import { FIND_ROUTES } from "./routes";
+import { FIND_ROUTES, resumeEvaluationCandidatesHref } from "./routes";
 import {
 	JOURNEY_STEPS,
 	type JourneyStepId,
 	type ScenarioWorkspace,
+	type WorkspaceEvaluation,
 	type WorkspaceProgress,
 	type WorkspaceProgressStage,
 } from "./types";
@@ -25,67 +26,92 @@ function progressWithJourneyLabel(
 	return { stage, label, stepIndex };
 }
 
-export function getWorkspaceJourneyStepId(workspace: ScenarioWorkspace): JourneyStepId {
-	return PROGRESS_STAGE_TO_JOURNEY[getWorkspaceProgress(workspace).stage];
-}
-
-export function getWorkspaceProgress(workspace: ScenarioWorkspace): WorkspaceProgress {
-	if (workspace.validatedSelection && workspace.driftWatch?.enabled) {
+export function getEvaluationProgress(evaluation: WorkspaceEvaluation): WorkspaceProgress {
+	if (evaluation.championSelection && evaluation.driftWatch?.enabled) {
 		return progressWithJourneyLabel("monitoring");
 	}
-	if (workspace.validatedSelection) {
+	if (evaluation.championSelection) {
 		return progressWithJourneyLabel("saved");
 	}
-	if (workspace.lastEvaluationId) {
+	if (evaluation.status === "draft") {
+		if (evaluation.shortlistedModelIds && evaluation.shortlistedModelIds.length > 0) {
+			return progressWithJourneyLabel("models_selected");
+		}
+		return progressWithJourneyLabel("discovering");
+	}
+	if (
+		evaluation.status === "completed" ||
+		evaluation.status === "running" ||
+		evaluation.status === "queued"
+	) {
 		return progressWithJourneyLabel("evaluated");
 	}
-	if (workspace.shortlistedModelIds && workspace.shortlistedModelIds.length > 0) {
+	if (evaluation.shortlistedModelIds && evaluation.shortlistedModelIds.length > 0) {
 		return progressWithJourneyLabel("models_selected");
 	}
 	return progressWithJourneyLabel("discovering");
 }
 
-/** Best route to resume an in-progress workspace. */
-export function getWorkspaceResumeUrl(workspace: ScenarioWorkspace): string {
-	const progress = getWorkspaceProgress(workspace);
-	if (progress.stage === "saved" || progress.stage === "monitoring") {
-		return FIND_ROUTES.saved(workspace._id);
+/** Aggregate workspace card progress from its evaluations (best / latest meaningful stage). */
+export function getWorkspaceProgress(
+	_workspace: ScenarioWorkspace,
+	evaluations: WorkspaceEvaluation[] = [],
+): WorkspaceProgress {
+	if (evaluations.length === 0) {
+		return progressWithJourneyLabel("discovering");
 	}
-	if (progress.stage === "evaluated" && workspace.lastEvaluationId) {
-		return FIND_ROUTES.evaluationResults(workspace.lastEvaluationId, workspace._id);
-	}
-	if (progress.stage === "models_selected") {
-		return FIND_ROUTES.evaluate(workspace._id, {
-			scenarioId: workspace.scenarioId ?? "",
-			modelIds: (workspace.shortlistedModelIds ?? []).join(","),
-		});
-	}
-	return FIND_ROUTES.candidates(workspace._id);
+
+	const stages = evaluations.map((e) => getEvaluationProgress(e).stage);
+	if (stages.includes("monitoring")) return progressWithJourneyLabel("monitoring");
+	if (stages.includes("saved")) return progressWithJourneyLabel("saved");
+	if (stages.includes("evaluated")) return progressWithJourneyLabel("evaluated");
+	if (stages.includes("models_selected")) return progressWithJourneyLabel("models_selected");
+	return progressWithJourneyLabel("discovering");
 }
 
-/** One-line context for workspace cards (complements the journey stage badge). */
-export function formatWorkspaceCardSummary(workspace: ScenarioWorkspace): string {
-	const modelCount = workspace.shortlistedModelIds?.length ?? 0;
+export function getWorkspaceJourneyStepId(
+	workspace: ScenarioWorkspace,
+	evaluations: WorkspaceEvaluation[] = [],
+): JourneyStepId {
+	return PROGRESS_STAGE_TO_JOURNEY[getWorkspaceProgress(workspace, evaluations).stage];
+}
 
-	if (workspace.validatedSelection) {
-		const tier = workspace.validatedSelection.tier;
-		if (workspace.driftWatch?.enabled) {
-			return `${tier} · monitoring`;
-		}
-		return tier;
+export function getWorkspaceResumeUrl(
+	workspace: ScenarioWorkspace,
+	evaluations: WorkspaceEvaluation[] = [],
+): string {
+	if (evaluations.length === 0) {
+		return FIND_ROUTES.workspace(workspace._id);
 	}
 
-	if (workspace.lastEvaluationId) {
-		return modelCount > 0
-			? `${modelCount} model${modelCount === 1 ? "" : "s"} · evaluation run`
-			: "Evaluation run";
-	}
+	const sorted = [...evaluations].sort(
+		(a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+	);
+	const latest = sorted[0]!;
+	const progress = getEvaluationProgress(latest);
 
-	if (modelCount > 0) {
-		return `${modelCount} model${modelCount === 1 ? "" : "s"} selected`;
+	if (latest.status === "draft") {
+		return resumeEvaluationCandidatesHref(workspace._id, latest._id);
 	}
-
-	return "No models selected";
+	if (progress.stage === "saved" || progress.stage === "monitoring") {
+		return FIND_ROUTES.evaluationResults(latest._id, workspace._id);
+	}
+	if (progress.stage === "evaluated" && latest.status === "completed") {
+		return FIND_ROUTES.evaluationResults(latest._id, workspace._id);
+	}
+	const hasModels = (latest.shortlistedModelIds?.length ?? 0) > 0;
+	if (
+		hasModels &&
+		(progress.stage === "models_selected" ||
+			(progress.stage === "evaluated" && latest.status !== "completed"))
+	) {
+		return FIND_ROUTES.evaluate(workspace._id, {
+			evaluationId: latest._id,
+			scenarioId: latest.scenarioId ?? "",
+			modelIds: (latest.shortlistedModelIds ?? []).join(","),
+		});
+	}
+	return FIND_ROUTES.workspace(workspace._id);
 }
 
 export function progressStageClass(stage: WorkspaceProgressStage): string {
@@ -99,6 +125,31 @@ export function progressStageClass(stage: WorkspaceProgressStage): string {
 		case "models_selected":
 			return "badge--warning";
 		default:
-			return "bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300";
+			return "badge--neutral";
 	}
+}
+
+export function formatWorkspaceCardSummary(
+	_workspace: ScenarioWorkspace,
+	evaluations: WorkspaceEvaluation[] = [],
+): string {
+	if (evaluations.length === 0) {
+		return "No evaluations yet";
+	}
+
+	const withChampion = evaluations.filter((e) => e.championSelection);
+	if (withChampion.length > 0) {
+		const monitoring = withChampion.some((e) => e.driftWatch?.enabled);
+		const tier = withChampion[0]!.championSelection!.tier;
+		return monitoring ? `${tier} · monitoring` : `${withChampion.length} champion${withChampion.length === 1 ? "" : "s"}`;
+	}
+
+	const running = evaluations.filter(
+		(e) => e.status === "running" || e.status === "queued",
+	).length;
+	if (running > 0) {
+		return `${evaluations.length} evaluation${evaluations.length === 1 ? "" : "s"} · ${running} running`;
+	}
+
+	return `${evaluations.length} evaluation${evaluations.length === 1 ? "" : "s"}`;
 }

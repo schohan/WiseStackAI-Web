@@ -7,8 +7,14 @@ import {
   type EvaluationStatus,
   type EvaluationSummary,
   type CreateEvaluationInput,
+  type UpdateEvaluationInput,
   type SharedWith,
 } from "./evaluation.schema";
+import type {
+  EvaluationCanonicalDatasetLink,
+  EvaluationChampionSelection,
+  EvaluationDriftWatchConfig,
+} from "./evaluation-governance.schema";
 
 export class EvaluationRepository {
   constructor(
@@ -74,33 +80,40 @@ export class EvaluationRepository {
     createdBy: ObjectId,
   ): Promise<EvaluationDocument> {
     const now = new Date();
+    const isDraft = input.draft === true;
 
     const doc: Omit<EvaluationDocument, "_id"> = {
       organizationId: this.orgId,
       teamId: new ObjectId(input.teamId),
       name: input.name,
-      datasetId: new ObjectId(input.datasetId),
-      datasetVersion: input.datasetVersion,
-      modelIds: input.modelIds.map((id) => new ObjectId(id)),
-      config: {
-        metrics: input.config.metrics,
-        runsPerSample: input.config.runsPerSample,
-        inferenceSettings: input.config.inferenceSettings,
-      },
-      runMode: input.runMode ?? "full",
-      evaluationPreset: input.evaluationPreset ?? "balanced",
-      options: {
-        enableConfidenceScoring: input.options?.enableConfidenceScoring ?? true,
-        trackLatencyBreakdown: input.options?.trackLatencyBreakdown ?? true,
-        storeRawOutputs: input.options?.storeRawOutputs ?? true,
-        continuousEvaluation: input.options?.continuousEvaluation,
-      },
-      status: "queued",
-      progress: { completed: 0, total: 0 },
+      modelIds: (input.modelIds ?? []).map((id) => new ObjectId(id)),
+      status: isDraft ? "draft" : "queued",
       createdBy,
       createdAt: now,
       updatedAt: now,
     };
+
+    if (!isDraft) {
+      doc.datasetId = new ObjectId(input.datasetId!);
+      doc.datasetVersion = input.datasetVersion ?? 1;
+      doc.config = {
+        metrics: input.config!.metrics,
+        runsPerSample: input.config!.runsPerSample,
+        inferenceSettings: input.config!.inferenceSettings,
+      };
+      doc.runMode = input.runMode ?? "full";
+      doc.evaluationPreset = input.evaluationPreset ?? "balanced";
+      doc.options = {
+        enableConfidenceScoring: input.options?.enableConfidenceScoring ?? true,
+        trackLatencyBreakdown: input.options?.trackLatencyBreakdown ?? true,
+        storeRawOutputs: input.options?.storeRawOutputs ?? true,
+        continuousEvaluation: input.options?.continuousEvaluation,
+      };
+      doc.progress = { completed: 0, total: 0 };
+      if (input.config?.temperature !== undefined) {
+        doc.config!.temperature = input.config.temperature;
+      }
+    }
 
     if (input.projectId) {
       doc.projectId = new ObjectId(input.projectId);
@@ -114,13 +127,16 @@ export class EvaluationRepository {
     if (input.scenarioId) {
       doc.scenarioId = input.scenarioId;
     }
+    if (input.requirements) {
+      doc.requirements = input.requirements;
+    }
+    if (input.shortlistedModelIds?.length) {
+      doc.shortlistedModelIds = input.shortlistedModelIds.map(String);
+    }
     if (input.triggeredByDriftAlertId) {
       doc.triggeredByDriftAlertId = new ObjectId(
         input.triggeredByDriftAlertId,
       );
-    }
-    if (input.config.temperature !== undefined) {
-      doc.config.temperature = input.config.temperature;
     }
 
     const result = await this.db
@@ -128,6 +144,163 @@ export class EvaluationRepository {
       .insertOne(doc);
 
     return { _id: result.insertedId, ...doc } as EvaluationDocument;
+  }
+
+  async update(
+    id: ObjectId,
+    input: UpdateEvaluationInput,
+  ): Promise<EvaluationDocument | null> {
+    const setFields: Record<string, unknown> = { updatedAt: new Date() };
+    const unsetFields: Record<string, ""> = {};
+
+    if (input.name !== undefined) setFields.name = input.name;
+    if (input.description !== undefined) setFields.description = input.description;
+    if (input.scenarioId !== undefined) setFields.scenarioId = input.scenarioId;
+    if (input.shortlistedModelIds !== undefined) {
+      setFields.shortlistedModelIds = input.shortlistedModelIds;
+    }
+    if (input.datasetId !== undefined) {
+      setFields.datasetId = new ObjectId(input.datasetId);
+    }
+    if (input.datasetVersion !== undefined) {
+      setFields.datasetVersion = input.datasetVersion;
+    }
+    if (input.modelIds !== undefined) {
+      setFields.modelIds = input.modelIds.map((mid) => new ObjectId(mid));
+    }
+    if (input.requirements !== undefined) {
+      for (const [key, value] of Object.entries(input.requirements)) {
+        if (value !== undefined) {
+          setFields[`requirements.${key}`] = value;
+        }
+      }
+    }
+    if (input.driftWatch !== undefined) {
+      if (input.driftWatch === null) {
+        unsetFields.driftWatch = "";
+      } else {
+        setFields.driftWatch = input.driftWatch;
+      }
+    }
+
+    const updateDoc: Record<string, unknown> = { $set: setFields };
+    if (Object.keys(unsetFields).length > 0) {
+      updateDoc.$unset = unsetFields;
+    }
+
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        updateDoc,
+        { returnDocument: "after" },
+      );
+  }
+
+  async setCanonicalDataset(
+    id: ObjectId,
+    link: EvaluationCanonicalDatasetLink | null,
+  ): Promise<EvaluationDocument | null> {
+    if (link === null) {
+      return this.db
+        .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+        .findOneAndUpdate(
+          { _id: id, organizationId: this.orgId },
+          {
+            $unset: { canonicalDataset: "" },
+            $set: { updatedAt: new Date() },
+          },
+          { returnDocument: "after" },
+        );
+    }
+
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        {
+          $set: {
+            canonicalDataset: link,
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after" },
+      );
+  }
+
+  async setChampionSelection(
+    id: ObjectId,
+    selection: EvaluationChampionSelection | null,
+  ): Promise<EvaluationDocument | null> {
+    if (selection === null) {
+      return this.db
+        .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+        .findOneAndUpdate(
+          { _id: id, organizationId: this.orgId },
+          {
+            $unset: { championSelection: "" },
+            $set: { updatedAt: new Date() },
+          },
+          { returnDocument: "after" },
+        );
+    }
+
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        {
+          $set: {
+            championSelection: selection,
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after" },
+      );
+  }
+
+  async setDriftWatch(
+    id: ObjectId,
+    config: EvaluationDriftWatchConfig | null,
+  ): Promise<EvaluationDocument | null> {
+    if (config === null) {
+      return this.db
+        .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+        .findOneAndUpdate(
+          { _id: id, organizationId: this.orgId },
+          {
+            $unset: { driftWatch: "" },
+            $set: { updatedAt: new Date() },
+          },
+          { returnDocument: "after" },
+        );
+    }
+
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        {
+          $set: {
+            driftWatch: config,
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after" },
+      );
+  }
+
+  async findWithDriftWatchEnabled(
+    presetId: ObjectId,
+  ): Promise<EvaluationDocument[]> {
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .find({
+        organizationId: this.orgId,
+        presetId,
+        "driftWatch.enabled": true,
+      })
+      .toArray();
   }
 
   async updateStatus(
@@ -309,26 +482,4 @@ export class EvaluationRepository {
       });
   }
 
-  /** Clears `acceptedForPresetId` on any evaluation previously marked for this preset. */
-  async clearAcceptedForPresetForPreset(presetId: ObjectId): Promise<void> {
-    await this.db.collection(EVALUATIONS_COLLECTION).updateMany(
-      { organizationId: this.orgId, acceptedForPresetId: presetId },
-      {
-        $unset: { acceptedForPresetId: "" },
-        $set: { updatedAt: new Date() },
-      },
-    );
-  }
-
-  async setAcceptedForPreset(
-    evaluationId: ObjectId,
-    presetId: ObjectId,
-  ): Promise<void> {
-    await this.db.collection(EVALUATIONS_COLLECTION).updateOne(
-      { _id: evaluationId, organizationId: this.orgId },
-      {
-        $set: { acceptedForPresetId: presetId, updatedAt: new Date() },
-      },
-    );
-  }
 }

@@ -7,8 +7,11 @@ import {
 } from "../../../../../lib/middleware";
 import {
   getAvailablePlans,
+  getPriceIdForPlan,
+  isStripeConfigured,
   type AvailablePlan,
 } from "../../../../../lib/modules/billing/stripe";
+import { formatTierLimit } from "../../../../../lib/modules/billing/plan-tiers";
 import { BillingRepository } from "../../../../../lib/modules/billing/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
 import type { OrganizationPlan } from "../../../../../lib/modules/organization/organization.schema";
@@ -25,6 +28,9 @@ function jsonResponse(data: unknown, status = 200): Response {
 export interface PlanOption extends AvailablePlan {
   /** True when this plan is the org's current plan. */
   current: boolean;
+  /** Stored workspace cap for this tier (-1 = unlimited). */
+  maxWorkspaces: number;
+  maxWorkspacesLabel: string;
 }
 
 export async function GET({ params, request }: APIContext): Promise<Response> {
@@ -56,11 +62,20 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     const plans: PlanOption[] = available.map((p) => ({
       ...p,
       current: p.plan === currentPlan,
+      maxWorkspaces: p.limits.maxWorkspaces,
+      maxWorkspacesLabel: formatTierLimit(p.limits.maxWorkspaces),
     }));
+
+    const stripeCheckoutAvailable =
+      isStripeConfigured() &&
+      (Boolean(getPriceIdForPlan("team")) ||
+        Boolean(getPriceIdForPlan("platform")));
 
     return jsonResponse({
       plans,
       currentPlan,
+      storedLimits: account.limits,
+      stripeCheckoutAvailable,
     });
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {

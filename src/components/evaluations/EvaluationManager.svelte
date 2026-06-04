@@ -1,7 +1,12 @@
 <script lang="ts">
 	import EvaluationReport from "./EvaluationReport.svelte";
 	import EvaluationWorkspacePicker from "./EvaluationWorkspacePicker.svelte";
-	import { FIND_ROUTES, evaluationsHref, startEvaluationHref } from "../../lib/find";
+	import {
+		FIND_ROUTES,
+		evaluationsHref,
+		resumeEvaluationCandidatesHref,
+		startEvaluationHref,
+	} from "../../lib/find";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 
@@ -24,15 +29,18 @@
 		name: string;
 		description?: string;
 		presetId?: string;
-		datasetId: string;
-		datasetVersion: number;
+		datasetId?: string;
+		datasetVersion?: number;
 		modelIds: string[];
-		config: {
+		status: "draft" | "queued" | "running" | "completed" | "failed" | "cancelled";
+		scenarioId?: string;
+		shortlistedModelIds?: string[];
+		championSelection?: { modelId: string; tier: string; acceptedAt: string };
+		config?: {
 			metrics: string[];
 			runsPerSample: number;
 			temperature?: number;
 		};
-		status: "queued" | "running" | "completed" | "failed" | "cancelled";
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
@@ -81,6 +89,7 @@
 		Evaluation["status"],
 		{ label: string; class: string }
 	> = {
+		draft: { label: "Draft", class: "bg-slate-200 text-slate-600 dark:bg-gray-700 dark:text-slate-300" },
 		queued: { label: "Queued", class: "badge--warning" },
 		running: { label: "Running", class: "badge--info" },
 		completed: { label: "Completed", class: "badge--success" },
@@ -163,7 +172,16 @@
 
 	function evaluationDetailHref(evaluation: Evaluation): string {
 		const wsId = workspaceFilterId || evaluation.presetId;
+		if (evaluation.status === "draft" && wsId) {
+			return resumeEvaluationCandidatesHref(wsId, evaluation._id);
+		}
 		return FIND_ROUTES.evaluationResults(evaluation._id, wsId || undefined);
+	}
+
+	function evaluationActionLabel(evaluation: Evaluation): string {
+		if (evaluation.status === "draft") return "Select models";
+		if (evaluation.status === "completed") return "View results";
+		return "Open";
 	}
 
 	function handleReportBack() {
@@ -235,11 +253,7 @@
 						Evaluations for workspace: {workspaceFilterName || "…"}
 					</p>
 					<p class="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
-						Each run tests your selected models on a golden dataset. Results feed into your saved production
-						model for this scenario.
-						<a href={FIND_ROUTES.candidates(workspaceFilterId)} class="text-primary hover:underline ml-1">
-							Models
-						</a>
+						Each evaluation compares models for one catalog scenario. Save a champion model per evaluation when a run completes.
 						<span class="text-slate-400 dark:text-slate-500">·</span>
 						<a href={FIND_ROUTES.hubWithFilter("all")} class="text-primary hover:underline">
 							All workspaces
@@ -250,7 +264,7 @@
 					href={startEvaluationHref(workspaceFilterId, { returnTo: "evaluations" })}
 					class="btn btn--primary text-sm shrink-0"
 				>
-					Run evaluation
+					New evaluation
 				</a>
 			</div>
 		{/if}
@@ -357,7 +371,7 @@
 				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No evaluations yet</h3>
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
 					{#if workspaceFilterId}
-						Select models in this workspace, then run your first evaluation on a golden dataset.
+						Start with a catalog scenario, select models, then run on a golden dataset.
 					{:else}
 						Pick a workspace with models selected, or create one from the scenario catalog.
 					{/if}
@@ -368,7 +382,7 @@
 							href={startEvaluationHref(workspaceFilterId, { returnTo: "evaluations" })}
 							class="btn btn--primary text-sm inline-flex"
 						>
-							Run evaluation in this workspace
+							New evaluation
 						</a>
 					{:else}
 						<button type="button" class="btn btn--primary text-sm" onclick={openSetup}>
@@ -388,6 +402,7 @@
 									<a
 										href={evaluationDetailHref(evaluation)}
 										class="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-primary dark:hover:text-primary"
+										title={evaluationActionLabel(evaluation)}
 									>
 										{evaluation.name}
 									</a>
@@ -409,9 +424,21 @@
 									{/if}
 									<span>{getTeamName(evaluation.teamId)}</span>
 									<span>&middot;</span>
-									<span>{evaluation.modelIds.length} model{evaluation.modelIds.length !== 1 ? "s" : ""}</span>
-									<span>&middot;</span>
-									<span>{evaluation.config.metrics.length} metric{evaluation.config.metrics.length !== 1 ? "s" : ""}</span>
+									{#if evaluation.scenarioId}
+										<span>{evaluation.scenarioId}</span>
+										<span>&middot;</span>
+									{/if}
+									<span>{evaluation.shortlistedModelIds?.length ?? evaluation.modelIds.length} model{(evaluation.shortlistedModelIds?.length ?? evaluation.modelIds.length) !== 1 ? "s" : ""}</span>
+									{#if evaluation.config?.metrics?.length}
+										<span>&middot;</span>
+										<span>{evaluation.config.metrics.length} metric{evaluation.config.metrics.length !== 1 ? "s" : ""}</span>
+									{/if}
+									{#if evaluation.championSelection}
+										<span>&middot;</span>
+										<span class="text-emerald-600 dark:text-emerald-400">
+											Champion: {evaluation.championSelection.tier}
+										</span>
+									{/if}
 									<span>&middot;</span>
 									<span>{formatDate(evaluation.createdAt)}</span>
 								</div>

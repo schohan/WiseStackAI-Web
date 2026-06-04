@@ -5,7 +5,12 @@ import type { WorkspaceListFilter } from "./workspace-stats";
 export type FindHubTab = "workspaces" | "catalog";
 
 /** Tabs shown inside a single workspace (hub itself is workspace-only now). */
-export type WorkspaceDetailTab = "overview" | "evaluations" | "datasets" | "decisions";
+export type WorkspaceDetailTab =
+	| "overview"
+	| "evaluations"
+	| "datasets"
+	| "decisions"
+	| "settings";
 
 export const FIND_ROUTES = {
 	hub: "/app/workspaces",
@@ -51,10 +56,20 @@ export const FIND_ROUTES = {
 	},
 	workspaceEvaluations: (workspaceId: string) =>
 		`/app/workspaces/${workspaceId}/evaluations`,
+	workspaceEvaluationNew: (workspaceId: string, query?: Record<string, string>) => {
+		const base = `/app/workspaces/${workspaceId}/evaluations/new`;
+		if (!query || Object.keys(query).length === 0) return base;
+		return `${base}?${new URLSearchParams(query).toString()}`;
+	},
+	workspaceEvaluationCandidates: (
+		workspaceId: string,
+		evaluationId: string,
+	) => `/app/workspaces/${workspaceId}/candidates?evaluationId=${encodeURIComponent(evaluationId)}`,
 	workspaceEvaluationResults: (workspaceId: string, evaluationId: string) =>
 		`/app/workspaces/${workspaceId}/evaluations/${evaluationId}`,
 	workspaceDatasets: (workspaceId: string) => `/app/workspaces/${workspaceId}/datasets`,
 	workspaceDecisions: (workspaceId: string) => `/app/workspaces/${workspaceId}/decisions`,
+	workspaceSettings: (workspaceId: string) => `/app/workspaces/${workspaceId}/settings`,
 	/** @deprecated Use `evaluate` — kept for old bookmarks pointing at /app/evaluations/new */
 	evaluateLegacy: (workspaceId: string, query?: Record<string, string>) =>
 		FIND_ROUTES.evaluate(workspaceId, query),
@@ -107,9 +122,17 @@ export function decisionsHref(workspaceId?: string): string {
 	return FIND_ROUTES.hubWithFilter("all");
 }
 
-/** Start or resume evaluation inside a workspace (preferred entry). */
+/** Start a new evaluation (catalog scenario → model selection). */
 export function startEvaluationHref(workspaceId: string, query?: Record<string, string>): string {
-	return FIND_ROUTES.evaluate(workspaceId, query);
+	return FIND_ROUTES.workspaceEvaluationNew(workspaceId, query);
+}
+
+/** Resume draft/in-progress evaluation at model selection. */
+export function resumeEvaluationCandidatesHref(
+	workspaceId: string,
+	evaluationId: string,
+): string {
+	return FIND_ROUTES.workspaceEvaluationCandidates(workspaceId, evaluationId);
 }
 
 /** Map legacy `/app/find` URLs to `/app/workspaces`. */

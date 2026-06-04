@@ -20,7 +20,10 @@ const tab = Astro.url.searchParams.get("tab") ?? "profile";
 const validTabs = ["profile", "organization", "billing"] as const;
 const currentTab = validTabs.includes(tab as (typeof validTabs)[number]) ? (tab as (typeof validTabs)[number]) : "profile";
 
-const showBillingTab = ctx.isSuperadmin || (ctx.permissionKeys && ctx.permissionKeys.includes("billing.manage"));
+const showBillingTab =
+	ctx.isSuperadmin ||
+	(ctx.permissionKeys?.includes("billing.view") ?? false) ||
+	(ctx.permissionKeys?.includes("billing.manage") ?? false);
 
 if (currentTab === "organization" && !ctx.orgId && !ctx.isSuperadmin) return Astro.redirect("/app");
 if (currentTab === "billing" && !ctx.orgId) return Astro.redirect("/app/settings?tab=organization");

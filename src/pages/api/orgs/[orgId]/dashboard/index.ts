@@ -3,17 +3,25 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
+  requirePermission,
   resolveTenantContext,
   resolveTeamIdForRequest,
   getSuperadminUserIds,
 } from "../../../../../lib/middleware";
+import { BillingService } from "../../../../../lib/modules/billing/billing.service";
+import type { PlanUsageSummary } from "../../../../../lib/modules/billing/billing.service";
+import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
 
 import { logger } from "../../../../../lib/shared/logger";
 import { buildDashboardNotifications } from "../../../../../lib/dashboard/notifications";
 import {
   formatWorkspaceCardSummary,
   getWorkspaceProgress,
+  getWorkspaceResumeUrl,
 } from "../../../../../lib/find/workspace-progress";
+import { evaluationRecordToWorkspaceEvaluation } from "../../../../../lib/find/evaluation-mapper";
+import type { WorkspaceEvaluation } from "../../../../../lib/find/types";
+import { EvaluationService } from "../../../../../lib/modules/evaluations/evaluation.service";
 import { getDriftAccess } from "../../../../../lib/modules/drift/drift-access";
 import { DriftRepository } from "../../../../../lib/modules/drift/drift.repository";
 import type { DriftAlertSummary } from "../../../../../lib/modules/drift/drift.schema";
@@ -66,6 +74,7 @@ interface RecentWorkspaceSummary {
   stage: string;
   stageLabel: string;
   summary: string;
+  resumeHref: string;
 }
 
 export async function GET({
@@ -113,7 +122,18 @@ export async function GET({
       db.collection("evaluations").countDocuments(orgFilter),
       db.collection("memberships").countDocuments({ organizationId: orgId, teamId: null }),
       db.collection("goldenDatasets").countDocuments(orgFilter),
-      db.collection("evaluations")
+      db.collection<{
+        _id: ObjectId;
+        name?: string;
+        status: string;
+        presetId?: ObjectId;
+        completedAt?: Date;
+        createdAt?: Date;
+        recommendations?: {
+          selectedTier?: string;
+          selectedModel?: { modelName?: string; providerName?: string };
+        };
+      }>("evaluations")
         .find(orgFilter)
         .sort({ updatedAt: -1, createdAt: -1 })
         .limit(8)
@@ -129,7 +149,23 @@ export async function GET({
     ]);
 
     const scenarioWorkspaces = filterScenarioWorkspaces(accessiblePresets);
-    const workspaceStats = computeWorkspaceStats(scenarioWorkspaces);
+
+    const evaluationService = new EvaluationService(db, orgId);
+    const teamEvaluations = await evaluationService.listEvaluations(teamIdResult);
+    const evaluationsByWorkspace: Record<string, WorkspaceEvaluation[]> = {};
+    for (const doc of teamEvaluations) {
+      const presetId = doc.presetId?.toString();
+      if (!presetId) continue;
+      const ev = evaluationRecordToWorkspaceEvaluation(
+        doc as unknown as Record<string, unknown>,
+      );
+      (evaluationsByWorkspace[presetId] ??= []).push(ev);
+    }
+
+    const workspaceStats = computeWorkspaceStats(
+      scenarioWorkspaces,
+      evaluationsByWorkspace,
+    );
 
     const stats: DashboardStats = {
       workspaces: workspaceStats,
@@ -145,14 +181,16 @@ export async function GET({
       )
       .slice(0, 6)
       .map((w) => {
-        const progress = getWorkspaceProgress(w);
+        const evs = evaluationsByWorkspace[w._id] ?? [];
+        const progress = getWorkspaceProgress(w, evs);
         return {
           id: w._id,
           name: w.name,
           updatedAt: w.updatedAt,
           stage: progress.stage,
           stageLabel: progress.label,
-          summary: formatWorkspaceCardSummary(w),
+          summary: formatWorkspaceCardSummary(w, evs),
+          resumeHref: getWorkspaceResumeUrl(w, evs),
         };
       });
 
@@ -169,37 +207,50 @@ export async function GET({
       driftNotifications = await driftRepo.listRecentAlerts(5);
     }
 
-    const monitoringPresets = await db
+    const monitoringEvals = await db
       .collection<{
         _id: { toString(): string };
         name: string;
         scenarioId?: string;
-        driftWatch?: { enabled?: boolean };
-        validatedSelection?: unknown;
-      }>("presets")
+        presetId?: { toString(): string };
+      }>("evaluations")
       .find({
         organizationId: orgId,
         teamId: teamIdResult,
-        scenarioId: { $exists: true, $ne: "" },
         "driftWatch.enabled": true,
-        validatedSelection: { $exists: true },
+        championSelection: { $exists: true },
       })
-      .project({ name: 1, scenarioId: 1 })
+      .project({ name: 1, scenarioId: 1, presetId: 1 })
       .limit(8)
       .toArray();
 
-    const monitoringWorkspaces: MonitoringWorkspace[] = monitoringPresets
-      .filter((p) => isScenarioWorkspace(p.scenarioId))
-      .map((p) => ({
-        presetId: p._id.toString(),
-        name: p.name,
-        scenarioId: p.scenarioId,
-      }));
+    const monitoringWorkspaces: MonitoringWorkspace[] = monitoringEvals.map((e) => ({
+      presetId: e.presetId?.toString() ?? "",
+      name: e.name,
+      scenarioId: e.scenarioId,
+    }));
 
     const notifications = buildDashboardNotifications(
       driftNotifications,
       recentEvaluations,
     );
+
+    let planUsage: PlanUsageSummary | null = null;
+    const billingPerm = await requirePermission(
+      db,
+      session.user.id,
+      orgId,
+      "billing.view",
+    );
+    if (!(billingPerm instanceof Response)) {
+      try {
+        planUsage = await new BillingService(db, orgId).getPlanUsageSummary();
+      } catch (err) {
+        if (!(err instanceof BillingAccountNotFoundError)) {
+          throw err;
+        }
+      }
+    }
 
     return jsonResponse({
       stats,
@@ -208,6 +259,7 @@ export async function GET({
       notifications,
       driftAccess,
       monitoringWorkspaces,
+      planUsage,
     });
   } catch {
     return jsonResponse(

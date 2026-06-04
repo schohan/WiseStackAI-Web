@@ -1,5 +1,10 @@
 <script lang="ts">
 	import MockCreditPurchaseForm from "./MockCreditPurchaseForm.svelte";
+	import MockPlanChangeForm from "./MockPlanChangeForm.svelte";
+	import PlanUsageLimitsPanel from "./PlanUsageLimitsPanel.svelte";
+	import { formatTierLimit } from "../../lib/modules/billing/plan-tiers";
+	import type { PlanUsageSummary } from "../../lib/modules/billing/billing.service";
+	import type { BillingLimits } from "../../lib/modules/billing/billing.schema";
 
 	interface Props {
 		orgId: string;
@@ -12,6 +17,7 @@
 	interface BillingStatus {
 		billing: {
 			plan: string;
+			limits?: BillingLimits;
 			creditBalance: number;
 			currentPeriodEndsAt: string | null;
 			cancelAtPeriodEnd?: boolean;
@@ -28,6 +34,9 @@
 		current: boolean;
 		priceId?: string;
 		contactSales: boolean;
+		maxWorkspaces: number;
+		maxWorkspacesLabel: string;
+		limits?: BillingLimits;
 	}
 
 	interface CreditPack {
@@ -40,10 +49,12 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let billing = $state<BillingStatus["billing"] | null>(null);
+	let planUsage = $state<PlanUsageSummary | null>(null);
 	let plans = $state<PlanOption[]>([]);
 	let creditPacks = $state<CreditPack[]>([]);
 	let creditPurchaseAllowed = $state(false);
 	let stripeConfigured = $state(false);
+	let stripeCheckoutAvailable = $state(false);
 	let showCancelConfirm = $state(false);
 	let actionLoading = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
@@ -72,13 +83,24 @@
 		billing?.plan === "team" || billing?.plan === "platform",
 	);
 	const canUpgrade = $derived(
-		stripeConfigured &&
+		stripeCheckoutAvailable &&
 			plans.some((p) => !p.current && p.priceId && !p.contactSales),
 	);
 	const canChangePlan = $derived(
 		isPaid &&
-			stripeConfigured &&
+			stripeCheckoutAvailable &&
 			plans.some((p) => !p.current && p.plan === "platform" && p.priceId),
+	);
+	const useMockPlanChange = $derived(
+		canPurchaseCredits && !stripeCheckoutAvailable,
+	);
+	const storedMaxWorkspaces = $derived(
+		planUsage?.limits.find((l) => l.key === "maxWorkspaces")?.limit ??
+			billing?.limits?.maxWorkspaces ??
+			null,
+	);
+	const storedMaxWorkspacesLabel = $derived(
+		storedMaxWorkspaces === null ? "—" : formatTierLimit(storedMaxWorkspaces),
 	);
 
 	async function fetchBilling() {
@@ -87,15 +109,22 @@
 			const data = (await res.json().catch(() => ({}))) as { error?: string };
 			throw new Error(data.error ?? "Failed to load billing");
 		}
-		const data = (await res.json()) as BillingStatus;
+		const data = (await res.json()) as BillingStatus & {
+			planUsage?: PlanUsageSummary;
+		};
 		billing = data.billing;
+		planUsage = data.planUsage ?? null;
 	}
 
 	async function fetchPlans() {
 		const res = await fetch(`/api/orgs/${orgId}/billing/plans`);
 		if (!res.ok) return;
-		const data = (await res.json()) as { plans: PlanOption[] };
+		const data = (await res.json()) as {
+			plans: PlanOption[];
+			stripeCheckoutAvailable?: boolean;
+		};
 		plans = data.plans ?? [];
+		stripeCheckoutAvailable = data.stripeCheckoutAvailable ?? false;
 	}
 
 	async function fetchCreditPacks() {
@@ -114,7 +143,7 @@
 		error = null;
 		try {
 			await Promise.all([fetchBilling(), fetchPlans(), fetchCreditPacks()]);
-			stripeConfigured = plans.some((p) => Boolean(p.priceId));
+			stripeConfigured = stripeCheckoutAvailable;
 		} catch (e) {
 			error = e instanceof Error ? e.message : "Failed to load billing";
 		} finally {
@@ -174,8 +203,16 @@
 				const data = (await res.json().catch(() => ({}))) as { error?: string };
 				throw new Error(data.error ?? "Failed to start checkout");
 			}
-			const data = (await res.json()) as { url: string };
-			if (data.url) window.location.href = data.url;
+			const data = (await res.json()) as { url?: string };
+			if (data.url) {
+				window.location.href = data.url;
+				return;
+			}
+			throw new Error(
+				useMockPlanChange
+					? "Checkout is unavailable. Use the demo plan change section above."
+					: "Checkout did not return a payment URL. Check Stripe configuration or use demo plan change.",
+			);
 		} catch (e) {
 			actionError =
 				e instanceof Error ? e.message : "Failed to start checkout";
@@ -294,8 +331,24 @@
 		}
 	}
 
+	function scrollToPlanTiers() {
+		const el = document.getElementById("plan-tiers");
+		if (el) {
+			el.scrollIntoView({ behavior: "smooth", block: "start" });
+			return;
+		}
+		window.location.hash = "plan-tiers";
+	}
+
 	$effect(() => {
 		if (orgId) loadAll();
+	});
+
+	$effect(() => {
+		if (typeof window === "undefined" || loading) return;
+		if (window.location.hash === "#plan-tiers") {
+			requestAnimationFrame(() => scrollToPlanTiers());
+		}
 	});
 </script>
 
@@ -327,6 +380,20 @@
 			</div>
 		{/if}
 
+		<PlanUsageLimitsPanel
+			{planUsage}
+			showUpgradeActions={canPurchaseCredits}
+			onUpgradeClick={canPurchaseCredits ? scrollToPlanTiers : undefined}
+		/>
+
+		{#if canPurchaseCredits}
+			<MockPlanChangeForm
+				{orgId}
+				currentPlan={billing.plan}
+				onPlanChanged={loadAll}
+			/>
+		{/if}
+
 		<!-- Current plan & credits -->
 		<section class="card">
 			<div class="card-header">
@@ -342,6 +409,14 @@
 						</p>
 						<p class="font-medium text-slate-900 dark:text-white">
 							{planName}
+						</p>
+					</div>
+					<div>
+						<p class="text-sm text-slate-500 dark:text-slate-400">
+							Max workspaces (stored)
+						</p>
+						<p class="font-medium text-slate-900 dark:text-white">
+							{storedMaxWorkspacesLabel}
 						</p>
 					</div>
 					{#if nextBillingDate}
@@ -386,7 +461,16 @@
 								: "Change to Platform"}
 						</button>
 					{/if}
-					{#if !stripeConfigured && isPaid}
+					{#if canPurchaseCredits && useMockPlanChange}
+						<button
+							type="button"
+							class="btn--primary text-sm inline-flex"
+							onclick={scrollToPlanTiers}
+						>
+							Change plan tier
+						</button>
+					{/if}
+					{#if !stripeConfigured && isPaid && !useMockPlanChange}
 						<span class="text-sm text-slate-500 dark:text-slate-400"
 							>Billing is managed by your administrator.</span
 						>
@@ -394,6 +478,59 @@
 				</div>
 			</div>
 		</section>
+
+		{#if plans.length > 0 && stripeCheckoutAvailable}
+			<section class="card" id="plan-tiers-stripe">
+				<div class="card-header">
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">
+						Plan tiers
+					</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						Workspace limits per tier (stored on your billing account when subscribed).
+					</p>
+				</div>
+				<div class="card-body overflow-x-auto">
+					<table class="min-w-full text-sm">
+						<thead>
+							<tr class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-gray-700">
+								<th class="pb-2 pr-4 font-medium">Plan</th>
+								<th class="pb-2 pr-4 font-medium">Workspaces</th>
+								<th class="pb-2 pr-4 font-medium">Seats</th>
+								<th class="pb-2 font-medium">Status</th>
+							</tr>
+						</thead>
+						<tbody>
+							{#each plans as p (p.plan)}
+								<tr class="border-b border-slate-100 dark:border-gray-800 last:border-0">
+									<td class="py-2 pr-4 font-medium text-slate-900 dark:text-white">
+										{p.name}
+									</td>
+									<td class="py-2 pr-4 text-slate-700 dark:text-slate-300">
+										{p.maxWorkspacesLabel}
+									</td>
+									<td class="py-2 pr-4 text-slate-700 dark:text-slate-300">
+										{p.limits
+											? formatTierLimit(p.limits.maxSeats)
+											: "—"}
+									</td>
+									<td class="py-2 text-slate-600 dark:text-slate-400">
+										{#if p.current}
+											Current
+										{:else if p.contactSales}
+											Contact sales
+										{:else if p.priceId}
+											Available
+										{:else}
+											—
+										{/if}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</section>
+		{/if}
 
 		<!-- Payment method & invoices -->
 		{#if stripeConfigured}
@@ -526,7 +663,7 @@
 
 		<!-- Credits: mock checkout (org admins) -->
 		{#if canPurchaseCredits}
-			<MockCreditPurchaseForm orgId={orgId} onPurchased={loadAll} />
+			<MockCreditPurchaseForm {orgId} onPurchased={loadAll} />
 		{:else}
 			<section class="card">
 				<div class="card-header">

@@ -61,7 +61,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | Seats | 2 | 10 | 50 | Unlimited |
 | Teams | 1 | 3 | 10 | Unlimited |
 | Projects per team | 2 | 10 | 25 | Unlimited |
-| Presets | 3 | Unlimited | Unlimited | Unlimited |
+| Workspaces | 3 | Unlimited | Unlimited | Unlimited |
 | Golden datasets | 0 | 5 | 25 | Unlimited |
 | Dataset storage | 0 | 100 MB | 1 GB | 10 GB+ |
 | Evaluations / month | 0 | 50 | 200 | Unlimited |

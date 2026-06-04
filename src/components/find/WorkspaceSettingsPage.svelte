@@ -1,0 +1,272 @@
+<script lang="ts">
+	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
+	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
+	import { FIND_ROUTES } from "../../lib/find";
+	import {
+		fetchWorkspace,
+		updateWorkspace,
+		setWorkspaceStatus,
+		deleteWorkspace,
+	} from "../../lib/find/workspace-api";
+	import type { ScenarioWorkspace } from "../../lib/find";
+
+	interface Props {
+		orgId: string;
+		workspaceId: string;
+		activeTeamId?: string;
+		activeTeamName?: string;
+	}
+
+	let { orgId, workspaceId, activeTeamId, activeTeamName }: Props = $props();
+
+	let workspace = $state<ScenarioWorkspace | null>(null);
+	let loading = $state(true);
+	let loadError = $state<string | null>(null);
+
+	// Rename / description
+	let name = $state("");
+	let description = $state("");
+	let savingDetails = $state(false);
+	let detailsError = $state<string | null>(null);
+	let detailsSaved = $state(false);
+
+	// Archive
+	let savingStatus = $state(false);
+	let statusError = $state<string | null>(null);
+
+	// Delete
+	let deleteConfirm = $state("");
+	let deleting = $state(false);
+	let deleteError = $state<string | null>(null);
+
+	const isArchived = $derived(workspace?.status === "archived");
+	const detailsDirty = $derived(
+		workspace !== null &&
+			(name.trim() !== workspace.name ||
+				description.trim() !== (workspace.description ?? "")),
+	);
+	const canDelete = $derived(
+		workspace !== null && deleteConfirm.trim() === workspace.name,
+	);
+
+	async function load() {
+		loading = true;
+		loadError = null;
+		try {
+			const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
+			workspace = ws;
+			name = ws.name;
+			description = ws.description ?? "";
+		} catch (err) {
+			loadError = err instanceof Error ? err.message : "Failed to load workspace";
+		} finally {
+			loading = false;
+		}
+	}
+
+	$effect(() => {
+		void load();
+	});
+
+	function onWorkspaceNameChange(next: string) {
+		if (workspace) workspace = { ...workspace, name: next };
+	}
+
+	async function saveDetails(event: Event) {
+		event.preventDefault();
+		if (!workspace || !detailsDirty) return;
+		const trimmed = name.trim();
+		if (!trimmed) {
+			detailsError = "Name is required";
+			return;
+		}
+		savingDetails = true;
+		detailsError = null;
+		detailsSaved = false;
+		try {
+			const updated = await updateWorkspace(orgId, workspaceId, {
+				name: trimmed,
+				description: description.trim(),
+			});
+			workspace = updated;
+			name = updated.name;
+			description = updated.description ?? "";
+			detailsSaved = true;
+			onWorkspaceNameChange(updated.name);
+		} catch (err) {
+			detailsError = err instanceof Error ? err.message : "Failed to save changes";
+		} finally {
+			savingDetails = false;
+		}
+	}
+
+	async function toggleArchive() {
+		if (!workspace) return;
+		savingStatus = true;
+		statusError = null;
+		try {
+			const next = isArchived ? "active" : "archived";
+			const updated = await setWorkspaceStatus(orgId, workspaceId, next);
+			workspace = updated;
+		} catch (err) {
+			statusError = err instanceof Error ? err.message : "Failed to update status";
+		} finally {
+			savingStatus = false;
+		}
+	}
+
+	async function confirmDelete() {
+		if (!workspace || !canDelete) return;
+		deleting = true;
+		deleteError = null;
+		try {
+			await deleteWorkspace(orgId, workspaceId);
+			window.location.href = FIND_ROUTES.hub;
+		} catch (err) {
+			deleteError = err instanceof Error ? err.message : "Failed to delete workspace";
+			deleting = false;
+		}
+	}
+</script>
+
+<FindModelsWorkspaceLayout
+	{orgId}
+	{workspaceId}
+	{activeTeamId}
+	{activeTeamName}
+	workspaceName={workspace?.name}
+	{onWorkspaceNameChange}
+>
+	{#if loading}
+		<p class="text-sm text-slate-500">Loading workspace…</p>
+	{:else if loadError}
+		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{loadError}</div>
+	{:else if workspace}
+		<WorkspaceSubNav {workspaceId} activeTab="settings" />
+
+		<div class="space-y-6 max-w-2xl">
+			<!-- Details -->
+			<section class="card p-5">
+				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Workspace details</h2>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+					Update the name and description for this workspace.
+				</p>
+				<form class="space-y-4" onsubmit={saveDetails}>
+					<div>
+						<label for="ws-name" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+							Name
+						</label>
+						<input
+							id="ws-name"
+							type="text"
+							class="form-input w-full text-sm"
+							bind:value={name}
+							maxlength={120}
+							disabled={savingDetails}
+						/>
+					</div>
+					<div>
+						<label for="ws-description" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+							Description
+						</label>
+						<textarea
+							id="ws-description"
+							class="form-input w-full text-sm min-h-20 resize-y"
+							bind:value={description}
+							maxlength={500}
+							placeholder="Add a short description"
+							disabled={savingDetails}
+						></textarea>
+					</div>
+					{#if detailsError}
+						<p class="text-sm text-danger" role="alert">{detailsError}</p>
+					{:else if detailsSaved}
+						<p class="text-sm text-emerald-600 dark:text-emerald-400">Changes saved.</p>
+					{/if}
+					<div class="flex justify-end">
+						<button
+							type="submit"
+							class="btn btn--primary text-sm"
+							disabled={savingDetails || !detailsDirty || !name.trim()}
+						>
+							{savingDetails ? "Saving…" : "Save changes"}
+						</button>
+					</div>
+				</form>
+			</section>
+
+			<!-- Team / members -->
+			<section class="card p-5">
+				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Team settings</h2>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+					Workspace members are managed through the owning team
+					{#if activeTeamName}
+						(<span class="font-medium text-slate-700 dark:text-slate-300">{activeTeamName}</span>){/if}.
+				</p>
+				<a href="/app/teams" class="btn btn--secondary text-sm">Manage team &amp; members</a>
+			</section>
+
+			<!-- Archive -->
+			<section class="card p-5">
+				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">
+					{isArchived ? "Restore workspace" : "Archive workspace"}
+				</h2>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+					{#if isArchived}
+						This workspace is archived and hidden from the active workspace lists. Restore it to make it active again.
+					{:else}
+						Archiving hides this workspace from the active lists without deleting any data. You can restore it later.
+					{/if}
+				</p>
+				{#if statusError}
+					<p class="text-sm text-danger mb-3" role="alert">{statusError}</p>
+				{/if}
+				<button
+					type="button"
+					class="btn btn--secondary text-sm"
+					disabled={savingStatus}
+					onclick={toggleArchive}
+				>
+					{#if savingStatus}
+						Working…
+					{:else if isArchived}
+						Restore workspace
+					{:else}
+						Archive workspace
+					{/if}
+				</button>
+			</section>
+
+			<!-- Danger zone -->
+			<section class="card p-5 border border-red-200 dark:border-red-900/50">
+				<h2 class="text-base font-semibold text-red-700 dark:text-red-400 mb-1">Delete workspace</h2>
+				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
+					Permanently delete this workspace and its model selection. This cannot be undone.
+					Workspaces with running evaluations or active monitoring cannot be deleted.
+				</p>
+				<label for="ws-delete-confirm" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+					Type <span class="font-semibold">{workspace.name}</span> to confirm
+				</label>
+				<input
+					id="ws-delete-confirm"
+					type="text"
+					class="form-input w-full text-sm mb-3"
+					bind:value={deleteConfirm}
+					autocomplete="off"
+					disabled={deleting}
+				/>
+				{#if deleteError}
+					<p class="text-sm text-danger mb-3" role="alert">{deleteError}</p>
+				{/if}
+				<button
+					type="button"
+					class="btn btn--danger text-sm"
+					disabled={!canDelete || deleting}
+					onclick={confirmDelete}
+				>
+					{deleting ? "Deleting…" : "Delete workspace"}
+				</button>
+			</section>
+		</div>
+	{/if}
+</FindModelsWorkspaceLayout>

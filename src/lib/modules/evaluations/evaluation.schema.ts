@@ -1,10 +1,29 @@
 import type { ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../organization/organization.schema";
+import type { PresetRequirements } from "../presets/preset.schema";
 import type {
   Recommendation,
   RecommendationMetadata,
   RecommendationTier,
 } from "../recommendation-engine/recommendation.schema";
+import type {
+  EvaluationCanonicalDatasetLink,
+  EvaluationChampionSelection,
+  EvaluationDriftWatchConfig,
+} from "./evaluation-governance.schema";
+
+export type {
+  EvaluationCanonicalDatasetLink,
+  EvaluationChampionSelection,
+  EvaluationDriftWatchConfig,
+  DriftWatchType,
+} from "./evaluation-governance.schema";
+export {
+  DRIFT_WATCH_TYPES,
+  DEFAULT_DRIFT_WATCH_TYPES,
+  EvaluationAcceptChampionError,
+  EvaluationDriftWatchError,
+} from "./evaluation-governance.schema";
 
 // ── Collections ─────────────────────────────────────────────────────
 
@@ -14,6 +33,7 @@ export const EVALUATION_RESULTS_COLLECTION = "evaluationResults";
 // ── Status ──────────────────────────────────────────────────────────
 
 export type EvaluationStatus =
+  | "draft"
   | "queued"
   | "running"
   | "completed"
@@ -91,15 +111,21 @@ export interface EvaluationDocument {
   projectId?: ObjectId;
   name: string;
   description?: string;
+  /** Catalog scenario for this evaluation (catalog-only in v1). */
   scenarioId?: string;
+  /** Parent workspace (preset with presetKind workspace). */
   presetId?: ObjectId;
-  datasetId: ObjectId;
-  datasetVersion: number;
+  /** Model shortlist before running the evaluation. */
+  shortlistedModelIds?: string[];
+  requirements?: PresetRequirements;
+  /** Required when status is not `draft`. */
+  datasetId?: ObjectId;
+  datasetVersion?: number;
   modelIds: ObjectId[];
-  config: EvaluationConfig;
-  runMode: EvaluationRunMode;
-  evaluationPreset: EvaluationPreset;
-  options: EvaluationOptions;
+  config?: EvaluationConfig;
+  runMode?: EvaluationRunMode;
+  evaluationPreset?: EvaluationPreset;
+  options?: EvaluationOptions;
   status: EvaluationStatus;
   progress?: EvaluationProgress;
   startedAt?: Date;
@@ -107,10 +133,12 @@ export interface EvaluationDocument {
   summary?: EvaluationSummary;
   recommendations?: EvaluationRecommendationSet;
   sharedWith?: SharedWith[];
+  canonicalDataset?: EvaluationCanonicalDatasetLink;
+  /** Champion model for this evaluation run. */
+  championSelection?: EvaluationChampionSelection;
+  driftWatch?: EvaluationDriftWatchConfig;
   /** Set when this run was created from a drift alert re-evaluate action. */
   triggeredByDriftAlertId?: ObjectId;
-  /** Preset that currently claims this evaluation as its validated selection (at most one eval per preset). */
-  acceptedForPresetId?: ObjectId;
   createdBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -145,20 +173,37 @@ export interface CreateEvaluationInput {
   name: string;
   description?: string;
   presetId?: string;
-  datasetId: string;
-  datasetVersion: number;
-  modelIds: string[];
   scenarioId?: string;
+  requirements?: PresetRequirements;
+  shortlistedModelIds?: string[];
+  /** Omit for draft evaluations created before dataset selection. */
+  datasetId?: string;
+  datasetVersion?: number;
+  modelIds?: string[];
   triggeredByDriftAlertId?: string;
   runMode?: EvaluationRunMode;
   evaluationPreset?: EvaluationPreset;
   options?: Partial<EvaluationOptions>;
-  config: {
+  config?: {
     metrics: string[];
     runsPerSample: number;
     temperature?: number;
     inferenceSettings?: Record<string, unknown>;
   };
+  /** When true, creates a draft evaluation (scenario + models only). */
+  draft?: boolean;
+}
+
+export interface UpdateEvaluationInput {
+  name?: string;
+  description?: string;
+  scenarioId?: string;
+  requirements?: Partial<PresetRequirements>;
+  shortlistedModelIds?: string[];
+  datasetId?: string;
+  datasetVersion?: number;
+  modelIds?: string[];
+  driftWatch?: EvaluationDriftWatchConfig | null;
 }
 
 // ── Tier limits (evaluations per month per org) ─────────────────────

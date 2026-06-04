@@ -1,6 +1,6 @@
 import type { PresetDocument } from "../modules/presets/preset.schema";
 import { getWorkspaceProgress } from "./workspace-progress";
-import type { ScenarioWorkspace } from "./types";
+import type { ScenarioWorkspace, WorkspaceEvaluation } from "./types";
 
 export interface WorkspaceStats {
 	total: number;
@@ -9,9 +9,19 @@ export interface WorkspaceStats {
 	monitoring: number;
 }
 
-export type WorkspaceListFilter = "in_progress" | "all" | "saved";
+export type WorkspaceListFilter = "in_progress" | "all" | "saved" | "archived";
 
-/** True when preset is a scenario workspace (excludes legacy requirement-only presets). */
+/** Archived workspaces are hidden from every view except the explicit "archived" filter. */
+export function isArchivedWorkspace(workspace: ScenarioWorkspace): boolean {
+	return workspace.status === "archived";
+}
+
+/** True when preset is a workspace container. */
+export function isWorkspacePreset(preset: Pick<PresetDocument, "presetKind">): boolean {
+	return preset.presetKind === "workspace";
+}
+
+/** @deprecated Use {@link isWorkspacePreset}. */
 export function isScenarioWorkspace(scenarioId?: string | null): boolean {
 	return typeof scenarioId === "string" && scenarioId.trim().length > 0;
 }
@@ -21,59 +31,36 @@ export function presetDocumentToWorkspace(preset: PresetDocument): ScenarioWorks
 		_id: preset._id.toString(),
 		name: preset.name,
 		description: preset.description,
-		scenarioId: preset.scenarioId,
+		presetKind: preset.presetKind ?? "requirements_profile",
 		teamId: preset.teamId != null ? preset.teamId.toString() : null,
-		requirements: preset.requirements
-			? {
-					taskType: preset.requirements.taskType,
-					maxLatency: preset.requirements.maxLatency,
-					maxBudget: preset.requirements.maxBudget,
-					compliance: preset.requirements.compliance,
-					minContextWindow: preset.requirements.minContextWindow,
-				}
-			: undefined,
-		shortlistedModelIds: preset.shortlistedModelIds?.map(String),
-		canonicalDataset: preset.canonicalDataset
-			? {
-					datasetId: preset.canonicalDataset.datasetId.toString(),
-					datasetVersion: preset.canonicalDataset.datasetVersion,
-				}
-			: undefined,
-		lastEvaluationId: preset.lastEvaluationId?.toString(),
-		validatedSelection: preset.validatedSelection
-			? {
-					evaluationId: String(preset.validatedSelection.evaluationId),
-					modelId: preset.validatedSelection.modelId,
-					tier: preset.validatedSelection.tier,
-					acceptedAt:
-						preset.validatedSelection.acceptedAt instanceof Date
-							? preset.validatedSelection.acceptedAt.toISOString()
-							: String(preset.validatedSelection.acceptedAt),
-				}
-			: undefined,
-		driftWatch: preset.driftWatch
-			? {
-					enabled: preset.driftWatch.enabled,
-					enabledAt: preset.driftWatch.enabledAt?.toISOString(),
-					types: preset.driftWatch.types,
-				}
-			: undefined,
+		visibility: preset.visibility,
+		createdBy: preset.createdBy.toString(),
+		status: preset.status === "archived" ? "archived" : "active",
 		createdAt: preset.createdAt.toISOString(),
 		updatedAt: preset.updatedAt.toISOString(),
 	};
 }
 
 export function filterScenarioWorkspaces(presets: PresetDocument[]): ScenarioWorkspace[] {
-	return presets.filter((p) => isScenarioWorkspace(p.scenarioId)).map(presetDocumentToWorkspace);
+	return presets
+		.filter((p) => p.presetKind === "workspace" || isScenarioWorkspace(p.scenarioId as string | undefined))
+		.map(presetDocumentToWorkspace);
 }
 
-export function computeWorkspaceStats(workspaces: ScenarioWorkspace[]): WorkspaceStats {
+export function computeWorkspaceStats(
+	workspaces: ScenarioWorkspace[],
+	evaluationsByWorkspace: Record<string, WorkspaceEvaluation[]> = {},
+): WorkspaceStats {
 	let inProgress = 0;
 	let saved = 0;
 	let monitoring = 0;
 
 	for (const workspace of workspaces) {
-		const stage = getWorkspaceProgress(workspace).stage;
+		if (isArchivedWorkspace(workspace)) continue;
+		const stage = getWorkspaceProgress(
+			workspace,
+			evaluationsByWorkspace[workspace._id] ?? [],
+		).stage;
 		if (stage === "monitoring") {
 			monitoring++;
 		} else if (stage === "saved") {
@@ -84,7 +71,7 @@ export function computeWorkspaceStats(workspaces: ScenarioWorkspace[]): Workspac
 	}
 
 	return {
-		total: workspaces.length,
+		total: inProgress + saved + monitoring,
 		inProgress,
 		saved,
 		monitoring,
@@ -94,8 +81,16 @@ export function computeWorkspaceStats(workspaces: ScenarioWorkspace[]): Workspac
 export function workspaceMatchesFilter(
 	workspace: ScenarioWorkspace,
 	filter: WorkspaceListFilter,
+	evaluations: WorkspaceEvaluation[] = [],
 ): boolean {
-	const stage = getWorkspaceProgress(workspace).stage;
+	// Archived workspaces only appear under the explicit "archived" filter.
+	if (filter === "archived") {
+		return isArchivedWorkspace(workspace);
+	}
+	if (isArchivedWorkspace(workspace)) {
+		return false;
+	}
+	const stage = getWorkspaceProgress(workspace, evaluations).stage;
 	if (filter === "in_progress") {
 		return stage !== "saved" && stage !== "monitoring";
 	}

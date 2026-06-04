@@ -7,38 +7,20 @@ import type {
   ModelDocument,
   ProviderDocument,
 } from "../model-registry/model-registry.schema";
-import { GoldenDatasetRepository } from "../golden-datasets/golden-dataset.repository";
-import { DatasetNotFoundError } from "../golden-datasets/golden-dataset.schema";
 import { EvaluationRepository } from "../evaluations/evaluation.repository";
-import { EvaluationService } from "../evaluations/evaluation.service";
-import {
-  EvaluationInvalidStateError,
-  EvaluationNotFoundError,
-  type EvaluationDocument,
-} from "../evaluations/evaluation.schema";
-import type { RecommendationTier } from "../recommendation-engine/recommendation.schema";
 import { PresetRepository } from "./preset.repository";
-import { getDriftAccess } from "../drift/drift-access";
 import {
-  TIER_PRESET_LIMITS,
-  DRIFT_WATCH_TYPES,
-  DEFAULT_DRIFT_WATCH_TYPES,
+  TIER_WORKSPACE_LIMITS,
   type CreatePresetInput,
   type UpdatePresetInput,
   type PresetDocument,
   type PresetMatchResult,
   type PresetMatchCriteria,
   type PresetRequirements,
-  type CanonicalDatasetLink,
-  type ValidatedSelection,
-  type DriftWatchConfig,
-  type DriftWatchType,
   PresetNameConflictError,
   PresetNotFoundError,
-  PresetLimitError,
-  PresetDatasetTeamMismatchError,
-  PresetAcceptEvaluationError,
-  PresetDriftWatchError,
+  WorkspaceLimitError,
+  WorkspaceDeleteBlockedError,
 } from "./preset.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -98,7 +80,7 @@ export class PresetService {
       }
     }
 
-    await this.checkPresetLimit();
+    await this.checkWorkspaceLimit();
 
     const preset = await this.repo.create(input, ctx.actorId);
 
@@ -166,6 +148,19 @@ export class PresetService {
       throw new PresetNotFoundError(presetId.toString());
     }
 
+    const evalRepo = new EvaluationRepository(this.db, this.orgId);
+    const [running, queued, monitoring] = await Promise.all([
+      evalRepo.findByPreset(presetId, "running"),
+      evalRepo.findByPreset(presetId, "queued"),
+      evalRepo.findWithDriftWatchEnabled(presetId),
+    ]);
+    if (monitoring.length > 0) {
+      throw new WorkspaceDeleteBlockedError("monitoring_enabled");
+    }
+    if (running.length > 0 || queued.length > 0) {
+      throw new WorkspaceDeleteBlockedError("active_evaluations");
+    }
+
     const deleted = await this.repo.delete(presetId);
     if (!deleted) {
       throw new PresetNotFoundError(presetId.toString());
@@ -186,86 +181,6 @@ export class PresetService {
 
   async getPreset(presetId: ObjectId): Promise<PresetDocument | null> {
     return this.repo.findById(presetId);
-  }
-
-  async setDriftWatch(
-    presetId: ObjectId,
-    input: { enabled: boolean; types?: DriftWatchType[] },
-    ctx: PresetContext,
-  ): Promise<PresetDocument> {
-    const before = await this.repo.findById(presetId);
-    if (!before) {
-      throw new PresetNotFoundError(presetId.toString());
-    }
-
-    if (input.enabled) {
-      if (!before.validatedSelection) {
-        throw new PresetDriftWatchError(
-          "Save a production model for this scenario before enabling drift monitoring.",
-        );
-      }
-
-      const access = await getDriftAccess(this.db, this.orgId);
-      if (!access.canConfigureWatch) {
-        throw new PresetDriftWatchError(
-          "Drift monitoring requires the Platform plan and the drift tracking add-on.",
-        );
-      }
-
-      const types =
-        input.types && input.types.length > 0
-          ? input.types.filter((t) =>
-              (DRIFT_WATCH_TYPES as readonly string[]).includes(t),
-            )
-          : DEFAULT_DRIFT_WATCH_TYPES;
-
-      const config: DriftWatchConfig = {
-        enabled: true,
-        enabledAt: before.driftWatch?.enabledAt ?? new Date(),
-        enabledBy: before.driftWatch?.enabledBy ?? ctx.actorId,
-        types,
-      };
-
-      const updated = await this.repo.setDriftWatch(presetId, config);
-      if (!updated) {
-        throw new PresetNotFoundError(presetId.toString());
-      }
-
-      await this.auditRepo.log(
-        createAuditEntry({
-          organizationId: this.orgId,
-          actor: { userId: ctx.actorId, type: "user" },
-          action: "preset.update",
-          resourceType: "preset",
-          resourceId: presetId,
-          before: { driftWatch: before.driftWatch },
-          after: { driftWatch: config },
-          headers: ctx.headers,
-        }),
-      );
-
-      return updated;
-    }
-
-    const updated = await this.repo.setDriftWatch(presetId, null);
-    if (!updated) {
-      throw new PresetNotFoundError(presetId.toString());
-    }
-
-    await this.auditRepo.log(
-      createAuditEntry({
-        organizationId: this.orgId,
-        actor: { userId: ctx.actorId, type: "user" },
-        action: "preset.update",
-        resourceType: "preset",
-        resourceId: presetId,
-        before: { driftWatch: before.driftWatch },
-        after: { driftWatch: null },
-        headers: ctx.headers,
-      }),
-    );
-
-    return updated;
   }
 
   async listPresets(
@@ -300,7 +215,7 @@ export class PresetService {
       }
     }
 
-    await this.checkPresetLimit();
+    await this.checkWorkspaceLimit();
 
     const cloneInput: CreatePresetInput = {
       teamId: source.teamId ? source.teamId.toString() : undefined,
@@ -328,194 +243,6 @@ export class PresetService {
     );
 
     return cloned;
-  }
-
-  async linkCanonicalDataset(
-    presetId: ObjectId,
-    input: { datasetId: string; datasetVersion: number } | null,
-    ctx: PresetContext,
-  ): Promise<PresetDocument> {
-    const before = await this.repo.findById(presetId);
-    if (!before) {
-      throw new PresetNotFoundError(presetId.toString());
-    }
-
-    if (input === null) {
-      const updated = await this.repo.setCanonicalDataset(presetId, null);
-      if (!updated) {
-        throw new PresetNotFoundError(presetId.toString());
-      }
-      await this.auditRepo.log(
-        createAuditEntry({
-          organizationId: this.orgId,
-          actor: { userId: ctx.actorId, type: "user" },
-          action: "preset.update",
-          resourceType: "preset",
-          resourceId: presetId,
-          before: { canonicalDataset: before.canonicalDataset },
-          after: { canonicalDataset: null },
-          headers: ctx.headers,
-        }),
-      );
-      return updated;
-    }
-
-    const datasetRepo = new GoldenDatasetRepository(this.db, this.orgId);
-    const dataset = await datasetRepo.findById(new ObjectId(input.datasetId));
-    if (!dataset) {
-      throw new DatasetNotFoundError(input.datasetId);
-    }
-
-    const versionOk = dataset.versions.some(
-      (v) => v.version === input.datasetVersion,
-    );
-    if (!versionOk) {
-      throw new PresetAcceptEvaluationError(
-        `Dataset version ${input.datasetVersion} not found for this dataset`,
-      );
-    }
-
-    if (before.teamId && !dataset.teamId.equals(before.teamId)) {
-      throw new PresetDatasetTeamMismatchError();
-    }
-
-    const link: CanonicalDatasetLink = {
-      datasetId: dataset._id,
-      datasetVersion: input.datasetVersion,
-      linkedAt: new Date(),
-      linkedBy: ctx.actorId,
-    };
-
-    const updated = await this.repo.setCanonicalDataset(presetId, link);
-    if (!updated) {
-      throw new PresetNotFoundError(presetId.toString());
-    }
-
-    await this.auditRepo.log(
-      createAuditEntry({
-        organizationId: this.orgId,
-        actor: { userId: ctx.actorId, type: "user" },
-        action: "preset.update",
-        resourceType: "preset",
-        resourceId: presetId,
-        before: { canonicalDataset: before.canonicalDataset },
-        after: { canonicalDataset: link },
-        headers: ctx.headers,
-      }),
-    );
-
-    return updated;
-  }
-
-  async acceptEvaluation(
-    presetId: ObjectId,
-    input: {
-      evaluationId: ObjectId;
-      tier: RecommendationTier;
-      reason?: string;
-    },
-    ctx: PresetContext,
-  ): Promise<{
-    preset: PresetDocument;
-    evaluation: EvaluationDocument;
-    suggestLinkCanonicalDataset: boolean;
-    linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
-  }> {
-    const preset = await this.repo.findById(presetId);
-    if (!preset) {
-      throw new PresetNotFoundError(presetId.toString());
-    }
-
-    const evalRepo = new EvaluationRepository(this.db, this.orgId);
-    const evalService = new EvaluationService(this.db, this.orgId);
-
-    const evaluation = await evalRepo.findById(input.evaluationId);
-    if (!evaluation) {
-      throw new EvaluationNotFoundError(input.evaluationId.toString());
-    }
-
-    if (evaluation.status !== "completed") {
-      throw new PresetAcceptEvaluationError(
-        `Evaluation must be completed (current status: ${evaluation.status})`,
-      );
-    }
-
-    if (!evaluation.presetId || !evaluation.presetId.equals(presetId)) {
-      throw new PresetAcceptEvaluationError(
-        "This evaluation is not linked to this preset. Run the evaluation with this preset selected, then accept a tier.",
-      );
-    }
-
-    const tierRec = evaluation.recommendations?.recommendations.find(
-      (r) => r.tier === input.tier,
-    );
-    if (!tierRec) {
-      throw new PresetAcceptEvaluationError(
-        `Recommendation tier "${input.tier}" is not available for this evaluation`,
-      );
-    }
-
-    const hadCanonical = Boolean(preset.canonicalDataset);
-
-    await evalRepo.clearAcceptedForPresetForPreset(presetId);
-
-    let updatedEval;
-    try {
-      updatedEval = await evalService.selectRecommendation(
-        input.evaluationId,
-        input.tier,
-        input.reason,
-        ctx,
-      );
-    } catch (err) {
-      if (err instanceof EvaluationInvalidStateError) {
-        throw new PresetAcceptEvaluationError(err.message);
-      }
-      throw err;
-    }
-
-    const selection: ValidatedSelection = {
-      evaluationId: input.evaluationId.toString(),
-      modelId: tierRec.modelId,
-      tier: input.tier,
-      acceptedAt: new Date(),
-      acceptedBy: ctx.actorId,
-    };
-
-    const updatedPreset = await this.repo.setValidatedSelection(
-      presetId,
-      selection,
-    );
-    if (!updatedPreset) {
-      throw new PresetNotFoundError(presetId.toString());
-    }
-
-    await evalRepo.setAcceptedForPreset(input.evaluationId, presetId);
-
-    await this.auditRepo.log(
-      createAuditEntry({
-        organizationId: this.orgId,
-        actor: { userId: ctx.actorId, type: "user" },
-        action: "preset.update",
-        resourceType: "preset",
-        resourceId: presetId,
-        before: { validatedSelection: preset.validatedSelection },
-        after: { validatedSelection: selection },
-        headers: ctx.headers,
-      }),
-    );
-
-    return {
-      preset: updatedPreset,
-      evaluation: updatedEval,
-      suggestLinkCanonicalDataset: !hadCanonical,
-      linkCanonicalDatasetHint: hadCanonical
-        ? undefined
-        : {
-            datasetId: evaluation.datasetId.toString(),
-            datasetVersion: evaluation.datasetVersion,
-          },
-    };
   }
 
   async matchPresetToModels(
@@ -748,7 +475,7 @@ export class PresetService {
     return Math.round((score / totalWeight) * 100);
   }
 
-  private async checkPresetLimit(): Promise<void> {
+  private async checkWorkspaceLimit(): Promise<void> {
     const org = await this.db
       .collection("organizations")
       .findOne({ _id: this.orgId });
@@ -756,13 +483,13 @@ export class PresetService {
     if (!org) return;
 
     const plan = org.plan as OrganizationPlan;
-    const limit = TIER_PRESET_LIMITS[plan];
+    const limit = TIER_WORKSPACE_LIMITS[plan];
 
     if (limit === -1) return;
 
     const currentCount = await this.repo.countByOrg();
     if (currentCount >= limit) {
-      throw new PresetLimitError(limit);
+      throw new WorkspaceLimitError(limit);
     }
   }
 }

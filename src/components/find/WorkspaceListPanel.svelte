@@ -1,16 +1,19 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
+	import { loadEvaluationsByWorkspace } from "../../lib/find/evaluation-api";
 	import {
 		formatWorkspaceCardSummary,
 		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
 		progressStageClass,
+		type WorkspaceEvaluation,
 	} from "../../lib/find";
 	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import {
 		computeWorkspaceStats,
 		workspaceMatchesFilter,
+		isArchivedWorkspace,
 		type WorkspaceListFilter,
 		type ScenarioWorkspace,
 	} from "../../lib/find";
@@ -40,21 +43,27 @@
 	}: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
+	let evaluationsByWorkspace = $state<Record<string, WorkspaceEvaluation[]>>({});
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let filter = $state<WorkspaceListFilter>(initialFilter);
 	let renamingWorkspaceId = $state<string | null>(null);
 
-	const workspaceStats = $derived(computeWorkspaceStats(workspaces));
+	const workspaceStats = $derived(computeWorkspaceStats(workspaces, evaluationsByWorkspace));
 
 	const filteredWorkspaces = $derived(
-		workspaces.filter((w) => workspaceMatchesFilter(w, filter)),
+		workspaces.filter((w) =>
+			workspaceMatchesFilter(w, filter, evaluationsByWorkspace[w._id] ?? []),
+		),
 	);
+
+	const archivedCount = $derived(workspaces.filter(isArchivedWorkspace).length);
 
 	const filterCounts = $derived({
 		in_progress: workspaceStats.inProgress,
 		all: workspaceStats.total,
 		saved: workspaceStats.saved + workspaceStats.monitoring,
+		archived: archivedCount,
 	});
 
 	$effect(() => {
@@ -65,7 +74,12 @@
 		loading = true;
 		error = null;
 		try {
-			workspaces = await listWorkspaces(orgId, activeTeamId);
+			const [ws, evals] = await Promise.all([
+				listWorkspaces(orgId, activeTeamId),
+				loadEvaluationsByWorkspace(orgId, activeTeamId),
+			]);
+			workspaces = ws;
+			evaluationsByWorkspace = evals;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspaces";
 		} finally {
@@ -145,14 +159,21 @@
 				{#if workspace.description}
 					{workspace.description}
 				{:else}
-					{formatWorkspaceCardSummary(workspace)}
+					{formatWorkspaceCardSummary(workspace, evaluationsByWorkspace[workspace._id] ?? [])}
 				{/if}
 			</span>
 		</div>
 	</div>
-	<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
-		{progress.label}
-	</span>
+	<div class="flex items-center gap-1.5 shrink-0">
+		{#if isArchivedWorkspace(workspace)}
+			<span class="badge text-xs bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300">
+				Archived
+			</span>
+		{/if}
+		<span class="badge text-xs {progressStageClass(progress.stage)}">
+			{progress.label}
+		</span>
+	</div>
 {/snippet}
 
 <div class="card p-5">
@@ -171,6 +192,15 @@
 			<button type="button" class={filterButtonClass(filter === "saved")} onclick={() => setFilter("saved")}>
 				{filterLabel("saved", "Saved & monitoring")}
 			</button>
+			{#if archivedCount > 0 || filter === "archived"}
+				<button
+					type="button"
+					class={filterButtonClass(filter === "archived")}
+					onclick={() => setFilter("archived")}
+				>
+					{filterLabel("archived", "Archived")}
+				</button>
+			{/if}
 		</div>
 
 		{#if !loading && workspaceStats.total > 0}
@@ -199,6 +229,8 @@
 					Nothing in progress
 				{:else if filter === "saved"}
 					No saved models yet
+				{:else if filter === "archived"}
+					No archived workspaces
 				{:else}
 					No workspaces yet
 				{/if}
@@ -212,6 +244,8 @@
 					{/if}
 				{:else if filter === "saved"}
 					Complete an evaluation and promote a winner to production.
+				{:else if filter === "archived"}
+					Archived workspaces are hidden from the active views. Archive one from its settings page.
 				{:else}
 					Create a workspace to select models, run evaluations, and save your production choice.
 				{/if}
@@ -228,7 +262,8 @@
 	{:else}
 		<ul class="divide-y divide-slate-100 dark:divide-gray-800 -mx-1">
 			{#each filteredWorkspaces as workspace (workspace._id)}
-				{@const progress = getWorkspaceProgress(workspace)}
+				{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
+				{@const progress = getWorkspaceProgress(workspace, evs)}
 				<li class="group">
 					{#if renamingWorkspaceId === workspace._id}
 						<div class="rounded-lg px-3 py-3 bg-slate-50 dark:bg-gray-800/40">
@@ -263,7 +298,7 @@
 								</button>
 							{:else}
 								<a
-									href={getWorkspaceResumeUrl(workspace)}
+									href={getWorkspaceResumeUrl(workspace, evs)}
 									class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors min-w-0"
 								>
 									{@render rowBody(workspace, progress, false)}

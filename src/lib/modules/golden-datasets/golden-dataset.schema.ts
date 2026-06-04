@@ -12,6 +12,9 @@ export type DatasetStatus = "active" | "archived";
 export type DatasetVersionStatus = "processing" | "ready" | "error";
 export type DatasetFormat = "json" | "csv";
 
+/** Where a dataset is visible and who owns it. */
+export type DatasetScope = "org" | "team" | "evaluation";
+
 // ── Sample ──────────────────────────────────────────────────────────
 
 export interface GoldenDatasetSample {
@@ -56,7 +59,14 @@ export interface GoldenDatasetVersionDocument {
 export interface GoldenDatasetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
-  teamId: ObjectId;
+  /** Sharing scope; determines visibility rules with teamId / evaluationId. */
+  scope: DatasetScope;
+  /** Set for team-scoped datasets; null for org-wide. */
+  teamId: ObjectId | null;
+  /** Parent workspace when scope is evaluation. */
+  presetId?: ObjectId;
+  /** Owning evaluation when scope is evaluation. */
+  evaluationId?: ObjectId;
   projectId?: ObjectId;
   name: string;
   description?: string;
@@ -76,7 +86,13 @@ export interface GoldenDatasetDocument {
 // ── Input types ─────────────────────────────────────────────────────
 
 export interface CreateDatasetInput {
-  teamId: string;
+  scope: DatasetScope;
+  /** Required when scope is `team` or `evaluation`. */
+  teamId?: string | null;
+  /** Required when scope is `evaluation`. */
+  evaluationId?: string;
+  /** Workspace id when scope is `evaluation`. */
+  presetId?: string;
   projectId?: string;
   name: string;
   description?: string;

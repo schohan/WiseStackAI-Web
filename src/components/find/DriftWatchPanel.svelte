@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { updateWorkspaceDriftWatch } from "../../lib/find/workspace-api";
+	import { updateEvaluationDriftWatch } from "../../lib/find/evaluation-api";
 	import type { WorkspaceDriftWatch } from "../../lib/find/types";
 
 	interface DriftAccess {
@@ -11,7 +11,9 @@
 
 	interface Props {
 		orgId: string;
-		workspaceId: string;
+		/** Evaluation that owns drift monitoring (required). */
+		evaluationId: string;
+		workspaceId?: string;
 		hasSavedModel: boolean;
 		driftWatch?: WorkspaceDriftWatch;
 		compact?: boolean;
@@ -20,7 +22,7 @@
 
 	let {
 		orgId,
-		workspaceId,
+		evaluationId,
 		hasSavedModel,
 		driftWatch,
 		compact = false,
@@ -70,16 +72,16 @@
 	}
 
 	async function persistWatch(nextEnabled: boolean) {
-		if (!workspaceId || saving) return;
+		if (!evaluationId || saving) return;
 		saving = true;
 		error = null;
 		try {
-			const workspace = await updateWorkspaceDriftWatch(orgId, workspaceId, {
+			const evaluation = await updateEvaluationDriftWatch(orgId, evaluationId, {
 				enabled: nextEnabled,
 				types: nextEnabled ? Array.from(selectedTypes) : undefined,
 			});
-			enabled = workspace.driftWatch?.enabled ?? false;
-			onupdated?.(workspace.driftWatch);
+			enabled = evaluation.driftWatch?.enabled ?? false;
+			onupdated?.(evaluation.driftWatch);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to update drift watch";
 			enabled = driftWatch?.enabled ?? false;

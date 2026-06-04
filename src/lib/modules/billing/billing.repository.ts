@@ -3,13 +3,25 @@ import type { OrganizationPlan } from "../organization/organization.schema";
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
+  resolveEffectiveLimits,
   TIER_LIMITS,
   type BillingAccountDocument,
+  type BillingLimits,
   type BillingUsageField,
   type CreditUsageReason,
   type CreditUsageRecordDocument,
   type CreditUsageHistoryFilters,
 } from "./billing.schema";
+
+function normalizeBillingLimits(
+  doc: BillingAccountDocument,
+): BillingAccountDocument {
+  const plan = doc.plan ?? "free";
+  return {
+    ...doc,
+    limits: resolveEffectiveLimits(plan, doc.limits),
+  };
+}
 
 export class BillingRepository {
   constructor(
@@ -38,9 +50,11 @@ export class BillingRepository {
   }
 
   async findByOrg(): Promise<BillingAccountDocument | null> {
-    return this.db
+    const doc = await this.db
       .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: this.orgId });
+    if (!doc) return null;
+    return normalizeBillingLimits(doc);
   }
 
   async create(plan: OrganizationPlan): Promise<BillingAccountDocument> {

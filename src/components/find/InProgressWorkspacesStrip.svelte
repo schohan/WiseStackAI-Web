@@ -1,14 +1,16 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
+	import { loadEvaluationsByWorkspace } from "../../lib/find/evaluation-api";
 	import {
 		formatWorkspaceCardSummary,
 		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
 		progressStageClass,
 		workspaceMatchesFilter,
+		type ScenarioWorkspace,
+		type WorkspaceEvaluation,
 	} from "../../lib/find";
-	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -26,18 +28,26 @@
 	);
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
+	let evaluationsByWorkspace = $state<Record<string, WorkspaceEvaluation[]>>({});
 	let loading = $state(true);
 
 	const inProgress = $derived(
 		workspaces
-			.filter((w) => workspaceMatchesFilter(w, "in_progress"))
+			.filter((w) =>
+				workspaceMatchesFilter(w, "in_progress", evaluationsByWorkspace[w._id] ?? []),
+			)
 			.slice(0, limit),
 	);
 
 	async function load() {
 		loading = true;
 		try {
-			workspaces = await listWorkspaces(orgId, activeTeamId);
+			const [ws, evals] = await Promise.all([
+				listWorkspaces(orgId, activeTeamId),
+				loadEvaluationsByWorkspace(orgId, activeTeamId),
+			]);
+			workspaces = ws;
+			evaluationsByWorkspace = evals;
 		} catch {
 			workspaces = [];
 		} finally {
@@ -74,10 +84,11 @@
 		</div>
 		<ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 			{#each inProgress as workspace (workspace._id)}
-				{@const progress = getWorkspaceProgress(workspace)}
+				{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
+				{@const progress = getWorkspaceProgress(workspace, evs)}
 				<li>
 					<a
-						href={getWorkspaceResumeUrl(workspace)}
+						href={getWorkspaceResumeUrl(workspace, evs)}
 						class="flex flex-col gap-1 rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 px-3 py-3 hover:border-primary/40 hover:bg-primary/2 transition-colors"
 					>
 						<div class="flex items-center justify-between gap-2 min-w-0">
@@ -89,7 +100,7 @@
 							</span>
 						</div>
 						<span class="text-xs text-slate-500 dark:text-slate-400 truncate">
-							{formatWorkspaceCardSummary(workspace)}
+							{formatWorkspaceCardSummary(workspace, evs)}
 						</span>
 					</a>
 				</li>

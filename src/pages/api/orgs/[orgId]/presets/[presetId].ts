@@ -11,6 +11,7 @@ import { PresetService } from "../../../../../lib/modules/presets/preset.service
 import {
   PresetNameConflictError,
   PresetNotFoundError,
+  WorkspaceDeleteBlockedError,
 } from "../../../../../lib/modules/presets/preset.schema";
 
 export const prerender = false;
@@ -156,6 +157,20 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     );
   }
 
+  if (
+    body.status !== undefined &&
+    body.status !== "active" &&
+    body.status !== "archived"
+  ) {
+    return jsonResponse(
+      {
+        error: "status must be 'active' or 'archived'",
+        code: "VALIDATION_ERROR",
+      },
+      400,
+    );
+  }
+
   const input: Record<string, unknown> = {};
   if (body.name !== undefined) input.name = (body.name as string).trim();
   if (body.description !== undefined) input.description = body.description;
@@ -167,23 +182,8 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         ? null
         : (body.teamId as string);
   }
-  if (body.scenarioId !== undefined) {
-    if (typeof body.scenarioId !== "string" || body.scenarioId.trim().length === 0) {
-      return jsonResponse(
-        { error: "scenarioId must be a non-empty string", code: "VALIDATION_ERROR" },
-        400,
-      );
-    }
-    input.scenarioId = (body.scenarioId as string).trim();
-  }
-  if (body.shortlistedModelIds !== undefined) {
-    if (!Array.isArray(body.shortlistedModelIds)) {
-      return jsonResponse(
-        { error: "shortlistedModelIds must be an array", code: "VALIDATION_ERROR" },
-        400,
-      );
-    }
-    input.shortlistedModelIds = body.shortlistedModelIds.map(String);
+  if (body.status !== undefined) {
+    input.status = body.status;
   }
 
   if (Object.keys(input).length === 0) {
@@ -225,12 +225,10 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
       input as {
         name?: string;
         description?: string;
-        scenarioId?: string;
         requirements?: Record<string, unknown>;
         visibility?: "private" | "team" | "org";
         teamId?: string | null;
-        shortlistedModelIds?: string[];
-        lastEvaluationId?: string;
+        status?: "active" | "archived";
       },
       {
         headers: request.headers,
@@ -320,6 +318,18 @@ export async function DELETE({
       return jsonResponse(
         { error: err.message, code: "PRESET_NOT_FOUND" },
         404,
+      );
+    }
+    if (err instanceof WorkspaceDeleteBlockedError) {
+      return jsonResponse(
+        {
+          error: err.message,
+          code:
+            err.reason === "active_evaluations"
+              ? "WORKSPACE_HAS_ACTIVE_EVALUATIONS"
+              : "WORKSPACE_HAS_MONITORING",
+        },
+        409,
       );
     }
     return jsonResponse(

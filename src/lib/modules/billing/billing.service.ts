@@ -10,6 +10,7 @@ import {
 } from "./stripe";
 import {
   TIER_LIMITS,
+  resolveEffectiveLimits,
   type BillingAccountDocument,
   type LimitCheckResult,
   type CreditUsageHistoryFilters,
@@ -20,6 +21,20 @@ import {
   InvalidPlanError,
   InsufficientCreditsError,
 } from "./billing.schema";
+import {
+  buildPlanUsageItems,
+  type PlanUsageLimitItem,
+  type PlanUsageLimitKey,
+} from "./plan-usage";
+
+export type { PlanUsageLimitItem } from "./plan-usage";
+
+export interface PlanUsageSummary {
+  plan: OrganizationPlan;
+  creditBalance: number;
+  limits: PlanUsageLimitItem[];
+  hasLimitReached: boolean;
+}
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -279,6 +294,24 @@ export class BillingService {
     });
   }
 
+  async getPlanUsageSummary(): Promise<PlanUsageSummary> {
+    const account = await this.repo.findByOrg();
+    if (!account) {
+      throw new BillingAccountNotFoundError(this.orgId.toString());
+    }
+
+    const counts = await this.getLiveUsageCounts(account);
+    const tierLimits = TIER_LIMITS[account.plan];
+    const limits = buildPlanUsageItems(tierLimits, counts);
+
+    return {
+      plan: account.plan,
+      creditBalance: account.creditBalance ?? 0,
+      limits,
+      hasLimitReached: limits.some((item) => item.atLimit),
+    };
+  }
+
   async getBillingStatus(): Promise<
     BillingAccountDocument & { usagePercentages: Record<string, number> }
   > {
@@ -291,24 +324,24 @@ export class BillingService {
     const accountAfter = await this.repo.findByOrg();
     const current = accountAfter ?? account;
 
-    const currentSeats = await this.db
-      .collection("memberships")
-      .countDocuments({ organizationId: this.orgId });
+    const liveCounts = await this.getLiveUsageCounts(current);
+    const effectiveLimits = resolveEffectiveLimits(
+      current.plan,
+      current.limits,
+    );
 
     const usagePercentages: Record<string, number> = {};
-    const limitKeys = Object.keys(account.limits) as Array<
-      keyof typeof account.limits
+    const limitKeys = Object.keys(effectiveLimits) as Array<
+      keyof typeof effectiveLimits
     >;
 
     for (const key of limitKeys) {
-      const limit = current.limits[key];
+      const limit = effectiveLimits[key];
       if (limit === -1) {
         usagePercentages[key] = 0;
         continue;
       }
-      const usageValue = key === "maxSeats"
-        ? currentSeats
-        : this.resolveCurrentUsage(current, key);
+      const usageValue = liveCounts[key as PlanUsageLimitKey];
       usagePercentages[key] = limit > 0
         ? Math.round((usageValue / limit) * 100)
         : 0;
@@ -316,8 +349,14 @@ export class BillingService {
 
     return {
       ...current,
+      limits: effectiveLimits,
       creditBalance: current.creditBalance ?? 0,
-      usage: { ...current.usage, currentSeats },
+      usage: {
+        ...current.usage,
+        currentSeats: liveCounts.maxSeats,
+        evaluationsThisMonth: liveCounts.maxEvaluationsPerMonth,
+        datasetStorageUsedMb: liveCounts.maxDatasetStorageMb,
+      },
       usagePercentages,
     };
   }
@@ -363,7 +402,75 @@ export class BillingService {
     return updated;
   }
 
+  /**
+   * Demo/dev: change plan tier and refresh stored limits (incl. maxWorkspaces).
+   * Adds monthly evaluation allowance as credits when the plan changes.
+   */
+  async applyMockPlanChange(
+    newPlan: OrganizationPlan,
+    ctx: BillingContext,
+  ): Promise<{
+    plan: OrganizationPlan;
+    limits: BillingAccountDocument["limits"];
+    creditBalance: number;
+    planChanged: boolean;
+  }> {
+    const before = await this.repo.findByOrg();
+    if (!before) {
+      throw new BillingAccountNotFoundError(this.orgId.toString());
+    }
+
+    const updated = await this.changePlan(newPlan, ctx);
+    let creditBalance = updated.creditBalance ?? 0;
+
+    const planChanged = before.plan !== newPlan;
+    if (planChanged) {
+      const allowance = TIER_LIMITS[newPlan].maxEvaluationsPerMonth;
+      if (allowance > 0) {
+        creditBalance = await this.addCredits(
+          allowance,
+          "plan_allowance",
+          { referenceId: `mock_plan_${newPlan}_${Date.now()}` },
+          ctx,
+        );
+      }
+    }
+
+    return {
+      plan: updated.plan,
+      limits: updated.limits,
+      creditBalance,
+      planChanged,
+    };
+  }
+
   // ── Private helpers ──────────────────────────────────────────────
+
+  private async getLiveUsageCounts(
+    account: BillingAccountDocument,
+  ): Promise<Record<PlanUsageLimitKey, number>> {
+    const [maxSeats, maxTeams, maxWorkspaces, maxGoldenDatasets] = await Promise.all([
+      this.db
+        .collection("memberships")
+        .countDocuments({ organizationId: this.orgId }),
+      this.db.collection("teams").countDocuments({ organizationId: this.orgId }),
+      this.db.collection("presets").countDocuments({ organizationId: this.orgId }),
+      this.db
+        .collection("goldenDatasets")
+        .countDocuments({ organizationId: this.orgId }),
+    ]);
+
+    return {
+      maxSeats,
+      maxTeams,
+      maxWorkspaces,
+      maxGoldenDatasets,
+      maxProjectsPerTeam: 0,
+      maxDatasetStorageMb: account.usage.datasetStorageUsedMb ?? 0,
+      maxEvaluationsPerMonth: account.usage.evaluationsThisMonth ?? 0,
+      maxRecommendationsPerMonth: 0,
+    };
+  }
 
   private resolveCurrentUsage(
     account: BillingAccountDocument,

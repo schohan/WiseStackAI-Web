@@ -11,7 +11,7 @@ import {
 import { PresetService } from "../../../../../lib/modules/presets/preset.service";
 import {
   PresetNameConflictError,
-  PresetLimitError,
+  WorkspaceLimitError,
 } from "../../../../../lib/modules/presets/preset.schema";
 
 export const prerender = false;
@@ -130,22 +130,31 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  const requirements = body.requirements as Record<string, unknown> | undefined;
-  if (!requirements || typeof requirements !== "object") {
-    return jsonResponse(
-      { error: "requirements must be an object", code: "VALIDATION_ERROR" },
-      400,
-    );
-  }
+  const presetKind =
+    body.presetKind === "workspace" || body.presetKind === "requirements_profile"
+      ? body.presetKind
+      : undefined;
 
-  if (
-    typeof requirements.taskType !== "string" ||
-    requirements.taskType.trim().length === 0
-  ) {
-    return jsonResponse(
-      { error: "requirements.taskType must be a non-empty string", code: "VALIDATION_ERROR" },
-      400,
-    );
+  const requirements = body.requirements as Record<string, unknown> | undefined;
+  const isWorkspaceCreate = presetKind === "workspace";
+
+  if (!isWorkspaceCreate) {
+    if (!requirements || typeof requirements !== "object") {
+      return jsonResponse(
+        { error: "requirements must be an object", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+
+    if (
+      typeof requirements.taskType !== "string" ||
+      requirements.taskType.trim().length === 0
+    ) {
+      return jsonResponse(
+        { error: "requirements.taskType must be a non-empty string", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
   }
 
   if (
@@ -165,9 +174,6 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new PresetService(db, orgId);
-    const hasScenarioId =
-      body.scenarioId && typeof body.scenarioId === "string" && body.scenarioId.trim().length > 0;
-
     const explicitTeamId =
       typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
 
@@ -180,10 +186,11 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
     if (teamIdResult instanceof Response) return teamIdResult;
 
-    const defaultVisibility = hasScenarioId ? "team" : "org";
+    const defaultVisibility = isWorkspaceCreate ? "team" : "org";
 
     const preset = await service.createPreset(
       {
+        presetKind: presetKind ?? (isWorkspaceCreate ? "workspace" : undefined),
         teamId: teamIdResult.toString(),
         projectId: body.projectId as string | undefined,
         name: (body.name as string).trim(),
@@ -191,8 +198,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
           body.description && typeof body.description === "string"
             ? body.description.trim()
             : undefined,
-        scenarioId: hasScenarioId ? (body.scenarioId as string).trim() : undefined,
-        requirements: body.requirements as CreatePresetInput["requirements"],
+        requirements: isWorkspaceCreate
+          ? undefined
+          : (body.requirements as CreatePresetInput["requirements"]),
         visibility:
           (body.visibility as "private" | "team" | "org" | undefined) ?? defaultVisibility,
       },
@@ -210,9 +218,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         409,
       );
     }
-    if (err instanceof PresetLimitError) {
+    if (err instanceof WorkspaceLimitError) {
       return jsonResponse(
-        { error: err.message, code: "PRESET_LIMIT_REACHED" },
+        { error: err.message, code: "WORKSPACE_LIMIT_REACHED" },
         403,
       );
     }

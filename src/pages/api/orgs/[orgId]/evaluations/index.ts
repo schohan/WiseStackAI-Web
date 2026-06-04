@@ -71,6 +71,7 @@ export async function GET({
 
   const statusParam = url.searchParams.get("status");
   const validStatuses: EvaluationStatus[] = [
+    "draft",
     "queued",
     "running",
     "completed",
@@ -151,82 +152,102 @@ export async function POST({
   );
   if (teamIdResult instanceof Response) return teamIdResult;
 
-  if (
-    typeof body.datasetId !== "string" ||
-    !ObjectId.isValid(body.datasetId)
-  ) {
+  const isDraft = body.draft === true;
+
+  if (!isDraft) {
+    if (
+      typeof body.datasetId !== "string" ||
+      !ObjectId.isValid(body.datasetId)
+    ) {
+      return jsonResponse(
+        {
+          error: "datasetId must be a valid ObjectId",
+          code: "VALIDATION_ERROR",
+        },
+        400,
+      );
+    }
+
+    if (typeof body.datasetVersion !== "number" || body.datasetVersion < 1) {
+      return jsonResponse(
+        {
+          error: "datasetVersion must be a positive number",
+          code: "VALIDATION_ERROR",
+        },
+        400,
+      );
+    }
+
+    if (
+      !Array.isArray(body.modelIds) ||
+      body.modelIds.length === 0 ||
+      !body.modelIds.every(
+        (id: unknown) => typeof id === "string" && ObjectId.isValid(id),
+      )
+    ) {
+      return jsonResponse(
+        {
+          error: "modelIds must be a non-empty array of valid ObjectIds",
+          code: "VALIDATION_ERROR",
+        },
+        400,
+      );
+    }
+
+    const config = body.config as Record<string, unknown> | undefined;
+    if (!config || typeof config !== "object") {
+      return jsonResponse(
+        { error: "config is required", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+
+    if (
+      !Array.isArray(config.metrics) ||
+      !config.metrics.every((m: unknown) => typeof m === "string")
+    ) {
+      return jsonResponse(
+        {
+          error: "config.metrics must be an array of strings",
+          code: "VALIDATION_ERROR",
+        },
+        400,
+      );
+    }
+
+    if (
+      typeof config.runsPerSample !== "number" ||
+      config.runsPerSample < 1 ||
+      config.runsPerSample > 10
+    ) {
+      return jsonResponse(
+        {
+          error: "config.runsPerSample must be between 1 and 10",
+          code: "VALIDATION_ERROR",
+        },
+        400,
+      );
+    }
+  }
+
+  if (isDraft && typeof body.scenarioId !== "string") {
     return jsonResponse(
-      {
-        error: "datasetId must be a valid ObjectId",
-        code: "VALIDATION_ERROR",
-      },
+      { error: "scenarioId is required for draft evaluations", code: "VALIDATION_ERROR" },
       400,
     );
   }
 
-  if (typeof body.datasetVersion !== "number" || body.datasetVersion < 1) {
+  if (isDraft && !presetIdParamBody) {
     return jsonResponse(
-      {
-        error: "datasetVersion must be a positive number",
-        code: "VALIDATION_ERROR",
-      },
-      400,
-    );
-  }
-
-  if (
-    !Array.isArray(body.modelIds) ||
-    body.modelIds.length === 0 ||
-    !body.modelIds.every(
-      (id: unknown) => typeof id === "string" && ObjectId.isValid(id),
-    )
-  ) {
-    return jsonResponse(
-      {
-        error: "modelIds must be a non-empty array of valid ObjectIds",
-        code: "VALIDATION_ERROR",
-      },
-      400,
-    );
-  }
-
-  const config = body.config as Record<string, unknown> | undefined;
-  if (!config || typeof config !== "object") {
-    return jsonResponse(
-      { error: "config is required", code: "VALIDATION_ERROR" },
-      400,
-    );
-  }
-
-  if (
-    !Array.isArray(config.metrics) ||
-    !config.metrics.every((m: unknown) => typeof m === "string")
-  ) {
-    return jsonResponse(
-      {
-        error: "config.metrics must be an array of strings",
-        code: "VALIDATION_ERROR",
-      },
-      400,
-    );
-  }
-
-  if (
-    typeof config.runsPerSample !== "number" ||
-    config.runsPerSample < 1 ||
-    config.runsPerSample > 10
-  ) {
-    return jsonResponse(
-      {
-        error: "config.runsPerSample must be between 1 and 10",
-        code: "VALIDATION_ERROR",
-      },
+      { error: "presetId is required for draft evaluations", code: "VALIDATION_ERROR" },
       400,
     );
   }
 
   try {
     const service = new EvaluationService(db, orgId);
+    const config = body.config as Record<string, unknown> | undefined;
+
     const evaluation = await service.createEvaluation(
       {
         teamId: teamIdResult.toString(),
@@ -239,13 +260,14 @@ export async function POST({
           body.description && typeof body.description === "string"
             ? (body.description as string).trim()
             : undefined,
-        presetId:
-          body.presetId && typeof body.presetId === "string"
-            ? body.presetId
-            : undefined,
+        presetId: presetIdParamBody,
         scenarioId:
           body.scenarioId && typeof body.scenarioId === "string"
             ? body.scenarioId
+            : undefined,
+        requirements:
+          body.requirements && typeof body.requirements === "object"
+            ? (body.requirements as import("../../../../../lib/modules/presets/preset.schema").PresetRequirements)
             : undefined,
         triggeredByDriftAlertId:
           body.triggeredByDriftAlertId &&
@@ -253,9 +275,14 @@ export async function POST({
           ObjectId.isValid(body.triggeredByDriftAlertId as string)
             ? (body.triggeredByDriftAlertId as string)
             : undefined,
-        datasetId: body.datasetId as string,
-        datasetVersion: body.datasetVersion as number,
-        modelIds: body.modelIds as string[],
+        draft: isDraft,
+        datasetId: isDraft ? undefined : (body.datasetId as string),
+        datasetVersion: isDraft ? undefined : (body.datasetVersion as number),
+        modelIds: isDraft
+          ? Array.isArray(body.modelIds)
+            ? (body.modelIds as string[])
+            : []
+          : (body.modelIds as string[]),
         runMode: body.runMode === "sample" ? "sample" : "full",
         evaluationPreset:
           body.evaluationPreset === "performance" ||
@@ -276,18 +303,20 @@ export async function POST({
                   (body.options as Record<string, unknown>).storeRawOutputs !== false,
               }
             : undefined,
-        config: {
-          metrics: config.metrics as string[],
-          runsPerSample: config.runsPerSample as number,
-          temperature:
-            typeof config.temperature === "number"
-              ? config.temperature
-              : undefined,
-          inferenceSettings:
-            config.inferenceSettings && typeof config.inferenceSettings === "object"
-              ? (config.inferenceSettings as Record<string, unknown>)
-              : undefined,
-        },
+        config: isDraft
+          ? undefined
+          : {
+              metrics: config!.metrics as string[],
+              runsPerSample: config!.runsPerSample as number,
+              temperature:
+                typeof config!.temperature === "number"
+                  ? config!.temperature
+                  : undefined,
+              inferenceSettings:
+                config!.inferenceSettings && typeof config!.inferenceSettings === "object"
+                  ? (config!.inferenceSettings as Record<string, unknown>)
+                  : undefined,
+            },
       },
       {
         headers: request.headers,

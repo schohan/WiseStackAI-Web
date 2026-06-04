@@ -59,25 +59,35 @@ export interface WorkspaceRequirements {
 	minContextWindow?: number;
 }
 
-/** Workspace = org preset linked to a catalog scenario. */
+/** Workspace = org project container (preset with presetKind workspace). */
 export interface ScenarioWorkspace {
 	_id: string;
 	name: string;
 	description?: string;
-	scenarioId?: string;
+	presetKind: "workspace" | "requirements_profile";
 	teamId: string | null;
-	requirements?: WorkspaceRequirements;
-	/** Workspace model selection (API field: `shortlistedModelIds`). */
+	visibility: "private" | "team" | "org";
+	createdBy: string;
+	/** Lifecycle status; absent is treated as "active". */
+	status?: "active" | "archived";
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** Evaluation summary for workspace overview / lists. */
+export interface WorkspaceEvaluation {
+	_id: string;
+	name: string;
+	scenarioId?: string;
+	status: string;
 	shortlistedModelIds?: string[];
-	canonicalDataset?: WorkspaceCanonicalDataset;
-	lastEvaluationId?: string;
-	validatedSelection?: {
-		evaluationId: string;
+	championSelection?: {
 		modelId: string;
 		tier: string;
 		acceptedAt: string;
 	};
 	driftWatch?: WorkspaceDriftWatch;
+	canonicalDataset?: WorkspaceCanonicalDataset;
 	createdAt: string;
 	updatedAt: string;
 }

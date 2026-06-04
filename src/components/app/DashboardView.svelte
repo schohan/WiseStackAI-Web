@@ -1,5 +1,6 @@
 <script lang="ts">
-	import CreditBalance from "./CreditBalance.svelte";
+	import PlanUsageLimitsPanel from "../billing/PlanUsageLimitsPanel.svelte";
+	import type { PlanUsageSummary } from "../../lib/modules/billing/billing.service";
 	import DashboardNotificationsPanel from "./DashboardNotificationsPanel.svelte";
 	import RecentlyUpdatedWorkspacesStrip from "../find/RecentlyUpdatedWorkspacesStrip.svelte";
 	import type { RecentWorkspaceItem } from "../find/RecentlyUpdatedWorkspacesStrip.svelte";
@@ -14,9 +15,18 @@
 		activeTeamName?: string;
 		/** When false, the Team Members stat card is hidden (e.g. for viewer role). */
 		showMembersCard?: boolean;
+		/** Org admins / billing.view: show plan limits and upgrade path */
+		showPlanUsage?: boolean;
 	}
 
-	let { orgId, userName, activeTeamId, activeTeamName, showMembersCard = true }: Props = $props();
+	let {
+		orgId,
+		userName,
+		activeTeamId,
+		activeTeamName,
+		showMembersCard = true,
+		showPlanUsage = false,
+	}: Props = $props();
 
 	interface WorkspaceStats {
 		total: number;
@@ -43,6 +53,7 @@
 		recentWorkspaces: RecentWorkspaceItem[];
 		gettingStarted: GettingStarted;
 		notifications: DashboardNotification[];
+		planUsage: PlanUsageSummary | null;
 	}
 
 	let data = $state<DashboardData | null>(null);
@@ -69,6 +80,7 @@
 
 	let recentWorkspaces = $derived(data?.recentWorkspaces ?? []);
 	let notifications = $derived(data?.notifications ?? []);
+	let planUsage = $derived(showPlanUsage ? (data?.planUsage ?? null) : null);
 
 	$effect(() => {
 		fetchDashboard();
@@ -185,10 +197,11 @@
 				Active Team: <strong>{activeTeamName}</strong>
 			</p>
 		{/if}
-		<!-- <div class="mt-2">
-			<CreditBalance orgId={orgId} compact={true} showLink={true} />
-		</div> -->
 	</div>
+
+	{#if showPlanUsage}
+		<PlanUsageLimitsPanel {planUsage} loading={loading} compact={false} />
+	{/if}
 
 	{#if accountDeleted}
 		<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-6">

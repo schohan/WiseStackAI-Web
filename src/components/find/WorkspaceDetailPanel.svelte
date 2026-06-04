@@ -1,14 +1,15 @@
 <script lang="ts">
 	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
+	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
 	import {
 		formatWorkspaceCardSummary,
 		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
 		progressStageClass,
 		type ScenarioWorkspace,
+		type WorkspaceEvaluation,
 	} from "../../lib/find";
-	import { requirementChipsFrom } from "../../lib/find/workspace-requirements";
 
 	interface Props {
 		orgId: string;
@@ -18,22 +19,31 @@
 	let { orgId, workspaceId }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
+	let evaluations = $state<WorkspaceEvaluation[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	const progress = $derived(workspace ? getWorkspaceProgress(workspace) : null);
-	const chips = $derived(workspace ? requirementChipsFrom(workspace.requirements) : []);
-	const resumeUrl = $derived(workspace ? getWorkspaceResumeUrl(workspace) : "#");
+	const progress = $derived(
+		workspace ? getWorkspaceProgress(workspace, evaluations) : null,
+	);
+	const resumeUrl = $derived(
+		workspace ? getWorkspaceResumeUrl(workspace, evaluations) : "#",
+	);
 
 	async function load() {
 		loading = true;
 		error = null;
 		try {
-			const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
+			const [{ workspace: ws }, evals] = await Promise.all([
+				fetchWorkspace(orgId, workspaceId),
+				listWorkspaceEvaluations(orgId, workspaceId),
+			]);
 			workspace = ws;
+			evaluations = evals;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspace";
 			workspace = null;
+			evaluations = [];
 		} finally {
 			loading = false;
 		}
@@ -58,14 +68,14 @@
 	function continueLabel(stage: string | undefined): string {
 		switch (stage) {
 			case "discovering":
-				return "Select models";
+				return "New evaluation";
 			case "models_selected":
 				return "Run evaluation";
 			case "evaluated":
 				return "View results";
 			case "saved":
 			case "monitoring":
-				return "View saved model";
+				return "View results";
 			default:
 				return "Continue";
 		}
@@ -106,24 +116,12 @@
 							{progress.label}
 						</span>
 						<span class="text-xs text-slate-500 dark:text-slate-400">
-							{formatWorkspaceCardSummary(workspace)}
+							{formatWorkspaceCardSummary(workspace, evaluations)}
 						</span>
 						<span class="text-xs text-slate-400 dark:text-slate-500 tabular-nums">
 							· Updated {timeAgo(workspace.updatedAt)}
 						</span>
 					</div>
-					{#if chips.length > 0}
-						<div class="flex flex-wrap items-center gap-2 mt-3">
-							{#each chips as chip (chip.key)}
-								<span
-									class="badge text-xs {chip.className ??
-										'bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300'}"
-								>
-									{chip.label}
-								</span>
-							{/each}
-						</div>
-					{/if}
 				</div>
 				<span
 					class="inline-flex shrink-0 items-center gap-1 text-sm font-medium text-brand-600 dark:text-brand-400 mt-0.5 transition-all group-hover:gap-1.5"

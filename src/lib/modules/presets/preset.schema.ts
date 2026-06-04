@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import { TIER_LIMITS } from "../billing/billing.schema";
 import type { OrganizationPlan } from "../organization/organization.schema";
 import type { RecommendationTier } from "../recommendation-engine/recommendation.schema";
 
@@ -9,6 +10,14 @@ export const PRESETS_COLLECTION = "presets";
 // ── Visibility ───────────────────────────────────────────────────────
 
 export type PresetVisibility = "private" | "team" | "org";
+
+/** Distinguishes scenario workspaces from legacy requirement-only presets. */
+export type PresetKind = "workspace" | "requirements_profile";
+
+// ── Workspace lifecycle status ───────────────────────────────────────
+
+/** Lifecycle status for a workspace (scenario preset). Absent docs are treated as "active". */
+export type WorkspaceStatus = "active" | "archived";
 
 // ── Requirement sub-types ────────────────────────────────────────────
 
@@ -110,19 +119,14 @@ export interface PresetDocument {
   /** Null for org-level presets (visible to entire organization). */
   teamId: ObjectId | null;
   projectId?: ObjectId;
+  /** `workspace` = project container; `requirements_profile` = legacy requirement preset. */
+  presetKind?: PresetKind;
   name: string;
   description?: string;
-  /** Catalog evaluation scenario this workspace was created from. */
-  scenarioId?: string;
   requirements: PresetRequirements;
   visibility: PresetVisibility;
-  /** Workspace model selection before evaluation (API/UI field; journey step: Models). */
-  shortlistedModelIds?: string[];
-  /** Most recent evaluation linked to this workspace (for resume / progress). */
-  lastEvaluationId?: string;
-  canonicalDataset?: CanonicalDatasetLink;
-  validatedSelection?: ValidatedSelection;
-  driftWatch?: DriftWatchConfig;
+  /** Lifecycle status; absent on legacy docs and treated as "active". */
+  status?: WorkspaceStatus;
   createdBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -134,25 +138,23 @@ export interface CreatePresetInput {
   /** Omit or null for org-level preset (visible to entire organization). */
   teamId?: string | null;
   projectId?: string;
+  presetKind?: PresetKind;
   name: string;
   description?: string;
-  scenarioId?: string;
-  requirements: PresetRequirements;
+  /** Required for requirements_profile; optional for workspace (defaults internally). */
+  requirements?: PresetRequirements;
   visibility?: PresetVisibility;
 }
 
 export interface UpdatePresetInput {
   name?: string;
   description?: string;
-  scenarioId?: string;
   requirements?: Partial<PresetRequirements>;
   visibility?: PresetVisibility;
   /** When visibility is "team", set to team id; otherwise set to null to clear. */
   teamId?: string | null;
-  /** Workspace model selection (UI: model selection / Models). */
-  shortlistedModelIds?: string[];
-  lastEvaluationId?: string;
-  driftWatch?: DriftWatchConfig | null;
+  /** Workspace lifecycle status (archive / unarchive). */
+  status?: WorkspaceStatus;
 }
 
 // ── Match result ─────────────────────────────────────────────────────
@@ -178,14 +180,14 @@ export interface PresetMatchResult {
   contextWindow: number;
 }
 
-// ── Tier limits (presets per org) ────────────────────────────────────
+// ── Tier limits (workspaces per org) — sourced from billing TIER_LIMITS ─
 // -1 means unlimited
 
-export const TIER_PRESET_LIMITS: Record<OrganizationPlan, number> = {
-  free: 3,
-  team: -1,
-  platform: -1,
-  enterprise: -1,
+export const TIER_WORKSPACE_LIMITS: Record<OrganizationPlan, number> = {
+  free: TIER_LIMITS.free.maxWorkspaces,
+  team: TIER_LIMITS.team.maxWorkspaces,
+  platform: TIER_LIMITS.platform.maxWorkspaces,
+  enterprise: TIER_LIMITS.enterprise.maxWorkspaces,
 };
 
 // ── Task type constants ──────────────────────────────────────────────
@@ -221,12 +223,12 @@ export class PresetNameConflictError extends Error {
   }
 }
 
-export class PresetLimitError extends Error {
+export class WorkspaceLimitError extends Error {
   constructor(limit: number) {
     super(
-      `Organization has reached the preset limit (${limit}) for its current plan. Please upgrade to create more presets.`,
+      `Organization has reached the workspace limit (${limit}) for its current plan. Please upgrade to create more workspaces.`,
     );
-    this.name = "PresetLimitError";
+    this.name = "WorkspaceLimitError";
   }
 }
 
@@ -250,5 +252,21 @@ export class PresetDriftWatchError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "PresetDriftWatchError";
+  }
+}
+
+export type WorkspaceDeleteBlockReason =
+  | "active_evaluations"
+  | "monitoring_enabled";
+
+/** Thrown when workspace deletion is blocked by the brief's deletion rules. */
+export class WorkspaceDeleteBlockedError extends Error {
+  constructor(public readonly reason: WorkspaceDeleteBlockReason) {
+    super(
+      reason === "active_evaluations"
+        ? "This workspace has running or queued evaluations. Wait for them to finish or cancel them before deleting."
+        : "This workspace has drift monitoring enabled. Disable monitoring before deleting.",
+    );
+    this.name = "WorkspaceDeleteBlockedError";
   }
 }

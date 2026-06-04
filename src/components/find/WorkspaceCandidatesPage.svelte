@@ -14,8 +14,8 @@
 	import {
 		fetchWorkspace,
 		fetchWorkspaceMatches,
-		updateWorkspaceModelSelection,
 	} from "../../lib/find/workspace-api";
+	import { updateEvaluationModelSelection } from "../../lib/find/evaluation-api";
 
 	interface Props {
 		orgId: string;
@@ -27,6 +27,8 @@
 	let { orgId, workspaceId, activeTeamId, activeTeamName }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
+	let evaluationId = $state<string | null>(null);
+	let scenarioId = $state<string>("");
 	let matches = $state<PresetMatchResult[]>([]);
 	let selectedIds = $state<Set<string>>(new Set());
 	let loading = $state(true);
@@ -44,7 +46,7 @@
 		const rows: JourneySelectionRow[] = [
 			{ key: "scenario", label: "Scenario", value: workspace.name },
 		];
-		const savedIds = workspace.shortlistedModelIds ?? [];
+		const savedIds = [...selectedIds];
 		if (savedIds.length > 0) {
 			rows.push({
 				key: "models",
@@ -65,13 +67,24 @@
 		loading = true;
 		error = null;
 		try {
+			const params = new URLSearchParams(window.location.search);
+			evaluationId = params.get("evaluationId");
 			const { workspace: ws, matches: presetMatches } = await fetchWorkspace(
 				orgId,
 				workspaceId,
 			);
 			workspace = ws;
-			const initial = new Set(ws.shortlistedModelIds ?? []);
-			selectedIds = initial;
+			if (evaluationId) {
+				const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`);
+				if (res.ok) {
+					const ev = (await res.json()) as Record<string, unknown>;
+					scenarioId = ev.scenarioId ? String(ev.scenarioId) : "";
+					const ids = Array.isArray(ev.shortlistedModelIds)
+						? ev.shortlistedModelIds.map(String)
+						: [];
+					selectedIds = new Set(ids);
+				}
+			}
 			matches =
 				presetMatches ?? (await fetchWorkspaceMatches(orgId, workspaceId));
 		} catch (err) {
@@ -112,11 +125,19 @@
 	}
 
 	async function saveModelSelection(): Promise<boolean> {
+		if (!evaluationId) {
+			error = "Open this page from an evaluation (evaluationId in URL).";
+			return false;
+		}
 		saving = true;
 		error = null;
 		saveMessage = null;
 		try {
-			workspace = await updateWorkspaceModelSelection(orgId, workspaceId, Array.from(selectedIds));
+			await updateEvaluationModelSelection(
+				orgId,
+				evaluationId,
+				Array.from(selectedIds),
+			);
 			saveMessage = `Model selection saved (${selectedIds.size} model${selectedIds.size === 1 ? "" : "s"}).`;
 			return true;
 		} catch (err) {
@@ -138,8 +159,8 @@
 		}
 		const ok = await saveModelSelection();
 		if (!ok) return;
-		const scenarioId = workspace?.scenarioId ?? "";
 		window.location.href = FIND_ROUTES.evaluate(workspaceId, {
+			evaluationId: evaluationId ?? "",
 			scenarioId,
 			modelIds: ids.join(","),
 		});
@@ -190,10 +211,9 @@
 		<JourneyStepper
 			currentStep="candidates"
 			workspaceId={workspaceId}
-			lastEvaluationId={workspace.lastEvaluationId}
+			lastEvaluationId={evaluationId ?? undefined}
 		/>
 		<WorkspaceContextHeader {workspace} compact showStageBadge={false} />
-		<WorkspaceStatusRail {orgId} {workspace} />
 		<JourneySelectionsSummary rows={selectionRows} />
 	{/if}
 

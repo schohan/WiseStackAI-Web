@@ -1,3 +1,19 @@
+# Active Plan: Workspace → Project + Evaluations Refactor
+
+> **Full plan:** [`tasks/workspace-project-evaluations-plan.md`](./workspace-project-evaluations-plan.md)  
+> **Status:** Planning only — do not implement until sign-off on open questions.
+
+## Checklist (high level)
+
+- [ ] Phase 0: Sign-off (custom scenarios v1?, champion per eval?, migration strategy)
+- [ ] Phase 1: `presetKind` + migration 007 + relaxed workspace POST API
+- [ ] Phase 2: Workspace create form (title, description, team share) + settings creator/visibility
+- [ ] Phase 3: Evaluation list on overview + per-evaluation journey (scenario → models → run → report)
+- [ ] Phase 4: Deprecate workspace-level `/candidates`, `/evaluate`, `/saved` redirects
+- [ ] Phase 5: Production migration + remove preset journey field shims
+
+---
+
 # Active Plan: Evaluation Platform 4-Bucket Architecture
 
 ## Preset governance API + UI (2026-05-08)

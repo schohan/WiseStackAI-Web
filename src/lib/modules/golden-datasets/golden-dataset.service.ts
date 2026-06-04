@@ -55,9 +55,25 @@ export class GoldenDatasetService {
     samples: GoldenDatasetSample[],
     ctx: DatasetContext,
   ): Promise<GoldenDatasetDocument> {
-    const existing = await this.repo.findByNameInTeam(
-      new ObjectId(input.teamId),
+    if (input.scope === "evaluation" && !input.evaluationId) {
+      throw new DatasetFormatError("evaluationId is required for evaluation-scoped datasets");
+    }
+    if (input.scope === "team" && (!input.teamId || input.teamId.trim() === "")) {
+      throw new DatasetFormatError("teamId is required for team-scoped datasets");
+    }
+
+    const existing = await this.repo.findByNameInScope(
+      input.scope,
       input.name,
+      {
+        teamId:
+          input.teamId && input.teamId.trim() !== ""
+            ? new ObjectId(input.teamId)
+            : null,
+        evaluationId: input.evaluationId
+          ? new ObjectId(input.evaluationId)
+          : undefined,
+      },
     );
     if (existing) {
       throw new DatasetNameConflictError(input.name);
@@ -133,6 +149,7 @@ export class GoldenDatasetService {
     const parsed = GoldenDatasetService.parseSamples(samples, "json");
 
     const createInput: CreateDatasetInput = {
+      scope: "team",
       teamId: input.teamId,
       projectId: input.projectId,
       name: entry.title,
@@ -155,42 +172,78 @@ export class GoldenDatasetService {
     teamId?: ObjectId,
     projectId?: ObjectId,
     presetId?: ObjectId,
+    evaluationId?: ObjectId,
   ): Promise<GoldenDatasetDocument[]> {
+    if (evaluationId) {
+      const evalScoped = await this.repo.findByEvaluation(evaluationId);
+      const team = teamId ? await this.repo.findByTeam(teamId) : [];
+      const org = await this.repo.findOrgScoped();
+      const byId = new Map<string, GoldenDatasetDocument>();
+      for (const d of [...evalScoped, ...team, ...org]) {
+        byId.set(d._id.toString(), d);
+      }
+      return [...byId.values()].sort(
+        (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+      );
+    }
     if (presetId) {
-      return this.listDatasetsForWorkspace(presetId);
+      return this.listDatasetsForWorkspace(presetId, teamId);
     }
     if (projectId) {
       return this.repo.findByProject(projectId);
     }
     if (teamId) {
-      return this.repo.findByTeam(teamId);
+      const team = await this.repo.findByTeam(teamId);
+      const org = await this.repo.findOrgScoped();
+      const byId = new Map<string, GoldenDatasetDocument>();
+      for (const d of [...team, ...org]) {
+        byId.set(d._id.toString(), d);
+      }
+      return [...byId.values()].sort(
+        (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
+      );
     }
     return this.repo.findAll();
   }
 
-  /** Datasets linked to a scenario workspace (canonical + evaluation runs). */
-  async listDatasetsForWorkspace(presetId: ObjectId): Promise<GoldenDatasetDocument[]> {
-    const presetRepo = new PresetRepository(this.db, this.orgId);
-    const preset = await presetRepo.findById(presetId);
-    if (!preset) return [];
-
-    const datasetIds = new Set<string>();
-    if (preset.canonicalDataset?.datasetId) {
-      datasetIds.add(preset.canonicalDataset.datasetId.toString());
-    }
-
+  /** Datasets visible in a workspace (org + team + evaluation-scoped under workspace). */
+  async listDatasetsForWorkspace(
+    presetId: ObjectId,
+    teamId?: ObjectId,
+  ): Promise<GoldenDatasetDocument[]> {
     const evalRepo = new EvaluationRepository(this.db, this.orgId);
     const evaluations = await evalRepo.findByPreset(presetId);
+
+    const datasetIds = new Set<string>();
     for (const evaluation of evaluations) {
-      datasetIds.add(evaluation.datasetId.toString());
+      if (evaluation.canonicalDataset?.datasetId) {
+        datasetIds.add(evaluation.canonicalDataset.datasetId.toString());
+      }
+      if (evaluation.datasetId) {
+        datasetIds.add(evaluation.datasetId.toString());
+      }
     }
 
-    const results: GoldenDatasetDocument[] = [];
+    const presetScoped = await this.repo.findByPreset(presetId);
+    const results: GoldenDatasetDocument[] = [...presetScoped];
+
+    if (teamId) {
+      const teamAndOrg = await this.listDatasets(teamId, undefined, undefined);
+      for (const d of teamAndOrg) {
+        results.push(d);
+      }
+    }
+
     for (const idStr of datasetIds) {
       const dataset = await this.repo.findById(new ObjectId(idStr));
       if (dataset) results.push(dataset);
     }
-    return results.sort(
+
+    const byId = new Map<string, GoldenDatasetDocument>();
+    for (const d of results) {
+      byId.set(d._id.toString(), d);
+    }
+    return [...byId.values()].sort(
       (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
     );
   }

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import FindModelsJourneyBanner from "../find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../find/DriftWatchPanel.svelte";
+	import RecordDecisionModal from "./RecordDecisionModal.svelte";
 	import { FIND_ROUTES, datasetsHref } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { WorkspaceDriftWatch } from "../../lib/find/types";
@@ -95,8 +96,6 @@
 	let activeTab = $state<"overview" | "errors" | "records">("overview");
 	let expandedSample = $state<number | null>(null);
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
-	let selectionReason = $state("");
-	let selectionError = $state<string | null>(null);
 	let canonicalLinkHint = $state<{
 		datasetId: string;
 		datasetVersion: number;
@@ -141,6 +140,43 @@
 	const uniqueSamples = $derived(
 		[...new Set(results.map((result) => result.sampleIndex))].sort((a, b) => a - b),
 	);
+
+	/** Pre-aggregate per model so the table does not filter 500 rows on every render. */
+	const modelRollups = $derived.by((): Record<string, { totalCost: number; avgLatency: number }> => {
+		const accum = new Map<string, { totalCost: number; totalLatency: number; count: number }>();
+		for (const result of results) {
+			const cur = accum.get(result.modelId) ?? {
+				totalCost: 0,
+				totalLatency: 0,
+				count: 0,
+			};
+			cur.totalCost += result.metadata.cost;
+			cur.totalLatency += result.metadata.latencyMs;
+			cur.count += 1;
+			accum.set(result.modelId, cur);
+		}
+		const rollups: Record<string, { totalCost: number; avgLatency: number }> = {};
+		for (const [modelId, { totalCost, totalLatency, count }] of accum) {
+			rollups[modelId] = {
+				totalCost,
+				avgLatency: count > 0 ? Math.round(totalLatency / count) : 0,
+			};
+		}
+		return rollups;
+	});
+
+	const resultsBySample = $derived.by((): Map<number, EvaluationResult[]> => {
+		const map = new Map<number, EvaluationResult[]>();
+		for (const result of results) {
+			const list = map.get(result.sampleIndex);
+			if (list) {
+				list.push(result);
+			} else {
+				map.set(result.sampleIndex, [result]);
+			}
+		}
+		return map;
+	});
 
 	async function fetchDashboard() {
 		loading = true;
@@ -204,22 +240,8 @@
 		return modelProviders[modelId] ?? "Unknown";
 	}
 
-	function modelResults(modelId: string): EvaluationResult[] {
-		return results.filter((result) => result.modelId === modelId);
-	}
-
-	function avgLatency(modelId: string): number {
-		const items = modelResults(modelId);
-		if (items.length === 0) return 0;
-		return Math.round(items.reduce((sum, result) => sum + result.metadata.latencyMs, 0) / items.length);
-	}
-
-	function totalCost(modelId: string): number {
-		return modelResults(modelId).reduce((sum, result) => sum + result.metadata.cost, 0);
-	}
-
-	function sampleResults(sampleIndex: number): EvaluationResult[] {
-		return results.filter((result) => result.sampleIndex === sampleIndex);
+	function rollupFor(modelId: string): { totalCost: number; avgLatency: number } {
+		return modelRollups[modelId] ?? { totalCost: 0, avgLatency: 0 };
 	}
 
 	const linkedPresetId = $derived(evaluation?.presetId ?? workspaceId ?? "");
@@ -229,87 +251,87 @@
 		fetchWorkspace(orgId, workspaceId)
 			.then(({ workspace: ws }) => {
 				workspaceName = ws.name;
-				workspaceDriftWatch = ws.driftWatch;
-				workspaceHasSavedModel = Boolean(ws.validatedSelection);
 			})
 			.catch(() => {
 				workspaceName = undefined;
 			});
 	});
 
-	async function selectRecommendation(tier: Recommendation["tier"]) {
-		selectionError = null;
-		try {
-			if (linkedPresetId) {
-				const res = await fetch(
-					`/api/orgs/${orgId}/presets/${linkedPresetId}/accept-evaluation`,
-					{
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({
-							evaluationId,
-							tier,
-							reason: selectionReason.trim() || undefined,
-						}),
-					},
+	$effect(() => {
+		if (!evaluation) return;
+		workspaceDriftWatch = evaluation.driftWatch as typeof workspaceDriftWatch;
+		workspaceHasSavedModel = Boolean(
+			(evaluation as Record<string, unknown>).championSelection,
+		);
+	});
+
+	async function selectRecommendation(tier: Recommendation["tier"], reason: string) {
+		if (linkedPresetId) {
+			const res = await fetch(
+				`/api/orgs/${orgId}/evaluations/${evaluationId}/accept-champion`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({
+						tier,
+						reason: reason || undefined,
+					}),
+				},
+			);
+			const data = (await res.json().catch(() => ({}))) as Record<string, unknown> & {
+				evaluation?: Evaluation;
+				suggestLinkCanonicalDataset?: boolean;
+				linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
+			};
+			if (!res.ok) {
+				throw new Error(
+					(data as Record<string, string>).error ?? "Failed to accept validated selection",
 				);
-				const data = (await res.json().catch(() => ({}))) as Record<string, unknown> & {
-					evaluation?: Evaluation;
-					suggestLinkCanonicalDataset?: boolean;
-					linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
+			}
+			if (data.evaluation) {
+				evaluation = data.evaluation as Evaluation;
+			}
+			workspaceHasSavedModel = true;
+			if (data.evaluation) {
+				const ev = data.evaluation as Record<string, unknown>;
+				workspaceDriftWatch = ev.driftWatch as typeof workspaceDriftWatch;
+			}
+			if (data.suggestLinkCanonicalDataset && data.linkCanonicalDatasetHint) {
+				canonicalLinkHint = {
+					datasetId: data.linkCanonicalDatasetHint.datasetId,
+					datasetVersion: data.linkCanonicalDatasetHint.datasetVersion,
 				};
-				if (!res.ok) {
-					throw new Error(
-						(data as Record<string, string>).error ?? "Failed to accept validated selection",
-					);
-				}
-				if (data.evaluation) {
-					evaluation = data.evaluation as Evaluation;
-				}
-				workspaceHasSavedModel = true;
-				void fetchWorkspace(orgId, linkedPresetId)
-					.then(({ workspace: ws }) => {
-						workspaceDriftWatch = ws.driftWatch;
-					})
-					.catch(() => {});
-				if (data.suggestLinkCanonicalDataset && data.linkCanonicalDatasetHint) {
-					canonicalLinkHint = {
-						datasetId: data.linkCanonicalDatasetHint.datasetId,
-						datasetVersion: data.linkCanonicalDatasetHint.datasetVersion,
-					};
-				} else {
-					canonicalLinkHint = null;
-				}
 			} else {
-				const res = await fetch(
-					`/api/orgs/${orgId}/evaluations/${evaluationId}/recommendations/select`,
-					{
-						method: "POST",
-						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({
-							tier,
-							reason: selectionReason.trim() || undefined,
-						}),
-					},
-				);
-				if (!res.ok) {
-					const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-					throw new Error(data.error ?? "Failed to select recommendation");
-				}
-				const updated = (await res.json()) as RecommendationSet;
-				if (evaluation) {
-					evaluation = { ...evaluation, recommendations: updated };
-				}
 				canonicalLinkHint = null;
 			}
-			selectingTier = null;
-			selectionReason = "";
-		} catch (err) {
-			selectionError = err instanceof Error ? err.message : "Failed to record decision";
+			return;
 		}
+
+		const res = await fetch(
+			`/api/orgs/${orgId}/evaluations/${evaluationId}/recommendations/select`,
+			{
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({
+					tier,
+					reason: reason || undefined,
+				}),
+			},
+		);
+		if (!res.ok) {
+			const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+			throw new Error(data.error ?? "Failed to select recommendation");
+		}
+		const updated = (await res.json()) as RecommendationSet;
+		if (evaluation) {
+			evaluation = { ...evaluation, recommendations: updated };
+		}
+		canonicalLinkHint = null;
 	}
 
 	$effect(() => {
+		orgId;
+		evaluationId;
 		fetchDashboard();
 	});
 </script>
@@ -419,6 +441,7 @@
 							</thead>
 							<tbody>
 								{#each sortedModelResults as result (result.modelId)}
+									{@const rollup = rollupFor(result.modelId)}
 									<tr class="border-b border-slate-100 dark:border-gray-800">
 										<td class="px-4 py-3">#{result.rank}</td>
 										<td class="px-4 py-3">
@@ -430,8 +453,8 @@
 												{formatScore(result.scores[metric] ?? 0, metric)}
 											</td>
 										{/each}
-										<td class="px-4 py-3 text-right">${totalCost(result.modelId).toFixed(4)}</td>
-										<td class="px-4 py-3 text-right">{avgLatency(result.modelId)}ms</td>
+										<td class="px-4 py-3 text-right">${rollup.totalCost.toFixed(4)}</td>
+										<td class="px-4 py-3 text-right">{rollup.avgLatency}ms</td>
 									</tr>
 								{/each}
 							</tbody>
@@ -490,19 +513,17 @@
 					{/each}
 				</div>
 
-				{#if linkedPresetId}
-					<DriftWatchPanel
-						{orgId}
-						workspaceId={linkedPresetId}
-						hasSavedModel={workspaceHasSavedModel ||
-							Boolean(evaluation.recommendations?.selectedTier)}
-						driftWatch={workspaceDriftWatch}
-						onupdated={(watch) => {
-							workspaceDriftWatch = watch;
-							workspaceHasSavedModel = true;
-						}}
-					/>
-				{/if}
+				<DriftWatchPanel
+					{orgId}
+					{evaluationId}
+					hasSavedModel={workspaceHasSavedModel ||
+						Boolean(evaluation.recommendations?.selectedTier)}
+					driftWatch={workspaceDriftWatch}
+					onupdated={(watch) => {
+						workspaceDriftWatch = watch;
+						workspaceHasSavedModel = true;
+					}}
+				/>
 			</div>
 		{:else if activeTab === "errors"}
 			<div class="grid gap-6 lg:grid-cols-2">
@@ -535,10 +556,11 @@
 					<div class="card-body space-y-3">
 						{#each sortedModelResults as result (result.modelId)}
 							{@const firstMetric = evaluation.config.metrics[0] ?? "accuracy"}
+							{@const rollup = rollupFor(result.modelId)}
 							<div>
 								<div class="flex justify-between text-sm mb-1">
 									<span>{modelName(result.modelId)}</span>
-									<span>${totalCost(result.modelId).toFixed(4)} / {formatScore(result.scores[firstMetric] ?? 0, firstMetric)}</span>
+									<span>${rollup.totalCost.toFixed(4)} / {formatScore(result.scores[firstMetric] ?? 0, firstMetric)}</span>
 								</div>
 								<div class="h-2 rounded bg-slate-100 dark:bg-gray-800">
 									<div class="h-2 rounded bg-primary" style={`width: ${Math.round(effectiveScore(firstMetric, result.scores[firstMetric] ?? 0) * 100)}%`}></div>
@@ -551,7 +573,7 @@
 		{:else if activeTab === "records"}
 			<div class="space-y-3">
 				{#each uniqueSamples as sampleIndex (sampleIndex)}
-					{@const items = sampleResults(sampleIndex)}
+					{@const items = resultsBySample.get(sampleIndex) ?? []}
 					{@const first = items[0]}
 					<div class="card">
 						<button class="w-full p-4 text-left flex items-center justify-between" onclick={() => (expandedSample = expandedSample === sampleIndex ? null : sampleIndex)}>
@@ -597,30 +619,11 @@
 </div>
 
 {#if selectingTier}
-	<div class="modal" role="dialog" aria-modal="true">
-		<div class="modal-panel max-w-md">
-			<div class="modal-header">
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Record decision</h2>
-				<button class="btn btn--ghost p-1" onclick={() => (selectingTier = null)}>Close</button>
-			</div>
-			<div class="modal-body space-y-4">
-				<p class="text-sm text-slate-600 dark:text-slate-400">
-					{#if linkedPresetId}
-						Confirm the {tierLabels[selectingTier]} tier as the <strong>saved model</strong> for this
-						scenario. This is recorded on your workspace and in decision history.
-					{:else}
-						Select the {tierLabels[selectingTier]} recommendation. This will appear in Decision History.
-					{/if}
-				</p>
-				<textarea class="form-input" rows="3" placeholder="Optional reason" bind:value={selectionReason}></textarea>
-				{#if selectionError}
-					<p class="text-sm text-danger">{selectionError}</p>
-				{/if}
-			</div>
-			<div class="modal-footer">
-				<button class="btn btn--secondary" onclick={() => (selectingTier = null)}>Cancel</button>
-				<button class="btn btn--primary" onclick={() => selectRecommendation(selectingTier)}>Confirm Selection</button>
-			</div>
-		</div>
-	</div>
+	<RecordDecisionModal
+		tier={selectingTier}
+		tierLabel={tierLabels[selectingTier]}
+		{linkedPresetId}
+		onclose={() => (selectingTier = null)}
+		onconfirm={(reason) => selectRecommendation(selectingTier!, reason)}
+	/>
 {/if}

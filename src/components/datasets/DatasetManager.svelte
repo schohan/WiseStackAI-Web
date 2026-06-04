@@ -24,7 +24,10 @@
 	interface Dataset {
 		_id: string;
 		organizationId: string;
-		teamId: string;
+		scope?: "org" | "team" | "evaluation";
+		teamId: string | null;
+		presetId?: string;
+		evaluationId?: string;
 		projectId?: string;
 		isSample?: boolean;
 		sampleId?: string;
@@ -76,6 +79,13 @@
 		initialView === "upload" || initialView === "samples" ? initialView : "list",
 	);
 	let selectedDataset = $state<Dataset | null>(null);
+	let evaluationIdFromUrl = $state("");
+
+	function readEvaluationIdFromUrl() {
+		if (typeof window === "undefined") return;
+		evaluationIdFromUrl =
+			new URLSearchParams(window.location.search).get("evaluationId") ?? "";
+	}
 
 	function continueToFlow(datasetId?: string) {
 		if (!returnTo) return;
@@ -187,8 +197,15 @@
 		return `${mb.toFixed(1)} MB`;
 	}
 
-	function getTeamName(teamIdVal: string): string {
+	function getTeamName(teamIdVal: string | null): string {
+		if (!teamIdVal) return "Organization";
 		return teams.find((t) => t._id === teamIdVal)?.name ?? "Unknown Team";
+	}
+
+	function scopeBadgeLabel(dataset: Dataset): string {
+		if (dataset.scope === "org" || !dataset.teamId) return "Org-wide";
+		if (dataset.scope === "evaluation") return "Evaluation";
+		return getTeamName(dataset.teamId);
 	}
 
 	function getLatestVersion(dataset: Dataset): DatasetVersionRef | undefined {
@@ -205,6 +222,7 @@
 	}
 
 	$effect(() => {
+		readEvaluationIdFromUrl();
 		fetchDatasets();
 	});
 </script>
@@ -214,7 +232,18 @@
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
-		<DatasetUploader {orgId} {teams} defaultTeamId={activeTeamId} onsave={handleUploadSave} oncancel={handleUploadCancel} />
+		<DatasetUploader
+			{orgId}
+			{teams}
+			defaultTeamId={activeTeamId}
+			presetId={workspaceFilterId || undefined}
+			evaluationId={evaluationIdFromUrl || undefined}
+			defaultScope={workspaceFilterId ? "team" : "team"}
+			allowOrgScope={!workspaceFilterId}
+			allowEvaluationScope={!!workspaceFilterId && !!evaluationIdFromUrl}
+			onsave={handleUploadSave}
+			oncancel={handleUploadCancel}
+		/>
 	</div>
 {:else if view === "samples"}
 	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
@@ -382,6 +411,9 @@
 							<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3">{dataset.description}</p>
 						{/if}
 						<div class="flex items-center gap-2 flex-wrap mb-3">
+							<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">
+								{scopeBadgeLabel(dataset)}
+							</span>
 							<span class="badge badge--success text-xs">v{dataset.currentVersion}</span>
 							<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">
 								{getTotalSamples(dataset)} samples
@@ -391,7 +423,7 @@
 							</span>
 						</div>
 						<div class="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-							<span>{getTeamName(dataset.teamId)}</span>
+							<span>{scopeBadgeLabel(dataset)}</span>
 							<span>{formatDate(dataset.createdAt)}</span>
 						</div>
 					</button>

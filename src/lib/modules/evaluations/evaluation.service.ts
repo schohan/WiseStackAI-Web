@@ -25,18 +25,32 @@ import {
   type EvalJobResultsResponse,
 } from "../evaluation-backend-client";
 import { PresetRepository } from "../presets/preset.repository";
+import { PresetNotFoundError, PresetDatasetTeamMismatchError } from "../presets/preset.schema";
+import { getDriftAccess } from "../drift/drift-access";
 import { EvaluationRepository } from "./evaluation.repository";
 import {
   type EvaluationDocument,
   type EvaluationResultDocument,
   type EvaluationSummary,
   type CreateEvaluationInput,
+  type UpdateEvaluationInput,
   type ModelResult,
   type SharedWith,
   EvaluationNotFoundError,
   EvaluationLimitError,
   EvaluationInvalidStateError,
 } from "./evaluation.schema";
+import {
+  DRIFT_WATCH_TYPES,
+  DEFAULT_DRIFT_WATCH_TYPES,
+  type EvaluationCanonicalDatasetLink,
+  type EvaluationChampionSelection,
+  type EvaluationDriftWatchConfig,
+  type DriftWatchType,
+  EvaluationAcceptChampionError,
+  EvaluationDriftWatchError,
+} from "./evaluation-governance.schema";
+import { DatasetNotFoundError } from "../golden-datasets/golden-dataset.schema";
 
 /** Credits per (model × sample). Used for estimated cost and deduction. */
 const CREDITS_PER_MODEL_SAMPLE = 1;
@@ -86,33 +100,37 @@ export class EvaluationService {
     input: CreateEvaluationInput,
     ctx: EvaluationContext,
   ): Promise<EvaluationDocument> {
-    if (input.scenarioId) {
+    const isDraft = input.draft === true;
+
+    if (input.scenarioId && input.config) {
       const scenario = await this.scenarioService.getScenario(input.scenarioId);
       if (input.config.metrics.length === 0) {
         input.config.metrics = scenario.evalMetrics;
       }
     }
 
-    const dataset = await this.datasetRepo.findById(
-      new ObjectId(input.datasetId),
-    );
-    if (!dataset) {
-      throw new EvaluationNotFoundError(
-        `Dataset "${input.datasetId}" not found`,
+    if (!isDraft) {
+      const dataset = await this.datasetRepo.findById(
+        new ObjectId(input.datasetId!),
       );
-    }
+      if (!dataset) {
+        throw new EvaluationNotFoundError(
+          `Dataset "${input.datasetId}" not found`,
+        );
+      }
 
-    const versionRef = dataset.versions.find(
-      (v) => v.version === input.datasetVersion,
-    );
-    if (!versionRef) {
-      throw new EvaluationNotFoundError(
-        `Dataset version ${input.datasetVersion} not found`,
+      const versionRef = dataset.versions.find(
+        (v) => v.version === (input.datasetVersion ?? 1),
       );
-    }
+      if (!versionRef) {
+        throw new EvaluationNotFoundError(
+          `Dataset version ${input.datasetVersion} not found`,
+        );
+      }
 
-    await this.validateModelsExist(input.modelIds);
-    await this.checkEvaluationLimit();
+      await this.validateModelsExist(input.modelIds ?? []);
+      await this.checkEvaluationLimit();
+    }
 
     const evaluation = await this.repo.create(input, ctx.actorId);
 
@@ -150,6 +168,10 @@ export class EvaluationService {
     const status = evaluation.status as string;
     if (status !== "queued" && status !== "pending") {
       log.warn({ status: evaluation.status }, "invalid state for run");
+      throw new EvaluationInvalidStateError(evaluation.status, "run");
+    }
+
+    if (!evaluation.datasetId || evaluation.datasetVersion == null || !evaluation.config) {
       throw new EvaluationInvalidStateError(evaluation.status, "run");
     }
 
@@ -376,6 +398,10 @@ export class EvaluationService {
     if (!evaluation) {
       throw new EvaluationNotFoundError(evaluationId.toString());
     }
+    if (!evaluation.datasetId || evaluation.datasetVersion == null || !evaluation.config) {
+      throw new EvaluationInvalidStateError(evaluation.status, "run");
+    }
+
     const versionDoc = await this.datasetRepo.getVersionByNumber(
       evaluation.datasetId,
       evaluation.datasetVersion,
@@ -471,6 +497,247 @@ export class EvaluationService {
       }),
     );
 
+    return updated;
+  }
+
+  async updateEvaluation(
+    evaluationId: ObjectId,
+    input: UpdateEvaluationInput,
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const before = await this.repo.findById(evaluationId);
+    if (!before) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    const updated = await this.repo.update(evaluationId, input);
+    if (!updated) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.update",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        before: before as unknown as Record<string, unknown>,
+        after: updated as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
+  }
+
+  async acceptChampion(
+    evaluationId: ObjectId,
+    input: {
+      tier: RecommendationTier;
+      reason?: string;
+    },
+    ctx: EvaluationContext,
+  ): Promise<{
+    evaluation: EvaluationDocument;
+    suggestLinkCanonicalDataset: boolean;
+    linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
+  }> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    if (evaluation.status !== "completed") {
+      throw new EvaluationAcceptChampionError(
+        `Evaluation must be completed (current status: ${evaluation.status})`,
+      );
+    }
+
+    const tierRec = evaluation.recommendations?.recommendations.find(
+      (r) => r.tier === input.tier,
+    );
+    if (!tierRec) {
+      throw new EvaluationAcceptChampionError(
+        `Recommendation tier "${input.tier}" is not available for this evaluation`,
+      );
+    }
+
+    const hadCanonical = Boolean(evaluation.canonicalDataset);
+
+    let updatedEval;
+    try {
+      updatedEval = await this.selectRecommendation(
+        evaluationId,
+        input.tier,
+        input.reason,
+        ctx,
+      );
+    } catch (err) {
+      if (err instanceof EvaluationInvalidStateError) {
+        throw new EvaluationAcceptChampionError(err.message);
+      }
+      throw err;
+    }
+
+    const selection: EvaluationChampionSelection = {
+      modelId: tierRec.modelId,
+      tier: input.tier,
+      acceptedAt: new Date(),
+      acceptedBy: ctx.actorId,
+    };
+
+    const withChampion = await this.repo.setChampionSelection(
+      evaluationId,
+      selection,
+    );
+    if (!withChampion) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.champion.accept",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        after: { championSelection: selection },
+        headers: ctx.headers,
+      }),
+    );
+
+    return {
+      evaluation: withChampion,
+      suggestLinkCanonicalDataset: !hadCanonical,
+      linkCanonicalDatasetHint:
+        hadCanonical || !evaluation.datasetId
+          ? undefined
+          : {
+              datasetId: evaluation.datasetId.toString(),
+              datasetVersion: evaluation.datasetVersion ?? 1,
+            },
+    };
+  }
+
+  async linkCanonicalDataset(
+    evaluationId: ObjectId,
+    input: { datasetId: string; datasetVersion: number } | null,
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const before = await this.repo.findById(evaluationId);
+    if (!before) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    if (input === null) {
+      const updated = await this.repo.setCanonicalDataset(evaluationId, null);
+      if (!updated) {
+        throw new EvaluationNotFoundError(evaluationId.toString());
+      }
+      return updated;
+    }
+
+    const dataset = await this.datasetRepo.findById(new ObjectId(input.datasetId));
+    if (!dataset) {
+      throw new DatasetNotFoundError(input.datasetId);
+    }
+
+    const versionOk = dataset.versions.some(
+      (v) => v.version === input.datasetVersion,
+    );
+    if (!versionOk) {
+      throw new EvaluationAcceptChampionError(
+        `Dataset version ${input.datasetVersion} not found for this dataset`,
+      );
+    }
+
+    if (
+      before.teamId &&
+      dataset.teamId &&
+      !dataset.teamId.equals(before.teamId) &&
+      dataset.scope === "team"
+    ) {
+      throw new PresetDatasetTeamMismatchError();
+    }
+
+    const link: EvaluationCanonicalDatasetLink = {
+      datasetId: dataset._id,
+      datasetVersion: input.datasetVersion,
+      linkedAt: new Date(),
+      linkedBy: ctx.actorId,
+    };
+
+    const updated = await this.repo.setCanonicalDataset(evaluationId, link);
+    if (!updated) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.update",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        before: { canonicalDataset: before.canonicalDataset },
+        after: { canonicalDataset: link },
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
+  }
+
+  async setDriftWatch(
+    evaluationId: ObjectId,
+    input: { enabled: boolean; types?: DriftWatchType[] },
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const before = await this.repo.findById(evaluationId);
+    if (!before) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    if (input.enabled) {
+      if (!before.championSelection) {
+        throw new EvaluationDriftWatchError(
+          "Save a champion model for this evaluation before enabling drift monitoring.",
+        );
+      }
+
+      const access = await getDriftAccess(this.db, this.orgId);
+      if (!access.canConfigureWatch) {
+        throw new EvaluationDriftWatchError(
+          "Drift monitoring requires the Platform plan and the drift tracking add-on.",
+        );
+      }
+
+      const types =
+        input.types && input.types.length > 0
+          ? input.types.filter((t) =>
+              (DRIFT_WATCH_TYPES as readonly string[]).includes(t),
+            )
+          : DEFAULT_DRIFT_WATCH_TYPES;
+
+      const config: EvaluationDriftWatchConfig = {
+        enabled: true,
+        enabledAt: before.driftWatch?.enabledAt ?? new Date(),
+        enabledBy: before.driftWatch?.enabledBy ?? ctx.actorId,
+        types,
+      };
+
+      const updated = await this.repo.setDriftWatch(evaluationId, config);
+      if (!updated) {
+        throw new EvaluationNotFoundError(evaluationId.toString());
+      }
+      return updated;
+    }
+
+    const updated = await this.repo.setDriftWatch(evaluationId, null);
+    if (!updated) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
     return updated;
   }
 
@@ -762,13 +1029,6 @@ export class EvaluationService {
       progress: { completed: total, total },
     });
 
-    if (evaluation.presetId) {
-      const presetRepo = new PresetRepository(this.db, this.orgId);
-      await presetRepo.update(evaluation.presetId, {
-        lastEvaluationId: evaluationId.toString(),
-      });
-    }
-
     const actorId = ctx?.actorId ?? evaluation.createdBy;
     await this.auditRepo.log(
       createAuditEntry({
@@ -789,6 +1049,10 @@ export class EvaluationService {
     evaluationId: ObjectId,
     evaluation: EvaluationDocument,
   ): Promise<void> {
+    if (!evaluation.datasetId || evaluation.datasetVersion == null || !evaluation.config) {
+      throw new EvaluationInvalidStateError(evaluation.status, "run");
+    }
+
     const versionDoc = await this.datasetRepo.getVersionByNumber(
       evaluation.datasetId,
       evaluation.datasetVersion,

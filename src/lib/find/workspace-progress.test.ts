@@ -1,136 +1,129 @@
 import { describe, expect, it } from "vitest";
 import {
 	formatWorkspaceCardSummary,
+	getEvaluationProgress,
 	getWorkspaceProgress,
 	getWorkspaceResumeUrl,
 } from "./workspace-progress";
-import type { ScenarioWorkspace } from "./types";
+import type { ScenarioWorkspace, WorkspaceEvaluation } from "./types";
 
 const base: ScenarioWorkspace = {
 	_id: "ws1",
-	name: "PII Detection",
-	teamId: null,
-	createdAt: "2026-01-01",
-	updatedAt: "2026-01-02",
+	name: "Test",
+	presetKind: "workspace",
+	teamId: "team1",
+	visibility: "team",
+	createdBy: "user1",
+	createdAt: "2024-01-01T00:00:00.000Z",
+	updatedAt: "2024-01-01T00:00:00.000Z",
 };
 
-describe("getWorkspaceProgress", () => {
-	it("returns discovering when no model selection or evaluation", () => {
-		const progress = getWorkspaceProgress(base);
-		expect(progress.stage).toBe("discovering");
-		expect(progress.label).toBe("Models");
-	});
+const evalBase: WorkspaceEvaluation = {
+	_id: "eval-1",
+	name: "Chat eval",
+	scenarioId: "CHAT",
+	status: "draft",
+	createdAt: "2024-01-01T00:00:00.000Z",
+	updatedAt: "2024-01-01T00:00:00.000Z",
+};
 
+describe("getEvaluationProgress", () => {
 	it("returns models_selected when models are saved", () => {
-		const ws = { ...base, shortlistedModelIds: ["m1", "m2"] };
-		const progress = getWorkspaceProgress(ws);
-		expect(progress.stage).toBe("models_selected");
-		expect(progress.label).toBe("Evaluate");
+		const ev = { ...evalBase, shortlistedModelIds: ["m1", "m2"] };
+		expect(getEvaluationProgress(ev).stage).toBe("models_selected");
 	});
 
-	it("returns evaluated when last evaluation exists", () => {
-		const ws = {
-			...base,
-			shortlistedModelIds: ["m1"],
-			lastEvaluationId: "eval-1",
-		};
-		const progress = getWorkspaceProgress(ws);
-		expect(progress.stage).toBe("evaluated");
-		expect(progress.label).toBe("Results");
+	it("returns evaluated when completed", () => {
+		const ev = { ...evalBase, status: "completed" };
+		expect(getEvaluationProgress(ev).stage).toBe("evaluated");
 	});
 
-	it("returns saved when validated selection exists", () => {
-		const ws = {
-			...base,
-			validatedSelection: {
-				evaluationId: "eval-1",
-				modelId: "m1",
-				tier: "production",
-				acceptedAt: "2026-01-03",
-			},
-		};
-		const progress = getWorkspaceProgress(ws);
-		expect(progress.stage).toBe("saved");
-		expect(progress.label).toBe("Saved");
-	});
-
-	it("returns monitoring when drift watch is enabled on a saved model", () => {
-		const ws = {
-			...base,
-			validatedSelection: {
-				evaluationId: "eval-1",
+	it("returns saved when champion exists", () => {
+		const ev = {
+			...evalBase,
+			championSelection: {
 				modelId: "m1",
 				tier: "balanced",
-				acceptedAt: "2026-01-03",
+				acceptedAt: "2024-01-02T00:00:00.000Z",
+			},
+		};
+		expect(getEvaluationProgress(ev).stage).toBe("saved");
+	});
+
+	it("returns monitoring when drift watch enabled", () => {
+		const ev = {
+			...evalBase,
+			championSelection: {
+				modelId: "m1",
+				tier: "balanced",
+				acceptedAt: "2024-01-02T00:00:00.000Z",
 			},
 			driftWatch: { enabled: true },
 		};
-		const progress = getWorkspaceProgress(ws);
-		expect(progress.stage).toBe("monitoring");
-		expect(progress.label).toBe("Saved");
+		expect(getEvaluationProgress(ev).stage).toBe("monitoring");
+	});
+});
+
+describe("getWorkspaceProgress", () => {
+	it("returns discovering with no evaluations", () => {
+		expect(getWorkspaceProgress(base, []).stage).toBe("discovering");
+	});
+
+	it("aggregates from evaluations", () => {
+		const evs = [
+			{ ...evalBase, shortlistedModelIds: ["m1"] },
+			{
+				...evalBase,
+				_id: "eval-2",
+				championSelection: {
+					modelId: "m2",
+					tier: "performance",
+					acceptedAt: "2024-01-02T00:00:00.000Z",
+				},
+			},
+		];
+		expect(getWorkspaceProgress(base, evs).stage).toBe("saved");
 	});
 });
 
 describe("formatWorkspaceCardSummary", () => {
-	it("describes model selection state", () => {
-		expect(formatWorkspaceCardSummary(base)).toBe("No models selected");
-		expect(formatWorkspaceCardSummary({ ...base, shortlistedModelIds: ["m1", "m2"] })).toBe(
-			"2 models selected",
-		);
+	it("describes empty workspace", () => {
+		expect(formatWorkspaceCardSummary(base, [])).toBe("No evaluations yet");
 	});
 
-	it("describes evaluation and saved state", () => {
-		expect(
-			formatWorkspaceCardSummary({
-				...base,
-				shortlistedModelIds: ["m1"],
-				lastEvaluationId: "eval-1",
-			}),
-		).toBe("1 model · evaluation run");
-		const saved = {
-			...base,
-			validatedSelection: {
-				evaluationId: "eval-1",
-				modelId: "m1",
-				tier: "production",
-				acceptedAt: "2026-01-03",
-			},
-		};
-		expect(formatWorkspaceCardSummary(saved)).toBe("production");
-		expect(
-			formatWorkspaceCardSummary({ ...saved, driftWatch: { enabled: true } }),
-		).toBe("production · monitoring");
+	it("describes evaluation count", () => {
+		expect(formatWorkspaceCardSummary(base, [evalBase])).toBe("1 evaluation");
 	});
 });
 
 describe("getWorkspaceResumeUrl", () => {
-	it("links to candidates when discovering", () => {
-		expect(getWorkspaceResumeUrl(base)).toBe("/app/workspaces/ws1/candidates");
+	it("links to workspace when no evaluations", () => {
+		expect(getWorkspaceResumeUrl(base, [])).toBe("/app/workspaces/ws1");
 	});
 
-	it("links to evaluate when models are selected", () => {
-		const ws = { ...base, scenarioId: "sc-1", shortlistedModelIds: ["m1"] };
-		expect(getWorkspaceResumeUrl(ws)).toContain("/app/workspaces/ws1/evaluate");
-		expect(getWorkspaceResumeUrl(ws)).toContain("modelIds=m1");
-	});
-
-	it("links to results when evaluated", () => {
-		const ws = { ...base, lastEvaluationId: "eval-abc" };
-		expect(getWorkspaceResumeUrl(ws)).toBe(
-			"/app/workspaces/ws1/evaluations/eval-abc",
+	it("links to candidates when draft has models selected", () => {
+		const evs = [{ ...evalBase, shortlistedModelIds: ["m1"], scenarioId: "sc-1" }];
+		expect(getWorkspaceResumeUrl(base, evs)).toContain(
+			"/app/workspaces/ws1/candidates?evaluationId=eval-1",
 		);
 	});
 
-	it("links to saved page when model is saved", () => {
-		const ws = {
-			...base,
-			validatedSelection: {
-				evaluationId: "eval-1",
-				modelId: "m1",
-				tier: "balanced",
-				acceptedAt: "2026-01-03",
+	it("links to evaluate when models are selected on a non-draft evaluation", () => {
+		const evs = [
+			{
+				...evalBase,
+				status: "queued",
+				shortlistedModelIds: ["m1"],
+				scenarioId: "sc-1",
 			},
-		};
-		expect(getWorkspaceResumeUrl(ws)).toBe("/app/workspaces/ws1/saved");
+		];
+		expect(getWorkspaceResumeUrl(base, evs)).toContain("/app/workspaces/ws1/evaluate");
+	});
+
+	it("links to results when evaluated", () => {
+		const evs = [{ ...evalBase, _id: "eval-abc", status: "completed" }];
+		expect(getWorkspaceResumeUrl(base, evs)).toBe(
+			"/app/workspaces/ws1/evaluations/eval-abc",
+		);
 	});
 });

@@ -5,9 +5,7 @@ import {
   type CreatePresetInput,
   type UpdatePresetInput,
   type PresetVisibility,
-  type CanonicalDatasetLink,
-  type ValidatedSelection,
-  type DriftWatchConfig,
+  type PresetKind,
 } from "./preset.schema";
 
 export class PresetRepository {
@@ -117,12 +115,21 @@ export class PresetRepository {
         ? new ObjectId(input.teamId)
         : null;
 
+    const presetKind: PresetKind =
+      input.presetKind ?? "requirements_profile";
+
     const doc: Omit<PresetDocument, "_id"> = {
       organizationId: this.orgId,
       teamId,
+      presetKind,
       name: input.name,
-      requirements: input.requirements,
-      visibility: input.visibility ?? "org",
+      requirements:
+        input.requirements ??
+        (presetKind === "workspace"
+          ? { taskType: "general" }
+          : { taskType: "chat" }),
+      visibility:
+        input.visibility ?? (presetKind === "workspace" ? "team" : "org"),
       createdBy,
       createdAt: now,
       updatedAt: now,
@@ -134,10 +141,6 @@ export class PresetRepository {
 
     if (input.description) {
       doc.description = input.description;
-    }
-
-    if (input.scenarioId) {
-      doc.scenarioId = input.scenarioId;
     }
 
     const result = await this.db
@@ -175,28 +178,11 @@ export class PresetRepository {
           ? null
           : new ObjectId(input.teamId);
     }
-    if (input.scenarioId !== undefined) {
-      setFields.scenarioId = input.scenarioId;
-    }
-    if (input.shortlistedModelIds !== undefined) {
-      setFields.shortlistedModelIds = input.shortlistedModelIds;
-    }
-    if (input.lastEvaluationId !== undefined) {
-      setFields.lastEvaluationId = input.lastEvaluationId;
-    }
-    const unsetFields: Record<string, ""> = {};
-    if (input.driftWatch !== undefined) {
-      if (input.driftWatch === null) {
-        unsetFields.driftWatch = "";
-      } else {
-        setFields.driftWatch = input.driftWatch;
-      }
+    if (input.status !== undefined) {
+      setFields.status = input.status;
     }
 
     const updateDoc: Record<string, unknown> = { $set: setFields };
-    if (Object.keys(unsetFields).length > 0) {
-      updateDoc.$unset = unsetFields;
-    }
 
     return this.db
       .collection<PresetDocument>(PRESETS_COLLECTION)
@@ -221,96 +207,4 @@ export class PresetRepository {
       .countDocuments({ organizationId: this.orgId });
   }
 
-  async setCanonicalDataset(
-    id: ObjectId,
-    link: CanonicalDatasetLink | null,
-  ): Promise<PresetDocument | null> {
-    if (link === null) {
-      return this.db
-        .collection<PresetDocument>(PRESETS_COLLECTION)
-        .findOneAndUpdate(
-          { _id: id, organizationId: this.orgId },
-          {
-            $unset: { canonicalDataset: "" },
-            $set: { updatedAt: new Date() },
-          },
-          { returnDocument: "after" },
-        );
-    }
-
-    return this.db
-      .collection<PresetDocument>(PRESETS_COLLECTION)
-      .findOneAndUpdate(
-        { _id: id, organizationId: this.orgId },
-        {
-          $set: {
-            canonicalDataset: link,
-            updatedAt: new Date(),
-          },
-        },
-        { returnDocument: "after" },
-      );
-  }
-
-  async setDriftWatch(
-    id: ObjectId,
-    config: DriftWatchConfig | null,
-  ): Promise<PresetDocument | null> {
-    if (config === null) {
-      return this.db
-        .collection<PresetDocument>(PRESETS_COLLECTION)
-        .findOneAndUpdate(
-          { _id: id, organizationId: this.orgId },
-          {
-            $unset: { driftWatch: "" },
-            $set: { updatedAt: new Date() },
-          },
-          { returnDocument: "after" },
-        );
-    }
-
-    return this.db
-      .collection<PresetDocument>(PRESETS_COLLECTION)
-      .findOneAndUpdate(
-        { _id: id, organizationId: this.orgId },
-        {
-          $set: {
-            driftWatch: config,
-            updatedAt: new Date(),
-          },
-        },
-        { returnDocument: "after" },
-      );
-  }
-
-  async setValidatedSelection(
-    id: ObjectId,
-    selection: ValidatedSelection | null,
-  ): Promise<PresetDocument | null> {
-    if (selection === null) {
-      return this.db
-        .collection<PresetDocument>(PRESETS_COLLECTION)
-        .findOneAndUpdate(
-          { _id: id, organizationId: this.orgId },
-          {
-            $unset: { validatedSelection: "" },
-            $set: { updatedAt: new Date() },
-          },
-          { returnDocument: "after" },
-        );
-    }
-
-    return this.db
-      .collection<PresetDocument>(PRESETS_COLLECTION)
-      .findOneAndUpdate(
-        { _id: id, organizationId: this.orgId },
-        {
-          $set: {
-            validatedSelection: selection,
-            updatedAt: new Date(),
-          },
-        },
-        { returnDocument: "after" },
-      );
-  }
 }

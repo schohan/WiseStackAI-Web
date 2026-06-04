@@ -11,7 +11,7 @@ import { PresetService } from "../../../../../../lib/modules/presets/preset.serv
 import {
   PresetNameConflictError,
   PresetNotFoundError,
-  PresetLimitError,
+  WorkspaceLimitError,
 } from "../../../../../../lib/modules/presets/preset.schema";
 
 export const prerender = false;
@@ -119,9 +119,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         409,
       );
     }
-    if (err instanceof PresetLimitError) {
+    if (err instanceof WorkspaceLimitError) {
       return jsonResponse(
-        { error: err.message, code: "PRESET_LIMIT_REACHED" },
+        { error: err.message, code: "WORKSPACE_LIMIT_REACHED" },
         403,
       );
     }

@@ -26,12 +26,17 @@
 	let { orgId, workspaceId, teams, canCreateDataset = false, activeTeamId, activeTeamName }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
+	let evaluationId = $state<string | null>(null);
+	let initialModelIds = $state<string[]>([]);
+	let initialScenarioId = $state<string>("");
+	let initialDatasetId = $state<string | undefined>(undefined);
+	let initialDatasetVersion = $state(0);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let wizardReady = $state(false);
 	let returnToEvaluations = $state(false);
 
-	function syncWizardQueryParams(ws: ScenarioWorkspace) {
+	function syncWizardQueryParams() {
 		if (typeof window === "undefined") return;
 		const params = new URLSearchParams(window.location.search);
 		let changed = false;
@@ -39,12 +44,16 @@
 			params.set("presetId", workspaceId);
 			changed = true;
 		}
-		if (ws.scenarioId && !params.has("scenarioId")) {
-			params.set("scenarioId", ws.scenarioId);
+		if (initialScenarioId && !params.has("scenarioId")) {
+			params.set("scenarioId", initialScenarioId);
 			changed = true;
 		}
-		if (ws.shortlistedModelIds?.length && !params.has("modelIds")) {
-			params.set("modelIds", ws.shortlistedModelIds.join(","));
+		if (initialModelIds.length && !params.has("modelIds")) {
+			params.set("modelIds", initialModelIds.join(","));
+			changed = true;
+		}
+		if (evaluationId && !params.has("evaluationId")) {
+			params.set("evaluationId", evaluationId);
 			changed = true;
 		}
 		if (changed) {
@@ -59,9 +68,36 @@
 		error = null;
 		wizardReady = false;
 		try {
+			const params = new URLSearchParams(window.location.search);
+			evaluationId = params.get("evaluationId");
+			initialScenarioId = params.get("scenarioId") ?? "";
+			const modelIdsParam = params.get("modelIds");
+			if (modelIdsParam) {
+				initialModelIds = modelIdsParam.split(",").filter(Boolean);
+			}
+
 			const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
 			workspace = ws;
-			syncWizardQueryParams(ws);
+
+			if (evaluationId) {
+				const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`);
+				if (res.ok) {
+					const ev = (await res.json()) as Record<string, unknown>;
+					if (!initialScenarioId && ev.scenarioId) {
+						initialScenarioId = String(ev.scenarioId);
+					}
+					if (initialModelIds.length === 0 && Array.isArray(ev.shortlistedModelIds)) {
+						initialModelIds = ev.shortlistedModelIds.map(String);
+					}
+					const canon = ev.canonicalDataset as Record<string, unknown> | undefined;
+					if (canon?.datasetId) {
+						initialDatasetId = String(canon.datasetId);
+						initialDatasetVersion = Number(canon.datasetVersion ?? 1);
+					}
+				}
+			}
+
+			syncWizardQueryParams();
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspace";
 		} finally {
@@ -78,11 +114,8 @@
 	}
 
 	function goToEvaluations() {
-		if (workspace?.lastEvaluationId) {
-			window.location.href = FIND_ROUTES.evaluationResults(
-				workspace.lastEvaluationId,
-				workspaceId,
-			);
+		if (evaluationId) {
+			window.location.href = FIND_ROUTES.evaluationResults(evaluationId, workspaceId);
 			return;
 		}
 		window.location.href = FIND_ROUTES.hubWorkspace(workspaceId, undefined, "evaluations");
@@ -118,7 +151,7 @@
 			<JourneyStepper
 				currentStep="evaluate"
 				{workspaceId}
-				lastEvaluationId={workspace?.lastEvaluationId}
+				lastEvaluationId={evaluationId ?? undefined}
 			/>
 
 			{#if error}
@@ -138,10 +171,10 @@
 						{orgId}
 						{teams}
 						{canCreateDataset}
-						initialModelIds={workspace.shortlistedModelIds ?? []}
+						initialModelIds={initialModelIds}
 						initialTeamId={workspace.teamId}
-						initialDatasetId={workspace.canonicalDataset?.datasetId}
-						initialDatasetVersion={workspace.canonicalDataset?.datasetVersion ?? 0}
+						initialDatasetId={initialDatasetId}
+						initialDatasetVersion={initialDatasetVersion}
 						oncomplete={goToEvaluations}
 						oncancel={goToCandidates}
 						cancelLabel={returnToEvaluations ? "Back to evaluations" : undefined}

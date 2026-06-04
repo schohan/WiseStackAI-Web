@@ -58,7 +58,7 @@ function insertBillingAccount(
       maxSeats: 5,
       maxTeams: 1,
       maxProjectsPerTeam: 3,
-      maxPresets: 3,
+      maxWorkspaces: 3,
       maxGoldenDatasets: 0,
       maxDatasetStorageMb: 100,
       maxEvaluationsPerMonth,

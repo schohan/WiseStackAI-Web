@@ -5,14 +5,11 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
-  getSuperadminUserIds,
 } from "../../../../../../lib/middleware";
-import { PresetService } from "../../../../../../lib/modules/presets/preset.service";
-import {
-  PresetNotFoundError,
-  PresetAcceptEvaluationError,
-} from "../../../../../../lib/modules/presets/preset.schema";
+import { EvaluationRepository } from "../../../../../../lib/modules/evaluations/evaluation.repository";
+import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
 import { EvaluationNotFoundError } from "../../../../../../lib/modules/evaluations/evaluation.schema";
+import { EvaluationAcceptChampionError } from "../../../../../../lib/modules/evaluations/evaluation-governance.schema";
 import {
   RECOMMENDATION_TIERS,
   type RecommendationTier,
@@ -92,60 +89,41 @@ export async function POST({
       : undefined;
 
   try {
-    const service = new PresetService(db, orgId);
-    const existing = await service.getPreset(presetOid);
-    if (existing) {
-      const superadminUserIds = await getSuperadminUserIds(db);
-      const currentUserOid = new ObjectId(session.user.id);
-      const isSuperadmin = superadminUserIds.some((id) =>
-        id.equals(currentUserOid),
+    const evalRepo = new EvaluationRepository(db, orgId);
+    const evalService = new EvaluationService(db, orgId);
+    const evaluation = await evalRepo.findById(new ObjectId(evalIdRaw));
+    if (
+      !evaluation?.presetId ||
+      !evaluation.presetId.equals(presetOid)
+    ) {
+      return jsonResponse(
+        { error: "Evaluation is not linked to this workspace", code: "INVALID_STATE" },
+        409,
       );
-      const createdBySuperadmin = superadminUserIds.some((id) =>
-        id.equals(existing.createdBy),
-      );
-      if (!isSuperadmin && createdBySuperadmin) {
-        return jsonResponse(
-          { error: "Preset not found", code: "PRESET_NOT_FOUND" },
-          404,
-        );
-      }
-      const isCreator = existing.createdBy.equals(currentUserOid);
-      if (!isCreator && existing.visibility === "private") {
-        return jsonResponse(
-          { error: "Preset not found", code: "PRESET_NOT_FOUND" },
-          404,
-        );
-      }
     }
 
-    const result = await service.acceptEvaluation(
-      presetOid,
-      {
-        evaluationId: new ObjectId(evalIdRaw),
-        tier: tier as RecommendationTier,
-        reason,
-      },
+    const result = await evalService.acceptChampion(
+      new ObjectId(evalIdRaw),
+      { tier: tier as RecommendationTier, reason },
       {
         headers: request.headers,
         actorId: new ObjectId(session.user.id),
       },
     );
 
-    return jsonResponse(result);
+    return jsonResponse({
+      evaluation: result.evaluation,
+      suggestLinkCanonicalDataset: result.suggestLinkCanonicalDataset,
+      linkCanonicalDatasetHint: result.linkCanonicalDatasetHint,
+    });
   } catch (err) {
-    if (err instanceof PresetNotFoundError) {
-      return jsonResponse(
-        { error: err.message, code: "PRESET_NOT_FOUND" },
-        404,
-      );
-    }
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse(
         { error: err.message, code: "NOT_FOUND" },
         404,
       );
     }
-    if (err instanceof PresetAcceptEvaluationError) {
+    if (err instanceof EvaluationAcceptChampionError) {
       return jsonResponse(
         { error: err.message, code: "INVALID_STATE" },
         409,

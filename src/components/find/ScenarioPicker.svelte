@@ -6,10 +6,23 @@
 		orgId: string;
 		initialScenarioId?: string;
 		compact?: boolean;
+		nameFieldLabel?: string;
+		nameFieldPlaceholder?: string;
+		continueButtonLabel?: string;
+		continueHelpText?: string;
 		onselect?: (scenario: EvaluationScenarioSummary, workspaceName: string) => void;
 	}
 
-	let { orgId, initialScenarioId, compact = false, onselect }: Props = $props();
+	let {
+		orgId,
+		initialScenarioId,
+		compact = false,
+		nameFieldLabel = "Workspace name",
+		nameFieldPlaceholder = "e.g. Customer support assistant",
+		continueButtonLabel = "Create workspace & view models",
+		continueHelpText = "You can rename this anytime from the workspace header.",
+		onselect,
+	}: Props = $props();
 
 	let scenarios = $state<EvaluationScenarioSummary[]>([]);
 	let loading = $state(true);
@@ -277,7 +290,7 @@
 					{#if onselect}
 						<div class="mb-4">
 							<label for="workspace-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-								Workspace name
+								{nameFieldLabel}
 							</label>
 							<input
 								id="workspace-name"
@@ -285,7 +298,7 @@
 								class="form-input text-sm w-full"
 								bind:value={workspaceName}
 								maxlength={120}
-								placeholder={selectedScenario.title}
+								placeholder={nameFieldPlaceholder || selectedScenario.title}
 							/>
 						</div>
 						<button
@@ -294,10 +307,10 @@
 							disabled={!selectedScenario || !workspaceName.trim()}
 							onclick={handleContinue}
 						>
-							Create workspace & view models
+							{continueButtonLabel}
 						</button>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-2 text-center">
-							You can rename this anytime from the workspace header.
+							{continueHelpText}
 						</p>
 					{/if}
 				{:else}
@@ -309,7 +322,7 @@
 		{:else if onselect && selectedScenario}
 			<div class="mt-4 space-y-3">
 				<label for="workspace-name-compact" class="block text-xs font-medium text-slate-500 dark:text-slate-400">
-					Workspace name
+					{nameFieldLabel}
 				</label>
 				<input
 					id="workspace-name-compact"
@@ -317,7 +330,7 @@
 					class="form-input text-sm w-full"
 					bind:value={workspaceName}
 					maxlength={120}
-					placeholder={selectedScenario.title}
+					placeholder={nameFieldPlaceholder || selectedScenario.title}
 				/>
 				<button
 					type="button"
@@ -325,7 +338,7 @@
 					disabled={!workspaceName.trim()}
 					onclick={handleContinue}
 				>
-					Create workspace & view models
+					{continueButtonLabel}
 				</button>
 			</div>
 		{/if}

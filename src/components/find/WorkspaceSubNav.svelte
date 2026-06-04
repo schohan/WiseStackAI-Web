@@ -13,6 +13,7 @@
 		{ id: "evaluations", label: "Evaluations" },
 		{ id: "datasets", label: "Datasets" },
 		{ id: "decisions", label: "Decisions" },
+		{ id: "settings", label: "Settings" },
 	];
 </script>
 

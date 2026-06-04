@@ -1,6 +1,5 @@
 <script lang="ts">
-	import { FIND_ROUTES } from "../../lib/find";
-	import { progressStageClass } from "../../lib/find";
+	import { FIND_ROUTES, progressStageClass } from "../../lib/find";
 	import type { WorkspaceProgressStage } from "../../lib/find";
 
 	export interface RecentWorkspaceItem {
@@ -10,6 +9,7 @@
 		stage: WorkspaceProgressStage;
 		stageLabel: string;
 		summary?: string;
+		resumeHref?: string;
 	}
 
 	interface Props {
@@ -31,16 +31,7 @@
 	}
 
 	function resumeUrl(item: RecentWorkspaceItem): string {
-		if (item.stage === "saved" || item.stage === "monitoring") {
-			return FIND_ROUTES.saved(item.id);
-		}
-		if (item.stage === "evaluated") {
-			return FIND_ROUTES.workspace(item.id);
-		}
-		if (item.stage === "models_selected") {
-			return FIND_ROUTES.evaluate(item.id);
-		}
-		return FIND_ROUTES.candidates(item.id);
+		return item.resumeHref ?? FIND_ROUTES.workspace(item.id);
 	}
 </script>
 
