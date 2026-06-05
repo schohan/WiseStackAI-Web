@@ -27,7 +27,7 @@ export const EVALUATION_CREATION_STEPS: EvaluationCreationStep[] = [
 	{
 		id: "models",
 		label: "Models",
-		description: "Shortlist models that fit the scenario.",
+		description: "Review your shortlisted models and add or remove scenario-relevant candidates.",
 	},
 	{
 		id: "dataset",

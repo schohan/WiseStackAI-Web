@@ -1,7 +1,7 @@
 <script lang="ts">
 	import EvaluationCreationStepper from "./EvaluationCreationStepper.svelte";
 	import ScenarioPicker from "./ScenarioPicker.svelte";
-	import CandidateModelList from "./CandidateModelList.svelte";
+	import EvaluationModelShortlistEditor from "./EvaluationModelShortlistEditor.svelte";
 	import EvaluationResultsDashboard from "../evaluations/EvaluationResultsDashboard.svelte";
 	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
 	import DatasetImportSlideOver from "../datasets/DatasetImportSlideOver.svelte";
@@ -73,8 +73,10 @@
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
 	let completedEvaluationId = $state<string | null>(null);
 
-	let matches = $state<PresetMatchResult[]>([]);
+	let scenarioMatches = $state<PresetMatchResult[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
+	let collectionRows = $state<PresetMatchResult[]>([]);
+	let collectionLabel = $state<string | null>(null);
 	let modelsLoading = $state(false);
 
 	let datasets = $state<Dataset[]>([]);
@@ -195,7 +197,7 @@
 					pricing?: { input1kTokens: number; output1kTokens: number };
 				}>;
 			};
-			matches = modelsToScenarioMatches(data.models, selectedScenario);
+			scenarioMatches = modelsToScenarioMatches(data.models, selectedScenario);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load models";
 		} finally {
@@ -290,16 +292,31 @@
 		}
 	}
 
-	function toggleModel(modelId: string) {
+	function addModel(modelId: string) {
 		const next = new Set(selectedModelIds);
-		if (next.has(modelId)) next.delete(modelId);
-		else next.add(modelId);
+		next.add(modelId);
 		selectedModelIds = next;
 	}
 
-	function selectTopModels(count: number) {
-		const top = matches.slice(0, count).map((m) => m.modelId);
-		selectedModelIds = new Set(top);
+	function removeModel(modelId: string) {
+		const next = new Set(selectedModelIds);
+		next.delete(modelId);
+		selectedModelIds = next;
+	}
+
+	function clearModelSelection() {
+		selectedModelIds = new Set();
+	}
+
+	function mergeModelSelection(modelIds: string[]) {
+		const next = new Set(selectedModelIds);
+		for (const id of modelIds) next.add(id);
+		selectedModelIds = next;
+	}
+
+	function handleCollectionRowsChange(rows: PresetMatchResult[], name: string | null) {
+		collectionRows = rows;
+		collectionLabel = name;
 	}
 
 	async function continueFromModels() {
@@ -538,25 +555,21 @@
 			/>
 		{/if}
 	{:else if currentStep === "models"}
-		<div class="space-y-4">
-			{#if selectedScenario}
-				<div class="rounded-lg border border-primary/20 bg-primary/5 dark:bg-primary/10 px-4 py-3">
-					<p class="text-sm text-slate-700 dark:text-slate-300">
-						Showing <strong>{matches.length}</strong> models relevant to
-						<strong>{selectedScenario.title}</strong>
-						({selectedScenario.category}). Irrelevant model types are hidden.
-					</p>
-				</div>
-			{/if}
-			<CandidateModelList
-				{matches}
-				loading={modelsLoading}
-				selectedIds={selectedModelIds}
-				onToggle={toggleModel}
-				onSelectTop={selectTopModels}
-				onClearSelection={() => (selectedModelIds = new Set())}
-			/>
-		</div>
+		<EvaluationModelShortlistEditor
+			{orgId}
+			{activeTeamId}
+			scenario={selectedScenario}
+			scenarioMatches={scenarioMatches}
+			{collectionRows}
+			{collectionLabel}
+			loading={modelsLoading}
+			shortlistedIds={selectedModelIds}
+			onAdd={addModel}
+			onRemove={removeModel}
+			onClear={clearModelSelection}
+			onMergeSelection={mergeModelSelection}
+			onExtraRowsChange={handleCollectionRowsChange}
+		/>
 	{:else if currentStep === "dataset"}
 		<div class="space-y-4">
 			<div class="flex flex-wrap gap-2" role="tablist" aria-label="Dataset scope">
