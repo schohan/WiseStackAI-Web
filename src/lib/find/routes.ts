@@ -122,17 +122,17 @@ export function decisionsHref(workspaceId?: string): string {
 	return FIND_ROUTES.hubWithFilter("all");
 }
 
-/** Start a new evaluation (catalog scenario → model selection). */
+/** Start a new evaluation (details → scenario → models → dataset → run). */
 export function startEvaluationHref(workspaceId: string, query?: Record<string, string>): string {
 	return FIND_ROUTES.workspaceEvaluationNew(workspaceId, query);
 }
 
-/** Resume draft/in-progress evaluation at model selection. */
+/** Resume draft/in-progress evaluation in the step-by-step wizard. */
 export function resumeEvaluationCandidatesHref(
 	workspaceId: string,
 	evaluationId: string,
 ): string {
-	return FIND_ROUTES.workspaceEvaluationCandidates(workspaceId, evaluationId);
+	return FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId });
 }
 
 /** Map legacy `/app/find` URLs to `/app/workspaces`. */

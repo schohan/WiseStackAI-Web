@@ -14,11 +14,7 @@ import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/
 
 import { logger } from "../../../../../lib/shared/logger";
 import { buildDashboardNotifications } from "../../../../../lib/dashboard/notifications";
-import {
-  formatWorkspaceCardSummary,
-  getWorkspaceProgress,
-  getWorkspaceResumeUrl,
-} from "../../../../../lib/find/workspace-progress";
+import { getWorkspaceResumeUrl } from "../../../../../lib/find/workspace-progress";
 import { evaluationRecordToWorkspaceEvaluation } from "../../../../../lib/find/evaluation-mapper";
 import type { WorkspaceEvaluation } from "../../../../../lib/find/types";
 import { EvaluationService } from "../../../../../lib/modules/evaluations/evaluation.service";
@@ -46,6 +42,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 interface DashboardStats {
   workspaces: {
     total: number;
+    evaluationCount: number;
     inProgress: number;
     saved: number;
     monitoring: number;
@@ -71,9 +68,7 @@ interface RecentWorkspaceSummary {
   id: string;
   name: string;
   updatedAt: string;
-  stage: string;
-  stageLabel: string;
-  summary: string;
+  evaluationCount: number;
   resumeHref: string;
 }
 
@@ -182,14 +177,11 @@ export async function GET({
       .slice(0, 6)
       .map((w) => {
         const evs = evaluationsByWorkspace[w._id] ?? [];
-        const progress = getWorkspaceProgress(w, evs);
         return {
           id: w._id,
           name: w.name,
           updatedAt: w.updatedAt,
-          stage: progress.stage,
-          stageLabel: progress.label,
-          summary: formatWorkspaceCardSummary(w, evs),
+          evaluationCount: evs.length,
           resumeHref: getWorkspaceResumeUrl(w, evs),
         };
       });

@@ -74,6 +74,32 @@ export async function createDraftEvaluation(
 	return evaluationRecordToWorkspaceEvaluation(raw);
 }
 
+export async function updateEvaluationDraft(
+	orgId: string,
+	evaluationId: string,
+	input: {
+		name?: string;
+		description?: string;
+		scenarioId?: string;
+		shortlistedModelIds?: string[];
+		modelIds?: string[];
+		datasetId?: string;
+		datasetVersion?: number;
+	},
+): Promise<WorkspaceEvaluation> {
+	const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`, {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(input),
+	});
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to update evaluation");
+	}
+	const raw = (await res.json()) as Record<string, unknown>;
+	return evaluationRecordToWorkspaceEvaluation(raw);
+}
+
 export async function updateEvaluationModelSelection(
 	orgId: string,
 	evaluationId: string,

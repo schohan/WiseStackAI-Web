@@ -1,12 +1,15 @@
 <script lang="ts">
 	import EvaluationReport from "./EvaluationReport.svelte";
 	import EvaluationWorkspacePicker from "./EvaluationWorkspacePicker.svelte";
+	import WorkspaceEvaluationCard from "../find/WorkspaceEvaluationCard.svelte";
 	import {
 		FIND_ROUTES,
 		evaluationsHref,
 		resumeEvaluationCandidatesHref,
 		startEvaluationHref,
+		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
+	import { evaluationRecordToWorkspaceEvaluation } from "../../lib/find/evaluation-mapper";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 
@@ -182,6 +185,16 @@
 		if (evaluation.status === "draft") return "Select models";
 		if (evaluation.status === "completed") return "View results";
 		return "Open";
+	}
+
+	function evaluationCardView(evaluation: Evaluation) {
+		const workspaceId = workspaceFilterId || evaluation.presetId || "";
+		return toWorkspaceEvaluationViewModel(
+			workspaceId,
+			evaluationRecordToWorkspaceEvaluation(
+				evaluation as unknown as Record<string, unknown>,
+			),
+		);
 	}
 
 	function handleReportBack() {
@@ -395,73 +408,91 @@
 			<div class="space-y-3">
 				{#each evaluations as evaluation (evaluation._id)}
 					{@const status = statusConfig[evaluation.status]}
-					<div class="card p-5 w-full text-left">
-						<div class="flex items-center justify-between gap-4">
-							<div class="min-w-0 flex-1">
-								<div class="flex items-center gap-3 mb-1">
-									<a
-										href={evaluationDetailHref(evaluation)}
-										class="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-primary dark:hover:text-primary"
-										title={evaluationActionLabel(evaluation)}
-									>
-										{evaluation.name}
-									</a>
-									<span class="badge {status.class} text-xs shrink-0">{status.label}</span>
-								</div>
-								{#if evaluation.description}
-									<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mb-2">{evaluation.description}</p>
-								{/if}
-								<div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500 flex-wrap">
-									{#if evaluation.presetId}
-										<a
-											href={evaluationsHref(evaluation.presetId)}
-											class="text-primary hover:underline"
-											onclick={(e) => e.stopPropagation()}
-										>
-											Workspace
-										</a>
-										<span>&middot;</span>
-									{/if}
-									<span>{getTeamName(evaluation.teamId)}</span>
-									<span>&middot;</span>
-									{#if evaluation.scenarioId}
-										<span>{evaluation.scenarioId}</span>
-										<span>&middot;</span>
-									{/if}
-									<span>{evaluation.shortlistedModelIds?.length ?? evaluation.modelIds.length} model{(evaluation.shortlistedModelIds?.length ?? evaluation.modelIds.length) !== 1 ? "s" : ""}</span>
-									{#if evaluation.config?.metrics?.length}
-										<span>&middot;</span>
-										<span>{evaluation.config.metrics.length} metric{evaluation.config.metrics.length !== 1 ? "s" : ""}</span>
-									{/if}
-									{#if evaluation.championSelection}
-										<span>&middot;</span>
-										<span class="text-emerald-600 dark:text-emerald-400">
-											Champion: {evaluation.championSelection.tier}
-										</span>
-									{/if}
-									<span>&middot;</span>
-									<span>{formatDate(evaluation.createdAt)}</span>
-								</div>
-							</div>
-							<div class="flex items-center gap-2 shrink-0">
-								{#if evaluation.status === "completed" && evaluation.summary}
-									<span class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
-										Top: #{evaluation.summary.modelResults[0]?.rank ?? "—"}
-									</span>
-								{/if}
-								{#if (evaluation.status === "queued" || evaluation.status === "running") && canRun}
+					{#if workspaceFilterId || evaluation.presetId}
+						<div class="relative">
+							<WorkspaceEvaluationCard view={evaluationCardView(evaluation)} />
+							{#if (evaluation.status === "queued" || evaluation.status === "running") && canRun}
+								<div class="absolute right-5 top-16">
 									<button
 										type="button"
-										class="btn btn--ghost btn--sm text-danger"
+										class="btn btn--ghost btn--sm text-danger bg-white/90 dark:bg-gray-900/90"
 										onclick={() => (confirmCancel = evaluation)}
 										aria-label="Cancel evaluation"
 									>
 										Cancel
 									</button>
-								{/if}
+								</div>
+							{/if}
+						</div>
+					{:else}
+						<div class="card p-5 w-full text-left">
+							<div class="flex items-center justify-between gap-4">
+								<div class="min-w-0 flex-1">
+									<div class="flex items-center gap-3 mb-1">
+										<a
+											href={evaluationDetailHref(evaluation)}
+											class="text-sm font-semibold text-slate-900 dark:text-white truncate hover:text-primary dark:hover:text-primary"
+											title={evaluationActionLabel(evaluation)}
+										>
+											{evaluation.name}
+										</a>
+										<span class="badge {status.class} text-xs shrink-0">{status.label}</span>
+									</div>
+									{#if evaluation.description}
+										<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-1 mb-2">{evaluation.description}</p>
+									{/if}
+									<div class="flex items-center gap-3 text-xs text-slate-400 dark:text-slate-500 flex-wrap">
+										{#if evaluation.presetId}
+											<a
+												href={evaluationsHref(evaluation.presetId)}
+												class="text-primary hover:underline"
+												onclick={(e) => e.stopPropagation()}
+											>
+												Workspace
+											</a>
+											<span>&middot;</span>
+										{/if}
+										<span>{getTeamName(evaluation.teamId)}</span>
+										<span>&middot;</span>
+										{#if evaluation.scenarioId}
+											<span>{evaluation.scenarioId}</span>
+											<span>&middot;</span>
+										{/if}
+										<span>{evaluation.shortlistedModelIds?.length ?? evaluation.modelIds.length} model{(evaluation.shortlistedModelIds?.length ?? evaluation.modelIds.length) !== 1 ? "s" : ""}</span>
+										{#if evaluation.config?.metrics?.length}
+											<span>&middot;</span>
+											<span>{evaluation.config.metrics.length} metric{evaluation.config.metrics.length !== 1 ? "s" : ""}</span>
+										{/if}
+										{#if evaluation.championSelection}
+											<span>&middot;</span>
+											<span class="text-emerald-600 dark:text-emerald-400">
+												Champion: {evaluation.championSelection.tier}
+											</span>
+										{/if}
+										<span>&middot;</span>
+										<span>{formatDate(evaluation.createdAt)}</span>
+									</div>
+								</div>
+								<div class="flex items-center gap-2 shrink-0">
+									{#if evaluation.status === "completed" && evaluation.summary}
+										<span class="text-xs text-slate-500 dark:text-slate-400 hidden sm:inline">
+											Top: #{evaluation.summary.modelResults[0]?.rank ?? "—"}
+										</span>
+									{/if}
+									{#if (evaluation.status === "queued" || evaluation.status === "running") && canRun}
+										<button
+											type="button"
+											class="btn btn--ghost btn--sm text-danger"
+											onclick={() => (confirmCancel = evaluation)}
+											aria-label="Cancel evaluation"
+										>
+											Cancel
+										</button>
+									{/if}
+								</div>
 							</div>
 						</div>
-					</div>
+					{/if}
 				{/each}
 			</div>
 		{/if}

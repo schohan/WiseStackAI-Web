@@ -29,9 +29,7 @@ export const DASHBOARD_PLAN_USAGE_KEYS: PlanUsageLimitKey[] = [
   "maxWorkspaces",
   "maxSeats",
   "maxTeams",
-  "maxGoldenDatasets",
   "maxDatasetStorageMb",
-  "maxEvaluationsPerMonth",
 ];
 
 export function buildPlanUsageItems(

@@ -20,6 +20,22 @@ const workspaceId = Astro.params.workspaceId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
 
 const initialScenarioId = Astro.url.searchParams.get("scenarioId") ?? undefined;
+const initialEvaluationId = Astro.url.searchParams.get("evaluationId") ?? undefined;
+
+const teams = await db
+	.collection("teams")
+	.find({ organizationId: ctx.membership.organizationId })
+	.project({ _id: 1, name: 1 })
+	.toArray();
+
+const teamList = teams.map((t) => ({
+	_id: t._id.toString(),
+	name: t.name as string,
+}));
+
+const role = await db.collection("roles").findOne({ _id: ctx.membership.roleId });
+const canCreateDataset =
+	role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
 ---
 <AppLayout
 	title="New evaluation — WiseStackAI"
@@ -37,6 +53,9 @@ const initialScenarioId = Astro.url.searchParams.get("scenarioId") ?? undefined;
 		{workspaceId}
 		activeTeamId={ctx.activeTeamId!}
 		activeTeamName={ctx.activeTeamName}
+		teams={teamList}
+		{canCreateDataset}
 		{initialScenarioId}
+		{initialEvaluationId}
 	/>
 </AppLayout>

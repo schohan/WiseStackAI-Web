@@ -94,6 +94,14 @@ describe("formatWorkspaceCardSummary", () => {
 	it("describes evaluation count", () => {
 		expect(formatWorkspaceCardSummary(base, [evalBase])).toBe("1 evaluation");
 	});
+
+	it("includes running count when applicable", () => {
+		const evs = [
+			evalBase,
+			{ ...evalBase, _id: "eval-2", status: "running" as const },
+		];
+		expect(formatWorkspaceCardSummary(base, evs)).toBe("2 evaluations · 1 running");
+	});
 });
 
 describe("getWorkspaceResumeUrl", () => {

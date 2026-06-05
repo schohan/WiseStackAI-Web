@@ -30,6 +30,7 @@
 
 	interface WorkspaceStats {
 		total: number;
+		evaluationCount: number;
 		inProgress: number;
 		saved: number;
 		monitoring: number;
@@ -138,13 +139,6 @@
 			color: "text-purple-600 dark:text-purple-400",
 		},
 		{
-			key: "datasets",
-			label: "Datasets",
-			icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
-			href: FIND_ROUTES.datasets,
-			color: "text-emerald-600 dark:text-emerald-400",
-		},
-		{
 			key: "collections",
 			label: "Model collections",
 			icon: "M2.25 12.75V12A2.25 2.25 0 014.5 9.75h15A2.25 2.25 0 0121.75 12v.75m-8.69-6.44l-2.12-2.12a1.5 1.5 0 00-1.061-.44H4.5A2.25 2.25 0 002.25 6v12a2.25 2.25 0 002.25 2.25h15A2.25 2.25 0 0021.75 18V9a2.25 2.25 0 00-2.25-2.25h-5.379a1.5 1.5 0 01-1.06-.44z",
@@ -168,7 +162,6 @@
 		if (!data) return 0;
 		switch (key) {
 			case "workspaces": return data.stats.workspaces.total;
-			case "datasets": return data.stats.datasets.total;
 			case "collections": return data.stats.collections.total;
 			case "members": return data.stats.members.total;
 			default: return 0;
@@ -198,10 +191,6 @@
 			</p>
 		{/if}
 	</div>
-
-	{#if showPlanUsage}
-		<PlanUsageLimitsPanel {planUsage} loading={loading} compact={false} />
-	{/if}
 
 	{#if accountDeleted}
 		<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/40 p-6">
@@ -235,7 +224,7 @@
 		</div>
 	{/if}
 
-	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+	<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
 		{#each statCards as card}
 			<a href={card.href} class="card card-body hover:shadow-md group">
 				{#if loading}
@@ -326,4 +315,8 @@
 			</div>
 		{/if}
 	</div>
+
+	{#if showPlanUsage}
+		<PlanUsageLimitsPanel {planUsage} loading={loading} compact={false} />
+	{/if}
 </div>

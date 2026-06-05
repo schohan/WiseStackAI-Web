@@ -6,6 +6,8 @@
 		orgId: string;
 		initialScenarioId?: string;
 		compact?: boolean;
+		/** When true, only scenario selection is shown (no title field). */
+		scenarioOnly?: boolean;
 		nameFieldLabel?: string;
 		nameFieldPlaceholder?: string;
 		continueButtonLabel?: string;
@@ -17,6 +19,7 @@
 		orgId,
 		initialScenarioId,
 		compact = false,
+		scenarioOnly = false,
 		nameFieldLabel = "Workspace name",
 		nameFieldPlaceholder = "e.g. Customer support assistant",
 		continueButtonLabel = "Create workspace & view models",
@@ -85,9 +88,13 @@
 
 	function handleContinue() {
 		if (!selectedScenario || !onselect) return;
-		const name = workspaceName.trim();
-		if (!name) return;
-		onselect(selectedScenario, name);
+		if (!scenarioOnly) {
+			const name = workspaceName.trim();
+			if (!name) return;
+			onselect(selectedScenario, name);
+			return;
+		}
+		onselect(selectedScenario, "");
 	}
 
 	function categoryPillClass(active: boolean): string {
@@ -113,6 +120,7 @@
 	});
 
 	$effect(() => {
+		if (scenarioOnly) return;
 		const id = selectedScenario?.id ?? null;
 		if (id && id !== namePrefillScenarioId) {
 			workspaceName = selectedScenario!.title;
@@ -288,30 +296,34 @@
 					{/if}
 
 					{#if onselect}
-						<div class="mb-4">
-							<label for="workspace-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
-								{nameFieldLabel}
-							</label>
-							<input
-								id="workspace-name"
-								type="text"
-								class="form-input text-sm w-full"
-								bind:value={workspaceName}
-								maxlength={120}
-								placeholder={nameFieldPlaceholder || selectedScenario.title}
-							/>
-						</div>
+						{#if !scenarioOnly}
+							<div class="mb-4">
+								<label for="workspace-name" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1.5">
+									{nameFieldLabel}
+								</label>
+								<input
+									id="workspace-name"
+									type="text"
+									class="form-input text-sm w-full"
+									bind:value={workspaceName}
+									maxlength={120}
+									placeholder={nameFieldPlaceholder || selectedScenario.title}
+								/>
+							</div>
+						{/if}
 						<button
 							type="button"
 							class="btn btn--primary w-full"
-							disabled={!selectedScenario || !workspaceName.trim()}
+							disabled={!selectedScenario || (!scenarioOnly && !workspaceName.trim())}
 							onclick={handleContinue}
 						>
 							{continueButtonLabel}
 						</button>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-2 text-center">
-							{continueHelpText}
-						</p>
+						{#if continueHelpText}
+							<p class="text-xs text-slate-500 dark:text-slate-400 mt-2 text-center">
+								{continueHelpText}
+							</p>
+						{/if}
 					{/if}
 				{:else}
 					<p class="text-sm text-slate-500 dark:text-slate-400">
@@ -321,21 +333,23 @@
 			</aside>
 		{:else if onselect && selectedScenario}
 			<div class="mt-4 space-y-3">
-				<label for="workspace-name-compact" class="block text-xs font-medium text-slate-500 dark:text-slate-400">
-					{nameFieldLabel}
-				</label>
-				<input
-					id="workspace-name-compact"
-					type="text"
-					class="form-input text-sm w-full"
-					bind:value={workspaceName}
-					maxlength={120}
-					placeholder={nameFieldPlaceholder || selectedScenario.title}
-				/>
+				{#if !scenarioOnly}
+					<label for="workspace-name-compact" class="block text-xs font-medium text-slate-500 dark:text-slate-400">
+						{nameFieldLabel}
+					</label>
+					<input
+						id="workspace-name-compact"
+						type="text"
+						class="form-input text-sm w-full"
+						bind:value={workspaceName}
+						maxlength={120}
+						placeholder={nameFieldPlaceholder || selectedScenario.title}
+					/>
+				{/if}
 				<button
 					type="button"
 					class="btn btn--primary w-full"
-					disabled={!workspaceName.trim()}
+					disabled={!scenarioOnly && !workspaceName.trim()}
 					onclick={handleContinue}
 				>
 					{continueButtonLabel}

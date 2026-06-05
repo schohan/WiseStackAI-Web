@@ -23,6 +23,7 @@
     "db:migrate": "tsx src/lib/db/run-migrations.ts",
     "db:seed": "tsx src/lib/db/run-seeds.ts",
     "db:reset-password": "tsx src/lib/db/reset-superadmin-password.ts",
+    "db:clear-workspaces": "tsx src/lib/db/delete-all-workspaces-evaluations.ts",
     "initdb": "./scripts/initdb dev",
     "initdb:dev": "./scripts/initdb dev",
     "initdb:e2e": "./scripts/initdb e2e"

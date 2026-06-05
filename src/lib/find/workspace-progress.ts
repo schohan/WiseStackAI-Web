@@ -1,4 +1,5 @@
 import { FIND_ROUTES, resumeEvaluationCandidatesHref } from "./routes";
+import { formatEvaluationCount } from "./workspace-stats";
 import {
 	JOURNEY_STEPS,
 	type JourneyStepId,
@@ -133,23 +134,12 @@ export function formatWorkspaceCardSummary(
 	_workspace: ScenarioWorkspace,
 	evaluations: WorkspaceEvaluation[] = [],
 ): string {
-	if (evaluations.length === 0) {
-		return "No evaluations yet";
-	}
-
-	const withChampion = evaluations.filter((e) => e.championSelection);
-	if (withChampion.length > 0) {
-		const monitoring = withChampion.some((e) => e.driftWatch?.enabled);
-		const tier = withChampion[0]!.championSelection!.tier;
-		return monitoring ? `${tier} · monitoring` : `${withChampion.length} champion${withChampion.length === 1 ? "" : "s"}`;
-	}
-
 	const running = evaluations.filter(
 		(e) => e.status === "running" || e.status === "queued",
 	).length;
+	const base = formatEvaluationCount(evaluations.length);
 	if (running > 0) {
-		return `${evaluations.length} evaluation${evaluations.length === 1 ? "" : "s"} · ${running} running`;
+		return `${base} · ${running} running`;
 	}
-
-	return `${evaluations.length} evaluation${evaluations.length === 1 ? "" : "s"}`;
+	return base;
 }

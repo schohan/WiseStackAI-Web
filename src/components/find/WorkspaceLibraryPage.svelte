@@ -1,7 +1,6 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
-	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
 	import EvaluationManager from "../evaluations/EvaluationManager.svelte";
 	import DatasetManager from "../datasets/DatasetManager.svelte";
 	import DecisionHistory from "../decisions/DecisionHistory.svelte";
@@ -69,11 +68,11 @@
 	{activeTeamId}
 	{activeTeamName}
 	workspaceName={workspace?.name}
+	workspaceDescription={workspace?.description}
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 	{#if !loading && workspace}
 		<WorkspaceSubNav {workspaceId} activeTab={tab} />
-		<WorkspaceContextHeader {workspace} compact />
 	{/if}
 
 	{#if tab === "evaluations"}

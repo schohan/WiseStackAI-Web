@@ -12,6 +12,7 @@
 		orgId: string;
 		workspaceId?: string;
 		workspaceName?: string;
+		workspaceDescription?: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		mode?: WorkspacesShellMode;
@@ -23,6 +24,7 @@
 		orgId,
 		workspaceId,
 		workspaceName,
+		workspaceDescription,
 		activeTeamId,
 		activeTeamName,
 		mode = workspaceId ? "workspace" : "hub",
@@ -79,7 +81,8 @@
 		mode === "new"
 			? "Pick the application scenario that best matches your use case. We'll set up a dedicated workspace to select models, evaluate, and save the right one."
 			: mode === "workspace"
-				? "Follow the steps below — select models, evaluate, save your production model, and monitor drift."
+				? (workspaceDescription?.trim() ||
+					"Run evaluations for this workspace — compare models, save a champion, and monitor drift.")
 				: activeTeamName
 					? `${activeTeamName} · select a workspace to view its evaluations, results, and decisions.`
 					: "Select a workspace to view its evaluations, results, and decisions.",

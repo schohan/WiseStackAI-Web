@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { FIND_ROUTES } from "../../lib/find";
+	import { FIND_ROUTES, startEvaluationHref } from "../../lib/find";
 
 	interface Props {
 		workspaceId: string;
@@ -55,8 +55,8 @@
 				{/if}
 			</div>
 			<div class="flex flex-col-reverse sm:flex-row sm:items-center gap-2 shrink-0">
-				<a href={FIND_ROUTES.candidates(workspaceId)} class="btn btn--ghost text-sm justify-center sm:hidden">
-					Change scenario
+				<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn btn--ghost text-sm justify-center sm:hidden">
+					Back to evaluations
 				</a>
 				<button
 					type="button"
@@ -85,7 +85,16 @@
 			</div>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-xs border-t border-slate-100 dark:border-gray-800 pt-2">
-			<a href={FIND_ROUTES.new} class="text-slate-500 hover:text-primary hidden sm:inline">Change scenario</a>
+			<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="text-slate-500 hover:text-primary hidden sm:inline">
+				Back to evaluations
+			</a>
+			<span class="text-slate-300 dark:text-gray-600 hidden sm:inline" aria-hidden="true">·</span>
+			<a
+				href={startEvaluationHref(workspaceId, { returnTo: "evaluations" })}
+				class="text-slate-500 hover:text-primary hidden sm:inline"
+			>
+				New evaluation
+			</a>
 			{#if canEvaluateAll}
 				<span class="text-slate-300 dark:text-gray-600 hidden sm:inline" aria-hidden="true">·</span>
 				<button

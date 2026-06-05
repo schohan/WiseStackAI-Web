@@ -3,10 +3,9 @@
 	import { listWorkspaces } from "../../lib/find/workspace-api";
 	import { loadEvaluationsByWorkspace } from "../../lib/find/evaluation-api";
 	import {
+		formatEvaluationCount,
 		formatWorkspaceCardSummary,
-		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
-		progressStageClass,
 		type ScenarioWorkspace,
 		type WorkspaceEvaluation,
 	} from "../../lib/find";
@@ -134,7 +133,6 @@
 				{:else}
 					{#each workspaces as workspace (workspace._id)}
 						{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
-						{@const progress = getWorkspaceProgress(workspace, evs)}
 						{@const isActive = workspace._id === activeWorkspaceId}
 						<a
 							href={getWorkspaceResumeUrl(workspace, evs)}
@@ -152,8 +150,8 @@
 									{formatWorkspaceCardSummary(workspace, evs)}
 								</span>
 							</div>
-							<span class="badge text-[10px] shrink-0 {progressStageClass(progress.stage)}">
-								{progress.label}
+							<span class="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+								{formatEvaluationCount(evs.length)}
 							</span>
 						</a>
 					{/each}

@@ -4,9 +4,15 @@ import type { ScenarioWorkspace, WorkspaceEvaluation } from "./types";
 
 export interface WorkspaceStats {
 	total: number;
+	evaluationCount: number;
 	inProgress: number;
 	saved: number;
 	monitoring: number;
+}
+
+export function formatEvaluationCount(count: number): string {
+	if (count === 0) return "No evaluations yet";
+	return `${count} evaluation${count === 1 ? "" : "s"}`;
 }
 
 export type WorkspaceListFilter = "in_progress" | "all" | "saved" | "archived";
@@ -54,13 +60,13 @@ export function computeWorkspaceStats(
 	let inProgress = 0;
 	let saved = 0;
 	let monitoring = 0;
+	let evaluationCount = 0;
 
 	for (const workspace of workspaces) {
 		if (isArchivedWorkspace(workspace)) continue;
-		const stage = getWorkspaceProgress(
-			workspace,
-			evaluationsByWorkspace[workspace._id] ?? [],
-		).stage;
+		const evs = evaluationsByWorkspace[workspace._id] ?? [];
+		evaluationCount += evs.length;
+		const stage = getWorkspaceProgress(workspace, evs).stage;
 		if (stage === "monitoring") {
 			monitoring++;
 		} else if (stage === "saved") {
@@ -72,6 +78,7 @@ export function computeWorkspaceStats(
 
 	return {
 		total: inProgress + saved + monitoring,
+		evaluationCount,
 		inProgress,
 		saved,
 		monitoring,
@@ -101,9 +108,6 @@ export function workspaceMatchesFilter(
 }
 
 export function formatWorkspaceStatsSubtitle(stats: WorkspaceStats): string | null {
-	const parts: string[] = [];
-	if (stats.inProgress > 0) parts.push(`${stats.inProgress} in progress`);
-	const savedAndMonitoring = stats.saved + stats.monitoring;
-	if (savedAndMonitoring > 0) parts.push(`${savedAndMonitoring} saved`);
-	return parts.length > 0 ? parts.join(" · ") : null;
+	if (stats.evaluationCount === 0) return null;
+	return formatEvaluationCount(stats.evaluationCount);
 }

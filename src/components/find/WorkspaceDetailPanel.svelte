@@ -1,12 +1,10 @@
 <script lang="ts">
-	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
 	import {
 		formatWorkspaceCardSummary,
 		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
-		progressStageClass,
 		type ScenarioWorkspace,
 		type WorkspaceEvaluation,
 	} from "../../lib/find";
@@ -112,9 +110,6 @@
 						</p>
 					{/if}
 					<div class="flex flex-wrap items-center gap-x-2 gap-y-1 mt-2.5">
-						<span class="badge text-xs {progressStageClass(progress.stage)}">
-							{progress.label}
-						</span>
 						<span class="text-xs text-slate-500 dark:text-slate-400">
 							{formatWorkspaceCardSummary(workspace, evaluations)}
 						</span>

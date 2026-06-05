@@ -2,7 +2,6 @@
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import JourneyStepper from "./JourneyStepper.svelte";
 	import WorkspaceFlowFrame from "./WorkspaceFlowFrame.svelte";
-	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
 	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
 	import EvaluationWizard from "../evaluations/EvaluationWizard.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
@@ -139,6 +138,7 @@
 	{activeTeamId}
 	{activeTeamName}
 	workspaceName={workspace?.name}
+	workspaceDescription={workspace?.description}
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 	<WorkspaceFlowFrame
@@ -164,7 +164,6 @@
 					<p class="text-sm text-slate-600 dark:text-slate-400">Loading evaluation…</p>
 				</div>
 			{:else if workspace}
-				<WorkspaceContextHeader {workspace} compact showStageBadge={false} />
 				<WorkspaceStatusRail {orgId} {workspace} />
 				{#if wizardReady}
 					<EvaluationWizard

@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	computeWorkspaceStats,
+	formatEvaluationCount,
+	formatWorkspaceStatsSubtitle,
 	isArchivedWorkspace,
 	workspaceMatchesFilter,
 } from "./workspace-stats";
@@ -55,5 +57,51 @@ describe("computeWorkspaceStats", () => {
 		]);
 		expect(stats.total).toBe(2);
 		expect(stats.inProgress).toBe(2);
+		expect(stats.evaluationCount).toBe(0);
+	});
+
+	it("sums evaluation counts across workspaces", () => {
+		const stats = computeWorkspaceStats(
+			[base, { ...base, _id: "ws2" }],
+			{
+				ws1: [{ _id: "e1" } as never, { _id: "e2" } as never],
+				ws2: [{ _id: "e3" } as never],
+			},
+		);
+		expect(stats.evaluationCount).toBe(3);
+	});
+});
+
+describe("formatEvaluationCount", () => {
+	it("formats zero, one, and many", () => {
+		expect(formatEvaluationCount(0)).toBe("No evaluations yet");
+		expect(formatEvaluationCount(1)).toBe("1 evaluation");
+		expect(formatEvaluationCount(3)).toBe("3 evaluations");
+	});
+});
+
+describe("formatWorkspaceStatsSubtitle", () => {
+	it("returns evaluation count when present", () => {
+		expect(
+			formatWorkspaceStatsSubtitle({
+				total: 2,
+				evaluationCount: 5,
+				inProgress: 1,
+				saved: 1,
+				monitoring: 0,
+			}),
+		).toBe("5 evaluations");
+	});
+
+	it("returns null when no evaluations", () => {
+		expect(
+			formatWorkspaceStatsSubtitle({
+				total: 2,
+				evaluationCount: 0,
+				inProgress: 2,
+				saved: 0,
+				monitoring: 0,
+			}),
+		).toBeNull();
 	});
 });

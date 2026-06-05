@@ -1,21 +1,21 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import JourneyStepper from "./JourneyStepper.svelte";
-	import JourneySelectionsSummary from "./JourneySelectionsSummary.svelte";
-	import WorkspaceContextHeader from "./WorkspaceContextHeader.svelte";
-	import WorkspaceStatusRail from "./WorkspaceStatusRail.svelte";
-	import { FIND_ROUTES } from "../../lib/find";
-	import { formatModelSelectionLabel } from "../../lib/find/journey-selections";
-	import type { JourneySelectionRow } from "./JourneySelectionsSummary.svelte";
+	import WorkspaceEvaluationCard from "./WorkspaceEvaluationCard.svelte";
+	import { FIND_ROUTES, toWorkspaceEvaluationViewModel } from "../../lib/find";
 	import CandidateModelList from "./CandidateModelList.svelte";
 	import CandidateActionBar from "./CandidateActionBar.svelte";
 	import CollectionModelPicker from "./CollectionModelPicker.svelte";
-	import type { PresetMatchResult, ScenarioWorkspace } from "../../lib/find";
+	import type {
+		PresetMatchResult,
+		ScenarioWorkspace,
+		WorkspaceEvaluation,
+	} from "../../lib/find";
 	import {
 		fetchWorkspace,
 		fetchWorkspaceMatches,
 	} from "../../lib/find/workspace-api";
 	import { updateEvaluationModelSelection } from "../../lib/find/evaluation-api";
+	import { evaluationRecordToWorkspaceEvaluation } from "../../lib/find/evaluation-mapper";
 
 	interface Props {
 		orgId: string;
@@ -28,6 +28,7 @@
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let evaluationId = $state<string | null>(null);
+	let evaluation = $state<WorkspaceEvaluation | null>(null);
 	let scenarioId = $state<string>("");
 	let matches = $state<PresetMatchResult[]>([]);
 	let selectedIds = $state<Set<string>>(new Set());
@@ -39,28 +40,12 @@
 	let collectionLabel = $state<string | null>(null);
 
 	const matchModelIds = $derived(new Set(matches.map((m) => m.modelId)));
-	const labelModels = $derived([...matches, ...collectionRows]);
-
-	const selectionRows = $derived.by(() => {
-		if (!workspace) return [];
-		const rows: JourneySelectionRow[] = [
-			{ key: "scenario", label: "Scenario", value: workspace.name },
-		];
-		const savedIds = [...selectedIds];
-		if (savedIds.length > 0) {
-			rows.push({
-				key: "models",
-				label: "Selected models",
-				value: formatModelSelectionLabel(savedIds, labelModels),
-			});
-		} else if (selectedIds.size > 0) {
-			rows.push({
-				key: "models",
-				label: "Selected models",
-				value: formatModelSelectionLabel(Array.from(selectedIds), labelModels),
-			});
-		}
-		return rows;
+	const evaluationView = $derived.by(() => {
+		if (!evaluation) return null;
+		return toWorkspaceEvaluationViewModel(workspaceId, {
+			...evaluation,
+			shortlistedModelIds: Array.from(selectedIds),
+		});
 	});
 
 	async function load() {
@@ -69,22 +54,26 @@
 		try {
 			const params = new URLSearchParams(window.location.search);
 			evaluationId = params.get("evaluationId");
+			evaluation = null;
 			const { workspace: ws, matches: presetMatches } = await fetchWorkspace(
 				orgId,
 				workspaceId,
 			);
 			workspace = ws;
-			if (evaluationId) {
-				const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`);
-				if (res.ok) {
-					const ev = (await res.json()) as Record<string, unknown>;
-					scenarioId = ev.scenarioId ? String(ev.scenarioId) : "";
-					const ids = Array.isArray(ev.shortlistedModelIds)
-						? ev.shortlistedModelIds.map(String)
-						: [];
-					selectedIds = new Set(ids);
-				}
+			if (!evaluationId) {
+				throw new Error("Open model selection from a specific evaluation.");
 			}
+			const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`);
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to load evaluation");
+			}
+			const ev = evaluationRecordToWorkspaceEvaluation(
+				(await res.json()) as Record<string, unknown>,
+			);
+			evaluation = ev;
+			scenarioId = ev.scenarioId ?? "";
+			selectedIds = new Set(ev.shortlistedModelIds ?? []);
 			matches =
 				presetMatches ?? (await fetchWorkspaceMatches(orgId, workspaceId));
 		} catch (err) {
@@ -133,11 +122,12 @@
 		error = null;
 		saveMessage = null;
 		try {
-			await updateEvaluationModelSelection(
+			const updated = await updateEvaluationModelSelection(
 				orgId,
 				evaluationId,
 				Array.from(selectedIds),
 			);
+			evaluation = updated;
 			saveMessage = `Model selection saved (${selectedIds.size} model${selectedIds.size === 1 ? "" : "s"}).`;
 			return true;
 		} catch (err) {
@@ -204,17 +194,40 @@
 	{activeTeamId}
 	{activeTeamName}
 	workspaceName={workspace?.name}
+	workspaceDescription={workspace?.description}
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 <div class="flex flex-col min-h-[calc(100dvh-8rem)]">
 	{#if workspace}
-		<JourneyStepper
-			currentStep="candidates"
-			workspaceId={workspaceId}
-			lastEvaluationId={evaluationId ?? undefined}
-		/>
-		<WorkspaceContextHeader {workspace} compact showStageBadge={false} />
-		<JourneySelectionsSummary rows={selectionRows} />
+		<div class="mb-4 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 shrink-0">
+			<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-4">
+				<div>
+					<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+						Active evaluation · selecting models
+					</p>
+					<h1 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
+						{evaluation?.name ?? "Model selection"}
+					</h1>
+					<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+						Shortlist models for this evaluation, then attach a dataset and run the comparison.
+					</p>
+				</div>
+				<div class="flex flex-wrap gap-2 shrink-0">
+					<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn btn--ghost btn--sm text-xs">
+						All evaluations
+					</a>
+				</div>
+			</div>
+			{#if evaluationView}
+				<WorkspaceEvaluationCard view={evaluationView} compact highlight />
+			{:else if !loading}
+				<div class="rounded-lg border border-dashed border-slate-200 dark:border-gray-700 p-4">
+					<p class="text-sm text-slate-600 dark:text-slate-400">
+						Choose an evaluation before selecting models.
+					</p>
+				</div>
+			{/if}
+		</div>
 	{/if}
 
 	{#if error}

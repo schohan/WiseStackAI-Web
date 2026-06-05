@@ -4,9 +4,7 @@
 	import { loadEvaluationsByWorkspace } from "../../lib/find/evaluation-api";
 	import {
 		formatWorkspaceCardSummary,
-		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
-		progressStageClass,
 		workspaceMatchesFilter,
 		type ScenarioWorkspace,
 		type WorkspaceEvaluation,
@@ -85,7 +83,6 @@
 		<ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
 			{#each inProgress as workspace (workspace._id)}
 				{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
-				{@const progress = getWorkspaceProgress(workspace, evs)}
 				<li>
 					<a
 						href={getWorkspaceResumeUrl(workspace, evs)}
@@ -95,13 +92,10 @@
 							<span class="text-sm font-medium text-slate-900 dark:text-white truncate min-w-0">
 								{workspace.name}
 							</span>
-							<span class="badge text-[10px] shrink-0 {progressStageClass(progress.stage)}">
-								{progress.label}
+							<span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+								{formatWorkspaceCardSummary(workspace, evs)}
 							</span>
 						</div>
-						<span class="text-xs text-slate-500 dark:text-slate-400 truncate">
-							{formatWorkspaceCardSummary(workspace, evs)}
-						</span>
 					</a>
 				</li>
 			{/each}

@@ -1,7 +1,9 @@
 <script lang="ts">
-	import { FIND_ROUTES } from "../../lib/find";
-	import { getWorkspaceProgress, progressStageClass } from "../../lib/find";
-	import type { ScenarioWorkspace, WorkspaceEvaluation } from "../../lib/find";
+	import {
+		summarizeWorkspaceEvaluations,
+		type ScenarioWorkspace,
+		type WorkspaceEvaluation,
+	} from "../../lib/find";
 
 	interface Props {
 		workspace: ScenarioWorkspace;
@@ -10,8 +12,6 @@
 		subtitle?: string;
 		/** When true, omit large title — shell breadcrumb carries workspace name. */
 		compact?: boolean;
-		/** Hide stage badge when JourneyStepper (or another control) already shows step. */
-		showStageBadge?: boolean;
 	}
 
 	let {
@@ -20,15 +20,19 @@
 		scenarioTitle,
 		subtitle,
 		compact = false,
-		showStageBadge = true,
 	}: Props = $props();
 
-	const progress = $derived(getWorkspaceProgress(workspace, evaluations));
 	const displayName = $derived(scenarioTitle ?? workspace.name);
+	const stats = $derived(summarizeWorkspaceEvaluations(evaluations));
 </script>
 
-<header class="mb-4">
-	<div class="flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3">
+<header class="{compact ? 'mb-4' : 'mb-6'}">
+	<div
+		class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 {compact
+			? 'px-4 py-3'
+			: 'p-5'}"
+	>
+	<div class="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-4">
 		<div class="min-w-0">
 			{#if !compact}
 				<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400 mb-1">
@@ -51,10 +55,35 @@
 				</p>
 			{/if}
 		</div>
-		{#if showStageBadge}
-			<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
-				{progress.label}
-			</span>
+
+		{#if evaluations.length > 0}
+			<div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:justify-end">
+				<div class="rounded-lg bg-slate-50 dark:bg-gray-950/40 px-3 py-2">
+					<p class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">Active</p>
+					<p class="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+						{stats.drafts + stats.running}
+					</p>
+				</div>
+				<div class="rounded-lg bg-slate-50 dark:bg-gray-950/40 px-3 py-2">
+					<p class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">Results</p>
+					<p class="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+						{stats.completed}
+					</p>
+				</div>
+				<div class="rounded-lg bg-slate-50 dark:bg-gray-950/40 px-3 py-2">
+					<p class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">Saved</p>
+					<p class="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+						{stats.champions}
+					</p>
+				</div>
+				<div class="rounded-lg bg-slate-50 dark:bg-gray-950/40 px-3 py-2">
+					<p class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">Drift</p>
+					<p class="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
+						{stats.monitored}
+					</p>
+				</div>
+			</div>
 		{/if}
+	</div>
 	</div>
 </header>

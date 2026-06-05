@@ -1,14 +1,11 @@
 <script lang="ts">
-	import { FIND_ROUTES, progressStageClass } from "../../lib/find";
-	import type { WorkspaceProgressStage } from "../../lib/find";
+	import { FIND_ROUTES, formatEvaluationCount } from "../../lib/find";
 
 	export interface RecentWorkspaceItem {
 		id: string;
 		name: string;
 		updatedAt: string;
-		stage: WorkspaceProgressStage;
-		stageLabel: string;
-		summary?: string;
+		evaluationCount: number;
 		resumeHref?: string;
 	}
 
@@ -68,14 +65,12 @@
 							<span class="text-sm font-medium text-slate-900 dark:text-white truncate">
 								{workspace.name}
 							</span>
-							<span class="badge text-[10px] shrink-0 {progressStageClass(workspace.stage)}">
-								{workspace.stageLabel}
+							<span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+								{formatEvaluationCount(workspace.evaluationCount)}
 							</span>
 						</div>
 						<span class="text-xs text-slate-500 dark:text-slate-400 truncate">
-							{#if workspace.summary}{workspace.summary} · {/if}<span class="tabular-nums"
-								>Updated {timeAgo(workspace.updatedAt)}</span
-							>
+							<span class="tabular-nums">Updated {timeAgo(workspace.updatedAt)}</span>
 						</span>
 					</a>
 				</li>

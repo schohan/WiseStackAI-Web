@@ -1,8 +1,7 @@
 <script lang="ts">
 	import {
 		FIND_ROUTES,
-		getWorkspaceProgress,
-		progressStageClass,
+		formatEvaluationCount,
 		resumeEvaluationCandidatesHref,
 		startEvaluationHref,
 	} from "../../lib/find";
@@ -137,8 +136,8 @@
 			</p>
 			<ul class="space-y-2 mb-4">
 				{#each readyToEvaluate as workspace (workspace._id)}
-					{@const progress = getWorkspaceProgress(workspace, evaluationsFor(workspace._id))}
 					{@const latest = latestEvaluation(workspace._id)}
+					{@const evaluationCount = evaluationsFor(workspace._id).length}
 					<li>
 						<a
 							href={continueHref(workspace._id)}
@@ -161,8 +160,8 @@
 									{/if}
 								</span>
 							</div>
-							<span class="badge text-xs shrink-0 {progressStageClass(progress.stage)}">
-								{progress.label}
+							<span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
+								{formatEvaluationCount(evaluationCount)}
 							</span>
 						</a>
 					</li>

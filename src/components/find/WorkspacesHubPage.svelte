@@ -2,7 +2,7 @@
 	import FindModelsShell from "./FindModelsShell.svelte";
 	import WorkspaceListPanel from "./WorkspaceListPanel.svelte";
 	import WorkspaceDetailPanel from "./WorkspaceDetailPanel.svelte";
-	import { FIND_ROUTES, type ScenarioWorkspace, type WorkspaceListFilter } from "../../lib/find";
+	import { type ScenarioWorkspace, type WorkspaceListFilter } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -88,11 +88,9 @@
 				<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
 					Select a workspace
 				</p>
-				<p class="text-sm text-slate-600 dark:text-slate-400 mb-4 max-w-sm">
-					Choose a workspace on the left to preview its progress and jump back in — or
-					create a new one to get started.
+				<p class="text-sm text-slate-600 dark:text-slate-400 max-w-sm">
+					Choose a workspace on the left to preview its progress and jump back in.
 				</p>
-				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm">Create workspace</a>
 			</div>
 		{/if}
 	</div>

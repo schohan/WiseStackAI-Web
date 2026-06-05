@@ -1,12 +1,10 @@
 <script lang="ts">
-	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
 	import { loadEvaluationsByWorkspace } from "../../lib/find/evaluation-api";
 	import {
+		formatEvaluationCount,
 		formatWorkspaceCardSummary,
-		getWorkspaceProgress,
 		getWorkspaceResumeUrl,
-		progressStageClass,
 		type WorkspaceEvaluation,
 	} from "../../lib/find";
 	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
@@ -132,7 +130,7 @@
 	}
 </script>
 
-{#snippet rowBody(workspace: ScenarioWorkspace, progress: ReturnType<typeof getWorkspaceProgress>, isSelected: boolean)}
+{#snippet rowBody(workspace: ScenarioWorkspace, evaluationCount: number, isSelected: boolean)}
 	<div class="min-w-0 flex items-start gap-3">
 		<span
 			class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
@@ -170,8 +168,8 @@
 				Archived
 			</span>
 		{/if}
-		<span class="badge text-xs {progressStageClass(progress.stage)}">
-			{progress.label}
+		<span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+			{formatEvaluationCount(evaluationCount)}
 		</span>
 	</div>
 {/snippet}
@@ -206,8 +204,8 @@
 		{#if !loading && workspaceStats.total > 0}
 			<p class="text-xs text-slate-500 dark:text-slate-400">
 				{workspaceStats.total} workspace{workspaceStats.total === 1 ? "" : "s"}
-				{#if workspaceStats.inProgress > 0}
-					· {workspaceStats.inProgress} in progress
+				{#if workspaceStats.evaluationCount > 0}
+					· {formatEvaluationCount(workspaceStats.evaluationCount)}
 				{/if}
 			</p>
 		{/if}
@@ -250,20 +248,17 @@
 					Create a workspace to select models, run evaluations, and save your production choice.
 				{/if}
 			</p>
-			<div class="flex flex-wrap items-center justify-center gap-2">
-				{#if filter === "in_progress" && workspaceStats.total > 0}
-					<button type="button" class="btn btn--secondary text-sm" onclick={() => setFilter("all")}>
-						View all ({workspaceStats.total})
-					</button>
-				{/if}
-				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm">Create workspace</a>
-			</div>
+			{#if filter === "in_progress" && workspaceStats.total > 0}
+				<button type="button" class="btn btn--secondary text-sm" onclick={() => setFilter("all")}>
+					View all ({workspaceStats.total})
+				</button>
+			{/if}
 		</div>
 	{:else}
 		<ul class="divide-y divide-slate-100 dark:divide-gray-800 -mx-1">
 			{#each filteredWorkspaces as workspace (workspace._id)}
 				{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
-				{@const progress = getWorkspaceProgress(workspace, evs)}
+				{@const evaluationCount = evs.length}
 				<li class="group">
 					{#if renamingWorkspaceId === workspace._id}
 						<div class="rounded-lg px-3 py-3 bg-slate-50 dark:bg-gray-800/40">
@@ -294,14 +289,14 @@
 											? 'bg-brand-50 dark:bg-brand-950/40 ring-1 ring-brand-200 dark:ring-brand-900'
 											: 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
 								>
-									{@render rowBody(workspace, progress, isSelected)}
+									{@render rowBody(workspace, evaluationCount, isSelected)}
 								</button>
 							{:else}
 								<a
 									href={getWorkspaceResumeUrl(workspace, evs)}
 									class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors min-w-0"
 								>
-									{@render rowBody(workspace, progress, false)}
+									{@render rowBody(workspace, evaluationCount, false)}
 								</a>
 							{/if}
 							<button

@@ -50,6 +50,27 @@ export interface WorkspaceDriftWatch {
 	types?: string[];
 }
 
+export interface WorkspaceEvaluationProgress {
+	completed: number;
+	total: number;
+}
+
+export interface WorkspaceEvaluationModelResult {
+	modelId: string;
+	scores: Record<string, number>;
+	rank: number;
+}
+
+export interface WorkspaceEvaluationSummary {
+	modelResults: WorkspaceEvaluationModelResult[];
+}
+
+export interface WorkspaceEvaluationRecommendations {
+	selectedTier?: string;
+	generatedAt?: string;
+	recommendations?: unknown[];
+}
+
 /** Subset of preset requirements shown on workspace UI. */
 export interface WorkspaceRequirements {
 	taskType: string;
@@ -78,9 +99,16 @@ export interface ScenarioWorkspace {
 export interface WorkspaceEvaluation {
 	_id: string;
 	name: string;
+	description?: string;
 	scenarioId?: string;
 	status: string;
 	shortlistedModelIds?: string[];
+	modelIds?: string[];
+	datasetId?: string;
+	datasetVersion?: number;
+	progress?: WorkspaceEvaluationProgress;
+	summary?: WorkspaceEvaluationSummary;
+	recommendations?: WorkspaceEvaluationRecommendations;
 	championSelection?: {
 		modelId: string;
 		tier: string;
@@ -88,6 +116,7 @@ export interface WorkspaceEvaluation {
 	};
 	driftWatch?: WorkspaceDriftWatch;
 	canonicalDataset?: WorkspaceCanonicalDataset;
+	triggeredByDriftAlertId?: string;
 	createdAt: string;
 	updatedAt: string;
 }
