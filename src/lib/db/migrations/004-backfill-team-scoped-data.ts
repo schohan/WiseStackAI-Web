@@ -17,6 +17,11 @@ export const migration004BackfillTeamScopedData: Migration = {
 				`  ✓ Org admin team memberships added: ${stats.orgAdminTeamMembershipsAdded}`,
 			);
 		}
+		if (stats.orgMemberTeamMembershipsAdded > 0) {
+			console.log(
+				`  ✓ Org member team memberships added: ${stats.orgMemberTeamMembershipsAdded}`,
+			);
+		}
 		console.log(`  ✓ Presets updated: ${stats.presetsUpdated}`);
 		if (stats.presetsVisibilityUpdated > 0) {
 			console.log(

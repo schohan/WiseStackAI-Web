@@ -11,6 +11,7 @@ export const REGISTRY_BENCHMARK_STEP = 1;
 
 export interface RegistryFilters {
 	provider: string;
+	scenarioId: string;
 	capabilities: string[];
 	minContextTokens: number;
 	maxPriceInput: number;
@@ -23,6 +24,7 @@ export interface RegistryFilters {
 export function defaultRegistryFilters(): RegistryFilters {
 	return {
 		provider: "",
+		scenarioId: "",
 		capabilities: [],
 		minContextTokens: 0,
 		maxPriceInput: REGISTRY_PRICE_INPUT_MAX,
@@ -55,6 +57,7 @@ export function formatBenchmarkFilterMin(percent: number): string {
 export function countActiveRegistryFilters(filters: RegistryFilters): number {
 	let n = 0;
 	if (filters.provider) n++;
+	if (filters.scenarioId) n++;
 	n += filters.capabilities.length;
 	if (filters.minContextTokens > 0) n++;
 	if (filters.maxPriceInput < REGISTRY_PRICE_INPUT_MAX) n++;

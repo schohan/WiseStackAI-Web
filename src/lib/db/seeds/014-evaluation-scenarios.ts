@@ -3,6 +3,11 @@ import type { Seed } from "./001-rbac.js";
 import { EVALUATION_SCENARIO_SEEDS } from "../../modules/evaluation-scenarios/evaluation-scenario.catalog.js";
 import { EVALUATION_SCENARIOS_COLLECTION } from "../../modules/evaluation-scenarios/evaluation-scenario.schema.js";
 
+/**
+ * Seeds the platform-wide evaluation scenario catalog. Scenarios are reusable
+ * templates (e.g. Content Moderation, Document Q&A) — not user workspaces.
+ * Workspaces are tenant-scoped preset documents with presetKind=workspace.
+ */
 export const seed014EvaluationScenarios: Seed = {
   name: "evaluation-scenarios-catalog",
   version: 14,

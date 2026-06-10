@@ -97,10 +97,10 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: "project.read", description: "View project details and contents" },
   { key: "project.update", description: "Update project settings" },
   { key: "project.delete", description: "Delete a project" },
-  { key: "preset.create", description: "Create requirement presets" },
-  { key: "preset.read", description: "View requirement presets" },
-  { key: "preset.update", description: "Update requirement presets" },
-  { key: "preset.delete", description: "Delete requirement presets" },
+  { key: "preset.create", description: "Create scenario workspaces" },
+  { key: "preset.read", description: "View scenario workspaces" },
+  { key: "preset.update", description: "Update scenario workspaces" },
+  { key: "preset.delete", description: "Delete scenario workspaces" },
   { key: "collection.create", description: "Create model collections" },
   { key: "collection.read", description: "View model collections" },
   { key: "collection.update", description: "Update model collections" },
@@ -214,7 +214,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
   {
     name: "team_admin",
     scope: "team",
-    description: "Manages team projects, presets, datasets, and runs evaluations",
+    description: "Manages team projects, workspaces, datasets, and runs evaluations",
     permissions: [
       "project.create",
       "project.update",

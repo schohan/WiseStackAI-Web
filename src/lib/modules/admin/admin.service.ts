@@ -9,14 +9,8 @@ import { seed003SystemConfig } from "../../db/seeds/003-system-config.js";
 import { seed004BillingTiers } from "../../db/seeds/004-billing-tiers.js";
 import { seed005ModelRegistry } from "../../db/seeds/005-model-registry.js";
 import { seed006SuperadminDefaultOrg } from "../../db/seeds/006-superadmin-default-org.js";
-import { seed007RbacPresetRead } from "../../db/seeds/007-rbac-preset-read.js";
-import { seed008RbacPresetCreate } from "../../db/seeds/008-rbac-preset-create.js";
-import { seed009RbacDatasetPermissions } from "../../db/seeds/009-rbac-dataset-permissions.js";
-import { seed010RbacEvaluationPermissions } from "../../db/seeds/010-rbac-evaluation-permissions.js";
-import { seed011RbacBillingViewOrgAdmin } from "../../db/seeds/011-rbac-billing-view-org-admin.js";
-import { seed012RbacTeamViewOrgAdmin } from "../../db/seeds/012-rbac-team-view-org-admin.js";
-import { seed013RbacTeamCreateOrgMember } from "../../db/seeds/013-rbac-team-create-org-member.js";
 import { seed014EvaluationScenarios } from "../../db/seeds/014-evaluation-scenarios.js";
+import { seed016RbacSync } from "../../db/seeds/016-rbac-sync.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema.js";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -95,14 +89,8 @@ const ALL_SEEDS: Seed[] = [
   seed004BillingTiers,
   seed005ModelRegistry,
   seed006SuperadminDefaultOrg,
-  seed007RbacPresetRead,
-  seed008RbacPresetCreate,
-  seed009RbacDatasetPermissions,
-  seed010RbacEvaluationPermissions,
-  seed011RbacBillingViewOrgAdmin,
-  seed012RbacTeamViewOrgAdmin,
-  seed013RbacTeamCreateOrgMember,
   seed014EvaluationScenarios,
+  seed016RbacSync,
 ];
 const SEEDS_COLLECTION = "_seeds";
 

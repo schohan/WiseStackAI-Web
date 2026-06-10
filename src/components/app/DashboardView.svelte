@@ -43,16 +43,10 @@
 		collections: { total: number };
 	}
 
-	interface GettingStarted {
-		hasWorkspace: boolean;
-		hasDataset: boolean;
-		hasEvaluation: boolean;
-	}
-
 	interface DashboardData {
 		stats: DashboardStats;
 		recentWorkspaces: RecentWorkspaceItem[];
-		gettingStarted: GettingStarted;
+		gettingStarted: { hasWorkspace: boolean };
 		notifications: DashboardNotification[];
 		planUsage: PlanUsageSummary | null;
 	}
@@ -65,18 +59,8 @@
 	let restoreLoading = $state(false);
 	let restoreError = $state<string | null>(null);
 
-	let isNewUser = $derived(
-		data ? !data.gettingStarted.hasWorkspace && !data.gettingStarted.hasDataset && !data.gettingStarted.hasEvaluation : false,
-	);
-
-	let completedSteps = $derived(
-		data
-			? [data.gettingStarted.hasWorkspace, data.gettingStarted.hasDataset, data.gettingStarted.hasEvaluation].filter(Boolean).length
-			: 0,
-	);
-
 	let showGettingStarted = $derived(
-		!loading && data !== null && (isNewUser || completedSteps < 3),
+		!loading && data !== null && !data.gettingStarted.hasWorkspace,
 	);
 
 	let recentWorkspaces = $derived(data?.recentWorkspaces ?? []);
@@ -261,56 +245,21 @@
 			<DashboardNotificationsPanel {notifications} {loading} />
 		</div>
 
-		{#if showGettingStarted && data}
+		{#if showGettingStarted}
 			<div class="card">
 				<div class="card-header">
 					<h2 class="text-base font-semibold text-slate-900 dark:text-white">Getting started</h2>
-					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						{completedSteps} of 3 complete
-					</p>
 				</div>
 				<div class="card-body">
-					<div class="h-1.5 bg-slate-100 dark:bg-gray-700 rounded-full mb-4 overflow-hidden">
-						<div
-							class="h-full bg-brand-600 rounded-full transition-all duration-500"
-							style="width: {(completedSteps / 3) * 100}%"
-						></div>
-					</div>
-					<div class="space-y-3">
-						<a href={FIND_ROUTES.new} class="flex items-center gap-3 text-sm group">
-							{#if data.gettingStarted.hasWorkspace}
-								<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
-									<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-								</span>
-								<span class="text-slate-400 dark:text-slate-500 line-through">Create a workspace</span>
-							{:else}
-								<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-								<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Create a workspace</span>
-							{/if}
-						</a>
-						<a href={FIND_ROUTES.datasets} class="flex items-center gap-3 text-sm group">
-							{#if data.gettingStarted.hasDataset}
-								<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
-									<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-								</span>
-								<span class="text-slate-400 dark:text-slate-500 line-through">Golden dataset (optional)</span>
-							{:else}
-								<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-								<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Golden dataset (optional)</span>
-							{/if}
-						</a>
-						<a href="/app/workspaces" class="flex items-center gap-3 text-sm group">
-							{#if data.gettingStarted.hasEvaluation}
-								<span class="flex items-center justify-center w-5 h-5 rounded-full bg-success text-white shrink-0">
-									<svg class="w-3 h-3" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4.5 12.75l6 6 9-13.5" /></svg>
-								</span>
-								<span class="text-slate-400 dark:text-slate-500 line-through">Evaluate on your data</span>
-							{:else}
-								<span class="flex items-center justify-center w-5 h-5 rounded-full border-2 border-slate-300 dark:border-gray-600 shrink-0 group-hover:border-brand-500"></span>
-								<span class="text-slate-700 dark:text-slate-300 group-hover:text-brand-600">Evaluate on your data</span>
-							{/if}
-						</a>
-					</div>
+					<a
+						href={FIND_ROUTES.hub}
+						class="inline-flex items-center gap-2 text-sm font-medium text-brand-600 hover:text-brand-700 dark:text-brand-400 dark:hover:text-brand-300"
+					>
+						Workspaces
+						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" d="M13.5 4.5L21 12m0 0l-7.5 7.5M21 12H3" />
+						</svg>
+					</a>
 				</div>
 			</div>
 		{/if}

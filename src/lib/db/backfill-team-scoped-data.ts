@@ -1,4 +1,5 @@
 import type { Db, ObjectId } from "mongodb";
+import { MEMBERSHIP_STATUS } from "../modules/membership/membership.schema.js";
 
 export const MISSING_TEAM_ID_FILTER = {
 	$or: [{ teamId: null }, { teamId: { $exists: false } }],
@@ -8,11 +9,63 @@ export interface BackfillTeamStats {
 	orgsProcessed: number;
 	generalTeamsCreated: number;
 	orgAdminTeamMembershipsAdded: number;
+	orgMemberTeamMembershipsAdded: number;
 	presetsUpdated: number;
 	presetsVisibilityUpdated: number;
 	datasetsUpdated: number;
 	evaluationsUpdated: number;
 	projectsUpdated: number;
+}
+
+function teamRoleForOrgRole(orgRoleName: string): string | null {
+	if (orgRoleName === "org_admin") return "team_admin";
+	if (orgRoleName === "org_member" || orgRoleName === "viewer") return "team_member";
+	return null;
+}
+
+/**
+ * Ensure an org-level member can access workflow screens via the default General team.
+ * No-op when the user already has any team membership in the org.
+ */
+export async function ensureDefaultTeamMembership(
+	db: Db,
+	orgId: ObjectId,
+	userId: ObjectId,
+	orgRoleName: string,
+): Promise<boolean> {
+	const teamRoleName = teamRoleForOrgRole(orgRoleName);
+	if (!teamRoleName) return false;
+
+	const { teamId: generalTeamId } = await ensureGeneralTeam(db, orgId);
+
+	const anyTeamMembership = await db.collection("memberships").findOne({
+		userId,
+		organizationId: orgId,
+		teamId: { $ne: null },
+	});
+	if (anyTeamMembership) return false;
+
+	const existingOnGeneral = await db.collection("memberships").findOne({
+		userId,
+		organizationId: orgId,
+		teamId: generalTeamId,
+	});
+	if (existingOnGeneral) return false;
+
+	const teamRole = await db.collection("roles").findOne({ name: teamRoleName });
+	if (!teamRole) return false;
+
+	const now = new Date();
+	await db.collection("memberships").insertOne({
+		userId,
+		organizationId: orgId,
+		teamId: generalTeamId,
+		roleId: teamRole._id,
+		status: MEMBERSHIP_STATUS.active,
+		createdAt: now,
+		updatedAt: now,
+	});
+	return true;
 }
 
 /** Find the default General team for an org, or null if none exists. */
@@ -130,11 +183,71 @@ export async function ensureOrgAdminsOnGeneralTeam(
 	return added;
 }
 
+/** Give org-level members/viewers a team_member membership on General when missing. */
+export async function ensureOrgMembersOnGeneralTeam(
+	db: Db,
+	orgId: ObjectId,
+	generalTeamId: ObjectId,
+): Promise<number> {
+	const teamMemberRole = await db.collection("roles").findOne({ name: "team_member" });
+	if (!teamMemberRole) return 0;
+
+	const orgLevelRoles = await db
+		.collection("roles")
+		.find({ name: { $in: ["org_member", "viewer"] } })
+		.toArray();
+	if (orgLevelRoles.length === 0) return 0;
+
+	const orgLevelRoleIds = orgLevelRoles.map((r) => r._id);
+	const orgMembers = await db
+		.collection("memberships")
+		.find({
+			organizationId: orgId,
+			teamId: null,
+			roleId: { $in: orgLevelRoleIds },
+		})
+		.toArray();
+
+	let added = 0;
+	const now = new Date();
+
+	for (const membership of orgMembers) {
+		const userId = membership.userId as ObjectId;
+		const anyTeamMembership = await db.collection("memberships").findOne({
+			userId,
+			organizationId: orgId,
+			teamId: { $ne: null },
+		});
+		if (anyTeamMembership) continue;
+
+		const existingOnGeneral = await db.collection("memberships").findOne({
+			userId,
+			organizationId: orgId,
+			teamId: generalTeamId,
+		});
+		if (existingOnGeneral) continue;
+
+		await db.collection("memberships").insertOne({
+			userId,
+			organizationId: orgId,
+			teamId: generalTeamId,
+			roleId: teamMemberRole._id,
+			status: MEMBERSHIP_STATUS.active,
+			createdAt: now,
+			updatedAt: now,
+		});
+		added += 1;
+	}
+
+	return added;
+}
+
 export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats> {
 	const stats: BackfillTeamStats = {
 		orgsProcessed: 0,
 		generalTeamsCreated: 0,
 		orgAdminTeamMembershipsAdded: 0,
+		orgMemberTeamMembershipsAdded: 0,
 		presetsUpdated: 0,
 		presetsVisibilityUpdated: 0,
 		datasetsUpdated: 0,
@@ -153,6 +266,12 @@ export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats>
 		if (created) stats.generalTeamsCreated += 1;
 
 		stats.orgAdminTeamMembershipsAdded += await ensureOrgAdminsOnGeneralTeam(
+			db,
+			orgId,
+			generalTeamId,
+		);
+
+		stats.orgMemberTeamMembershipsAdded += await ensureOrgMembersOnGeneralTeam(
 			db,
 			orgId,
 			generalTeamId,

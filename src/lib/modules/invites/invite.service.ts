@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { ensureDefaultTeamMembership } from "../../db/backfill-team-scoped-data.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
@@ -116,6 +117,15 @@ export class InviteService {
       roleId: role._id,
       teamId: invite.teamId ?? null,
     });
+
+    if (!invite.teamId) {
+      await ensureDefaultTeamMembership(
+        this.db,
+        invite.organizationId,
+        userId,
+        invite.role,
+      );
+    }
 
     const accepted = await this.repo.accept(token, userId);
     if (!accepted) {

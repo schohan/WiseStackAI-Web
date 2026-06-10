@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { ensureDefaultTeamMembership } from "../../db/backfill-team-scoped-data.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
@@ -71,6 +72,15 @@ export class MembershipService {
       roleId: role._id,
       teamId: input.teamId,
     });
+
+    if (!input.teamId) {
+      await ensureDefaultTeamMembership(
+        this.db,
+        this.orgId,
+        input.userId,
+        role.name,
+      );
+    }
 
     await this.auditRepo.log(
       createAuditEntry({

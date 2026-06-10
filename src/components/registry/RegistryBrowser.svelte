@@ -24,6 +24,12 @@
 		slug: string;
 	}
 
+	interface ScenarioOption {
+		id: string;
+		title: string;
+		category: string;
+	}
+
 	interface RegistryInferenceRow {
 		inferenceId: string;
 		name: string;
@@ -37,6 +43,7 @@
 	}
 
 	let providers = $state<Provider[]>([]);
+	let scenarios = $state<ScenarioOption[]>([]);
 	let models = $state<RegistryInferenceRow[]>([]);
 	let total = $state(0);
 	/** Documents in `inferenceModels` before filters (from API). */
@@ -78,6 +85,7 @@
 		const params = new URLSearchParams();
 
 		if (filters.provider) params.set("provider", filters.provider);
+		if (filters.scenarioId) params.set("scenario", filters.scenarioId);
 		for (const cap of filters.capabilities) params.append("capability", cap);
 		if (filters.minContextTokens > 0) {
 			params.set("minContext", String(filters.minContextTokens));
@@ -154,6 +162,18 @@
 		}
 	}
 
+	async function fetchScenarioOptions() {
+		try {
+			const res = await fetch("/api/registry/evaluation-scenarios");
+			if (res.ok) {
+				const data = (await res.json()) as { scenarios: ScenarioOption[] };
+				scenarios = data.scenarios ?? [];
+			}
+		} catch {
+			// scenarios are non-critical; sidebar will work without them
+		}
+	}
+
 	function handleSort(field: string) {
 		if (sortField === field) {
 			sortOrder = sortOrder === "asc" ? "desc" : "asc";
@@ -211,6 +231,7 @@
 
 	$effect(() => {
 		fetchProviders();
+		fetchScenarioOptions();
 		fetchModels();
 	});
 
@@ -355,6 +376,7 @@
 			<ModelCollectionsPanel {orgId} {activeTeamId} refreshKey={collectionsRefreshKey} />
 			<FilterSidebar
 				{providers}
+				{scenarios}
 				bind:filters
 				onchange={debouncedFetch}
 				bind:open={sidebarOpen}
@@ -365,6 +387,7 @@
 		<div class="lg:hidden">
 			<FilterSidebar
 				{providers}
+				{scenarios}
 				bind:filters
 				onchange={debouncedFetch}
 				bind:open={sidebarOpen}

@@ -16,6 +16,7 @@ import { migration005EvaluationStatusQueued } from "./migrations/005-evaluation-
 import { migration006PresetStatus } from "./migrations/006-preset-status.js";
 import { migration007WorkspaceEvalDatasetScope } from "./migrations/007-workspace-eval-dataset-scope.js";
 import { migration008BillingMaxWorkspaces } from "./migrations/008-billing-max-workspaces.js";
+import { migration009BackfillOrgMemberTeamMemberships } from "./migrations/009-backfill-org-member-team-memberships.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -26,6 +27,7 @@ const ALL_MIGRATIONS = [
   migration006PresetStatus,
   migration007WorkspaceEvalDatasetScope,
   migration008BillingMaxWorkspaces,
+  migration009BackfillOrgMemberTeamMemberships,
 ];
 
 async function main(): Promise<void> {

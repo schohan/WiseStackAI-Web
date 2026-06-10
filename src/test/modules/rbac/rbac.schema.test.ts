@@ -15,6 +15,7 @@ const EXPECTED_PERMISSION_KEYS: readonly string[] = [
   "member.invite", "member.remove", "member.manage",
   "project.create", "project.read", "project.update", "project.delete",
   "preset.create", "preset.read", "preset.update", "preset.delete",
+  "collection.create", "collection.read", "collection.update", "collection.delete",
   "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
   "evaluation.run", "evaluation.read", "evaluation.export",
   "model.browse", "model.manage",
@@ -48,6 +49,10 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "preset.read",
     "preset.update",
     "preset.delete",
+    "collection.create",
+    "collection.read",
+    "collection.update",
+    "collection.delete",
     "dataset.create",
     "dataset.read",
     "dataset.update",
@@ -66,6 +71,9 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "project.read",
     "preset.create",
     "preset.read",
+    "collection.create",
+    "collection.read",
+    "collection.update",
     "dataset.create",
     "dataset.read",
     "evaluation.run",
@@ -77,16 +85,18 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   team_admin: [
     "project.create", "project.update", "project.delete",
     "member.invite", "preset.create", "preset.read", "preset.update",
+    "collection.create", "collection.read", "collection.update", "collection.delete",
     "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
     "evaluation.run", "evaluation.read", "evaluation.export",
   ],
   team_member: [
     "project.create", "project.read", "project.update",
-    "preset.create", "preset.read", "dataset.create",
-    "dataset.read", "evaluation.run", "evaluation.read", "evaluation.export",
+    "preset.create", "preset.read",
+    "collection.create", "collection.read", "collection.update",
+    "dataset.create", "dataset.read", "evaluation.run", "evaluation.read", "evaluation.export",
   ],
   viewer: [
-    "project.read", "preset.read", "dataset.read", "evaluation.read",
+    "project.read", "preset.read", "collection.read", "dataset.read", "evaluation.read",
     "compliance.view", "billing.view", "audit.read", "report.export",
   ],
 };
@@ -115,8 +125,8 @@ describe("PERMISSION_KEYS", () => {
     }
   });
 
-  it("should have exactly 41 permissions", () => {
-    expect(PERMISSION_KEYS).toHaveLength(41);
+  it("should have exactly 45 permissions", () => {
+    expect(PERMISSION_KEYS).toHaveLength(45);
   });
 
   it("should have no duplicate keys", () => {

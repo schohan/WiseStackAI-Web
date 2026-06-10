@@ -79,7 +79,7 @@
 
 	const pageSubtitle = $derived(
 		mode === "new"
-			? "Pick the application scenario that best matches your use case. We'll set up a dedicated workspace to select models, evaluate, and save the right one."
+			? "A workspace is a project container. You'll add evaluations inside it to compare models for each use case."
 			: mode === "workspace"
 				? (workspaceDescription?.trim() ||
 					"Run evaluations for this workspace — compare models, save a champion, and monitor drift.")
@@ -127,9 +127,6 @@
 
 	<header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 		<div class="min-w-0 flex-1">
-			{#if isNew}
-				<p class="text-xs font-medium text-primary mb-1">Step 1 of 5 · Scenario</p>
-			{/if}
 			{#if isWorkspace && workspaceId}
 				<WorkspaceNameEditor
 					{orgId}

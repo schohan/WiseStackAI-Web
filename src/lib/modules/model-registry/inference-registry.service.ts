@@ -23,6 +23,7 @@ import {
   MODALITY_LABELS,
   registryCapabilityMatchesFilter,
 } from "./registry-capabilities";
+import { capabilitiesMatchScenario } from "../evaluation-scenarios/scenario-capability-match";
 
 function jsonPlain(v: unknown): unknown {
   try {
@@ -788,6 +789,12 @@ export class InferenceRegistryService {
       if (!rowPassesCompliance(row, filters.compliance)) continue;
       if (!rowPassesBenchmarkThresholds(row, filters.benchmarks)) continue;
       if (!rowPassesStatus(row, filters.status)) continue;
+      if (filters.scenario) {
+        // Merge inference modalities with catalog capabilities when available
+        // for richer scenario matching (e.g. "chat", "embedding").
+        const caps = [...row.outputModalities, ...(catalog?.capabilities ?? [])];
+        if (!capabilitiesMatchScenario(caps, filters.scenario)) continue;
+      }
 
       rows.push(row);
     }

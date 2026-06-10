@@ -1,6 +1,5 @@
 export type EvaluationCreationStepId =
 	| "details"
-	| "scenario"
 	| "models"
 	| "dataset"
 	| "run"
@@ -20,14 +19,10 @@ export const EVALUATION_CREATION_STEPS: EvaluationCreationStep[] = [
 		description: "Name and describe what you are comparing.",
 	},
 	{
-		id: "scenario",
-		label: "Scenario",
-		description: "Pick the catalog scenario that matches your use case.",
-	},
-	{
 		id: "models",
 		label: "Models",
-		description: "Review your shortlisted models and add or remove scenario-relevant candidates.",
+		description:
+			"Pick a scenario to filter the registry, then shortlist the models you want to evaluate.",
 	},
 	{
 		id: "dataset",

@@ -10,6 +10,8 @@ const GLOBAL_COLLECTIONS = [
   "systemConfig",
   "providers",
   "models",
+  /** Platform-wide scenario catalog (templates for workspace journeys). */
+  "evaluationScenarios",
 ] as const;
 
 const TENANT_COLLECTIONS = [
@@ -18,7 +20,9 @@ const TENANT_COLLECTIONS = [
   "memberships",
   "invites",
   "projects",
+  /** Workspaces (stored as presets with presetKind=workspace). */
   "presets",
+  "modelCollections",
   "goldenDatasets",
   "evaluations",
   "evaluationResults",
@@ -46,8 +50,13 @@ async function ensureCollection(db: Db, name: string): Promise<void> {
 async function ensureIndex(
   db: Db,
   collection: string,
-  spec: Record<string, 1 | -1>,
-  options: { unique?: boolean; expireAfterSeconds?: number; name?: string } = {},
+  spec: Record<string, 1 | -1 | "text">,
+  options: {
+    unique?: boolean;
+    sparse?: boolean;
+    expireAfterSeconds?: number;
+    name?: string;
+  } = {},
 ): Promise<void> {
   try {
     const indexName = await db.collection(collection).createIndex(spec, options);
@@ -106,6 +115,14 @@ async function createIndexes(db: Db): Promise<void> {
   await ensureIndex(db, "systemConfig", { key: 1 });
   await ensureIndex(db, "providers", { slug: 1 }, { unique: true });
   await ensureIndex(db, "models", { providerId: 1, identifier: 1 });
+  await ensureIndex(db, "evaluationScenarios", { id: 1 }, { unique: true });
+  await ensureIndex(db, "evaluationScenarios", { category: 1 });
+  await ensureIndex(
+    db,
+    "evaluationScenarios",
+    { title: "text", description: "text", category: "text" },
+    { name: "evaluationScenarios_text" },
+  );
 
   // ── Tenant-scoped unique indexes ─────────────────────────────────
   await ensureIndex(db, "organizations", { slug: 1 }, { unique: true });
@@ -123,6 +140,13 @@ async function createIndexes(db: Db): Promise<void> {
   );
   await ensureIndex(db, "projects", { organizationId: 1, teamId: 1 });
   await ensureIndex(db, "presets", { organizationId: 1, teamId: 1 });
+  await ensureIndex(db, "modelCollections", { organizationId: 1, teamId: 1 });
+  await ensureIndex(
+    db,
+    "modelCollections",
+    { shareToken: 1 },
+    { unique: true, sparse: true, name: "modelCollections_shareToken" },
+  );
   await ensureIndex(db, "goldenDatasets", { organizationId: 1, teamId: 1 });
   await ensureIndex(
     db,

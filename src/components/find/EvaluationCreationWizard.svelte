@@ -1,6 +1,6 @@
 <script lang="ts">
 	import EvaluationCreationStepper from "./EvaluationCreationStepper.svelte";
-	import ScenarioPicker from "./ScenarioPicker.svelte";
+	import ScenarioFilterSelect from "./ScenarioFilterSelect.svelte";
 	import EvaluationModelShortlistEditor from "./EvaluationModelShortlistEditor.svelte";
 	import EvaluationResultsDashboard from "../evaluations/EvaluationResultsDashboard.svelte";
 	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
@@ -18,6 +18,8 @@
 		updateEvaluationDraft,
 		updateEvaluationModelSelection,
 	} from "../../lib/find/evaluation-api";
+	import { fetchScenarios } from "../../lib/find/workspace-api";
+	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
 		EVALUATION_CREATION_STEPS,
 		type EvaluationCreationStepId,
@@ -69,15 +71,25 @@
 
 	let evaluationName = $state("");
 	let evaluationDescription = $state("");
-	let selectedScenario = $state<EvaluationScenarioSummary | null>(null);
+	let scenarios = $state<EvaluationScenarioSummary[]>([]);
+	let scenariosLoading = $state(false);
+	let selectedScenarioId = $state<string | null>(null);
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
 	let completedEvaluationId = $state<string | null>(null);
 
-	let scenarioMatches = $state<PresetMatchResult[]>([]);
+	let allModels = $state<RegistryModelForMatch[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
 	let collectionRows = $state<PresetMatchResult[]>([]);
 	let collectionLabel = $state<string | null>(null);
 	let modelsLoading = $state(false);
+
+	const selectedScenario = $derived(
+		scenarios.find((s) => s.id === selectedScenarioId) ?? null,
+	);
+
+	const scenarioMatches = $derived(
+		selectedScenario ? modelsToScenarioMatches(allModels, selectedScenario) : [],
+	);
 
 	let datasets = $state<Dataset[]>([]);
 	let datasetsLoading = $state(false);
@@ -143,13 +155,9 @@
 		evaluationName = ev.name;
 		evaluationDescription = ev.description ?? "";
 		if (ev.scenarioId) {
-			const scenarios = await fetch(`/api/orgs/${orgId}/evaluation-scenarios`).then((r) =>
-				r.ok ? r.json() : { scenarios: [] },
-			);
-			selectedScenario =
-				(scenarios.scenarios as EvaluationScenarioSummary[]).find(
-					(s) => s.id === ev.scenarioId,
-				) ?? null;
+			await loadScenarios();
+			selectedScenarioId =
+				scenarios.find((s) => s.id === ev.scenarioId)?.id ?? selectedScenarioId;
 		}
 		if (ev.shortlistedModelIds?.length) {
 			selectedModelIds = new Set(ev.shortlistedModelIds);
@@ -170,34 +178,40 @@
 		} else if (ev.shortlistedModelIds?.length) {
 			currentStep = "dataset";
 			maxReachableStep = "dataset";
-		} else if (ev.scenarioId) {
+		} else if (ev.scenarioId || ev.name) {
 			currentStep = "models";
 			maxReachableStep = "models";
-			await loadScenarioMatches();
-		} else if (ev.name) {
-			currentStep = "scenario";
-			maxReachableStep = "scenario";
 		}
 	}
 
-	async function loadScenarioMatches() {
-		if (!selectedScenario) return;
+	async function loadScenarios() {
+		if (scenarios.length > 0 || scenariosLoading) return;
+		scenariosLoading = true;
+		try {
+			scenarios = await fetchScenarios(orgId);
+			if (!selectedScenarioId) {
+				selectedScenarioId =
+					(initialScenarioId &&
+						scenarios.find((s) => s.id === initialScenarioId)?.id) ||
+					scenarios.find((s) => s.recommended)?.id ||
+					scenarios[0]?.id ||
+					null;
+			}
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load scenarios";
+		} finally {
+			scenariosLoading = false;
+		}
+	}
+
+	async function loadModels() {
+		if (allModels.length > 0 || modelsLoading) return;
 		modelsLoading = true;
 		try {
 			const res = await fetch("/api/models?status=active&limit=200");
 			if (!res.ok) throw new Error("Failed to load models");
-			const data = (await res.json()) as {
-				models: Array<{
-					_id: string;
-					displayName: string;
-					identifier: string;
-					provider: { name: string };
-					capabilities?: string[];
-					contextWindow?: number;
-					pricing?: { input1kTokens: number; output1kTokens: number };
-				}>;
-			};
-			scenarioMatches = modelsToScenarioMatches(data.models, selectedScenario);
+			const data = (await res.json()) as { models: RegistryModelForMatch[] };
+			allModels = data.models;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load models";
 		} finally {
@@ -252,44 +266,8 @@
 			return;
 		}
 		error = null;
-		currentStep = "scenario";
-		setMaxStep("scenario");
-	}
-
-	async function continueFromScenario(
-		scenario: EvaluationScenarioSummary,
-		_name: string,
-	) {
-		submitting = true;
-		error = null;
-		try {
-			selectedScenario = scenario;
-			if (!draftEvaluationId) {
-				const ev = await createDraftEvaluation(orgId, {
-					presetId: workspaceId,
-					teamId: activeTeamId,
-					name: evaluationName.trim(),
-					description: evaluationDescription.trim() || undefined,
-					scenarioId: scenario.id,
-					scenarioCategory: scenario.category,
-				});
-				draftEvaluationId = ev._id;
-			} else {
-				await updateEvaluationDraft(orgId, draftEvaluationId, {
-					name: evaluationName.trim(),
-					description: evaluationDescription.trim() || undefined,
-					scenarioId: scenario.id,
-				});
-			}
-			syncUrl();
-			await loadScenarioMatches();
-			currentStep = "models";
-			setMaxStep("models");
-		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to save scenario";
-		} finally {
-			submitting = false;
-		}
+		currentStep = "models";
+		setMaxStep("models");
 	}
 
 	function addModel(modelId: string) {
@@ -320,14 +298,35 @@
 	}
 
 	async function continueFromModels() {
+		if (!selectedScenario) {
+			error = "Select a scenario to filter and shortlist models.";
+			return;
+		}
 		if (selectedModelIds.size === 0) {
 			error = "Select at least one model.";
 			return;
 		}
-		if (!draftEvaluationId) return;
 		submitting = true;
 		error = null;
 		try {
+			if (!draftEvaluationId) {
+				const ev = await createDraftEvaluation(orgId, {
+					presetId: workspaceId,
+					teamId: activeTeamId,
+					name: evaluationName.trim(),
+					description: evaluationDescription.trim() || undefined,
+					scenarioId: selectedScenario.id,
+					scenarioCategory: selectedScenario.category,
+				});
+				draftEvaluationId = ev._id;
+			} else {
+				await updateEvaluationDraft(orgId, draftEvaluationId, {
+					name: evaluationName.trim(),
+					description: evaluationDescription.trim() || undefined,
+					scenarioId: selectedScenario.id,
+				});
+			}
+			syncUrl();
 			await updateEvaluationModelSelection(
 				orgId,
 				draftEvaluationId,
@@ -475,6 +474,13 @@
 	});
 
 	$effect(() => {
+		if (currentStep === "models") {
+			void loadScenarios();
+			void loadModels();
+		}
+	});
+
+	$effect(() => {
 		if (currentStep === "dataset" && draftEvaluationId && datasets.length === 0) {
 			void fetchDatasets();
 		}
@@ -534,42 +540,45 @@
 				></textarea>
 			</div>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-4">
-				Start with your goal — you'll pick a catalog scenario next, then models filtered for that
-				scenario.
+				Start with your goal — next you'll pick a scenario to filter the model registry and
+				shortlist models for this evaluation.
 			</p>
 		</div>
-	{:else if currentStep === "scenario"}
-		{#if submitting}
-			<div class="rounded-xl border border-slate-200 dark:border-gray-700 px-6 py-16 text-center" aria-busy="true">
-				<div class="mx-auto mb-4 h-10 w-10 rounded-full border-2 border-primary border-t-transparent animate-spin"></div>
-				<p class="text-sm font-medium text-slate-900 dark:text-white">Saving scenario…</p>
-			</div>
-		{:else}
-			<ScenarioPicker
-				{orgId}
-				initialScenarioId={initialScenarioId ?? selectedScenario?.id}
-				scenarioOnly
-				continueButtonLabel="Continue to model selection"
-				continueHelpText="Models are filtered to those that support this scenario (e.g. embeddings, voice, chat)."
-				onselect={continueFromScenario}
-			/>
-		{/if}
 	{:else if currentStep === "models"}
-		<EvaluationModelShortlistEditor
-			{orgId}
-			{activeTeamId}
-			scenario={selectedScenario}
-			scenarioMatches={scenarioMatches}
-			{collectionRows}
-			{collectionLabel}
-			loading={modelsLoading}
-			shortlistedIds={selectedModelIds}
-			onAdd={addModel}
-			onRemove={removeModel}
-			onClear={clearModelSelection}
-			onMergeSelection={mergeModelSelection}
-			onExtraRowsChange={handleCollectionRowsChange}
-		/>
+		<div class="space-y-4">
+			<div
+				class="rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/30 p-4"
+			>
+				<div class="max-w-xl">
+					<ScenarioFilterSelect
+						{scenarios}
+						bind:selectedId={selectedScenarioId}
+						loading={scenariosLoading}
+						label="Scenario filter"
+					/>
+				</div>
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+					Models below are filtered to those that support this scenario (e.g. embeddings, voice,
+					chat). Switching scenarios updates the matches instantly.
+				</p>
+			</div>
+
+			<EvaluationModelShortlistEditor
+				{orgId}
+				{activeTeamId}
+				scenario={selectedScenario}
+				scenarioMatches={scenarioMatches}
+				{collectionRows}
+				{collectionLabel}
+				loading={modelsLoading || scenariosLoading}
+				shortlistedIds={selectedModelIds}
+				onAdd={addModel}
+				onRemove={removeModel}
+				onClear={clearModelSelection}
+				onMergeSelection={mergeModelSelection}
+				onExtraRowsChange={handleCollectionRowsChange}
+			/>
+		</div>
 	{:else if currentStep === "dataset"}
 		<div class="space-y-4">
 			<div class="flex flex-wrap gap-2" role="tablist" aria-label="Dataset scope">
@@ -788,13 +797,13 @@
 						disabled={!evaluationName.trim()}
 						onclick={continueFromDetails}
 					>
-						Continue to scenario
+						Continue to models
 					</button>
 				{:else if currentStep === "models"}
 					<button
 						type="button"
 						class="btn btn--primary"
-						disabled={selectedModelIds.size === 0 || submitting}
+						disabled={!selectedScenario || selectedModelIds.size === 0 || submitting}
 						onclick={continueFromModels}
 					>
 						Continue to dataset

@@ -1,0 +1,99 @@
+/**
+ * Scenario → model-capability matching rules, shared between client UIs
+ * (evaluation wizard, registry browse) and server-side registry filtering.
+ *
+ * Scenarios and models have no DB link; relevance is computed from the
+ * scenario's category/input types against a model's capability strings.
+ */
+
+/** Maps catalog scenario categories to preset requirement task types. */
+const CATEGORY_TASK_TYPE: Record<string, string> = {
+	Safety: "classification",
+	Security: "classification",
+	RAG: "chat",
+	Multimodal: "multimodal",
+	Text: "summarization",
+	NLP: "extraction",
+	Agents: "reasoning",
+	Developer: "code",
+	FinOps: "classification",
+	Monitoring: "classification",
+};
+
+const DEFAULT_TASK_TYPE = "chat";
+
+export function taskTypeForScenarioCategory(category: string): string {
+	return CATEGORY_TASK_TYPE[category] ?? DEFAULT_TASK_TYPE;
+}
+
+/** Mirrors preset matching — capabilities required per task type. */
+const TASK_CAPABILITY_MAP: Record<string, string[]> = {
+	chat: ["chat", "conversation"],
+	code: ["code", "code-generation", "code-completion"],
+	embedding: ["embedding", "embeddings"],
+	vision: ["vision", "image-understanding", "multimodal"],
+	summarization: ["summarization", "text-generation"],
+	classification: ["classification", "text-generation"],
+	extraction: ["extraction", "text-generation"],
+	translation: ["translation", "text-generation"],
+	reasoning: ["reasoning", "text-generation"],
+	multimodal: ["multimodal", "vision", "audio"],
+};
+
+/** Minimal scenario shape needed for capability matching. */
+export interface ScenarioForMatch {
+	id: string;
+	title: string;
+	category: string;
+	inputType?: string[];
+}
+
+export function normalizeCapability(value: string): string {
+	return value.trim().toLowerCase();
+}
+
+/** Capabilities a model must expose to be relevant for a catalog scenario. */
+export function requiredCapabilitiesForScenario(scenario: ScenarioForMatch): string[] {
+	const taskType = taskTypeForScenarioCategory(scenario.category);
+	const caps = [...(TASK_CAPABILITY_MAP[taskType] ?? [taskType])].map(normalizeCapability);
+
+	const inputTypes = (scenario.inputType ?? []).map(normalizeCapability);
+	if (inputTypes.some((t) => t === "audio" || t === "transcript")) {
+		caps.push("audio", "speech", "voice", "multimodal", "transcription");
+	}
+	if (inputTypes.some((t) => t === "image" || t === "vision")) {
+		caps.push("vision", "image", "multimodal");
+	}
+	if (/embed/i.test(scenario.title) || scenario.id.includes("EMBED")) {
+		caps.push("embedding", "embeddings");
+	}
+
+	return [...new Set(caps)];
+}
+
+/** Loose overlap check between a capability list and a scenario's required capabilities. */
+export function capabilitiesMatchScenario(
+	capabilities: string[],
+	scenario: ScenarioForMatch,
+): boolean {
+	const required = requiredCapabilitiesForScenario(scenario);
+	const normalized = capabilities.map(normalizeCapability).filter(Boolean);
+	if (normalized.length === 0) return false;
+	return required.some((cap) =>
+		normalized.some((mc) => mc === cap || mc.includes(cap) || cap.includes(mc)),
+	);
+}
+
+/** Percentage of required capabilities matched (0–100). */
+export function capabilityFitScoreForScenario(
+	capabilities: string[],
+	scenario: ScenarioForMatch,
+): number {
+	const required = requiredCapabilitiesForScenario(scenario);
+	const normalized = capabilities.map(normalizeCapability).filter(Boolean);
+	const matched = required.filter((cap) =>
+		normalized.some((mc) => mc === cap || mc.includes(cap) || cap.includes(mc)),
+	);
+	if (matched.length === 0) return 0;
+	return Math.round((matched.length / required.length) * 100);
+}

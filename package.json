@@ -4,7 +4,6 @@
   "version": "0.0.1",
   "scripts": {
     "dev": "astro dev",
-    "dev:db": "./scripts/mongostart",
     "dev:test": "./scripts/dev-test",
     "dev:full": "concurrently -k -n web,mock -c blue,magenta \"pnpm dev\" \"pnpm mock:execution-plane\"",
     "build": "astro build",
@@ -22,6 +21,9 @@
     "mock:execution-plane": "tsx mocks/execution-plane/src/server.ts",
     "db:migrate": "tsx src/lib/db/run-migrations.ts",
     "db:seed": "tsx src/lib/db/run-seeds.ts",
+    "db:seed-test-users": "./scripts/seed-test-users all",
+    "db:seed-test-users:dev": "./scripts/seed-test-users dev",
+    "db:seed-test-users:test": "./scripts/seed-test-users test",
     "db:reset-password": "tsx src/lib/db/reset-superadmin-password.ts",
     "db:clear-workspaces": "tsx src/lib/db/delete-all-workspaces-evaluations.ts",
     "initdb": "./scripts/initdb dev",

@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+#
+# Seed test organizations and users for dev and/or test databases.
+#
+# Creates 2 orgs with 1 admin and 2 regular users each.
+# All users use password: testuser123
+#
+# Usage: from repo root:
+#   ./scripts/seed-test-users [env]
+#   or: pnpm db:seed-test-users [env]
+#   or: pnpm db:seed-test-users:dev
+#   or: pnpm db:seed-test-users:test
+# 
+#  pass: testuser123
+# [env]  One of: dev (default), test, e2e, all. Chooses which env file to load.
+#
+#   dev   → .env           (local dev database)
+#   test  → .env.e2e       (test database, e.g. wisestackai-test)
+#   e2e   → .env.e2e       (same as test)
+#   all   → runs dev then test
+#
+set -e
+
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+REPO_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$REPO_ROOT"
+
+run_for_env() {
+  local env_name="$1"
+  local env_file
+
+  case "$env_name" in
+    dev)
+      env_file=".env"
+      ;;
+    test|e2e)
+      env_file=".env.e2e"
+      ;;
+    *)
+      echo "[seed-test-users] Unknown environment: $env_name" >&2
+      exit 1
+      ;;
+  esac
+
+  if [ ! -f "$env_file" ]; then
+    echo "[seed-test-users] Env file not found: $env_file" >&2
+    exit 1
+  fi
+
+  echo "[seed-test-users] Environment: $env_name (loading $env_file)"
+  set -a
+  # shellcheck source=/dev/null
+  . "./$env_file"
+  set +a
+
+  pnpm exec tsx scripts/seed-test-users.ts
+}
+
+ENV_NAME="${1:-all}"
+
+case "$ENV_NAME" in
+  all)
+    run_for_env dev
+    echo ""
+    run_for_env test
+    ;;
+  dev|test|e2e)
+    run_for_env "$ENV_NAME"
+    ;;
+  *)
+    echo "[seed-test-users] Unknown environment: $ENV_NAME. Use: dev, test, e2e, or all." >&2
+    exit 1
+    ;;
+esac
+
+echo "[seed-test-users] Finished."
