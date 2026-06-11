@@ -1,12 +1,17 @@
 <script lang="ts">
 	import CollectionModelPicker from "./CollectionModelPicker.svelte";
-	import type { EvaluationScenarioSummary, PresetMatchResult } from "../../lib/find";
+	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
+	import { catalogCapabilitiesMatchFilters } from "../../lib/find/catalog-model-filter";
+	import { catalogModelToRow } from "../../lib/find/catalog-model-rows";
+	import type { PresetMatchResult } from "../../lib/find";
+	import {
+		REGISTRY_CAPABILITY_FILTER_OPTIONS,
+	} from "../../lib/modules/model-registry/registry-capabilities";
 
 	interface Props {
 		orgId: string;
 		activeTeamId: string;
-		scenario: EvaluationScenarioSummary | null;
-		scenarioMatches: PresetMatchResult[];
+		allModels: RegistryModelForMatch[];
 		collectionRows?: PresetMatchResult[];
 		collectionLabel?: string | null;
 		loading: boolean;
@@ -21,8 +26,7 @@
 	let {
 		orgId,
 		activeTeamId,
-		scenario,
-		scenarioMatches,
+		allModels,
 		collectionRows = [],
 		collectionLabel = null,
 		loading,
@@ -36,10 +40,23 @@
 
 	let addSearch = $state("");
 	let showAddPanel = $state(false);
+	let capabilityFilters = $state<string[]>([]);
+
+	const filteredModels = $derived.by(() => {
+		return allModels.filter((model) =>
+			catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters),
+		);
+	});
+
+	const catalogRows = $derived(
+		[...filteredModels]
+			.map(catalogModelToRow)
+			.sort((a, b) => b.contextWindow - a.contextWindow),
+	);
 
 	const matchById = $derived.by(() => {
 		const map = new Map<string, PresetMatchResult>();
-		for (const row of scenarioMatches) map.set(row.modelId, row);
+		for (const row of catalogRows) map.set(row.modelId, row);
 		for (const row of collectionRows) map.set(row.modelId, row);
 		return map;
 	});
@@ -61,11 +78,11 @@
 				});
 			}
 		}
-		return rows.sort((a, b) => b.fitScore - a.fitScore);
+		return rows.sort((a, b) => b.contextWindow - a.contextWindow);
 	});
 
 	const availableRows = $derived.by(() => {
-		const all = [...scenarioMatches, ...collectionRows];
+		const all = [...catalogRows, ...collectionRows];
 		const seen = new Set<string>();
 		const rows: PresetMatchResult[] = [];
 		for (const row of all) {
@@ -82,20 +99,14 @@
 		);
 	});
 
-	const matchModelIds = $derived(new Set(scenarioMatches.map((m) => m.modelId)));
+	const matchModelIds = $derived(new Set(catalogRows.map((m) => m.modelId)));
 
-	function fitScoreColor(score: number): string {
-		if (score >= 80) return "text-emerald-600 dark:text-emerald-400";
-		if (score >= 50) return "text-amber-600 dark:text-amber-400";
-		if (score < 0) return "text-brand-700 dark:text-brand-300";
-		return "text-red-500 dark:text-red-400";
-	}
-
-	function fitScoreBg(score: number): string {
-		if (score >= 80) return "bg-emerald-100 dark:bg-emerald-900/40";
-		if (score >= 50) return "bg-amber-100 dark:bg-amber-900/40";
-		if (score < 0) return "bg-brand-100 dark:bg-brand-900/40";
-		return "bg-red-100 dark:bg-red-900/40";
+	function toggleCapability(cap: string) {
+		if (capabilityFilters.includes(cap)) {
+			capabilityFilters = capabilityFilters.filter((c) => c !== cap);
+		} else {
+			capabilityFilters = [...capabilityFilters, cap];
+		}
 	}
 
 	function formatPrice(pricing: { input1kTokens: number; output1kTokens: number }): string {
@@ -113,7 +124,7 @@
 	}
 
 	function addTopMatches(count: number) {
-		const top = scenarioMatches
+		const top = catalogRows
 			.filter((m) => !shortlistedIds.has(m.modelId))
 			.slice(0, count)
 			.map((m) => m.modelId);
@@ -122,15 +133,26 @@
 </script>
 
 <div class="space-y-4">
-	{#if scenario}
-		<div class="rounded-lg border border-primary/20 bg-primary/5 dark:bg-primary/10 px-4 py-3">
-			<p class="text-sm text-slate-700 dark:text-slate-300">
-				Shortlisted models for <strong>{scenario.title}</strong>
-				({scenario.category}). Add or remove scenario-relevant models below — no need to visit the
-				model registry.
-			</p>
+	<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/30 px-4 py-3">
+		<p class="form-label mb-2">Capabilities</p>
+		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter by capability">
+			{#each REGISTRY_CAPABILITY_FILTER_OPTIONS as cap (cap)}
+				<button
+					type="button"
+					class="badge cursor-pointer select-none transition-colors {capabilityFilters.includes(cap)
+						? 'badge--info'
+						: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+					onclick={() => toggleCapability(cap)}
+				>
+					{cap}
+				</button>
+			{/each}
 		</div>
-	{/if}
+		<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+			{filteredModels.length} model{filteredModels.length === 1 ? "" : "s"} match
+			{capabilityFilters.length ? "selected filters" : "all capabilities"}.
+		</p>
+	</div>
 
 	<CollectionModelPicker
 		{orgId}
@@ -188,7 +210,7 @@
 			{:else if shortlistedRows.length === 0}
 				<div class="p-8 text-center">
 					<p class="text-sm text-slate-500 dark:text-slate-400 mb-3">
-						No models shortlisted yet. Add scenario-relevant models below.
+						No models shortlisted yet. Add models from the catalog below.
 					</p>
 					<button
 						type="button"
@@ -201,26 +223,7 @@
 			{:else}
 				<div class="divide-y divide-slate-100 dark:divide-gray-800">
 					{#each shortlistedRows as match (match.modelId)}
-						<div
-							class="flex items-center gap-3 px-4 py-3 bg-primary/5"
-						>
-							{#if isCollectionRow(match)}
-								<div
-									class="w-10 h-10 rounded-lg {fitScoreBg(match.fitScore)} flex items-center justify-center shrink-0"
-								>
-									<span class="text-[10px] font-bold {fitScoreColor(match.fitScore)} leading-tight text-center px-0.5"
-										>Collection</span
-									>
-								</div>
-							{:else}
-								<div
-									class="w-10 h-10 rounded-lg {fitScoreBg(match.fitScore)} flex items-center justify-center shrink-0"
-								>
-									<span class="text-xs font-bold {fitScoreColor(match.fitScore)}"
-										>{match.fitScore > 0 ? `${match.fitScore}%` : "—"}</span
-									>
-								</div>
-							{/if}
+						<div class="flex items-center gap-3 px-4 py-3 bg-primary/5">
 							<div class="flex-1 min-w-0">
 								<div class="flex items-center gap-2 flex-wrap">
 									<span class="text-sm font-medium text-slate-900 dark:text-white">
@@ -260,16 +263,13 @@
 			>
 				<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
 					<div>
-						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">
-							Add scenario-relevant models
-						</h3>
+						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Add models</h3>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{availableRows.length} model{availableRows.length === 1 ? "" : "s"} available ·
-							{scenarioMatches.length} match this scenario
+							{availableRows.length} model{availableRows.length === 1 ? "" : "s"} available
 						</p>
 					</div>
 					<div class="flex flex-wrap gap-2">
-						{#if scenarioMatches.length > 0}
+						{#if catalogRows.length > 0}
 							<button
 								type="button"
 								class="btn btn--ghost text-xs py-1.5 px-2.5"
@@ -294,10 +294,10 @@
 					<div class="p-4 text-sm text-slate-500">Loading models…</div>
 				{:else if availableRows.length === 0}
 					<div class="p-6 text-center text-sm text-slate-500 dark:text-slate-400">
-						{#if addSearch.trim()}
-							No models match your search.
+						{#if addSearch.trim() || capabilityFilters.length}
+							No models match your filters.
 						{:else}
-							All scenario-relevant models are already shortlisted.
+							All matching models are already shortlisted.
 						{/if}
 					</div>
 				{:else}
@@ -306,23 +306,6 @@
 							<div
 								class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50"
 							>
-								{#if isCollectionRow(match)}
-									<div
-										class="w-10 h-10 rounded-lg {fitScoreBg(match.fitScore)} flex items-center justify-center shrink-0"
-									>
-										<span class="text-[10px] font-bold {fitScoreColor(match.fitScore)} leading-tight text-center px-0.5"
-											>Collection</span
-										>
-									</div>
-								{:else}
-									<div
-										class="w-10 h-10 rounded-lg {fitScoreBg(match.fitScore)} flex items-center justify-center shrink-0"
-									>
-										<span class="text-xs font-bold {fitScoreColor(match.fitScore)}"
-											>{match.fitScore}%</span
-										>
-									</div>
-								{/if}
 								<div class="flex-1 min-w-0">
 									<div class="flex items-center gap-2 flex-wrap">
 										<span class="text-sm font-medium text-slate-900 dark:text-white">

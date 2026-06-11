@@ -1,14 +1,12 @@
 <script lang="ts">
 	import EvaluationCreationStepper from "./EvaluationCreationStepper.svelte";
-	import ScenarioFilterSelect from "./ScenarioFilterSelect.svelte";
 	import EvaluationModelShortlistEditor from "./EvaluationModelShortlistEditor.svelte";
+	import EvaluationMetricsChecklist from "./EvaluationMetricsChecklist.svelte";
 	import EvaluationResultsDashboard from "../evaluations/EvaluationResultsDashboard.svelte";
 	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
 	import DatasetImportSlideOver from "../datasets/DatasetImportSlideOver.svelte";
 	import {
 		FIND_ROUTES,
-		modelsToScenarioMatches,
-		type EvaluationScenarioSummary,
 		type PresetMatchResult,
 		type WorkspaceEvaluation,
 	} from "../../lib/find";
@@ -18,7 +16,6 @@
 		updateEvaluationDraft,
 		updateEvaluationModelSelection,
 	} from "../../lib/find/evaluation-api";
-	import { fetchScenarios } from "../../lib/find/workspace-api";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
 		EVALUATION_CREATION_STEPS,
@@ -44,6 +41,8 @@
 		teamId: string | null;
 		currentVersion: number;
 		versions: Array<{ version: number; sampleCount: number }>;
+		sampleId?: string;
+		isSample?: boolean;
 	}
 
 	interface Props {
@@ -52,7 +51,6 @@
 		activeTeamId: string;
 		teams: Team[];
 		canCreateDataset?: boolean;
-		initialScenarioId?: string;
 		initialEvaluationId?: string;
 	}
 
@@ -62,7 +60,6 @@
 		activeTeamId,
 		teams,
 		canCreateDataset = false,
-		initialScenarioId,
 		initialEvaluationId,
 	}: Props = $props();
 
@@ -71,9 +68,6 @@
 
 	let evaluationName = $state("");
 	let evaluationDescription = $state("");
-	let scenarios = $state<EvaluationScenarioSummary[]>([]);
-	let scenariosLoading = $state(false);
-	let selectedScenarioId = $state<string | null>(null);
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
 	let completedEvaluationId = $state<string | null>(null);
 
@@ -82,14 +76,6 @@
 	let collectionRows = $state<PresetMatchResult[]>([]);
 	let collectionLabel = $state<string | null>(null);
 	let modelsLoading = $state(false);
-
-	const selectedScenario = $derived(
-		scenarios.find((s) => s.id === selectedScenarioId) ?? null,
-	);
-
-	const scenarioMatches = $derived(
-		selectedScenario ? modelsToScenarioMatches(allModels, selectedScenario) : [],
-	);
 
 	let datasets = $state<Dataset[]>([]);
 	let datasetsLoading = $state(false);
@@ -105,6 +91,10 @@
 
 	let runHistory = $state<WorkspaceEvaluation[]>([]);
 	let runHistoryLoading = $state(false);
+
+	let suggestedMetrics = $state<string[]>([]);
+	let selectedMetrics = $state<string[]>([]);
+	let metricsLoading = $state(false);
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -142,7 +132,7 @@
 		if (typeof window === "undefined" || !draftEvaluationId) return;
 		const params = new URLSearchParams(window.location.search);
 		params.set("evaluationId", draftEvaluationId);
-		if (selectedScenario?.id) params.set("scenarioId", selectedScenario.id);
+		params.delete("scenarioId");
 		history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
 	}
 
@@ -154,11 +144,6 @@
 		draftEvaluationId = ev._id;
 		evaluationName = ev.name;
 		evaluationDescription = ev.description ?? "";
-		if (ev.scenarioId) {
-			await loadScenarios();
-			selectedScenarioId =
-				scenarios.find((s) => s.id === ev.scenarioId)?.id ?? selectedScenarioId;
-		}
 		if (ev.shortlistedModelIds?.length) {
 			selectedModelIds = new Set(ev.shortlistedModelIds);
 		}
@@ -178,29 +163,9 @@
 		} else if (ev.shortlistedModelIds?.length) {
 			currentStep = "dataset";
 			maxReachableStep = "dataset";
-		} else if (ev.scenarioId || ev.name) {
+		} else if (ev.name) {
 			currentStep = "models";
 			maxReachableStep = "models";
-		}
-	}
-
-	async function loadScenarios() {
-		if (scenarios.length > 0 || scenariosLoading) return;
-		scenariosLoading = true;
-		try {
-			scenarios = await fetchScenarios(orgId);
-			if (!selectedScenarioId) {
-				selectedScenarioId =
-					(initialScenarioId &&
-						scenarios.find((s) => s.id === initialScenarioId)?.id) ||
-					scenarios.find((s) => s.recommended)?.id ||
-					scenarios[0]?.id ||
-					null;
-			}
-		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load scenarios";
-		} finally {
-			scenariosLoading = false;
 		}
 	}
 
@@ -240,15 +205,8 @@
 		runHistoryLoading = true;
 		try {
 			const all = await listWorkspaceEvaluations(orgId, workspaceId);
-			const evalId = completedEvaluationId ?? draftEvaluationId;
 			runHistory = all
-				.filter(
-					(e) =>
-						e.status !== "draft" &&
-						(e._id === evalId ||
-							e.scenarioId === selectedScenario?.id ||
-							e.triggeredByDriftAlertId),
-				)
+				.filter((e) => e.status !== "draft")
 				.sort(
 					(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
 				);
@@ -298,10 +256,6 @@
 	}
 
 	async function continueFromModels() {
-		if (!selectedScenario) {
-			error = "Select a scenario to filter and shortlist models.";
-			return;
-		}
 		if (selectedModelIds.size === 0) {
 			error = "Select at least one model.";
 			return;
@@ -315,15 +269,12 @@
 					teamId: activeTeamId,
 					name: evaluationName.trim(),
 					description: evaluationDescription.trim() || undefined,
-					scenarioId: selectedScenario.id,
-					scenarioCategory: selectedScenario.category,
 				});
 				draftEvaluationId = ev._id;
 			} else {
 				await updateEvaluationDraft(orgId, draftEvaluationId, {
 					name: evaluationName.trim(),
 					description: evaluationDescription.trim() || undefined,
-					scenarioId: selectedScenario.id,
 				});
 			}
 			syncUrl();
@@ -374,8 +325,35 @@
 		}
 	}
 
+	async function loadSuggestedMetrics() {
+		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
+			suggestedMetrics = [];
+			selectedMetrics = [];
+			return;
+		}
+		metricsLoading = true;
+		try {
+			const res = await fetch(
+				`/api/orgs/${orgId}/datasets/${selectedDatasetId}/suggested-metrics?version=${selectedDatasetVersion}`,
+			);
+			if (!res.ok) throw new Error("Failed to load suggested metrics");
+			const data = (await res.json()) as { suggestedMetrics: string[] };
+			suggestedMetrics = data.suggestedMetrics ?? [];
+			selectedMetrics = [...suggestedMetrics];
+		} catch {
+			suggestedMetrics = [];
+			selectedMetrics = [];
+		} finally {
+			metricsLoading = false;
+		}
+	}
+
 	async function startRun() {
-		if (!selectedScenario || !draftEvaluationId) return;
+		if (!draftEvaluationId) return;
+		if (selectedMetrics.length === 0) {
+			error = "Select at least one evaluation metric.";
+			return;
+		}
 		submitting = true;
 		error = null;
 		runStatus = null;
@@ -389,7 +367,7 @@
 					description: evaluationDescription.trim() || undefined,
 					teamId: activeTeamId,
 					presetId: workspaceId,
-					scenarioId: selectedScenario.id,
+					scenarioId: selectedDataset?.sampleId ?? undefined,
 					datasetId: selectedDatasetId,
 					datasetVersion: selectedDatasetVersion,
 					modelIds: Array.from(selectedModelIds),
@@ -401,7 +379,7 @@
 						storeRawOutputs: true,
 					},
 					config: {
-						metrics: selectedScenario.evalMetrics,
+						metrics: selectedMetrics,
 						runsPerSample: 1,
 					},
 				}),
@@ -475,8 +453,13 @@
 
 	$effect(() => {
 		if (currentStep === "models") {
-			void loadScenarios();
 			void loadModels();
+		}
+	});
+
+	$effect(() => {
+		if (currentStep === "run" && selectedDatasetId && selectedDatasetVersion > 0) {
+			void loadSuggestedMetrics();
 		}
 	});
 
@@ -540,45 +523,25 @@
 				></textarea>
 			</div>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-4">
-				Start with your goal — next you'll pick a scenario to filter the model registry and
-				shortlist models for this evaluation.
+				Start with your goal — next you'll filter models by capability and shortlist candidates
+				for this evaluation.
 			</p>
 		</div>
 	{:else if currentStep === "models"}
-		<div class="space-y-4">
-			<div
-				class="rounded-xl border border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/30 p-4"
-			>
-				<div class="max-w-xl">
-					<ScenarioFilterSelect
-						{scenarios}
-						bind:selectedId={selectedScenarioId}
-						loading={scenariosLoading}
-						label="Scenario filter"
-					/>
-				</div>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-					Models below are filtered to those that support this scenario (e.g. embeddings, voice,
-					chat). Switching scenarios updates the matches instantly.
-				</p>
-			</div>
-
-			<EvaluationModelShortlistEditor
-				{orgId}
-				{activeTeamId}
-				scenario={selectedScenario}
-				scenarioMatches={scenarioMatches}
-				{collectionRows}
-				{collectionLabel}
-				loading={modelsLoading || scenariosLoading}
-				shortlistedIds={selectedModelIds}
-				onAdd={addModel}
-				onRemove={removeModel}
-				onClear={clearModelSelection}
-				onMergeSelection={mergeModelSelection}
-				onExtraRowsChange={handleCollectionRowsChange}
-			/>
-		</div>
+		<EvaluationModelShortlistEditor
+			{orgId}
+			{activeTeamId}
+			{allModels}
+			{collectionRows}
+			{collectionLabel}
+			loading={modelsLoading}
+			shortlistedIds={selectedModelIds}
+			onAdd={addModel}
+			onRemove={removeModel}
+			onClear={clearModelSelection}
+			onMergeSelection={mergeModelSelection}
+			onExtraRowsChange={handleCollectionRowsChange}
+		/>
 	{:else if currentStep === "dataset"}
 		<div class="space-y-4">
 			<div class="flex flex-wrap gap-2" role="tablist" aria-label="Dataset scope">
@@ -622,11 +585,7 @@
 				<div class="space-y-6">
 					<div class="card p-6 text-center">
 						<p class="text-sm text-slate-500 dark:text-slate-400 mb-3">
-							No datasets in this scope yet. Import a sample for
-							<strong class="text-slate-800 dark:text-slate-200">
-								{selectedScenario?.title ?? "this scenario"}
-							</strong>
-							or upload your own.
+							No datasets in this scope yet. Import a sample for your use case or upload your own.
 						</p>
 						<button
 							type="button"
@@ -640,7 +599,6 @@
 						{orgId}
 						{teams}
 						canCreate={canCreateDataset}
-						scenarioIdFilter={selectedScenario?.id ?? ""}
 						importTeamId={activeTeamId}
 						onimported={handleSampleImported}
 					/>
@@ -677,12 +635,6 @@
 					<dd class="font-medium text-slate-900 dark:text-white text-right">{evaluationName}</dd>
 				</div>
 				<div class="flex justify-between gap-4">
-					<dt class="text-slate-500 dark:text-slate-400">Scenario</dt>
-					<dd class="font-medium text-slate-900 dark:text-white text-right">
-						{selectedScenario?.title ?? "—"}
-					</dd>
-				</div>
-				<div class="flex justify-between gap-4">
 					<dt class="text-slate-500 dark:text-slate-400">Models</dt>
 					<dd class="font-medium text-slate-900 dark:text-white text-right">
 						{selectedModelIds.size} selected
@@ -701,6 +653,18 @@
 					</dd>
 				</div>
 			</dl>
+
+			<div class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-6">
+				{#if metricsLoading}
+					<p class="text-sm text-slate-500 dark:text-slate-400">Loading suggested metrics…</p>
+				{:else}
+					<EvaluationMetricsChecklist
+						{suggestedMetrics}
+						bind:selectedMetrics
+						disabled={submitting}
+					/>
+				{/if}
+			</div>
 
 			{#if submitting}
 				<div class="mt-8 text-center">
@@ -803,7 +767,7 @@
 					<button
 						type="button"
 						class="btn btn--primary"
-						disabled={!selectedScenario || selectedModelIds.size === 0 || submitting}
+						disabled={selectedModelIds.size === 0 || submitting}
 						onclick={continueFromModels}
 					>
 						Continue to dataset
@@ -821,7 +785,7 @@
 					<button
 						type="button"
 						class="btn btn--primary"
-						disabled={submitting}
+						disabled={submitting || selectedMetrics.length === 0}
 						onclick={startRun}
 					>
 						{submitting ? "Running…" : "Start evaluation"}
@@ -847,7 +811,6 @@
 			{teams}
 			canCreate={canCreateDataset}
 			importTeamId={activeTeamId}
-			scenarioId={selectedScenario?.id ?? ""}
 			onimported={handleSampleImported}
 			onclose={() => (showDatasetImport = false)}
 		/>

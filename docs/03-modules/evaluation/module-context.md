@@ -39,7 +39,7 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 | `evaluationResults` | Read/Write | Per-sample scores and model responses |
 | `presets` | Read | Preset requirements |
 | `goldenDatasets` | Read | Dataset samples / refs for execution |
-| `models` | Read | Model metadata for requests and reporting |
+| `stagedModels` | Read | Staged model metadata for requests and reporting |
 | `traces` / `traceEvents` | Read/Write | **(Planned)** trace metadata store — see trace-metadata module |
 
 ## Dependencies

@@ -209,7 +209,7 @@ graph TB
         PROJECT --> EVAL_DATA[("evaluations")]
         PROJECT --> RESULT_DATA[("evaluationResults")]
 
-        REGISTRY[Registry Module] --> MODEL_DATA[("models")]
+        REGISTRY[Registry Module] --> MODEL_DATA[("stagedModels")]
         REGISTRY --> PROVIDER_DATA[("providers")]
     end
 

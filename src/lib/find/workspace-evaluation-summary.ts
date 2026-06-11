@@ -72,7 +72,6 @@ function getPrimaryAction(
 	const modelIds = modelIdsFor(evaluation);
 	if (evaluation.status === "draft") {
 		const resumeQuery: Record<string, string> = { evaluationId: evaluation._id };
-		if (evaluation.scenarioId) resumeQuery.scenarioId = evaluation.scenarioId;
 		if (modelIds.length > 0) {
 			return {
 				label: "Attach dataset & run",

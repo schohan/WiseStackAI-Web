@@ -92,5 +92,5 @@ The Model Registry module manages the global catalog of AI models across provide
 - **Explicit permission checks** — Add `requirePermission(db, userId, orgId, "model.browse")` on read routes (orgId can be null for global resources; middleware may need to support global permission checks).
 - **Registry Refresher** — Implement scheduled job to refresh pricing and benchmarks from external sources; flag `dataQuality` for review.
 - **Drift notification** — On model update/deprecate, notify Drift module to re-run detection for presets referencing the model.
-- **Unique indexes** — Add compound unique index `(providerId, identifier)` on `models`; unique index on `providers.slug`.
+- **Unique indexes** — Add compound unique index `(providerId, identifier)` on `stagedModels`; unique index on `providers.slug`.
 - **Full-text search** — Design mentions "Full-text search across model names, capabilities, providers." Current search is regex on `displayName` and `identifier` only; capabilities and provider name not included. Consider MongoDB text index or Atlas Search for richer search.

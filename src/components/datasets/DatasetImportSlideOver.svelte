@@ -20,7 +20,6 @@
 		teams: Team[];
 		canCreate?: boolean;
 		importTeamId?: string;
-		scenarioId?: string;
 		onimported: (dataset: ImportedDataset) => void;
 		onclose: () => void;
 	}
@@ -30,7 +29,6 @@
 		teams,
 		canCreate = false,
 		importTeamId = "",
-		scenarioId = "",
 		onimported,
 		onclose,
 	}: Props = $props();
@@ -132,7 +130,6 @@
 					{orgId}
 					{teams}
 					{canCreate}
-					scenarioIdFilter={scenarioId}
 					importTeamId={importTeamId}
 					onimported={(dataset) => {
 						onimported(dataset as ImportedDataset);

@@ -3,7 +3,6 @@ import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth } from "../../../../lib/middleware";
 import { InferenceRegistryService } from "../../../../lib/modules/model-registry/inference-registry.service";
 import type { InferenceRegistryFilters } from "../../../../lib/modules/model-registry/inference-model.schema";
-import { EvaluationScenarioService } from "../../../../lib/modules/evaluation-scenarios/evaluation-scenario.service";
 
 export const prerender = false;
 
@@ -27,21 +26,6 @@ export async function GET({ request }: APIContext): Promise<Response> {
 
   const capability = url.searchParams.getAll("capability");
   if (capability.length) filters.capabilities = capability;
-
-  const scenarioId = url.searchParams.get("scenario");
-  if (scenarioId) {
-    try {
-      const scenario = await new EvaluationScenarioService(db).getScenario(scenarioId);
-      filters.scenario = {
-        id: scenario.id,
-        title: scenario.title,
-        category: scenario.category,
-        inputType: scenario.inputType,
-      };
-    } catch {
-      // Unknown scenario id — ignore the filter rather than fail the browse.
-    }
-  }
 
   const minContext = url.searchParams.get("minContext");
   if (minContext) filters.minContextWindow = Number(minContext);

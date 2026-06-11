@@ -26,7 +26,7 @@ The Evaluation module orchestrates model evaluation runs against golden datasets
 - **Export** — `GET /api/orgs/:orgId/evaluations/:evaluationId/export?format=csv|json` returns CSV or JSON report
 - **Estimate credits** — `GET /api/orgs/:orgId/evaluations/:evaluationId/estimate` returns `estimatedCredits`, `modelCount`, `sampleCount` for UI cost preview
 - **Decision history** — `GET /api/orgs/:orgId/decisions` lists decisions (evaluations with `recommendations.selectedTier`); filters by `from`, `to`, `teamId`, `search`; `GET /api/orgs/:orgId/decisions/:evaluationId` returns decision detail with timeline
-- **Collections** — `evaluations`, `evaluationResults`; reads from `goldenDatasets`, `models`, `presets` (preset not validated on create)
+- **Collections** — `evaluations`, `evaluationResults`; reads from `goldenDatasets`, `stagedModels`, `presets` (preset not validated on create)
 - **Billing integration** — Credit-based: `estimateCreditCost(modelCount, sampleCount)`; deducts credits before run; refunds on failure
 - **Tier limits** — `TIER_EVALUATION_LIMITS`: Free 0, Team 50, Platform 200, Enterprise unlimited; enforced on create via `checkEvaluationLimit`
 - **Audit logging** — `evaluation.create`, `evaluation.run`, `evaluation.complete`, `evaluation.cancel`, `evaluation.export`, `evaluation.share`
@@ -155,7 +155,7 @@ The Evaluation module orchestrates model evaluation runs against golden datasets
 | Module | Integration |
 |--------|-------------|
 | **Golden Dataset** | `GoldenDatasetRepository` for dataset and version validation; `getVersionByNumber` for samples |
-| **Model Registry** | `MODELS_COLLECTION` for model validation and loading; `ModelDocument` for mock latency/cost |
+| **Model Registry** | `STAGED_MODELS_COLLECTION` for model validation and loading; `ModelDocument` for mock latency/cost |
 | **Billing** | `BillingRepository` for balance, `deductCredits`, `addCredits` (refund); credit-based costing |
 | **Audit** | `AuditLogRepository`, `createAuditEntry` for evaluation lifecycle and export/share |
 | **Preset** | `presetId` stored on evaluation; preset not validated or loaded during create/run |

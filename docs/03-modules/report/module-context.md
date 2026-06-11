@@ -26,7 +26,7 @@ This module reads across multiple collections but does not own a dedicated colle
 | `compliancePolicies` | Read | Compliance data for conformity reports |
 | `auditLogs` | Read | Audit trail for governance reports |
 | `billingAccounts` | Read | Financial data for cost reports |
-| `models` | Read | Model data for cost breakdowns |
+| `stagedModels` | Read | Staged model data for cost breakdowns |
 
 ## Dependencies
 

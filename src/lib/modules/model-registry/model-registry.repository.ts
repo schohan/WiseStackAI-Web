@@ -1,6 +1,6 @@
 import { type Db, type Filter, ObjectId } from "mongodb";
 import {
-  MODELS_COLLECTION,
+  STAGED_MODELS_COLLECTION,
   PROVIDERS_COLLECTION,
   type ModelDocument,
   type ModelFilters,
@@ -75,7 +75,7 @@ export class ModelRegistryRepository {
     const sortField = filters.sort ?? "displayName";
     const sortOrder = filters.order === "desc" ? -1 : 1;
 
-    const col = this.db.collection<ModelDocument>(MODELS_COLLECTION);
+    const col = this.db.collection<ModelDocument>(STAGED_MODELS_COLLECTION);
 
     const [models, total] = await Promise.all([
       col.find(query).sort({ [sortField]: sortOrder }).skip(offset).limit(limit).toArray(),
@@ -87,13 +87,13 @@ export class ModelRegistryRepository {
 
   async findModelById(id: ObjectId): Promise<ModelDocument | null> {
     return this.db
-      .collection<ModelDocument>(MODELS_COLLECTION)
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
       .findOne({ _id: id });
   }
 
   async findModelsByIds(ids: ObjectId[]): Promise<ModelDocument[]> {
     return this.db
-      .collection<ModelDocument>(MODELS_COLLECTION)
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
       .find({ _id: { $in: ids } })
       .toArray();
   }
@@ -103,7 +103,7 @@ export class ModelRegistryRepository {
   ): Promise<ModelDocument[]> {
     if (slugs.length === 0) return [];
     return this.db
-      .collection<ModelDocument>(MODELS_COLLECTION)
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
       .find({
         $or: [
           { "artificialAnalysis.modelSlug": { $in: slugs } },
@@ -172,7 +172,7 @@ export class ModelRegistryRepository {
     };
 
     const result = await this.db
-      .collection(MODELS_COLLECTION)
+      .collection(STAGED_MODELS_COLLECTION)
       .insertOne(doc);
 
     return { _id: result.insertedId, ...doc } as ModelDocument;
@@ -205,7 +205,7 @@ export class ModelRegistryRepository {
     if (input.dataQuality !== undefined) updates.dataQuality = input.dataQuality;
 
     return this.db
-      .collection<ModelDocument>(MODELS_COLLECTION)
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
       .findOneAndUpdate(
         { _id: id },
         { $set: updates },
@@ -215,7 +215,7 @@ export class ModelRegistryRepository {
 
   async deprecateModel(id: ObjectId): Promise<ModelDocument | null> {
     return this.db
-      .collection<ModelDocument>(MODELS_COLLECTION)
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
       .findOneAndUpdate(
         { _id: id },
         { $set: { status: "deprecated", deprecatedAt: new Date(), updatedAt: new Date() } },

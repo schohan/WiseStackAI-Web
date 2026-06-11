@@ -60,7 +60,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | System (automated migration on deploy) |
 | **Goal** | Create all MongoDB collections, indexes, and constraints so the application has a consistent data layer |
 | **Preconditions** | MongoDB instance is running and accessible. |
-| **Main flow** | 1. Migration runner executes on application startup (or via CLI). 2. Creates collections if they do not exist: `users`, `organizations`, `teams`, `memberships`, `invites`, `permissions`, `roles`, `rolePermissions`, `projects`, `auditLogs`, `systemConfig`, `apiKeys`, `models`, `providers`, `presets`, `goldenDatasets`, `evaluations`, `evaluationResults`, `driftAlerts`, `compliancePolicies`, `billingAccounts`. 3. Creates unique indexes: `users.email`, `organizations.slug`, `invites.token`, `permissions.key`, `roles.name`, `apiKeys.hashedKey`. 4. Creates compound indexes for query performance: `memberships(userId, organizationId, teamId)`, `projects(organizationId, teamId)`, `auditLogs(organizationId, timestamp)`, `evaluations(organizationId, teamId, createdAt)`. 5. Creates TTL indexes: `invites.expiresAt` (auto-delete expired invites). 6. Records migration version to prevent re-execution. |
+| **Main flow** | 1. Migration runner executes on application startup (or via CLI). 2. Creates collections if they do not exist: `users`, `organizations`, `teams`, `memberships`, `invites`, `permissions`, `roles`, `rolePermissions`, `projects`, `auditLogs`, `systemConfig`, `apiKeys`, `stagedModels`, `providers`, `presets`, `goldenDatasets`, `evaluations`, `evaluationResults`, `driftAlerts`, `compliancePolicies`, `billingAccounts`. 3. Creates unique indexes: `users.email`, `organizations.slug`, `invites.token`, `permissions.key`, `roles.name`, `apiKeys.hashedKey`. 4. Creates compound indexes for query performance: `memberships(userId, organizationId, teamId)`, `projects(organizationId, teamId)`, `auditLogs(organizationId, timestamp)`, `evaluations(organizationId, teamId, createdAt)`. 5. Creates TTL indexes: `invites.expiresAt` (auto-delete expired invites). 6. Records migration version to prevent re-execution. |
 | **Postconditions** | All collections and indexes exist. Schema is versioned. Application can read and write to all collections. |
 | **Alternatives** | Migration already applied → skip (idempotent via version tracking). Index creation fails on existing data → log error, alert Superadmin, continue with remaining indexes. |
 | **Key constraint** | Migrations must be forward-only and idempotent. No destructive migrations without explicit Superadmin approval. |
@@ -81,7 +81,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | `auditLogs` | Per-org | Yes | Immutable event log |
 | `systemConfig` | Global | No | Feature flags, rate limits, defaults |
 | `apiKeys` | Global + Per-org | Partial | System and org-level API keys |
-| `models` | Global | No | Global model registry |
+| `stagedModels` | Global | No | Staging area for models loaded from external sources |
 | `providers` | Global | No | AI provider metadata |
 | `presets` | Per-org/team | Yes | User-defined requirement profiles |
 | `goldenDatasets` | Per-org/team | Yes | Uploaded evaluation datasets |
@@ -135,10 +135,10 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | System (automated) + Superadmin (ongoing curation) |
 | **Goal** | Populate the model registry with initial provider and model data so evaluations and recommendations can function |
 | **Preconditions** | Database schema is initialized (SYS-2). |
-| **Main flow** | 1. Seed script loads initial provider data: provider name, API base URL, authentication method, supported regions, data processing locations, terms of service URL, compliance certifications. 2. For each provider, loads model data: model identifier, display name, capabilities (chat, code, embedding, vision, etc.), context window size, pricing (input/output per 1K tokens), benchmark scores (MMLU, HumanEval, etc.), deployment options (API, on-prem, cloud marketplace), compliance metadata (HIPAA, GDPR, SOC2, data residency), status (active, deprecated, preview). 3. Creates or updates `providers` and `models` documents. 4. Superadmin reviews and publishes the registry. |
+| **Main flow** | 1. Seed script loads initial provider data: provider name, API base URL, authentication method, supported regions, data processing locations, terms of service URL, compliance certifications. 2. For each provider, loads model data: model identifier, display name, capabilities (chat, code, embedding, vision, etc.), context window size, pricing (input/output per 1K tokens), benchmark scores (MMLU, HumanEval, etc.), deployment options (API, on-prem, cloud marketplace), compliance metadata (HIPAA, GDPR, SOC2, data residency), status (active, deprecated, preview). 3. Creates or updates `providers` and `stagedModels` documents. 4. Superadmin reviews and publishes the registry. |
 | **Postconditions** | Registry contains at least the initial set of major providers (OpenAI, Anthropic, Google, Meta, Mistral, Cohere, AWS Bedrock, Azure OpenAI) and their models. All organizations can browse the registry. |
 | **Alternatives** | Model data is incomplete → marked with `dataQuality: "partial"` flag. Automated pricing scrape disagrees with seed data → flagged for Superadmin review. |
-| **Data created** | `providers` documents, `models` documents. |
+| **Data created** | `providers` documents, `stagedModels` documents. |
 
 ### Provider Document Structure
 

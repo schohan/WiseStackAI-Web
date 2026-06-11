@@ -12,7 +12,7 @@ Collections are managed in the app under **Model Registry → Collections** (`/a
 ## Data
 
 - Mongo: `modelCollections`
-- Fields: `inferenceIds`, optional `modelIds` (synced via `InferenceRegistryService.resolveCatalogModelIds`)
+- Fields: `inferenceIds`, optional `modelIds` (synced to `stagedModels` via `InferenceRegistryService.resolveCatalogModelIds`)
 
 ## Permissions
 

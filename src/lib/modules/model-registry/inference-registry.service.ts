@@ -23,7 +23,6 @@ import {
   MODALITY_LABELS,
   registryCapabilityMatchesFilter,
 } from "./registry-capabilities";
-import { capabilitiesMatchScenario } from "../evaluation-scenarios/scenario-capability-match";
 
 function jsonPlain(v: unknown): unknown {
   try {
@@ -368,7 +367,7 @@ function pricingFromOpenRouterBlock(
   };
 }
 
-/** Catalog `models` pricing: top-level, modality blocks, or AA summary. */
+/** Catalog `stagedModels` pricing: top-level, modality blocks, or AA summary. */
 export function pricingFromCatalogModel(
   m: ModelDocument | undefined,
 ): ModelPricing | null {
@@ -420,7 +419,7 @@ export function pricingPer1kFromInferenceDoc(
   return fromOpenRouter ?? fromModality ?? EMPTY_PRICING;
 }
 
-/** Inference catalog first; fall back to matched `models` row when inference has no rates. */
+/** Inference catalog first; fall back to matched `stagedModels` row when inference has no rates. */
 export function resolveRegistryPricing(
   doc: InferenceModelDocument,
   catalog?: ModelDocument,
@@ -430,7 +429,7 @@ export function resolveRegistryPricing(
   return pricingFromCatalogModel(catalog) ?? fromInference;
 }
 
-/** Registry list/detail status from inference fields only (not `models` collection). */
+/** Registry list/detail status from inference fields only (not `stagedModels` collection). */
 function statusFromInferenceDoc(
   doc: InferenceModelDocument,
 ): string | undefined {
@@ -522,7 +521,7 @@ function benchmarksFromInferenceDoc(doc: InferenceModelDocument): ModelBenchmark
   return {};
 }
 
-/** Benchmarks from `models` / AA keyed by slug tail (see `openRouterSlugTail`). */
+/** Benchmarks from `stagedModels` / AA keyed by slug tail (see `openRouterSlugTail`). */
 function benchmarksFromCatalogModel(
   m: ModelDocument | undefined,
 ): ModelBenchmarks {
@@ -789,12 +788,6 @@ export class InferenceRegistryService {
       if (!rowPassesCompliance(row, filters.compliance)) continue;
       if (!rowPassesBenchmarkThresholds(row, filters.benchmarks)) continue;
       if (!rowPassesStatus(row, filters.status)) continue;
-      if (filters.scenario) {
-        // Merge inference modalities with catalog capabilities when available
-        // for richer scenario matching (e.g. "chat", "embedding").
-        const caps = [...row.outputModalities, ...(catalog?.capabilities ?? [])];
-        if (!capabilitiesMatchScenario(caps, filters.scenario)) continue;
-      }
 
       rows.push(row);
     }
@@ -864,7 +857,7 @@ export class InferenceRegistryService {
     return row;
   }
 
-  /** Map inference catalog ids to org `models` ids for evaluations. */
+  /** Map inference catalog ids to `stagedModels` ids for evaluations. */
   async resolveCatalogModelIds(inferenceIds: string[]): Promise<{
     modelIds: string[];
     unresolvedInferenceIds: string[];

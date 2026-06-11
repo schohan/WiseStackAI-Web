@@ -3,7 +3,8 @@ import type { ObjectId } from "mongodb";
 // ── Collection constants ────────────────────────────────────────────
 
 export const PROVIDERS_COLLECTION = "providers";
-export const MODELS_COLLECTION = "models";
+/** Staging area for models loaded from external sources (OpenRouter, AA, etc.). */
+export const STAGED_MODELS_COLLECTION = "stagedModels";
 
 // ── Provider ────────────────────────────────────────────────────────
 export type ProviderStatus = "active" | "inactive";

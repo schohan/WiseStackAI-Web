@@ -19,7 +19,6 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 const workspaceId = Astro.params.workspaceId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
 
-const initialScenarioId = Astro.url.searchParams.get("scenarioId") ?? undefined;
 const initialEvaluationId = Astro.url.searchParams.get("evaluationId") ?? undefined;
 
 const teams = await db
@@ -55,7 +54,6 @@ const canCreateDataset =
 		activeTeamName={ctx.activeTeamName}
 		teams={teamList}
 		{canCreateDataset}
-		{initialScenarioId}
 		{initialEvaluationId}
 	/>
 </AppLayout>

@@ -7,12 +7,13 @@ import { InsufficientCreditsError, TIER_LIMITS } from "../billing/billing.schema
 import { GoldenDatasetRepository } from "../golden-datasets/golden-dataset.repository";
 import { resolveModelPricing } from "../model-registry/model-pricing";
 import {
-  MODELS_COLLECTION,
+  STAGED_MODELS_COLLECTION,
   PROVIDERS_COLLECTION,
   type ModelDocument,
   type ProviderDocument,
 } from "../model-registry/model-registry.schema";
 import { EvaluationScenarioService } from "../evaluation-scenarios/evaluation-scenario.service";
+import { inferSuggestedMetrics } from "../golden-datasets/dataset-metrics";
 import type {
   Recommendation,
   RecommendationTier,
@@ -119,13 +120,31 @@ export class EvaluationService {
         );
       }
 
-      const versionRef = dataset.versions.find(
-        (v) => v.version === (input.datasetVersion ?? 1),
-      );
+      const versionNumber = input.datasetVersion ?? 1;
+      const versionRef = dataset.versions.find((v) => v.version === versionNumber);
       if (!versionRef) {
         throw new EvaluationNotFoundError(
           `Dataset version ${input.datasetVersion} not found`,
         );
+      }
+
+      if (input.config && input.config.metrics.length === 0) {
+        let versionSamples;
+        if (!dataset.isSample || !dataset.sampleId) {
+          const versionDoc = await this.datasetRepo.getVersionByNumber(
+            new ObjectId(input.datasetId!),
+            versionNumber,
+          );
+          versionSamples = versionDoc?.samples;
+        }
+        input.config.metrics = inferSuggestedMetrics(
+          { isSample: dataset.isSample, sampleId: dataset.sampleId },
+          versionSamples,
+        );
+      }
+
+      if (!input.scenarioId && dataset.sampleId) {
+        input.scenarioId = dataset.sampleId;
       }
 
       await this.validateModelsExist(input.modelIds ?? []);
@@ -1372,7 +1391,7 @@ export class EvaluationService {
     const objectIds = modelIds.map((id) => new ObjectId(id));
 
     const count = await this.db
-      .collection(MODELS_COLLECTION)
+      .collection(STAGED_MODELS_COLLECTION)
       .countDocuments({ _id: { $in: objectIds }, status: "active" });
 
     if (count !== modelIds.length) {
@@ -1384,7 +1403,7 @@ export class EvaluationService {
 
   private async loadModels(modelIds: ObjectId[]): Promise<ModelDocument[]> {
     return this.db
-      .collection<ModelDocument>(MODELS_COLLECTION)
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
       .find({ _id: { $in: modelIds } })
       .toArray();
   }

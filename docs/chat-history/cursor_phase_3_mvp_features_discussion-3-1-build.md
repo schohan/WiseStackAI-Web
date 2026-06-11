@@ -35,7 +35,7 @@ Task 3.1 — Seed Global Model Registry is complete. Here's a summary of what wa
 - `ProviderDocument` — provider shape with name, slug, regions, compliance certs, status
 - `ModelDocument` — model shape with pricing, benchmarks, compliance, capabilities, context window, deployment options
 - Supporting interfaces: `ModelPricing`, `ModelCompliance`, `ModelBenchmarks`
-- Collection name constants: `PROVIDERS_COLLECTION`, `MODELS_COLLECTION`
+- Collection name constants: `PROVIDERS_COLLECTION`, `STAGED_MODELS_COLLECTION`
 
 **2. `src/lib/db/seeds/005-model-registry.ts`** — Seed script:
 - **8 providers:** OpenAI, Anthropic, Google (Gemini), Meta (Llama), Mistral AI, Cohere, AWS Bedrock, Azure OpenAI

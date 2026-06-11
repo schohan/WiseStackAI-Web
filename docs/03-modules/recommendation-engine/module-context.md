@@ -19,7 +19,7 @@ No public routes — this is an internal module called by the Evaluation module 
 | --- | --- | --- |
 | `evaluations` | Write | Writes `recommendations` field on the evaluation document |
 | `evaluationResults` | Read | Reads per-sample scores for scoring |
-| `models` | Read | Reads model metadata for cost and compliance data |
+| `stagedModels` | Read | Reads staged model metadata for cost and compliance data |
 | `providers` | Read | Reads provider metadata for compliance and region data |
 
 ## Dependencies

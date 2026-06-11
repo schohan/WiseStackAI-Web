@@ -16,7 +16,7 @@ import {
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
 } from "../../../lib/modules/golden-datasets/golden-dataset.schema.js";
-import { MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
 
 let db: Db;
 let testOrgId: ObjectId;
@@ -109,7 +109,7 @@ async function insertDatasetAndModel(orgId: ObjectId) {
     createdBy: ctx.actorId,
     createdAt: now,
   });
-  await db.collection(MODELS_COLLECTION).insertOne({
+  await db.collection(STAGED_MODELS_COLLECTION).insertOne({
     _id: modelId,
     providerId,
     identifier: "model-1",

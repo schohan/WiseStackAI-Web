@@ -34,7 +34,7 @@ Legacy `/app/collections` redirects to the Collections tab. See [model-collectio
 
 | Collection | Access | Purpose |
 | --- | --- | --- |
-| `models` | Read/Write | Global model catalog |
+| `stagedModels` | Read/Write | Staging area for models loaded from external sources (OpenRouter, AA, etc.) |
 | `providers` | Read/Write | AI provider metadata |
 | `modelCollections` | Org-scoped | Named inference model lists (Collections tab) |
 

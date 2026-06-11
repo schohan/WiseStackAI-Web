@@ -21,8 +21,7 @@ export const EVALUATION_CREATION_STEPS: EvaluationCreationStep[] = [
 	{
 		id: "models",
 		label: "Models",
-		description:
-			"Pick a scenario to filter the registry, then shortlist the models you want to evaluate.",
+		description: "Filter by capability and shortlist the models you want to evaluate.",
 	},
 	{
 		id: "dataset",
@@ -32,7 +31,7 @@ export const EVALUATION_CREATION_STEPS: EvaluationCreationStep[] = [
 	{
 		id: "run",
 		label: "Run",
-		description: "Review settings and start the evaluation.",
+		description: "Choose metrics from your dataset and start the evaluation.",
 	},
 	{
 		id: "results",

@@ -22,7 +22,7 @@ Manages organization-wide compliance policies (HIPAA, GDPR, SOC2, EU AI Act), da
 | Collection | Access | Purpose |
 | --- | --- | --- |
 | `compliancePolicies` | Read/Write | Org-wide compliance rules and data residency settings |
-| `models` | Read | Filtered by compliance policies |
+| `stagedModels` | Read | Filtered by compliance policies |
 | `providers` | Read | Filtered by data residency and compliance certifications |
 
 ## Dependencies

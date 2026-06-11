@@ -17,7 +17,6 @@
 		activeTeamName?: string;
 		teams: Team[];
 		canCreateDataset?: boolean;
-		initialScenarioId?: string;
 		initialEvaluationId?: string;
 	}
 
@@ -28,7 +27,6 @@
 		activeTeamName,
 		teams,
 		canCreateDataset = false,
-		initialScenarioId,
 		initialEvaluationId,
 	}: Props = $props();
 
@@ -68,8 +66,8 @@
 		<div>
 			<h1 class="text-xl font-semibold text-slate-900 dark:text-white">New evaluation</h1>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-				Follow each step: define your evaluation, pick a scenario, shortlist models, attach a
-				dataset, run, save your production model, then track drift runs.
+				Follow each step: define your evaluation, shortlist models, attach a dataset, choose
+				metrics, run, save your production model, then track drift runs.
 			</p>
 		</div>
 		<a
@@ -86,7 +84,6 @@
 		{activeTeamId}
 		{teams}
 		{canCreateDataset}
-		{initialScenarioId}
 		initialEvaluationId={resumeEvaluationId}
 	/>
 </FindModelsWorkspaceLayout>

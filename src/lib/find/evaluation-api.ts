@@ -1,4 +1,3 @@
-import { taskTypeForScenarioCategory } from "./scenario-task-type";
 import { evaluationRecordToWorkspaceEvaluation } from "./evaluation-mapper";
 import type { WorkspaceEvaluation } from "./types";
 
@@ -45,8 +44,6 @@ export async function createDraftEvaluation(
 		presetId: string;
 		teamId: string;
 		name: string;
-		scenarioId: string;
-		scenarioCategory?: string;
 		description?: string;
 	},
 ): Promise<WorkspaceEvaluation> {
@@ -58,10 +55,6 @@ export async function createDraftEvaluation(
 			teamId: input.teamId,
 			name: input.name,
 			description: input.description,
-			scenarioId: input.scenarioId,
-			requirements: {
-				taskType: taskTypeForScenarioCategory(input.scenarioCategory ?? "chat"),
-			},
 			draft: true,
 			modelIds: [],
 		}),

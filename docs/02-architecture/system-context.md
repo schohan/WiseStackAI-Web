@@ -225,7 +225,7 @@ Modules are grouped by dependency layer. Lower layers cannot import from higher 
 | `rolePermissions` | `_id`, `roleId`, `permissionId` | `(roleId, permissionId)` (unique) |
 | `systemConfig` | `_id`, `key`, `value`, `scope`, `scopeId` | `key` |
 | `providers` | `_id`, `name`, `slug`, `status` | `slug` (unique) |
-| `models` | `_id`, `providerId`, `identifier`, `status` | `(providerId, identifier)` |
+| `stagedModels` | `_id`, `providerId`, `identifier`, `status` | `(providerId, identifier)` |
 
 ### Tenant-scoped collections (every query must include `organizationId`)
 

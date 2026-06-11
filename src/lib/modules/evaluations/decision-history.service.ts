@@ -4,7 +4,7 @@ import {
   type EvaluationDocument,
 } from "./evaluation.schema";
 import {
-  MODELS_COLLECTION,
+  STAGED_MODELS_COLLECTION,
   type ModelDocument,
 } from "../model-registry/model-registry.schema";
 
@@ -207,7 +207,7 @@ export class DecisionHistoryService {
     if (modelIds.length === 0) return {};
 
     const models = await this.db
-      .collection<ModelDocument>(MODELS_COLLECTION)
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
       .find({ _id: { $in: modelIds } })
       .project({ _id: 1, displayName: 1 })
       .toArray();

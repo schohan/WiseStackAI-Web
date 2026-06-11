@@ -18,7 +18,7 @@
 | 8 | Preset | Core Domain | `/api/orgs/:orgId/presets/*` | `presets` | Planned |
 | 9 | Golden Dataset | Core Domain | `/api/orgs/:orgId/datasets/*` | `goldenDatasets` + file storage | Planned |
 | 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Planned |
-| 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*` | `models`, `providers` | Planned |
+| 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*` | `stagedModels`, `providers` | Planned |
 | 12 | Recommendation Engine | Core Domain | — (internal, called by Evaluation) | — (writes to `evaluations`) | Planned |
 | 13 | Compliance | Governance | `/api/orgs/:orgId/compliance/*` | `compliancePolicies` | Planned |
 | 14 | Drift | Governance | `/api/orgs/:orgId/drift/*` | `driftAlerts` | Planned |
@@ -184,7 +184,7 @@
 
 - System use case: SYS-4, application use case: UC-1.2
 - Read by all authenticated users. Write by superadmin only.
-- Two collections: `providers` (company-level) and `models` (per-model)
+- Two collections: `providers` (company-level) and `stagedModels` (per-model staging from external sources)
 
 **Provider key fields:** `_id`, `name`, `slug`, `regions`, `complianceCertifications`, `status`
 

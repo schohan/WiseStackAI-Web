@@ -2,7 +2,7 @@ import type { Db } from "mongodb";
 import type { Seed } from "./001-rbac.js";
 import {
   PROVIDERS_COLLECTION,
-  MODELS_COLLECTION,
+  STAGED_MODELS_COLLECTION,
   type ModelPricing,
   type ModelCompliance,
   type ModelBenchmarks,
@@ -527,7 +527,7 @@ async function seedModels(
   db: Db,
   slugToProviderId: Map<string, unknown>,
 ): Promise<void> {
-  const collection = db.collection(MODELS_COLLECTION);
+  const collection = db.collection(STAGED_MODELS_COLLECTION);
   const now = new Date();
 
   for (const model of MODELS) {
@@ -576,7 +576,7 @@ export const seed005ModelRegistry: Seed = {
       .collection(PROVIDERS_COLLECTION)
       .countDocuments();
     const modelCount = await db
-      .collection(MODELS_COLLECTION)
+      .collection(STAGED_MODELS_COLLECTION)
       .countDocuments();
 
     console.log(

@@ -24,12 +24,6 @@
 		slug: string;
 	}
 
-	interface ScenarioOption {
-		id: string;
-		title: string;
-		category: string;
-	}
-
 	interface RegistryInferenceRow {
 		inferenceId: string;
 		name: string;
@@ -43,7 +37,6 @@
 	}
 
 	let providers = $state<Provider[]>([]);
-	let scenarios = $state<ScenarioOption[]>([]);
 	let models = $state<RegistryInferenceRow[]>([]);
 	let total = $state(0);
 	/** Documents in `inferenceModels` before filters (from API). */
@@ -85,7 +78,6 @@
 		const params = new URLSearchParams();
 
 		if (filters.provider) params.set("provider", filters.provider);
-		if (filters.scenarioId) params.set("scenario", filters.scenarioId);
 		for (const cap of filters.capabilities) params.append("capability", cap);
 		if (filters.minContextTokens > 0) {
 			params.set("minContext", String(filters.minContextTokens));
@@ -162,18 +154,6 @@
 		}
 	}
 
-	async function fetchScenarioOptions() {
-		try {
-			const res = await fetch("/api/registry/evaluation-scenarios");
-			if (res.ok) {
-				const data = (await res.json()) as { scenarios: ScenarioOption[] };
-				scenarios = data.scenarios ?? [];
-			}
-		} catch {
-			// scenarios are non-critical; sidebar will work without them
-		}
-	}
-
 	function handleSort(field: string) {
 		if (sortField === field) {
 			sortOrder = sortOrder === "asc" ? "desc" : "asc";
@@ -231,7 +211,6 @@
 
 	$effect(() => {
 		fetchProviders();
-		fetchScenarioOptions();
 		fetchModels();
 	});
 
@@ -376,7 +355,6 @@
 			<ModelCollectionsPanel {orgId} {activeTeamId} refreshKey={collectionsRefreshKey} />
 			<FilterSidebar
 				{providers}
-				{scenarios}
 				bind:filters
 				onchange={debouncedFetch}
 				bind:open={sidebarOpen}
@@ -387,7 +365,6 @@
 		<div class="lg:hidden">
 			<FilterSidebar
 				{providers}
-				{scenarios}
 				bind:filters
 				onchange={debouncedFetch}
 				bind:open={sidebarOpen}
@@ -442,7 +419,7 @@
 						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
 							Try adjusting your search or filter criteria, or start from an application scenario.
 						</p>
-						<a href="/app/workspaces/new" class="btn btn--secondary text-sm inline-flex">Find models by scenario</a>
+						<a href="/app/workspaces/new" class="btn btn--secondary text-sm inline-flex">Create a workspace</a>
 					{/if}
 				</div>
 			{:else}

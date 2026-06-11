@@ -21,7 +21,7 @@ describe("toWorkspaceEvaluationViewModel", () => {
 
 		expect(view.primaryActionLabel).toBe("Continue setup");
 		expect(view.primaryActionHref).toBe(
-			"/app/workspaces/ws1/evaluations/new?evaluationId=eval-1&scenarioId=CHAT_SUPPORT",
+			"/app/workspaces/ws1/evaluations/new?evaluationId=eval-1",
 		);
 		expect(view.attentionLabel).toBe("Needs model shortlist");
 	});

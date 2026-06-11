@@ -1,0 +1,27 @@
+import type { RegistryModelForMatch } from "./scenario-model-match";
+import type { PresetMatchResult } from "./types";
+
+export function catalogModelToRow(model: RegistryModelForMatch): PresetMatchResult {
+	const pricing = model.pricing ?? {
+		input1kTokens: 0,
+		output1kTokens: 0,
+		currency: "USD",
+	};
+	return {
+		modelId: model._id,
+		modelName: model.displayName ?? model.identifier,
+		providerName: model.provider?.name ?? "Unknown",
+		fitScore: 0,
+		criteriaMet: {},
+		pricing: {
+			input1kTokens: pricing.input1kTokens,
+			output1kTokens: pricing.output1kTokens,
+			currency: pricing.currency ?? "USD",
+		},
+		contextWindow: model.contextWindow ?? 0,
+	};
+}
+
+export function catalogModelsToRows(models: RegistryModelForMatch[]): PresetMatchResult[] {
+	return models.map(catalogModelToRow);
+}

@@ -13,7 +13,7 @@ export interface ModelCollectionDocument {
   description?: string;
   /** Inference catalog ids (e.g. `openai/gpt-4o`). */
   inferenceIds: string[];
-  /** Org registry `models` ids when linked from catalog (for evaluations). */
+  /** `stagedModels` ids when linked from catalog (for evaluations). */
   modelIds?: string[];
   /** Unguessable token for team share links. */
   shareToken?: string;

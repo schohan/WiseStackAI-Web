@@ -9,7 +9,7 @@ const GLOBAL_COLLECTIONS = [
   "rolePermissions",
   "systemConfig",
   "providers",
-  "models",
+  "stagedModels",
   /** Platform-wide scenario catalog (templates for workspace journeys). */
   "evaluationScenarios",
 ] as const;
@@ -114,7 +114,7 @@ async function createIndexes(db: Db): Promise<void> {
   );
   await ensureIndex(db, "systemConfig", { key: 1 });
   await ensureIndex(db, "providers", { slug: 1 }, { unique: true });
-  await ensureIndex(db, "models", { providerId: 1, identifier: 1 });
+  await ensureIndex(db, "stagedModels", { providerId: 1, identifier: 1 });
   await ensureIndex(db, "evaluationScenarios", { id: 1 }, { unique: true });
   await ensureIndex(db, "evaluationScenarios", { category: 1 });
   await ensureIndex(

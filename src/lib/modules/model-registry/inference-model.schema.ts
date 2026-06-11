@@ -1,5 +1,4 @@
 import type { ObjectId } from "mongodb";
-import type { ScenarioForMatch } from "../evaluation-scenarios/scenario-capability-match";
 import type { ModelBenchmarks, ModelCompliance } from "./model-registry.schema";
 
 /** Mongo collection for OpenRouter-style inference catalog documents. */
@@ -18,8 +17,6 @@ export interface InferenceRegistryFilters {
   /** Matches `id` prefix like `openai/gpt-4` — provider slug from providers collection or org prefix. */
   providerPrefix?: string;
   capabilities?: string[];
-  /** Keep only models whose capabilities match this evaluation scenario. */
-  scenario?: ScenarioForMatch;
   minContextWindow?: number;
   maxPriceInput?: number;
   maxPriceOutput?: number;

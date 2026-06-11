@@ -18,7 +18,7 @@ import {
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
 } from "../../../lib/modules/golden-datasets/golden-dataset.schema.js";
-import { MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
 
 let db: Db;
 let mock: MockHandle;
@@ -49,7 +49,7 @@ async function seedEvalFixtures() {
   const providerId = new ObjectId();
   const now = new Date();
 
-  await db.collection(MODELS_COLLECTION).insertOne({
+  await db.collection(STAGED_MODELS_COLLECTION).insertOne({
     _id: modelId,
     providerId,
     identifier: "gpt-test",
@@ -180,7 +180,7 @@ describe("evaluation async flow", () => {
     const providerId = new ObjectId();
     const now = new Date();
 
-    await db.collection(MODELS_COLLECTION).insertOne({
+    await db.collection(STAGED_MODELS_COLLECTION).insertOne({
       _id: modelId,
       providerId,
       identifier: "no-compliance",

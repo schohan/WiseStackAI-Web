@@ -21,7 +21,7 @@ Monitors selected evaluations and final model selections on scenario presets for
 | --- | --- | --- |
 | `driftAlerts` | Read/Write | Drift detection events and their lifecycle |
 | `presets` | Read | Active presets compared against registry changes |
-| `models` | Read | Current vs. previous model state |
+| `stagedModels` | Read | Current vs. previous staged model state |
 | `providers` | Read | Current vs. previous provider state |
 
 ## Dependencies

@@ -35,8 +35,6 @@
 		orgId: string;
 		teams: Team[];
 		canCreate: boolean;
-		/** When set, only the matching scenario sample is shown (wizard flow). */
-		scenarioIdFilter?: string | null;
 		/** When set, imports use this team (e.g. evaluation wizard’s selected team). */
 		importTeamId?: string | null;
 		/** After successful import; parent should refetch datasets. */
@@ -47,7 +45,6 @@
 		orgId,
 		teams,
 		canCreate,
-		scenarioIdFilter = null,
 		importTeamId = null,
 		onimported,
 	}: Props = $props();
@@ -86,13 +83,8 @@
 	});
 
 	let visibleCatalog = $derived.by(() => {
-		let rows = catalog;
-		if (scenarioIdFilter) {
-			rows = rows.filter((c) => c.scenarioId === scenarioIdFilter);
-		} else if (categoryFilter !== "all") {
-			rows = rows.filter((c) => c.category === categoryFilter);
-		}
-		return rows;
+		if (categoryFilter === "all") return catalog;
+		return catalog.filter((c) => c.category === categoryFilter);
 	});
 
 	function truncate(str: string, max: number): string {
@@ -122,9 +114,8 @@
 				orgDatasets = [];
 			}
 
-			const visible = scenarioIdFilter
-				? cData.catalog.filter((c) => c.scenarioId === scenarioIdFilter)
-				: categoryFilter === "all"
+			const visible =
+				categoryFilter === "all"
 					? cData.catalog
 					: cData.catalog.filter((c) => c.category === categoryFilter);
 			const pick = visible[0] ?? cData.catalog[0];
@@ -202,7 +193,6 @@
 
 	$effect(() => {
 		orgId;
-		scenarioIdFilter;
 		void loadAll();
 	});
 </script>
@@ -212,7 +202,7 @@
 		<div>
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Sample datasets</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-				One curated starter per evaluation scenario — import to explore the product without uploading your own files.
+				Curated starters by use case — import to explore the product without uploading your own files.
 			</p>
 		</div>
 		{#if importTeamId && importTeamId.length > 0}
@@ -232,8 +222,7 @@
 		{/if}
 	</div>
 
-	{#if !scenarioIdFilter}
-		<div class="flex flex-wrap gap-2">
+	<div class="flex flex-wrap gap-2">
 			{#each categories as cat (cat)}
 				<button
 					type="button"
@@ -250,7 +239,6 @@
 				</button>
 			{/each}
 		</div>
-	{/if}
 
 	{#if listError}
 		<div class="rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">

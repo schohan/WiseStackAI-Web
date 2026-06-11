@@ -23,12 +23,6 @@
 		slug: string;
 	}
 
-	interface ScenarioOption {
-		id: string;
-		title: string;
-		category: string;
-	}
-
 	const STATUS_OPTIONS: { value: string; label: string }[] = [
 		{ value: "", label: "All" },
 		{ value: "active", label: "Active" },
@@ -39,32 +33,15 @@
 
 	let {
 		providers = [],
-		scenarios = [],
 		filters = $bindable<RegistryFilters>(defaultRegistryFilters()),
 		onchange,
 		open = $bindable(false),
 	}: {
 		providers: Provider[];
-		scenarios?: ScenarioOption[];
 		filters: RegistryFilters;
 		onchange?: () => void;
 		open: boolean;
 	} = $props();
-
-	const scenarioGroups = $derived.by(() => {
-		const groups = new Map<string, ScenarioOption[]>();
-		for (const scenario of scenarios) {
-			const list = groups.get(scenario.category) ?? [];
-			list.push(scenario);
-			groups.set(scenario.category, list);
-		}
-		return [...groups.entries()]
-			.sort(([a], [b]) => a.localeCompare(b))
-			.map(([category, items]) => ({
-				category,
-				items: [...items].sort((a, b) => a.title.localeCompare(b.title)),
-			}));
-	});
 
 	function toggleCapability(cap: string) {
 		if (filters.capabilities.includes(cap)) {
@@ -155,31 +132,6 @@
 				{/each}
 			</select>
 		</section>
-
-		<!-- Scenario -->
-		{#if scenarios.length > 0}
-			<section class="space-y-2">
-				<label for="filter-scenario" class="form-label">Scenario</label>
-				<select
-					id="filter-scenario"
-					class="form-select"
-					bind:value={filters.scenarioId}
-					onchange={() => onchange?.()}
-				>
-					<option value="">All scenarios</option>
-					{#each scenarioGroups as group (group.category)}
-						<optgroup label={group.category}>
-							{#each group.items as scenario (scenario.id)}
-								<option value={scenario.id}>{scenario.title}</option>
-							{/each}
-						</optgroup>
-					{/each}
-				</select>
-				<p class="text-[11px] text-slate-400 dark:text-slate-500">
-					Shows models with capabilities matching the scenario's task type.
-				</p>
-			</section>
-		{/if}
 
 		<!-- Status -->
 		<section class="space-y-2">

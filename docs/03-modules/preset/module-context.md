@@ -24,7 +24,7 @@ Manages reusable **scenario presets** that map a user's application scenario to 
 | Collection | Access | Purpose |
 | --- | --- | --- |
 | `presets` | Read/Write | Saved requirement profiles |
-| `models` | Read | Matched against during recommendation generation |
+| `stagedModels` | Read | Matched against during recommendation generation |
 | `providers` | Read | Provider metadata for matching |
 | `compliancePolicies` | Read | Org compliance policies filter non-compliant models |
 | `goldenDatasets` | Read | Validate that a linked canonical dataset exists and is accessible to the team |
