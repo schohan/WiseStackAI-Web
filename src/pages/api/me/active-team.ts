@@ -56,7 +56,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
 	const userOid = new ObjectId(session.user.id);
 	const teamOid = new ObjectId(teamId);
 
-	const allowed = await userCanAccessTeam(db, orgOid, userOid, teamOid);
+	const allowed = await userCanAccessTeam(db, orgOid, userOid, teamOid, request);
 	if (!allowed) {
 		return jsonResponse({ error: "Team not accessible", code: "FORBIDDEN_TEAM" }, 403);
 	}

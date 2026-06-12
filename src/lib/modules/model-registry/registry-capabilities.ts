@@ -32,6 +32,39 @@ export const INFERENCE_SUPPORT_FLAGS: ReadonlyArray<readonly [string, string]> =
   ["supports_image_to_video", "Image-to-video"],
 ];
 
+/** Legacy `stagedModels` supports* fields → `capabilities[]` slugs. */
+export const STAGED_SUPPORT_FLAG_CAPABILITIES: ReadonlyArray<readonly [string, string]> = [
+  ["supportsLlmText", "chat"],
+  ["supportsTextToImage", "text-to-image"],
+  ["supportsImageEditing", "image-editing"],
+  ["supportsTextToSpeech", "text-to-speech"],
+  ["supportsTextToVideo", "text-to-video"],
+  ["supportsImageToVideo", "image-to-video"],
+];
+
+export const STAGED_SUPPORT_FLAG_FIELDS = STAGED_SUPPORT_FLAG_CAPABILITIES.map(
+  ([field]) => field,
+);
+
+/** Merge legacy supports* booleans into a capabilities array (case-insensitive dedupe). */
+export function mergeSupportFlagsIntoCapabilities(
+  capabilities: string[],
+  doc: Record<string, unknown>,
+): string[] {
+  const merged = [...capabilities];
+  const seen = new Set(merged.map(normalizeCapabilityLabel));
+
+  for (const [field, capability] of STAGED_SUPPORT_FLAG_CAPABILITIES) {
+    if (doc[field] !== true) continue;
+    const key = normalizeCapabilityLabel(capability);
+    if (seen.has(key)) continue;
+    merged.push(capability);
+    seen.add(key);
+  }
+
+  return merged;
+}
+
 export const MODALITY_LABELS: Record<string, string> = {
   text: "Text",
   image: "Image",

@@ -3,17 +3,21 @@ import { ObjectId } from "mongodb";
 import { ASSUMED_ORG_COOKIE_NAME } from "../../../lib/app-user-context";
 import { getMongoDb } from "../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../lib/middleware";
+import { buildActiveTeamClearCookie } from "../../../lib/team-context";
 
 export const prerender = false;
 
 const COOKIE_MAX_AGE_DAYS = 7;
 const COOKIE_PATH = "/";
 
-function jsonResponse(data: unknown, status: number, headers?: HeadersInit): Response {
-  return new Response(JSON.stringify(data), {
-    status,
-    headers: { "Content-Type": "application/json", ...headers },
-  });
+function jsonResponse(data: unknown, status: number, setCookies?: string[]): Response {
+  const headers = new Headers({ "Content-Type": "application/json" });
+  if (setCookies) {
+    for (const cookie of setCookies) {
+      headers.append("Set-Cookie", cookie);
+    }
+  }
+  return new Response(JSON.stringify(data), { status, headers });
 }
 
 /**
@@ -41,7 +45,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
     return jsonResponse(
       { ok: true, assumedOrgId: null },
       200,
-      { "Set-Cookie": clearCookie },
+      [clearCookie, buildActiveTeamClearCookie()],
     );
   }
 
@@ -67,6 +71,6 @@ export async function POST({ request }: APIContext): Promise<Response> {
   return jsonResponse(
     { ok: true, assumedOrgId: orgId },
     200,
-    { "Set-Cookie": setCookie },
+    [setCookie, buildActiveTeamClearCookie()],
   );
 }

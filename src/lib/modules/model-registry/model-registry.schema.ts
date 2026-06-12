@@ -151,12 +151,6 @@ export interface ModelDocument {
   deploymentOptions: string[];
   compliance: ModelCompliance;
   modelCategory?: string;
-  supportsLlmText?: boolean;
-  supportsTextToImage?: boolean;
-  supportsImageEditing?: boolean;
-  supportsTextToSpeech?: boolean;
-  supportsTextToVideo?: boolean;
-  supportsImageToVideo?: boolean;
   artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   status: ModelStatus;
   dataQuality: DataQuality;
@@ -218,12 +212,6 @@ export interface CreateModelInput {
   deploymentOptions: string[];
   compliance: ModelCompliance;
   modelCategory?: string;
-  supportsLlmText?: boolean;
-  supportsTextToImage?: boolean;
-  supportsImageEditing?: boolean;
-  supportsTextToSpeech?: boolean;
-  supportsTextToVideo?: boolean;
-  supportsImageToVideo?: boolean;
   artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   status?: ModelStatus;
   dataQuality?: DataQuality;
@@ -241,12 +229,6 @@ export interface UpdateModelInput {
   deploymentOptions?: string[];
   compliance?: ModelCompliance;
   modelCategory?: string;
-  supportsLlmText?: boolean;
-  supportsTextToImage?: boolean;
-  supportsImageEditing?: boolean;
-  supportsTextToSpeech?: boolean;
-  supportsTextToVideo?: boolean;
-  supportsImageToVideo?: boolean;
   artificialAnalysis?: ArtificialAnalysisModelMeta | null;
   status?: ModelStatus;
   dataQuality?: DataQuality;

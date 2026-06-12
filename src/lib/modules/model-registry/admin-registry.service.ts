@@ -3,20 +3,32 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { InferenceModelRepository } from "./inference-model.repository";
 import { ModelRegistryRepository } from "./model-registry.repository";
-import { unwrapInferenceDocument } from "./inference-registry.service";
 import type { InferenceRegistryFilters } from "./inference-model.schema";
-import { InferenceRegistryService } from "./inference-registry.service";
 import {
-  ModelNotFoundError,
-  type ModelFilters,
-  type ModelWithProvider,
-} from "./model-registry.schema";
+  InferenceRegistryService,
+  openRouterIdOf,
+  unwrapInferenceDocument,
+} from "./inference-registry.service";
 import {
   buildInferencePayloadFromStaged,
   buildInferenceUpdatePatch,
   diffInferenceDocuments,
   resolveInferenceId,
 } from "./staged-to-inference";
+import {
+  ModelNotFoundError,
+  type ModelFilters,
+  type ModelWithProvider,
+} from "./model-registry.schema";
+
+function toIsoString(value: unknown): string | undefined {
+  if (value instanceof Date) return value.toISOString();
+  if (typeof value === "string" && value.trim()) {
+    const parsed = new Date(value);
+    return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
+  }
+  return undefined;
+}
 
 export interface AdminStagedModelRow {
   id: string;
@@ -28,6 +40,7 @@ export interface AdminStagedModelRow {
   dataQuality: string;
   inferenceId: string;
   hasInferenceModel: boolean;
+  fetchedAt: string;
 }
 
 export interface AdminInferenceModelRow {
@@ -37,6 +50,7 @@ export interface AdminInferenceModelRow {
   status?: string;
   contextTokens: number;
   stagedModelId?: string;
+  firstPromotedAt?: string;
   updatedAt?: string;
 }
 
@@ -107,6 +121,10 @@ export class AdminRegistryService {
           dataQuality: model.dataQuality,
           inferenceId,
           hasInferenceModel: existingInference.has(inferenceId),
+          fetchedAt:
+            toIsoString(model.updatedAt) ??
+            toIsoString(model.createdAt) ??
+            new Date(0).toISOString(),
         },
       ];
     });
@@ -122,16 +140,40 @@ export class AdminRegistryService {
   async listInferenceModels(
     filters: InferenceRegistryFilters,
   ): Promise<{ models: AdminInferenceModelRow[]; total: number }> {
-    const result = await this.inferenceRegistry.browseInferenceRegistry(filters);
+    const [result, rawDocs] = await Promise.all([
+      this.inferenceRegistry.browseInferenceRegistry(filters),
+      this.inferenceRepo.loadAllInferenceModels(),
+    ]);
+
+    const datesByInferenceId = new Map<
+      string,
+      { firstPromotedAt?: string; updatedAt?: string }
+    >();
+    for (const raw of rawDocs) {
+      const inferenceId = openRouterIdOf(unwrapInferenceDocument(raw));
+      if (!inferenceId) continue;
+      const root = raw as Record<string, unknown>;
+      datesByInferenceId.set(inferenceId, {
+        firstPromotedAt:
+          toIsoString(root.promotedAt) ?? toIsoString(root.createdAt),
+        updatedAt: toIsoString(root.updatedAt),
+      });
+    }
+
     return {
-      models: result.models.map((row) => ({
-        id: row.catalogModelId ?? row.inferenceId,
-        inferenceId: row.inferenceId,
-        name: row.name,
-        status: row.status,
-        contextTokens: row.contextTokens,
-        stagedModelId: row.catalogModelId,
-      })),
+      models: result.models.map((row) => {
+        const dates = datesByInferenceId.get(row.inferenceId);
+        return {
+          id: row.catalogModelId ?? row.inferenceId,
+          inferenceId: row.inferenceId,
+          name: row.name,
+          status: row.status,
+          contextTokens: row.contextTokens,
+          stagedModelId: row.catalogModelId,
+          firstPromotedAt: dates?.firstPromotedAt,
+          updatedAt: dates?.updatedAt,
+        };
+      }),
       total: result.total,
     };
   }
@@ -214,7 +256,11 @@ export class AdminRegistryService {
     }
 
     if (preview.mode === "create") {
-      const insertedId = await this.inferenceRepo.insertInferenceModel(preview.proposed);
+      const now = new Date();
+      const insertedId = await this.inferenceRepo.insertInferenceModel({
+        ...preview.proposed,
+        promotedAt: now,
+      });
       await this.auditRepo.log(
         createAuditEntry({
           organizationId: null,
@@ -244,7 +290,9 @@ export class AdminRegistryService {
 
     const existing = unwrapInferenceDocument(existingDoc) as Record<string, unknown>;
     const patch = buildInferenceUpdatePatch(existing, preview.proposed);
-    patch.promotedAt = new Date();
+    if (!existing.promotedAt) {
+      patch.promotedAt = new Date();
+    }
     patch.stagedModelId = preview.stagedModelId;
 
     const updated = await this.inferenceRepo.updateInferenceModelById(

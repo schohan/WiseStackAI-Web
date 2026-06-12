@@ -7,6 +7,7 @@ import {
   resolveRegistryCapabilities,
 } from "./inference-registry.service";
 import {
+  mergeSupportFlagsIntoCapabilities,
   REGISTRY_CAPABILITY_FILTER_OPTIONS,
   registryCapabilityMatchesFilter,
 } from "./registry-capabilities";
@@ -66,6 +67,15 @@ describe("registry capabilities and benchmarks", () => {
     expect(
       registryCapabilityMatchesFilter(["Chat"], ["chat"]),
     ).toBe(true);
+  });
+
+  it("merges legacy staged supports* flags into capabilities slugs", () => {
+    expect(
+      mergeSupportFlagsIntoCapabilities(["chat"], {
+        supportsTextToImage: true,
+        supportsImageToVideo: true,
+      }),
+    ).toEqual(["chat", "text-to-image", "image-to-video"]);
   });
 
   it("resolveRegistryCapabilities prefers inference then catalog", () => {

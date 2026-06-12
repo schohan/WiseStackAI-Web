@@ -227,11 +227,6 @@ export function capabilitiesFromCatalogModel(
     if (label && !caps.includes(label)) caps.push(label);
   }
 
-  const flags = m as unknown as Record<string, unknown>;
-  for (const [field, label] of INFERENCE_SUPPORT_FLAGS) {
-    if (flags[field] === true && !caps.includes(label)) caps.push(label);
-  }
-
   const aa = m.artificialAnalysis;
   for (const list of [aa?.inputModalities, aa?.outputModalities]) {
     for (const mod of list ?? []) {
@@ -251,7 +246,7 @@ export function capabilitiesFromCatalogModel(
   return caps;
 }
 
-/** Card/filter labels: inference supports* flags and OpenRouter modalities, then catalog. */
+/** Card/filter labels: inference supports* flags and OpenRouter modalities, then catalog capabilities. */
 export function resolveRegistryCapabilities(
   doc: InferenceModelDocument,
   catalog?: ModelDocument,

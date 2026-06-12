@@ -5,6 +5,9 @@ import { MEMBERSHIP_STATUS } from "./modules/membership/membership.schema";
 /** HttpOnly cookie storing the active team ObjectId string for workflow scoping. */
 export const ACTIVE_TEAM_COOKIE_NAME = "wisestack_active_team_id";
 
+/** Cookie for superadmin assume-org (duplicated here to avoid circular import with app-user-context). */
+const ASSUMED_ORG_COOKIE_NAME = "wisestack_assumed_org_id";
+
 const ACTIVE_MEMBERSHIP_FILTER = {
 	$or: [{ status: MEMBERSHIP_STATUS.active }, { status: { $exists: false } }],
 };
@@ -22,12 +25,22 @@ export interface ResolvedTeamContext {
 	needsTeamSelection: boolean;
 }
 
-export function getActiveTeamIdFromRequest(request: Request | undefined): string | undefined {
+function getCookieValue(request: Request | undefined, name: string): string | undefined {
 	if (!request) return undefined;
 	const cookie = request.headers.get("cookie");
 	if (!cookie) return undefined;
-	const match = cookie.match(new RegExp(`${ACTIVE_TEAM_COOKIE_NAME}=([^;]+)`));
-	const raw = match?.[1]?.trim();
+	const match = cookie.match(new RegExp(`${name}=([^;]+)`));
+	return match?.[1]?.trim() || undefined;
+}
+
+export function getActiveTeamIdFromRequest(request: Request | undefined): string | undefined {
+	const raw = getCookieValue(request, ACTIVE_TEAM_COOKIE_NAME);
+	if (!raw || !ObjectId.isValid(raw)) return undefined;
+	return raw;
+}
+
+function getAssumedOrgIdFromRequest(request: Request | undefined): string | undefined {
+	const raw = getCookieValue(request, ASSUMED_ORG_COOKIE_NAME);
 	if (!raw || !ObjectId.isValid(raw)) return undefined;
 	return raw;
 }
@@ -60,24 +73,54 @@ export async function userIsOrgAdmin(
 	return !!membership;
 }
 
+async function userIsSuperadmin(db: Db, userId: ObjectId): Promise<boolean> {
+	const superadminRole = await db.collection("roles").findOne({ name: "superadmin" });
+	if (!superadminRole) return false;
+	const membership = await db.collection("memberships").findOne({
+		userId,
+		roleId: superadminRole._id,
+	});
+	return !!membership;
+}
+
+/** Org admins and superadmins assuming this org see all teams without team membership. */
+export async function userHasOrgWideTeamAccess(
+	db: Db,
+	orgId: ObjectId,
+	userId: ObjectId,
+	request?: Request,
+): Promise<boolean> {
+	if (await userIsOrgAdmin(db, userId, orgId)) return true;
+
+	const assumedOrgId = getAssumedOrgIdFromRequest(request);
+	if (assumedOrgId === orgId.toString() && (await userIsSuperadmin(db, userId))) {
+		return true;
+	}
+
+	return false;
+}
+
+async function listAllOrgTeams(db: Db, orgId: ObjectId): Promise<AccessibleTeam[]> {
+	const teams = await db
+		.collection("teams")
+		.find({ organizationId: orgId })
+		.project({ name: 1 })
+		.sort({ name: 1 })
+		.toArray();
+	return teams.map((t) => ({
+		id: t._id.toString(),
+		name: (t.name as string) ?? "Team",
+	}));
+}
+
 export async function getAccessibleTeams(
 	db: Db,
 	orgId: ObjectId,
 	userId: ObjectId,
+	request?: Request,
 ): Promise<AccessibleTeam[]> {
-	const isOrgAdmin = await userIsOrgAdmin(db, userId, orgId);
-
-	if (isOrgAdmin) {
-		const teams = await db
-			.collection("teams")
-			.find({ organizationId: orgId })
-			.project({ name: 1 })
-			.sort({ name: 1 })
-			.toArray();
-		return teams.map((t) => ({
-			id: t._id.toString(),
-			name: (t.name as string) ?? "Team",
-		}));
+	if (await userHasOrgWideTeamAccess(db, orgId, userId, request)) {
+		return listAllOrgTeams(db, orgId);
 	}
 
 	const memberships = await db
@@ -131,7 +174,7 @@ export async function resolveTeamContext(
 	userId: ObjectId,
 	request?: Request,
 ): Promise<ResolvedTeamContext> {
-	const accessibleTeams = await getAccessibleTeams(db, orgId, userId);
+	const accessibleTeams = await getAccessibleTeams(db, orgId, userId, request);
 
 	if (accessibleTeams.length === 0) {
 		return {
@@ -180,8 +223,9 @@ export async function userCanAccessTeam(
 	orgId: ObjectId,
 	userId: ObjectId,
 	teamId: ObjectId,
+	request?: Request,
 ): Promise<boolean> {
-	const accessible = await getAccessibleTeams(db, orgId, userId);
+	const accessible = await getAccessibleTeams(db, orgId, userId, request);
 	return accessible.some((t) => t.id === teamId.toString());
 }
 

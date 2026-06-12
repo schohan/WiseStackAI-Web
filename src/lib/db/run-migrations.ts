@@ -18,6 +18,7 @@ import { migration007WorkspaceEvalDatasetScope } from "./migrations/007-workspac
 import { migration008BillingMaxWorkspaces } from "./migrations/008-billing-max-workspaces.js";
 import { migration009BackfillOrgMemberTeamMemberships } from "./migrations/009-backfill-org-member-team-memberships.js";
 import { migration010RenameModelsToStagedModels } from "./migrations/010-rename-models-to-staged-models.js";
+import { migration011RemoveStagedModelSupportFlags } from "./migrations/011-remove-staged-model-support-flags.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -30,6 +31,7 @@ const ALL_MIGRATIONS = [
   migration008BillingMaxWorkspaces,
   migration009BackfillOrgMemberTeamMemberships,
   migration010RenameModelsToStagedModels,
+  migration011RemoveStagedModelSupportFlags,
 ];
 
 async function main(): Promise<void> {

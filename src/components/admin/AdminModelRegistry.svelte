@@ -9,6 +9,7 @@
 		dataQuality: string;
 		inferenceId: string;
 		hasInferenceModel: boolean;
+		fetchedAt: string;
 	}
 
 	interface InferenceRow {
@@ -18,6 +19,8 @@
 		status?: string;
 		contextTokens: number;
 		stagedModelId?: string;
+		firstPromotedAt?: string;
+		updatedAt?: string;
 	}
 
 	interface FieldDiff {
@@ -73,6 +76,17 @@
 		} catch {
 			return String(value);
 		}
+	}
+
+	function formatDateTime(dateStr: string | undefined): string {
+		if (!dateStr) return "—";
+		return new Date(dateStr).toLocaleString("en-US", {
+			year: "numeric",
+			month: "short",
+			day: "numeric",
+			hour: "numeric",
+			minute: "2-digit",
+		});
 	}
 
 	async function fetchStaged() {
@@ -280,6 +294,7 @@
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Provider</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Inference ID</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Status</th>
+							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Fetched</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">In catalog</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Actions</th>
 						</tr>
@@ -294,6 +309,7 @@
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.providerName}</td>
 								<td class="px-4 py-3 text-sm font-mono text-slate-700 dark:text-slate-300">{row.inferenceId}</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.status}</td>
+								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{formatDateTime(row.fetchedAt)}</td>
 								<td class="px-4 py-3 text-sm">
 									{#if row.hasInferenceModel}
 										<span class="inline-flex rounded-full bg-green-100 dark:bg-green-900/40 px-2 py-0.5 text-xs text-green-800 dark:text-green-200">Yes</span>
@@ -375,6 +391,8 @@
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Inference ID</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Context</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Status</th>
+							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">First promoted</th>
+							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Last updated</th>
 						</tr>
 					</thead>
 					<tbody class="bg-white dark:bg-gray-900 divide-y divide-slate-200 dark:divide-gray-700">
@@ -384,6 +402,8 @@
 								<td class="px-4 py-3 text-sm font-mono text-slate-700 dark:text-slate-300">{row.inferenceId}</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.contextTokens.toLocaleString()}</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.status ?? "—"}</td>
+								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{formatDateTime(row.firstPromotedAt)}</td>
+								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{formatDateTime(row.updatedAt)}</td>
 							</tr>
 						{/each}
 					</tbody>

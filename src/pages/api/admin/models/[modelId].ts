@@ -49,12 +49,6 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   if (body.deploymentOptions !== undefined) input.deploymentOptions = body.deploymentOptions as string[];
   if (body.compliance !== undefined) input.compliance = body.compliance as UpdateModelInput["compliance"];
   if (body.modelCategory !== undefined) input.modelCategory = body.modelCategory as string;
-  if (body.supportsLlmText !== undefined) input.supportsLlmText = body.supportsLlmText as boolean;
-  if (body.supportsTextToImage !== undefined) input.supportsTextToImage = body.supportsTextToImage as boolean;
-  if (body.supportsImageEditing !== undefined) input.supportsImageEditing = body.supportsImageEditing as boolean;
-  if (body.supportsTextToSpeech !== undefined) input.supportsTextToSpeech = body.supportsTextToSpeech as boolean;
-  if (body.supportsTextToVideo !== undefined) input.supportsTextToVideo = body.supportsTextToVideo as boolean;
-  if (body.supportsImageToVideo !== undefined) input.supportsImageToVideo = body.supportsImageToVideo as boolean;
   if (body.artificialAnalysis !== undefined) input.artificialAnalysis = body.artificialAnalysis as UpdateModelInput["artificialAnalysis"];
   if (body.status !== undefined) input.status = body.status as UpdateModelInput["status"];
   if (body.dataQuality !== undefined) input.dataQuality = body.dataQuality as UpdateModelInput["dataQuality"];
