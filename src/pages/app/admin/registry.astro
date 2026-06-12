@@ -1,0 +1,36 @@
+---
+import AppLayout from "../../../layouts/AppLayout.astro";
+import AdminModelRegistry from "../../../components/admin/AdminModelRegistry.svelte";
+import { getAppUserContext } from "../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../lib/app-layout-props";
+import { getAuth } from "../../../lib/auth";
+import { getMongoDb } from "../../../lib/db-config";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.isSuperadmin) return Astro.redirect("/404");
+
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+---
+<AppLayout
+	title="Model Registry — WiseStackAI"
+	userEmail={session.user?.email}
+	orgName={ctx.orgName}
+	orgId={ctx.orgId}
+	isSuperadmin={true}
+	assumedOrg={ctx.assumedOrg}
+	permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<div class="p-4 sm:p-6 lg:p-8">
+		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Model Registry</h1>
+		<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
+			Review staged catalog models and promote them into the live inference catalog.
+		</p>
+		<AdminModelRegistry client:load />
+	</div>
+</AppLayout>

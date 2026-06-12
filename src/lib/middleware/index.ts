@@ -12,6 +12,7 @@ export {
   requirePermission,
   requireAnyPermission,
   requireSuperadmin,
+  requireSuperadminOrNotFound,
   requireOrgAdmin,
   getSuperadminUserIds,
   type MembershipDoc,

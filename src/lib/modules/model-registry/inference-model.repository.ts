@@ -71,4 +71,31 @@ export class InferenceModelRepository {
       ],
     });
   }
+
+  async insertInferenceModel(
+    payload: Record<string, unknown>,
+  ): Promise<ObjectId> {
+    const now = new Date();
+    const result = await this.db
+      .collection<InferenceModelDocument>(INFERENCE_MODELS_COLLECTION)
+      .insertOne({
+        ...payload,
+        createdAt: now,
+        updatedAt: now,
+      } as unknown as InferenceModelDocument);
+    return result.insertedId;
+  }
+
+  async updateInferenceModelById(
+    id: ObjectId,
+    patch: Record<string, unknown>,
+  ): Promise<InferenceModelDocument | null> {
+    return this.db
+      .collection<InferenceModelDocument>(INFERENCE_MODELS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id },
+        { $set: { ...patch, updatedAt: new Date() } },
+        { returnDocument: "after" },
+      );
+  }
 }

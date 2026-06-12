@@ -154,6 +154,37 @@ export async function requireAnyPermission(
   return memberships[0];
 }
 
+/**
+ * Like requireSuperadmin, but returns 404 for non-superadmin callers
+ * so admin-only surfaces do not leak their existence.
+ */
+export async function requireSuperadminOrNotFound(
+  db: Db,
+  userId: string | ObjectId,
+): Promise<MembershipDoc | Response> {
+  const userOidResult = parseUserId(userId);
+  if (userOidResult instanceof Response) return userOidResult;
+  const userOid = userOidResult;
+
+  const superadminRole = await db
+    .collection("roles")
+    .findOne({ name: "superadmin" });
+
+  if (!superadminRole) {
+    return errorResponse("Not found", "NOT_FOUND", 404);
+  }
+
+  const membership = await db
+    .collection<MembershipDoc>("memberships")
+    .findOne({ userId: userOid, roleId: superadminRole._id });
+
+  if (!membership) {
+    return errorResponse("Not found", "NOT_FOUND", 404);
+  }
+
+  return membership;
+}
+
 export async function requireSuperadmin(
   db: Db,
   userId: string | ObjectId,
