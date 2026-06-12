@@ -23,6 +23,7 @@
 		stepIndex,
 	} from "../../lib/find/evaluation-creation-steps";
 	import { evaluationRecordToWorkspaceEvaluation } from "../../lib/find/evaluation-mapper";
+	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
 	import {
 		pollEvaluationUntilDone,
 		progressPercent,
@@ -76,9 +77,11 @@
 	let collectionRows = $state<PresetMatchResult[]>([]);
 	let collectionLabel = $state<string | null>(null);
 	let modelsLoading = $state(false);
+	let modelsLoaded = $state(false);
 
 	let datasets = $state<Dataset[]>([]);
 	let datasetsLoading = $state(false);
+	let datasetsFetchedForEvalId = $state<string | null>(null);
 	let datasetScopeTab = $state<"all" | "org" | "team" | "evaluation">("all");
 	let selectedDatasetId = $state("");
 	let selectedDatasetVersion = $state(0);
@@ -91,10 +94,12 @@
 
 	let runHistory = $state<WorkspaceEvaluation[]>([]);
 	let runHistoryLoading = $state(false);
+	let runHistoryLoaded = $state(false);
 
 	let suggestedMetrics = $state<string[]>([]);
 	let selectedMetrics = $state<string[]>([]);
 	let metricsLoading = $state(false);
+	let metricsFetchedKey = $state<string | null>(null);
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -170,13 +175,11 @@
 	}
 
 	async function loadModels() {
-		if (allModels.length > 0 || modelsLoading) return;
+		if (modelsLoaded || modelsLoading) return;
 		modelsLoading = true;
 		try {
-			const res = await fetch("/api/models?status=active&limit=200");
-			if (!res.ok) throw new Error("Failed to load models");
-			const data = (await res.json()) as { models: RegistryModelForMatch[] };
-			allModels = data.models;
+			allModels = await fetchActiveInferenceModelsForSelection();
+			modelsLoaded = true;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load models";
 		} finally {
@@ -184,16 +187,20 @@
 		}
 	}
 
-	async function fetchDatasets() {
+	async function fetchDatasets(force = false) {
 		if (!draftEvaluationId) return;
+		if (!force && datasetsFetchedForEvalId === draftEvaluationId) return;
+
+		const evalId = draftEvaluationId;
 		datasetsLoading = true;
 		try {
 			const res = await fetch(
-				`/api/orgs/${orgId}/datasets?evaluationId=${encodeURIComponent(draftEvaluationId)}`,
+				`/api/orgs/${orgId}/datasets?evaluationId=${encodeURIComponent(evalId)}`,
 			);
 			if (!res.ok) throw new Error("Failed to load datasets");
 			const data = (await res.json()) as { datasets: Dataset[] };
 			datasets = data.datasets;
+			datasetsFetchedForEvalId = evalId;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load datasets";
 		} finally {
@@ -202,6 +209,7 @@
 	}
 
 	async function loadRunHistory() {
+		if (runHistoryLoaded || runHistoryLoading) return;
 		runHistoryLoading = true;
 		try {
 			const all = await listWorkspaceEvaluations(orgId, workspaceId);
@@ -210,6 +218,7 @@
 				.sort(
 					(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
 				);
+			runHistoryLoaded = true;
 		} catch {
 			runHistory = [];
 		} finally {
@@ -283,7 +292,7 @@
 				draftEvaluationId,
 				Array.from(selectedModelIds),
 			);
-			await fetchDatasets();
+			datasetsFetchedForEvalId = null;
 			currentStep = "dataset";
 			setMaxStep("dataset");
 		} catch (err) {
@@ -299,7 +308,8 @@
 	}
 
 	async function handleSampleImported(imported: Dataset) {
-		await fetchDatasets();
+		datasetsFetchedForEvalId = null;
+		await fetchDatasets(true);
 		selectDataset(imported);
 	}
 
@@ -325,12 +335,15 @@
 		}
 	}
 
-	async function loadSuggestedMetrics() {
+	async function loadSuggestedMetrics(force = false) {
 		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
 			suggestedMetrics = [];
 			selectedMetrics = [];
 			return;
 		}
+		const key = `${selectedDatasetId}:${selectedDatasetVersion}`;
+		if (!force && metricsFetchedKey === key) return;
+
 		metricsLoading = true;
 		try {
 			const res = await fetch(
@@ -340,6 +353,7 @@
 			const data = (await res.json()) as { suggestedMetrics: string[] };
 			suggestedMetrics = data.suggestedMetrics ?? [];
 			selectedMetrics = [...suggestedMetrics];
+			metricsFetchedKey = key;
 		} catch {
 			suggestedMetrics = [];
 			selectedMetrics = [];
@@ -452,25 +466,26 @@
 	});
 
 	$effect(() => {
-		if (currentStep === "models") {
+		if (currentStep === "models" && !modelsLoaded) {
 			void loadModels();
 		}
 	});
 
 	$effect(() => {
-		if (currentStep === "run" && selectedDatasetId && selectedDatasetVersion > 0) {
-			void loadSuggestedMetrics();
-		}
+		if (currentStep !== "run" || !selectedDatasetId || selectedDatasetVersion <= 0) return;
+		const key = `${selectedDatasetId}:${selectedDatasetVersion}`;
+		if (metricsFetchedKey === key) return;
+		void loadSuggestedMetrics();
 	});
 
 	$effect(() => {
-		if (currentStep === "dataset" && draftEvaluationId && datasets.length === 0) {
-			void fetchDatasets();
-		}
+		if (currentStep !== "dataset" || !draftEvaluationId) return;
+		if (datasetsFetchedForEvalId === draftEvaluationId) return;
+		void fetchDatasets();
 	});
 
 	$effect(() => {
-		if (currentStep === "history") {
+		if (currentStep === "history" && !runHistoryLoaded) {
 			void loadRunHistory();
 		}
 	});

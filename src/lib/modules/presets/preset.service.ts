@@ -3,6 +3,7 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { OrganizationPlan } from "../organization/organization.schema";
 import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
+import { InferenceRegistryService } from "../model-registry/inference-registry.service";
 import type {
   ModelDocument,
   ProviderDocument,
@@ -253,10 +254,12 @@ export class PresetService {
       throw new PresetNotFoundError(presetId.toString());
     }
 
-    const { models } = await this.modelRepo.findModels({
-      status: "active",
-      limit: 100,
-    });
+    const inferenceRegistry = new InferenceRegistryService(this.db);
+    const { models: inferenceRows } =
+      await inferenceRegistry.browseInferenceRegistry({
+        status: "active",
+        limit: 100,
+      });
 
     const providers = await this.modelRepo.findProviders();
     const providerMap = new Map<string, ProviderDocument>(
@@ -265,7 +268,13 @@ export class PresetService {
 
     const results: PresetMatchResult[] = [];
 
-    for (const model of models) {
+    for (const row of inferenceRows) {
+      const selectionId = row.catalogModelId;
+      if (!selectionId) continue;
+
+      const model = await this.modelRepo.findModelById(new ObjectId(selectionId));
+      if (!model) continue;
+
       const criteria = this.evaluateCriteria(
         model,
         providerMap.get(model.providerId.toString()),
@@ -275,19 +284,19 @@ export class PresetService {
 
       if (fitScore > 0) {
         const provider = providerMap.get(model.providerId.toString());
-        const pricing = model.pricing ?? {
+        const pricing = row.pricing ?? model.pricing ?? {
           input1kTokens: 0,
           output1kTokens: 0,
           currency: "USD",
         };
         results.push({
-          modelId: model._id.toString(),
-          modelName: model.displayName ?? model.identifier,
-          providerName: provider?.name ?? "Unknown",
+          modelId: selectionId,
+          modelName: row.name,
+          providerName: row.providerLabel ?? provider?.name ?? "Unknown",
           fitScore,
           criteriaMet: criteria,
           pricing,
-          contextWindow: model.contextWindow ?? 0,
+          contextWindow: row.contextTokens || model.contextWindow || 0,
         });
       }
     }

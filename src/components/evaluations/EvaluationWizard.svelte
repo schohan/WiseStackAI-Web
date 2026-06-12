@@ -13,6 +13,9 @@
 		type ModelCollectionSummary,
 	} from "../../lib/registry/model-collection-api";
 	import {
+		fetchActiveInferenceModelsForSelection,
+	} from "../../lib/find/inference-model-selection";
+	import {
 		pollEvaluationUntilDone,
 		progressPercent,
 	} from "../../lib/evaluation-poll";
@@ -418,12 +421,20 @@
 	async function fetchModels() {
 		modelsLoading = true;
 		try {
-			const res = await fetch("/api/models?status=active&limit=100");
-			if (res.ok) {
-				const data = (await res.json()) as { models: Model[] };
-				models = data.models;
-				applyJourneyModelSelection();
-			}
+			const registryModels = await fetchActiveInferenceModelsForSelection();
+			models = registryModels.map((model) => ({
+				_id: model._id,
+				displayName: model.displayName,
+				identifier: model.identifier,
+				provider: model.provider,
+				pricing: model.pricing
+					? {
+							input1kTokens: model.pricing.input1kTokens,
+							output1kTokens: model.pricing.output1kTokens,
+						}
+					: undefined,
+			}));
+			applyJourneyModelSelection();
 		} finally {
 			modelsLoading = false;
 		}

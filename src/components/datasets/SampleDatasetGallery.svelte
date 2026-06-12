@@ -92,7 +92,14 @@
 		return str.slice(0, max) + "…";
 	}
 
-	async function loadAll() {
+	let catalogLoadedForOrgId = $state<string | null>(null);
+
+	async function loadAll(force = false) {
+		if (!orgId) return;
+		if (!force && catalogLoadedForOrgId === orgId) return;
+
+		const id = orgId;
+		const filter = categoryFilter;
 		loading = true;
 		listError = null;
 		try {
@@ -115,13 +122,14 @@
 			}
 
 			const visible =
-				categoryFilter === "all"
+				filter === "all"
 					? cData.catalog
-					: cData.catalog.filter((c) => c.category === categoryFilter);
+					: cData.catalog.filter((c) => c.category === filter);
 			const pick = visible[0] ?? cData.catalog[0];
 			if (pick) {
 				await selectSample(pick.id);
 			}
+			catalogLoadedForOrgId = id;
 		} catch (e) {
 			listError = e instanceof Error ? e.message : "Failed to load";
 		} finally {
@@ -181,7 +189,7 @@
 			}
 			const dataset = data as unknown as OrgDataset;
 			if (dataset._id) {
-				await loadAll();
+				await loadAll(true);
 				onimported?.(dataset);
 			}
 		} catch (e) {
@@ -192,7 +200,8 @@
 	}
 
 	$effect(() => {
-		orgId;
+		const id = orgId;
+		if (!id || catalogLoadedForOrgId === id) return;
 		void loadAll();
 	});
 </script>
@@ -243,7 +252,7 @@
 	{#if listError}
 		<div class="rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">
 			{listError}
-			<button type="button" class="underline ml-2" onclick={() => loadAll()}>Retry</button>
+			<button type="button" class="underline ml-2" onclick={() => loadAll(true)}>Retry</button>
 		</div>
 	{/if}
 

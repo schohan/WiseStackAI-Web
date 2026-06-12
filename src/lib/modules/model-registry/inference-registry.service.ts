@@ -612,6 +612,15 @@ function lookupCatalogModel(
   );
 }
 
+function catalogModelIdFromInferenceDoc(
+  doc: InferenceModelDocument,
+  catalog?: ModelDocument,
+): string | undefined {
+  if (catalog) return catalog._id.toString();
+  const d = doc as Record<string, unknown>;
+  return str(d.stagedModelId) ?? str(d.staged_model_id);
+}
+
 function catalogSlugQueryKeys(tails: string[]): string[] {
   const keys = new Set<string>();
   for (const tail of tails) {
@@ -773,7 +782,7 @@ export class InferenceRegistryService {
         benchmarks,
         compliance: complianceFromInferenceDoc(doc),
         deploymentOptions: deploymentOptionsFromInferenceDoc(doc),
-        catalogModelId: catalog ? catalog._id.toString() : undefined,
+        catalogModelId: catalogModelIdFromInferenceDoc(doc, catalog),
         status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),
         dataQuality: dataQualityFromInferenceDoc(doc),
         providerLabel: providerLabelFromId(inferenceId),
@@ -841,7 +850,7 @@ export class InferenceRegistryService {
       benchmarks,
       compliance: complianceFromInferenceDoc(doc),
       deploymentOptions: deploymentOptionsFromInferenceDoc(doc),
-      catalogModelId: catalog ? catalog._id.toString() : undefined,
+      catalogModelId: catalogModelIdFromInferenceDoc(doc, catalog),
       status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),
       dataQuality: dataQualityFromInferenceDoc(doc),
       providerLabel: providerLabelFromId(inferenceId),
