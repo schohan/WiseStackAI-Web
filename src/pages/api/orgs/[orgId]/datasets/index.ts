@@ -54,15 +54,13 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       ? new ObjectId(evaluationIdParam)
       : undefined;
 
-  const teamIdResult = presetId || evaluationId
-    ? undefined
-    : await resolveTeamIdForRequest(
-        db,
-        request,
-        orgId,
-        session.user.id,
-        url.searchParams.get("teamId"),
-      );
+  const teamIdResult = await resolveTeamIdForRequest(
+    db,
+    request,
+    orgId,
+    session.user.id,
+    url.searchParams.get("teamId"),
+  );
   if (teamIdResult instanceof Response) return teamIdResult;
 
   const projectIdParam = url.searchParams.get("projectId");

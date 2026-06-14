@@ -9,6 +9,7 @@
 		activeTeamName?: string;
 		workspaceName?: string;
 		workspaceDescription?: string;
+		breadcrumbLabel?: string;
 		onWorkspaceNameChange?: (name: string) => void;
 		children: Snippet;
 	}
@@ -20,6 +21,7 @@
 		activeTeamName,
 		workspaceName,
 		workspaceDescription,
+		breadcrumbLabel,
 		onWorkspaceNameChange,
 		children,
 	}: Props = $props();
@@ -32,6 +34,7 @@
 	{activeTeamName}
 	workspaceName={workspaceName}
 	{workspaceDescription}
+	{breadcrumbLabel}
 	{onWorkspaceNameChange}
 	mode="workspace"
 >

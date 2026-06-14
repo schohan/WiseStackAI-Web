@@ -16,6 +16,8 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		mode?: WorkspacesShellMode;
+		/** Overrides auto-detected step label in workspace breadcrumb (e.g. evaluation name). */
+		breadcrumbLabel?: string;
 		onWorkspaceNameChange?: (name: string) => void;
 		children: Snippet;
 	}
@@ -28,6 +30,7 @@
 		activeTeamId,
 		activeTeamName,
 		mode = workspaceId ? "workspace" : "hub",
+		breadcrumbLabel,
 		onWorkspaceNameChange,
 		children,
 	}: Props = $props();
@@ -42,11 +45,13 @@
 
 	/** Current journey segment for workspace sub-routes (e.g. Candidates). */
 	const workspaceStepLabel = $derived.by(() => {
+		if (breadcrumbLabel?.trim()) return breadcrumbLabel.trim();
 		if (!workspaceId || !pathname) return null;
 		const base = `/app/workspaces/${workspaceId}`;
 		if (pathname === base || pathname === `${base}/`) return null;
 		if (pathname.endsWith("/candidates")) return "Candidates";
 		if (pathname.endsWith("/evaluate")) return "Evaluate";
+		if (pathname.endsWith("/evaluations/new")) return "New evaluation";
 		if (pathname.includes("/evaluations/")) return "Results";
 		if (pathname.endsWith("/evaluations")) return "Evaluations";
 		if (pathname.endsWith("/saved")) return "Saved model";

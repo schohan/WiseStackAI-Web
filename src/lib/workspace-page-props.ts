@@ -1,5 +1,12 @@
 import type { Db } from "mongodb";
 import type { ObjectId } from "mongodb";
+import {
+	canCreateDataset,
+	canDeleteDataset,
+	canEditDataset,
+	canRunEvaluations,
+	type PermissionContext,
+} from "./permissions";
 
 export interface WorkspacePageTeam {
 	_id: string;
@@ -16,14 +23,9 @@ export interface WorkspaceLibraryPageProps {
 
 export async function loadWorkspaceLibraryPageProps(
 	db: Db,
-	roleId: ObjectId,
 	organizationId: ObjectId,
+	permissionCtx: PermissionContext,
 ): Promise<WorkspaceLibraryPageProps> {
-	const role = await db.collection("roles").findOne({ _id: roleId });
-	const canRunEvaluations =
-		role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
-	const canEdit = role?.name === "org_admin" || role?.name === "team_admin";
-
 	const teams = await db
 		.collection("teams")
 		.find({ organizationId })
@@ -31,10 +33,10 @@ export async function loadWorkspaceLibraryPageProps(
 		.toArray();
 
 	return {
-		canRunEvaluations,
-		canCreateDataset: canRunEvaluations,
-		canEditDataset: canEdit,
-		canDeleteDataset: canEdit,
+		canRunEvaluations: canRunEvaluations(permissionCtx),
+		canCreateDataset: canCreateDataset(permissionCtx),
+		canEditDataset: canEditDataset(permissionCtx),
+		canDeleteDataset: canDeleteDataset(permissionCtx),
 		teams: teams.map((t) => ({
 			_id: t._id.toString(),
 			name: t.name as string,

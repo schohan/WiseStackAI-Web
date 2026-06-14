@@ -22,8 +22,11 @@ if (!workspaceId) return Astro.redirect("/app/workspaces");
 
 const libProps = await loadWorkspaceLibraryPageProps(
 	db,
-	ctx.membership.roleId,
 	ctx.membership.organizationId,
+	{
+		permissionKeys: ctx.permissionKeys,
+		isSuperadmin: ctx.isSuperadmin,
+	},
 );
 ---
 <AppLayout title="Workspace decisions — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}

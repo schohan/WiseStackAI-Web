@@ -39,6 +39,10 @@
 		importTeamId?: string | null;
 		/** After successful import; parent should refetch datasets. */
 		onimported?: (dataset: OrgDataset) => void;
+		/** `gallery` = list + preview panel; `accordion` = collapsible rows for wizards. */
+		variant?: "gallery" | "accordion";
+		/** Auto-open first sample preview on load (gallery default). */
+		autoSelectFirst?: boolean;
 	}
 
 	let {
@@ -47,6 +51,8 @@
 		canCreate,
 		importTeamId = null,
 		onimported,
+		variant = "gallery",
+		autoSelectFirst = variant === "gallery",
 	}: Props = $props();
 
 	let catalog = $state<CatalogEntry[]>([]);
@@ -62,6 +68,8 @@
 	let selectedTeamId = $state(teams[0]?._id ?? "");
 	let importLoading = $state(false);
 	let importError = $state<string | null>(null);
+
+	let expandedSampleId = $state<string | null>(null);
 
 	let effectiveTeamId = $derived(
 		importTeamId && importTeamId.length > 0 ? importTeamId : selectedTeamId,
@@ -125,9 +133,9 @@
 				filter === "all"
 					? cData.catalog
 					: cData.catalog.filter((c) => c.category === filter);
-			const pick = visible[0] ?? cData.catalog[0];
-			if (pick) {
-				await selectSample(pick.id);
+			if (autoSelectFirst) {
+				const pick = visible[0] ?? cData.catalog[0];
+				if (pick) await selectSample(pick.id);
 			}
 			catalogLoadedForOrgId = id;
 		} catch (e) {
@@ -144,6 +152,15 @@
 	async function selectSample(id: string) {
 		selectedSampleId = id;
 		importError = null;
+
+		if (variant === "accordion") {
+			expandedSampleId = expandedSampleId === id ? null : id;
+			if (expandedSampleId !== id) {
+				previewEntry = null;
+				previewRows = [];
+				return;
+			}
+		}
 
 		previewLoading = true;
 		try {
@@ -171,6 +188,22 @@
 		if (!selectedSampleId) return;
 		const existing = findImportedDataset(selectedSampleId);
 		if (existing) onimported?.(existing);
+	}
+
+	function useTemplateLabel(sampleId: string): string {
+		if (importLoading && selectedSampleId === sampleId) return "Adding…";
+		return "Add dataset";
+	}
+
+	async function attachSample(entryId: string, event?: MouseEvent) {
+		event?.stopPropagation();
+		selectedSampleId = entryId;
+		importError = null;
+		if (importedSampleIds.has(entryId)) {
+			useExistingImport();
+			return;
+		}
+		await importSelected();
 	}
 
 	async function importSelected() {
@@ -207,31 +240,32 @@
 </script>
 
 <div class="space-y-4">
-	<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-		<div>
-			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Sample datasets</h2>
-			<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
-				Curated starters by use case — import to explore the product without uploading your own files.
-			</p>
-		</div>
-		{#if importTeamId && importTeamId.length > 0}
-			<p class="text-xs text-slate-500 dark:text-slate-400 shrink-0">
-				Team:
-				<strong class="text-slate-700 dark:text-slate-300">{teams.find((t) => t._id === importTeamId)?.name ?? "Selected team"}</strong>
-			</p>
-		{:else if teams.length > 1}
-			<div class="shrink-0">
-				<label for="sample-team" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Import into team</label>
-				<select id="sample-team" class="form-input text-sm min-w-[10rem]" bind:value={selectedTeamId}>
-					{#each teams as team (team._id)}
-						<option value={team._id}>{team.name}</option>
-					{/each}
-				</select>
+	{#if variant === "gallery"}
+		<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+			<div>
+				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Sample datasets</h2>
+				<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
+					Curated starters by use case — import to explore the product without uploading your own files.
+				</p>
 			</div>
-		{/if}
-	</div>
+			{#if importTeamId && importTeamId.length > 0}
+				<p class="text-xs text-slate-500 dark:text-slate-400 shrink-0">
+					Team:
+					<strong class="text-slate-700 dark:text-slate-300">{teams.find((t) => t._id === importTeamId)?.name ?? "Selected team"}</strong>
+				</p>
+			{:else if teams.length > 1}
+				<div class="shrink-0">
+					<label for="sample-team" class="block text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Import into team</label>
+					<select id="sample-team" class="form-input text-sm min-w-[10rem]" bind:value={selectedTeamId}>
+						{#each teams as team (team._id)}
+							<option value={team._id}>{team.name}</option>
+						{/each}
+					</select>
+				</div>
+			{/if}
+		</div>
 
-	<div class="flex flex-wrap gap-2">
+		<div class="flex flex-wrap gap-2">
 			{#each categories as cat (cat)}
 				<button
 					type="button"
@@ -240,123 +274,253 @@
 						: 'bg-slate-100 dark:bg-gray-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-700'}"
 					onclick={() => {
 						categoryFilter = cat;
-						const first = visibleCatalog[0];
-						if (first) void selectSample(first.id);
+						if (autoSelectFirst) {
+							const first = visibleCatalog[0];
+							if (first) void selectSample(first.id);
+						} else {
+							expandedSampleId = null;
+							selectedSampleId = null;
+							previewEntry = null;
+							previewRows = [];
+						}
 					}}
 				>
 					{cat === "all" ? "All categories" : cat}
 				</button>
 			{/each}
 		</div>
-
-	{#if listError}
-		<div class="rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">
-			{listError}
-			<button type="button" class="underline ml-2" onclick={() => loadAll(true)}>Retry</button>
-		</div>
-	{/if}
-
-	{#if importError}
-		<div class="rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-900 dark:text-amber-100">
-			{importError}
-		</div>
-	{/if}
-
-	{#if loading}
-		<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-			{#each Array(6) as _, i (i)}
-				<div class="card p-4 animate-pulse h-24 bg-slate-100 dark:bg-gray-800 rounded-lg"></div>
-			{/each}
-		</div>
-	{:else if visibleCatalog.length === 0}
-		<p class="text-sm text-slate-500 dark:text-slate-400">No samples match this filter.</p>
 	{:else}
-		<div class="grid gap-4 lg:grid-cols-5">
-			<div class="lg:col-span-2 space-y-2 max-h-[28rem] overflow-y-auto pr-1">
-				{#each visibleCatalog as entry (entry.id)}
-					<button
-						type="button"
-						class="w-full text-left card p-3 transition-all {selectedSampleId === entry.id
-							? 'ring-2 ring-primary bg-primary/5'
-							: 'hover:shadow-sm'}"
-						onclick={() => selectSample(entry.id)}
+		<div class="card overflow-hidden">
+			<div
+				class="px-4 py-3 border-b border-slate-200 dark:border-gray-700 bg-slate-50/80 dark:bg-gray-800/40 flex flex-col sm:flex-row sm:items-end gap-3"
+			>
+				<div class="flex-1">
+					<p class="text-sm text-slate-600 dark:text-slate-400">
+						Expand a template to preview rows, then use it for your evaluation.
+					</p>
+				</div>
+				<div class="sm:w-48">
+					<label for="sample-category" class="form-label text-xs">Category</label>
+					<select
+						id="sample-category"
+						class="form-input text-sm"
+						bind:value={categoryFilter}
+						onchange={() => {
+							expandedSampleId = null;
+							selectedSampleId = null;
+							previewEntry = null;
+							previewRows = [];
+						}}
 					>
-						<div class="flex items-start justify-between gap-2">
-							<div>
-								<p class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">{entry.title}</p>
-								<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{entry.category}</p>
+						{#each categories as cat (cat)}
+							<option value={cat}>{cat === "all" ? "All categories" : cat}</option>
+						{/each}
+					</select>
+				</div>
+			</div>
+
+			{#if loading}
+				<div class="p-4 space-y-2">
+					{#each Array(4) as _, i (i)}
+						<div class="h-12 bg-slate-100 dark:bg-gray-800 rounded animate-pulse"></div>
+					{/each}
+				</div>
+			{:else if visibleCatalog.length === 0}
+				<p class="text-sm text-slate-500 dark:text-slate-400 p-4">No samples match this filter.</p>
+			{:else}
+				<div class="divide-y divide-slate-200 dark:divide-gray-700 max-h-[min(52vh,32rem)] overflow-y-auto">
+					{#each visibleCatalog as entry (entry.id)}
+						{@const expanded = expandedSampleId === entry.id}
+						<div>
+							<div
+								class="flex items-center gap-3 px-4 py-3 transition-colors
+									{expanded ? 'bg-primary/5' : 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
+							>
+								<button
+									type="button"
+									class="flex flex-1 items-center gap-3 min-w-0 text-left"
+									aria-expanded={expanded}
+									onclick={() => selectSample(entry.id)}
+								>
+									<svg
+										class="w-4 h-4 shrink-0 text-slate-400 transition-transform {expanded ? 'rotate-90' : ''}"
+										viewBox="0 0 20 20"
+										fill="currentColor"
+										aria-hidden="true"
+									>
+										<path
+											fill-rule="evenodd"
+											d="M7.21 14.77a.75.75 0 01.02-1.06L10.94 10 7.23 6.29a.75.75 0 111.06-1.06l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-.02z"
+											clip-rule="evenodd"
+										/>
+									</svg>
+									<div class="flex-1 min-w-0">
+										<div class="flex items-center gap-2 flex-wrap">
+											<p class="text-sm font-medium text-slate-900 dark:text-white">{entry.title}</p>
+											<span class="text-xs text-slate-500 dark:text-slate-400">{entry.category}</span>
+											{#if importedSampleIds.has(entry.id)}
+												<span class="badge badge--success text-[10px]">In library</span>
+											{/if}
+										</div>
+										<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-1">
+											{entry.description}
+										</p>
+									</div>
+									<span class="text-xs text-slate-400 shrink-0 hidden sm:inline">{entry.sampleCount} rows</span>
+								</button>
 							</div>
-							{#if importedSampleIds.has(entry.id)}
-								<span class="badge badge--success text-[10px] shrink-0">Imported</span>
+
+							{#if expanded}
+								<div class="px-4 pb-4 border-t border-slate-100 dark:border-gray-800 bg-white dark:bg-gray-900/20">
+									{#if previewLoading}
+										<p class="text-sm text-slate-500 py-3">Loading preview…</p>
+									{:else if previewEntry}
+										<p class="text-xs text-slate-500 dark:text-slate-400 py-3">{previewEntry.description}</p>
+										<p class="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">
+											Preview (first {previewRows.length} rows)
+										</p>
+										<div class="overflow-x-auto border border-slate-200 dark:border-gray-700 rounded-lg mb-4">
+											<table class="w-full text-xs">
+												<thead>
+													<tr class="bg-slate-50 dark:bg-gray-800/80">
+														<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">#</th>
+														<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Input</th>
+														<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Expected</th>
+													</tr>
+												</thead>
+												<tbody>
+													{#each previewRows as row, i (i)}
+														<tr class="border-t border-slate-100 dark:border-gray-800">
+															<td class="p-2 text-slate-400 align-top">{i + 1}</td>
+															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.input, 120)}</td>
+															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.expectedOutput, 120)}</td>
+														</tr>
+													{/each}
+												</tbody>
+											</table>
+										</div>
+										{#if canCreate}
+											<div class="flex justify-end">
+												<button
+													type="button"
+													class="btn btn--secondary text-xs"
+													disabled={importLoading || !effectiveTeamId}
+													onclick={(e) => attachSample(entry.id, e)}
+												>
+													{useTemplateLabel(entry.id)}
+												</button>
+											</div>
+										{/if}
+									{/if}
+								</div>
 							{/if}
 						</div>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">{entry.description}</p>
-						<span class="text-[10px] uppercase tracking-wide text-slate-400 mt-2 inline-block">{entry.sampleCount} rows</span>
-					</button>
+					{/each}
+				</div>
+			{/if}
+		</div>
+	{/if}
+
+	{#if variant === "gallery"}
+		{#if listError}
+			<div class="rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">
+				{listError}
+				<button type="button" class="underline ml-2" onclick={() => loadAll(true)}>Retry</button>
+			</div>
+		{/if}
+
+		{#if importError}
+			<div class="rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-900 dark:text-amber-100">
+				{importError}
+			</div>
+		{/if}
+
+		{#if loading}
+			<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+				{#each Array(6) as _, i (i)}
+					<div class="card p-4 animate-pulse h-24 bg-slate-100 dark:bg-gray-800 rounded-lg"></div>
 				{/each}
 			</div>
+		{:else if visibleCatalog.length === 0}
+			<p class="text-sm text-slate-500 dark:text-slate-400">No samples match this filter.</p>
+		{:else}
+			<div class="grid gap-4 lg:grid-cols-5">
+				<div class="lg:col-span-2 space-y-2 max-h-[28rem] overflow-y-auto pr-1">
+					{#each visibleCatalog as entry (entry.id)}
+						<button
+							type="button"
+							class="w-full text-left card p-3 transition-all {selectedSampleId === entry.id
+								? 'ring-2 ring-primary bg-primary/5'
+								: 'hover:shadow-sm'}"
+							onclick={() => selectSample(entry.id)}
+						>
+							<div class="flex items-start justify-between gap-2">
+								<div>
+									<p class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-2">{entry.title}</p>
+									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{entry.category}</p>
+								</div>
+								{#if importedSampleIds.has(entry.id)}
+									<span class="badge badge--success text-[10px] shrink-0">In library</span>
+								{/if}
+							</div>
+							<p class="text-xs text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">{entry.description}</p>
+							<span class="text-[10px] uppercase tracking-wide text-slate-400 mt-2 inline-block">{entry.sampleCount} rows</span>
+						</button>
+					{/each}
+				</div>
 
-			<div class="lg:col-span-3 card p-4 min-h-[16rem]">
-				{#if previewLoading}
-					<p class="text-sm text-slate-500">Loading preview…</p>
-				{:else if previewEntry}
-					<div class="flex items-start justify-between gap-2 mb-3">
-						<div>
-							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">{previewEntry.title}</h3>
-							<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{previewEntry.description}</p>
+				<div class="lg:col-span-3 card p-4 min-h-[16rem]">
+					{#if previewLoading}
+						<p class="text-sm text-slate-500">Loading preview…</p>
+					{:else if previewEntry}
+						<div class="flex items-start justify-between gap-2 mb-3">
+							<div>
+								<h3 class="text-sm font-semibold text-slate-900 dark:text-white">{previewEntry.title}</h3>
+								<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{previewEntry.description}</p>
+							</div>
+						</div>
+						<p class="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">Preview (first {previewRows.length} rows)</p>
+						<div class="overflow-x-auto border border-slate-200 dark:border-gray-700 rounded-lg">
+							<table class="w-full text-xs">
+								<thead>
+									<tr class="bg-slate-50 dark:bg-gray-800/80">
+										<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">#</th>
+										<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Input</th>
+										<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Expected</th>
+									</tr>
+								</thead>
+								<tbody>
+									{#each previewRows as row, i (i)}
+										<tr class="border-t border-slate-100 dark:border-gray-800">
+											<td class="p-2 text-slate-400 align-top">{i + 1}</td>
+											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.input, 120)}</td>
+											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.expectedOutput, 120)}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
 						</div>
 						{#if canCreate}
-							{#if importedSampleIds.has(previewEntry.id) && onimported}
+							<div class="flex justify-end mt-3">
 								<button
 									type="button"
-									class="btn btn--primary text-sm shrink-0"
-									onclick={useExistingImport}
+									class="btn btn--secondary text-xs"
+									disabled={importLoading || !effectiveTeamId}
+									onclick={(e) => attachSample(previewEntry.id, e)}
 								>
-									Use this dataset
+									{useTemplateLabel(previewEntry.id)}
 								</button>
-							{:else}
-								<button
-									type="button"
-									class="btn btn--primary text-sm shrink-0"
-									disabled={importLoading || importedSampleIds.has(previewEntry.id) || !effectiveTeamId}
-									onclick={importSelected}
-								>
-									{#if importLoading}
-										Importing…
-									{:else if importedSampleIds.has(previewEntry.id)}
-										Already imported
-									{:else}
-										Import dataset
-									{/if}
-								</button>
-							{/if}
+							</div>
 						{/if}
-					</div>
-					<p class="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">Preview (first {previewRows.length} rows)</p>
-					<div class="overflow-x-auto border border-slate-200 dark:border-gray-700 rounded-lg">
-						<table class="w-full text-xs">
-							<thead>
-								<tr class="bg-slate-50 dark:bg-gray-800/80">
-									<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">#</th>
-									<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Input</th>
-									<th class="text-left p-2 font-medium text-slate-600 dark:text-slate-300">Expected</th>
-								</tr>
-							</thead>
-							<tbody>
-								{#each previewRows as row, i (i)}
-									<tr class="border-t border-slate-100 dark:border-gray-800">
-										<td class="p-2 text-slate-400 align-top">{i + 1}</td>
-										<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.input, 120)}</td>
-										<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.expectedOutput, 120)}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				{:else}
-					<p class="text-sm text-slate-500">Select a sample to preview.</p>
-				{/if}
+					{:else}
+						<p class="text-sm text-slate-500">Select a sample to preview.</p>
+					{/if}
+				</div>
 			</div>
+		{/if}
+	{:else if importError}
+		<div class="rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-900 dark:text-amber-100">
+			{importError}
 		</div>
 	{/if}
 

@@ -20,6 +20,7 @@
 		teams: Team[];
 		canCreate?: boolean;
 		importTeamId?: string;
+		initialTab?: "upload" | "samples";
 		onimported: (dataset: ImportedDataset) => void;
 		onclose: () => void;
 	}
@@ -29,11 +30,12 @@
 		teams,
 		canCreate = false,
 		importTeamId = "",
+		initialTab = "upload",
 		onimported,
 		onclose,
 	}: Props = $props();
 
-	let panelTab = $state<"upload" | "samples">("upload");
+	let panelTab = $state<"upload" | "samples">(initialTab);
 
 	function handleBackdropKey(e: KeyboardEvent) {
 		if (e.key === "Escape") onclose();

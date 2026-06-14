@@ -1,10 +1,9 @@
 <script lang="ts">
 	import EvaluationCreationStepper from "./EvaluationCreationStepper.svelte";
 	import EvaluationModelShortlistEditor from "./EvaluationModelShortlistEditor.svelte";
+	import EvaluationDatasetPicker from "./EvaluationDatasetPicker.svelte";
 	import EvaluationMetricsChecklist from "./EvaluationMetricsChecklist.svelte";
 	import EvaluationResultsDashboard from "../evaluations/EvaluationResultsDashboard.svelte";
-	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
-	import DatasetImportSlideOver from "../datasets/DatasetImportSlideOver.svelte";
 	import {
 		FIND_ROUTES,
 		type PresetMatchResult,
@@ -53,6 +52,7 @@
 		teams: Team[];
 		canCreateDataset?: boolean;
 		initialEvaluationId?: string;
+		evaluationName?: string;
 	}
 
 	let {
@@ -62,12 +62,12 @@
 		teams,
 		canCreateDataset = false,
 		initialEvaluationId,
+		evaluationName = $bindable(""),
 	}: Props = $props();
 
 	let currentStep = $state<EvaluationCreationStepId>("details");
 	let maxReachableStep = $state<EvaluationCreationStepId>("details");
 
-	let evaluationName = $state("");
 	let evaluationDescription = $state("");
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
 	let completedEvaluationId = $state<string | null>(null);
@@ -82,10 +82,8 @@
 	let datasets = $state<Dataset[]>([]);
 	let datasetsLoading = $state(false);
 	let datasetsFetchedForEvalId = $state<string | null>(null);
-	let datasetScopeTab = $state<"all" | "org" | "team" | "evaluation">("all");
 	let selectedDatasetId = $state("");
 	let selectedDatasetVersion = $state(0);
-	let showDatasetImport = $state(false);
 
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
@@ -112,19 +110,14 @@
 		return version?.sampleCount ?? 0;
 	});
 
-	const filteredDatasets = $derived.by(() => {
-		if (datasetScopeTab === "all") return datasets;
-		if (datasetScopeTab === "org") {
-			return datasets.filter((d) => d.scope === "org" || !d.teamId);
-		}
-		if (datasetScopeTab === "team") {
-			return datasets.filter((d) => d.scope === "team" || d.teamId === activeTeamId);
-		}
-		return datasets.filter((d) => d.scope === "evaluation");
-	});
-
 	const currentStepMeta = $derived(
 		EVALUATION_CREATION_STEPS.find((s) => s.id === currentStep) ?? EVALUATION_CREATION_STEPS[0],
+	);
+
+	const datasetContinueHint = $derived(
+		currentStep === "dataset" && !selectedDatasetId
+			? "Select a dataset from your library, import a sample template, or upload a file to continue."
+			: null,
 	);
 
 	function setMaxStep(step: EvaluationCreationStepId) {
@@ -194,9 +187,11 @@
 		const evalId = draftEvaluationId;
 		datasetsLoading = true;
 		try {
-			const res = await fetch(
-				`/api/orgs/${orgId}/datasets?evaluationId=${encodeURIComponent(evalId)}`,
-			);
+			const params = new URLSearchParams({
+				evaluationId: evalId,
+				teamId: activeTeamId,
+			});
+			const res = await fetch(`/api/orgs/${orgId}/datasets?${params.toString()}`);
 			if (!res.ok) throw new Error("Failed to load datasets");
 			const data = (await res.json()) as { datasets: Dataset[] };
 			datasets = data.datasets;
@@ -302,7 +297,16 @@
 		}
 	}
 
+	function clearDatasetSelection() {
+		selectedDatasetId = "";
+		selectedDatasetVersion = 0;
+	}
+
 	function selectDataset(dataset: Dataset, version?: number) {
+		if (!dataset._id) {
+			clearDatasetSelection();
+			return;
+		}
 		selectedDatasetId = dataset._id;
 		selectedDatasetVersion = version ?? dataset.currentVersion;
 	}
@@ -310,12 +314,16 @@
 	async function handleSampleImported(imported: Dataset) {
 		datasetsFetchedForEvalId = null;
 		await fetchDatasets(true);
+		if (!datasets.some((d) => d._id === imported._id)) {
+			datasets = [...datasets, imported];
+		}
 		selectDataset(imported);
 	}
 
 	async function continueFromDataset() {
 		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
-			error = "Select a golden dataset.";
+			error =
+				"Select a dataset from your library, import a sample template, or upload a file.";
 			return;
 		}
 		if (!draftEvaluationId) return;
@@ -558,89 +566,18 @@
 			onExtraRowsChange={handleCollectionRowsChange}
 		/>
 	{:else if currentStep === "dataset"}
-		<div class="space-y-4">
-			<div class="flex flex-wrap gap-2" role="tablist" aria-label="Dataset scope">
-				{#each [
-					{ id: "all", label: "All accessible" },
-					{ id: "org", label: "Organization" },
-					{ id: "team", label: "Team" },
-					{ id: "evaluation", label: "This evaluation" },
-				] as tab (tab.id)}
-					<button
-						type="button"
-						role="tab"
-						aria-selected={datasetScopeTab === tab.id}
-						class="px-3 py-1.5 text-xs font-medium rounded-full transition-colors
-							{datasetScopeTab === tab.id
-							? 'bg-brand-600 text-white'
-							: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300'}"
-						onclick={() => (datasetScopeTab = tab.id as typeof datasetScopeTab)}
-					>
-						{tab.label}
-					</button>
-				{/each}
-			</div>
-
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<p class="text-sm text-slate-600 dark:text-slate-400">
-					Attach the golden dataset your models will be scored against.
-				</p>
-				<button
-					type="button"
-					class="btn btn--primary text-sm"
-					onclick={() => (showDatasetImport = true)}
-				>
-					Upload or import
-				</button>
-			</div>
-
-			{#if datasetsLoading}
-				<div class="card p-6 text-sm text-slate-500">Loading datasets…</div>
-			{:else if filteredDatasets.length === 0}
-				<div class="space-y-6">
-					<div class="card p-6 text-center">
-						<p class="text-sm text-slate-500 dark:text-slate-400 mb-3">
-							No datasets in this scope yet. Import a sample for your use case or upload your own.
-						</p>
-						<button
-							type="button"
-							class="btn btn--primary text-sm"
-							onclick={() => (showDatasetImport = true)}
-						>
-							Upload or import dataset
-						</button>
-					</div>
-					<SampleDatasetGallery
-						{orgId}
-						{teams}
-						canCreate={canCreateDataset}
-						importTeamId={activeTeamId}
-						onimported={handleSampleImported}
-					/>
-				</div>
-			{:else}
-				<div class="space-y-3">
-					{#each filteredDatasets as dataset (dataset._id)}
-						<button
-							type="button"
-							class="card p-4 w-full text-left transition-all
-								{selectedDatasetId === dataset._id
-								? 'ring-2 ring-primary bg-primary/5'
-								: 'hover:shadow-sm'}"
-							onclick={() => selectDataset(dataset)}
-						>
-							<p class="text-sm font-semibold text-slate-900 dark:text-white">{dataset.name}</p>
-							<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-								v{dataset.currentVersion} ·
-								{dataset.versions.find((v) => v.version === dataset.currentVersion)?.sampleCount ?? 0}
-								samples ·
-								{dataset.scope === "org" || !dataset.teamId ? "Organization" : "Team"}
-							</p>
-						</button>
-					{/each}
-				</div>
-			{/if}
-		</div>
+		<EvaluationDatasetPicker
+			{orgId}
+			{teams}
+			{activeTeamId}
+			canCreate={canCreateDataset}
+			{datasets}
+			loading={datasetsLoading}
+			{selectedDatasetId}
+			{selectedDatasetVersion}
+			onselect={selectDataset}
+			onimported={handleSampleImported}
+		/>
 	{:else if currentStep === "run"}
 		<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-6 max-w-2xl">
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Ready to run</h2>
@@ -788,14 +725,21 @@
 						Continue to dataset
 					</button>
 				{:else if currentStep === "dataset"}
-					<button
-						type="button"
-						class="btn btn--primary"
-						disabled={!selectedDatasetId || submitting}
-						onclick={continueFromDataset}
-					>
-						Continue to run
-					</button>
+					<div class="flex flex-col items-end gap-1.5">
+						<button
+							type="button"
+							class="btn btn--primary {!selectedDatasetId && !submitting ? 'opacity-50' : ''}"
+							disabled={submitting}
+							onclick={continueFromDataset}
+						>
+							Continue to run
+						</button>
+						{#if datasetContinueHint}
+							<p class="text-xs text-slate-500 dark:text-slate-400 text-right max-w-xs">
+								{datasetContinueHint}
+							</p>
+						{/if}
+					</div>
 				{:else if currentStep === "run"}
 					<button
 						type="button"
@@ -818,16 +762,5 @@
 				Continue to run history
 			</button>
 		</div>
-	{/if}
-
-	{#if showDatasetImport}
-		<DatasetImportSlideOver
-			{orgId}
-			{teams}
-			canCreate={canCreateDataset}
-			importTeamId={activeTeamId}
-			onimported={handleSampleImported}
-			onclose={() => (showDatasetImport = false)}
-		/>
 	{/if}
 </div>

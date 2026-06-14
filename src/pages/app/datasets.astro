@@ -6,6 +6,11 @@ import { teamPropsFromContext } from "../../lib/app-layout-props";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
 import { sanitizeReturnTo } from "../../lib/navigation/return-to";
+import {
+	canCreateDataset,
+	canDeleteDataset,
+	canEditDataset,
+} from "../../lib/permissions";
 
 export const prerender = false;
 
@@ -17,11 +22,13 @@ const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
-const role = await db.collection("roles").findOne({ _id: ctx.membership.roleId });
-const canCreate =
-	role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
-const canEdit = role?.name === "org_admin" || role?.name === "team_admin";
-const canDelete = canEdit;
+const permissionCtx = {
+	permissionKeys: ctx.permissionKeys,
+	isSuperadmin: ctx.isSuperadmin,
+};
+const canCreate = canCreateDataset(permissionCtx);
+const canEdit = canEditDataset(permissionCtx);
+const canDelete = canDeleteDataset(permissionCtx);
 
 const teams = await db
 	.collection("teams")

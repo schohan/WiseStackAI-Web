@@ -5,6 +5,7 @@ import { getAppUserContext } from "../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../lib/app-layout-props";
 import { getAuth } from "../../../../lib/auth";
 import { getMongoDb } from "../../../../lib/db-config";
+import { canCreateDataset } from "../../../../lib/permissions";
 
 export const prerender = false;
 
@@ -30,9 +31,10 @@ const teamList = teams.map((t) => ({
 	name: t.name as string,
 }));
 
-const role = await db.collection("roles").findOne({ _id: ctx.membership.roleId });
-const canCreateDataset =
-	role?.name === "org_admin" || role?.name === "team_admin" || role?.name === "team_member";
+const canCreateDatasetFlag = canCreateDataset({
+	permissionKeys: ctx.permissionKeys,
+	isSuperadmin: ctx.isSuperadmin,
+});
 ---
 <AppLayout title="Evaluate Collection — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -41,7 +43,7 @@ const canCreateDataset =
 		orgId={ctx.orgId}
 		{collectionId}
 		teams={teamList}
-		canCreateDataset={canCreateDataset}
+		canCreateDataset={canCreateDatasetFlag}
 		activeTeamId={ctx.activeTeamId}
 	/>
 </AppLayout>
