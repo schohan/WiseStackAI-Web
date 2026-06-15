@@ -34,7 +34,7 @@ export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
       overrides.internalServiceToken ??
       envStr("INTERNAL_SERVICE_TOKEN", "dev-token"),
     defaultScenario:
-      overrides.defaultScenario ?? envStr("MOCK_DEFAULT_SCENARIO", "success-fast"),
+      overrides.defaultScenario ?? envStr("MOCK_DEFAULT_SCENARIO", "success-realistic"),
     logLevel: overrides.logLevel ?? envStr("MOCK_LOG_LEVEL", "info"),
   };
 }

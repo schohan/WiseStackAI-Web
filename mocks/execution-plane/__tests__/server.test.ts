@@ -108,6 +108,33 @@ describe("mock evaluation backend — job API", () => {
     expect(resultsBody.summary.model_results.length).toBe(2);
   });
 
+  it("does not complete success-realistic jobs immediately", async () => {
+    const jobId = "job_test_realistic";
+    const res = await fetch(`${mock.url}/evals/run`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify(
+        submitBody(jobId, {
+          eval_config: {
+            metrics: ["accuracy"],
+            metadata: { mock_scenario: "success-realistic" },
+          },
+        }),
+      ),
+    });
+    expect(res.status).toBe(202);
+
+    await new Promise((r) => setTimeout(r, 300));
+
+    const statusRes = await fetch(`${mock.url}/evals/${jobId}/status`, { headers: AUTH });
+    const statusBody = (await statusRes.json()) as { status: string };
+    expect(["queued", "running"]).toContain(statusBody.status);
+    expect(statusBody.status).not.toBe("completed");
+
+    const resultsRes = await fetch(`${mock.url}/evals/${jobId}/results`, { headers: AUTH });
+    expect(resultsRes.status).toBe(409);
+  });
+
   it("returns 409 for results when not completed", async () => {
     const jobId = "job_test_pending";
     await fetch(`${mock.url}/evals/run`, {

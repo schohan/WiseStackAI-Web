@@ -22,7 +22,7 @@ pnpm dev:full
 | `MOCK_EXECUTION_PLANE_PORT` | `8001` | Listen port. |
 | `MOCK_EXECUTION_PLANE_HOST` | `0.0.0.0` | Bind address. |
 | `INTERNAL_SERVICE_TOKEN` | `dev-token` | Bearer for mutating routes. |
-| `MOCK_DEFAULT_SCENARIO` | `success-fast` | Default when `eval_config.metadata.mock_scenario` is omitted. |
+| `MOCK_DEFAULT_SCENARIO` | `success-realistic` | Default when `eval_config.metadata.mock_scenario` is omitted. Set to `success-fast` for sub-second runs in tests. |
 | `MOCK_LOG_LEVEL` | `info` | Log level. |
 
 Control Plane uses `EVALUATION_BACKEND_URL` (falls back to `EXECUTION_PLANE_URL`, then `http://localhost:8001`).
@@ -45,7 +45,8 @@ Mutating routes require `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}`.
 
 | Name | Behavior |
 | --- | --- |
-| `success-fast` | ~150ms, then completed with generated results. |
+| `success-realistic` | **Default.** Random 2–10 minute run with periodic progress updates, then completed with generated results. |
+| `success-fast` | ~150ms, then completed — for automated tests and quick iteration. |
 | `success-slow` | ~3s with progress updates. |
 | `fail-run` | Fails after brief running phase. |
 | `cancel-while-running` | Long run; cancel aborts to `cancelled`. |
