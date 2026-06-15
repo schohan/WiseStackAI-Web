@@ -67,6 +67,15 @@ export const FIND_ROUTES = {
 	) => `/app/workspaces/${workspaceId}/candidates?evaluationId=${encodeURIComponent(evaluationId)}`,
 	workspaceEvaluationResults: (workspaceId: string, evaluationId: string) =>
 		`/app/workspaces/${workspaceId}/evaluations/${evaluationId}`,
+	/** Evaluation definition detail (job status hub). */
+	workspaceEvaluationDetail: (workspaceId: string, definitionId: string) =>
+		`/app/workspaces/${workspaceId}/evaluations/${definitionId}`,
+	workspaceEvaluationRunResults: (
+		workspaceId: string,
+		definitionId: string,
+		runId: string,
+	) =>
+		`/app/workspaces/${workspaceId}/evaluations/${definitionId}/runs/${runId}`,
 	workspaceDatasets: (workspaceId: string) => `/app/workspaces/${workspaceId}/datasets`,
 	workspaceDecisions: (workspaceId: string) => `/app/workspaces/${workspaceId}/decisions`,
 	workspaceSettings: (workspaceId: string) => `/app/workspaces/${workspaceId}/settings`,

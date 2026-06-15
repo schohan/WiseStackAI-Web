@@ -33,8 +33,12 @@ describe("getEvaluationProgress", () => {
 		expect(getEvaluationProgress(ev).stage).toBe("models_selected");
 	});
 
-	it("returns evaluated when completed", () => {
-		const ev = { ...evalBase, status: "completed" };
+	it("returns evaluated when a run completed", () => {
+		const ev = {
+			...evalBase,
+			status: "active",
+			runs: [{ _id: "run-1", status: "completed", createdAt: "", updatedAt: "" }],
+		};
 		expect(getEvaluationProgress(ev).stage).toBe("evaluated");
 	});
 
@@ -97,10 +101,12 @@ describe("formatWorkspaceCardSummary", () => {
 
 	it("includes running count when applicable", () => {
 		const evs = [
-			evalBase,
-			{ ...evalBase, _id: "eval-2", status: "running" as const },
+			{
+				...evalBase,
+				runs: [{ _id: "run-1", status: "running", createdAt: "", updatedAt: "" }],
+			},
 		];
-		expect(formatWorkspaceCardSummary(base, evs)).toBe("2 evaluations · 1 running");
+		expect(formatWorkspaceCardSummary(base, evs)).toBe("1 evaluation · 1 running");
 	});
 });
 
@@ -109,29 +115,35 @@ describe("getWorkspaceResumeUrl", () => {
 		expect(getWorkspaceResumeUrl(base, [])).toBe("/app/workspaces/ws1");
 	});
 
-	it("links to candidates when draft has models selected", () => {
+	it("links to wizard when draft has models selected", () => {
 		const evs = [{ ...evalBase, shortlistedModelIds: ["m1"], scenarioId: "sc-1" }];
 		expect(getWorkspaceResumeUrl(base, evs)).toContain(
-			"/app/workspaces/ws1/candidates?evaluationId=eval-1",
+			"/app/workspaces/ws1/evaluations/new?evaluationId=eval-1",
 		);
 	});
 
-	it("links to evaluate when models are selected on a non-draft evaluation", () => {
+	it("links to evaluation detail when a run is active", () => {
 		const evs = [
 			{
 				...evalBase,
-				status: "queued",
-				shortlistedModelIds: ["m1"],
-				scenarioId: "sc-1",
+				status: "active",
+				runs: [{ _id: "run-1", status: "queued", createdAt: "", updatedAt: "" }],
 			},
 		];
-		expect(getWorkspaceResumeUrl(base, evs)).toContain("/app/workspaces/ws1/evaluate");
+		expect(getWorkspaceResumeUrl(base, evs)).toBe(
+			"/app/workspaces/ws1/evaluations/eval-1",
+		);
 	});
 
-	it("links to results when evaluated", () => {
-		const evs = [{ ...evalBase, _id: "eval-abc", status: "completed" }];
-		expect(getWorkspaceResumeUrl(base, evs)).toBe(
-			"/app/workspaces/ws1/evaluations/eval-abc",
-		);
+	it("links to workspace overview when evaluated but idle", () => {
+		const evs = [
+			{
+				...evalBase,
+				_id: "eval-abc",
+				status: "active",
+				runs: [{ _id: "run-1", status: "completed", createdAt: "", updatedAt: "" }],
+			},
+		];
+		expect(getWorkspaceResumeUrl(base, evs)).toBe("/app/workspaces/ws1");
 	});
 });

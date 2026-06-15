@@ -5,6 +5,10 @@
 	import { FIND_ROUTES, datasetsHref } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { WorkspaceDriftWatch } from "../../lib/find/types";
+	import {
+		progressPercent,
+		startEvaluationRunPolling,
+	} from "../../lib/evaluation-poll";
 
 	interface ModelResult {
 		modelId: string;
@@ -49,6 +53,7 @@
 		evaluationPreset?: "performance" | "cost" | "balanced";
 		config: { metrics: string[]; runsPerSample: number; temperature?: number };
 		status: "queued" | "running" | "completed" | "failed" | "cancelled";
+		progress?: { completed: number; total: number };
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
@@ -78,10 +83,12 @@
 		orgId: string;
 		evaluationId: string;
 		workspaceId?: string;
+		/** When true, omit shell-level chrome (breadcrumb, padding) — parent layout provides it. */
+		embedded?: boolean;
 		onback: () => void;
 	}
 
-	let { orgId, evaluationId, workspaceId = "", onback }: Props = $props();
+	let { orgId, evaluationId, workspaceId = "", embedded = false, onback }: Props = $props();
 
 	let workspaceName = $state<string | undefined>(undefined);
 	let workspaceDriftWatch = $state<WorkspaceDriftWatch | undefined>(undefined);
@@ -247,7 +254,7 @@
 	const linkedPresetId = $derived(evaluation?.presetId ?? workspaceId ?? "");
 
 	$effect(() => {
-		if (!workspaceId) return;
+		if (!workspaceId || embedded) return;
 		fetchWorkspace(orgId, workspaceId)
 			.then(({ workspace: ws }) => {
 				workspaceName = ws.name;
@@ -334,26 +341,66 @@
 		evaluationId;
 		fetchDashboard();
 	});
+
+	const shouldPollRun = $derived(
+		evaluation != null && (evaluation.status === "queued" || evaluation.status === "running"),
+	);
+
+	$effect(() => {
+		if (!shouldPollRun) return;
+		const stop = startEvaluationRunPolling(orgId, evaluationId, (updated) => {
+			if (!evaluation) return;
+			evaluation = {
+				...evaluation,
+				status: updated.status as Evaluation["status"],
+				progress:
+					updated.progress &&
+					typeof (updated.progress as { completed: number }).completed === "number"
+						? {
+								completed: (updated.progress as { completed: number }).completed,
+								total: (updated.progress as { total: number }).total,
+							}
+						: evaluation.progress,
+				startedAt: updated.startedAt ? String(updated.startedAt) : evaluation.startedAt,
+			};
+			if (updated.status === "completed" || updated.status === "failed" || updated.status === "cancelled") {
+				void fetchDashboard();
+			}
+		});
+		return stop;
+	});
+
+	const runProgressPct = $derived(
+		evaluation?.progress
+			? progressPercent(evaluation.progress as { completed: number; total: number })
+			: null,
+	);
 </script>
 
-<div class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-	<FindModelsJourneyBanner workspaceId={workspaceId || undefined} workspaceName={workspaceName} />
+<div class={embedded ? undefined : "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"}>
+	{#if !embedded}
+		<FindModelsJourneyBanner workspaceId={workspaceId || undefined} workspaceName={workspaceName} />
+	{/if}
 
-	<div class="flex items-center justify-between mb-6">
-		<div class="flex items-center gap-3">
-			<button class="btn btn--ghost p-1.5" onclick={onback} aria-label="Back to evaluations">
-				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
-				</svg>
-			</button>
-			<div>
-				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{evaluation?.name ?? "Evaluation Results"}</h1>
-				{#if evaluation}
-					<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-						{evaluation.scenarioId ?? "Custom scenario"} - Dataset v{evaluation.datasetVersion}
-					</p>
-				{/if}
-			</div>
+	<div class="flex items-center gap-3 mb-6">
+		<button
+			class="btn btn--ghost p-1.5 {embedded ? '-ml-1.5' : ''}"
+			onclick={onback}
+			aria-label={embedded ? "Back to evaluation" : "Back to evaluations"}
+		>
+			<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
+			</svg>
+		</button>
+		<div class="min-w-0">
+			<h1 class="text-2xl font-bold text-slate-900 dark:text-white {embedded ? 'truncate' : ''}">
+				{evaluation?.name ?? (embedded ? "Run results" : "Evaluation Results")}
+			</h1>
+			{#if evaluation}
+				<p class="text-sm text-slate-500 dark:text-slate-400 {embedded ? 'mt-0.5' : 'mt-1'}">
+					{evaluation.scenarioId ?? "Custom scenario"}{embedded ? " · " : " - "}Dataset v{evaluation.datasetVersion}
+				</p>
+			{/if}
 		</div>
 	</div>
 
@@ -373,8 +420,20 @@
 		</div>
 	{:else if evaluation && evaluation.status !== "completed"}
 		<div class="card p-12 text-center">
-			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2">Evaluation {evaluation.status}</h2>
-			<p class="text-sm text-slate-500 dark:text-slate-400">Results will appear after the run completes.</p>
+			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2 capitalize">
+				Evaluation {evaluation.status}
+			</h2>
+			<p class="text-sm text-slate-500 dark:text-slate-400">
+				Results will appear after the run completes. This page refreshes automatically.
+			</p>
+			{#if runProgressPct != null}
+				<div class="mt-6 max-w-xs mx-auto">
+					<div class="h-2 rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden">
+						<div class="h-full bg-primary transition-all" style="width: {runProgressPct}%"></div>
+					</div>
+					<p class="text-xs text-slate-500 mt-2">{runProgressPct}% complete</p>
+				</div>
+			{/if}
 		</div>
 	{:else if evaluation}
 		{#if canonicalLinkHint}

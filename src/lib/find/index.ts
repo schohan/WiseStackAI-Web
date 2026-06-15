@@ -9,3 +9,4 @@ export * from "./workspace-stats";
 export * from "./workspace-api";
 export * from "./evaluation-api";
 export * from "./workspace-requirements";
+export * from "./workspace-tab-layout";

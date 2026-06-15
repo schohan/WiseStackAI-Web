@@ -5,6 +5,7 @@
 	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
 	import FlowReturnBanner from "../shared/FlowReturnBanner.svelte";
 	import { appendQueryParam } from "../../lib/navigation/return-to";
+	import { workspaceTabNarrowPageClass, workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
 
 	interface Team {
 		_id: string;
@@ -228,7 +229,7 @@
 </script>
 
 {#if view === "upload"}
-	<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<div class={workspaceTabNarrowPageClass(embedded)}>
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
@@ -241,12 +242,13 @@
 			defaultScope={workspaceFilterId ? "team" : "team"}
 			allowOrgScope={!workspaceFilterId}
 			allowEvaluationScope={!!workspaceFilterId && !!evaluationIdFromUrl}
+			embedded
 			onsave={handleUploadSave}
 			oncancel={handleUploadCancel}
 		/>
 	</div>
 {:else if view === "samples"}
-	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<div class={workspaceTabPageClass(embedded)}>
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
@@ -278,7 +280,7 @@
 		/>
 	</div>
 {:else if view === "detail" && selectedDataset}
-	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+	<div class={workspaceTabPageClass(embedded)}>
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 			<div class="mb-4">
@@ -297,7 +299,7 @@
 		/>
 	</div>
 {:else}
-	<div class="{embedded ? '' : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
+	<div class={workspaceTabPageClass(embedded)}>
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}

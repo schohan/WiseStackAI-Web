@@ -1,16 +1,16 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
-	import WorkspaceEvaluationCard from "./WorkspaceEvaluationCard.svelte";
+	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
+	import EvaluationDefinitionList from "./EvaluationDefinitionList.svelte";
 	import {
 		FIND_ROUTES,
 		sortWorkspaceEvaluationViewModels,
-		startEvaluationHref,
 		summarizeWorkspaceEvaluations,
 		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
-	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
+	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { ScenarioWorkspace, WorkspaceEvaluation } from "../../lib/find";
 
 	interface Props {
@@ -109,6 +109,7 @@
 	{:else if workspace}
 		<WorkspaceSubNav {workspaceId} activeTab="overview" />
 
+		<WorkspaceTabPanel>
 		<section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Workspace status">
 			{#each statCards as stat (stat.label)}
 				<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4">
@@ -139,7 +140,7 @@
 				<div class="mt-4 grid gap-3 lg:grid-cols-3">
 					{#each attentionViews as view (view.evaluation._id)}
 						<a
-							href={view.primaryActionHref}
+							href={FIND_ROUTES.workspaceEvaluationDetail(workspaceId, view.evaluation._id)}
 							class="rounded-lg border border-amber-200 dark:border-amber-900/60 bg-white/80 dark:bg-gray-900/70 p-3 hover:border-amber-300 dark:hover:border-amber-700"
 						>
 							<p class="text-sm font-medium text-slate-900 dark:text-white truncate">
@@ -160,54 +161,26 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Evaluations</h2>
 					<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-						{evaluationViews.length === 0
-							? "Create your first evaluation to compare models for a scenario."
-							: `${evaluationViews.length} evaluation${evaluationViews.length === 1 ? "" : "s"} · each card shows scenario, data, results, report, and drift.`}
+						Track runs, view results, and re-run on the same dataset to check for model drift.
 					</p>
 				</div>
 				{#if evaluationViews.length > 0}
-					<div class="flex items-center gap-3 shrink-0">
-						<a href={startEvaluationHref(workspaceId)} class="btn btn--primary text-sm inline-flex items-center gap-1.5">
-							<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-								<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-							</svg>
-							New evaluation
-						</a>
-						<a
-							href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
-							class="text-sm font-medium text-primary hover:underline"
-						>
-							Manage all
-						</a>
-					</div>
+					<a
+						href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
+						class="text-sm font-medium text-primary hover:underline shrink-0"
+					>
+						Manage all
+					</a>
 				{/if}
 			</div>
 
-			{#if evaluationViews.length === 0}
-				<div class="rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-10 text-center">
-					<div class="mx-auto mb-3 flex h-12 w-12 items-center justify-center rounded-full bg-brand-50 text-brand-600 dark:bg-brand-950/40 dark:text-brand-300">
-						<svg class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-						</svg>
-					</div>
-					<h3 class="text-base font-semibold text-slate-900 dark:text-white">Create your first evaluation</h3>
-					<p class="text-sm text-slate-500 dark:text-slate-400 mt-1 mb-5 max-w-md mx-auto">
-						Pick a catalog scenario, shortlist models, then run them on a golden dataset to compare results.
-					</p>
-					<a href={startEvaluationHref(workspaceId)} class="btn btn--primary text-sm inline-flex items-center gap-1.5">
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
-							<path stroke-linecap="round" stroke-linejoin="round" d="M12 4.5v15m7.5-7.5h-15" />
-						</svg>
-						New evaluation
-					</a>
-				</div>
-			{:else}
-				<div class="space-y-3">
-					{#each evaluationViews as view (view.evaluation._id)}
-						<WorkspaceEvaluationCard {view} />
-					{/each}
-				</div>
-			{/if}
+			<EvaluationDefinitionList
+				{orgId}
+				{workspaceId}
+				{evaluations}
+				showHeader={evaluationViews.length === 0}
+			/>
 		</section>
+		</WorkspaceTabPanel>
 	{/if}
 </FindModelsWorkspaceLayout>

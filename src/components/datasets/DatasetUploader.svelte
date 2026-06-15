@@ -1,5 +1,6 @@
 <script lang="ts">
 	import GoldenDatasetHelp from "./GoldenDatasetHelp.svelte";
+	import { workspaceTabNarrowPageClass } from "../../lib/find/workspace-tab-layout";
 
 	interface Team {
 		_id: string;
@@ -30,6 +31,8 @@
 		allowOrgScope?: boolean;
 		/** Show evaluation-only scope (workspace / eval flow). */
 		allowEvaluationScope?: boolean;
+		/** Parent provides page layout (workspace tab or DatasetManager shell). */
+		embedded?: boolean;
 		onsave: (datasetId?: string) => void;
 		oncancel: () => void;
 	}
@@ -44,6 +47,7 @@
 		evaluationId,
 		allowOrgScope = false,
 		allowEvaluationScope = false,
+		embedded = false,
 		onsave,
 		oncancel,
 	}: Props = $props();
@@ -291,7 +295,7 @@
 	}
 </script>
 
-<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<div class={workspaceTabNarrowPageClass(embedded)}>
 	<!-- Header -->
 	<div class="flex items-center gap-3 mb-6">
 		<button

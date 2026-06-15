@@ -239,9 +239,10 @@
 	});
 </script>
 
-<div class="space-y-4">
+<div class="space-y-6">
 	{#if variant === "gallery"}
-		<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+		<div class="space-y-4">
+			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 			<div>
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Sample datasets</h2>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
@@ -288,6 +289,7 @@
 					{cat === "all" ? "All categories" : cat}
 				</button>
 			{/each}
+		</div>
 		</div>
 	{:else}
 		<div class="card overflow-hidden">
@@ -422,6 +424,7 @@
 	{/if}
 
 	{#if variant === "gallery"}
+		<div class="space-y-4 pt-2">
 		{#if listError}
 			<div class="rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 text-sm text-red-800 dark:text-red-200">
 				{listError}
@@ -444,8 +447,8 @@
 		{:else if visibleCatalog.length === 0}
 			<p class="text-sm text-slate-500 dark:text-slate-400">No samples match this filter.</p>
 		{:else}
-			<div class="grid gap-4 lg:grid-cols-5">
-				<div class="lg:col-span-2 space-y-2 max-h-[28rem] overflow-y-auto pr-1">
+			<div class="grid gap-5 lg:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]">
+				<div class="space-y-2 max-h-[min(36rem,58vh)] overflow-y-auto p-2">
 					{#each visibleCatalog as entry (entry.id)}
 						<button
 							type="button"
@@ -469,7 +472,7 @@
 					{/each}
 				</div>
 
-				<div class="lg:col-span-3 card p-4 min-h-[16rem]">
+				<div class="card p-4 min-h-[20rem]">
 					{#if previewLoading}
 						<p class="text-sm text-slate-500">Loading preview…</p>
 					{:else if previewEntry}
@@ -518,6 +521,7 @@
 				</div>
 			</div>
 		{/if}
+		</div>
 	{:else if importError}
 		<div class="rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 p-3 text-sm text-amber-900 dark:text-amber-100">
 			{importError}

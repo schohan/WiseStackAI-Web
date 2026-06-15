@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
+
 	interface Recommendation {
 		tier: string;
 		modelId: string;
@@ -71,10 +73,11 @@
 	interface Props {
 		orgId: string;
 		evaluationId: string;
+		embedded?: boolean;
 		onback: () => void;
 	}
 
-	let { orgId, evaluationId, onback }: Props = $props();
+	let { orgId, evaluationId, embedded = false, onback }: Props = $props();
 
 	let detail = $state<DecisionDetail | null>(null);
 	let loading = $state(true);
@@ -154,7 +157,7 @@
 	});
 </script>
 
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<div class={workspaceTabPageClass(embedded)}>
 	<!-- Back button -->
 	<button
 		class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 mb-4"

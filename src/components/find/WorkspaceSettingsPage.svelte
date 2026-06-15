@@ -1,6 +1,7 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
+	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import {
 		fetchWorkspace,
@@ -144,7 +145,8 @@
 	{:else if workspace}
 		<WorkspaceSubNav {workspaceId} activeTab="settings" />
 
-		<div class="space-y-6 max-w-2xl">
+		<WorkspaceTabPanel>
+		<div class="grid gap-6 lg:grid-cols-2">
 			<!-- Details -->
 			<section class="card p-5">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Workspace details</h2>
@@ -238,7 +240,7 @@
 			</section>
 
 			<!-- Danger zone -->
-			<section class="card p-5 border border-red-200 dark:border-red-900/50">
+			<section class="card p-5 border border-red-200 dark:border-red-900/50 lg:col-span-2">
 				<h2 class="text-base font-semibold text-red-700 dark:text-red-400 mb-1">Delete workspace</h2>
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
 					Permanently delete this workspace and its model selection. This cannot be undone.
@@ -268,5 +270,6 @@
 				</button>
 			</section>
 		</div>
+		</WorkspaceTabPanel>
 	{/if}
 </FindModelsWorkspaceLayout>

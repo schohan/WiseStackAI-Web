@@ -72,6 +72,8 @@ export async function GET({
   const statusParam = url.searchParams.get("status");
   const validStatuses: EvaluationStatus[] = [
     "draft",
+    "active",
+    "archived",
     "queued",
     "running",
     "completed",
@@ -82,13 +84,26 @@ export async function GET({
     ? (statusParam as EvaluationStatus)
     : undefined;
 
+  const definitionsOnly = url.searchParams.get("includeRuns") !== "true";
+  const includeRuns = url.searchParams.get("includeRuns") === "true";
+
   try {
     const service = new EvaluationService(db, orgId);
+    if (presetId && includeRuns) {
+      const grouped = await service.listDefinitionsWithRuns(presetId);
+      return jsonResponse({
+        evaluations: grouped.map(({ definition, runs }) => ({
+          ...definition,
+          runs,
+        })),
+      });
+    }
     const evaluations = await service.listEvaluations(
       teamId,
       projectId,
       status,
       presetId,
+      { definitionsOnly: presetId ? definitionsOnly : false },
     );
     return jsonResponse({ evaluations });
   } catch {
@@ -228,13 +243,6 @@ export async function POST({
         400,
       );
     }
-  }
-
-  if (isDraft && typeof body.scenarioId !== "string") {
-    return jsonResponse(
-      { error: "scenarioId is required for draft evaluations", code: "VALIDATION_ERROR" },
-      400,
-    );
   }
 
   if (isDraft && !presetIdParamBody) {

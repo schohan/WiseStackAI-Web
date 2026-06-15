@@ -35,6 +35,7 @@ import {
   type EvaluationSummary,
   type CreateEvaluationInput,
   type UpdateEvaluationInput,
+  type CreateEvaluationRunInput,
   type ModelResult,
   type SharedWith,
   EvaluationNotFoundError,
@@ -614,6 +615,10 @@ export class EvaluationService {
       throw new EvaluationNotFoundError(evaluationId.toString());
     }
 
+    if (evaluation.kind === "run" && evaluation.definitionId) {
+      await this.repo.setChampionSelection(evaluation.definitionId, selection);
+    }
+
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
@@ -804,12 +809,151 @@ export class EvaluationService {
     return updated;
   }
 
+  /** Resolve a definition document from an id that may be a run or legacy flat eval. */
+  async resolveDefinition(
+    evaluationId: ObjectId,
+  ): Promise<EvaluationDocument | null> {
+    const doc = await this.repo.findById(evaluationId);
+    if (!doc) return null;
+    if (doc.kind === "definition" || (!doc.kind && doc.status === "draft")) {
+      return doc;
+    }
+    if (doc.kind === "run" && doc.definitionId) {
+      return this.repo.findById(doc.definitionId);
+    }
+    if (!doc.kind && doc.status !== "draft") {
+      return doc;
+    }
+    return doc;
+  }
+
+  async createRunForDefinition(
+    definitionId: ObjectId,
+    input: CreateEvaluationRunInput,
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const definition = await this.repo.findById(definitionId);
+    if (!definition) {
+      throw new EvaluationNotFoundError(definitionId.toString());
+    }
+
+    const isDefinition =
+      definition.kind === "definition" ||
+      (!definition.kind && definition.status === "draft");
+    if (!isDefinition) {
+      throw new EvaluationInvalidStateError(
+        definition.status,
+        "create run on non-definition",
+      );
+    }
+
+    if (!definition.datasetId || definition.datasetVersion == null) {
+      throw new EvaluationInvalidStateError(definition.status, "run without dataset");
+    }
+
+    const modelIds =
+      definition.shortlistedModelIds?.length
+        ? definition.shortlistedModelIds
+        : definition.modelIds.map((id) => id.toString());
+    if (modelIds.length === 0) {
+      throw new EvaluationInvalidStateError(definition.status, "run without models");
+    }
+
+    const config = input.config ?? definition.defaultConfig;
+    if (!config || config.metrics.length === 0) {
+      throw new EvaluationInvalidStateError(definition.status, "run without config");
+    }
+
+    await this.validateModelsExist(modelIds);
+    await this.checkEvaluationLimit();
+
+    const existingRuns = await this.repo.findRunsForDefinition(definitionId);
+    const trigger =
+      input.trigger ??
+      (existingRuns.length === 0 ? "initial" : "manual_rerun");
+
+    const run = await this.repo.createRunFromDefinition(
+      definition,
+      { ...input, trigger },
+      ctx.actorId,
+    );
+
+    if (definition.status === "draft") {
+      await this.repo.update(definitionId, {
+        defaultConfig: config,
+        status: "active",
+      });
+    } else if (!definition.defaultConfig) {
+      await this.repo.update(definitionId, { defaultConfig: config });
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.run.create",
+        resourceType: "evaluation_run",
+        resourceId: run._id,
+        after: {
+          definitionId: definitionId.toString(),
+          trigger,
+          status: run.status,
+        },
+        headers: ctx.headers,
+      }),
+    );
+
+    await this.runEvaluation(run._id, ctx);
+    const refreshed = await this.repo.findById(run._id);
+    return refreshed ?? run;
+  }
+
+  async listRunsForDefinition(
+    definitionId: ObjectId,
+  ): Promise<EvaluationDocument[]> {
+    const definition = await this.repo.findById(definitionId);
+    if (!definition) {
+      throw new EvaluationNotFoundError(definitionId.toString());
+    }
+    return this.repo.findRunsForDefinition(definitionId);
+  }
+
+  async listDefinitionsWithRuns(
+    presetId: ObjectId,
+  ): Promise<Array<{ definition: EvaluationDocument; runs: EvaluationDocument[] }>> {
+    const definitions = await this.repo.findDefinitionsByPreset(presetId);
+    const ids = definitions.map((d) => d._id);
+    const allRuns = await this.repo.findRunsByDefinitionIds(ids);
+    const runsByDef = new Map<string, EvaluationDocument[]>();
+    for (const run of allRuns) {
+      const key = run.definitionId!.toString();
+      const list = runsByDef.get(key) ?? [];
+      list.push(run);
+      runsByDef.set(key, list);
+    }
+    return definitions.map((definition) => ({
+      definition,
+      runs: runsByDef.get(definition._id.toString()) ?? [],
+    }));
+  }
+
+  async listDefinitions(
+    presetId: ObjectId,
+    status?: EvaluationDocument["status"],
+  ): Promise<EvaluationDocument[]> {
+    return this.repo.findDefinitionsByPreset(presetId, status);
+  }
+
   async listEvaluations(
     teamId?: ObjectId,
     projectId?: ObjectId,
     status?: EvaluationDocument["status"],
     presetId?: ObjectId,
+    options?: { definitionsOnly?: boolean },
   ): Promise<EvaluationDocument[]> {
+    if (presetId && options?.definitionsOnly !== false) {
+      return this.repo.findDefinitionsByPreset(presetId, status);
+    }
     if (presetId) {
       return this.repo.findByPreset(presetId, status);
     }

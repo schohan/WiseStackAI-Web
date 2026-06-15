@@ -3,15 +3,10 @@
 	import EvaluationModelShortlistEditor from "./EvaluationModelShortlistEditor.svelte";
 	import EvaluationDatasetPicker from "./EvaluationDatasetPicker.svelte";
 	import EvaluationMetricsChecklist from "./EvaluationMetricsChecklist.svelte";
-	import EvaluationResultsDashboard from "../evaluations/EvaluationResultsDashboard.svelte";
-	import {
-		FIND_ROUTES,
-		type PresetMatchResult,
-		type WorkspaceEvaluation,
-	} from "../../lib/find";
+	import { FIND_ROUTES, type PresetMatchResult } from "../../lib/find";
 	import {
 		createDraftEvaluation,
-		listWorkspaceEvaluations,
+		createEvaluationRun,
 		updateEvaluationDraft,
 		updateEvaluationModelSelection,
 	} from "../../lib/find/evaluation-api";
@@ -23,11 +18,6 @@
 	} from "../../lib/find/evaluation-creation-steps";
 	import { evaluationRecordToWorkspaceEvaluation } from "../../lib/find/evaluation-mapper";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
-	import {
-		pollEvaluationUntilDone,
-		progressPercent,
-	} from "../../lib/evaluation-poll";
-	import type { EvaluationStatus } from "../../lib/modules/evaluations/evaluation.schema";
 
 	interface Team {
 		_id: string;
@@ -70,7 +60,6 @@
 
 	let evaluationDescription = $state("");
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
-	let completedEvaluationId = $state<string | null>(null);
 
 	let allModels = $state<RegistryModelForMatch[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
@@ -87,12 +76,6 @@
 
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
-	let runStatus = $state<EvaluationStatus | null>(null);
-	let runProgressPct = $state<number | null>(null);
-
-	let runHistory = $state<WorkspaceEvaluation[]>([]);
-	let runHistoryLoading = $state(false);
-	let runHistoryLoaded = $state(false);
 
 	let suggestedMetrics = $state<string[]>([]);
 	let selectedMetrics = $state<string[]>([]);
@@ -149,10 +132,11 @@
 			selectedDatasetId = ev.datasetId;
 			selectedDatasetVersion = ev.datasetVersion ?? 1;
 		}
-		if (ev.status === "completed") {
-			completedEvaluationId = ev._id;
-			currentStep = "results";
-			maxReachableStep = "history";
+		if (ev.defaultConfig?.metrics.length) {
+			selectedMetrics = [...ev.defaultConfig.metrics];
+		}
+		if (ev.status === "active" || ev.status === "archived") {
+			window.location.href = FIND_ROUTES.workspaceEvaluationDetail(workspaceId, ev._id);
 			return;
 		}
 		if (ev.datasetId && ev.shortlistedModelIds?.length) {
@@ -200,24 +184,6 @@
 			error = err instanceof Error ? err.message : "Failed to load datasets";
 		} finally {
 			datasetsLoading = false;
-		}
-	}
-
-	async function loadRunHistory() {
-		if (runHistoryLoaded || runHistoryLoading) return;
-		runHistoryLoading = true;
-		try {
-			const all = await listWorkspaceEvaluations(orgId, workspaceId);
-			runHistory = all
-				.filter((e) => e.status !== "draft")
-				.sort(
-					(a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime(),
-				);
-			runHistoryLoaded = true;
-		} catch {
-			runHistory = [];
-		} finally {
-			runHistoryLoading = false;
 		}
 	}
 
@@ -360,11 +326,15 @@
 			if (!res.ok) throw new Error("Failed to load suggested metrics");
 			const data = (await res.json()) as { suggestedMetrics: string[] };
 			suggestedMetrics = data.suggestedMetrics ?? [];
-			selectedMetrics = [...suggestedMetrics];
+			if (selectedMetrics.length === 0) {
+				selectedMetrics = [...suggestedMetrics];
+			}
 			metricsFetchedKey = key;
 		} catch {
 			suggestedMetrics = [];
-			selectedMetrics = [];
+			if (selectedMetrics.length === 0) {
+				selectedMetrics = [];
+			}
 		} finally {
 			metricsLoading = false;
 		}
@@ -378,67 +348,26 @@
 		}
 		submitting = true;
 		error = null;
-		runStatus = null;
-		runProgressPct = null;
 		try {
-			const createRes = await fetch(`/api/orgs/${orgId}/evaluations`, {
-				method: "POST",
-				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({
-					name: evaluationName.trim(),
-					description: evaluationDescription.trim() || undefined,
-					teamId: activeTeamId,
-					presetId: workspaceId,
-					scenarioId: selectedDataset?.sampleId ?? undefined,
-					datasetId: selectedDatasetId,
-					datasetVersion: selectedDatasetVersion,
-					modelIds: Array.from(selectedModelIds),
-					runMode: "full",
-					evaluationPreset: "balanced",
-					options: {
-						enableConfidenceScoring: true,
-						trackLatencyBreakdown: true,
-						storeRawOutputs: true,
-					},
-					config: {
-						metrics: selectedMetrics,
-						runsPerSample: 1,
-					},
-				}),
-			});
-			if (!createRes.ok) {
-				const data = (await createRes.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? "Failed to create evaluation");
-			}
-			const evaluation = (await createRes.json()) as { _id: string };
-			completedEvaluationId = evaluation._id;
-
-			const runRes = await fetch(
-				`/api/orgs/${orgId}/evaluations/${evaluation._id}/run`,
-				{ method: "POST" },
-			);
-			const payload = (await runRes.json().catch(() => ({}))) as Record<string, unknown>;
-			if (!runRes.ok) {
-				throw new Error(String(payload.error ?? "Failed to run evaluation"));
-			}
-
-			const terminal = await pollEvaluationUntilDone(orgId, evaluation._id, {
-				intervalMs: 1200,
-				maxAttempts: 90,
-				onTick: (ev) => {
-					runStatus = ev.status as EvaluationStatus;
-					runProgressPct = progressPercent(
-						ev.progress as { completed: number; total: number } | undefined,
-					);
+			await updateEvaluationDraft(orgId, draftEvaluationId, {
+				defaultConfig: {
+					metrics: selectedMetrics,
+					runsPerSample: 1,
 				},
 			});
-			if (terminal.status === "failed" || terminal.status === "cancelled") {
-				throw new Error(`Evaluation ${terminal.status}`);
-			}
-			currentStep = "results";
-			setMaxStep("history");
+			await createEvaluationRun(orgId, draftEvaluationId, {
+				trigger: "initial",
+				config: {
+					metrics: selectedMetrics,
+					runsPerSample: 1,
+				},
+			});
+			window.location.href = FIND_ROUTES.workspaceEvaluationDetail(
+				workspaceId,
+				draftEvaluationId,
+			);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to run evaluation";
+			error = err instanceof Error ? err.message : "Failed to submit evaluation";
 		} finally {
 			submitting = false;
 		}
@@ -449,22 +378,6 @@
 		const idx = stepIndex(currentStep);
 		if (idx <= 0) return;
 		currentStep = EVALUATION_CREATION_STEPS[idx - 1].id;
-	}
-
-	function continueToHistory() {
-		void loadRunHistory();
-		currentStep = "history";
-		setMaxStep("history");
-	}
-
-	function goToEvaluations() {
-		window.location.href = FIND_ROUTES.workspaceEvaluations(workspaceId);
-	}
-
-	function formatRunType(ev: WorkspaceEvaluation): string {
-		if (ev.triggeredByDriftAlertId) return "Drift re-evaluation";
-		if (ev._id === completedEvaluationId) return "Initial evaluation";
-		return "Follow-up run";
 	}
 
 	$effect(() => {
@@ -490,12 +403,6 @@
 		if (currentStep !== "dataset" || !draftEvaluationId) return;
 		if (datasetsFetchedForEvalId === draftEvaluationId) return;
 		void fetchDatasets();
-	});
-
-	$effect(() => {
-		if (currentStep === "history" && !runHistoryLoaded) {
-			void loadRunHistory();
-		}
 	});
 </script>
 
@@ -622,145 +529,68 @@
 				<div class="mt-8 text-center">
 					<div class="mx-auto w-10 h-10 rounded-full border-2 border-primary border-t-transparent animate-spin mb-3"></div>
 					<p class="text-sm font-medium text-slate-900 dark:text-white">
-						{#if runStatus === "queued"}
-							Job queued…
-						{:else if runStatus === "running"}
-							Running evaluation…
-						{:else}
-							Starting evaluation…
-						{/if}
+						Submitting evaluation job…
 					</p>
-					{#if runProgressPct != null}
-						<div class="mt-3 max-w-xs mx-auto">
-							<div class="h-2 rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden">
-								<div
-									class="h-full bg-primary transition-all"
-									style="width: {runProgressPct}%"
-								></div>
-							</div>
-							<p class="text-xs text-slate-500 mt-1">{runProgressPct}%</p>
-						</div>
+				</div>
+			{/if}
+		</div>
+	{/if}
+
+	<div class="mt-8 flex items-center justify-between gap-4">
+		<button
+			type="button"
+			class="btn btn--secondary"
+			disabled={currentStep === "details" || submitting}
+			onclick={goBack}
+		>
+			Back
+		</button>
+
+		<div class="flex gap-2">
+			{#if currentStep === "details"}
+				<button
+					type="button"
+					class="btn btn--primary"
+					disabled={!evaluationName.trim()}
+					onclick={continueFromDetails}
+				>
+					Continue to models
+				</button>
+			{:else if currentStep === "models"}
+				<button
+					type="button"
+					class="btn btn--primary"
+					disabled={selectedModelIds.size === 0 || submitting}
+					onclick={continueFromModels}
+				>
+					Continue to dataset
+				</button>
+			{:else if currentStep === "dataset"}
+				<div class="flex flex-col items-end gap-1.5">
+					<button
+						type="button"
+						class="btn btn--primary {!selectedDatasetId && !submitting ? 'opacity-50' : ''}"
+						disabled={submitting}
+						onclick={continueFromDataset}
+					>
+						Continue to run
+					</button>
+					{#if datasetContinueHint}
+						<p class="text-xs text-slate-500 dark:text-slate-400 text-right max-w-xs">
+							{datasetContinueHint}
+						</p>
 					{/if}
 				</div>
+			{:else if currentStep === "run"}
+				<button
+					type="button"
+					class="btn btn--primary"
+					disabled={submitting || selectedMetrics.length === 0}
+					onclick={startRun}
+				>
+					{submitting ? "Submitting…" : "Submit evaluation"}
+				</button>
 			{/if}
 		</div>
-	{:else if currentStep === "results" && completedEvaluationId}
-		<div class="space-y-4">
-			<div class="rounded-lg border border-emerald-200 dark:border-emerald-900/50 bg-emerald-50/80 dark:bg-emerald-900/20 px-4 py-3">
-				<p class="text-sm text-emerald-800 dark:text-emerald-200">
-					Run complete. Review results below, then save a production model — drift monitoring will
-					use that saved pick for future comparisons.
-				</p>
-			</div>
-			<EvaluationResultsDashboard
-				{orgId}
-				evaluationId={completedEvaluationId}
-				{workspaceId}
-				onback={goToEvaluations}
-			/>
-		</div>
-	{:else if currentStep === "history"}
-		<div class="space-y-4 max-w-3xl">
-			<p class="text-sm text-slate-600 dark:text-slate-400">
-				Track your initial evaluation and any drift-triggered re-runs for this workspace.
-			</p>
-			{#if runHistoryLoading}
-				<div class="card p-6 text-sm text-slate-500">Loading run history…</div>
-			{:else if runHistory.length === 0}
-				<div class="card p-6 text-sm text-slate-500 dark:text-slate-400">
-					No completed runs yet. Finish an evaluation to see history here.
-				</div>
-			{:else}
-				<div class="space-y-3">
-					{#each runHistory as run (run._id)}
-						<div class="card p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-							<div class="min-w-0">
-								<p class="text-sm font-semibold text-slate-900 dark:text-white">{run.name}</p>
-								<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-									{formatRunType(run)} · {run.status} ·
-									{new Date(run.createdAt).toLocaleDateString()}
-								</p>
-							</div>
-							<a
-								href={FIND_ROUTES.workspaceEvaluationResults(workspaceId, run._id)}
-								class="btn btn--secondary text-sm shrink-0"
-							>
-								View results
-							</a>
-						</div>
-					{/each}
-				</div>
-			{/if}
-		</div>
-	{/if}
-
-	{#if currentStep !== "results"}
-		<div class="mt-8 flex items-center justify-between gap-4">
-			<button
-				type="button"
-				class="btn btn--secondary"
-				disabled={currentStep === "details" || submitting}
-				onclick={goBack}
-			>
-				Back
-			</button>
-
-			<div class="flex gap-2">
-				{#if currentStep === "details"}
-					<button
-						type="button"
-						class="btn btn--primary"
-						disabled={!evaluationName.trim()}
-						onclick={continueFromDetails}
-					>
-						Continue to models
-					</button>
-				{:else if currentStep === "models"}
-					<button
-						type="button"
-						class="btn btn--primary"
-						disabled={selectedModelIds.size === 0 || submitting}
-						onclick={continueFromModels}
-					>
-						Continue to dataset
-					</button>
-				{:else if currentStep === "dataset"}
-					<div class="flex flex-col items-end gap-1.5">
-						<button
-							type="button"
-							class="btn btn--primary {!selectedDatasetId && !submitting ? 'opacity-50' : ''}"
-							disabled={submitting}
-							onclick={continueFromDataset}
-						>
-							Continue to run
-						</button>
-						{#if datasetContinueHint}
-							<p class="text-xs text-slate-500 dark:text-slate-400 text-right max-w-xs">
-								{datasetContinueHint}
-							</p>
-						{/if}
-					</div>
-				{:else if currentStep === "run"}
-					<button
-						type="button"
-						class="btn btn--primary"
-						disabled={submitting || selectedMetrics.length === 0}
-						onclick={startRun}
-					>
-						{submitting ? "Running…" : "Start evaluation"}
-					</button>
-				{:else if currentStep === "history"}
-					<button type="button" class="btn btn--primary" onclick={goToEvaluations}>
-						Done — view all evaluations
-					</button>
-				{/if}
-			</div>
-		</div>
-	{:else}
-		<div class="mt-8 flex justify-end">
-			<button type="button" class="btn btn--primary" onclick={continueToHistory}>
-				Continue to run history
-			</button>
-		</div>
-	{/if}
+	</div>
 </div>

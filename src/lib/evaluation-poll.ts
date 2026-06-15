@@ -46,3 +46,44 @@ export function progressPercent(
   if (!progress || progress.total <= 0) return null;
   return Math.min(100, Math.round((progress.completed / progress.total) * 100));
 }
+
+const ACTIVE: EvaluationStatus[] = ["queued", "running"];
+
+export function isActiveRunStatus(status: string): boolean {
+  return ACTIVE.includes(status as EvaluationStatus);
+}
+
+/** Start polling a run; returns a stop function. */
+export function startEvaluationRunPolling(
+  orgId: string,
+  runId: string,
+  onUpdate: (evaluation: Record<string, unknown> & { status: EvaluationStatus }) => void,
+  intervalMs = 1500,
+): () => void {
+  let stopped = false;
+
+  async function tick() {
+    while (!stopped) {
+      try {
+        const res = await fetch(`/api/orgs/${orgId}/evaluations/${runId}`);
+        if (res.ok) {
+          const evaluation = (await res.json()) as Record<string, unknown> & {
+            status: EvaluationStatus;
+          };
+          onUpdate(evaluation);
+          if (TERMINAL.includes(evaluation.status)) {
+            return;
+          }
+        }
+      } catch {
+        // keep polling
+      }
+      await new Promise((r) => setTimeout(r, intervalMs));
+    }
+  }
+
+  void tick();
+  return () => {
+    stopped = true;
+  };
+}

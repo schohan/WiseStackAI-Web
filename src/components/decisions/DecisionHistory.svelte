@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DecisionDetailView from "./DecisionDetailView.svelte";
+	import { workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
 
 	interface Team {
 		_id: string;
@@ -183,10 +184,11 @@
 	<DecisionDetailView
 		{orgId}
 		evaluationId={selectedEvaluationId}
+		{embedded}
 		onback={handleDetailBack}
 	/>
 {:else}
-	<div class="{embedded ? '' : 'max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
+	<div class={workspaceTabPageClass(embedded)}>
 		{#if !embedded}
 			<!-- Header -->
 			<div class="mb-6">

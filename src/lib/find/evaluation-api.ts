@@ -1,5 +1,8 @@
-import { evaluationRecordToWorkspaceEvaluation } from "./evaluation-mapper";
-import type { WorkspaceEvaluation } from "./types";
+import {
+	evaluationRecordToWorkspaceEvaluation,
+	evaluationRunRecordToWorkspaceRun,
+} from "./evaluation-mapper";
+import type { WorkspaceEvaluation, WorkspaceEvaluationRun } from "./types";
 
 /** Fetch all evaluations for the active team and group by workspace id. */
 export async function loadEvaluationsByWorkspace(
@@ -7,7 +10,7 @@ export async function loadEvaluationsByWorkspace(
 	teamId: string,
 ): Promise<Record<string, WorkspaceEvaluation[]>> {
 	const res = await fetch(
-		`/api/orgs/${orgId}/evaluations?teamId=${encodeURIComponent(teamId)}`,
+		`/api/orgs/${orgId}/evaluations?teamId=${encodeURIComponent(teamId)}&includeRuns=true`,
 	);
 	if (!res.ok) {
 		return {};
@@ -28,7 +31,7 @@ export async function listWorkspaceEvaluations(
 	workspaceId: string,
 ): Promise<WorkspaceEvaluation[]> {
 	const res = await fetch(
-		`/api/orgs/${orgId}/evaluations?presetId=${encodeURIComponent(workspaceId)}`,
+		`/api/orgs/${orgId}/evaluations?presetId=${encodeURIComponent(workspaceId)}&includeRuns=true`,
 	);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -36,6 +39,58 @@ export async function listWorkspaceEvaluations(
 	}
 	const data = (await res.json()) as { evaluations: Record<string, unknown>[] };
 	return (data.evaluations ?? []).map(evaluationRecordToWorkspaceEvaluation);
+}
+
+export async function fetchEvaluationDefinition(
+	orgId: string,
+	definitionId: string,
+): Promise<WorkspaceEvaluation> {
+	const res = await fetch(`/api/orgs/${orgId}/evaluations/${definitionId}`);
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to load evaluation");
+	}
+	const raw = (await res.json()) as Record<string, unknown>;
+	return evaluationRecordToWorkspaceEvaluation(raw);
+}
+
+export async function listEvaluationRuns(
+	orgId: string,
+	definitionId: string,
+): Promise<WorkspaceEvaluationRun[]> {
+	const res = await fetch(
+		`/api/orgs/${orgId}/evaluations/${definitionId}/runs`,
+	);
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to load runs");
+	}
+	const data = (await res.json()) as { runs: Record<string, unknown>[] };
+	return (data.runs ?? []).map(evaluationRunRecordToWorkspaceRun);
+}
+
+export async function createEvaluationRun(
+	orgId: string,
+	definitionId: string,
+	input?: {
+		trigger?: "initial" | "manual_rerun" | "drift";
+		config?: { metrics: string[]; runsPerSample?: number; temperature?: number };
+	},
+): Promise<WorkspaceEvaluationRun> {
+	const res = await fetch(
+		`/api/orgs/${orgId}/evaluations/${definitionId}/runs`,
+		{
+			method: "POST",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify(input ?? {}),
+		},
+	);
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to start evaluation run");
+	}
+	const raw = (await res.json()) as Record<string, unknown>;
+	return evaluationRunRecordToWorkspaceRun(raw);
 }
 
 export async function createDraftEvaluation(
@@ -78,6 +133,11 @@ export async function updateEvaluationDraft(
 		modelIds?: string[];
 		datasetId?: string;
 		datasetVersion?: number;
+		defaultConfig?: {
+			metrics: string[];
+			runsPerSample?: number;
+			temperature?: number;
+		};
 	},
 ): Promise<WorkspaceEvaluation> {
 	const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`, {
@@ -150,4 +210,17 @@ export async function updateEvaluationDriftWatch(
 	}
 	const data = (await res.json()) as { evaluation: Record<string, unknown> };
 	return evaluationRecordToWorkspaceEvaluation(data.evaluation);
+}
+
+export async function cancelEvaluationRun(
+	orgId: string,
+	runId: string,
+): Promise<void> {
+	const res = await fetch(`/api/orgs/${orgId}/evaluations/${runId}`, {
+		method: "DELETE",
+	});
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Failed to cancel run");
+	}
 }

@@ -2,9 +2,7 @@ export type EvaluationCreationStepId =
 	| "details"
 	| "models"
 	| "dataset"
-	| "run"
-	| "results"
-	| "history";
+	| "run";
 
 export interface EvaluationCreationStep {
 	id: EvaluationCreationStepId;
@@ -31,17 +29,7 @@ export const EVALUATION_CREATION_STEPS: EvaluationCreationStep[] = [
 	{
 		id: "run",
 		label: "Run",
-		description: "Choose metrics from your dataset and start the evaluation.",
-	},
-	{
-		id: "results",
-		label: "Results",
-		description: "Compare models and save your production pick.",
-	},
-	{
-		id: "history",
-		label: "Run history",
-		description: "View this run and any follow-up drift evaluations.",
+		description: "Choose metrics from your dataset and submit the evaluation job.",
 	},
 ];
 

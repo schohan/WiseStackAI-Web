@@ -1,6 +1,6 @@
 ---
 import AppLayout from "../../../../../layouts/AppLayout.astro";
-import WorkspaceEvaluationResultsPage from "../../../../../components/find/WorkspaceEvaluationResultsPage.svelte";
+import WorkspaceEvaluationDetailPage from "../../../../../components/find/WorkspaceEvaluationDetailPage.svelte";
 import { getAppUserContext } from "../../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../lib/auth";
@@ -20,14 +20,15 @@ const workspaceId = Astro.params.workspaceId;
 const evaluationId = Astro.params.evaluationId;
 if (!workspaceId || !evaluationId) return Astro.redirect("/app/workspaces");
 ---
-<AppLayout title="Evaluation results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Evaluation — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<WorkspaceEvaluationResultsPage
+	<WorkspaceEvaluationDetailPage
 		client:load
 		orgId={ctx.orgId}
 		{workspaceId}
-		{evaluationId}
+		definitionId={evaluationId}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
+		canRun={ctx.permissionKeys.includes("evaluation.run")}
 	/>
 </AppLayout>

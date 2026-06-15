@@ -8,7 +8,10 @@ import {
   type EvaluationSummary,
   type CreateEvaluationInput,
   type UpdateEvaluationInput,
+  type CreateEvaluationRunInput,
   type SharedWith,
+  type EvaluationKind,
+  type EvaluationRunTrigger,
 } from "./evaluation.schema";
 import type {
   EvaluationCanonicalDatasetLink,
@@ -57,6 +60,7 @@ export class EvaluationRepository {
   async findByPreset(
     presetId: ObjectId,
     status?: EvaluationStatus,
+    kind?: EvaluationKind,
   ): Promise<EvaluationDocument[]> {
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
@@ -64,6 +68,60 @@ export class EvaluationRepository {
         organizationId: this.orgId,
         presetId,
         ...(status ? { status } : {}),
+        ...(kind ? { kind } : {}),
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+  }
+
+  async findDefinitionsByPreset(
+    presetId: ObjectId,
+    status?: EvaluationStatus,
+  ): Promise<EvaluationDocument[]> {
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .find({
+        organizationId: this.orgId,
+        presetId,
+        $or: [{ kind: "definition" }, { kind: { $exists: false }, status: "draft" }],
+        ...(status ? { status } : {}),
+      })
+      .sort({ updatedAt: -1 })
+      .toArray();
+  }
+
+  async findRunsForDefinition(
+    definitionId: ObjectId,
+  ): Promise<EvaluationDocument[]> {
+    const byKind = await this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .find({
+        organizationId: this.orgId,
+        kind: "run",
+        definitionId,
+      })
+      .sort({ createdAt: -1 })
+      .toArray();
+
+    if (byKind.length > 0) return byKind;
+
+    const legacy = await this.findById(definitionId);
+    if (legacy && !legacy.kind && legacy.status !== "draft") {
+      return [legacy];
+    }
+    return [];
+  }
+
+  async findRunsByDefinitionIds(
+    definitionIds: ObjectId[],
+  ): Promise<EvaluationDocument[]> {
+    if (definitionIds.length === 0) return [];
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .find({
+        organizationId: this.orgId,
+        kind: "run",
+        definitionId: { $in: definitionIds },
       })
       .sort({ createdAt: -1 })
       .toArray();
@@ -88,6 +146,7 @@ export class EvaluationRepository {
       name: input.name,
       modelIds: (input.modelIds ?? []).map((id) => new ObjectId(id)),
       status: isDraft ? "draft" : "queued",
+      kind: isDraft ? "definition" : "run",
       createdBy,
       createdAt: now,
       updatedAt: now,
@@ -146,6 +205,81 @@ export class EvaluationRepository {
     return { _id: result.insertedId, ...doc } as EvaluationDocument;
   }
 
+  async createRunFromDefinition(
+    definition: EvaluationDocument,
+    input: CreateEvaluationRunInput,
+    createdBy: ObjectId,
+  ): Promise<EvaluationDocument> {
+    const now = new Date();
+    const modelIds =
+      definition.shortlistedModelIds?.length
+        ? definition.shortlistedModelIds
+        : definition.modelIds.map((id) => id.toString());
+
+    const config = input.config ?? definition.defaultConfig;
+    if (!config) {
+      throw new Error("Run config is required");
+    }
+
+    const doc: Omit<EvaluationDocument, "_id"> = {
+      organizationId: this.orgId,
+      teamId: definition.teamId,
+      kind: "run",
+      definitionId: definition._id,
+      name: definition.name,
+      description: definition.description,
+      presetId: definition.presetId,
+      scenarioId: definition.scenarioId,
+      requirements: definition.requirements,
+      shortlistedModelIds: definition.shortlistedModelIds,
+      datasetId: definition.datasetId,
+      datasetVersion: definition.datasetVersion,
+      modelIds: modelIds.map((id) => new ObjectId(id)),
+      config: {
+        metrics: config.metrics,
+        runsPerSample: config.runsPerSample,
+        temperature: config.temperature,
+        inferenceSettings: config.inferenceSettings,
+      },
+      runMode: definition.runMode ?? "full",
+      evaluationPreset: definition.evaluationPreset ?? "balanced",
+      options: definition.options ?? {
+        enableConfidenceScoring: true,
+        trackLatencyBreakdown: true,
+        storeRawOutputs: true,
+      },
+      runTrigger: input.trigger ?? "initial",
+      status: "queued",
+      progress: { completed: 0, total: 0 },
+      createdBy,
+      createdAt: now,
+      updatedAt: now,
+    };
+
+    if (definition.projectId) {
+      doc.projectId = definition.projectId;
+    }
+    if (input.triggeredByDriftAlertId) {
+      doc.triggeredByDriftAlertId = new ObjectId(input.triggeredByDriftAlertId);
+    }
+
+    const result = await this.db
+      .collection(EVALUATIONS_COLLECTION)
+      .insertOne(doc);
+
+    return { _id: result.insertedId, ...doc } as EvaluationDocument;
+  }
+
+  async activateDefinition(id: ObjectId): Promise<EvaluationDocument | null> {
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId, kind: "definition" },
+        { $set: { status: "active", updatedAt: new Date() } },
+        { returnDocument: "after" },
+      );
+  }
+
   async update(
     id: ObjectId,
     input: UpdateEvaluationInput,
@@ -181,6 +315,12 @@ export class EvaluationRepository {
       } else {
         setFields.driftWatch = input.driftWatch;
       }
+    }
+    if (input.defaultConfig !== undefined) {
+      setFields.defaultConfig = input.defaultConfig;
+    }
+    if (input.status !== undefined) {
+      setFields.status = input.status;
     }
 
     const updateDoc: Record<string, unknown> = { $set: setFields };

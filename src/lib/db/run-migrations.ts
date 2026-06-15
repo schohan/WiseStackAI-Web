@@ -19,6 +19,7 @@ import { migration008BillingMaxWorkspaces } from "./migrations/008-billing-max-w
 import { migration009BackfillOrgMemberTeamMemberships } from "./migrations/009-backfill-org-member-team-memberships.js";
 import { migration010RenameModelsToStagedModels } from "./migrations/010-rename-models-to-staged-models.js";
 import { migration011RemoveStagedModelSupportFlags } from "./migrations/011-remove-staged-model-support-flags.js";
+import { migration012EvaluationDefinitionRuns } from "./migrations/012-evaluation-definition-runs.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -32,6 +33,7 @@ const ALL_MIGRATIONS = [
   migration009BackfillOrgMemberTeamMemberships,
   migration010RenameModelsToStagedModels,
   migration011RemoveStagedModelSupportFlags,
+  migration012EvaluationDefinitionRuns,
 ];
 
 async function main(): Promise<void> {

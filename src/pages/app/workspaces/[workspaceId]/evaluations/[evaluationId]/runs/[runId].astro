@@ -1,0 +1,35 @@
+---
+import AppLayout from "../../../../../../../layouts/AppLayout.astro";
+import WorkspaceEvaluationRunResultsPage from "../../../../../../../components/find/WorkspaceEvaluationRunResultsPage.svelte";
+import { getAppUserContext } from "../../../../../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../../../../../lib/app-layout-props";
+import { getAuth } from "../../../../../../../lib/auth";
+import { getMongoDb } from "../../../../../../../lib/db-config";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const workspaceId = Astro.params.workspaceId;
+const evaluationId = Astro.params.evaluationId;
+const runId = Astro.params.runId;
+if (!workspaceId || !evaluationId || !runId) return Astro.redirect("/app/workspaces");
+---
+<AppLayout title="Run results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<WorkspaceEvaluationRunResultsPage
+		client:load
+		orgId={ctx.orgId}
+		{workspaceId}
+		definitionId={evaluationId}
+		{runId}
+		activeTeamId={ctx.activeTeamId}
+		activeTeamName={ctx.activeTeamName}
+	/>
+</AppLayout>

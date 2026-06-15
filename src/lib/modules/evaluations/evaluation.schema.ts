@@ -32,13 +32,22 @@ export const EVALUATION_RESULTS_COLLECTION = "evaluationResults";
 
 // ── Status ──────────────────────────────────────────────────────────
 
-export type EvaluationStatus =
-  | "draft"
+/** Definition lifecycle (kind=definition). */
+export type DefinitionStatus = "draft" | "active" | "archived";
+
+/** Run execution lifecycle (kind=run). */
+export type RunStatus =
   | "queued"
   | "running"
   | "completed"
   | "failed"
   | "cancelled";
+
+export type EvaluationStatus = DefinitionStatus | RunStatus;
+
+export type EvaluationKind = "definition" | "run";
+
+export type EvaluationRunTrigger = "initial" | "manual_rerun" | "drift";
 
 // ── Config ──────────────────────────────────────────────────────────
 
@@ -109,6 +118,14 @@ export interface EvaluationDocument {
   organizationId: ObjectId;
   teamId: ObjectId;
   projectId?: ObjectId;
+  /** When absent, treated as legacy flat evaluation (pre–definition/run split). */
+  kind?: EvaluationKind;
+  /** Parent definition for kind=run. */
+  definitionId?: ObjectId;
+  /** Last-used metrics config on kind=definition (for re-runs). */
+  defaultConfig?: EvaluationConfig;
+  /** How this run was triggered (kind=run). */
+  runTrigger?: EvaluationRunTrigger;
   name: string;
   description?: string;
   /** Catalog scenario for this evaluation (catalog-only in v1). */
@@ -204,6 +221,14 @@ export interface UpdateEvaluationInput {
   datasetVersion?: number;
   modelIds?: string[];
   driftWatch?: EvaluationDriftWatchConfig | null;
+  defaultConfig?: EvaluationConfig;
+  status?: DefinitionStatus;
+}
+
+export interface CreateEvaluationRunInput {
+  trigger?: EvaluationRunTrigger;
+  triggeredByDriftAlertId?: string;
+  config?: EvaluationConfig;
 }
 
 // ── Tier limits (evaluations per month per org) ─────────────────────

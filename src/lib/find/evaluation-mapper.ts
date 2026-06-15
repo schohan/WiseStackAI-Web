@@ -1,8 +1,55 @@
-import type { WorkspaceEvaluation } from "./types";
+import type { WorkspaceEvaluation, WorkspaceEvaluationRun } from "./types";
 
 function stringifyArray(value: unknown): string[] | undefined {
 	if (!Array.isArray(value)) return undefined;
 	return value.map(String);
+}
+
+function mapProgress(raw: Record<string, unknown> | undefined) {
+	if (
+		raw &&
+		typeof raw.completed === "number" &&
+		typeof raw.total === "number"
+	) {
+		return { completed: raw.completed, total: raw.total };
+	}
+	return undefined;
+}
+
+function mapSummary(raw: Record<string, unknown> | undefined) {
+	if (!raw || !Array.isArray(raw.modelResults)) return undefined;
+	return {
+		modelResults: raw.modelResults.map((result) => {
+			const row = result as Record<string, unknown>;
+			return {
+				modelId: String(row.modelId),
+				scores:
+					row.scores && typeof row.scores === "object"
+						? (row.scores as Record<string, number>)
+						: {},
+				rank: Number(row.rank ?? 0),
+			};
+		}),
+	};
+}
+
+export function evaluationRunRecordToWorkspaceRun(
+	raw: Record<string, unknown>,
+): WorkspaceEvaluationRun {
+	return {
+		_id: String(raw._id),
+		status: String(raw.status ?? "queued"),
+		runTrigger: raw.runTrigger ? String(raw.runTrigger) : undefined,
+		progress: mapProgress(raw.progress as Record<string, unknown> | undefined),
+		summary: mapSummary(raw.summary as Record<string, unknown> | undefined),
+		startedAt: raw.startedAt ? String(raw.startedAt) : undefined,
+		completedAt: raw.completedAt ? String(raw.completedAt) : undefined,
+		triggeredByDriftAlertId: raw.triggeredByDriftAlertId
+			? String(raw.triggeredByDriftAlertId)
+			: undefined,
+		createdAt: String(raw.createdAt),
+		updatedAt: String(raw.updatedAt),
+	};
 }
 
 export function evaluationRecordToWorkspaceEvaluation(
@@ -11,14 +58,16 @@ export function evaluationRecordToWorkspaceEvaluation(
 	const champion = raw.championSelection as Record<string, unknown> | undefined;
 	const drift = raw.driftWatch as Record<string, unknown> | undefined;
 	const canonical = raw.canonicalDataset as Record<string, unknown> | undefined;
-	const progress = raw.progress as Record<string, unknown> | undefined;
-	const summary = raw.summary as Record<string, unknown> | undefined;
 	const recommendations = raw.recommendations as Record<string, unknown> | undefined;
+	const defaultConfig = raw.defaultConfig as Record<string, unknown> | undefined;
+	const runsRaw = raw.runs as Record<string, unknown>[] | undefined;
 
 	return {
 		_id: String(raw._id),
 		name: String(raw.name),
 		description: raw.description ? String(raw.description) : undefined,
+		kind: raw.kind === "definition" || raw.kind === "run" ? raw.kind : undefined,
+		definitionId: raw.definitionId ? String(raw.definitionId) : undefined,
 		scenarioId: raw.scenarioId ? String(raw.scenarioId) : undefined,
 		status: String(raw.status ?? "draft"),
 		shortlistedModelIds: stringifyArray(raw.shortlistedModelIds),
@@ -26,31 +75,22 @@ export function evaluationRecordToWorkspaceEvaluation(
 		datasetId: raw.datasetId ? String(raw.datasetId) : undefined,
 		datasetVersion:
 			typeof raw.datasetVersion === "number" ? raw.datasetVersion : undefined,
-		progress:
-			progress &&
-			typeof progress.completed === "number" &&
-			typeof progress.total === "number"
+		defaultConfig:
+			defaultConfig && Array.isArray(defaultConfig.metrics)
 				? {
-						completed: progress.completed,
-						total: progress.total,
+						metrics: defaultConfig.metrics.map(String),
+						runsPerSample:
+							typeof defaultConfig.runsPerSample === "number"
+								? defaultConfig.runsPerSample
+								: 1,
+						temperature:
+							typeof defaultConfig.temperature === "number"
+								? defaultConfig.temperature
+								: undefined,
 					}
 				: undefined,
-		summary:
-			summary && Array.isArray(summary.modelResults)
-				? {
-						modelResults: summary.modelResults.map((result) => {
-							const row = result as Record<string, unknown>;
-							return {
-								modelId: String(row.modelId),
-								scores:
-									row.scores && typeof row.scores === "object"
-										? (row.scores as Record<string, number>)
-										: {},
-								rank: Number(row.rank ?? 0),
-							};
-						}),
-					}
-				: undefined,
+		progress: mapProgress(raw.progress as Record<string, unknown> | undefined),
+		summary: mapSummary(raw.summary as Record<string, unknown> | undefined),
 		recommendations: recommendations
 			? {
 					selectedTier: recommendations.selectedTier
@@ -87,6 +127,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 		triggeredByDriftAlertId: raw.triggeredByDriftAlertId
 			? String(raw.triggeredByDriftAlertId)
 			: undefined,
+		runs: runsRaw?.map(evaluationRunRecordToWorkspaceRun),
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
 	};

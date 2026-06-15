@@ -127,6 +127,16 @@ export async function PUT({
   if (typeof body.datasetVersion === "number") {
     input.datasetVersion = body.datasetVersion;
   }
+  const config = body.config as Record<string, unknown> | undefined;
+  if (config && Array.isArray(config.metrics)) {
+    input.defaultConfig = {
+      metrics: config.metrics.map(String),
+      runsPerSample:
+        typeof config.runsPerSample === "number" ? config.runsPerSample : 1,
+      temperature:
+        typeof config.temperature === "number" ? config.temperature : undefined,
+    };
+  }
 
   try {
     const service = new EvaluationService(db, orgId);

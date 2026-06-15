@@ -40,11 +40,15 @@ export function getEvaluationProgress(evaluation: WorkspaceEvaluation): Workspac
 		}
 		return progressWithJourneyLabel("discovering");
 	}
-	if (
+	const runs = evaluation.runs ?? [];
+	const hasActiveRun = runs.some(
+		(r) => r.status === "running" || r.status === "queued",
+	);
+	const hasCompletedRun =
+		runs.some((r) => r.status === "completed") ||
 		evaluation.status === "completed" ||
-		evaluation.status === "running" ||
-		evaluation.status === "queued"
-	) {
+		evaluation.status === "active";
+	if (hasActiveRun || hasCompletedRun) {
 		return progressWithJourneyLabel("evaluated");
 	}
 	if (evaluation.shortlistedModelIds && evaluation.shortlistedModelIds.length > 0) {
@@ -89,29 +93,18 @@ export function getWorkspaceResumeUrl(
 		(a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
 	);
 	const latest = sorted[0]!;
-	const progress = getEvaluationProgress(latest);
 
 	if (latest.status === "draft") {
 		return resumeEvaluationCandidatesHref(workspace._id, latest._id);
 	}
-	if (progress.stage === "saved" || progress.stage === "monitoring") {
-		return FIND_ROUTES.evaluationResults(latest._id, workspace._id);
+
+	const activeRun = (latest.runs ?? []).find(
+		(r) => r.status === "running" || r.status === "queued",
+	);
+	if (activeRun) {
+		return FIND_ROUTES.workspaceEvaluationDetail(workspace._id, latest._id);
 	}
-	if (progress.stage === "evaluated" && latest.status === "completed") {
-		return FIND_ROUTES.evaluationResults(latest._id, workspace._id);
-	}
-	const hasModels = (latest.shortlistedModelIds?.length ?? 0) > 0;
-	if (
-		hasModels &&
-		(progress.stage === "models_selected" ||
-			(progress.stage === "evaluated" && latest.status !== "completed"))
-	) {
-		return FIND_ROUTES.evaluate(workspace._id, {
-			evaluationId: latest._id,
-			scenarioId: latest.scenarioId ?? "",
-			modelIds: (latest.shortlistedModelIds ?? []).join(","),
-		});
-	}
+
 	return FIND_ROUTES.workspace(workspace._id);
 }
 
@@ -134,9 +127,12 @@ export function formatWorkspaceCardSummary(
 	_workspace: ScenarioWorkspace,
 	evaluations: WorkspaceEvaluation[] = [],
 ): string {
-	const running = evaluations.filter(
-		(e) => e.status === "running" || e.status === "queued",
-	).length;
+	let running = 0;
+	for (const evaluation of evaluations) {
+		running += (evaluation.runs ?? []).filter(
+			(r) => r.status === "running" || r.status === "queued",
+		).length;
+	}
 	const base = formatEvaluationCount(evaluations.length);
 	if (running > 0) {
 		return `${base} · ${running} running`;

@@ -197,9 +197,8 @@
 		oncancel={() => (addingVersion = false)}
 	/>
 {:else}
-	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
-		<!-- Back button -->
-		<button
+	<!-- Back button -->
+	<button
 			class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 mb-4"
 			onclick={onback}
 		>
@@ -427,5 +426,4 @@
 				{/if}
 			{/if}
 		</div>
-	</div>
 {/if}

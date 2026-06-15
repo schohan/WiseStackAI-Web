@@ -8,6 +8,11 @@
 
 	export type WorkspacesShellMode = "hub" | "new" | "workspace";
 
+	export interface BreadcrumbItem {
+		label: string;
+		href?: string;
+	}
+
 	interface Props {
 		orgId: string;
 		workspaceId?: string;
@@ -18,6 +23,10 @@
 		mode?: WorkspacesShellMode;
 		/** Overrides auto-detected step label in workspace breadcrumb (e.g. evaluation name). */
 		breadcrumbLabel?: string;
+		/** Extra segments after workspace name (e.g. Evaluations → definition → Run results). */
+		breadcrumbTrail?: BreadcrumbItem[];
+		/** Hide workspace title block — use on nested pages that provide their own heading. */
+		hidePageHeader?: boolean;
 		onWorkspaceNameChange?: (name: string) => void;
 		children: Snippet;
 	}
@@ -31,6 +40,8 @@
 		activeTeamName,
 		mode = workspaceId ? "workspace" : "hub",
 		breadcrumbLabel,
+		breadcrumbTrail = [],
+		hidePageHeader = false,
 		onWorkspaceNameChange,
 		children,
 	}: Props = $props();
@@ -43,8 +54,11 @@
 
 	let displayName = $state(workspaceName ?? "Workspace");
 
+	const hasBreadcrumbTrail = $derived(breadcrumbTrail.length > 0);
+
 	/** Current journey segment for workspace sub-routes (e.g. Candidates). */
 	const workspaceStepLabel = $derived.by(() => {
+		if (hasBreadcrumbTrail) return null;
 		if (breadcrumbLabel?.trim()) return breadcrumbLabel.trim();
 		if (!workspaceId || !pathname) return null;
 		const base = `/app/workspaces/${workspaceId}`;
@@ -106,7 +120,26 @@
 					<li class="text-slate-700 dark:text-slate-200 font-medium" aria-current="page">New</li>
 				{:else if isWorkspace && workspaceId}
 					<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
-					{#if workspaceStepLabel}
+					{#if hasBreadcrumbTrail}
+						<li class="truncate max-w-48">
+							<a href={hubWorkspaceHref} class="hover:text-primary font-medium">{displayName}</a>
+						</li>
+						{#each breadcrumbTrail as item, index}
+							<li aria-hidden="true" class="text-slate-300 dark:text-gray-600">/</li>
+							<li
+								class="truncate max-w-48 {index === breadcrumbTrail.length - 1
+									? 'text-slate-700 dark:text-slate-200 font-medium'
+									: ''}"
+								aria-current={index === breadcrumbTrail.length - 1 ? "page" : undefined}
+							>
+								{#if item.href && index < breadcrumbTrail.length - 1}
+									<a href={item.href} class="hover:text-primary font-medium">{item.label}</a>
+								{:else}
+									{item.label}
+								{/if}
+							</li>
+						{/each}
+					{:else if workspaceStepLabel}
 						<li class="truncate max-w-48">
 							<a href={hubWorkspaceHref} class="hover:text-primary font-medium">{displayName}</a>
 						</li>
@@ -130,6 +163,7 @@
 		</nav>
 	{/if}
 
+	{#if !hidePageHeader}
 	<header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 		<div class="min-w-0 flex-1">
 			{#if isWorkspace && workspaceId}
@@ -173,6 +207,7 @@
 			{/if}
 		</div>
 	</header>
+	{/if}
 
 	<div class="min-w-0">
 		{@render children()}

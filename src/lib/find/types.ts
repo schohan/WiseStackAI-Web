@@ -96,16 +96,37 @@ export interface ScenarioWorkspace {
 }
 
 /** Evaluation summary for workspace overview / lists. */
+export interface WorkspaceEvaluationRun {
+	_id: string;
+	status: string;
+	runTrigger?: string;
+	progress?: WorkspaceEvaluationProgress;
+	summary?: WorkspaceEvaluationSummary;
+	startedAt?: string;
+	completedAt?: string;
+	triggeredByDriftAlertId?: string;
+	createdAt: string;
+	updatedAt: string;
+}
+
+/** Evaluation summary for workspace overview / lists. */
 export interface WorkspaceEvaluation {
 	_id: string;
 	name: string;
 	description?: string;
+	kind?: "definition" | "run";
+	definitionId?: string;
 	scenarioId?: string;
 	status: string;
 	shortlistedModelIds?: string[];
 	modelIds?: string[];
 	datasetId?: string;
 	datasetVersion?: number;
+	defaultConfig?: {
+		metrics: string[];
+		runsPerSample: number;
+		temperature?: number;
+	};
 	progress?: WorkspaceEvaluationProgress;
 	summary?: WorkspaceEvaluationSummary;
 	recommendations?: WorkspaceEvaluationRecommendations;
@@ -117,6 +138,7 @@ export interface WorkspaceEvaluation {
 	driftWatch?: WorkspaceDriftWatch;
 	canonicalDataset?: WorkspaceCanonicalDataset;
 	triggeredByDriftAlertId?: string;
+	runs?: WorkspaceEvaluationRun[];
 	createdAt: string;
 	updatedAt: string;
 }
