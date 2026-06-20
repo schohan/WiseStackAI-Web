@@ -3,9 +3,10 @@
 	import { listWorkspaces } from "../../lib/find/workspace-api";
 	import { loadEvaluationsByWorkspace } from "../../lib/find/evaluation-api";
 	import {
-		formatWorkspaceCardSummary,
+		formatEvaluationCount,
 		getWorkspaceResumeUrl,
-		workspaceMatchesFilter,
+		isArchivedWorkspace,
+		sortWorkspacesForList,
 		type ScenarioWorkspace,
 		type WorkspaceEvaluation,
 	} from "../../lib/find";
@@ -29,12 +30,8 @@
 	let evaluationsByWorkspace = $state<Record<string, WorkspaceEvaluation[]>>({});
 	let loading = $state(true);
 
-	const inProgress = $derived(
-		workspaces
-			.filter((w) =>
-				workspaceMatchesFilter(w, "in_progress", evaluationsByWorkspace[w._id] ?? []),
-			)
-			.slice(0, limit),
+	const recentlyUpdated = $derived(
+		sortWorkspacesForList(workspaces.filter((w) => !isArchivedWorkspace(w))).slice(0, limit),
 	);
 
 	async function load() {
@@ -67,11 +64,11 @@
 			{/each}
 		</div>
 	</div>
-{:else if inProgress.length > 0}
-	<section class={sectionClass} aria-label="Resume an in-progress workspace">
+{:else if recentlyUpdated.length > 0}
+	<section class={sectionClass} aria-label="Recently updated workspaces">
 		<div class="flex flex-wrap items-center justify-between gap-2 mb-3">
 			<h2 class="text-sm font-medium text-slate-900 dark:text-white">
-				{embedded ? "Resume in progress" : "Or resume where you left off"}
+				{embedded ? "Recent workspaces" : "Recently updated"}
 			</h2>
 			<a
 				href={FIND_ROUTES.hub}
@@ -81,7 +78,7 @@
 			</a>
 		</div>
 		<ul class="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-			{#each inProgress as workspace (workspace._id)}
+			{#each recentlyUpdated as workspace (workspace._id)}
 				{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
 				<li>
 					<a
@@ -93,7 +90,7 @@
 								{workspace.name}
 							</span>
 							<span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-								{formatWorkspaceCardSummary(workspace, evs)}
+								{formatEvaluationCount(evs.length)}
 							</span>
 						</div>
 					</a>

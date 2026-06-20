@@ -7,6 +7,8 @@
 		billingEnabled: boolean;
 		canConfigureWatch: boolean;
 		plan: string;
+		canViewBilling: boolean;
+		canManageBilling: boolean;
 	}
 
 	interface Props {
@@ -46,8 +48,21 @@
 	let selectedTypes = $state<Set<string>>(new Set());
 
 	const canShowToggle = $derived(hasSavedModel && access?.canConfigureWatch);
-	const showUpgrade = $derived(
-		hasSavedModel && access && !access.canConfigureWatch && !accessLoading,
+	const needsPlatformPlan = $derived(
+		hasSavedModel && access && !access.featureEnabled && !accessLoading,
+	);
+	const needsDriftAddOn = $derived(
+		hasSavedModel &&
+			access &&
+			access.featureEnabled &&
+			!access.billingEnabled &&
+			!accessLoading,
+	);
+	const showUpgrade = $derived(needsPlatformPlan || needsDriftAddOn);
+	const billingHref = $derived(
+		needsDriftAddOn
+			? "/app/settings/billing?intent=drift-addon#drift-addon"
+			: "/app/settings/billing#plan-tiers",
 	);
 
 	$effect(() => {
@@ -131,9 +146,12 @@
 					Checking drift monitoring availability…
 				{:else if canShowToggle}
 					We will alert you when registry, pricing, or workload signals affect your saved model.
-				{:else if showUpgrade}
-					Drift monitoring is a Platform add-on. Enable drift tracking in billing to watch this
-					scenario.
+				{:else if needsPlatformPlan}
+					Drift monitoring is included on the Platform plan. Upgrade your organization plan
+					to watch this scenario for registry, pricing, and workload changes.
+				{:else if needsDriftAddOn}
+					Your plan includes drift monitoring, but the drift tracking add-on is not enabled
+					yet. Turn it on in billing to start alerts for this scenario.
 				{:else}
 					Configure alerts after you save a model for this scenario.
 				{/if}
@@ -156,16 +174,27 @@
 	</div>
 
 	{#if showUpgrade}
-		<a href="/app/settings/billing" class="btn btn--secondary text-sm mt-3 inline-flex">
-			Enable drift add-on
-		</a>
-	{:else if !accessLoading && !showUpgrade && access && !access.featureEnabled && hasSavedModel}
-		<p class="text-xs text-slate-500 dark:text-slate-400 mt-3">
-			Upgrade to Platform to unlock drift monitoring for your organization.
-		</p>
-		<a href="/app/settings/billing" class="text-xs text-primary mt-1 inline-block hover:underline">
-			View plans →
-		</a>
+		<div class="mt-3 space-y-2">
+			{#if access?.canManageBilling}
+				<a href={billingHref} class="btn btn--secondary text-sm inline-flex">
+					{needsPlatformPlan ? "Upgrade plan" : "Enable drift add-on"}
+				</a>
+			{:else if access?.canViewBilling}
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					You can view billing settings, but only org admins can change plans or enable add-ons.
+				</p>
+				<a href={billingHref} class="text-xs text-primary inline-block hover:underline">
+					View billing settings →
+				</a>
+			{:else}
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					Ask your org admin to
+					{needsPlatformPlan
+						? "upgrade to Platform"
+						: "enable the drift tracking add-on in billing"}.
+				</p>
+			{/if}
+		</div>
 	{/if}
 
 	{#if canShowToggle && enabled}

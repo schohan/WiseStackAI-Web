@@ -1,3 +1,4 @@
 #!/bin/bash
 # Web app + mock evaluation backend (required for async evaluation runs).
 exec pnpm dev:full
+#exec pnpm dev

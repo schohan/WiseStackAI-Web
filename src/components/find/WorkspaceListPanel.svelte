@@ -3,15 +3,15 @@
 	import { loadEvaluationsByWorkspace } from "../../lib/find/evaluation-api";
 	import {
 		formatEvaluationCount,
-		formatWorkspaceCardSummary,
-		getWorkspaceResumeUrl,
 		type WorkspaceEvaluation,
 	} from "../../lib/find";
 	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import {
 		computeWorkspaceStats,
-		workspaceMatchesFilter,
 		isArchivedWorkspace,
+		sortWorkspacesForList,
+		workspaceHasDriftMonitoring,
+		workspaceMatchesFilter,
 		type WorkspaceListFilter,
 		type ScenarioWorkspace,
 	} from "../../lib/find";
@@ -32,7 +32,7 @@
 
 	let {
 		orgId,
-		initialFilter = "in_progress",
+		initialFilter = "active",
 		activeTeamId,
 		selectable = false,
 		selectedId = null,
@@ -50,18 +50,14 @@
 	const workspaceStats = $derived(computeWorkspaceStats(workspaces, evaluationsByWorkspace));
 
 	const filteredWorkspaces = $derived(
-		workspaces.filter((w) =>
-			workspaceMatchesFilter(w, filter, evaluationsByWorkspace[w._id] ?? []),
+		sortWorkspacesForList(
+			workspaces.filter((w) => workspaceMatchesFilter(w, filter)),
 		),
 	);
 
-	const archivedCount = $derived(workspaces.filter(isArchivedWorkspace).length);
-
 	const filterCounts = $derived({
-		in_progress: workspaceStats.inProgress,
-		all: workspaceStats.total,
-		saved: workspaceStats.saved + workspaceStats.monitoring,
-		archived: archivedCount,
+		active: workspaceStats.total,
+		archived: workspaceStats.archived,
 	});
 
 	$effect(() => {
@@ -101,7 +97,7 @@
 		filter = next;
 		const url = new URL(window.location.href);
 		url.searchParams.delete("tab");
-		if (next === "in_progress") {
+		if (next === "active") {
 			url.searchParams.delete("filter");
 		} else {
 			url.searchParams.set("filter", next);
@@ -128,9 +124,22 @@
 		);
 		renamingWorkspaceId = null;
 	}
+
+	function timeAgo(iso: string): string {
+		const seconds = Math.floor((Date.now() - new Date(iso).getTime()) / 1000);
+		if (seconds < 60) return "just now";
+		const minutes = Math.floor(seconds / 60);
+		if (minutes < 60) return `${minutes}m ago`;
+		const hours = Math.floor(minutes / 60);
+		if (hours < 24) return `${hours}h ago`;
+		const days = Math.floor(hours / 24);
+		return `${days}d ago`;
+	}
 </script>
 
 {#snippet rowBody(workspace: ScenarioWorkspace, evaluationCount: number, isSelected: boolean)}
+	{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
+	{@const driftMonitored = workspaceHasDriftMonitoring(evs)}
 	<div class="min-w-0 flex items-start gap-3">
 		<span
 			class="mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
@@ -157,40 +166,48 @@
 				{#if workspace.description}
 					{workspace.description}
 				{:else}
-					{formatWorkspaceCardSummary(workspace, evaluationsByWorkspace[workspace._id] ?? [])}
+					{formatEvaluationCount(evaluationCount)}
+					{#if driftMonitored}
+						<span class="text-slate-400 dark:text-slate-500"> · Drift monitored</span>
+					{/if}
 				{/if}
 			</span>
 		</div>
 	</div>
-	<div class="flex items-center gap-1.5 shrink-0">
+	<div class="flex flex-col items-end gap-1 shrink-0">
 		{#if isArchivedWorkspace(workspace)}
 			<span class="badge text-xs bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300">
 				Archived
 			</span>
+		{:else}
+			<span class="badge badge--success text-xs">Active</span>
 		{/if}
-		<span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-			{formatEvaluationCount(evaluationCount)}
+		<span class="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
+			{timeAgo(workspace.updatedAt)}
 		</span>
 	</div>
 {/snippet}
 
 <div class="card p-5">
 	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+		<div>
+			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Workspaces</h2>
+			<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+				Active projects and archived workspaces for historical reporting.
+			</p>
+		</div>
+	</div>
+
+	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 		<div class="flex flex-wrap gap-2" role="tablist" aria-label="Workspace filters">
 			<button
 				type="button"
-				class={filterButtonClass(filter === "in_progress")}
-				onclick={() => setFilter("in_progress")}
+				class={filterButtonClass(filter === "active")}
+				onclick={() => setFilter("active")}
 			>
-				{filterLabel("in_progress", "In progress")}
+				{filterLabel("active", "Active")}
 			</button>
-			<button type="button" class={filterButtonClass(filter === "all")} onclick={() => setFilter("all")}>
-				{filterLabel("all", "All")}
-			</button>
-			<button type="button" class={filterButtonClass(filter === "saved")} onclick={() => setFilter("saved")}>
-				{filterLabel("saved", "Saved & monitoring")}
-			</button>
-			{#if archivedCount > 0 || filter === "archived"}
+			{#if workspaceStats.archived > 0 || filter === "archived"}
 				<button
 					type="button"
 					class={filterButtonClass(filter === "archived")}
@@ -201,9 +218,9 @@
 			{/if}
 		</div>
 
-		{#if !loading && workspaceStats.total > 0}
+		{#if !loading && (workspaceStats.total > 0 || workspaceStats.archived > 0)}
 			<p class="text-xs text-slate-500 dark:text-slate-400">
-				{workspaceStats.total} workspace{workspaceStats.total === 1 ? "" : "s"}
+				{workspaceStats.total + workspaceStats.archived} total
 				{#if workspaceStats.evaluationCount > 0}
 					· {formatEvaluationCount(workspaceStats.evaluationCount)}
 				{/if}
@@ -223,34 +240,22 @@
 	{:else if filteredWorkspaces.length === 0}
 		<div class="rounded-lg border border-dashed border-slate-200 dark:border-gray-700 p-8 text-center">
 			<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
-				{#if filter === "in_progress"}
-					Nothing in progress
-				{:else if filter === "saved"}
-					No saved models yet
-				{:else if filter === "archived"}
+				{#if filter === "archived"}
 					No archived workspaces
 				{:else}
 					No workspaces yet
 				{/if}
 			</p>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-				{#if filter === "in_progress"}
-					{#if workspaceStats.total > 0}
-						You have {workspaceStats.total} other workspace{workspaceStats.total === 1 ? "" : "s"}.
-					{:else}
-						Choose a use case to create your first workspace.
-					{/if}
-				{:else if filter === "saved"}
-					Complete an evaluation and promote a winner to production.
-				{:else if filter === "archived"}
-					Archived workspaces are hidden from the active views. Archive one from its settings page.
+				{#if filter === "archived"}
+					Archive a workspace from its settings page when you want to keep historical data without active use.
 				{:else}
-					Create a workspace to select models, run evaluations, and save your production choice.
+					Create a workspace to organize evaluations, datasets, and production model decisions.
 				{/if}
 			</p>
-			{#if filter === "in_progress" && workspaceStats.total > 0}
-				<button type="button" class="btn btn--secondary text-sm" onclick={() => setFilter("all")}>
-					View all ({workspaceStats.total})
+			{#if filter === "archived" && workspaceStats.total > 0}
+				<button type="button" class="btn btn--secondary text-sm" onclick={() => setFilter("active")}>
+					View active ({workspaceStats.total})
 				</button>
 			{/if}
 		</div>
@@ -293,7 +298,7 @@
 								</button>
 							{:else}
 								<a
-									href={getWorkspaceResumeUrl(workspace, evs)}
+									href={`/app/workspaces?workspace=${workspace._id}${filter === "archived" ? "&filter=archived" : ""}`}
 									class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors min-w-0"
 								>
 									{@render rowBody(workspace, evaluationCount, false)}

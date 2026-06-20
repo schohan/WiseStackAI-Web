@@ -1,0 +1,119 @@
+import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
+import { getMongoDb } from "../../../../../../../lib/db-config";
+import {
+  requireAuth,
+  requirePermission,
+  resolveTenantContext,
+} from "../../../../../../../lib/middleware";
+import {
+  SynthesisJobInvalidStateError,
+  SynthesisJobNotFoundError,
+} from "../../../../../../../lib/modules/golden-synthesis/golden-synthesis.schema";
+import { GoldenSynthesisService } from "../../../../../../../lib/modules/golden-synthesis/golden-synthesis.service";
+
+export const prerender = false;
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+function serializeJob(job: {
+  _id: ObjectId;
+  status: string;
+  mode: string;
+  provider: string;
+  progress: number;
+  draftSamples: unknown[];
+  creditsEstimated: number;
+  creditsCharged: number;
+  errorMessage?: string;
+  resultDatasetId?: ObjectId;
+  datasetName?: string;
+}) {
+  return {
+    jobId: job._id.toString(),
+    status: job.status,
+    mode: job.mode,
+    provider: job.provider,
+    progress: job.progress,
+    draftSamples: job.draftSamples,
+    creditsEstimated: job.creditsEstimated,
+    creditsCharged: job.creditsCharged,
+    errorMessage: job.errorMessage,
+    resultDatasetId: job.resultDatasetId?.toString(),
+    datasetName: job.datasetName,
+  };
+}
+
+export async function GET({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+
+  const permCheck = await requirePermission(
+    db,
+    session.user.id,
+    orgId,
+    "dataset.read",
+  );
+  if (permCheck instanceof Response) return permCheck;
+
+  const jobId = params.jobId;
+  if (!jobId || !ObjectId.isValid(jobId)) {
+    return jsonResponse({ error: "Invalid job id", code: "VALIDATION_ERROR" }, 400);
+  }
+
+  try {
+    const service = new GoldenSynthesisService(db, orgId);
+    const job = await service.getJob(new ObjectId(jobId));
+    return jsonResponse(serializeJob(job));
+  } catch (err) {
+    if (err instanceof SynthesisJobNotFoundError) {
+      return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
+    }
+    return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
+  }
+}
+
+export async function DELETE({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+
+  const permCheck = await requirePermission(
+    db,
+    session.user.id,
+    orgId,
+    "dataset.create",
+  );
+  if (permCheck instanceof Response) return permCheck;
+
+  const jobId = params.jobId;
+  if (!jobId || !ObjectId.isValid(jobId)) {
+    return jsonResponse({ error: "Invalid job id", code: "VALIDATION_ERROR" }, 400);
+  }
+
+  try {
+    const service = new GoldenSynthesisService(db, orgId);
+    await service.cancelJob(new ObjectId(jobId), {
+      headers: request.headers,
+      actorId: new ObjectId(session.user.id),
+    });
+    return jsonResponse({ cancelled: true });
+  } catch (err) {
+    if (err instanceof SynthesisJobNotFoundError) {
+      return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
+    }
+    return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
+  }
+}

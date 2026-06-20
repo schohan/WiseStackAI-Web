@@ -15,11 +15,11 @@ import { BillingRepository } from "../../../../../../lib/modules/billing/billing
 import { BillingAccountNotFoundError } from "../../../../../../lib/modules/billing/billing.schema";
 import { logAudit, parseObjectId } from "../../../../../../lib/middleware";
 import { createAuditEntry } from "../../../../../../lib/modules/audit/audit.helper";
-import type { OrganizationPlan } from "../../../../../../lib/modules/organization/organization.schema";
+import { normalizeOrganizationPlan } from "../../../../../../lib/modules/organization/organization.schema";
 
 export const prerender = false;
 
-const VALID_UPGRADE_PLANS: OrganizationPlan[] = ["team", "platform"];
+const VALID_UPGRADE_PLANS = ["starter", "growth", "business", "team", "platform"];
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -66,21 +66,21 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  const plan = body.plan;
+  const plan = normalizeOrganizationPlan(String(body.plan ?? ""));
   if (
-    !plan ||
-    !VALID_UPGRADE_PLANS.includes(plan as OrganizationPlan)
+    !body.plan ||
+    !VALID_UPGRADE_PLANS.includes(String(body.plan))
   ) {
     return jsonResponse(
       {
-        error: "plan must be one of: team, platform",
+        error: "plan must be one of: starter, growth, business",
         code: "INVALID_PLAN",
       },
       400,
     );
   }
 
-  const targetPlan = plan as OrganizationPlan;
+  const targetPlan = plan;
   const priceId = getPriceIdForPlan(targetPlan);
   if (!priceId) {
     return jsonResponse(

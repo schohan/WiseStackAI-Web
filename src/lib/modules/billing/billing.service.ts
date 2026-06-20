@@ -8,6 +8,7 @@ import {
   deleteDriftAddOnSubscriptionItem,
   isStripeConfigured,
 } from "./stripe";
+import { normalizeOrganizationPlan } from "../organization/organization.schema";
 import {
   TIER_LIMITS,
   resolveEffectiveLimits,
@@ -26,6 +27,7 @@ import {
   type PlanUsageLimitItem,
   type PlanUsageLimitKey,
 } from "./plan-usage";
+import { getMonthlyCreditAllowance } from "./plan-config";
 
 export type { PlanUsageLimitItem } from "./plan-usage";
 
@@ -43,7 +45,13 @@ interface BillingContext {
   actorId: ObjectId;
 }
 
-const VALID_PLANS: OrganizationPlan[] = ["free", "team", "platform", "enterprise"];
+const VALID_PLANS: OrganizationPlan[] = [
+  "free",
+  "starter",
+  "growth",
+  "business",
+  "enterprise",
+];
 
 // ── Service ──────────────────────────────────────────────────────────
 
@@ -403,8 +411,7 @@ export class BillingService {
   }
 
   /**
-   * Demo/dev: change plan tier and refresh stored limits (incl. maxWorkspaces).
-   * Adds monthly evaluation allowance as credits when the plan changes.
+   * Demo/dev: change plan tier, refresh stored workspace limit, and grant plan credits.
    */
   async applyMockPlanChange(
     newPlan: OrganizationPlan,
@@ -421,11 +428,12 @@ export class BillingService {
     }
 
     const updated = await this.changePlan(newPlan, ctx);
-    let creditBalance = updated.creditBalance ?? 0;
+    const planChanged =
+      normalizeOrganizationPlan(before.plan) !== normalizeOrganizationPlan(newPlan);
 
-    const planChanged = before.plan !== newPlan;
+    let creditBalance = updated.creditBalance ?? 0;
     if (planChanged) {
-      const allowance = TIER_LIMITS[newPlan].maxEvaluationsPerMonth;
+      const allowance = getMonthlyCreditAllowance(newPlan);
       if (allowance > 0) {
         creditBalance = await this.addCredits(
           allowance,
@@ -442,6 +450,22 @@ export class BillingService {
       creditBalance,
       planChanged,
     };
+  }
+
+  async updateAutoTopOff(settings: {
+    enabled: boolean;
+    threshold: number;
+    packId: string;
+  }): Promise<BillingAccountDocument> {
+    const account = await this.repo.findByOrg();
+    if (!account) {
+      throw new BillingAccountNotFoundError(this.orgId.toString());
+    }
+    const updated = await this.repo.updateAutoTopOff(settings);
+    if (!updated) {
+      throw new BillingAccountNotFoundError(this.orgId.toString());
+    }
+    return updated;
   }
 
   // ── Private helpers ──────────────────────────────────────────────

@@ -44,7 +44,7 @@ export function buildDashboardNotifications(
 			message: alert.message,
 			href: alert.presetId
 				? FIND_ROUTES.saved(alert.presetId)
-				: FIND_ROUTES.hubWithFilter("saved"),
+				: FIND_ROUTES.hub,
 			severity: alert.severity,
 			occurredAt: alert.detectedAt,
 		});

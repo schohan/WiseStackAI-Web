@@ -1,5 +1,9 @@
 import type { ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../organization/organization.schema";
+import { normalizeOrganizationPlan } from "../organization/organization.schema";
+import {
+  getPlanTierConfig,
+} from "./plan-config";
 
 // ── Collection ───────────────────────────────────────────────────────
 
@@ -21,6 +25,8 @@ export interface BillingLimits {
   maxDatasetStorageMb: number;
   maxEvaluationsPerMonth: number;
   maxRecommendationsPerMonth: number;
+  /** Drift watch slots included in plan (0 = none). */
+  maxMonitoredEvals: number;
 }
 
 // ── Usage ────────────────────────────────────────────────────────────
@@ -38,9 +44,16 @@ export type CreditUsageReason =
   | "evaluation_run"
   | "top_up"
   | "plan_allowance"
+  | "monthly_allowance"
   | "refund"
   | "adjustment"
-  | "admin_grant";
+  | "admin_grant"
+  | "drift_monitor"
+  | "quality_analysis"
+  | "safety_analysis"
+  | "storage_overage"
+  | "archive"
+  | "golden_synthesis";
 
 /** Single credit transaction: amount is signed (negative = deduct, positive = add). */
 export interface CreditUsageRecordDocument {
@@ -78,6 +91,12 @@ export interface BillingAccountDocument {
   driftAddOnSubscriptionItemId?: string;
   /** When true, drift add-on is scheduled to be removed at period end; access until then. */
   driftAddOnCancelAtPeriodEnd?: boolean;
+  /** Auto top-up when credit balance falls at or below threshold (demo / Stripe). */
+  autoTopOff?: {
+    enabled: boolean;
+    threshold: number;
+    packId: string;
+  };
   status: BillingAccountStatus;
   trialEndsAt?: Date;
   currentPeriodEndsAt?: Date;
@@ -89,12 +108,29 @@ export interface BillingAccountDocument {
 
 type StoredBillingLimits = Partial<BillingLimits> & { maxPresets?: number };
 
-/** Full tier caps for `plan`, filling gaps from legacy partial `billingAccounts.limits`. */
+/** Build tier limits from centralized plan config (workspace cap only; rest unlimited). */
+function limitsForPlan(plan: OrganizationPlan): BillingLimits {
+  const tier = getPlanTierConfig(plan);
+  const unlimited = -1;
+  return {
+    maxWorkspaces: tier.maxWorkspaces,
+    maxSeats: unlimited,
+    maxTeams: unlimited,
+    maxProjectsPerTeam: unlimited,
+    maxGoldenDatasets: unlimited,
+    maxDatasetStorageMb: unlimited,
+    maxEvaluationsPerMonth: 0,
+    maxRecommendationsPerMonth: unlimited,
+    maxMonitoredEvals: unlimited,
+  };
+}
+
 export function resolveEffectiveLimits(
-  plan: OrganizationPlan,
+  planInput: OrganizationPlan | string,
   stored?: StoredBillingLimits | null,
 ): BillingLimits {
-  const tier = TIER_LIMITS[plan];
+  const plan = normalizeOrganizationPlan(String(planInput));
+  const tier = limitsForPlan(plan);
   if (!stored) return { ...tier };
 
   return {
@@ -110,50 +146,18 @@ export function resolveEffectiveLimits(
       stored.maxEvaluationsPerMonth ?? tier.maxEvaluationsPerMonth,
     maxRecommendationsPerMonth:
       stored.maxRecommendationsPerMonth ?? tier.maxRecommendationsPerMonth,
+    maxMonitoredEvals:
+      (stored as { maxMonitoredEvals?: number }).maxMonitoredEvals ??
+      tier.maxMonitoredEvals,
   };
 }
 
 export const TIER_LIMITS: Record<OrganizationPlan, BillingLimits> = {
-  free: {
-    maxSeats: 2,
-    maxTeams: 1,
-    maxProjectsPerTeam: 2,
-    maxWorkspaces: 3,
-    maxGoldenDatasets: 0,
-    maxDatasetStorageMb: 0,
-    maxEvaluationsPerMonth: 5,
-    maxRecommendationsPerMonth: 5,
-  },
-  team: {
-    maxSeats: 10,
-    maxTeams: 3,
-    maxProjectsPerTeam: 10,
-    maxWorkspaces: -1,
-    maxGoldenDatasets: 5,
-    maxDatasetStorageMb: 100,
-    maxEvaluationsPerMonth: 50,
-    maxRecommendationsPerMonth: -1,
-  },
-  platform: {
-    maxSeats: 50,
-    maxTeams: 10,
-    maxProjectsPerTeam: 25,
-    maxWorkspaces: -1,
-    maxGoldenDatasets: 25,
-    maxDatasetStorageMb: 1024,
-    maxEvaluationsPerMonth: 200,
-    maxRecommendationsPerMonth: -1,
-  },
-  enterprise: {
-    maxSeats: -1,
-    maxTeams: -1,
-    maxProjectsPerTeam: -1,
-    maxWorkspaces: -1,
-    maxGoldenDatasets: -1,
-    maxDatasetStorageMb: -1,
-    maxEvaluationsPerMonth: -1,
-    maxRecommendationsPerMonth: -1,
-  },
+  free: limitsForPlan("free"),
+  starter: limitsForPlan("starter"),
+  growth: limitsForPlan("growth"),
+  business: limitsForPlan("business"),
+  enterprise: limitsForPlan("enterprise"),
 };
 
 // ── Usage field keys (for incrementUsage) ────────────────────────────
@@ -198,9 +202,11 @@ export class InsufficientCreditsError extends Error {
   constructor(
     public readonly balance: number,
     public readonly required: number,
+    public readonly orgName?: string,
   ) {
+    const orgHint = orgName ? ` for ${orgName}` : "";
     super(
-      `Insufficient credits: balance ${balance}, required ${required}. Please top up or upgrade your plan.`,
+      `Insufficient credits${orgHint}: balance ${balance.toLocaleString()}, required ${required.toLocaleString()}. Please top up or upgrade your plan.`,
     );
     this.name = "InsufficientCreditsError";
   }

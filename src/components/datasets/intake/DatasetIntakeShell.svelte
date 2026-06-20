@@ -1,0 +1,395 @@
+<script lang="ts">
+	import GoldenDatasetHelp from "../GoldenDatasetHelp.svelte";
+	import { workspaceTabNarrowPageClass } from "../../../lib/find/workspace-tab-layout";
+	import DatasetMetadataForm from "./DatasetMetadataForm.svelte";
+	import GoldenImportPanel from "./GoldenImportPanel.svelte";
+	import DocumentUploadPanel from "./DocumentUploadPanel.svelte";
+	import ContextBuilderPanel from "./ContextBuilderPanel.svelte";
+	import SynthesisOptionsForm from "./SynthesisOptionsForm.svelte";
+	import SynthesisJobProgress from "./SynthesisJobProgress.svelte";
+	import SynthesisReviewTable from "./SynthesisReviewTable.svelte";
+	import type { DatasetScope, IntakeMode, Sample, Team } from "./types";
+
+	interface Props {
+		orgId: string;
+		teams: Team[];
+		datasetId?: string;
+		defaultTeamId?: string;
+		defaultScope?: DatasetScope;
+		presetId?: string;
+		evaluationId?: string;
+		allowOrgScope?: boolean;
+		allowEvaluationScope?: boolean;
+		embedded?: boolean;
+		onsave: (datasetId?: string) => void;
+		oncancel: () => void;
+	}
+
+	let {
+		orgId,
+		teams,
+		datasetId,
+		defaultTeamId = "",
+		defaultScope = "team",
+		presetId,
+		evaluationId,
+		allowOrgScope = false,
+		allowEvaluationScope = false,
+		embedded = false,
+		onsave,
+		oncancel,
+	}: Props = $props();
+
+	const isNewVersion = $derived(!!datasetId);
+	const synthesisEnabled = $derived(!isNewVersion);
+
+	let mode = $state<IntakeMode>("import");
+
+	// Metadata
+	let name = $state("");
+	let description = $state("");
+	let scope = $state<DatasetScope>(
+		allowEvaluationScope && evaluationId
+			? "evaluation"
+			: defaultScope === "org" && allowOrgScope
+				? "org"
+				: defaultScope,
+	);
+	let selectedTeamId = $state(defaultTeamId || teams[0]?._id || "");
+
+	// Import mode
+	let importSamples = $state<Sample[]>([]);
+	let importFormat = $state<"json" | "csv" | "jsonl" | null>(null);
+
+	// Synthesis mode
+	let documents = $state<Array<{ documentId: string; originalName: string; sizeBytes: number }>>([]);
+	let contexts = $state<string[][]>([]);
+	let maxGoldensPerContext = $state(2);
+	let includeExpectedOutput = $state(true);
+	let synthesisJobId = $state<string | null>(null);
+	let jobStatus = $state("idle");
+	let jobProgress = $state(0);
+	let jobMessage = $state<string | undefined>();
+	let jobError = $state<string | undefined>();
+	let draftSamples = $state<Sample[]>([]);
+	let pollTimer: ReturnType<typeof setInterval> | null = null;
+
+	let uploading = $state(false);
+	let uploadError = $state<string | null>(null);
+
+	const creditsEstimated = $derived.by(() => {
+		const contextCount =
+			mode === "contexts"
+				? contexts.filter((g) => g.some((c) => c.trim())).length
+				: documents.length;
+		const docCount = mode === "documents" ? documents.length : 0;
+		return contextCount * maxGoldensPerContext * 2 + docCount * 1;
+	});
+
+	const canSubmitImport = $derived(
+		importSamples.length > 0 &&
+			importFormat !== null &&
+			!uploading &&
+			(isNewVersion ||
+				(name.trim().length > 0 &&
+					(scope === "org" ||
+						(scope === "team" && selectedTeamId.length > 0) ||
+						(scope === "evaluation" && !!evaluationId && selectedTeamId.length > 0)))),
+	);
+
+	const canStartSynthesis = $derived(
+		!uploading &&
+			name.trim().length > 0 &&
+			(scope === "org" ||
+				(scope === "team" && selectedTeamId.length > 0) ||
+				(scope === "evaluation" && !!evaluationId && selectedTeamId.length > 0)) &&
+			((mode === "contexts" && contexts.some((g) => g.some((c) => c.trim()))) ||
+				(mode === "documents" && documents.length > 0)) &&
+			!synthesisJobId,
+	);
+
+	const canCommitSynthesis = $derived(
+		jobStatus === "ready_for_review" &&
+			draftSamples.some((s) => s.input.trim() && s.expectedOutput.trim()) &&
+			!uploading,
+	);
+
+	function stopPolling() {
+		if (pollTimer) {
+			clearInterval(pollTimer);
+			pollTimer = null;
+		}
+	}
+
+	async function pollJob(jobId: string) {
+		const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${jobId}`);
+		if (!res.ok) return;
+		const data = (await res.json()) as {
+			status: string;
+			progress: number;
+			message?: string;
+			errorMessage?: string;
+			draftSamples?: Sample[];
+		};
+		jobStatus = data.status;
+		jobProgress = data.progress ?? 0;
+		jobMessage = data.message;
+		jobError = data.errorMessage;
+		if (data.draftSamples) draftSamples = data.draftSamples;
+		if (
+			data.status === "ready_for_review" ||
+			data.status === "failed" ||
+			data.status === "cancelled"
+		) {
+			stopPolling();
+		}
+	}
+
+	function startPolling(jobId: string) {
+		stopPolling();
+		void pollJob(jobId);
+		pollTimer = setInterval(() => void pollJob(jobId), 2000);
+	}
+
+	async function handleImportSubmit() {
+		if (!canSubmitImport || !importFormat) return;
+		uploading = true;
+		uploadError = null;
+		try {
+			const url = isNewVersion
+				? `/api/orgs/${orgId}/datasets/${datasetId}/versions`
+				: `/api/orgs/${orgId}/datasets`;
+			const payload: Record<string, unknown> = {
+				format: importFormat === "jsonl" ? "json" : importFormat,
+				samples: importSamples,
+			};
+			if (!isNewVersion) {
+				payload.name = name.trim();
+				payload.scope = scope;
+				if (scope !== "org") payload.teamId = selectedTeamId;
+				if (scope === "evaluation" && evaluationId) {
+					payload.evaluationId = evaluationId;
+					if (presetId) payload.presetId = presetId;
+				}
+				if (description.trim()) payload.description = description.trim();
+			}
+			const res = await fetch(url, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(payload),
+			});
+			const created = (await res.json()) as { _id?: string; error?: string };
+			if (!res.ok) throw new Error(created.error ?? "Upload failed");
+			onsave(created._id);
+		} catch (err) {
+			uploadError = err instanceof Error ? err.message : "Upload failed";
+		} finally {
+			uploading = false;
+		}
+	}
+
+	async function handleStartSynthesis() {
+		if (!canStartSynthesis) return;
+		uploading = true;
+		uploadError = null;
+		try {
+			const body: Record<string, unknown> = {
+				name: name.trim(),
+				scope,
+				mode: mode === "documents" ? "from_documents" : "from_contexts",
+				options: { maxGoldensPerContext, includeExpectedOutput },
+			};
+			if (description.trim()) body.description = description.trim();
+			if (scope !== "org") body.teamId = selectedTeamId;
+			if (scope === "evaluation" && evaluationId) {
+				body.evaluationId = evaluationId;
+				if (presetId) body.presetId = presetId;
+			}
+			if (mode === "contexts") {
+				body.contexts = contexts.filter((g) => g.some((c) => c.trim()));
+			} else {
+				body.documentIds = documents.map((d) => d.documentId);
+			}
+			const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(body),
+			});
+			const data = (await res.json()) as { jobId?: string; error?: string };
+			if (!res.ok) throw new Error(data.error ?? "Failed to start synthesis");
+			synthesisJobId = data.jobId ?? null;
+			jobStatus = "queued";
+			jobProgress = 0;
+			if (synthesisJobId) startPolling(synthesisJobId);
+		} catch (err) {
+			uploadError = err instanceof Error ? err.message : "Synthesis failed";
+		} finally {
+			uploading = false;
+		}
+	}
+
+	async function handleCommitSynthesis() {
+		if (!canCommitSynthesis || !synthesisJobId) return;
+		uploading = true;
+		uploadError = null;
+		try {
+			const res = await fetch(
+				`/api/orgs/${orgId}/datasets/synthesis-jobs/${synthesisJobId}/commit`,
+				{
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ samples: draftSamples }),
+				},
+			);
+			const data = (await res.json()) as { datasetId?: string; error?: string };
+			if (!res.ok) throw new Error(data.error ?? "Commit failed");
+			stopPolling();
+			onsave(data.datasetId);
+		} catch (err) {
+			uploadError = err instanceof Error ? err.message : "Commit failed";
+		} finally {
+			uploading = false;
+		}
+	}
+
+	async function handleCancelJob() {
+		if (!synthesisJobId) return;
+		await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${synthesisJobId}`, {
+			method: "DELETE",
+		});
+		stopPolling();
+		jobStatus = "cancelled";
+	}
+</script>
+
+<div class={workspaceTabNarrowPageClass(embedded)}>
+	<div class="flex items-center gap-3 mb-6">
+		<button
+			class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700"
+			onclick={oncancel}
+		>
+			← Back
+		</button>
+		<h1 class="text-xl font-bold text-slate-900 dark:text-white">
+			{isNewVersion ? "Upload New Version" : "Create Golden Dataset"}
+		</h1>
+	</div>
+
+	{#if synthesisEnabled}
+		<div class="flex gap-1 mb-4 border-b border-slate-200 dark:border-gray-700">
+			{#each [
+				{ id: "import" as IntakeMode, label: "Import" },
+				{ id: "documents" as IntakeMode, label: "From documents" },
+				{ id: "contexts" as IntakeMode, label: "From contexts" },
+			] as tab (tab.id)}
+				<button
+					type="button"
+					class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {mode === tab.id
+						? 'border-blue-500 text-blue-600'
+						: 'border-transparent text-slate-500 hover:text-slate-700'}"
+					onclick={() => {
+						mode = tab.id;
+						stopPolling();
+						synthesisJobId = null;
+						jobStatus = "idle";
+					}}
+				>
+					{tab.label}
+				</button>
+			{/each}
+		</div>
+	{/if}
+
+	<div class="space-y-6">
+		<GoldenDatasetHelp variant={mode === "import" ? "full" : "compact"} />
+
+		{#if !isNewVersion}
+			<DatasetMetadataForm
+				{name}
+				{description}
+				{scope}
+				{selectedTeamId}
+				{teams}
+				{allowOrgScope}
+				{allowEvaluationScope}
+				{evaluationId}
+				onNameChange={(v) => (name = v)}
+				onDescriptionChange={(v) => (description = v)}
+				onScopeChange={(v) => (scope = v)}
+				onTeamChange={(v) => (selectedTeamId = v)}
+			/>
+		{/if}
+
+		{#if mode === "import"}
+			<GoldenImportPanel
+				samples={importSamples}
+				onsampleschange={(s) => (importSamples = s)}
+				onformatchange={(f) => (importFormat = f)}
+			/>
+		{:else if mode === "documents"}
+			<DocumentUploadPanel
+				{orgId}
+				teamId={selectedTeamId}
+				{documents}
+				ondocumentschange={(d) => (documents = d)}
+			/>
+			<SynthesisOptionsForm
+				{maxGoldensPerContext}
+				{includeExpectedOutput}
+				{creditsEstimated}
+				onmaxchange={(v) => (maxGoldensPerContext = v)}
+				onincludechange={(v) => (includeExpectedOutput = v)}
+			/>
+		{:else}
+			<ContextBuilderPanel {contexts} oncontextschange={(c) => (contexts = c)} />
+			<SynthesisOptionsForm
+				{maxGoldensPerContext}
+				{includeExpectedOutput}
+				{creditsEstimated}
+				onmaxchange={(v) => (maxGoldensPerContext = v)}
+				onincludechange={(v) => (includeExpectedOutput = v)}
+			/>
+		{/if}
+
+		{#if synthesisJobId && jobStatus !== "idle"}
+			<SynthesisJobProgress
+				status={jobStatus}
+				progress={jobProgress}
+				message={jobMessage}
+				errorMessage={jobError}
+				oncancel={handleCancelJob}
+			/>
+		{/if}
+
+		{#if jobStatus === "ready_for_review"}
+			<SynthesisReviewTable samples={draftSamples} onsampleschange={(s) => (draftSamples = s)} />
+		{/if}
+
+		{#if uploadError}
+			<div class="rounded-md bg-red-50 border border-red-200 p-3">
+				<p class="text-sm text-red-800">{uploadError}</p>
+			</div>
+		{/if}
+
+		<div class="flex justify-end gap-3">
+			<button class="btn btn--secondary" onclick={oncancel} disabled={uploading}>Cancel</button>
+			{#if mode === "import"}
+				<button class="btn btn--primary" disabled={!canSubmitImport || uploading} onclick={handleImportSubmit}>
+					{uploading ? "Saving…" : isNewVersion ? "Upload Version" : "Save Dataset"}
+				</button>
+			{:else if jobStatus === "ready_for_review"}
+				<button class="btn btn--primary" disabled={!canCommitSynthesis || uploading} onclick={handleCommitSynthesis}>
+					{uploading ? "Saving…" : "Save Dataset"}
+				</button>
+			{:else if !synthesisJobId}
+				<button
+					class="btn btn--primary"
+					disabled={!canStartSynthesis || uploading}
+					onclick={handleStartSynthesis}
+				>
+					{uploading ? "Starting…" : "Generate Goldens"}
+				</button>
+			{/if}
+		</div>
+	</div>
+</div>

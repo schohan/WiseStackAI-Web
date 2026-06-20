@@ -1,5 +1,6 @@
 import { type Db, type OptionalUnlessRequiredId, ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../organization/organization.schema";
+import { normalizeOrganizationPlan } from "../organization/organization.schema";
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
@@ -12,13 +13,16 @@ import {
   type CreditUsageRecordDocument,
   type CreditUsageHistoryFilters,
 } from "./billing.schema";
+import { FREE_SEED_CREDITS } from "./plan-config";
+import { getMockCreditPackById } from "./mock-credit-packs";
 
 function normalizeBillingLimits(
   doc: BillingAccountDocument,
 ): BillingAccountDocument {
-  const plan = doc.plan ?? "free";
+  const plan = normalizeOrganizationPlan(doc.plan ?? "free");
   return {
     ...doc,
+    plan,
     limits: resolveEffectiveLimits(plan, doc.limits),
   };
 }
@@ -57,9 +61,11 @@ export class BillingRepository {
     return normalizeBillingLimits(doc);
   }
 
-  async create(plan: OrganizationPlan): Promise<BillingAccountDocument> {
+  async create(planInput: OrganizationPlan): Promise<BillingAccountDocument> {
+    const plan = normalizeOrganizationPlan(planInput);
     const now = new Date();
     const limits = { ...TIER_LIMITS[plan] };
+    const seedCredits = plan === "free" ? FREE_SEED_CREDITS : 0;
 
     const doc: Omit<BillingAccountDocument, "_id"> = {
       organizationId: this.orgId,
@@ -70,7 +76,7 @@ export class BillingRepository {
         evaluationsThisMonth: 0,
         datasetStorageUsedMb: 0,
       },
-      creditBalance: 0,
+      creditBalance: seedCredits > 0 ? seedCredits : 0,
       status: "active",
       createdAt: now,
       updatedAt: now,
@@ -80,12 +86,22 @@ export class BillingRepository {
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .insertOne(doc);
 
+    if (seedCredits > 0) {
+      await this.db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertOne({
+        organizationId: this.orgId,
+        amount: seedCredits,
+        reason: plan === "free" ? "plan_allowance" : "monthly_allowance",
+        createdAt: now,
+      });
+    }
+
     return { _id: result.insertedId, ...doc } as BillingAccountDocument;
   }
 
   async updatePlan(
-    newPlan: OrganizationPlan,
+    newPlanInput: OrganizationPlan,
   ): Promise<BillingAccountDocument | null> {
+    const newPlan = normalizeOrganizationPlan(newPlanInput);
     const limits = { ...TIER_LIMITS[newPlan] };
 
     return this.db
@@ -258,7 +274,9 @@ export class BillingRepository {
       .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
       .insertOne(record as OptionalUnlessRequiredId<CreditUsageRecordDocument>);
 
-    return result.creditBalance ?? 0;
+    const newBalance = result.creditBalance ?? 0;
+    await this.tryAutoTopOff(newBalance);
+    return newBalance;
   }
 
   /**
@@ -301,5 +319,38 @@ export class BillingRepository {
       .insertOne(record as OptionalUnlessRequiredId<CreditUsageRecordDocument>);
 
     return result.creditBalance ?? 0;
+  }
+
+  async updateAutoTopOff(settings: {
+    enabled: boolean;
+    threshold: number;
+    packId: string;
+  }): Promise<BillingAccountDocument | null> {
+    return this.db
+      .collection<BillingAccountDocument>(BILLING_ACCOUNTS_COLLECTION)
+      .findOneAndUpdate(
+        { organizationId: this.orgId },
+        {
+          $set: {
+            autoTopOff: settings,
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after" },
+      );
+  }
+
+  /** Trigger configured credit pack when balance is at or below threshold. */
+  private async tryAutoTopOff(currentBalance: number): Promise<void> {
+    const account = await this.findByOrg();
+    const topOff = account?.autoTopOff;
+    if (!topOff?.enabled || currentBalance > topOff.threshold) return;
+
+    const pack = getMockCreditPackById(topOff.packId);
+    if (!pack) return;
+
+    await this.addCredits(pack.credits, "top_up", {
+      referenceId: `auto_topoff_${topOff.packId}_${Date.now()}`,
+    });
   }
 }

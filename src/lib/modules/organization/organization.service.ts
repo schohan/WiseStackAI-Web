@@ -4,13 +4,14 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { InviteRepository } from "../invites/invite.repository";
 import {
-  DEFAULT_BILLING_LIMITS,
+  DEFAULT_FEATURE_FLAGS,
   type CreateOrganizationInput,
   type UpdateOrganizationInput,
   type OrganizationDocument,
   type OrganizationPlan,
 } from "./organization.schema";
 import { OrganizationRepository } from "./organization.repository";
+import { BillingRepository } from "../billing/billing.repository";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -191,27 +192,8 @@ export class OrganizationService {
     orgId: ObjectId,
     plan: OrganizationPlan,
   ): Promise<void> {
-    const limits = DEFAULT_BILLING_LIMITS[plan];
-    const now = new Date();
-
-    await this.db.collection("billingAccounts").insertOne({
-      organizationId: orgId,
-      plan,
-      tier: plan,
-      limits,
-      usage: {
-        currentSeats: 0,
-        evaluationsThisMonth: 0,
-        datasetStorageUsedMb: 0,
-      },
-      stripeCustomerId: null,
-      stripeSubscriptionId: null,
-      status: plan === "free" ? "active" : "trial",
-      trialEndsAt: plan === "free" ? null : new Date(now.getTime() + 14 * 24 * 60 * 60 * 1000),
-      currentPeriodEndsAt: null,
-      createdAt: now,
-      updatedAt: now,
-    });
+    const repo = new BillingRepository(this.db, orgId);
+    await repo.create(plan);
   }
 
   private async createDefaultTeam(

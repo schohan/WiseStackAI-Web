@@ -11,6 +11,7 @@ import { seed005ModelRegistry } from "../../db/seeds/005-model-registry.js";
 import { seed006SuperadminDefaultOrg } from "../../db/seeds/006-superadmin-default-org.js";
 import { seed014EvaluationScenarios } from "../../db/seeds/014-evaluation-scenarios.js";
 import { seed016RbacSync } from "../../db/seeds/016-rbac-sync.js";
+import { seed017PresetUpdateMemberRoles } from "../../db/seeds/017-preset-update-member-roles.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema.js";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -91,6 +92,7 @@ const ALL_SEEDS: Seed[] = [
   seed006SuperadminDefaultOrg,
   seed014EvaluationScenarios,
   seed016RbacSync,
+  seed017PresetUpdateMemberRoles,
 ];
 const SEEDS_COLLECTION = "_seeds";
 

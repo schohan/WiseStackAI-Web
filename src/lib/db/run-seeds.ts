@@ -15,6 +15,8 @@ import { seed005ModelRegistry } from "./seeds/005-model-registry.js";
 import { seed006SuperadminDefaultOrg } from "./seeds/006-superadmin-default-org.js";
 import { seed014EvaluationScenarios } from "./seeds/014-evaluation-scenarios.js";
 import { seed016RbacSync } from "./seeds/016-rbac-sync.js";
+import { seed017PresetUpdateMemberRoles } from "./seeds/017-preset-update-member-roles.js";
+import { seed018UnifiedCreditsBilling } from "./seeds/018-unified-credits-billing.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -27,6 +29,8 @@ const ALL_SEEDS: Seed[] = [
   seed006SuperadminDefaultOrg,
   seed014EvaluationScenarios,
   seed016RbacSync,
+  seed017PresetUpdateMemberRoles,
+  seed018UnifiedCreditsBilling,
 ];
 
 async function main(): Promise<void> {

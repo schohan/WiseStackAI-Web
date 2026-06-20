@@ -16,11 +16,13 @@ const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
-const role = ctx.membership?.roleId
-	? await db.collection("roles").findOne({ _id: ctx.membership.roleId })
-	: null;
-const canPurchaseCredits =
-	role?.name === "org_admin" || ctx.isSuperadmin;
+const canViewBilling =
+	ctx.isSuperadmin ||
+	(ctx.permissionKeys?.includes("billing.view") ?? false) ||
+	(ctx.permissionKeys?.includes("billing.manage") ?? false);
+const canManageBilling =
+	ctx.isSuperadmin || (ctx.permissionKeys?.includes("billing.manage") ?? false);
+const canPurchaseCredits = canManageBilling;
 ---
 <AppLayout title="Billing — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -48,6 +50,34 @@ const canPurchaseCredits =
 				Billing
 			</a>
 		</nav>
-		<BillingView client:load orgId={ctx.orgId} canPurchaseCredits={canPurchaseCredits} />
+		{canViewBilling ? (
+			<BillingView
+				client:load
+				orgId={ctx.orgId}
+				canPurchaseCredits={canPurchaseCredits}
+				canManageBilling={canManageBilling}
+			/>
+		) : (
+			<section class="max-w-3xl rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-6">
+				<h2 class="text-lg font-semibold text-amber-900 dark:text-amber-100">
+					Billing access required
+				</h2>
+				<p class="mt-2 text-sm text-amber-800 dark:text-amber-200">
+					You do not have permission to view billing for this organization. Plan upgrades,
+					credit purchases, and add-ons such as drift monitoring must be managed by an org
+					admin.
+				</p>
+				<p class="mt-3 text-sm text-amber-800/90 dark:text-amber-200/90">
+					Ask your org admin to open Settings → Billing to review your plan or enable drift
+					tracking.
+				</p>
+				<a
+					href="/app/settings?tab=organization"
+					class="mt-4 inline-flex text-sm font-medium text-brand-600 hover:text-brand-500 dark:text-brand-400"
+				>
+					Back to organization settings →
+				</a>
+			</section>
+		)}
 	</div>
 </AppLayout>

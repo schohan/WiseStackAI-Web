@@ -1,13 +1,11 @@
 import type { PresetDocument } from "../modules/presets/preset.schema";
-import { getWorkspaceProgress } from "./workspace-progress";
 import type { ScenarioWorkspace, WorkspaceEvaluation } from "./types";
 
 export interface WorkspaceStats {
+	/** Non-archived workspaces. */
 	total: number;
+	archived: number;
 	evaluationCount: number;
-	inProgress: number;
-	saved: number;
-	monitoring: number;
 }
 
 export function formatEvaluationCount(count: number): string {
@@ -15,7 +13,21 @@ export function formatEvaluationCount(count: number): string {
 	return `${count} evaluation${count === 1 ? "" : "s"}`;
 }
 
-export type WorkspaceListFilter = "in_progress" | "all" | "saved" | "archived";
+export type WorkspaceListFilter = "active" | "archived";
+
+/** @deprecated Legacy filter values map to active/archived. */
+export type LegacyWorkspaceListFilter =
+	| WorkspaceListFilter
+	| "all"
+	| "in_progress"
+	| "saved";
+
+export function normalizeWorkspaceListFilter(
+	filter?: LegacyWorkspaceListFilter | null,
+): WorkspaceListFilter {
+	if (filter === "archived") return "archived";
+	return "active";
+}
 
 /** Archived workspaces are hidden from every view except the explicit "archived" filter. */
 export function isArchivedWorkspace(workspace: ScenarioWorkspace): boolean {
@@ -57,57 +69,45 @@ export function computeWorkspaceStats(
 	workspaces: ScenarioWorkspace[],
 	evaluationsByWorkspace: Record<string, WorkspaceEvaluation[]> = {},
 ): WorkspaceStats {
-	let inProgress = 0;
-	let saved = 0;
-	let monitoring = 0;
+	let total = 0;
+	let archived = 0;
 	let evaluationCount = 0;
 
 	for (const workspace of workspaces) {
-		if (isArchivedWorkspace(workspace)) continue;
-		const evs = evaluationsByWorkspace[workspace._id] ?? [];
-		evaluationCount += evs.length;
-		const stage = getWorkspaceProgress(workspace, evs).stage;
-		if (stage === "monitoring") {
-			monitoring++;
-		} else if (stage === "saved") {
-			saved++;
-		} else {
-			inProgress++;
+		if (isArchivedWorkspace(workspace)) {
+			archived++;
+			continue;
 		}
+		total++;
+		evaluationCount += (evaluationsByWorkspace[workspace._id] ?? []).length;
 	}
 
-	return {
-		total: inProgress + saved + monitoring,
-		evaluationCount,
-		inProgress,
-		saved,
-		monitoring,
-	};
+	return { total, archived, evaluationCount };
 }
 
 export function workspaceMatchesFilter(
 	workspace: ScenarioWorkspace,
 	filter: WorkspaceListFilter,
-	evaluations: WorkspaceEvaluation[] = [],
 ): boolean {
-	// Archived workspaces only appear under the explicit "archived" filter.
-	if (filter === "archived") {
-		return isArchivedWorkspace(workspace);
-	}
-	if (isArchivedWorkspace(workspace)) {
-		return false;
-	}
-	const stage = getWorkspaceProgress(workspace, evaluations).stage;
-	if (filter === "in_progress") {
-		return stage !== "saved" && stage !== "monitoring";
-	}
-	if (filter === "saved") {
-		return stage === "saved" || stage === "monitoring";
-	}
-	return true;
+	if (filter === "archived") return isArchivedWorkspace(workspace);
+	return !isArchivedWorkspace(workspace);
+}
+
+export function sortWorkspacesForList(workspaces: ScenarioWorkspace[]): ScenarioWorkspace[] {
+	return [...workspaces].sort(
+		(a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+	);
 }
 
 export function formatWorkspaceStatsSubtitle(stats: WorkspaceStats): string | null {
 	if (stats.evaluationCount === 0) return null;
 	return formatEvaluationCount(stats.evaluationCount);
+}
+
+export function workspaceHasDriftMonitoring(evaluations: WorkspaceEvaluation[] = []): boolean {
+	return evaluations.some((evaluation) => evaluation.driftWatch?.enabled);
+}
+
+export function countDriftMonitoredEvaluations(evaluations: WorkspaceEvaluation[] = []): number {
+	return evaluations.filter((evaluation) => evaluation.driftWatch?.enabled).length;
 }

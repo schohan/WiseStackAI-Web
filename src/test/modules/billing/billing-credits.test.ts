@@ -35,7 +35,7 @@ beforeEach(async () => {
 function insertBillingAccount(orgId: ObjectId, overrides?: Record<string, unknown>) {
   return db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
     organizationId: orgId,
-    plan: "team",
+    plan: "starter",
     limits: { maxSeats: 10, maxTeams: 3, maxProjectsPerTeam: 10, maxWorkspaces: -1, maxGoldenDatasets: 5, maxDatasetStorageMb: 100, maxEvaluationsPerMonth: 50, maxRecommendationsPerMonth: -1 },
     usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
     creditBalance: 0,
@@ -68,7 +68,7 @@ describe("BillingRepository (credits)", () => {
     it("should return creditBalance when set", async () => {
       await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
         organizationId: testOrgId,
-        plan: "team",
+        plan: "starter",
         limits: {},
         usage: {},
         creditBalance: 150,
@@ -190,7 +190,7 @@ describe("BillingRepository (credits)", () => {
     it("should decrease balance and insert negative usage record", async () => {
       await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
         organizationId: testOrgId,
-        plan: "team",
+        plan: "starter",
         limits: {},
         usage: {},
         creditBalance: 50,
@@ -213,7 +213,7 @@ describe("BillingRepository (credits)", () => {
     it("should return null when insufficient credits", async () => {
       await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
         organizationId: testOrgId,
-        plan: "team",
+        plan: "starter",
         limits: {},
         usage: {},
         creditBalance: 10,
@@ -232,7 +232,7 @@ describe("BillingRepository (credits)", () => {
     it("should allow deducting exact balance", async () => {
       await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
         organizationId: testOrgId,
-        plan: "team",
+        plan: "starter",
         limits: {},
         usage: {},
         creditBalance: 7,
@@ -268,7 +268,7 @@ describe("BillingService (credits)", () => {
     it("should return balance from billing account", async () => {
       await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
         organizationId: testOrgId,
-        plan: "team",
+        plan: "starter",
         limits: {},
         usage: {},
         creditBalance: 42,
@@ -301,7 +301,7 @@ describe("BillingService (credits)", () => {
     it("should return new balance on success", async () => {
       await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
         organizationId: testOrgId,
-        plan: "team",
+        plan: "starter",
         limits: {},
         usage: {},
         creditBalance: 100,
@@ -317,7 +317,7 @@ describe("BillingService (credits)", () => {
     it("should throw InsufficientCreditsError when balance too low", async () => {
       await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
         organizationId: testOrgId,
-        plan: "team",
+        plan: "starter",
         limits: {},
         usage: {},
         creditBalance: 5,
@@ -387,18 +387,18 @@ describe("BillingService (credits)", () => {
       });
 
       const service = new BillingService(db, testOrgId);
-      const result = await service.applyMockPlanChange("team", {
+      const result = await service.applyMockPlanChange("starter", {
         headers: new Headers(),
         actorId: testOrgId,
       });
 
-      expect(result.plan).toBe("team");
-      expect(result.limits.maxWorkspaces).toBe(-1);
+      expect(result.plan).toBe("starter");
+      expect(result.limits.maxWorkspaces).toBe(5);
       expect(result.planChanged).toBe(true);
-      expect(result.creditBalance).toBe(50);
+      expect(result.creditBalance).toBe(10_000);
 
       const org = await db.collection("organizations").findOne({ _id: testOrgId });
-      expect(org?.plan).toBe("team");
+      expect(org?.plan).toBe("starter");
     });
   });
 });
@@ -425,7 +425,7 @@ describe("GET /api/orgs/:orgId/billing/credits", () => {
   it("should return balance only when includeHistory is not set", async () => {
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: testOrgId,
-      plan: "team",
+      plan: "starter",
       limits: {},
       usage: {},
       creditBalance: 75,
@@ -449,7 +449,7 @@ describe("GET /api/orgs/:orgId/billing/credits", () => {
   it("should return balance and usageHistory when includeHistory=true", async () => {
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: testOrgId,
-      plan: "team",
+      plan: "starter",
       limits: {},
       usage: {},
       creditBalance: 50,
@@ -495,7 +495,7 @@ describe("GET /api/orgs/:orgId/billing/credits", () => {
   it("should apply limit and date filters when includeHistory=true", async () => {
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: testOrgId,
-      plan: "team",
+      plan: "starter",
       limits: {},
       usage: {},
       creditBalance: 0,

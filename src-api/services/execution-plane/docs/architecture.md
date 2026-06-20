@@ -1,0 +1,145 @@
+# Architecture
+
+## System context
+
+The WiseStackAI platform splits **control plane** (web app in `src/`) from **execution plane** (this service in `src-api/services/execution-plane/`). The web app orchestrates user workflows, persists state in MongoDB, and dispatches work to the execution plane over HTTP. The execution plane is stateless: it accepts jobs, runs them in background asyncio tasks, and exposes poll-based status/results endpoints.
+
+```
+┌─────────────────────────────────────────────────────────────────┐
+│  Web Control Plane (Astro / TypeScript — src/)                  │
+│  • EvaluationBackendClient / SynthesisBackendClient             │
+│  • Billing, RBAC, datasets, workspaces                          │
+└───────────────────────────┬─────────────────────────────────────┘
+                            │ HTTP (Bearer INTERNAL_SERVICE_TOKEN)
+                            │ POST /evals/run, GET /evals/:id/status
+                            │ POST /synthesis/run, GET /synthesis/:id/*
+                            ▼
+┌─────────────────────────────────────────────────────────────────┐
+│  Execution Plane (FastAPI — src-api/services/execution-plane/)  │
+│  Phase 0: mock scenarios + mock synthesis                       │
+│  Phase 1: real eval runtime (default), mock inference           │
+│  Phase 3+: sandbox, provider APIs                             │
+└───────────────────────────┬─────────────────────────────────────┘
+                            │ (Phase 3+) Docker sandbox
+                            │ (Phase 4+) Provider APIs
+                            ▼
+                     External systems
+```
+
+**Contract of record:** `mocks/execution-plane/` defines the HTTP API the web stack expects today. The Python service mirrors those routes—not the older `/internal/eval/*` paths from early design docs.
+
+## Design constraints
+
+These rules apply across all phases:
+
+1. **Stateless** — Job state lives in per-process in-memory registries. Restarts lose in-flight jobs; the web `StatusMonitor` reconciles.
+2. **No MongoDB** — The execution plane never touches application databases.
+3. **No user-facing routes** — Only internal job APIs plus health probes.
+4. **Bearer auth** — Protected routes require `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}` with constant-time comparison.
+5. **Schema validation** — Inbound payloads validated against repo-root `contracts/*.schema.json` (hand-maintained Pydantic models in Phase 0; generated models planned).
+
+## Application structure
+
+```
+app/
+├── main.py                 # FastAPI factory, lifespan, router registration
+├── config.py               # pydantic-settings (EXEC_* + unprefixed fallbacks)
+├── auth.py                 # Bearer token validation
+├── api/
+│   ├── health.py           # /healthz, /readyz
+│   ├── evals.py            # /evals/* job API
+│   └── synthesis.py        # /synthesis/* job API
+└── core/
+    ├── schemas.py          # Pydantic models mirroring contracts/
+    ├── submit_payload.py   # Eval submit validation (base + extended fields)
+    ├── synthesis_submit_payload.py
+    ├── job_registry.py     # In-memory eval jobs + cancel
+    ├── synthesis_job_registry.py
+    ├── result_generator.py # Phase 0 mock eval results
+    ├── evaluation_runtime.py # Phase 1 orchestrator
+    ├── dataset_normalizer.py
+    ├── evaluation_engine.py
+    ├── inference_client.py
+    ├── trace_recorder.py
+    ├── result_aggregator.py
+    ├── synthesis_runner.py # Phase 0 mock synthesis
+    └── scenarios/          # Named mock eval runners (success-fast, fail-run, …)
+```
+
+### Request lifecycle — eval job
+
+```mermaid
+sequenceDiagram
+    participant Web as Web Control Plane
+    participant API as evals.py
+    participant Val as submit_payload
+    participant Reg as JobRegistry
+    participant Scn as Scenario runner
+
+    Web->>API: POST /evals/run (Bearer)
+    API->>Val: parse_eval_submit_payload
+    Val-->>API: EvalSubmitPayload
+    API->>Reg: register(run_id, queued)
+    API->>Scn: asyncio.create_task(scenario)
+    API-->>Web: 202 { job_id, status: queued }
+
+    loop Poll
+        Web->>API: GET /evals/{id}/status
+        API->>Reg: get(run_id)
+        API-->>Web: { status, progress, … }
+    end
+
+    Scn->>Reg: set_status(running → completed, results)
+    Web->>API: GET /evals/{id}/results
+    API-->>Web: { summary, results }
+```
+
+1. **Submit** — Handler parses JSON, validates contract.
+2. **Route** — If `eval_config.metadata.mock_scenario` is set, run Phase 0 mock scenario. Otherwise run `EvaluationRuntime` (Phase 1 default).
+3. **Register** — `JobRegistry` stores a `JobEntry` with `abort_event` for cooperative cancel.
+4. **Background task** — Runtime normalizes dataset, runs inference per (sample × model × run), scores metrics, aggregates results.
+5. **Poll** — Web reads status until terminal state, then fetches results (409 if not ready). Trace events available at `/evals/{id}/trace`.
+
+### Request lifecycle — synthesis job
+
+Similar flow via `synthesis.py` → `parse_synthesis_submit_payload` → `SynthesisJobRegistry` → `run_mock_synthesis`. Terminal success status is `ready_for_review` (not `completed`).
+
+Supported modes in Phase 0:
+
+- `from_contexts` — Uses inline context strings from the request.
+- `from_documents` — Synthesizes placeholder context from document metadata (real fetch in Phase 2).
+
+## Configuration
+
+Settings load from environment with `EXEC_` prefix, plus unprefixed aliases for dev parity with the TS mock:
+
+| Variable | Default | Purpose |
+|----------|---------|---------|
+| `INTERNAL_SERVICE_TOKEN` / `EXEC_INTERNAL_SERVICE_TOKEN` | `dev-token` | Bearer token for protected routes |
+| `MOCK_DEFAULT_SCENARIO` / `EXEC_DEFAULT_SCENARIO` | `success-realistic` | Default eval mock scenario |
+| `MOCK_EXECUTION_PLANE_PORT` / `EXEC_PORT` | `8001` | Listen port |
+| `EXEC_LOG_LEVEL` | `INFO` | structlog level |
+
+## Cutover from TS mock
+
+Set in the web app `.env`:
+
+```env
+EXECUTION_PLANE_URL=http://localhost:8001
+INTERNAL_SERVICE_TOKEN=dev-token
+```
+
+Run the Python service (`pnpm execution-plane:py`) instead of the Node mock. No web code changes required when API parity holds.
+
+## Future phases (summary)
+
+See [Phased Roadmap](./phases.md) for full detail. High-level additions:
+
+| Phase | Adds |
+|-------|------|
+| 1 | Real eval runtime with mock inference |
+| 2 | Document fetch + DeepEval synthesis adapter |
+| 3 | Docker sandbox runtime |
+| 4 | Real provider inference (OpenAI, Anthropic, …) |
+| 5 | Control plane HTTP callbacks |
+| 6 | Production hardening (metrics, gunicorn, K8s) |

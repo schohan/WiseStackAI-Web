@@ -1,11 +1,11 @@
 ---
-import AppLayout from "../../layouts/AppLayout.astro";
-import DeleteAccountSection from "../../components/app/DeleteAccountSection.svelte";
-import { getAppUserContext, getSettingsUserSummary, canDeleteOwnAccount } from "../../lib/app-user-context";
-import { teamPropsFromContext } from "../../lib/app-layout-props";
-import { formatRoleName } from "../../lib/format-role-name";
-import { getAuth } from "../../lib/auth";
-import { getMongoDb } from "../../lib/db-config";
+import AppLayout from "../../../layouts/AppLayout.astro";
+import DeleteAccountSection from "../../../components/app/DeleteAccountSection.svelte";
+import { getAppUserContext, getSettingsUserSummary, canDeleteOwnAccount } from "../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../lib/app-layout-props";
+import { formatRoleName } from "../../../lib/format-role-name";
+import { getAuth } from "../../../lib/auth";
+import { getMongoDb } from "../../../lib/db-config";
 
 export const prerender = false;
 
@@ -17,8 +17,15 @@ const ctx = await getAppUserContext(db, session, { request: Astro.request });
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const tab = Astro.url.searchParams.get("tab") ?? "profile";
-const validTabs = ["profile", "organization", "billing"] as const;
-const currentTab = validTabs.includes(tab as (typeof validTabs)[number]) ? (tab as (typeof validTabs)[number]) : "profile";
+const validTabs = ["profile", "organization"] as const;
+const currentTab = validTabs.includes(tab as (typeof validTabs)[number])
+	? (tab as (typeof validTabs)[number])
+	: "profile";
+
+if (tab === "billing") {
+	if (!ctx.orgId) return Astro.redirect("/app/settings?tab=organization");
+	return Astro.redirect("/app/settings/billing");
+}
 
 const showBillingTab =
 	ctx.isSuperadmin ||
@@ -26,7 +33,6 @@ const showBillingTab =
 	(ctx.permissionKeys?.includes("billing.manage") ?? false);
 
 if (currentTab === "organization" && !ctx.orgId && !ctx.isSuperadmin) return Astro.redirect("/app");
-if (currentTab === "billing" && !ctx.orgId) return Astro.redirect("/app/settings?tab=organization");
 
 const summary = await getSettingsUserSummary(db, session, {
 	currentRoleId: ctx.membership?.roleId,
@@ -56,7 +62,7 @@ function tabClass(t: string) {
 				Organization
 			</a>
 			{showBillingTab && (
-				<a href="/app/settings/billing" class={currentTab === "billing" ? tabClass("billing") : "px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors"}>
+				<a href="/app/settings/billing" class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors">
 					Billing
 				</a>
 			)}
@@ -64,7 +70,6 @@ function tabClass(t: string) {
 		<div class="max-w-2xl space-y-6">
 			{currentTab === "profile" && (
 				<>
-					<!-- Profile: Your account -->
 					<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
 						<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Your account</h2>
 						<div class="flex flex-wrap items-start gap-4">
@@ -127,14 +132,12 @@ function tabClass(t: string) {
 							</div>
 						</div>
 					</section>
-					<!-- Delete account: only for users who are sole member in all their orgs -->
 					{showDeleteAccount && <DeleteAccountSection client:load />}
 				</>
 			)}
 
 			{currentTab === "organization" && (
 				<>
-					<!-- Current context (org + role) -->
 					{(ctx.orgId || formattedCurrentRole) && (
 						<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
 							<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Current context</h2>
@@ -167,7 +170,6 @@ function tabClass(t: string) {
 						</section>
 					)}
 
-					<!-- Organizations & teams membership -->
 					<section class="rounded-lg border border-slate-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-6">
 						<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Organizations & teams</h2>
 						<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">

@@ -10,7 +10,7 @@ export const GOLDEN_DATASET_VERSIONS_COLLECTION = "goldenDatasetVersions";
 
 export type DatasetStatus = "active" | "archived";
 export type DatasetVersionStatus = "processing" | "ready" | "error";
-export type DatasetFormat = "json" | "csv";
+export type DatasetFormat = "json" | "csv" | "jsonl";
 
 /** Where a dataset is visible and who owns it. */
 export type DatasetScope = "org" | "team" | "evaluation";
@@ -21,6 +21,15 @@ export interface GoldenDatasetSample {
   input: string;
   expectedOutput: string;
   evaluationCriteria?: string[];
+  /** Retrieval context chunks (DeepEval-style). */
+  context?: string[];
+  /** Originating document name when synthesized from files. */
+  sourceFile?: string;
+  synthesisMetadata?: {
+    provider: string;
+    jobId: string;
+    generatedAt: string;
+  };
 }
 
 // ── Version reference (lightweight, stored in dataset's versions[]) ─
@@ -110,25 +119,26 @@ export interface UpdateDatasetInput {
 // -1 means unlimited
 
 export const TIER_DATASET_LIMITS: Record<OrganizationPlan, number> = {
-  free: 0,
-  team: 5,
-  platform: 25,
+  free: 1,
+  starter: -1,
+  growth: -1,
+  business: -1,
   enterprise: -1,
 };
 
-// Storage limits in MB; -1 means unlimited
 export const TIER_DATASET_STORAGE_LIMITS: Record<OrganizationPlan, number> = {
-  free: 0,
-  team: 100,
-  platform: 1024,
-  enterprise: 10240,
+  free: 1024,
+  starter: 5120,
+  growth: 51200,
+  business: 256000,
+  enterprise: -1,
 };
 
-/** Extra sample-import slots beyond TIER_DATASET_LIMITS (only free tier today). */
 export const TIER_SAMPLE_DATASET_CARVEOUT: Record<OrganizationPlan, number> = {
   free: 1,
-  team: 0,
-  platform: 0,
+  starter: 0,
+  growth: 0,
+  business: 0,
   enterprise: 0,
 };
 

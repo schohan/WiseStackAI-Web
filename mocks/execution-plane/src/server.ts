@@ -3,12 +3,14 @@ import { loadConfig, type MockConfig } from "./config";
 import { JobRegistry } from "./job-registry";
 import { createLogger, type Logger } from "./logger";
 import { buildContext, dispatch } from "./routes";
+import { SynthesisJobRegistry } from "./synthesis-job-registry";
 
 export interface MockHandle {
   url: string;
   port: number;
   config: MockConfig;
   registry: JobRegistry;
+  synthesisRegistry: SynthesisJobRegistry;
   stop(): Promise<void>;
 }
 
@@ -29,7 +31,8 @@ export async function startMockExecutionPlane(
   const config = loadConfig(options.config);
   const logger = options.logger ?? createLogger(config.logLevel);
   const registry = new JobRegistry();
-  const ctx = buildContext(config, registry, logger);
+  const synthesisRegistry = new SynthesisJobRegistry();
+  const ctx = buildContext(config, registry, synthesisRegistry, logger);
 
   const server: Server = createServer((req, res) => {
     void dispatch(req, res, ctx).catch((err) => {
@@ -70,8 +73,10 @@ export async function startMockExecutionPlane(
     port,
     config,
     registry,
+    synthesisRegistry,
     stop: async () => {
       registry.abortAll();
+      synthesisRegistry.abortAll();
       await new Promise<void>((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));
       });

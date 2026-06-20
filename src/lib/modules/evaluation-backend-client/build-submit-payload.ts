@@ -16,7 +16,12 @@ export function wireInferenceSettings(
 export interface EvalSubmitPayload {
   run_id: string;
   dataset: {
-    samples: Array<{ input: string; expected_output: string }>;
+    samples: Array<{
+      input: string;
+      expected_output: string;
+      context?: string[];
+      evaluation_criteria?: string[];
+    }>;
   };
   agent_config: {
     organization_id: string;
@@ -42,7 +47,12 @@ export interface EvalSubmitPayload {
 export function buildEvalSubmitPayload(input: {
   evaluation: EvaluationDocument;
   organizationId: ObjectId;
-  samples: Array<{ input: string; expectedOutput: string }>;
+  samples: Array<{
+    input: string;
+    expectedOutput: string;
+    context?: string[];
+    evaluationCriteria?: string[];
+  }>;
   models: ModelDocument[];
   mockScenario?: string;
 }): EvalSubmitPayload {
@@ -70,6 +80,10 @@ export function buildEvalSubmitPayload(input: {
       samples: samples.map((s) => ({
         input: s.input,
         expected_output: s.expectedOutput,
+        ...(s.context && s.context.length > 0 ? { context: s.context } : {}),
+        ...(s.evaluationCriteria && s.evaluationCriteria.length > 0
+          ? { evaluation_criteria: s.evaluationCriteria }
+          : {}),
       })),
     },
     agent_config: {

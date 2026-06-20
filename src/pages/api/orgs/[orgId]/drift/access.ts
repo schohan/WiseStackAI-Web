@@ -5,6 +5,7 @@ import {
 	requirePermission,
 	resolveTenantContext,
 } from "../../../../../lib/middleware";
+import { getPermissionsForUserInOrg } from "../../../../../lib/middleware/rbac";
 import { getDriftAccess } from "../../../../../lib/modules/drift/drift-access";
 
 export const prerender = false;
@@ -32,6 +33,11 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 	);
 	if (permCheck instanceof Response) return permCheck;
 
-	const access = await getDriftAccess(db, orgId);
+	const permissionKeys = await getPermissionsForUserInOrg(
+		db,
+		session.user.id,
+		orgId,
+	);
+	const access = await getDriftAccess(db, orgId, { permissionKeys });
 	return jsonResponse(access);
 }

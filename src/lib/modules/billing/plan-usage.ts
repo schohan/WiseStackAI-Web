@@ -22,6 +22,7 @@ const LIMIT_LABELS: Record<PlanUsageLimitKey, string> = {
   maxDatasetStorageMb: "Dataset storage (MB)",
   maxEvaluationsPerMonth: "Evaluations this month",
   maxRecommendationsPerMonth: "Recommendations this month",
+  maxMonitoredEvals: "Monitored evaluations",
 };
 
 /** Limits shown on org admin dashboard (org-scoped; excludes per-team project cap). */

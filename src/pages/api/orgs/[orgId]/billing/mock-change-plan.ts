@@ -53,7 +53,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   if (!isMockSelfServePlan(planRaw)) {
     return jsonResponse(
       {
-        error: "plan must be one of: free, team, platform",
+        error: "plan must be one of: free, starter, growth",
         code: "INVALID_PLAN",
       },
       400,

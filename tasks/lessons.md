@@ -21,3 +21,13 @@
 **Pattern to watch for:** Any org-scoped membership creation must also call `ensureDefaultTeamMembership()` so workflow screens can resolve an active team.
 
 **Fix:** Added `ensureDefaultTeamMembership` helper; wired into `MembershipService.addMember`, `InviteService.acceptInvite`, seed script, and migration 009 backfill.
+
+## 2026-06-15: Workspace rename forbidden after create for team_member
+
+**Bug:** Users could create a workspace but got 403 Forbidden when renaming it.
+
+**Root cause:** `team_member` and `org_member` had `preset.create` but not `preset.update`. Rename calls `PUT /api/orgs/:orgId/presets/:presetId`, which requires `preset.update`.
+
+**Pattern to watch for:** Any role with `*.create` for a resource users edit in the UI should also include `*.update` unless delete/manage is intentionally restricted (compare `team_member` already having `project.update`).
+
+**Fix:** Added `preset.update` to `team_member` and `org_member` in `rbac.schema.ts`; seed 017 backfills role-permission mappings on existing databases.

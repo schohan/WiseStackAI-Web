@@ -71,6 +71,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "project.read",
     "preset.create",
     "preset.read",
+    "preset.update",
     "collection.create",
     "collection.read",
     "collection.update",
@@ -91,7 +92,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
   ],
   team_member: [
     "project.create", "project.read", "project.update",
-    "preset.create", "preset.read",
+    "preset.create", "preset.read", "preset.update",
     "collection.create", "collection.read", "collection.update",
     "dataset.create", "dataset.read", "evaluation.run", "evaluation.read", "evaluation.export",
   ],

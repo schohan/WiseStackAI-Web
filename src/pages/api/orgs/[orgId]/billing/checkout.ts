@@ -11,12 +11,13 @@ import {
   getCreditPackById,
   isStripeConfigured,
 } from "../../../../../lib/modules/billing/stripe";
-import type { OrganizationPlan } from "../../../../../lib/modules/organization/organization.schema";
+import {
+  normalizeOrganizationPlan,
+} from "../../../../../lib/modules/organization/organization.schema";
+import { PAID_PLANS } from "../../../../../lib/modules/billing/plan-config";
 import { BillingRepository } from "../../../../../lib/modules/billing/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../../../../lib/modules/organization/organization.schema";
-
-const PAID_PLANS: OrganizationPlan[] = ["team", "platform"];
 
 export const prerender = false;
 
@@ -76,8 +77,11 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       ? body.creditsAmount
       : undefined;
 
-  if (mode === "subscription" && !priceId && body.plan && PAID_PLANS.includes(body.plan as OrganizationPlan)) {
-    priceId = getPriceIdForPlan(body.plan as OrganizationPlan);
+  if (mode === "subscription" && !priceId && body.plan) {
+    const plan = normalizeOrganizationPlan(body.plan);
+    if (PAID_PLANS.includes(plan)) {
+      priceId = getPriceIdForPlan(plan);
+    }
   }
 
   // Task 4.5: one-time credit top-up — allow packId to resolve to priceId + creditsAmount
@@ -111,27 +115,6 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       { error: "creditsAmount or packId required for one_time checkout", code: "INVALID_CREDITS" },
       400,
     );
-  }
-
-  // Policy: one-time credit purchase only for paid plans (UC-P.3)
-  if (mode === "one_time") {
-    const repo = new BillingRepository(db, orgId);
-    const account = await repo.findByOrg();
-    if (!account) {
-      return jsonResponse(
-        { error: "Billing account not found", code: "BILLING_NOT_FOUND" },
-        404,
-      );
-    }
-    if (!PAID_PLANS.includes(account.plan)) {
-      return jsonResponse(
-        {
-          error: "Credit packs are available only on paid plans. Upgrade to purchase credits.",
-          code: "UPGRADE_REQUIRED",
-        },
-        403,
-      );
-    }
   }
 
   try {

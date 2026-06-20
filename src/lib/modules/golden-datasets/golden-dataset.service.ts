@@ -2,6 +2,8 @@ import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { OrganizationPlan } from "../organization/organization.schema";
+import { normalizeOrganizationPlan } from "../organization/organization.schema";
+import { tryChargeStorageOverage } from "../billing/storage-overage";
 import { GoldenDatasetRepository } from "./golden-dataset.repository";
 import { PresetRepository } from "../presets/preset.repository";
 import { EvaluationRepository } from "../evaluations/evaluation.repository";
@@ -442,10 +444,49 @@ export class GoldenDatasetService {
     if (format === "json") {
       return GoldenDatasetService.parseJsonSamples(data);
     }
+    if (format === "jsonl") {
+      return GoldenDatasetService.parseJsonlSamples(data);
+    }
     if (format === "csv") {
       return GoldenDatasetService.parseCsvSamples(data);
     }
     throw new DatasetFormatError(`Unsupported format: ${format}`);
+  }
+
+  private static parseOptionalSampleFields(
+    item: Record<string, unknown>,
+    index: number,
+    sample: GoldenDatasetSample,
+  ): void {
+    if (item.evaluationCriteria !== undefined) {
+      if (
+        !Array.isArray(item.evaluationCriteria) ||
+        !item.evaluationCriteria.every((c: unknown) => typeof c === "string")
+      ) {
+        throw new DatasetFormatError(
+          `Sample at index ${index}: "evaluationCriteria" must be an array of strings`,
+        );
+      }
+      sample.evaluationCriteria = item.evaluationCriteria as string[];
+    }
+
+    if (item.context !== undefined) {
+      if (!Array.isArray(item.context) || !item.context.every((c) => typeof c === "string")) {
+        throw new DatasetFormatError(
+          `Sample at index ${index}: "context" must be an array of strings`,
+        );
+      }
+      sample.context = item.context as string[];
+    }
+
+    if (item.sourceFile !== undefined) {
+      if (typeof item.sourceFile !== "string") {
+        throw new DatasetFormatError(
+          `Sample at index ${index}: "sourceFile" must be a string`,
+        );
+      }
+      sample.sourceFile = item.sourceFile;
+    }
   }
 
   private static parseJsonSamples(data: unknown): GoldenDatasetSample[] {
@@ -480,18 +521,57 @@ export class GoldenDatasetService {
         expectedOutput: item.expectedOutput,
       };
 
-      if (item.evaluationCriteria !== undefined) {
-        if (
-          !Array.isArray(item.evaluationCriteria) ||
-          !item.evaluationCriteria.every((c: unknown) => typeof c === "string")
-        ) {
-          throw new DatasetFormatError(
-            `Sample at index ${i}: "evaluationCriteria" must be an array of strings`,
-          );
-        }
-        sample.evaluationCriteria = item.evaluationCriteria as string[];
-      }
+      GoldenDatasetService.parseOptionalSampleFields(item, i, sample);
 
+      samples.push(sample);
+    }
+
+    if (samples.length === 0) {
+      throw new DatasetFormatError("Dataset must contain at least one sample");
+    }
+
+    return samples;
+  }
+
+  private static parseJsonlSamples(data: unknown): GoldenDatasetSample[] {
+    const text =
+      typeof data === "string"
+        ? data
+        : Array.isArray(data)
+          ? null
+          : null;
+    if (text === null) {
+      throw new DatasetFormatError("JSONL data must be a string");
+    }
+
+    const lines = text.split("\n").filter((line) => line.trim().length > 0);
+    const samples: GoldenDatasetSample[] = [];
+
+    for (let i = 0; i < lines.length; i++) {
+      let item: Record<string, unknown>;
+      try {
+        item = JSON.parse(lines[i]) as Record<string, unknown>;
+      } catch {
+        throw new DatasetFormatError(`JSONL line ${i + 1} is not valid JSON`);
+      }
+      if (typeof item.input !== "string" || item.input.trim().length === 0) {
+        throw new DatasetFormatError(
+          `JSONL line ${i + 1} must have a non-empty "input" string`,
+        );
+      }
+      if (
+        typeof item.expectedOutput !== "string" ||
+        item.expectedOutput.trim().length === 0
+      ) {
+        throw new DatasetFormatError(
+          `JSONL line ${i + 1} must have a non-empty "expectedOutput" string`,
+        );
+      }
+      const sample: GoldenDatasetSample = {
+        input: item.input,
+        expectedOutput: item.expectedOutput,
+      };
+      GoldenDatasetService.parseOptionalSampleFields(item, i, sample);
       samples.push(sample);
     }
 
@@ -606,6 +686,12 @@ export class GoldenDatasetService {
       if (s.evaluationCriteria) {
         size += s.evaluationCriteria.join("").length;
       }
+      if (s.context) {
+        size += s.context.join("").length;
+      }
+      if (s.sourceFile) {
+        size += s.sourceFile.length;
+      }
       return total + size;
     }, 0);
 
@@ -655,7 +741,7 @@ export class GoldenDatasetService {
 
     if (!org) return;
 
-    const plan = org.plan as OrganizationPlan;
+    const plan = normalizeOrganizationPlan(org.plan as string);
     let limitMb = TIER_DATASET_STORAGE_LIMITS[plan];
 
     if (
@@ -670,7 +756,15 @@ export class GoldenDatasetService {
     if (limitMb === -1) return;
 
     const currentMb = await this.repo.totalStorageMb();
-    if (currentMb + additionalMb > limitMb) {
+    if (currentMb + additionalMb <= limitMb) return;
+
+    const overageResult = await tryChargeStorageOverage(
+      this.db,
+      this.orgId,
+      currentMb,
+      additionalMb,
+    );
+    if (!overageResult.allowed) {
       throw new DatasetStorageLimitError(limitMb);
     }
   }

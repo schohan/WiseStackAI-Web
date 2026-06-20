@@ -6,15 +6,24 @@ import type { JobRegistry } from "./job-registry";
 import type { Logger } from "./logger";
 import { getScenario, listScenarios, realClock } from "./scenarios";
 import { parseEvalSubmitPayload } from "./submit-payload";
+import type { SynthesisJobRegistry } from "./synthesis-job-registry";
+import { dispatchSynthesis } from "./synthesis-routes";
+import { dispatchAdmin } from "./admin-routes";
 
 interface Context {
   config: MockConfig;
   registry: JobRegistry;
+  synthesisRegistry: SynthesisJobRegistry;
   logger: Logger;
 }
 
-export function buildContext(config: MockConfig, registry: JobRegistry, logger: Logger): Context {
-  return { config, registry, logger };
+export function buildContext(
+  config: MockConfig,
+  registry: JobRegistry,
+  synthesisRegistry: SynthesisJobRegistry,
+  logger: Logger,
+): Context {
+  return { config, registry, synthesisRegistry, logger };
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -69,13 +78,35 @@ export async function dispatch(
   const evalResultsMatch = path.match(/^\/evals\/([^/]+)\/results$/);
   const evalCancelMatch = path.match(/^\/evals\/([^/]+)\/cancel$/);
 
+  const synthesisRunMatch = method === "POST" && path === "/synthesis/run";
+  const synthesisStatusMatch = path.match(/^\/synthesis\/([^/]+)\/status$/);
+  const synthesisResultsMatch = path.match(/^\/synthesis\/([^/]+)\/results$/);
+  const synthesisCancelMatch = path.match(/^\/synthesis\/([^/]+)\/cancel$/);
+
+  const adminMatch = path.startsWith("/admin/");
+
   const needsAuth =
+    adminMatch ||
     evalRunMatch ||
+    synthesisRunMatch ||
     (evalStatusMatch && method === "GET") ||
     (evalResultsMatch && method === "GET") ||
-    (evalCancelMatch && method === "POST");
+    (evalCancelMatch && method === "POST") ||
+    (synthesisStatusMatch && method === "GET") ||
+    (synthesisResultsMatch && method === "GET") ||
+    (synthesisCancelMatch && method === "POST");
 
   if (needsAuth && !requireAuth(req, res, ctx)) return;
+
+  if (adminMatch) {
+    const handled = dispatchAdmin(res, path, method, ctx.registry, ctx.synthesisRegistry);
+    if (handled) return;
+  }
+
+  if (synthesisRunMatch || synthesisStatusMatch || synthesisResultsMatch || synthesisCancelMatch) {
+    const handled = await dispatchSynthesis(req, res, ctx, path, method);
+    if (handled) return;
+  }
 
   if (evalRunMatch) {
     return await handleEvalRun(req, res, ctx);
@@ -141,6 +172,7 @@ async function handleEvalRun(
     status: "queued",
     startedAt: Date.now(),
     scenarioName,
+    payload,
   });
 
   send(res, 202, { job_id: payload.run_id, status: "queued", scenario: scenarioName });

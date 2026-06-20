@@ -8,42 +8,32 @@
     {
       question: "Can I try WiseStackAI for free?",
       answer:
-        "Yes! The Free tier gives you access to the full model registry, one preset, one golden dataset, and up to five evaluations per month — no credit card required.",
+        "Yes. Sign up with no credit card — your organization gets 1,000 evaluation credits to start, plus access to the model registry and workspaces. Run real evaluations before you upgrade.",
     },
     {
-      question: "What happens when my free evaluation limit is reached?",
+      question: "What are credits and how do they work?",
       answer:
-        "You'll be prompted to upgrade to the Team plan to continue running evaluations. Your existing data and results remain accessible, and you can upgrade at any time to pick up where you left off.",
+        "Credits are a single usage unit for evaluations, drift monitoring, and storage overage. One test case (one model × one sample) typically costs 1 credit. Plans include monthly credits; you can buy more anytime. We show equivalents like “≈ 10 evaluation runs” so you never have to guess.",
+    },
+    {
+      question: "Do you charge per seat?",
+      answer:
+        "No. Starter, Growth, and Business plans include unlimited users. You pay a flat monthly price per organization plus credits for usage — not per team member.",
+    },
+    {
+      question: "What happens when I run out of credits?",
+      answer:
+        "New evaluation runs pause until you buy a credit pack or upgrade your plan. Your data and results stay accessible. Credit packs start at $100 for 20,000 credits.",
     },
     {
       question: "Can I switch plans at any time?",
       answer:
-        "Yes, you can upgrade or downgrade your plan at any time. Upgrades take effect immediately with prorated billing. Downgrades take effect at the end of your current billing period.",
+        "Yes. Upgrades take effect immediately with prorated billing. Downgrades take effect at the end of your billing period.",
     },
     {
-      question: "Do you offer annual billing?",
+      question: "What's included in Enterprise?",
       answer:
-        "Yes, annual plans come with a 20% discount compared to monthly billing. You can switch between monthly and annual at any time from your billing settings.",
-    },
-    {
-      question: "What payment methods do you accept?",
-      answer:
-        "We accept all major credit cards (Visa, Mastercard, American Express) and can arrange invoicing for Enterprise customers. All payments are securely processed.",
-    },
-    {
-      question: "Is there a discount for startups?",
-      answer:
-        "Yes, qualifying startups with under $5M in funding get 50% off the Team plan for the first year. Contact our sales team with your company details to apply.",
-    },
-    {
-      question: "What's included in the Enterprise plan?",
-      answer:
-        "Everything in the Platform plan, plus compliance policy management (HIPAA, GDPR, SOC2, EU AI Act), compliance dashboard, audit-ready reports, governance audit trail, data residency filtering, SSO/SAML, custom RBAC, integration channels (Slack, Jira, Webhooks), and dedicated support.",
-    },
-    {
-      question: "How does seat-based pricing work?",
-      answer:
-        "Each seat represents one user who can log in and use the platform. You only pay for active seats. Admins can add or remove seats at any time, and billing adjusts automatically.",
+        "Everything in Business, plus SSO/SAML, compliance policies, audit export, private deployment options, dedicated support, and annual contracted credit pools.",
     },
   ];
 
@@ -78,30 +68,11 @@
         </svg>
       </button>
 
-      <div
-        class="faq-body"
-        class:faq-body--open={isOpen}
-      >
+      {#if isOpen}
         <div class="px-6 pb-5 text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
           {faq.answer}
         </div>
-      </div>
+      {/if}
     </div>
   {/each}
 </div>
-
-<style>
-  .faq-body {
-    display: grid;
-    grid-template-rows: 0fr;
-    transition: grid-template-rows 0.25s ease;
-  }
-
-  .faq-body--open {
-    grid-template-rows: 1fr;
-  }
-
-  .faq-body > div {
-    overflow: hidden;
-  }
-</style>

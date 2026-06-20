@@ -14,14 +14,15 @@ describe("FIND_ROUTES", () => {
 	});
 
 	it("builds the hub filter URL", () => {
-		expect(FIND_ROUTES.hubWithFilter("all")).toBe("/app/workspaces?filter=all");
-		expect(FIND_ROUTES.hubWithFilter("in_progress")).toBe("/app/workspaces");
+		expect(FIND_ROUTES.hubWithFilter("active")).toBe("/app/workspaces");
+		expect(FIND_ROUTES.hubWithFilter("archived")).toBe("/app/workspaces?filter=archived");
+		expect(FIND_ROUTES.hubWithFilter("all")).toBe("/app/workspaces");
 	});
 
 	it("builds a hub deep-link to a selected workspace", () => {
 		expect(FIND_ROUTES.hubWorkspace("ws1")).toBe("/app/workspaces?workspace=ws1");
-		expect(FIND_ROUTES.hubWorkspace("ws1", "all")).toBe(
-			"/app/workspaces?workspace=ws1&filter=all",
+		expect(FIND_ROUTES.hubWorkspace("ws1", "archived")).toBe(
+			"/app/workspaces?workspace=ws1&filter=archived",
 		);
 	});
 
@@ -36,9 +37,9 @@ describe("FIND_ROUTES", () => {
 describe("scoped hrefs", () => {
 	it("evaluations/decisions stay inside a workspace, fall back to the hub", () => {
 		expect(evaluationsHref("ws1")).toBe("/app/workspaces/ws1/evaluations");
-		expect(evaluationsHref()).toBe("/app/workspaces?filter=all");
+		expect(evaluationsHref()).toBe("/app/workspaces");
 		expect(decisionsHref("ws1")).toBe("/app/workspaces/ws1/decisions");
-		expect(decisionsHref()).toBe("/app/workspaces?filter=all");
+		expect(decisionsHref()).toBe("/app/workspaces");
 	});
 
 	it("datasets are top-level/reusable, workspace-scoped when given an id", () => {

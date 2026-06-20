@@ -234,11 +234,12 @@ export interface CreateEvaluationRunInput {
 // ── Tier limits (evaluations per month per org) ─────────────────────
 // -1 means unlimited
 
-/** @deprecated Use billing `TIER_LIMITS.maxEvaluationsPerMonth` — kept for docs/tests. */
+/** @deprecated Credits-only gating — kept for legacy docs/tests. */
 export const TIER_EVALUATION_LIMITS: Record<OrganizationPlan, number> = {
-  free: 5,
-  team: 50,
-  platform: 200,
+  free: 0,
+  starter: 0,
+  growth: 0,
+  business: 0,
   enterprise: -1,
 };
 

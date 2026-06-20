@@ -11,7 +11,13 @@ import { ObjectId } from "mongodb";
 
 const SYSTEM_ACTOR_ID = new ObjectId("000000000000000000000000");
 
-const PLANS: OrganizationPlan[] = ["free", "team", "platform", "enterprise"];
+const PLANS: OrganizationPlan[] = [
+  "free",
+  "starter",
+  "growth",
+  "business",
+  "enterprise",
+];
 
 export const seed004BillingTiers: Seed = {
   name: "billing-tier-definitions",

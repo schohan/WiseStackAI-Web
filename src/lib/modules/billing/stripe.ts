@@ -11,21 +11,32 @@ import { BillingAccountNotFoundError } from "./billing.schema";
 import type { OrganizationPlan } from "../organization/organization.schema";
 import { TIER_LIMITS, type BillingLimits } from "./billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../organization/organization.schema";
+import { normalizeOrganizationPlan } from "../organization/organization.schema";
+import {
+  getMonthlyCreditAllowance,
+  getPlanDisplayName,
+  isDriftEnabledForPlan,
+  PLAN_TIER_CONFIG,
+  CUSTOMER_PLANS,
+} from "./plan-config";
 
 // ── Plan order (for upgrade comparison) ─────────────────────────────────
 
 const PLAN_ORDER: Record<OrganizationPlan, number> = {
   free: 0,
-  team: 1,
-  platform: 2,
+  starter: 1,
+  growth: 2,
+  business: 2,
   enterprise: 3,
 };
 
 /** Compare plans for upgrade: returns true if newPlan is strictly higher than currentPlan. */
 export function isUpgrade(
-  currentPlan: OrganizationPlan,
-  newPlan: OrganizationPlan,
+  currentPlanInput: OrganizationPlan | string,
+  newPlanInput: OrganizationPlan | string,
 ): boolean {
+  const currentPlan = normalizeOrganizationPlan(String(currentPlanInput));
+  const newPlan = normalizeOrganizationPlan(String(newPlanInput));
   return PLAN_ORDER[newPlan] > PLAN_ORDER[currentPlan];
 }
 
@@ -46,35 +57,13 @@ export interface AvailablePlan {
  * team and platform have priceIds when Stripe is configured; enterprise is contact-sales only.
  */
 export function getAvailablePlans(): AvailablePlan[] {
-  const plans: AvailablePlan[] = [
-    {
-      plan: "free",
-      name: "Free",
-      limits: TIER_LIMITS.free,
-      contactSales: false,
-    },
-    {
-      plan: "team",
-      name: "Team",
-      limits: TIER_LIMITS.team,
-      priceId: stripeConfig.priceIdTeam,
-      contactSales: false,
-    },
-    {
-      plan: "platform",
-      name: "Platform",
-      limits: TIER_LIMITS.platform,
-      priceId: stripeConfig.priceIdPlatform,
-      contactSales: false,
-    },
-    {
-      plan: "enterprise",
-      name: "Enterprise",
-      limits: TIER_LIMITS.enterprise,
-      contactSales: true,
-    },
-  ];
-  return plans;
+  return CUSTOMER_PLANS.map((plan) => ({
+    plan,
+    name: getPlanDisplayName(plan),
+    limits: TIER_LIMITS[plan],
+    priceId: getPriceIdForPlan(plan),
+    contactSales: PLAN_TIER_CONFIG[plan].contactSales,
+  }));
 }
 
 // ── Client ─────────────────────────────────────────────────────────────
@@ -107,15 +96,18 @@ export function isStripeConfigured(): boolean {
 // ── Price ID to plan mapping (read at runtime for testability) ───────────
 
 function planFromPriceId(priceId: string): OrganizationPlan | undefined {
-  if (priceId === stripeConfig.priceIdTeam) return "team";
-  if (priceId === stripeConfig.priceIdPlatform) return "platform";
+  if (priceId === stripeConfig.priceIdStarter) return "starter";
+  if (priceId === stripeConfig.priceIdGrowth) return "growth";
+  if (priceId === stripeConfig.priceIdBusiness) return "business";
   return undefined;
 }
 
 /** Returns Stripe price ID for a paid plan, or undefined if not configured or not self-serve. */
-export function getPriceIdForPlan(plan: OrganizationPlan): string | undefined {
-  if (plan === "team") return stripeConfig.priceIdTeam;
-  if (plan === "platform") return stripeConfig.priceIdPlatform;
+export function getPriceIdForPlan(planInput: OrganizationPlan | string): string | undefined {
+  const plan = normalizeOrganizationPlan(String(planInput));
+  if (plan === "starter") return stripeConfig.priceIdStarter;
+  if (plan === "growth") return stripeConfig.priceIdGrowth;
+  if (plan === "business") return stripeConfig.priceIdBusiness;
   return undefined;
 }
 
@@ -129,14 +121,19 @@ export interface CreditPack {
 }
 
 type CreditPackConfigKey =
-  | "priceIdCredits100"
-  | "priceIdCredits500"
-  | "priceIdCredits2000";
+  | "priceIdCredits20k"
+  | "priceIdCredits120k"
+  | "priceIdCredits300k";
 
-const CREDIT_PACK_DEFS: { id: string; credits: number; configKey: CreditPackConfigKey }[] = [
-  { id: "100", credits: 100, configKey: "priceIdCredits100" },
-  { id: "500", credits: 500, configKey: "priceIdCredits500" },
-  { id: "2000", credits: 2000, configKey: "priceIdCredits2000" },
+const CREDIT_PACK_DEFS: {
+  id: string;
+  credits: number;
+  configKey: CreditPackConfigKey;
+  priceUsd: number;
+}[] = [
+  { id: "20k", credits: 20_000, configKey: "priceIdCredits20k", priceUsd: 100 },
+  { id: "120k", credits: 120_000, configKey: "priceIdCredits120k", priceUsd: 500 },
+  { id: "300k", credits: 300_000, configKey: "priceIdCredits300k", priceUsd: 1000 },
 ];
 
 /**
@@ -152,7 +149,7 @@ export function getCreditPacks(): CreditPack[] {
         id: def.id,
         credits: def.credits,
         priceId,
-        label: `${def.credits} credits`,
+        label: `${def.credits.toLocaleString()} credits ($${def.priceUsd})`,
       });
     }
   }
@@ -486,6 +483,7 @@ async function onSubscriptionCreatedOrUpdated(
   const plan = planPriceId ? planFromPriceId(planPriceId) : undefined;
   if (!plan) return;
 
+  const normalizedPlan = normalizeOrganizationPlan(plan);
   const orgId = account.organizationId;
   const repo = new BillingRepository(db, orgId);
 
@@ -494,37 +492,31 @@ async function onSubscriptionCreatedOrUpdated(
     ? new Date(subObj.current_period_end * 1000)
     : undefined;
 
-  const driftPriceId = getDriftAddOnPriceId();
-  const driftItem = driftPriceId
-    ? items.find((i) => (i.price as { id?: string })?.id === driftPriceId)
-    : undefined;
-
   await repo.updateStripeFields({
     stripeSubscriptionId: sub.id,
     currentPeriodEndsAt: periodEnd ?? null,
     cancelAtPeriodEnd: subObj.cancel_at_period_end ?? false,
     status: sub.status === "active" ? "active" : account.status,
-    driftTrackingEnabled: Boolean(driftItem),
-    driftAddOnSubscriptionItemId: driftItem?.id ?? null,
-    ...(driftItem ? {} : { driftAddOnCancelAtPeriodEnd: false }),
+    driftTrackingEnabled: isDriftEnabledForPlan(normalizedPlan),
+    driftAddOnSubscriptionItemId: null,
+    driftAddOnCancelAtPeriodEnd: false,
   });
 
-  const planChanged = account.plan !== plan;
+  const planChanged = normalizeOrganizationPlan(account.plan) !== normalizedPlan;
   const isNewSubscription = !account.stripeSubscriptionId;
 
-  await repo.updatePlan(plan);
+  await repo.updatePlan(normalizedPlan);
   await db
     .collection(ORGANIZATIONS_COLLECTION)
     .updateOne(
       { _id: orgId },
-      { $set: { plan, updatedAt: new Date() } },
+      { $set: { plan: normalizedPlan, updatedAt: new Date() } },
     );
 
-  // Add plan allowance credits only when plan actually changed or new subscription (avoid double-credit on unrelated updates)
   if (planChanged || isNewSubscription) {
-    const allowance = TIER_LIMITS[plan].maxEvaluationsPerMonth;
+    const allowance = getMonthlyCreditAllowance(normalizedPlan);
     if (allowance > 0) {
-      await repo.addCredits(allowance, "plan_allowance", {
+      await repo.addCredits(allowance, "monthly_allowance", {
         referenceId: sub.id,
       });
     }
@@ -560,8 +552,45 @@ async function onSubscriptionDeleted(
 }
 
 async function onInvoicePaid(db: Db, invoice: Stripe.Invoice): Promise<void> {
-  // One-time payment (e.g. credit pack): check metadata for creditsAmount (handled via checkout.session.completed)
-  const invoiceObj = invoice as { billing_reason?: string; subscription?: string | { id?: string }; payment_intent?: string; metadata?: Record<string, string>; lines?: { data?: Array<{ metadata?: Record<string, string> }> }; id: string };
+  const invoiceObj = invoice as {
+    billing_reason?: string;
+    subscription?: string | { id?: string };
+    payment_intent?: string;
+    metadata?: Record<string, string>;
+    lines?: { data?: Array<{ metadata?: Record<string, string> }> };
+    id: string;
+    customer?: string | { id?: string };
+  };
+
+  // Subscription renewal: grant monthly credits
+  if (
+    invoiceObj.billing_reason === "subscription_cycle" &&
+    invoiceObj.subscription
+  ) {
+    const subscriptionId =
+      typeof invoiceObj.subscription === "string"
+        ? invoiceObj.subscription
+        : invoiceObj.subscription?.id;
+    if (subscriptionId) {
+      const account = await BillingRepository.findByStripeSubscriptionId(
+        db,
+        subscriptionId,
+      );
+      if (account) {
+        const plan = normalizeOrganizationPlan(account.plan);
+        const allowance = getMonthlyCreditAllowance(plan);
+        if (allowance > 0) {
+          const repo = new BillingRepository(db, account.organizationId);
+          await repo.addCredits(allowance, "monthly_allowance", {
+            referenceId: invoice.id,
+          });
+        }
+      }
+    }
+    return;
+  }
+
+  // One-time payment (credit pack fallback path)
   if (invoiceObj.billing_reason === "one_time") {
     const subscriptionId =
       typeof invoiceObj.subscription === "string"

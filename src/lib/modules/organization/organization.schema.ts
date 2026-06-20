@@ -6,7 +6,46 @@ export const ORGANIZATIONS_COLLECTION = "organizations";
 
 // ── Plan types ───────────────────────────────────────────────────────
 
-export type OrganizationPlan = "free" | "team" | "platform" | "enterprise";
+export type OrganizationPlan =
+  | "free"
+  | "starter"
+  | "growth"
+  | "business"
+  | "enterprise";
+
+/** @deprecated Legacy plan ids — normalized on read via normalizeOrganizationPlan. */
+export type LegacyOrganizationPlan = "team" | "platform";
+
+const LEGACY_PLAN_ALIASES: Record<string, OrganizationPlan> = {
+  team: "starter",
+  platform: "growth",
+  business: "growth",
+};
+
+const VALID_PLANS = new Set<string>([
+  "free",
+  "starter",
+  "growth",
+  "business",
+  "enterprise",
+  ...Object.keys(LEGACY_PLAN_ALIASES),
+]);
+
+/** Map stored plan (including legacy team/platform) to current tier id. */
+export function normalizeOrganizationPlan(plan: string): OrganizationPlan {
+  if (plan in LEGACY_PLAN_ALIASES) {
+    return LEGACY_PLAN_ALIASES[plan];
+  }
+  if (VALID_PLANS.has(plan)) {
+    return plan as OrganizationPlan;
+  }
+  return "free";
+}
+
+export function isOrganizationPlan(plan: string): plan is OrganizationPlan {
+  return VALID_PLANS.has(plan);
+}
+
 export type OrganizationStatus = "active" | "suspended" | "deactivated";
 
 // ── Settings ─────────────────────────────────────────────────────────
@@ -76,13 +115,20 @@ export const DEFAULT_FEATURE_FLAGS: Record<
   Record<string, boolean>
 > = {
   free: { ...BASE_FLAGS },
-  team: {
+  starter: {
     ...BASE_FLAGS,
     enableGoldenDatasets: true,
     enableCustomEvaluation: true,
     enableApiAccess: true,
   },
-  platform: {
+  growth: {
+    ...BASE_FLAGS,
+    enableGoldenDatasets: true,
+    enableCustomEvaluation: true,
+    enableApiAccess: true,
+    enableDriftMonitoring: true,
+  },
+  business: {
     ...BASE_FLAGS,
     enableGoldenDatasets: true,
     enableCustomEvaluation: true,
@@ -121,22 +167,28 @@ export const DEFAULT_BILLING_LIMITS: Record<
   BillingTierLimits
 > = {
   free: {
-    maxSeats: 5,
-    maxEvaluationsPerMonth: 10,
-    maxDatasetStorageMb: 100,
+    maxSeats: 3,
+    maxEvaluationsPerMonth: 0,
+    maxDatasetStorageMb: 1024,
     maxProjectsPerTeam: 3,
   },
-  team: {
-    maxSeats: 25,
-    maxEvaluationsPerMonth: 100,
-    maxDatasetStorageMb: 1024,
-    maxProjectsPerTeam: 10,
+  starter: {
+    maxSeats: -1,
+    maxEvaluationsPerMonth: 0,
+    maxDatasetStorageMb: 5120,
+    maxProjectsPerTeam: -1,
   },
-  platform: {
-    maxSeats: 100,
-    maxEvaluationsPerMonth: 500,
-    maxDatasetStorageMb: 10240,
-    maxProjectsPerTeam: 50,
+  growth: {
+    maxSeats: -1,
+    maxEvaluationsPerMonth: 0,
+    maxDatasetStorageMb: 51200,
+    maxProjectsPerTeam: -1,
+  },
+  business: {
+    maxSeats: -1,
+    maxEvaluationsPerMonth: 0,
+    maxDatasetStorageMb: 256000,
+    maxProjectsPerTeam: -1,
   },
   enterprise: {
     maxSeats: -1,

@@ -1,6 +1,10 @@
 /** Route builders for scenario workspaces — single source for hrefs. */
 
-import type { WorkspaceListFilter } from "./workspace-stats";
+import {
+	normalizeWorkspaceListFilter,
+	type LegacyWorkspaceListFilter,
+	type WorkspaceListFilter,
+} from "./workspace-stats";
 
 export type FindHubTab = "workspaces" | "catalog";
 
@@ -17,24 +21,28 @@ export const FIND_ROUTES = {
 	new: "/app/workspaces/new",
 	/** Top-level, reusable golden datasets library. */
 	datasets: "/app/datasets",
-	hubWithFilter: (filter?: WorkspaceListFilter) => {
-		if (!filter || filter === "in_progress") return "/app/workspaces";
-		const params = new URLSearchParams({ filter });
-		return `/app/workspaces?${params.toString()}`;
+	hubWithFilter: (filter?: LegacyWorkspaceListFilter) => {
+		const normalized = normalizeWorkspaceListFilter(filter);
+		if (normalized === "archived") {
+			const params = new URLSearchParams({ filter: "archived" });
+			return `/app/workspaces?${params.toString()}`;
+		}
+		return "/app/workspaces";
 	},
 	/** Deep-link to a specific workspace selected on the master-detail hub. */
 	hubWorkspace: (
 		workspaceId: string,
-		filter?: WorkspaceListFilter,
+		filter?: LegacyWorkspaceListFilter,
 		tab?: WorkspaceDetailTab,
 	) => {
 		const params = new URLSearchParams({ workspace: workspaceId });
-		if (filter && filter !== "in_progress") params.set("filter", filter);
+		const normalized = normalizeWorkspaceListFilter(filter);
+		if (normalized === "archived") params.set("filter", "archived");
 		if (tab && tab !== "overview") params.set("tab", tab);
 		return `/app/workspaces?${params.toString()}`;
 	},
 	/** @deprecated Prefer `new` or `hubWithFilter`. Maps catalog → new, workspaces → hub. */
-	hubTab: (tab: FindHubTab, options?: { filter?: WorkspaceListFilter }) => {
+	hubTab: (tab: FindHubTab, options?: { filter?: LegacyWorkspaceListFilter }) => {
 		if (tab === "catalog") {
 			return FIND_ROUTES.new;
 		}
@@ -116,7 +124,7 @@ export function isDatasetsPath(pathname: string): boolean {
  */
 export function evaluationsHref(workspaceId?: string): string {
 	if (workspaceId) return FIND_ROUTES.workspaceEvaluations(workspaceId);
-	return FIND_ROUTES.hubWithFilter("all");
+	return FIND_ROUTES.hub;
 }
 
 /** Datasets are top-level/reusable; workspace-scoped view when an id is given. */
@@ -128,7 +136,7 @@ export function datasetsHref(workspaceId?: string): string {
 /** Decisions live inside a workspace; falls back to the workspace hub. */
 export function decisionsHref(workspaceId?: string): string {
 	if (workspaceId) return FIND_ROUTES.workspaceDecisions(workspaceId);
-	return FIND_ROUTES.hubWithFilter("all");
+	return FIND_ROUTES.hub;
 }
 
 /** Start a new evaluation (details → scenario → models → dataset → run). */
@@ -165,3 +173,5 @@ export function migrateFindPath(pathname: string, search = ""): string | null {
 	}
 	return null;
 }
+
+export type { WorkspaceListFilter };

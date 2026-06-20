@@ -1,0 +1,432 @@
+import { type Db, ObjectId } from "mongodb";
+import { evaluationBackend } from "../../config";
+import { EVALUATIONS_COLLECTION, type EvaluationDocument } from "../evaluations/evaluation.schema";
+import {
+  GOLDEN_SYNTHESIS_JOBS_COLLECTION,
+  type GoldenSynthesisJobDocument,
+} from "../golden-synthesis/golden-synthesis.schema";
+import {
+  ExecutionPlaneAdminClient,
+  type ExecutionPlaneOverview,
+} from "./execution-plane-admin.client";
+import { EvaluationBackendClient } from "../evaluation-backend-client/evaluation-backend.client";
+import { SynthesisBackendClient } from "../synthesis-backend-client/synthesis-backend.client";
+
+const ACTIVE_EVAL_STATUSES = new Set(["queued", "running"]);
+const ACTIVE_SYNTHESIS_STATUSES = new Set(["queued", "parsing", "generating"]);
+
+export interface ListEvalRunsOptions {
+  limit: number;
+  offset: number;
+  organizationId?: ObjectId;
+  status?: string;
+  search?: string;
+}
+
+export interface EvalRunSummary {
+  _id: string;
+  organizationId: string;
+  organizationName: string | null;
+  name: string;
+  status: string;
+  progress: number | null;
+  modelCount: number;
+  startedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  presetId: string | null;
+  definitionId: string | null;
+}
+
+export interface SynthesisJobSummary {
+  _id: string;
+  organizationId: string;
+  organizationName: string | null;
+  status: string;
+  mode: string;
+  provider: string;
+  progress: number;
+  draftSampleCount: number;
+  creditsEstimated: number;
+  creditsCharged: number;
+  executionJobId: string | null;
+  createdAt: string;
+  completedAt: string | null;
+  errorMessage: string | null;
+}
+
+export interface OpsOverview {
+  executionPlane: {
+    url: string;
+    reachable: boolean;
+    healthz: Record<string, unknown> | null;
+    readyz: Record<string, unknown> | null;
+    error?: string;
+    inMemory?: ExecutionPlaneOverview;
+  };
+  controlPlane: {
+    evalRunsTotal: number;
+    evalRunsActive: number;
+    synthesisJobsTotal: number;
+    synthesisJobsActive: number;
+  };
+}
+
+function evalRunFilter(options: ListEvalRunsOptions): Record<string, unknown> {
+  const filter: Record<string, unknown> = {
+    $or: [
+      { kind: "run" },
+      { kind: { $exists: false }, status: { $ne: "draft" } },
+    ],
+  };
+
+  if (options.organizationId) {
+    filter.organizationId = options.organizationId;
+  }
+
+  if (options.status) {
+    filter.status = options.status;
+  }
+
+  if (options.search) {
+    const searchOr: Record<string, unknown>[] = [
+      { name: { $regex: options.search, $options: "i" } },
+    ];
+    if (ObjectId.isValid(options.search)) {
+      searchOr.push({ _id: new ObjectId(options.search) });
+    }
+    filter.$and = [{ $or: filter.$or as unknown[] }, { $or: searchOr }];
+    delete filter.$or;
+  }
+
+  return filter;
+}
+
+async function orgNameMap(db: Db, orgIds: ObjectId[]): Promise<Map<string, string>> {
+  if (orgIds.length === 0) return new Map();
+  const orgs = await db
+    .collection("organizations")
+    .find({ _id: { $in: orgIds } })
+    .project({ name: 1 })
+    .toArray();
+  return new Map(orgs.map((o) => [o._id.toString(), o.name as string]));
+}
+
+function toEvalRunSummary(doc: EvaluationDocument, orgNames: Map<string, string>): EvalRunSummary {
+  return {
+    _id: doc._id.toString(),
+    organizationId: doc.organizationId.toString(),
+    organizationName: orgNames.get(doc.organizationId.toString()) ?? null,
+    name: doc.name,
+    status: doc.status,
+    progress: doc.progress?.percent ?? null,
+    modelCount: doc.modelIds?.length ?? 0,
+    startedAt: doc.startedAt?.toISOString() ?? null,
+    completedAt: doc.completedAt?.toISOString() ?? null,
+    createdAt: doc.createdAt.toISOString(),
+    presetId: doc.presetId?.toString() ?? null,
+    definitionId: doc.definitionId?.toString() ?? null,
+  };
+}
+
+function toSynthesisSummary(
+  doc: GoldenSynthesisJobDocument,
+  orgNames: Map<string, string>,
+): SynthesisJobSummary {
+  return {
+    _id: doc._id.toString(),
+    organizationId: doc.organizationId.toString(),
+    organizationName: orgNames.get(doc.organizationId.toString()) ?? null,
+    status: doc.status,
+    mode: doc.mode,
+    provider: doc.provider,
+    progress: doc.progress,
+    draftSampleCount: doc.draftSamples?.length ?? 0,
+    creditsEstimated: doc.creditsEstimated,
+    creditsCharged: doc.creditsCharged,
+    executionJobId: doc.executionJobId ?? null,
+    createdAt: doc.createdAt.toISOString(),
+    completedAt: doc.completedAt?.toISOString() ?? null,
+    errorMessage: doc.errorMessage ?? null,
+  };
+}
+
+export async function getOpsOverview(db: Db): Promise<OpsOverview> {
+  const epClient = new ExecutionPlaneAdminClient();
+  const health = await epClient.probeHealth();
+
+  let inMemory: ExecutionPlaneOverview | undefined;
+  if (health.reachable) {
+    try {
+      inMemory = await epClient.getOverview();
+    } catch {
+      // health probe succeeded but admin API may be unavailable on older builds
+    }
+  }
+
+  const [evalRunsTotal, evalRunsActive, synthesisJobsTotal, synthesisJobsActive] =
+    await Promise.all([
+      db.collection(EVALUATIONS_COLLECTION).countDocuments({
+        $or: [{ kind: "run" }, { kind: { $exists: false }, status: { $ne: "draft" } }],
+      }),
+      db.collection(EVALUATIONS_COLLECTION).countDocuments({
+        $or: [{ kind: "run" }, { kind: { $exists: false }, status: { $ne: "draft" } }],
+        status: { $in: [...ACTIVE_EVAL_STATUSES] },
+      }),
+      db.collection(GOLDEN_SYNTHESIS_JOBS_COLLECTION).countDocuments({}),
+      db.collection(GOLDEN_SYNTHESIS_JOBS_COLLECTION).countDocuments({
+        status: { $in: [...ACTIVE_SYNTHESIS_STATUSES] },
+      }),
+    ]);
+
+  return {
+    executionPlane: {
+      url: epClient.url,
+      reachable: health.reachable,
+      healthz: health.healthz,
+      readyz: health.readyz,
+      error: health.error,
+      inMemory,
+    },
+    controlPlane: {
+      evalRunsTotal,
+      evalRunsActive,
+      synthesisJobsTotal,
+      synthesisJobsActive,
+    },
+  };
+}
+
+export async function listEvalRunsForAdmin(
+  db: Db,
+  options: ListEvalRunsOptions,
+): Promise<{ runs: EvalRunSummary[]; total: number }> {
+  const filter = evalRunFilter(options);
+  const col = db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION);
+
+  const [docs, total] = await Promise.all([
+    col.find(filter).sort({ createdAt: -1 }).skip(options.offset).limit(options.limit).toArray(),
+    col.countDocuments(filter),
+  ]);
+
+  const orgIds = [...new Set(docs.map((d) => d.organizationId))];
+  const orgNames = await orgNameMap(db, orgIds);
+
+  return {
+    runs: docs.map((doc) => toEvalRunSummary(doc, orgNames)),
+    total,
+  };
+}
+
+export async function getEvalRunDetailForAdmin(
+  db: Db,
+  runId: string,
+): Promise<Record<string, unknown> | null> {
+  if (!ObjectId.isValid(runId)) return null;
+
+  const doc = await db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).findOne({
+    _id: new ObjectId(runId),
+    $or: [{ kind: "run" }, { kind: { $exists: false }, status: { $ne: "draft" } }],
+  });
+  if (!doc) return null;
+
+  const orgNames = await orgNameMap(db, [doc.organizationId]);
+  const backend = new EvaluationBackendClient();
+  const epAdmin = new ExecutionPlaneAdminClient();
+
+  let backendStatus: unknown = null;
+  let backendDetail: unknown = null;
+  let backendTrace: unknown = null;
+  let backendResults: unknown = null;
+  let backendError: string | null = null;
+
+  try {
+    backendStatus = await backend.getStatus(runId);
+  } catch (err) {
+    backendError = err instanceof Error ? err.message : "status unavailable";
+  }
+
+  try {
+    backendDetail = await epAdmin.getEvalJob(runId);
+  } catch {
+    // job may have aged out of in-memory registry
+  }
+
+  if (backendStatus && typeof backendStatus === "object" && "status" in backendStatus) {
+    const status = (backendStatus as { status: string }).status;
+    if (status === "completed") {
+      try {
+        backendResults = await backend.getResults(runId);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  try {
+    const traceUrl = `${evaluationBackend.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(runId)}/trace`;
+    const traceRes = await fetch(traceUrl, {
+      headers: { authorization: `Bearer ${evaluationBackend.token}` },
+    });
+    if (traceRes.ok) {
+      backendTrace = await traceRes.json();
+    }
+  } catch {
+    // trace endpoint optional
+  }
+
+  return {
+    controlPlane: {
+      ...toEvalRunSummary(doc, orgNames),
+      config: doc.config ?? null,
+      summary: doc.summary ?? null,
+      progress: doc.progress ?? null,
+      runTrigger: doc.runTrigger ?? null,
+      scenarioId: doc.scenarioId ?? null,
+    },
+    executionPlane: {
+      status: backendStatus,
+      detail: backendDetail,
+      trace: backendTrace,
+      results: backendResults,
+      error: backendError,
+    },
+  };
+}
+
+export interface ListSynthesisJobsOptions {
+  limit: number;
+  offset: number;
+  organizationId?: ObjectId;
+  status?: string;
+}
+
+export async function listSynthesisJobsForAdmin(
+  db: Db,
+  options: ListSynthesisJobsOptions,
+): Promise<{ jobs: SynthesisJobSummary[]; total: number }> {
+  const filter: Record<string, unknown> = {};
+  if (options.organizationId) filter.organizationId = options.organizationId;
+  if (options.status) filter.status = options.status;
+
+  const col = db.collection<GoldenSynthesisJobDocument>(GOLDEN_SYNTHESIS_JOBS_COLLECTION);
+  const [docs, total] = await Promise.all([
+    col.find(filter).sort({ createdAt: -1 }).skip(options.offset).limit(options.limit).toArray(),
+    col.countDocuments(filter),
+  ]);
+
+  const orgIds = [...new Set(docs.map((d) => d.organizationId))];
+  const orgNames = await orgNameMap(db, orgIds);
+
+  return {
+    jobs: docs.map((doc) => toSynthesisSummary(doc, orgNames)),
+    total,
+  };
+}
+
+export async function getSynthesisJobDetailForAdmin(
+  db: Db,
+  jobId: string,
+): Promise<Record<string, unknown> | null> {
+  if (!ObjectId.isValid(jobId)) return null;
+
+  const doc = await db
+    .collection<GoldenSynthesisJobDocument>(GOLDEN_SYNTHESIS_JOBS_COLLECTION)
+    .findOne({ _id: new ObjectId(jobId) });
+  if (!doc) return null;
+
+  const orgNames = await orgNameMap(db, [doc.organizationId]);
+  const executionJobId = doc.executionJobId ?? doc._id.toString();
+  const backend = new SynthesisBackendClient();
+  const epAdmin = new ExecutionPlaneAdminClient();
+
+  let backendStatus: unknown = null;
+  let backendDetail: unknown = null;
+  let backendResults: unknown = null;
+  let backendError: string | null = null;
+
+  try {
+    backendStatus = await backend.getStatus(executionJobId);
+  } catch (err) {
+    backendError = err instanceof Error ? err.message : "status unavailable";
+  }
+
+  try {
+    backendDetail = await epAdmin.getSynthesisJob(executionJobId);
+  } catch {
+    // aged out
+  }
+
+  if (
+    backendStatus &&
+    typeof backendStatus === "object" &&
+    "status" in backendStatus &&
+    (backendStatus as { status: string }).status === "ready_for_review"
+  ) {
+    try {
+      backendResults = await backend.getResults(executionJobId);
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    controlPlane: {
+      ...toSynthesisSummary(doc, orgNames),
+      options: doc.options,
+      contexts: doc.contexts ?? null,
+      documentIds: doc.documentIds?.map((id) => id.toString()) ?? null,
+      datasetName: doc.datasetName ?? null,
+      draftSamplesPreview: doc.draftSamples?.slice(0, 5) ?? [],
+      draftSamplesTotal: doc.draftSamples?.length ?? 0,
+    },
+    executionPlane: {
+      executionJobId,
+      status: backendStatus,
+      detail: backendDetail,
+      results: backendResults,
+      error: backendError,
+    },
+  };
+}
+
+export async function getExecutionPlaneJobs(): Promise<{
+  evals: Record<string, unknown>[];
+  synthesis: Record<string, unknown>[];
+  overview: ExecutionPlaneOverview | null;
+  error?: string;
+}> {
+  const client = new ExecutionPlaneAdminClient();
+  try {
+    const [overview, evalsRes, synthesisRes] = await Promise.all([
+      client.getOverview(),
+      client.listEvalJobs(),
+      client.listSynthesisJobs(),
+    ]);
+    return {
+      overview,
+      evals: evalsRes.jobs,
+      synthesis: synthesisRes.jobs,
+    };
+  } catch (err) {
+    return {
+      overview: null,
+      evals: [],
+      synthesis: [],
+      error: err instanceof Error ? err.message : "failed to load execution plane jobs",
+    };
+  }
+}
+
+export async function cancelEvalRunOnBackend(runId: string): Promise<{ cancelled: boolean }> {
+  const backend = new EvaluationBackendClient();
+  const result = await backend.cancelRun(runId);
+  return { cancelled: result.cancelled };
+}
+
+export async function cancelSynthesisJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
+  const backend = new SynthesisBackendClient();
+  const result = await backend.cancelJob(jobId);
+  return { cancelled: result.cancelled };
+}
+

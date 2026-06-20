@@ -10,7 +10,7 @@
 		initialFilter?: WorkspaceListFilter;
 	}
 
-	let { orgId, activeTeamId, activeTeamName, initialFilter = "in_progress" }: Props = $props();
+	let { orgId, activeTeamId, activeTeamName, initialFilter = "active" }: Props = $props();
 </script>
 
 <FindModelsShell {orgId} mode="hub" {activeTeamId} {activeTeamName}>

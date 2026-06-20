@@ -24,3 +24,10 @@ pnpm-debug.log*
 .idea/
 data/**/*
 test-results/**/*
+
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/

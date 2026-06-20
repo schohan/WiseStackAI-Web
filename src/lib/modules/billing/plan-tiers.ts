@@ -1,76 +1,51 @@
 import type { OrganizationPlan } from "../organization/organization.schema";
-import { TIER_LIMITS } from "./billing.schema";
+import { normalizeOrganizationPlan } from "../organization/organization.schema";
+import { CUSTOMER_PLANS, getPlanTierConfig } from "./plan-config";
 
 /** Self-serve plans available in mock checkout (demo / dev). */
 export const MOCK_SELF_SERVE_PLANS: OrganizationPlan[] = [
   "free",
-  "team",
-  "platform",
+  "starter",
+  "growth",
 ];
 
 export interface MockPlanTierOption {
   plan: OrganizationPlan;
   name: string;
   maxWorkspaces: number;
-  maxSeats: number;
-  maxEvaluationsPerMonth: number;
-  /** Display monthly price (USD); not charged in mock flow. */
   priceUsdMonthly: number | null;
   contactSales: boolean;
 }
 
-export function getMaxWorkspacesForPlan(plan: OrganizationPlan): number {
-  return TIER_LIMITS[plan].maxWorkspaces;
+export function getMaxWorkspacesForPlan(plan: string): number {
+  return getPlanTierConfig(plan).maxWorkspaces;
 }
 
 /** Human-readable cap; -1 → "Unlimited". */
-export function formatTierLimit(limit: number): string {
+export function formatTierLimit(limit: number | null | undefined): string {
+  if (limit == null) return "—";
   return limit === -1 ? "Unlimited" : limit.toLocaleString();
 }
 
 export function getMockPlanTierOptions(): MockPlanTierOption[] {
-  return [
-    {
-      plan: "free",
-      name: "Free",
-      maxWorkspaces: TIER_LIMITS.free.maxWorkspaces,
-      maxSeats: TIER_LIMITS.free.maxSeats,
-      maxEvaluationsPerMonth: TIER_LIMITS.free.maxEvaluationsPerMonth,
-      priceUsdMonthly: 0,
-      contactSales: false,
-    },
-    {
-      plan: "team",
-      name: "Team",
-      maxWorkspaces: TIER_LIMITS.team.maxWorkspaces,
-      maxSeats: TIER_LIMITS.team.maxSeats,
-      maxEvaluationsPerMonth: TIER_LIMITS.team.maxEvaluationsPerMonth,
-      priceUsdMonthly: 99,
-      contactSales: false,
-    },
-    {
-      plan: "platform",
-      name: "Platform",
-      maxWorkspaces: TIER_LIMITS.platform.maxWorkspaces,
-      maxSeats: TIER_LIMITS.platform.maxSeats,
-      maxEvaluationsPerMonth: TIER_LIMITS.platform.maxEvaluationsPerMonth,
-      priceUsdMonthly: 299,
-      contactSales: false,
-    },
-    {
-      plan: "enterprise",
-      name: "Enterprise",
-      maxWorkspaces: TIER_LIMITS.enterprise.maxWorkspaces,
-      maxSeats: TIER_LIMITS.enterprise.maxSeats,
-      maxEvaluationsPerMonth: TIER_LIMITS.enterprise.maxEvaluationsPerMonth,
-      priceUsdMonthly: null,
-      contactSales: true,
-    },
-  ];
+  return CUSTOMER_PLANS.map((plan) => {
+    const tier = getPlanTierConfig(plan);
+    return {
+      plan,
+      name: tier.name,
+      maxWorkspaces: tier.maxWorkspaces,
+      priceUsdMonthly: tier.priceUsdMonthly,
+      contactSales: tier.contactSales,
+    };
+  });
 }
 
 export function isMockSelfServePlan(
   plan: string,
 ): plan is (typeof MOCK_SELF_SERVE_PLANS)[number] {
-  return MOCK_SELF_SERVE_PLANS.includes(plan as OrganizationPlan);
+  return MOCK_SELF_SERVE_PLANS.includes(
+    normalizeOrganizationPlan(plan) as (typeof MOCK_SELF_SERVE_PLANS)[number],
+  );
 }
+
+export { PLAN_TIER_CONFIG } from "./plan-config";

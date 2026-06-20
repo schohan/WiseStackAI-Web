@@ -1,0 +1,142 @@
+"""Pydantic models mirroring shared JSON Schemas in repo-root contracts/."""
+
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any, Literal
+
+from pydantic import BaseModel, ConfigDict, Field
+
+
+ExecutionStatus = Literal["queued", "running", "completed", "failed", "cancelled"]
+SynthesisStatus = Literal[
+    "queued", "parsing", "generating", "ready_for_review", "failed", "cancelled"
+]
+
+
+class AgentConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    organization_id: str = Field(min_length=1)
+    model_id: str = Field(min_length=1)
+    provider_id: str = Field(min_length=1)
+    inference_settings: dict[str, Any] | None = None
+
+
+class EvalConfig(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    matching_mode: Literal["ordered", "flexible", "dag"] | None = None
+    timeout_seconds: int | None = Field(default=None, ge=1)
+    max_retries: int | None = Field(default=None, ge=0)
+    metrics: list[str] | None = None
+    metadata: dict[str, Any] | None = None
+
+
+class EvalRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    run_id: str = Field(min_length=1)
+    dataset: dict[str, Any]
+    agent_config: AgentConfig
+    eval_config: EvalConfig | None = None
+
+
+class ModelMeta(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    model_id: str
+    display_name: str
+    provider_id: str
+    pricing: dict[str, float] | None = None
+    latency_p50_ms: float | None = None
+
+
+class EvalSubmitPayload(EvalRunRequest):
+    """Eval run request extended with multi-model fields accepted by the mock."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    model_ids: list[str] = Field(min_length=1)
+    runs_per_sample: int = Field(default=1, ge=1)
+    models: list[ModelMeta] | None = None
+
+
+class GoldenSynthesisDocumentRef(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: str = Field(min_length=1)
+    original_name: str = Field(min_length=1)
+    mime_type: str | None = None
+    download_url: str = Field(min_length=1)
+
+
+class GoldenSynthesisOptions(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    max_goldens_per_context: int = Field(default=2, ge=1, le=20)
+    include_expected_output: bool = True
+    source_files: list[str] | None = None
+
+
+class GoldenSynthesisRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(min_length=1)
+    organization_id: str = Field(min_length=1)
+    mode: Literal["from_contexts", "from_documents"]
+    provider: str = Field(min_length=1)
+    contexts: list[list[str]] | None = None
+    documents: list[GoldenSynthesisDocumentRef] | None = None
+    options: GoldenSynthesisOptions | None = None
+
+
+class GoldenDraftSample(BaseModel):
+    model_config = ConfigDict(extra="allow")
+
+    input: str
+    expected_output: str
+    context: list[str] | None = None
+    source_file: str | None = None
+
+
+class BackendResultRow(BaseModel):
+    model_id: str
+    sample_index: int
+    run_index: int
+    input: str
+    expected_output: str
+    actual_output: str
+    scores: dict[str, float]
+    metadata: dict[str, float]
+
+
+class BackendModelSummary(BaseModel):
+    model_id: str
+    scores: dict[str, float]
+    rank: int
+
+
+class StoredJobResults(BaseModel):
+    summary: dict[str, list[BackendModelSummary]]
+    results: list[BackendResultRow]
+
+
+class JobStatusResponse(BaseModel):
+    job_id: str
+    status: ExecutionStatus
+    progress: float | None = None
+    message: str | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    error_message: str | None = None
+
+
+class SynthesisStatusResponse(BaseModel):
+    job_id: str
+    status: SynthesisStatus
+    progress: float | None = None
+    message: str | None = None
+    started_at: datetime | None = None
+    completed_at: datetime | None = None
+    error_message: str | None = None

@@ -12,6 +12,10 @@ interface DatabaseConfig {
   password?: string;
 }
 
+const MONGO_RETRY_INTERVAL_MS = 60_000;
+const MONGO_MAX_RETRY_ATTEMPTS = 60;
+const MONGO_SERVER_SELECTION_TIMEOUT_MS = 10_000;
+
 let cachedDatabaseConfig: DatabaseConfig | null = null;
 
 function buildDatabaseConfig(): DatabaseConfig {
@@ -76,13 +80,230 @@ export function getDatabaseConfig(): DatabaseConfig {
   return cachedDatabaseConfig;
 }
 
+function isAutoConnectDisabled(): boolean {
+  return (
+    process.env.VITEST === "true" ||
+    process.env.NODE_ENV === "test" ||
+    process.env.SKIP_MONGO_AUTO_CONNECT === "true"
+  );
+}
+
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 let mongoClient: MongoClient | null = null;
 let mongoDb: Db | null = null;
+let mongoConnected = false;
+let mongoGivenUp = false;
+let mongoAttemptCount = 0;
+let mongoConnectLoopPromise: Promise<void> | null = null;
+let mongoConnectInFlight = false;
+
+type ConnectionWaiter = {
+  resolve: () => void;
+  reject: (error: Error) => void;
+};
+
+const mongoConnectionWaiters: ConnectionWaiter[] = [];
+
+function notifyMongoConnected(): void {
+  mongoConnected = true;
+  for (const waiter of mongoConnectionWaiters.splice(0)) {
+    waiter.resolve();
+  }
+}
+
+function notifyMongoGivenUp(error: Error): void {
+  for (const waiter of mongoConnectionWaiters.splice(0)) {
+    waiter.reject(error);
+  }
+}
+
+async function resetDerivedMongoState(): Promise<void> {
+  try {
+    const { resetAuthInstance } = await import("./auth");
+    resetAuthInstance();
+  } catch {
+    // Auth module may not be loaded yet.
+  }
+}
+
+async function closeMongoClient(): Promise<void> {
+  if (mongoClient) {
+    try {
+      await mongoClient.close();
+    } catch {
+      // Ignore close errors while resetting a broken client.
+    }
+  }
+
+  mongoClient = null;
+  mongoDb = null;
+  mongoConnected = false;
+  await resetDerivedMongoState();
+}
+
+function createMongoClient(url: string): MongoClient {
+  return new MongoClient(url, {
+    serverSelectionTimeoutMS: MONGO_SERVER_SELECTION_TIMEOUT_MS,
+  });
+}
+
+async function attemptMongoConnect(): Promise<boolean> {
+  if (mongoConnectInFlight) {
+    return mongoConnected;
+  }
+
+  mongoConnectInFlight = true;
+  try {
+    await closeMongoClient();
+
+    const config = getDatabaseConfig();
+    const client = createMongoClient(config.url);
+    await client.connect();
+
+    const db = client.db(config.database ?? "wisestackai");
+    await db.command({ ping: 1 });
+
+    mongoClient = client;
+    mongoDb = db;
+    mongoAttemptCount = 0;
+    notifyMongoConnected();
+
+    console.log("[mongodb] Connected successfully");
+    return true;
+  } catch (error) {
+    mongoAttemptCount += 1;
+    const message = error instanceof Error ? error.message : String(error);
+    console.warn(
+      `[mongodb] Connection attempt ${mongoAttemptCount}/${MONGO_MAX_RETRY_ATTEMPTS} failed: ${message}`,
+    );
+    await closeMongoClient();
+    return false;
+  } finally {
+    mongoConnectInFlight = false;
+  }
+}
+
+async function runMongoConnectLoop(): Promise<void> {
+  while (!mongoConnected && !mongoGivenUp) {
+    const connected = await attemptMongoConnect();
+    if (connected) {
+      return;
+    }
+
+    if (mongoAttemptCount >= MONGO_MAX_RETRY_ATTEMPTS) {
+      mongoGivenUp = true;
+      const error = new Error(
+        `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
+      );
+      console.error(`[mongodb] ${error.message}`);
+      notifyMongoGivenUp(error);
+      return;
+    }
+
+    console.log(
+      `[mongodb] Retrying in ${MONGO_RETRY_INTERVAL_MS / 1000}s (attempt ${mongoAttemptCount}/${MONGO_MAX_RETRY_ATTEMPTS})`,
+    );
+    await sleep(MONGO_RETRY_INTERVAL_MS);
+  }
+}
+
+/** Starts background MongoDB connection retries for the web app process. */
+export function startMongoConnection(): void {
+  if (isAutoConnectDisabled() || mongoConnected || mongoGivenUp || mongoConnectLoopPromise) {
+    return;
+  }
+
+  mongoConnectLoopPromise = runMongoConnectLoop().finally(() => {
+    mongoConnectLoopPromise = null;
+  });
+}
+
+/** Waits until MongoDB is connected or all retry attempts are exhausted. */
+export async function ensureMongoConnected(): Promise<void> {
+  if (isAutoConnectDisabled()) {
+    return;
+  }
+
+  if (mongoConnected) {
+    return;
+  }
+
+  if (mongoGivenUp) {
+    throw new Error(
+      `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
+    );
+  }
+
+  if (!mongoConnectInFlight) {
+    const connected = await attemptMongoConnect();
+    if (connected) {
+      return;
+    }
+    if (mongoGivenUp) {
+      throw new Error(
+        `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
+      );
+    }
+  }
+
+  startMongoConnection();
+
+  if (mongoConnected) {
+    return;
+  }
+
+  await new Promise<void>((resolve, reject) => {
+    if (mongoConnected) {
+      resolve();
+      return;
+    }
+
+    if (mongoGivenUp) {
+      reject(
+        new Error(
+          `MongoDB unavailable after ${MONGO_MAX_RETRY_ATTEMPTS} connection attempts`,
+        ),
+      );
+      return;
+    }
+
+    mongoConnectionWaiters.push({ resolve, reject });
+  });
+}
+
+/** Returns true when a broken Mongo client should be recreated and retried. */
+export function handleMongoConnectionError(error: unknown): boolean {
+  if (isAutoConnectDisabled()) {
+    return false;
+  }
+
+  const message = error instanceof Error ? error.message : String(error);
+  const isRecoverable =
+    message.includes("Topology is closed") ||
+    message.includes("MongoTopologyClosedError") ||
+    message.includes("ECONNREFUSED") ||
+    message.includes("MongoNetworkError");
+
+  if (!isRecoverable) {
+    return false;
+  }
+
+  mongoGivenUp = false;
+  mongoAttemptCount = 0;
+  void closeMongoClient().then(() => {
+    startMongoConnection();
+  });
+
+  return true;
+}
 
 export function getMongoClient(): MongoClient {
   if (!mongoClient) {
     const config = getDatabaseConfig();
-    mongoClient = new MongoClient(config.url);
+    mongoClient = createMongoClient(config.url);
   }
   return mongoClient;
 }

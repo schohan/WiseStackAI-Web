@@ -4,6 +4,12 @@ import { createAuditEntry } from "../audit/audit.helper";
 import type { OrganizationPlan } from "../organization/organization.schema";
 import { BillingRepository } from "../billing/billing.repository";
 import { InsufficientCreditsError, TIER_LIMITS } from "../billing/billing.schema";
+import {
+  estimateEvaluationCredits,
+  evalChecksFromMetrics,
+  type EvalCheckFlags,
+} from "../billing/credit-costs";
+import { formatCreditOutcomes } from "../billing/credit-outcomes";
 import { GoldenDatasetRepository } from "../golden-datasets/golden-dataset.repository";
 import { resolveModelPricing } from "../model-registry/model-pricing";
 import {
@@ -22,6 +28,7 @@ import { evaluationBackend } from "../../config";
 import { evaluationTrace } from "./evaluation-trace";
 import {
   EvaluationBackendClient,
+  EvaluationBackendError,
   buildEvalSubmitPayload,
   type EvalJobResultsResponse,
 } from "../evaluation-backend-client";
@@ -38,6 +45,7 @@ import {
   type CreateEvaluationRunInput,
   type ModelResult,
   type SharedWith,
+  type EvaluationRunTrigger,
   EvaluationNotFoundError,
   EvaluationLimitError,
   EvaluationInvalidStateError,
@@ -54,11 +62,8 @@ import {
 } from "./evaluation-governance.schema";
 import { DatasetNotFoundError } from "../golden-datasets/golden-dataset.schema";
 
-/** Credits per (model × sample). Used for estimated cost and deduction. */
-const CREDITS_PER_MODEL_SAMPLE = 1;
-
 /** Balance below this after a run triggers a low-balance warning. */
-const LOW_BALANCE_WARNING_THRESHOLD = 10;
+const LOW_BALANCE_WARNING_THRESHOLD = 500;
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -94,8 +99,23 @@ export class EvaluationService {
    * Compute estimated credit cost for an evaluation (models × samples).
    * Used before run to check balance and for UI estimate.
    */
-  static estimateCreditCost(modelCount: number, sampleCount: number): number {
-    return modelCount * sampleCount * CREDITS_PER_MODEL_SAMPLE;
+  static estimateCreditCost(
+    modelCount: number,
+    sampleCount: number,
+    options?: {
+      runsPerSample?: number;
+      checks?: EvalCheckFlags;
+      driftReEval?: boolean;
+      metrics?: string[];
+    },
+  ): number {
+    const checks =
+      options?.checks ??
+      (options?.metrics ? evalChecksFromMetrics(options.metrics) : {});
+    return estimateEvaluationCredits(modelCount, sampleCount, checks, {
+      runsPerSample: options?.runsPerSample,
+      driftReEval: options?.driftReEval,
+    });
   }
 
   async createEvaluation(
@@ -202,24 +222,16 @@ export class EvaluationService {
     const samples = versionDoc?.samples ?? [];
     const modelCount = evaluation.modelIds.length;
     const sampleCount = samples.length;
-    const creditCost = EvaluationService.estimateCreditCost(
-      modelCount,
-      sampleCount,
-    );
+    const creditCost = await this.estimateCreditCostForEvaluation(evaluation);
 
     if (creditCost > 0) {
-      const balance = await this.billingRepo.getBalance();
-      if (balance < creditCost) {
-        throw new InsufficientCreditsError(balance, creditCost);
-      }
-      const newBalance = await this.billingRepo.deductCredits(
+      const billingRepo = this.billingRepoForOrganization(evaluation.organizationId);
+      await this.deductRunCredits(
+        billingRepo,
+        evaluation.organizationId,
+        evaluationId,
         creditCost,
-        "evaluation_run",
-        { evaluationId },
       );
-      if (newBalance === null) {
-        throw new InsufficientCreditsError(balance, creditCost);
-      }
     }
 
     const models = await this.loadModels(evaluation.modelIds);
@@ -327,6 +339,21 @@ export class EvaluationService {
     try {
       remote = await this.backendClient.getStatus(jobId);
     } catch (err) {
+      if (
+        err instanceof EvaluationBackendError &&
+        err.statusCode === 404 &&
+        err.code === "not_found"
+      ) {
+        log.warn(
+          { jobId },
+          "backend job not found; marking evaluation failed and refunding credits",
+        );
+        const updated = await this.repo.updateStatus(evaluationId, "failed", {
+          completedAt: new Date(),
+        });
+        await this.refundCreditsIfNeeded(evaluationId, evaluation);
+        return updated ?? evaluation;
+      }
       log.error({ err }, "sync getStatus failed");
       throw err;
     }
@@ -413,7 +440,14 @@ export class EvaluationService {
    */
   async getEstimatedCreditCost(
     evaluationId: ObjectId,
-  ): Promise<{ estimatedCredits: number; modelCount: number; sampleCount: number }> {
+  ): Promise<{
+    estimatedCredits: number;
+    modelCount: number;
+    sampleCount: number;
+    creditBalance: number;
+    sufficient: boolean;
+    outcomes: ReturnType<typeof formatCreditOutcomes>;
+  }> {
     const evaluation = await this.repo.findById(evaluationId);
     if (!evaluation) {
       throw new EvaluationNotFoundError(evaluationId.toString());
@@ -428,11 +462,22 @@ export class EvaluationService {
     );
     const sampleCount = versionDoc?.samples?.length ?? 0;
     const modelCount = evaluation.modelIds.length;
-    const estimatedCredits = EvaluationService.estimateCreditCost(
+    const estimatedCredits = await this.estimateCreditCostForEvaluation(evaluation);
+    const creditBalance = await this.billingRepoForOrganization(
+      evaluation.organizationId,
+    ).getBalance();
+    const outcomes = formatCreditOutcomes(estimatedCredits, {
+      samplesPerRun: sampleCount,
+      modelsPerRun: modelCount,
+    });
+    return {
+      estimatedCredits,
       modelCount,
       sampleCount,
-    );
-    return { estimatedCredits, modelCount, sampleCount };
+      creditBalance,
+      sufficient: creditBalance >= estimatedCredits,
+      outcomes,
+    };
   }
 
   async getEvaluationReport(
@@ -872,6 +917,23 @@ export class EvaluationService {
       input.trigger ??
       (existingRuns.length === 0 ? "initial" : "manual_rerun");
 
+    const creditCost = await this.estimateCreditCostForDefinition(
+      definition,
+      config,
+      trigger,
+    );
+    if (creditCost > 0) {
+      const billingRepo = this.billingRepoForOrganization(definition.organizationId);
+      const balance = await billingRepo.getBalance();
+      if (balance < creditCost) {
+        await this.throwInsufficientCredits(
+          definition.organizationId,
+          balance,
+          creditCost,
+        );
+      }
+    }
+
     const run = await this.repo.createRunFromDefinition(
       definition,
       { ...input, trigger },
@@ -1216,24 +1278,24 @@ export class EvaluationService {
       throw new EvaluationInvalidStateError(evaluation.status, "run");
     }
 
-    const versionDoc = await this.datasetRepo.getVersionByNumber(
-      evaluation.datasetId,
-      evaluation.datasetVersion,
-    );
-    const sampleCount = versionDoc?.samples?.length ?? 0;
-    const creditCost = EvaluationService.estimateCreditCost(
-      evaluation.modelIds.length,
-      sampleCount,
-    );
+    const creditCost = await this.estimateCreditCostForEvaluation(evaluation);
     if (creditCost <= 0) return;
 
-    const history = await this.billingRepo.getUsageHistory({
+    const billingRepo = this.billingRepoForOrganization(evaluation.organizationId);
+
+    const refunds = await billingRepo.getUsageHistory({
       evaluationId,
       reason: "refund",
     });
-    if (history.length > 0) return;
+    if (refunds.length > 0) return;
 
-    await this.billingRepo.addCredits(creditCost, "refund", {
+    const charges = await billingRepo.getUsageHistory({
+      evaluationId,
+      reason: "evaluation_run",
+    });
+    if (charges.length === 0) return;
+
+    await billingRepo.addCredits(creditCost, "refund", {
       referenceId: evaluationId.toString(),
     });
   }
@@ -1530,6 +1592,97 @@ export class EvaluationService {
   }
 
   // ── Validation helpers ────────────────────────────────────────────
+
+  private billingRepoForOrganization(organizationId: ObjectId): BillingRepository {
+    if (organizationId.equals(this.orgId)) {
+      return this.billingRepo;
+    }
+    return new BillingRepository(this.db, organizationId);
+  }
+
+  private async resolveOrgName(organizationId: ObjectId): Promise<string | undefined> {
+    const org = await this.db
+      .collection("organizations")
+      .findOne({ _id: organizationId }, { projection: { name: 1 } });
+    return (org?.name as string) ?? undefined;
+  }
+
+  private async throwInsufficientCredits(
+    organizationId: ObjectId,
+    balance: number,
+    required: number,
+  ): Promise<never> {
+    const orgName = await this.resolveOrgName(organizationId);
+    throw new InsufficientCreditsError(balance, required, orgName);
+  }
+
+  private async estimateCreditCostForEvaluation(
+    evaluation: Pick<
+      EvaluationDocument,
+      | "modelIds"
+      | "datasetId"
+      | "datasetVersion"
+      | "config"
+      | "runTrigger"
+    >,
+  ): Promise<number> {
+    if (!evaluation.datasetId || evaluation.datasetVersion == null || !evaluation.config) {
+      return 0;
+    }
+    const versionDoc = await this.datasetRepo.getVersionByNumber(
+      evaluation.datasetId,
+      evaluation.datasetVersion,
+    );
+    const sampleCount = versionDoc?.samples?.length ?? 0;
+    const modelCount = evaluation.modelIds.length;
+    return EvaluationService.estimateCreditCost(modelCount, sampleCount, {
+      runsPerSample: evaluation.config.runsPerSample,
+      metrics: evaluation.config.metrics,
+      driftReEval: evaluation.runTrigger === "drift",
+    });
+  }
+
+  private async estimateCreditCostForDefinition(
+    definition: EvaluationDocument,
+    config: { metrics: string[]; runsPerSample?: number },
+    trigger?: EvaluationRunTrigger,
+  ): Promise<number> {
+    const modelIds =
+      definition.shortlistedModelIds?.length
+        ? definition.shortlistedModelIds
+        : definition.modelIds.map((id) => id.toString());
+    const versionDoc = await this.datasetRepo.getVersionByNumber(
+      definition.datasetId!,
+      definition.datasetVersion!,
+    );
+    const sampleCount = versionDoc?.samples?.length ?? 0;
+    return EvaluationService.estimateCreditCost(modelIds.length, sampleCount, {
+      runsPerSample: config.runsPerSample,
+      metrics: config.metrics,
+      driftReEval: trigger === "drift",
+    });
+  }
+
+  private async deductRunCredits(
+    billingRepo: BillingRepository,
+    organizationId: ObjectId,
+    evaluationId: ObjectId,
+    creditCost: number,
+  ): Promise<void> {
+    if (creditCost <= 0) return;
+    const balance = await billingRepo.getBalance();
+    if (balance < creditCost) {
+      await this.throwInsufficientCredits(organizationId, balance, creditCost);
+    }
+    const newBalance = await billingRepo.deductCredits(
+      creditCost,
+      "evaluation_run",
+      { evaluationId },
+    );
+    if (newBalance === null) {
+      await this.throwInsufficientCredits(organizationId, balance, creditCost);
+    }
+  }
 
   private async validateModelsExist(modelIds: string[]): Promise<void> {
     const objectIds = modelIds.map((id) => new ObjectId(id));

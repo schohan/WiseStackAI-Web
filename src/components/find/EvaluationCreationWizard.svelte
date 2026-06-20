@@ -478,6 +478,8 @@
 			{teams}
 			{activeTeamId}
 			canCreate={canCreateDataset}
+			presetId={workspaceId}
+			evaluationId={draftEvaluationId ?? undefined}
 			{datasets}
 			loading={datasetsLoading}
 			{selectedDatasetId}

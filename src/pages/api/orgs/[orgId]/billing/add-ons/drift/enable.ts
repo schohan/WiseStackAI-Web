@@ -1,3 +1,7 @@
+/**
+ * POST /api/orgs/[orgId]/billing/add-ons/drift/enable
+ * Drift monitoring is included on Growth+ plans and metered via credits (no Stripe add-on).
+ */
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../../../lib/db-config";
 import {
@@ -7,19 +11,13 @@ import {
   logAudit,
   parseUserId,
 } from "../../../../../../../lib/middleware";
-import {
-  addDriftAddOnToSubscription,
-  isDriftAddOnAvailable,
-  isStripeConfigured,
-} from "../../../../../../../lib/modules/billing/stripe";
 import { BillingRepository } from "../../../../../../../lib/modules/billing/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../../../lib/modules/billing/billing.schema";
 import { createAuditEntry } from "../../../../../../../lib/modules/audit/audit.helper";
-import type { OrganizationPlan } from "../../../../../../../lib/modules/organization/organization.schema";
+import { normalizeOrganizationPlan } from "../../../../../../../lib/modules/organization/organization.schema";
+import { isDriftEnabledForPlan } from "../../../../../../../lib/modules/billing/plan-config";
 
 export const prerender = false;
-
-const PAID_PLANS: OrganizationPlan[] = ["team", "platform"];
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -28,10 +26,6 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
-/**
- * Enable the drift tracking add-on for the organization (UC-P.4, Flow 3.1).
- * Requires a paid plan and active subscription. Adds the add-on as a subscription item.
- */
 export async function POST({
   params,
   request,
@@ -52,23 +46,6 @@ export async function POST({
   );
   if (permCheck instanceof Response) return permCheck;
 
-  if (!isStripeConfigured()) {
-    return jsonResponse(
-      { error: "Billing is not configured", code: "STRIPE_NOT_CONFIGURED" },
-      503,
-    );
-  }
-
-  if (!isDriftAddOnAvailable()) {
-    return jsonResponse(
-      {
-        error: "Drift add-on is not available",
-        code: "ADDON_NOT_AVAILABLE",
-      },
-      503,
-    );
-  }
-
   try {
     const repo = new BillingRepository(db, orgId);
     const account = await repo.findByOrg();
@@ -76,49 +53,32 @@ export async function POST({
       throw new BillingAccountNotFoundError(orgId.toString());
     }
 
-    if (!PAID_PLANS.includes(account.plan)) {
+    const plan = normalizeOrganizationPlan(account.plan);
+    if (!isDriftEnabledForPlan(plan)) {
       return jsonResponse(
         {
           error:
-            "Drift add-on is available only on paid plans. Upgrade to Team or Platform.",
+            "Drift monitoring is available on Growth and Business plans. Upgrade to enable monitoring (usage is credit-metered).",
           code: "UPGRADE_REQUIRED",
+          requiredPlan: "growth",
         },
         403,
       );
     }
 
-    if (!account.stripeSubscriptionId) {
-      return jsonResponse(
-        {
-          error: "No active subscription. Subscribe to a plan first.",
-          code: "NO_SUBSCRIPTION",
-        },
-        400,
-      );
+    if (account.driftTrackingEnabled) {
+      return jsonResponse({
+        driftTrackingEnabled: true,
+        message: "Drift monitoring is already enabled for your plan.",
+      });
     }
-
-    if (account.driftTrackingEnabled && !account.driftAddOnCancelAtPeriodEnd) {
-      return jsonResponse(
-        {
-          error: "Drift add-on is already enabled.",
-          code: "ALREADY_ENABLED",
-        },
-        400,
-      );
-    }
-
-    const { subscriptionItemId } = await addDriftAddOnToSubscription(
-      account.stripeSubscriptionId,
-    );
 
     await repo.updateStripeFields({
       driftTrackingEnabled: true,
-      driftAddOnSubscriptionItemId: subscriptionItemId,
       driftAddOnCancelAtPeriodEnd: false,
     });
 
     const actorId = parseUserId(session.user.id);
-    if (actorId instanceof Response) return actorId;
     await logAudit(
       db,
       createAuditEntry({
@@ -127,14 +87,15 @@ export async function POST({
         action: "billing.addon_enable",
         resourceType: "billingAccount",
         resourceId: account._id,
-        before: { driftTrackingEnabled: account.driftTrackingEnabled },
-        after: { driftTrackingEnabled: true, addOn: "drift" },
+        after: { driftTrackingEnabled: true, plan },
         headers: request.headers,
       }),
     );
 
     return jsonResponse({
-      message: "Drift tracking add-on enabled. Drift monitoring and alerts are now available.",
+      driftTrackingEnabled: true,
+      message:
+        "Drift monitoring enabled. Usage is metered from your credit balance.",
     });
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {
@@ -144,7 +105,7 @@ export async function POST({
       );
     }
     return jsonResponse(
-      { error: "Failed to enable drift add-on", code: "INTERNAL_ERROR" },
+      { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,
     );
   }

@@ -136,7 +136,7 @@ describe("evaluation async flow", () => {
     const { evalId } = await seedEvalFixtures();
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: orgId,
-      plan: "team",
+      plan: "starter",
       limits: {
         maxSeats: 10,
         maxTeams: 3,
@@ -171,6 +171,82 @@ describe("evaluation async flow", () => {
 
     const report = await service.getEvaluationReport(evalId, ctx);
     expect(report.results.length).toBe(2);
+  });
+
+  it("marks orphaned queued runs failed when backend job is missing", async () => {
+    const { evalId } = await seedEvalFixtures();
+    await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+      organizationId: orgId,
+      plan: "starter",
+      limits: {
+        maxSeats: 10,
+        maxTeams: 3,
+        maxProjectsPerTeam: 10,
+        maxWorkspaces: -1,
+        maxGoldenDatasets: 5,
+        maxDatasetStorageMb: 100,
+        maxEvaluationsPerMonth: 50,
+        maxRecommendationsPerMonth: -1,
+      },
+      usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+      creditBalance: 90,
+      status: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const client = new EvaluationBackendClient(mock.url, "test-token");
+    const service = new EvaluationService(db, orgId, { backendClient: client });
+
+    const synced = await service.syncFromBackend(evalId, ctx);
+    expect(synced?.status).toBe("failed");
+    expect(synced?.completedAt).toBeTruthy();
+
+    const account = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(account?.creditBalance).toBe(90);
+  });
+
+  it("refunds credits when backend job disappears after a charged run", async () => {
+    const { evalId } = await seedEvalFixtures();
+    await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+      organizationId: orgId,
+      plan: "starter",
+      limits: {
+        maxSeats: 10,
+        maxTeams: 3,
+        maxProjectsPerTeam: 10,
+        maxWorkspaces: -1,
+        maxGoldenDatasets: 5,
+        maxDatasetStorageMb: 100,
+        maxEvaluationsPerMonth: 50,
+        maxRecommendationsPerMonth: -1,
+      },
+      usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+      creditBalance: 90,
+      status: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await db.collection("creditUsageRecords").insertOne({
+      organizationId: orgId,
+      amount: -10,
+      reason: "evaluation_run",
+      evaluationId: evalId,
+      createdAt: new Date(),
+    });
+
+    const client = new EvaluationBackendClient(mock.url, "test-token");
+    const service = new EvaluationService(db, orgId, { backendClient: client });
+
+    const synced = await service.syncFromBackend(evalId, ctx);
+    expect(synced?.status).toBe("failed");
+
+    const account = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(account?.creditBalance).toBeGreaterThan(90);
   });
 
   it("persists results when models omit compliance metadata", async () => {
@@ -256,7 +332,7 @@ describe("evaluation async flow", () => {
 
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: orgId,
-      plan: "team",
+      plan: "starter",
       limits: {
         maxSeats: 10,
         maxTeams: 3,

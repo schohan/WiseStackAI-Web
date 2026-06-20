@@ -42,10 +42,8 @@ function jsonResponse(data: unknown, status = 200): Response {
 interface DashboardStats {
   workspaces: {
     total: number;
+    archived: number;
     evaluationCount: number;
-    inProgress: number;
-    saved: number;
-    monitoring: number;
   };
   members: { total: number };
   datasets: { total: number };

@@ -1,3 +1,4 @@
+import type { EvalSubmitPayload } from "@contracts";
 import type { ExecutionStatus } from "@contracts";
 import type { StoredJobResults } from "./result-generator";
 
@@ -14,6 +15,7 @@ export interface JobEntry {
   completedAt?: number;
   abort: AbortController;
   scenarioName: string;
+  payload?: EvalSubmitPayload;
   results?: StoredJobResults;
   errorMessage?: string;
 }
@@ -64,5 +66,9 @@ export class JobRegistry {
 
   size(): number {
     return this.jobs.size;
+  }
+
+  listAll(): JobEntry[] {
+    return [...this.jobs.values()].sort((a, b) => b.startedAt - a.startedAt);
   }
 }

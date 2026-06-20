@@ -79,21 +79,44 @@ export const stripe = {
     return getEnv("STRIPE_WEBHOOK_SECRET");
   },
   /** Optional: price IDs for subscription plans (monthly). Used by checkout session. */
+  get priceIdStarter(): string | undefined {
+    return getEnv("STRIPE_PRICE_STARTER_MONTHLY") ?? getEnv("STRIPE_PRICE_TEAM_MONTHLY");
+  },
+  get priceIdGrowth(): string | undefined {
+    return getEnv("STRIPE_PRICE_GROWTH_MONTHLY") ?? getEnv("STRIPE_PRICE_PLATFORM_MONTHLY");
+  },
+  get priceIdBusiness(): string | undefined {
+    return getEnv("STRIPE_PRICE_BUSINESS_MONTHLY");
+  },
+  /** @deprecated Use priceIdStarter */
   get priceIdTeam(): string | undefined {
-    return getEnv("STRIPE_PRICE_TEAM_MONTHLY");
+    return this.priceIdStarter;
   },
+  /** @deprecated Use priceIdGrowth */
   get priceIdPlatform(): string | undefined {
-    return getEnv("STRIPE_PRICE_PLATFORM_MONTHLY");
+    return this.priceIdGrowth;
   },
-  /** Optional: one-time price for credit packs (e.g. 100, 500, 2000 credits). */
+  /** One-time credit pack price IDs (20k / 120k / 300k credits). Legacy env names supported. */
+  get priceIdCredits20k(): string | undefined {
+    return getEnv("STRIPE_PRICE_CREDITS_20K") ?? getEnv("STRIPE_PRICE_CREDITS_100");
+  },
+  get priceIdCredits120k(): string | undefined {
+    return getEnv("STRIPE_PRICE_CREDITS_120K") ?? getEnv("STRIPE_PRICE_CREDITS_500");
+  },
+  get priceIdCredits300k(): string | undefined {
+    return getEnv("STRIPE_PRICE_CREDITS_300K") ?? getEnv("STRIPE_PRICE_CREDITS_2000");
+  },
+  /** @deprecated Use priceIdCredits20k */
   get priceIdCredits100(): string | undefined {
-    return getEnv("STRIPE_PRICE_CREDITS_100");
+    return this.priceIdCredits20k;
   },
+  /** @deprecated Use priceIdCredits120k */
   get priceIdCredits500(): string | undefined {
-    return getEnv("STRIPE_PRICE_CREDITS_500");
+    return this.priceIdCredits120k;
   },
+  /** @deprecated Use priceIdCredits300k */
   get priceIdCredits2000(): string | undefined {
-    return getEnv("STRIPE_PRICE_CREDITS_2000");
+    return this.priceIdCredits300k;
   },
   /** Optional: price ID for drift tracking add-on (monthly). Task 4.6 — UC-P.4. */
   get priceIdDriftAddOnMonthly(): string | undefined {
@@ -137,6 +160,40 @@ export const evaluationBackend = {
   },
   get defaultMockScenario(): string | undefined {
     return getEnv("MOCK_DEFAULT_SCENARIO");
+  },
+} as const;
+
+// ─── File storage (dataset source documents) ───────────────────────────────
+
+export const fileStorage = {
+  get provider(): string {
+    return getEnv("FILE_STORAGE_PROVIDER") ?? "local";
+  },
+  get localPath(): string {
+    return getEnv("FILE_STORAGE_LOCAL_PATH") ?? "./data/uploads";
+  },
+  get maxFileSizeBytes(): number {
+    const mb = Number(getEnv("FILE_STORAGE_MAX_FILE_MB") ?? "25");
+    return mb * 1024 * 1024;
+  },
+  get maxJobSizeBytes(): number {
+    const mb = Number(getEnv("FILE_STORAGE_MAX_JOB_MB") ?? "100");
+    return mb * 1024 * 1024;
+  },
+  get s3Bucket(): string | undefined {
+    return getEnv("FILE_STORAGE_S3_BUCKET");
+  },
+  get gcsBucket(): string | undefined {
+    return getEnv("FILE_STORAGE_GCS_BUCKET");
+  },
+} as const;
+
+// ─── Feature flags ─────────────────────────────────────────────────────────
+
+export const features = {
+  get goldenSynthesis(): boolean {
+    const v = getEnv("FEATURE_GOLDEN_SYNTHESIS");
+    return v === "true" || v === "1" || !isProduction;
   },
 } as const;
 

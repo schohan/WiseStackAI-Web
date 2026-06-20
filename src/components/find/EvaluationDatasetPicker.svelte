@@ -18,13 +18,15 @@
 		isSample?: boolean;
 	}
 
-	type DatasetSource = "library" | "samples" | "upload";
+	type DatasetSource = "library" | "samples" | "upload" | "generate";
 
 	interface Props {
 		orgId: string;
 		teams: Team[];
 		activeTeamId: string;
 		canCreate?: boolean;
+		presetId?: string;
+		evaluationId?: string;
 		datasets: Dataset[];
 		loading: boolean;
 		selectedDatasetId: string;
@@ -38,6 +40,8 @@
 		teams,
 		activeTeamId,
 		canCreate = false,
+		presetId,
+		evaluationId,
 		datasets,
 		loading,
 		selectedDatasetId,
@@ -87,7 +91,7 @@
 
 	function switchSource(next: DatasetSource) {
 		source = next;
-		if (next === "upload") {
+		if (next === "upload" || next === "generate") {
 			showUploadSlideOver = true;
 		}
 	}
@@ -119,6 +123,7 @@
 				{ id: "library", label: "Datasets", count: datasets.length },
 				{ id: "samples", label: "Sample templates" },
 				{ id: "upload", label: "Upload file" },
+				{ id: "generate", label: "Generate" },
 			] as tab (tab.id)}
 				<button
 					type="button"
@@ -256,13 +261,17 @@
 				autoSelectFirst={false}
 				onimported={handleImported}
 			/>
-		{:else if source === "upload"}
+		{:else if source === "upload" || source === "generate"}
 			<div class="card p-8 text-center">
 				<p class="text-sm text-slate-600 dark:text-slate-400 mb-1">
-					Upload a CSV or JSON golden dataset.
+					{source === "generate"
+						? "Generate goldens from documents or pasted contexts."
+						: "Upload a CSV, JSON, or JSONL golden dataset."}
 				</p>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
-					Your file should include input/expected-output pairs for evaluation.
+					{source === "generate"
+						? "Review and edit draft rows before saving."
+						: "Your file should include input/expected-output pairs for evaluation."}
 				</p>
 				{#if canCreate}
 					<button
@@ -270,11 +279,11 @@
 						class="btn btn--primary text-sm"
 						onclick={() => (showUploadSlideOver = true)}
 					>
-						Open upload panel
+						Open {source === "generate" ? "generate" : "upload"} panel
 					</button>
 				{:else}
 					<p class="text-xs text-slate-500 dark:text-slate-400">
-						You don't have permission to upload. Use sample templates instead.
+						You don't have permission to create datasets. Use sample templates instead.
 					</p>
 				{/if}
 			</div>
@@ -328,7 +337,10 @@
 		{teams}
 		{canCreate}
 		importTeamId={activeTeamId}
-		initialTab="upload"
+		{presetId}
+		{evaluationId}
+		allowEvaluationScope={!!evaluationId}
+		initialTab={source === "generate" ? "generate" : "upload"}
 		onimported={(dataset) => {
 			handleImported(dataset as Dataset);
 			showUploadSlideOver = false;
@@ -336,7 +348,7 @@
 		}}
 		onclose={() => {
 			showUploadSlideOver = false;
-			if (source === "upload" && !selectedDatasetId) {
+			if ((source === "upload" || source === "generate") && !selectedDatasetId) {
 				source = datasets.length > 0 ? "library" : "samples";
 			}
 		}}

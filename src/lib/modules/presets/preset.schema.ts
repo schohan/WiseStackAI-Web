@@ -185,8 +185,9 @@ export interface PresetMatchResult {
 
 export const TIER_WORKSPACE_LIMITS: Record<OrganizationPlan, number> = {
   free: TIER_LIMITS.free.maxWorkspaces,
-  team: TIER_LIMITS.team.maxWorkspaces,
-  platform: TIER_LIMITS.platform.maxWorkspaces,
+  starter: TIER_LIMITS.starter.maxWorkspaces,
+  growth: TIER_LIMITS.growth.maxWorkspaces,
+  business: TIER_LIMITS.business.maxWorkspaces,
   enterprise: TIER_LIMITS.enterprise.maxWorkspaces,
 };
 

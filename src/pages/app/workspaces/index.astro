@@ -17,10 +17,7 @@ if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const filterParam = Astro.url.searchParams.get("filter");
-const initialFilter =
-	filterParam === "all" || filterParam === "saved" || filterParam === "in_progress"
-		? filterParam
-		: "in_progress";
+const initialFilter = filterParam === "archived" ? "archived" : "active";
 
 const initialWorkspaceId = Astro.url.searchParams.get("workspace");
 

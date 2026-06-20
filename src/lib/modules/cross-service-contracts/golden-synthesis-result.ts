@@ -1,0 +1,41 @@
+import { z } from "zod";
+import { ContractValidationError } from "./errors";
+
+/**
+ * Wire format: Execution Plane → Control Plane.
+ * Mirrors `contracts/golden-synthesis-result.schema.json` ($id v1).
+ */
+export const GoldenDraftSampleSchema = z
+  .object({
+    input: z.string(),
+    expected_output: z.string(),
+    context: z.array(z.string()).optional(),
+    source_file: z.string().optional(),
+    evaluation_criteria: z.array(z.string()).optional(),
+  })
+  .strict();
+
+export const GoldenSynthesisResultSchema = z
+  .object({
+    job_id: z.string().min(1),
+    status: z.enum(["ready_for_review", "failed"]),
+    draft_samples: z.array(GoldenDraftSampleSchema),
+    error_message: z.string().optional(),
+    credits_used: z.number().int().min(0).optional(),
+  })
+  .strict();
+
+export type GoldenDraftSample = z.infer<typeof GoldenDraftSampleSchema>;
+export type GoldenSynthesisResult = z.infer<typeof GoldenSynthesisResultSchema>;
+
+export function parseGoldenSynthesisResult(input: unknown): GoldenSynthesisResult {
+  const result = GoldenSynthesisResultSchema.safeParse(input);
+  if (!result.success) {
+    throw new ContractValidationError("GoldenSynthesisResult", result.error, input);
+  }
+  return result.data;
+}
+
+export function safeParseGoldenSynthesisResult(input: unknown) {
+  return GoldenSynthesisResultSchema.safeParse(input);
+}

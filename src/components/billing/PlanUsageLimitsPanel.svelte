@@ -1,6 +1,8 @@
 <script lang="ts">
 	import type { PlanUsageLimitItem } from "../../lib/modules/billing/plan-usage";
 	import type { PlanUsageSummary } from "../../lib/modules/billing/billing.service";
+	import { formatCreditOutcomes } from "../../lib/modules/billing/credit-outcomes";
+	import { getPlanDisplayName } from "../../lib/modules/billing/plan-config";
 
 	interface Props {
 		planUsage: PlanUsageSummary | null;
@@ -23,9 +25,11 @@
 	const billingHref = "/app/settings/billing#plan-tiers";
 
 	const planLabel = $derived(
-		planUsage
-			? planUsage.plan.charAt(0).toUpperCase() + planUsage.plan.slice(1)
-			: "",
+		planUsage ? getPlanDisplayName(planUsage.plan) : "",
+	);
+
+	const creditOutcomes = $derived(
+		planUsage ? formatCreditOutcomes(planUsage.creditBalance) : null,
 	);
 
 	const cappedLimits = $derived(
@@ -66,7 +70,10 @@
 				Plan usage
 			</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-				{planLabel} plan · {planUsage.creditBalance.toLocaleString()} evaluation credits
+				{planLabel} plan · {planUsage.creditBalance.toLocaleString()} credits
+				{#if creditOutcomes}
+					· {creditOutcomes.evalRunsLabel}
+				{/if}
 			</p>
 		</div>
 		<div class="card-body space-y-4">

@@ -72,27 +72,27 @@ describe("POST /api/orgs/:orgId/billing/mock-purchase", () => {
       request: new Request("http://localhost", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ packId: "500" }),
+        body: JSON.stringify({ packId: "120k" }),
       }),
     } as unknown as import("astro").APIContext);
 
     expect(res.status).toBe(200);
     const body = await res.json();
-    expect(body.added).toBe(500);
-    expect(body.balance).toBe(510);
+    expect(body.added).toBe(120_000);
+    expect(body.balance).toBe(120_010);
     expect(body.mock).toBe(true);
 
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: testOrgId });
-    expect(account?.creditBalance).toBe(510);
+    expect(account?.creditBalance).toBe(120_010);
 
     const records = await db
       .collection(CREDIT_USAGE_RECORDS_COLLECTION)
       .find({ organizationId: testOrgId })
       .toArray();
     expect(records).toHaveLength(1);
-    expect(records[0].amount).toBe(500);
+    expect(records[0].amount).toBe(120_000);
     expect(records[0].reason).toBe("top_up");
   });
 

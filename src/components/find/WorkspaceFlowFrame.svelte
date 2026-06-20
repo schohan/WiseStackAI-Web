@@ -15,7 +15,7 @@
 		orgId,
 		activeTeamId,
 		selectedWorkspaceId = null,
-		initialFilter = "in_progress",
+		initialFilter = "active",
 		children,
 	}: Props = $props();
 

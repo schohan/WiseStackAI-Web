@@ -16,7 +16,7 @@
 		orgId,
 		activeTeamId,
 		activeTeamName,
-		initialFilter = "in_progress",
+		initialFilter = "active",
 		initialWorkspaceId = null,
 	}: Props = $props();
 
@@ -89,7 +89,7 @@
 					Select a workspace
 				</p>
 				<p class="text-sm text-slate-600 dark:text-slate-400 max-w-sm">
-					Choose a workspace on the left to preview its progress and jump back in.
+					Choose a workspace on the left to view its summary, drift monitoring status, and recent evaluations.
 				</p>
 			</div>
 		{/if}

@@ -68,3 +68,30 @@ export {
   type SandboxLimits,
   type SandboxToolEntry,
 } from "./sandbox-spawn-request";
+
+export {
+  GoldenSynthesisRequestSchema,
+  GoldenSynthesisOptionsSchema,
+  GoldenSynthesisDocumentRefSchema,
+  parseGoldenSynthesisRequest,
+  safeParseGoldenSynthesisRequest,
+  type GoldenSynthesisRequest,
+} from "./golden-synthesis-request";
+
+export {
+  GoldenSynthesisResultSchema,
+  GoldenDraftSampleSchema,
+  parseGoldenSynthesisResult,
+  safeParseGoldenSynthesisResult,
+  type GoldenSynthesisResult,
+  type GoldenDraftSample,
+} from "./golden-synthesis-result";
+
+export {
+  GoldenSynthesisStatusSchema,
+  SynthesisStatusSchema,
+  parseGoldenSynthesisStatus,
+  safeParseGoldenSynthesisStatus,
+  type GoldenSynthesisStatus,
+  type SynthesisStatus,
+} from "./golden-synthesis-status";

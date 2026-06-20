@@ -14,7 +14,7 @@
 		slug: string;
 	}
 
-	const STEPS = ["Organization", "Invite", "Done"] as const;
+	const STEPS = ["Organization", "Invite", "Get started"] as const;
 
 	const INDUSTRIES = [
 		"Technology",
@@ -161,7 +161,11 @@
 	}
 
 	function goToDashboard() {
-		window.location.href = "/app";
+		window.location.href = "/app/workspaces";
+	}
+
+	function goToWorkspaces() {
+		window.location.href = "/app/workspaces";
 	}
 </script>
 
@@ -361,7 +365,8 @@
 				</div>
 				<h2 class="text-xl font-bold text-slate-900 dark:text-white">You're all set!</h2>
 				<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-					Your organization is ready to go.
+					Your organization includes <strong>1,000 free credits</strong> — enough to run your first evaluations.
+					No credit card required.
 				</p>
 
 				<div class="mx-auto mt-6 max-w-sm space-y-3 text-left">
@@ -393,8 +398,11 @@
 					{/if}
 				</div>
 
-				<button class="btn btn--primary mt-8" onclick={goToDashboard}>
-					Go to Dashboard
+				<button class="btn btn--primary mt-8" onclick={goToWorkspaces}>
+					Run your first evaluation
+				</button>
+				<button class="btn btn--ghost mt-3 text-sm" onclick={goToDashboard}>
+					Go to dashboard
 				</button>
 			</div>
 		{/if}

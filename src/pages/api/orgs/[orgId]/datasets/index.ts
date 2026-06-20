@@ -160,9 +160,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  if (body.format !== "json" && body.format !== "csv") {
+  if (body.format !== "json" && body.format !== "csv" && body.format !== "jsonl") {
     return jsonResponse(
-      { error: "format must be 'json' or 'csv'", code: "VALIDATION_ERROR" },
+      { error: "format must be 'json', 'csv', or 'jsonl'", code: "VALIDATION_ERROR" },
       400,
     );
   }
@@ -175,9 +175,10 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   try {
+    const format = body.format as "json" | "csv" | "jsonl";
     const samples = GoldenDatasetService.parseSamples(
-      body.format === "csv" ? body.samples : body.samples,
-      body.format as "json" | "csv",
+      format === "jsonl" ? (body.samples as string) : body.samples,
+      format,
     );
 
     const service = new GoldenDatasetService(db, orgId);
@@ -193,7 +194,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
           body.description && typeof body.description === "string"
             ? body.description.trim()
             : undefined,
-        format: body.format as "json" | "csv",
+        format: format === "jsonl" ? "json" : format,
       },
       samples,
       {

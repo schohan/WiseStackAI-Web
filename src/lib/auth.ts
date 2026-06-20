@@ -11,6 +11,11 @@ export function getTrustedOrigins(): string[] {
 
 let authInstance: ReturnType<typeof betterAuth> | null = null;
 
+/** Clears cached Better Auth instance after MongoDB client reconnect. */
+export function resetAuthInstance(): void {
+  authInstance = null;
+}
+
 /**
  * MongoDB transactions require a replica set or mongos. We enable them only
  * in production (where a replica set is expected). In dev we omit the client

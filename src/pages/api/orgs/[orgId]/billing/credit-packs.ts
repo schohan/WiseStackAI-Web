@@ -10,17 +10,11 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import {
-  getCreditPacks,
-  isStripeConfigured,
-} from "../../../../../lib/modules/billing/stripe";
-import type { OrganizationPlan } from "../../../../../lib/modules/organization/organization.schema";
+import { isStripeConfigured, getCreditPacks } from "../../../../../lib/modules/billing/stripe";
 import { BillingRepository } from "../../../../../lib/modules/billing/billing.repository";
 import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
 
 export const prerender = false;
-
-const PAID_PLANS: OrganizationPlan[] = ["team", "platform"];
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -54,8 +48,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     }
 
     const creditPacks = getCreditPacks();
-    const allowed =
-      isStripeConfigured() && PAID_PLANS.includes(account.plan);
+    const allowed = isStripeConfigured();
 
     return jsonResponse({
       creditPacks,

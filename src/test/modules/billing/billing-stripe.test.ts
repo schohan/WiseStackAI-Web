@@ -68,7 +68,7 @@ function insertBillingAccount(
   });
 }
 
-function insertOrganization(orgId: ObjectId, plan: "free" | "team" | "platform" = "free") {
+function insertOrganization(orgId: ObjectId, plan: "free" | "starter" | "growth" = "free") {
   return db.collection(ORGANIZATIONS_COLLECTION).insertOne({
     _id: orgId,
     name: "Test Org",
@@ -181,7 +181,7 @@ describe("BillingRepository (Stripe fields)", () => {
 // ── Webhook handler (no signature verification in tests) ─────────────────
 
 describe("handleStripeWebhookEvent()", () => {
-  it("should update plan and add plan allowance credits on subscription created", async () => {
+  it("should update plan on subscription created without granting plan credits", async () => {
     const prev = process.env.STRIPE_PRICE_TEAM_MONTHLY;
     process.env.STRIPE_PRICE_TEAM_MONTHLY = "price_team_monthly";
 
@@ -215,28 +215,26 @@ describe("handleStripeWebhookEvent()", () => {
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: testOrgId });
-    expect(account?.plan).toBe("team");
+    expect(account?.plan).toBe("starter");
     expect(account?.stripeSubscriptionId).toBe("sub_new");
-    expect(account?.creditBalance).toBe(50); // TIER_LIMITS.team.maxEvaluationsPerMonth
+    expect(account?.creditBalance).toBe(0);
 
     const org = await db.collection(ORGANIZATIONS_COLLECTION).findOne({ _id: testOrgId });
-    expect(org?.plan).toBe("team");
+    expect(org?.plan).toBe("starter");
 
     const records = await db
       .collection(CREDIT_USAGE_RECORDS_COLLECTION)
       .find({ organizationId: testOrgId })
       .toArray();
-    expect(records).toHaveLength(1);
-    expect(records[0].amount).toBe(50);
-    expect(records[0].reason).toBe("plan_allowance");
+    expect(records).toHaveLength(0);
   });
 
   it("should revert to free and clear subscription on subscription deleted", async () => {
-    await insertOrganization(testOrgId, "team");
+    await insertOrganization(testOrgId, "starter");
     await insertBillingAccount(testOrgId, {
       stripeCustomerId: "cus_del",
       stripeSubscriptionId: "sub_to_delete",
-      plan: "team",
+      plan: "starter",
       status: "active",
     });
 
@@ -318,11 +316,11 @@ describe("handleStripeWebhookEvent()", () => {
     const prev = process.env.STRIPE_PRICE_TEAM_MONTHLY;
     process.env.STRIPE_PRICE_TEAM_MONTHLY = "price_team_monthly";
 
-    await insertOrganization(testOrgId, "team");
+    await insertOrganization(testOrgId, "starter");
     await insertBillingAccount(testOrgId, {
       stripeCustomerId: "cus_cancel",
       stripeSubscriptionId: "sub_cancel",
-      plan: "team",
+      plan: "starter",
       status: "active",
     });
 
@@ -353,17 +351,15 @@ describe("handleStripeWebhookEvent()", () => {
     expect(account?.cancelAtPeriodEnd).toBe(true);
   });
 
-  it("should set drift add-on state when subscription has drift price (Task 4.6)", async () => {
-    const prevTeam = process.env.STRIPE_PRICE_TEAM_MONTHLY;
-    const prevDrift = process.env.STRIPE_PRICE_DRIFT_ADDON_MONTHLY;
-    process.env.STRIPE_PRICE_TEAM_MONTHLY = "price_team_monthly";
-    process.env.STRIPE_PRICE_DRIFT_ADDON_MONTHLY = "price_drift_monthly";
+  it("should enable drift for growth plan subscriptions (credit-metered)", async () => {
+    const prevGrowth = process.env.STRIPE_PRICE_PLATFORM_MONTHLY;
+    process.env.STRIPE_PRICE_PLATFORM_MONTHLY = "price_growth_monthly";
 
-    await insertOrganization(testOrgId, "team");
+    await insertOrganization(testOrgId, "growth");
     await insertBillingAccount(testOrgId, {
       stripeCustomerId: "cus_drift",
       stripeSubscriptionId: "sub_drift",
-      plan: "team",
+      plan: "growth",
       status: "active",
     });
 
@@ -376,10 +372,7 @@ describe("handleStripeWebhookEvent()", () => {
           status: "active",
           current_period_end: Math.floor(new Date("2025-12-31").getTime() / 1000),
           items: {
-            data: [
-              { id: "si_plan", price: { id: "price_team_monthly" } },
-              { id: "si_drift_addon", price: { id: "price_drift_monthly" } },
-            ],
+            data: [{ id: "si_plan", price: { id: "price_growth_monthly" } }],
           },
         },
       },
@@ -387,32 +380,26 @@ describe("handleStripeWebhookEvent()", () => {
 
     await handleStripeWebhookEvent(event, db);
 
-    if (prevTeam !== undefined) process.env.STRIPE_PRICE_TEAM_MONTHLY = prevTeam;
-    else delete process.env.STRIPE_PRICE_TEAM_MONTHLY;
-    if (prevDrift !== undefined) process.env.STRIPE_PRICE_DRIFT_ADDON_MONTHLY = prevDrift;
-    else delete process.env.STRIPE_PRICE_DRIFT_ADDON_MONTHLY;
+    if (prevGrowth !== undefined) process.env.STRIPE_PRICE_PLATFORM_MONTHLY = prevGrowth;
+    else delete process.env.STRIPE_PRICE_PLATFORM_MONTHLY;
 
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: testOrgId });
     expect(account?.driftTrackingEnabled).toBe(true);
-    expect(account?.driftAddOnSubscriptionItemId).toBe("si_drift_addon");
+    expect(account?.driftAddOnSubscriptionItemId ?? undefined).toBeUndefined();
   });
 
-  it("should clear drift add-on state when subscription has no drift item (Task 4.6)", async () => {
+  it("should not enable drift for starter plan subscriptions", async () => {
     const prevTeam = process.env.STRIPE_PRICE_TEAM_MONTHLY;
-    const prevDrift = process.env.STRIPE_PRICE_DRIFT_ADDON_MONTHLY;
     process.env.STRIPE_PRICE_TEAM_MONTHLY = "price_team_monthly";
-    process.env.STRIPE_PRICE_DRIFT_ADDON_MONTHLY = "price_drift_monthly";
 
-    await insertOrganization(testOrgId, "team");
+    await insertOrganization(testOrgId, "starter");
     await insertBillingAccount(testOrgId, {
       stripeCustomerId: "cus_nodrift",
       stripeSubscriptionId: "sub_nodrift",
-      plan: "team",
+      plan: "starter",
       status: "active",
-      driftTrackingEnabled: true,
-      driftAddOnSubscriptionItemId: "si_old",
     });
 
     const event = {
@@ -434,22 +421,19 @@ describe("handleStripeWebhookEvent()", () => {
 
     if (prevTeam !== undefined) process.env.STRIPE_PRICE_TEAM_MONTHLY = prevTeam;
     else delete process.env.STRIPE_PRICE_TEAM_MONTHLY;
-    if (prevDrift !== undefined) process.env.STRIPE_PRICE_DRIFT_ADDON_MONTHLY = prevDrift;
-    else delete process.env.STRIPE_PRICE_DRIFT_ADDON_MONTHLY;
 
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: testOrgId });
     expect(account?.driftTrackingEnabled).toBe(false);
-    expect(account?.driftAddOnSubscriptionItemId ?? undefined).toBeUndefined();
   });
 
   it("should clear drift add-on fields on subscription.deleted (Task 4.6)", async () => {
-    await insertOrganization(testOrgId, "team");
+    await insertOrganization(testOrgId, "starter");
     await insertBillingAccount(testOrgId, {
       stripeCustomerId: "cus_gone",
       stripeSubscriptionId: "sub_gone",
-      plan: "team",
+      plan: "starter",
       status: "active",
       driftTrackingEnabled: true,
       driftAddOnSubscriptionItemId: "si_drift",
@@ -485,18 +469,19 @@ describe("getAvailablePlans() / isUpgrade() / getPriceIdForPlan()", () => {
   });
 
   it("isUpgrade should return true only when new plan is higher", () => {
-    expect(isUpgrade("free", "team")).toBe(true);
-    expect(isUpgrade("free", "platform")).toBe(true);
-    expect(isUpgrade("team", "platform")).toBe(true);
+    expect(isUpgrade("free", "starter")).toBe(true);
+    expect(isUpgrade("free", "growth")).toBe(true);
+    expect(isUpgrade("starter", "growth")).toBe(true);
+    expect(isUpgrade("growth", "enterprise")).toBe(true);
     expect(isUpgrade("free", "free")).toBe(false);
-    expect(isUpgrade("team", "free")).toBe(false);
-    expect(isUpgrade("platform", "team")).toBe(false);
+    expect(isUpgrade("starter", "free")).toBe(false);
+    expect(isUpgrade("growth", "starter")).toBe(false);
   });
 
   it("getPriceIdForPlan should return env value when set", () => {
     const prev = process.env.STRIPE_PRICE_TEAM_MONTHLY;
     process.env.STRIPE_PRICE_TEAM_MONTHLY = "price_team_env";
-    expect(getPriceIdForPlan("team")).toBe("price_team_env");
+    expect(getPriceIdForPlan("starter")).toBe("price_team_env");
     if (prev !== undefined) process.env.STRIPE_PRICE_TEAM_MONTHLY = prev;
     else delete process.env.STRIPE_PRICE_TEAM_MONTHLY;
   });
@@ -511,9 +496,9 @@ describe("getAvailablePlans() / isUpgrade() / getPriceIdForPlan()", () => {
 
 describe("getCreditPacks() / getCreditPackById()", () => {
   const envKeys = [
-    "STRIPE_PRICE_CREDITS_100",
-    "STRIPE_PRICE_CREDITS_500",
-    "STRIPE_PRICE_CREDITS_2000",
+    "STRIPE_PRICE_CREDITS_20K",
+    "STRIPE_PRICE_CREDITS_120K",
+    "STRIPE_PRICE_CREDITS_300K",
   ] as const;
 
   afterEach(() => {
@@ -521,17 +506,12 @@ describe("getCreditPacks() / getCreditPackById()", () => {
   });
 
   it("should return only packs with configured price IDs", () => {
-    process.env.STRIPE_PRICE_CREDITS_100 = "price_credits_100";
-    process.env.STRIPE_PRICE_CREDITS_500 = "price_credits_500";
+    process.env.STRIPE_PRICE_CREDITS_20K = "price_credits_20k";
+    process.env.STRIPE_PRICE_CREDITS_120K = "price_credits_120k";
     const packs = getCreditPacks();
     expect(packs).toHaveLength(2);
-    expect(packs.map((p) => p.id)).toEqual(["100", "500"]);
-    expect(packs[0]).toEqual({
-      id: "100",
-      credits: 100,
-      priceId: "price_credits_100",
-      label: "100 credits",
-    });
+    expect(packs.map((p) => p.id)).toEqual(["20k", "120k"]);
+    expect(packs[0].credits).toBe(20_000);
   });
 
   it("should return empty array when no credit prices configured", () => {
@@ -539,22 +519,18 @@ describe("getCreditPacks() / getCreditPackById()", () => {
   });
 
   it("getCreditPackById should return pack when configured", () => {
-    process.env.STRIPE_PRICE_CREDITS_500 = "price_500";
-    const pack = getCreditPackById("500");
-    expect(pack).toEqual({
-      id: "500",
-      credits: 500,
-      priceId: "price_500",
-      label: "500 credits",
-    });
+    process.env.STRIPE_PRICE_CREDITS_120K = "price_120k";
+    const pack = getCreditPackById("120k");
+    expect(pack?.credits).toBe(120_000);
+    expect(pack?.priceId).toBe("price_120k");
   });
 
   it("getCreditPackById should return undefined for unknown or unconfigured pack", () => {
     expect(getCreditPackById("999")).toBeUndefined();
-    expect(getCreditPackById("500")).toBeUndefined();
-    process.env.STRIPE_PRICE_CREDITS_100 = "price_100";
-    expect(getCreditPackById("500")).toBeUndefined();
-    expect(getCreditPackById("100")).toBeDefined();
+    expect(getCreditPackById("120k")).toBeUndefined();
+    process.env.STRIPE_PRICE_CREDITS_20K = "price_20k";
+    expect(getCreditPackById("120k")).toBeUndefined();
+    expect(getCreditPackById("20k")).toBeDefined();
   });
 });
 

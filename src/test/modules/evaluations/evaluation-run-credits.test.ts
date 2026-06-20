@@ -83,7 +83,7 @@ beforeEach(async () => {
 function insertBillingAccount(orgId: ObjectId, creditBalance: number) {
   return db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
     organizationId: orgId,
-    plan: "team",
+    plan: "starter",
     limits: {
       maxSeats: 10,
       maxTeams: 3,
@@ -242,11 +242,10 @@ describe("EvaluationService (Task 4.2 — credits in run)", () => {
       const service = new EvaluationService(db, testOrgId);
       const estimate = await service.getEstimatedCreditCost(evalId);
 
-      expect(estimate).toEqual({
-        estimatedCredits: 8,
-        modelCount: 2,
-        sampleCount: 4,
-      });
+      expect(estimate.estimatedCredits).toBe(8);
+      expect(estimate.modelCount).toBe(2);
+      expect(estimate.sampleCount).toBe(4);
+      expect(estimate.outcomes?.evalRuns).toBe(1);
     });
 
     it("throws EvaluationNotFoundError when evaluation does not exist", async () => {

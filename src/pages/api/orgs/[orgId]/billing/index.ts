@@ -7,6 +7,7 @@ import {
 } from "../../../../../lib/middleware";
 import { BillingService } from "../../../../../lib/modules/billing/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+import { ORGANIZATIONS_COLLECTION } from "../../../../../lib/modules/organization/organization.schema";
 
 export const prerender = false;
 
@@ -36,11 +37,25 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new BillingService(db, orgId);
-    const [billing, planUsage] = await Promise.all([
+    const [billing, planUsage, org] = await Promise.all([
       service.getBillingStatus(),
       service.getPlanUsageSummary(),
+      db
+        .collection(ORGANIZATIONS_COLLECTION)
+        .findOne({ _id: orgId }, { projection: { name: 1 } }),
     ]);
-    return jsonResponse({ billing, planUsage });
+    const workspaceUsage = planUsage.limits.find((l) => l.key === "maxWorkspaces");
+    return jsonResponse({
+      orgName: (org?.name as string) ?? null,
+      billing: {
+        plan: billing.plan,
+        creditBalance: billing.creditBalance,
+        limits: billing.limits,
+        autoTopOff: billing.autoTopOff ?? null,
+      },
+      workspaceCount: workspaceUsage?.current ?? 0,
+      workspaceLimit: workspaceUsage?.limit ?? billing.limits.maxWorkspaces,
+    });
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {
       return jsonResponse(
