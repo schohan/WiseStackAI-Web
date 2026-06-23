@@ -1,6 +1,9 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import StatusBadge from "./StatusBadge.svelte";
-	import JsonBlock from "./JsonBlock.svelte";
+	import EvalRunDetailPanel from "./EvalRunDetailPanel.svelte";
+	import SynthesisDetailPanel from "./SynthesisDetailPanel.svelte";
+	import JsonDetailModal from "./JsonDetailModal.svelte";
 
 	type Tab = "overview" | "evals" | "synthesis" | "execution-plane";
 
@@ -18,7 +21,20 @@
 		progress: number | null;
 		modelCount: number;
 		startedAt: string | null;
+		completedAt: string | null;
 		createdAt: string;
+		presetId: string | null;
+		definitionId: string | null;
+	}
+
+	interface ControlPlaneOverview {
+		evalRunsTotal: number;
+		evalRunsActive: number;
+		evalRunsByStatus: Record<string, number>;
+		synthesisJobsTotal: number;
+		synthesisJobsActive: number;
+		synthesisJobsByStatus: Record<string, number>;
+		recentEvalRuns: EvalRunRow[];
 	}
 
 	interface SynthesisRow {
@@ -56,7 +72,27 @@
 		"committed",
 	];
 
-	let tab = $state<Tab>("overview");
+	const TAB_IDS: Tab[] = ["overview", "evals", "synthesis", "execution-plane"];
+
+	function tabFromHash(hash: string): Tab {
+		const id = hash.replace(/^#/, "").trim();
+		return TAB_IDS.includes(id as Tab) ? (id as Tab) : "overview";
+	}
+
+	function readInitialTab(): Tab {
+		if (typeof window === "undefined") return "overview";
+		return tabFromHash(window.location.hash);
+	}
+
+	function setTab(next: Tab) {
+		tab = next;
+		if (typeof window === "undefined") return;
+		const url = new URL(window.location.href);
+		url.hash = next;
+		history.replaceState(null, "", url);
+	}
+
+	let tab = $state<Tab>(readInitialTab());
 	let loading = $state(false);
 	let error = $state<string | null>(null);
 
@@ -86,6 +122,30 @@
 	let detailKind = $state<"eval" | "synthesis" | "ep-eval" | "ep-synthesis">("eval");
 	let detailId = $state("");
 	let cancelBusy = $state(false);
+
+	let jsonModalOpen = $state(false);
+	let jsonModalTitle = $state("");
+	let jsonModalData = $state<unknown>(null);
+
+	function openJsonModal(title: string, data: unknown) {
+		jsonModalTitle = title;
+		jsonModalData = data;
+		jsonModalOpen = true;
+	}
+
+	function closeJsonModal() {
+		jsonModalOpen = false;
+	}
+
+	function statusEntries(byStatus: Record<string, number> | undefined): [string, number][] {
+		if (!byStatus) return [];
+		return Object.entries(byStatus).sort((a, b) => b[1] - a[1]);
+	}
+
+	function fmtProgressPct(progress: number | null): string {
+		if (progress == null) return "—";
+		return `${Math.round(progress * 100)}%`;
+	}
 
 	async function fetchOrgs() {
 		try {
@@ -272,6 +332,15 @@
 		fetchOrgs();
 	});
 
+	onMount(() => {
+		tab = tabFromHash(window.location.hash);
+		const onHashChange = () => {
+			tab = tabFromHash(window.location.hash);
+		};
+		window.addEventListener("hashchange", onHashChange);
+		return () => window.removeEventListener("hashchange", onHashChange);
+	});
+
 	$effect(() => {
 		const activeTab = tab;
 		if (activeTab === "overview") fetchOverview();
@@ -288,8 +357,12 @@
 </script>
 
 <div class="space-y-4">
-	<div class="flex flex-wrap items-center justify-between gap-3">
-		<nav class="flex flex-wrap gap-1 rounded-lg border border-slate-200 dark:border-gray-700 p-1 bg-slate-50 dark:bg-gray-900/50">
+	<div class="flex flex-wrap items-center justify-between gap-4">
+		<nav
+			class="flex flex-wrap gap-1 sm:gap-2 border-b border-slate-200 dark:border-gray-700 -mb-px min-w-0"
+			role="tablist"
+			aria-label="Ops sections"
+		>
 			{#each [
 				{ id: "overview", label: "Overview" },
 				{ id: "evals", label: "Eval runs" },
@@ -298,13 +371,13 @@
 			] as item}
 				<button
 					type="button"
-					onclick={() => (tab = item.id as Tab)}
-					class:list={[
-						"rounded-md px-3 py-1.5 text-sm font-medium transition-colors",
-						tab === item.id
-							? "bg-white dark:bg-gray-800 text-brand-700 dark:text-brand-300 shadow-sm"
-							: "text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white",
-					]}
+					role="tab"
+					aria-selected={tab === item.id}
+					onclick={() => setTab(item.id as Tab)}
+					class="shrink-0 px-3 sm:px-4 py-2.5 text-sm font-medium border-b-2 -mb-px transition-colors whitespace-nowrap
+						{tab === item.id
+						? 'border-brand-600 text-brand-600 dark:border-brand-400 dark:text-brand-400'
+						: 'border-transparent text-slate-500 dark:text-slate-400 hover:border-slate-300 hover:text-slate-900 dark:hover:border-gray-600 dark:hover:text-white'}"
 				>
 					{item.label}
 				</button>
@@ -314,7 +387,7 @@
 			type="button"
 			onclick={refreshActiveTab}
 			disabled={loading}
-			class="rounded-md border border-slate-300 dark:border-gray-600 px-3 py-1.5 text-sm hover:bg-slate-100 dark:hover:bg-gray-800 disabled:opacity-50"
+			class="shrink-0 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-800 disabled:opacity-50"
 		>
 			Refresh
 		</button>
@@ -372,8 +445,8 @@
 			<p class="text-sm text-slate-500">Loading overview…</p>
 		{:else if overview}
 			{@const ep = overview.executionPlane as Record<string, unknown>}
-			{@const cp = overview.controlPlane as Record<string, unknown>}
-			<div class="grid gap-4 md:grid-cols-2">
+			{@const cp = overview.controlPlane as ControlPlaneOverview}
+			<div class="grid gap-4 lg:grid-cols-2">
 				<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
 					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Execution plane</h2>
 					<dl class="grid grid-cols-2 gap-2 text-sm">
@@ -382,16 +455,51 @@
 						<dt class="text-slate-500">Reachable</dt>
 						<dd><StatusBadge status={ep.reachable ? "ok" : "failed"} /></dd>
 						<dt class="text-slate-500">Health</dt>
-						<dd class="font-mono text-xs">{JSON.stringify(ep.healthz ?? "—")}</dd>
+						<dd>
+							<button
+								type="button"
+								class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline"
+								onclick={() => openJsonModal("Health check", ep.healthz)}
+							>
+								View healthz
+							</button>
+						</dd>
 						<dt class="text-slate-500">Ready</dt>
-						<dd class="font-mono text-xs">{JSON.stringify(ep.readyz ?? "—")}</dd>
+						<dd>
+							<button
+								type="button"
+								class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline"
+								onclick={() => openJsonModal("Readiness check", ep.readyz)}
+							>
+								View readyz
+							</button>
+						</dd>
 					</dl>
 					{#if ep.inMemory}
 						{@const mem = ep.inMemory as Record<string, unknown>}
-						<p class="text-xs text-slate-500">
-							In-memory: {mem.eval_jobs_active}/{mem.eval_jobs_total} eval,
-							{mem.synthesis_jobs_active}/{mem.synthesis_jobs_total} synthesis
-						</p>
+						<div class="overflow-x-auto rounded-md border border-slate-200 dark:border-gray-700">
+							<table class="min-w-full text-sm">
+								<thead class="bg-slate-50 dark:bg-gray-800/50">
+									<tr>
+										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Queue</th>
+										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Active</th>
+										<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Total</th>
+									</tr>
+								</thead>
+								<tbody>
+									<tr class="border-t border-slate-200 dark:border-gray-700">
+										<td class="px-3 py-2">Eval jobs</td>
+										<td class="px-3 py-2">{mem.eval_jobs_active}</td>
+										<td class="px-3 py-2">{mem.eval_jobs_total}</td>
+									</tr>
+									<tr class="border-t border-slate-200 dark:border-gray-700">
+										<td class="px-3 py-2">Synthesis jobs</td>
+										<td class="px-3 py-2">{mem.synthesis_jobs_active}</td>
+										<td class="px-3 py-2">{mem.synthesis_jobs_total}</td>
+									</tr>
+								</tbody>
+							</table>
+						</div>
 					{/if}
 					{#if ep.error}
 						<p class="text-xs text-amber-600 dark:text-amber-400">{String(ep.error)}</p>
@@ -399,20 +507,108 @@
 				</section>
 				<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
 					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Control plane (MongoDB)</h2>
-					<dl class="grid grid-cols-2 gap-2 text-sm">
-						<dt class="text-slate-500">Eval runs</dt>
-						<dd>{cp.evalRunsActive} active / {cp.evalRunsTotal} total</dd>
-						<dt class="text-slate-500">Synthesis jobs</dt>
-						<dd>{cp.synthesisJobsActive} active / {cp.synthesisJobsTotal} total</dd>
-					</dl>
-					<p class="text-xs text-slate-500">
-						Use Eval runs and Synthesis tabs for tenant-scoped records. Execution plane tab shows live in-memory jobs (lost on restart).
-					</p>
+					<div class="grid gap-4 sm:grid-cols-2">
+						<div>
+							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Eval runs</h3>
+							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
+								{cp.evalRunsActive} active / {cp.evalRunsTotal} total
+							</p>
+							<table class="min-w-full text-xs">
+								<tbody>
+									{#each statusEntries(cp.evalRunsByStatus) as [status, count]}
+										<tr>
+											<td class="py-1 pr-3"><StatusBadge status={status} /></td>
+											<td class="py-1 text-right tabular-nums">{count}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+						<div>
+							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Synthesis jobs</h3>
+							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
+								{cp.synthesisJobsActive} active / {cp.synthesisJobsTotal} total
+							</p>
+							<table class="min-w-full text-xs">
+								<tbody>
+									{#each statusEntries(cp.synthesisJobsByStatus) as [status, count]}
+										<tr>
+											<td class="py-1 pr-3"><StatusBadge status={status} /></td>
+											<td class="py-1 text-right tabular-nums">{count}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+					</div>
 					<a href="/app/admin/audit" class="text-sm text-brand-600 dark:text-brand-400 hover:underline">
 						View tenant audit log →
 					</a>
 				</section>
 			</div>
+
+			<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
+				<div class="flex items-center justify-between gap-3">
+					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent eval runs</h2>
+					<button
+						type="button"
+						onclick={() => setTab("evals")}
+						class="text-sm text-brand-600 dark:text-brand-400 hover:underline"
+					>
+						View all →
+					</button>
+				</div>
+				<div class="overflow-x-auto rounded-md border border-slate-200 dark:border-gray-700">
+					<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
+						<thead class="bg-slate-50 dark:bg-gray-800/50">
+							<tr>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Run</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Tenant</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Progress</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Models</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Created</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Details</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
+							{#each cp.recentEvalRuns ?? [] as run}
+								<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40">
+									<td class="px-3 py-2">
+										<div class="font-medium text-slate-900 dark:text-white">{run.name}</div>
+										<div class="font-mono text-xs text-slate-500">{run._id}</div>
+									</td>
+									<td class="px-3 py-2">
+										<a
+											href="/app/admin/tenants/{run.organizationId}"
+											class="text-brand-600 dark:text-brand-400 hover:underline"
+										>
+											{orgLink(run.organizationId, run.organizationName)}
+										</a>
+									</td>
+									<td class="px-3 py-2"><StatusBadge status={run.status} /></td>
+									<td class="px-3 py-2">{fmtProgressPct(run.progress)}</td>
+									<td class="px-3 py-2">{run.modelCount}</td>
+									<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(run.createdAt)}</td>
+									<td class="px-3 py-2">
+										<button
+											type="button"
+											onclick={() => openEvalDetail(run._id)}
+											class="text-brand-600 dark:text-brand-400 hover:underline text-sm"
+										>
+											View
+										</button>
+									</td>
+								</tr>
+							{:else}
+								<tr>
+									<td colspan="7" class="px-3 py-4 text-slate-500">No eval runs yet.</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</section>
 		{/if}
 	{:else if tab === "evals"}
 		{#if loading && evalRuns.length === 0}
@@ -427,15 +623,15 @@
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Progress</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Models</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Workspace</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Started</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Completed</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Details</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
 						{#each evalRuns as run}
-							<tr
-								class="hover:bg-slate-50 dark:hover:bg-gray-800/40 cursor-pointer"
-								onclick={() => openEvalDetail(run._id)}
-							>
+							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40">
 								<td class="px-3 py-2">
 									<div class="font-medium text-slate-900 dark:text-white">{run.name}</div>
 									<div class="font-mono text-xs text-slate-500">{run._id}</div>
@@ -444,15 +640,36 @@
 									<a
 										href="/app/admin/tenants/{run.organizationId}"
 										class="text-brand-600 dark:text-brand-400 hover:underline"
-										onclick={(e) => e.stopPropagation()}
 									>
 										{orgLink(run.organizationId, run.organizationName)}
 									</a>
 								</td>
 								<td class="px-3 py-2"><StatusBadge status={run.status} /></td>
-								<td class="px-3 py-2">{run.progress != null ? `${Math.round(run.progress * 100)}%` : "—"}</td>
+								<td class="px-3 py-2">{fmtProgressPct(run.progress)}</td>
 								<td class="px-3 py-2">{run.modelCount}</td>
+								<td class="px-3 py-2 text-xs">
+									{#if run.presetId}
+										<a
+											href="/app/workspaces/{run.presetId}"
+											class="text-brand-600 dark:text-brand-400 hover:underline font-mono"
+										>
+											{run.presetId.slice(0, 8)}…
+										</a>
+									{:else}
+										—
+									{/if}
+								</td>
 								<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(run.startedAt ?? run.createdAt)}</td>
+								<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(run.completedAt)}</td>
+								<td class="px-3 py-2">
+									<button
+										type="button"
+										onclick={() => openEvalDetail(run._id)}
+										class="text-brand-600 dark:text-brand-400 hover:underline text-sm"
+									>
+										View
+									</button>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -481,14 +698,15 @@
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Samples</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Credits</th>
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Created</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Details</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
 						{#each synthesisJobs as job}
-							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40 cursor-pointer" onclick={() => openSynthesisDetail(job._id)}>
+							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40">
 								<td class="px-3 py-2 font-mono text-xs">{job._id}</td>
 								<td class="px-3 py-2">
-									<a href="/app/admin/tenants/{job.organizationId}" class="text-brand-600 dark:text-brand-400 hover:underline" onclick={(e) => e.stopPropagation()}>
+									<a href="/app/admin/tenants/{job.organizationId}" class="text-brand-600 dark:text-brand-400 hover:underline">
 										{orgLink(job.organizationId, job.organizationName)}
 									</a>
 								</td>
@@ -497,6 +715,15 @@
 								<td class="px-3 py-2">{job.draftSampleCount}</td>
 								<td class="px-3 py-2">{job.creditsCharged}</td>
 								<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(job.createdAt)}</td>
+								<td class="px-3 py-2">
+									<button
+										type="button"
+										onclick={() => openSynthesisDetail(job._id)}
+										class="text-brand-600 dark:text-brand-400 hover:underline text-sm"
+									>
+										View
+									</button>
+								</td>
 							</tr>
 						{/each}
 					</tbody>
@@ -599,17 +826,22 @@
 				{#if detailLoading}
 					<p class="text-sm text-slate-500">Loading detail…</p>
 				{:else if detailData}
-					{#if detailData.controlPlane}
-						<JsonBlock title="Control plane record" data={detailData.controlPlane} />
-					{/if}
-					{#if detailData.executionPlane}
-						<JsonBlock title="Execution plane (live)" data={detailData.executionPlane} maxHeight="20rem" />
-					{/if}
-					{#if !detailData.controlPlane && !detailData.executionPlane}
-						<JsonBlock title="Detail" data={detailData} />
+					{#if detailKind === "eval" || detailKind === "ep-eval"}
+						<EvalRunDetailPanel data={detailData} onOpenJson={openJsonModal} />
+					{:else if detailKind === "synthesis" || detailKind === "ep-synthesis"}
+						<SynthesisDetailPanel data={detailData} onOpenJson={openJsonModal} />
+					{:else}
+						<EvalRunDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{/if}
 				{/if}
 			</div>
 		</aside>
 	</div>
 {/if}
+
+<JsonDetailModal
+	open={jsonModalOpen}
+	title={jsonModalTitle}
+	data={jsonModalData}
+	onClose={closeJsonModal}
+/>

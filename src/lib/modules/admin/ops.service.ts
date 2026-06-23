@@ -67,9 +67,32 @@ export interface OpsOverview {
   controlPlane: {
     evalRunsTotal: number;
     evalRunsActive: number;
+    evalRunsByStatus: Record<string, number>;
     synthesisJobsTotal: number;
     synthesisJobsActive: number;
+    synthesisJobsByStatus: Record<string, number>;
+    recentEvalRuns: EvalRunSummary[];
   };
+}
+
+const EVAL_RUN_BASE_FILTER: Record<string, unknown> = {
+  $or: [{ kind: "run" }, { kind: { $exists: false }, status: { $ne: "draft" } }],
+};
+
+async function countByStatus(
+  db: Db,
+  collection: string,
+  statusField = "status",
+  baseFilter: Record<string, unknown> = {},
+): Promise<Record<string, number>> {
+  const rows = await db
+    .collection(collection)
+    .aggregate<{ _id: string; count: number }>([
+      { $match: baseFilter },
+      { $group: { _id: `$${statusField}`, count: { $sum: 1 } } },
+    ])
+    .toArray();
+  return Object.fromEntries(rows.map((row) => [row._id, row.count]));
 }
 
 function evalRunFilter(options: ListEvalRunsOptions): Record<string, unknown> {
@@ -119,7 +142,10 @@ function toEvalRunSummary(doc: EvaluationDocument, orgNames: Map<string, string>
     organizationName: orgNames.get(doc.organizationId.toString()) ?? null,
     name: doc.name,
     status: doc.status,
-    progress: doc.progress?.percent ?? null,
+    progress:
+      doc.progress?.total && doc.progress.total > 0
+        ? doc.progress.completed / doc.progress.total
+        : null,
     modelCount: doc.modelIds?.length ?? 0,
     startedAt: doc.startedAt?.toISOString() ?? null,
     completedAt: doc.completedAt?.toISOString() ?? null,
@@ -164,20 +190,33 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
     }
   }
 
-  const [evalRunsTotal, evalRunsActive, synthesisJobsTotal, synthesisJobsActive] =
-    await Promise.all([
-      db.collection(EVALUATIONS_COLLECTION).countDocuments({
-        $or: [{ kind: "run" }, { kind: { $exists: false }, status: { $ne: "draft" } }],
-      }),
-      db.collection(EVALUATIONS_COLLECTION).countDocuments({
-        $or: [{ kind: "run" }, { kind: { $exists: false }, status: { $ne: "draft" } }],
-        status: { $in: [...ACTIVE_EVAL_STATUSES] },
-      }),
-      db.collection(GOLDEN_SYNTHESIS_JOBS_COLLECTION).countDocuments({}),
-      db.collection(GOLDEN_SYNTHESIS_JOBS_COLLECTION).countDocuments({
-        status: { $in: [...ACTIVE_SYNTHESIS_STATUSES] },
-      }),
-    ]);
+  const evalCol = db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION);
+
+  const [
+    evalRunsTotal,
+    evalRunsActive,
+    evalRunsByStatus,
+    synthesisJobsTotal,
+    synthesisJobsActive,
+    synthesisJobsByStatus,
+    recentEvalDocs,
+  ] = await Promise.all([
+    evalCol.countDocuments(EVAL_RUN_BASE_FILTER),
+    evalCol.countDocuments({
+      ...EVAL_RUN_BASE_FILTER,
+      status: { $in: [...ACTIVE_EVAL_STATUSES] },
+    }),
+    countByStatus(db, EVALUATIONS_COLLECTION, "status", EVAL_RUN_BASE_FILTER),
+    db.collection(GOLDEN_SYNTHESIS_JOBS_COLLECTION).countDocuments({}),
+    db.collection(GOLDEN_SYNTHESIS_JOBS_COLLECTION).countDocuments({
+      status: { $in: [...ACTIVE_SYNTHESIS_STATUSES] },
+    }),
+    countByStatus(db, GOLDEN_SYNTHESIS_JOBS_COLLECTION),
+    evalCol.find(EVAL_RUN_BASE_FILTER).sort({ createdAt: -1 }).limit(10).toArray(),
+  ]);
+
+  const recentOrgIds = [...new Set(recentEvalDocs.map((doc) => doc.organizationId))];
+  const recentOrgNames = await orgNameMap(db, recentOrgIds);
 
   return {
     executionPlane: {
@@ -191,8 +230,11 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
     controlPlane: {
       evalRunsTotal,
       evalRunsActive,
+      evalRunsByStatus,
       synthesisJobsTotal,
       synthesisJobsActive,
+      synthesisJobsByStatus,
+      recentEvalRuns: recentEvalDocs.map((doc) => toEvalRunSummary(doc, recentOrgNames)),
     },
   };
 }

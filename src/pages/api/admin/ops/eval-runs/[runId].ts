@@ -1,10 +1,10 @@
 import type { APIContext } from "astro";
-import { getMongoDb } from "../../../../../../lib/db-config";
-import { requireAuth, requireSuperadmin } from "../../../../../../lib/middleware";
+import { getMongoDb } from "../../../../../lib/db-config";
+import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import {
   cancelEvalRunOnBackend,
   getEvalRunDetailForAdmin,
-} from "../../../../../../lib/modules/admin/ops.service";
+} from "../../../../../lib/modules/admin/ops.service";
 
 export const prerender = false;
 
