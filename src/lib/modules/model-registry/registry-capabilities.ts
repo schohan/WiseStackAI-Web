@@ -128,6 +128,49 @@ export const MODALITY_LABELS: Record<string, string> = {
   transcription: "Speech-to-text",
 };
 
+/** Map an OpenRouter modality token to a use-case capability label. */
+export function modalityToCapabilityLabel(
+  modality: string,
+  direction: "input" | "output",
+): string | null {
+  const low = modality.trim().toLowerCase();
+  if (!low) return null;
+
+  if (direction === "input") {
+    if (low === "image") return "Vision";
+    if (low === "audio") return "Speech-to-text";
+  } else {
+    if (low === "image") return "Text-to-image";
+    if (low === "audio") return "Text-to-speech";
+    if (low === "embed" || low === "embeddings") return "Embedding";
+  }
+
+  if (low === "text" || low === "file" || low === "video") return null;
+
+  return MODALITY_LABELS[low] ?? null;
+}
+
+/** Parse `text+image->text+image` style OpenRouter modality strings. */
+export function capabilitiesFromModalityString(modality: string): string[] {
+  const arrow = modality.toLowerCase().indexOf("->");
+  if (arrow < 0) return [];
+
+  const caps: string[] = [];
+  const inputPart = modality.slice(0, arrow);
+  const outputPart = modality.slice(arrow + 2);
+
+  for (const token of inputPart.split("+")) {
+    const label = modalityToCapabilityLabel(token, "input");
+    if (label && !caps.includes(label)) caps.push(label);
+  }
+  for (const token of outputPart.split("+")) {
+    const label = modalityToCapabilityLabel(token, "output");
+    if (label && !caps.includes(label)) caps.push(label);
+  }
+
+  return caps;
+}
+
 export function normalizeCapabilityLabel(label: string): string {
   return label.trim().toLowerCase();
 }

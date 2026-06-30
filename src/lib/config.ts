@@ -188,6 +188,17 @@ export const fileStorage = {
   },
 } as const;
 
+// ─── OpenRouter (registry refresh ingestion) ───────────────────────────────
+
+export const openRouter = {
+  get apiKey(): string | undefined {
+    return getEnv("OPENROUTER_API_KEY");
+  },
+  get modelsUrl(): string {
+    return getEnv("OPENROUTER_MODELS_URL") ?? "https://openrouter.ai/api/v1/models";
+  },
+} as const;
+
 // ─── Feature flags ─────────────────────────────────────────────────────────
 
 export const features = {

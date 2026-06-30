@@ -275,7 +275,13 @@ export async function getSettingsUserSummary(
 			_teamName?: string;
 			_roleName?: string;
 		}>([
-			{ $match: { userId, ...ACTIVE_MEMBERSHIP_FILTER } },
+			{
+				$match: {
+					userId,
+					organizationId: { $exists: true, $ne: null },
+					...ACTIVE_MEMBERSHIP_FILTER,
+				},
+			},
 			{
 				$lookup: {
 					from: "organizations",
@@ -317,6 +323,7 @@ export async function getSettingsUserSummary(
 	>();
 
 	for (const m of memberships) {
+		if (m.organizationId == null) continue;
 		const orgId = m.organizationId.toString();
 		const orgName = (m._orgName as string) ?? "—";
 		const roleName = (m._roleName as string) ?? "—";

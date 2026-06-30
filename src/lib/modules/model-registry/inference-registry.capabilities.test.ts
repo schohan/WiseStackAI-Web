@@ -5,10 +5,13 @@ import {
   capabilitiesFromInferenceDoc,
   resolveRegistryBenchmarks,
   resolveRegistryCapabilities,
+  resolveStagedModelCapabilities,
 } from "./inference-registry.service";
 import {
+  capabilitiesFromModalityString,
   computeRegistryCapabilityCounts,
   mergeSupportFlagsIntoCapabilities,
+  modalityToCapabilityLabel,
   REGISTRY_CAPABILITY_FILTER_OPTIONS,
   REGISTRY_CAPABILITY_FILTER_TIERS,
   registryCapabilityMatchesFilter,
@@ -183,6 +186,47 @@ describe("registry capabilities and benchmarks", () => {
       "Chat",
       "Code",
       "Reasoning",
+    ]);
+  });
+
+  it("maps catalog output image modalities to Text-to-image for staged rows", () => {
+    const model = {
+      capabilities: ["chat", "vision"],
+      artificialAnalysis: {
+        inputModalities: ["image", "text"],
+        outputModalities: ["image", "text"],
+      },
+    } as unknown as ModelDocument;
+
+    const caps = resolveStagedModelCapabilities(model);
+    expect(caps).toContain("Text-to-image");
+    expect(caps).toContain("Vision");
+    expect(caps).not.toContain("Image");
+    expect(
+      registryCapabilityMatchesFilter(caps, ["Text-to-image"]),
+    ).toBe(true);
+  });
+
+  it("preserves canonical Text-to-image label from stored capabilities", () => {
+    const model = {
+      capabilities: ["Text-to-image"],
+      artificialAnalysis: {
+        outputModalities: ["image"],
+      },
+    } as unknown as ModelDocument;
+
+    expect(resolveStagedModelCapabilities(model)).toContain("Text-to-image");
+  });
+
+  it("maps modality tokens to directional capability labels", () => {
+    expect(modalityToCapabilityLabel("image", "input")).toBe("Vision");
+    expect(modalityToCapabilityLabel("image", "output")).toBe("Text-to-image");
+    expect(capabilitiesFromModalityString("text+image->text+image")).toEqual([
+      "Vision",
+      "Text-to-image",
+    ]);
+    expect(capabilitiesFromModalityString("text->image")).toEqual([
+      "Text-to-image",
     ]);
   });
 });

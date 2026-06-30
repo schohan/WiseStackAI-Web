@@ -1,0 +1,347 @@
+<script lang="ts">
+	import { onMount } from "svelte";
+	import StatusBadge from "./ops/StatusBadge.svelte";
+	import RegistryRefreshDetailPanel from "./ops/RegistryRefreshDetailPanel.svelte";
+	import JsonDetailModal from "./ops/JsonDetailModal.svelte";
+
+	interface Props {
+		initialJobId?: string;
+	}
+
+	let { initialJobId = "" }: Props = $props();
+
+	interface RegistryRefreshRow {
+		_id: string;
+		status: string;
+		trigger: string;
+		sources: string[];
+		progress: number;
+		currentStep: string | null;
+		modelsCreated: number;
+		modelsUpdated: number;
+		totalFetched: number;
+		errorMessage: string | null;
+		createdAt: string;
+		completedAt: string | null;
+	}
+
+	const LIMIT = 25;
+	const REGISTRY_REFRESH_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
+
+	let loading = $state(false);
+	let error = $state<string | null>(null);
+	let jobs = $state<RegistryRefreshRow[]>([]);
+	let total = $state(0);
+	let offset = $state(0);
+	let statusFilter = $state("");
+	let triggerBusy = $state(false);
+	let triggerMessage = $state<string | null>(null);
+
+	let detailOpen = $state(false);
+	let detailLoading = $state(false);
+	let detailTitle = $state("");
+	let detailData = $state<Record<string, unknown> | null>(null);
+	let detailId = $state("");
+	let cancelBusy = $state(false);
+
+	let jsonModalOpen = $state(false);
+	let jsonModalTitle = $state("");
+	let jsonModalData = $state<unknown>(null);
+
+	function openJsonModal(title: string, data: unknown) {
+		jsonModalTitle = title;
+		jsonModalData = data;
+		jsonModalOpen = true;
+	}
+
+	function closeJsonModal() {
+		jsonModalOpen = false;
+	}
+
+	function fmtProgressPct(progress: number | null): string {
+		if (progress == null) return "—";
+		return `${Math.round(progress * 100)}%`;
+	}
+
+	function fmtTime(value: string | null | undefined): string {
+		if (!value) return "—";
+		return new Date(value).toLocaleString();
+	}
+
+	function canCancel(status: string): boolean {
+		return ["queued", "running"].includes(status);
+	}
+
+	function setJobIdInUrl(jobId: string | null) {
+		if (typeof window === "undefined") return;
+		const url = new URL(window.location.href);
+		if (jobId) url.searchParams.set("jobId", jobId);
+		else url.searchParams.delete("jobId");
+		history.replaceState(null, "", url);
+	}
+
+	async function fetchJobs() {
+		loading = true;
+		error = null;
+		try {
+			const params = new URLSearchParams({
+				limit: String(LIMIT),
+				offset: String(offset),
+			});
+			if (statusFilter) params.set("status", statusFilter);
+			const res = await fetch(`/api/admin/ops/registry-refresh-jobs?${params}`, {
+				credentials: "include",
+			});
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			const data = (await res.json()) as { jobs: RegistryRefreshRow[]; total: number };
+			jobs = data.jobs;
+			total = data.total;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load registry refresh jobs";
+		} finally {
+			loading = false;
+		}
+	}
+
+	async function triggerRegistryRefresh() {
+		triggerBusy = true;
+		triggerMessage = null;
+		error = null;
+		try {
+			const res = await fetch("/api/admin/ops/registry-refresh-jobs", {
+				method: "POST",
+				credentials: "include",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ sources: ["openrouter"] }),
+			});
+			const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+			if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+			triggerMessage = "Registry refresh job started.";
+			await fetchJobs();
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to start registry refresh";
+		} finally {
+			triggerBusy = false;
+		}
+	}
+
+	async function openDetail(jobId: string) {
+		detailId = jobId;
+		detailTitle = `Registry refresh ${jobId}`;
+		detailOpen = true;
+		detailLoading = true;
+		detailData = null;
+		setJobIdInUrl(jobId);
+		try {
+			const res = await fetch(`/api/admin/ops/registry-refresh-jobs/${jobId}`, {
+				credentials: "include",
+			});
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			detailData = (await res.json()) as Record<string, unknown>;
+		} catch (err) {
+			detailData = { error: err instanceof Error ? err.message : "Failed to load detail" };
+		} finally {
+			detailLoading = false;
+		}
+	}
+
+	function closeDetail() {
+		detailOpen = false;
+		setJobIdInUrl(null);
+	}
+
+	async function cancelJob() {
+		if (!detailId) return;
+		cancelBusy = true;
+		try {
+			const res = await fetch(
+				`/api/admin/ops/registry-refresh-jobs/${detailId}?action=cancel`,
+				{ method: "POST", credentials: "include" },
+			);
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? `HTTP ${res.status}`);
+			}
+			await fetchJobs();
+			await openDetail(detailId);
+		} catch (err) {
+			alert(err instanceof Error ? err.message : "Cancel failed");
+		} finally {
+			cancelBusy = false;
+		}
+	}
+
+	$effect(() => {
+		const _ = [offset, statusFilter];
+		void fetchJobs();
+	});
+
+	onMount(() => {
+		if (initialJobId) void openDetail(initialJobId);
+	});
+</script>
+
+<div class="space-y-4">
+	<p class="text-sm text-slate-600 dark:text-slate-400">
+		Fetch the latest model catalog from OpenRouter into staged models. Review and promote staged entries on the Staged models tab.
+	</p>
+
+	<div class="flex flex-wrap items-end justify-between gap-3">
+		<div>
+			<label for="rr-status" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Status</label>
+			<select
+				id="rr-status"
+				bind:value={statusFilter}
+				class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
+			>
+				<option value="">All statuses</option>
+				{#each REGISTRY_REFRESH_STATUSES as s}
+					<option value={s}>{s}</option>
+				{/each}
+			</select>
+		</div>
+		<div class="flex flex-wrap items-end gap-2">
+			<button
+				type="button"
+				onclick={() => void fetchJobs()}
+				disabled={loading}
+				class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-800 disabled:opacity-50"
+			>
+				Refresh list
+			</button>
+			<div class="flex flex-col items-end gap-1">
+				<button
+					type="button"
+					onclick={triggerRegistryRefresh}
+					disabled={triggerBusy || loading}
+					class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+				>
+					{triggerBusy ? "Starting…" : "Refresh from OpenRouter"}
+				</button>
+				{#if triggerMessage}
+					<p class="text-xs text-green-600 dark:text-green-400">{triggerMessage}</p>
+				{/if}
+			</div>
+		</div>
+	</div>
+
+	{#if error}
+		<p class="text-sm text-red-600 dark:text-red-400">{error}</p>
+	{/if}
+
+	{#if loading && jobs.length === 0}
+		<p class="text-sm text-slate-500">Loading registry refresh jobs…</p>
+	{:else}
+		<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
+			<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
+				<thead class="bg-slate-50 dark:bg-gray-800/50">
+					<tr>
+						<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job</th>
+						<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
+						<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Trigger</th>
+						<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Sources</th>
+						<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Progress</th>
+						<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Fetched</th>
+						<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Created</th>
+						<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Details</th>
+					</tr>
+				</thead>
+				<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
+					{#each jobs as job}
+						<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40">
+							<td class="px-3 py-2 font-mono text-xs">{job._id}</td>
+							<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
+							<td class="px-3 py-2">{job.trigger}</td>
+							<td class="px-3 py-2 text-xs">{job.sources?.join(", ") ?? "—"}</td>
+							<td class="px-3 py-2">{fmtProgressPct(job.progress)}</td>
+							<td class="px-3 py-2">{job.totalFetched}</td>
+							<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(job.createdAt)}</td>
+							<td class="px-3 py-2">
+								<button
+									type="button"
+									onclick={() => openDetail(job._id)}
+									class="text-brand-600 dark:text-brand-400 hover:underline text-sm"
+								>
+									View
+								</button>
+							</td>
+						</tr>
+					{:else}
+						<tr>
+							<td colspan="8" class="px-3 py-4 text-slate-500">No registry refresh jobs yet.</td>
+						</tr>
+					{/each}
+				</tbody>
+			</table>
+		</div>
+		<div class="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+			<span>{offset + 1}–{Math.min(offset + LIMIT, total)} of {total}</span>
+			<div class="flex gap-2">
+				<button
+					type="button"
+					disabled={offset === 0 || loading}
+					onclick={() => (offset = Math.max(0, offset - LIMIT))}
+					class="rounded border px-2 py-1 disabled:opacity-50"
+				>
+					Previous
+				</button>
+				<button
+					type="button"
+					disabled={offset + LIMIT >= total || loading}
+					onclick={() => (offset += LIMIT)}
+					class="rounded border px-2 py-1 disabled:opacity-50"
+				>
+					Next
+				</button>
+			</div>
+		</div>
+	{/if}
+</div>
+
+{#if detailOpen}
+	<div class="fixed inset-0 z-50 flex">
+		<button type="button" class="absolute inset-0 bg-black/40" aria-label="Close detail" onclick={closeDetail}></button>
+		<aside class="relative ml-auto flex h-full w-full max-w-2xl flex-col bg-white dark:bg-gray-900 shadow-xl">
+			<div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-gray-700 px-4 py-3">
+				<h2 class="text-sm font-semibold truncate">{detailTitle}</h2>
+				<div class="flex items-center gap-2">
+					{#if detailData}
+						{@const cp = detailData.controlPlane as Record<string, unknown> | undefined}
+						{@const status = String(cp?.status ?? "")}
+						{#if canCancel(status)}
+							<button
+								type="button"
+								disabled={cancelBusy}
+								onclick={cancelJob}
+								class="rounded-md bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700 disabled:opacity-50"
+							>
+								Cancel job
+							</button>
+						{/if}
+					{/if}
+					<button
+						type="button"
+						onclick={closeDetail}
+						class="rounded-md px-2 py-1 text-sm hover:bg-slate-100 dark:hover:bg-gray-800"
+					>
+						Close
+					</button>
+				</div>
+			</div>
+			<div class="flex-1 overflow-y-auto p-4 space-y-4">
+				{#if detailLoading}
+					<p class="text-sm text-slate-500">Loading detail…</p>
+				{:else if detailData}
+					<RegistryRefreshDetailPanel data={detailData} onOpenJson={openJsonModal} />
+				{/if}
+			</div>
+		</aside>
+	</div>
+{/if}
+
+<JsonDetailModal
+	open={jsonModalOpen}
+	title={jsonModalTitle}
+	data={jsonModalData}
+	onClose={closeJsonModal}
+/>

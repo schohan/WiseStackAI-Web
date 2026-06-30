@@ -4,6 +4,7 @@
 	import EvalRunDetailPanel from "./EvalRunDetailPanel.svelte";
 	import SynthesisDetailPanel from "./SynthesisDetailPanel.svelte";
 	import JsonDetailModal from "./JsonDetailModal.svelte";
+	import { ADMIN_REGISTRY_ROUTES } from "../../../lib/admin/registry-routes";
 
 	type Tab = "overview" | "evals" | "synthesis" | "execution-plane";
 
@@ -34,7 +35,26 @@
 		synthesisJobsTotal: number;
 		synthesisJobsActive: number;
 		synthesisJobsByStatus: Record<string, number>;
+		registryRefreshJobsTotal: number;
+		registryRefreshJobsActive: number;
+		registryRefreshJobsByStatus: Record<string, number>;
 		recentEvalRuns: EvalRunRow[];
+		recentRegistryRefreshJobs: RegistryRefreshRow[];
+	}
+
+	interface RegistryRefreshRow {
+		_id: string;
+		status: string;
+		trigger: string;
+		sources: string[];
+		progress: number;
+		currentStep: string | null;
+		modelsCreated: number;
+		modelsUpdated: number;
+		totalFetched: number;
+		errorMessage: string | null;
+		createdAt: string;
+		completedAt: string | null;
 	}
 
 	interface SynthesisRow {
@@ -76,6 +96,7 @@
 
 	function tabFromHash(hash: string): Tab {
 		const id = hash.replace(/^#/, "").trim();
+		if (id === "registry-refresh") return "overview";
 		return TAB_IDS.includes(id as Tab) ? (id as Tab) : "overview";
 	}
 
@@ -333,6 +354,10 @@
 	});
 
 	onMount(() => {
+		if (window.location.hash.replace(/^#/, "").trim() === "registry-refresh") {
+			window.location.replace(ADMIN_REGISTRY_ROUTES.tab("refresh"));
+			return;
+		}
 		tab = tabFromHash(window.location.hash);
 		const onHashChange = () => {
 			tab = tabFromHash(window.location.hash);
@@ -507,7 +532,7 @@
 				</section>
 				<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
 					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Control plane (MongoDB)</h2>
-					<div class="grid gap-4 sm:grid-cols-2">
+					<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
 						<div>
 							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Eval runs</h3>
 							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
@@ -532,6 +557,22 @@
 							<table class="min-w-full text-xs">
 								<tbody>
 									{#each statusEntries(cp.synthesisJobsByStatus) as [status, count]}
+										<tr>
+											<td class="py-1 pr-3"><StatusBadge status={status} /></td>
+											<td class="py-1 text-right tabular-nums">{count}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+						<div>
+							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Registry refresh</h3>
+							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
+								{cp.registryRefreshJobsActive} active / {cp.registryRefreshJobsTotal} total
+							</p>
+							<table class="min-w-full text-xs">
+								<tbody>
+									{#each statusEntries(cp.registryRefreshJobsByStatus) as [status, count]}
 										<tr>
 											<td class="py-1 pr-3"><StatusBadge status={status} /></td>
 											<td class="py-1 text-right tabular-nums">{count}</td>
@@ -603,6 +644,57 @@
 							{:else}
 								<tr>
 									<td colspan="7" class="px-3 py-4 text-slate-500">No eval runs yet.</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</section>
+
+			<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
+				<div class="flex items-center justify-between gap-3">
+					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent registry refresh jobs</h2>
+					<a
+						href={ADMIN_REGISTRY_ROUTES.tab("refresh")}
+						class="text-sm text-brand-600 dark:text-brand-400 hover:underline"
+					>
+						View all →
+					</a>
+				</div>
+				<div class="overflow-x-auto rounded-md border border-slate-200 dark:border-gray-700">
+					<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
+						<thead class="bg-slate-50 dark:bg-gray-800/50">
+							<tr>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Progress</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Models</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Created</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Details</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
+							{#each cp.recentRegistryRefreshJobs ?? [] as job}
+								<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40">
+									<td class="px-3 py-2 font-mono text-xs">{job._id}</td>
+									<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
+									<td class="px-3 py-2">{fmtProgressPct(job.progress)}</td>
+									<td class="px-3 py-2 text-xs">
+										+{job.modelsCreated} / ~{job.modelsUpdated} upd
+									</td>
+									<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(job.createdAt)}</td>
+									<td class="px-3 py-2">
+										<a
+											href={ADMIN_REGISTRY_ROUTES.tab("refresh", { jobId: job._id })}
+											class="text-brand-600 dark:text-brand-400 hover:underline text-sm"
+										>
+											View
+										</a>
+									</td>
+								</tr>
+							{:else}
+								<tr>
+									<td colspan="6" class="px-3 py-4 text-slate-500">No registry refresh jobs yet.</td>
 								</tr>
 							{/each}
 						</tbody>
@@ -828,10 +920,8 @@
 				{:else if detailData}
 					{#if detailKind === "eval" || detailKind === "ep-eval"}
 						<EvalRunDetailPanel data={detailData} onOpenJson={openJsonModal} />
-					{:else if detailKind === "synthesis" || detailKind === "ep-synthesis"}
-						<SynthesisDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{:else}
-						<EvalRunDetailPanel data={detailData} onOpenJson={openJsonModal} />
+						<SynthesisDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{/if}
 				{/if}
 			</div>

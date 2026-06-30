@@ -21,6 +21,7 @@ import {
 import {
   INFERENCE_SUPPORT_FLAGS,
   MODALITY_LABELS,
+  modalityToCapabilityLabel,
   registryCapabilityMatchesFilter,
 } from "./registry-capabilities";
 
@@ -159,6 +160,12 @@ function formatCapabilityLabel(raw: string): string {
     asr: "Speech-to-text",
     transcription: "Speech-to-text",
     "speech-to-text": "Speech-to-text",
+    "text-to-image": "Text-to-image",
+    "image-editing": "Image editing",
+    "text-to-speech": "Text-to-speech",
+    "text-to-video": "Text-to-video",
+    "image-to-video": "Image-to-video",
+    "function calling / tools": "Function calling / Tools",
   };
   return known[low] ?? s.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -239,11 +246,13 @@ export function capabilitiesFromCatalogModel(
   }
 
   const aa = m.artificialAnalysis;
-  for (const list of [aa?.inputModalities, aa?.outputModalities]) {
-    for (const mod of list ?? []) {
-      const label = modalityToLabel(mod);
-      if (label && !caps.includes(label)) caps.push(label);
-    }
+  for (const mod of aa?.inputModalities ?? []) {
+    const label = modalityToCapabilityLabel(mod, "input");
+    if (label && !caps.includes(label)) caps.push(label);
+  }
+  for (const mod of aa?.outputModalities ?? []) {
+    const label = modalityToCapabilityLabel(mod, "output");
+    if (label && !caps.includes(label)) caps.push(label);
   }
 
   if (aa?.reasoning === true && !caps.includes("Reasoning")) caps.push("Reasoning");

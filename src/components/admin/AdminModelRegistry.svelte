@@ -1,6 +1,19 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
+	import AdminRegistryRefreshPanel from "./AdminRegistryRefreshPanel.svelte";
+	import {
+		parseAdminRegistryTab,
+		type AdminRegistryTab,
+	} from "../../lib/admin/registry-routes";
+
+	interface Props {
+		initialTab?: AdminRegistryTab;
+		initialJobId?: string;
+	}
+
+	let { initialTab = "staged", initialJobId = "" }: Props = $props();
 
 	interface StagedRow {
 		id: string;
@@ -43,7 +56,7 @@
 
 	const LIMIT = 20;
 
-	let activeTab = $state<"staged" | "inference">("staged");
+	let activeTab = $state<AdminRegistryTab>(initialTab);
 
 	let stagedModels = $state<StagedRow[]>([]);
 	let stagedTotal = $state(0);
@@ -105,6 +118,20 @@
 	let activeFiltersOpen = $derived(activeTab === "staged" ? stagedFiltersOpen : inferenceFiltersOpen);
 	let activeTotal = $derived(activeTab === "staged" ? stagedTotal : inferenceTotal);
 	let hasActiveCapabilityFilters = $derived(activeCapabilityFilters.length > 0);
+
+	function setTab(next: AdminRegistryTab) {
+		activeTab = next;
+		if (typeof window === "undefined") return;
+		const url = new URL(window.location.href);
+		url.searchParams.set("tab", next);
+		if (next !== "refresh") url.searchParams.delete("jobId");
+		history.replaceState(null, "", url);
+	}
+
+	function syncTabFromUrl() {
+		if (typeof window === "undefined") return;
+		activeTab = parseAdminRegistryTab(window.location.search);
+	}
 
 	function formatJson(value: unknown): string {
 		if (value === undefined) return "—";
@@ -399,6 +426,13 @@
 		const ___ = inferenceCapabilityFilters;
 		if (activeTab === "inference") fetchInference();
 	});
+
+	onMount(() => {
+		syncTabFromUrl();
+		const onPop = () => syncTabFromUrl();
+		window.addEventListener("popstate", onPop);
+		return () => window.removeEventListener("popstate", onPop);
+	});
 </script>
 
 <div class="space-y-4">
@@ -414,7 +448,7 @@
 			class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {activeTab === 'staged'
 				? 'border-brand-600 text-brand-600 dark:text-brand-400'
 				: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-			onclick={() => (activeTab = "staged")}
+			onclick={() => setTab("staged")}
 		>
 			Staged models
 		</button>
@@ -423,11 +457,24 @@
 			class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {activeTab === 'inference'
 				? 'border-brand-600 text-brand-600 dark:text-brand-400'
 				: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-			onclick={() => (activeTab = "inference")}
+			onclick={() => setTab("inference")}
 		>
 			Inference models
 		</button>
+		<button
+			type="button"
+			class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {activeTab === 'refresh'
+				? 'border-brand-600 text-brand-600 dark:text-brand-400'
+				: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+			onclick={() => setTab("refresh")}
+		>
+			Registry refresh
+		</button>
 	</div>
+
+	{#if activeTab === "refresh"}
+		<AdminRegistryRefreshPanel {initialJobId} />
+	{:else}
 
 	<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">
 		<button
@@ -725,6 +772,7 @@
 				</div>
 			{/if}
 		{/if}
+	{/if}
 	{/if}
 </div>
 

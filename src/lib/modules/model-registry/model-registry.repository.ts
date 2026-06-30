@@ -194,6 +194,18 @@ export class ModelRegistryRepository {
       .findOne({ slug });
   }
 
+  async findProviderByOpenRouterPrefix(
+    prefix: string,
+  ): Promise<ProviderDocument | null> {
+    return this.db.collection<ProviderDocument>(PROVIDERS_COLLECTION).findOne({
+      $or: [
+        { slug: prefix },
+        { "sourceKeys.openrouter": prefix },
+        { "sourceKeys.openRouter": prefix },
+      ],
+    });
+  }
+
   async findProvidersByIds(ids: ObjectId[]): Promise<ProviderDocument[]> {
     return this.db
       .collection<ProviderDocument>(PROVIDERS_COLLECTION)

@@ -11,9 +11,14 @@ import {
 } from "./execution-plane-admin.client";
 import { EvaluationBackendClient } from "../evaluation-backend-client/evaluation-backend.client";
 import { SynthesisBackendClient } from "../synthesis-backend-client/synthesis-backend.client";
+import {
+  REGISTRY_REFRESH_JOBS_COLLECTION,
+  type RegistryRefreshJobDocument,
+} from "../registry-refresh/registry-refresh.schema";
 
 const ACTIVE_EVAL_STATUSES = new Set(["queued", "running"]);
 const ACTIVE_SYNTHESIS_STATUSES = new Set(["queued", "parsing", "generating"]);
+const ACTIVE_REGISTRY_REFRESH_STATUSES = new Set(["queued", "running"]);
 
 export interface ListEvalRunsOptions {
   limit: number;
@@ -55,6 +60,24 @@ export interface SynthesisJobSummary {
   errorMessage: string | null;
 }
 
+export interface RegistryRefreshJobSummary {
+  _id: string;
+  status: string;
+  trigger: string;
+  sources: string[];
+  progress: number;
+  currentStep: string | null;
+  modelsCreated: number;
+  modelsUpdated: number;
+  modelsSkipped: number;
+  totalFetched: number;
+  errorCount: number;
+  errorMessage: string | null;
+  createdAt: string;
+  startedAt: string | null;
+  completedAt: string | null;
+}
+
 export interface OpsOverview {
   executionPlane: {
     url: string;
@@ -71,7 +94,11 @@ export interface OpsOverview {
     synthesisJobsTotal: number;
     synthesisJobsActive: number;
     synthesisJobsByStatus: Record<string, number>;
+    registryRefreshJobsTotal: number;
+    registryRefreshJobsActive: number;
+    registryRefreshJobsByStatus: Record<string, number>;
     recentEvalRuns: EvalRunSummary[];
+    recentRegistryRefreshJobs: RegistryRefreshJobSummary[];
   };
 }
 
@@ -177,6 +204,28 @@ function toSynthesisSummary(
   };
 }
 
+function toRegistryRefreshSummary(
+  doc: RegistryRefreshJobDocument,
+): RegistryRefreshJobSummary {
+  return {
+    _id: doc._id.toString(),
+    status: doc.status,
+    trigger: doc.trigger,
+    sources: doc.sources,
+    progress: doc.progress,
+    currentStep: doc.currentStep ?? null,
+    modelsCreated: doc.stats?.modelsCreated ?? 0,
+    modelsUpdated: doc.stats?.modelsUpdated ?? 0,
+    modelsSkipped: doc.stats?.modelsSkipped ?? 0,
+    totalFetched: doc.stats?.totalFetched ?? 0,
+    errorCount: doc.stats?.errors?.length ?? 0,
+    errorMessage: doc.errorMessage ?? null,
+    createdAt: doc.createdAt.toISOString(),
+    startedAt: doc.startedAt?.toISOString() ?? null,
+    completedAt: doc.completedAt?.toISOString() ?? null,
+  };
+}
+
 export async function getOpsOverview(db: Db): Promise<OpsOverview> {
   const epClient = new ExecutionPlaneAdminClient();
   const health = await epClient.probeHealth();
@@ -199,7 +248,11 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
     synthesisJobsTotal,
     synthesisJobsActive,
     synthesisJobsByStatus,
+    registryRefreshJobsTotal,
+    registryRefreshJobsActive,
+    registryRefreshJobsByStatus,
     recentEvalDocs,
+    recentRegistryRefreshDocs,
   ] = await Promise.all([
     evalCol.countDocuments(EVAL_RUN_BASE_FILTER),
     evalCol.countDocuments({
@@ -212,7 +265,18 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
       status: { $in: [...ACTIVE_SYNTHESIS_STATUSES] },
     }),
     countByStatus(db, GOLDEN_SYNTHESIS_JOBS_COLLECTION),
+    db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).countDocuments({}),
+    db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).countDocuments({
+      status: { $in: [...ACTIVE_REGISTRY_REFRESH_STATUSES] },
+    }),
+    countByStatus(db, REGISTRY_REFRESH_JOBS_COLLECTION),
     evalCol.find(EVAL_RUN_BASE_FILTER).sort({ createdAt: -1 }).limit(10).toArray(),
+    db
+      .collection<RegistryRefreshJobDocument>(REGISTRY_REFRESH_JOBS_COLLECTION)
+      .find({})
+      .sort({ createdAt: -1 })
+      .limit(5)
+      .toArray(),
   ]);
 
   const recentOrgIds = [...new Set(recentEvalDocs.map((doc) => doc.organizationId))];
@@ -234,7 +298,11 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
       synthesisJobsTotal,
       synthesisJobsActive,
       synthesisJobsByStatus,
+      registryRefreshJobsTotal,
+      registryRefreshJobsActive,
+      registryRefreshJobsByStatus,
       recentEvalRuns: recentEvalDocs.map((doc) => toEvalRunSummary(doc, recentOrgNames)),
+      recentRegistryRefreshJobs: recentRegistryRefreshDocs.map(toRegistryRefreshSummary),
     },
   };
 }
@@ -470,5 +538,50 @@ export async function cancelSynthesisJobOnBackend(jobId: string): Promise<{ canc
   const backend = new SynthesisBackendClient();
   const result = await backend.cancelJob(jobId);
   return { cancelled: result.cancelled };
+}
+
+export interface ListRegistryRefreshJobsOptions {
+  limit: number;
+  offset: number;
+  status?: string;
+}
+
+export async function listRegistryRefreshJobsForAdmin(
+  db: Db,
+  options: ListRegistryRefreshJobsOptions,
+): Promise<{ jobs: RegistryRefreshJobSummary[]; total: number }> {
+  const filter: Record<string, unknown> = {};
+  if (options.status) filter.status = options.status;
+
+  const col = db.collection<RegistryRefreshJobDocument>(REGISTRY_REFRESH_JOBS_COLLECTION);
+  const [docs, total] = await Promise.all([
+    col.find(filter).sort({ createdAt: -1 }).skip(options.offset).limit(options.limit).toArray(),
+    col.countDocuments(filter),
+  ]);
+
+  return {
+    jobs: docs.map(toRegistryRefreshSummary),
+    total,
+  };
+}
+
+export async function getRegistryRefreshJobDetailForAdmin(
+  db: Db,
+  jobId: string,
+): Promise<Record<string, unknown> | null> {
+  if (!ObjectId.isValid(jobId)) return null;
+
+  const doc = await db
+    .collection<RegistryRefreshJobDocument>(REGISTRY_REFRESH_JOBS_COLLECTION)
+    .findOne({ _id: new ObjectId(jobId) });
+  if (!doc) return null;
+
+  return {
+    controlPlane: {
+      ...toRegistryRefreshSummary(doc),
+      stats: doc.stats,
+      cancelledAt: doc.cancelledAt?.toISOString() ?? null,
+    },
+  };
 }
 
