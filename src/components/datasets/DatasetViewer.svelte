@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DatasetUploader from "./DatasetUploader.svelte";
+	import DatasetGuideButton from "./DatasetGuideButton.svelte";
 
 	interface DatasetVersionRef {
 		version: number;
@@ -252,6 +253,7 @@
 			</div>
 			{#if !editing}
 				<div class="flex items-center gap-2">
+					<DatasetGuideButton guideId="detail" />
 					{#if canEdit}
 						<button class="btn btn--secondary text-sm" onclick={startEdit}>Edit</button>
 						<button class="btn btn--secondary text-sm" onclick={() => (addingVersion = true)}>

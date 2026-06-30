@@ -146,8 +146,19 @@ function formatCapabilityLabel(raw: string): string {
     code: "Code",
     vision: "Vision",
     "function-calling": "Function calling",
+    "function calling": "Function calling",
+    tools: "Tools",
+    tool: "Tools",
     reasoning: "Reasoning",
+    embed: "Embedding",
     embedding: "Embedding",
+    embeddings: "Embedding",
+    rerank: "Reranking",
+    reranking: "Reranking",
+    stt: "Speech-to-text",
+    asr: "Speech-to-text",
+    transcription: "Speech-to-text",
+    "speech-to-text": "Speech-to-text",
   };
   return known[low] ?? s.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
@@ -244,6 +255,18 @@ export function capabilitiesFromCatalogModel(
   }
 
   return caps;
+}
+
+/** Staged catalog row: capabilities array, AA modalities, and legacy supports* flags. */
+export function resolveStagedModelCapabilities(m: ModelDocument): string[] {
+  const doc = m as Record<string, unknown>;
+  const caps = capabilitiesFromCatalogModel(m);
+
+  for (const [field, label] of INFERENCE_SUPPORT_FLAGS) {
+    if (doc[field] === true && !caps.includes(label)) caps.push(label);
+  }
+
+  return [...new Set(caps)];
 }
 
 /** Card/filter labels: inference supports* flags and OpenRouter modalities, then catalog capabilities. */

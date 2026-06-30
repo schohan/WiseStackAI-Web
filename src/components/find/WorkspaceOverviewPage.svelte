@@ -6,6 +6,7 @@
 	import {
 		FIND_ROUTES,
 		sortWorkspaceEvaluationViewModels,
+		startEvaluationHref,
 		summarizeWorkspaceEvaluations,
 		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
@@ -161,7 +162,11 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Evaluations</h2>
 					<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-						Track runs, view results, and re-run on the same dataset to check for model drift.
+						{#if evaluationViews.length === 0}
+							Create your first evaluation to compare models on a golden dataset.
+						{:else}
+							Track runs, view results, and re-run on the same dataset to check for model drift.
+						{/if}
 					</p>
 				</div>
 				{#if evaluationViews.length > 0}
@@ -171,6 +176,13 @@
 					>
 						Manage all
 					</a>
+				{:else}
+					<a
+						href={startEvaluationHref(workspaceId)}
+						class="btn btn--primary text-sm shrink-0"
+					>
+						New evaluation
+					</a>
 				{/if}
 			</div>
 
@@ -178,7 +190,7 @@
 				{orgId}
 				{workspaceId}
 				{evaluations}
-				showHeader={evaluationViews.length === 0}
+				showHeader={false}
 			/>
 		</section>
 		</WorkspaceTabPanel>

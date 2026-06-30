@@ -36,6 +36,9 @@ export async function GET({ request }: APIContext): Promise<Response> {
   const offset = url.searchParams.get("offset");
   if (offset) filters.offset = Number(offset);
 
+  const capabilities = url.searchParams.getAll("capability");
+  if (capabilities.length) filters.capabilities = capabilities;
+
   try {
     const service = new AdminRegistryService(db);
     const result = await service.listInferenceModels(filters);

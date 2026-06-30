@@ -4,7 +4,7 @@
 	import { catalogCapabilitiesMatchFilters } from "../../lib/find/catalog-model-filter";
 	import { catalogModelToRow } from "../../lib/find/catalog-model-rows";
 	import type { PresetMatchResult } from "../../lib/find";
-	import { REGISTRY_CAPABILITY_FILTER_OPTIONS } from "../../lib/modules/model-registry/registry-capabilities";
+	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 
 	interface Props {
 		orgId: string;
@@ -176,21 +176,11 @@
 
 			<div>
 				<p class="form-label mb-2">Capabilities</p>
-				<div class="flex flex-wrap gap-1.5" role="group" aria-label="Filter by capability">
-					{#each REGISTRY_CAPABILITY_FILTER_OPTIONS as cap (cap)}
-						<button
-							type="button"
-							class="badge cursor-pointer select-none transition-colors {capabilityFilters.includes(
-								cap,
-							)
-								? 'badge--info'
-								: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
-							onclick={() => toggleCapability(cap)}
-						>
-							{cap}
-						</button>
-					{/each}
-				</div>
+				<CapabilityFilterTiers
+					selected={capabilityFilters}
+					onToggle={toggleCapability}
+					compact
+				/>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
 					{displayCatalogRows.length} of {catalogRows.length} model{displayCatalogRows.length ===
 					1

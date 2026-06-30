@@ -1,0 +1,86 @@
+<script lang="ts">
+	import type { Snippet } from "svelte";
+
+	interface Props {
+		open: boolean;
+		title: string;
+		subtitle?: string;
+		onclose: () => void;
+		children: Snippet;
+	}
+
+	let { open, title, subtitle, onclose, children }: Props = $props();
+
+	function handleBackdropKey(e: KeyboardEvent) {
+		if (e.key === "Escape") onclose();
+	}
+
+	$effect(() => {
+		if (!open || typeof document === "undefined") return;
+		const previous = document.body.style.overflow;
+		document.body.style.overflow = "hidden";
+		return () => {
+			document.body.style.overflow = previous;
+		};
+	});
+</script>
+
+{#if open}
+	<div class="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={title}>
+		<div
+			class="absolute inset-0 bg-black/40 backdrop-blur-sm transition-opacity"
+			role="button"
+			tabindex="-1"
+			aria-label="Close guide"
+			onclick={onclose}
+			onkeydown={handleBackdropKey}
+		></div>
+
+		<aside
+			class="relative w-full max-w-md bg-white dark:bg-gray-900 shadow-elevated flex flex-col max-h-full animate-guide-slide-in"
+			aria-labelledby="guide-slide-over-title"
+		>
+			<div
+				class="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 px-5 py-4 flex items-start justify-between gap-3"
+			>
+				<div class="min-w-0">
+					<h2 id="guide-slide-over-title" class="text-lg font-semibold text-slate-900 dark:text-white">
+						{title}
+					</h2>
+					{#if subtitle}
+						<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">{subtitle}</p>
+					{/if}
+				</div>
+				<button
+					type="button"
+					class="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300 rounded-md shrink-0"
+					onclick={onclose}
+					aria-label="Close guide"
+				>
+					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+					</svg>
+				</button>
+			</div>
+
+			<div class="flex-1 overflow-y-auto px-5 py-4 text-sm text-slate-600 dark:text-slate-400 space-y-5">
+				{@render children()}
+			</div>
+		</aside>
+	</div>
+{/if}
+
+<style>
+	@keyframes guideSlideIn {
+		from {
+			transform: translateX(100%);
+		}
+		to {
+			transform: translateX(0);
+		}
+	}
+
+	.animate-guide-slide-in {
+		animation: guideSlideIn 0.22s ease-out;
+	}
+</style>

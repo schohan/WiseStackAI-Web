@@ -7,6 +7,7 @@ import type { InferenceRegistryFilters } from "./inference-model.schema";
 import {
   InferenceRegistryService,
   openRouterIdOf,
+  resolveStagedModelCapabilities,
   unwrapInferenceDocument,
 } from "./inference-registry.service";
 import {
@@ -15,6 +16,10 @@ import {
   diffInferenceDocuments,
   resolveInferenceId,
 } from "./staged-to-inference";
+import {
+  computeRegistryCapabilityCounts,
+  registryCapabilityMatchesFilter,
+} from "./registry-capabilities";
 import {
   ModelNotFoundError,
   type ModelFilters,
@@ -40,6 +45,7 @@ export interface AdminStagedModelRow {
   dataQuality: string;
   inferenceId: string;
   hasInferenceModel: boolean;
+  capabilities: string[];
   fetchedAt: string;
 }
 
@@ -49,9 +55,18 @@ export interface AdminInferenceModelRow {
   name: string;
   status?: string;
   contextTokens: number;
+  capabilities: string[];
   stagedModelId?: string;
   firstPromotedAt?: string;
   updatedAt?: string;
+}
+
+export interface AdminRegistryListResult<T> {
+  models: T[];
+  total: number;
+  capabilityCounts: Record<string, number>;
+  limit: number;
+  offset: number;
 }
 
 export interface PromotePreviewResult {
@@ -83,30 +98,27 @@ export class AdminRegistryService {
 
   async listStagedModels(
     filters: ModelFilters,
-  ): Promise<{ models: AdminStagedModelRow[]; total: number; limit: number; offset: number }> {
+  ): Promise<AdminRegistryListResult<AdminStagedModelRow>> {
     const providers = await this.catalogRepo.findProviders();
     const activeProviderIds = providers.map((p) => p._id.toString());
     const providerById = new Map(providers.map((p) => [p._id.toString(), p]));
 
-    const result = await this.catalogRepo.findModels({
-      ...filters,
-      activeProviderIds,
-    });
+    const { capabilities: capabilityFilters, limit, offset, ...baseFilters } = filters;
+    const pageLimit = Math.min(limit ?? 20, 100);
+    const pageOffset = offset ?? 0;
 
-    const inferenceIds = new Set<string>();
-    for (const model of result.models) {
-      const provider = providerById.get(model.providerId.toString());
-      if (!provider) continue;
-      inferenceIds.add(resolveInferenceId(model, provider));
-    }
+    const [allModels, rawInferenceDocs] = await Promise.all([
+      this.catalogRepo.findAllModels({ ...baseFilters, activeProviderIds }),
+      this.inferenceRepo.loadAllInferenceModels(),
+    ]);
 
     const existingInference = new Set<string>();
-    for (const inferenceId of inferenceIds) {
-      const doc = await this.inferenceRepo.findOneByOpenRouterId(inferenceId);
-      if (doc) existingInference.add(inferenceId);
+    for (const raw of rawInferenceDocs) {
+      const inferenceId = openRouterIdOf(unwrapInferenceDocument(raw));
+      if (inferenceId) existingInference.add(inferenceId);
     }
 
-    const rows: AdminStagedModelRow[] = result.models.flatMap((model) => {
+    const allRows: AdminStagedModelRow[] = allModels.flatMap((model) => {
       const provider = providerById.get(model.providerId.toString());
       if (!provider) return [];
       const inferenceId = resolveInferenceId(model, provider);
@@ -121,6 +133,7 @@ export class AdminRegistryService {
           dataQuality: model.dataQuality,
           inferenceId,
           hasInferenceModel: existingInference.has(inferenceId),
+          capabilities: resolveStagedModelCapabilities(model),
           fetchedAt:
             toIsoString(model.updatedAt) ??
             toIsoString(model.createdAt) ??
@@ -129,19 +142,39 @@ export class AdminRegistryService {
       ];
     });
 
+    const capabilityCounts = computeRegistryCapabilityCounts(allRows);
+
+    const filtered = capabilityFilters?.length
+      ? allRows.filter((row) =>
+          registryCapabilityMatchesFilter(row.capabilities, capabilityFilters),
+        )
+      : allRows;
+
     return {
-      models: rows,
-      total: result.total,
-      limit: result.limit,
-      offset: result.offset,
+      models: filtered.slice(pageOffset, pageOffset + pageLimit),
+      total: filtered.length,
+      capabilityCounts,
+      limit: pageLimit,
+      offset: pageOffset,
     };
   }
 
   async listInferenceModels(
     filters: InferenceRegistryFilters,
-  ): Promise<{ models: AdminInferenceModelRow[]; total: number }> {
-    const [result, rawDocs] = await Promise.all([
-      this.inferenceRegistry.browseInferenceRegistry(filters),
+  ): Promise<AdminRegistryListResult<AdminInferenceModelRow>> {
+    const { limit, offset, ...baseFilters } = filters;
+    const capabilityFilters = filters.capabilities;
+    const pageLimit = Math.min(limit ?? 20, 100);
+    const pageOffset = offset ?? 0;
+
+    const [allResult, pageResult, rawDocs] = await Promise.all([
+      this.inferenceRegistry.browseInferenceRegistry(baseFilters),
+      this.inferenceRegistry.browseInferenceRegistry({
+        ...baseFilters,
+        capabilities: capabilityFilters,
+        limit: pageLimit,
+        offset: pageOffset,
+      }),
       this.inferenceRepo.loadAllInferenceModels(),
     ]);
 
@@ -161,7 +194,7 @@ export class AdminRegistryService {
     }
 
     return {
-      models: result.models.map((row) => {
+      models: pageResult.models.map((row) => {
         const dates = datesByInferenceId.get(row.inferenceId);
         return {
           id: row.catalogModelId ?? row.inferenceId,
@@ -169,12 +202,18 @@ export class AdminRegistryService {
           name: row.name,
           status: row.status,
           contextTokens: row.contextTokens,
+          capabilities: row.outputModalities,
           stagedModelId: row.catalogModelId,
           firstPromotedAt: dates?.firstPromotedAt,
           updatedAt: dates?.updatedAt,
         };
       }),
-      total: result.total,
+      total: pageResult.total,
+      capabilityCounts: computeRegistryCapabilityCounts(
+        allResult.models.map((row) => ({ capabilities: row.outputModalities })),
+      ),
+      limit: pageLimit,
+      offset: pageOffset,
     };
   }
 

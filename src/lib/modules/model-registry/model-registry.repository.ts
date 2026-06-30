@@ -82,7 +82,68 @@ export class ModelRegistryRepository {
       col.countDocuments(query),
     ]);
 
-    return { models, total, limit, offset };
+        return { models, total, limit, offset };
+  }
+
+  /** All staged models matching filters (no pagination; capability filter omitted — apply in service). */
+  async findAllModels(
+    filters: Omit<ModelFilters, "limit" | "offset" | "capabilities">,
+  ): Promise<ModelDocument[]> {
+    const query: Filter<ModelDocument> = {};
+
+    if (filters.provider) {
+      if (ObjectId.isValid(filters.provider)) {
+        query.providerId = new ObjectId(filters.provider);
+      }
+    } else if (filters.activeProviderIds?.length) {
+      query.providerId = {
+        $in: filters.activeProviderIds.map((id) => new ObjectId(id)),
+      };
+    }
+
+    if (filters.minContextWindow != null) {
+      query.contextWindow = { $gte: filters.minContextWindow };
+    }
+
+    if (filters.maxPriceInput != null) {
+      query["pricing.input1kTokens"] = { $lte: filters.maxPriceInput };
+    }
+
+    if (filters.maxPriceOutput != null) {
+      query["pricing.output1kTokens"] = { $lte: filters.maxPriceOutput };
+    }
+
+    if (filters.benchmarks) {
+      for (const [key, threshold] of Object.entries(filters.benchmarks)) {
+        if (threshold != null) {
+          query[`benchmarks.${key}`] = { $gte: threshold };
+        }
+      }
+    }
+
+    if (filters.compliance) {
+      if (filters.compliance.hipaa) query["compliance.hipaa"] = true;
+      if (filters.compliance.gdpr) query["compliance.gdpr"] = true;
+      if (filters.compliance.soc2) query["compliance.soc2"] = true;
+    }
+
+    if (filters.status) {
+      query.status = filters.status;
+    }
+
+    if (filters.search) {
+      const regex = { $regex: filters.search, $options: "i" };
+      query.$or = [{ displayName: regex }, { identifier: regex }];
+    }
+
+    const sortField = filters.sort ?? "displayName";
+    const sortOrder = filters.order === "desc" ? -1 : 1;
+
+    return this.db
+      .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
+      .find(query)
+      .sort({ [sortField]: sortOrder })
+      .toArray();
   }
 
   async findModelById(id: ObjectId): Promise<ModelDocument | null> {

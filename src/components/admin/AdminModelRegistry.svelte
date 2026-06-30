@@ -1,4 +1,7 @@
 <script lang="ts">
+	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
+	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
+
 	interface StagedRow {
 		id: string;
 		displayName: string;
@@ -9,6 +12,7 @@
 		dataQuality: string;
 		inferenceId: string;
 		hasInferenceModel: boolean;
+		capabilities: string[];
 		fetchedAt: string;
 	}
 
@@ -18,6 +22,7 @@
 		name: string;
 		status?: string;
 		contextTokens: number;
+		capabilities: string[];
 		stagedModelId?: string;
 		firstPromotedAt?: string;
 		updatedAt?: string;
@@ -47,6 +52,9 @@
 	let stagedSearchInput = $state("");
 	let stagedLoading = $state(true);
 	let stagedError = $state<string | null>(null);
+	let stagedCapabilityFilters = $state<string[]>([]);
+	let stagedCapabilityCounts = $state<Record<string, number>>({});
+	let stagedFiltersOpen = $state(true);
 
 	let inferenceModels = $state<InferenceRow[]>([]);
 	let inferenceTotal = $state(0);
@@ -55,10 +63,16 @@
 	let inferenceSearchInput = $state("");
 	let inferenceLoading = $state(true);
 	let inferenceError = $state<string | null>(null);
+	let inferenceCapabilityFilters = $state<string[]>([]);
+	let inferenceCapabilityCounts = $state<Record<string, number>>({});
+	let inferenceFiltersOpen = $state(true);
+
+	let selectedStagedIds = $state<Set<string>>(new Set());
+	let selectedStagedRows = $state<Map<string, StagedRow>>(new Map());
 
 	let promoteOpen = $state(false);
-	let promotePreview = $state<PromotePreview | null>(null);
-	let promoteTarget = $state<StagedRow | null>(null);
+	let promotePreviews = $state<PromotePreview[]>([]);
+	let promoteTargets = $state<StagedRow[]>([]);
 	let promoteLoading = $state(false);
 	let promoteSubmitting = $state(false);
 	let promoteError = $state<string | null>(null);
@@ -68,6 +82,29 @@
 	let stagedTotalPages = $derived(Math.max(1, Math.ceil(stagedTotal / LIMIT)));
 	let inferencePage = $derived(Math.floor(inferenceOffset / LIMIT) + 1);
 	let inferenceTotalPages = $derived(Math.max(1, Math.ceil(inferenceTotal / LIMIT)));
+	let selectedStagedCount = $derived(selectedStagedIds.size);
+	let allStagedPageSelected = $derived(
+		stagedModels.length > 0 && stagedModels.every((row) => selectedStagedIds.has(row.id)),
+	);
+	let promoteCreateCount = $derived(
+		promotePreviews.filter((preview) => preview.mode === "create").length,
+	);
+	let promoteUpdateCount = $derived(
+		promotePreviews.filter((preview) => preview.mode === "update").length,
+	);
+	let promoteUnchangedCount = $derived(
+		promotePreviews.filter((preview) => preview.mode === "unchanged").length,
+	);
+	let promoteActionableCount = $derived(promoteCreateCount + promoteUpdateCount);
+	let activeCapabilityFilters = $derived(
+		activeTab === "staged" ? stagedCapabilityFilters : inferenceCapabilityFilters,
+	);
+	let activeCapabilityCounts = $derived(
+		activeTab === "staged" ? stagedCapabilityCounts : inferenceCapabilityCounts,
+	);
+	let activeFiltersOpen = $derived(activeTab === "staged" ? stagedFiltersOpen : inferenceFiltersOpen);
+	let activeTotal = $derived(activeTab === "staged" ? stagedTotal : inferenceTotal);
+	let hasActiveCapabilityFilters = $derived(activeCapabilityFilters.length > 0);
 
 	function formatJson(value: unknown): string {
 		if (value === undefined) return "—";
@@ -89,6 +126,10 @@
 		});
 	}
 
+	function appendCapabilityParams(params: URLSearchParams, capabilities: string[]) {
+		for (const cap of capabilities) params.append("capability", cap);
+	}
+
 	async function fetchStaged() {
 		stagedLoading = true;
 		stagedError = null;
@@ -98,6 +139,7 @@
 				offset: String(stagedOffset),
 			});
 			if (stagedSearch.trim()) params.set("search", stagedSearch.trim());
+			appendCapabilityParams(params, stagedCapabilityFilters);
 			const res = await fetch(`/api/admin/registry/staged-models?${params}`, {
 				credentials: "include",
 			});
@@ -108,9 +150,11 @@
 			const data = (await res.json()) as {
 				models: StagedRow[];
 				total: number;
+				capabilityCounts?: Record<string, number>;
 			};
 			stagedModels = data.models;
 			stagedTotal = data.total;
+			stagedCapabilityCounts = data.capabilityCounts ?? {};
 		} catch (err) {
 			stagedError = err instanceof Error ? err.message : "Failed to load staged models";
 		} finally {
@@ -127,6 +171,7 @@
 				offset: String(inferenceOffset),
 			});
 			if (inferenceSearch.trim()) params.set("search", inferenceSearch.trim());
+			appendCapabilityParams(params, inferenceCapabilityFilters);
 			const res = await fetch(`/api/admin/registry/inference-models?${params}`, {
 				credentials: "include",
 			});
@@ -137,9 +182,11 @@
 			const data = (await res.json()) as {
 				models: InferenceRow[];
 				total: number;
+				capabilityCounts?: Record<string, number>;
 			};
 			inferenceModels = data.models;
 			inferenceTotal = data.total;
+			inferenceCapabilityCounts = data.capabilityCounts ?? {};
 		} catch (err) {
 			inferenceError = err instanceof Error ? err.message : "Failed to load inference models";
 		} finally {
@@ -157,24 +204,115 @@
 		inferenceOffset = 0;
 	}
 
-	async function openPromote(row: StagedRow) {
-		promoteTarget = row;
-		promotePreview = null;
+	function toggleStagedCapability(cap: string) {
+		stagedCapabilityFilters = stagedCapabilityFilters.includes(cap)
+			? stagedCapabilityFilters.filter((c) => c !== cap)
+			: [...stagedCapabilityFilters, cap];
+		stagedOffset = 0;
+	}
+
+	function toggleInferenceCapability(cap: string) {
+		inferenceCapabilityFilters = inferenceCapabilityFilters.includes(cap)
+			? inferenceCapabilityFilters.filter((c) => c !== cap)
+			: [...inferenceCapabilityFilters, cap];
+		inferenceOffset = 0;
+	}
+
+	function clearStagedCapabilityFilters() {
+		stagedCapabilityFilters = [];
+		stagedOffset = 0;
+	}
+
+	function clearInferenceCapabilityFilters() {
+		inferenceCapabilityFilters = [];
+		inferenceOffset = 0;
+	}
+
+	function toggleActiveCapability(cap: string) {
+		if (activeTab === "staged") toggleStagedCapability(cap);
+		else toggleInferenceCapability(cap);
+	}
+
+	function clearActiveCapabilityFilters() {
+		if (activeTab === "staged") clearStagedCapabilityFilters();
+		else clearInferenceCapabilityFilters();
+	}
+
+	function toggleActiveFiltersOpen() {
+		if (activeTab === "staged") stagedFiltersOpen = !stagedFiltersOpen;
+		else inferenceFiltersOpen = !inferenceFiltersOpen;
+	}
+
+	function toggleStagedSelection(row: StagedRow, checked: boolean) {
+		const nextIds = new Set(selectedStagedIds);
+		const nextRows = new Map(selectedStagedRows);
+		if (checked) {
+			nextIds.add(row.id);
+			nextRows.set(row.id, row);
+		} else {
+			nextIds.delete(row.id);
+			nextRows.delete(row.id);
+		}
+		selectedStagedIds = nextIds;
+		selectedStagedRows = nextRows;
+	}
+
+	function toggleAllStagedPageSelected(checked: boolean) {
+		const nextIds = new Set(selectedStagedIds);
+		const nextRows = new Map(selectedStagedRows);
+		for (const row of stagedModels) {
+			if (checked) {
+				nextIds.add(row.id);
+				nextRows.set(row.id, row);
+			} else {
+				nextIds.delete(row.id);
+				nextRows.delete(row.id);
+			}
+		}
+		selectedStagedIds = nextIds;
+		selectedStagedRows = nextRows;
+	}
+
+	function clearStagedSelection() {
+		selectedStagedIds = new Set();
+		selectedStagedRows = new Map();
+	}
+
+	function stagedRowById(id: string): StagedRow | undefined {
+		return (
+			promoteTargets.find((row) => row.id === id) ??
+			selectedStagedRows.get(id) ??
+			stagedModels.find((row) => row.id === id)
+		);
+	}
+
+	async function fetchPromotePreview(stagedModelId: string): Promise<PromotePreview> {
+		const res = await fetch(
+			`/api/admin/registry/staged-models/${stagedModelId}/promote-preview`,
+			{ credentials: "include" },
+		);
+		if (!res.ok) {
+			const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+			throw new Error(data.error ?? `HTTP ${res.status}`);
+		}
+		const data = (await res.json()) as { preview: PromotePreview };
+		return data.preview;
+	}
+
+	async function openPromote(rows: StagedRow | StagedRow[]) {
+		const targets = Array.isArray(rows) ? rows : [rows];
+		if (targets.length === 0) return;
+
+		promoteTargets = targets;
+		promotePreviews = [];
 		promoteError = null;
 		promoteSuccess = null;
 		promoteOpen = true;
 		promoteLoading = true;
 		try {
-			const res = await fetch(
-				`/api/admin/registry/staged-models/${row.id}/promote-preview`,
-				{ credentials: "include" },
+			promotePreviews = await Promise.all(
+				targets.map((row) => fetchPromotePreview(row.id)),
 			);
-			if (!res.ok) {
-				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? `HTTP ${res.status}`);
-			}
-			const data = (await res.json()) as { preview: PromotePreview };
-			promotePreview = data.preview;
 		} catch (err) {
 			promoteError = err instanceof Error ? err.message : "Failed to load promote preview";
 		} finally {
@@ -182,39 +320,67 @@
 		}
 	}
 
+	function openPromoteSelected() {
+		const targets = [...selectedStagedRows.values()];
+		void openPromote(targets);
+	}
+
 	function closePromote() {
 		promoteOpen = false;
-		promoteTarget = null;
-		promotePreview = null;
+		promoteTargets = [];
+		promotePreviews = [];
 		promoteError = null;
 	}
 
 	async function confirmPromote() {
-		if (!promoteTarget) return;
+		if (promoteTargets.length === 0) return;
 		promoteSubmitting = true;
 		promoteError = null;
 		try {
-			const res = await fetch(
-				`/api/admin/registry/staged-models/${promoteTarget.id}/promote`,
-				{
-					method: "POST",
-					credentials: "include",
-					headers: { "Content-Type": "application/json" },
-					body: JSON.stringify({ confirm: true }),
-				},
-			);
-			if (!res.ok) {
-				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? `HTTP ${res.status}`);
+			const results: Array<{ mode: string; inferenceId: string }> = [];
+			for (const target of promoteTargets) {
+				const res = await fetch(
+					`/api/admin/registry/staged-models/${target.id}/promote`,
+					{
+						method: "POST",
+						credentials: "include",
+						headers: { "Content-Type": "application/json" },
+						body: JSON.stringify({ confirm: true }),
+					},
+				);
+				if (!res.ok) {
+					const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+					throw new Error(
+						`${target.displayName}: ${data.error ?? `HTTP ${res.status}`}`,
+					);
+				}
+				const data = (await res.json()) as {
+					result: { mode: string; inferenceId: string };
+				};
+				results.push(data.result);
 			}
-			const data = (await res.json()) as {
-				result: { mode: string; inferenceId: string };
-			};
-			promoteSuccess = `Promoted to inference catalog (${data.result.mode}: ${data.result.inferenceId}).`;
+
+			const created = results.filter((result) => result.mode === "create").length;
+			const updated = results.filter((result) => result.mode === "update").length;
+			const unchanged = results.filter((result) => result.mode === "unchanged").length;
+
+			if (results.length === 1) {
+				const result = results[0];
+				promoteSuccess = `Promoted to inference catalog (${result.mode}: ${result.inferenceId}).`;
+			} else {
+				const parts = [
+					created ? `${created} created` : null,
+					updated ? `${updated} updated` : null,
+					unchanged ? `${unchanged} unchanged` : null,
+				].filter(Boolean);
+				promoteSuccess = `Promoted ${results.length} staged models (${parts.join(", ")}).`;
+			}
+
+			clearStagedSelection();
 			closePromote();
 			await Promise.all([fetchStaged(), fetchInference()]);
 		} catch (err) {
-			promoteError = err instanceof Error ? err.message : "Failed to promote model";
+			promoteError = err instanceof Error ? err.message : "Failed to promote models";
 		} finally {
 			promoteSubmitting = false;
 		}
@@ -223,12 +389,14 @@
 	$effect(() => {
 		const _ = stagedOffset;
 		const __ = stagedSearch;
+		const ___ = stagedCapabilityFilters;
 		if (activeTab === "staged") fetchStaged();
 	});
 
 	$effect(() => {
 		const _ = inferenceOffset;
 		const __ = inferenceSearch;
+		const ___ = inferenceCapabilityFilters;
 		if (activeTab === "inference") fetchInference();
 	});
 </script>
@@ -261,6 +429,68 @@
 		</button>
 	</div>
 
+	<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+		<button
+			type="button"
+			class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+			aria-expanded={activeFiltersOpen}
+			onclick={toggleActiveFiltersOpen}
+		>
+			<div>
+				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Capability filters</h2>
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					Counts reflect {activeTab === "staged" ? "staged" : "inference"} models matching your search
+					{#if hasActiveCapabilityFilters}
+						· {activeCapabilityFilters.length} filter{activeCapabilityFilters.length === 1 ? "" : "s"} active
+					{/if}
+				</p>
+			</div>
+			<div class="flex items-center gap-2 shrink-0">
+				{#if hasActiveCapabilityFilters}
+					<button
+						type="button"
+						class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+						onclick={(e) => {
+							e.stopPropagation();
+							clearActiveCapabilityFilters();
+						}}
+					>
+						Clear filters
+					</button>
+				{/if}
+				<svg
+					class="w-5 h-5 text-slate-400 transition-transform {activeFiltersOpen ? 'rotate-180' : ''}"
+					fill="none"
+					stroke="currentColor"
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+				>
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+				</svg>
+			</div>
+		</button>
+		{#if activeFiltersOpen}
+			<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4">
+				<CapabilityFilterTiers
+					selected={activeCapabilityFilters}
+					counts={activeCapabilityCounts}
+					compact
+					onToggle={toggleActiveCapability}
+				/>
+			</div>
+		{/if}
+	</section>
+
+	{#if !((activeTab === "staged" && stagedLoading) || (activeTab === "inference" && inferenceLoading)) && Object.keys(activeCapabilityCounts).length > 0}
+		<p class="text-sm text-slate-600 dark:text-slate-400">
+			Showing <span class="font-medium text-slate-900 dark:text-white">{activeTotal}</span>
+			{activeTab === "staged" ? "staged" : "inference"} model{activeTotal === 1 ? "" : "s"}
+			{#if hasActiveCapabilityFilters}
+				with {activeCapabilityFilters.join(" + ")}
+			{/if}
+		</p>
+	{/if}
+
 	{#if activeTab === "staged"}
 		<div class="flex gap-2">
 			<input
@@ -284,14 +514,53 @@
 		{:else if stagedLoading}
 			<p class="text-sm text-slate-500 dark:text-slate-400">Loading staged models...</p>
 		{:else if stagedModels.length === 0}
-			<p class="text-sm text-slate-500 dark:text-slate-400">No staged models found.</p>
+			<p class="text-sm text-slate-500 dark:text-slate-400">
+				{hasActiveCapabilityFilters || stagedSearch
+					? "No staged models match your filters."
+					: "No staged models found."}
+			</p>
 		{:else}
+			{#if selectedStagedCount > 0}
+				<div class="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-brand-200 dark:border-brand-800 bg-brand-50 dark:bg-brand-950/30 px-4 py-3">
+					<p class="text-sm text-brand-900 dark:text-brand-100">
+						{selectedStagedCount} staged model{selectedStagedCount === 1 ? "" : "s"} selected
+					</p>
+					<div class="flex gap-2">
+						<button
+							type="button"
+							onclick={clearStagedSelection}
+							class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-gray-600 text-sm font-medium text-slate-700 dark:text-slate-300"
+						>
+							Clear selection
+						</button>
+						<button
+							type="button"
+							onclick={openPromoteSelected}
+							class="px-3 py-1.5 rounded-md bg-brand-600 text-white text-sm font-medium hover:bg-brand-700"
+						>
+							Promote selected
+						</button>
+					</div>
+				</div>
+			{/if}
+
 			<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
 				<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
 					<thead class="bg-slate-50 dark:bg-gray-800">
 						<tr>
+							<th class="px-4 py-3 text-left">
+								<input
+									type="checkbox"
+									checked={allStagedPageSelected}
+									indeterminate={!allStagedPageSelected && stagedModels.some((row) => selectedStagedIds.has(row.id))}
+									onchange={(e) => toggleAllStagedPageSelected(e.currentTarget.checked)}
+									aria-label="Select all staged models on this page"
+									class="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500"
+								/>
+							</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Model</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Provider</th>
+							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase min-w-48">Capabilities</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Inference ID</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Status</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Fetched</th>
@@ -301,12 +570,24 @@
 					</thead>
 					<tbody class="bg-white dark:bg-gray-900 divide-y divide-slate-200 dark:divide-gray-700">
 						{#each stagedModels as row}
-							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/50">
+							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/50 {selectedStagedIds.has(row.id) ? 'bg-brand-50/40 dark:bg-brand-950/20' : ''}">
+								<td class="px-4 py-3">
+									<input
+										type="checkbox"
+										checked={selectedStagedIds.has(row.id)}
+										onchange={(e) => toggleStagedSelection(row, e.currentTarget.checked)}
+										aria-label="Select {row.displayName}"
+										class="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500"
+									/>
+								</td>
 								<td class="px-4 py-3 text-sm text-slate-900 dark:text-white">
 									<div class="font-medium">{row.displayName}</div>
 									<div class="text-xs text-slate-500 dark:text-slate-400">{row.identifier}</div>
 								</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.providerName}</td>
+								<td class="px-4 py-3 text-sm">
+									<CapabilityBadges capabilities={row.capabilities} />
+								</td>
 								<td class="px-4 py-3 text-sm font-mono text-slate-700 dark:text-slate-300">{row.inferenceId}</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.status}</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{formatDateTime(row.fetchedAt)}</td>
@@ -381,13 +662,18 @@
 		{:else if inferenceLoading}
 			<p class="text-sm text-slate-500 dark:text-slate-400">Loading inference models...</p>
 		{:else if inferenceModels.length === 0}
-			<p class="text-sm text-slate-500 dark:text-slate-400">No inference models found.</p>
+			<p class="text-sm text-slate-500 dark:text-slate-400">
+				{hasActiveCapabilityFilters || inferenceSearch
+					? "No inference models match your filters."
+					: "No inference models found."}
+			</p>
 		{:else}
 			<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
 				<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
 					<thead class="bg-slate-50 dark:bg-gray-800">
 						<tr>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Name</th>
+							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase min-w-48">Capabilities</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Inference ID</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Context</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Status</th>
@@ -399,6 +685,9 @@
 						{#each inferenceModels as row}
 							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/50">
 								<td class="px-4 py-3 text-sm text-slate-900 dark:text-white">{row.name}</td>
+								<td class="px-4 py-3 text-sm">
+									<CapabilityBadges capabilities={row.capabilities} />
+								</td>
 								<td class="px-4 py-3 text-sm font-mono text-slate-700 dark:text-slate-300">{row.inferenceId}</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.contextTokens.toLocaleString()}</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.status ?? "—"}</td>
@@ -454,11 +743,18 @@
 			class="relative w-full max-w-3xl max-h-[85vh] overflow-y-auto rounded-lg bg-white dark:bg-gray-900 shadow-xl border border-slate-200 dark:border-gray-700 p-6"
 		>
 			<h2 id="promote-title" class="text-lg font-semibold text-slate-900 dark:text-white">
-				Promote staged model
+				{promoteTargets.length === 1 ? "Promote staged model" : `Promote ${promoteTargets.length} staged models`}
 			</h2>
-			{#if promoteTarget}
+			{#if promoteTargets.length === 1}
 				<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-					{promoteTarget.displayName} → <span class="font-mono">{promoteTarget.inferenceId}</span>
+					{promoteTargets[0].displayName} → <span class="font-mono">{promoteTargets[0].inferenceId}</span>
+				</p>
+			{:else if promotePreviews.length > 0}
+				<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+					{promoteActionableCount} will be created or updated
+					{#if promoteUnchangedCount > 0}
+						· {promoteUnchangedCount} already match the inference catalog
+					{/if}
 				</p>
 			{/if}
 
@@ -466,7 +762,8 @@
 				<p class="mt-4 text-sm text-slate-500 dark:text-slate-400">Loading preview...</p>
 			{:else if promoteError}
 				<p class="mt-4 text-sm text-red-600 dark:text-red-400">{promoteError}</p>
-			{:else if promotePreview}
+			{:else if promotePreviews.length === 1}
+				{@const promotePreview = promotePreviews[0]}
 				{#if promotePreview.mode === "unchanged"}
 					<p class="mt-4 text-sm text-slate-600 dark:text-slate-400">
 						The inference catalog already matches this staged model. No changes are needed.
@@ -505,6 +802,43 @@
 						{/each}
 					</div>
 				{/if}
+			{:else if promotePreviews.length > 1}
+				<div class="mt-4 overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
+					<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
+						<thead class="bg-slate-50 dark:bg-gray-800">
+							<tr>
+								<th class="px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Model</th>
+								<th class="px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Inference ID</th>
+								<th class="px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Action</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
+							{#each promotePreviews as preview}
+								{@const row = stagedRowById(preview.stagedModelId)}
+								<tr>
+									<td class="px-3 py-2 text-slate-900 dark:text-white">
+										<div class="font-medium">{row?.displayName ?? preview.stagedModelId}</div>
+										{#if row?.identifier}
+											<div class="text-xs text-slate-500 dark:text-slate-400">{row.identifier}</div>
+										{/if}
+									</td>
+									<td class="px-3 py-2 font-mono text-slate-700 dark:text-slate-300">{preview.inferenceId}</td>
+									<td class="px-3 py-2">
+										{#if preview.mode === "create"}
+											<span class="inline-flex rounded-full bg-green-100 dark:bg-green-900/40 px-2 py-0.5 text-xs text-green-800 dark:text-green-200">Create</span>
+										{:else if preview.mode === "update"}
+											<span class="inline-flex rounded-full bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-200">
+												Update ({preview.changes.length} change{preview.changes.length === 1 ? "" : "s"})
+											</span>
+										{:else}
+											<span class="inline-flex rounded-full bg-slate-100 dark:bg-gray-800 px-2 py-0.5 text-xs text-slate-700 dark:text-slate-300">Unchanged</span>
+										{/if}
+									</td>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
 			{/if}
 
 			<div class="mt-6 flex justify-end gap-3">
@@ -515,14 +849,20 @@
 				>
 					Cancel
 				</button>
-				{#if promotePreview && promotePreview.mode !== "unchanged"}
+				{#if promotePreviews.length > 0 && (promotePreviews.length === 1 ? promotePreviews[0].mode !== "unchanged" : promoteActionableCount > 0)}
 					<button
 						type="button"
 						disabled={promoteSubmitting}
 						onclick={confirmPromote}
 						class="px-4 py-2 rounded-md bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
 					>
-						{promoteSubmitting ? "Promoting..." : promotePreview.mode === "create" ? "Create inference model" : "Update inference model"}
+						{#if promoteSubmitting}
+							Promoting...
+						{:else if promotePreviews.length === 1}
+							{promotePreviews[0].mode === "create" ? "Create inference model" : "Update inference model"}
+						{:else}
+							Promote {promotePreviews.length} model{promotePreviews.length === 1 ? "" : "s"}
+						{/if}
 					</button>
 				{/if}
 			</div>

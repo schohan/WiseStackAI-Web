@@ -4,6 +4,7 @@
 	import GoldenDatasetHelp from "./GoldenDatasetHelp.svelte";
 	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
 	import FlowReturnBanner from "../shared/FlowReturnBanner.svelte";
+	import DatasetGuideButton from "./DatasetGuideButton.svelte";
 	import { appendQueryParam } from "../../lib/navigation/return-to";
 	import { workspaceTabNarrowPageClass, workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
 
@@ -252,7 +253,7 @@
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
-		<div class="flex items-center gap-3 mb-6">
+		<div class="flex items-center justify-between gap-3 mb-6">
 			<button
 				type="button"
 				class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
@@ -263,6 +264,7 @@
 				</svg>
 				{returnTo ? "Back to evaluation" : "Back"}
 			</button>
+			<DatasetGuideButton guideId="samples" />
 		</div>
 		<SampleDatasetGallery
 			{orgId}
@@ -323,8 +325,9 @@
 					{datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
 				</p>
 			{/if}
-			{#if canCreate}
-				<div class="flex flex-wrap gap-2 justify-end">
+			<div class="flex flex-wrap items-center gap-2 justify-end">
+				<DatasetGuideButton guideId="list" />
+				{#if canCreate}
 					<button type="button" class="btn btn--secondary" onclick={openSamples}>
 						Browse samples
 					</button>
@@ -334,8 +337,8 @@
 						</svg>
 						Create Dataset
 					</button>
-				</div>
-			{/if}
+				{/if}
+			</div>
 		</div>
 
 		<!-- Action error banner -->

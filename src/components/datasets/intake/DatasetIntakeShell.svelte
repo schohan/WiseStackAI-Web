@@ -8,6 +8,8 @@
 	import SynthesisOptionsForm from "./SynthesisOptionsForm.svelte";
 	import SynthesisJobProgress from "./SynthesisJobProgress.svelte";
 	import SynthesisReviewTable from "./SynthesisReviewTable.svelte";
+	import DatasetGuideButton from "../DatasetGuideButton.svelte";
+	import type { DatasetGuideId } from "../../../lib/datasets/dataset-guides";
 	import type { DatasetScope, IntakeMode, Sample, Team } from "./types";
 
 	interface Props {
@@ -113,6 +115,14 @@
 			draftSamples.some((s) => s.input.trim() && s.expectedOutput.trim()) &&
 			!uploading,
 	);
+
+	const guideId = $derived.by((): DatasetGuideId => {
+		if (isNewVersion) return "new-version";
+		if (jobStatus === "ready_for_review") return "synthesis-review";
+		if (mode === "documents") return "documents";
+		if (mode === "contexts") return "contexts";
+		return "import";
+	});
 
 	function stopPolling() {
 		if (pollTimer) {
@@ -273,6 +283,9 @@
 		<h1 class="text-xl font-bold text-slate-900 dark:text-white">
 			{isNewVersion ? "Upload New Version" : "Create Golden Dataset"}
 		</h1>
+		<div class="ml-auto">
+			<DatasetGuideButton guideId={guideId} />
+		</div>
 	</div>
 
 	{#if synthesisEnabled}
