@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { artificialAnalysis } from "../../config";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { RegistryRefreshJobRepository } from "./registry-refresh-job.repository";
@@ -39,8 +40,11 @@ export class RegistryRefreshService {
       );
     }
 
-    const sources: RegistryRefreshSource[] =
-      input.sources?.length ? input.sources : ["openrouter"];
+    const sources: RegistryRefreshSource[] = input.sources?.length
+      ? input.sources
+      : artificialAnalysis.apiKey
+        ? ["openrouter", "artificial-analysis"]
+        : ["openrouter"];
 
     const job = await this.jobRepo.insertQueued({
       createdBy: ctx.actorId,

@@ -20,11 +20,20 @@ import {
   computeRegistryCapabilityCounts,
   registryCapabilityMatchesFilter,
 } from "./registry-capabilities";
+import type { BulkPromoteFilters } from "../../admin/registry-staged-filters";
 import {
   ModelNotFoundError,
+  type ModelDocument,
   type ModelFilters,
   type ModelWithProvider,
+  type ProviderDocument,
 } from "./model-registry.schema";
+import { sortStagedRows } from "./staged-sort";
+import { validateStagedForPromotion } from "./staged-promote-validation";
+import {
+  formatBulkPromoteAuditSummary,
+  formatPromoteAuditSummary,
+} from "./bulk-promote-audit";
 
 function toIsoString(value: unknown): string | undefined {
   if (value instanceof Date) return value.toISOString();
@@ -33,6 +42,60 @@ function toIsoString(value: unknown): string | undefined {
     return Number.isNaN(parsed.getTime()) ? undefined : parsed.toISOString();
   }
   return undefined;
+}
+
+function jsonPlain(value: unknown): unknown {
+  try {
+    return JSON.parse(JSON.stringify(value));
+  } catch {
+    return value;
+  }
+}
+
+export interface AdminStagedModelDetail {
+  kind: "staged";
+  id: string;
+  providerId: string;
+  displayName: string;
+  identifier: string;
+  providerName: string;
+  providerSlug: string;
+  status: string;
+  dataQuality: string;
+  inferenceId: string;
+  hasInferenceModel: boolean;
+  capabilities: string[];
+  contextWindow: number;
+  pricing: ModelDocument["pricing"];
+  benchmarks: ModelDocument["benchmarks"];
+  deploymentOptions: string[];
+  compliance: ModelDocument["compliance"];
+  fetchedAt?: string;
+  releasedAt?: string;
+  createdAt?: string;
+  updatedAt?: string;
+  raw: Record<string, unknown>;
+}
+
+export interface AdminInferenceModelDetail {
+  kind: "inference";
+  mongoId: string;
+  inferenceId: string;
+  name: string;
+  status?: string;
+  dataQuality?: string;
+  providerLabel: string;
+  contextTokens: number;
+  capabilities: string[];
+  pricing: { input1kTokens: number; output1kTokens: number; currency: string };
+  benchmarks: ModelDocument["benchmarks"];
+  deploymentOptions?: string[];
+  compliance?: ModelDocument["compliance"];
+  stagedModelId?: string;
+  firstPromotedAt?: string;
+  updatedAt?: string;
+  inferenceRaw: Record<string, unknown>;
+  catalogRaw?: Record<string, unknown>;
 }
 
 export interface AdminStagedModelRow {
@@ -78,6 +141,33 @@ export interface PromotePreviewResult {
   existing?: Record<string, unknown>;
 }
 
+export interface BulkPromoteSkippedRow {
+  stagedModelId: string;
+  displayName: string;
+  inferenceId?: string;
+  code: string;
+  message: string;
+}
+
+export interface BulkPromotePreviewResult {
+  totalMatching: number;
+  promotable: number;
+  unchanged: number;
+  promotableIds: string[];
+  skipped: BulkPromoteSkippedRow[];
+  summary: { create: number; update: number; unchanged: number };
+}
+
+export interface BulkPromoteCommitResult {
+  succeeded: { created: number; updated: number; unchanged: number };
+  failed: Array<{
+    stagedModelId: string;
+    displayName: string;
+    message: string;
+  }>;
+  skipped: BulkPromoteSkippedRow[];
+}
+
 interface AdminContext {
   headers: Headers;
   actorId: ObjectId;
@@ -96,16 +186,19 @@ export class AdminRegistryService {
     this.auditRepo = new AuditLogRepository(db);
   }
 
-  async listStagedModels(
-    filters: ModelFilters,
-  ): Promise<AdminRegistryListResult<AdminStagedModelRow>> {
+  private async resolveStagedCandidates(
+    filters: BulkPromoteFilters & Pick<ModelFilters, "sort" | "order">,
+  ): Promise<{
+    rows: AdminStagedModelRow[];
+    capabilityCounts: Record<string, number>;
+    modelById: Map<string, ModelDocument>;
+    providerById: Map<string, ProviderDocument>;
+  }> {
     const providers = await this.catalogRepo.findProviders();
     const activeProviderIds = providers.map((p) => p._id.toString());
     const providerById = new Map(providers.map((p) => [p._id.toString(), p]));
 
-    const { capabilities: capabilityFilters, limit, offset, ...baseFilters } = filters;
-    const pageLimit = Math.min(limit ?? 20, 100);
-    const pageOffset = offset ?? 0;
+    const { capabilities: capabilityFilters, sort, order, ...baseFilters } = filters;
 
     const [allModels, rawInferenceDocs] = await Promise.all([
       this.catalogRepo.findAllModels({ ...baseFilters, activeProviderIds }),
@@ -118,13 +211,16 @@ export class AdminRegistryService {
       if (inferenceId) existingInference.add(inferenceId);
     }
 
+    const modelById = new Map<string, ModelDocument>();
     const allRows: AdminStagedModelRow[] = allModels.flatMap((model) => {
       const provider = providerById.get(model.providerId.toString());
       if (!provider) return [];
       const inferenceId = resolveInferenceId(model, provider);
+      const id = model._id.toString();
+      modelById.set(id, model);
       return [
         {
-          id: model._id.toString(),
+          id,
           displayName: model.displayName,
           identifier: model.identifier,
           providerName: provider.name,
@@ -150,12 +246,94 @@ export class AdminRegistryService {
         )
       : allRows;
 
+    const sorted = sortStagedRows(filtered, sort, order ?? "asc");
+
+    return { rows: sorted, capabilityCounts, modelById, providerById };
+  }
+
+  async listStagedModels(
+    filters: ModelFilters,
+  ): Promise<AdminRegistryListResult<AdminStagedModelRow>> {
+    const { limit, offset, ...candidateFilters } = filters;
+    const pageLimit = Math.min(limit ?? 20, 100);
+    const pageOffset = offset ?? 0;
+
+    const { rows, capabilityCounts } =
+      await this.resolveStagedCandidates(candidateFilters);
+
     return {
-      models: filtered.slice(pageOffset, pageOffset + pageLimit),
-      total: filtered.length,
+      models: rows.slice(pageOffset, pageOffset + pageLimit),
+      total: rows.length,
       capabilityCounts,
       limit: pageLimit,
       offset: pageOffset,
+    };
+  }
+
+  async getStagedModelDetail(stagedModelId: string): Promise<AdminStagedModelDetail> {
+    const staged = await this.loadStagedWithProvider(stagedModelId);
+    const provider = await this.catalogRepo.findProviderById(staged.providerId);
+    if (!provider) throw new ModelNotFoundError(stagedModelId);
+
+    const inferenceId = resolveInferenceId(staged, provider);
+    const existingDoc = await this.inferenceRepo.findOneByOpenRouterId(inferenceId);
+
+    return {
+      kind: "staged",
+      id: staged._id.toString(),
+      providerId: provider._id.toString(),
+      displayName: staged.displayName,
+      identifier: staged.identifier,
+      providerName: staged.provider.name,
+      providerSlug: staged.provider.slug,
+      status: staged.status,
+      dataQuality: staged.dataQuality,
+      inferenceId,
+      hasInferenceModel: Boolean(existingDoc),
+      capabilities: resolveStagedModelCapabilities(staged),
+      contextWindow: staged.contextWindow,
+      pricing: staged.pricing,
+      benchmarks: staged.benchmarks,
+      deploymentOptions: staged.deploymentOptions,
+      compliance: staged.compliance,
+      fetchedAt: toIsoString(staged.updatedAt) ?? toIsoString(staged.createdAt),
+      releasedAt: toIsoString(staged.releasedAt),
+      createdAt: toIsoString(staged.createdAt),
+      updatedAt: toIsoString(staged.updatedAt),
+      raw: jsonPlain(staged) as Record<string, unknown>,
+    };
+  }
+
+  async getInferenceModelDetail(
+    inferenceRef: string,
+  ): Promise<AdminInferenceModelDetail | null> {
+    const detail = await this.inferenceRegistry.getInferenceRegistryDetail(inferenceRef);
+    if (!detail) return null;
+
+    const rawDoc =
+      (await this.inferenceRepo.findOneByOpenRouterId(detail.inferenceId)) ?? null;
+    const root = rawDoc as Record<string, unknown> | null;
+
+    return {
+      kind: "inference",
+      mongoId: rawDoc?._id?.toString() ?? "",
+      inferenceId: detail.inferenceId,
+      name: detail.name,
+      status: detail.status,
+      dataQuality: detail.dataQuality,
+      providerLabel: detail.providerLabel,
+      contextTokens: detail.contextTokens,
+      capabilities: detail.outputModalities,
+      pricing: detail.pricing,
+      benchmarks: detail.benchmarks,
+      deploymentOptions: detail.deploymentOptions,
+      compliance: detail.compliance,
+      stagedModelId: detail.catalogModelId,
+      firstPromotedAt:
+        toIsoString(root?.promotedAt) ?? toIsoString(root?.createdAt),
+      updatedAt: toIsoString(root?.updatedAt),
+      inferenceRaw: detail.inferenceRaw,
+      catalogRaw: detail.catalogRaw,
     };
   }
 
@@ -278,12 +456,14 @@ export class AdminRegistryService {
   async promoteStagedModel(
     stagedModelId: string,
     ctx: AdminContext,
+    options?: { recordAudit?: boolean },
   ): Promise<{
     inferenceId: string;
     mode: "create" | "update" | "unchanged";
     inferenceModelId: string;
   }> {
     const preview = await this.previewPromote(stagedModelId);
+    const recordAudit = options?.recordAudit !== false;
 
     if (preview.mode === "unchanged") {
       const existingDoc = await this.inferenceRepo.findOneByOpenRouterId(preview.inferenceId);
@@ -300,23 +480,28 @@ export class AdminRegistryService {
         ...preview.proposed,
         promotedAt: now,
       });
-      await this.auditRepo.log(
-        createAuditEntry({
-          organizationId: null,
-          actor: { userId: ctx.actorId, type: "user" },
-          action: "model.create",
-          resourceType: "inference_model",
-          resourceId: insertedId,
-          after: {
-            ...preview.proposed,
-            _id: insertedId,
-            stagedModelId,
-            inferenceId: preview.inferenceId,
-            mode: "create",
-          },
-          headers: ctx.headers,
-        }),
-      );
+      if (recordAudit) {
+        await this.auditRepo.log(
+          createAuditEntry({
+            organizationId: null,
+            actor: { userId: ctx.actorId, type: "user" },
+            action: "model.create",
+            resourceType: "inference_model",
+            resourceId: insertedId,
+            after: {
+              summary: formatPromoteAuditSummary({
+                mode: "create",
+                inferenceId: preview.inferenceId,
+              }),
+              stagedModelId,
+              inferenceId: preview.inferenceId,
+              mode: "create",
+              name: preview.proposed.name,
+            },
+            headers: ctx.headers,
+          }),
+        );
+      }
       return {
         inferenceId: preview.inferenceId,
         mode: "create",
@@ -340,30 +525,219 @@ export class AdminRegistryService {
     );
     if (!updated) throw new ModelNotFoundError(preview.inferenceId);
 
+    if (recordAudit) {
+      const changedFields = Object.keys(patch);
+      await this.auditRepo.log(
+        createAuditEntry({
+          organizationId: null,
+          actor: { userId: ctx.actorId, type: "user" },
+          action: "model.update",
+          resourceType: "inference_model",
+          resourceId: updated._id,
+          before: existing,
+          after: {
+            summary: formatPromoteAuditSummary({
+              mode: "update",
+              inferenceId: preview.inferenceId,
+              changedFields,
+            }),
+            stagedModelId,
+            inferenceId: preview.inferenceId,
+            mode: "update",
+            changedFields,
+          },
+          headers: ctx.headers,
+        }),
+      );
+    }
+
+    return {
+      inferenceId: preview.inferenceId,
+      mode: "update",
+      inferenceModelId: updated._id.toString(),
+    };
+  }
+
+  async previewBulkPromote(
+    filters: BulkPromoteFilters,
+  ): Promise<BulkPromotePreviewResult> {
+    const { rows, modelById, providerById } =
+      await this.resolveStagedCandidates(filters);
+
+    const skipped: BulkPromoteSkippedRow[] = [];
+    const seenInferenceIds = new Set<string>();
+    const promotableIds: string[] = [];
+    let create = 0;
+    let update = 0;
+    let unchanged = 0;
+
+    for (const row of rows) {
+      const model = modelById.get(row.id);
+      const provider = model
+        ? (providerById.get(model.providerId.toString()) ?? null)
+        : null;
+
+      if (!model) {
+        skipped.push({
+          stagedModelId: row.id,
+          displayName: row.displayName,
+          code: "NOT_FOUND",
+          message: "Staged model not found",
+        });
+        continue;
+      }
+
+      const validation = validateStagedForPromotion(model, provider);
+      if (!validation.ok) {
+        skipped.push({
+          stagedModelId: row.id,
+          displayName: row.displayName,
+          inferenceId: row.inferenceId,
+          code: validation.code,
+          message: validation.message,
+        });
+        continue;
+      }
+
+      if (seenInferenceIds.has(validation.inferenceId)) {
+        skipped.push({
+          stagedModelId: row.id,
+          displayName: row.displayName,
+          inferenceId: validation.inferenceId,
+          code: "DUPLICATE_INFERENCE_ID",
+          message: "Another staged model resolves to the same inference ID",
+        });
+        continue;
+      }
+      seenInferenceIds.add(validation.inferenceId);
+
+      try {
+        const preview = await this.previewPromote(row.id);
+        if (preview.mode === "create") {
+          create += 1;
+          promotableIds.push(row.id);
+        } else if (preview.mode === "update") {
+          update += 1;
+          promotableIds.push(row.id);
+        } else unchanged += 1;
+      } catch (err) {
+        skipped.push({
+          stagedModelId: row.id,
+          displayName: row.displayName,
+          inferenceId: validation.inferenceId,
+          code: "PREVIEW_FAILED",
+          message: err instanceof Error ? err.message : "Failed to preview promotion",
+        });
+      }
+    }
+
+    return {
+      totalMatching: rows.length,
+      promotable: create + update,
+      unchanged,
+      promotableIds,
+      skipped,
+      summary: { create, update, unchanged },
+    };
+  }
+
+  async promoteStagedModelsBulk(
+    filters: BulkPromoteFilters,
+    ctx: AdminContext,
+  ): Promise<BulkPromoteCommitResult> {
+    const preview = await this.previewBulkPromote(filters);
+    const { rows, modelById, providerById } =
+      await this.resolveStagedCandidates(filters);
+
+    const skippedIds = new Set(preview.skipped.map((s) => s.stagedModelId));
+    const skipped = [...preview.skipped];
+    const failed: BulkPromoteCommitResult["failed"] = [];
+    const succeeded = { created: 0, updated: 0, unchanged: 0 };
+
+    const promotableIdSet = new Set(preview.promotableIds);
+    const promotableRows = rows.filter(
+      (row) => promotableIdSet.has(row.id) && !skippedIds.has(row.id),
+    );
+
+    for (const row of promotableRows) {
+      const model = modelById.get(row.id);
+      const provider = model
+        ? (providerById.get(model.providerId.toString()) ?? null)
+        : null;
+
+      if (!model) {
+        skipped.push({
+          stagedModelId: row.id,
+          displayName: row.displayName,
+          inferenceId: row.inferenceId,
+          code: "NOT_FOUND",
+          message: "Staged model not found",
+        });
+        skippedIds.add(row.id);
+        continue;
+      }
+
+      const validation = validateStagedForPromotion(model, provider);
+      if (!validation.ok) {
+        skipped.push({
+          stagedModelId: row.id,
+          displayName: row.displayName,
+          inferenceId: row.inferenceId,
+          code: validation.code,
+          message: validation.message,
+        });
+        skippedIds.add(row.id);
+        continue;
+      }
+
+      try {
+        const result = await this.promoteStagedModel(row.id, ctx, {
+          recordAudit: false,
+        });
+        if (result.mode === "create") succeeded.created += 1;
+        else if (result.mode === "update") succeeded.updated += 1;
+        else succeeded.unchanged += 1;
+      } catch (err) {
+        failed.push({
+          stagedModelId: row.id,
+          displayName: row.displayName,
+          message: err instanceof Error ? err.message : "Failed to promote model",
+        });
+      }
+    }
+
+    const succeededWithUnchanged = {
+      ...succeeded,
+      unchanged: preview.unchanged,
+    };
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: null,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "model.update",
+        action: "model.bulk_promote",
         resourceType: "inference_model",
-        resourceId: updated._id,
-        before: existing,
+        resourceId: "bulk",
         after: {
-          ...existing,
-          ...patch,
-          stagedModelId,
-          inferenceId: preview.inferenceId,
-          mode: "update",
-          changedFields: Object.keys(patch),
+          summary: formatBulkPromoteAuditSummary({
+            created: succeededWithUnchanged.created,
+            updated: succeededWithUnchanged.updated,
+            unchanged: succeededWithUnchanged.unchanged,
+            skipped: skipped.length,
+            failed: failed.length,
+          }),
+          filters,
+          succeeded: succeededWithUnchanged,
+          failedCount: failed.length,
+          skippedCount: skipped.length,
         },
         headers: ctx.headers,
       }),
     );
 
     return {
-      inferenceId: preview.inferenceId,
-      mode: "update",
-      inferenceModelId: updated._id.toString(),
+      succeeded: succeededWithUnchanged,
+      failed,
+      skipped,
     };
   }
 }

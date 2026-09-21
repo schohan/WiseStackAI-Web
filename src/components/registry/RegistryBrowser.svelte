@@ -89,6 +89,13 @@
 			params.set("maxPriceOutput", String(filters.maxPriceOutput));
 		}
 		if (filters.status) params.set("status", filters.status);
+		if (filters.hipaa) params.set("hipaa", "true");
+		if (filters.gdpr) params.set("gdpr", "true");
+		if (filters.soc2) params.set("soc2", "true");
+		if (filters.multiHostOnly) params.set("multiHost", "true");
+		if (filters.minUptimePercent > 0) {
+			params.set("minUptime", String(filters.minUptimePercent));
+		}
 
 		const benchmarks: Record<string, number> = {};
 		if (filters.minMmluPercent > 0) {

@@ -6,9 +6,15 @@ import {
   type ModelDocument,
   type ProviderDocument,
 } from "../model-registry/model-registry.schema";
+import { syncArtificialAnalysisToStagedModels } from "./artificial-analysis-ingest";
 import { fetchOpenRouterModels } from "./openrouter-client";
 import {
+  fetchOpenRouterEndpoints,
+  mapWithConcurrency,
+} from "./openrouter-endpoints-client";
+import {
   buildStagedModelUpsertFromOpenRouter,
+  mapOpenRouterEndpoints,
   providerNameFromPrefix,
   shouldSkipModelUpdate,
   splitOpenRouterId,
@@ -20,6 +26,7 @@ import {
 } from "./registry-refresh.schema";
 
 const activeAbortControllers = new Map<string, AbortController>();
+const ENDPOINTS_CONCURRENCY = 10;
 
 export function cancelRegistryRefreshInProcess(jobId: string): boolean {
   const controller = activeAbortControllers.get(jobId);
@@ -120,16 +127,81 @@ async function upsertStagedModel(
     {
       $set: {
         displayName: payload.displayName,
+        description: payload.description,
         modelSlug: payload.modelSlug,
         capabilities: payload.capabilities,
         contextWindow: payload.contextWindow,
         pricing: payload.pricing,
+        benchmarks: payload.benchmarks,
         artificialAnalysis: payload.artificialAnalysis,
+        openRouter: payload.openRouter,
+        releasedAt: payload.releasedAt,
+        deprecatedAt: payload.deprecatedAt,
         updatedAt: now,
       },
     },
   );
   stats.modelsUpdated += 1;
+}
+
+async function fetchEndpointsForModels(
+  modelIds: string[],
+  stats: RegistryRefreshStats,
+  signal: AbortSignal,
+): Promise<Map<string, ReturnType<typeof mapOpenRouterEndpoints>>> {
+  const result = new Map<string, ReturnType<typeof mapOpenRouterEndpoints>>();
+
+  await mapWithConcurrency(
+    modelIds,
+    ENDPOINTS_CONCURRENCY,
+    async (modelId) => {
+      throwIfAborted(signal);
+      try {
+        const raw = await fetchOpenRouterEndpoints(modelId, signal);
+        const mapped = mapOpenRouterEndpoints(raw);
+        result.set(modelId, mapped);
+        stats.endpointsFetched += 1;
+      } catch (err) {
+        stats.endpointsErrors += 1;
+        const message = err instanceof Error ? err.message : String(err);
+        stats.errors.push(`endpoints ${modelId}: ${message}`);
+      }
+    },
+    signal,
+  );
+
+  return result;
+}
+
+async function updateStagedModelEndpoints(
+  db: Db,
+  modelId: string,
+  endpoints: ReturnType<typeof mapOpenRouterEndpoints>,
+): Promise<void> {
+  const col = db.collection<ModelDocument>(STAGED_MODELS_COLLECTION);
+  const parts = splitOpenRouterId(modelId);
+  if (!parts) return;
+
+  const catalogRepo = new ModelRegistryRepository(db);
+  const provider = await catalogRepo.findProviderByOpenRouterPrefix(parts.providerPrefix);
+  if (!provider) return;
+
+  const existing = await col.findOne({
+    providerId: provider._id,
+    identifier: parts.modelTail,
+  });
+  if (!existing || shouldSkipModelUpdate(existing)) return;
+
+  await col.updateOne(
+    { _id: existing._id },
+    {
+      $set: {
+        "openRouter.endpoints": endpoints,
+        "openRouter.endpointsFetchedAt": new Date(),
+        updatedAt: new Date(),
+      },
+    },
+  );
 }
 
 export async function executeRegistryRefreshJob(
@@ -146,53 +218,85 @@ export async function executeRegistryRefreshJob(
   const abort = new AbortController();
   activeAbortControllers.set(jobId.toString(), abort);
   const stats = emptyRegistryRefreshStats();
+  const sources = job.sources?.length ? job.sources : (["openrouter"] as const);
 
   try {
-    await jobRepo.markRunning(jobId, "fetching_openrouter_models");
+    if (sources.includes("openrouter")) {
+      await jobRepo.markRunning(jobId, "fetching_openrouter_models");
 
-    const models = await fetchOpenRouterModels(abort.signal);
-    stats.totalFetched = models.length;
+      const models = await fetchOpenRouterModels(abort.signal);
+      stats.totalFetched = models.length;
 
-    const byProvider = new Map<string, typeof models>();
-    for (const model of models) {
-      const parts = splitOpenRouterId(model.id);
-      if (!parts) continue;
-      const list = byProvider.get(parts.providerPrefix) ?? [];
-      list.push(model);
-      byProvider.set(parts.providerPrefix, list);
-    }
+      const byProvider = new Map<string, typeof models>();
+      for (const model of models) {
+        const parts = splitOpenRouterId(model.id);
+        if (!parts) continue;
+        const list = byProvider.get(parts.providerPrefix) ?? [];
+        list.push(model);
+        byProvider.set(parts.providerPrefix, list);
+      }
 
-    const providerPrefixes = [...byProvider.keys()].sort();
-    let processed = 0;
+      const providerPrefixes = [...byProvider.keys()].sort();
+      let processed = 0;
 
-    for (const prefix of providerPrefixes) {
-      throwIfAborted(abort.signal);
-
-      const provider = await ensureProviderForPrefix(db, catalogRepo, prefix, stats);
-      const providerModels = byProvider.get(prefix) ?? [];
-
-      for (const model of providerModels) {
+      for (const prefix of providerPrefixes) {
         throwIfAborted(abort.signal);
 
-        try {
-          const payload = buildStagedModelUpsertFromOpenRouter(model);
-          await upsertStagedModel(db, provider._id, payload, stats);
-        } catch (err) {
-          const message = err instanceof Error ? err.message : String(err);
-          stats.errors.push(`${model.id}: ${message}`);
-        }
+        const provider = await ensureProviderForPrefix(db, catalogRepo, prefix, stats);
+        const providerModels = byProvider.get(prefix) ?? [];
 
-        processed += 1;
-        if (processed % 25 === 0 || processed === models.length) {
-          const progress = 0.1 + (processed / Math.max(models.length, 1)) * 0.9;
+        for (const model of providerModels) {
+          throwIfAborted(abort.signal);
+
+          try {
+            const payload = buildStagedModelUpsertFromOpenRouter(model);
+            await upsertStagedModel(db, provider._id, payload, stats);
+          } catch (err) {
+            const message = err instanceof Error ? err.message : String(err);
+            stats.errors.push(`${model.id}: ${message}`);
+          }
+
+          processed += 1;
+          if (processed % 25 === 0 || processed === models.length) {
+            const progress = 0.05 + (processed / Math.max(models.length, 1)) * 0.45;
+            await jobRepo.updateProgress(
+              jobId,
+              progress,
+              `ingesting_models (${processed}/${models.length})`,
+              stats,
+            );
+          }
+        }
+      }
+
+      await jobRepo.updateProgress(jobId, 0.5, "fetching_openrouter_endpoints", stats);
+
+      const modelIds = models.map((m) => m.id);
+      const endpointsByModel = await fetchEndpointsForModels(modelIds, stats, abort.signal);
+
+      let endpointsProcessed = 0;
+      for (const [modelId, endpoints] of endpointsByModel) {
+        throwIfAborted(abort.signal);
+        await updateStagedModelEndpoints(db, modelId, endpoints);
+        endpointsProcessed += 1;
+        if (endpointsProcessed % 25 === 0 || endpointsProcessed === endpointsByModel.size) {
+          const progress =
+            0.5 + (endpointsProcessed / Math.max(endpointsByModel.size, 1)) * 0.35;
           await jobRepo.updateProgress(
             jobId,
             progress,
-            `ingesting_models (${processed}/${models.length})`,
+            `endpoints (${endpointsProcessed}/${endpointsByModel.size})`,
             stats,
           );
         }
       }
+    }
+
+    if (sources.includes("artificial-analysis")) {
+      await jobRepo.updateProgress(jobId, 0.88, "syncing_artificial_analysis", stats);
+      const aaStats = await syncArtificialAnalysisToStagedModels(db, abort.signal);
+      stats.artificialAnalysisMatched += aaStats.matched;
+      stats.errors.push(...aaStats.errors);
     }
 
     await jobRepo.markCompleted(jobId, stats);

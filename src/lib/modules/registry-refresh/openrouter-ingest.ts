@@ -1,13 +1,18 @@
 import type {
+  ModelBenchmarks,
   ModelCompliance,
   ModelDocument,
   ModelPricing,
+  OpenRouterEndpoint,
+  OpenRouterModelMeta,
+  OpenRouterReasoningMeta,
 } from "../model-registry/model-registry.schema";
 import {
   capabilitiesFromModalityString,
   modalityToCapabilityLabel,
 } from "../model-registry/registry-capabilities";
 import type { OpenRouterModel } from "./openrouter-client";
+import type { OpenRouterPublicEndpoint } from "./openrouter-endpoints-client";
 
 const DEFAULT_COMPLIANCE: ModelCompliance = {
   hipaa: false,
@@ -32,6 +37,78 @@ export function pricingFromOpenRouterModel(model: OpenRouterModel): ModelPricing
   };
 }
 
+export function benchmarksFromOpenRouterModel(model: OpenRouterModel): ModelBenchmarks {
+  const out: ModelBenchmarks = {};
+  const aa = model.benchmarks?.artificial_analysis;
+  if (!aa) return out;
+
+  if (typeof aa.intelligence_index === "number") {
+    out.artificialAnalysisIntelligenceIndex = aa.intelligence_index;
+  }
+  if (typeof aa.coding_index === "number") {
+    out.artificialAnalysisCodingIndex = aa.coding_index;
+  }
+  if (typeof aa.agentic_index === "number") {
+    out.artificialAnalysisAgenticIndex = aa.agentic_index;
+  }
+  return out;
+}
+
+export function reasoningFromOpenRouterModel(
+  model: OpenRouterModel,
+): OpenRouterReasoningMeta | null {
+  const r = model.reasoning;
+  if (!r) return null;
+  return {
+    mandatory: r.mandatory,
+    defaultEnabled: r.default_enabled,
+    defaultEffort: r.default_effort,
+    supportedEfforts: r.supported_efforts,
+  };
+}
+
+export function openRouterMetaFromModel(model: OpenRouterModel): OpenRouterModelMeta {
+  const inputModalities = model.architecture?.input_modalities ?? [];
+  const outputModalities = model.architecture?.output_modalities ?? [];
+
+  return {
+    description: model.description?.trim() || undefined,
+    canonicalSlug: model.canonical_slug,
+    huggingFaceId: model.hugging_face_id ?? undefined,
+    knowledgeCutoff: model.knowledge_cutoff ?? undefined,
+    expirationDate: model.expiration_date ?? undefined,
+    supportedParameters: model.supported_parameters,
+    reasoning: reasoningFromOpenRouterModel(model),
+    topProvider: model.top_provider
+      ? {
+          maxCompletionTokens: model.top_provider.max_completion_tokens,
+          isModerated: model.top_provider.is_moderated,
+          contextLength: model.top_provider.context_length,
+        }
+      : undefined,
+    extendedPricing: (model.pricing ?? {}) as Record<string, unknown>,
+    openRouterBenchmarks: benchmarksFromOpenRouterModel(model),
+    endpoints: undefined,
+    endpointsFetchedAt: undefined,
+  };
+}
+
+export function mapOpenRouterEndpoints(
+  endpoints: OpenRouterPublicEndpoint[],
+): OpenRouterEndpoint[] {
+  return endpoints.map((e) => ({
+    providerName: e.provider_name,
+    tag: e.tag,
+    contextLength: e.context_length,
+    maxCompletionTokens: e.max_completion_tokens,
+    pricing: (e.pricing ?? {}) as OpenRouterEndpoint["pricing"],
+    quantization: e.quantization,
+    uptimeLast30m: e.uptime_last_30m,
+    supportedParameters: e.supported_parameters,
+    status: e.status,
+  }));
+}
+
 export function capabilitiesFromOpenRouterModel(model: OpenRouterModel): string[] {
   const caps = new Set<string>(["Chat"]);
   const arch = model.architecture;
@@ -54,6 +131,9 @@ export function capabilitiesFromOpenRouterModel(model: OpenRouterModel): string[
     const low = param.toLowerCase();
     if (low === "tools" || low === "tool_choice") caps.add("Function calling / Tools");
     if (low.includes("reasoning")) caps.add("Reasoning");
+    if (low === "structured_outputs" || low === "response_format") {
+      caps.add("Structured outputs");
+    }
   }
 
   return [...caps];
@@ -76,16 +156,29 @@ export function providerNameFromPrefix(prefix: string): string {
     .join(" ");
 }
 
+function releasedAtFromOpenRouterCreated(created?: number): Date | undefined {
+  if (created == null || !Number.isFinite(created)) return undefined;
+  const d = new Date(created * 1000);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
+function deprecatedAtFromExpiration(expiration?: string | null): Date | undefined {
+  if (!expiration?.trim()) return undefined;
+  const d = new Date(expiration);
+  return Number.isNaN(d.getTime()) ? undefined : d;
+}
+
 export interface StagedModelUpsertFromOpenRouter {
   identifier: string;
   modelSlug: string;
   displayName: string;
+  description?: string;
   capabilities: string[];
   contextWindow: number;
   pricing: ModelPricing;
   deploymentOptions: string[];
   compliance: ModelCompliance;
-  benchmarks: Record<string, never>;
+  benchmarks: ModelBenchmarks;
   artificialAnalysis: {
     modelSlug: string;
     modelId: string;
@@ -93,7 +186,11 @@ export interface StagedModelUpsertFromOpenRouter {
     inputModalities: string[];
     outputModalities: string[];
     pricing: Record<string, unknown>;
+    knowledgeCutoff?: string;
   };
+  openRouter: OpenRouterModelMeta;
+  releasedAt?: Date;
+  deprecatedAt?: Date;
   status: "active";
   dataQuality: "partial";
 }
@@ -106,17 +203,20 @@ export function buildStagedModelUpsertFromOpenRouter(
 
   const inputModalities = model.architecture?.input_modalities ?? [];
   const outputModalities = model.architecture?.output_modalities ?? [];
+  const openRouterMeta = openRouterMetaFromModel(model);
+  const benchmarks = benchmarksFromOpenRouterModel(model);
 
   return {
     identifier: parts.modelTail,
     modelSlug: parts.modelTail,
     displayName: model.name?.trim() || parts.modelTail,
+    description: model.description?.trim() || undefined,
     capabilities: capabilitiesFromOpenRouterModel(model),
     contextWindow: model.context_length ?? 0,
     pricing: pricingFromOpenRouterModel(model),
     deploymentOptions: ["api"],
     compliance: DEFAULT_COMPLIANCE,
-    benchmarks: {},
+    benchmarks,
     artificialAnalysis: {
       modelSlug: model.id,
       modelId: model.id,
@@ -124,7 +224,11 @@ export function buildStagedModelUpsertFromOpenRouter(
       inputModalities,
       outputModalities,
       pricing: (model.pricing ?? {}) as Record<string, unknown>,
+      knowledgeCutoff: model.knowledge_cutoff ?? undefined,
     },
+    openRouter: openRouterMeta,
+    releasedAt: releasedAtFromOpenRouterCreated(model.created),
+    deprecatedAt: deprecatedAtFromExpiration(model.expiration_date),
     status: "active",
     dataQuality: "partial",
   };
@@ -132,4 +236,18 @@ export function buildStagedModelUpsertFromOpenRouter(
 
 export function shouldSkipModelUpdate(existing: ModelDocument): boolean {
   return existing.status === "deprecated" || existing.dataQuality === "complete";
+}
+
+export function mergeOpenRouterEndpointsIntoPayload(
+  payload: StagedModelUpsertFromOpenRouter,
+  endpoints: OpenRouterEndpoint[],
+): StagedModelUpsertFromOpenRouter {
+  return {
+    ...payload,
+    openRouter: {
+      ...payload.openRouter,
+      endpoints,
+      endpointsFetchedAt: new Date(),
+    },
+  };
 }

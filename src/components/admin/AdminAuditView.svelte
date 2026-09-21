@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { formatBulkPromoteAuditSummary } from "../../lib/modules/model-registry/bulk-promote-audit";
+
 	interface OrgOption {
 		_id: string;
 		name: string;
@@ -8,7 +10,7 @@
 	interface AuditEntry {
 		_id: string;
 		organizationId: string | null;
-		actor: { userId: string | null; type: string };
+		actor: { userId: string | null; type: string; email: string | null };
 		action: string;
 		resourceType: string;
 		resourceId: string | null;
@@ -75,6 +77,20 @@
 	function summary(entry: AuditEntry): string {
 		if (entry.after && typeof entry.after === "object") {
 			const a = entry.after as Record<string, unknown>;
+			if (typeof a.summary === "string" && a.summary.trim()) return a.summary;
+			if (entry.action === "model.bulk_promote") {
+				const succeeded =
+					a.succeeded && typeof a.succeeded === "object"
+						? (a.succeeded as Record<string, unknown>)
+						: {};
+				return formatBulkPromoteAuditSummary({
+					created: Number(succeeded.created) || 0,
+					updated: Number(succeeded.updated) || 0,
+					unchanged: Number(succeeded.unchanged) || 0,
+					skipped: Number(a.skippedCount) || 0,
+					failed: Number(a.failedCount) || 0,
+				});
+			}
 			if (a.amount != null && entry.action.includes("credit"))
 				return `+${a.amount} credits`;
 			if (a.plan != null) return `plan: ${a.plan}`;
@@ -92,7 +108,8 @@
 	function actorLabel(entry: AuditEntry): string {
 		const a = entry.actor;
 		if (a.type === "system") return "system";
-		if (a.type === "apikey") return "api";
+		if (a.type === "apikey") return a.email ? `api (${a.email})` : "api";
+		if (a.email) return a.email;
 		if (a.userId) return a.userId.slice(0, 8) + "…";
 		return "—";
 	}
@@ -192,9 +209,11 @@
 									—
 								{/if}
 							</td>
-							<td class="px-3 py-2 font-mono text-xs">{actorLabel(e)}</td>
+							<td class="px-3 py-2 text-xs" title={e.actor.userId ?? undefined}>
+								{actorLabel(e)}
+							</td>
 							<td class="px-3 py-2">{e.action}</td>
-							<td class="max-w-xs truncate px-3 py-2 text-slate-600 dark:text-slate-400" title={summary(e)}>
+							<td class="max-w-lg truncate px-3 py-2 text-slate-600 dark:text-slate-400" title={summary(e)}>
 								{summary(e)}
 							</td>
 						</tr>

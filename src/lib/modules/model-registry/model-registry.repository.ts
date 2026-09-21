@@ -7,6 +7,7 @@ import {
   type ProviderDocument,
   type CreateModelInput,
   type UpdateModelInput,
+  type UpdateProviderInput,
 } from "./model-registry.schema";
 
 const DEFAULT_LIMIT = 20;
@@ -252,6 +253,7 @@ export class ModelRegistryRepository {
     const updates: Record<string, unknown> = { updatedAt: new Date() };
 
     if (input.displayName !== undefined) updates.displayName = input.displayName;
+    if (input.description !== undefined) updates.description = input.description;
     if (input.capabilities !== undefined) updates.capabilities = input.capabilities;
     if (input.contextWindow !== undefined) updates.contextWindow = input.contextWindow;
     if (input.pricing !== undefined) updates.pricing = input.pricing;
@@ -262,6 +264,7 @@ export class ModelRegistryRepository {
     if (input.compliance !== undefined) updates.compliance = input.compliance;
     if (input.modelCategory !== undefined) updates.modelCategory = input.modelCategory;
     if (input.artificialAnalysis !== undefined) updates.artificialAnalysis = input.artificialAnalysis;
+    if (input.openRouter !== undefined) updates.openRouter = input.openRouter;
     if (input.status !== undefined) updates.status = input.status;
     if (input.dataQuality !== undefined) updates.dataQuality = input.dataQuality;
 
@@ -282,5 +285,26 @@ export class ModelRegistryRepository {
         { $set: { status: "deprecated", deprecatedAt: new Date(), updatedAt: new Date() } },
         { returnDocument: "after" },
       );
+  }
+
+  async updateProvider(
+    id: ObjectId,
+    input: UpdateProviderInput,
+  ): Promise<ProviderDocument | null> {
+    const updates: Record<string, unknown> = { updatedAt: new Date() };
+    if (input.name !== undefined) updates.name = input.name;
+    if (input.website !== undefined) updates.website = input.website;
+    if (input.regions !== undefined) updates.regions = input.regions;
+    if (input.dataProcessingLocations !== undefined) {
+      updates.dataProcessingLocations = input.dataProcessingLocations;
+    }
+    if (input.complianceCertifications !== undefined) {
+      updates.complianceCertifications = input.complianceCertifications;
+    }
+    if (input.termsUrl !== undefined) updates.termsUrl = input.termsUrl;
+
+    return this.db
+      .collection<ProviderDocument>(PROVIDERS_COLLECTION)
+      .findOneAndUpdate({ _id: id }, { $set: updates }, { returnDocument: "after" });
   }
 }

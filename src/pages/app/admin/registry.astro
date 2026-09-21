@@ -5,7 +5,7 @@ import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
 import { getMongoDb } from "../../../lib/db-config";
-import { parseAdminRegistryTab } from "../../../lib/admin/registry-routes";
+import { parseAdminRegistryTab, parseAdminRegistryStagedModelId, parseAdminRegistryInferenceRef } from "../../../lib/admin/registry-routes";
 
 export const prerender = false;
 
@@ -19,6 +19,8 @@ if (!ctx.isSuperadmin) return Astro.redirect("/404");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 const initialTab = parseAdminRegistryTab(Astro.url.search);
 const initialJobId = Astro.url.searchParams.get("jobId") ?? "";
+const initialStagedModelId = parseAdminRegistryStagedModelId(Astro.url.search);
+const initialInferenceRef = parseAdminRegistryInferenceRef(Astro.url.search);
 ---
 <AppLayout
 	title="Model Registry — WiseStackAI"
@@ -34,6 +36,12 @@ const initialJobId = Astro.url.searchParams.get("jobId") ?? "";
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
 			Review staged catalog models, promote them into the live inference catalog, and refresh ingestion from providers.
 		</p>
-		<AdminModelRegistry client:load {initialTab} {initialJobId} />
+		<AdminModelRegistry
+			client:load
+			{initialTab}
+			{initialJobId}
+			{initialStagedModelId}
+			{initialInferenceRef}
+		/>
 	</div>
 </AppLayout>

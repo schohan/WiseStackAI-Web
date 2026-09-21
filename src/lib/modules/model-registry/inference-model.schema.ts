@@ -1,7 +1,7 @@
 import type { ObjectId } from "mongodb";
 import type { ModelBenchmarks, ModelCompliance } from "./model-registry.schema";
 
-/** Mongo collection for OpenRouter-style inference catalog documents. */
+/** Mongo collection for inference catalog documents (pricing uses `ModelPricing` per 1K tokens). */
 export const INFERENCE_MODELS_COLLECTION = "inferenceModels";
 
 /** When no string id exists, listing uses this prefix + Mongo `_id` hex (see `openRouterIdOf`). */
@@ -21,6 +21,9 @@ export interface InferenceRegistryFilters {
   maxPriceInput?: number;
   maxPriceOutput?: number;
   compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
+  multiHostOnly?: boolean;
+  minHostingProviders?: number;
+  minUptimePercent?: number;
   benchmarks?: Record<string, number>;
   status?: string;
   sort?: string;
@@ -41,6 +44,62 @@ export function normalizeRegistrySlug(slug: string): string {
   return slug.trim().toLowerCase().replace(/[._]/g, "-");
 }
 
+export interface RegistryPriceRange {
+  min: number;
+  max: number;
+}
+
+export interface RegistryHostingEndpoint {
+  providerName: string;
+  tag: string;
+  inputPer1mTokens: number;
+  outputPer1mTokens: number;
+  uptimeLast30m?: number | null;
+  maxCompletionTokens?: number | null;
+  quantization?: string;
+}
+
+export interface RegistryExtendedPricing {
+  inputCacheReadPer1m?: number;
+  inputCacheWritePer1m?: number;
+  imagePerUnit?: number;
+  webSearchPerRequest?: number;
+  requestPerUnit?: number;
+}
+
+export interface RegistryModelEnrichment {
+  description?: string;
+  inputModalities?: string[];
+  huggingFaceId?: string;
+  knowledgeCutoff?: string;
+  releasedAt?: string;
+  expirationDate?: string;
+  supportedParameters?: string[];
+  maxCompletionTokens?: number | null;
+  isModerated?: boolean;
+  hostingEndpoints?: RegistryHostingEndpoint[];
+  hostingProviderCount?: number;
+  priceRangeInputPer1m?: RegistryPriceRange;
+  priceRangeOutputPer1m?: RegistryPriceRange;
+  extendedPricing?: RegistryExtendedPricing;
+  reasoning?: {
+    mandatory?: boolean;
+    defaultEnabled?: boolean;
+    defaultEffort?: string;
+    supportedEfforts?: string[];
+  };
+  providerRegions?: string[];
+  providerComplianceCertifications?: string[];
+  complianceHints?: {
+    hipaa?: boolean;
+    gdpr?: boolean;
+    soc2?: boolean;
+    dataResidency?: string[];
+  };
+  medianTimeToFirstTokenSeconds?: number | null;
+  medianOutputTokensPerSecond?: number | null;
+}
+
 export interface RegistryInferenceListRow {
   inferenceId: string;
   name: string;
@@ -54,9 +113,14 @@ export interface RegistryInferenceListRow {
   status?: string;
   dataQuality?: string;
   providerLabel: string;
+  hostingProviderCount?: number;
+  priceRangeInputPer1m?: RegistryPriceRange;
+  priceRangeOutputPer1m?: RegistryPriceRange;
+  descriptionSnippet?: string;
 }
 
 export interface RegistryInferenceDetail extends RegistryInferenceListRow {
+  enrichment: RegistryModelEnrichment;
   inferenceRaw: Record<string, unknown>;
   catalogRaw?: Record<string, unknown>;
 }

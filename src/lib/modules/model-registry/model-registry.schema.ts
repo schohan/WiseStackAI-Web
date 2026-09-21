@@ -100,6 +100,53 @@ export interface ArtificialAnalysisSpeed {
   timeToFirstAnswerToken?: number | null;
 }
 
+export interface OpenRouterEndpointPricing {
+  prompt?: string;
+  completion?: string;
+  input_cache_read?: string;
+  input_cache_write?: string;
+  discount?: number;
+  [key: string]: unknown;
+}
+
+export interface OpenRouterEndpoint {
+  providerName: string;
+  tag: string;
+  contextLength?: number;
+  maxCompletionTokens?: number | null;
+  pricing: OpenRouterEndpointPricing;
+  quantization?: string;
+  uptimeLast30m?: number | null;
+  supportedParameters?: string[];
+  status?: number;
+}
+
+export interface OpenRouterReasoningMeta {
+  mandatory?: boolean;
+  defaultEnabled?: boolean;
+  defaultEffort?: string;
+  supportedEfforts?: string[];
+}
+
+export interface OpenRouterModelMeta {
+  description?: string;
+  canonicalSlug?: string;
+  huggingFaceId?: string;
+  knowledgeCutoff?: string;
+  expirationDate?: string | null;
+  supportedParameters?: string[];
+  reasoning?: OpenRouterReasoningMeta | null;
+  topProvider?: {
+    maxCompletionTokens?: number | null;
+    isModerated?: boolean;
+    contextLength?: number;
+  };
+  extendedPricing?: Record<string, unknown>;
+  openRouterBenchmarks?: ModelBenchmarks;
+  endpoints?: OpenRouterEndpoint[];
+  endpointsFetchedAt?: Date | string | null;
+}
+
 export interface ArtificialAnalysisModelMeta {
   modelId: string;
   name?: string | null;
@@ -142,6 +189,7 @@ export interface ModelDocument {
   /** Optional slug aligned with inference catalog (suffix after `/` in OpenRouter id). */
   modelSlug?: string;
   displayName: string;
+  description?: string;
   capabilities: string[];
   contextWindow: number;
   pricing: ModelPricing;
@@ -152,6 +200,7 @@ export interface ModelDocument {
   compliance: ModelCompliance;
   modelCategory?: string;
   artificialAnalysis?: ArtificialAnalysisModelMeta | null;
+  openRouter?: OpenRouterModelMeta | null;
   status: ModelStatus;
   dataQuality: DataQuality;
   releasedAt?: Date;
@@ -220,6 +269,7 @@ export interface CreateModelInput {
 
 export interface UpdateModelInput {
   displayName?: string;
+  description?: string;
   capabilities?: string[];
   contextWindow?: number;
   pricing?: ModelPricing;
@@ -230,8 +280,18 @@ export interface UpdateModelInput {
   compliance?: ModelCompliance;
   modelCategory?: string;
   artificialAnalysis?: ArtificialAnalysisModelMeta | null;
+  openRouter?: OpenRouterModelMeta | null;
   status?: ModelStatus;
   dataQuality?: DataQuality;
+}
+
+export interface UpdateProviderInput {
+  name?: string;
+  website?: string | null;
+  regions?: string[];
+  dataProcessingLocations?: string[];
+  complianceCertifications?: string[];
+  termsUrl?: string | null;
 }
 
 // ── Error classes ───────────────────────────────────────────────────

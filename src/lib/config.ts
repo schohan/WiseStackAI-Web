@@ -199,6 +199,20 @@ export const openRouter = {
   },
 } as const;
 
+// ─── Artificial Analysis (benchmarks / latency ingestion) ────────────────────
+
+export const artificialAnalysis = {
+  get apiKey(): string | undefined {
+    return getEnv("ARTIFICIAL_ANALYSIS_API_KEY");
+  },
+  get modelsUrl(): string {
+    return (
+      getEnv("ARTIFICIAL_ANALYSIS_MODELS_URL") ??
+      "https://artificialanalysis.ai/api/v2/data/llms/models"
+    );
+  },
+} as const;
+
 // ─── Feature flags ─────────────────────────────────────────────────────────
 
 export const features = {

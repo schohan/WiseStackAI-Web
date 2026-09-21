@@ -1,8 +1,8 @@
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../lib/db-config";
+import { parseStagedModelFiltersFromSearchParams } from "../../../../../lib/admin/registry-staged-filters";
 import { requireAuth, requireSuperadminOrNotFound } from "../../../../../lib/middleware";
 import { AdminRegistryService } from "../../../../../lib/modules/model-registry/admin-registry.service";
-import type { ModelFilters } from "../../../../../lib/modules/model-registry/model-registry.schema";
 
 export const prerender = false;
 
@@ -22,32 +22,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
   if (guard instanceof Response) return guard;
 
   const url = new URL(request.url);
-  const filters: ModelFilters = {};
-
-  const search = url.searchParams.get("search");
-  if (search) filters.search = search;
-
-  const status = url.searchParams.get("status");
-  if (
-    status === "active" ||
-    status === "deprecated" ||
-    status === "preview" ||
-    status === "inactive"
-  ) {
-    filters.status = status;
-  }
-
-  const provider = url.searchParams.get("provider");
-  if (provider) filters.provider = provider;
-
-  const limit = url.searchParams.get("limit");
-  if (limit) filters.limit = Number(limit);
-
-  const offset = url.searchParams.get("offset");
-  if (offset) filters.offset = Number(offset);
-
-  const capabilities = url.searchParams.getAll("capability");
-  if (capabilities.length) filters.capabilities = capabilities;
+  const filters = parseStagedModelFiltersFromSearchParams(url);
 
   try {
     const service = new AdminRegistryService(db);

@@ -11,6 +11,8 @@ import {
   type UpdateModelInput,
   ModelNotFoundError,
   ProviderNotFoundError,
+  type ModelCompliance,
+  type UpdateProviderInput,
 } from "./model-registry.schema";
 
 interface AdminContext {
@@ -191,6 +193,49 @@ export class ModelRegistryService {
 
     const [withProvider] = await this.attachProviders([after]);
     return withProvider;
+  }
+
+  async updateProvider(
+    providerId: string,
+    input: UpdateProviderInput,
+    ctx: AdminContext,
+  ) {
+    if (!ObjectId.isValid(providerId)) {
+      throw new ProviderNotFoundError(providerId);
+    }
+
+    const before = await this.repo.findProviderById(new ObjectId(providerId));
+    if (!before) {
+      throw new ProviderNotFoundError(providerId);
+    }
+
+    const after = await this.repo.updateProvider(new ObjectId(providerId), input);
+    if (!after) {
+      throw new ProviderNotFoundError(providerId);
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: null,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "provider.update",
+        resourceType: "provider",
+        resourceId: after._id,
+        before: before as unknown as Record<string, unknown>,
+        after: after as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+
+    return after;
+  }
+
+  async updateStagedModelCompliance(
+    modelId: string,
+    compliance: ModelCompliance,
+    ctx: AdminContext,
+  ): Promise<ModelWithProvider> {
+    return this.updateModel(modelId, { compliance }, ctx);
   }
 
   // ── Private helpers ───────────────────────────────────────────────

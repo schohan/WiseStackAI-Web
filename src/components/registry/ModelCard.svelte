@@ -9,6 +9,10 @@
 		status?: string;
 		providerLabel: string;
 		catalogModelId?: string;
+		hostingProviderCount?: number;
+		priceRangeInputPer1m?: { min: number; max: number };
+		priceRangeOutputPer1m?: { min: number; max: number };
+		descriptionSnippet?: string;
 	}
 
 	let {
@@ -35,6 +39,12 @@
 		if (price === 0) return "—";
 		if (price < 0.001) return `$${price.toFixed(4)}`;
 		return `$${price.toFixed(3)}`;
+	}
+
+	function formatPer1m(price: number): string {
+		if (price === 0) return "Free";
+		if (price < 0.01) return `$${price.toFixed(3)}`;
+		return `$${price.toFixed(2)}`;
 	}
 
 	function formatContext(tokens: number): string {
@@ -101,7 +111,14 @@
 			{#if model.status}
 				<span class="badge {statusClass} shrink-0">{model.status}</span>
 			{/if}
+			{#if model.hostingProviderCount && model.hostingProviderCount > 1}
+				<span class="badge badge--info shrink-0">{model.hostingProviderCount} hosts</span>
+			{/if}
 		</div>
+
+		{#if model.descriptionSnippet}
+			<p class="text-[11px] text-slate-500 dark:text-slate-400 mb-2 line-clamp-2">{model.descriptionSnippet}</p>
+		{/if}
 
 		<div class="grid grid-cols-2 gap-2 mb-3 text-xs">
 			<div class="bg-slate-50 dark:bg-gray-900 rounded-md px-2 py-1.5">
@@ -117,6 +134,13 @@
 				</p>
 			</div>
 		</div>
+
+		{#if model.priceRangeInputPer1m && model.priceRangeOutputPer1m && (model.priceRangeInputPer1m.min !== model.priceRangeInputPer1m.max || model.priceRangeOutputPer1m.min !== model.priceRangeOutputPer1m.max)}
+			<p class="text-[10px] text-slate-500 dark:text-slate-400 mb-2">
+				Host range: {formatPer1m(model.priceRangeInputPer1m.min)}–{formatPer1m(model.priceRangeInputPer1m.max)} in /
+				{formatPer1m(model.priceRangeOutputPer1m.min)}–{formatPer1m(model.priceRangeOutputPer1m.max)} out per 1M
+			</p>
+		{/if}
 
 		<div class="flex items-center justify-between text-xs mb-3 gap-2 flex-wrap">
 			<span class="text-slate-600 dark:text-slate-400">

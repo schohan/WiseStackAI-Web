@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { REGISTRY_REFRESH_JOBS_COLLECTION } from "../registry-refresh/registry-refresh.schema";
+import { REGISTRY_REFRESH_JOBS_COLLECTION } from "../../modules/registry-refresh/registry-refresh.schema.js";
 
 export const migration013RegistryRefreshJobs: import("../migration-runner.js").Migration = {
   name: "registry-refresh-jobs",

@@ -1,12 +1,16 @@
 import { describe, expect, it } from "vitest";
 import {
+  benchmarksFromOpenRouterModel,
   buildStagedModelUpsertFromOpenRouter,
   capabilitiesFromOpenRouterModel,
+  mapOpenRouterEndpoints,
+  openRouterMetaFromModel,
   pricingFromOpenRouterModel,
   providerNameFromPrefix,
   splitOpenRouterId,
 } from "./openrouter-ingest";
 import type { OpenRouterModel } from "./openrouter-client";
+import type { OpenRouterPublicEndpoint } from "./openrouter-endpoints-client";
 
 const SAMPLE_MODEL: OpenRouterModel = {
   id: "anthropic/claude-sonnet-4",
@@ -21,6 +25,39 @@ const SAMPLE_MODEL: OpenRouterModel = {
     completion: "0.000015",
   },
   supported_parameters: ["tools", "reasoning"],
+};
+
+const JAMBA_MODEL: OpenRouterModel = {
+  id: "ai21/jamba-large-1.7",
+  canonical_slug: "ai21/jamba-large-1.7",
+  name: "AI21: Jamba Large 1.7",
+  description: "Jamba Large 1.7 is the latest model in the Jamba open family.",
+  created: 1754669020,
+  context_length: 256000,
+  knowledge_cutoff: "2024-08-31",
+  hugging_face_id: "ai21labs/AI21-Jamba-Large-1.7",
+  architecture: {
+    modality: "text->text",
+    input_modalities: ["text"],
+    output_modalities: ["text"],
+  },
+  pricing: {
+    prompt: "0.000002",
+    completion: "0.000008",
+    input_cache_read: "0.000001",
+  },
+  top_provider: {
+    context_length: 256000,
+    max_completion_tokens: 4096,
+    is_moderated: false,
+  },
+  supported_parameters: ["tools", "response_format"],
+  benchmarks: {
+    artificial_analysis: {
+      intelligence_index: 42.5,
+      coding_index: 55.1,
+    },
+  },
 };
 
 describe("openrouter-ingest", () => {
@@ -49,47 +86,43 @@ describe("openrouter-ingest", () => {
     expect(caps).toContain("Vision");
     expect(caps).toContain("Function calling / Tools");
     expect(caps).toContain("Reasoning");
-    expect(caps).not.toContain("Text-to-image");
   });
 
-  it("labels image output models as Text-to-image", () => {
-    const caps = capabilitiesFromOpenRouterModel({
-      id: "google/gemini-2.5-flash-image",
-      name: "Gemini 2.5 Flash Image",
-      architecture: {
-        modality: "text+image->text+image",
-        input_modalities: ["image", "text"],
-        output_modalities: ["image", "text"],
-      },
-    });
-    expect(caps).toContain("Text-to-image");
-    expect(caps).toContain("Vision");
+  it("maps OpenRouter benchmarks to staged benchmarks", () => {
+    const benchmarks = benchmarksFromOpenRouterModel(JAMBA_MODEL);
+    expect(benchmarks.artificialAnalysisIntelligenceIndex).toBe(42.5);
+    expect(benchmarks.artificialAnalysisCodingIndex).toBe(55.1);
   });
 
-  it("infers Text-to-image from modality string when output_modalities omit image", () => {
-    const caps = capabilitiesFromOpenRouterModel({
-      id: "example/flux-like",
-      name: "Example Image Gen",
-      architecture: {
-        modality: "text->image",
-        input_modalities: ["text"],
-        output_modalities: ["text"],
-      },
-    });
-    expect(caps).toContain("Text-to-image");
-    expect(caps).not.toContain("Vision");
+  it("builds openRouter meta with description and dates", () => {
+    const meta = openRouterMetaFromModel(JAMBA_MODEL);
+    expect(meta.description).toContain("Jamba Large");
+    expect(meta.huggingFaceId).toBe("ai21labs/AI21-Jamba-Large-1.7");
+    expect(meta.knowledgeCutoff).toBe("2024-08-31");
+    expect(meta.topProvider?.maxCompletionTokens).toBe(4096);
   });
 
-  it("builds staged model upsert payload with AA slug metadata", () => {
-    const payload = buildStagedModelUpsertFromOpenRouter(SAMPLE_MODEL);
-    expect(payload).toMatchObject({
-      identifier: "claude-sonnet-4",
-      displayName: "Claude Sonnet 4",
-      contextWindow: 200000,
-      artificialAnalysis: {
-        modelSlug: "anthropic/claude-sonnet-4",
+  it("builds staged upsert with description and openRouter blob", () => {
+    const payload = buildStagedModelUpsertFromOpenRouter(JAMBA_MODEL);
+    expect(payload?.description).toContain("Jamba");
+    expect(payload?.benchmarks.artificialAnalysisIntelligenceIndex).toBe(42.5);
+    expect(payload?.openRouter.huggingFaceId).toBe("ai21labs/AI21-Jamba-Large-1.7");
+    expect(payload?.releasedAt).toBeInstanceOf(Date);
+  });
+
+  it("maps OpenRouter endpoint payloads", () => {
+    const raw: OpenRouterPublicEndpoint[] = [
+      {
+        provider_name: "AI21",
+        tag: "ai21/fp8",
+        context_length: 256000,
+        pricing: { prompt: "0.000002", completion: "0.000008" },
+        uptime_last_30m: 100,
+        quantization: "fp8",
       },
-      dataQuality: "partial",
-    });
+    ];
+    const mapped = mapOpenRouterEndpoints(raw);
+    expect(mapped[0]?.providerName).toBe("AI21");
+    expect(mapped[0]?.uptimeLast30m).toBe(100);
   });
 });

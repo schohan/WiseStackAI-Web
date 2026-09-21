@@ -17,7 +17,9 @@ import {
   type InferenceRegistryFilters,
   type RegistryInferenceDetail,
   type RegistryInferenceListRow,
+  type RegistryModelEnrichment,
 } from "./inference-model.schema";
+import { resolveRegistryEnrichment, maxEndpointUptimePercent } from "./registry-enrichment";
 import {
   INFERENCE_SUPPORT_FLAGS,
   MODALITY_LABELS,
@@ -446,14 +448,18 @@ export function pricingPer1kFromInferenceDoc(
   return fromOpenRouter ?? fromModality ?? EMPTY_PRICING;
 }
 
-/** Inference catalog first; fall back to matched `stagedModels` row when inference has no rates. */
+/** Staged catalog first when linked; fall back to inference doc (incl. legacy OpenRouter format). */
 export function resolveRegistryPricing(
   doc: InferenceModelDocument,
   catalog?: ModelDocument,
 ): ModelPricing {
+  const fromCatalog = pricingFromCatalogModel(catalog);
+  if (fromCatalog && pricingHasValue(fromCatalog)) return fromCatalog;
+
   const fromInference = pricingPer1kFromInferenceDoc(doc);
   if (pricingHasValue(fromInference)) return fromInference;
-  return pricingFromCatalogModel(catalog) ?? fromInference;
+
+  return fromCatalog ?? fromInference ?? EMPTY_PRICING;
 }
 
 /** Registry list/detail status from inference fields only (not `stagedModels` collection). */
@@ -663,6 +669,30 @@ function catalogSlugQueryKeys(tails: string[]): string[] {
   return [...keys];
 }
 
+function descriptionSnippet(text: string | undefined, maxLen = 120): string | undefined {
+  if (!text?.trim()) return undefined;
+  const t = text.trim();
+  if (t.length <= maxLen) return t;
+  return `${t.slice(0, maxLen - 1)}…`;
+}
+
+function listFieldsFromEnrichment(
+  enrichment: RegistryModelEnrichment,
+): Pick<
+  RegistryInferenceListRow,
+  | "hostingProviderCount"
+  | "priceRangeInputPer1m"
+  | "priceRangeOutputPer1m"
+  | "descriptionSnippet"
+> {
+  return {
+    hostingProviderCount: enrichment.hostingProviderCount,
+    priceRangeInputPer1m: enrichment.priceRangeInputPer1m,
+    priceRangeOutputPer1m: enrichment.priceRangeOutputPer1m,
+    descriptionSnippet: descriptionSnippet(enrichment.description),
+  };
+}
+
 function rowPassesCapabilityFilters(
   row: RegistryInferenceListRow,
   caps: string[] | undefined,
@@ -702,6 +732,26 @@ function rowPassesStatus(
 ): boolean {
   if (!status) return true;
   return row.status === status;
+}
+
+function rowPassesHostingFilters(
+  enrichment: RegistryModelEnrichment,
+  filters: InferenceRegistryFilters,
+): boolean {
+  const count = enrichment.hostingProviderCount ?? 0;
+  if (filters.multiHostOnly && count < 2) return false;
+  if (
+    filters.minHostingProviders != null &&
+    filters.minHostingProviders > 0 &&
+    count < filters.minHostingProviders
+  ) {
+    return false;
+  }
+  if (filters.minUptimePercent != null && filters.minUptimePercent > 0) {
+    const maxUptime = maxEndpointUptimePercent(enrichment);
+    if (maxUptime == null || maxUptime < filters.minUptimePercent) return false;
+  }
+  return true;
 }
 
 function sortValue(
@@ -805,6 +855,9 @@ export class InferenceRegistryService {
         continue;
       }
 
+      const enrichment = resolveRegistryEnrichment(doc, catalog);
+      if (!rowPassesHostingFilters(enrichment, filters)) continue;
+
       const row: RegistryInferenceListRow = {
         inferenceId,
         name: nameFromInferenceDoc(doc),
@@ -818,6 +871,7 @@ export class InferenceRegistryService {
         status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),
         dataQuality: dataQualityFromInferenceDoc(doc),
         providerLabel: providerLabelFromId(inferenceId),
+        ...listFieldsFromEnrichment(enrichment),
       };
 
       if (!rowPassesCapabilityFilters(row, filters.capabilities)) continue;
@@ -869,6 +923,23 @@ export class InferenceRegistryService {
       );
     const catalog = lookupCatalogModel(buildCatalogLookup(catalogMatches), tail);
 
+    let catalogProvider = undefined;
+    const providerId = catalog?.providerId;
+    if (providerId) {
+      catalogProvider =
+        (await this.catalogRepo.findProviderById(providerId)) ?? undefined;
+    } else {
+      const d = doc as Record<string, unknown>;
+      const catalogProviderId = str(d.catalogProviderId);
+      if (catalogProviderId && ObjectId.isValid(catalogProviderId)) {
+        catalogProvider =
+          (await this.catalogRepo.findProviderById(
+            new ObjectId(catalogProviderId),
+          )) ?? undefined;
+      }
+    }
+
+    const enrichment = resolveRegistryEnrichment(doc, catalog, catalogProvider);
     const benchmarks = resolveRegistryBenchmarks(doc, catalog);
     const pricing = resolveRegistryPricing(doc, catalog);
     const contextTokens = contextTokensFromInferenceDoc(doc);
@@ -886,6 +957,8 @@ export class InferenceRegistryService {
       status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),
       dataQuality: dataQualityFromInferenceDoc(doc),
       providerLabel: providerLabelFromId(inferenceId),
+      ...listFieldsFromEnrichment(enrichment),
+      enrichment,
       inferenceRaw: jsonPlain(doc) as Record<string, unknown>,
       catalogRaw: catalog ? (jsonPlain(catalog) as Record<string, unknown>) : undefined,
     };

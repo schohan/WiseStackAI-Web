@@ -3,11 +3,13 @@ import { type Db, ObjectId } from "mongodb";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
 import { AuditLogRepository } from "../../../lib/modules/audit/audit.repository.js";
 import { createAuditEntry } from "../../../lib/modules/audit/audit.helper.js";
+import { lookupUserEmailsById } from "../../../lib/modules/audit/audit-actor.js";
 import {
   AUDIT_ACTIONS,
   AUDIT_LOGS_COLLECTION,
   type CreateAuditLogInput,
 } from "../../../lib/modules/audit/audit.schema.js";
+import { AUTH_COLLECTIONS } from "../../../lib/modules/auth/auth.schema.js";
 
 let db: Db;
 let repo: AuditLogRepository;
@@ -497,5 +499,24 @@ describe("createAuditEntry()", () => {
 
     expect(result.before).toEqual(before);
     expect(result.after).toEqual(after);
+  });
+});
+
+describe("lookupUserEmailsById()", () => {
+  it("maps user ids to emails", async () => {
+    const userId = new ObjectId();
+    await db.collection(AUTH_COLLECTIONS.users).insertOne({
+      _id: userId,
+      email: "admin@example.com",
+      name: "Admin",
+    });
+
+    const emails = await lookupUserEmailsById(db, [userId, null, "not-an-id"]);
+    expect(emails.get(userId.toString())).toBe("admin@example.com");
+    expect(emails.size).toBe(1);
+  });
+
+  it("includes model.bulk_promote as a distinct action", () => {
+    expect(AUDIT_ACTIONS).toContain("model.bulk_promote");
   });
 });

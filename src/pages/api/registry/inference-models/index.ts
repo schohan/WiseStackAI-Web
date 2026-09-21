@@ -58,6 +58,14 @@ export async function GET({ request }: APIContext): Promise<Response> {
   const status = url.searchParams.get("status");
   if (status) filters.status = status;
 
+  if (url.searchParams.get("multiHost") === "true") filters.multiHostOnly = true;
+
+  const minHostingProviders = url.searchParams.get("minHostingProviders");
+  if (minHostingProviders) filters.minHostingProviders = Number(minHostingProviders);
+
+  const minUptime = url.searchParams.get("minUptime");
+  if (minUptime) filters.minUptimePercent = Number(minUptime);
+
   const search = url.searchParams.get("search");
   if (search) filters.search = search;
 

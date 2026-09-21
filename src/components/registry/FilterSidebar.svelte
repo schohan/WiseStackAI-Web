@@ -207,6 +207,66 @@
 			/>
 		</section>
 
+		<!-- Compliance -->
+		<section class="space-y-2">
+			<p class="form-label mb-0">Compliance</p>
+			<div class="flex flex-wrap gap-3 text-sm">
+				<label class="flex items-center gap-2 cursor-pointer">
+					<input
+						type="checkbox"
+						class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+						bind:checked={filters.hipaa}
+						onchange={() => onchange?.()}
+					/>
+					HIPAA
+				</label>
+				<label class="flex items-center gap-2 cursor-pointer">
+					<input
+						type="checkbox"
+						class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+						bind:checked={filters.gdpr}
+						onchange={() => onchange?.()}
+					/>
+					GDPR
+				</label>
+				<label class="flex items-center gap-2 cursor-pointer">
+					<input
+						type="checkbox"
+						class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+						bind:checked={filters.soc2}
+						onchange={() => onchange?.()}
+					/>
+					SOC 2
+				</label>
+			</div>
+		</section>
+
+		<!-- Hosting -->
+		<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-3 bg-slate-50/50 dark:bg-gray-900/40">
+			<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				OpenRouter hosting
+			</p>
+			<label class="flex items-center gap-2 text-sm cursor-pointer">
+				<input
+					type="checkbox"
+					class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+					bind:checked={filters.multiHostOnly}
+					onchange={() => onchange?.()}
+				/>
+				Multi-host only (2+ providers)
+			</label>
+			<FilterSlider
+				id="filter-min-uptime"
+				label="Min uptime (30d %)"
+				min={0}
+				max={100}
+				step={1}
+				bind:value={filters.minUptimePercent}
+				formatValue={(n) => (n <= 0 ? "Any" : `≥ ${n}%`)}
+				{onchange}
+			/>
+		</section>
+
 		<!-- Benchmarks -->
 		<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-4 bg-slate-50/50 dark:bg-gray-900/40">
 			<div>

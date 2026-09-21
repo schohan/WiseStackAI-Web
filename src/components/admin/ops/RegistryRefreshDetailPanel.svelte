@@ -67,6 +67,13 @@
 				{ kind: "number", label: "Models created", value: Number(stats.modelsCreated ?? 0) },
 				{ kind: "number", label: "Models updated", value: Number(stats.modelsUpdated ?? 0) },
 				{ kind: "number", label: "Models skipped", value: Number(stats.modelsSkipped ?? 0) },
+				{ kind: "number", label: "Endpoints fetched", value: Number(stats.endpointsFetched ?? 0) },
+				{ kind: "number", label: "Endpoint errors", value: Number(stats.endpointsErrors ?? 0) },
+				{
+					kind: "number",
+					label: "AA models matched",
+					value: Number(stats.artificialAnalysisMatched ?? 0),
+				},
 			);
 			if (Array.isArray(stats.errors) && stats.errors.length > 0) {
 				fields.push(

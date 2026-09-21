@@ -1,0 +1,261 @@
+<script lang="ts">
+	import DetailFieldTable, { type DetailField } from "./ops/DetailFieldTable.svelte";
+	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
+	import AdminComplianceEditor from "./AdminComplianceEditor.svelte";
+
+	interface StagedDetail {
+		kind: "staged";
+		id: string;
+		providerId: string;
+		displayName: string;
+		identifier: string;
+		providerName: string;
+		providerSlug: string;
+		status: string;
+		dataQuality: string;
+		inferenceId: string;
+		hasInferenceModel: boolean;
+		capabilities: string[];
+		contextWindow: number;
+		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
+		benchmarks: Record<string, number | undefined>;
+		deploymentOptions: string[];
+		compliance: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency: string[] };
+		fetchedAt?: string;
+		releasedAt?: string;
+		createdAt?: string;
+		updatedAt?: string;
+		raw: Record<string, unknown>;
+	}
+
+	interface InferenceDetail {
+		kind: "inference";
+		mongoId: string;
+		inferenceId: string;
+		name: string;
+		status?: string;
+		dataQuality?: string;
+		providerLabel: string;
+		contextTokens: number;
+		capabilities: string[];
+		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
+		benchmarks: Record<string, number | undefined>;
+		deploymentOptions?: string[];
+		compliance?: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency?: string[] };
+		stagedModelId?: string;
+		firstPromotedAt?: string;
+		updatedAt?: string;
+		inferenceRaw: Record<string, unknown>;
+		catalogRaw?: Record<string, unknown>;
+	}
+
+	type ModelDetail = StagedDetail | InferenceDetail;
+
+	interface Props {
+		data: ModelDetail;
+		onOpenJson: (title: string, data: unknown) => void;
+		onComplianceSaved?: () => void;
+	}
+
+	let { data, onOpenJson, onComplianceSaved }: Props = $props();
+
+	function fmtTime(value: string | undefined): string | null {
+		if (!value) return null;
+		return new Date(value).toLocaleString();
+	}
+
+	function fmtPrice(value: number): string {
+		if (value === 0) return "Free";
+		if (value < 0.001) return `$${value.toFixed(4)}`;
+		return `$${value.toFixed(3)}`;
+	}
+
+	function fmtContext(tokens: number): string {
+		if (!tokens) return "—";
+		if (tokens >= 1_000_000) return `${(tokens / 1_000_000).toFixed(1)}M`;
+		return `${Math.round(tokens / 1_000)}K`;
+	}
+
+	function jsonLink(label: string, text: string, payload: unknown): DetailField {
+		return {
+			kind: "link",
+			label,
+			text,
+			onclick: () => onOpenJson(label, payload),
+		};
+	}
+
+	const overviewFields = $derived.by((): DetailField[] => {
+		if (data.kind === "staged") {
+			return [
+				{ kind: "text", label: "Staged model ID", value: data.id, mono: true },
+				{ kind: "text", label: "Display name", value: data.displayName },
+				{ kind: "text", label: "Identifier", value: data.identifier, mono: true },
+				{ kind: "text", label: "Provider", value: `${data.providerName} (${data.providerSlug})` },
+				{ kind: "badge", label: "Status", value: data.status },
+				{ kind: "badge", label: "Data quality", value: data.dataQuality },
+				{ kind: "text", label: "Inference ID", value: data.inferenceId, mono: true },
+				{
+					kind: "text",
+					label: "In inference catalog",
+					value: data.hasInferenceModel ? "Yes" : "No",
+				},
+				{ kind: "text", label: "Context window", value: `${fmtContext(data.contextWindow)} tokens` },
+				{ kind: "text", label: "Fetched", value: fmtTime(data.fetchedAt) },
+				{ kind: "text", label: "Released", value: fmtTime(data.releasedAt) },
+				{ kind: "text", label: "Created", value: fmtTime(data.createdAt) },
+				{ kind: "text", label: "Updated", value: fmtTime(data.updatedAt) },
+				jsonLink("Staged document", "View full staged JSON", data.raw),
+			];
+		}
+
+		const fields: DetailField[] = [
+			{ kind: "text", label: "Mongo ID", value: data.mongoId || "—", mono: true },
+			{ kind: "text", label: "Name", value: data.name },
+			{ kind: "text", label: "Inference ID", value: data.inferenceId, mono: true },
+			{ kind: "text", label: "Provider", value: data.providerLabel },
+		];
+		if (data.status) fields.push({ kind: "badge", label: "Status", value: data.status });
+		if (data.dataQuality) {
+			fields.push({ kind: "badge", label: "Data quality", value: data.dataQuality });
+		}
+		fields.push(
+			{ kind: "text", label: "Context", value: `${fmtContext(data.contextTokens)} tokens` },
+		);
+		if (data.stagedModelId) {
+			fields.push({
+				kind: "text",
+				label: "Staged model ID",
+				value: data.stagedModelId,
+				mono: true,
+			});
+		}
+		fields.push(
+			{ kind: "text", label: "First promoted", value: fmtTime(data.firstPromotedAt) },
+			{ kind: "text", label: "Last updated", value: fmtTime(data.updatedAt) },
+			jsonLink("Inference document", "View inference JSON", data.inferenceRaw),
+		);
+		if (data.catalogRaw) {
+			fields.push(
+				jsonLink("Linked staged catalog", "View catalog JSON", data.catalogRaw),
+			);
+		}
+		return fields;
+	});
+
+	const pricingFields = $derived.by((): DetailField[] => {
+		const pricing = data.pricing;
+		return [
+			{
+				kind: "text",
+				label: "Input (per 1K)",
+				value: fmtPrice(pricing.input1kTokens),
+			},
+			{
+				kind: "text",
+				label: "Output (per 1K)",
+				value: fmtPrice(pricing.output1kTokens),
+			},
+			{ kind: "text", label: "Currency", value: pricing.currency },
+		];
+	});
+
+	const complianceFields = $derived.by((): DetailField[] => {
+		const compliance =
+			data.kind === "staged"
+				? data.compliance
+				: {
+						hipaa: data.compliance?.hipaa ?? false,
+						gdpr: data.compliance?.gdpr ?? false,
+						soc2: data.compliance?.soc2 ?? false,
+						dataResidency: data.compliance?.dataResidency ?? [],
+					};
+		return [
+			{ kind: "text", label: "HIPAA", value: compliance.hipaa ? "Yes" : "No" },
+			{ kind: "text", label: "GDPR", value: compliance.gdpr ? "Yes" : "No" },
+			{ kind: "text", label: "SOC 2", value: compliance.soc2 ? "Yes" : "No" },
+			{
+				kind: "text",
+				label: "Data residency",
+				value:
+					compliance.dataResidency.length > 0
+						? compliance.dataResidency.join(", ")
+						: "—",
+			},
+		];
+	});
+
+	const benchmarkEntries = $derived(
+		Object.entries(data.benchmarks ?? {})
+			.filter(([, v]) => v != null)
+			.sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0)),
+	);
+
+	const deploymentOptions = $derived(
+		data.kind === "staged" ? data.deploymentOptions : (data.deploymentOptions ?? []),
+	);
+
+	const capabilities = $derived(
+		data.kind === "staged" ? data.capabilities : data.capabilities,
+	);
+</script>
+
+<section class="space-y-4">
+	<div class="space-y-3">
+		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Overview</h3>
+		<DetailFieldTable fields={overviewFields} />
+	</div>
+
+	<div class="space-y-3">
+		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Pricing</h3>
+		<DetailFieldTable fields={pricingFields} />
+	</div>
+
+	{#if capabilities.length > 0}
+		<div class="space-y-2">
+			<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Capabilities</h3>
+			<CapabilityBadges capabilities={capabilities} />
+		</div>
+	{/if}
+
+	{#if benchmarkEntries.length > 0}
+		<div class="space-y-3">
+			<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Benchmarks</h3>
+			<DetailFieldTable
+				fields={benchmarkEntries.map(([name, value]) => ({
+					kind: "text" as const,
+					label: name,
+					value: String(value),
+				}))}
+			/>
+		</div>
+	{/if}
+
+	{#if deploymentOptions.length > 0}
+		<div class="space-y-3">
+			<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Deployment</h3>
+			<DetailFieldTable
+				fields={[
+					{
+						kind: "text",
+						label: "Options",
+						value: deploymentOptions.join(", "),
+					},
+				]}
+			/>
+		</div>
+	{/if}
+
+	<div class="space-y-3">
+		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Compliance</h3>
+		<DetailFieldTable fields={complianceFields} />
+		{#if data.kind === "staged"}
+			<AdminComplianceEditor
+				stagedModelId={data.id}
+				providerId={data.providerId}
+				compliance={data.compliance}
+				onSaved={onComplianceSaved}
+			/>
+		{/if}
+	</div>
+</section>

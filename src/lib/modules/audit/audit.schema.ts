@@ -97,6 +97,7 @@ export const AUDIT_ACTIONS = [
   "model.create",
   "model.update",
   "model.deprecate",
+  "model.bulk_promote",
 
   // System configuration
   "system.config_update",

@@ -21,3 +21,11 @@ export function parseAdminRegistryTab(search: string): AdminRegistryTab {
 	if (tab === "refresh") return "refresh";
 	return "staged";
 }
+
+export function parseAdminRegistryStagedModelId(search: string): string {
+	return new URLSearchParams(search).get("stagedModelId")?.trim() ?? "";
+}
+
+export function parseAdminRegistryInferenceRef(search: string): string {
+	return new URLSearchParams(search).get("inferenceRef")?.trim() ?? "";
+}

@@ -21,6 +21,8 @@ import { migration010RenameModelsToStagedModels } from "./migrations/010-rename-
 import { migration011RemoveStagedModelSupportFlags } from "./migrations/011-remove-staged-model-support-flags.js";
 import { migration012EvaluationDefinitionRuns } from "./migrations/012-evaluation-definition-runs.js";
 import { migration013RegistryRefreshJobs } from "./migrations/013-registry-refresh-jobs.js";
+import { migration014InferencePricingFromStaged } from "./migrations/014-inference-pricing-from-staged.js";
+import { migration015InferenceEnrichmentFromStaged } from "./migrations/015-inference-enrichment-from-staged.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -36,6 +38,8 @@ const ALL_MIGRATIONS = [
   migration011RemoveStagedModelSupportFlags,
   migration012EvaluationDefinitionRuns,
   migration013RegistryRefreshJobs,
+  migration014InferencePricingFromStaged,
+  migration015InferenceEnrichmentFromStaged,
 ];
 
 async function main(): Promise<void> {

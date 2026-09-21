@@ -57,8 +57,8 @@ describe("staged-to-inference", () => {
     expect(payload.name).toBe("GPT-4o");
     expect(payload.context_length).toBe(128_000);
     expect(payload.pricing).toEqual({
-      prompt: "0.0000025",
-      completion: "0.00001",
+      input1kTokens: 0.0025,
+      output1kTokens: 0.01,
       currency: "USD",
     });
     expect(payload.stagedModelId).toBe(staged._id.toString());
@@ -69,7 +69,7 @@ describe("staged-to-inference", () => {
       id: "openai/gpt-4o",
       name: "GPT-4o",
       context_length: 128_000,
-      pricing: { prompt: "0.0000025", completion: "0.00001", currency: "USD" },
+      pricing: { input1kTokens: 0.0025, output1kTokens: 0.01, currency: "USD" },
       status: "active",
     };
     const proposed = {

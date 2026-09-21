@@ -54,18 +54,12 @@ export function buildInferencePayloadFromStaged(
   provider: ProviderDocument,
   inferenceId: string,
 ): Record<string, unknown> {
-  const promptPerToken = staged.pricing.input1kTokens / 1000;
-  const completionPerToken = staged.pricing.output1kTokens / 1000;
-
   return {
     id: inferenceId,
     name: staged.displayName,
+    description: staged.description,
     context_length: staged.contextWindow,
-    pricing: {
-      prompt: String(promptPerToken),
-      completion: String(completionPerToken),
-      currency: staged.pricing.currency,
-    },
+    pricing: { ...staged.pricing },
     benchmarks: staged.benchmarks,
     compliance: staged.compliance,
     status: staged.status,
@@ -75,6 +69,9 @@ export function buildInferencePayloadFromStaged(
     modelCategory: staged.modelCategory,
     pricingByModality: staged.pricingByModality ?? undefined,
     latency: staged.latency ?? undefined,
+    openRouter: staged.openRouter ?? undefined,
+    releasedAt: staged.releasedAt,
+    deprecatedAt: staged.deprecatedAt,
     providerSlug: resolveOpenRouterProviderSlug(provider),
     modelSlug: inferenceId.includes("/")
       ? inferenceId.slice(inferenceId.indexOf("/") + 1)

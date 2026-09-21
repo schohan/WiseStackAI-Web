@@ -68,4 +68,25 @@ describe("registry pricing extraction", () => {
       currency: "USD",
     });
   });
+
+  it("prefers catalog pricing over inference doc when both have rates", () => {
+    const doc = {
+      _id: "x",
+      pricing: { prompt: "0.000015", completion: "0.000075", currency: "USD" },
+    } as unknown as InferenceModelDocument;
+
+    const catalog = {
+      pricing: {
+        input1kTokens: 0.00025,
+        output1kTokens: 0.0007999999999999999,
+        currency: "USD",
+      },
+    } as unknown as ModelDocument;
+
+    expect(resolveRegistryPricing(doc, catalog)).toEqual({
+      input1kTokens: 0.00025,
+      output1kTokens: 0.0007999999999999999,
+      currency: "USD",
+    });
+  });
 });

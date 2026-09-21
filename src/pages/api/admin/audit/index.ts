@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
+import { lookupUserEmailsById } from "../../../../lib/modules/audit/audit-actor";
 import { AuditLogRepository } from "../../../../lib/modules/audit/audit.repository";
 import type { AuditAction } from "../../../../lib/modules/audit/audit.schema";
 
@@ -59,17 +60,29 @@ export async function GET({ request }: APIContext): Promise<Response> {
     offset,
   });
 
-  const serialized = entries.map((e) => ({
-    _id: e._id.toString(),
-    organizationId: e.organizationId?.toString() ?? null,
-    actor: e.actor,
-    action: e.action,
-    resourceType: e.resourceType,
-    resourceId: e.resourceId?.toString() ?? null,
-    before: e.before,
-    after: e.after,
-    timestamp: e.timestamp.toISOString(),
-  }));
+  const emailsByUserId = await lookupUserEmailsById(
+    db,
+    entries.map((entry) => entry.actor.userId),
+  );
+
+  const serialized = entries.map((e) => {
+    const userId = e.actor.userId?.toString() ?? null;
+    return {
+      _id: e._id.toString(),
+      organizationId: e.organizationId?.toString() ?? null,
+      actor: {
+        userId,
+        type: e.actor.type,
+        email: userId ? (emailsByUserId.get(userId) ?? null) : null,
+      },
+      action: e.action,
+      resourceType: e.resourceType,
+      resourceId: e.resourceId?.toString() ?? null,
+      before: e.before,
+      after: e.after,
+      timestamp: e.timestamp.toISOString(),
+    };
+  });
 
   return jsonResponse({ entries: serialized, total });
 }

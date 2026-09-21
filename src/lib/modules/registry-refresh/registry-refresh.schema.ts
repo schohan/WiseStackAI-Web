@@ -11,7 +11,7 @@ export type RegistryRefreshJobStatus =
 
 export type RegistryRefreshTrigger = "manual" | "scheduled";
 
-export type RegistryRefreshSource = "openrouter";
+export type RegistryRefreshSource = "openrouter" | "artificial-analysis";
 
 export interface RegistryRefreshStats {
   providersCreated: number;
@@ -20,6 +20,9 @@ export interface RegistryRefreshStats {
   modelsUpdated: number;
   modelsSkipped: number;
   totalFetched: number;
+  endpointsFetched: number;
+  endpointsErrors: number;
+  artificialAnalysisMatched: number;
   errors: string[];
 }
 
@@ -31,6 +34,9 @@ export function emptyRegistryRefreshStats(): RegistryRefreshStats {
     modelsUpdated: 0,
     modelsSkipped: 0,
     totalFetched: 0,
+    endpointsFetched: 0,
+    endpointsErrors: 0,
+    artificialAnalysisMatched: 0,
     errors: [],
   };
 }
