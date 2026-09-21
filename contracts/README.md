@@ -13,7 +13,7 @@
 
 ## What lives here
 
-- 7 JSON Schema files (one per cross-service message). See [`design.md`](./design.md) for the complete inventory.
+- JSON Schema files for every cross-service message (eval run + golden synthesis). See [`design.md`](./design.md) for the eval inventory; synthesis schemas are `golden-synthesis-*.schema.json`. Product: [`docs/00-product/golden-synthesis.md`](../docs/00-product/golden-synthesis.md).
 - This README (sync workflow + ownership).
 - `design.md` (web-side perspective: TS / zod / `cross-service-contracts` module bindings).
 
@@ -72,6 +72,9 @@ A non-zero diff fails the build. The expected checksum is committed in this repo
 | `tool-call-payload.schema.json` | python | Embedded in TraceEvent. |
 | `tool-result-payload.schema.json` | python | Embedded in TraceEvent. |
 | `evaluation-result.schema.json` | python | Execution Plane emits this. |
+| `golden-synthesis-request.schema.json` | web | Control Plane builds this when a synthesis job starts. |
+| `golden-synthesis-status.schema.json` | python | Execution Plane emits job status. |
+| `golden-synthesis-result.schema.json` | python | Execution Plane emits draft goldens. |
 | `sandbox-spawn-request.schema.json` | python | Execution Plane emits this. |
 
 Owner = "primary author of breaking changes". Both sides still review every PR.

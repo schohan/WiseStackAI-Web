@@ -1,3 +1,16 @@
+# PRD docs: golden synthesis + Platform Ops
+
+## Plan
+- [x] Canonical product specs: `docs/00-product/golden-synthesis.md`, `docs/00-product/platform-ops.md`
+- [x] PRD, user stories (UC-1.12, UC-0.6), personas, e2e, SYS collections
+- [x] Module: golden-synthesis context + implementation-status; update dataset, admin, billing
+- [x] LLM context, architecture, glossary, docs README
+
+## Review
+Documented user-facing golden synthesis (from documents / from contexts, review, commit, credits) and Superadmin Platform Ops (eval runs, synthesis jobs, execution plane, registry refresh) across PRD and module docs.
+
+---
+
 # Admin Ops UI — Execution Plane Visibility
 
 ## Plan

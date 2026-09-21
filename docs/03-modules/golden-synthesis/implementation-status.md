@@ -1,0 +1,93 @@
+# Module: Golden Synthesis — Implementation Status
+
+## Overview
+
+Golden synthesis generates draft evaluation rows (`input` / `expectedOutput`) from pasted context groups or uploaded documents, using the Execution Plane (DeepEval adapter or mock). Engineers review drafts and commit them as a golden dataset. Superadmins monitor jobs on Platform Ops (`/app/admin/ops#synthesis`). Gated by `FEATURE_GOLDEN_SYNTHESIS` (on by default outside production).
+
+## Implementation Status: Implemented
+
+## Implemented Capabilities
+
+- **Document upload** — `POST /api/orgs/:orgId/datasets/documents` stores files via file-storage provider; records `datasetSourceDocuments`; audits `dataset.document.uploaded`
+- **Start job** — `POST .../synthesis-jobs` validates mode/contexts/documents, estimates credits, inserts `goldenSynthesisJobs` (`queued`), dispatches `POST /synthesis/run`, stores `executionJobId`
+- **Poll / sync** — `GET .../synthesis-jobs/:jobId` pulls Execution Plane status; on `ready_for_review` fetches results, maps drafts (including `synthesisMetadata`), sets `creditsCharged`
+- **Commit** — `POST .../commit` requires `ready_for_review` and ≥1 sample; deducts credits (`golden_synthesis`); creates dataset; status `committed`
+- **Cancel** — `DELETE .../:jobId` cancels backend + sets `cancelled`; audits
+- **Options** — `maxGoldensPerContext` (default 2), `includeExpectedOutput` (default true), `singleTurn` true
+- **Modes** — `from_contexts`, `from_documents`
+- **Provider** — `deepeval`
+- **Credits** — 2 per golden + 1 per source document; estimate at start; deduct on commit
+- **UI** — Dataset intake tabs (From documents, From contexts, review table, progress)
+- **Ops** — Cross-tenant list/detail/cancel; live execution-plane synthesis table
+- **Contracts** — `golden-synthesis-request|status|result` JSON Schema + Zod
+- **Tests** — Contract tests, credit estimate tests, mock execution-plane synthesis API tests
+
+## API Endpoints (Implemented)
+
+| Method | Path | Auth | Permission | Purpose |
+| --- | --- | --- | --- | --- |
+| POST | `/api/orgs/:orgId/datasets/documents` | Yes | dataset.create | Upload source document |
+| POST | `/api/orgs/:orgId/datasets/synthesis-jobs` | Yes | dataset.create | Start synthesis job |
+| GET | `/api/orgs/:orgId/datasets/synthesis-jobs/:jobId` | Yes | dataset.read | Get/sync job |
+| DELETE | `/api/orgs/:orgId/datasets/synthesis-jobs/:jobId` | Yes | dataset.create | Cancel job |
+| POST | `/api/orgs/:orgId/datasets/synthesis-jobs/:jobId/commit` | Yes | dataset.create | Commit drafts to dataset |
+| GET | `/api/admin/ops/synthesis-jobs` | Yes | superadmin | List jobs across tenants |
+| GET | `/api/admin/ops/synthesis-jobs/:jobId` | Yes | superadmin | Job detail both planes |
+| POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Yes | superadmin | Cancel on backend |
+
+## Code Structure
+
+| File | Purpose |
+| --- | --- |
+| `src/lib/modules/golden-synthesis/golden-synthesis.schema.ts` | Types, collection names, defaults, allow-list |
+| `src/lib/modules/golden-synthesis/golden-synthesis.service.ts` | Orchestration |
+| `src/lib/modules/golden-synthesis/golden-synthesis-job.repository.ts` | Job CRUD |
+| `src/lib/modules/golden-synthesis/dataset-source-document.repository.ts` | Source docs |
+| `src/lib/modules/synthesis-backend-client/synthesis-backend.client.ts` | EP client |
+| `src/lib/modules/billing/credit-costs.ts` | `estimateSynthesisCredits`, `goldenSynthesisPerGolden/PerDocument` |
+| `src/pages/api/orgs/[orgId]/datasets/documents.ts` | Upload |
+| `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/index.ts` | POST start |
+| `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/[jobId]/index.ts` | GET + DELETE |
+| `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/[jobId]/commit.ts` | POST commit |
+| `src/pages/api/admin/ops/synthesis-jobs/index.ts` | Admin list |
+| `src/pages/api/admin/ops/synthesis-jobs/[jobId].ts` | Admin detail/cancel |
+| `src/components/datasets/intake/DatasetIntakeShell.svelte` | Intake orchestration |
+| `src/components/datasets/intake/SynthesisOptionsForm.svelte` | Options |
+| `src/components/datasets/intake/SynthesisJobProgress.svelte` | Progress |
+| `src/components/datasets/intake/SynthesisReviewTable.svelte` | Review |
+| `mocks/execution-plane/src/synthesis-*.ts` | Mock EP |
+| `src-api/services/execution-plane/app/api/synthesis.py` | Python EP routes |
+
+## Supported Workflows
+
+| User Flow | Status | Notes |
+| --- | --- | --- |
+| **UC-1.12 From contexts** | Supported | Context groups → job → review → commit |
+| **UC-1.12 From documents** | Supported | Upload → job → review → commit |
+| **UC-1.6 after commit** | Supported | Result is a normal golden dataset for UC-1.7 |
+| **UC-0.6 Platform Ops synthesis** | Supported | `/app/admin/ops#synthesis` + execution-plane tab |
+| **AI/ML Engineer Flow 3.1** | Supported | Synthesis is an additional intake path beside upload |
+
+## Gaps: Design vs Implementation
+
+| Topic | Status |
+| --- | --- |
+| Additional synthesis providers | DeepEval only |
+| Multi-turn goldens | `singleTurn` hardcoded true |
+| Tenant job history list | Intake flow only; history is Superadmin Ops |
+| Charge credits at start | Charged/deducted on commit after generation |
+| Real document parse in Python EP | Phase 2 of execution-plane plan; mock synthesizes from context/metadata |
+
+## Integration Points
+
+- **Golden Dataset** — commit calls `GoldenDatasetService.createDataset`
+- **Billing** — `CREDIT_COSTS.goldenSynthesisPerGolden` / `PerDocument`; usage reason `golden_synthesis`
+- **Admin Ops** — `listSynthesisJobsForAdmin`, `getSynthesisJobDetailForAdmin`
+- **Evaluation** — no direct link; committed datasets are selectable like any other
+- **Audit** — four synthesis/document actions listed in module-context
+
+## Enhancement Context
+
+- Tenant-visible job history and resume-from-URL.
+- Additional adapters beyond DeepEval.
+- Charge-at-start vs charge-on-commit policy if abuse becomes an issue.

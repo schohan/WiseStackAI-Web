@@ -60,7 +60,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | **Actor** | System (automated migration on deploy) |
 | **Goal** | Create all MongoDB collections, indexes, and constraints so the application has a consistent data layer |
 | **Preconditions** | MongoDB instance is running and accessible. |
-| **Main flow** | 1. Migration runner executes on application startup (or via CLI). 2. Creates collections if they do not exist: `users`, `organizations`, `teams`, `memberships`, `invites`, `permissions`, `roles`, `rolePermissions`, `projects`, `auditLogs`, `systemConfig`, `apiKeys`, `stagedModels`, `providers`, `presets`, `goldenDatasets`, `evaluations`, `evaluationResults`, `driftAlerts`, `compliancePolicies`, `billingAccounts`. 3. Creates unique indexes: `users.email`, `organizations.slug`, `invites.token`, `permissions.key`, `roles.name`, `apiKeys.hashedKey`. 4. Creates compound indexes for query performance: `memberships(userId, organizationId, teamId)`, `projects(organizationId, teamId)`, `auditLogs(organizationId, timestamp)`, `evaluations(organizationId, teamId, createdAt)`. 5. Creates TTL indexes: `invites.expiresAt` (auto-delete expired invites). 6. Records migration version to prevent re-execution. |
+| **Main flow** | 1. Migration runner executes on application startup (or via CLI). 2. Creates collections if they do not exist: `users`, `organizations`, `teams`, `memberships`, `invites`, `permissions`, `roles`, `rolePermissions`, `projects`, `auditLogs`, `systemConfig`, `apiKeys`, `stagedModels`, `providers`, `presets`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `evaluations`, `evaluationResults`, `driftAlerts`, `compliancePolicies`, `billingAccounts`, `registryRefreshJobs`. 3. Creates unique indexes: `users.email`, `organizations.slug`, `invites.token`, `permissions.key`, `roles.name`, `apiKeys.hashedKey`. 4. Creates compound indexes for query performance: `memberships(userId, organizationId, teamId)`, `projects(organizationId, teamId)`, `auditLogs(organizationId, timestamp)`, `evaluations(organizationId, teamId, createdAt)`. 5. Creates TTL indexes: `invites.expiresAt` (auto-delete expired invites). 6. Records migration version to prevent re-execution. |
 | **Postconditions** | All collections and indexes exist. Schema is versioned. Application can read and write to all collections. |
 | **Alternatives** | Migration already applied → skip (idempotent via version tracking). Index creation fails on existing data → log error, alert Superadmin, continue with remaining indexes. |
 | **Key constraint** | Migrations must be forward-only and idempotent. No destructive migrations without explicit Superadmin approval. |
@@ -84,7 +84,10 @@ SYS-12: Initialize Audit Log Infrastructure
 | `stagedModels` | Global | No | Staging area for models loaded from external sources |
 | `providers` | Global | No | AI provider metadata |
 | `presets` | Per-org/team | Yes | User-defined requirement profiles |
-| `goldenDatasets` | Per-org/team | Yes | Uploaded evaluation datasets |
+| `goldenDatasets` | Per-org/team | Yes | Uploaded or synthesized evaluation datasets |
+| `goldenDatasetVersions` | Per-org/team | Yes | Immutable dataset versions with embedded samples |
+| `goldenSynthesisJobs` | Per-org/team | Yes | Golden synthesis job records (draft goldens, credits, status) |
+| `datasetSourceDocuments` | Per-org/team | Yes | Uploaded files used as synthesis source documents |
 | `evaluations` | Per-org/team | Yes | Evaluation run records |
 | `evaluationResults` | Per-org/team | Yes | Per-sample evaluation scores |
 | `traces`, `traceEvents` | Per-org/team | Yes | **(Planned)** Trace metadata for eval runs (Control Plane persistence from Execution Plane callbacks) |
@@ -92,6 +95,7 @@ SYS-12: Initialize Audit Log Infrastructure
 | `driftAlerts` | Per-org | Yes | Drift detection events |
 | `compliancePolicies` | Per-org | Yes | Org-wide compliance rules |
 | `billingAccounts` | Per-org | Yes | Subscription and usage tracking |
+| `registryRefreshJobs` | Global | No | Superadmin registry ingest jobs (OpenRouter / Artificial Analysis) |
 
 ### User and membership lifecycle (soft delete, deactivate, restore)
 

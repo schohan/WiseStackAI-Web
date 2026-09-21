@@ -23,6 +23,7 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 - **Permissions** — `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete` enforced on all routes
 - **Audit logging** — `dataset.create`, `dataset.update`, `dataset.delete` logged via AuditLogRepository
 - **Evaluation integration** — Delete blocks when evaluations reference the dataset; evaluation service validates dataset and version exist before creating evaluation
+- **Golden synthesis commit** — `GoldenSynthesisService.commitJob` creates a dataset through this module; samples may include `context`, `sourceFile`, and `synthesisMetadata`
 
 ## API Endpoints (Implemented)
 
@@ -53,7 +54,8 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 |-----------|--------|------|
 | **AI/ML Engineer Flow 3.1: Upload and Manage Golden Datasets** | Supported | Create dataset with name, description, upload samples (JSON/CSV); version dataset via POST versions; validation, summary (metadata), team availability |
 | **AI/ML Engineer Flow 3.2: Run Custom Evaluation** | Supported | Evaluations reference `datasetId` and `datasetVersion`; evaluation service validates dataset and version exist; dataset picker can use list/get APIs |
-| **UC-1.6: Upload and Manage Golden Datasets** | Supported | Create, version, validate format, display summary (row count, metadata), team availability |
+| **UC-1.6: Upload and Manage Golden Datasets** | Supported | Create, version, validate format, display summary (row count, metadata), team availability; synthesis and sample-catalog are additional intake paths |
+| **UC-1.12: Golden synthesis** | Supported | See [`golden-synthesis/implementation-status.md`](../golden-synthesis/implementation-status.md) |
 | **UC-1.7: Run Custom Evaluation Against Golden Dataset** | Supported | Dataset and version selection; evaluation module consumes golden datasets |
 | **AI/ML Engineer Flow 6.5: Switch Team Context** | Supported | List/get filter by teamId or projectId; datasets scoped to team/project |
 
@@ -76,6 +78,7 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 - **Project module** — Datasets optionally scoped by `projectId`; list supports `?projectId=`; project stats include `datasetCount`
 - **Evaluation module** — `evaluations.datasetId`, `evaluations.datasetVersion`; delete blocks when evaluations reference dataset; evaluation service validates dataset/version before create
 - **Audit module** — `GoldenDatasetService` uses `AuditLogRepository` and `createAuditEntry` for `dataset.create`, `dataset.update`, `dataset.delete`
+- **Golden synthesis module** — Commit creates a dataset; source documents may be linked to `datasetId` after commit
 - **RBAC** — `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete` in `rbac.schema.ts`; `requirePermission` used on all routes
 
 ## Enhancement Context

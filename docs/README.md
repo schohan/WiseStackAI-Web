@@ -7,33 +7,56 @@
 ## 1. What to read first
 
 - **Always:** [00-llm-context/system-summary.md](00-llm-context/system-summary.md), then [00-llm-context/coding-standards.md](00-llm-context/coding-standards.md).
-- **Product orientation:** [00_-requirements/product-requirements-document.md](00_-requirements/product-requirements-document.md) and [00-llm-context/project-brief.md](00-llm-context/project-brief.md).
+- **Executive product:** [00_-requirements/product-requirements-document.md](00_-requirements/product-requirements-document.md) and [00-llm-context/project-brief.md](00-llm-context/project-brief.md).
+- **Web vs backend workflow split:** [00_-requirements/requirement-summary.md](00_-requirements/requirement-summary.md).
+- **Canonical product behavior:** [00-product/problem.md](00-product/problem.md), [00-product/personas.md](00-product/personas.md), [00-product/user-stories-by-module.md](00-product/user-stories-by-module.md), [00-product/system-use-cases.md](00-product/system-use-cases.md), [00-product/e2e-test-scenarios.md](00-product/e2e-test-scenarios.md).
+- **Feature specs:** [00-product/golden-synthesis.md](00-product/golden-synthesis.md) (UC-1.12), [00-product/platform-ops.md](00-product/platform-ops.md) (UC-0.6).
 - **Evaluation architecture:** [02-architecture/05-eval-pipeline.md](02-architecture/05-eval-pipeline.md); build sequence in [tasks/eval-implementation-plan.md](../tasks/eval-implementation-plan.md) and [tasks/eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md).
-- **After time away:** Add [00-llm-context/main-modules-summary.md](00-llm-context/main-modules-summary.md) and the **one module** you are touching: `03-modules/<module>/module-context.md` and `03-modules/<module>/implementation-status.md`.
+- **After time away:** Add [00-llm-context/main-modules-summary.md](00-llm-context/main-modules-summary.md) and the **one module** you are touching: `03-modules/<module>/module-context.md` and `03-modules/<module>/implementation-status.md`. If the task touches workspaces or datasets, also read [00-llm-context/workspace-glossary.md](00-llm-context/workspace-glossary.md).
 
 ---
 
-## 2. How to pick the next task
+## 2. Docs map
+
+Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/` unless you need historical or research context.
+
+| Folder | What it is |
+| --- | --- |
+| [00-llm-context/](00-llm-context/) | Agent/engineer orientation: system summary, coding standards, module index, glossary |
+| [00-product/](00-product/) | Canonical product behavior: problem, personas, user stories, SYS use cases, e2e, golden synthesis, Platform Ops |
+| [00_-requirements/](00_-requirements/) | PRD and developer requirement summary (web vs backend split) |
+| [02-architecture/](02-architecture/) | C4 diagrams plus the eval pipeline (Control Plane vs Execution Plane) |
+| [03-modules/](03-modules/) | Per-module context and implementation status, including **golden-synthesis**. Gaps: [unimplemented-modules.md](03-modules/unimplemented-modules.md) |
+| [04-marketing-website/](04-marketing-website/) | Public marketing site |
+| [00-prompts/](00-prompts/) | Doc/codegen prompt helpers |
+
+---
+
+## 3. How to pick the next task
 
 - Check **implementation-status.md** in `03-modules/` for "Gaps" and "Partially supported" — pick one module or one use case to advance.
-- Or use the project plan in **04-project-plan/**.
+- Scan [03-modules/unimplemented-modules.md](03-modules/unimplemented-modules.md) for designed-but-unbuilt modules.
+- Or use the current plan in [tasks/todo.md](../tasks/todo.md) (eval build sequence: [eval-implementation-plan.md](../tasks/eval-implementation-plan.md), [eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md)).
 
 ---
 
-## 3. What to attach for that task
+## 4. What to attach for that task
 
-See the **"Context by task"** section in [00-llm-context/system-summary.md](00-llm-context/system-summary.md) (or [00-llm-context/context-guide.md](00-llm-context/context-guide.md) if it exists).
+See the **"Context by task"** section in [00-llm-context/system-summary.md](00-llm-context/system-summary.md).
 
 **Summary:**
 
 - **Any codegen:** Always attach `system-summary.md`, `coding-standards.md`.
 - **Module work:** Also attach `03-modules/<module>/module-context.md` and the relevant sections of [00-product/user-stories-by-module.md](00-product/user-stories-by-module.md) for the UC IDs that module implements.
 - **SYS-x work:** Also attach the relevant section of [00-product/system-use-cases.md](00-product/system-use-cases.md).
+- **Golden synthesis:** Also attach [00-product/golden-synthesis.md](00-product/golden-synthesis.md) and `03-modules/golden-synthesis/` (`module-context.md`, `implementation-status.md`). If the wire format changes, attach [contracts/README.md](../contracts/README.md).
+- **Platform Ops:** Also attach [00-product/platform-ops.md](00-product/platform-ops.md) and `03-modules/admin/` (`module-context.md`, `implementation-status.md`).
 
 ---
 
-## 4. Where code lives
+## 5. Where code lives
 
-- **Shared:** `src/lib/` (db, auth, middleware), `src/components/ui/`. Use for DB connection, auth client, RBAC helpers, audit logger, shared UI, email/notification client.
-- **Module:** `src/lib/modules/<module>/`, `src/pages/api/...` for that module. Domain logic, repositories, and API routes for a capability live here.
+- **Control Plane (this web app):** shared code in `src/lib/` (db, auth, middleware) and `src/components/ui/`; domain logic in `src/lib/modules/<module>/` (including `golden-synthesis/`) and `src/pages/api/...` for that module.
+- **Cross-service contracts:** canonical JSON Schemas in `contracts/`; TypeScript validators in `src/lib/modules/cross-service-contracts/`.
+- **Execution Plane:** Python service in `src-api/services/execution-plane/`; local mock in `mocks/execution-plane/`.
 - **Rule:** Change only the **target module** plus shared layers when the task explicitly requires it.

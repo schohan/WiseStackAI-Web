@@ -347,7 +347,7 @@ How users trust the system’s “best model” suggestion
 
 ### 2. Dataset Builder UI
 
-How non-technical users create golden datasets
+How non-technical users create golden datasets — **implemented** as golden synthesis (from documents / from contexts). See [`docs/00-product/golden-synthesis.md`](../../00-product/golden-synthesis.md).
 
 ### 3. Evaluation Orchestration Backend UI
 

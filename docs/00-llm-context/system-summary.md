@@ -8,7 +8,7 @@
 
 WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define application scenarios once (as scenario presets), progressively add evidence, select candidate models, run evaluations, promote final model selections, and receive continuous, data-driven recommendations for LLM model/provider choices across performance, cost, latency, and scenario-fit dimensions.
 
-**Core workflow:** Define scenario → Get initial matches → Refine with more data → Select models → Upload/link golden dataset → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
+**Core workflow:** Define scenario → Get initial matches → Refine with more data → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
 ---
 
@@ -51,7 +51,7 @@ Browser → Astro SSR + API (Control Plane) → MongoDB
 1. **Middleware** — Auth, RBAC, Tenant Context, Rate Limiter, Audit
 2. **Platform Admin** — Admin, System Config
 3. **Tenant Lifecycle** — Organization, Team, Membership, Invite
-4. **Core Domain** — Project, Preset, Dataset, Evaluation, Model Registry, Recommendation Engine
+4. **Core Domain** — Project, Preset, Dataset, Golden Synthesis, Evaluation, Model Registry, Recommendation Engine
 5. **Governance & Finance** — Compliance, Drift, Billing, Report
 6. **Integration** — API Key, Webhook, Notification
 
@@ -61,9 +61,9 @@ Lower layers cannot import from higher layers. No circular dependencies.
 
 ## Data Model
 
-**Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `stagedModels`
+**Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `stagedModels`, `registryRefreshJobs`
 
-**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `goldenDatasets`, `evaluations`, `evaluationResults`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
+**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `evaluations`, `evaluationResults`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
 
 ---
 
@@ -118,9 +118,9 @@ Marketing pages import only from `src/marketing/` and `src/components/ui/`. They
 
 | Persona | Primary activity |
 | --- | --- |
-| Superadmin | Provisions tenants, manages global registry, system config |
+| Superadmin | Provisions tenants, manages global registry, system config, **Platform Ops** (evals/synthesis/execution plane) |
 | Org Admin | Manages org users, teams, billing, SSO |
-| AI/ML Engineer | Creates presets, uploads datasets, runs evaluations |
+| AI/ML Engineer | Creates presets, adds datasets (upload or synthesis), runs evaluations |
 | Engineering Leader | Reviews dashboards, approves recommendations, exports reports |
 | Platform Lead | Configures compliance policies, cost guardrails, drift monitoring |
 | Finance User | Views TCO dashboards, forecasts spend, exports cost reports |
@@ -132,7 +132,7 @@ Marketing pages import only from `src/marketing/` and `src/components/ui/`. They
 | Tier | Name | What it unlocks |
 | --- | --- | --- |
 | T0 | Platform Foundation | Schema, RBAC, tenant provisioning, registry seeding |
-| T1 | Team Plan (MVP) | Scenario presets, model selections, golden datasets, evaluations, recommendations, final model selection, decision history |
+| T1 | Team Plan (MVP) | Scenario presets, model selections, golden datasets (upload or **synthesis**), evaluations, recommendations, final model selection, decision history |
 | T2 | Platform / FinOps | TCO dashboards, cost guardrails, drift/new-model watch, financial reports |
 | T3 | Enterprise Governance | Compliance policies, audit reports, SSO/SAML, RBAC customization |
 
@@ -164,6 +164,8 @@ Attach only what you need so LLM context stays bounded.
 | --- | --- |
 | System use cases (SYS-1 to SYS-12) | `docs/00-product/system-use-cases.md` |
 | User stories / application UCs (UC-0.x to UC-3.x, UC-P.*) | `docs/00-product/user-stories-by-module.md` |
+| Golden synthesis (UC-1.12) | `docs/00-product/golden-synthesis.md` |
+| Platform Ops (UC-0.6) | `docs/00-product/platform-ops.md` |
 | E2E scenarios (F-n) | `docs/00-product/e2e-test-scenarios.md` |
 | Personas | `docs/00-product/personas.md` |
 | Problem statement | `docs/00-product/problem.md` |

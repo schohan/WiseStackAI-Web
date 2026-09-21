@@ -1,6 +1,6 @@
 # WiseStackAI — Evaluation pipeline (Control Plane vs Execution Plane)
 
-This document summarizes how **custom evaluations** cross the boundary between the **web monolith** (this repository) and the **Python services** (separate repository, `wisestackai-api`). It complements [02-containers.md](./02-containers.md) (C4 L2) and the evaluation module context in [`docs/03-modules/evaluation/module-context.md`](../03-modules/evaluation/module-context.md).
+This document summarizes how **custom evaluations** and **golden synthesis jobs** cross the boundary between the **web monolith** (this repository) and the **Python services** (separate repository, `wisestackai-api`). It complements [02-containers.md](./02-containers.md) (C4 L2), the evaluation module context in [`docs/03-modules/evaluation/module-context.md`](../03-modules/evaluation/module-context.md), and [`docs/03-modules/golden-synthesis/module-context.md`](../03-modules/golden-synthesis/module-context.md).
 
 **Authoritative build plans:**
 
@@ -8,7 +8,7 @@ This document summarizes how **custom evaluations** cross the boundary between t
 - Phased, mock-first execution: [`tasks/eval-phased-implementation-plan.md`](../../tasks/eval-phased-implementation-plan.md)
 - Python scaffold handoff: [`python-service-plan/IMPLEMENTATION-PLAN.md`](../../python-service-plan/IMPLEMENTATION-PLAN.md)
 
-**Canonical contracts:** [`contracts/README.md`](../../contracts/README.md) — seven JSON Schemas for payloads that cross service boundaries; mirrored and validated on both sides.
+**Canonical contracts:** [`contracts/README.md`](../../contracts/README.md) — JSON Schemas for payloads that cross service boundaries (eval run + golden synthesis); mirrored and validated on both sides.
 
 ---
 
@@ -60,6 +60,21 @@ Statuses (target model): `queued` → `running` → `completed` | `failed` | `ca
 
 ---
 
+## 3b. Synthesis job lifecycle
+
+Golden synthesis uses the same Control Plane / Execution Plane split. The browser never calls Python. Detail: [`docs/00-product/golden-synthesis.md`](../00-product/golden-synthesis.md).
+
+1. Engineer starts a job from `/app/datasets` (from documents or from contexts) → Control Plane validates tenancy, feature flag, and payload; writes `goldenSynthesisJobs`; POSTs **`GoldenSynthesisRequest`** to Execution Plane **`POST /synthesis/run`** (202).
+2. Execution Plane parses (documents) and generates draft goldens; status: `queued` → `parsing` → `generating` → **`ready_for_review`** (terminal success; not `completed`).
+3. Control Plane polls **`GET /synthesis/{job_id}/status`** then **`/results`**, stores `draftSamples`, computes `creditsCharged`.
+4. Engineer reviews/edits drafts and **commits** → credits deducted, golden dataset created, job `committed`. Or **cancel** → both planes `cancelled`.
+
+Contracts: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-status.schema.json`, `golden-synthesis-result.schema.json`.
+
+Superadmin inspects jobs on **Platform Ops** `/app/admin/ops#synthesis` (persisted) vs `#execution-plane` (in-memory). See [`docs/00-product/platform-ops.md`](../00-product/platform-ops.md).
+
+---
+
 ## 4. Local development and testing
 
 - **Mock Execution Plane:** [`mocks/execution-plane/`](../../mocks/execution-plane/) — same schemas and auth as production; enables web development without Python. Toggle is **`EXECUTION_PLANE_URL`** only (no `src/` branches on mock vs real).
@@ -72,5 +87,7 @@ Statuses (target model): `queued` → `running` → `completed` | `failed` | `ca
 | Topic | Location |
 | --- | --- |
 | Container diagram (Redis, worker, external Execution Plane) | [02-containers.md](./02-containers.md) |
-| Module routes and invariants | [evaluation/module-context.md](../03-modules/evaluation/module-context.md) |
+| Module routes and invariants | [evaluation/module-context.md](../03-modules/evaluation/module-context.md), [golden-synthesis/module-context.md](../03-modules/golden-synthesis/module-context.md) |
+| Golden synthesis product spec | [golden-synthesis.md](../00-product/golden-synthesis.md) |
+| Platform Ops | [platform-ops.md](../00-product/platform-ops.md) |
 | LLM-oriented system overview | [00-llm-context/system-summary.md](../00-llm-context/system-summary.md) |

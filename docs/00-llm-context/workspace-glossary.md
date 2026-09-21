@@ -56,6 +56,18 @@ Run stored in `evaluations`, linked via `presetId` (workspace id). Accepting a w
 
 **Project** is a separate concept: team-scoped folder for presets, datasets, and evaluations (`projects` collection). Do not call projects “workspaces” in the UI.
 
+## Golden synthesis
+
+**Golden synthesis** generates **draft** golden-dataset rows from uploaded documents (`from_documents`) or pasted context groups (`from_contexts`). A human reviews drafts and **commits** them as a normal golden dataset. Jobs live in `goldenSynthesisJobs`. Feature flag: `FEATURE_GOLDEN_SYNTHESIS`. Product spec: [golden-synthesis.md](../00-product/golden-synthesis.md).
+
+- **Tenant UI:** `/app/datasets` (From documents / From contexts tabs)
+- **Statuses:** `queued` → `parsing` → `generating` → `ready_for_review` → `committed` (also `failed`, `cancelled`)
+- **Credits:** 2 per golden + 1 per source document, deducted on commit (`golden_synthesis`)
+
+## Platform Ops
+
+Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Overview, Evals, **Synthesis**, Execution plane. The `#synthesis` tab lists persisted synthesis jobs across tenants; the Execution plane tab lists **in-memory** jobs on the worker (lost on restart). Product spec: [platform-ops.md](../00-product/platform-ops.md).
+
 ## Code references
 
 | Concept | Type / module |

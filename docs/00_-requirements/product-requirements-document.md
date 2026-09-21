@@ -8,7 +8,7 @@
 
 ## 1. Executive summary
 
-**WiseStackAI** is a **vendor-neutral decision intelligence platform** for enterprise AI teams. It replaces weeks of fragmented research and one-off evaluations with a **single system of record**: a continuously updated model registry, scenario-based presets, progressive model discovery, workload-grounded evaluation (**golden datasets**), **multi-dimensional** comparison (performance, cost, latency, scenario fit), and **three-tier** recommendations (Performance, Budget, Balanced). The product reduces time-to-decision, surfaces overspend, and supports governance through **audit trails**, **drift/new-model watch**, and (in higher tiers) **compliance and FinOps** capabilities.
+**WiseStackAI** is a **vendor-neutral decision intelligence platform** for enterprise AI teams. It replaces weeks of fragmented research and one-off evaluations with a **single system of record**: a continuously updated model registry, scenario-based presets, progressive model discovery, workload-grounded evaluation (**golden datasets**, including **AI synthesis** of draft goldens from documents or context text), **multi-dimensional** comparison (performance, cost, latency, scenario fit), and **three-tier** recommendations (Performance, Budget, Balanced). Superadmins operate **Platform Ops** for cross-tenant eval and synthesis jobs. The product reduces time-to-decision, surfaces overspend, and supports governance through **audit trails**, **drift/new-model watch**, and (in higher tiers) **compliance and FinOps** capabilities.
 
 **One-line value:** Define a scenario once; improve recommendations as evidence grows; keep final model choices current as the LLM market changes.
 
@@ -43,7 +43,7 @@ Roles below map to RBAC and primary workflows. Full behavior: [`personas.md`](..
 
 | Persona | Role | Primary job in WiseStackAI |
 |---------|------|----------------------------|
-| **Superadmin** | Platform operator (WiseStackAI) | Tenants, global registry, system health, cross-org billing admin |
+| **Superadmin** | Platform operator (WiseStackAI) | Tenants, global registry, system health, **Platform Ops** (eval/synthesis/execution-plane jobs), cross-org billing admin |
 | **Org Admin** | Customer org administrator | Users, teams, billing/SSO (where applicable), org settings |
 | **Engineering Leader** | CTO / VP Eng / Head of AI | Executive visibility, approve high-stakes recommendations, exports |
 | **AI/ML Engineer** | IC / data scientist | Presets, golden datasets, evaluations, analysis, traces |
@@ -60,12 +60,12 @@ Capabilities roll out in **four tiers**. Canonical user stories and UC IDs: [`us
 
 ### Tier 0 — Platform foundation
 
-Internal and system prerequisites: tenant provisioning, global model registry curation, platform health, billing administration, **SYS-1–SYS-12** (schema, RBAC seed, registry seed, org/team/invite/project lifecycle, system config, billing tiers, API keys, audit infrastructure). **Not** end-user “features” in the marketing sense; **required** for all higher tiers.
+Internal and system prerequisites: tenant provisioning, global model registry curation, platform health, **Platform Ops** (cross-tenant eval runs, synthesis jobs, execution-plane queue, registry refresh), billing administration, **SYS-1–SYS-12** (schema, RBAC seed, registry seed, org/team/invite/project lifecycle, system config, billing tiers, API keys, audit infrastructure). **Not** end-user “features” in the marketing sense; **required** for all higher tiers.
 
 ### Tier 1 — Team plan (MVP)
 
 **Problems emphasized:** P1, P2.  
-**Core outcomes:** Onboarding; **scenario-based model discovery**; **scenario presets**; candidate **model selections**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets**; **custom evaluation**; final model selection per scenario; **share/export results**; **decision history**; org **user/role** management.
+**Core outcomes:** Onboarding; **scenario-based model discovery**; **scenario presets**; candidate **model selections**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets** (upload, sample catalog, or **golden synthesis** from documents/contexts); **custom evaluation**; final model selection per scenario; **share/export results**; **decision history**; org **user/role** management.
 
 ### Tier 2 — Platform / FinOps
 
@@ -87,10 +87,12 @@ These themes cut across tiers; implementation is gated by tier and feature flags
 2. **Scenario presets & matching** — Encode an application scenario once; get an initial answer with limited input and improve ranking as more data is added.
 3. **Candidate model selection & final model list** — Let users select models for a scenario, evaluate those candidates, and promote recommended models into the final scenario list.
 4. **Evaluation on golden data** — Application-specific signal instead of generic benchmarks alone; if no model selection exists, evaluations can run on all models matching the scenario preset.
-5. **Multi-dimensional analysis & three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
-6. **Decision history & reporting** — Shareable outputs and traceability for leaders and cross-team learning.
-7. **FinOps (Tier 2+)** — TCO visibility, simulation, guardrails, economic drift, CFO-ready exports.
-8. **Governance (Tier 3)** — Policy-driven controls, dashboards, audit trails, residency, SSO/RBAC, integrations.
+5. **Golden synthesis** — Generate draft goldens from uploaded documents or pasted context groups, human-review, then commit as a versioned dataset (**UC-1.12**). Detail: [`golden-synthesis.md`](../00-product/golden-synthesis.md).
+6. **Multi-dimensional analysis & three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
+7. **Decision history & reporting** — Shareable outputs and traceability for leaders and cross-team learning.
+8. **Platform Ops (Superadmin)** — Cross-tenant job visibility for evals, synthesis, the execution-plane queue, and registry refresh (**UC-0.6**). Detail: [`platform-ops.md`](../00-product/platform-ops.md).
+9. **FinOps (Tier 2+)** — TCO visibility, simulation, guardrails, economic drift, CFO-ready exports.
+10. **Governance (Tier 3)** — Policy-driven controls, dashboards, audit trails, residency, SSO/RBAC, integrations.
 
 Non-functional expectations called out in platform specs include **multi-tenant isolation**, **immutable audit logging** for governed actions, and **idempotent** bootstrap/migrations.
 
@@ -105,7 +107,7 @@ Metrics should be validated with product analytics and customer research; target
 | Speed | Reduction in time from “new scenario” to model selection/final decision vs. baseline research |
 | Cost | Identified savings or avoidance from better model fit; forecast accuracy (FinOps) |
 | Risk | Compliance filtering coverage; audit completeness for reviewed decisions |
-| Adoption | Active scenario presets, model selections, evaluations, final model lists, and returning use (not one-off) |
+| Adoption | Active scenario presets, model selections, evaluations, golden datasets (upload and synthesis commits), final model lists, and returning use (not one-off) |
 | Continuity | Watches configured, drift/new-model alerts acknowledged, and follow-up evaluations when relevant |
 
 ---
@@ -116,7 +118,9 @@ Metrics should be validated with product analytics and customer research; target
 - **Roles & permissions:** [`personas.md`](../00-product/personas.md)  
 - **User stories & UC/SYS IDs:** [`user-stories-by-module.md`](../00-product/user-stories-by-module.md)  
 - **System use cases (SYS-1–SYS-12):** [`system-use-cases.md`](../00-product/system-use-cases.md)  
-- **E2E scenario IDs (F-n):** [`e2e-test-scenarios.md`](../00-product/e2e-test-scenarios.md)
+- **E2E scenario IDs (F-n):** [`e2e-test-scenarios.md`](../00-product/e2e-test-scenarios.md)  
+- **Golden synthesis:** [`golden-synthesis.md`](../00-product/golden-synthesis.md)  
+- **Platform Ops:** [`platform-ops.md`](../00-product/platform-ops.md)
 
 ---
 
@@ -124,6 +128,7 @@ Metrics should be validated with product analytics and customer research; target
 
 | Version | Date | Notes |
 |---------|------|--------|
+| 1.1 | 2026-09-20 | Golden synthesis (UC-1.12) and Platform Ops (UC-0.6) added to capability themes. |
 | 1.0 | 2025-03-24 | Initial PRD from `00-product` sources (excludes `archive/`). |
 
 When problem statements, personas, or tier boundaries change, **update the canonical files in `docs/00-product/` first**, then refresh this summary.

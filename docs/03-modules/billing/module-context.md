@@ -34,6 +34,8 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | Stripe (external) | Payment processing, subscription management, webhooks |
 | Organization module | Reads org plan, writes plan changes |
 | Audit module | Logs billing events |
+| Evaluation module | Deducts/refunds credits for eval runs |
+| Golden synthesis module | Deducts credits on synthesis commit (`golden_synthesis`) |
 | Notification module | Sends usage warnings and billing alerts |
 
 ## Permissions Required

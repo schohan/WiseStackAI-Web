@@ -26,6 +26,7 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 - **Service** — createBillingAccount, checkLimit, enforceSeatLimit, enforceTeamLimit, enforceProjectLimit, enforceEvaluationLimit; getBalance, getUsageHistory, deductCredits, addCredits; getBillingStatus, changePlan; reconcileDriftAddOnAtPeriodEnd
 - **Stripe integration** — getStripe, isStripeConfigured; getAvailablePlans, getPriceIdForPlan, getCreditPacks, getCreditPackById; getOrCreateStripeCustomer; createCheckoutSession; createPortalSession; updateSubscriptionToPlan, cancelSubscriptionAtPeriodEnd, reactivateSubscription; drift add-on (addDriftAddOnToSubscription, deleteDriftAddOnSubscriptionItem); constructWebhookEvent, handleStripeWebhookEvent
 - **Evaluation credit integration** — EvaluationService deducts credits on run, refunds on failure; run API returns lowBalanceWarning when balance < 10; getEstimatedCreditCost for UI
+- **Golden synthesis credit integration** — `estimateSynthesisCredits` (2 per golden + 1 per document); `GoldenSynthesisService` deducts `creditsCharged` on commit with reason `golden_synthesis`
 - **Audit** — billing.tier_change, billing.credit_deduct, billing.credit_add, billing.addon_enable, billing.addon_cancel
 
 ## API Endpoints (Implemented)
@@ -75,6 +76,7 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 - **Flow 1.2: Upgrade to higher paid tier** — change-plan POST when org has subscription; Stripe proration
 - **Flow 2.1: View credit balance and usage** — GET credits with includeHistory; balance + usageHistory
 - **Flow 2.2: Run evaluation using credits** — EvaluationService deducts credits before run; run API returns lowBalanceWarning; InsufficientCreditsError (402)
+- **Flow 2.4: Commit golden synthesis using credits** — GoldenSynthesisService deducts `creditsCharged` on commit; reason `golden_synthesis`
 - **Flow 2.3: Purchase or top-up credits** — Checkout POST with mode=one_time, packId; webhook adds credits; policy: paid plan only
 - **Flow 3.1: Subscribe to drift tracking** — drift/enable POST adds subscription item; webhook syncs driftTrackingEnabled
 - **Flow 3.2: Cancel drift add-on** — drift/cancel POST sets driftAddOnCancelAtPeriodEnd; reconciliation removes item at period end

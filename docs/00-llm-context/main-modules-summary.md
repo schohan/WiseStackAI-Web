@@ -16,7 +16,8 @@
 | 6 | Invite | Tenant Lifecycle | `/api/invites/*` | `invites` | Planned |
 | 7 | Project | Core Domain | `/api/orgs/:orgId/teams/:teamId/projects/*` | `projects` | Planned |
 | 8 | Preset | Core Domain | `/api/orgs/:orgId/presets/*` | `presets` | Planned |
-| 9 | Golden Dataset | Core Domain | `/api/orgs/:orgId/datasets/*` | `goldenDatasets` + file storage | Planned |
+| 9 | Golden Dataset | Core Domain | `/api/orgs/:orgId/datasets/*` | `goldenDatasets`, `goldenDatasetVersions` | Implemented (see module status) |
+| 9a | Golden Synthesis | Core Domain | `/api/orgs/:orgId/datasets/synthesis-jobs/*`, `/documents` | `goldenSynthesisJobs`, `datasetSourceDocuments` | Implemented |
 | 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Planned |
 | 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*` | `stagedModels`, `providers` | Planned |
 | 12 | Recommendation Engine | Core Domain | — (internal, called by Evaluation) | — (writes to `evaluations`) | Planned |
@@ -29,7 +30,7 @@
 | 19 | Notification | Integration | — (internal) | — | Planned |
 | 20 | Audit | Middleware | — (internal middleware) | `auditLogs` | Planned |
 | 21 | System Config | Platform Admin | `/api/admin/config/*` | `systemConfig` | Planned |
-| 22 | Admin | Platform Admin | `/api/admin/*` | — (reads across collections) | Planned |
+| 22 | Admin | Platform Admin | `/api/admin/*`, `/api/admin/ops/*` | — (reads across collections) | Implemented (partial; Platform Ops shipped) |
 | 23 | Cross-service contracts | Control Plane | — (imported by API/worker/mock) | — | Partial (schemas + Zod; see `contracts/`) |
 | 24 | Eval orchestrator | Control Plane | — (internal) + worker script | Redis job metadata | Planned (BullMQ path per `tasks/eval-implementation-plan.md`) |
 | 25 | Trace metadata | Control Plane | — (internal) + callback handlers | `traces`, `traceEvents` (planned) | Planned |
@@ -152,12 +153,31 @@
 
 **Responsibility:** Upload, version, and validate domain-specific test data for evaluations.
 
-- Application use case: UC-1.6
-- Stores metadata in MongoDB, files in S3-compatible storage
+- Application use cases: UC-1.6, UC-1.12 (synthesis intake)
+- Intake: file upload, sample-catalog copy, or golden synthesis (documents/contexts)
+- Stores metadata in MongoDB (`goldenDatasets` + `goldenDatasetVersions` with embedded samples)
 - Versioned (immutable versions, new upload = new version)
-- Contains: input prompts, expected outputs (ground truth), evaluation criteria
+- Contains: input prompts, expected outputs (ground truth), evaluation criteria; synthesized rows may include `context`, `sourceFile`, `synthesisMetadata`
 
-**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `name`, `version`, `rowCount`, `fileRef`, `status`
+**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `name`, `currentVersion`, `format`, `status`
+
+**See:** [`docs/03-modules/golden-dataset/`](../03-modules/golden-dataset/module-context.md), [`docs/00-product/golden-synthesis.md`](../00-product/golden-synthesis.md)
+
+---
+
+### 9a. Golden Synthesis
+
+**Responsibility:** Generate draft goldens from documents or pasted context groups; human review; commit as a golden dataset.
+
+- Application use cases: UC-1.12, UC-0.6 (ops)
+- Control Plane persists `goldenSynthesisJobs` + `datasetSourceDocuments`; Execution Plane generates drafts (`POST /synthesis/run`)
+- Statuses: `queued` → `parsing` → `generating` → `ready_for_review` → `committed` (also `failed` / `cancelled`)
+- Credits: 2 per golden + 1 per document; deducted on commit
+- Superadmin list: `/app/admin/ops#synthesis`
+
+**Key fields:** `_id`, `organizationId`, `status`, `mode`, `provider`, `draftSamples`, `creditsEstimated`, `creditsCharged`, `executionJobId`
+
+**See:** [`docs/03-modules/golden-synthesis/`](../03-modules/golden-synthesis/module-context.md)
 
 ---
 
@@ -234,7 +254,7 @@ These are Tier 2/3 features. Summary:
 | Module | Responsibility |
 | --- | --- |
 | **System Config** | Feature flags, rate limits, default settings, maintenance windows. Scoped to global/tier/org. |
-| **Admin** | Superadmin dashboard: tenant listing, platform health, registry management, support tools. |
+| **Admin** | Superadmin dashboard: tenant listing, platform health, **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, registry refresh), registry management, support tools. |
 
 ---
 

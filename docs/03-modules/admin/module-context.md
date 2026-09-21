@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Provides superadmin operations for tenant management, platform health monitoring, support tools, and global registry management.
+Provides superadmin operations for tenant management, platform health monitoring, **Platform Ops** (eval runs, synthesis jobs, execution-plane queue, registry refresh), support tools, and global registry management.
 
 ## Public API
 
@@ -16,6 +16,20 @@ Provides superadmin operations for tenant management, platform health monitoring
 | PUT | `/api/admin/orgs/:orgId/activate` | Reactivate a suspended organization |
 | GET | `/api/admin/health` | Platform health dashboard data (uptime, error rates, active tenants) |
 | GET | `/api/admin/users` | List all users across the platform |
+| GET | `/api/admin/ops/overview` | Platform Ops overview (eval/synthesis/registry counts + EP health) |
+| GET | `/api/admin/ops/eval-runs` | Cross-tenant eval runs |
+| GET | `/api/admin/ops/eval-runs/:runId` | Eval run detail (control + execution plane) |
+| POST | `/api/admin/ops/eval-runs/:runId?action=cancel` | Cancel eval on execution plane |
+| GET | `/api/admin/ops/synthesis-jobs` | Cross-tenant golden synthesis jobs |
+| GET | `/api/admin/ops/synthesis-jobs/:jobId` | Synthesis job detail (control + execution plane) |
+| POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel synthesis on execution plane |
+| GET | `/api/admin/ops/execution-plane/jobs` | Live in-memory eval + synthesis queues |
+| GET | `/api/admin/ops/execution-plane/evals/:jobId` | Live eval job |
+| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Live synthesis job |
+| GET | `/api/admin/ops/registry-refresh-jobs` | List registry refresh jobs |
+| POST | `/api/admin/ops/registry-refresh-jobs` | Trigger registry refresh |
+| GET | `/api/admin/ops/registry-refresh-jobs/:jobId` | Registry refresh detail |
+| POST | `/api/admin/ops/registry-refresh-jobs/:jobId` | Cancel registry refresh |
 | POST | `/api/admin/impersonate/:userId` | Impersonate a user for support purposes |
 
 ## Collections
@@ -27,6 +41,9 @@ Provides superadmin operations for tenant management, platform health monitoring
 | `billingAccounts` | Read | Usage and billing status per org |
 | `auditLogs` | Read | Platform-wide audit trail |
 | `systemConfig` | Read | Feature flags and settings |
+| `evaluations` | Read | Platform Ops eval runs |
+| `goldenSynthesisJobs` | Read | Platform Ops synthesis jobs |
+| `registryRefreshJobs` | Read/Write | Registry ingest jobs |
 
 ## Dependencies
 
@@ -36,6 +53,8 @@ Provides superadmin operations for tenant management, platform health monitoring
 | Billing module | Reads billing/usage data |
 | Audit module | Writes admin action audit entries |
 | Auth module | Impersonation session management |
+| Golden synthesis / Evaluation | Platform Ops reads jobs; cancel proxies to Execution Plane |
+| Execution Plane admin API | Live queues (`/admin/jobs/*`) |
 
 ## Permissions Required
 
@@ -57,9 +76,13 @@ Provides superadmin operations for tenant management, platform health monitoring
 | File | Purpose |
 | --- | --- |
 | `src/lib/modules/admin/admin.service.ts` | Platform admin business logic |
+| `src/lib/modules/admin/ops.service.ts` | Platform Ops: cross-tenant jobs + execution-plane proxy |
 | `src/pages/api/admin/orgs/index.ts` | GET list, POST create |
 | `src/pages/api/admin/orgs/[orgId].ts` | GET detail, PUT update |
 | `src/pages/api/admin/health.ts` | Platform health endpoint |
+| `src/pages/api/admin/ops/*` | Platform Ops APIs |
+| `src/pages/app/admin/ops.astro` | Platform Ops page |
+| `src/components/admin/ops/AdminOpsShell.svelte` | Tabs: overview, evals, synthesis, execution-plane |
 
 ## System Use Cases
 
@@ -67,3 +90,4 @@ Provides superadmin operations for tenant management, platform health monitoring
 - **SYS-5:** Provision Organization (admin-initiated)
 - **UC-0.1:** Provision a Customer Organization
 - **UC-0.3:** Monitor Platform Health
+- **UC-0.6:** Platform Ops (eval, synthesis, execution plane, registry refresh)

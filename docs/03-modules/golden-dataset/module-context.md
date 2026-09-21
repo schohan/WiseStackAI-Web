@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model evaluations.
+Manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model evaluations. A dataset may originate from file upload, sample-catalog copy, or **golden synthesis** (see [`golden-synthesis/module-context.md`](../golden-synthesis/module-context.md)).
 
 ## Public API
 
@@ -16,6 +16,9 @@ Manages upload, versioning, and validation of domain-specific test data (golden 
 | POST | `/api/orgs/:orgId/datasets/:datasetId/versions` | Upload a new version of the dataset |
 | GET | `/api/orgs/:orgId/datasets/:datasetId/versions/:version` | Get a specific version's metadata and download URL |
 | GET | `/api/orgs/:orgId/datasets/:datasetId/download` | Get a pre-signed URL for downloading the dataset file |
+| POST | `/api/orgs/:orgId/datasets/from-sample` | Copy a sample-catalog dataset into the org |
+| POST | `/api/orgs/:orgId/datasets/documents` | Upload a source document for golden synthesis |
+| POST | `/api/orgs/:orgId/datasets/synthesis-jobs` | Start golden synthesis (see golden-synthesis module) |
 
 ## Collections
 
@@ -88,4 +91,5 @@ Manages upload, versioning, and validation of domain-specific test data (golden 
 ## Application Use Cases
 
 - **UC-1.6:** Upload and Manage Golden Datasets
+- **UC-1.12:** Golden synthesis from documents or contexts
 - **UC-1.7:** Run Custom Evaluation Against Golden Dataset

@@ -202,6 +202,53 @@
 
 ---
 
+### [F-4] E2E-F4-002 — Platform Ops — synthesis jobs across tenants
+
+| Field | Value |
+|-------|--------|
+| **Flow** | F-4: Monitor platform health |
+| **Use case** | UC-0.3, UC-0.6 |
+| **Persona** | Superadmin |
+
+**Preconditions**
+- Superadmin logged in; at least one golden synthesis job exists (any tenant).
+- Page: `/app/admin/ops#synthesis`.
+
+**Steps**
+
+| Step | Action | Selector / Target | Expected outcome |
+|------|--------|-------------------|------------------|
+| 1 | Open Platform Ops | Nav "Ops" or URL `/app/admin/ops` | Page title "Platform Ops"; tabs Overview, Evals, Synthesis, Execution plane. |
+| 2 | Open Synthesis tab | Tab "Synthesis" or hash `#synthesis` | Table of jobs: Job, Tenant, Status, Mode, Samples, Credits, Created, Details. |
+| 3 | Click View on a job | Button "View" | Detail panel: control-plane fields (status, mode, provider, progress, draft samples, credits) and optional execution-plane sidecar. |
+| 4 | (Optional) Cancel an in-flight job | Cancel action when status is queued/parsing/generating | Status becomes cancelled (or cancel error if already terminal). |
+
+**Assertions**
+- Non-superadmin cannot load `/app/admin/ops` (redirect to `/app`).
+- Tenant column links to `/app/admin/tenants/{organizationId}`.
+- `#synthesis` lists persisted `goldenSynthesisJobs`; `#execution-plane` lists in-memory jobs separately.
+
+---
+
+### [F-4] E2E-F4-003 — Platform Ops — overview and execution-plane queue
+
+| Field | Value |
+|-------|--------|
+| **Flow** | F-4 |
+| **Use case** | UC-0.6 |
+| **Persona** | Superadmin |
+
+**Steps**
+- Open `/app/admin/ops#overview` — eval/synthesis/registry-refresh counts and execution-plane health are visible.
+- Open `#evals` — persisted eval runs with View detail.
+- Open `#execution-plane` — in-memory eval and synthesis queues (may be empty).
+
+**Assertions**
+- Overview distinguishes control-plane totals from in-memory active/total.
+- Empty in-memory tables show an empty state, not an error, when the execution plane is reachable.
+
+---
+
 ### [F-5] E2E-F5-001 — Manage billing and subscriptions — view and change tier
 
 | Field | Value |
@@ -500,6 +547,56 @@
 - Dataset appears in list with correct name.
 - Summary (row count or stats) visible after upload.
 - Dataset selectable in evaluation flow (F-14).
+
+---
+
+### [F-13] E2E-F13-004 — Synthesize goldens from contexts
+
+| Field | Value |
+|-------|--------|
+| **Flow** | F-13: Upload and manage golden datasets |
+| **Use case** | UC-1.6, UC-1.12 |
+| **Persona** | AI/ML Engineer |
+
+**Preconditions**
+- Logged in; `FEATURE_GOLDEN_SYNTHESIS` enabled (or non-production); Datasets page `/app/datasets`.
+- Org has credits if commit will deduct.
+
+**Steps**
+
+| Step | Action | Selector / Target | Expected outcome |
+|------|--------|-------------------|------------------|
+| 1 | Open create dataset | "Create dataset" | Intake UI with tabs including From contexts. |
+| 2 | Choose From contexts | Tab "From contexts" | Context group editor. |
+| 3 | Enter name, add a context group, paste text | Name input; group textarea | Group saved; optional `---` between chunks. |
+| 4 | Set options | Max goldens per context; generate expected outputs | Defaults: 2 goldens, expected outputs on; estimated credits shown. |
+| 5 | Generate Goldens | Submit | Job starts (`queued` → `generating`); progress visible. |
+| 6 | Wait for review | Status `ready_for_review` | Draft rows listed (input / expected output). |
+| 7 | Edit or drop a row, then save | Review table; save | Dataset created; job `committed`; dataset in list. |
+
+**Assertions**
+- Cancel before commit leaves no dataset and does not deduct credits.
+- Draft count ≤ groups × max goldens per context.
+
+---
+
+### [F-13] E2E-F13-005 — Synthesize goldens from documents
+
+| Field | Value |
+|-------|--------|
+| **Flow** | F-13 |
+| **Use case** | UC-1.12 |
+| **Persona** | AI/ML Engineer |
+
+**Preconditions**
+- Same as E2E-F13-004. A small `.txt` or `.md` file is available.
+
+**Steps**
+- Open From documents → upload file → set options → Generate Goldens → wait for `ready_for_review` → commit.
+
+**Assertions**
+- Unsupported type (e.g. `.exe`) is rejected; no job created.
+- Feature disabled (`FEATURE_GOLDEN_SYNTHESIS=false` in production) returns a clear error (403 FEATURE_DISABLED).
 
 ---
 
@@ -920,7 +1017,7 @@ These scenarios verify **tenant lifecycle** (deactivated tenants block access) a
 | F-1 | UC-0.1 | E2E-F1-001, E2E-F1-002 |
 | F-2 | UC-0.5 | E2E-F2-001, E2E-F2-002, E2E-F2-003, E2E-F2-004 |
 | F-3 | UC-0.2 | E2E-F3-001 |
-| F-4 | UC-0.3 | E2E-F4-001 |
+| F-4 | UC-0.3, UC-0.6 | E2E-F4-001, E2E-F4-002, E2E-F4-003 |
 | F-5 | UC-0.4 | E2E-F5-001 |
 | F-6 | UC-1.1 | E2E-F6-001, E2E-F6-002 |
 | F-7 | UC-1.10 | E2E-F7-001 |
@@ -929,7 +1026,7 @@ These scenarios verify **tenant lifecycle** (deactivated tenants block access) a
 | F-10 | UC-1.3 | E2E-F10-001, E2E-F10-002 |
 | F-11 | UC-1.4 | E2E-F11-001 |
 | F-12 | UC-1.5 | E2E-F12-001 |
-| F-13 | UC-1.6 | E2E-F13-001, E2E-F13-002 |
+| F-13 | UC-1.6, UC-1.12 | E2E-F13-001, E2E-F13-002, E2E-F13-003, E2E-F13-004, E2E-F13-005 |
 | F-14 | UC-1.7 | E2E-F14-001 |
 | F-15 | UC-1.8 | E2E-F15-001 |
 | F-16 | UC-1.9 | E2E-F16-001 |

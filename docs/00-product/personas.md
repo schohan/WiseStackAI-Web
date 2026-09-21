@@ -28,6 +28,7 @@ This document defines the user personas for the WiseStackAI platform. Each perso
 - Provision and manage customer organizations (tenants).
 - Configure global platform settings (feature flags, system defaults, rate limits).
 - Monitor platform health, uptime, and system-level performance metrics.
+- Operate **Platform Ops** — inspect and cancel cross-tenant eval runs, golden synthesis jobs, live execution-plane queues, and registry refresh jobs.
 - Manage the global model registry — add new providers, update model metadata, refresh pricing and benchmark data.
 - Handle escalated support issues that require system-level access.
 - Manage platform-wide compliance configurations (e.g., supported regulatory frameworks).
@@ -47,6 +48,7 @@ This document defines the user personas for the WiseStackAI platform. Each perso
 | Global Model Registry | Add/update providers, models, pricing, benchmarks, and compliance metadata |
 | System Configuration | Feature flags, rate limits, default settings, maintenance windows |
 | Platform Monitoring | System health dashboards, error rates, API latency, uptime |
+| Platform Ops | `/app/admin/ops`: eval runs, synthesis jobs, execution-plane queue, registry refresh |
 | Billing Administration | View and manage subscription tiers, usage, and invoicing across all orgs |
 | Support Tools | Impersonation (with audit trail), escalation queues, org diagnostics |
 
@@ -154,7 +156,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 ### In-App Workflows
 
 1. **Create and manage presets** — Define provider preferences, model requirements, SLA thresholds, and budget constraints. WiseStackAI matches these against the full market and returns the best combinations.
-2. **Upload and manage golden datasets** — Upload domain-specific sample documents and labeled test sets. These become the ground truth for all evaluations, replacing generic benchmarks like MMLU.
+2. **Upload and manage golden datasets** — Upload labeled test sets, copy a sample catalog, or **synthesize draft goldens** from documents or pasted context. These become the ground truth for evaluations, replacing generic benchmarks like MMLU.
 3. **Run custom evaluations** — Execute evaluations against golden datasets to produce application-specific reports. Compare models side-by-side across performance, cost, compliance, and latency dimensions.
 4. **Analyze multi-dimensional results** — Review scored recommendations across all dimensions. Drill into specific metrics (HumanEval, MMLU, domain benchmarks, P50/P95/P99 latency by region).
 5. **Investigate with trace view** — When a model underperforms, use the integrated trace view to identify root causes (hallucinations, tool-call failures, retrieval gaps).
@@ -344,7 +346,7 @@ These personas interact within the platform through a natural workflow where pol
 1. **Superadmin** provisions a new customer organization and ensures the global model registry is current.
 2. **Org Admin** onboards users, configures SSO, sets billing, and defines team structure.
 3. **Platform Lead** configures compliance policies, cost guardrails, and drift monitoring rules.
-4. **AI/ML Engineer** creates presets, uploads golden datasets, and runs evaluations — all within the guardrails set by the Platform Lead.
+4. **AI/ML Engineer** creates presets, adds golden datasets (upload, sample catalog, or synthesis), and runs evaluations — all within the guardrails set by the Platform Lead.
 5. **Engineering Leader** reviews dashboards, approves high-stakes recommendations, and exports audit-ready reports.
 6. **Finance User** monitors spend, reviews cost optimization opportunities, and forecasts annual AI budget.
 
@@ -363,6 +365,8 @@ These personas interact within the platform through a natural workflow where pol
 | Compliance Configuration | — | — | View | Operate within | Configure | — |
 | Presets & Intelligent Matching | — | — | View | Create / Edit | Configure defaults | — |
 | Golden Dataset Management | — | — | — | Create / Manage | View | — |
+| Golden Synthesis | Ops (cross-tenant jobs) | — | — | Create / Review / Commit | — | — |
+| Platform Ops | Primary user | — | — | — | — | — |
 | Custom Evaluation Runner | — | — | — | Execute | View results | — |
 | Multi-Dimensional Analysis | — | — | Review | Use | View | View (cost axis) |
 | Three-Tier Recommendations | — | — | Approve | Consume | View | Review (budget) |

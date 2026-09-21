@@ -42,6 +42,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 - **UC-0.5** — As **Superadmin**, I view/edit a tenant, suspend (reason) or activate, add credits; suspend blocks org login until reactivated.
 - **UC-0.2** — As **Superadmin**, I maintain the global model registry for all tenants.
 - **UC-0.3** — As **Superadmin**, I monitor platform health and drill into issues.
+- **UC-0.6** — As **Superadmin**, I use **Platform Ops** (`/app/admin/ops`) to inspect cross-tenant eval runs, golden synthesis jobs, the live execution-plane queue, and registry refresh jobs (detail, cancel, JSON payloads). See [platform-ops.md](platform-ops.md).
 - **UC-0.4** — As **Superadmin**, I manage billing and tiers across orgs.
 
 ---
@@ -78,7 +79,8 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 
 ## 7. Golden datasets (T1)
 
-- **UC-1.6** — As **Engineer**, I add versioned golden datasets by upload or sample-catalog copy (team-owned), validated and shared with the team.
+- **UC-1.6** — As **Engineer**, I add versioned golden datasets by **file upload**, **sample-catalog copy**, or **golden synthesis** (team-owned), validated and shared with the team.
+- **UC-1.12** — As **Engineer**, I generate draft goldens from **documents** (PDF/txt/md/docx) or **pasted context groups**, set max goldens per context and expected-output options, review/edit drafts, then **commit** a dataset (credits charged on commit) or **cancel**. Feature-flagged (`FEATURE_GOLDEN_SYNTHESIS`). See [golden-synthesis.md](golden-synthesis.md).
 
 ---
 

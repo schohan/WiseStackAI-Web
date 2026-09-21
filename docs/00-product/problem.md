@@ -56,7 +56,7 @@ WiseStackAI is a **vendor-neutral decision intelligence platform** that lets ent
 - **Three-tier recommendations** — Each analysis produces three options: **Performance** (maximum capability), **Budget** (cost-optimized), and **Balanced** (best value) — so stakeholders can make trade-offs explicitly.
 - **Select models, evaluate, and finalize** — Users can select matching models for a scenario before running evaluations. If they do not select models, they can run against all models matching the scenario preset. After evaluation, they promote recommended models into the final model list for that scenario.
 - **Drift and new-model watch** — WiseStackAI monitors selected evaluations and final scenario models on a schedule, including newly released models that match the scenario, so teams can reduce token cost without losing target quality, latency, or other metrics.
-- **Custom evaluation with golden datasets** — Teams upload sample documents and golden datasets so WiseStackAI produces application-specific reports grounded in their actual workload, not generic benchmarks.
+- **Custom evaluation with golden datasets** — Teams upload labeled rows, copy a sample catalog, or **synthesize drafts** from documents/context text so WiseStackAI produces application-specific reports grounded in their actual workload, not generic benchmarks. See [golden-synthesis.md](golden-synthesis.md).
 
 ---
 

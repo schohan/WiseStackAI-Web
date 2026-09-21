@@ -31,7 +31,7 @@ Enterprises face a fast-moving market (**100+ models, 20+ providers**), **no sin
 
 | Persona | Role | Primary job in WiseStackAI |
 | --- | --- | --- |
-| **Superadmin** | Platform operator (WiseStackAI) | Tenants, global registry, system health, cross-org billing admin |
+| **Superadmin** | Platform operator (WiseStackAI) | Tenants, global registry, system health, Platform Ops, cross-org billing admin |
 | **Org Admin** | Customer org administrator | Users, teams, billing/SSO (where applicable), org settings |
 | **Engineering Leader** | CTO / VP Eng / Head of AI | Executive visibility, approve high-stakes recommendations, exports |
 | **AI/ML Engineer** | IC / data scientist | Presets, golden datasets, evaluations, analysis, traces |
@@ -48,8 +48,8 @@ Capabilities roll out in **four tiers**. Canonical specs: [`user-stories-by-modu
 
 | Tier | Name | Emphasis |
 | --- | --- | --- |
-| **0** | Platform foundation | Tenant provisioning, global registry curation, RBAC seed, org/team/project lifecycle, billing tiers, API keys, audit infrastructure (**SYS-1–SYS-12**). Not end-user marketing features; required for higher tiers. |
-| **1** | Team plan (MVP) | Scenario-based discovery, **scenario presets**, candidate **model selections**, **multi-dimensional analysis**, **three-tier recommendations**, **golden datasets**, **custom evaluation**, final model selection, share/export, **decision history**, org user/role management. Pains P1, P2. |
+| **0** | Platform foundation | Tenant provisioning, global registry curation, RBAC seed, org/team/project lifecycle, billing tiers, API keys, audit infrastructure, **Platform Ops** (**SYS-1–SYS-12**, **UC-0.6**). Not end-user marketing features; required for higher tiers. |
+| **1** | Team plan (MVP) | Scenario-based discovery, **scenario presets**, candidate **model selections**, **multi-dimensional analysis**, **three-tier recommendations**, **golden datasets** (upload, sample catalog, or **synthesis**), **custom evaluation**, final model selection, share/export, **decision history**, org user/role management. Pains P1, P2. |
 | **2** | Platform / FinOps | TCO, cost simulation/forecasting, guardrails, scheduled **drift/new-model watch** for selected evaluations/final models, financial export, multi-scenario presets, purchase/upgrade flows. Pains P4, P2 (via drift). Requires Tier 1. |
 | **3** | Enterprise governance | Compliance policies and dashboard, audit-ready reports, governance trail, **data residency** filtering, **SSO/SAML**, RBAC depth, integrations (API keys, webhooks, notifications). Pains P3, P5. Requires Tier 1 + Tier 2 (including **UC-P.1–UC-P.5**). |
 
@@ -61,10 +61,12 @@ Capabilities roll out in **four tiers**. Canonical specs: [`user-stories-by-modu
 2. **Scenario presets and matching** — Encode an application scenario once; get an initial answer with limited input and improve rankings as more data is added.
 3. **Model selection and final model promotion** — Users select candidates, evaluate them, then promote final models per scenario.
 4. **Evaluation on golden data** — Application-specific signal beyond generic benchmarks alone; if no model selection exists, evaluations can use all models matching the scenario.
-5. **Multi-dimensional analysis and three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
-6. **Decision history and reporting** — Shareable outputs and traceability.
-7. **FinOps (Tier 2+)** — TCO, simulation, guardrails, economic drift, CFO-ready exports.
-8. **Governance (Tier 3)** — Policy-driven controls, dashboards, audit trails, residency, SSO/RBAC, integrations.
+5. **Golden synthesis** — Draft goldens from documents or pasted contexts, human review, then commit as a dataset ([golden-synthesis.md](../00-product/golden-synthesis.md)).
+6. **Multi-dimensional analysis and three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
+7. **Decision history and reporting** — Shareable outputs and traceability.
+8. **Platform Ops (Superadmin)** — Cross-tenant eval, synthesis, execution-plane, and registry-refresh jobs ([platform-ops.md](../00-product/platform-ops.md)).
+9. **FinOps (Tier 2+)** — TCO, simulation, guardrails, economic drift, CFO-ready exports.
+10. **Governance (Tier 3)** — Policy-driven controls, dashboards, audit trails, residency, SSO/RBAC, integrations.
 
 Non-functional expectations (from platform specs): **multi-tenant isolation**, **immutable audit logging** for governed actions, **idempotent** bootstrap/migrations.
 
@@ -86,7 +88,7 @@ Non-functional expectations (from platform specs): **multi-tenant isolation**, *
 
 Custom evaluations are moving to a **four-bucket** architecture. The **web repo** (`wisestackai-web`) owns the **Control Plane** (Astro SSR + API routes, persistence, BullMQ producer/consumer, internal callbacks, future SSE and metrics). **Execution** (model inference, sandboxed tool runs, trace emission) lives in a **separate Python project** (`wisestackai-api`): **Execution Plane** (FastAPI) and **Sandbox Runtime** (Docker). The browser **never** calls Python directly; only Astro server routes do.
 
-- **Canonical wire formats:** JSON Schemas in repo root [`contracts/`](../../contracts/) (mirrored into the Python project). TypeScript validators: `src/lib/modules/cross-service-contracts/`.
+- **Canonical wire formats:** JSON Schemas in repo root [`contracts/`](../../contracts/) (mirrored into the Python project). TypeScript validators: `src/lib/modules/cross-service-contracts/`. Eval **and** golden-synthesis payloads share this folder.
 - **Implementation plans:** [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md) (web master plan), [`tasks/eval-phased-implementation-plan.md`](../../tasks/eval-phased-implementation-plan.md) (mock-first phased delivery; `mocks/execution-plane/`).
 - **Python handoff:** [`python-service-plan/`](../../python-service-plan/) (copied into the API repo as scaffold).
 - **Architecture detail:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/02-architecture/02-containers.md`](../02-architecture/02-containers.md).
@@ -103,6 +105,8 @@ Custom evaluations are moving to a **four-bucket** architecture. The **web repo*
 | [problem.md](../00-product/problem.md) | Problem depth |
 | [personas.md](../00-product/personas.md) | Roles and RBAC mapping |
 | [user-stories-by-module.md](../00-product/user-stories-by-module.md) | User stories and UC/SYS IDs by module |
+| [golden-synthesis.md](../00-product/golden-synthesis.md) | Golden synthesis product spec (UC-1.12) |
+| [platform-ops.md](../00-product/platform-ops.md) | Superadmin Platform Ops (UC-0.6) |
 | [system-use-cases.md](../00-product/system-use-cases.md) | SYS-1–SYS-12 (Tier 0 infrastructure) |
 | [e2e-test-scenarios.md](../00-product/e2e-test-scenarios.md) | E2E flow IDs (F-n) |
 
@@ -110,5 +114,6 @@ When problem statements, personas, or tier boundaries change, update **canonical
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| 2.1 | 2026-09-20 | Golden synthesis + Platform Ops product specs. |
 | 2.0 | 2026-05-08 | Replaced legacy “AI Stack Pilot” brief; aligned with PRD + eval implementation plans. |
 | 1.0 | (prior) | Legacy marketing-oriented brief (retired). |
