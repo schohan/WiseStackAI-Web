@@ -109,9 +109,29 @@ export function mapOpenRouterEndpoints(
   }));
 }
 
+function openRouterHasTextOutput(model: OpenRouterModel): boolean {
+  const outputs = (model.architecture?.output_modalities ?? []).map((m) =>
+    m.trim().toLowerCase(),
+  );
+  if (outputs.includes("text")) return true;
+
+  const modality = (model.architecture?.modality ?? "").toLowerCase();
+  const arrow = modality.indexOf("->");
+  if (arrow < 0) return false;
+  return modality
+    .slice(arrow + 2)
+    .split("+")
+    .some((token) => token.trim() === "text");
+}
+
 export function capabilitiesFromOpenRouterModel(model: OpenRouterModel): string[] {
-  const caps = new Set<string>(["Chat"]);
+  const caps = new Set<string>();
   const arch = model.architecture;
+
+  if (openRouterHasTextOutput(model)) {
+    caps.add("Text-to-text");
+    caps.add("Chat");
+  }
 
   for (const mod of arch?.input_modalities ?? []) {
     const label = modalityToCapabilityLabel(mod, "input");

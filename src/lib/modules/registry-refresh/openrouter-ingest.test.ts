@@ -82,10 +82,49 @@ describe("openrouter-ingest", () => {
 
   it("derives registry capabilities from modalities and supported parameters", () => {
     const caps = capabilitiesFromOpenRouterModel(SAMPLE_MODEL);
+    expect(caps).toContain("Text-to-text");
     expect(caps).toContain("Chat");
     expect(caps).toContain("Vision");
     expect(caps).toContain("Function calling / Tools");
     expect(caps).toContain("Reasoning");
+  });
+
+  it("maps OpenRouter text->text models to Text-to-text plus Chat", () => {
+    const caps = capabilitiesFromOpenRouterModel(JAMBA_MODEL);
+    expect(caps).toContain("Text-to-text");
+    expect(caps).toContain("Chat");
+    expect(caps).toContain("Function calling / Tools");
+    expect(caps).toContain("Structured outputs");
+  });
+
+  it("does not stamp Chat on non-text OpenRouter models", () => {
+    const imageOnly: OpenRouterModel = {
+      id: "black-forest-labs/flux",
+      name: "FLUX",
+      architecture: {
+        modality: "text->image",
+        input_modalities: ["text"],
+        output_modalities: ["image"],
+      },
+    };
+    const caps = capabilitiesFromOpenRouterModel(imageOnly);
+    expect(caps).toContain("Text-to-image");
+    expect(caps).not.toContain("Chat");
+    expect(caps).not.toContain("Text-to-text");
+
+    const embedding: OpenRouterModel = {
+      id: "openai/text-embedding-3-large",
+      name: "Embedding",
+      architecture: {
+        modality: "text->embeddings",
+        input_modalities: ["text"],
+        output_modalities: ["embeddings"],
+      },
+    };
+    const embedCaps = capabilitiesFromOpenRouterModel(embedding);
+    expect(embedCaps).toContain("Embedding");
+    expect(embedCaps).not.toContain("Chat");
+    expect(embedCaps).not.toContain("Text-to-text");
   });
 
   it("maps OpenRouter benchmarks to staged benchmarks", () => {

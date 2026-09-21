@@ -53,12 +53,28 @@ describe("scenario-capability-match", () => {
 	it("matches capability lists with loose substring overlap", () => {
 		expect(capabilitiesMatchScenario(["Chat"], ragScenario)).toBe(true);
 		expect(capabilitiesMatchScenario(["conversational-ai"], ragScenario)).toBe(true);
+		expect(capabilitiesMatchScenario(["Text-to-text"], ragScenario)).toBe(true);
+		expect(capabilitiesMatchScenario(["text-generation"], ragScenario)).toBe(true);
 		expect(capabilitiesMatchScenario(["embedding"], ragScenario)).toBe(false);
 		expect(capabilitiesMatchScenario([], ragScenario)).toBe(false);
 	});
 
+	it("treats Text-to-text as satisfying NLP task types", () => {
+		const summarization: ScenarioForMatch = {
+			id: "SUMM",
+			title: "Summarize tickets",
+			category: "Text",
+		};
+		expect(requiredCapabilitiesForScenario(summarization)).toContain("text-to-text");
+		expect(capabilitiesMatchScenario(["Text-to-text"], summarization)).toBe(true);
+		expect(capabilitiesMatchScenario(["text-generation"], summarization)).toBe(true);
+	});
+
 	it("scores fit as percentage of required capabilities matched", () => {
-		const full = capabilityFitScoreForScenario(["chat", "conversation"], ragScenario);
+		const full = capabilityFitScoreForScenario(
+			["chat", "conversation", "text-to-text", "text-generation"],
+			ragScenario,
+		);
 		const partial = capabilityFitScoreForScenario(["chat"], ragScenario);
 		expect(full).toBe(100);
 		expect(partial).toBeGreaterThan(0);

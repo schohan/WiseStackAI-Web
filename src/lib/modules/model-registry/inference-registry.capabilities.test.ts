@@ -32,9 +32,28 @@ describe("registry capabilities and benchmarks", () => {
     } as unknown as InferenceModelDocument;
 
     expect(capabilitiesFromInferenceDoc(doc)).toEqual([
+      "Text-to-text",
       "Chat",
       "Text-to-image",
       "Image editing",
+    ]);
+  });
+
+  it("maps text output modalities to Text-to-text and Chat", () => {
+    const doc = {
+      _id: "x",
+      output_modalities: ["text"],
+      architecture: {
+        modality: "text->text",
+        input_modalities: ["text", "file"],
+        output_modalities: ["text"],
+      },
+    } as unknown as InferenceModelDocument;
+
+    expect(capabilitiesFromInferenceDoc(doc)).toEqual([
+      "Text-to-text",
+      "Document",
+      "Chat",
     ]);
   });
 
@@ -67,19 +86,27 @@ describe("registry capabilities and benchmarks", () => {
       "Generation",
     ]);
     expect(REGISTRY_CAPABILITY_FILTER_OPTIONS).toEqual([
+      "Text-to-text",
       "Chat",
       "Reasoning",
       "Code",
+      "Structured outputs",
       "Embedding",
       "Reranking",
       "Function calling / Tools",
       "Vision",
       "Speech-to-text",
       "Text-to-speech",
+      "Video understanding",
+      "Document",
+      "Any-to-any",
       "Text-to-image",
       "Image editing",
       "Text-to-video",
       "Image-to-video",
+      "Audio-to-audio",
+      "Text-to-3D",
+      "Image-to-3D",
     ]);
   });
 
@@ -161,6 +188,7 @@ describe("registry capabilities and benchmarks", () => {
       Vision: 1,
       Embedding: 1,
       Reasoning: 0,
+      "Text-to-text": 0,
     });
   });
 
@@ -171,6 +199,9 @@ describe("registry capabilities and benchmarks", () => {
         supportsImageToVideo: true,
       }),
     ).toEqual(["chat", "text-to-image", "image-to-video"]);
+    expect(
+      mergeSupportFlagsIntoCapabilities([], { supportsLlmText: true }),
+    ).toEqual(["text-to-text", "chat"]);
   });
 
   it("resolveRegistryCapabilities prefers inference then catalog", () => {
@@ -183,6 +214,7 @@ describe("registry capabilities and benchmarks", () => {
     } as unknown as ModelDocument;
 
     expect(resolveRegistryCapabilities(doc, catalog)).toEqual([
+      "Text-to-text",
       "Chat",
       "Code",
       "Reasoning",
@@ -223,10 +255,52 @@ describe("registry capabilities and benchmarks", () => {
     expect(modalityToCapabilityLabel("image", "output")).toBe("Text-to-image");
     expect(capabilitiesFromModalityString("text+image->text+image")).toEqual([
       "Vision",
+      "Text-to-text",
       "Text-to-image",
     ]);
     expect(capabilitiesFromModalityString("text->image")).toEqual([
       "Text-to-image",
     ]);
+    expect(capabilitiesFromModalityString("text->text")).toEqual(["Text-to-text"]);
+    expect(modalityToCapabilityLabel("file", "input")).toBe("Document");
+    expect(modalityToCapabilityLabel("video", "input")).toBe("Video understanding");
+    expect(modalityToCapabilityLabel("video", "output")).toBe("Text-to-video");
+    expect(modalityToCapabilityLabel("text", "output")).toBe("Text-to-text");
+    expect(modalityToCapabilityLabel("text", "input")).toBeNull();
+    expect(modalityToCapabilityLabel("speech", "output")).toBe("Text-to-speech");
+    expect(modalityToCapabilityLabel("transcription", "output")).toBe(
+      "Speech-to-text",
+    );
+    expect(modalityToCapabilityLabel("rerank", "output")).toBe("Reranking");
+    expect(modalityToCapabilityLabel("decisions", "output")).toBe(
+      "Structured outputs",
+    );
+  });
+
+  it("treats Hugging Face text-generation as Text-to-text, not Chat", () => {
+    expect(
+      registryCapabilityMatchesFilter(["text-generation"], ["Text-to-text"]),
+    ).toBe(true);
+    expect(
+      registryCapabilityMatchesFilter(["text2text-generation"], ["Text-to-text"]),
+    ).toBe(true);
+    expect(
+      registryCapabilityMatchesFilter(["text-generation"], ["Chat"]),
+    ).toBe(false);
+    expect(
+      registryCapabilityMatchesFilter(["conversational"], ["Chat"]),
+    ).toBe(true);
+    expect(
+      registryCapabilityMatchesFilter(["structured_outputs"], ["Structured outputs"]),
+    ).toBe(true);
+    expect(
+      registryCapabilityMatchesFilter(["any-to-any"], ["Any-to-any"]),
+    ).toBe(true);
+    expect(
+      registryCapabilityMatchesFilter(["video-text-to-text"], ["Video understanding"]),
+    ).toBe(true);
+    expect(
+      registryCapabilityMatchesFilter(["document-question-answering"], ["Document"]),
+    ).toBe(true);
   });
 });

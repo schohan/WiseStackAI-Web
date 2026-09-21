@@ -1,11 +1,15 @@
 /**
  * Canonical registry capability labels (cards + filters).
  * Support-flag labels come from inference `supports*` — see `capabilitiesFromInferenceDoc`.
- * Other labels come from OpenRouter modalities, model category, and catalog capabilities.
+ * Other labels come from OpenRouter modalities, Hugging Face pipeline tags, and catalog capabilities.
+ *
+ * Text-to-text = text-in → text-out generation (HF `text-generation` / `text2text-generation`,
+ * OpenRouter `text->text`). Chat = conversational / chat-tuned. Chat-tuned LLMs typically have both.
  */
 
 /** Labels mapped from inference `supports*` booleans. */
 export const REGISTRY_SUPPORT_FLAG_LABELS = [
+  "Text-to-text",
   "Chat",
   "Text-to-image",
   "Image editing",
@@ -27,7 +31,7 @@ export const REGISTRY_CAPABILITY_FILTER_TIERS: readonly RegistryCapabilityFilter
   {
     id: "core-text",
     label: "Core text",
-    filters: ["Chat", "Reasoning", "Code"],
+    filters: ["Text-to-text", "Chat", "Reasoning", "Code", "Structured outputs"],
   },
   {
     id: "rag-stack",
@@ -42,7 +46,14 @@ export const REGISTRY_CAPABILITY_FILTER_TIERS: readonly RegistryCapabilityFilter
   {
     id: "multimodal",
     label: "Multimodal",
-    filters: ["Vision", "Speech-to-text", "Text-to-speech"],
+    filters: [
+      "Vision",
+      "Speech-to-text",
+      "Text-to-speech",
+      "Video understanding",
+      "Document",
+      "Any-to-any",
+    ],
   },
   {
     id: "generation",
@@ -52,6 +63,9 @@ export const REGISTRY_CAPABILITY_FILTER_TIERS: readonly RegistryCapabilityFilter
       "Image editing",
       "Text-to-video",
       "Image-to-video",
+      "Audio-to-audio",
+      "Text-to-3D",
+      "Image-to-3D",
     ],
   },
 ] as const;
@@ -62,8 +76,162 @@ export const REGISTRY_CAPABILITY_FILTER_OPTIONS: readonly string[] =
 export type RegistryCapabilityFilterLabel =
   (typeof REGISTRY_CAPABILITY_FILTER_OPTIONS)[number];
 
+/**
+ * Hugging Face pipeline tags + OpenRouter tokens → canonical eval chips.
+ * Keys are `normalizeCapabilityLabel` values (lowercase, trimmed).
+ */
+export const CANONICAL_CAPABILITY_SYNONYMS: Record<string, string> = {
+  "text-to-text": "Text-to-text",
+  "text-generation": "Text-to-text",
+  "text generation": "Text-to-text",
+  "text2text-generation": "Text-to-text",
+  "text2text generation": "Text-to-text",
+  text2text: "Text-to-text",
+  llm_text: "Text-to-text",
+  "llm-text": "Text-to-text",
+  "llm text": "Text-to-text",
+  completion: "Text-to-text",
+
+  chat: "Chat",
+  conversational: "Chat",
+  conversation: "Chat",
+  "conversational-ai": "Chat",
+  "dialogue-modeling": "Chat",
+  "dialogue-generation": "Chat",
+  "dialogue modeling": "Chat",
+  "dialogue generation": "Chat",
+
+  reasoning: "Reasoning",
+  thinking: "Reasoning",
+  "chain-of-thought": "Reasoning",
+  "chain of thought": "Reasoning",
+
+  code: "Code",
+  "code-generation": "Code",
+  "code generation": "Code",
+  "code-completion": "Code",
+  "code completion": "Code",
+
+  "structured outputs": "Structured outputs",
+  "structured-outputs": "Structured outputs",
+  structured_outputs: "Structured outputs",
+  "json-mode": "Structured outputs",
+  "json mode": "Structured outputs",
+  json: "Structured outputs",
+  response_format: "Structured outputs",
+  "response format": "Structured outputs",
+  decisions: "Structured outputs",
+  decision: "Structured outputs",
+
+  embed: "Embedding",
+  embedding: "Embedding",
+  embeddings: "Embedding",
+  "feature-extraction": "Embedding",
+  "feature extraction": "Embedding",
+  "sentence-similarity": "Embedding",
+  "sentence similarity": "Embedding",
+
+  rerank: "Reranking",
+  reranking: "Reranking",
+  "text-ranking": "Reranking",
+  "text ranking": "Reranking",
+  "cross-encoder": "Reranking",
+  "cross encoder": "Reranking",
+
+  tools: "Function calling / Tools",
+  tool: "Function calling / Tools",
+  "function-calling": "Function calling / Tools",
+  "function calling": "Function calling / Tools",
+  "function calling / tools": "Function calling / Tools",
+  "tool-use": "Function calling / Tools",
+  "tool use": "Function calling / Tools",
+  tool_choice: "Function calling / Tools",
+
+  vision: "Vision",
+  "image-understanding": "Vision",
+  "image understanding": "Vision",
+  "image-text-to-text": "Vision",
+  "image text to text": "Vision",
+  "image-to-text": "Vision",
+  "image to text": "Vision",
+  "image-captioning": "Vision",
+  "image captioning": "Vision",
+  "visual-question-answering": "Vision",
+  "visual question answering": "Vision",
+  "visual qa": "Vision",
+  "visual-qa": "Vision",
+
+  "speech-to-text": "Speech-to-text",
+  "speech to text": "Speech-to-text",
+  transcription: "Speech-to-text",
+  stt: "Speech-to-text",
+  asr: "Speech-to-text",
+  "automatic-speech-recognition": "Speech-to-text",
+  "automatic speech recognition": "Speech-to-text",
+  "audio-text-to-text": "Speech-to-text",
+  "audio text to text": "Speech-to-text",
+
+  "text-to-speech": "Text-to-speech",
+  "text to speech": "Text-to-speech",
+  tts: "Text-to-speech",
+  "text-to-audio": "Text-to-speech",
+  "text to audio": "Text-to-speech",
+  speech: "Text-to-speech",
+
+  "text-to-image": "Text-to-image",
+  "text to image": "Text-to-image",
+  "image generation": "Text-to-image",
+
+  "image editing": "Image editing",
+  "image-editing": "Image editing",
+  "image-to-image": "Image editing",
+  "image to image": "Image editing",
+  "image-text-to-image": "Image editing",
+  "image text to image": "Image editing",
+  inpaint: "Image editing",
+  inpainting: "Image editing",
+  "image-inpainting": "Image editing",
+
+  "text-to-video": "Text-to-video",
+  "text to video": "Text-to-video",
+
+  "image-to-video": "Image-to-video",
+  "image to video": "Image-to-video",
+  "image-text-to-video": "Image-to-video",
+
+  "video understanding": "Video understanding",
+  "video-understanding": "Video understanding",
+  "video-text-to-text": "Video understanding",
+  "video text to text": "Video understanding",
+  "video-classification": "Video understanding",
+  "video classification": "Video understanding",
+
+  document: "Document",
+  file: "Document",
+  "document-question-answering": "Document",
+  "document question answering": "Document",
+  "visual-document-retrieval": "Document",
+  "visual document retrieval": "Document",
+
+  "any-to-any": "Any-to-any",
+  "any to any": "Any-to-any",
+
+  "audio-to-audio": "Audio-to-audio",
+  "audio to audio": "Audio-to-audio",
+
+  "text-to-3d": "Text-to-3D",
+  "text to 3d": "Text-to-3D",
+  "text-to-3D": "Text-to-3D",
+
+  "image-to-3d": "Image-to-3D",
+  "image to 3d": "Image-to-3D",
+  "image-to-3D": "Image-to-3D",
+};
+
 export const INFERENCE_SUPPORT_FLAGS: ReadonlyArray<readonly [string, string]> = [
+  ["supportsLlmText", "Text-to-text"],
   ["supportsLlmText", "Chat"],
+  ["supports_llm_text", "Text-to-text"],
   ["supports_llm_text", "Chat"],
   ["supportsTextToImage", "Text-to-image"],
   ["supports_text_to_image", "Text-to-image"],
@@ -79,6 +247,7 @@ export const INFERENCE_SUPPORT_FLAGS: ReadonlyArray<readonly [string, string]> =
 
 /** Legacy `stagedModels` supports* fields → `capabilities[]` slugs. */
 export const STAGED_SUPPORT_FLAG_CAPABILITIES: ReadonlyArray<readonly [string, string]> = [
+  ["supportsLlmText", "text-to-text"],
   ["supportsLlmText", "chat"],
   ["supportsTextToImage", "text-to-image"],
   ["supportsImageEditing", "image-editing"],
@@ -87,9 +256,9 @@ export const STAGED_SUPPORT_FLAG_CAPABILITIES: ReadonlyArray<readonly [string, s
   ["supportsImageToVideo", "image-to-video"],
 ];
 
-export const STAGED_SUPPORT_FLAG_FIELDS = STAGED_SUPPORT_FLAG_CAPABILITIES.map(
-  ([field]) => field,
-);
+export const STAGED_SUPPORT_FLAG_FIELDS = [
+  ...new Set(STAGED_SUPPORT_FLAG_CAPABILITIES.map(([field]) => field)),
+];
 
 /** Merge legacy supports* booleans into a capabilities array (case-insensitive dedupe). */
 export function mergeSupportFlagsIntoCapabilities(
@@ -111,21 +280,24 @@ export function mergeSupportFlagsIntoCapabilities(
 }
 
 export const MODALITY_LABELS: Record<string, string> = {
-  text: "Text",
+  text: "Text-to-text",
   image: "Image",
   audio: "Audio",
   video: "Video",
   embed: "Embedding",
   embeddings: "Embedding",
-  tool: "Tools",
-  tools: "Tools",
-  json: "JSON",
+  tool: "Function calling / Tools",
+  tools: "Function calling / Tools",
+  json: "Structured outputs",
   code: "Code",
   rerank: "Reranking",
   reranking: "Reranking",
   stt: "Speech-to-text",
   asr: "Speech-to-text",
   transcription: "Speech-to-text",
+  speech: "Text-to-speech",
+  file: "Document",
+  decisions: "Structured outputs",
 };
 
 /** Map an OpenRouter modality token to a use-case capability label. */
@@ -139,15 +311,22 @@ export function modalityToCapabilityLabel(
   if (direction === "input") {
     if (low === "image") return "Vision";
     if (low === "audio") return "Speech-to-text";
+    if (low === "video") return "Video understanding";
+    if (low === "file") return "Document";
+    if (low === "text") return null;
   } else {
+    if (low === "text") return "Text-to-text";
     if (low === "image") return "Text-to-image";
-    if (low === "audio") return "Text-to-speech";
+    if (low === "audio" || low === "speech") return "Text-to-speech";
+    if (low === "video") return "Text-to-video";
     if (low === "embed" || low === "embeddings") return "Embedding";
+    if (low === "rerank" || low === "reranking") return "Reranking";
+    if (low === "transcription") return "Speech-to-text";
+    if (low === "decisions" || low === "decision") return "Structured outputs";
+    if (low === "file") return "Document";
   }
 
-  if (low === "text" || low === "file" || low === "video") return null;
-
-  return MODALITY_LABELS[low] ?? null;
+  return CANONICAL_CAPABILITY_SYNONYMS[low] ?? MODALITY_LABELS[low] ?? null;
 }
 
 /** Parse `text+image->text+image` style OpenRouter modality strings. */
@@ -175,138 +354,154 @@ export function normalizeCapabilityLabel(label: string): string {
   return label.trim().toLowerCase();
 }
 
+/** Map a stored slug, HF pipeline tag, or OpenRouter token onto a canonical chip label. */
+export function canonicalizeCapabilityLabel(raw: string): string {
+  const c = normalizeCapabilityLabel(raw);
+  if (!c) return "";
+
+  const exact = CANONICAL_CAPABILITY_SYNONYMS[c];
+  if (exact) return exact;
+
+  if (c.startsWith("dialogue") || c.includes("conversation")) return "Chat";
+  if (c.includes("chain-of-thought") || c.includes("chain of thought")) return "Reasoning";
+  if (c.includes("code-generation") || c.includes("code generation")) return "Code";
+  if (c.includes("code-completion") || c.includes("code completion")) return "Code";
+  if (c.includes("function-calling") || c.includes("function calling")) {
+    return "Function calling / Tools";
+  }
+  if (c.includes("tool-use") || c.includes("tool use")) return "Function calling / Tools";
+  if (c.includes("cross-encoder") || c.includes("cross encoder")) return "Reranking";
+  if (c.includes("transcrib")) return "Speech-to-text";
+  if (c.includes("inpaint")) return "Image editing";
+  if (c.includes("text-to-video") || c.includes("text to video")) return "Text-to-video";
+  if (c.includes("image-to-video") || c.includes("image to video")) return "Image-to-video";
+  if (c.includes("text-to-image") || c.includes("text to image")) return "Text-to-image";
+  if (c.includes("text-to-speech") || c.includes("text to speech")) return "Text-to-speech";
+  if (c.includes("text-to-3d") || c.includes("text to 3d")) return "Text-to-3D";
+  if (c.includes("image-to-3d") || c.includes("image to 3d")) return "Image-to-3D";
+  if (c.includes("embed")) return "Embedding";
+  if (c.includes("rerank")) return "Reranking";
+
+  return raw.trim().replace(/[-_]/g, " ").replace(/\b\w/g, (ch) => ch.toUpperCase());
+}
+
 function isChatCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "chat" ||
-    c.includes("conversation") ||
-    c === "text-generation" ||
-    c === "text generation"
-  );
+  return canonicalizeCapabilityLabel(label) === "Chat";
+}
+
+function isTextToTextCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Text-to-text";
 }
 
 function isReasoningCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "reasoning" ||
-    c.includes("chain-of-thought") ||
-    c.includes("chain of thought") ||
-    c === "thinking"
-  );
+  return canonicalizeCapabilityLabel(label) === "Reasoning";
 }
 
 function isCodeCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "code" ||
-    c.includes("code-generation") ||
-    c.includes("code generation") ||
-    c.includes("code-completion") ||
-    c.includes("code completion")
-  );
+  return canonicalizeCapabilityLabel(label) === "Code";
+}
+
+function isStructuredOutputsCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Structured outputs";
 }
 
 function isEmbeddingCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "embedding" ||
-    c === "embed" ||
-    c === "embeddings" ||
-    c.includes("embed")
-  );
+  return canonicalizeCapabilityLabel(label) === "Embedding";
 }
 
 function isRerankingCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "reranking" ||
-    c === "rerank" ||
-    c.includes("rerank") ||
-    c.includes("cross-encoder") ||
-    c.includes("cross encoder")
-  );
+  return canonicalizeCapabilityLabel(label) === "Reranking";
 }
 
 function isToolsCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "tools" ||
-    c === "tool" ||
-    c.includes("function-calling") ||
-    c.includes("function calling") ||
-    c.includes("tool-use") ||
-    c.includes("tool use")
-  );
+  return canonicalizeCapabilityLabel(label) === "Function calling / Tools";
+}
+
+function isTextToImageCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Text-to-image";
+}
+
+function isImageEditingCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Image editing";
+}
+
+function isTextToVideoCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Text-to-video";
+}
+
+function isImageToVideoCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Image-to-video";
 }
 
 function isVisionCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
   if (isTextToImageCapabilityLabel(label)) return false;
   if (isImageEditingCapabilityLabel(label)) return false;
   if (isTextToVideoCapabilityLabel(label) || isImageToVideoCapabilityLabel(label)) {
     return false;
   }
-  return (
-    c === "vision" ||
-    c.includes("image-understanding") ||
-    c.includes("image understanding") ||
-    c.includes("visual qa") ||
-    c.includes("visual-qa")
-  );
+  if (canonicalizeCapabilityLabel(label) === "Image-to-3D") return false;
+  return canonicalizeCapabilityLabel(label) === "Vision";
 }
 
 function isSpeechToTextCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "speech-to-text" ||
-    c.includes("speech to text") ||
-    c === "transcription" ||
-    c === "stt" ||
-    c === "asr" ||
-    c.includes("transcrib")
-  );
+  return canonicalizeCapabilityLabel(label) === "Speech-to-text";
 }
 
 function isTextToSpeechCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
   if (isSpeechToTextCapabilityLabel(label)) return false;
-  return (
-    c === "text-to-speech" ||
-    c.includes("text to speech") ||
-    c === "tts" ||
-    c.includes("text-to-speech")
-  );
+  return canonicalizeCapabilityLabel(label) === "Text-to-speech";
 }
 
-function isTextToImageCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "text-to-image" ||
-    c.includes("text-to-image") ||
-    c.includes("text to image") ||
-    c === "image generation"
-  );
+function isVideoUnderstandingCapabilityLabel(label: string): boolean {
+  if (isTextToVideoCapabilityLabel(label) || isImageToVideoCapabilityLabel(label)) {
+    return false;
+  }
+  return canonicalizeCapabilityLabel(label) === "Video understanding";
 }
 
-function isImageEditingCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return (
-    c === "image editing" ||
-    c.includes("image-editing") ||
-    c.includes("image editing") ||
-    c.includes("inpaint")
-  );
+function isDocumentCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Document";
 }
 
-function isTextToVideoCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return c.includes("text-to-video") || c.includes("text to video");
+function isAnyToAnyCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Any-to-any";
 }
 
-function isImageToVideoCapabilityLabel(label: string): boolean {
-  const c = normalizeCapabilityLabel(label);
-  return c.includes("image-to-video") || c.includes("image to video");
+function isAudioToAudioCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Audio-to-audio";
 }
+
+function isTextTo3dCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Text-to-3D";
+}
+
+function isImageTo3dCapabilityLabel(label: string): boolean {
+  return canonicalizeCapabilityLabel(label) === "Image-to-3D";
+}
+
+const FILTER_MATCHERS: Record<string, (label: string) => boolean> = {
+  "text-to-text": isTextToTextCapabilityLabel,
+  chat: isChatCapabilityLabel,
+  reasoning: isReasoningCapabilityLabel,
+  code: isCodeCapabilityLabel,
+  "structured outputs": isStructuredOutputsCapabilityLabel,
+  embedding: isEmbeddingCapabilityLabel,
+  reranking: isRerankingCapabilityLabel,
+  "function calling / tools": isToolsCapabilityLabel,
+  vision: isVisionCapabilityLabel,
+  "speech-to-text": isSpeechToTextCapabilityLabel,
+  "text-to-speech": isTextToSpeechCapabilityLabel,
+  "text-to-image": isTextToImageCapabilityLabel,
+  "image editing": isImageEditingCapabilityLabel,
+  "text-to-video": isTextToVideoCapabilityLabel,
+  "image-to-video": isImageToVideoCapabilityLabel,
+  "video understanding": isVideoUnderstandingCapabilityLabel,
+  document: isDocumentCapabilityLabel,
+  "any-to-any": isAnyToAnyCapabilityLabel,
+  "audio-to-audio": isAudioToAudioCapabilityLabel,
+  "text-to-3d": isTextTo3dCapabilityLabel,
+  "image-to-3d": isImageTo3dCapabilityLabel,
+};
 
 /** True when a model capability satisfies a single filter label. */
 export function capabilityMatchesFilterLabel(
@@ -317,19 +512,17 @@ export function capabilityMatchesFilterLabel(
   const f = normalizeCapabilityLabel(filterLabel);
   if (caps.includes(f)) return true;
 
-  if (f === "chat") return caps.some(isChatCapabilityLabel);
-  if (f === "reasoning") return caps.some(isReasoningCapabilityLabel);
-  if (f === "code") return caps.some(isCodeCapabilityLabel);
-  if (f === "embedding") return caps.some(isEmbeddingCapabilityLabel);
-  if (f === "reranking") return caps.some(isRerankingCapabilityLabel);
-  if (f === "function calling / tools") return caps.some(isToolsCapabilityLabel);
-  if (f === "vision") return caps.some(isVisionCapabilityLabel);
-  if (f === "speech-to-text") return caps.some(isSpeechToTextCapabilityLabel);
-  if (f === "text-to-speech") return caps.some(isTextToSpeechCapabilityLabel);
-  if (f === "text-to-image") return caps.some(isTextToImageCapabilityLabel);
-  if (f === "image editing") return caps.some(isImageEditingCapabilityLabel);
-  if (f === "text-to-video") return caps.some(isTextToVideoCapabilityLabel);
-  if (f === "image-to-video") return caps.some(isImageToVideoCapabilityLabel);
+  const canonicalFilter = normalizeCapabilityLabel(canonicalizeCapabilityLabel(filterLabel));
+  if (
+    modelCapabilities.some(
+      (cap) => normalizeCapabilityLabel(canonicalizeCapabilityLabel(cap)) === canonicalFilter,
+    )
+  ) {
+    return true;
+  }
+
+  const matcher = FILTER_MATCHERS[f] ?? FILTER_MATCHERS[canonicalFilter];
+  if (matcher) return modelCapabilities.some(matcher);
 
   return caps.some((c) => c === f || c.includes(f) || f.includes(c));
 }

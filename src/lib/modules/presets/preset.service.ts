@@ -34,15 +34,15 @@ interface PresetContext {
 // ── Task type → capability mapping ──────────────────────────────────
 
 const TASK_CAPABILITY_MAP: Record<string, string[]> = {
-  chat: ["chat", "conversation"],
+  chat: ["chat", "conversation", "text-to-text", "text-generation"],
   code: ["code", "code-generation", "code-completion"],
   embedding: ["embedding", "embeddings"],
   vision: ["vision", "image-understanding", "multimodal"],
-  summarization: ["summarization", "text-generation"],
-  classification: ["classification", "text-generation"],
-  extraction: ["extraction", "text-generation"],
-  translation: ["translation", "text-generation"],
-  reasoning: ["reasoning", "text-generation"],
+  summarization: ["summarization", "text-generation", "text-to-text"],
+  classification: ["classification", "text-generation", "text-to-text"],
+  extraction: ["extraction", "text-generation", "text-to-text"],
+  translation: ["translation", "text-generation", "text-to-text"],
+  reasoning: ["reasoning", "text-generation", "text-to-text"],
   multimodal: ["multimodal", "vision", "audio"],
 };
 

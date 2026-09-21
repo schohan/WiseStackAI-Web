@@ -21,8 +21,9 @@ import {
 } from "./inference-model.schema";
 import { resolveRegistryEnrichment, maxEndpointUptimePercent } from "./registry-enrichment";
 import {
+  canonicalizeCapabilityLabel,
+  capabilitiesFromModalityString,
   INFERENCE_SUPPORT_FLAGS,
-  MODALITY_LABELS,
   modalityToCapabilityLabel,
   registryCapabilityMatchesFilter,
 } from "./registry-capabilities";
@@ -141,40 +142,12 @@ export function nameFromInferenceDoc(doc: InferenceModelDocument): string {
 }
 
 function formatCapabilityLabel(raw: string): string {
-  const s = raw.trim();
-  if (!s) return "";
-  const low = s.toLowerCase();
-  const known: Record<string, string> = {
-    chat: "Chat",
-    code: "Code",
-    vision: "Vision",
-    "function-calling": "Function calling",
-    "function calling": "Function calling",
-    tools: "Tools",
-    tool: "Tools",
-    reasoning: "Reasoning",
-    embed: "Embedding",
-    embedding: "Embedding",
-    embeddings: "Embedding",
-    rerank: "Reranking",
-    reranking: "Reranking",
-    stt: "Speech-to-text",
-    asr: "Speech-to-text",
-    transcription: "Speech-to-text",
-    "speech-to-text": "Speech-to-text",
-    "text-to-image": "Text-to-image",
-    "image-editing": "Image editing",
-    "text-to-speech": "Text-to-speech",
-    "text-to-video": "Text-to-video",
-    "image-to-video": "Image-to-video",
-    "function calling / tools": "Function calling / Tools",
-  };
-  return known[low] ?? s.replace(/[-_]/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
+  return canonicalizeCapabilityLabel(raw);
 }
 
-function modalityToLabel(modality: string): string {
-  const key = modality.trim().toLowerCase();
-  return MODALITY_LABELS[key] ?? formatCapabilityLabel(modality);
+function pushCapability(caps: string[], label: string | null | undefined): void {
+  if (!label) return;
+  if (!caps.includes(label)) caps.push(label);
 }
 
 function modalityStringsFromUnknown(raw: unknown): string[] {
@@ -189,25 +162,32 @@ export function outputModalitiesFromInferenceDoc(
   const out: string[] = [];
 
   for (const m of modalityStringsFromUnknown(d.output_modalities ?? d.outputModalities)) {
-    out.push(modalityToLabel(m));
+    pushCapability(out, modalityToCapabilityLabel(m, "output"));
+  }
+  for (const m of modalityStringsFromUnknown(d.input_modalities ?? d.inputModalities)) {
+    pushCapability(out, modalityToCapabilityLabel(m, "input"));
   }
 
   const arch = d.architecture;
   if (arch && typeof arch === "object" && !Array.isArray(arch)) {
     const a = arch as Record<string, unknown>;
-    for (const field of [
-      "output_modalities",
-      "outputModalities",
-      "input_modalities",
-      "inputModalities",
-    ]) {
-      for (const m of modalityStringsFromUnknown(a[field])) {
-        out.push(modalityToLabel(m));
+    for (const m of modalityStringsFromUnknown(a.output_modalities ?? a.outputModalities)) {
+      pushCapability(out, modalityToCapabilityLabel(m, "output"));
+    }
+    for (const m of modalityStringsFromUnknown(a.input_modalities ?? a.inputModalities)) {
+      pushCapability(out, modalityToCapabilityLabel(m, "input"));
+    }
+    const modality = str(a.modality);
+    if (modality) {
+      for (const label of capabilitiesFromModalityString(modality)) {
+        pushCapability(out, label);
       }
     }
   }
 
-  return [...new Set(out)];
+  if (out.includes("Text-to-text")) pushCapability(out, "Chat");
+
+  return out;
 }
 
 export function capabilitiesFromInferenceDoc(
@@ -217,20 +197,18 @@ export function capabilitiesFromInferenceDoc(
   const caps = [...outputModalitiesFromInferenceDoc(doc)];
 
   for (const [field, label] of INFERENCE_SUPPORT_FLAGS) {
-    if (d[field] === true && !caps.includes(label)) caps.push(label);
+    if (d[field] === true) pushCapability(caps, label);
   }
 
   for (const c of modalityStringsFromUnknown(d.capabilities)) {
-    const label = formatCapabilityLabel(c);
-    if (label && !caps.includes(label)) caps.push(label);
+    pushCapability(caps, formatCapabilityLabel(c));
   }
 
-  if (d.reasoning === true && !caps.includes("Reasoning")) caps.push("Reasoning");
+  if (d.reasoning === true) pushCapability(caps, "Reasoning");
 
   const category = str(d.modelCategory) ?? str(d.model_category);
   if (category) {
-    const label = formatCapabilityLabel(category);
-    if (label && !caps.includes(label)) caps.push(label);
+    pushCapability(caps, formatCapabilityLabel(category));
   }
 
   return caps;
@@ -243,26 +221,26 @@ export function capabilitiesFromCatalogModel(
   const caps: string[] = [];
 
   for (const c of m.capabilities ?? []) {
-    const label = formatCapabilityLabel(c);
-    if (label && !caps.includes(label)) caps.push(label);
+    pushCapability(caps, formatCapabilityLabel(c));
   }
 
   const aa = m.artificialAnalysis;
   for (const mod of aa?.inputModalities ?? []) {
-    const label = modalityToCapabilityLabel(mod, "input");
-    if (label && !caps.includes(label)) caps.push(label);
+    pushCapability(caps, modalityToCapabilityLabel(mod, "input"));
   }
+  let textOutput = false;
   for (const mod of aa?.outputModalities ?? []) {
     const label = modalityToCapabilityLabel(mod, "output");
-    if (label && !caps.includes(label)) caps.push(label);
+    if (label === "Text-to-text") textOutput = true;
+    pushCapability(caps, label);
   }
+  if (textOutput) pushCapability(caps, "Chat");
 
-  if (aa?.reasoning === true && !caps.includes("Reasoning")) caps.push("Reasoning");
+  if (aa?.reasoning === true) pushCapability(caps, "Reasoning");
 
   const category = aa?.modelCategory;
   if (category) {
-    const label = formatCapabilityLabel(category);
-    if (label && !caps.includes(label)) caps.push(label);
+    pushCapability(caps, formatCapabilityLabel(category));
   }
 
   return caps;
@@ -274,7 +252,7 @@ export function resolveStagedModelCapabilities(m: ModelDocument): string[] {
   const caps = capabilitiesFromCatalogModel(m);
 
   for (const [field, label] of INFERENCE_SUPPORT_FLAGS) {
-    if (doc[field] === true && !caps.includes(label)) caps.push(label);
+    if (doc[field] === true) pushCapability(caps, label);
   }
 
   return [...new Set(caps)];
