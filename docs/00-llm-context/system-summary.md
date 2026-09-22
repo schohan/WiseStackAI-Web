@@ -6,24 +6,27 @@
 
 ## Product
 
-WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define application scenarios once (as scenario presets), progressively add evidence, select candidate models, run evaluations, promote final model selections, and receive continuous, data-driven recommendations for LLM model/provider choices across performance, cost, latency, and scenario-fit dimensions.
+WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI infrastructure. It lets teams define application scenarios once (as scenario workspaces), browse a continuously refreshed model catalog, compare published scores, select candidates, run evaluations, promote final model selections, and receive continuous, data-driven recommendations for LLM model/provider choices across performance, cost, latency, and scenario-fit dimensions.
 
-**Core workflow:** Define scenario → Get initial matches → Refine with more data → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
+**Core workflow:** Define scenario workspace → Browse/compare the live catalog (and optional **collections**) → Get ranked matches from **model scoring** → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
+
+**Catalog vs evaluation vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Evaluations** are dataset-backed, metric-scored workspace runs. **Model Trials** (prompt-and-context bake-off against the top N scored models) are **not live yet** — Phase A ships ranking + a tenant **preview** API only (`GET /api/orgs/:orgId/trials/preview`), gated by `enableModelTrials`.
 
 ---
 
 ## Architecture
 
-Modular monolith. Single Astro process serves SSR pages + REST API routes (**Control Plane**): auth, RBAC, persistence, internal callback routes, and job enqueue. A separate **Node worker** consumes **BullMQ** jobs on **Redis** and dispatches **custom evaluations** to the **Execution Plane** (Python FastAPI + Docker Sandbox, **separate repo** `wisestackai-api`). The Execution Plane POSTs status, traces, and final results back to token-gated **`/api/internal/evaluations/*`** routes; it does **not** write MongoDB. Wire formats are JSON Schemas in repo **`contracts/`**. Local dev may point **`EXECUTION_PLANE_URL`** at **`mocks/execution-plane/`** (same contracts). Detail: [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md).
+Modular monolith. Single Astro process serves SSR pages + REST API routes (**Control Plane**): auth, RBAC, persistence, admin/ops APIs, and HTTP clients to backends. **Custom evaluations** (and golden synthesis) are dispatched over HTTP via `evaluation-backend-client` to the **Execution Plane** (Python FastAPI + Docker Sandbox, **separate repo** `wisestackai-api`, or `mocks/execution-plane/` in local dev). Base URL: `EVALUATION_BACKEND_URL` (falls back to `EXECUTION_PLANE_URL`). The Execution Plane does **not** write MongoDB; persistence stays on the Control Plane. **Registry refresh** (OpenRouter / Artificial Analysis ingest) runs as an **in-process worker** and recomputes model scores after ingest. Wire formats are JSON Schemas in repo **`contracts/`**.
+
+**Current vs target:** There is **no BullMQ/Redis** in this repo today. Queue-based orchestration, push callbacks, SSE, and trace metadata remain the **target** design (`docs/02-architecture/05-eval-pipeline.md`, `src/lib/modules/eval-orchestrator/design.md`).
 
 ```
 Browser → Astro SSR + API (Control Plane) → MongoDB
-                │                              ▲
-                ├── Better Auth                │
-                ├── RBAC                       │
-                └── Enqueue → Redis/BullMQ → Worker ──HTTP──► Execution Plane (Python)
-                                      ▲                         │
-                                      └──── callbacks ──────────┘
+                │
+                ├── Better Auth
+                ├── RBAC
+                ├── HTTP evaluation-backend-client ──► Execution Plane (Python / mock)
+                └── In-process registry-refresh worker ──► staged/inference catalog + scoring
 ```
 
 **Multi-tenancy:** Shared MongoDB database. Every tenant-scoped query includes `organizationId`. No exceptions.
@@ -49,9 +52,9 @@ Browser → Astro SSR + API (Control Plane) → MongoDB
 ## Module Layers (dependency order, top to bottom)
 
 1. **Middleware** — Auth, RBAC, Tenant Context, Rate Limiter, Audit
-2. **Platform Admin** — Admin, System Config
+2. **Platform Admin** — Admin, System Config, Registry Refresh
 3. **Tenant Lifecycle** — Organization, Team, Membership, Invite
-4. **Core Domain** — Project, Preset, Dataset, Golden Synthesis, Evaluation, Model Registry, Recommendation Engine
+4. **Core Domain** — Project, Preset, Evaluation Scenarios, Dataset, Golden Synthesis, Evaluation, Model Registry, Model Scoring, Model Collections, Analysis, Recommendation Engine
 5. **Governance & Finance** — Compliance, Drift, Billing, Report
 6. **Integration** — API Key, Webhook, Notification
 
@@ -61,9 +64,9 @@ Lower layers cannot import from higher layers. No circular dependencies.
 
 ## Data Model
 
-**Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `stagedModels`, `registryRefreshJobs`
+**Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `stagedModels`, `inferenceModels` (includes persisted `scoring`), `evaluationScenarios`, `registryRefreshJobs`
 
-**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `evaluations`, `evaluationResults`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
+**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `evaluations`, `evaluationResults`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
 
 ---
 
@@ -73,12 +76,14 @@ Users are global. Access is granted through `memberships` linking a user to an o
 
 | Role | Scope | Access |
 | --- | --- | --- |
-| `superadmin` | System | Full platform access |
+| `superadmin` | System | Full platform access (registry, scoring weights/boosts, Platform Ops) |
 | `org_admin` | Organization | Manage org, users, teams, billing |
 | `org_member` | Organization | Browse registry, view teams |
-| `team_admin` | Team | Manage team projects, presets, datasets |
-| `team_member` | Team | Create/run evaluations within team |
+| `team_admin` | Team | Manage team projects, presets, datasets, collections, evaluations |
+| `team_member` | Team | Create/run evaluations and trial previews within team |
 | `viewer` | Organization | Read-only dashboards, reports, audit |
+
+**Permissions of note:** `trial.read` / `trial.run` (Model Trials; preview is live, runs are not), `collection.create|read|update|delete` (model collections), plus the existing org/team/preset/dataset/evaluation/model/billing/audit set. Full list: [`main-modules-summary.md`](./main-modules-summary.md) §2.
 
 **Every API route must:** authenticate → resolve org → check permission → scope all queries to orgId.
 
@@ -118,9 +123,9 @@ Marketing pages import only from `src/marketing/` and `src/components/ui/`. They
 
 | Persona | Primary activity |
 | --- | --- |
-| Superadmin | Provisions tenants, manages global registry, system config, **Platform Ops** (evals/synthesis/execution plane) |
+| Superadmin | Provisions tenants, manages global registry (staged/inference/refresh), **Scoring** tab (`/app/admin/registry?tab=scoring`), system config, **Platform Ops** (evals/synthesis/execution plane/registry refresh) |
 | Org Admin | Manages org users, teams, billing, SSO |
-| AI/ML Engineer | Creates presets, adds datasets (upload or synthesis), runs evaluations |
+| AI/ML Engineer | Creates workspaces, browses/compares catalog, manages collections, adds datasets (upload or synthesis), runs evaluations |
 | Engineering Leader | Reviews dashboards, approves recommendations, exports reports |
 | Platform Lead | Configures compliance policies, cost guardrails, drift monitoring |
 | Finance User | Views TCO dashboards, forecasts spend, exports cost reports |
@@ -131,8 +136,8 @@ Marketing pages import only from `src/marketing/` and `src/components/ui/`. They
 
 | Tier | Name | What it unlocks |
 | --- | --- | --- |
-| T0 | Platform Foundation | Schema, RBAC, tenant provisioning, registry seeding |
-| T1 | Team Plan (MVP) | Scenario presets, model selections, golden datasets (upload or **synthesis**), evaluations, recommendations, final model selection, decision history |
+| T0 | Platform Foundation | Schema, RBAC, tenant provisioning, registry seeding, registry refresh, Platform Ops |
+| T1 | Team Plan (MVP) | Scenario workspaces, catalog browse/compare, model collections, model scoring + Trials **preview**, golden datasets (upload or **synthesis**), evaluations, recommendations, final model selection, decision history |
 | T2 | Platform / FinOps | TCO dashboards, cost guardrails, drift/new-model watch, financial reports |
 | T3 | Enterprise Governance | Compliance policies, audit reports, SSO/SAML, RBAC customization |
 
@@ -166,6 +171,8 @@ Attach only what you need so LLM context stays bounded.
 | User stories / application UCs (UC-0.x to UC-3.x, UC-P.*) | `docs/00-product/user-stories-by-module.md` |
 | Golden synthesis (UC-1.12) | `docs/00-product/golden-synthesis.md` |
 | Platform Ops (UC-0.6) | `docs/00-product/platform-ops.md` |
+| Model scoring (Phase A) | `docs/03-modules/model-scoring/module-context.md` |
+| Model collections | `docs/03-modules/model-collections/module-context.md` |
 | E2E scenarios (F-n) | `docs/00-product/e2e-test-scenarios.md` |
 | Personas | `docs/00-product/personas.md` |
 | Problem statement | `docs/00-product/problem.md` |

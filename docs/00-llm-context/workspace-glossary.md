@@ -32,7 +32,7 @@ Datasets are **not** a hub tab — they live at top level under `/app/datasets` 
 
 ## Workspace detail tabs
 
-Inside a workspace (`/app/workspaces/[id]/*`): **Overview**, **Evaluations**, **Datasets**, **Decisions** (filtered by `presetId` where supported).
+Inside a workspace (`/app/workspaces/[id]/*`): **Overview**, **Evaluations**, **Datasets**, **Decisions** (filtered by `presetId` where supported). There is **no Trials tab yet** — Model Trials are planned as a sibling to Evaluations inside a workspace.
 
 ## Scenario
 
@@ -40,7 +40,41 @@ Catalog entry from `GET /api/orgs/:orgId/evaluation-scenarios` (~60 evaluation t
 
 ## Evaluation
 
-Run stored in `evaluations`, linked via `presetId` (workspace id). Accepting a winner updates `validatedSelection` on the workspace.
+Run stored in `evaluations`, linked via `presetId` (workspace id). Dataset-backed and metric-scored. Accepting a winner updates `validatedSelection` on the workspace.
+
+## Catalog Compare
+
+Published-score spreadsheet for 2–10 registry models at `/app/compare` (`CompareView`). Not nested in a workspace. Distinct from Evaluations and from Model Trials.
+
+## Model Trials (Phase A preview only)
+
+A planned **prompt-and-context bake-off** against the top N scored models in a category. Product intent: sibling to Evaluations **inside a workspace** — not a new sidebar item, not an evaluation document.
+
+**Shipped (Phase A):** catalog ranking (`inferenceModels.scoring`) and `GET /api/orgs/:orgId/trials/preview` (`trial.read`, flag `enableModelTrials`). Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
+
+**Not shipped:** workspace Trials tab, trial jobs, live inference, Platform Ops Trials tab.
+
+See [model-scoring/module-context.md](../03-modules/model-scoring/module-context.md).
+
+## Inference model
+
+A **live catalog** row in `inferenceModels`, promoted from `stagedModels`. Tenant browse and scoring use inference models only. Staged-only models never appear in Trials preview top N.
+
+## Manual boost
+
+Superadmin additive 0–100 on an inference model’s score (`scoring.manualBoost`). Applied after `computedScore` so a boost of 100 always outranks any computed score.
+
+## Model collection
+
+Org/team named list of inference catalog models (`modelCollections`, permissions `collection.*`). UI: `/app/registry?tab=collections`. Legacy `/app/collections` redirects there.
+
+## Scoring tab
+
+Superadmin UI at `/app/admin/registry?tab=scoring` (not Platform Ops). Edits global scoring profile and per-model `manualBoost`, then recomputes.
+
+## Registry refresh
+
+In-process ingest job (OpenRouter / Artificial Analysis) stored in `registryRefreshJobs`. Triggered from Platform Ops Overview or `/app/admin/registry?tab=refresh`. Recomputes scores after ingest; scoring failure does not fail ingest.
 
 ## Progress stages
 
@@ -66,7 +100,7 @@ Run stored in `evaluations`, linked via `presetId` (workspace id). Accepting a w
 
 ## Platform Ops
 
-Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Overview, Evals, **Synthesis**, Execution plane. The `#synthesis` tab lists persisted synthesis jobs across tenants; the Execution plane tab lists **in-memory** jobs on the worker (lost on restart). Product spec: [platform-ops.md](../00-product/platform-ops.md).
+Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Overview, Evals, **Synthesis**, Execution plane. Registry refresh jobs are listed on **Overview** (hash `#registry-refresh` maps there); trigger/history also live on `/app/admin/registry?tab=refresh`. The `#synthesis` tab lists persisted synthesis jobs across tenants; the Execution plane tab lists **in-memory** jobs on the worker (lost on restart). **Scoring** is not an Ops tab — it lives on `/app/admin/registry?tab=scoring`. Product spec: [platform-ops.md](../00-product/platform-ops.md).
 
 ## Code references
 
@@ -77,3 +111,6 @@ Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Ove
 | List filter | `listWorkspaces()` → presets with `scenarioId` |
 | Stats | `computeWorkspaceStats()` in `src/lib/find/workspace-stats.ts` |
 | Dashboard API | `stats.workspaces` on `GET /api/orgs/:orgId/dashboard` |
+| Scoring | `src/lib/modules/model-scoring/` |
+| Collections | `src/lib/modules/model-collections/` |
+| Catalog compare | `src/components/analysis/CompareView.svelte` |

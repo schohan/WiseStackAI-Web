@@ -2,6 +2,8 @@
 
 > Include this file alongside `system-summary.md` when you need to understand module boundaries before generating or modifying code. For a specific module, also include its `docs/03-modules/<module>/module-context.md`.
 
+Status values: **Implemented** (primary path in code), **Partial** (substantial code with known gaps), **Phase A** (scoring/trials ranking only), **Planned** (design only). Keep this column in sync with code.
+
 ---
 
 ## Module Index
@@ -9,34 +11,39 @@
 | # | Module | Layer | Routes | Collections | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | Auth (Better Auth) | Middleware | `/api/auth/*` | `user`, `session`, `account`, `verification` | Implemented |
-| 2 | RBAC | Middleware | — (internal) | `roles`, `permissions`, `rolePermissions`, `memberships` | Planned |
-| 3 | Organization | Tenant Lifecycle | `/api/orgs/*` | `organizations`, `billingAccounts` | Planned |
-| 4 | Team | Tenant Lifecycle | `/api/orgs/:orgId/teams/*` | `teams` | Planned |
-| 5 | Membership | Tenant Lifecycle | `/api/orgs/:orgId/members/*` | `memberships` | Planned |
-| 6 | Invite | Tenant Lifecycle | `/api/invites/*` | `invites` | Planned |
-| 7 | Project | Core Domain | `/api/orgs/:orgId/teams/:teamId/projects/*` | `projects` | Planned |
-| 8 | Preset | Core Domain | `/api/orgs/:orgId/presets/*` | `presets` | Planned |
-| 9 | Golden Dataset | Core Domain | `/api/orgs/:orgId/datasets/*` | `goldenDatasets`, `goldenDatasetVersions` | Implemented (see module status) |
+| 2 | RBAC | Middleware | — (internal) | `roles`, `permissions`, `rolePermissions`, `memberships` | Partial |
+| 3 | Organization | Tenant Lifecycle | `/api/orgs/*` | `organizations`, `billingAccounts` | Partial |
+| 4 | Team | Tenant Lifecycle | `/api/orgs/:orgId/teams/*` | `teams` | Implemented |
+| 5 | Membership | Tenant Lifecycle | `/api/orgs/:orgId/members/*` | `memberships` | Implemented |
+| 6 | Invite | Tenant Lifecycle | `/api/invites/*` | `invites` | Partial |
+| 7 | Project | Core Domain | `/api/orgs/:orgId/teams/:teamId/projects/*` | `projects` | Implemented |
+| 8 | Preset | Core Domain | `/api/orgs/:orgId/presets/*` | `presets` | Partial |
+| 8a | Evaluation Scenarios | Core Domain | `/api/orgs/:orgId/evaluation-scenarios/*` | `evaluationScenarios` | Implemented |
+| 9 | Golden Dataset | Core Domain | `/api/orgs/:orgId/datasets/*` | `goldenDatasets`, `goldenDatasetVersions` | Implemented |
 | 9a | Golden Synthesis | Core Domain | `/api/orgs/:orgId/datasets/synthesis-jobs/*`, `/documents` | `goldenSynthesisJobs`, `datasetSourceDocuments` | Implemented |
-| 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Planned |
-| 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*` | `stagedModels`, `providers`, `inferenceModels` | Planned |
+| 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Partial |
+| 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*`, `/api/registry/*`, `/api/admin/*` | `stagedModels`, `providers`, `inferenceModels` | Partial |
 | 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/trials/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
-| 12 | Recommendation Engine | Core Domain | — (internal, called by Evaluation) | — (writes to `evaluations`) | Planned |
+| 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
+| 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
+| 12 | Recommendation Engine | Core Domain | — (internal + preset/eval select APIs) | `recommendationSets` | Partial |
 | 13 | Compliance | Governance | `/api/orgs/:orgId/compliance/*` | `compliancePolicies` | Planned |
-| 14 | Drift | Governance | `/api/orgs/:orgId/drift/*` | `driftAlerts` | Planned |
-| 15 | Billing | Finance | `/api/orgs/:orgId/billing/*` | `billingAccounts` | Planned |
+| 14 | Drift | Governance | `/api/orgs/:orgId/drift/*` | `driftAlerts` | Partial |
+| 15 | Billing | Finance | `/api/orgs/:orgId/billing/*` | `billingAccounts` | Partial |
 | 16 | Report | Finance | `/api/orgs/:orgId/reports/*` | — (reads across collections) + file storage | Planned |
-| 17 | API Key | Integration | `/api/orgs/:orgId/api-keys/*` | `apiKeys` | Planned |
-| 18 | Webhook | Integration | `/api/orgs/:orgId/webhooks/*` | — (planned) | Planned |
+| 17 | API Key | Integration | `/api/orgs/:orgId/api-keys/*` | `apiKeys` | Partial |
+| 18 | Webhook | Integration | `/api/orgs/:orgId/webhooks/*` | — (planned; Stripe inbound only) | Planned |
 | 19 | Notification | Integration | — (internal) | — | Planned |
-| 20 | Audit | Middleware | — (internal middleware) | `auditLogs` | Planned |
-| 21 | System Config | Platform Admin | `/api/admin/config/*` | `systemConfig` | Planned |
-| 22 | Admin | Platform Admin | `/api/admin/*`, `/api/admin/ops/*` | — (reads across collections) | Implemented (partial; Platform Ops shipped) |
-| 23 | Cross-service contracts | Control Plane | — (imported by API/worker/mock) | — | Partial (schemas + Zod; see `contracts/`) |
-| 24 | Eval orchestrator | Control Plane | — (internal) + worker script | Redis job metadata | Planned (BullMQ path per `tasks/eval-implementation-plan.md`) |
+| 20 | Audit | Middleware | — (internal) + `/api/admin/audit` | `auditLogs` | Partial |
+| 21 | System Config | Platform Admin | `/api/admin/config/*` | `systemConfig` | Partial |
+| 22 | Admin | Platform Admin | `/api/admin/*`, `/api/admin/ops/*` | — (reads across collections) | Partial |
+| 23 | Cross-service contracts | Control Plane | — (imported by API/client/mock) | — | Partial |
+| 24 | Eval orchestrator | Control Plane | — (design only; runtime is HTTP client) | — | Planned |
 | 25 | Trace metadata | Control Plane | — (internal) + callback handlers | `traces`, `traceEvents` (planned) | Planned |
 | 26 | Realtime (SSE) | Control Plane | `/api/orgs/.../evaluations/:runId/stream` | — | Planned |
 | 27 | Metrics aggregation | Control Plane | — (internal) + UI consumption | `metrics_runs`, `metrics_rollups` (planned) | Planned |
+
+Registry refresh is not a separate index row: it lives under Admin / Model Registry (`registryRefreshJobs`, in-process worker).
 
 ---
 
@@ -58,7 +65,7 @@
 
 ---
 
-### 2. RBAC
+### 2. RBAC — Partial
 
 **Responsibility:** Permission evaluation for every authenticated request.
 
@@ -66,18 +73,19 @@
 - Resolves role → permissions via `rolePermissions` join
 - Denies with 403 if required permission is missing
 - System roles are seeded on deploy (SYS-3), immutable by org admins
-- Org admins can create custom roles from the global permission set (Enterprise tier)
+- Org admins can create custom roles from the global permission set (Enterprise tier; not implemented)
+- Enforcement lives in `src/lib/middleware/rbac.ts` (`requirePermission`, `requireSuperadmin`) plus `rbac.schema.ts` seeds — there is no separate `rbac.repository` / `rbac.service`
 
-**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `trial.run`, `trial.read`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
+**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `trial.run`, `trial.read`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
 
 ---
 
-### 3. Organization
+### 3. Organization — Partial
 
 **Responsibility:** Tenant CRUD. Creates org with default settings, billing account, and default team.
 
 - System use case: SYS-5
-- Creates `organizations` doc + `billingAccounts` doc + default "General" team
+- Creates `organizations` doc + `billingAccounts` doc + default "General" team (owner also gets `team_admin` on General)
 - Validates slug uniqueness
 - If org admin email is existing user → creates membership; else → creates invite
 
@@ -85,7 +93,7 @@
 
 ---
 
-### 4. Team
+### 4. Team — Implemented
 
 **Responsibility:** Team CRUD within an organization.
 
@@ -98,7 +106,7 @@
 
 ---
 
-### 5. Membership
+### 5. Membership — Implemented
 
 **Responsibility:** User-to-org and user-to-team role assignments.
 
@@ -106,12 +114,13 @@
 - Compound unique index: `(userId, organizationId, teamId)`
 - `teamId: null` = org-level membership
 - Supports multi-org users (a user can belong to multiple orgs)
+- Org-scoped memberships also get default-team membership so workflow screens can resolve an active team
 
 **Key fields:** `_id`, `userId`, `organizationId`, `teamId`, `roleId`
 
 ---
 
-### 6. Invite
+### 6. Invite — Partial
 
 **Responsibility:** Token-based invitation flow for onboarding users.
 
@@ -119,14 +128,15 @@
 - Generates secure random token with 7-day TTL
 - Acceptance: new user → registration + auto-accept; existing user → login + accept
 - TTL index on `expiresAt` for automatic cleanup
+- Gap: email send / resend is not fully wired
 
 **Key fields:** `_id`, `organizationId`, `teamId`, `email`, `role`, `token`, `invitedBy`, `expiresAt`, `acceptedAt`
 
 ---
 
-### 7. Project
+### 7. Project — Implemented
 
-**Responsibility:** Workspace within a team for organizing presets, datasets, and evaluations.
+**Responsibility:** Team-scoped folder for presets, datasets, and evaluations. **Not** a scenario workspace (workspaces are `presets` with `scenarioId`).
 
 - System use case: SYS-8
 - Scoped to `organizationId` + `teamId`
@@ -137,16 +147,28 @@
 
 ---
 
-### 8. Preset
+### 8. Preset — Partial
 
-**Responsibility:** Saved requirement profiles that define what the user needs (task type, performance thresholds, latency, budget, compliance, providers).
+**Responsibility:** Saved requirement profiles / **scenario workspaces** that define what the user needs (task type, performance thresholds, latency, budget, compliance, providers).
 
 - Application use case: UC-1.3
+- Documents with `scenarioId` are **workspaces** (`/app/workspaces`); see [`workspace-glossary.md`](./workspace-glossary.md)
 - Matched against model registry to produce ranked recommendations
-- Shareable across teams (subject to org policy)
-- Reusable for repeated evaluations
+- Shareable across teams (subject to org policy; sharing incomplete)
 
-**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `name`, `requirements` (task type, min performance, max latency, budget ceiling, compliance certifications, provider preferences, deployment constraints)
+**Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `name`, `scenarioId`, `requirements`, `shortlistedModelIds`, `validatedSelection`
+
+---
+
+### 8a. Evaluation Scenarios — Implemented
+
+**Responsibility:** Global catalog of evaluation types (~60) used when creating a workspace.
+
+- `GET /api/orgs/:orgId/evaluation-scenarios` lists/filters; detail by `scenarioId`
+- Collection `evaluationScenarios` is global (not tenant-scoped)
+- New workspace picks a catalog `id` as `scenarioId` on the preset; display name and Mongo `_id` are independent
+
+**See:** `src/lib/modules/evaluation-scenarios/`
 
 ---
 
@@ -182,16 +204,14 @@
 
 ---
 
-### 10. Evaluation
+### 10. Evaluation — Partial
 
 **Responsibility:** Orchestrate **custom** evaluation runs against golden datasets from the **Control Plane**.
 
 - Application use case: UC-1.7
-- Run endpoint returns **202** with **`runId`**; evaluation status **`queued`**; worker dispatches **`EvalRunRequest`** to **Execution Plane** (Python) or mock via **`EXECUTION_PLANE_URL`**
-- Results and recommendations arrive via **internal callbacks** (`EvaluationResult`); optional trace batches via **`/trace`** (persisted when trace-metadata lands)
-- Per-sample rows in `evaluationResults`
-
-**Statuses:** `queued` → `running` → `completed` | `failed` | `cancelled` (migrate legacy `pending` → `queued`)
+- **Current runtime:** `POST .../evaluations/:id/run` submits via **`evaluation-backend-client`** (HTTP) to `EVALUATION_BACKEND_URL` / mock Execution Plane. No BullMQ/Redis.
+- Target design: **202** + `runId`, statuses `queued` → `running` → `completed` | `failed` | `cancelled`, push callbacks and trace batches
+- Per-sample rows in `evaluationResults`; workspace-scoped UI under `/app/workspaces/[id]/evaluations`
 
 **Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `presetId`, `datasetId`, `modelIds`, `status`, `progress`, `recommendations`, …
 
@@ -199,26 +219,90 @@
 
 ---
 
-### 11. Model Registry
+### 11. Model Registry — Partial
 
 **Responsibility:** Global catalog of 100+ models across 20+ providers with pricing, benchmarks, compliance metadata.
 
-- System use case: SYS-4, application use case: UC-1.2
+- System use case: SYS-4, application use cases: UC-1.2, UC-0.2
 - Read by all authenticated users. Write by superadmin only.
-- Two collections: `providers` (company-level) and `stagedModels` (per-model staging from external sources)
+- **Staging vs live:** `stagedModels` ingest from OpenRouter / Artificial Analysis; superadmin **promotes** into live `inferenceModels`. Tenant browse uses the inference catalog.
+- Tenant UI: `/app/registry` **Browse** + **Collections** tabs. Admin: `/app/admin/registry?tab=staged|inference|refresh|scoring`
+- **Registry refresh:** in-process worker (`src/lib/modules/registry-refresh/`); jobs in `registryRefreshJobs`; trigger/list from Platform Ops. After ingest, scoring is recomputed (failure is recorded on the job and does not fail ingest).
 
 **Provider key fields:** `_id`, `name`, `slug`, `regions`, `complianceCertifications`, `status`
 
-**Model key fields:** `_id`, `providerId`, `identifier`, `displayName`, `capabilities`, `contextWindow`, `pricing`, `benchmarks`, `compliance`, `status`
+**Staged / inference key fields:** `_id`, `providerId`, `identifier`, `displayName`, `capabilities`, `contextWindow`, `pricing`, `benchmarks`, `compliance`, `status`; inference also has `scoring`
+
+**See:** [`docs/03-modules/model-registry/module-context.md`](../03-modules/model-registry/module-context.md)
 
 ---
 
-### 12. Recommendation Engine
+### 11a. Model Scoring — Phase A
 
-**Responsibility:** Generates three-tier recommendations from evaluation results.
+**Responsibility:** Computes a WiseStack **model score** on live `inferenceModels` so Model Trials can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100).
 
-- Internal module (no routes, called by Evaluation module after scoring)
+Live trial **runs** (workspace Trials tab, execution-plane jobs) are **not implemented**. Phase A is ranking + admin UI + tenant preview.
+
+```
+computedScore = 100 * (
+  wBench * benchNorm +
+  wCost * (1 - costNorm) +
+  wCtx * contextNorm +
+  wPerf * generalPerfNorm +
+  wRecency * recencyNorm
+)
+finalScore = computedScore + manualBoost
+```
+
+Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15, recency 0.10. Recency exponential decay (half-life 180 days); unknown release date = 0.3. Missing factors use the category-cohort median. Sort by `finalScore` desc, then cheaper, then newer. Top N = 10.
+
+| Method | Path | Auth | Purpose |
+| --- | --- | --- | --- |
+| GET/PUT | `/api/admin/scoring/profile` | superadmin | Weights, top N, recency half-life, categories |
+| POST | `/api/admin/scoring/recompute` | superadmin | Persist scores on all inference models |
+| GET/PATCH | `/api/admin/scoring/models` | superadmin | Paginated scored catalog; PATCH sets `manualBoost` |
+| GET | `/api/orgs/:orgId/trials/preview` | `trial.read` + `enableModelTrials` | Top N for category + optional providers |
+
+**Invariants:** Only promoted inference models are scored. Preview skips `deprecated` / `inactive`. Weights must be non-negative and sum to 1 (±0.001). `manualBoost` 0–100 is additive after computed score so 100 always outranks any computed score.
+
+**UI:** Superadmin Scoring tab `/app/admin/registry?tab=scoring` (`AdminScoringPanel.svelte`).
+
+**See:** [`docs/03-modules/model-scoring/module-context.md`](../03-modules/model-scoring/module-context.md)
+
+---
+
+### 11b. Model Collections — Implemented
+
+**Responsibility:** Org/team **named lists** of inference catalog models (`inferenceIds`), resolved to catalog `modelIds` for evaluations.
+
+- Tenant UI: `/app/registry?tab=collections` (`ModelCollectionsManager`). Legacy `/app/collections` redirects there.
+- APIs: `GET/POST /api/orgs/:orgId/model-collections`; per-collection get/update/delete, share, export, eval-models
+- Permissions: `collection.create|read|update|delete`
+- Deep links: `/app/collections/[id]/evaluate`, `/app/collections/shared/[token]`
+
+**See:** [`docs/03-modules/model-collections/module-context.md`](../03-modules/model-collections/module-context.md)
+
+---
+
+### 11c. Analysis (Compare) — Partial
+
+**Responsibility:** Multi-dimensional **catalog compare** of 2–10 models (performance, cost, compliance, latency) from published registry data. Distinct from Evaluations and from future Model Trials.
+
+- Application use case: UC-1.4
+- `POST /api/orgs/:orgId/analysis/compare` (`model.browse`); optional `presetId` to augment selection
+- UI: `/app/compare` (`CompareView` / `ComparisonTable`)
+- Does **not** produce three-tier recommendations or run inference
+
+**See:** [`docs/03-modules/analysis/implementation-status.md`](../03-modules/analysis/implementation-status.md)
+
+---
+
+### 12. Recommendation Engine — Partial
+
+**Responsibility:** Generates three-tier recommendations from evaluation / preset matching.
+
 - Produces: **Performance** (max capability), **Budget** (cost-optimized), **Balanced** (best value)
+- Writes `recommendationSets` and fields on evaluations/presets; select APIs exist
 - Each recommendation includes: selected model, projected cost, performance scores, compliance status, rationale summary
 
 ---
@@ -227,25 +311,26 @@
 
 These are Tier 2/3 features. Summary:
 
-| Module | Responsibility | Tier |
-| --- | --- | --- |
-| **Compliance** | Org-wide compliance policies (HIPAA, GDPR, SOC2). Auto-filters non-compliant models. | T3 |
-| **Drift** | Monitors registry changes against active presets. Creates alerts when thresholds breached. | T2 |
-| **Billing** | Stripe integration. Subscription lifecycle, usage tracking, tier enforcement. | T1+ |
-| **Report** | Generates audit, compliance, and financial reports as PDF/CSV. | T2/T3 |
-| **API Key** | Hash-based key storage, permission scoping, expiry, revocation. | T1+ |
-| **Webhook** | Manages outbound event endpoints, routing, retry. | T2/T3 |
-| **Notification** | Routes alerts to correct channels (in-app, email, Slack, Jira, webhook). | T2/T3 |
+| Module | Responsibility | Tier | Status |
+| --- | --- | --- | --- |
+| **Compliance** | Org-wide compliance policies (HIPAA, GDPR, SOC2). Auto-filters non-compliant models. | T3 | Planned |
+| **Drift** | Monitors registry changes against active presets. Schema, alerts list, watch endpoints exist; full scanner is not done. | T2 | Partial |
+| **Billing** | Stripe checkout/portal/webhooks, credits, plans, admin grants. FinOps dashboards incomplete. | T1+ | Partial |
+| **Report** | Generates audit, compliance, and financial reports as PDF/CSV. | T2/T3 | Planned |
+| **API Key** | Hash-based org key storage, permission scoping, expiry, revocation; Bearer auth middleware. | T1+ | Partial |
+| **Webhook** | Outbound event endpoints (design). Inbound Stripe webhook exists. | T2/T3 | Planned |
+| **Notification** | Routes alerts to in-app, email, Slack, Jira, webhook. | T2/T3 | Planned |
 
 ---
 
-### 20. Audit
+### 20. Audit — Partial
 
 **Responsibility:** Immutable event log for every state-changing operation.
 
 - System use case: SYS-12
-- Implemented as middleware that runs after route handlers on all mutating requests
+- Write path used widely from route handlers; superadmin read at `/api/admin/audit`
 - Write-only (application code cannot update or delete entries)
+- Gap: org-scoped audit list/export APIs
 - Each entry: `timestamp`, `actor`, `action`, `resourceType`, `resourceId`, `organizationId`, `before`, `after`, `metadata`
 
 ---
@@ -254,8 +339,10 @@ These are Tier 2/3 features. Summary:
 
 | Module | Responsibility |
 | --- | --- |
-| **System Config** | Feature flags, rate limits, default settings, maintenance windows. Scoped to global/tier/org. |
-| **Admin** | Superadmin dashboard: tenant listing, platform health, **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, registry refresh), registry management, support tools. |
+| **System Config** | Feature flags (including `enableModelTrials`), rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. |
+| **Admin** | Superadmin dashboard: tenant listing, platform health, **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, **registry refresh**), registry management (staged / inference / refresh / **scoring**), support tools. |
+
+**Registry refresh (under Admin):** `GET/POST /api/admin/ops/registry-refresh-jobs`. In-process worker; not a BullMQ queue.
 
 ---
 
@@ -264,7 +351,7 @@ These are Tier 2/3 features. Summary:
 | # | Module | Responsibility |
 | --- | --- | --- |
 | **23** | **Cross-service contracts** | Zod-validated TypeScript types aligned with `contracts/*.schema.json` for every cross-boundary payload. |
-| **24** | **Eval orchestrator** | BullMQ producer/consumer, HTTP client to Execution Plane, stuck-job monitor. |
-| **25** | **Trace metadata** | Store and query trace events for a run; diff expected vs actual. |
-| **26** | **Realtime** | SSE gateway for live progress/trace (in-process bus first; Redis pub/sub optional later). |
-| **27** | **Metrics aggregation** | Per-run metrics, trends, compare runs, Pareto-style views (fed from result callback). |
+| **24** | **Eval orchestrator** | **Planned.** Current dispatch is HTTP `evaluation-backend-client`. BullMQ producer/consumer is the target design only (`eval-orchestrator/design.md`). |
+| **25** | **Trace metadata** | Store and query trace events for a run; diff expected vs actual. Design only. |
+| **26** | **Realtime** | SSE gateway for live progress/trace. Design only. |
+| **27** | **Metrics aggregation** | Per-run metrics, trends, compare runs. Design only. |

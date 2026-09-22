@@ -104,7 +104,7 @@ Read these files in this order. Total time: 10–15 minutes.
 
 | Event | Update `system-summary.md` | Update `main-modules-summary.md` | Update `coding-standards.md` | Update `module-context.md` |
 | --- | :---: | :---: | :---: | :---: |
-| New module added | — | Yes (add entry) | — | Yes (create) |
+| New module added | — | Yes (add entry **and set Status to match code**) | — | Yes (create) |
 | Module API changed | — | Yes (if routes/collections changed) | — | Yes |
 | New dependency | Yes (tech stack table) | — | Maybe (if patterns change) | — |
 | Dependency upgraded | Yes (version) | — | Maybe (if API changed) | — |
@@ -146,7 +146,7 @@ The most important rule for long-term maintenance:
 Run through this every 3 months (or when returning to the project after a break):
 
 - [ ] `system-summary.md` — Tech stack versions still accurate? Any new external services?
-- [ ] `main-modules-summary.md` — Module statuses correct? Any new modules to add? Any deprecated?
+- [ ] `main-modules-summary.md` — Module statuses match code (Implemented / Partial / Planned / Phase A)? Any new modules to add? Any deprecated?
 - [ ] `coding-standards.md` — Any new patterns adopted? Any old patterns deprecated?
 - [ ] `docs/03-modules/*/module-context.md` — For each implemented module: does the context match the code?
 - [ ] `docs/00-product/user-stories-by-module.md` — Any new UCs or stories added? Priorities shifted?
