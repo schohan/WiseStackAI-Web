@@ -1,5 +1,17 @@
 # Lessons Learned
 
+## 2026-09-22: Trials tab follows system-config plan ids, not the billing screen
+
+**Bug:** A Starter org with credits still had no workspace Trials tab.
+
+**Root cause:** `SystemConfigService.getFeatureFlagsForOrg` resolved `enableModelTrials` from `system-config.schema` defaults keyed `free | team | platform | enterprise`. Billing and `organizations.plan` use `free | starter | growth | business | enterprise`. `starter` spread an undefined default and had no `systemConfig` tier row, so the flag stayed false. `organizations.featureFlags` is not read by this path. There is no Settings screen that writes the flag.
+
+**Pattern to watch for:** Do not tell a user to flip `enableModelTrials` in Settings or by adding an org-level systemConfig row. When a feature is tier-gated, the lookup must use `normalizeOrganizationPlan` and the current plan ids from `organization.schema.ts`.
+
+**Fix:** Feature-flag defaults now come from the organization plan map. Starter and Growth enable model trials unless a tier row says otherwise.
+
+
+
 ## 2026-02-23: Default team creation must include team membership for owner
 
 **Bug:** Org creator got 403 when creating presets immediately after org creation.

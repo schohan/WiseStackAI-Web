@@ -1,5 +1,8 @@
 import type { ObjectId } from "mongodb";
-import type { OrganizationPlan } from "../organization/organization.schema";
+import {
+  DEFAULT_FEATURE_FLAGS as ORGANIZATION_PLAN_FLAGS,
+  type OrganizationPlan,
+} from "../organization/organization.schema";
 
 // ── Collection ───────────────────────────────────────────────────────
 
@@ -58,62 +61,26 @@ export const FEATURE_FLAG_KEYS = [
 export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
 
 // ── Default feature flags per tier (SYS-9) ──────────────────────────
+// Current plan ids live on the organization schema. This map used to key
+// flags as free/team/platform/enterprise, so starter and growth resolved
+// to no defaults and enableModelTrials stayed off.
 
-const BASE_FLAGS: Record<FeatureFlagKey, boolean> = {
-  enableModelRegistry: true,
-  enablePresets: true,
-  enableThreeTierRecommendations: true,
-  enableGoldenDatasets: false,
-  enableCustomEvaluation: false,
-  enableModelTrials: false,
-  enableTcoDashboard: false,
-  enableCostGuardrails: false,
-  enableDriftMonitoring: false,
-  enableCompliancePolicies: false,
-  enableComplianceDashboard: false,
-  enableAuditExport: false,
-  enableSsoSaml: false,
-  enableCustomRoles: false,
-  enableApiAccess: false,
-};
+function tierFlags(plan: OrganizationPlan): Record<FeatureFlagKey, boolean> {
+  const source = ORGANIZATION_PLAN_FLAGS[plan];
+  return Object.fromEntries(
+    FEATURE_FLAG_KEYS.map((key) => [key, source[key] === true]),
+  ) as Record<FeatureFlagKey, boolean>;
+}
 
 export const DEFAULT_FEATURE_FLAGS: Record<
   OrganizationPlan,
   Record<FeatureFlagKey, boolean>
 > = {
-  free: { ...BASE_FLAGS },
-  team: {
-    ...BASE_FLAGS,
-    enableGoldenDatasets: true,
-    enableCustomEvaluation: true,
-    enableModelTrials: true,
-    enableApiAccess: true,
-  },
-  platform: {
-    ...BASE_FLAGS,
-    enableGoldenDatasets: true,
-    enableCustomEvaluation: true,
-    enableModelTrials: true,
-    enableApiAccess: true,
-    enableTcoDashboard: true,
-    enableCostGuardrails: true,
-    enableDriftMonitoring: true,
-  },
-  enterprise: {
-    ...BASE_FLAGS,
-    enableGoldenDatasets: true,
-    enableCustomEvaluation: true,
-    enableModelTrials: true,
-    enableApiAccess: true,
-    enableTcoDashboard: true,
-    enableCostGuardrails: true,
-    enableDriftMonitoring: true,
-    enableCompliancePolicies: true,
-    enableComplianceDashboard: true,
-    enableAuditExport: true,
-    enableSsoSaml: true,
-    enableCustomRoles: true,
-  },
+  free: tierFlags("free"),
+  starter: tierFlags("starter"),
+  growth: tierFlags("growth"),
+  business: tierFlags("business"),
+  enterprise: tierFlags("enterprise"),
 };
 
 // ── Platform default constants ───────────────────────────────────────
@@ -132,8 +99,9 @@ export type PlatformDefaultKey = keyof typeof PLATFORM_DEFAULTS;
 
 export const BILLING_TIERS: OrganizationPlan[] = [
   "free",
-  "team",
-  "platform",
+  "starter",
+  "growth",
+  "business",
   "enterprise",
 ];
 

@@ -67,6 +67,8 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general perf 0.15, recen
 
 Phase C shipped: Execution Plane OpenRouter `chat/completions` (TS mock used by `dev:full`, plus Python `/trials` parity), gated by `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY`. `metadata.mock_scenario` still forces mock. Mixed per-model errors complete the job and keep credits; all-fail refunds. Winner picker only accepts successful outputs. Next is Phase D (PRD / UC-1.13).
 
+Trials tab: `enableModelTrials` now resolves from current plan ids (`starter`, `growth`, `business`, `enterprise`). A Starter org no longer misses the flag because system config still keyed `team` / `platform`.
+
 ---
 
 # Prior completed work

@@ -18,6 +18,7 @@ import { seed016RbacSync } from "./seeds/016-rbac-sync.js";
 import { seed017PresetUpdateMemberRoles } from "./seeds/017-preset-update-member-roles.js";
 import { seed018UnifiedCreditsBilling } from "./seeds/018-unified-credits-billing.js";
 import { seed019ModelScoringAndTrials } from "./seeds/019-model-scoring-and-trials.js";
+import { seed020CurrentPlanFeatureFlags } from "./seeds/020-current-plan-feature-flags.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -33,6 +34,7 @@ const ALL_SEEDS: Seed[] = [
   seed017PresetUpdateMemberRoles,
   seed018UnifiedCreditsBilling,
   seed019ModelScoringAndTrials,
+  seed020CurrentPlanFeatureFlags,
 ];
 
 async function main(): Promise<void> {

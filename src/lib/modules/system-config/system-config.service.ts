@@ -2,7 +2,10 @@ import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { OrganizationDocument } from "../organization/organization.schema";
-import { ORGANIZATIONS_COLLECTION } from "../organization/organization.schema";
+import {
+  ORGANIZATIONS_COLLECTION,
+  normalizeOrganizationPlan,
+} from "../organization/organization.schema";
 import { SystemConfigRepository } from "./system-config.repository";
 import {
   DEFAULT_FEATURE_FLAGS,
@@ -116,7 +119,8 @@ export class SystemConfigService {
 
   /**
    * Returns the merged feature flags for an org:
-   * tier defaults ← org-level overrides.
+   * current-plan defaults, then tier systemConfig, then org systemConfig.
+   * Legacy stored plan ids (team, platform) normalize before the default lookup.
    */
   async getFeatureFlagsForOrg(
     orgId: ObjectId,
@@ -129,13 +133,20 @@ export class SystemConfigService {
       throw new ConfigNotFoundError(`Organization ${orgId.toString()}`);
     }
 
-    const tierFlags = { ...DEFAULT_FEATURE_FLAGS[org.plan] };
+    const storedPlan = typeof org.plan === "string" ? org.plan : "free";
+    const plan = normalizeOrganizationPlan(storedPlan);
+    const tierFlags: Record<FeatureFlagKey, boolean> = {
+      ...DEFAULT_FEATURE_FLAGS[plan],
+    };
 
-    const tierOverrides = await this.repo.getFeatureFlags(org.plan);
-    for (const entry of tierOverrides) {
-      const key = entry.key as FeatureFlagKey;
-      if (FEATURE_FLAG_KEYS.includes(key)) {
-        tierFlags[key] = entry.value as boolean;
+    const scopeIds = storedPlan === plan ? [plan] : [plan, storedPlan];
+    for (const scopeId of scopeIds) {
+      const tierOverrides = await this.repo.getFeatureFlags(scopeId);
+      for (const entry of tierOverrides) {
+        const key = entry.key as FeatureFlagKey;
+        if (FEATURE_FLAG_KEYS.includes(key)) {
+          tierFlags[key] = entry.value as boolean;
+        }
       }
     }
 
