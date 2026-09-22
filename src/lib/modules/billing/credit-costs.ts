@@ -33,6 +33,8 @@ export const CREDIT_COSTS = {
   goldenSynthesisPerGolden: 2,
   /** Credits per source document parsed for synthesis. */
   goldenSynthesisPerDocument: 1,
+  /** Credits per model in a Model Trial run (one prompt × N models). */
+  trialRun: 1,
 } as const;
 
 /**
@@ -98,6 +100,11 @@ export function estimateSynthesisCredits(input: {
     estimatedGoldens * CREDIT_COSTS.goldenSynthesisPerGolden +
     input.documentCount * CREDIT_COSTS.goldenSynthesisPerDocument
   );
+}
+
+/** Estimate credits for a Model Trial (one prompt against N models). */
+export function estimateTrialCredits(modelCount: number): number {
+  return Math.max(0, Math.ceil(modelCount * CREDIT_COSTS.trialRun));
 }
 
 /** Infer optional eval check costs from configured metrics. */

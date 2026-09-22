@@ -32,7 +32,7 @@ Datasets are **not** a hub tab — they live at top level under `/app/datasets` 
 
 ## Workspace detail tabs
 
-Inside a workspace (`/app/workspaces/[id]/*`): **Overview**, **Evaluations**, **Datasets**, **Decisions** (filtered by `presetId` where supported). There is **no Trials tab yet** — Model Trials are planned as a sibling to Evaluations inside a workspace.
+Inside a workspace (`/app/workspaces/[id]/*`): **Overview**, **Evaluations**, **Trials** (gated by `enableModelTrials` + `trial.read`), **Datasets**, **Decisions**, **Settings**.
 
 ## Scenario
 
@@ -46,15 +46,15 @@ Run stored in `evaluations`, linked via `presetId` (workspace id). Dataset-backe
 
 Published-score spreadsheet for 2–10 registry models at `/app/compare` (`CompareView`). Not nested in a workspace. Distinct from Evaluations and from Model Trials.
 
-## Model Trials (Phase A preview only)
+## Model Trials (Phase B mock jobs)
 
-A planned **prompt-and-context bake-off** against the top N scored models in a category. Product intent: sibling to Evaluations **inside a workspace** — not a new sidebar item, not an evaluation document.
+A **prompt-and-context bake-off** against the top N scored models in a category. Sibling to Evaluations **inside a workspace** — not a new sidebar item, not an evaluation document.
 
-**Shipped (Phase A):** catalog ranking (`inferenceModels.scoring`) and `GET /api/orgs/:orgId/trials/preview` (`trial.read`, flag `enableModelTrials`). Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
+**Shipped:** catalog ranking (`inferenceModels.scoring`), tenant preview, workspace Trials tab (wizard/results/poll), mock Execution Plane jobs, credits, winner → eval shortlist, Platform Ops Trials tab. Flag `enableModelTrials`; permissions `trial.read` / `trial.run`. Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
 
-**Not shipped:** workspace Trials tab, trial jobs, live inference, Platform Ops Trials tab.
+**Not shipped:** OpenRouter live inference (Phase C); TTS/image live run; PRD UC-1.13 / UC-0.7 (Phase D).
 
-See [model-scoring/module-context.md](../03-modules/model-scoring/module-context.md).
+See [model-trials/module-context.md](../03-modules/model-trials/module-context.md) and [model-scoring/module-context.md](../03-modules/model-scoring/module-context.md).
 
 ## Inference model
 

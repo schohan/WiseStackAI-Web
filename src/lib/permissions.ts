@@ -23,6 +23,14 @@ export function canRunEvaluations(ctx: PermissionContext): boolean {
 	return hasPermission(ctx, "evaluation.run") || hasPermission(ctx, "preset.create");
 }
 
+export function canReadTrials(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "trial.read");
+}
+
+export function canRunTrials(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "trial.run");
+}
+
 export function canEditDataset(ctx: PermissionContext): boolean {
 	return hasPermission(ctx, "dataset.update");
 }

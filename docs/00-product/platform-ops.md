@@ -8,7 +8,7 @@
 
 Platform Ops is the Superadmin **production-support dashboard** for long-running jobs. It is not a tenant feature. Superadmins use it to see what is running, which tenant owns it, and why a job is stuck — during customer calls and incident debugging.
 
-The page copy: visibility into eval runs, synthesis jobs, and the execution plane backend.
+The page copy: visibility into eval runs, synthesis jobs, **model trial jobs**, and the execution plane backend.
 
 ---
 
@@ -22,7 +22,7 @@ The page copy: visibility into eval runs, synthesis jobs, and the execution plan
 
 ## Tabs (all features on this page)
 
-Hash routing: `#overview` (default), `#evals`, `#synthesis`, `#execution-plane`. `#registry-refresh` currently maps to **Overview**.
+Hash routing: `#overview` (default), `#evals`, `#synthesis`, `#trials`, `#execution-plane`. `#registry-refresh` currently maps to **Overview**.
 
 ### 1. Overview
 
@@ -33,8 +33,9 @@ Control-plane counts plus execution-plane reachability:
 | Execution plane health | URL, `healthz` / `readyz`, reachable flag |
 | Eval runs | Total, active, counts by status; recent runs |
 | Synthesis jobs | Total, active (`queued` / `parsing` / `generating`), counts by status |
+| Trial jobs | Total, active (`queued` / `running`), counts by status |
 | Registry refresh jobs | Total, active, counts by status; recent jobs |
-| In-memory queue | Live eval + synthesis jobs in the execution-plane process (lost on restart) |
+| In-memory queue | Live eval + synthesis + trial jobs in the execution-plane process (lost on restart) |
 
 ### 2. Eval runs
 
@@ -56,14 +57,19 @@ Paginated **persisted** golden synthesis jobs (`goldenSynthesisJobs`). This is t
 
 **View** opens [Synthesis detail](#synthesis-detail). Optional **cancel** posts to the execution plane.
 
-### 4. Execution plane
+### 4. Trials
+
+Paginated **persisted** model trial jobs (`modelTrials`). Engineers start them from a workspace Trials tab. Filters: organization, status (`queued` \| `running` \| `completed` \| `failed` \| `cancelled`). Row: job id, tenant, status, category, progress, model count, credits, created. **View** opens control-plane + execution-plane detail. Superadmin can **cancel** an in-flight trial.
+
+### 5. Execution plane
 
 **Live in-memory** jobs on the execution-plane process (not MongoDB):
 
 - Eval jobs (job id, status, org, progress, scenario).
 - Synthesis jobs (job id, status, mode, started at).
+- Trial jobs (job id, status, scenario).
 
-These disappear on process restart. Use this tab to see what the worker currently holds; use **Eval runs** / **Synthesis** for durable history.
+These disappear on process restart. Use this tab to see what the worker currently holds; use **Eval runs** / **Synthesis** / **Trials** for durable history.
 
 Clicking a live synthesis row loads `/api/admin/ops/execution-plane/synthesis/:jobId` (execution-plane admin detail, not the control-plane record).
 

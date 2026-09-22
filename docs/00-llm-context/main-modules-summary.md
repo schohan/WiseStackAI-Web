@@ -2,7 +2,7 @@
 
 > Include this file alongside `system-summary.md` when you need to understand module boundaries before generating or modifying code. For a specific module, also include its `docs/03-modules/<module>/module-context.md`.
 
-Status values: **Implemented** (primary path in code), **Partial** (substantial code with known gaps), **Phase A** (scoring/trials ranking only), **Planned** (design only). Keep this column in sync with code.
+Status values: **Implemented** (primary path in code), **Partial** (substantial code with known gaps), **Phase A** (scoring ranking only), **Phase B** (trials mock jobs; OpenRouter later), **Planned** (design only). Keep this column in sync with code.
 
 ---
 
@@ -24,6 +24,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Partial |
 | 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*`, `/api/registry/*`, `/api/admin/*` | `stagedModels`, `providers`, `inferenceModels` | Partial |
 | 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/trials/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
+| 11d | Model Trials | Core Domain | `/api/orgs/:orgId/trials/*`, `/api/admin/ops/trial-jobs` | `modelTrials` | Phase B |
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
 | 12 | Recommendation Engine | Core Domain | — (internal + preset/eval select APIs) | `recommendationSets` | Partial |
@@ -241,7 +242,7 @@ Registry refresh is not a separate index row: it lives under Admin / Model Regis
 
 **Responsibility:** Computes a WiseStack **model score** on live `inferenceModels` so Model Trials can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100).
 
-Live trial **runs** (workspace Trials tab, execution-plane jobs) are **not implemented**. Phase A is ranking + admin UI + tenant preview.
+Live trial **runs** are implemented as mock jobs in [Model Trials](#11d-model-trials--phase-b). Scoring itself remains ranking + admin UI + tenant preview.
 
 ```
 computedScore = 100 * (
@@ -271,6 +272,21 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ---
 
+### 11d. Model Trials — Phase B
+
+**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Evaluations inside a workspace. Create = run; `job_id` === Mongo `_id`. Mock Execution Plane inference; OpenRouter is Phase C.
+
+- Tenant UI: `/app/workspaces/:id/trials` (wizard + results), gated by `enableModelTrials` + `trial.read`
+- APIs: `GET/POST /api/orgs/:orgId/trials`, estimate, GET+sync, cancel, winner, access, preview
+- Credits: 1 per model (`model_trial`); refund on fail/cancel/orphan
+- Winner appends resolved catalog `modelId` to a draft evaluation shortlist
+- Live-run categories: `text-generation`, `reasoning`, `code`, `structured-outputs`, `tools`
+- Ops: `/app/admin/ops#trials`
+
+**See:** [`docs/03-modules/model-trials/module-context.md`](../03-modules/model-trials/module-context.md)
+
+---
+
 ### 11b. Model Collections — Implemented
 
 **Responsibility:** Org/team **named lists** of inference catalog models (`inferenceIds`), resolved to catalog `modelIds` for evaluations.
@@ -286,7 +302,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ### 11c. Analysis (Compare) — Partial
 
-**Responsibility:** Multi-dimensional **catalog compare** of 2–10 models (performance, cost, compliance, latency) from published registry data. Distinct from Evaluations and from future Model Trials.
+**Responsibility:** Multi-dimensional **catalog compare** of 2–10 models (performance, cost, compliance, latency) from published registry data. Distinct from Evaluations and from Model Trials.
 
 - Application use case: UC-1.4
 - `POST /api/orgs/:orgId/analysis/compare` (`model.browse`); optional `presetId` to augment selection

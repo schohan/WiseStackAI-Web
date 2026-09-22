@@ -75,7 +75,7 @@
 	hidePageHeader
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceSubNav {workspaceId} activeTab="evaluations" />
+	<WorkspaceSubNav {orgId} {workspaceId} activeTab="evaluations" />
 
 	<EvaluationResultsDashboard
 		{orgId}

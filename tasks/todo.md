@@ -1,6 +1,6 @@
 # Model Trials — implementation plan
 
-**Status:** Phase A complete; Phase B not started  
+**Status:** Phase B complete; Phase C (OpenRouter) not started  
 **Approved:** 2026-09-22
 
 Product name: **Model Trials**. A prompt-and-context bake-off against the top 10 ranked models in a category. Sibling to Evaluations inside a workspace — not a new sidebar item, not an evaluation document.
@@ -29,10 +29,10 @@ Evaluations stay dataset-backed, metric-scored, champion/drift jobs. Trials are 
 - [x] RBAC `trial.read` / `trial.run`, flag `enableModelTrials`
 
 ### Phase B — Trial jobs (mock inference)
-- [ ] `modelTrials` collection + workspace Trials tab/wizard/results
-- [ ] Credits, poll, cancel, winner → shortlist
-- [ ] Platform Ops Trials tab
-- [ ] Mock execution-plane `/trials/run`
+- [x] `modelTrials` collection + workspace Trials tab/wizard/results
+- [x] Credits, poll, cancel, winner → shortlist
+- [x] Platform Ops Trials tab
+- [x] Mock execution-plane `/trials/run`
 
 ### Phase C — Real text inference
 - [ ] OpenRouter chat client, feature/env flag, partial failure handling
@@ -65,7 +65,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general perf 0.15, recen
 
 ## Review
 
-Phase A shipped: catalog ranking + superadmin weight/boost UI so Trials can pick a real top 10. Next is Phase B (trial jobs with mock inference).
+Phase B shipped: one-shot `modelTrials` jobs against a create-time top-N snapshot, mock Execution Plane inference, credits/poll/cancel, winner-to-eval-shortlist, workspace Trials tab, and Platform Ops Trials. Next is Phase C (OpenRouter chat).
 
 ---
 

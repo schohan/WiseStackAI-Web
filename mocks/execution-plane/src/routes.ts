@@ -9,11 +9,14 @@ import { parseEvalSubmitPayload } from "./submit-payload";
 import type { SynthesisJobRegistry } from "./synthesis-job-registry";
 import { dispatchSynthesis } from "./synthesis-routes";
 import { dispatchAdmin } from "./admin-routes";
+import type { TrialJobRegistry } from "./trial-job-registry";
+import { dispatchTrials } from "./trial-routes";
 
 interface Context {
   config: MockConfig;
   registry: JobRegistry;
   synthesisRegistry: SynthesisJobRegistry;
+  trialRegistry: TrialJobRegistry;
   logger: Logger;
 }
 
@@ -21,9 +24,10 @@ export function buildContext(
   config: MockConfig,
   registry: JobRegistry,
   synthesisRegistry: SynthesisJobRegistry,
+  trialRegistry: TrialJobRegistry,
   logger: Logger,
 ): Context {
-  return { config, registry, synthesisRegistry, logger };
+  return { config, registry, synthesisRegistry, trialRegistry, logger };
 }
 
 function send(res: ServerResponse, status: number, body: unknown): void {
@@ -83,28 +87,49 @@ export async function dispatch(
   const synthesisResultsMatch = path.match(/^\/synthesis\/([^/]+)\/results$/);
   const synthesisCancelMatch = path.match(/^\/synthesis\/([^/]+)\/cancel$/);
 
+  const trialRunMatch = method === "POST" && path === "/trials/run";
+  const trialStatusMatch = path.match(/^\/trials\/([^/]+)\/status$/);
+  const trialResultsMatch = path.match(/^\/trials\/([^/]+)\/results$/);
+  const trialCancelMatch = path.match(/^\/trials\/([^/]+)\/cancel$/);
+
   const adminMatch = path.startsWith("/admin/");
 
   const needsAuth =
     adminMatch ||
     evalRunMatch ||
     synthesisRunMatch ||
+    trialRunMatch ||
     (evalStatusMatch && method === "GET") ||
     (evalResultsMatch && method === "GET") ||
     (evalCancelMatch && method === "POST") ||
     (synthesisStatusMatch && method === "GET") ||
     (synthesisResultsMatch && method === "GET") ||
-    (synthesisCancelMatch && method === "POST");
+    (synthesisCancelMatch && method === "POST") ||
+    (trialStatusMatch && method === "GET") ||
+    (trialResultsMatch && method === "GET") ||
+    (trialCancelMatch && method === "POST");
 
   if (needsAuth && !requireAuth(req, res, ctx)) return;
 
   if (adminMatch) {
-    const handled = dispatchAdmin(res, path, method, ctx.registry, ctx.synthesisRegistry);
+    const handled = dispatchAdmin(
+      res,
+      path,
+      method,
+      ctx.registry,
+      ctx.synthesisRegistry,
+      ctx.trialRegistry,
+    );
     if (handled) return;
   }
 
   if (synthesisRunMatch || synthesisStatusMatch || synthesisResultsMatch || synthesisCancelMatch) {
     const handled = await dispatchSynthesis(req, res, ctx, path, method);
+    if (handled) return;
+  }
+
+  if (trialRunMatch || trialStatusMatch || trialResultsMatch || trialCancelMatch) {
+    const handled = await dispatchTrials(req, res, ctx, path, method);
     if (handled) return;
   }
 

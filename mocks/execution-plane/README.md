@@ -38,6 +38,11 @@ Mutating routes require `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}`.
 | `GET` | `/evals/:jobId/status` | `{ job_id, status, progress?, message?, started_at?, completed_at? }`. |
 | `GET` | `/evals/:jobId/results` | Full `summary` + per-sample `results` when `status === "completed"`; **409** if not ready. |
 | `POST` | `/evals/:jobId/cancel` | Best-effort cancel. |
+| `POST` | `/trials/run` | Submit a Model Trial job. Body: `TrialRunRequest`. **202** `{ job_id, status: "queued" }`. |
+| `GET` | `/trials/:jobId/status` | Trial status + progress. |
+| `GET` | `/trials/:jobId/results` | Per-model `outputs` when completed. |
+| `POST` | `/trials/:jobId/cancel` | Best-effort cancel. |
+| `GET` | `/admin/jobs/trials` | In-memory trial jobs (ops). |
 
 `job_id` matches the evaluation Mongo `_id` string from the Control Plane.
 

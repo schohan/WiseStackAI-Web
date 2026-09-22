@@ -235,7 +235,7 @@
 	{workspaceName}
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceSubNav {workspaceId} activeTab="evaluations" />
+	<WorkspaceSubNav {orgId} {workspaceId} activeTab="evaluations" />
 
 	<div class="mb-4">
 		<button type="button" class="text-sm text-primary hover:underline" onclick={goBack}>

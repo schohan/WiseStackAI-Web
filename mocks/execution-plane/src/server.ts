@@ -4,6 +4,7 @@ import { JobRegistry } from "./job-registry";
 import { createLogger, type Logger } from "./logger";
 import { buildContext, dispatch } from "./routes";
 import { SynthesisJobRegistry } from "./synthesis-job-registry";
+import { TrialJobRegistry } from "./trial-job-registry";
 
 export interface MockHandle {
   url: string;
@@ -11,6 +12,7 @@ export interface MockHandle {
   config: MockConfig;
   registry: JobRegistry;
   synthesisRegistry: SynthesisJobRegistry;
+  trialRegistry: TrialJobRegistry;
   stop(): Promise<void>;
 }
 
@@ -32,7 +34,8 @@ export async function startMockExecutionPlane(
   const logger = options.logger ?? createLogger(config.logLevel);
   const registry = new JobRegistry();
   const synthesisRegistry = new SynthesisJobRegistry();
-  const ctx = buildContext(config, registry, synthesisRegistry, logger);
+  const trialRegistry = new TrialJobRegistry();
+  const ctx = buildContext(config, registry, synthesisRegistry, trialRegistry, logger);
 
   const server: Server = createServer((req, res) => {
     void dispatch(req, res, ctx).catch((err) => {
@@ -74,9 +77,11 @@ export async function startMockExecutionPlane(
     config,
     registry,
     synthesisRegistry,
+    trialRegistry,
     stop: async () => {
       registry.abortAll();
       synthesisRegistry.abortAll();
+      trialRegistry.abortAll();
       await new Promise<void>((resolve, reject) => {
         server.close((err) => (err ? reject(err) : resolve()));
       });

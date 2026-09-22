@@ -49,6 +49,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 - Superadmin for all `/api/admin/scoring/*`
 - `trial.read` for tenant preview; gated by `enableModelTrials`
+- Live trial jobs: [`docs/03-modules/model-trials/module-context.md`](../model-trials/module-context.md)
 
 ## Key files
 

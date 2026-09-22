@@ -3,10 +3,11 @@
 	import StatusBadge from "./StatusBadge.svelte";
 	import EvalRunDetailPanel from "./EvalRunDetailPanel.svelte";
 	import SynthesisDetailPanel from "./SynthesisDetailPanel.svelte";
+	import TrialDetailPanel from "./TrialDetailPanel.svelte";
 	import JsonDetailModal from "./JsonDetailModal.svelte";
 	import { ADMIN_REGISTRY_ROUTES } from "../../../lib/admin/registry-routes";
 
-	type Tab = "overview" | "evals" | "synthesis" | "execution-plane";
+	type Tab = "overview" | "evals" | "synthesis" | "trials" | "execution-plane";
 
 	interface OrgOption {
 		_id: string;
@@ -35,6 +36,9 @@
 		synthesisJobsTotal: number;
 		synthesisJobsActive: number;
 		synthesisJobsByStatus: Record<string, number>;
+		trialJobsTotal: number;
+		trialJobsActive: number;
+		trialJobsByStatus: Record<string, number>;
 		registryRefreshJobsTotal: number;
 		registryRefreshJobsActive: number;
 		registryRefreshJobsByStatus: Record<string, number>;
@@ -70,6 +74,21 @@
 		createdAt: string;
 	}
 
+	interface TrialRow {
+		_id: string;
+		organizationId: string;
+		organizationName: string | null;
+		status: string;
+		categoryId: string;
+		modelCount: number;
+		progress: number | null;
+		creditsCharged: number;
+		presetId: string | null;
+		createdAt: string;
+		completedAt: string | null;
+		errorMessage: string | null;
+	}
+
 	interface EpJobRow {
 		job_id: string;
 		status: string;
@@ -91,8 +110,9 @@
 		"cancelled",
 		"committed",
 	];
+	const TRIAL_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
 
-	const TAB_IDS: Tab[] = ["overview", "evals", "synthesis", "execution-plane"];
+	const TAB_IDS: Tab[] = ["overview", "evals", "synthesis", "trials", "execution-plane"];
 
 	function tabFromHash(hash: string): Tab {
 		const id = hash.replace(/^#/, "").trim();
@@ -131,8 +151,13 @@
 	let synthesisTotal = $state(0);
 	let synthesisOffset = $state(0);
 
+	let trialJobs = $state<TrialRow[]>([]);
+	let trialTotal = $state(0);
+	let trialOffset = $state(0);
+
 	let epEvals = $state<EpJobRow[]>([]);
 	let epSynthesis = $state<EpJobRow[]>([]);
+	let epTrials = $state<EpJobRow[]>([]);
 	let epOverview = $state<Record<string, unknown> | null>(null);
 	let epError = $state<string | null>(null);
 
@@ -140,7 +165,7 @@
 	let detailLoading = $state(false);
 	let detailTitle = $state("");
 	let detailData = $state<Record<string, unknown> | null>(null);
-	let detailKind = $state<"eval" | "synthesis" | "ep-eval" | "ep-synthesis">("eval");
+	let detailKind = $state<"eval" | "synthesis" | "trial" | "ep-eval" | "ep-synthesis" | "ep-trial">("eval");
 	let detailId = $state("");
 	let cancelBusy = $state(false);
 
@@ -238,6 +263,28 @@
 		}
 	}
 
+	async function fetchTrialJobs() {
+		loading = true;
+		error = null;
+		try {
+			const params = new URLSearchParams({
+				limit: String(LIMIT),
+				offset: String(trialOffset),
+			});
+			if (filterOrgId) params.set("organizationId", filterOrgId);
+			if (filterStatus) params.set("status", filterStatus);
+			const res = await fetch(`/api/admin/ops/trial-jobs?${params}`, { credentials: "include" });
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			const data = (await res.json()) as { jobs: TrialRow[]; total: number };
+			trialJobs = data.jobs;
+			trialTotal = data.total;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to load trial jobs";
+		} finally {
+			loading = false;
+		}
+	}
+
 	async function fetchExecutionPlaneJobs() {
 		loading = true;
 		error = null;
@@ -248,11 +295,13 @@
 			const data = (await res.json()) as {
 				evals: EpJobRow[];
 				synthesis: EpJobRow[];
+				trials: EpJobRow[];
 				overview: Record<string, unknown> | null;
 				error?: string;
 			};
 			epEvals = data.evals ?? [];
 			epSynthesis = data.synthesis ?? [];
+			epTrials = data.trials ?? [];
 			epOverview = data.overview;
 			epError = data.error ?? null;
 		} catch (err) {
@@ -266,6 +315,7 @@
 		if (tab === "overview") void fetchOverview();
 		else if (tab === "evals") void fetchEvalRuns();
 		else if (tab === "synthesis") void fetchSynthesisJobs();
+		else if (tab === "trials") void fetchTrialJobs();
 		else void fetchExecutionPlaneJobs();
 	}
 
@@ -313,6 +363,28 @@
 		}
 	}
 
+	async function openTrialDetail(jobId: string, kind: "trial" | "ep-trial" = "trial") {
+		detailKind = kind;
+		detailId = jobId;
+		detailTitle = `Trial job ${jobId}`;
+		detailOpen = true;
+		detailLoading = true;
+		detailData = null;
+		try {
+			const path =
+				kind === "ep-trial"
+					? `/api/admin/ops/execution-plane/trials/${jobId}`
+					: `/api/admin/ops/trial-jobs/${jobId}`;
+			const res = await fetch(path, { credentials: "include" });
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			detailData = (await res.json()) as Record<string, unknown>;
+		} catch (err) {
+			detailData = { error: err instanceof Error ? err.message : "Failed to load detail" };
+		} finally {
+			detailLoading = false;
+		}
+	}
+
 	async function cancelDetailJob() {
 		if (!detailId) return;
 		cancelBusy = true;
@@ -320,7 +392,9 @@
 			const path =
 				detailKind === "eval" || detailKind === "ep-eval"
 					? `/api/admin/ops/eval-runs/${detailId}?action=cancel`
-					: `/api/admin/ops/synthesis-jobs/${detailId}?action=cancel`;
+					: detailKind === "trial" || detailKind === "ep-trial"
+						? `/api/admin/ops/trial-jobs/${detailId}?action=cancel`
+						: `/api/admin/ops/synthesis-jobs/${detailId}?action=cancel`;
 			const res = await fetch(path, { method: "POST", credentials: "include" });
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -328,6 +402,7 @@
 			}
 			refreshActiveTab();
 			if (detailKind === "eval" || detailKind === "ep-eval") await openEvalDetail(detailId);
+			else if (detailKind === "trial" || detailKind === "ep-trial") await openTrialDetail(detailId);
 			else await openSynthesisDetail(detailId);
 		} catch (err) {
 			alert(err instanceof Error ? err.message : "Cancel failed");
@@ -375,6 +450,9 @@
 		} else if (activeTab === "synthesis") {
 			const _ = [synthesisOffset, filterOrgId, filterStatus];
 			fetchSynthesisJobs();
+		} else if (activeTab === "trials") {
+			const _ = [trialOffset, filterOrgId, filterStatus];
+			fetchTrialJobs();
 		} else {
 			fetchExecutionPlaneJobs();
 		}
@@ -392,6 +470,7 @@
 				{ id: "overview", label: "Overview" },
 				{ id: "evals", label: "Eval runs" },
 				{ id: "synthesis", label: "Synthesis" },
+				{ id: "trials", label: "Trials" },
 				{ id: "execution-plane", label: "Execution plane" },
 			] as item}
 				<button
@@ -441,7 +520,7 @@
 					class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
 				>
 					<option value="">All statuses</option>
-					{#each tab === "evals" ? EVAL_STATUSES : SYNTH_STATUSES as s}
+					{#each tab === "evals" ? EVAL_STATUSES : tab === "trials" ? TRIAL_STATUSES : SYNTH_STATUSES as s}
 						<option value={s}>{s}</option>
 					{/each}
 				</select>
@@ -522,6 +601,11 @@
 										<td class="px-3 py-2">{mem.synthesis_jobs_active}</td>
 										<td class="px-3 py-2">{mem.synthesis_jobs_total}</td>
 									</tr>
+									<tr class="border-t border-slate-200 dark:border-gray-700">
+										<td class="px-3 py-2">Trial jobs</td>
+										<td class="px-3 py-2">{mem.trial_jobs_active ?? 0}</td>
+										<td class="px-3 py-2">{mem.trial_jobs_total ?? 0}</td>
+									</tr>
 								</tbody>
 							</table>
 						</div>
@@ -532,7 +616,7 @@
 				</section>
 				<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
 					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Control plane (MongoDB)</h2>
-					<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+					<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
 						<div>
 							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Eval runs</h3>
 							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
@@ -557,6 +641,22 @@
 							<table class="min-w-full text-xs">
 								<tbody>
 									{#each statusEntries(cp.synthesisJobsByStatus) as [status, count]}
+										<tr>
+											<td class="py-1 pr-3"><StatusBadge status={status} /></td>
+											<td class="py-1 text-right tabular-nums">{count}</td>
+										</tr>
+									{/each}
+								</tbody>
+							</table>
+						</div>
+						<div>
+							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Trial jobs</h3>
+							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
+								{cp.trialJobsActive ?? 0} active / {cp.trialJobsTotal ?? 0} total
+							</p>
+							<table class="min-w-full text-xs">
+								<tbody>
+									{#each statusEntries(cp.trialJobsByStatus) as [status, count]}
 										<tr>
 											<td class="py-1 pr-3"><StatusBadge status={status} /></td>
 											<td class="py-1 text-right tabular-nums">{count}</td>
@@ -829,6 +929,62 @@
 				</div>
 			</div>
 		{/if}
+	{:else if tab === "trials"}
+		{#if loading && trialJobs.length === 0}
+			<p class="text-sm text-slate-500">Loading trial jobs…</p>
+		{:else}
+			<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
+				<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
+					<thead class="bg-slate-50 dark:bg-gray-800/50">
+						<tr>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Tenant</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Category</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Progress</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Models</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Credits</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Created</th>
+							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Details</th>
+						</tr>
+					</thead>
+					<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
+						{#each trialJobs as job}
+							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40">
+								<td class="px-3 py-2 font-mono text-xs">{job._id}</td>
+								<td class="px-3 py-2">
+									<a href="/app/admin/tenants/{job.organizationId}" class="text-brand-600 dark:text-brand-400 hover:underline">
+										{orgLink(job.organizationId, job.organizationName)}
+									</a>
+								</td>
+								<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
+								<td class="px-3 py-2">{job.categoryId}</td>
+								<td class="px-3 py-2">{fmtProgressPct(job.progress)}</td>
+								<td class="px-3 py-2">{job.modelCount}</td>
+								<td class="px-3 py-2">{job.creditsCharged}</td>
+								<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(job.createdAt)}</td>
+								<td class="px-3 py-2">
+									<button
+										type="button"
+										onclick={() => openTrialDetail(job._id)}
+										class="text-brand-600 dark:text-brand-400 hover:underline text-sm"
+									>
+										View
+									</button>
+								</td>
+							</tr>
+						{/each}
+					</tbody>
+				</table>
+			</div>
+			<div class="flex items-center justify-between text-sm text-slate-600 dark:text-slate-400">
+				<span>{trialOffset + 1}–{Math.min(trialOffset + LIMIT, trialTotal)} of {trialTotal}</span>
+				<div class="flex gap-2">
+					<button type="button" disabled={trialOffset === 0 || loading} onclick={() => (trialOffset = Math.max(0, trialOffset - LIMIT))} class="rounded border px-2 py-1 disabled:opacity-50">Previous</button>
+					<button type="button" disabled={trialOffset + LIMIT >= trialTotal || loading} onclick={() => (trialOffset += LIMIT)} class="rounded border px-2 py-1 disabled:opacity-50">Next</button>
+				</div>
+			</div>
+		{/if}
 	{:else}
 		{#if epError}
 			<p class="text-sm text-amber-600 dark:text-amber-400">{epError}</p>
@@ -836,10 +992,11 @@
 		{#if epOverview}
 			<p class="text-sm text-slate-600 dark:text-slate-400">
 				In-memory registry: {epOverview.eval_jobs_active}/{epOverview.eval_jobs_total} eval,
-				{epOverview.synthesis_jobs_active}/{epOverview.synthesis_jobs_total} synthesis active/total
+				{epOverview.synthesis_jobs_active}/{epOverview.synthesis_jobs_total} synthesis,
+				{epOverview.trial_jobs_active ?? 0}/{epOverview.trial_jobs_total ?? 0} trials active/total
 			</p>
 		{/if}
-		<div class="grid gap-6 lg:grid-cols-2">
+		<div class="grid gap-6 lg:grid-cols-3">
 			<section>
 				<h3 class="text-sm font-semibold mb-2">Eval jobs (live)</h3>
 				<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
@@ -890,6 +1047,31 @@
 					</table>
 				</div>
 			</section>
+			<section>
+				<h3 class="text-sm font-semibold mb-2">Trial jobs (live)</h3>
+				<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
+					<table class="min-w-full text-sm">
+						<thead class="bg-slate-50 dark:bg-gray-800/50">
+							<tr>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job ID</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
+								<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Scenario</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
+							{#each epTrials as job}
+								<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40 cursor-pointer" onclick={() => openTrialDetail(job.job_id, "ep-trial")}>
+									<td class="px-3 py-2 font-mono text-xs">{job.job_id}</td>
+									<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
+									<td class="px-3 py-2 text-xs">{job.scenario_name ?? "—"}</td>
+								</tr>
+							{:else}
+								<tr><td colspan="3" class="px-3 py-4 text-slate-500">No in-memory trial jobs.</td></tr>
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			</section>
 		</div>
 	{/if}
 </div>
@@ -920,6 +1102,8 @@
 				{:else if detailData}
 					{#if detailKind === "eval" || detailKind === "ep-eval"}
 						<EvalRunDetailPanel data={detailData} onOpenJson={openJsonModal} />
+					{:else if detailKind === "trial" || detailKind === "ep-trial"}
+						<TrialDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{:else}
 						<SynthesisDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{/if}

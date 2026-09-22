@@ -64,7 +64,7 @@
 	workspaceName={workspaceName}
 	breadcrumbLabel={pageTitle}
 >
-	<WorkspaceSubNav {workspaceId} activeTab="evaluations" />
+	<WorkspaceSubNav {orgId} {workspaceId} activeTab="evaluations" />
 
 	<a
 		href={FIND_ROUTES.workspaceEvaluations(workspaceId)}

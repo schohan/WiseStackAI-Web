@@ -4,17 +4,51 @@
 	interface Props {
 		workspaceId: string;
 		activeTab: WorkspaceDetailTab;
+		orgId?: string;
+		showTrials?: boolean;
 	}
 
-	let { workspaceId, activeTab }: Props = $props();
+	let { workspaceId, activeTab, orgId, showTrials = false }: Props = $props();
 
-	const tabs: { id: WorkspaceDetailTab; label: string }[] = [
-		{ id: "overview", label: "Overview" },
-		{ id: "evaluations", label: "Evaluations" },
-		{ id: "datasets", label: "Datasets" },
-		{ id: "decisions", label: "Decisions" },
-		{ id: "settings", label: "Settings" },
-	];
+	let trialsVisible = $state(false);
+
+	$effect(() => {
+		if (showTrials) {
+			trialsVisible = true;
+			return;
+		}
+		if (!orgId) {
+			trialsVisible = false;
+			return;
+		}
+		let cancelled = false;
+		void fetch(`/api/orgs/${orgId}/trials/access`)
+			.then((res) => (res.ok ? res.json() : null))
+			.then((data: { enabled?: boolean; canRead?: boolean } | null) => {
+				if (cancelled || !data) return;
+				trialsVisible = Boolean(data.enabled && data.canRead);
+			})
+			.catch(() => {
+				/* keep hidden */
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	const tabs = $derived.by(() => {
+		const items: { id: WorkspaceDetailTab; label: string }[] = [
+			{ id: "overview", label: "Overview" },
+			{ id: "evaluations", label: "Evaluations" },
+		];
+		if (trialsVisible) items.push({ id: "trials", label: "Trials" });
+		items.push(
+			{ id: "datasets", label: "Datasets" },
+			{ id: "decisions", label: "Decisions" },
+			{ id: "settings", label: "Settings" },
+		);
+		return items;
+	});
 </script>
 
 <nav

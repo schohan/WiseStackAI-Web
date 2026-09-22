@@ -72,6 +72,11 @@ export const AUDIT_ACTIONS = [
   "evaluation.share",
   "evaluation.export",
 
+  // Model trials
+  "trial.create",
+  "trial.cancel",
+  "trial.winner",
+
   // Recommendation
   "recommendation.generate",
   "recommendation.select",

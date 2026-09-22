@@ -81,7 +81,7 @@
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 	{#if !loading && workspace}
-		<WorkspaceSubNav {workspaceId} activeTab={tab} />
+		<WorkspaceSubNav {orgId} {workspaceId} activeTab={tab} />
 	{/if}
 
 	{#if loading}

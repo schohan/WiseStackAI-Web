@@ -1,0 +1,432 @@
+/**
+ * Integration: Control Plane submits a model trial to the mock execution plane,
+ * syncs status, persists outputs, refunds, and records a winner.
+ */
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ObjectId, type Db } from "mongodb";
+import {
+  setupTestDb,
+  teardownTestDb,
+  clearTestDb,
+} from "../../helpers/mongodb.js";
+import { startMockForTest } from "../../../../mocks/execution-plane/src/test-harness.js";
+import type { MockHandle } from "../../../../mocks/execution-plane/src/server.js";
+import { TrialBackendClient } from "../../../lib/modules/trial-backend-client/trial-backend.client.js";
+import {
+  InsufficientCreditsError,
+  ModelTrialService,
+} from "../../../lib/modules/model-trials/model-trial.service.js";
+import {
+  MODEL_TRIALS_COLLECTION,
+  TrialLiveCategoryUnsupportedError,
+} from "../../../lib/modules/model-trials/model-trial.schema.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
+import { TIER_LIMITS } from "../../../lib/modules/billing/billing.schema.js";
+import { CREDIT_USAGE_RECORDS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
+import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
+import { INFERENCE_MODELS_COLLECTION } from "../../../lib/modules/model-registry/inference-model.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
+import { EVALUATIONS_COLLECTION } from "../../../lib/modules/evaluations/evaluation.schema.js";
+
+let db: Db;
+let mock: MockHandle;
+let orgId: ObjectId;
+let teamId: ObjectId;
+let presetId: ObjectId;
+const ctx = { headers: new Headers(), actorId: new ObjectId() };
+
+beforeAll(async () => {
+  db = await setupTestDb();
+  mock = await startMockForTest({ internalServiceToken: "test-token" });
+});
+
+afterAll(async () => {
+  await mock.stop();
+  await teardownTestDb();
+});
+
+beforeEach(async () => {
+  await clearTestDb();
+  orgId = new ObjectId();
+  teamId = new ObjectId();
+  presetId = new ObjectId();
+});
+
+function inferenceDoc(partial: Record<string, unknown>) {
+  return {
+    _id: new ObjectId(),
+    status: "active",
+    capabilities: ["Chat", "Text-to-text"],
+    context_length: 128_000,
+    pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
+    benchmarks: {
+      mmluPro: 70,
+      gpqa: 70,
+      ifBench: 70,
+      artificialAnalysisIntelligenceIndex: 70,
+    },
+    releasedAt: new Date("2025-01-01T00:00:00Z"),
+    ...partial,
+  };
+}
+
+async function seedOrgAndBilling(creditBalance: number) {
+  await db.collection(ORGANIZATIONS_COLLECTION).insertOne({
+    _id: orgId,
+    name: "Trial Org",
+    slug: "trial-org",
+    ownerId: ctx.actorId,
+    plan: "enterprise",
+    settings: { defaultPresetConfig: {}, complianceRequirements: [], budgetThresholds: {} },
+    featureFlags: {},
+    status: "active",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+    organizationId: orgId,
+    plan: "enterprise",
+    limits: TIER_LIMITS.enterprise,
+    usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+    creditBalance,
+    status: "active",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+}
+
+async function seedChatModels() {
+  await db.collection(INFERENCE_MODELS_COLLECTION).insertMany([
+    inferenceDoc({
+      id: "acme/alpha",
+      name: "Alpha",
+      providerSlug: "acme",
+      pricing: { input1kTokens: 0.001, output1kTokens: 0.001, currency: "USD" },
+      benchmarks: {
+        mmluPro: 95,
+        gpqa: 95,
+        ifBench: 95,
+        artificialAnalysisIntelligenceIndex: 95,
+      },
+    }),
+    inferenceDoc({
+      id: "acme/beta",
+      name: "Beta",
+      providerSlug: "acme",
+      benchmarks: { mmluPro: 60, artificialAnalysisIntelligenceIndex: 60 },
+    }),
+  ]);
+}
+
+function service() {
+  return new ModelTrialService(db, orgId, {
+    backendClient: new TrialBackendClient(mock.url, "test-token"),
+  });
+}
+
+async function waitForStatus(
+  svc: ModelTrialService,
+  trialId: ObjectId,
+  target: string,
+) {
+  let trial = null;
+  for (let i = 0; i < 40; i++) {
+    trial = await svc.syncFromBackend(trialId, ctx);
+    if (trial.status === target) return trial;
+    await new Promise((r) => setTimeout(r, 50));
+  }
+  return trial;
+}
+
+describe("model trial async flow", () => {
+  it("creates, syncs, and persists mock outputs", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    const svc = service();
+
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        teamId: teamId.toString(),
+        categoryId: "text-generation",
+        prompt: "Explain gravity in one sentence.",
+      },
+      ctx,
+    );
+    expect(created.status).toBe("queued");
+    expect(created.creditsCharged).toBe(2);
+    expect(created.models).toHaveLength(2);
+
+    const completed = await waitForStatus(svc, created._id, "completed");
+    expect(completed?.status).toBe("completed");
+    expect(completed?.outputs).toHaveLength(2);
+    expect(completed?.outputs[0]?.text).toContain("acme/");
+    expect(completed?.outputs[0]?.text).toContain("Explain gravity");
+
+    const billing = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(98);
+  });
+
+  it("refunds credits when the mock run fails", async () => {
+    await seedOrgAndBilling(50);
+    await seedChatModels();
+    const svc = service();
+
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "fail please",
+        mockScenario: "fail-run",
+      },
+      ctx,
+    );
+    const failed = await waitForStatus(svc, created._id, "failed");
+    expect(failed?.status).toBe("failed");
+
+    const billing = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(50);
+  });
+
+  it("marks a missing backend job failed and refunds", async () => {
+    await seedOrgAndBilling(40);
+    const trialId = new ObjectId();
+    await db.collection(MODEL_TRIALS_COLLECTION).insertOne({
+      _id: trialId,
+      organizationId: orgId,
+      teamId,
+      presetId,
+      createdBy: ctx.actorId,
+      categoryId: "text-generation",
+      prompt: "orphan",
+      models: [
+        {
+          inferenceId: "acme/alpha",
+          displayName: "Alpha",
+          providerSlug: "acme",
+          rank: 1,
+          finalScore: 90,
+        },
+      ],
+      outputs: [],
+      status: "queued",
+      progress: { completed: 0, total: 1 },
+      creditsEstimated: 1,
+      creditsCharged: 1,
+      executionJobId: new ObjectId().toString(),
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertOne({
+      organizationId: orgId,
+      amount: -1,
+      reason: "model_trial",
+      referenceId: trialId.toString(),
+      createdAt: new Date(),
+    });
+    await db.collection(BILLING_ACCOUNTS_COLLECTION).updateOne(
+      { organizationId: orgId },
+      { $inc: { creditBalance: -1 } },
+    );
+
+    const svc = service();
+    const synced = await svc.syncFromBackend(trialId, ctx);
+    expect(synced.status).toBe("failed");
+
+    const billing = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(40);
+  });
+
+  it("cancels an in-flight trial and refunds", async () => {
+    await seedOrgAndBilling(30);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "slow cancel",
+        mockScenario: "cancel-while-running",
+      },
+      ctx,
+    );
+    const cancelled = await svc.cancelTrial(created._id, ctx);
+    expect(cancelled.status).toBe("cancelled");
+
+    const billing = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(30);
+  });
+
+  it("rejects live runs for TTS and image categories", async () => {
+    await seedOrgAndBilling(20);
+    const svc = service();
+    await expect(
+      svc.createAndRun(
+        {
+          presetId: presetId.toString(),
+          categoryId: "text-to-speech",
+          prompt: "say hello",
+        },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(TrialLiveCategoryUnsupportedError);
+    await expect(
+      svc.createAndRun(
+        {
+          presetId: presetId.toString(),
+          categoryId: "text-to-image",
+          prompt: "draw a cat",
+        },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(TrialLiveCategoryUnsupportedError);
+  });
+
+  it("returns 402-equivalent InsufficientCreditsError when broke", async () => {
+    await seedOrgAndBilling(0);
+    await seedChatModels();
+    const svc = service();
+    await expect(
+      svc.createAndRun(
+        {
+          presetId: presetId.toString(),
+          categoryId: "text-generation",
+          prompt: "hello",
+        },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(InsufficientCreditsError);
+  });
+
+  it("records a winner and appends a resolved model to the latest draft eval", async () => {
+    await seedOrgAndBilling(80);
+    await seedChatModels();
+    const catalogId = new ObjectId();
+    await db.collection(STAGED_MODELS_COLLECTION).insertOne({
+      _id: catalogId,
+      providerId: new ObjectId(),
+      identifier: "alpha",
+      displayName: "Alpha",
+      capabilities: ["Chat"],
+      contextWindow: 8192,
+      pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
+      benchmarks: {},
+      deploymentOptions: [],
+      compliance: { hipaa: false, gdpr: false, soc2: false, dataResidency: [] },
+      status: "active",
+      dataQuality: "complete",
+      artificialAnalysis: { modelSlug: "alpha" },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    await db.collection(EVALUATIONS_COLLECTION).insertOne({
+      organizationId: orgId,
+      teamId,
+      kind: "definition",
+      name: "Draft eval",
+      presetId,
+      modelIds: [],
+      shortlistedModelIds: [],
+      status: "draft",
+      createdBy: ctx.actorId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "pick a winner",
+      },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+    const result = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/alpha" },
+      ctx,
+    );
+    expect(result.shortlistStatus).toBe("appended");
+    expect(result.winnerModelId).toBe(catalogId.toString());
+    expect(result.evaluationId).toBeTruthy();
+
+    const evalDoc = await db
+      .collection(EVALUATIONS_COLLECTION)
+      .findOne({ _id: new ObjectId(result.evaluationId!) });
+    expect(evalDoc?.shortlistedModelIds).toContain(catalogId.toString());
+  });
+
+  it("records an unresolved winner without a catalog model", async () => {
+    await seedOrgAndBilling(80);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "unresolved winner",
+      },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+    const result = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/alpha" },
+      ctx,
+    );
+    expect(result.shortlistStatus).toBe("unresolved");
+    expect(result.winnerModelId).toBeNull();
+    expect(result.trial.winnerInferenceId).toBe("acme/alpha");
+  });
+
+  it("records winner_recorded when there is no draft evaluation", async () => {
+    await seedOrgAndBilling(80);
+    await seedChatModels();
+    const catalogId = new ObjectId();
+    await db.collection(STAGED_MODELS_COLLECTION).insertOne({
+      _id: catalogId,
+      providerId: new ObjectId(),
+      identifier: "alpha",
+      displayName: "Alpha",
+      capabilities: ["Chat"],
+      contextWindow: 8192,
+      pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
+      benchmarks: {},
+      deploymentOptions: [],
+      compliance: { hipaa: false, gdpr: false, soc2: false, dataResidency: [] },
+      status: "active",
+      dataQuality: "complete",
+      artificialAnalysis: { modelSlug: "alpha" },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "no eval yet",
+      },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+    const result = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/alpha" },
+      ctx,
+    );
+    expect(result.shortlistStatus).toBe("winner_recorded");
+    expect(result.winnerModelId).toBe(catalogId.toString());
+    expect(result.evaluationId).toBeNull();
+  });
+});

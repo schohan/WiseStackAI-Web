@@ -95,3 +95,27 @@ export {
   type GoldenSynthesisStatus,
   type SynthesisStatus,
 } from "./golden-synthesis-status";
+
+export {
+  TrialRunRequestSchema,
+  TrialRunModelSchema,
+  parseTrialRunRequest,
+  safeParseTrialRunRequest,
+  type TrialRunRequest,
+} from "./trial-run-request";
+
+export {
+  TrialRunStatusSchema,
+  parseTrialRunStatus,
+  safeParseTrialRunStatus,
+  type TrialRunStatus,
+} from "./trial-run-status";
+
+export {
+  TrialRunResultSchema,
+  TrialRunOutputSchema,
+  parseTrialRunResult,
+  safeParseTrialRunResult,
+  type TrialRunResult,
+  type TrialRunOutput,
+} from "./trial-run-result";

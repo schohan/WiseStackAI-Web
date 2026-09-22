@@ -61,12 +61,12 @@ Capabilities roll out in **four tiers**. Canonical specs: [`user-stories-by-modu
 2. **Scenario workspaces and matching** — Encode an application scenario once; get an initial answer with limited input and improve rankings as more data is added.
 3. **Model selection, collections, and final model promotion** — Named **collections** of inference models; users select candidates, evaluate them, then promote final models per scenario.
 4. **Catalog compare** — Spreadsheet of published scores for 2–10 models (`/app/compare`, UC-1.4). Not an evaluation and not a trial run.
-5. **Neutral scoring / Model Trials preview (Phase A)** — Weighted composite score + superadmin **manual boost**; tenant `trials/preview` returns the top N in a category. Live trial **runs** are not shipped. Flag: `enableModelTrials`. Module: [model-scoring](../03-modules/model-scoring/module-context.md).
+5. **Neutral scoring / Model Trials (Phase B mock runs)** — Weighted composite score + superadmin **manual boost**; tenant `trials/preview` returns the top N; workspace Trials tab runs a mock bake-off (OpenRouter is Phase C). Flag: `enableModelTrials`. Modules: [model-scoring](../03-modules/model-scoring/module-context.md), [model-trials](../03-modules/model-trials/module-context.md).
 6. **Evaluation on golden data** — Application-specific signal beyond generic benchmarks alone; if no model selection exists, evaluations can use all models matching the scenario.
 7. **Golden synthesis** — Draft goldens from documents or pasted contexts, human review, then commit as a dataset ([golden-synthesis.md](../00-product/golden-synthesis.md)).
 8. **Three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
 9. **Decision history and reporting** — Shareable outputs and traceability.
-10. **Platform Ops (Superadmin)** — Cross-tenant eval, synthesis, execution-plane, and registry-refresh jobs ([platform-ops.md](../00-product/platform-ops.md)). Scoring UI is on `/app/admin/registry?tab=scoring`, not Ops.
+10. **Platform Ops (Superadmin)** — Cross-tenant eval, synthesis, **trial**, execution-plane, and registry-refresh jobs ([platform-ops.md](../00-product/platform-ops.md)). Scoring UI is on `/app/admin/registry?tab=scoring`, not Ops.
 11. **FinOps (Tier 2+)** — TCO, simulation, guardrails, economic drift, CFO-ready exports.
 12. **Governance (Tier 3)** — Policy-driven controls, dashboards, audit trails, residency, SSO/RBAC, integrations.
 
@@ -110,6 +110,7 @@ Custom evaluations use a **Control Plane + Execution Plane** split. The **web re
 | [golden-synthesis.md](../00-product/golden-synthesis.md) | Golden synthesis product spec (UC-1.12) |
 | [platform-ops.md](../00-product/platform-ops.md) | Superadmin Platform Ops (UC-0.6) |
 | [model-scoring module-context](../03-modules/model-scoring/module-context.md) | Catalog ranking + Trials preview (Phase A). Product UCs UC-0.7 / UC-1.13 are planned, not written. |
+| [model-trials module-context](../03-modules/model-trials/module-context.md) | Workspace trial jobs with mock inference (Phase B). |
 | [system-use-cases.md](../00-product/system-use-cases.md) | SYS-1–SYS-12 (Tier 0 infrastructure) |
 | [e2e-test-scenarios.md](../00-product/e2e-test-scenarios.md) | E2E flow IDs (F-n) |
 
@@ -117,6 +118,7 @@ When problem statements, personas, or tier boundaries change, update **canonical
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| 2.3 | 2026-09-22 | Model Trials Phase B: mock jobs, workspace tab, Ops Trials tab. |
 | 2.2 | 2026-09-22 | Scoring Phase A, inference catalog, collections, catalog compare, HTTP eval path. |
 | 2.1 | 2026-09-20 | Golden synthesis + Platform Ops product specs. |
 | 2.0 | 2026-05-08 | Replaced legacy “AI Stack Pilot” brief; aligned with PRD + eval implementation plans. |

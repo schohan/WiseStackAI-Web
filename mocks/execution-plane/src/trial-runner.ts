@@ -1,0 +1,68 @@
+import type { TrialRunRequest } from "@contracts";
+import type { TrialRunOutput } from "@contracts";
+import type { Logger } from "./logger";
+import type { TrialJobRegistry } from "./trial-job-registry";
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function runMockTrial(input: {
+  payload: TrialRunRequest;
+  registry: TrialJobRegistry;
+  abortSignal: AbortSignal;
+  logger: Logger;
+  scenarioName: string;
+}): Promise<void> {
+  const { payload, registry, abortSignal, logger, scenarioName } = input;
+  const jobId = payload.job_id;
+  const models = payload.models;
+
+  if (scenarioName === "fail-run") {
+    registry.setStatus(jobId, "running", { progress: 0.2, message: "Starting trial" });
+    await sleep(40);
+    registry.setStatus(jobId, "failed", {
+      progress: 1,
+      completedAt: Date.now(),
+      errorMessage: "Mock trial failed",
+    });
+    return;
+  }
+
+  registry.setStatus(jobId, "running", { progress: 0, message: "Running models" });
+
+  const outputs: TrialRunOutput[] = [];
+  const step = models.length > 0 ? 1 / models.length : 1;
+  const perModelMs = scenarioName === "success-fast" ? 20 : 80;
+
+  for (let i = 0; i < models.length; i++) {
+    if (abortSignal.aborted) {
+      registry.setStatus(jobId, "cancelled", { completedAt: Date.now() });
+      return;
+    }
+    const model = models[i];
+    await sleep(perModelMs);
+    const promptExcerpt = payload.prompt.slice(0, 120);
+    outputs.push({
+      inference_id: model.inference_id,
+      text: `Mock output from ${model.inference_id}: ${promptExcerpt}`,
+      latency_ms: 40 + i * 5,
+      token_count: Math.max(8, promptExcerpt.split(/\s+/).length + 12),
+    });
+    registry.setStatus(jobId, "running", {
+      progress: Math.min(1, (i + 1) * step),
+      message: `Completed ${i + 1}/${models.length}`,
+    });
+  }
+
+  if (abortSignal.aborted) {
+    registry.setStatus(jobId, "cancelled", { completedAt: Date.now() });
+    return;
+  }
+
+  registry.setStatus(jobId, "completed", {
+    progress: 1,
+    completedAt: Date.now(),
+    outputs,
+    message: "Trial complete",
+  });
+  logger.info({ jobId, models: models.length }, "mock trial complete");
+}

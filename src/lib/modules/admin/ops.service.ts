@@ -11,6 +11,11 @@ import {
 } from "./execution-plane-admin.client";
 import { EvaluationBackendClient } from "../evaluation-backend-client/evaluation-backend.client";
 import { SynthesisBackendClient } from "../synthesis-backend-client/synthesis-backend.client";
+import { TrialBackendClient } from "../trial-backend-client";
+import {
+  MODEL_TRIALS_COLLECTION,
+  type ModelTrialDocument,
+} from "../model-trials/model-trial.schema";
 import {
   REGISTRY_REFRESH_JOBS_COLLECTION,
   type RegistryRefreshJobDocument,
@@ -18,6 +23,7 @@ import {
 
 const ACTIVE_EVAL_STATUSES = new Set(["queued", "running"]);
 const ACTIVE_SYNTHESIS_STATUSES = new Set(["queued", "parsing", "generating"]);
+const ACTIVE_TRIAL_STATUSES = new Set(["queued", "running"]);
 const ACTIVE_REGISTRY_REFRESH_STATUSES = new Set(["queued", "running"]);
 
 export interface ListEvalRunsOptions {
@@ -41,6 +47,21 @@ export interface EvalRunSummary {
   createdAt: string;
   presetId: string | null;
   definitionId: string | null;
+}
+
+export interface TrialJobSummary {
+  _id: string;
+  organizationId: string;
+  organizationName: string | null;
+  status: string;
+  categoryId: string;
+  modelCount: number;
+  progress: number | null;
+  creditsCharged: number;
+  presetId: string | null;
+  createdAt: string;
+  completedAt: string | null;
+  errorMessage: string | null;
 }
 
 export interface SynthesisJobSummary {
@@ -94,6 +115,9 @@ export interface OpsOverview {
     synthesisJobsTotal: number;
     synthesisJobsActive: number;
     synthesisJobsByStatus: Record<string, number>;
+    trialJobsTotal: number;
+    trialJobsActive: number;
+    trialJobsByStatus: Record<string, number>;
     registryRefreshJobsTotal: number;
     registryRefreshJobsActive: number;
     registryRefreshJobsByStatus: Record<string, number>;
@@ -204,6 +228,29 @@ function toSynthesisSummary(
   };
 }
 
+function toTrialSummary(
+  doc: ModelTrialDocument,
+  orgNames: Map<string, string>,
+): TrialJobSummary {
+  return {
+    _id: doc._id.toString(),
+    organizationId: doc.organizationId.toString(),
+    organizationName: orgNames.get(doc.organizationId.toString()) ?? null,
+    status: doc.status,
+    categoryId: doc.categoryId,
+    modelCount: doc.models?.length ?? 0,
+    progress:
+      doc.progress?.total && doc.progress.total > 0
+        ? doc.progress.completed / doc.progress.total
+        : null,
+    creditsCharged: doc.creditsCharged,
+    presetId: doc.presetId?.toString() ?? null,
+    createdAt: doc.createdAt.toISOString(),
+    completedAt: doc.completedAt?.toISOString() ?? null,
+    errorMessage: doc.errorMessage ?? null,
+  };
+}
+
 function toRegistryRefreshSummary(
   doc: RegistryRefreshJobDocument,
 ): RegistryRefreshJobSummary {
@@ -248,6 +295,9 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
     synthesisJobsTotal,
     synthesisJobsActive,
     synthesisJobsByStatus,
+    trialJobsTotal,
+    trialJobsActive,
+    trialJobsByStatus,
     registryRefreshJobsTotal,
     registryRefreshJobsActive,
     registryRefreshJobsByStatus,
@@ -265,6 +315,11 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
       status: { $in: [...ACTIVE_SYNTHESIS_STATUSES] },
     }),
     countByStatus(db, GOLDEN_SYNTHESIS_JOBS_COLLECTION),
+    db.collection(MODEL_TRIALS_COLLECTION).countDocuments({}),
+    db.collection(MODEL_TRIALS_COLLECTION).countDocuments({
+      status: { $in: [...ACTIVE_TRIAL_STATUSES] },
+    }),
+    countByStatus(db, MODEL_TRIALS_COLLECTION),
     db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).countDocuments({}),
     db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).countDocuments({
       status: { $in: [...ACTIVE_REGISTRY_REFRESH_STATUSES] },
@@ -298,6 +353,9 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
       synthesisJobsTotal,
       synthesisJobsActive,
       synthesisJobsByStatus,
+      trialJobsTotal,
+      trialJobsActive,
+      trialJobsByStatus,
       registryRefreshJobsTotal,
       registryRefreshJobsActive,
       registryRefreshJobsByStatus,
@@ -503,26 +561,30 @@ export async function getSynthesisJobDetailForAdmin(
 export async function getExecutionPlaneJobs(): Promise<{
   evals: Record<string, unknown>[];
   synthesis: Record<string, unknown>[];
+  trials: Record<string, unknown>[];
   overview: ExecutionPlaneOverview | null;
   error?: string;
 }> {
   const client = new ExecutionPlaneAdminClient();
   try {
-    const [overview, evalsRes, synthesisRes] = await Promise.all([
+    const [overview, evalsRes, synthesisRes, trialsRes] = await Promise.all([
       client.getOverview(),
       client.listEvalJobs(),
       client.listSynthesisJobs(),
+      client.listTrialJobs(),
     ]);
     return {
       overview,
       evals: evalsRes.jobs,
       synthesis: synthesisRes.jobs,
+      trials: trialsRes.jobs,
     };
   } catch (err) {
     return {
       overview: null,
       evals: [],
       synthesis: [],
+      trials: [],
       error: err instanceof Error ? err.message : "failed to load execution plane jobs",
     };
   }
@@ -536,6 +598,110 @@ export async function cancelEvalRunOnBackend(runId: string): Promise<{ cancelled
 
 export async function cancelSynthesisJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
   const backend = new SynthesisBackendClient();
+  const result = await backend.cancelJob(jobId);
+  return { cancelled: result.cancelled };
+}
+
+export interface ListTrialJobsOptions {
+  limit: number;
+  offset: number;
+  organizationId?: ObjectId;
+  status?: string;
+}
+
+export async function listTrialJobsForAdmin(
+  db: Db,
+  options: ListTrialJobsOptions,
+): Promise<{ jobs: TrialJobSummary[]; total: number }> {
+  const filter: Record<string, unknown> = {};
+  if (options.organizationId) filter.organizationId = options.organizationId;
+  if (options.status) filter.status = options.status;
+
+  const col = db.collection<ModelTrialDocument>(MODEL_TRIALS_COLLECTION);
+  const [docs, total] = await Promise.all([
+    col.find(filter).sort({ createdAt: -1 }).skip(options.offset).limit(options.limit).toArray(),
+    col.countDocuments(filter),
+  ]);
+
+  const orgIds = [...new Set(docs.map((d) => d.organizationId))];
+  const orgNames = await orgNameMap(db, orgIds);
+
+  return {
+    jobs: docs.map((doc) => toTrialSummary(doc, orgNames)),
+    total,
+  };
+}
+
+export async function getTrialJobDetailForAdmin(
+  db: Db,
+  jobId: string,
+): Promise<Record<string, unknown> | null> {
+  if (!ObjectId.isValid(jobId)) return null;
+
+  const doc = await db
+    .collection<ModelTrialDocument>(MODEL_TRIALS_COLLECTION)
+    .findOne({ _id: new ObjectId(jobId) });
+  if (!doc) return null;
+
+  const orgNames = await orgNameMap(db, [doc.organizationId]);
+  const executionJobId = doc.executionJobId ?? doc._id.toString();
+  const backend = new TrialBackendClient();
+  const epAdmin = new ExecutionPlaneAdminClient();
+
+  let backendStatus: unknown = null;
+  let backendDetail: unknown = null;
+  let backendResults: unknown = null;
+  let backendError: string | null = null;
+
+  try {
+    backendStatus = await backend.getStatus(executionJobId);
+  } catch (err) {
+    backendError = err instanceof Error ? err.message : "status unavailable";
+  }
+
+  try {
+    backendDetail = await epAdmin.getTrialJob(executionJobId);
+  } catch {
+    // aged out
+  }
+
+  if (
+    backendStatus &&
+    typeof backendStatus === "object" &&
+    "status" in backendStatus &&
+    (backendStatus as { status: string }).status === "completed"
+  ) {
+    try {
+      backendResults = await backend.getResults(executionJobId);
+    } catch {
+      // ignore
+    }
+  }
+
+  return {
+    controlPlane: {
+      ...toTrialSummary(doc, orgNames),
+      prompt: doc.prompt,
+      context: doc.context ?? null,
+      models: doc.models,
+      outputs: doc.outputs,
+      winnerInferenceId: doc.winnerInferenceId ?? null,
+      winnerModelId: doc.winnerModelId ?? null,
+      creditsEstimated: doc.creditsEstimated,
+      executionJobId: doc.executionJobId ?? null,
+    },
+    executionPlane: {
+      executionJobId,
+      status: backendStatus,
+      detail: backendDetail,
+      results: backendResults,
+      error: backendError,
+    },
+  };
+}
+
+export async function cancelTrialJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
+  const backend = new TrialBackendClient();
   const result = await backend.cancelJob(jobId);
   return { cancelled: result.cancelled };
 }

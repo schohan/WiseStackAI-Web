@@ -1,6 +1,6 @@
 # Model Scoring — implementation status
 
-**Phase:** A (catalog ranking + superadmin UI). Live trial runs are not implemented yet.
+**Phase:** A (catalog ranking + superadmin UI). Live trial **jobs** live in the Model Trials module (Phase B mock inference). Scoring itself remains ranking-only.
 
 ## Supported
 
@@ -14,7 +14,6 @@
 
 ## Gaps
 
-- Model Trials create/run UI and execution-plane jobs (Phase B/C)
-- TTS/image live inference
+- TTS/image live inference (trial runs still reject those categories)
 - LLM-as-judge
-- Platform Ops trials tab
+- OpenRouter-backed scoring signals

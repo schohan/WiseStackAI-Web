@@ -24,6 +24,7 @@ import { migration013RegistryRefreshJobs } from "./migrations/013-registry-refre
 import { migration014InferencePricingFromStaged } from "./migrations/014-inference-pricing-from-staged.js";
 import { migration015InferenceEnrichmentFromStaged } from "./migrations/015-inference-enrichment-from-staged.js";
 import { migration016ModelScoring } from "./migrations/016-model-scoring.js";
+import { migration017ModelTrials } from "./migrations/017-model-trials.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -42,6 +43,7 @@ const ALL_MIGRATIONS = [
   migration014InferencePricingFromStaged,
   migration015InferenceEnrichmentFromStaged,
   migration016ModelScoring,
+  migration017ModelTrials,
 ];
 
 async function main(): Promise<void> {

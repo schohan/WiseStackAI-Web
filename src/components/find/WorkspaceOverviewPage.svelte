@@ -108,7 +108,7 @@
 	{:else if error}
 		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
 	{:else if workspace}
-		<WorkspaceSubNav {workspaceId} activeTab="overview" />
+		<WorkspaceSubNav {orgId} {workspaceId} activeTab="overview" />
 
 		<WorkspaceTabPanel>
 		<section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Workspace status">

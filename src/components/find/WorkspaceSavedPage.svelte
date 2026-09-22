@@ -58,7 +58,7 @@
 	{:else if error}
 		<div class="card p-4 text-sm text-red-600">{error}</div>
 	{:else if workspace}
-		<WorkspaceSubNav {workspaceId} activeTab="overview" />
+		<WorkspaceSubNav {orgId} {workspaceId} activeTab="overview" />
 		<section class="card p-6 mt-4">
 			<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">
 				Champion models (per evaluation)

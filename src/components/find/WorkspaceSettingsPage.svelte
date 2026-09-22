@@ -143,7 +143,7 @@
 	{:else if loadError}
 		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{loadError}</div>
 	{:else if workspace}
-		<WorkspaceSubNav {workspaceId} activeTab="settings" />
+		<WorkspaceSubNav {orgId} {workspaceId} activeTab="settings" />
 
 		<WorkspaceTabPanel>
 		<div class="grid gap-6 lg:grid-cols-2">

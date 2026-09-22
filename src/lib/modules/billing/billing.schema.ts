@@ -53,7 +53,8 @@ export type CreditUsageReason =
   | "safety_analysis"
   | "storage_overage"
   | "archive"
-  | "golden_synthesis";
+  | "golden_synthesis"
+  | "model_trial";
 
 /** Single credit transaction: amount is signed (negative = deduct, positive = add). */
 export interface CreditUsageRecordDocument {
@@ -220,5 +221,6 @@ export interface CreditUsageHistoryFilters {
   from?: Date;
   to?: Date;
   evaluationId?: ObjectId;
+  referenceId?: string;
   reason?: CreditUsageReason;
 }

@@ -5,6 +5,8 @@ import {
 	canDeleteDataset,
 	canEditDataset,
 	canRunEvaluations,
+	canRunTrials,
+	canReadTrials,
 	type PermissionContext,
 } from "./permissions";
 
@@ -18,6 +20,8 @@ export interface WorkspaceLibraryPageProps {
 	canCreateDataset: boolean;
 	canEditDataset: boolean;
 	canDeleteDataset: boolean;
+	canReadTrials: boolean;
+	canRunTrials: boolean;
 	teams: WorkspacePageTeam[];
 }
 
@@ -37,6 +41,8 @@ export async function loadWorkspaceLibraryPageProps(
 		canCreateDataset: canCreateDataset(permissionCtx),
 		canEditDataset: canEditDataset(permissionCtx),
 		canDeleteDataset: canDeleteDataset(permissionCtx),
+		canReadTrials: canReadTrials(permissionCtx),
+		canRunTrials: canRunTrials(permissionCtx),
 		teams: teams.map((t) => ({
 			_id: t._id.toString(),
 			name: t.name as string,

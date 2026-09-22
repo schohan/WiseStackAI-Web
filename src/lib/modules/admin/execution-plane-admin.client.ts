@@ -20,6 +20,8 @@ export interface ExecutionPlaneOverview {
   eval_jobs_active: number;
   synthesis_jobs_total: number;
   synthesis_jobs_active: number;
+  trial_jobs_total?: number;
+  trial_jobs_active?: number;
   scenarios: string[];
 }
 
@@ -76,6 +78,14 @@ export class ExecutionPlaneAdminClient {
 
   async getSynthesisJob(jobId: string): Promise<Record<string, unknown>> {
     return this.request("GET", `/admin/jobs/synthesis/${encodeURIComponent(jobId)}`);
+  }
+
+  async listTrialJobs(): Promise<{ jobs: Record<string, unknown>[]; total: number }> {
+    return this.request("GET", "/admin/jobs/trials");
+  }
+
+  async getTrialJob(jobId: string): Promise<Record<string, unknown>> {
+    return this.request("GET", `/admin/jobs/trials/${encodeURIComponent(jobId)}`);
   }
 
   private async request<T>(method: string, path: string): Promise<T> {

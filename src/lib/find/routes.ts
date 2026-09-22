@@ -12,6 +12,7 @@ export type FindHubTab = "workspaces" | "catalog";
 export type WorkspaceDetailTab =
 	| "overview"
 	| "evaluations"
+	| "trials"
 	| "datasets"
 	| "decisions"
 	| "settings";
@@ -64,6 +65,15 @@ export const FIND_ROUTES = {
 	},
 	workspaceEvaluations: (workspaceId: string) =>
 		`/app/workspaces/${workspaceId}/evaluations`,
+	workspaceTrials: (workspaceId: string) =>
+		`/app/workspaces/${workspaceId}/trials`,
+	workspaceTrialNew: (workspaceId: string, query?: Record<string, string>) => {
+		const base = `/app/workspaces/${workspaceId}/trials/new`;
+		if (!query || Object.keys(query).length === 0) return base;
+		return `${base}?${new URLSearchParams(query).toString()}`;
+	},
+	workspaceTrialDetail: (workspaceId: string, trialId: string) =>
+		`/app/workspaces/${workspaceId}/trials/${trialId}`,
 	workspaceEvaluationNew: (workspaceId: string, query?: Record<string, string>) => {
 		const base = `/app/workspaces/${workspaceId}/evaluations/new`;
 		if (!query || Object.keys(query).length === 0) return base;

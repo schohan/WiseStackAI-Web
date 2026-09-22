@@ -214,6 +214,7 @@ export class BillingRepository {
       from,
       to,
       evaluationId,
+      referenceId,
       reason,
     } = filters;
 
@@ -224,6 +225,7 @@ export class BillingRepository {
       if (to) (query.createdAt as Record<string, Date>).$lte = to;
     }
     if (evaluationId) query.evaluationId = evaluationId;
+    if (referenceId) query.referenceId = referenceId;
     if (reason) query.reason = reason;
 
     return this.db

@@ -1,0 +1,35 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://wisestackai.com/contracts/v1/trial-run-result.json",
+  "title": "TrialRunResult",
+  "description": "Execution Plane → Control Plane. Per-model outputs when a trial completes.",
+  "type": "object",
+  "required": ["job_id", "status", "outputs"],
+  "additionalProperties": false,
+  "properties": {
+    "job_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "status": {
+      "type": "string",
+      "enum": ["completed", "failed"]
+    },
+    "outputs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["inference_id"],
+        "additionalProperties": false,
+        "properties": {
+          "inference_id": { "type": "string", "minLength": 1 },
+          "text": { "type": "string" },
+          "latency_ms": { "type": "number" },
+          "token_count": { "type": "integer", "minimum": 0 },
+          "error": { "type": "string" }
+        }
+      }
+    },
+    "error_message": { "type": "string" }
+  }
+}
