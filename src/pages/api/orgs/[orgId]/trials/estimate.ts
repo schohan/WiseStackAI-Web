@@ -4,7 +4,7 @@ import {
   trialErrorResponse,
   trialService,
   withTrialAuth,
-} from "../../../../../../lib/modules/model-trials/trial-http";
+} from "../../../../../lib/modules/model-trials/trial-http";
 
 export const prerender = false;
 

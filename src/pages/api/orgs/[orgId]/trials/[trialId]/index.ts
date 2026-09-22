@@ -6,8 +6,8 @@ import {
   trialErrorResponse,
   trialService,
   withTrialAuth,
-} from "../../../../../../../lib/modules/model-trials/trial-http";
-import { serializeTrial } from "../../../../../../../lib/modules/model-trials/model-trial.service";
+} from "../../../../../../lib/modules/model-trials/trial-http";
+import { serializeTrial } from "../../../../../../lib/modules/model-trials/model-trial.service";
 
 export const prerender = false;
 

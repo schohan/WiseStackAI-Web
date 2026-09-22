@@ -1,14 +1,14 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
-import { resolveTeamIdForRequest } from "../../../../../../lib/middleware";
+import { resolveTeamIdForRequest } from "../../../../../lib/middleware";
 import {
   jsonResponse,
   parseObjectId,
   trialErrorResponse,
   trialService,
   withTrialAuth,
-} from "../../../../../../lib/modules/model-trials/trial-http";
-import { serializeTrial } from "../../../../../../lib/modules/model-trials/model-trial.service";
+} from "../../../../../lib/modules/model-trials/trial-http";
+import { serializeTrial } from "../../../../../lib/modules/model-trials/model-trial.service";
 
 export const prerender = false;
 
