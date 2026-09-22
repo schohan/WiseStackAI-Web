@@ -36,6 +36,7 @@ Legacy `/app/collections` redirects to the Collections tab. See [model-collectio
 | --- | --- | --- |
 | `stagedModels` | Read/Write | Staging area for models loaded from external sources (OpenRouter, AA, etc.) |
 | `providers` | Read/Write | AI provider metadata |
+| `inferenceModels` | Read/Write | Live catalog. `scoring` is written by the [model-scoring](../model-scoring/module-context.md) module |
 | `modelCollections` | Org-scoped | Named inference model lists (Collections tab) |
 
 ## Dependencies

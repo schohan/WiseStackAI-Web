@@ -1,37 +1,78 @@
-# PRD docs: golden synthesis + Platform Ops
+# Model Trials — implementation plan
 
-## Plan
-- [x] Canonical product specs: `docs/00-product/golden-synthesis.md`, `docs/00-product/platform-ops.md`
-- [x] PRD, user stories (UC-1.12, UC-0.6), personas, e2e, SYS collections
-- [x] Module: golden-synthesis context + implementation-status; update dataset, admin, billing
-- [x] LLM context, architecture, glossary, docs README
+**Status:** Phase A complete; Phase B not started  
+**Approved:** 2026-09-22
 
-## Review
-Documented user-facing golden synthesis (from documents / from contexts, review, commit, credits) and Superadmin Platform Ops (eval runs, synthesis jobs, execution plane, registry refresh) across PRD and module docs.
+Product name: **Model Trials**. A prompt-and-context bake-off against the top 10 ranked models in a category. Sibling to Evaluations inside a workspace — not a new sidebar item, not an evaluation document.
+
+Evaluations stay dataset-backed, metric-scored, champion/drift jobs. Trials are one prompt, auto-picked models, live outputs. Catalog Compare (`CompareView` / UC-1.4) stays a spreadsheet of published scores.
+
+**Locked defaults**
+- IA: Trials live inside a workspace, sibling to Evaluations
+- V1 live run: text generation only (Text-to-text / Chat). Scoring/ranking work for every category; live TTS/image is later
+- Real OpenRouter chat inference in Phase C (mock fallback for tests)
+- Superadmin Scoring tab on `/app/admin/registry`
 
 ---
 
-# Admin Ops UI — Execution Plane Visibility
-
 ## Plan
-- [x] Add `/admin/*` list/detail routes to Python execution plane (+ mock parity)
-- [x] Store eval submit payload in job registry for admin inspection
-- [x] Web `ops.service.ts` — cross-tenant eval runs + synthesis jobs + EP proxy
-- [x] Web API routes under `/api/admin/ops/*`
-- [x] Admin UI at `/app/admin/ops` with overview, eval runs, synthesis, execution plane tabs
-- [x] Add nav item in AppLayout
+
+### Phase A — Scoring + admin (no live calls)
+- [x] Scoring schema, formula, persist `scoring` on `inferenceModels`
+- [x] `systemConfig` key `modelScoring` (weights, topN, recency half-life, category benches)
+- [x] Recompute after registry refresh, profile save, and manual boost
+- [x] Superadmin Scoring tab (weights + model table + inline `manualBoost`)
+- [x] Admin scoring APIs
+- [x] Tenant preview top-N API (`GET /api/orgs/:orgId/trials/preview`)
+- [x] Unit tests for formula (normalization, recency, boost pins to top, category isolation)
+- [x] Module docs stub (`docs/03-modules/model-scoring/`)
+- [x] RBAC `trial.read` / `trial.run`, flag `enableModelTrials`
+
+### Phase B — Trial jobs (mock inference)
+- [ ] `modelTrials` collection + workspace Trials tab/wizard/results
+- [ ] Credits, poll, cancel, winner → shortlist
+- [ ] Platform Ops Trials tab
+- [ ] Mock execution-plane `/trials/run`
+
+### Phase C — Real text inference
+- [ ] OpenRouter chat client, feature/env flag, partial failure handling
+
+### Phase D — Documentation
+- [ ] Feature PRD `docs/00-product/model-trials.md`
+- [ ] UC-1.13 / UC-0.7, glossary, eval pipeline, e2e, README, LLM context
+
+### Later (not V1)
+- [ ] TTS/image live run, LLM-as-judge, replace top 10 by hand, top-level nav
+
+---
+
+## Score formula
+
+```
+computedScore = 100 * (
+  wBench  * benchNorm +
+  wCost   * (1 - costNorm) +
+  wCtx    * contextNorm +
+  wPerf   * generalPerfNorm +
+  wRecency * recencyNorm
+)
+finalScore = computedScore + manualBoost   # manualBoost 0–100, default 0
+```
+
+Default weights: benches 0.40, cost 0.20, context 0.15, general perf 0.15, recency 0.10. Recency exponential decay, half-life 180 days; unknown date = 0.3. Missing factors use cohort median. Sort by `finalScore` desc, then cheaper, then newer. Top N = 10.
+
+---
 
 ## Review
-Built superadmin ops dashboard for production support: control-plane job records merged with live execution-plane state, payload/trace inspection, and cancel actions.
 
-## Registry refresh worker (2026-06-29)
-- [x] `registryRefreshJobs` Mongo collection + migration 013
-- [x] OpenRouter ingestion worker upserts `providers` + `stagedModels`
-- [x] Ops APIs: list, trigger, detail, cancel under `/api/admin/ops/registry-refresh-jobs`
-- [x] Ops UI tab with trigger button, history table, detail drawer
-- [x] Unit tests for OpenRouter → staged model mapping
+Phase A shipped: catalog ranking + superadmin weight/boost UI so Trials can pick a real top 10. Next is Phase B (trial jobs with mock inference).
 
-## Eval detail UI (2026-06-23)
-- Overview tab: status breakdown by eval/synthesis status, recent eval runs table, in-memory queue table
-- Eval runs tab: workspace, completed time, explicit View action
-- Detail drawer: tabular control/execution plane fields with modal drill-down for JSON (config, trace, results)
+---
+
+# Prior completed work
+
+## PRD docs: golden synthesis + Platform Ops
+- [x] Canonical product specs and module docs
+
+## Admin Ops UI — Execution Plane Visibility
+- [x] `/admin/*` ops dashboard, eval runs, synthesis, registry refresh

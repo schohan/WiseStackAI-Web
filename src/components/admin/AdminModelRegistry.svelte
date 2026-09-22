@@ -3,6 +3,7 @@
 	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import AdminRegistryRefreshPanel from "./AdminRegistryRefreshPanel.svelte";
+	import AdminScoringPanel from "./AdminScoringPanel.svelte";
 	import AdminRegistryModelDetailPanel from "./AdminRegistryModelDetailPanel.svelte";
 	import JsonDetailModal from "./ops/JsonDetailModal.svelte";
 	import {
@@ -739,10 +740,21 @@
 		>
 			Registry refresh
 		</button>
+		<button
+			type="button"
+			class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {activeTab === 'scoring'
+				? 'border-brand-600 text-brand-600 dark:text-brand-400'
+				: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+			onclick={() => setTab("scoring")}
+		>
+			Scoring
+		</button>
 	</div>
 
 	{#if activeTab === "refresh"}
 		<AdminRegistryRefreshPanel {initialJobId} />
+	{:else if activeTab === "scoring"}
+		<AdminScoringPanel />
 	{:else}
 
 	<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">

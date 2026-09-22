@@ -98,6 +98,8 @@ export const AUDIT_ACTIONS = [
   "model.update",
   "model.deprecate",
   "model.bulk_promote",
+  "model.score_recompute",
+  "model.score_boost",
 
   // System configuration
   "system.config_update",

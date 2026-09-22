@@ -18,6 +18,7 @@ const EXPECTED_PERMISSION_KEYS: readonly string[] = [
   "collection.create", "collection.read", "collection.update", "collection.delete",
   "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
   "evaluation.run", "evaluation.read", "evaluation.export",
+  "trial.run", "trial.read",
   "model.browse", "model.manage",
   "compliance.configure", "compliance.view",
   "billing.manage", "billing.view",
@@ -60,6 +61,8 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "evaluation.run",
     "evaluation.read",
     "evaluation.export",
+    "trial.run",
+    "trial.read",
     "audit.read",
     "apikey.create",
     "apikey.revoke",
@@ -80,6 +83,8 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "evaluation.run",
     "evaluation.read",
     "evaluation.export",
+    "trial.run",
+    "trial.read",
     "model.browse",
     "audit.read",
   ],
@@ -89,15 +94,18 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "collection.create", "collection.read", "collection.update", "collection.delete",
     "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
     "evaluation.run", "evaluation.read", "evaluation.export",
+    "trial.run", "trial.read",
   ],
   team_member: [
     "project.create", "project.read", "project.update",
     "preset.create", "preset.read", "preset.update",
     "collection.create", "collection.read", "collection.update",
     "dataset.create", "dataset.read", "evaluation.run", "evaluation.read", "evaluation.export",
+    "trial.run", "trial.read",
   ],
   viewer: [
     "project.read", "preset.read", "collection.read", "dataset.read", "evaluation.read",
+    "trial.read",
     "compliance.view", "billing.view", "audit.read", "report.export",
   ],
 };
@@ -126,8 +134,8 @@ describe("PERMISSION_KEYS", () => {
     }
   });
 
-  it("should have exactly 45 permissions", () => {
-    expect(PERMISSION_KEYS).toHaveLength(45);
+  it("should have exactly 47 permissions", () => {
+    expect(PERMISSION_KEYS).toHaveLength(47);
   });
 
   it("should have no duplicate keys", () => {

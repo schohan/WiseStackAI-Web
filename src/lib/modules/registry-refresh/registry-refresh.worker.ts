@@ -24,6 +24,7 @@ import {
   emptyRegistryRefreshStats,
   type RegistryRefreshStats,
 } from "./registry-refresh.schema";
+import { ModelScoringService } from "../model-scoring/model-scoring.service";
 
 const activeAbortControllers = new Map<string, AbortController>();
 const ENDPOINTS_CONCURRENCY = 10;
@@ -297,6 +298,15 @@ export async function executeRegistryRefreshJob(
       const aaStats = await syncArtificialAnalysisToStagedModels(db, abort.signal);
       stats.artificialAnalysisMatched += aaStats.matched;
       stats.errors.push(...aaStats.errors);
+    }
+
+    throwIfAborted(abort.signal);
+    await jobRepo.updateProgress(jobId, 0.96, "recomputing_model_scores", stats);
+    try {
+      await new ModelScoringService(db).recomputeAll();
+    } catch (err) {
+      const message = err instanceof Error ? err.message : String(err);
+      stats.errors.push(`scoring recompute: ${message}`);
     }
 
     await jobRepo.markCompleted(jobId, stats);

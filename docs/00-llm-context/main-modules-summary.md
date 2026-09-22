@@ -19,7 +19,8 @@
 | 9 | Golden Dataset | Core Domain | `/api/orgs/:orgId/datasets/*` | `goldenDatasets`, `goldenDatasetVersions` | Implemented (see module status) |
 | 9a | Golden Synthesis | Core Domain | `/api/orgs/:orgId/datasets/synthesis-jobs/*`, `/documents` | `goldenSynthesisJobs`, `datasetSourceDocuments` | Implemented |
 | 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Planned |
-| 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*` | `stagedModels`, `providers` | Planned |
+| 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*` | `stagedModels`, `providers`, `inferenceModels` | Planned |
+| 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/trials/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
 | 12 | Recommendation Engine | Core Domain | — (internal, called by Evaluation) | — (writes to `evaluations`) | Planned |
 | 13 | Compliance | Governance | `/api/orgs/:orgId/compliance/*` | `compliancePolicies` | Planned |
 | 14 | Drift | Governance | `/api/orgs/:orgId/drift/*` | `driftAlerts` | Planned |
@@ -67,7 +68,7 @@
 - System roles are seeded on deploy (SYS-3), immutable by org admins
 - Org admins can create custom roles from the global permission set (Enterprise tier)
 
-**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
+**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `trial.run`, `trial.read`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
 
 ---
 
