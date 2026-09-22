@@ -404,6 +404,13 @@ export class ModelTrialService {
       );
     }
 
+    const output = trial.outputs.find((row) => row.inferenceId === inferenceId);
+    if (!output?.text || output.error) {
+      throw new TrialInvalidStateError(
+        `Model "${inferenceId}" did not produce a successful output`,
+      );
+    }
+
     const resolved = await this.registry.resolveCatalogModelIds([inferenceId]);
     const winnerModelId = resolved.byInferenceId[inferenceId] ?? null;
 

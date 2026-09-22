@@ -228,6 +228,34 @@ Same shape as eval cancel.
 
 ---
 
+## Trial jobs
+
+Base path: `/trials`
+
+### `POST /trials/run`
+
+Submit a Model Trial job. Body: `TrialRunRequest` (`contracts/trial-run-request.schema.json`). **202** `{ job_id, status: "queued", scenario }`.
+
+Live OpenRouter chat runs when `FEATURE_OPENROUTER_TRIALS` is on, `OPENROUTER_API_KEY` is set, and `metadata.mock_scenario` is omitted. Otherwise the mock runner is used (`partial-fail` / `all-fail` / `fail-run` / default scenario).
+
+### `GET /trials/{job_id}/status`
+
+`{ job_id, status, progress?, message?, started_at?, completed_at?, error_message? }`.
+
+### `GET /trials/{job_id}/results`
+
+Per-model `outputs` when `status === completed`. Mixed failures include `error_message` (e.g. `"1 of 2 models failed"`). **409** if not ready.
+
+### `POST /trials/{job_id}/cancel`
+
+Best-effort cancel.
+
+### `GET /admin/jobs/trials`
+
+In-memory trial job list for Platform Ops.
+
+---
+
 ## Contract sync
 
 Canonical schemas live at repo root:
@@ -240,6 +268,9 @@ contracts/
 ├── golden-synthesis-request.schema.json
 ├── golden-synthesis-result.schema.json
 ├── golden-synthesis-status.schema.json
+├── trial-run-request.schema.json
+├── trial-run-status.schema.json
+├── trial-run-result.schema.json
 └── …
 ```
 

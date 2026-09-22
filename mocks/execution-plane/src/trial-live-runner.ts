@@ -1,0 +1,152 @@
+import type { TrialRunOutput, TrialRunRequest } from "@contracts";
+import type { Logger } from "./logger";
+import type { MockConfig } from "./config";
+import {
+  chatCompletion,
+  OpenRouterChatError,
+  type ChatCompletionInput,
+  type ChatCompletionResult,
+  type OpenRouterChatConfig,
+} from "./openrouter-chat";
+import type { TrialJobRegistry } from "./trial-job-registry";
+
+export const TRIAL_LIVE_CONCURRENCY = 4;
+
+export type TrialChatFn = (input: ChatCompletionInput) => Promise<ChatCompletionResult>;
+
+export function failedModelsMessage(failed: number, total: number): string {
+  return `${failed} of ${total} models failed`;
+}
+
+export function openRouterChatConfigFromMock(config: MockConfig): OpenRouterChatConfig {
+  return {
+    apiKey: config.openRouterApiKey ?? "",
+    chatUrl: config.openRouterChatUrl,
+    httpReferer: config.openRouterHttpReferer,
+    appTitle: config.openRouterAppTitle,
+    timeoutMs: config.openRouterTimeoutMs,
+    fetchFn: config.openRouterFetch,
+  };
+}
+
+async function mapPool<T, R>(
+  items: T[],
+  concurrency: number,
+  fn: (item: T, index: number) => Promise<R>,
+  signal: AbortSignal,
+): Promise<R[]> {
+  const results: R[] = new Array(items.length);
+  let next = 0;
+
+  async function worker(): Promise<void> {
+    while (true) {
+      if (signal.aborted) return;
+      const index = next;
+      next += 1;
+      if (index >= items.length) return;
+      results[index] = await fn(items[index], index);
+    }
+  }
+
+  const n = Math.max(1, Math.min(concurrency, items.length));
+  await Promise.all(Array.from({ length: n }, () => worker()));
+  return results;
+}
+
+export async function runLiveTrial(input: {
+  payload: TrialRunRequest;
+  registry: TrialJobRegistry;
+  abortSignal: AbortSignal;
+  logger: Logger;
+  chat: TrialChatFn;
+  concurrency?: number;
+}): Promise<void> {
+  const { payload, registry, abortSignal, logger } = input;
+  const jobId = payload.job_id;
+  const models = payload.models;
+  const total = models.length;
+  const concurrency = input.concurrency ?? TRIAL_LIVE_CONCURRENCY;
+
+  registry.setStatus(jobId, "running", { progress: 0, message: "Running models" });
+
+  let finished = 0;
+  const outputs = await mapPool(
+    models,
+    concurrency,
+    async (model): Promise<TrialRunOutput> => {
+      if (abortSignal.aborted) {
+        return { inference_id: model.inference_id, error: "Cancelled" };
+      }
+      try {
+        const result = await input.chat({
+          model: model.inference_id,
+          prompt: payload.prompt,
+          context: payload.context,
+          signal: abortSignal,
+        });
+        return {
+          inference_id: model.inference_id,
+          text: result.text,
+          latency_ms: result.latencyMs,
+          token_count: result.tokenCount,
+        };
+      } catch (err) {
+        if (abortSignal.aborted) {
+          return { inference_id: model.inference_id, error: "Cancelled" };
+        }
+        const message =
+          err instanceof OpenRouterChatError
+            ? err.message
+            : err instanceof Error
+              ? err.message
+              : "Model request failed";
+        return { inference_id: model.inference_id, error: message };
+      } finally {
+        finished += 1;
+        if (!abortSignal.aborted) {
+          registry.setStatus(jobId, "running", {
+            progress: Math.min(1, finished / total),
+            message: `Completed ${finished}/${total}`,
+          });
+        }
+      }
+    },
+    abortSignal,
+  );
+
+  if (abortSignal.aborted) {
+    registry.setStatus(jobId, "cancelled", { completedAt: Date.now() });
+    return;
+  }
+
+  const failed = outputs.filter((row) => Boolean(row.error) || !row.text).length;
+  const succeeded = total - failed;
+
+  if (succeeded === 0) {
+    const errorMessage = failedModelsMessage(failed, total);
+    registry.setStatus(jobId, "failed", {
+      progress: 1,
+      completedAt: Date.now(),
+      outputs,
+      errorMessage,
+      message: "Trial failed",
+    });
+    logger.info({ jobId, failed, total }, "live trial failed");
+    return;
+  }
+
+  const errorMessage = failed > 0 ? failedModelsMessage(failed, total) : undefined;
+  registry.setStatus(jobId, "completed", {
+    progress: 1,
+    completedAt: Date.now(),
+    outputs,
+    errorMessage,
+    message: "Trial complete",
+  });
+  logger.info({ jobId, models: total, failed }, "live trial complete");
+}
+
+export function createOpenRouterChatFn(config: MockConfig): TrialChatFn {
+  const chatConfig = openRouterChatConfigFromMock(config);
+  return (input) => chatCompletion(chatConfig, input);
+}

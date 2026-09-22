@@ -46,13 +46,13 @@ Run stored in `evaluations`, linked via `presetId` (workspace id). Dataset-backe
 
 Published-score spreadsheet for 2–10 registry models at `/app/compare` (`CompareView`). Not nested in a workspace. Distinct from Evaluations and from Model Trials.
 
-## Model Trials (Phase B mock jobs)
+## Model Trials (Phase C OpenRouter)
 
 A **prompt-and-context bake-off** against the top N scored models in a category. Sibling to Evaluations **inside a workspace** — not a new sidebar item, not an evaluation document.
 
-**Shipped:** catalog ranking (`inferenceModels.scoring`), tenant preview, workspace Trials tab (wizard/results/poll), mock Execution Plane jobs, credits, winner → eval shortlist, Platform Ops Trials tab. Flag `enableModelTrials`; permissions `trial.read` / `trial.run`. Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
+**Shipped:** catalog ranking (`inferenceModels.scoring`), tenant preview, workspace Trials tab (wizard/results/poll), Execution Plane jobs (mock + OpenRouter chat), credits, winner → eval shortlist, Platform Ops Trials tab. Flag `enableModelTrials`; permissions `trial.read` / `trial.run`. Live chat: `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY` on the EP. Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
 
-**Not shipped:** OpenRouter live inference (Phase C); TTS/image live run; PRD UC-1.13 / UC-0.7 (Phase D).
+**Not shipped:** TTS/image live run; PRD UC-1.13 / UC-0.7 (Phase D).
 
 See [model-trials/module-context.md](../03-modules/model-trials/module-context.md) and [model-scoring/module-context.md](../03-modules/model-scoring/module-context.md).
 

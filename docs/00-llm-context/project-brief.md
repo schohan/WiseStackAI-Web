@@ -61,7 +61,7 @@ Capabilities roll out in **four tiers**. Canonical specs: [`user-stories-by-modu
 2. **Scenario workspaces and matching** — Encode an application scenario once; get an initial answer with limited input and improve rankings as more data is added.
 3. **Model selection, collections, and final model promotion** — Named **collections** of inference models; users select candidates, evaluate them, then promote final models per scenario.
 4. **Catalog compare** — Spreadsheet of published scores for 2–10 models (`/app/compare`, UC-1.4). Not an evaluation and not a trial run.
-5. **Neutral scoring / Model Trials (Phase B mock runs)** — Weighted composite score + superadmin **manual boost**; tenant `trials/preview` returns the top N; workspace Trials tab runs a mock bake-off (OpenRouter is Phase C). Flag: `enableModelTrials`. Modules: [model-scoring](../03-modules/model-scoring/module-context.md), [model-trials](../03-modules/model-trials/module-context.md).
+5. **Neutral scoring / Model Trials** — Weighted composite score + superadmin **manual boost**; tenant `trials/preview` returns the top N; workspace Trials tab runs a prompt bake-off (OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_TRIALS` is on). Flag: `enableModelTrials`. Modules: [model-scoring](../03-modules/model-scoring/module-context.md), [model-trials](../03-modules/model-trials/module-context.md).
 6. **Evaluation on golden data** — Application-specific signal beyond generic benchmarks alone; if no model selection exists, evaluations can use all models matching the scenario.
 7. **Golden synthesis** — Draft goldens from documents or pasted contexts, human review, then commit as a dataset ([golden-synthesis.md](../00-product/golden-synthesis.md)).
 8. **Three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
@@ -110,7 +110,7 @@ Custom evaluations use a **Control Plane + Execution Plane** split. The **web re
 | [golden-synthesis.md](../00-product/golden-synthesis.md) | Golden synthesis product spec (UC-1.12) |
 | [platform-ops.md](../00-product/platform-ops.md) | Superadmin Platform Ops (UC-0.6) |
 | [model-scoring module-context](../03-modules/model-scoring/module-context.md) | Catalog ranking + Trials preview (Phase A). Product UCs UC-0.7 / UC-1.13 are planned, not written. |
-| [model-trials module-context](../03-modules/model-trials/module-context.md) | Workspace trial jobs with mock inference (Phase B). |
+| [model-trials module-context](../03-modules/model-trials/module-context.md) | Workspace trial jobs with OpenRouter chat (Phase C; mock fallback). |
 | [system-use-cases.md](../00-product/system-use-cases.md) | SYS-1–SYS-12 (Tier 0 infrastructure) |
 | [e2e-test-scenarios.md](../00-product/e2e-test-scenarios.md) | E2E flow IDs (F-n) |
 
@@ -118,6 +118,7 @@ When problem statements, personas, or tier boundaries change, update **canonical
 
 | Version | Date | Notes |
 | --- | --- | --- |
+| 2.4 | 2026-09-22 | Model Trials Phase C: OpenRouter chat on the Execution Plane, partial failure. |
 | 2.3 | 2026-09-22 | Model Trials Phase B: mock jobs, workspace tab, Ops Trials tab. |
 | 2.2 | 2026-09-22 | Scoring Phase A, inference catalog, collections, catalog compare, HTTP eval path. |
 | 2.1 | 2026-09-20 | Golden synthesis + Platform Ops product specs. |

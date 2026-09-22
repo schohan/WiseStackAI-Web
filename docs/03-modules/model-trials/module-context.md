@@ -4,7 +4,7 @@
 
 Run a **prompt-and-context bake-off** against the top N scored models in a category. Trials are a sibling of Evaluations inside a workspace — not a sidebar item and not an evaluation document. Catalog Compare stays a published-score spreadsheet.
 
-Phase B ships **mock** text inference via the Execution Plane. Real OpenRouter chat is Phase C.
+Phase C ships **OpenRouter chat** inference via the Execution Plane when `FEATURE_OPENROUTER_TRIALS` is on and `OPENROUTER_API_KEY` is set. Tests and default local stay on mock (`metadata.mock_scenario` always wins).
 
 ## Public API
 
@@ -36,21 +36,25 @@ Create = run. Control Plane owns Mongo + credits; the Execution Plane runs infer
 
 Live run categories: `text-generation`, `reasoning`, `code`, `structured-outputs`, `tools`. Embedding / rerank / STT / TTS / vision / image return `400 LIVE_CATEGORY_UNSUPPORTED`. Ranking/preview still works for every category.
 
-Credits: `CREDIT_COSTS.trialRun` (1 per model), reason `model_trial`. Deduct on submit; refund on fail / cancel / orphan.
+Credits: `CREDIT_COSTS.trialRun` (1 per model), reason `model_trial`. Deduct on submit; refund on fail / cancel / orphan. Mixed per-model errors still **completed** — no partial refund.
 
-Winner: persist `winnerInferenceId`; resolve a catalog `modelId` via `resolveCatalogModelIds`; append to a workspace evaluation’s shortlist. Optional `evaluationId`; otherwise the latest **draft** definition in that workspace. If none exists, return `shortlistStatus: "winner_recorded"`.
+Winner: persist `winnerInferenceId`; only models with `text` and no `error`. Resolve a catalog `modelId` via `resolveCatalogModelIds`; append to a workspace evaluation’s shortlist. Optional `evaluationId`; otherwise the latest **draft** definition in that workspace. If none exists, return `shortlistStatus: "winner_recorded"`.
 
 ## Invariants
 
 - Snapshot the top-N list **at create time** so later scoring changes do not rewrite an in-flight trial.
 - Hide the workspace Trials tab when the flag or `trial.read` is off.
-- Mock output is deterministic: `Mock output from {inferenceId}: {prompt}`.
+- Live inference lives on the Execution Plane (`POST /trials/run`). Control Plane never calls OpenRouter chat.
+- Live vs mock: `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY` on the EP process, and no `metadata.mock_scenario`. Otherwise mock.
+- Partial failure: per-model `outputs[].error`. At least one `text` → job `completed` with `error_message` like `"3 of 10 models failed"`. All models error → `failed` + full refund.
+- Mock output (when not live): `Mock output from {inferenceId}: {prompt}`.
 
 ## Permissions
 
 - `trial.read` / `trial.run`
 - Feature flag `enableModelTrials`
 - Superadmin for Platform Ops
+- Process env `FEATURE_OPENROUTER_TRIALS` (EP) for live OpenRouter
 
 ## Key files
 
@@ -60,7 +64,9 @@ Winner: persist `winnerInferenceId`; resolve a catalog `modelId` via `resolveCat
 | `src/lib/modules/trial-backend-client/` | HTTP client to Execution Plane |
 | `src/lib/trial-poll.ts` | Client poll (cloned from evaluation-poll) |
 | `src/components/trials/` | Workspace list, wizard, results (Svelte 5) |
-| `mocks/execution-plane/src/trial-*.ts` | Mock `/trials/run` |
+| `mocks/execution-plane/src/openrouter-chat.ts` | OpenRouter chat client (TS mock EP) |
+| `mocks/execution-plane/src/trial-*.ts` | Mock + live `/trials/run` |
+| `src-api/services/execution-plane/app/api/trials.py` | Python `/trials` parity |
 
 ## Application use cases
 

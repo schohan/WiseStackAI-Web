@@ -18,6 +18,7 @@ import {
 } from "../../../lib/modules/model-trials/model-trial.service.js";
 import {
   MODEL_TRIALS_COLLECTION,
+  TrialInvalidStateError,
   TrialLiveCategoryUnsupportedError,
 } from "../../../lib/modules/model-trials/model-trial.schema.js";
 import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
@@ -428,5 +429,63 @@ describe("model trial async flow", () => {
     expect(result.shortlistStatus).toBe("winner_recorded");
     expect(result.winnerModelId).toBe(catalogId.toString());
     expect(result.evaluationId).toBeNull();
+  });
+
+  it("keeps credits on mixed success and rejects an errored winner", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "partial please",
+        mockScenario: "partial-fail",
+      },
+      ctx,
+    );
+    const completed = await waitForStatus(svc, created._id, "completed");
+    expect(completed?.status).toBe("completed");
+    expect(completed?.outputs[0]?.text).toBeTruthy();
+    expect(completed?.outputs[1]?.error).toBe("Mock model failure");
+    expect(completed?.errorMessage).toBe("1 of 2 models failed");
+
+    const billing = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(98);
+
+    await expect(
+      svc.setWinner(created._id, { inferenceId: "acme/beta" }, ctx),
+    ).rejects.toBeInstanceOf(TrialInvalidStateError);
+
+    const winner = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/alpha" },
+      ctx,
+    );
+    expect(winner.trial.winnerInferenceId).toBe("acme/alpha");
+  });
+
+  it("refunds when every model fails", async () => {
+    await seedOrgAndBilling(50);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "all fail",
+        mockScenario: "all-fail",
+      },
+      ctx,
+    );
+    const failed = await waitForStatus(svc, created._id, "failed");
+    expect(failed?.status).toBe("failed");
+
+    const billing = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(50);
   });
 });

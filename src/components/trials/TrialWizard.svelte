@@ -116,7 +116,7 @@
 	<WorkspaceTabPanel>
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">New trial</h2>
 		<p class="text-sm text-slate-500 mb-6">
-			One prompt, auto-picked top models, live (mock) outputs. Dataset scoring stays on Evaluations.
+			One prompt, auto-picked top models, live outputs. Dataset scoring stays on Evaluations.
 		</p>
 
 		<form class="space-y-5 max-w-3xl" {onsubmit}>

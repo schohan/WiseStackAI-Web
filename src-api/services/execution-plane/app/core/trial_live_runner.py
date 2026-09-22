@@ -1,0 +1,141 @@
+"""Live OpenRouter trial runner with per-model partial failure."""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+
+import structlog
+
+from app.config import Settings
+from app.core.openrouter_chat import OpenRouterChatError, chat_completion
+from app.core.schemas import TrialRunOutput, TrialRunRequest
+from app.core.trial_job_registry import TrialJobRegistry
+
+logger = structlog.get_logger()
+
+TRIAL_LIVE_CONCURRENCY = 4
+
+
+def failed_models_message(failed: int, total: int) -> str:
+    return f"{failed} of {total} models failed"
+
+
+def create_openrouter_chat_fn(
+    settings: Settings,
+    abort_event: asyncio.Event,
+) -> Callable[[str, str, str | None], Awaitable[TrialRunOutput]]:
+    async def _chat(inference_id: str, prompt: str, context: str | None) -> TrialRunOutput:
+        result = await chat_completion(
+            settings=settings,
+            model=inference_id,
+            prompt=prompt,
+            context=context,
+            abort_event=abort_event,
+        )
+        return TrialRunOutput(
+            inference_id=inference_id,
+            text=result.text,
+            latency_ms=result.latency_ms,
+            token_count=result.token_count,
+        )
+
+    return _chat
+
+
+async def run_live_trial(
+    *,
+    payload: TrialRunRequest,
+    registry: TrialJobRegistry,
+    abort_event: asyncio.Event,
+    chat: Callable[[str, str, str | None], Awaitable[TrialRunOutput]],
+    concurrency: int = TRIAL_LIVE_CONCURRENCY,
+) -> None:
+    job_id = payload.job_id
+    models = payload.models
+    total = len(models)
+    registry.set_status(job_id, "running", progress=0.0, message="Running models")
+
+    outputs: list[TrialRunOutput | None] = [None] * total
+    finished = 0
+    lock = asyncio.Lock()
+    next_index = 0
+
+    async def worker() -> None:
+        nonlocal next_index, finished
+        while True:
+            if abort_event.is_set():
+                return
+            async with lock:
+                index = next_index
+                next_index += 1
+            if index >= total:
+                return
+            model = models[index]
+            try:
+                outputs[index] = await chat(model.inference_id, payload.prompt, payload.context)
+            except asyncio.CancelledError:
+                outputs[index] = TrialRunOutput(inference_id=model.inference_id, error="Cancelled")
+                raise
+            except OpenRouterChatError as err:
+                outputs[index] = TrialRunOutput(inference_id=model.inference_id, error=str(err))
+            except Exception as err:  # noqa: BLE001
+                outputs[index] = TrialRunOutput(
+                    inference_id=model.inference_id,
+                    error=str(err) or "Model request failed",
+                )
+            async with lock:
+                finished += 1
+                done = finished
+            if not abort_event.is_set():
+                registry.set_status(
+                    job_id,
+                    "running",
+                    progress=min(1.0, done / total),
+                    message=f"Completed {done}/{total}",
+                )
+
+    workers = [asyncio.create_task(worker()) for _ in range(max(1, min(concurrency, total)))]
+    try:
+        await asyncio.gather(*workers)
+    except asyncio.CancelledError:
+        registry.set_status(job_id, "cancelled", completed_at=datetime.now(UTC))
+        return
+
+    if abort_event.is_set():
+        registry.set_status(job_id, "cancelled", completed_at=datetime.now(UTC))
+        return
+
+    resolved: list[TrialRunOutput] = [
+        row
+        if row is not None
+        else TrialRunOutput(inference_id=model.inference_id, error="Model request failed")
+        for row, model in zip(outputs, models, strict=True)
+    ]
+    failed = sum(1 for row in resolved if row.error or not row.text)
+    succeeded = total - failed
+
+    if succeeded == 0:
+        registry.set_status(
+            job_id,
+            "failed",
+            progress=1.0,
+            completed_at=datetime.now(UTC),
+            outputs=resolved,
+            error_message=failed_models_message(failed, total),
+            message="Trial failed",
+        )
+        logger.info("live trial failed", job_id=job_id, failed=failed, total=total)
+        return
+
+    registry.set_status(
+        job_id,
+        "completed",
+        progress=1.0,
+        completed_at=datetime.now(UTC),
+        outputs=resolved,
+        error_message=failed_models_message(failed, total) if failed else None,
+        message="Trial complete",
+    )
+    logger.info("live trial complete", job_id=job_id, models=total, failed=failed)

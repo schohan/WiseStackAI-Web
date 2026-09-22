@@ -17,6 +17,12 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8001
     max_concurrent_records_per_run: int = 8
+    feature_openrouter_trials: bool = False
+    openrouter_api_key: str | None = None
+    openrouter_chat_url: str = "https://openrouter.ai/api/v1/chat/completions"
+    openrouter_http_referer: str = "https://wisestackai.com"
+    openrouter_app_title: str = "WiseStackAI Model Trials"
+    openrouter_timeout_ms: int = 60_000
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -39,7 +45,35 @@ class Settings(BaseSettings):
         port_raw = os.getenv("EXEC_PORT") or os.getenv("MOCK_EXECUTION_PLANE_PORT")
         if port_raw:
             data["port"] = int(port_raw)
+        flag = os.getenv("EXEC_FEATURE_OPENROUTER_TRIALS") or os.getenv(
+            "FEATURE_OPENROUTER_TRIALS"
+        )
+        if flag is not None:
+            data["feature_openrouter_trials"] = flag in ("true", "1")
+        api_key = os.getenv("EXEC_OPENROUTER_API_KEY") or os.getenv("OPENROUTER_API_KEY")
+        if api_key:
+            data["openrouter_api_key"] = api_key
+        chat_url = os.getenv("EXEC_OPENROUTER_CHAT_URL") or os.getenv("OPENROUTER_CHAT_URL")
+        if chat_url:
+            data["openrouter_chat_url"] = chat_url
+        referer = os.getenv("EXEC_OPENROUTER_HTTP_REFERER") or os.getenv(
+            "OPENROUTER_HTTP_REFERER"
+        )
+        if referer:
+            data["openrouter_http_referer"] = referer
+        title = os.getenv("EXEC_OPENROUTER_APP_TITLE") or os.getenv("OPENROUTER_APP_TITLE")
+        if title:
+            data["openrouter_app_title"] = title
+        timeout_raw = os.getenv("EXEC_OPENROUTER_TIMEOUT_MS") or os.getenv(
+            "OPENROUTER_TIMEOUT_MS"
+        )
+        if timeout_raw:
+            data["openrouter_timeout_ms"] = int(timeout_raw)
         return cls(**data)
+
+
+def is_openrouter_trials_enabled(settings: Settings) -> bool:
+    return bool(settings.feature_openrouter_trials and settings.openrouter_api_key)
 
 
 def get_settings() -> Settings:

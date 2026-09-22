@@ -46,6 +46,15 @@
 		trial ? trial.status === "queued" || trial.status === "running" : false,
 	);
 
+	const successfulModels = $derived(
+		trial
+			? trial.models.filter((model) => {
+					const out = trial.outputs.find((o) => o.inferenceId === model.inferenceId);
+					return Boolean(out?.text) && !out?.error;
+				})
+			: [],
+	);
+
 	async function load() {
 		loading = true;
 		error = null;
@@ -167,6 +176,10 @@
 				{/if}
 			</div>
 
+			{#if trial.errorMessage}
+				<p class="mb-3 text-sm text-amber-700 dark:text-amber-300">{trial.errorMessage}</p>
+			{/if}
+
 			{#if error}
 				<p class="mb-3 text-sm text-red-600">{error}</p>
 			{/if}
@@ -185,8 +198,14 @@
 							<p class="text-sm text-red-600">{out.error}</p>
 						{:else if out?.text}
 							<p class="text-sm whitespace-pre-wrap text-slate-700 dark:text-slate-200">{out.text}</p>
-							{#if out.latencyMs != null}
-								<p class="mt-2 text-xs text-slate-400">{out.latencyMs} ms</p>
+							{#if out.latencyMs != null || out.tokenCount != null}
+								<p class="mt-2 text-xs text-slate-400">
+									{#if out.latencyMs != null}{out.latencyMs} ms{/if}
+									{#if out.latencyMs != null && out.tokenCount != null}
+										<span aria-hidden="true"> · </span>
+									{/if}
+									{#if out.tokenCount != null}{out.tokenCount} tokens{/if}
+								</p>
 							{/if}
 						{:else}
 							<p class="text-sm text-slate-400">Waiting for output…</p>
@@ -209,7 +228,7 @@
 						class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
 					>
 						<option value="">Select a model</option>
-						{#each trial.models as model}
+						{#each successfulModels as model}
 							<option value={model.inferenceId}>{model.displayName}</option>
 						{/each}
 					</select>

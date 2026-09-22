@@ -10,6 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from app.config import Settings
 from app.core.job_registry import JobRegistry
 from app.core.synthesis_job_registry import SynthesisJobRegistry
+from app.core.trial_job_registry import TrialJobRegistry
 from app.main import create_app
 
 
@@ -28,6 +29,7 @@ async def client(settings: Settings) -> AsyncIterator[AsyncClient]:
     app.state.settings = settings
     app.state.job_registry = JobRegistry()
     app.state.synthesis_registry = SynthesisJobRegistry()
+    app.state.trial_registry = TrialJobRegistry()
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as http_client:
         yield http_client
@@ -104,4 +106,17 @@ def synthesis_body(job_id: str) -> dict:
             ["Water freezes at 0 degrees Celsius.", "The chemical formula for water is H2O."],
         ],
         "options": {"max_goldens_per_context": 2, "include_expected_output": True},
+    }
+
+
+def trial_body(job_id: str, scenario: str = "success-fast") -> dict:
+    return {
+        "job_id": job_id,
+        "organization_id": "org_fixture",
+        "prompt": "Explain gravity in one sentence.",
+        "models": [
+            {"inference_id": "acme/alpha", "display_name": "Alpha", "provider_slug": "acme"},
+            {"inference_id": "acme/beta", "display_name": "Beta", "provider_slug": "acme"},
+        ],
+        "metadata": {"mock_scenario": scenario},
     }

@@ -122,6 +122,35 @@ class StoredJobResults(BaseModel):
     results: list[BackendResultRow]
 
 
+class TrialRunModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    inference_id: str = Field(min_length=1)
+    display_name: str | None = None
+    provider_slug: str | None = None
+
+
+class TrialRunRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    job_id: str = Field(min_length=1)
+    organization_id: str = Field(min_length=1)
+    prompt: str = Field(min_length=1)
+    context: str | None = None
+    models: list[TrialRunModel] = Field(min_length=1)
+    metadata: dict[str, Any] | None = None
+
+
+class TrialRunOutput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    inference_id: str = Field(min_length=1)
+    text: str | None = None
+    latency_ms: float | None = None
+    token_count: int | None = Field(default=None, ge=0)
+    error: str | None = None
+
+
 class JobStatusResponse(BaseModel):
     job_id: str
     status: ExecutionStatus

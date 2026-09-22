@@ -1,5 +1,6 @@
 import { startMockExecutionPlane, type MockHandle } from "./server";
 import { createLogger } from "./logger";
+import type { MockConfig } from "./config";
 
 /**
  * Programmatic boot for vitest. Uses an ephemeral port (0), silent logger by
@@ -14,6 +15,7 @@ export interface TestHarnessOptions {
   scenario?: string;
   internalServiceToken?: string;
   silent?: boolean;
+  config?: Partial<MockConfig>;
 }
 
 export async function startMockForTest(
@@ -28,6 +30,8 @@ export async function startMockForTest(
       host: "127.0.0.1",
       defaultScenario: options.scenario ?? "success-fast",
       internalServiceToken: options.internalServiceToken ?? "test-token",
+      featureOpenRouterTrials: false,
+      ...options.config,
     },
   });
 }

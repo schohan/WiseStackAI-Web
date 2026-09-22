@@ -7,7 +7,7 @@ Python services for the WiseStackAI platform, living in the web monorepo for ato
 ```
 src-api/
 └── services/
-    └── execution-plane/     # FastAPI — eval runs + golden synthesis
+    └── execution-plane/     # FastAPI — eval runs, golden synthesis, model trials
         ├── app/
         ├── tests/
         ├── scripts/

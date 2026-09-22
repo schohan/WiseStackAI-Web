@@ -1,8 +1,9 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ContractValidationError } from "@contracts";
-import type { MockConfig } from "./config";
+import { isOpenRouterTrialsEnabled, type MockConfig } from "./config";
 import type { Logger } from "./logger";
 import type { TrialJobRegistry } from "./trial-job-registry";
+import { createOpenRouterChatFn, runLiveTrial } from "./trial-live-runner";
 import { runMockTrial } from "./trial-runner";
 import { parseTrialSubmitPayload } from "./trial-submit-payload";
 
@@ -105,8 +106,12 @@ async function handleTrialRun(
     return true;
   }
 
-  const scenarioName =
-    (payload.metadata?.mock_scenario as string | undefined) ?? ctx.config.defaultScenario;
+  const explicitScenario =
+    typeof payload.metadata?.mock_scenario === "string"
+      ? payload.metadata.mock_scenario
+      : undefined;
+  const useLive = !explicitScenario && isOpenRouterTrialsEnabled(ctx.config);
+  const scenarioName = explicitScenario ?? (useLive ? "openrouter" : ctx.config.defaultScenario);
 
   const entry = ctx.trialRegistry.register({
     jobId: payload.job_id,
@@ -119,16 +124,29 @@ async function handleTrialRun(
   send(res, 202, { job_id: payload.job_id, status: "queued", scenario: scenarioName });
 
   const child = ctx.logger.child({ jobId: payload.job_id });
-  child.info({ scenario: scenarioName }, "mock trial starting");
-  void runMockTrial({
-    payload,
-    registry: ctx.trialRegistry,
-    abortSignal: entry.abort.signal,
-    logger: child,
-    scenarioName,
-  }).catch((err) => {
-    child.error({ err: (err as Error).message }, "mock trial runner failed");
-  });
+  if (useLive) {
+    child.info({ scenario: scenarioName }, "live trial starting");
+    void runLiveTrial({
+      payload,
+      registry: ctx.trialRegistry,
+      abortSignal: entry.abort.signal,
+      logger: child,
+      chat: createOpenRouterChatFn(ctx.config),
+    }).catch((err) => {
+      child.error({ err: (err as Error).message }, "live trial runner failed");
+    });
+  } else {
+    child.info({ scenario: scenarioName }, "mock trial starting");
+    void runMockTrial({
+      payload,
+      registry: ctx.trialRegistry,
+      abortSignal: entry.abort.signal,
+      logger: child,
+      scenarioName,
+    }).catch((err) => {
+      child.error({ err: (err as Error).message }, "mock trial runner failed");
+    });
+  }
 
   return true;
 }
@@ -177,6 +195,7 @@ function handleTrialResults(
     job_id: jobId,
     status: "completed",
     outputs: entry.outputs ?? [],
+    ...(entry.errorMessage ? { error_message: entry.errorMessage } : {}),
   });
   return true;
 }

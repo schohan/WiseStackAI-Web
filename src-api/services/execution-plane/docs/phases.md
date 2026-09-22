@@ -29,7 +29,7 @@ Phase 0 ✅ Mock API parity
 ### Deliverables
 
 - [x] FastAPI app at `src-api/services/execution-plane/`
-- [x] Routes: `/evals/*`, `/synthesis/*`, `/healthz`, `/readyz`
+- [x] Routes: `/evals/*`, `/synthesis/*`, `/trials/*`, `/healthz`, `/readyz`
 - [x] In-memory registries with cancel support
 - [x] Mock scenarios and synthesis runner
 - [x] Pydantic validation aligned with repo `contracts/`

@@ -4,6 +4,13 @@
  * via the root) is responsible for supplying values.
  */
 
+import {
+  DEFAULT_OPENROUTER_APP_TITLE,
+  DEFAULT_OPENROUTER_CHAT_URL,
+  DEFAULT_OPENROUTER_HTTP_REFERER,
+  DEFAULT_OPENROUTER_TIMEOUT_MS,
+} from "./openrouter-chat";
+
 function envStr(key: string, fallback: string): string {
   return process.env[key] ?? fallback;
 }
@@ -18,15 +25,34 @@ function envInt(key: string, fallback: number): number {
   return n;
 }
 
+function envBool(key: string): boolean {
+  const raw = process.env[key];
+  return raw === "true" || raw === "1";
+}
+
 export interface MockConfig {
   port: number;
   host: string;
   internalServiceToken: string;
   defaultScenario: string;
   logLevel: string;
+  featureOpenRouterTrials: boolean;
+  openRouterApiKey?: string;
+  openRouterChatUrl: string;
+  openRouterHttpReferer: string;
+  openRouterAppTitle: string;
+  openRouterTimeoutMs: number;
+  /** Test-only fetch override for live OpenRouter calls. */
+  openRouterFetch?: typeof fetch;
+}
+
+export function isOpenRouterTrialsEnabled(config: MockConfig): boolean {
+  return config.featureOpenRouterTrials && Boolean(config.openRouterApiKey);
 }
 
 export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
+  const apiKey =
+    overrides.openRouterApiKey ?? process.env.OPENROUTER_API_KEY ?? undefined;
   return {
     port: overrides.port ?? envInt("MOCK_EXECUTION_PLANE_PORT", 8001),
     host: overrides.host ?? envStr("MOCK_EXECUTION_PLANE_HOST", "0.0.0.0"),
@@ -36,5 +62,21 @@ export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
     defaultScenario:
       overrides.defaultScenario ?? envStr("MOCK_DEFAULT_SCENARIO", "success-realistic"),
     logLevel: overrides.logLevel ?? envStr("MOCK_LOG_LEVEL", "info"),
+    featureOpenRouterTrials:
+      overrides.featureOpenRouterTrials ?? envBool("FEATURE_OPENROUTER_TRIALS"),
+    openRouterApiKey: apiKey && apiKey.length > 0 ? apiKey : undefined,
+    openRouterChatUrl:
+      overrides.openRouterChatUrl ??
+      envStr("OPENROUTER_CHAT_URL", DEFAULT_OPENROUTER_CHAT_URL),
+    openRouterHttpReferer:
+      overrides.openRouterHttpReferer ??
+      envStr("OPENROUTER_HTTP_REFERER", DEFAULT_OPENROUTER_HTTP_REFERER),
+    openRouterAppTitle:
+      overrides.openRouterAppTitle ??
+      envStr("OPENROUTER_APP_TITLE", DEFAULT_OPENROUTER_APP_TITLE),
+    openRouterTimeoutMs:
+      overrides.openRouterTimeoutMs ??
+      envInt("OPENROUTER_TIMEOUT_MS", DEFAULT_OPENROUTER_TIMEOUT_MS),
+    openRouterFetch: overrides.openRouterFetch,
   };
 }

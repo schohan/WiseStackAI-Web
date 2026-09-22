@@ -13,6 +13,10 @@ Drop-in replacement for `mocks/execution-plane/` on the same HTTP surface.
 | GET | `/evals/{job_id}/results` | Bearer |
 | POST | `/evals/{job_id}/cancel` | Bearer |
 | GET | `/evals/{job_id}/trace` | Bearer |
+| POST | `/trials/run` | Bearer |
+| GET | `/trials/{job_id}/status` | Bearer |
+| GET | `/trials/{job_id}/results` | Bearer |
+| POST | `/trials/{job_id}/cancel` | Bearer |
 | POST | `/synthesis/run` | Bearer |
 | GET | `/synthesis/{job_id}/status` | Bearer |
 | GET | `/synthesis/{job_id}/results` | Bearer |
@@ -56,10 +60,13 @@ pytest
 | `MOCK_DEFAULT_SCENARIO` | `success-realistic` | Also reads `EXEC_DEFAULT_SCENARIO` |
 | `MOCK_EXECUTION_PLANE_PORT` | `8001` | Also reads `EXEC_PORT` |
 | `EXEC_MAX_CONCURRENT_RECORDS_PER_RUN` | `8` | Per-run record concurrency |
+| `FEATURE_OPENROUTER_TRIALS` | off | Also `EXEC_FEATURE_OPENROUTER_TRIALS`. Live trial chat when true and API key set. |
+| `OPENROUTER_API_KEY` | — | Also `EXEC_OPENROUTER_API_KEY`. Required for live trials. |
+| `OPENROUTER_CHAT_URL` | OpenRouter chat/completions | Also `EXEC_OPENROUTER_CHAT_URL`. |
 
 ## Phase 0 scope
 
-Mock-compatible eval and synthesis job APIs with in-memory registries. Phase 1 adds the real evaluation runtime (default when `mock_scenario` is not set). Sandbox and provider inference are Phase 3+.
+Mock-compatible eval, synthesis, and trial job APIs with in-memory registries. Phase 1 adds the real evaluation runtime (default when `mock_scenario` is not set). Model Trials Phase C adds OpenRouter chat when `FEATURE_OPENROUTER_TRIALS` is on. Sandbox and eval provider inference remain Phase 3+.
 
 ## Documentation
 

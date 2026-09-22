@@ -7,17 +7,19 @@ The WiseStackAI platform splits **control plane** (web app in `src/`) from **exe
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  Web Control Plane (Astro / TypeScript — src/)                  │
-│  • EvaluationBackendClient / SynthesisBackendClient             │
+│  • EvaluationBackendClient / SynthesisBackendClient / TrialBackendClient             │
 │  • Billing, RBAC, datasets, workspaces                          │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ HTTP (Bearer INTERNAL_SERVICE_TOKEN)
                             │ POST /evals/run, GET /evals/:id/status
                             │ POST /synthesis/run, GET /synthesis/:id/*
+                            │ POST /trials/run, GET /trials/:id/*
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  Execution Plane (FastAPI — src-api/services/execution-plane/)  │
 │  Phase 0: mock scenarios + mock synthesis                       │
 │  Phase 1: real eval runtime (default), mock inference           │
+│  Trials Phase C: OpenRouter chat when FEATURE_OPENROUTER_TRIALS │
 │  Phase 3+: sandbox, provider APIs                             │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ (Phase 3+) Docker sandbox
@@ -48,13 +50,20 @@ app/
 ├── api/
 │   ├── health.py           # /healthz, /readyz
 │   ├── evals.py            # /evals/* job API
-│   └── synthesis.py        # /synthesis/* job API
+│   ├── synthesis.py        # /synthesis/* job API
+│   ├── trials.py           # /trials/* job API
+│   └── admin.py            # /admin/jobs/*
 └── core/
     ├── schemas.py          # Pydantic models mirroring contracts/
     ├── submit_payload.py   # Eval submit validation (base + extended fields)
     ├── synthesis_submit_payload.py
     ├── job_registry.py     # In-memory eval jobs + cancel
     ├── synthesis_job_registry.py
+    ├── trial_job_registry.py
+    ├── trial_submit_payload.py
+    ├── trial_runner.py     # Mock trial scenarios
+    ├── trial_live_runner.py
+    ├── openrouter_chat.py  # OpenRouter chat/completions
     ├── result_generator.py # Phase 0 mock eval results
     ├── evaluation_runtime.py # Phase 1 orchestrator
     ├── dataset_normalizer.py
@@ -109,6 +118,10 @@ Supported modes in Phase 0:
 - `from_contexts` — Uses inline context strings from the request.
 - `from_documents` — Synthesizes placeholder context from document metadata (real fetch in Phase 2).
 
+### Request lifecycle — trial job
+
+`trials.py` → `parse_trial_submit_payload` → `TrialJobRegistry`. If `metadata.mock_scenario` is set, or OpenRouter is not enabled, `run_mock_trial`. Otherwise `run_live_trial` (OpenRouter chat, concurrency 4). Mixed per-model errors complete the job; all-fail marks `failed`.
+
 ## Configuration
 
 Settings load from environment with `EXEC_` prefix, plus unprefixed aliases for dev parity with the TS mock:
@@ -119,6 +132,9 @@ Settings load from environment with `EXEC_` prefix, plus unprefixed aliases for 
 | `MOCK_DEFAULT_SCENARIO` / `EXEC_DEFAULT_SCENARIO` | `success-realistic` | Default eval mock scenario |
 | `MOCK_EXECUTION_PLANE_PORT` / `EXEC_PORT` | `8001` | Listen port |
 | `EXEC_LOG_LEVEL` | `INFO` | structlog level |
+| `FEATURE_OPENROUTER_TRIALS` / `EXEC_FEATURE_OPENROUTER_TRIALS` | off | Enable live trial chat |
+| `OPENROUTER_API_KEY` / `EXEC_OPENROUTER_API_KEY` | — | Required for live trials |
+| `OPENROUTER_CHAT_URL` / `EXEC_OPENROUTER_CHAT_URL` | OpenRouter chat/completions | Chat endpoint |
 
 ## Cutover from TS mock
 

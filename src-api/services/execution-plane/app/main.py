@@ -9,10 +9,11 @@ import structlog
 from fastapi import FastAPI
 
 from app import __version__
-from app.api import admin, evals, health, synthesis
+from app.api import admin, evals, health, synthesis, trials
 from app.config import Settings, get_settings
 from app.core.job_registry import JobRegistry
 from app.core.synthesis_job_registry import SynthesisJobRegistry
+from app.core.trial_job_registry import TrialJobRegistry
 
 
 def configure_logging(level: str) -> None:
@@ -34,6 +35,7 @@ async def lifespan(app: FastAPI):
     configure_logging(settings.log_level)
     app.state.job_registry = JobRegistry()
     app.state.synthesis_registry = SynthesisJobRegistry()
+    app.state.trial_registry = TrialJobRegistry()
     structlog.get_logger().info(
         "execution_plane_started",
         version=__version__,
@@ -42,6 +44,7 @@ async def lifespan(app: FastAPI):
     yield
     app.state.job_registry = None
     app.state.synthesis_registry = None
+    app.state.trial_registry = None
 
 
 def create_app(settings: Settings | None = None) -> FastAPI:
@@ -57,6 +60,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin.router)
     app.include_router(evals.router)
     app.include_router(synthesis.router)
+    app.include_router(trials.router)
     return app
 
 

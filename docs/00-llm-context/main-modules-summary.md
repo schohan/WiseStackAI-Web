@@ -2,7 +2,7 @@
 
 > Include this file alongside `system-summary.md` when you need to understand module boundaries before generating or modifying code. For a specific module, also include its `docs/03-modules/<module>/module-context.md`.
 
-Status values: **Implemented** (primary path in code), **Partial** (substantial code with known gaps), **Phase A** (scoring ranking only), **Phase B** (trials mock jobs; OpenRouter later), **Planned** (design only). Keep this column in sync with code.
+Status values: **Implemented** (primary path in code), **Partial** (substantial code with known gaps), **Phase A** (scoring ranking only), **Phase C** (trials OpenRouter jobs; mock fallback), **Planned** (design only). Keep this column in sync with code.
 
 ---
 
@@ -24,7 +24,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Partial |
 | 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*`, `/api/registry/*`, `/api/admin/*` | `stagedModels`, `providers`, `inferenceModels` | Partial |
 | 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/trials/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
-| 11d | Model Trials | Core Domain | `/api/orgs/:orgId/trials/*`, `/api/admin/ops/trial-jobs` | `modelTrials` | Phase B |
+| 11d | Model Trials | Core Domain | `/api/orgs/:orgId/trials/*`, `/api/admin/ops/trial-jobs` | `modelTrials` | Phase C |
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
 | 12 | Recommendation Engine | Core Domain | — (internal + preset/eval select APIs) | `recommendationSets` | Partial |
@@ -272,14 +272,14 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ---
 
-### 11d. Model Trials — Phase B
+### 11d. Model Trials — Phase C
 
-**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Evaluations inside a workspace. Create = run; `job_id` === Mongo `_id`. Mock Execution Plane inference; OpenRouter is Phase C.
+**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Evaluations inside a workspace. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY`; otherwise mock.
 
 - Tenant UI: `/app/workspaces/:id/trials` (wizard + results), gated by `enableModelTrials` + `trial.read`
 - APIs: `GET/POST /api/orgs/:orgId/trials`, estimate, GET+sync, cancel, winner, access, preview
-- Credits: 1 per model (`model_trial`); refund on fail/cancel/orphan
-- Winner appends resolved catalog `modelId` to a draft evaluation shortlist
+- Credits: 1 per model (`model_trial`); refund on fail/cancel/orphan; mixed per-model errors stay charged
+- Winner appends resolved catalog `modelId` to a draft evaluation shortlist (successful outputs only)
 - Live-run categories: `text-generation`, `reasoning`, `code`, `structured-outputs`, `tools`
 - Ops: `/app/admin/ops#trials`
 

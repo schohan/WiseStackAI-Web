@@ -111,4 +111,96 @@ describe("mock execution plane — trials API", () => {
     });
     expect(res.status).toBe(422);
   });
+
+  it("completes partial-fail with mixed outputs and error_message", async () => {
+    const jobId = `trial_partial_${Date.now()}`;
+    await fetch(`${mock.url}/trials/run`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify(trialBody(jobId, "partial-fail")),
+    });
+    await waitForTrialStatus(mock, jobId, "completed");
+    const results = await fetch(`${mock.url}/trials/${jobId}/results`, { headers: AUTH });
+    const body = (await results.json()) as {
+      status: string;
+      error_message?: string;
+      outputs: Array<{ inference_id: string; text?: string; error?: string }>;
+    };
+    expect(body.status).toBe("completed");
+    expect(body.error_message).toBe("1 of 2 models failed");
+    expect(body.outputs[0]?.text).toContain("acme/alpha");
+    expect(body.outputs[1]?.error).toBe("Mock model failure");
+  });
+
+  it("fails all-fail with per-model errors", async () => {
+    const jobId = `trial_all_fail_${Date.now()}`;
+    await fetch(`${mock.url}/trials/run`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify(trialBody(jobId, "all-fail")),
+    });
+    await waitForTrialStatus(mock, jobId, "failed");
+  });
+
+  it("uses OpenRouter when the flag is on and mock_scenario is omitted", async () => {
+    await mock.stop();
+    mock = await startMockForTest({
+      internalServiceToken: "test-token",
+      config: {
+        featureOpenRouterTrials: true,
+        openRouterApiKey: "sk-test",
+        openRouterFetch: async (_url, init) => {
+          const payload = JSON.parse(String(init?.body)) as { model: string };
+          return new Response(
+            JSON.stringify({
+              choices: [{ message: { content: `Live ${payload.model}` } }],
+              usage: { total_tokens: 7 },
+            }),
+            { status: 200, headers: { "content-type": "application/json" } },
+          );
+        },
+      },
+    });
+    const jobId = `trial_live_${Date.now()}`;
+    const body = trialBody(jobId);
+    delete (body as { metadata?: unknown }).metadata;
+    const submit = await fetch(`${mock.url}/trials/run`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify(body),
+    });
+    expect(submit.status).toBe(202);
+    const accepted = (await submit.json()) as { scenario: string };
+    expect(accepted.scenario).toBe("openrouter");
+    await waitForTrialStatus(mock, jobId, "completed");
+    const results = await fetch(`${mock.url}/trials/${jobId}/results`, { headers: AUTH });
+    const resultBody = (await results.json()) as {
+      outputs: Array<{ text?: string }>;
+    };
+    expect(resultBody.outputs[0]?.text).toBe("Live acme/alpha");
+  });
+
+  it("keeps mock_scenario even when OpenRouter is enabled", async () => {
+    await mock.stop();
+    mock = await startMockForTest({
+      internalServiceToken: "test-token",
+      config: {
+        featureOpenRouterTrials: true,
+        openRouterApiKey: "sk-test",
+        openRouterFetch: async () => {
+          throw new Error("should not call OpenRouter");
+        },
+      },
+    });
+    const jobId = `trial_flag_mock_${Date.now()}`;
+    await fetch(`${mock.url}/trials/run`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify(trialBody(jobId, "success-fast")),
+    });
+    await waitForTrialStatus(mock, jobId, "completed");
+    const results = await fetch(`${mock.url}/trials/${jobId}/results`, { headers: AUTH });
+    const body = (await results.json()) as { outputs: Array<{ text?: string }>; };
+    expect(body.outputs[0]?.text).toContain("Mock output from");
+  });
 });

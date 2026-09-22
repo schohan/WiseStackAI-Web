@@ -10,7 +10,7 @@ WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 
 **Core workflow:** Define scenario workspace → Browse/compare the live catalog (and optional **collections**) → Get ranked matches from **model scoring** → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
-**Catalog vs evaluation vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Evaluations** are dataset-backed, metric-scored workspace runs. **Model Trials** are a prompt-and-context bake-off against the top N scored models in a category (workspace **Trials** tab). Phase B ships **mock** inference jobs (`modelTrials`, `POST /trials/run` on the mock Execution Plane). Real OpenRouter is Phase C. Gated by `enableModelTrials` + `trial.read` / `trial.run`.
+**Catalog vs evaluation vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Evaluations** are dataset-backed, metric-scored workspace runs. **Model Trials** are a prompt-and-context bake-off against the top N scored models in a category (workspace **Trials** tab). Phase C ships OpenRouter chat on the Execution Plane (`POST /trials/run`); mock remains the default and the test path. Gated by `enableModelTrials` + `trial.read` / `trial.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY` on the EP process.
 
 ---
 
@@ -172,7 +172,7 @@ Attach only what you need so LLM context stays bounded.
 | Golden synthesis (UC-1.12) | `docs/00-product/golden-synthesis.md` |
 | Platform Ops (UC-0.6) | `docs/00-product/platform-ops.md` |
 | Model scoring (Phase A ranking) | `docs/03-modules/model-scoring/module-context.md` |
-| Model trials (Phase B mock jobs) | `docs/03-modules/model-trials/module-context.md` |
+| Model trials (Phase C OpenRouter) | `docs/03-modules/model-trials/module-context.md` |
 | Model collections | `docs/03-modules/model-collections/module-context.md` |
 | E2E scenarios (F-n) | `docs/00-product/e2e-test-scenarios.md` |
 | Personas | `docs/00-product/personas.md` |

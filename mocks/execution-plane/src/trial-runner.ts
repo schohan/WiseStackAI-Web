@@ -1,6 +1,7 @@
 import type { TrialRunRequest } from "@contracts";
 import type { TrialRunOutput } from "@contracts";
 import type { Logger } from "./logger";
+import { failedModelsMessage } from "./trial-live-runner";
 import type { TrialJobRegistry } from "./trial-job-registry";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -32,6 +33,7 @@ export async function runMockTrial(input: {
   const outputs: TrialRunOutput[] = [];
   const step = models.length > 0 ? 1 / models.length : 1;
   const perModelMs = scenarioName === "success-fast" ? 20 : 80;
+  const promptExcerpt = payload.prompt.slice(0, 120);
 
   for (let i = 0; i < models.length; i++) {
     if (abortSignal.aborted) {
@@ -40,13 +42,20 @@ export async function runMockTrial(input: {
     }
     const model = models[i];
     await sleep(perModelMs);
-    const promptExcerpt = payload.prompt.slice(0, 120);
-    outputs.push({
-      inference_id: model.inference_id,
-      text: `Mock output from ${model.inference_id}: ${promptExcerpt}`,
-      latency_ms: 40 + i * 5,
-      token_count: Math.max(8, promptExcerpt.split(/\s+/).length + 12),
-    });
+
+    if (scenarioName === "all-fail" || (scenarioName === "partial-fail" && i > 0)) {
+      outputs.push({
+        inference_id: model.inference_id,
+        error: "Mock model failure",
+      });
+    } else {
+      outputs.push({
+        inference_id: model.inference_id,
+        text: `Mock output from ${model.inference_id}: ${promptExcerpt}`,
+        latency_ms: 40 + i * 5,
+        token_count: Math.max(8, promptExcerpt.split(/\s+/).length + 12),
+      });
+    }
     registry.setStatus(jobId, "running", {
       progress: Math.min(1, (i + 1) * step),
       message: `Completed ${i + 1}/${models.length}`,
@@ -58,10 +67,26 @@ export async function runMockTrial(input: {
     return;
   }
 
+  const failed = outputs.filter((row) => Boolean(row.error) || !row.text).length;
+  const succeeded = models.length - failed;
+
+  if (succeeded === 0) {
+    registry.setStatus(jobId, "failed", {
+      progress: 1,
+      completedAt: Date.now(),
+      outputs,
+      errorMessage: failedModelsMessage(failed, models.length),
+      message: "Trial failed",
+    });
+    logger.info({ jobId, models: models.length }, "mock trial failed");
+    return;
+  }
+
   registry.setStatus(jobId, "completed", {
     progress: 1,
     completedAt: Date.now(),
     outputs,
+    errorMessage: failed > 0 ? failedModelsMessage(failed, models.length) : undefined,
     message: "Trial complete",
   });
   logger.info({ jobId, models: models.length }, "mock trial complete");

@@ -1,6 +1,6 @@
 # Model Scoring — implementation status
 
-**Phase:** A (catalog ranking + superadmin UI). Live trial **jobs** live in the Model Trials module (Phase B mock inference). Scoring itself remains ranking-only.
+**Phase:** A (catalog ranking + superadmin UI). Live trial **jobs** live in the Model Trials module (Phase C OpenRouter chat, mock fallback). Scoring itself remains ranking-only.
 
 ## Supported
 

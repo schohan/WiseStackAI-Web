@@ -1,6 +1,6 @@
 # Model Trials — implementation plan
 
-**Status:** Phase B complete; Phase C (OpenRouter) not started  
+**Status:** Phase C complete; Phase D (PRD / UC docs) not started  
 **Approved:** 2026-09-22
 
 Product name: **Model Trials**. A prompt-and-context bake-off against the top 10 ranked models in a category. Sibling to Evaluations inside a workspace — not a new sidebar item, not an evaluation document.
@@ -35,7 +35,7 @@ Evaluations stay dataset-backed, metric-scored, champion/drift jobs. Trials are 
 - [x] Mock execution-plane `/trials/run`
 
 ### Phase C — Real text inference
-- [ ] OpenRouter chat client, feature/env flag, partial failure handling
+- [x] OpenRouter chat client, feature/env flag, partial failure handling
 
 ### Phase D — Documentation
 - [ ] Feature PRD `docs/00-product/model-trials.md`
@@ -65,7 +65,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general perf 0.15, recen
 
 ## Review
 
-Phase B shipped: one-shot `modelTrials` jobs against a create-time top-N snapshot, mock Execution Plane inference, credits/poll/cancel, winner-to-eval-shortlist, workspace Trials tab, and Platform Ops Trials. Next is Phase C (OpenRouter chat).
+Phase C shipped: Execution Plane OpenRouter `chat/completions` (TS mock used by `dev:full`, plus Python `/trials` parity), gated by `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY`. `metadata.mock_scenario` still forces mock. Mixed per-model errors complete the job and keep credits; all-fail refunds. Winner picker only accepts successful outputs. Next is Phase D (PRD / UC-1.13).
 
 ---
 

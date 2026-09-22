@@ -134,6 +134,19 @@ See [`services/execution-plane/docs/architecture.md`](services/execution-plane/d
 
 ---
 
+### Model Trials Phase C — OpenRouter chat ✅ DONE
+
+**Outcome:** `/trials/*` parity with the TS mock, plus live OpenRouter chat when `FEATURE_OPENROUTER_TRIALS` and `OPENROUTER_API_KEY` are set.
+
+- [x] `POST /trials/run`, status, results, cancel
+- [x] In-memory `TrialJobRegistry` + mock scenarios (`success-fast`, `fail-run`, `partial-fail`, `all-fail`)
+- [x] `openrouter_chat.py` + bounded-parallel live runner
+- [x] Partial failure: mixed `outputs[].error` → completed; all-fail → failed
+- [x] Admin `/admin/jobs/trials`
+- [x] Tests: `tests/test_api_trials.py`, `tests/test_openrouter_chat.py`
+
+---
+
 ### Phase 2 — Golden synthesis (parallel, ~1 week)
 
 **Outcome:** Real document fetch + DeepEval adapter (lazy import); mock runner remains fallback.
