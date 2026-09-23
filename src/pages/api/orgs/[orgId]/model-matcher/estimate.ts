@@ -3,13 +3,13 @@ import {
   jsonResponse,
   trialErrorResponse,
   trialService,
-  withTrialAuth,
-} from "../../../../../lib/modules/model-trials/trial-http";
+  withModelMatcherAuth,
+} from "../../../../../lib/modules/model-matcher/model-matcher-http";
 
 export const prerender = false;
 
 export async function GET(context: APIContext): Promise<Response> {
-  const auth = await withTrialAuth(context, "trial.read");
+  const auth = await withModelMatcherAuth(context, "modelMatcher.read");
   if (auth instanceof Response) return auth;
 
   const categoryId = context.url.searchParams.get("category")?.trim() ?? "";

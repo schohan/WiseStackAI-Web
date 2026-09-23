@@ -10,7 +10,7 @@ import structlog
 
 from app.config import Settings
 from app.core.openrouter_chat import OpenRouterChatError, chat_completion
-from app.core.schemas import TrialRunOutput, TrialRunRequest
+from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
 from app.core.trial_job_registry import TrialJobRegistry
 
 logger = structlog.get_logger()
@@ -25,8 +25,8 @@ def failed_models_message(failed: int, total: int) -> str:
 def create_openrouter_chat_fn(
     settings: Settings,
     abort_event: asyncio.Event,
-) -> Callable[[str, str, str | None], Awaitable[TrialRunOutput]]:
-    async def _chat(inference_id: str, prompt: str, context: str | None) -> TrialRunOutput:
+) -> Callable[[str, str, str | None], Awaitable[ModelMatcherRunOutput]]:
+    async def _chat(inference_id: str, prompt: str, context: str | None) -> ModelMatcherRunOutput:
         result = await chat_completion(
             settings=settings,
             model=inference_id,
@@ -34,7 +34,7 @@ def create_openrouter_chat_fn(
             context=context,
             abort_event=abort_event,
         )
-        return TrialRunOutput(
+        return ModelMatcherRunOutput(
             inference_id=inference_id,
             text=result.text,
             latency_ms=result.latency_ms,
@@ -46,10 +46,10 @@ def create_openrouter_chat_fn(
 
 async def run_live_trial(
     *,
-    payload: TrialRunRequest,
+    payload: ModelMatcherRunRequest,
     registry: TrialJobRegistry,
     abort_event: asyncio.Event,
-    chat: Callable[[str, str, str | None], Awaitable[TrialRunOutput]],
+    chat: Callable[[str, str, str | None], Awaitable[ModelMatcherRunOutput]],
     concurrency: int = TRIAL_LIVE_CONCURRENCY,
 ) -> None:
     job_id = payload.job_id
@@ -57,7 +57,7 @@ async def run_live_trial(
     total = len(models)
     registry.set_status(job_id, "running", progress=0.0, message="Running models")
 
-    outputs: list[TrialRunOutput | None] = [None] * total
+    outputs: list[ModelMatcherRunOutput | None] = [None] * total
     finished = 0
     lock = asyncio.Lock()
     next_index = 0
@@ -76,12 +76,12 @@ async def run_live_trial(
             try:
                 outputs[index] = await chat(model.inference_id, payload.prompt, payload.context)
             except asyncio.CancelledError:
-                outputs[index] = TrialRunOutput(inference_id=model.inference_id, error="Cancelled")
+                outputs[index] = ModelMatcherRunOutput(inference_id=model.inference_id, error="Cancelled")
                 raise
             except OpenRouterChatError as err:
-                outputs[index] = TrialRunOutput(inference_id=model.inference_id, error=str(err))
+                outputs[index] = ModelMatcherRunOutput(inference_id=model.inference_id, error=str(err))
             except Exception as err:  # noqa: BLE001
-                outputs[index] = TrialRunOutput(
+                outputs[index] = ModelMatcherRunOutput(
                     inference_id=model.inference_id,
                     error=str(err) or "Model request failed",
                 )
@@ -107,10 +107,10 @@ async def run_live_trial(
         registry.set_status(job_id, "cancelled", completed_at=datetime.now(UTC))
         return
 
-    resolved: list[TrialRunOutput] = [
+    resolved: list[ModelMatcherRunOutput] = [
         row
         if row is not None
-        else TrialRunOutput(inference_id=model.inference_id, error="Model request failed")
+        else ModelMatcherRunOutput(inference_id=model.inference_id, error="Model request failed")
         for row, model in zip(outputs, models, strict=True)
     ]
     failed = sum(1 for row in resolved if row.error or not row.text)

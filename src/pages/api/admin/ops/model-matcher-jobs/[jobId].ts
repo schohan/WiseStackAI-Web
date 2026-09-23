@@ -2,8 +2,8 @@ import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import {
-  cancelTrialJobOnBackend,
-  getTrialJobDetailForAdmin,
+  cancelModelMatcherJobOnBackend,
+  getModelMatcherJobDetailForAdmin,
 } from "../../../../../lib/modules/admin/ops.service";
 
 export const prerender = false;
@@ -27,7 +27,7 @@ export async function GET({ request, params }: APIContext): Promise<Response> {
   if (!jobId) return jsonResponse({ error: "Missing jobId" }, 400);
 
   try {
-    const detail = await getTrialJobDetailForAdmin(db, jobId);
+    const detail = await getModelMatcherJobDetailForAdmin(db, jobId);
     if (!detail) return jsonResponse({ error: "Not found" }, 404);
     return jsonResponse(detail);
   } catch {
@@ -52,7 +52,7 @@ export async function POST({ request, params }: APIContext): Promise<Response> {
   }
 
   try {
-    const detail = await getTrialJobDetailForAdmin(db, jobId);
+    const detail = await getModelMatcherJobDetailForAdmin(db, jobId);
     const executionJobId =
       detail &&
       typeof detail.executionPlane === "object" &&
@@ -60,7 +60,7 @@ export async function POST({ request, params }: APIContext): Promise<Response> {
       "executionJobId" in detail.executionPlane
         ? String((detail.executionPlane as { executionJobId: string }).executionJobId)
         : jobId;
-    const result = await cancelTrialJobOnBackend(executionJobId);
+    const result = await cancelModelMatcherJobOnBackend(executionJobId);
     return jsonResponse(result);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Cancel failed";

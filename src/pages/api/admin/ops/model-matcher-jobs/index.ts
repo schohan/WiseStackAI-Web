@@ -2,7 +2,7 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
-import { listTrialJobsForAdmin } from "../../../../../lib/modules/admin/ops.service";
+import { listModelMatcherJobsForAdmin } from "../../../../../lib/modules/admin/ops.service";
 
 export const prerender = false;
 
@@ -38,7 +38,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
   const offset = Math.max(0, parseInt(url.searchParams.get("offset") ?? "0", 10) || 0);
 
   try {
-    const { jobs, total } = await listTrialJobsForAdmin(db, {
+    const { jobs, total } = await listModelMatcherJobsForAdmin(db, {
       limit,
       offset,
       organizationId,

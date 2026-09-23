@@ -1,11 +1,11 @@
 ---
 import AppLayout from "../../../../../layouts/AppLayout.astro";
-import TrialResults from "../../../../../components/trials/TrialResults.svelte";
+import ModelMatcherResults from "../../../../../components/model-matcher/ModelMatcherResults.svelte";
 import { getAppUserContext } from "../../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../lib/auth";
 import { getMongoDb } from "../../../../../lib/db-config";
-import { canReadTrials, canRunTrials } from "../../../../../lib/permissions";
+import { canReadModelMatcher, canRunModelMatcher } from "../../../../../lib/permissions";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 
 export const prerender = false;
@@ -19,24 +19,24 @@ if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const workspaceId = Astro.params.workspaceId;
-const trialId = Astro.params.trialId;
+const trialId = Astro.params.matchId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
-if (!trialId) return Astro.redirect(`/app/workspaces/${workspaceId}/trials`);
+if (!trialId) return Astro.redirect(`/app/workspaces/${workspaceId}/model-matcher`);
 
 const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
 const flags = new SystemConfigService(db);
-const enabled = await flags.isFeatureEnabled(ctx.membership.organizationId, "enableModelTrials");
-if (!enabled || !canReadTrials(permCtx)) return Astro.redirect(`/app/workspaces/${workspaceId}`);
+const enabled = await flags.isFeatureEnabled(ctx.membership.organizationId, "enableModelMatcher");
+if (!enabled || !canReadModelMatcher(permCtx)) return Astro.redirect(`/app/workspaces/${workspaceId}`);
 ---
-<AppLayout title="Trial results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Match results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<TrialResults
+	<ModelMatcherResults
 		client:load
 		orgId={ctx.orgId}
 		{workspaceId}
 		{trialId}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
-		canRunTrials={canRunTrials(permCtx)}
+		canRunModelMatcher={canRunModelMatcher(permCtx)}
 	/>
 </AppLayout>

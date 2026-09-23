@@ -3,9 +3,9 @@ import { ContractValidationError } from "./errors";
 
 /**
  * Wire format: Control Plane → Execution Plane.
- * Mirrors `contracts/trial-run-request.schema.json` ($id v1).
+ * Mirrors `contracts/model-matcher-run-request.schema.json` ($id v1).
  */
-export const TrialRunModelSchema = z
+export const ModelMatcherRunModelSchema = z
   .object({
     inference_id: z.string().min(1),
     display_name: z.string().optional(),
@@ -13,27 +13,27 @@ export const TrialRunModelSchema = z
   })
   .strict();
 
-export const TrialRunRequestSchema = z
+export const ModelMatcherRunRequestSchema = z
   .object({
     job_id: z.string().min(1),
     organization_id: z.string().min(1),
     prompt: z.string().min(1),
     context: z.string().optional(),
-    models: z.array(TrialRunModelSchema).min(1),
+    models: z.array(ModelMatcherRunModelSchema).min(1),
     metadata: z.record(z.unknown()).optional(),
   })
   .strict();
 
-export type TrialRunRequest = z.infer<typeof TrialRunRequestSchema>;
+export type ModelMatcherRunRequest = z.infer<typeof ModelMatcherRunRequestSchema>;
 
-export function parseTrialRunRequest(input: unknown): TrialRunRequest {
-  const result = TrialRunRequestSchema.safeParse(input);
+export function parseModelMatcherRunRequest(input: unknown): ModelMatcherRunRequest {
+  const result = ModelMatcherRunRequestSchema.safeParse(input);
   if (!result.success) {
-    throw new ContractValidationError("TrialRunRequest", result.error, input);
+    throw new ContractValidationError("ModelMatcherRunRequest", result.error, input);
   }
   return result.data;
 }
 
-export function safeParseTrialRunRequest(input: unknown) {
-  return TrialRunRequestSchema.safeParse(input);
+export function safeParseModelMatcherRunRequest(input: unknown) {
+  return ModelMatcherRunRequestSchema.safeParse(input);
 }

@@ -1,13 +1,13 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ContractValidationError } from "@contracts";
-import { isOpenRouterTrialsEnabled, type MockConfig } from "./config";
+import { isOpenRouterModelMatcherEnabled, type MockConfig } from "./config";
 import type { Logger } from "./logger";
-import type { TrialJobRegistry } from "./trial-job-registry";
-import { createOpenRouterChatFn, runLiveTrial } from "./trial-live-runner";
-import { runMockTrial } from "./trial-runner";
-import { parseTrialSubmitPayload } from "./trial-submit-payload";
+import type { TrialJobRegistry } from "./model-matcher-job-registry";
+import { createOpenRouterChatFn, runLiveTrial } from "./model-matcher-live-runner";
+import { runMockTrial } from "./model-matcher-runner";
+import { parseModelMatcherSubmitPayload } from "./model-matcher-submit-payload";
 
-interface TrialContext {
+interface ModelMatcherContext {
   config: MockConfig;
   trialRegistry: TrialJobRegistry;
   logger: Logger;
@@ -36,41 +36,53 @@ async function readJson(req: IncomingMessage): Promise<unknown> {
   });
 }
 
-export async function dispatchTrials(
+function matchJobSubpath(
+  path: string,
+  suffix: "status" | "results" | "cancel",
+): string | undefined {
+  const canonical = path.match(new RegExp(`^\\/model-matcher\\/([^/]+)\\/${suffix}$`));
+  if (canonical) return decodeURIComponent(canonical[1]);
+  const alias = path.match(new RegExp(`^\\/trials\\/([^/]+)\\/${suffix}$`));
+  if (alias) return decodeURIComponent(alias[1]);
+  return undefined;
+}
+
+export async function dispatchModelMatcher(
   req: IncomingMessage,
   res: ServerResponse,
-  ctx: TrialContext,
+  ctx: ModelMatcherContext,
   path: string,
   method: string,
 ): Promise<boolean> {
-  const runMatch = method === "POST" && path === "/trials/run";
-  const statusMatch = path.match(/^\/trials\/([^/]+)\/status$/);
-  const resultsMatch = path.match(/^\/trials\/([^/]+)\/results$/);
-  const cancelMatch = path.match(/^\/trials\/([^/]+)\/cancel$/);
+  const runMatch =
+    method === "POST" && (path === "/model-matcher/run" || path === "/trials/run");
+  const statusJobId = matchJobSubpath(path, "status");
+  const resultsJobId = matchJobSubpath(path, "results");
+  const cancelJobId = matchJobSubpath(path, "cancel");
 
-  if (!runMatch && !statusMatch && !resultsMatch && !cancelMatch) {
+  if (!runMatch && !statusJobId && !resultsJobId && !cancelJobId) {
     return false;
   }
 
   if (runMatch) {
-    return await handleTrialRun(req, res, ctx);
+    return await handleModelMatcherRun(req, res, ctx);
   }
-  if (method === "GET" && statusMatch) {
-    return handleTrialStatus(res, ctx, decodeURIComponent(statusMatch[1]));
+  if (method === "GET" && statusJobId) {
+    return handleModelMatcherStatus(res, ctx, statusJobId);
   }
-  if (method === "GET" && resultsMatch) {
-    return handleTrialResults(res, ctx, decodeURIComponent(resultsMatch[1]));
+  if (method === "GET" && resultsJobId) {
+    return handleModelMatcherResults(res, ctx, resultsJobId);
   }
-  if (method === "POST" && cancelMatch) {
-    return handleTrialCancel(res, ctx, decodeURIComponent(cancelMatch[1]));
+  if (method === "POST" && cancelJobId) {
+    return handleModelMatcherCancel(res, ctx, cancelJobId);
   }
   return false;
 }
 
-async function handleTrialRun(
+async function handleModelMatcherRun(
   req: IncomingMessage,
   res: ServerResponse,
-  ctx: TrialContext,
+  ctx: ModelMatcherContext,
 ): Promise<true> {
   let body: unknown;
   try {
@@ -82,7 +94,7 @@ async function handleTrialRun(
 
   let payload;
   try {
-    payload = parseTrialSubmitPayload(body);
+    payload = parseModelMatcherSubmitPayload(body);
   } catch (err) {
     if (err instanceof ContractValidationError) {
       send(res, 422, {
@@ -110,7 +122,7 @@ async function handleTrialRun(
     typeof payload.metadata?.mock_scenario === "string"
       ? payload.metadata.mock_scenario
       : undefined;
-  const useLive = !explicitScenario && isOpenRouterTrialsEnabled(ctx.config);
+  const useLive = !explicitScenario && isOpenRouterModelMatcherEnabled(ctx.config);
   const scenarioName = explicitScenario ?? (useLive ? "openrouter" : ctx.config.defaultScenario);
 
   const entry = ctx.trialRegistry.register({
@@ -125,7 +137,7 @@ async function handleTrialRun(
 
   const child = ctx.logger.child({ jobId: payload.job_id });
   if (useLive) {
-    child.info({ scenario: scenarioName }, "live trial starting");
+    child.info({ scenario: scenarioName }, "live model matcher starting");
     void runLiveTrial({
       payload,
       registry: ctx.trialRegistry,
@@ -133,10 +145,10 @@ async function handleTrialRun(
       logger: child,
       chat: createOpenRouterChatFn(ctx.config),
     }).catch((err) => {
-      child.error({ err: (err as Error).message }, "live trial runner failed");
+      child.error({ err: (err as Error).message }, "live model matcher runner failed");
     });
   } else {
-    child.info({ scenario: scenarioName }, "mock trial starting");
+    child.info({ scenario: scenarioName }, "mock model matcher starting");
     void runMockTrial({
       payload,
       registry: ctx.trialRegistry,
@@ -144,16 +156,16 @@ async function handleTrialRun(
       logger: child,
       scenarioName,
     }).catch((err) => {
-      child.error({ err: (err as Error).message }, "mock trial runner failed");
+      child.error({ err: (err as Error).message }, "mock model matcher runner failed");
     });
   }
 
   return true;
 }
 
-function handleTrialStatus(
+function handleModelMatcherStatus(
   res: ServerResponse,
-  ctx: TrialContext,
+  ctx: ModelMatcherContext,
   jobId: string,
 ): true {
   const entry = ctx.trialRegistry.get(jobId);
@@ -173,9 +185,9 @@ function handleTrialStatus(
   return true;
 }
 
-function handleTrialResults(
+function handleModelMatcherResults(
   res: ServerResponse,
-  ctx: TrialContext,
+  ctx: ModelMatcherContext,
   jobId: string,
 ): true {
   const entry = ctx.trialRegistry.get(jobId);
@@ -200,9 +212,9 @@ function handleTrialResults(
   return true;
 }
 
-function handleTrialCancel(
+function handleModelMatcherCancel(
   res: ServerResponse,
-  ctx: TrialContext,
+  ctx: ModelMatcherContext,
   jobId: string,
 ): true {
   const entry = ctx.trialRegistry.get(jobId);

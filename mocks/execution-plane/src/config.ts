@@ -30,13 +30,28 @@ function envBool(key: string): boolean {
   return raw === "true" || raw === "1";
 }
 
+function envOpenRouterModelMatcherFlag(): boolean {
+  const keys = [
+    "FEATURE_OPENROUTER_MODEL_MATCHER",
+    "FEATURE_OPENROUTER_TRIALS",
+    "EXEC_FEATURE_OPENROUTER_TRIALS",
+    "EXEC_FEATURE_OPENROUTER_MODEL_MATCHER",
+  ] as const;
+  for (const key of keys) {
+    if (process.env[key] !== undefined) {
+      return envBool(key);
+    }
+  }
+  return false;
+}
+
 export interface MockConfig {
   port: number;
   host: string;
   internalServiceToken: string;
   defaultScenario: string;
   logLevel: string;
-  featureOpenRouterTrials: boolean;
+  featureOpenRouterModelMatcher: boolean;
   openRouterApiKey?: string;
   openRouterChatUrl: string;
   openRouterHttpReferer: string;
@@ -46,8 +61,8 @@ export interface MockConfig {
   openRouterFetch?: typeof fetch;
 }
 
-export function isOpenRouterTrialsEnabled(config: MockConfig): boolean {
-  return config.featureOpenRouterTrials && Boolean(config.openRouterApiKey);
+export function isOpenRouterModelMatcherEnabled(config: MockConfig): boolean {
+  return config.featureOpenRouterModelMatcher && Boolean(config.openRouterApiKey);
 }
 
 export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
@@ -62,8 +77,8 @@ export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
     defaultScenario:
       overrides.defaultScenario ?? envStr("MOCK_DEFAULT_SCENARIO", "success-realistic"),
     logLevel: overrides.logLevel ?? envStr("MOCK_LOG_LEVEL", "info"),
-    featureOpenRouterTrials:
-      overrides.featureOpenRouterTrials ?? envBool("FEATURE_OPENROUTER_TRIALS"),
+    featureOpenRouterModelMatcher:
+      overrides.featureOpenRouterModelMatcher ?? envOpenRouterModelMatcherFlag(),
     openRouterApiKey: apiKey && apiKey.length > 0 ? apiKey : undefined,
     openRouterChatUrl:
       overrides.openRouterChatUrl ??

@@ -7,12 +7,12 @@
 		orgId: string;
 		activeTeamId?: string;
 		workspaceName?: string;
-		showTrials?: boolean;
+		showModelMatcher?: boolean;
 	}
 
-	let { workspaceId, orgId, activeTeamId, workspaceName, showTrials = false }: Props = $props();
+	let { workspaceId, orgId, activeTeamId, workspaceName, showModelMatcher = false }: Props = $props();
 
-	let trialsVisible = $state(false);
+	let modelMatcherVisible = $state(false);
 	let pathname = $state("");
 
 	$effect(() => {
@@ -28,20 +28,20 @@
 	const activeTab = $derived(workspaceSectionFromPath(pathname));
 
 	$effect(() => {
-		if (showTrials || activeTab === "trials") {
-			trialsVisible = true;
+		if (showModelMatcher || activeTab === "model-matcher") {
+			modelMatcherVisible = true;
 			return;
 		}
 		if (!orgId) {
-			trialsVisible = false;
+			modelMatcherVisible = false;
 			return;
 		}
 		let cancelled = false;
-		void fetch(`/api/orgs/${orgId}/trials/access`)
+		void fetch(`/api/orgs/${orgId}/model-matcher/access`)
 			.then((res) => (res.ok ? res.json() : null))
 			.then((data: { enabled?: boolean; canRead?: boolean } | null) => {
 				if (cancelled || !data) return;
-				trialsVisible = Boolean(data.enabled && data.canRead);
+				modelMatcherVisible = Boolean(data.enabled && data.canRead);
 			})
 			.catch(() => {
 				/* keep hidden */
@@ -54,10 +54,12 @@
 	const tabs = $derived.by(() => {
 		const items: { id: WorkspaceDetailTab; label: string }[] = [
 			{ id: "overview", label: "Overview" },
-			{ id: "evaluations", label: "Evaluations" },
 		];
-		if (trialsVisible) items.push({ id: "trials", label: "Trials" });
+		if (modelMatcherVisible) {
+			items.push({ id: "model-matcher", label: "Model Matcher" });
+		}
 		items.push(
+			{ id: "evaluations", label: "Evaluations" },
 			{ id: "datasets", label: "Datasets" },
 			{ id: "decisions", label: "Decisions" },
 		);

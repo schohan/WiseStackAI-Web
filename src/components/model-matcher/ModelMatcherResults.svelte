@@ -4,13 +4,13 @@
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
-		cancelTrial,
-		fetchTrial,
+		cancelModelMatcher,
+		fetchModelMatcher,
 		listWorkspaceEvaluationsForShortlist,
-		setTrialWinner,
-		type TrialRecord,
-	} from "../../lib/trial-api";
-	import { startTrialPolling } from "../../lib/trial-poll";
+		setModelMatcherWinner,
+		type ModelMatcherRecord,
+	} from "../../lib/model-matcher-api";
+	import { startModelMatcherPolling } from "../../lib/model-matcher-poll";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {
@@ -19,7 +19,7 @@
 		trialId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
-		canRunTrials?: boolean;
+		canRunModelMatcher?: boolean;
 	}
 
 	let {
@@ -28,11 +28,11 @@
 		trialId,
 		activeTeamId,
 		activeTeamName,
-		canRunTrials = false,
+		canRunModelMatcher = false,
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
-	let trial = $state<TrialRecord | null>(null);
+	let trial = $state<ModelMatcherRecord | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let winnerId = $state("");
@@ -60,7 +60,7 @@
 		try {
 			const [{ workspace: ws }, t, evals] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
-				fetchTrial(orgId, trialId),
+				fetchModelMatcher(orgId, trialId),
 				listWorkspaceEvaluationsForShortlist(orgId, workspaceId),
 			]);
 			workspace = ws;
@@ -68,7 +68,7 @@
 			winnerId = t.winnerInferenceId ?? "";
 			evaluations = evals;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load trial";
+			error = err instanceof Error ? err.message : "Failed to load match";
 		} finally {
 			loading = false;
 		}
@@ -80,17 +80,17 @@
 
 	$effect(() => {
 		if (!trial || !active) return;
-		const stop = startTrialPolling(orgId, trialId, (next) => {
-			trial = next as TrialRecord;
+		const stop = startModelMatcherPolling(orgId, trialId, (next) => {
+			trial = next as ModelMatcherRecord;
 		});
 		return () => stop();
 	});
 
 	async function onCancel() {
-		if (!canRunTrials) return;
+		if (!canRunModelMatcher) return;
 		busy = true;
 		try {
-			trial = await cancelTrial(orgId, trialId);
+			trial = await cancelModelMatcher(orgId, trialId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Cancel failed";
 		} finally {
@@ -103,7 +103,7 @@
 		busy = true;
 		shortlistNote = null;
 		try {
-			const result = await setTrialWinner(
+			const result = await setModelMatcherWinner(
 				orgId,
 				trialId,
 				winnerId,
@@ -147,16 +147,16 @@
 		{:else if trial}
 			<div class="flex flex-wrap items-start justify-between gap-3 mb-4">
 				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Trial results</h2>
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Match results</h2>
 					<p class="text-sm text-slate-500 mt-1">{trial.status} · {trial.categoryId}</p>
 				</div>
 				<div class="flex gap-2">
-					{#if active && canRunTrials}
+					{#if active && canRunModelMatcher}
 						<button type="button" class="btn text-sm" onclick={onCancel} disabled={busy}>
 							Cancel
 						</button>
 					{/if}
-					<a href={FIND_ROUTES.workspaceTrials(workspaceId)} class="btn text-sm">All trials</a>
+					<a href={FIND_ROUTES.workspaceModelMatcher(workspaceId)} class="btn text-sm">All matches</a>
 				</div>
 			</div>
 
@@ -212,7 +212,7 @@
 				{/each}
 			</div>
 
-			{#if trial.status === "completed" && canRunTrials}
+			{#if trial.status === "completed" && canRunModelMatcher}
 				<form
 					class="mt-6 rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3 max-w-xl"
 					onsubmit={(e) => {

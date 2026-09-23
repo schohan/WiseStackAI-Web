@@ -29,7 +29,7 @@ describe("feature flags follow current plan ids", () => {
     });
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableModelTrials")).toBe(true);
+    expect(await flags.isFeatureEnabled(orgId, "enableModelMatcher")).toBe(true);
   });
 
   it("keeps model trials off for free, including an explicit free tier row", async () => {
@@ -41,7 +41,7 @@ describe("feature flags follow current plan ids", () => {
       plan: "free",
     });
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
-      key: "enableModelTrials",
+      key: "enableModelMatcher",
       value: false,
       valueType: "boolean",
       scope: "tier",
@@ -49,7 +49,7 @@ describe("feature flags follow current plan ids", () => {
     });
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableModelTrials")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableModelMatcher")).toBe(false);
   });
 
   it("lets a starter tier row turn model trials off", async () => {
@@ -61,7 +61,7 @@ describe("feature flags follow current plan ids", () => {
       plan: "starter",
     });
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
-      key: "enableModelTrials",
+      key: "enableModelMatcher",
       value: false,
       valueType: "boolean",
       scope: "tier",
@@ -69,7 +69,7 @@ describe("feature flags follow current plan ids", () => {
     });
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableModelTrials")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableModelMatcher")).toBe(false);
   });
 
   it("treats a legacy team plan as starter", async () => {
@@ -82,6 +82,6 @@ describe("feature flags follow current plan ids", () => {
     });
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableModelTrials")).toBe(true);
+    expect(await flags.isFeatureEnabled(orgId, "enableModelMatcher")).toBe(true);
   });
 });

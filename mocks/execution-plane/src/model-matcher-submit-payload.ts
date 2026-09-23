@@ -1,5 +1,5 @@
-import { parseTrialRunRequest } from "@contracts";
+import { parseModelMatcherRunRequest } from "@contracts";
 
-export function parseTrialSubmitPayload(body: unknown) {
-  return parseTrialRunRequest(body);
+export function parseModelMatcherSubmitPayload(body: unknown) {
+  return parseModelMatcherRunRequest(body);
 }

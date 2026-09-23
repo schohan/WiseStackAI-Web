@@ -1,28 +1,28 @@
-import type { ModelTrialStatus } from "./modules/model-trials/model-trial.schema";
+import type { ModelMatcherStatus } from "./modules/model-matcher/model-matcher.schema";
 
-const TERMINAL: ModelTrialStatus[] = ["completed", "failed", "cancelled"];
+const TERMINAL: ModelMatcherStatus[] = ["completed", "failed", "cancelled"];
 
-export interface PollTrialOptions {
+export interface PollModelMatcherOptions {
   intervalMs?: number;
   maxAttempts?: number;
-  onTick?: (trial: Record<string, unknown> & { status: ModelTrialStatus }) => void;
+  onTick?: (trial: Record<string, unknown> & { status: ModelMatcherStatus }) => void;
 }
 
-export async function pollTrialUntilDone(
+export async function pollModelMatcherUntilDone(
   orgId: string,
   trialId: string,
-  options: PollTrialOptions = {},
-): Promise<{ status: ModelTrialStatus; trial: Record<string, unknown> }> {
+  options: PollModelMatcherOptions = {},
+): Promise<{ status: ModelMatcherStatus; trial: Record<string, unknown> }> {
   const intervalMs = options.intervalMs ?? 1200;
   const maxAttempts = options.maxAttempts ?? 120;
 
   for (let attempt = 0; attempt < maxAttempts; attempt++) {
-    const res = await fetch(`/api/orgs/${orgId}/trials/${trialId}`);
+    const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}`);
     if (!res.ok) {
       const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-      throw new Error(data.error ?? `Failed to load trial (${res.status})`);
+      throw new Error(data.error ?? `Failed to load match (${res.status})`);
     }
-    const data = (await res.json()) as { trial: Record<string, unknown> & { status: ModelTrialStatus } };
+    const data = (await res.json()) as { trial: Record<string, unknown> & { status: ModelMatcherStatus } };
     const trial = data.trial;
     options.onTick?.(trial);
     if (TERMINAL.includes(trial.status)) {
@@ -33,13 +33,13 @@ export async function pollTrialUntilDone(
     }
   }
 
-  throw new Error("Trial timed out while waiting for completion");
+  throw new Error("Match timed out while waiting for completion");
 }
 
-export function startTrialPolling(
+export function startModelMatcherPolling(
   orgId: string,
   trialId: string,
-  onUpdate: (trial: Record<string, unknown> & { status: ModelTrialStatus }) => void,
+  onUpdate: (trial: Record<string, unknown> & { status: ModelMatcherStatus }) => void,
   intervalMs = 1200,
 ): () => void {
   let stopped = false;
@@ -47,10 +47,10 @@ export function startTrialPolling(
   async function tick() {
     while (!stopped) {
       try {
-        const res = await fetch(`/api/orgs/${orgId}/trials/${trialId}`);
+        const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}`);
         if (res.ok) {
           const data = (await res.json()) as {
-            trial: Record<string, unknown> & { status: ModelTrialStatus };
+            trial: Record<string, unknown> & { status: ModelMatcherStatus };
           };
           onUpdate(data.trial);
           if (TERMINAL.includes(data.trial.status)) return;

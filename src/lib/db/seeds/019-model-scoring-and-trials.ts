@@ -24,23 +24,23 @@ export const seed019ModelScoringAndTrials: Seed = {
 
     for (const tier of BILLING_TIERS) {
       const filter = {
-        key: "enableModelTrials",
+        key: "enableModelMatcher",
         scope: "tier",
         scopeId: tier,
       };
       const existing = await config.findOne(filter);
       if (existing) continue;
       await config.insertOne({
-        key: "enableModelTrials",
-        value: DEFAULT_FEATURE_FLAGS[tier].enableModelTrials,
+        key: "enableModelMatcher",
+        value: DEFAULT_FEATURE_FLAGS[tier].enableModelMatcher,
         valueType: "boolean",
         scope: "tier",
         scopeId: tier,
-        description: `Feature flag: enableModelTrials for ${tier} tier`,
+        description: `Feature flag: enableModelMatcher for ${tier} tier`,
         updatedBy: SYSTEM_ACTOR_ID,
         updatedAt: now,
       });
-      console.log(`  ✓ enableModelTrials for ${tier}`);
+      console.log(`  ✓ enableModelMatcher for ${tier}`);
     }
 
     const scoringFilter = {

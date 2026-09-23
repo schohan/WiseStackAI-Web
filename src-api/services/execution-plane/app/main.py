@@ -61,6 +61,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(evals.router)
     app.include_router(synthesis.router)
     app.include_router(trials.router)
+    app.include_router(trials.trials_alias_router)
     return app
 
 

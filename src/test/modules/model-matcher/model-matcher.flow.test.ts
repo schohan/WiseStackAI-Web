@@ -1,5 +1,5 @@
 /**
- * Integration: Control Plane submits a model trial to the mock execution plane,
+ * Integration: Control Plane submits a Model Matcher job to the mock execution plane,
  * syncs status, persists outputs, refunds, and records a winner.
  */
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -11,16 +11,16 @@ import {
 } from "../../helpers/mongodb.js";
 import { startMockForTest } from "../../../../mocks/execution-plane/src/test-harness.js";
 import type { MockHandle } from "../../../../mocks/execution-plane/src/server.js";
-import { TrialBackendClient } from "../../../lib/modules/trial-backend-client/trial-backend.client.js";
+import { ModelMatcherBackendClient } from "../../../lib/modules/model-matcher-backend-client/model-matcher-backend.client.js";
 import {
   InsufficientCreditsError,
-  ModelTrialService,
-} from "../../../lib/modules/model-trials/model-trial.service.js";
+  ModelMatcherService,
+} from "../../../lib/modules/model-matcher/model-matcher.service.js";
 import {
-  MODEL_TRIALS_COLLECTION,
-  TrialInvalidStateError,
-  TrialLiveCategoryUnsupportedError,
-} from "../../../lib/modules/model-trials/model-trial.schema.js";
+  MODEL_MATCHERS_COLLECTION,
+  ModelMatcherInvalidStateError,
+  ModelMatcherLiveCategoryUnsupportedError,
+} from "../../../lib/modules/model-matcher/model-matcher.schema.js";
 import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
 import { TIER_LIMITS } from "../../../lib/modules/billing/billing.schema.js";
 import { CREDIT_USAGE_RECORDS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
@@ -120,13 +120,13 @@ async function seedChatModels() {
 }
 
 function service() {
-  return new ModelTrialService(db, orgId, {
-    backendClient: new TrialBackendClient(mock.url, "test-token"),
+  return new ModelMatcherService(db, orgId, {
+    backendClient: new ModelMatcherBackendClient(mock.url, "test-token"),
   });
 }
 
 async function waitForStatus(
-  svc: ModelTrialService,
+  svc: ModelMatcherService,
   trialId: ObjectId,
   target: string,
 ) {
@@ -196,7 +196,7 @@ describe("model trial async flow", () => {
   it("marks a missing backend job failed and refunds", async () => {
     await seedOrgAndBilling(40);
     const trialId = new ObjectId();
-    await db.collection(MODEL_TRIALS_COLLECTION).insertOne({
+    await db.collection(MODEL_MATCHERS_COLLECTION).insertOne({
       _id: trialId,
       organizationId: orgId,
       teamId,
@@ -225,7 +225,7 @@ describe("model trial async flow", () => {
     await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertOne({
       organizationId: orgId,
       amount: -1,
-      reason: "model_trial",
+      reason: "model_matcher",
       referenceId: trialId.toString(),
       createdAt: new Date(),
     });
@@ -257,7 +257,7 @@ describe("model trial async flow", () => {
       },
       ctx,
     );
-    const cancelled = await svc.cancelTrial(created._id, ctx);
+    const cancelled = await svc.cancelModelMatcher(created._id, ctx);
     expect(cancelled.status).toBe("cancelled");
 
     const billing = await db
@@ -278,7 +278,7 @@ describe("model trial async flow", () => {
         },
         ctx,
       ),
-    ).rejects.toBeInstanceOf(TrialLiveCategoryUnsupportedError);
+    ).rejects.toBeInstanceOf(ModelMatcherLiveCategoryUnsupportedError);
     await expect(
       svc.createAndRun(
         {
@@ -288,7 +288,7 @@ describe("model trial async flow", () => {
         },
         ctx,
       ),
-    ).rejects.toBeInstanceOf(TrialLiveCategoryUnsupportedError);
+    ).rejects.toBeInstanceOf(ModelMatcherLiveCategoryUnsupportedError);
   });
 
   it("returns 402-equivalent InsufficientCreditsError when broke", async () => {
@@ -457,7 +457,7 @@ describe("model trial async flow", () => {
 
     await expect(
       svc.setWinner(created._id, { inferenceId: "acme/beta" }, ctx),
-    ).rejects.toBeInstanceOf(TrialInvalidStateError);
+    ).rejects.toBeInstanceOf(ModelMatcherInvalidStateError);
 
     const winner = await svc.setWinner(
       created._id,

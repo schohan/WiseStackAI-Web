@@ -4,35 +4,35 @@ import { createAuditEntry } from "../audit/audit.helper";
 import { BillingRepository } from "../billing/billing.repository";
 import { BillingService } from "../billing/billing.service";
 import { InsufficientCreditsError } from "../billing/billing.schema";
-import { estimateTrialCredits } from "../billing/credit-costs";
+import { estimateModelMatcherCredits } from "../billing/credit-costs";
 import { EvaluationRepository } from "../evaluations/evaluation.repository";
 import { InferenceRegistryService } from "../model-registry/inference-registry.service";
 import { ModelScoringService } from "../model-scoring/model-scoring.service";
 import { ScoringProfileValidationError } from "../model-scoring/model-scoring.schema";
 import { SystemConfigService } from "../system-config/system-config.service";
-import { TrialBackendClient, TrialBackendError } from "../trial-backend-client";
-import { ModelTrialRepository } from "./model-trial.repository";
+import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../model-matcher-backend-client";
+import { ModelMatcherRepository } from "./model-matcher.repository";
 import {
   isLiveRunCategory,
-  TRIAL_ACTIVE_STATUSES,
-  TRIAL_TERMINAL_STATUSES,
-  TrialFeatureDisabledError,
-  TrialInvalidStateError,
-  TrialLiveCategoryUnsupportedError,
-  TrialNotFoundError,
-  type CreateModelTrialInput,
-  type ModelTrialDocument,
-  type ModelTrialOutput,
-  type SetTrialWinnerInput,
-  type TrialShortlistStatus,
-} from "./model-trial.schema";
+  MODEL_MATCHER_ACTIVE_STATUSES,
+  MODEL_MATCHER_TERMINAL_STATUSES,
+  ModelMatcherFeatureDisabledError,
+  ModelMatcherInvalidStateError,
+  ModelMatcherLiveCategoryUnsupportedError,
+  ModelMatcherNotFoundError,
+  type CreateModelMatcherInput,
+  type ModelMatcherDocument,
+  type ModelMatcherOutput,
+  type SetModelMatcherWinnerInput,
+  type ModelMatcherShortlistStatus,
+} from "./model-matcher.schema";
 
-interface TrialContext {
+interface ModelMatcherContext {
   headers: Headers;
   actorId: ObjectId;
 }
 
-export interface TrialCreditEstimate {
+export interface ModelMatcherCreditEstimate {
   modelCount: number;
   creditsEstimated: number;
   balance: number;
@@ -40,21 +40,21 @@ export interface TrialCreditEstimate {
 }
 
 export interface SetWinnerResult {
-  trial: ModelTrialDocument;
-  shortlistStatus: TrialShortlistStatus;
+  trial: ModelMatcherDocument;
+  shortlistStatus: ModelMatcherShortlistStatus;
   evaluationId: string | null;
   winnerModelId: string | null;
 }
 
-function isTerminal(status: ModelTrialDocument["status"]): boolean {
-  return (TRIAL_TERMINAL_STATUSES as readonly string[]).includes(status);
+function isTerminal(status: ModelMatcherDocument["status"]): boolean {
+  return (MODEL_MATCHER_TERMINAL_STATUSES as readonly string[]).includes(status);
 }
 
-function isActive(status: ModelTrialDocument["status"]): boolean {
-  return (TRIAL_ACTIVE_STATUSES as readonly string[]).includes(status);
+function isActive(status: ModelMatcherDocument["status"]): boolean {
+  return (MODEL_MATCHER_ACTIVE_STATUSES as readonly string[]).includes(status);
 }
 
-export function serializeTrial(doc: ModelTrialDocument): Record<string, unknown> {
+export function serializeModelMatcher(doc: ModelMatcherDocument): Record<string, unknown> {
   return JSON.parse(
     JSON.stringify(doc, (_key, value) => {
       if (value instanceof ObjectId) return value.toString();
@@ -64,8 +64,8 @@ export function serializeTrial(doc: ModelTrialDocument): Record<string, unknown>
   ) as Record<string, unknown>;
 }
 
-export class ModelTrialService {
-  private repo: ModelTrialRepository;
+export class ModelMatcherService {
+  private repo: ModelMatcherRepository;
   private scoring: ModelScoringService;
   private billing: BillingService;
   private billingRepo: BillingRepository;
@@ -77,9 +77,9 @@ export class ModelTrialService {
   constructor(
     private db: Db,
     private orgId: ObjectId,
-    private deps?: { backendClient?: TrialBackendClient },
+    private deps?: { backendClient?: ModelMatcherBackendClient },
   ) {
-    this.repo = new ModelTrialRepository(db, orgId);
+    this.repo = new ModelMatcherRepository(db, orgId);
     this.scoring = new ModelScoringService(db);
     this.billing = new BillingService(db, orgId);
     this.billingRepo = new BillingRepository(db, orgId);
@@ -89,24 +89,24 @@ export class ModelTrialService {
     this.registry = new InferenceRegistryService(db);
   }
 
-  private get backend(): TrialBackendClient {
-    return this.deps?.backendClient ?? new TrialBackendClient();
+  private get backend(): ModelMatcherBackendClient {
+    return this.deps?.backendClient ?? new ModelMatcherBackendClient();
   }
 
   async assertEnabled(): Promise<void> {
-    const enabled = await this.flags.isFeatureEnabled(this.orgId, "enableModelTrials");
-    if (!enabled) throw new TrialFeatureDisabledError();
+    const enabled = await this.flags.isFeatureEnabled(this.orgId, "enableModelMatcher");
+    if (!enabled) throw new ModelMatcherFeatureDisabledError();
   }
 
   async estimateForCategory(options: {
     categoryId: string;
     providerSlugs?: string[];
     topN?: number;
-  }): Promise<TrialCreditEstimate> {
+  }): Promise<ModelMatcherCreditEstimate> {
     await this.assertEnabled();
     const preview = await this.scoring.previewTopN(options);
     const modelCount = preview.models.length;
-    const creditsEstimated = estimateTrialCredits(modelCount);
+    const creditsEstimated = estimateModelMatcherCredits(modelCount);
     const balance = await this.billingRepo.getBalance();
     return {
       modelCount,
@@ -116,10 +116,10 @@ export class ModelTrialService {
     };
   }
 
-  async estimateForTrial(trialId: ObjectId): Promise<TrialCreditEstimate> {
+  async estimateForModelMatcher(trialId: ObjectId): Promise<ModelMatcherCreditEstimate> {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);
-    if (!trial) throw new TrialNotFoundError(trialId.toString());
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
     const creditsEstimated = trial.creditsEstimated;
     const balance = await this.billingRepo.getBalance();
     return {
@@ -130,15 +130,15 @@ export class ModelTrialService {
     };
   }
 
-  async listByPreset(presetId: ObjectId): Promise<ModelTrialDocument[]> {
+  async listByPreset(presetId: ObjectId): Promise<ModelMatcherDocument[]> {
     await this.assertEnabled();
     return this.repo.findByPreset(presetId);
   }
 
-  async getTrial(trialId: ObjectId, ctx?: TrialContext): Promise<ModelTrialDocument> {
+  async getModelMatcher(trialId: ObjectId, ctx?: ModelMatcherContext): Promise<ModelMatcherDocument> {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);
-    if (!trial) throw new TrialNotFoundError(trialId.toString());
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
     if (isActive(trial.status)) {
       return this.syncFromBackend(trialId, ctx);
     }
@@ -146,22 +146,22 @@ export class ModelTrialService {
   }
 
   async createAndRun(
-    input: CreateModelTrialInput,
-    ctx: TrialContext,
-  ): Promise<ModelTrialDocument> {
+    input: CreateModelMatcherInput,
+    ctx: ModelMatcherContext,
+  ): Promise<ModelMatcherDocument> {
     await this.assertEnabled();
 
     if (!isLiveRunCategory(input.categoryId)) {
-      throw new TrialLiveCategoryUnsupportedError(input.categoryId);
+      throw new ModelMatcherLiveCategoryUnsupportedError(input.categoryId);
     }
 
     const prompt = input.prompt.trim();
     if (!prompt) {
-      throw new TrialInvalidStateError("prompt is required");
+      throw new ModelMatcherInvalidStateError("prompt is required");
     }
 
     if (!ObjectId.isValid(input.presetId)) {
-      throw new TrialInvalidStateError("presetId is invalid");
+      throw new ModelMatcherInvalidStateError("presetId is invalid");
     }
 
     let preview;
@@ -173,18 +173,18 @@ export class ModelTrialService {
       });
     } catch (err) {
       if (err instanceof ScoringProfileValidationError) {
-        throw new TrialInvalidStateError(err.message);
+        throw new ModelMatcherInvalidStateError(err.message);
       }
       throw err;
     }
 
     if (preview.models.length === 0) {
-      throw new TrialInvalidStateError(
+      throw new ModelMatcherInvalidStateError(
         preview.warning ?? "No active models match this category and provider filter.",
       );
     }
 
-    const creditsEstimated = estimateTrialCredits(preview.models.length);
+    const creditsEstimated = estimateModelMatcherCredits(preview.models.length);
     const now = new Date();
 
     const trial = await this.repo.create({
@@ -220,7 +220,7 @@ export class ModelTrialService {
       try {
         await this.billing.deductCredits(
           creditsEstimated,
-          "model_trial",
+          "model_matcher",
           { referenceId: trial._id.toString() },
           ctx,
         );
@@ -263,8 +263,8 @@ export class ModelTrialService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "trial.create",
-        resourceType: "modelTrial",
+        action: "modelMatcher.create",
+        resourceType: "modelMatcher",
         resourceId: trial._id,
         after: {
           categoryId: input.categoryId,
@@ -280,10 +280,10 @@ export class ModelTrialService {
 
   async syncFromBackend(
     trialId: ObjectId,
-    ctx?: TrialContext,
-  ): Promise<ModelTrialDocument> {
+    ctx?: ModelMatcherContext,
+  ): Promise<ModelMatcherDocument> {
     const trial = await this.repo.findById(trialId);
-    if (!trial) throw new TrialNotFoundError(trialId.toString());
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
     if (isTerminal(trial.status) && (trial.status !== "completed" || trial.outputs.length > 0)) {
       return trial;
     }
@@ -293,7 +293,7 @@ export class ModelTrialService {
     try {
       remote = await this.backend.getStatus(jobId);
     } catch (err) {
-      if (err instanceof TrialBackendError && err.statusCode === 404) {
+      if (err instanceof ModelMatcherBackendError && err.statusCode === 404) {
         const updated = await this.repo.setStatus(trialId, "failed", {
           errorMessage: "Trial job not found on execution plane",
         });
@@ -332,7 +332,7 @@ export class ModelTrialService {
 
     if (remote.status === "completed") {
       const results = await this.backend.getResults(jobId);
-      const outputs: ModelTrialOutput[] = results.outputs.map((row) => ({
+      const outputs: ModelMatcherOutput[] = results.outputs.map((row) => ({
         inferenceId: row.inference_id,
         text: row.text,
         latencyMs: row.latency_ms,
@@ -351,12 +351,12 @@ export class ModelTrialService {
     return trial;
   }
 
-  async cancelTrial(trialId: ObjectId, ctx: TrialContext): Promise<ModelTrialDocument> {
+  async cancelModelMatcher(trialId: ObjectId, ctx: ModelMatcherContext): Promise<ModelMatcherDocument> {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);
-    if (!trial) throw new TrialNotFoundError(trialId.toString());
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
     if (isTerminal(trial.status)) {
-      throw new TrialInvalidStateError(`Cannot cancel a ${trial.status} trial`);
+      throw new ModelMatcherInvalidStateError(`Cannot cancel a ${trial.status} trial`);
     }
 
     const jobId = trial.executionJobId ?? trial._id.toString();
@@ -373,8 +373,8 @@ export class ModelTrialService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "trial.cancel",
-        resourceType: "modelTrial",
+        action: "modelMatcher.cancel",
+        resourceType: "modelMatcher",
         resourceId: trialId,
         before: { status: trial.status },
         after: { status: "cancelled" },
@@ -387,26 +387,26 @@ export class ModelTrialService {
 
   async setWinner(
     trialId: ObjectId,
-    input: SetTrialWinnerInput,
-    ctx: TrialContext,
+    input: SetModelMatcherWinnerInput,
+    ctx: ModelMatcherContext,
   ): Promise<SetWinnerResult> {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);
-    if (!trial) throw new TrialNotFoundError(trialId.toString());
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
     if (trial.status !== "completed") {
-      throw new TrialInvalidStateError("Winner can only be set on a completed trial");
+      throw new ModelMatcherInvalidStateError("Winner can only be set on a completed trial");
     }
 
     const inferenceId = input.inferenceId.trim();
     if (!trial.models.some((m) => m.inferenceId === inferenceId)) {
-      throw new TrialInvalidStateError(
+      throw new ModelMatcherInvalidStateError(
         `Model "${inferenceId}" was not part of this trial`,
       );
     }
 
     const output = trial.outputs.find((row) => row.inferenceId === inferenceId);
     if (!output?.text || output.error) {
-      throw new TrialInvalidStateError(
+      throw new ModelMatcherInvalidStateError(
         `Model "${inferenceId}" did not produce a successful output`,
       );
     }
@@ -414,7 +414,7 @@ export class ModelTrialService {
     const resolved = await this.registry.resolveCatalogModelIds([inferenceId]);
     const winnerModelId = resolved.byInferenceId[inferenceId] ?? null;
 
-    let shortlistStatus: TrialShortlistStatus = winnerModelId
+    let shortlistStatus: ModelMatcherShortlistStatus = winnerModelId
       ? "winner_recorded"
       : "unresolved";
     let evaluationId: string | null = null;
@@ -444,8 +444,8 @@ export class ModelTrialService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "trial.winner",
-        resourceType: "modelTrial",
+        action: "modelMatcher.winner",
+        resourceType: "modelMatcher",
         resourceId: trialId,
         after: {
           winnerInferenceId: inferenceId,
@@ -466,19 +466,19 @@ export class ModelTrialService {
   }
 
   private async resolveShortlistTarget(
-    trial: ModelTrialDocument,
+    trial: ModelMatcherDocument,
     evaluationId?: string,
   ) {
     if (evaluationId) {
       if (!ObjectId.isValid(evaluationId)) {
-        throw new TrialInvalidStateError("evaluationId is invalid");
+        throw new ModelMatcherInvalidStateError("evaluationId is invalid");
       }
       const evaluation = await this.evalRepo.findById(new ObjectId(evaluationId));
       if (!evaluation) {
-        throw new TrialInvalidStateError("Evaluation not found");
+        throw new ModelMatcherInvalidStateError("Evaluation not found");
       }
       if (evaluation.presetId?.toString() !== trial.presetId.toString()) {
-        throw new TrialInvalidStateError(
+        throw new ModelMatcherInvalidStateError(
           "Evaluation does not belong to this workspace",
         );
       }
@@ -506,7 +506,7 @@ export class ModelTrialService {
 
     const charges = await this.billingRepo.getUsageHistory({
       referenceId,
-      reason: "model_trial",
+      reason: "model_matcher",
     });
     if (charges.length === 0) return;
 

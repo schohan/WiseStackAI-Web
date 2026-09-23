@@ -1,4 +1,4 @@
-export interface TrialSnapshotModel {
+export interface ModelMatcherSnapshotModel {
   inferenceId: string;
   displayName: string;
   providerSlug: string;
@@ -6,7 +6,7 @@ export interface TrialSnapshotModel {
   finalScore: number;
 }
 
-export interface TrialOutput {
+export interface ModelMatcherOutput {
   inferenceId: string;
   text?: string;
   latencyMs?: number;
@@ -14,14 +14,14 @@ export interface TrialOutput {
   error?: string;
 }
 
-export interface TrialRecord {
+export interface ModelMatcherRecord {
   _id: string;
   presetId: string;
   categoryId: string;
   prompt: string;
   context?: string;
-  models: TrialSnapshotModel[];
-  outputs: TrialOutput[];
+  models: ModelMatcherSnapshotModel[];
+  outputs: ModelMatcherOutput[];
   status: string;
   progress: { completed: number; total: number };
   winnerInferenceId?: string;
@@ -33,34 +33,34 @@ export interface TrialRecord {
   completedAt?: string;
 }
 
-export interface TrialAccess {
+export interface ModelMatcherAccess {
   enabled: boolean;
   canRead: boolean;
   canRun: boolean;
 }
 
-export async function fetchTrialAccess(orgId: string): Promise<TrialAccess> {
-  const res = await fetch(`/api/orgs/${orgId}/trials/access`);
+export async function fetchModelMatcherAccess(orgId: string): Promise<ModelMatcherAccess> {
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/access`);
   if (!res.ok) return { enabled: false, canRead: false, canRun: false };
-  return (await res.json()) as TrialAccess;
+  return (await res.json()) as ModelMatcherAccess;
 }
 
-export async function listWorkspaceTrials(
+export async function listWorkspaceModelMatchers(
   orgId: string,
   workspaceId: string,
-): Promise<TrialRecord[]> {
+): Promise<ModelMatcherRecord[]> {
   const res = await fetch(
-    `/api/orgs/${orgId}/trials?presetId=${encodeURIComponent(workspaceId)}`,
+    `/api/orgs/${orgId}/model-matcher?presetId=${encodeURIComponent(workspaceId)}`,
   );
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-    throw new Error(data.error ?? "Failed to load trials");
+    throw new Error(data.error ?? "Failed to load matches");
   }
-  const data = (await res.json()) as { trials: TrialRecord[] };
+  const data = (await res.json()) as { trials: ModelMatcherRecord[] };
   return data.trials ?? [];
 }
 
-export async function createTrial(
+export async function createModelMatcher(
   orgId: string,
   input: {
     presetId: string;
@@ -70,65 +70,65 @@ export async function createTrial(
     providerSlugs?: string[];
     teamId?: string;
   },
-): Promise<TrialRecord> {
-  const res = await fetch(`/api/orgs/${orgId}/trials`, {
+): Promise<ModelMatcherRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(input),
   });
   const data = (await res.json().catch(() => ({}))) as {
-    trial?: TrialRecord;
+    trial?: ModelMatcherRecord;
     error?: string;
   };
   if (!res.ok) {
-    throw new Error(data.error ?? "Failed to start trial");
+    throw new Error(data.error ?? "Failed to start match");
   }
-  if (!data.trial) throw new Error("Trial was not returned");
+  if (!data.trial) throw new Error("Match was not returned");
   return data.trial;
 }
 
-export async function fetchTrial(orgId: string, trialId: string): Promise<TrialRecord> {
-  const res = await fetch(`/api/orgs/${orgId}/trials/${trialId}`);
+export async function fetchModelMatcher(orgId: string, trialId: string): Promise<ModelMatcherRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}`);
   const data = (await res.json().catch(() => ({}))) as {
-    trial?: TrialRecord;
+    trial?: ModelMatcherRecord;
     error?: string;
   };
   if (!res.ok || !data.trial) {
-    throw new Error(data.error ?? "Failed to load trial");
+    throw new Error(data.error ?? "Failed to load match");
   }
   return data.trial;
 }
 
-export async function cancelTrial(orgId: string, trialId: string): Promise<TrialRecord> {
-  const res = await fetch(`/api/orgs/${orgId}/trials/${trialId}`, { method: "DELETE" });
+export async function cancelModelMatcher(orgId: string, trialId: string): Promise<ModelMatcherRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}`, { method: "DELETE" });
   const data = (await res.json().catch(() => ({}))) as {
-    trial?: TrialRecord;
+    trial?: ModelMatcherRecord;
     error?: string;
   };
   if (!res.ok || !data.trial) {
-    throw new Error(data.error ?? "Failed to cancel trial");
+    throw new Error(data.error ?? "Failed to cancel match");
   }
   return data.trial;
 }
 
-export async function setTrialWinner(
+export async function setModelMatcherWinner(
   orgId: string,
   trialId: string,
   inferenceId: string,
   evaluationId?: string,
 ): Promise<{
-  trial: TrialRecord;
+  trial: ModelMatcherRecord;
   shortlistStatus: string;
   evaluationId: string | null;
   winnerModelId: string | null;
 }> {
-  const res = await fetch(`/api/orgs/${orgId}/trials/${trialId}/winner`, {
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}/winner`, {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ inferenceId, evaluationId }),
   });
   const data = (await res.json().catch(() => ({}))) as {
-    trial?: TrialRecord;
+    trial?: ModelMatcherRecord;
     shortlistStatus?: string;
     evaluationId?: string | null;
     winnerModelId?: string | null;
@@ -145,7 +145,7 @@ export async function setTrialWinner(
   };
 }
 
-export interface TrialPreviewModel {
+export interface ModelMatcherPreviewModel {
   inferenceId: string;
   displayName: string;
   providerSlug: string;
@@ -153,16 +153,16 @@ export interface TrialPreviewModel {
   finalScore: number;
 }
 
-export async function fetchTrialPreview(
+export async function fetchModelMatcherPreview(
   orgId: string,
   categoryId: string,
   providers?: string[],
-): Promise<{ models: TrialPreviewModel[]; warning: string | null; topN: number }> {
+): Promise<{ models: ModelMatcherPreviewModel[]; warning: string | null; topN: number }> {
   const params = new URLSearchParams({ category: categoryId });
   for (const p of providers ?? []) params.append("provider", p);
-  const res = await fetch(`/api/orgs/${orgId}/trials/preview?${params}`);
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/preview?${params}`);
   const data = (await res.json().catch(() => ({}))) as {
-    models?: TrialPreviewModel[];
+    models?: ModelMatcherPreviewModel[];
     warning?: string | null;
     topN?: number;
     error?: string;
@@ -177,14 +177,14 @@ export async function fetchTrialPreview(
   };
 }
 
-export async function fetchTrialEstimate(
+export async function fetchModelMatcherEstimate(
   orgId: string,
   categoryId: string,
   providers?: string[],
 ): Promise<{ modelCount: number; creditsEstimated: number; balance: number; sufficient: boolean }> {
   const params = new URLSearchParams({ category: categoryId });
   for (const p of providers ?? []) params.append("provider", p);
-  const res = await fetch(`/api/orgs/${orgId}/trials/estimate?${params}`);
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/estimate?${params}`);
   const data = (await res.json().catch(() => ({}))) as {
     modelCount?: number;
     creditsEstimated?: number;

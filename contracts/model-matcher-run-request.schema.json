@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://wisestackai.com/contracts/v1/trial-run-request.json",
-  "title": "TrialRunRequest",
-  "description": "Control Plane → Execution Plane. Dispatched when a Model Trial job starts.",
+  "$id": "https://wisestackai.com/contracts/v1/model-matcher-run-request.json",
+  "title": "ModelMatcherRunRequest",
+  "description": "Control Plane → Execution Plane. Dispatched when a Model Matcher job starts.",
   "type": "object",
   "required": ["job_id", "organization_id", "prompt", "models"],
   "additionalProperties": false,
@@ -10,7 +10,7 @@
     "job_id": {
       "type": "string",
       "minLength": 1,
-      "description": "Canonical trial job identifier (Control Plane document _id)."
+      "description": "Canonical model matcher job identifier (Control Plane document _id)."
     },
     "organization_id": {
       "type": "string",

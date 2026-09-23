@@ -74,9 +74,15 @@
 		if (pathname.endsWith("/evaluations/new")) return "New evaluation";
 		if (pathname.includes("/evaluations/")) return "Results";
 		if (pathname.endsWith("/evaluations")) return "Evaluations";
-		if (pathname.endsWith("/trials/new")) return "New trial";
-		if (pathname.includes("/trials/")) return "Trial results";
-		if (pathname.endsWith("/trials")) return "Trials";
+		if (pathname.endsWith("/model-matcher/new") || pathname.endsWith("/trials/new")) {
+			return "New match";
+		}
+		if (pathname.includes("/model-matcher/") || pathname.includes("/trials/")) {
+			return "Match results";
+		}
+		if (pathname.endsWith("/model-matcher") || pathname.endsWith("/trials")) {
+			return "Model Matcher";
+		}
 		if (pathname.endsWith("/saved")) return "Saved model";
 		if (pathname.endsWith("/datasets")) return "Datasets";
 		if (pathname.endsWith("/decisions")) return "Decisions";

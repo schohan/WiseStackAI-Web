@@ -32,7 +32,7 @@ Datasets are **not** a hub tab — they live at top level under `/app/datasets` 
 
 ## Workspace detail tabs
 
-Inside a workspace (`/app/workspaces/[id]/*`): **Overview**, **Evaluations**, **Trials** (gated by `enableModelTrials` + `trial.read`), **Datasets**, **Decisions**, **Settings**.
+Inside a workspace (`/app/workspaces/[id]/*`): **Overview**, **Model Matcher** (gated by `enableModelMatcher` + `modelMatcher.read`), **Evaluations**, **Datasets**, **Decisions**, **Settings**.
 
 ## Scenario
 
@@ -44,17 +44,17 @@ Run stored in `evaluations`, linked via `presetId` (workspace id). Dataset-backe
 
 ## Catalog Compare
 
-Published-score spreadsheet for 2–10 registry models at `/app/compare` (`CompareView`). Not nested in a workspace. Distinct from Evaluations and from Model Trials.
+Published-score spreadsheet for 2–10 registry models at `/app/compare` (`CompareView`). Not nested in a workspace. Distinct from Evaluations and from Model Matcher.
 
-## Model Trials (Phase C OpenRouter)
+## Model Matcher (Phase C OpenRouter)
 
-A **prompt-and-context bake-off** against the top N scored models in a category. Sibling to Evaluations **inside a workspace** — not a new sidebar item, not an evaluation document.
+A **prompt-and-context bake-off** against the top N scored models in a category — find the optimal model for a prompt. Sibling to Evaluations **inside a workspace** — not a new sidebar item, not an evaluation document. Routes: `/app/workspaces/[id]/model-matcher` (legacy `/trials` redirects).
 
-**Shipped:** catalog ranking (`inferenceModels.scoring`), tenant preview, workspace Trials tab (wizard/results/poll), Execution Plane jobs (mock + OpenRouter chat), credits, winner → eval shortlist, Platform Ops Trials tab. Flag `enableModelTrials`; permissions `trial.read` / `trial.run`. Live chat: `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY` on the EP. Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
+**Shipped:** catalog ranking (`inferenceModels.scoring`), tenant preview, workspace Model Matcher tab (wizard/results/poll), Execution Plane jobs (mock + OpenRouter chat), credits, winner → eval shortlist, Platform Ops Model Matcher tab. Flag `enableModelMatcher`; permissions `modelMatcher.read` / `modelMatcher.run`. Live chat: `FEATURE_OPENROUTER_MODEL_MATCHER` (+ legacy `FEATURE_OPENROUTER_TRIALS` alias) + `OPENROUTER_API_KEY` on the EP. Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
 
 **Not shipped:** TTS/image live run; PRD UC-1.13 / UC-0.7 (Phase D).
 
-See [model-trials/module-context.md](../03-modules/model-trials/module-context.md) and [model-scoring/module-context.md](../03-modules/model-scoring/module-context.md).
+See [model-matcher/module-context.md](../03-modules/model-matcher/module-context.md) and [model-scoring/module-context.md](../03-modules/model-scoring/module-context.md).
 
 ## Inference model
 

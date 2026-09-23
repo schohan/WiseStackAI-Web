@@ -25,6 +25,7 @@ import { migration014InferencePricingFromStaged } from "./migrations/014-inferen
 import { migration015InferenceEnrichmentFromStaged } from "./migrations/015-inference-enrichment-from-staged.js";
 import { migration016ModelScoring } from "./migrations/016-model-scoring.js";
 import { migration017ModelTrials } from "./migrations/017-model-trials.js";
+import { migration018RenameModelTrialsToModelMatcher } from "./migrations/018-rename-model-trials-to-model-matcher.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -44,6 +45,7 @@ const ALL_MIGRATIONS = [
   migration015InferenceEnrichmentFromStaged,
   migration016ModelScoring,
   migration017ModelTrials,
+  migration018RenameModelTrialsToModelMatcher,
 ];
 
 async function main(): Promise<void> {

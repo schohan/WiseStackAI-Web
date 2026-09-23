@@ -1,13 +1,13 @@
-import type { TrialRunRequest } from "@contracts";
-import type { TrialRunOutput } from "@contracts";
+import type { ModelMatcherRunRequest } from "@contracts";
+import type { ModelMatcherRunOutput } from "@contracts";
 import type { Logger } from "./logger";
-import { failedModelsMessage } from "./trial-live-runner";
-import type { TrialJobRegistry } from "./trial-job-registry";
+import { failedModelsMessage } from "./model-matcher-live-runner";
+import type { TrialJobRegistry } from "./model-matcher-job-registry";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export async function runMockTrial(input: {
-  payload: TrialRunRequest;
+  payload: ModelMatcherRunRequest;
   registry: TrialJobRegistry;
   abortSignal: AbortSignal;
   logger: Logger;
@@ -30,7 +30,7 @@ export async function runMockTrial(input: {
 
   registry.setStatus(jobId, "running", { progress: 0, message: "Running models" });
 
-  const outputs: TrialRunOutput[] = [];
+  const outputs: ModelMatcherRunOutput[] = [];
   const step = models.length > 0 ? 1 / models.length : 1;
   const perModelMs = scenarioName === "success-fast" ? 20 : 80;
   const promptExcerpt = payload.prompt.slice(0, 120);

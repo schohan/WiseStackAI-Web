@@ -4,7 +4,7 @@ import { JobRegistry } from "./job-registry";
 import { createLogger, type Logger } from "./logger";
 import { buildContext, dispatch } from "./routes";
 import { SynthesisJobRegistry } from "./synthesis-job-registry";
-import { TrialJobRegistry } from "./trial-job-registry";
+import { TrialJobRegistry } from "./model-matcher-job-registry";
 
 export interface MockHandle {
   url: string;

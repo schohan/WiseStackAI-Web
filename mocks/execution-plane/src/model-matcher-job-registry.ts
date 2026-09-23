@@ -1,5 +1,5 @@
-import type { TrialRunRequest } from "@contracts";
-import type { TrialRunOutput } from "@contracts";
+import type { ModelMatcherRunRequest } from "@contracts";
+import type { ModelMatcherRunOutput } from "@contracts";
 import type { ExecutionStatus } from "@contracts";
 
 export interface TrialJobEntry {
@@ -10,9 +10,9 @@ export interface TrialJobEntry {
   startedAt: number;
   completedAt?: number;
   abort: AbortController;
-  request?: TrialRunRequest;
+  request?: ModelMatcherRunRequest;
   scenarioName?: string;
-  outputs?: TrialRunOutput[];
+  outputs?: ModelMatcherRunOutput[];
   errorMessage?: string;
 }
 

@@ -58,7 +58,7 @@ FastAPI app (this service)                    ◄── THIS PROJECT
 
 The service **never** exposes user-facing routes. The web Control Plane is the only allowed caller of `/internal/*`.
 
-**Model Trials (Phase C — shipped):** FastAPI `/trials/*` mirrors the TS mock. OpenRouter chat runs when `FEATURE_OPENROUTER_TRIALS` is on and `OPENROUTER_API_KEY` is set and the request has no `metadata.mock_scenario`. Per-model errors complete the job if at least one model succeeds. JSON Schemas remain in `contracts/trial-run-*.schema.json`.
+**Model Trials (Phase C — shipped):** FastAPI `/trials/*` mirrors the TS mock. OpenRouter chat runs when `FEATURE_OPENROUTER_MODEL_MATCHER` is on and `OPENROUTER_API_KEY` is set and the request has no `metadata.mock_scenario`. Per-model errors complete the job if at least one model succeeds. JSON Schemas remain in `contracts/trial-run-*.schema.json`.
 
 ## File Layout (suggested, inside the Python project)
 

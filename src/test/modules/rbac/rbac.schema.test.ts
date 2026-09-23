@@ -18,7 +18,7 @@ const EXPECTED_PERMISSION_KEYS: readonly string[] = [
   "collection.create", "collection.read", "collection.update", "collection.delete",
   "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
   "evaluation.run", "evaluation.read", "evaluation.export",
-  "trial.run", "trial.read",
+  "modelMatcher.run", "modelMatcher.read",
   "model.browse", "model.manage",
   "compliance.configure", "compliance.view",
   "billing.manage", "billing.view",
@@ -61,8 +61,8 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "evaluation.run",
     "evaluation.read",
     "evaluation.export",
-    "trial.run",
-    "trial.read",
+    "modelMatcher.run",
+    "modelMatcher.read",
     "audit.read",
     "apikey.create",
     "apikey.revoke",
@@ -83,8 +83,8 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "evaluation.run",
     "evaluation.read",
     "evaluation.export",
-    "trial.run",
-    "trial.read",
+    "modelMatcher.run",
+    "modelMatcher.read",
     "model.browse",
     "audit.read",
   ],
@@ -94,18 +94,18 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "collection.create", "collection.read", "collection.update", "collection.delete",
     "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
     "evaluation.run", "evaluation.read", "evaluation.export",
-    "trial.run", "trial.read",
+    "modelMatcher.run", "modelMatcher.read",
   ],
   team_member: [
     "project.create", "project.read", "project.update",
     "preset.create", "preset.read", "preset.update",
     "collection.create", "collection.read", "collection.update",
     "dataset.create", "dataset.read", "evaluation.run", "evaluation.read", "evaluation.export",
-    "trial.run", "trial.read",
+    "modelMatcher.run", "modelMatcher.read",
   ],
   viewer: [
     "project.read", "preset.read", "collection.read", "dataset.read", "evaluation.read",
-    "trial.read",
+    "modelMatcher.read",
     "compliance.view", "billing.view", "audit.read", "report.export",
   ],
 };
@@ -144,7 +144,7 @@ describe("PERMISSION_KEYS", () => {
   });
 
   it("should use dot-notation (resource.action) for every key", () => {
-    const dotNotation = /^[a-z]+\.[a-z]+$/;
+    const dotNotation = /^[a-z][a-zA-Z]*\.[a-z]+$/;
     for (const key of PERMISSION_KEYS) {
       expect(key).toMatch(dotNotation);
     }

@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Computes a WiseStack **model score** for live `inferenceModels` so Model Trials can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100) to pin a model to the top.
+Computes a WiseStack **model score** for live `inferenceModels` so Model Matcher can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100) to pin a model to the top.
 
 ## Public API
 
@@ -13,7 +13,7 @@ Computes a WiseStack **model score** for live `inferenceModels` so Model Trials 
 | POST | `/api/admin/scoring/recompute` | superadmin | Persist scores on all inference models |
 | GET | `/api/admin/scoring/models` | superadmin | Paginated scored catalog (`q`, `category`, `provider`, `status`) |
 | PATCH | `/api/admin/scoring/models` | superadmin | Set `manualBoost` for `inferenceId`, then recompute |
-| GET | `/api/orgs/:orgId/trials/preview` | `trial.read` | Top N for category + optional providers |
+| GET | `/api/orgs/:orgId/model-matcher/preview` | `modelMatcher.read` | Top N for category + optional providers |
 
 ## Collections
 
@@ -48,8 +48,8 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 ## Permissions
 
 - Superadmin for all `/api/admin/scoring/*`
-- `trial.read` for tenant preview; gated by `enableModelTrials`
-- Live trial jobs: [`docs/03-modules/model-trials/module-context.md`](../model-trials/module-context.md)
+- `modelMatcher.read` for tenant preview; gated by `enableModelMatcher`
+- Live trial jobs: [`docs/03-modules/model-matcher/module-context.md`](../model-matcher/module-context.md)
 
 ## Key files
 
@@ -64,4 +64,4 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 ## Application use cases
 
 - UC-0.7 (planned) — Superadmin scoring weights and boosts
-- UC-1.13 (planned) — Engineer model trials
+- UC-1.13 (planned) — Engineer model matchers

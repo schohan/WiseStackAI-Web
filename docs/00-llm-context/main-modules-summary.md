@@ -23,8 +23,8 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 9a | Golden Synthesis | Core Domain | `/api/orgs/:orgId/datasets/synthesis-jobs/*`, `/documents` | `goldenSynthesisJobs`, `datasetSourceDocuments` | Implemented |
 | 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Partial |
 | 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*`, `/api/registry/*`, `/api/admin/*` | `stagedModels`, `providers`, `inferenceModels` | Partial |
-| 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/trials/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
-| 11d | Model Trials | Core Domain | `/api/orgs/:orgId/trials/*`, `/api/admin/ops/trial-jobs` | `modelTrials` | Phase C |
+| 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/model-matcher/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
+| 11d | Model Matcher | Core Domain | `/api/orgs/:orgId/model-matcher/*`, `/api/admin/ops/model-matcher-jobs` | `modelMatchers` | Phase C |
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
 | 12 | Recommendation Engine | Core Domain | — (internal + preset/eval select APIs) | `recommendationSets` | Partial |
@@ -77,7 +77,7 @@ Registry refresh is not a separate index row: it lives under Admin / Model Regis
 - Org admins can create custom roles from the global permission set (Enterprise tier; not implemented)
 - Enforcement lives in `src/lib/middleware/rbac.ts` (`requirePermission`, `requireSuperadmin`) plus `rbac.schema.ts` seeds — there is no separate `rbac.repository` / `rbac.service`
 
-**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `trial.run`, `trial.read`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
+**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `modelMatcher.run`, `modelMatcher.read`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
 
 ---
 
@@ -240,9 +240,9 @@ Registry refresh is not a separate index row: it lives under Admin / Model Regis
 
 ### 11a. Model Scoring — Phase A
 
-**Responsibility:** Computes a WiseStack **model score** on live `inferenceModels` so Model Trials can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100).
+**Responsibility:** Computes a WiseStack **model score** on live `inferenceModels` so Model Matcher can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100).
 
-Live trial **runs** are implemented as mock jobs in [Model Trials](#11d-model-trials--phase-b). Scoring itself remains ranking + admin UI + tenant preview.
+Live trial **runs** are implemented as mock jobs in [Model Matcher](#11d-model-matcher--phase-b). Scoring itself remains ranking + admin UI + tenant preview.
 
 ```
 computedScore = 100 * (
@@ -262,7 +262,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 | GET/PUT | `/api/admin/scoring/profile` | superadmin | Weights, top N, recency half-life, categories |
 | POST | `/api/admin/scoring/recompute` | superadmin | Persist scores on all inference models |
 | GET/PATCH | `/api/admin/scoring/models` | superadmin | Paginated scored catalog; PATCH sets `manualBoost` |
-| GET | `/api/orgs/:orgId/trials/preview` | `trial.read` + `enableModelTrials` | Top N for category + optional providers |
+| GET | `/api/orgs/:orgId/model-matcher/preview` | `modelMatcher.read` + `enableModelMatcher` | Top N for category + optional providers |
 
 **Invariants:** Only promoted inference models are scored. Preview skips `deprecated` / `inactive`. Weights must be non-negative and sum to 1 (±0.001). `manualBoost` 0–100 is additive after computed score so 100 always outranks any computed score.
 
@@ -272,18 +272,18 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ---
 
-### 11d. Model Trials — Phase C
+### 11d. Model Matcher — Phase C
 
-**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Evaluations inside a workspace. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY`; otherwise mock.
+**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Evaluations inside a workspace. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_MODEL_MATCHER` + `OPENROUTER_API_KEY`; otherwise mock.
 
-- Tenant UI: `/app/workspaces/:id/trials` (wizard + results), gated by `enableModelTrials` + `trial.read`
-- APIs: `GET/POST /api/orgs/:orgId/trials`, estimate, GET+sync, cancel, winner, access, preview
-- Credits: 1 per model (`model_trial`); refund on fail/cancel/orphan; mixed per-model errors stay charged
+- Tenant UI: `/app/workspaces/:id/model-matcher` (wizard + results; legacy `/trials` redirects), gated by `enableModelMatcher` + `modelMatcher.read`
+- APIs: `GET/POST /api/orgs/:orgId/model-matcher`, estimate, GET+sync, cancel, winner, access, preview
+- Credits: 1 per model (`model_matcher`); refund on fail/cancel/orphan; mixed per-model errors stay charged
 - Winner appends resolved catalog `modelId` to a draft evaluation shortlist (successful outputs only)
 - Live-run categories: `text-generation`, `reasoning`, `code`, `structured-outputs`, `tools`
-- Ops: `/app/admin/ops#trials`
+- Ops: `/app/admin/ops` Model Matcher tab
 
-**See:** [`docs/03-modules/model-trials/module-context.md`](../03-modules/model-trials/module-context.md)
+**See:** [`docs/03-modules/model-matcher/module-context.md`](../03-modules/model-matcher/module-context.md)
 
 ---
 
@@ -302,7 +302,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ### 11c. Analysis (Compare) — Partial
 
-**Responsibility:** Multi-dimensional **catalog compare** of 2–10 models (performance, cost, compliance, latency) from published registry data. Distinct from Evaluations and from Model Trials.
+**Responsibility:** Multi-dimensional **catalog compare** of 2–10 models (performance, cost, compliance, latency) from published registry data. Distinct from Evaluations and from Model Matcher.
 
 - Application use case: UC-1.4
 - `POST /api/orgs/:orgId/analysis/compare` (`model.browse`); optional `presetId` to augment selection
@@ -355,7 +355,7 @@ These are Tier 2/3 features. Summary:
 
 | Module | Responsibility |
 | --- | --- |
-| **System Config** | Feature flags (including `enableModelTrials`), rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. |
+| **System Config** | Feature flags (including `enableModelMatcher`), rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. |
 | **Admin** | Superadmin dashboard: tenant listing, platform health, **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, **registry refresh**), registry management (staged / inference / refresh / **scoring**), support tools. |
 
 **Registry refresh (under Admin):** `GET/POST /api/admin/ops/registry-refresh-jobs`. In-process worker; not a BullMQ queue.

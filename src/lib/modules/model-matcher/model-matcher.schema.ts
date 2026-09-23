@@ -8,16 +8,16 @@ import {
 
 export { isLiveRunCategory, LIVE_RUN_CATEGORY_IDS, type LiveRunCategoryId };
 
-export const MODEL_TRIALS_COLLECTION = "modelTrials";
+export const MODEL_MATCHERS_COLLECTION = "modelMatchers";
 
-export type ModelTrialStatus = ExecutionStatus;
+export type ModelMatcherStatus = ExecutionStatus;
 
-export interface ModelTrialProgress {
+export interface ModelMatcherProgress {
   completed: number;
   total: number;
 }
 
-export interface ModelTrialSnapshotModel {
+export interface ModelMatcherSnapshotModel {
   inferenceId: string;
   displayName: string;
   providerSlug: string;
@@ -25,7 +25,7 @@ export interface ModelTrialSnapshotModel {
   finalScore: number;
 }
 
-export interface ModelTrialOutput {
+export interface ModelMatcherOutput {
   inferenceId: string;
   text?: string;
   latencyMs?: number;
@@ -33,7 +33,7 @@ export interface ModelTrialOutput {
   error?: string;
 }
 
-export interface ModelTrialDocument {
+export interface ModelMatcherDocument {
   _id: ObjectId;
   organizationId: ObjectId;
   teamId: ObjectId | null;
@@ -44,10 +44,10 @@ export interface ModelTrialDocument {
   providerSlugs?: string[];
   prompt: string;
   context?: string;
-  models: ModelTrialSnapshotModel[];
-  outputs: ModelTrialOutput[];
-  status: ModelTrialStatus;
-  progress: ModelTrialProgress;
+  models: ModelMatcherSnapshotModel[];
+  outputs: ModelMatcherOutput[];
+  status: ModelMatcherStatus;
+  progress: ModelMatcherProgress;
   winnerInferenceId?: string;
   winnerModelId?: string;
   creditsEstimated: number;
@@ -60,7 +60,7 @@ export interface ModelTrialDocument {
   updatedAt: Date;
 }
 
-export interface CreateModelTrialInput {
+export interface CreateModelMatcherInput {
   presetId: string;
   teamId?: string | null;
   projectId?: string;
@@ -72,47 +72,47 @@ export interface CreateModelTrialInput {
   mockScenario?: string;
 }
 
-export type TrialShortlistStatus = "appended" | "winner_recorded" | "unresolved";
+export type ModelMatcherShortlistStatus = "appended" | "winner_recorded" | "unresolved";
 
-export interface SetTrialWinnerInput {
+export interface SetModelMatcherWinnerInput {
   inferenceId: string;
   evaluationId?: string;
 }
 
-export class TrialNotFoundError extends Error {
+export class ModelMatcherNotFoundError extends Error {
   constructor(id: string) {
     super(`Trial "${id}" not found`);
-    this.name = "TrialNotFoundError";
+    this.name = "ModelMatcherNotFoundError";
   }
 }
 
-export class TrialInvalidStateError extends Error {
+export class ModelMatcherInvalidStateError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "TrialInvalidStateError";
+    this.name = "ModelMatcherInvalidStateError";
   }
 }
 
-export class TrialFeatureDisabledError extends Error {
+export class ModelMatcherFeatureDisabledError extends Error {
   constructor() {
-    super("Model trials are not enabled for this organization");
-    this.name = "TrialFeatureDisabledError";
+    super("Model Matcher is not enabled for this organization");
+    this.name = "ModelMatcherFeatureDisabledError";
   }
 }
 
-export class TrialLiveCategoryUnsupportedError extends Error {
+export class ModelMatcherLiveCategoryUnsupportedError extends Error {
   constructor(categoryId: string) {
     super(
-      `Live trial runs are not supported for category "${categoryId}". Ranking/preview still works.`,
+      `Live Model Matcher runs are not supported for category "${categoryId}". Ranking/preview still works.`,
     );
-    this.name = "TrialLiveCategoryUnsupportedError";
+    this.name = "ModelMatcherLiveCategoryUnsupportedError";
   }
 }
 
-export const TRIAL_TERMINAL_STATUSES: readonly ModelTrialStatus[] = [
+export const MODEL_MATCHER_TERMINAL_STATUSES: readonly ModelMatcherStatus[] = [
   "completed",
   "failed",
   "cancelled",
 ];
 
-export const TRIAL_ACTIVE_STATUSES: readonly ModelTrialStatus[] = ["queued", "running"];
+export const MODEL_MATCHER_ACTIVE_STATUSES: readonly ModelMatcherStatus[] = ["queued", "running"];

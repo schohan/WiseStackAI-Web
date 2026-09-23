@@ -5,17 +5,17 @@ import {
   parseObjectId,
   trialErrorResponse,
   trialService,
-  withTrialAuth,
-} from "../../../../../../lib/modules/model-trials/trial-http";
-import { serializeTrial } from "../../../../../../lib/modules/model-trials/model-trial.service";
+  withModelMatcherAuth,
+} from "../../../../../../lib/modules/model-matcher/model-matcher-http";
+import { serializeModelMatcher } from "../../../../../../lib/modules/model-matcher/model-matcher.service";
 
 export const prerender = false;
 
 export async function POST(context: APIContext): Promise<Response> {
-  const auth = await withTrialAuth(context, "trial.run");
+  const auth = await withModelMatcherAuth(context, "modelMatcher.run");
   if (auth instanceof Response) return auth;
 
-  const trialId = parseObjectId(context.params.trialId, "trialId");
+  const trialId = parseObjectId(context.params.matchId, "matchId");
   if (trialId instanceof Response) return trialId;
 
   let body: Record<string, unknown>;
@@ -50,7 +50,7 @@ export async function POST(context: APIContext): Promise<Response> {
       },
     );
     return jsonResponse({
-      trial: serializeTrial(result.trial),
+      trial: serializeModelMatcher(result.trial),
       shortlistStatus: result.shortlistStatus,
       evaluationId: result.evaluationId,
       winnerModelId: result.winnerModelId,

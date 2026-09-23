@@ -130,7 +130,7 @@ class TrialRunModel(BaseModel):
     provider_slug: str | None = None
 
 
-class TrialRunRequest(BaseModel):
+class ModelMatcherRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     job_id: str = Field(min_length=1)
@@ -141,7 +141,7 @@ class TrialRunRequest(BaseModel):
     metadata: dict[str, Any] | None = None
 
 
-class TrialRunOutput(BaseModel):
+class ModelMatcherRunOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     inference_id: str = Field(min_length=1)

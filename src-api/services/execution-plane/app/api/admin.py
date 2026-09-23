@@ -190,6 +190,7 @@ async def get_synthesis_job(
     return _synthesis_detail(entry)
 
 
+@router.get("/jobs/model-matcher")
 @router.get("/jobs/trials")
 async def list_trial_jobs(
     _: AuthDep,
@@ -199,6 +200,7 @@ async def list_trial_jobs(
     return {"jobs": [_trial_summary(entry) for entry in jobs], "total": len(jobs)}
 
 
+@router.get("/jobs/model-matcher/{job_id}")
 @router.get("/jobs/trials/{job_id}")
 async def get_trial_job(
     job_id: str,

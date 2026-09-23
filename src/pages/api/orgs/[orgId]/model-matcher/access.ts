@@ -7,7 +7,7 @@ import {
 import { getPermissionsForUserInOrg } from "../../../../../lib/middleware/rbac";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
-import { jsonResponse } from "../../../../../lib/modules/model-trials/trial-http";
+import { jsonResponse } from "../../../../../lib/modules/model-matcher/model-matcher-http";
 import { hasPermission } from "../../../../../lib/permissions";
 
 export const prerender = false;
@@ -21,7 +21,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   if (orgId instanceof Response) return orgId;
 
   const flags = new SystemConfigService(db);
-  const enabled = await flags.isFeatureEnabled(orgId, "enableModelTrials");
+  const enabled = await flags.isFeatureEnabled(orgId, "enableModelMatcher");
 
   const superadminCheck = await requireSuperadmin(db, session.user.id);
   const isSuperadmin = !(superadminCheck instanceof Response);
@@ -35,7 +35,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   const permCtx = { permissionKeys, isSuperadmin };
   return jsonResponse({
     enabled,
-    canRead: enabled && hasPermission(permCtx, "trial.read"),
-    canRun: enabled && hasPermission(permCtx, "trial.run"),
+    canRead: enabled && hasPermission(permCtx, "modelMatcher.read"),
+    canRun: enabled && hasPermission(permCtx, "modelMatcher.run"),
   });
 }

@@ -228,15 +228,15 @@ Same shape as eval cancel.
 
 ---
 
-## Trial jobs
+## Model Matcher jobs
 
 Base path: `/trials`
 
-### `POST /trials/run`
+### `POST /model-matcher/run`
 
-Submit a Model Trial job. Body: `TrialRunRequest` (`contracts/trial-run-request.schema.json`). **202** `{ job_id, status: "queued", scenario }`.
+Submit a Model Trial job. Body: `ModelMatcherRunRequest` (`contracts/model-matcher-run-request.schema.json`). **202** `{ job_id, status: "queued", scenario }`.
 
-Live OpenRouter chat runs when `FEATURE_OPENROUTER_TRIALS` is on, `OPENROUTER_API_KEY` is set, and `metadata.mock_scenario` is omitted. Otherwise the mock runner is used (`partial-fail` / `all-fail` / `fail-run` / default scenario).
+Live OpenRouter chat runs when `FEATURE_OPENROUTER_MODEL_MATCHER` is on, `OPENROUTER_API_KEY` is set, and `metadata.mock_scenario` is omitted. Otherwise the mock runner is used (`partial-fail` / `all-fail` / `fail-run` / default scenario).
 
 ### `GET /trials/{job_id}/status`
 
@@ -250,7 +250,7 @@ Per-model `outputs` when `status === completed`. Mixed failures include `error_m
 
 Best-effort cancel.
 
-### `GET /admin/jobs/trials`
+### `GET /admin/jobs/model-matcher`
 
 In-memory trial job list for Platform Ops.
 

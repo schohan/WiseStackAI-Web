@@ -1,6 +1,6 @@
-export { TrialBackendClient } from "./trial-backend.client";
+export { ModelMatcherBackendClient } from "./model-matcher-backend.client";
 export {
-  TrialBackendError,
-  type TrialSubmitPayload,
-  type TrialSubmitResponse,
-} from "./trial-backend.schema";
+  ModelMatcherBackendError,
+  type ModelMatcherSubmitPayload,
+  type ModelMatcherSubmitResponse,
+} from "./model-matcher-backend.schema";

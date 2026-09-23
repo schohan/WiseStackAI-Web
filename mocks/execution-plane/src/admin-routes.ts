@@ -1,7 +1,7 @@
 import type { ServerResponse } from "node:http";
 import type { JobRegistry } from "./job-registry";
 import type { SynthesisJobRegistry } from "./synthesis-job-registry";
-import type { TrialJobRegistry } from "./trial-job-registry";
+import type { TrialJobRegistry } from "./model-matcher-job-registry";
 
 function send(res: ServerResponse, status: number, body: unknown): void {
   res.statusCode = status;
@@ -142,13 +142,13 @@ export function dispatchAdmin(
     return true;
   }
 
-  if (path === "/admin/jobs/trials") {
+  if (path === "/admin/jobs/model-matcher" || path === "/admin/jobs/trials") {
     const jobs = trialRegistry.listAll().map((entry) => trialSummary(entry)!);
     send(res, 200, { jobs, total: jobs.length });
     return true;
   }
 
-  const trialDetailMatch = path.match(/^\/admin\/jobs\/trials\/([^/]+)$/);
+  const trialDetailMatch = path.match(/^\/admin\/jobs\/(?:model-matcher|trials)\/([^/]+)$/);
   if (trialDetailMatch) {
     const jobId = decodeURIComponent(trialDetailMatch[1]);
     const entry = trialRegistry.get(jobId);

@@ -76,8 +76,10 @@ describe("workspaceSectionFromPath", () => {
 		);
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/candidates")).toBe("evaluations");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluate")).toBe("evaluations");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials")).toBe("trials");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials/tr1")).toBe("trials");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/model-matcher")).toBe("model-matcher");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/model-matcher/m1")).toBe("model-matcher");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials")).toBe("model-matcher");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials/tr1")).toBe("model-matcher");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("datasets");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("decisions");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");

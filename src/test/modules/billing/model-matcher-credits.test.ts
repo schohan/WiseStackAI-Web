@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { estimateTrialCredits } from "../../../lib/modules/billing/credit-costs";
+import { estimateModelMatcherCredits } from "../../../lib/modules/billing/credit-costs";
 
-describe("estimateTrialCredits", () => {
+describe("estimateModelMatcherCredits", () => {
   it("charges one credit per model", () => {
-    expect(estimateTrialCredits(10)).toBe(10);
-    expect(estimateTrialCredits(0)).toBe(0);
+    expect(estimateModelMatcherCredits(10)).toBe(10);
+    expect(estimateModelMatcherCredits(0)).toBe(0);
   });
 });

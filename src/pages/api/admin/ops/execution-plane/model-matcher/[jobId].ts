@@ -25,7 +25,7 @@ export async function GET({ request, params }: APIContext): Promise<Response> {
 
   try {
     const client = new ExecutionPlaneAdminClient();
-    const detail = await client.getTrialJob(jobId);
+    const detail = await client.getModelMatcherJob(jobId);
     return jsonResponse({ executionPlane: detail });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Failed to load job";

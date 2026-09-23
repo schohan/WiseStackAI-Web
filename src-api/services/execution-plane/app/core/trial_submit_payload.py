@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from pydantic import ValidationError
 
-from app.core.schemas import TrialRunRequest
+from app.core.schemas import ModelMatcherRunRequest
 
 
 class ContractValidationError(Exception):
@@ -15,8 +15,8 @@ class ContractValidationError(Exception):
         super().__init__(contract)
 
 
-def parse_trial_submit_payload(body: object) -> TrialRunRequest:
+def parse_trial_submit_payload(body: object) -> ModelMatcherRunRequest:
     try:
-        return TrialRunRequest.model_validate(body)
+        return ModelMatcherRunRequest.model_validate(body)
     except ValidationError as err:
-        raise ContractValidationError("TrialRunRequest", err, body) from err
+        raise ContractValidationError("ModelMatcherRunRequest", err, body) from err

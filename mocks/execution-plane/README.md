@@ -24,7 +24,7 @@ pnpm dev:full
 | `INTERNAL_SERVICE_TOKEN` | `dev-token` | Bearer for mutating routes. |
 | `MOCK_DEFAULT_SCENARIO` | `success-realistic` | Default when `eval_config.metadata.mock_scenario` / trial `metadata.mock_scenario` is omitted. Set to `success-fast` for sub-second runs in tests. |
 | `MOCK_LOG_LEVEL` | `info` | Log level. |
-| `FEATURE_OPENROUTER_TRIALS` | off | When `true`/`1` **and** `OPENROUTER_API_KEY` is set, trial jobs without `mock_scenario` call OpenRouter chat. |
+| `FEATURE_OPENROUTER_MODEL_MATCHER` | off | When `true`/`1` **and** `OPENROUTER_API_KEY` is set, trial jobs without `mock_scenario` call OpenRouter chat. |
 | `OPENROUTER_API_KEY` | — | Required for live trial inference (EP process, not only Astro). |
 | `OPENROUTER_CHAT_URL` | `https://openrouter.ai/api/v1/chat/completions` | Chat completions endpoint. |
 
@@ -41,13 +41,13 @@ Mutating routes require `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}`.
 | `GET` | `/evals/:jobId/status` | `{ job_id, status, progress?, message?, started_at?, completed_at? }`. |
 | `GET` | `/evals/:jobId/results` | Full `summary` + per-sample `results` when `status === "completed"`; **409** if not ready. |
 | `POST` | `/evals/:jobId/cancel` | Best-effort cancel. |
-| `POST` | `/trials/run` | Submit a Model Trial job. Body: `TrialRunRequest`. **202** `{ job_id, status: "queued" }`. |
+| `POST` | `/model-matcher/run` | Submit a Model Trial job. Body: `ModelMatcherRunRequest`. **202** `{ job_id, status: "queued" }`. |
 | `GET` | `/trials/:jobId/status` | Trial status + progress. |
 | `GET` | `/trials/:jobId/results` | Per-model `outputs` when completed. |
 | `POST` | `/trials/:jobId/cancel` | Best-effort cancel. |
-| `GET` | `/admin/jobs/trials` | In-memory trial jobs (ops). |
+| `GET` | `/admin/jobs/model-matcher` | In-memory trial jobs (ops). |
 
-Live vs mock: explicit `metadata.mock_scenario` always uses the mock runner. Otherwise, if `FEATURE_OPENROUTER_TRIALS` and `OPENROUTER_API_KEY` are set, the job calls OpenRouter. Per-model errors complete the job when at least one model returns text; all-fail marks the job `failed`.
+Live vs mock: explicit `metadata.mock_scenario` always uses the mock runner. Otherwise, if `FEATURE_OPENROUTER_MODEL_MATCHER` and `OPENROUTER_API_KEY` are set, the job calls OpenRouter. Per-model errors complete the job when at least one model returns text; all-fail marks the job `failed`.
 
 `job_id` matches the evaluation Mongo `_id` string from the Control Plane.
 

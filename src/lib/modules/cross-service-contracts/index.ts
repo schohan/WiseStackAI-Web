@@ -97,25 +97,25 @@ export {
 } from "./golden-synthesis-status";
 
 export {
-  TrialRunRequestSchema,
-  TrialRunModelSchema,
-  parseTrialRunRequest,
-  safeParseTrialRunRequest,
-  type TrialRunRequest,
-} from "./trial-run-request";
+  ModelMatcherRunRequestSchema,
+  ModelMatcherRunModelSchema,
+  parseModelMatcherRunRequest,
+  safeParseModelMatcherRunRequest,
+  type ModelMatcherRunRequest,
+} from "./model-matcher-run-request";
 
 export {
-  TrialRunStatusSchema,
-  parseTrialRunStatus,
-  safeParseTrialRunStatus,
-  type TrialRunStatus,
-} from "./trial-run-status";
+  ModelMatcherRunStatusSchema,
+  parseModelMatcherRunStatus,
+  safeParseModelMatcherRunStatus,
+  type ModelMatcherRunStatus,
+} from "./model-matcher-run-status";
 
 export {
-  TrialRunResultSchema,
-  TrialRunOutputSchema,
-  parseTrialRunResult,
-  safeParseTrialRunResult,
-  type TrialRunResult,
-  type TrialRunOutput,
-} from "./trial-run-result";
+  ModelMatcherRunResultSchema,
+  ModelMatcherRunOutputSchema,
+  parseModelMatcherRunResult,
+  safeParseModelMatcherRunResult,
+  type ModelMatcherRunResult,
+  type ModelMatcherRunOutput,
+} from "./model-matcher-run-result";

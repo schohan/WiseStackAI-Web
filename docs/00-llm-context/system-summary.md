@@ -10,7 +10,7 @@ WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 
 **Core workflow:** Define scenario workspace → Browse/compare the live catalog (and optional **collections**) → Get ranked matches from **model scoring** → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
-**Catalog vs evaluation vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Evaluations** are dataset-backed, metric-scored workspace runs. **Model Trials** are a prompt-and-context bake-off against the top N scored models in a category (workspace **Trials** tab). Phase C ships OpenRouter chat on the Execution Plane (`POST /trials/run`); mock remains the default and the test path. Gated by `enableModelTrials` + `trial.read` / `trial.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_TRIALS` + `OPENROUTER_API_KEY` on the EP process.
+**Catalog vs evaluation vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Evaluations** are dataset-backed, metric-scored workspace runs. **Model Matcher** are a prompt-and-context bake-off against the top N scored models in a category (workspace **Model Matcher** tab). Phase C ships OpenRouter chat on the Execution Plane (`POST /model-matcher/run`); mock remains the default and the test path. Gated by `enableModelMatcher` + `modelMatcher.read` / `modelMatcher.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_MODEL_MATCHER` + `OPENROUTER_API_KEY` on the EP process.
 
 ---
 
@@ -54,7 +54,7 @@ Browser → Astro SSR + API (Control Plane) → MongoDB
 1. **Middleware** — Auth, RBAC, Tenant Context, Rate Limiter, Audit
 2. **Platform Admin** — Admin, System Config, Registry Refresh
 3. **Tenant Lifecycle** — Organization, Team, Membership, Invite
-4. **Core Domain** — Project, Preset, Evaluation Scenarios, Dataset, Golden Synthesis, Evaluation, Model Trials, Model Registry, Model Scoring, Model Collections, Analysis, Recommendation Engine
+4. **Core Domain** — Project, Preset, Evaluation Scenarios, Dataset, Golden Synthesis, Evaluation, Model Matcher, Model Registry, Model Scoring, Model Collections, Analysis, Recommendation Engine
 5. **Governance & Finance** — Compliance, Drift, Billing, Report
 6. **Integration** — API Key, Webhook, Notification
 
@@ -66,7 +66,7 @@ Lower layers cannot import from higher layers. No circular dependencies.
 
 **Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `stagedModels`, `inferenceModels` (includes persisted `scoring`), `evaluationScenarios`, `registryRefreshJobs`
 
-**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `evaluations`, `evaluationResults`, `modelTrials`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
+**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `evaluations`, `evaluationResults`, `modelMatchers`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
 
 ---
 
@@ -83,7 +83,7 @@ Users are global. Access is granted through `memberships` linking a user to an o
 | `team_member` | Team | Create/run evaluations and trial previews within team |
 | `viewer` | Organization | Read-only dashboards, reports, audit |
 
-**Permissions of note:** `trial.read` / `trial.run` (Model Trials preview + mock runs), `collection.create|read|update|delete` (model collections), plus the existing org/team/preset/dataset/evaluation/model/billing/audit set. Full list: [`main-modules-summary.md`](./main-modules-summary.md) §2.
+**Permissions of note:** `modelMatcher.read` / `modelMatcher.run` (Model Matcher preview + mock runs), `collection.create|read|update|delete` (model collections), plus the existing org/team/preset/dataset/evaluation/model/billing/audit set. Full list: [`main-modules-summary.md`](./main-modules-summary.md) §2.
 
 **Every API route must:** authenticate → resolve org → check permission → scope all queries to orgId.
 
@@ -172,7 +172,7 @@ Attach only what you need so LLM context stays bounded.
 | Golden synthesis (UC-1.12) | `docs/00-product/golden-synthesis.md` |
 | Platform Ops (UC-0.6) | `docs/00-product/platform-ops.md` |
 | Model scoring (Phase A ranking) | `docs/03-modules/model-scoring/module-context.md` |
-| Model trials (Phase C OpenRouter) | `docs/03-modules/model-trials/module-context.md` |
+| Model trials (Phase C OpenRouter) | `docs/03-modules/model-matcher/module-context.md` |
 | Model collections | `docs/03-modules/model-collections/module-context.md` |
 | E2E scenarios (F-n) | `docs/00-product/e2e-test-scenarios.md` |
 | Personas | `docs/00-product/personas.md` |

@@ -3,7 +3,7 @@
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
-	import { listWorkspaceTrials, type TrialRecord } from "../../lib/trial-api";
+	import { listWorkspaceModelMatchers, type ModelMatcherRecord } from "../../lib/model-matcher-api";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {
@@ -11,7 +11,7 @@
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
-		canRunTrials?: boolean;
+		canRunModelMatcher?: boolean;
 	}
 
 	let {
@@ -19,11 +19,11 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
-		canRunTrials = false,
+		canRunModelMatcher = false,
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
-	let trials = $state<TrialRecord[]>([]);
+	let trials = $state<ModelMatcherRecord[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
@@ -33,12 +33,12 @@
 		try {
 			const [{ workspace: ws }, list] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
-				listWorkspaceTrials(orgId, workspaceId),
+				listWorkspaceModelMatchers(orgId, workspaceId),
 			]);
 			workspace = ws;
 			trials = list;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load trials";
+			error = err instanceof Error ? err.message : "Failed to load matches";
 		} finally {
 			loading = false;
 		}
@@ -65,17 +65,17 @@
 		{:else}
 			<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-4">
 				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Trials</h2>
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Model Matcher</h2>
 					<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-						Bake off a prompt against the top ranked models in a category.
+						Find the best model for a prompt by running it against top-ranked models.
 					</p>
 				</div>
-				{#if canRunTrials}
+				{#if canRunModelMatcher}
 					<a
-						href={FIND_ROUTES.workspaceTrialNew(workspaceId)}
+						href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
 						class="btn btn--primary text-sm shrink-0"
 					>
-						New trial
+						New match
 					</a>
 				{/if}
 			</div>
@@ -98,7 +98,7 @@
 							<div class="flex flex-wrap items-start justify-between gap-3">
 								<div class="min-w-0">
 									<a
-										href={FIND_ROUTES.workspaceTrialDetail(workspaceId, trial._id)}
+										href={FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, trial._id)}
 										class="font-medium text-slate-900 dark:text-white hover:text-brand-600"
 									>
 										{trial.prompt.slice(0, 80)}{trial.prompt.length > 80 ? "…" : ""}

@@ -1,4 +1,4 @@
-"""Model trial API — mirrors mocks/execution-plane trial routes."""
+"""Model Matcher API — mirrors mocks/execution-plane model-matcher routes."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from app.auth import require_bearer
-from app.config import Settings, is_openrouter_trials_enabled
+from app.config import Settings, is_openrouter_model_matcher_enabled
 from app.core.trial_job_registry import TrialJobRegistry
 from app.core.trial_live_runner import create_openrouter_chat_fn, run_live_trial
 from app.core.trial_runner import run_mock_trial
@@ -20,7 +20,8 @@ from app.core.trial_submit_payload import (
     parse_trial_submit_payload,
 )
 
-router = APIRouter(prefix="/trials", tags=["trials"])
+router = APIRouter(prefix="/model-matcher", tags=["model-matcher"])
+trials_alias_router = APIRouter(prefix="/trials", tags=["model-matcher"])
 logger = structlog.get_logger()
 
 
@@ -44,8 +45,7 @@ def _auth_dep(
 AuthDep = Annotated[None, Depends(_auth_dep)]
 
 
-@router.post("/run", status_code=202)
-async def post_trial_run(
+async def post_model_matcher_run(
     request: Request,
     _: AuthDep,
     registry: Annotated[TrialJobRegistry, Depends(_registry)],
@@ -74,7 +74,7 @@ async def post_trial_run(
     metadata = payload.metadata or {}
     explicit_scenario = metadata.get("mock_scenario")
     explicit = explicit_scenario if isinstance(explicit_scenario, str) else None
-    use_live = explicit is None and is_openrouter_trials_enabled(settings)
+    use_live = explicit is None and is_openrouter_model_matcher_enabled(settings)
     scenario_name = explicit if explicit is not None else ("openrouter" if use_live else settings.default_scenario)
 
     entry = registry.register(
@@ -106,7 +106,7 @@ async def post_trial_run(
                 payload.job_id, "cancelled", completed_at=datetime.now(UTC)
             )
         except Exception as err:  # noqa: BLE001
-            logger.error("trial runner failed", job_id=payload.job_id, err=str(err))
+            logger.error("model matcher runner failed", job_id=payload.job_id, err=str(err))
             registry.set_status(
                 payload.job_id,
                 "failed",
@@ -117,7 +117,7 @@ async def post_trial_run(
     task = asyncio.create_task(run_job())
     registry.attach_task(payload.job_id, task)
     logger.info(
-        "trial starting",
+        "model matcher starting",
         job_id=payload.job_id,
         scenario=scenario_name,
         live=use_live,
@@ -125,8 +125,7 @@ async def post_trial_run(
     return {"job_id": payload.job_id, "status": "queued", "scenario": scenario_name}
 
 
-@router.get("/{job_id}/status")
-async def get_trial_status(
+async def get_model_matcher_status(
     job_id: str,
     _: AuthDep,
     registry: Annotated[TrialJobRegistry, Depends(_registry)],
@@ -145,8 +144,7 @@ async def get_trial_status(
     }
 
 
-@router.get("/{job_id}/results")
-async def get_trial_results(
+async def get_model_matcher_results(
     job_id: str,
     _: AuthDep,
     registry: Annotated[TrialJobRegistry, Depends(_registry)],
@@ -169,8 +167,7 @@ async def get_trial_results(
     return body
 
 
-@router.post("/{job_id}/cancel")
-async def cancel_trial(
+async def cancel_model_matcher(
     job_id: str,
     _: AuthDep,
     registry: Annotated[TrialJobRegistry, Depends(_registry)],
@@ -182,3 +179,32 @@ async def cancel_trial(
     if cancelled:
         registry.set_status(job_id, "cancelled", completed_at=datetime.now(UTC))
     return CancelResponse(job_id=job_id, cancelled=cancelled)
+
+
+def _register_routes(api_router: APIRouter) -> None:
+    api_router.add_api_route(
+        "/run",
+        post_model_matcher_run,
+        methods=["POST"],
+        status_code=202,
+    )
+    api_router.add_api_route(
+        "/{job_id}/status",
+        get_model_matcher_status,
+        methods=["GET"],
+    )
+    api_router.add_api_route(
+        "/{job_id}/results",
+        get_model_matcher_results,
+        methods=["GET"],
+    )
+    api_router.add_api_route(
+        "/{job_id}/cancel",
+        cancel_model_matcher,
+        methods=["POST"],
+        response_model=CancelResponse,
+    )
+
+
+_register_routes(router)
+_register_routes(trials_alias_router)

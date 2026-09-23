@@ -80,12 +80,12 @@ export class ExecutionPlaneAdminClient {
     return this.request("GET", `/admin/jobs/synthesis/${encodeURIComponent(jobId)}`);
   }
 
-  async listTrialJobs(): Promise<{ jobs: Record<string, unknown>[]; total: number }> {
-    return this.request("GET", "/admin/jobs/trials");
+  async listModelMatcherJobs(): Promise<{ jobs: Record<string, unknown>[]; total: number }> {
+    return this.request("GET", "/admin/jobs/model-matcher");
   }
 
-  async getTrialJob(jobId: string): Promise<Record<string, unknown>> {
-    return this.request("GET", `/admin/jobs/trials/${encodeURIComponent(jobId)}`);
+  async getModelMatcherJob(jobId: string): Promise<Record<string, unknown>> {
+    return this.request("GET", `/admin/jobs/model-matcher/${encodeURIComponent(jobId)}`);
   }
 
   private async request<T>(method: string, path: string): Promise<T> {

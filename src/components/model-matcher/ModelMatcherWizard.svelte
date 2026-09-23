@@ -4,12 +4,12 @@
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
-		createTrial,
-		fetchTrialEstimate,
-		fetchTrialPreview,
-		type TrialPreviewModel,
-	} from "../../lib/trial-api";
-	import { LIVE_RUN_CATEGORY_IDS } from "../../lib/modules/model-trials/live-run-categories";
+		createModelMatcher,
+		fetchModelMatcherEstimate,
+		fetchModelMatcherPreview,
+		type ModelMatcherPreviewModel,
+	} from "../../lib/model-matcher-api";
+	import { LIVE_RUN_CATEGORY_IDS } from "../../lib/modules/model-matcher/live-run-categories";
 	import { SCORING_CATEGORIES } from "../../lib/modules/model-scoring/model-scoring.schema";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
@@ -18,7 +18,7 @@
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
-		canRunTrials?: boolean;
+		canRunModelMatcher?: boolean;
 	}
 
 	let {
@@ -26,14 +26,14 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
-		canRunTrials = false,
+		canRunModelMatcher = false,
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let categoryId = $state("text-generation");
 	let prompt = $state("");
 	let context = $state("");
-	let models = $state<TrialPreviewModel[]>([]);
+	let models = $state<ModelMatcherPreviewModel[]>([]);
 	let warning = $state<string | null>(null);
 	let estimate = $state<{
 		modelCount: number;
@@ -59,8 +59,8 @@
 		error = null;
 		try {
 			const [preview, est] = await Promise.all([
-				fetchTrialPreview(orgId, categoryId),
-				fetchTrialEstimate(orgId, categoryId).catch(() => null),
+				fetchModelMatcherPreview(orgId, categoryId),
+				fetchModelMatcherEstimate(orgId, categoryId).catch(() => null),
 			]);
 			models = preview.models;
 			warning = preview.warning;
@@ -84,20 +84,20 @@
 
 	async function onsubmit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!canRunTrials || !liveAllowed) return;
+		if (!canRunModelMatcher || !liveAllowed) return;
 		submitting = true;
 		error = null;
 		try {
-			const trial = await createTrial(orgId, {
+			const trial = await createModelMatcher(orgId, {
 				presetId: workspaceId,
 				categoryId,
 				prompt,
 				context: context.trim() || undefined,
 				teamId: activeTeamId,
 			});
-			window.location.href = FIND_ROUTES.workspaceTrialDetail(workspaceId, trial._id);
+			window.location.href = FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, trial._id);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to start trial";
+			error = err instanceof Error ? err.message : "Failed to start match";
 			submitting = false;
 		}
 	}
@@ -112,7 +112,7 @@
 	workspaceDescription={workspace?.description}
 >
 	<WorkspaceTabPanel>
-		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">New trial</h2>
+		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">New match</h2>
 		<p class="text-sm text-slate-500 mb-6">
 			One prompt, auto-picked top models, live outputs. Dataset scoring stays on Evaluations.
 		</p>
@@ -200,11 +200,11 @@
 				<button
 					type="submit"
 					class="btn btn--primary text-sm"
-					disabled={!canRunTrials || !liveAllowed || submitting || models.length === 0}
+					disabled={!canRunModelMatcher || !liveAllowed || submitting || models.length === 0}
 				>
-					{submitting ? "Starting…" : "Run trial"}
+					{submitting ? "Starting…" : "Run match"}
 				</button>
-				<a href={FIND_ROUTES.workspaceTrials(workspaceId)} class="btn text-sm">Cancel</a>
+				<a href={FIND_ROUTES.workspaceModelMatcher(workspaceId)} class="btn text-sm">Cancel</a>
 			</div>
 		</form>
 	</WorkspaceTabPanel>

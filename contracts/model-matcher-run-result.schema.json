@@ -1,7 +1,7 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://wisestackai.com/contracts/v1/trial-run-result.json",
-  "title": "TrialRunResult",
+  "$id": "https://wisestackai.com/contracts/v1/model-matcher-run-result.json",
+  "title": "ModelMatcherRunResult",
   "description": "Execution Plane → Control Plane. Per-model outputs when a trial completes.",
   "type": "object",
   "required": ["job_id", "status", "outputs"],

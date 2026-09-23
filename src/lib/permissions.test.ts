@@ -3,9 +3,9 @@ import {
 	canCreateDataset,
 	canDeleteDataset,
 	canEditDataset,
-	canReadTrials,
+	canReadModelMatcher,
 	canRunEvaluations,
-	canRunTrials,
+	canRunModelMatcher,
 	hasPermission,
 } from "./permissions";
 
@@ -43,13 +43,13 @@ describe("permissions", () => {
 		const ctx = { permissionKeys: [], isSuperadmin: true };
 		expect(hasPermission(ctx, "dataset.create")).toBe(true);
 		expect(canRunEvaluations(ctx)).toBe(true);
-		expect(canRunTrials(ctx)).toBe(true);
-		expect(canReadTrials(ctx)).toBe(true);
+		expect(canRunModelMatcher(ctx)).toBe(true);
+		expect(canReadModelMatcher(ctx)).toBe(true);
 	});
 
-	it("gates trial run on trial.run", () => {
-		expect(canRunTrials({ permissionKeys: ["trial.run"] })).toBe(true);
-		expect(canRunTrials({ permissionKeys: ["trial.read"] })).toBe(false);
-		expect(canReadTrials({ permissionKeys: ["trial.read"] })).toBe(true);
+	it("gates trial run on modelMatcher.run", () => {
+		expect(canRunModelMatcher({ permissionKeys: ["modelMatcher.run"] })).toBe(true);
+		expect(canRunModelMatcher({ permissionKeys: ["modelMatcher.read"] })).toBe(false);
+		expect(canReadModelMatcher({ permissionKeys: ["modelMatcher.read"] })).toBe(true);
 	});
 });

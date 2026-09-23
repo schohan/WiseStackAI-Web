@@ -1,13 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { createLogger } from "../src/logger";
-import { TrialJobRegistry } from "../src/trial-job-registry";
+import { TrialJobRegistry } from "../src/model-matcher-job-registry";
 import { OpenRouterChatError } from "../src/openrouter-chat";
-import { failedModelsMessage, runLiveTrial } from "../src/trial-live-runner";
-import type { TrialRunRequest } from "@contracts";
+import { failedModelsMessage, runLiveTrial } from "../src/model-matcher-live-runner";
+import type { ModelMatcherRunRequest } from "@contracts";
 
 const logger = createLogger("silent");
 
-function payload(): TrialRunRequest {
+function payload(): ModelMatcherRunRequest {
   return {
     job_id: "job_live",
     organization_id: "org_1",

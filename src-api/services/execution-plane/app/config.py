@@ -45,9 +45,16 @@ class Settings(BaseSettings):
         port_raw = os.getenv("EXEC_PORT") or os.getenv("MOCK_EXECUTION_PLANE_PORT")
         if port_raw:
             data["port"] = int(port_raw)
-        flag = os.getenv("EXEC_FEATURE_OPENROUTER_TRIALS") or os.getenv(
-            "FEATURE_OPENROUTER_TRIALS"
-        )
+        flag = None
+        for key in (
+            "FEATURE_OPENROUTER_MODEL_MATCHER",
+            "FEATURE_OPENROUTER_TRIALS",
+            "EXEC_FEATURE_OPENROUTER_TRIALS",
+            "EXEC_FEATURE_OPENROUTER_MODEL_MATCHER",
+        ):
+            if os.getenv(key) is not None:
+                flag = os.getenv(key)
+                break
         if flag is not None:
             data["feature_openrouter_trials"] = flag in ("true", "1")
         api_key = os.getenv("EXEC_OPENROUTER_API_KEY") or os.getenv("OPENROUTER_API_KEY")
@@ -72,8 +79,13 @@ class Settings(BaseSettings):
         return cls(**data)
 
 
-def is_openrouter_trials_enabled(settings: Settings) -> bool:
+def is_openrouter_model_matcher_enabled(settings: Settings) -> bool:
     return bool(settings.feature_openrouter_trials and settings.openrouter_api_key)
+
+
+def is_openrouter_trials_enabled(settings: Settings) -> bool:
+    """Deprecated alias for is_openrouter_model_matcher_enabled."""
+    return is_openrouter_model_matcher_enabled(settings)
 
 
 def get_settings() -> Settings:

@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 
 import structlog
 
-from app.core.schemas import TrialRunOutput, TrialRunRequest
+from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
 from app.core.trial_job_registry import TrialJobRegistry
 from app.core.trial_live_runner import failed_models_message
 
@@ -24,7 +24,7 @@ async def _sleep_ms(ms: int, abort_event: asyncio.Event) -> None:
 
 async def run_mock_trial(
     *,
-    payload: TrialRunRequest,
+    payload: ModelMatcherRunRequest,
     registry: TrialJobRegistry,
     abort_event: asyncio.Event,
     scenario_name: str,
@@ -45,7 +45,7 @@ async def run_mock_trial(
         return
 
     registry.set_status(job_id, "running", progress=0.0, message="Running models")
-    outputs: list[TrialRunOutput] = []
+    outputs: list[ModelMatcherRunOutput] = []
     step = 1 / len(models) if models else 1
     per_model_ms = 20 if scenario_name == "success-fast" else 80
     prompt_excerpt = payload.prompt[:120]
@@ -57,11 +57,11 @@ async def run_mock_trial(
             await _sleep_ms(per_model_ms, abort_event)
             if scenario_name == "all-fail" or (scenario_name == "partial-fail" and index > 0):
                 outputs.append(
-                    TrialRunOutput(inference_id=model.inference_id, error="Mock model failure")
+                    ModelMatcherRunOutput(inference_id=model.inference_id, error="Mock model failure")
                 )
             else:
                 outputs.append(
-                    TrialRunOutput(
+                    ModelMatcherRunOutput(
                         inference_id=model.inference_id,
                         text=f"Mock output from {model.inference_id}: {prompt_excerpt}",
                         latency_ms=40 + index * 5,

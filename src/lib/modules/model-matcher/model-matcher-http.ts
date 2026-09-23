@@ -8,14 +8,14 @@ import {
 } from "../../middleware";
 import { InsufficientCreditsError } from "../billing/billing.schema";
 import { ScoringProfileValidationError } from "../model-scoring/model-scoring.schema";
-import { TrialBackendError } from "../trial-backend-client";
+import { ModelMatcherBackendError } from "../model-matcher-backend-client";
 import {
-  TrialFeatureDisabledError,
-  TrialInvalidStateError,
-  TrialLiveCategoryUnsupportedError,
-  TrialNotFoundError,
-} from "./model-trial.schema";
-import { ModelTrialService } from "./model-trial.service";
+  ModelMatcherFeatureDisabledError,
+  ModelMatcherInvalidStateError,
+  ModelMatcherLiveCategoryUnsupportedError,
+  ModelMatcherNotFoundError,
+} from "./model-matcher.schema";
+import { ModelMatcherService } from "./model-matcher.service";
 import type { PermissionKey } from "../rbac/rbac.schema";
 
 export function jsonResponse(data: unknown, status = 200): Response {
@@ -26,19 +26,19 @@ export function jsonResponse(data: unknown, status = 200): Response {
 }
 
 export function trialErrorResponse(err: unknown): Response {
-  if (err instanceof TrialFeatureDisabledError) {
+  if (err instanceof ModelMatcherFeatureDisabledError) {
     return jsonResponse({ error: err.message, code: "FEATURE_DISABLED" }, 403);
   }
-  if (err instanceof TrialLiveCategoryUnsupportedError) {
+  if (err instanceof ModelMatcherLiveCategoryUnsupportedError) {
     return jsonResponse(
       { error: err.message, code: "LIVE_CATEGORY_UNSUPPORTED" },
       400,
     );
   }
-  if (err instanceof TrialNotFoundError) {
+  if (err instanceof ModelMatcherNotFoundError) {
     return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
   }
-  if (err instanceof TrialInvalidStateError || err instanceof ScoringProfileValidationError) {
+  if (err instanceof ModelMatcherInvalidStateError || err instanceof ScoringProfileValidationError) {
     return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
   }
   if (err instanceof InsufficientCreditsError) {
@@ -52,7 +52,7 @@ export function trialErrorResponse(err: unknown): Response {
       402,
     );
   }
-  if (err instanceof TrialBackendError) {
+  if (err instanceof ModelMatcherBackendError) {
     return jsonResponse(
       { error: err.message, code: err.code ?? "TRIAL_BACKEND_ERROR" },
       err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 503,
@@ -61,7 +61,7 @@ export function trialErrorResponse(err: unknown): Response {
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 
-export async function withTrialAuth(
+export async function withModelMatcherAuth(
   context: APIContext,
   permission: PermissionKey | null,
 ): Promise<
@@ -90,6 +90,6 @@ export function parseObjectId(raw: string | undefined, label: string): ObjectId 
   return new ObjectId(raw);
 }
 
-export function trialService(db: ReturnType<typeof getMongoDb>, orgId: ObjectId): ModelTrialService {
-  return new ModelTrialService(db, orgId);
+export function trialService(db: ReturnType<typeof getMongoDb>, orgId: ObjectId): ModelMatcherService {
+  return new ModelMatcherService(db, orgId);
 }

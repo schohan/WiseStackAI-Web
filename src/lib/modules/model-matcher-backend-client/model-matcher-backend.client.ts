@@ -1,47 +1,47 @@
 import { evaluationBackend } from "../../config";
-import type { TrialRunResult } from "../cross-service-contracts/trial-run-result";
-import type { TrialRunStatus } from "../cross-service-contracts/trial-run-status";
+import type { ModelMatcherRunResult } from "../cross-service-contracts/model-matcher-run-result";
+import type { ModelMatcherRunStatus } from "../cross-service-contracts/model-matcher-run-status";
 import {
-  TrialBackendError,
-  TrialSubmitResponseSchema,
-  type TrialSubmitPayload,
-  type TrialSubmitResponse,
-} from "./trial-backend.schema";
+  ModelMatcherBackendError,
+  ModelMatcherSubmitResponseSchema,
+  type ModelMatcherSubmitPayload,
+  type ModelMatcherSubmitResponse,
+} from "./model-matcher-backend.schema";
 import {
-  TrialRunResultSchema,
-  TrialRunStatusSchema,
+  ModelMatcherRunResultSchema,
+  ModelMatcherRunStatusSchema,
 } from "../cross-service-contracts";
 
-export class TrialBackendClient {
+export class ModelMatcherBackendClient {
   constructor(
     private readonly baseUrl = evaluationBackend.baseUrl,
     private readonly token = evaluationBackend.token,
   ) {}
 
-  async submitJob(payload: TrialSubmitPayload): Promise<TrialSubmitResponse> {
-    return this.request("POST", "/trials/run", payload, TrialSubmitResponseSchema);
+  async submitJob(payload: ModelMatcherSubmitPayload): Promise<ModelMatcherSubmitResponse> {
+    return this.request("POST", "/model-matcher/run", payload, ModelMatcherSubmitResponseSchema);
   }
 
-  async getStatus(jobId: string): Promise<TrialRunStatus> {
+  async getStatus(jobId: string): Promise<ModelMatcherRunStatus> {
     return this.request(
       "GET",
-      `/trials/${encodeURIComponent(jobId)}/status`,
+      `/model-matcher/${encodeURIComponent(jobId)}/status`,
       undefined,
-      TrialRunStatusSchema,
+      ModelMatcherRunStatusSchema,
     );
   }
 
-  async getResults(jobId: string): Promise<TrialRunResult> {
+  async getResults(jobId: string): Promise<ModelMatcherRunResult> {
     return this.request(
       "GET",
-      `/trials/${encodeURIComponent(jobId)}/results`,
+      `/model-matcher/${encodeURIComponent(jobId)}/results`,
       undefined,
-      TrialRunResultSchema,
+      ModelMatcherRunResultSchema,
     );
   }
 
   async cancelJob(jobId: string): Promise<{ job_id: string; cancelled: boolean }> {
-    const url = `${this.baseUrl.replace(/\/$/, "")}/trials/${encodeURIComponent(jobId)}/cancel`;
+    const url = `${this.baseUrl.replace(/\/$/, "")}/model-matcher/${encodeURIComponent(jobId)}/cancel`;
     const res = await fetch(url, {
       method: "POST",
       headers: {
@@ -51,7 +51,7 @@ export class TrialBackendClient {
     });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
-      throw new TrialBackendError(text || `Cancel failed (${res.status})`, res.status);
+      throw new ModelMatcherBackendError(text || `Cancel failed (${res.status})`, res.status);
     }
     return (await res.json()) as { job_id: string; cancelled: boolean };
   }
@@ -75,7 +75,7 @@ export class TrialBackendClient {
       });
     } catch (err) {
       const cause = err instanceof Error ? err : new Error(String(err));
-      throw new TrialBackendError(
+      throw new ModelMatcherBackendError(
         `Trial backend is not reachable at ${this.baseUrl}: ${cause.message}`,
         503,
         "backend_unreachable",
@@ -87,7 +87,7 @@ export class TrialBackendClient {
     try {
       parsed = text.length > 0 ? JSON.parse(text) : {};
     } catch {
-      throw new TrialBackendError(`Invalid JSON response (${res.status})`, res.status);
+      throw new ModelMatcherBackendError(`Invalid JSON response (${res.status})`, res.status);
     }
 
     if (!res.ok) {
@@ -96,7 +96,7 @@ export class TrialBackendClient {
         Array.isArray(errObj.issues) && errObj.issues.length > 0
           ? `: ${JSON.stringify(errObj.issues).slice(0, 500)}`
           : "";
-      throw new TrialBackendError(
+      throw new ModelMatcherBackendError(
         `${errObj.error ?? text ?? `Request failed (${res.status})`}${issueHint}`,
         res.status,
         errObj.contract,
@@ -105,7 +105,7 @@ export class TrialBackendClient {
 
     const result = schema.safeParse(parsed);
     if (!result.success) {
-      throw new TrialBackendError("Response schema validation failed", res.status, "invalid_response");
+      throw new ModelMatcherBackendError("Response schema validation failed", res.status, "invalid_response");
     }
     return result.data as T;
   }

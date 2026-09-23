@@ -45,7 +45,7 @@ export const FEATURE_FLAG_KEYS = [
   "enablePresets",
   "enableGoldenDatasets",
   "enableCustomEvaluation",
-  "enableModelTrials",
+  "enableModelMatcher",
   "enableThreeTierRecommendations",
   "enableTcoDashboard",
   "enableCostGuardrails",
@@ -63,7 +63,7 @@ export type FeatureFlagKey = (typeof FEATURE_FLAG_KEYS)[number];
 // ── Default feature flags per tier (SYS-9) ──────────────────────────
 // Current plan ids live on the organization schema. This map used to key
 // flags as free/team/platform/enterprise, so starter and growth resolved
-// to no defaults and enableModelTrials stayed off.
+// to no defaults and enableModelMatcher stayed off.
 
 function tierFlags(plan: OrganizationPlan): Record<FeatureFlagKey, boolean> {
   const source = ORGANIZATION_PLAN_FLAGS[plan];

@@ -30,7 +30,7 @@ export async function startMockForTest(
       host: "127.0.0.1",
       defaultScenario: options.scenario ?? "success-fast",
       internalServiceToken: options.internalServiceToken ?? "test-token",
-      featureOpenRouterTrials: false,
+      featureOpenRouterModelMatcher: false,
       ...options.config,
     },
   });

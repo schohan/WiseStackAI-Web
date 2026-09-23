@@ -7,19 +7,19 @@ The WiseStackAI platform splits **control plane** (web app in `src/`) from **exe
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  Web Control Plane (Astro / TypeScript — src/)                  │
-│  • EvaluationBackendClient / SynthesisBackendClient / TrialBackendClient             │
+│  • EvaluationBackendClient / SynthesisBackendClient / ModelMatcherBackendClient             │
 │  • Billing, RBAC, datasets, workspaces                          │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ HTTP (Bearer INTERNAL_SERVICE_TOKEN)
                             │ POST /evals/run, GET /evals/:id/status
                             │ POST /synthesis/run, GET /synthesis/:id/*
-                            │ POST /trials/run, GET /trials/:id/*
+                            │ POST /model-matcher/run, GET /trials/:id/*
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  Execution Plane (FastAPI — src-api/services/execution-plane/)  │
 │  Phase 0: mock scenarios + mock synthesis                       │
 │  Phase 1: real eval runtime (default), mock inference           │
-│  Trials Phase C: OpenRouter chat when FEATURE_OPENROUTER_TRIALS │
+│  Trials Phase C: OpenRouter chat when FEATURE_OPENROUTER_MODEL_MATCHER │
 │  Phase 3+: sandbox, provider APIs                             │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ (Phase 3+) Docker sandbox
@@ -132,7 +132,7 @@ Settings load from environment with `EXEC_` prefix, plus unprefixed aliases for 
 | `MOCK_DEFAULT_SCENARIO` / `EXEC_DEFAULT_SCENARIO` | `success-realistic` | Default eval mock scenario |
 | `MOCK_EXECUTION_PLANE_PORT` / `EXEC_PORT` | `8001` | Listen port |
 | `EXEC_LOG_LEVEL` | `INFO` | structlog level |
-| `FEATURE_OPENROUTER_TRIALS` / `EXEC_FEATURE_OPENROUTER_TRIALS` | off | Enable live trial chat |
+| `FEATURE_OPENROUTER_MODEL_MATCHER` / `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER` | off | Enable live trial chat |
 | `OPENROUTER_API_KEY` / `EXEC_OPENROUTER_API_KEY` | — | Required for live trials |
 | `OPENROUTER_CHAT_URL` / `EXEC_OPENROUTER_CHAT_URL` | OpenRouter chat/completions | Chat endpoint |
 

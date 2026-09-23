@@ -11,11 +11,11 @@ import {
 } from "./execution-plane-admin.client";
 import { EvaluationBackendClient } from "../evaluation-backend-client/evaluation-backend.client";
 import { SynthesisBackendClient } from "../synthesis-backend-client/synthesis-backend.client";
-import { TrialBackendClient } from "../trial-backend-client";
+import { ModelMatcherBackendClient } from "../model-matcher-backend-client";
 import {
-  MODEL_TRIALS_COLLECTION,
-  type ModelTrialDocument,
-} from "../model-trials/model-trial.schema";
+  MODEL_MATCHERS_COLLECTION,
+  type ModelMatcherDocument,
+} from "../model-matcher/model-matcher.schema";
 import {
   REGISTRY_REFRESH_JOBS_COLLECTION,
   type RegistryRefreshJobDocument,
@@ -49,7 +49,7 @@ export interface EvalRunSummary {
   definitionId: string | null;
 }
 
-export interface TrialJobSummary {
+export interface ModelMatcherJobSummary {
   _id: string;
   organizationId: string;
   organizationName: string | null;
@@ -228,10 +228,10 @@ function toSynthesisSummary(
   };
 }
 
-function toTrialSummary(
-  doc: ModelTrialDocument,
+function toModelMatcherSummary(
+  doc: ModelMatcherDocument,
   orgNames: Map<string, string>,
-): TrialJobSummary {
+): ModelMatcherJobSummary {
   return {
     _id: doc._id.toString(),
     organizationId: doc.organizationId.toString(),
@@ -315,11 +315,11 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
       status: { $in: [...ACTIVE_SYNTHESIS_STATUSES] },
     }),
     countByStatus(db, GOLDEN_SYNTHESIS_JOBS_COLLECTION),
-    db.collection(MODEL_TRIALS_COLLECTION).countDocuments({}),
-    db.collection(MODEL_TRIALS_COLLECTION).countDocuments({
+    db.collection(MODEL_MATCHERS_COLLECTION).countDocuments({}),
+    db.collection(MODEL_MATCHERS_COLLECTION).countDocuments({
       status: { $in: [...ACTIVE_TRIAL_STATUSES] },
     }),
-    countByStatus(db, MODEL_TRIALS_COLLECTION),
+    countByStatus(db, MODEL_MATCHERS_COLLECTION),
     db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).countDocuments({}),
     db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).countDocuments({
       status: { $in: [...ACTIVE_REGISTRY_REFRESH_STATUSES] },
@@ -571,7 +571,7 @@ export async function getExecutionPlaneJobs(): Promise<{
       client.getOverview(),
       client.listEvalJobs(),
       client.listSynthesisJobs(),
-      client.listTrialJobs(),
+      client.listModelMatcherJobs(),
     ]);
     return {
       overview,
@@ -602,22 +602,22 @@ export async function cancelSynthesisJobOnBackend(jobId: string): Promise<{ canc
   return { cancelled: result.cancelled };
 }
 
-export interface ListTrialJobsOptions {
+export interface ListModelMatcherJobsOptions {
   limit: number;
   offset: number;
   organizationId?: ObjectId;
   status?: string;
 }
 
-export async function listTrialJobsForAdmin(
+export async function listModelMatcherJobsForAdmin(
   db: Db,
-  options: ListTrialJobsOptions,
-): Promise<{ jobs: TrialJobSummary[]; total: number }> {
+  options: ListModelMatcherJobsOptions,
+): Promise<{ jobs: ModelMatcherJobSummary[]; total: number }> {
   const filter: Record<string, unknown> = {};
   if (options.organizationId) filter.organizationId = options.organizationId;
   if (options.status) filter.status = options.status;
 
-  const col = db.collection<ModelTrialDocument>(MODEL_TRIALS_COLLECTION);
+  const col = db.collection<ModelMatcherDocument>(MODEL_MATCHERS_COLLECTION);
   const [docs, total] = await Promise.all([
     col.find(filter).sort({ createdAt: -1 }).skip(options.offset).limit(options.limit).toArray(),
     col.countDocuments(filter),
@@ -627,25 +627,25 @@ export async function listTrialJobsForAdmin(
   const orgNames = await orgNameMap(db, orgIds);
 
   return {
-    jobs: docs.map((doc) => toTrialSummary(doc, orgNames)),
+    jobs: docs.map((doc) => toModelMatcherSummary(doc, orgNames)),
     total,
   };
 }
 
-export async function getTrialJobDetailForAdmin(
+export async function getModelMatcherJobDetailForAdmin(
   db: Db,
   jobId: string,
 ): Promise<Record<string, unknown> | null> {
   if (!ObjectId.isValid(jobId)) return null;
 
   const doc = await db
-    .collection<ModelTrialDocument>(MODEL_TRIALS_COLLECTION)
+    .collection<ModelMatcherDocument>(MODEL_MATCHERS_COLLECTION)
     .findOne({ _id: new ObjectId(jobId) });
   if (!doc) return null;
 
   const orgNames = await orgNameMap(db, [doc.organizationId]);
   const executionJobId = doc.executionJobId ?? doc._id.toString();
-  const backend = new TrialBackendClient();
+  const backend = new ModelMatcherBackendClient();
   const epAdmin = new ExecutionPlaneAdminClient();
 
   let backendStatus: unknown = null;
@@ -660,7 +660,7 @@ export async function getTrialJobDetailForAdmin(
   }
 
   try {
-    backendDetail = await epAdmin.getTrialJob(executionJobId);
+    backendDetail = await epAdmin.getModelMatcherJob(executionJobId);
   } catch {
     // aged out
   }
@@ -680,7 +680,7 @@ export async function getTrialJobDetailForAdmin(
 
   return {
     controlPlane: {
-      ...toTrialSummary(doc, orgNames),
+      ...toModelMatcherSummary(doc, orgNames),
       prompt: doc.prompt,
       context: doc.context ?? null,
       models: doc.models,
@@ -700,8 +700,8 @@ export async function getTrialJobDetailForAdmin(
   };
 }
 
-export async function cancelTrialJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
-  const backend = new TrialBackendClient();
+export async function cancelModelMatcherJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
+  const backend = new ModelMatcherBackendClient();
   const result = await backend.cancelJob(jobId);
   return { cancelled: result.cancelled };
 }

@@ -37,15 +37,15 @@ export async function GET({
     db,
     session.user.id,
     orgId,
-    "trial.read",
+    "modelMatcher.read",
   );
   if (permCheck instanceof Response) return permCheck;
 
   const flags = new SystemConfigService(db);
-  const enabled = await flags.isFeatureEnabled(orgId, "enableModelTrials");
+  const enabled = await flags.isFeatureEnabled(orgId, "enableModelMatcher");
   if (!enabled) {
     return jsonResponse(
-      { error: "Model trials are not enabled for this organization", code: "FEATURE_DISABLED" },
+      { error: "Model Matcher is not enabled for this organization", code: "FEATURE_DISABLED" },
       403,
     );
   }

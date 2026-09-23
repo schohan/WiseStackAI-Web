@@ -1,8 +1,8 @@
 {
   "$schema": "http://json-schema.org/draft-07/schema#",
-  "$id": "https://wisestackai.com/contracts/v1/trial-run-status.json",
-  "title": "TrialRunStatus",
-  "description": "Execution Plane status response for a Model Trial job.",
+  "$id": "https://wisestackai.com/contracts/v1/model-matcher-run-status.json",
+  "title": "ModelMatcherRunStatus",
+  "description": "Execution Plane status response for a Model Matcher job.",
   "type": "object",
   "required": ["job_id", "status"],
   "additionalProperties": false,

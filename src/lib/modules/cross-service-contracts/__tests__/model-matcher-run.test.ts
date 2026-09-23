@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { parseTrialRunRequest } from "../trial-run-request";
-import { parseTrialRunResult } from "../trial-run-result";
-import { parseTrialRunStatus } from "../trial-run-status";
+import { parseModelMatcherRunRequest } from "../model-matcher-run-request";
+import { parseModelMatcherRunResult } from "../model-matcher-run-result";
+import { parseModelMatcherRunStatus } from "../model-matcher-run-status";
 
 describe("trial run contracts", () => {
   it("parses a valid trial request", () => {
-    const req = parseTrialRunRequest({
+    const req = parseModelMatcherRunRequest({
       job_id: "job_1",
       organization_id: "org_1",
       prompt: "Hello",
@@ -16,7 +16,7 @@ describe("trial run contracts", () => {
   });
 
   it("parses trial status", () => {
-    const status = parseTrialRunStatus({
+    const status = parseModelMatcherRunStatus({
       job_id: "job_1",
       status: "running",
       progress: 0.4,
@@ -25,7 +25,7 @@ describe("trial run contracts", () => {
   });
 
   it("parses trial result", () => {
-    const result = parseTrialRunResult({
+    const result = parseModelMatcherRunResult({
       job_id: "job_1",
       status: "completed",
       outputs: [{ inference_id: "acme/chat", text: "Hi" }],

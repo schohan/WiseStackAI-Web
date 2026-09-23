@@ -1,4 +1,4 @@
-import type { TrialRunOutput, TrialRunRequest } from "@contracts";
+import type { ModelMatcherRunOutput, ModelMatcherRunRequest } from "@contracts";
 import type { Logger } from "./logger";
 import type { MockConfig } from "./config";
 import {
@@ -8,7 +8,7 @@ import {
   type ChatCompletionResult,
   type OpenRouterChatConfig,
 } from "./openrouter-chat";
-import type { TrialJobRegistry } from "./trial-job-registry";
+import type { TrialJobRegistry } from "./model-matcher-job-registry";
 
 export const TRIAL_LIVE_CONCURRENCY = 4;
 
@@ -54,7 +54,7 @@ async function mapPool<T, R>(
 }
 
 export async function runLiveTrial(input: {
-  payload: TrialRunRequest;
+  payload: ModelMatcherRunRequest;
   registry: TrialJobRegistry;
   abortSignal: AbortSignal;
   logger: Logger;
@@ -73,7 +73,7 @@ export async function runLiveTrial(input: {
   const outputs = await mapPool(
     models,
     concurrency,
-    async (model): Promise<TrialRunOutput> => {
+    async (model): Promise<ModelMatcherRunOutput> => {
       if (abortSignal.aborted) {
         return { inference_id: model.inference_id, error: "Cancelled" };
       }

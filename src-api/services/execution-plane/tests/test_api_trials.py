@@ -13,7 +13,7 @@ from httpx import ASGITransport, AsyncClient
 from app.config import Settings
 from app.core.job_registry import JobRegistry
 from app.core.openrouter_chat import OpenRouterChatError
-from app.core.schemas import TrialRunOutput, TrialRunRequest
+from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
 from app.core.synthesis_job_registry import SynthesisJobRegistry
 from app.core.trial_job_registry import TrialJobRegistry
 from app.core.trial_live_runner import failed_models_message, run_live_trial
@@ -29,7 +29,7 @@ async def wait_for_trial_status(
 ) -> None:
     deadline = time.monotonic() + timeout_s
     while time.monotonic() < deadline:
-        response = await client.get(f"/trials/{job_id}/status", headers=AUTH_HEADERS)
+        response = await client.get(f"/model-matcher/{job_id}/status", headers=AUTH_HEADERS)
         body = response.json()
         if body.get("status") == target:
             return
@@ -40,10 +40,10 @@ async def wait_for_trial_status(
 @pytest.mark.asyncio
 async def test_trial_run_and_results(client: AsyncClient) -> None:
     job_id = f"trial_{int(time.time() * 1000)}"
-    submit = await client.post("/trials/run", headers=AUTH_HEADERS, json=trial_body(job_id))
+    submit = await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=trial_body(job_id))
     assert submit.status_code == 202
     await wait_for_trial_status(client, job_id, "completed")
-    results = await client.get(f"/trials/{job_id}/results", headers=AUTH_HEADERS)
+    results = await client.get(f"/model-matcher/{job_id}/results", headers=AUTH_HEADERS)
     assert results.status_code == 200
     body = results.json()
     assert body["status"] == "completed"
@@ -52,10 +52,21 @@ async def test_trial_run_and_results(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_trial_legacy_trials_path_aliases(client: AsyncClient) -> None:
+    job_id = f"trial_alias_{int(time.time() * 1000)}"
+    await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=trial_body(job_id))
+    await wait_for_trial_status(client, job_id, "completed")
+    status = await client.get(f"/trials/{job_id}/status", headers=AUTH_HEADERS)
+    assert status.status_code == 200
+    results = await client.get(f"/trials/{job_id}/results", headers=AUTH_HEADERS)
+    assert results.status_code == 200
+
+
+@pytest.mark.asyncio
 async def test_trial_fail_run(client: AsyncClient) -> None:
     job_id = f"trial_fail_{int(time.time() * 1000)}"
     await client.post(
-        "/trials/run",
+        "/model-matcher/run",
         headers=AUTH_HEADERS,
         json=trial_body(job_id, "fail-run"),
     )
@@ -66,11 +77,11 @@ async def test_trial_fail_run(client: AsyncClient) -> None:
 async def test_trial_cancel_in_flight(client: AsyncClient) -> None:
     job_id = f"trial_cancel_{int(time.time() * 1000)}"
     await client.post(
-        "/trials/run",
+        "/model-matcher/run",
         headers=AUTH_HEADERS,
         json=trial_body(job_id, "cancel-while-running"),
     )
-    cancel = await client.post(f"/trials/{job_id}/cancel", headers=AUTH_HEADERS)
+    cancel = await client.post(f"/model-matcher/{job_id}/cancel", headers=AUTH_HEADERS)
     assert cancel.status_code == 200
     await wait_for_trial_status(client, job_id, "cancelled")
 
@@ -78,9 +89,9 @@ async def test_trial_cancel_in_flight(client: AsyncClient) -> None:
 @pytest.mark.asyncio
 async def test_trial_admin_list(client: AsyncClient) -> None:
     job_id = f"trial_admin_{int(time.time() * 1000)}"
-    await client.post("/trials/run", headers=AUTH_HEADERS, json=trial_body(job_id))
+    await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=trial_body(job_id))
     await wait_for_trial_status(client, job_id, "completed")
-    listing = await client.get("/admin/jobs/trials", headers=AUTH_HEADERS)
+    listing = await client.get("/admin/jobs/model-matcher", headers=AUTH_HEADERS)
     assert listing.status_code == 200
     body = listing.json()
     assert any(job["job_id"] == job_id for job in body["jobs"])
@@ -88,7 +99,7 @@ async def test_trial_admin_list(client: AsyncClient) -> None:
 
 @pytest.mark.asyncio
 async def test_trial_rejects_invalid_payload(client: AsyncClient) -> None:
-    response = await client.post("/trials/run", headers=AUTH_HEADERS, json={"job_id": "x"})
+    response = await client.post("/model-matcher/run", headers=AUTH_HEADERS, json={"job_id": "x"})
     assert response.status_code == 422
 
 
@@ -96,12 +107,12 @@ async def test_trial_rejects_invalid_payload(client: AsyncClient) -> None:
 async def test_trial_partial_fail(client: AsyncClient) -> None:
     job_id = f"trial_partial_{int(time.time() * 1000)}"
     await client.post(
-        "/trials/run",
+        "/model-matcher/run",
         headers=AUTH_HEADERS,
         json=trial_body(job_id, "partial-fail"),
     )
     await wait_for_trial_status(client, job_id, "completed")
-    results = await client.get(f"/trials/{job_id}/results", headers=AUTH_HEADERS)
+    results = await client.get(f"/model-matcher/{job_id}/results", headers=AUTH_HEADERS)
     body = results.json()
     assert body["error_message"] == "1 of 2 models failed"
     assert "acme/alpha" in body["outputs"][0]["text"]
@@ -112,7 +123,7 @@ async def test_trial_partial_fail(client: AsyncClient) -> None:
 async def test_trial_all_fail(client: AsyncClient) -> None:
     job_id = f"trial_all_fail_{int(time.time() * 1000)}"
     await client.post(
-        "/trials/run",
+        "/model-matcher/run",
         headers=AUTH_HEADERS,
         json=trial_body(job_id, "all-fail"),
     )
@@ -134,9 +145,9 @@ async def test_trial_live_openrouter_when_flag_enabled() -> None:
     app.state.synthesis_registry = SynthesisJobRegistry()
     app.state.trial_registry = TrialJobRegistry()
 
-    async def fake_chat(inference_id: str, prompt: str, context: str | None) -> TrialRunOutput:
+    async def fake_chat(inference_id: str, prompt: str, context: str | None) -> ModelMatcherRunOutput:
         del prompt, context
-        return TrialRunOutput(inference_id=inference_id, text=f"Live {inference_id}", token_count=7)
+        return ModelMatcherRunOutput(inference_id=inference_id, text=f"Live {inference_id}", token_count=7)
 
     from app.api import trials as trials_api
 
@@ -148,11 +159,11 @@ async def test_trial_live_openrouter_when_flag_enabled() -> None:
             job_id = f"trial_live_{int(time.time() * 1000)}"
             body = trial_body(job_id)
             del body["metadata"]
-            submit = await client.post("/trials/run", headers=AUTH_HEADERS, json=body)
+            submit = await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=body)
             assert submit.status_code == 202
             assert submit.json()["scenario"] == "openrouter"
             await wait_for_trial_status(client, job_id, "completed")
-            results = await client.get(f"/trials/{job_id}/results", headers=AUTH_HEADERS)
+            results = await client.get(f"/model-matcher/{job_id}/results", headers=AUTH_HEADERS)
             assert results.json()["outputs"][0]["text"] == "Live acme/alpha"
     finally:
         trials_api.create_openrouter_chat_fn = original
@@ -161,7 +172,7 @@ async def test_trial_live_openrouter_when_flag_enabled() -> None:
 @pytest.mark.asyncio
 async def test_live_runner_partial_and_all_fail() -> None:
     registry = TrialJobRegistry()
-    payload = TrialRunRequest.model_validate(trial_body("job_live"))
+    payload = ModelMatcherRunRequest.model_validate(trial_body("job_live"))
     registry.register(
         job_id="job_live",
         status="queued",
@@ -169,11 +180,11 @@ async def test_live_runner_partial_and_all_fail() -> None:
         request=payload,
     )
 
-    async def mixed(inference_id: str, prompt: str, context: str | None) -> TrialRunOutput:
+    async def mixed(inference_id: str, prompt: str, context: str | None) -> ModelMatcherRunOutput:
         del prompt, context
         if inference_id.endswith("beta"):
             raise OpenRouterChatError("Rate limited", 429)
-        return TrialRunOutput(inference_id=inference_id, text="ok")
+        return ModelMatcherRunOutput(inference_id=inference_id, text="ok")
 
     await run_live_trial(
         payload=payload,
@@ -192,7 +203,7 @@ async def test_live_runner_partial_and_all_fail() -> None:
         started_at=datetime.now(UTC),
     )
 
-    async def boom(inference_id: str, prompt: str, context: str | None) -> TrialRunOutput:
+    async def boom(inference_id: str, prompt: str, context: str | None) -> ModelMatcherRunOutput:
         del inference_id, prompt, context
         raise OpenRouterChatError("down", 503)
 

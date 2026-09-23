@@ -1,11 +1,11 @@
 ---
 import AppLayout from "../../../../../layouts/AppLayout.astro";
-import TrialWizard from "../../../../../components/trials/TrialWizard.svelte";
+import ModelMatcherWizard from "../../../../../components/model-matcher/ModelMatcherWizard.svelte";
 import { getAppUserContext } from "../../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../lib/auth";
 import { getMongoDb } from "../../../../../lib/db-config";
-import { canReadTrials, canRunTrials } from "../../../../../lib/permissions";
+import { canReadModelMatcher, canRunModelMatcher } from "../../../../../lib/permissions";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 
 export const prerender = false;
@@ -23,17 +23,17 @@ if (!workspaceId) return Astro.redirect("/app/workspaces");
 
 const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
 const flags = new SystemConfigService(db);
-const enabled = await flags.isFeatureEnabled(ctx.membership.organizationId, "enableModelTrials");
-if (!enabled || !canReadTrials(permCtx)) return Astro.redirect(`/app/workspaces/${workspaceId}`);
+const enabled = await flags.isFeatureEnabled(ctx.membership.organizationId, "enableModelMatcher");
+if (!enabled || !canReadModelMatcher(permCtx)) return Astro.redirect(`/app/workspaces/${workspaceId}`);
 ---
-<AppLayout title="New trial — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="New match — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<TrialWizard
+	<ModelMatcherWizard
 		client:load
 		orgId={ctx.orgId}
 		{workspaceId}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
-		canRunTrials={canRunTrials(permCtx)}
+		canRunModelMatcher={canRunModelMatcher(permCtx)}
 	/>
 </AppLayout>

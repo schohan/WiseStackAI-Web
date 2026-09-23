@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
-from app.core.schemas import ExecutionStatus, TrialRunOutput, TrialRunRequest
+from app.core.schemas import ExecutionStatus, ModelMatcherRunOutput, ModelMatcherRunRequest
 
 
 @dataclass
@@ -18,9 +18,9 @@ class TrialJobEntry:
     progress: float = 0.0
     message: str | None = None
     completed_at: datetime | None = None
-    request: TrialRunRequest | None = None
+    request: ModelMatcherRunRequest | None = None
     scenario_name: str | None = None
-    outputs: list[TrialRunOutput] | None = None
+    outputs: list[ModelMatcherRunOutput] | None = None
     error_message: str | None = None
     abort_event: asyncio.Event = field(default_factory=asyncio.Event)
     task: asyncio.Task[Any] | None = None
@@ -36,7 +36,7 @@ class TrialJobRegistry:
         job_id: str,
         status: ExecutionStatus,
         started_at: datetime,
-        request: TrialRunRequest | None = None,
+        request: ModelMatcherRunRequest | None = None,
         scenario_name: str | None = None,
         progress: float = 0.0,
     ) -> TrialJobEntry:
@@ -62,7 +62,7 @@ class TrialJobRegistry:
         message: str | None = None,
         progress: float | None = None,
         completed_at: datetime | None = None,
-        outputs: list[TrialRunOutput] | None = None,
+        outputs: list[ModelMatcherRunOutput] | None = None,
         error_message: str | None = None,
     ) -> None:
         entry = self._jobs.get(job_id)

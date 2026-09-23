@@ -1,38 +1,38 @@
 import { type Db, ObjectId } from "mongodb";
 import {
-  MODEL_TRIALS_COLLECTION,
-  type ModelTrialDocument,
-  type ModelTrialStatus,
-} from "./model-trial.schema";
+  MODEL_MATCHERS_COLLECTION,
+  type ModelMatcherDocument,
+  type ModelMatcherStatus,
+} from "./model-matcher.schema";
 
-export class ModelTrialRepository {
+export class ModelMatcherRepository {
   constructor(
     private db: Db,
     private orgId: ObjectId,
   ) {}
 
   private col() {
-    return this.db.collection<ModelTrialDocument>(MODEL_TRIALS_COLLECTION);
+    return this.db.collection<ModelMatcherDocument>(MODEL_MATCHERS_COLLECTION);
   }
 
   async create(
-    doc: Omit<ModelTrialDocument, "_id">,
-  ): Promise<ModelTrialDocument> {
+    doc: Omit<ModelMatcherDocument, "_id">,
+  ): Promise<ModelMatcherDocument> {
     const _id = new ObjectId();
-    await this.col().insertOne({ ...doc, _id } as ModelTrialDocument);
+    await this.col().insertOne({ ...doc, _id } as ModelMatcherDocument);
     const inserted = await this.col().findOne({ _id });
     if (!inserted) throw new Error("Failed to create model trial");
     return inserted;
   }
 
-  async findById(id: ObjectId): Promise<ModelTrialDocument | null> {
+  async findById(id: ObjectId): Promise<ModelMatcherDocument | null> {
     return await this.col().findOne({ _id: id, organizationId: this.orgId });
   }
 
   async findByPreset(
     presetId: ObjectId,
-    status?: ModelTrialStatus,
-  ): Promise<ModelTrialDocument[]> {
+    status?: ModelMatcherStatus,
+  ): Promise<ModelMatcherDocument[]> {
     return this.col()
       .find({
         organizationId: this.orgId,
@@ -45,8 +45,8 @@ export class ModelTrialRepository {
 
   async update(
     id: ObjectId,
-    patch: Partial<ModelTrialDocument>,
-  ): Promise<ModelTrialDocument | null> {
+    patch: Partial<ModelMatcherDocument>,
+  ): Promise<ModelMatcherDocument | null> {
     await this.col().updateOne(
       { _id: id, organizationId: this.orgId },
       { $set: { ...patch, updatedAt: new Date() } },
@@ -56,9 +56,9 @@ export class ModelTrialRepository {
 
   async setStatus(
     id: ObjectId,
-    status: ModelTrialStatus,
-    extra?: Partial<ModelTrialDocument>,
-  ): Promise<ModelTrialDocument | null> {
+    status: ModelMatcherStatus,
+    extra?: Partial<ModelMatcherDocument>,
+  ): Promise<ModelMatcherDocument | null> {
     const terminal = status === "completed" || status === "failed" || status === "cancelled";
     await this.col().updateOne(
       { _id: id, organizationId: this.orgId },

@@ -73,9 +73,9 @@ export const AUDIT_ACTIONS = [
   "evaluation.export",
 
   // Model trials
-  "trial.create",
-  "trial.cancel",
-  "trial.winner",
+  "modelMatcher.create",
+  "modelMatcher.cancel",
+  "modelMatcher.winner",
 
   // Recommendation
   "recommendation.generate",

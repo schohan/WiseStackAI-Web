@@ -1,29 +1,29 @@
 import { z } from "zod";
 import {
-  TrialRunRequestSchema,
-  TrialRunResultSchema,
-  TrialRunStatusSchema,
+  ModelMatcherRunRequestSchema,
+  ModelMatcherRunResultSchema,
+  ModelMatcherRunStatusSchema,
 } from "../cross-service-contracts";
 
-export const TrialSubmitResponseSchema = z.object({
+export const ModelMatcherSubmitResponseSchema = z.object({
   job_id: z.string().min(1),
   status: z.literal("queued"),
   scenario: z.string().optional(),
 });
 
-export type TrialSubmitResponse = z.infer<typeof TrialSubmitResponseSchema>;
+export type ModelMatcherSubmitResponse = z.infer<typeof ModelMatcherSubmitResponseSchema>;
 
-export { TrialRunStatusSchema, TrialRunResultSchema };
+export { ModelMatcherRunStatusSchema, ModelMatcherRunResultSchema };
 
-export class TrialBackendError extends Error {
+export class ModelMatcherBackendError extends Error {
   constructor(
     message: string,
     public readonly statusCode: number,
     public readonly code?: string,
   ) {
     super(message);
-    this.name = "TrialBackendError";
+    this.name = "ModelMatcherBackendError";
   }
 }
 
-export type TrialSubmitPayload = z.infer<typeof TrialRunRequestSchema>;
+export type ModelMatcherSubmitPayload = z.infer<typeof ModelMatcherRunRequestSchema>;
