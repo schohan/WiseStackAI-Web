@@ -129,6 +129,26 @@ export function isDatasetsPath(pathname: string): boolean {
 }
 
 /**
+ * Which workspace column item a path belongs to.
+ * Journey steps (candidates, evaluate) stay under Evaluations.
+ */
+export function workspaceSectionFromPath(pathname: string): WorkspaceDetailTab {
+	const path = pathname.split("?")[0].replace(/\/+$/, "") || "/";
+	if (
+		/\/evaluations(\/|$)/.test(path) ||
+		/\/evaluate$/.test(path) ||
+		/\/candidates$/.test(path)
+	) {
+		return "evaluations";
+	}
+	if (/\/trials(\/|$)/.test(path)) return "trials";
+	if (/\/datasets(\/|$)/.test(path)) return "datasets";
+	if (/\/decisions(\/|$)/.test(path)) return "decisions";
+	if (/\/settings(\/|$)/.test(path)) return "settings";
+	return "overview";
+}
+
+/**
  * Evaluations always live inside a workspace. With a workspace id this points at
  * the workspace's evaluations tab; without one it falls back to the workspace hub.
  */

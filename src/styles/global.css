@@ -1,4 +1,7 @@
 @import "tailwindcss";
+
+/* Appearance is a class on <html>, resolved from System / Light / Dark before paint. */
+@custom-variant dark (&:where(.dark, .dark *));
 @import "./theme.css";
 @import "./base.css";
 @import "./components.css";

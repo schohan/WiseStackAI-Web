@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import EvaluationResultsDashboard from "../evaluations/EvaluationResultsDashboard.svelte";
 	import { evaluationsHref, FIND_ROUTES } from "../../lib/find";
 	import { fetchEvaluationDefinition } from "../../lib/find/evaluation-api";
@@ -75,8 +74,6 @@
 	hidePageHeader
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceSubNav {orgId} {workspaceId} activeTab="evaluations" />
-
 	<EvaluationResultsDashboard
 		{orgId}
 		evaluationId={runId}

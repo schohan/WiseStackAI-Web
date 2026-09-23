@@ -47,6 +47,8 @@ export function getAuth(): ReturnType<typeof betterAuth> {
         timezone: { type: "string", required: false },
         locale: { type: "string", required: false },
         deletedAt: { type: "date", required: false },
+        /** system | light | dark. Missing means system. */
+        theme: { type: "string", required: false, input: true },
       },
     },
     emailAndPassword: {

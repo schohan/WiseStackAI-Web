@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import {
@@ -143,8 +142,6 @@
 	{:else if loadError}
 		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{loadError}</div>
 	{:else if workspace}
-		<WorkspaceSubNav {orgId} {workspaceId} activeTab="settings" />
-
 		<WorkspaceTabPanel>
 		<div class="grid gap-6 lg:grid-cols-2">
 			<!-- Details -->

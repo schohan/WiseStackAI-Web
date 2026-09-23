@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import DriftWatchPanel from "./DriftWatchPanel.svelte";
 	import {
 		FIND_ROUTES,
@@ -235,8 +234,6 @@
 	{workspaceName}
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceSubNav {orgId} {workspaceId} activeTab="evaluations" />
-
 	<div class="mb-4">
 		<button type="button" class="text-sm text-primary hover:underline" onclick={goBack}>
 			← All evaluations

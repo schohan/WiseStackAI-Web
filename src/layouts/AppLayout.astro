@@ -55,7 +55,7 @@ interface NavItem {
 	icon: string;
 }
 
-const navItems: NavItem[] = [
+const primaryNavItems: NavItem[] = [
 	{
 		label: "Dashboard",
 		href: "/app",
@@ -67,7 +67,7 @@ const navItems: NavItem[] = [
 		icon: "M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z M18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.456-2.456L14.25 6l1.035-.259a3.375 3.375 0 002.456-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z",
 	},
 	{
-		label: "Datasets",
+		label: "Library",
 		href: "/app/datasets",
 		icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
 	},
@@ -76,6 +76,9 @@ const navItems: NavItem[] = [
 		href: "/app/registry",
 		icon: "M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m5.231 13.481L15 17.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v16.5c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9zm3.75 11.625a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
 	},
+];
+
+const orgNavCandidates: NavItem[] = [
 	{
 		label: "Teams",
 		href: "/app/teams",
@@ -92,6 +95,9 @@ const navItems: NavItem[] = [
 		icon: "M9.594 3.94c.09-.542.56-.94 1.11-.94h2.593c.55 0 1.02.398 1.11.94l.213 1.281c.063.374.313.686.645.87.074.04.147.083.22.127.325.196.72.257 1.075.124l1.217-.456a1.125 1.125 0 011.37.49l1.296 2.247a1.125 1.125 0 01-.26 1.431l-1.003.827c-.293.241-.438.613-.43.992a7.723 7.723 0 010 .255c-.008.378.137.75.43.991l1.004.827c.424.35.534.955.26 1.43l-1.298 2.247a1.125 1.125 0 01-1.369.491l-1.217-.456c-.355-.133-.75-.072-1.076.124a6.47 6.47 0 01-.22.128c-.331.183-.581.495-.644.869l-.213 1.281c-.09.543-.56.941-1.11.941h-2.594c-.55 0-1.019-.398-1.11-.94l-.213-1.281c-.062-.374-.312-.686-.644-.87a6.52 6.52 0 01-.22-.127c-.325-.196-.72-.257-1.076-.124l-1.217.456a1.125 1.125 0 01-1.369-.49l-1.297-2.247a1.125 1.125 0 01.26-1.431l1.004-.827c.292-.24.437-.613.43-.991a6.932 6.932 0 010-.255c.007-.38-.138-.751-.43-.992l-1.004-.827a1.125 1.125 0 01-.26-1.43l1.297-2.247a1.125 1.125 0 011.37-.491l1.216.456c.356.133.751.072 1.076-.124.072-.044.146-.086.22-.128.332-.183.582-.495.644-.869l.214-1.28z M15 12a3 3 0 11-6 0 3 3 0 016 0z",
 	},
 ];
+
+const orgIcon =
+	"M3.75 21h16.5M4.5 3h15M5.25 3v18m13.5-18v18M9 6.75h1.5m-1.5 3h1.5m-1.5 3h1.5m3-6H15m-1.5 3H15m-1.5 3H15M9 21v-3.375c0-.621.504-1.125 1.125-1.125h3.75c.621 0 1.125.504 1.125 1.125V21";
 
 const adminNavItems: NavItem[] = [
 	{
@@ -140,11 +146,12 @@ function isActive(href: string): boolean {
 
 const showMembersLink = isSuperadmin || permissionKeys.includes("member.manage") || permissionKeys.includes("org.view");
 const showTeamsLink = isSuperadmin || permissionKeys.includes("team.view") || permissionKeys.includes("team.manage");
-const visibleNavItems = navItems.filter((item) => {
+const orgNavItems = orgNavCandidates.filter((item) => {
 	if (item.href === "/app/members") return showMembersLink;
 	if (item.href === "/app/teams") return showTeamsLink;
 	return true;
 });
+const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 
 ---
 <Layout title={title}>
@@ -264,33 +271,34 @@ const visibleNavItems = navItems.filter((item) => {
 			<aside
 				id="sidebar"
 				class="
-					fixed inset-y-0 left-0 z-50 w-56 bg-white dark:bg-gray-900
+					fixed inset-y-0 left-0 z-50 w-64 bg-white dark:bg-gray-900
 					border-r border-slate-200 dark:border-gray-800
 					pt-14 transform -translate-x-full transition-all duration-200
-					lg:sticky lg:z-auto lg:translate-x-0 lg:pt-0 lg:w-56
+					lg:sticky lg:z-20 lg:translate-x-0 lg:pt-0 lg:w-56
 					lg:top-14 lg:h-[calc(100vh-3.5rem)]
-					overflow-y-auto flex flex-col
+					overflow-y-auto lg:overflow-visible flex flex-col
 				"
 			>
-				<nav class="p-3 space-y-0.5 flex-1">
-					{visibleNavItems.map((item) => {
+				<nav class="p-2 space-y-0.5 flex-1 overflow-y-auto" aria-label="Application">
+					{primaryNavItems.map((item) => {
 						const active = isActive(item.href);
 						return (
 							<a
 								href={item.href}
 								class:list={[
-									"sidebar-link flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors relative group",
+									"sidebar-link relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
 									active
 										? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
 										: "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800",
 								]}
 								aria-current={active ? "page" : undefined}
-								title={item.label}
+								aria-label={item.label}
 							>
 								<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" d={item.icon} />
 								</svg>
 								<span class="sidebar-label truncate">{item.label}</span>
+								<span class="rail-tooltip">{item.label}</span>
 							</a>
 						);
 					})}
@@ -303,36 +311,80 @@ const visibleNavItems = navItems.filter((item) => {
 									<a
 										href={item.href}
 										class:list={[
-											"sidebar-link flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors relative group",
+											"sidebar-link relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
 											active
 												? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
 												: "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800",
 										]}
 										aria-current={active ? "page" : undefined}
-										title={item.label}
+										aria-label={item.label}
 									>
 										<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" d={item.icon} />
 										</svg>
 										<span class="sidebar-label truncate">{item.label}</span>
+										<span class="rail-tooltip">{item.label}</span>
 									</a>
 								);
 							})}
 						</>
 					)}
 				</nav>
-				<!-- Collapse toggle (desktop only) -->
-				<div class="hidden lg:block p-3 border-t border-slate-200 dark:border-gray-800">
+				<div class="shrink-0 space-y-1 border-t border-slate-200 p-2 dark:border-gray-800">
 					<button
-						id="collapse-toggle"
-						class="flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium text-slate-500 hover:text-slate-700 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-slate-200 dark:hover:bg-gray-800 transition-colors w-full"
-						aria-label="Toggle sidebar"
+						id="rail-toggle"
+						type="button"
+						class="sidebar-link relative hidden w-full items-center gap-3 rounded-md px-3 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900 lg:flex dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-white"
+						aria-label="Hide labels"
 					>
-						<svg id="collapse-icon" class="w-5 h-5 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+						<svg class="h-5 w-5 shrink-0 transition-transform duration-200" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" aria-hidden="true">
 							<path stroke-linecap="round" stroke-linejoin="round" d="M18.75 19.5l-7.5-7.5 7.5-7.5m-6 15L5.25 12l7.5-7.5" />
 						</svg>
-						<span class="sidebar-label">Collapse</span>
+						<span class="sidebar-label truncate">Hide labels</span>
+						<span class="rail-tooltip">Show labels</span>
 					</button>
+					<p id="rail-hint" class="px-3 text-xs leading-snug text-slate-500 dark:text-slate-400">
+						Labels stay until you hide them.
+					</p>
+					<details id="org-nav" class="relative">
+						<summary
+							class:list={[
+								"sidebar-link relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium cursor-pointer list-none [&::-webkit-details-marker]:hidden",
+								orgSectionActive
+									? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+									: "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800",
+							]}
+							aria-label="Organization"
+						>
+							<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+								<path stroke-linecap="round" stroke-linejoin="round" d={orgIcon} />
+							</svg>
+							<span class="sidebar-label truncate">Organization</span>
+							<span class="rail-tooltip">Organization</span>
+						</summary>
+						<div class="mt-1 rounded-md border border-slate-200 bg-white py-1 dark:border-gray-700 dark:bg-gray-900 lg:absolute lg:bottom-0 lg:left-full lg:z-30 lg:ml-2 lg:mt-0 lg:w-52 lg:shadow-lg">
+							<p class="px-3 py-1.5 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+								Organization
+							</p>
+							{orgNavItems.map((item) => {
+								const active = isActive(item.href);
+								return (
+									<a
+										href={item.href}
+										class:list={[
+											"block px-3 py-2 text-sm",
+											active
+												? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+												: "text-slate-700 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-gray-800",
+										]}
+										aria-current={active ? "page" : undefined}
+									>
+										{item.label}
+									</a>
+								);
+							})}
+						</div>
+					</details>
 				</div>
 			</aside>
 				</>
@@ -354,9 +406,7 @@ const visibleNavItems = navItems.filter((item) => {
 	const toggle = document.getElementById("sidebar-toggle");
 	const sidebar = document.getElementById("sidebar");
 	const backdrop = document.getElementById("sidebar-backdrop");
-	const collapseToggle = document.getElementById("collapse-toggle");
-	const collapseIcon = document.getElementById("collapse-icon");
-	const COLLAPSED_KEY = "sidebar-collapsed";
+	const orgNav = document.getElementById("org-nav");
 
 	function openSidebar() {
 		sidebar?.classList.remove("-translate-x-full");
@@ -370,33 +420,6 @@ const visibleNavItems = navItems.filter((item) => {
 		backdrop?.classList.add("hidden");
 	}
 
-	function setCollapsed(collapsed: boolean) {
-		if (!sidebar) return;
-		if (collapsed) {
-			sidebar.classList.add("lg:w-16");
-			sidebar.classList.remove("lg:w-56");
-			sidebar.querySelectorAll(".sidebar-label").forEach((el) => {
-				(el as HTMLElement).classList.add("lg:hidden");
-			});
-			collapseIcon?.classList.add("rotate-180");
-		} else {
-			sidebar.classList.remove("lg:w-16");
-			sidebar.classList.add("lg:w-56");
-			sidebar.querySelectorAll(".sidebar-label").forEach((el) => {
-				(el as HTMLElement).classList.remove("lg:hidden");
-			});
-			collapseIcon?.classList.remove("rotate-180");
-		}
-		try { localStorage.setItem(COLLAPSED_KEY, String(collapsed)); } catch {}
-	}
-
-	// Restore collapsed state on load
-	try {
-		if (localStorage.getItem(COLLAPSED_KEY) === "true") {
-			setCollapsed(true);
-		}
-	} catch {}
-
 	toggle?.addEventListener("click", () => {
 		const isOpen = sidebar?.classList.contains("translate-x-0");
 		if (isOpen) closeSidebar();
@@ -405,9 +428,34 @@ const visibleNavItems = navItems.filter((item) => {
 
 	backdrop?.addEventListener("click", closeSidebar);
 
-	collapseToggle?.addEventListener("click", () => {
-		const isCollapsed = sidebar?.classList.contains("lg:w-16");
-		setCollapsed(!isCollapsed);
+	const railToggle = document.getElementById("rail-toggle");
+	const RAIL_KEY = "wisestack-rail-labels";
+	const HINT_KEY = "wisestack-rail-hint";
+
+	function setRailLabelsHidden(hidden) {
+		document.documentElement.classList.toggle("rail-icons", hidden);
+		if (hidden) document.documentElement.classList.add("rail-hint-seen");
+		try {
+			localStorage.setItem(RAIL_KEY, hidden ? "hidden" : "shown");
+			if (hidden) localStorage.setItem(HINT_KEY, "seen");
+		} catch {
+			/* storage unavailable */
+		}
+		railToggle?.setAttribute("aria-label", hidden ? "Show labels" : "Hide labels");
+	}
+
+	if (document.documentElement.classList.contains("rail-icons")) {
+		railToggle?.setAttribute("aria-label", "Show labels");
+	}
+
+	railToggle?.addEventListener("click", () => {
+		setRailLabelsHidden(!document.documentElement.classList.contains("rail-icons"));
+	});
+
+	document.addEventListener("click", (event) => {
+		if (!(orgNav instanceof HTMLDetailsElement) || !orgNav.open) return;
+		if (event.target instanceof Node && orgNav.contains(event.target)) return;
+		orgNav.open = false;
 	});
 
 	// Sign-out: POST with application/json (Better Auth requires it), then redirect to home

@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
 	import WorkspaceFlowExplainer from "./WorkspaceFlowExplainer.svelte";
-	import WorkspaceSwitcher from "./WorkspaceSwitcher.svelte";
 	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
+	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
@@ -27,6 +27,11 @@
 		breadcrumbTrail?: BreadcrumbItem[];
 		/** Hide workspace title block — use on nested pages that provide their own heading. */
 		hidePageHeader?: boolean;
+		/**
+		 * `overview` keeps the workspace name and description.
+		 * `nested` leaves the title to the page. The section list lives in the column either way.
+		 */
+		chrome?: "overview" | "nested";
 		onWorkspaceNameChange?: (name: string) => void;
 		children: Snippet;
 	}
@@ -42,6 +47,7 @@
 		breadcrumbLabel,
 		breadcrumbTrail = [],
 		hidePageHeader = false,
+		chrome = "nested",
 		onWorkspaceNameChange,
 		children,
 	}: Props = $props();
@@ -95,6 +101,8 @@
 		return () => window.removeEventListener("popstate", syncPath);
 	});
 
+	const showTitleBlock = $derived(!hidePageHeader && (!isWorkspace || chrome === "overview"));
+
 	const pageTitle = $derived(
 		mode === "new" ? "Create workspace" : mode === "workspace" ? displayName : "Workspaces",
 	);
@@ -111,7 +119,16 @@
 	);
 </script>
 
-<div class="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6">
+<div class={isWorkspace ? "lg:flex lg:items-start" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6"}>
+	{#if isWorkspace && workspaceId}
+		<WorkspaceSubNav
+			{orgId}
+			{workspaceId}
+			{activeTeamId}
+			workspaceName={displayName}
+		/>
+	{/if}
+	<div class={isWorkspace ? "min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8" : "min-w-0"}>
 	{#if !isHub}
 		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400" aria-label="Breadcrumb">
 			<ol class="flex flex-wrap items-center gap-1.5">
@@ -166,7 +183,7 @@
 		</nav>
 	{/if}
 
-	{#if !hidePageHeader}
+	{#if showTitleBlock}
 	<header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
 		<div class="min-w-0 flex-1">
 			{#if isWorkspace && workspaceId}
@@ -186,33 +203,26 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">{pageSubtitle}</p>
 		</div>
 
+		{#if isHub || isNew}
 		<div class="flex items-center gap-2 shrink-0">
 			{#if isHub}
 				<WorkspaceFlowExplainer iconTrigger />
 				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm whitespace-nowrap">
 					New workspace
 				</a>
-			{:else if isNew}
+			{:else}
 				<WorkspaceFlowExplainer iconTrigger />
 				<a href={FIND_ROUTES.hub} class="btn btn--secondary text-sm whitespace-nowrap">
 					Back to workspaces
 				</a>
-			{:else if isWorkspace && workspaceId}
-				<a href={hubWorkspaceHref} class="btn btn--secondary text-sm whitespace-nowrap">
-					Back to workspaces
-				</a>
-				<WorkspaceSwitcher
-					{orgId}
-					{activeTeamId}
-					activeWorkspaceId={workspaceId}
-					activeWorkspaceName={displayName}
-				/>
 			{/if}
 		</div>
+		{/if}
 	</header>
 	{/if}
 
 	<div class="min-w-0">
 		{@render children()}
+	</div>
 	</div>
 </div>

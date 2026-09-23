@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import EvaluationDefinitionList from "./EvaluationDefinitionList.svelte";
 	import DatasetManager from "../datasets/DatasetManager.svelte";
@@ -80,10 +79,6 @@
 	workspaceDescription={workspace?.description}
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	{#if !loading && workspace}
-		<WorkspaceSubNav {orgId} {workspaceId} activeTab={tab} />
-	{/if}
-
 	{#if loading}
 		<p class="text-sm text-slate-500">Loading…</p>
 	{:else if error}

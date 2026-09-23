@@ -1,15 +1,44 @@
 ---
-// Minimal layout — replace with new layout when generating fresh code.
 import "../styles/global.css";
+import ThemeBoot from "../components/app/ThemeBoot.astro";
+import { getAuth } from "../lib/auth";
+import { parseTheme, THEME_STORAGE_KEY, themeDocumentState, type ThemeChoice } from "../lib/theme";
 
 interface Props {
 	title?: string;
 }
 const { title = "WiseStackAI" } = Astro.props;
+
+const cookieTheme = parseTheme(Astro.cookies.get(THEME_STORAGE_KEY)?.value);
+let accountTheme: ThemeChoice | null = null;
+try {
+	const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+	accountTheme = parseTheme((session?.user as { theme?: unknown } | undefined)?.theme);
+} catch {
+	accountTheme = null;
+}
+const theme: ThemeChoice = accountTheme ?? cookieTheme ?? "system";
+const themeDocument = themeDocumentState(theme);
+if (accountTheme && cookieTheme !== accountTheme) {
+	Astro.cookies.set(THEME_STORAGE_KEY, accountTheme, {
+		path: "/",
+		maxAge: 60 * 60 * 24 * 365,
+		sameSite: "lax",
+		httpOnly: false,
+		secure: import.meta.env.PROD,
+	});
+}
 ---
 <!DOCTYPE html>
-<html lang="en">
+<html
+	lang="en"
+	class={themeDocument.className}
+	data-theme={theme}
+	data-theme-source={accountTheme ? "account" : "local"}
+	style={`color-scheme: ${themeDocument.colorScheme}`}
+>
 	<head>
+		<ThemeBoot />
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{title}</title>

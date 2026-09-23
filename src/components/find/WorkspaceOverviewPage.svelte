@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import EvaluationDefinitionList from "./EvaluationDefinitionList.svelte";
 	import {
@@ -102,14 +101,13 @@
 	workspaceName={workspace?.name}
 	workspaceDescription={workspace?.description}
 	onWorkspaceNameChange={onWorkspaceNameChange}
+	chrome="overview"
 >
 	{#if loading}
 		<p class="text-sm text-slate-500">Loading workspace…</p>
 	{:else if error}
 		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
 	{:else if workspace}
-		<WorkspaceSubNav {orgId} {workspaceId} activeTab="overview" />
-
 		<WorkspaceTabPanel>
 		<section class="grid gap-3 sm:grid-cols-2 lg:grid-cols-5" aria-label="Workspace status">
 			{#each statCards as stat (stat.label)}

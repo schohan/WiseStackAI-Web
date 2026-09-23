@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import EvaluationCreationWizard from "./EvaluationCreationWizard.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
@@ -64,8 +63,6 @@
 	workspaceName={workspaceName}
 	breadcrumbLabel={pageTitle}
 >
-	<WorkspaceSubNav {orgId} {workspaceId} activeTab="evaluations" />
-
 	<a
 		href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
 		class="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white mb-4"

@@ -6,6 +6,7 @@ import {
 	evaluationsHref,
 	isDatasetsPath,
 	isWorkspacesPath,
+	workspaceSectionFromPath,
 } from "./routes";
 
 describe("FIND_ROUTES", () => {
@@ -60,5 +61,26 @@ describe("path matchers", () => {
 		expect(isDatasetsPath("/app/datasets")).toBe(true);
 		expect(isDatasetsPath("/app/datasets/ds1")).toBe(true);
 		expect(isDatasetsPath("/app/workspaces")).toBe(false);
+	});
+});
+
+describe("workspaceSectionFromPath", () => {
+	it("maps workspace routes onto column sections", () => {
+		expect(workspaceSectionFromPath("/app/workspaces/ws1")).toBe("overview");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluations")).toBe("evaluations");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluations/ev1")).toBe(
+			"evaluations",
+		);
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluations/new")).toBe(
+			"evaluations",
+		);
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/candidates")).toBe("evaluations");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluate")).toBe("evaluations");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials")).toBe("trials");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials/tr1")).toBe("trials");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("datasets");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("decisions");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/saved")).toBe("overview");
 	});
 });

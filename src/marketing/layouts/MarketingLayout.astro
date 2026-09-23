@@ -1,6 +1,8 @@
 ---
 import Navbar from "../components/Navbar.astro";
 import Footer from "../components/Footer.astro";
+import ThemeBoot from "../../components/app/ThemeBoot.astro";
+import { parseTheme, THEME_STORAGE_KEY, themeDocumentState } from "../../lib/theme";
 import "../../styles/global.css";
 
 interface Props {
@@ -27,6 +29,8 @@ const {
 const fullTitle = `${title} | WiseStackAI`;
 const resolvedOgImage = ogImage.startsWith("http") ? ogImage : `${SITE_URL}${ogImage}`;
 const resolvedCanonical = canonicalUrl ?? Astro.url.href;
+const theme = parseTheme(Astro.cookies.get(THEME_STORAGE_KEY)?.value) ?? "system";
+const themeDocument = themeDocumentState(theme);
 
 const organizationSchema = {
   "@context": "https://schema.org",
@@ -38,8 +42,15 @@ const organizationSchema = {
 };
 ---
 <!DOCTYPE html>
-<html lang="en">
+<html
+  lang="en"
+  class={themeDocument.className}
+  data-theme={theme}
+  data-theme-source="local"
+  style={`color-scheme: ${themeDocument.colorScheme}`}
+>
   <head>
+    <ThemeBoot />
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 

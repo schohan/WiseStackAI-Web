@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "../find/WorkspaceSubNav.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
@@ -112,7 +111,6 @@
 	workspaceName={workspace?.name}
 	workspaceDescription={workspace?.description}
 >
-	<WorkspaceSubNav {workspaceId} {orgId} activeTab="trials" showTrials={true} />
 	<WorkspaceTabPanel>
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">New trial</h2>
 		<p class="text-sm text-slate-500 mb-6">

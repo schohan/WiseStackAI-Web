@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
@@ -58,7 +57,6 @@
 	{:else if error}
 		<div class="card p-4 text-sm text-red-600">{error}</div>
 	{:else if workspace}
-		<WorkspaceSubNav {orgId} {workspaceId} activeTab="overview" />
 		<section class="card p-6 mt-4">
 			<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">
 				Champion models (per evaluation)

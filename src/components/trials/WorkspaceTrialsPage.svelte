@@ -1,6 +1,5 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
-	import WorkspaceSubNav from "../find/WorkspaceSubNav.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
@@ -13,7 +12,6 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		canRunTrials?: boolean;
-		showTrials?: boolean;
 	}
 
 	let {
@@ -22,7 +20,6 @@
 		activeTeamId,
 		activeTeamName,
 		canRunTrials = false,
-		showTrials = true,
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
@@ -60,10 +57,6 @@
 	workspaceName={workspace?.name}
 	workspaceDescription={workspace?.description}
 >
-	{#if !loading && workspace}
-		<WorkspaceSubNav {workspaceId} {orgId} activeTab="trials" {showTrials} />
-	{/if}
-
 	<WorkspaceTabPanel>
 		{#if loading}
 			<p class="text-sm text-slate-500">Loading…</p>

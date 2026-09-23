@@ -1,6 +1,10 @@
 ---
 import AppLayout from "../../../layouts/AppLayout.astro";
 import DeleteAccountSection from "../../../components/app/DeleteAccountSection.svelte";
+import ThemePreference from "../../../components/app/ThemePreference.svelte";
+import { ObjectId } from "mongodb";
+import { AUTH_COLLECTIONS } from "../../../lib/modules/auth/auth.schema";
+import { parseTheme } from "../../../lib/theme";
 import { getAppUserContext, getSettingsUserSummary, canDeleteOwnAccount } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { formatRoleName } from "../../../lib/format-role-name";
@@ -39,6 +43,11 @@ const summary = await getSettingsUserSummary(db, session, {
 });
 
 const showDeleteAccount = await canDeleteOwnAccount(db, session.user.id);
+const themeDoc = await db.collection(AUTH_COLLECTIONS.users).findOne(
+	{ _id: new ObjectId(session.user.id) },
+	{ projection: { theme: 1 } },
+);
+const initialTheme = parseTheme(themeDoc?.theme) ?? "system";
 const formattedCurrentRole = ctx.currentRoleName ? formatRoleName(ctx.currentRoleName) : null;
 
 function tabClass(t: string) {
@@ -132,6 +141,7 @@ function tabClass(t: string) {
 							</div>
 						</div>
 					</section>
+					<ThemePreference client:load initial={initialTheme} />
 					{showDeleteAccount && <DeleteAccountSection client:load />}
 				</>
 			)}

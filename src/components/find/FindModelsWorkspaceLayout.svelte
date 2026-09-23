@@ -12,6 +12,7 @@
 		breadcrumbLabel?: string;
 		breadcrumbTrail?: BreadcrumbItem[];
 		hidePageHeader?: boolean;
+		chrome?: "overview" | "nested";
 		onWorkspaceNameChange?: (name: string) => void;
 		children: Snippet;
 	}
@@ -26,6 +27,7 @@
 		breadcrumbLabel,
 		breadcrumbTrail,
 		hidePageHeader,
+		chrome,
 		onWorkspaceNameChange,
 		children,
 	}: Props = $props();
@@ -41,6 +43,7 @@
 	{breadcrumbLabel}
 	{breadcrumbTrail}
 	{hidePageHeader}
+	{chrome}
 	{onWorkspaceNameChange}
 	mode="workspace"
 >

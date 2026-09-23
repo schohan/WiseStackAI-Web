@@ -16,9 +16,17 @@
 		activeTeamId?: string;
 		/** Display name for the current workspace (header trigger label). */
 		activeWorkspaceName?: string;
+		/** `sidebar` fills the workspace column. `toolbar` is the compact header control. */
+		variant?: "sidebar" | "toolbar";
 	}
 
-	let { orgId, activeWorkspaceId, activeTeamId, activeWorkspaceName }: Props = $props();
+	let {
+		orgId,
+		activeWorkspaceId,
+		activeTeamId,
+		activeWorkspaceName,
+		variant = "toolbar",
+	}: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
 	let evaluationsByWorkspace = $state<Record<string, WorkspaceEvaluation[]>>({});
@@ -83,13 +91,16 @@
 <div id="workspace-switcher-menu" class="relative shrink-0">
 	<button
 		type="button"
-		class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-600 dark:bg-gray-800 dark:text-slate-200 dark:hover:bg-gray-700 max-w-[14rem] sm:max-w-[18rem]"
+		class={variant === "sidebar"
+			? "inline-flex w-full max-w-none items-center justify-between gap-2 rounded-md px-1 py-1.5 text-left text-sm font-semibold text-slate-900 hover:bg-slate-100 dark:text-white dark:hover:bg-gray-800"
+			: "inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm font-medium text-slate-700 shadow-sm hover:bg-slate-50 dark:border-gray-600 dark:bg-gray-800 dark:text-slate-200 dark:hover:bg-gray-700 max-w-[14rem] sm:max-w-[18rem]"}
 		onclick={toggleOpen}
 		aria-haspopup="listbox"
 		aria-expanded={open}
-		aria-label="Switch workspace"
+		aria-label="Switch workspace, {triggerLabel}"
+		title={triggerLabel}
 	>
-		<span class="truncate min-w-0">{triggerLabel}</span>
+		<span class={variant === "sidebar" ? "min-w-0 line-clamp-2" : "truncate min-w-0"}>{triggerLabel}</span>
 		<svg
 			class="w-4 h-4 shrink-0 text-slate-400 transition-transform {open ? 'rotate-180' : ''}"
 			fill="none"
@@ -103,7 +114,10 @@
 
 	{#if open}
 		<div
-			class="absolute right-0 top-full z-50 mt-1 w-[min(20rem,calc(100vw-2rem))] overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900"
+			class="absolute top-full z-50 mt-1 overflow-hidden rounded-lg border border-slate-200 bg-white shadow-lg dark:border-gray-700 dark:bg-gray-900 {variant ===
+			'sidebar'
+				? 'left-0 w-72'
+				: 'right-0 w-[min(20rem,calc(100vw-2rem))]'}"
 			role="listbox"
 			aria-label="Workspaces"
 		>
