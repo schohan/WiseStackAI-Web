@@ -18,7 +18,7 @@
     "test:e2e:ui": "playwright test --ui",
     "test:e2e:headed": "playwright test --headed",
     "check:isolation": "tsx scripts/check-mock-isolation.ts",
-    "mock:bg": "tsx mocks/execution-plane/src/server.ts",
+    "mock:bg": "tsx watch mocks/execution-plane/src/server.ts",
     "bg:py": "cd src-api/services/execution-plane && .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload",
     "test:bg:py": "cd src-api/services/execution-plane && .venv/bin/python -m pytest",
     "db:migrate": "tsx src/lib/db/run-migrations.ts",

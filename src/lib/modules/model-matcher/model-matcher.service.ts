@@ -27,6 +27,16 @@ import {
   type ModelMatcherShortlistStatus,
 } from "./model-matcher.schema";
 
+function modelMatcherSubmitErrorMessage(err: unknown): string {
+  if (
+    err instanceof ModelMatcherBackendError &&
+    (err.statusCode === 404 || err.message === "not_found")
+  ) {
+    return "The execution service does not support Model Matcher. Restart the local execution plane and try again.";
+  }
+  return err instanceof Error ? err.message : "Failed to submit trial";
+}
+
 interface ModelMatcherContext {
   headers: Headers;
   actorId: ObjectId;
@@ -250,10 +260,17 @@ export class ModelMatcherService {
           : {}),
       });
     } catch (err) {
+      const message = modelMatcherSubmitErrorMessage(err);
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       await this.repo.setStatus(trial._id, "failed", {
-        errorMessage: err instanceof Error ? err.message : "Failed to submit trial",
+        errorMessage: message,
       });
+      if (
+        err instanceof ModelMatcherBackendError &&
+        message !== err.message
+      ) {
+        throw new ModelMatcherBackendError(message, err.statusCode, err.code);
+      }
       throw err;
     }
 
