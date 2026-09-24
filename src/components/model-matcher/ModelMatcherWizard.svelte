@@ -1,17 +1,18 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
-	import { FIND_ROUTES } from "../../lib/find";
+	import EvaluationModelShortlistEditor from "../find/EvaluationModelShortlistEditor.svelte";
+	import { FIND_ROUTES, type PresetMatchResult, type ScenarioWorkspace } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
+	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
+	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
 		createModelMatcher,
-		fetchModelMatcherEstimate,
+		fetchModelMatcherEstimateByCount,
 		fetchModelMatcherPreview,
-		type ModelMatcherPreviewModel,
 	} from "../../lib/model-matcher-api";
 	import { LIVE_RUN_CATEGORY_IDS } from "../../lib/modules/model-matcher/live-run-categories";
 	import { SCORING_CATEGORIES } from "../../lib/modules/model-scoring/model-scoring.schema";
-	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -33,7 +34,11 @@
 	let categoryId = $state("text-generation");
 	let prompt = $state("");
 	let context = $state("");
-	let models = $state<ModelMatcherPreviewModel[]>([]);
+	let allModels = $state<RegistryModelForMatch[]>([]);
+	let selectedModelIds = $state<Set<string>>(new Set());
+	let extraInferenceByCatalogId = $state<Map<string, string>>(new Map());
+	let modelsLoading = $state(false);
+	let loadingPreview = $state(false);
 	let warning = $state<string | null>(null);
 	let estimate = $state<{
 		modelCount: number;
@@ -41,12 +46,19 @@
 		balance: number;
 		sufficient: boolean;
 	} | null>(null);
-	let loadingPreview = $state(false);
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
 
+	let modelsPromise: Promise<void> | null = null;
+	let previewEpoch = 0;
+	let touchGeneration = 0;
+
 	const liveAllowed = $derived(
 		(LIVE_RUN_CATEGORY_IDS as readonly string[]).includes(categoryId),
+	);
+
+	const catalogIdByInferenceId = $derived(
+		new Map(allModels.map((model) => [model.identifier, model._id])),
 	);
 
 	async function loadWorkspace() {
@@ -54,22 +66,64 @@
 		workspace = ws;
 	}
 
-	async function loadPreview() {
+	function ensureModels(): Promise<void> {
+		if (!modelsPromise) {
+			modelsLoading = true;
+			modelsPromise = fetchActiveInferenceModelsForSelection()
+				.then((models) => {
+					allModels = models;
+				})
+				.catch((err) => {
+					modelsPromise = null;
+					error = err instanceof Error ? err.message : "Failed to load models";
+					throw err;
+				})
+				.finally(() => {
+					modelsLoading = false;
+				});
+		}
+		return modelsPromise;
+	}
+
+	function touchSelection() {
+		touchGeneration += 1;
+	}
+
+	async function applyCategorySelection(category: string, epoch: number, touchAtStart: number) {
 		loadingPreview = true;
-		error = null;
 		try {
-			const [preview, est] = await Promise.all([
-				fetchModelMatcherPreview(orgId, categoryId),
-				fetchModelMatcherEstimate(orgId, categoryId).catch(() => null),
-			]);
-			models = preview.models;
-			warning = preview.warning;
-			estimate = est;
+			await ensureModels();
+			if (epoch !== previewEpoch || touchGeneration !== touchAtStart) return;
+			const preview = await fetchModelMatcherPreview(orgId, category);
+			if (epoch !== previewEpoch || touchGeneration !== touchAtStart) return;
+			const ids: string[] = [];
+			for (const model of preview.models) {
+				const catalogId = catalogIdByInferenceId.get(model.inferenceId);
+				if (catalogId) ids.push(catalogId);
+			}
+			selectedModelIds = new Set(ids);
+			const unmatched = preview.models.length - ids.length;
+			if (unmatched > 0) {
+				warning = `${unmatched} top-ranked model${unmatched === 1 ? "" : "s"} could not be preselected because they are not linked to a catalog model.`;
+			} else {
+				warning = preview.warning;
+			}
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load preview";
-			models = [];
+			if (epoch !== previewEpoch || touchGeneration !== touchAtStart) return;
+			error = err instanceof Error ? err.message : "Failed to load models";
+			selectedModelIds = new Set();
 		} finally {
-			loadingPreview = false;
+			if (epoch === previewEpoch) loadingPreview = false;
+		}
+	}
+
+	async function loadEstimate(count: number) {
+		try {
+			const est = await fetchModelMatcherEstimateByCount(orgId, count);
+			if (count !== selectedModelIds.size) return;
+			estimate = est;
+		} catch {
+			if (count === selectedModelIds.size) estimate = null;
 		}
 	}
 
@@ -78,13 +132,78 @@
 	});
 
 	$effect(() => {
-		void categoryId;
-		void loadPreview();
+		const category = categoryId;
+		const epoch = ++previewEpoch;
+		touchGeneration += 1;
+		const touchAtStart = touchGeneration;
+		selectedModelIds = new Set();
+		void applyCategorySelection(category, epoch, touchAtStart);
 	});
+
+	$effect(() => {
+		const count = selectedModelIds.size;
+		void loadEstimate(count);
+	});
+
+	function addModel(modelId: string) {
+		touchSelection();
+		const next = new Set(selectedModelIds);
+		next.add(modelId);
+		selectedModelIds = next;
+	}
+
+	function removeModel(modelId: string) {
+		touchSelection();
+		const next = new Set(selectedModelIds);
+		next.delete(modelId);
+		selectedModelIds = next;
+	}
+
+	function clearModelSelection() {
+		touchSelection();
+		selectedModelIds = new Set();
+	}
+
+	function mergeModelSelection(modelIds: string[]) {
+		touchSelection();
+		const next = new Set(selectedModelIds);
+		for (const id of modelIds) next.add(id);
+		selectedModelIds = next;
+	}
+
+	function handleCollectionRowsChange(rows: PresetMatchResult[]) {
+		const next = new Map<string, string>();
+		for (const row of rows) {
+			if (row.inferenceId) next.set(row.modelId, row.inferenceId);
+		}
+		extraInferenceByCatalogId = next;
+	}
+
+	function selectedInferenceIds(): { ids: string[]; unresolved: number } {
+		const ids: string[] = [];
+		let unresolved = 0;
+		for (const catalogId of selectedModelIds) {
+			const fromCatalog = allModels.find((model) => model._id === catalogId)?.identifier;
+			const inferenceId = fromCatalog ?? extraInferenceByCatalogId.get(catalogId);
+			if (!inferenceId) unresolved += 1;
+			else ids.push(inferenceId);
+		}
+		return { ids, unresolved };
+	}
 
 	async function onsubmit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!canRunModelMatcher || !liveAllowed) return;
+		if (!canRunModelMatcher || !liveAllowed || loadingPreview) return;
+		const { ids, unresolved } = selectedInferenceIds();
+		if (ids.length === 0) {
+			error = "Select at least one model.";
+			return;
+		}
+		if (unresolved > 0) {
+			error =
+				"Some selected models are not linked to an active inference model. Remove them before running.";
+			return;
+		}
 		submitting = true;
 		error = null;
 		try {
@@ -93,6 +212,7 @@
 				categoryId,
 				prompt,
 				context: context.trim() || undefined,
+				inferenceIds: ids,
 				teamId: activeTeamId,
 			});
 			window.location.href = FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, trial._id);
@@ -114,11 +234,11 @@
 	<WorkspaceTabPanel>
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">New match</h2>
 		<p class="text-sm text-slate-500 mb-6">
-			One prompt, auto-picked top models, live outputs. Dataset scoring stays on Evaluations.
+			One prompt, the models you select, live outputs. Dataset scoring stays on Evaluations.
 		</p>
 
-		<form class="space-y-5 max-w-3xl" {onsubmit}>
-			<div>
+		<form class="space-y-5" {onsubmit}>
+			<div class="max-w-xl">
 				<label class="block text-sm font-medium mb-1" for="trial-category">Category</label>
 				<select
 					id="trial-category"
@@ -133,6 +253,10 @@
 						</option>
 					{/each}
 				</select>
+				<p class="mt-1 text-xs text-slate-500">
+					Changing category replaces the selection with that category's top-ranked models. Add or
+					remove models before you run.
+				</p>
 				{#if !liveAllowed}
 					<p class="mt-1 text-xs text-amber-600">
 						Live runs are chat/text only in V1. Pick a text-capable category to run.
@@ -140,7 +264,7 @@
 				{/if}
 			</div>
 
-			<div>
+			<div class="max-w-3xl">
 				<label class="block text-sm font-medium mb-1" for="trial-prompt">Prompt</label>
 				<textarea
 					id="trial-prompt"
@@ -152,7 +276,7 @@
 				></textarea>
 			</div>
 
-			<div>
+			<div class="max-w-3xl">
 				<label class="block text-sm font-medium mb-1" for="trial-context">Context (optional)</label>
 				<textarea
 					id="trial-context"
@@ -163,34 +287,31 @@
 				></textarea>
 			</div>
 
-			<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-4">
-				<h3 class="text-sm font-semibold mb-2">Top models</h3>
-				{#if loadingPreview}
-					<p class="text-sm text-slate-500">Loading ranked models…</p>
-				{:else if models.length === 0}
-					<p class="text-sm text-slate-500">{warning ?? "No models match this category."}</p>
-				{:else}
-					<ol class="text-sm space-y-1">
-						{#each models as model}
-							<li class="flex justify-between gap-3">
-								<span>{model.rank}. {model.displayName}</span>
-								<span class="text-slate-500">{model.finalScore.toFixed(1)}</span>
-							</li>
-						{/each}
-					</ol>
-					{#if warning}
-						<p class="mt-2 text-xs text-amber-600">{warning}</p>
+			<EvaluationModelShortlistEditor
+				{orgId}
+				activeTeamId={activeTeamId ?? ""}
+				{allModels}
+				loading={modelsLoading}
+				shortlistedIds={selectedModelIds}
+				onAdd={addModel}
+				onRemove={removeModel}
+				onClear={clearModelSelection}
+				onMergeSelection={mergeModelSelection}
+				onExtraRowsChange={handleCollectionRowsChange}
+				selectionHint="Click a model to add or remove it from this match."
+			/>
+
+			{#if warning}
+				<p class="text-xs text-amber-600">{warning}</p>
+			{/if}
+			{#if estimate}
+				<p class="text-xs text-slate-500">
+					{estimate.creditsEstimated} credits · balance {estimate.balance}
+					{#if !estimate.sufficient}
+						<span class="text-red-600"> (insufficient)</span>
 					{/if}
-				{/if}
-				{#if estimate}
-					<p class="mt-3 text-xs text-slate-500">
-						{estimate.creditsEstimated} credits · balance {estimate.balance}
-						{#if !estimate.sufficient}
-							<span class="text-red-600"> (insufficient)</span>
-						{/if}
-					</p>
-				{/if}
-			</div>
+				</p>
+			{/if}
 
 			{#if error}
 				<p class="text-sm text-red-600">{error}</p>
@@ -200,7 +321,11 @@
 				<button
 					type="submit"
 					class="btn btn--primary text-sm"
-					disabled={!canRunModelMatcher || !liveAllowed || submitting || models.length === 0}
+					disabled={!canRunModelMatcher ||
+						!liveAllowed ||
+						submitting ||
+						loadingPreview ||
+						selectedModelIds.size === 0}
 				>
 					{submitting ? "Starting…" : "Run match"}
 				</button>

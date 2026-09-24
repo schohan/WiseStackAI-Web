@@ -68,6 +68,7 @@ export async function createModelMatcher(
     prompt: string;
     context?: string;
     providerSlugs?: string[];
+    inferenceIds?: string[];
     teamId?: string;
   },
 ): Promise<ModelMatcherRecord> {
@@ -174,6 +175,30 @@ export async function fetchModelMatcherPreview(
     models: data.models ?? [],
     warning: data.warning ?? null,
     topN: data.topN ?? 10,
+  };
+}
+
+export async function fetchModelMatcherEstimateByCount(
+  orgId: string,
+  modelCount: number,
+): Promise<{ modelCount: number; creditsEstimated: number; balance: number; sufficient: boolean }> {
+  const params = new URLSearchParams({ count: String(modelCount) });
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/estimate?${params}`);
+  const data = (await res.json().catch(() => ({}))) as {
+    modelCount?: number;
+    creditsEstimated?: number;
+    balance?: number;
+    sufficient?: boolean;
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error ?? "Failed to estimate credits");
+  }
+  return {
+    modelCount: data.modelCount ?? 0,
+    creditsEstimated: data.creditsEstimated ?? 0,
+    balance: data.balance ?? 0,
+    sufficient: data.sufficient ?? false,
   };
 }
 

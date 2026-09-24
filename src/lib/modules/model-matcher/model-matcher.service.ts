@@ -16,6 +16,7 @@ import {
   isLiveRunCategory,
   MODEL_MATCHER_ACTIVE_STATUSES,
   MODEL_MATCHER_TERMINAL_STATUSES,
+  MODEL_MATCHER_MAX_MODELS,
   ModelMatcherFeatureDisabledError,
   ModelMatcherInvalidStateError,
   ModelMatcherLiveCategoryUnsupportedError,
@@ -126,6 +127,23 @@ export class ModelMatcherService {
     };
   }
 
+  async estimateForCount(modelCount: number): Promise<ModelMatcherCreditEstimate> {
+    await this.assertEnabled();
+    if (!Number.isInteger(modelCount) || modelCount < 0 || modelCount > MODEL_MATCHER_MAX_MODELS) {
+      throw new ModelMatcherInvalidStateError(
+        `model count must be between 0 and ${MODEL_MATCHER_MAX_MODELS}`,
+      );
+    }
+    const creditsEstimated = estimateModelMatcherCredits(modelCount);
+    const balance = await this.billingRepo.getBalance();
+    return {
+      modelCount,
+      creditsEstimated,
+      balance,
+      sufficient: balance >= creditsEstimated,
+    };
+  }
+
   async estimateForModelMatcher(trialId: ObjectId): Promise<ModelMatcherCreditEstimate> {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);
@@ -174,27 +192,37 @@ export class ModelMatcherService {
       throw new ModelMatcherInvalidStateError("presetId is invalid");
     }
 
-    let preview;
+    let resolvedModels;
     try {
-      preview = await this.scoring.previewTopN({
-        categoryId: input.categoryId,
-        providerSlugs: input.providerSlugs,
-        topN: input.topN,
-      });
+      if (input.inferenceIds?.length) {
+        resolvedModels = await this.scoring.resolveSelectedModels({
+          categoryId: input.categoryId,
+          inferenceIds: input.inferenceIds,
+          maxModels: MODEL_MATCHER_MAX_MODELS,
+        });
+      } else {
+        const preview = await this.scoring.previewTopN({
+          categoryId: input.categoryId,
+          providerSlugs: input.providerSlugs,
+          topN: input.topN,
+        });
+        if (preview.models.length === 0) {
+          throw new ModelMatcherInvalidStateError(
+            preview.warning ?? "No active models match this category and provider filter.",
+          );
+        }
+        resolvedModels = preview.models;
+      }
     } catch (err) {
-      if (err instanceof ScoringProfileValidationError) {
-        throw new ModelMatcherInvalidStateError(err.message);
+      if (err instanceof ScoringProfileValidationError || err instanceof ModelMatcherInvalidStateError) {
+        throw err instanceof ModelMatcherInvalidStateError
+          ? err
+          : new ModelMatcherInvalidStateError(err.message);
       }
       throw err;
     }
 
-    if (preview.models.length === 0) {
-      throw new ModelMatcherInvalidStateError(
-        preview.warning ?? "No active models match this category and provider filter.",
-      );
-    }
-
-    const creditsEstimated = estimateModelMatcherCredits(preview.models.length);
+    const creditsEstimated = estimateModelMatcherCredits(resolvedModels.length);
     const now = new Date();
 
     const trial = await this.repo.create({
@@ -210,7 +238,7 @@ export class ModelMatcherService {
       providerSlugs: input.providerSlugs?.length ? input.providerSlugs : undefined,
       prompt,
       context: input.context?.trim() || undefined,
-      models: preview.models.map((m) => ({
+      models: resolvedModels.map((m) => ({
         inferenceId: m.inferenceId,
         displayName: m.displayName,
         providerSlug: m.providerSlug,
@@ -219,7 +247,7 @@ export class ModelMatcherService {
       })),
       outputs: [],
       status: "queued",
-      progress: { completed: 0, total: preview.models.length },
+      progress: { completed: 0, total: resolvedModels.length },
       creditsEstimated,
       creditsCharged: 0,
       createdAt: now,
@@ -285,7 +313,7 @@ export class ModelMatcherService {
         resourceId: trial._id,
         after: {
           categoryId: input.categoryId,
-          modelCount: preview.models.length,
+          modelCount: resolvedModels.length,
           creditsEstimated,
         },
         headers: ctx.headers,

@@ -68,6 +68,9 @@ export async function POST(context: APIContext): Promise<Response> {
 
   const topNRaw = body.topN;
   const topN = typeof topNRaw === "number" && Number.isFinite(topNRaw) ? topNRaw : undefined;
+  const inferenceIds = Array.isArray(body.inferenceIds)
+    ? body.inferenceIds.map(String).map((id) => id.trim()).filter(Boolean)
+    : undefined;
 
   const bodyTeamId =
     typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
@@ -90,6 +93,7 @@ export async function POST(context: APIContext): Promise<Response> {
         categoryId,
         providerSlugs: providers.length ? providers : undefined,
         topN,
+        inferenceIds,
         prompt,
         context: contextText,
         mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,

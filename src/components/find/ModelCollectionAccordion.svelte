@@ -51,6 +51,7 @@
 				criteriaMet: {},
 				pricing: { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
 				contextWindow: 0,
+				inferenceId: entry.inferenceId,
 			});
 		}
 		return rows;

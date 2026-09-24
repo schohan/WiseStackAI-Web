@@ -351,6 +351,86 @@ export class ModelScoringService {
     };
   }
 
+  /**
+   * Snapshot explicitly chosen inference models, in request order.
+   * Scores come from the category when the model is ranked there.
+   */
+  async resolveSelectedModels(options: {
+    categoryId: string;
+    inferenceIds: string[];
+    maxModels: number;
+  }): Promise<PreviewTopNResult["models"]> {
+    const category = scoringCategoryById(options.categoryId);
+    if (!category) {
+      throw new ScoringProfileValidationError(
+        `Unknown category "${options.categoryId}"`,
+      );
+    }
+
+    const unique: string[] = [];
+    const seen = new Set<string>();
+    for (const raw of options.inferenceIds) {
+      const id = raw.trim();
+      if (!id || seen.has(id)) continue;
+      seen.add(id);
+      unique.push(id);
+    }
+    if (unique.length === 0) {
+      throw new ScoringProfileValidationError("Select at least one model.");
+    }
+    if (unique.length > options.maxModels) {
+      throw new ScoringProfileValidationError(
+        `Select at most ${options.maxModels} models.`,
+      );
+    }
+
+    const profile = await this.getProfile();
+    const subjects = await this.loadSubjects();
+    const bySubject = new Map(subjects.map((subject) => [subject.inferenceId, subject]));
+    const scored = scoreAllCategories(subjects, profile, new Date());
+    const byScore = new Map(scored.map((row) => [row.subject.inferenceId, row]));
+
+    const missing: string[] = [];
+    const models: PreviewTopNResult["models"] = [];
+    unique.forEach((inferenceId, index) => {
+      const subject = bySubject.get(inferenceId);
+      const status = subject?.status.toLowerCase();
+      if (!subject || status === "deprecated" || status === "inactive") {
+        missing.push(inferenceId);
+        return;
+      }
+      const row = byScore.get(inferenceId);
+      const cat = row?.categoryRanks[category.id];
+      models.push({
+        inferenceId,
+        displayName: subject.name,
+        providerSlug: subject.providerSlug,
+        rank: index + 1,
+        computedScore: cat?.computed ?? row?.computedScore ?? 0,
+        finalScore: cat?.final ?? row?.finalScore ?? 0,
+        manualBoost: subject.manualBoost,
+        costPer1k: subject.costPer1k,
+        contextWindow: subject.contextWindow,
+        releasedAt: subject.releasedAt?.toISOString() ?? null,
+        breakdown: cat?.breakdown ??
+          row?.breakdown ?? {
+            bench: 0,
+            cost: 0,
+            context: 0,
+            perf: 0,
+            recency: 0,
+          },
+      });
+    });
+
+    if (missing.length > 0) {
+      throw new ScoringProfileValidationError(
+        `Unknown or inactive inference model: ${missing.join(", ")}`,
+      );
+    }
+    return models;
+  }
+
   private async loadSubjects(): Promise<ScoringSubject[]> {
     const docs = await this.inferenceRepo.loadAllInferenceModels();
     const subjects: ScoringSubject[] = [];

@@ -19,6 +19,7 @@
 		onClear?: () => void;
 		onMergeSelection: (modelIds: string[]) => void;
 		onExtraRowsChange: (rows: PresetMatchResult[], collectionName: string | null) => void;
+		selectionHint?: string;
 	}
 
 	let {
@@ -32,6 +33,7 @@
 		onClear,
 		onMergeSelection,
 		onExtraRowsChange,
+		selectionHint = "Click a model to add or remove it from your evaluation.",
 	}: Props = $props();
 
 	let searchQuery = $state("");
@@ -206,7 +208,7 @@
 			>
 				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">All models</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					Click a model to add or remove it from your evaluation.
+					{selectionHint}
 				</p>
 			</div>
 

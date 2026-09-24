@@ -164,4 +164,6 @@ export interface PresetMatchResult {
 	criteriaMet: Record<string, boolean>;
 	pricing: { input1kTokens: number; output1kTokens: number; currency: string };
 	contextWindow: number;
+	/** Present when the row came from a collection entry that has an inference id. */
+	inferenceId?: string;
 }

@@ -12,6 +12,24 @@ export async function GET(context: APIContext): Promise<Response> {
   const auth = await withModelMatcherAuth(context, "modelMatcher.read");
   if (auth instanceof Response) return auth;
 
+  const countRaw = context.url.searchParams.get("count");
+  if (countRaw !== null) {
+    const modelCount = Number(countRaw);
+    if (!Number.isInteger(modelCount)) {
+      return jsonResponse(
+        { error: "Query parameter count must be an integer", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+    try {
+      const service = trialService(auth.db, auth.orgId);
+      const estimate = await service.estimateForCount(modelCount);
+      return jsonResponse(estimate);
+    } catch (err) {
+      return trialErrorResponse(err);
+    }
+  }
+
   const categoryId = context.url.searchParams.get("category")?.trim() ?? "";
   if (!categoryId) {
     return jsonResponse(

@@ -170,6 +170,27 @@ describe("model trial async flow", () => {
     expect(billing?.creditBalance).toBe(98);
   });
 
+  it("runs only the explicitly selected inference models", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    const svc = service();
+
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        teamId: teamId.toString(),
+        categoryId: "text-generation",
+        prompt: "Explain gravity in one sentence.",
+        inferenceIds: ["acme/alpha"],
+      },
+      ctx,
+    );
+
+    expect(created.models.map((model) => model.inferenceId)).toEqual(["acme/alpha"]);
+    expect(created.creditsCharged).toBe(1);
+    expect(created.models[0]?.rank).toBe(1);
+  });
+
   it("refunds credits when the mock run fails", async () => {
     await seedOrgAndBilling(50);
     await seedChatModels();

@@ -67,7 +67,7 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Model Matcher</h2>
 					<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-						Find the best model for a prompt by running it against top-ranked models.
+						Find the best model for a prompt by running it against the models you select.
 					</p>
 				</div>
 				{#if canRunModelMatcher}
@@ -85,8 +85,8 @@
 					class="rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-10 text-center"
 				>
 					<p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-						Run a prompt against the current top 10 scored models. Pick a winner and add it to an
-						evaluation shortlist.
+						Pick models the same way you do for an evaluation, run one prompt, then add the winner to an
+						evaluation shortlist. A new match starts from the top-ranked models in the category.
 					</p>
 				</div>
 			{:else}

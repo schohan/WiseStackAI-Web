@@ -10,6 +10,9 @@ export { isLiveRunCategory, LIVE_RUN_CATEGORY_IDS, type LiveRunCategoryId };
 
 export const MODEL_MATCHERS_COLLECTION = "modelMatchers";
 
+/** Hard cap for an explicit model selection on one match. */
+export const MODEL_MATCHER_MAX_MODELS = 25;
+
 export type ModelMatcherStatus = ExecutionStatus;
 
 export interface ModelMatcherProgress {
@@ -67,6 +70,8 @@ export interface CreateModelMatcherInput {
   categoryId: string;
   providerSlugs?: string[];
   topN?: number;
+  /** When set, run these inference models instead of the category top N. */
+  inferenceIds?: string[];
   prompt: string;
   context?: string;
   mockScenario?: string;
