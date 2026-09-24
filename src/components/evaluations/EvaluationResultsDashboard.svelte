@@ -448,7 +448,14 @@
 					{canonicalLinkHint.datasetVersion} in your dataset library so drift re-evaluation can use it
 					automatically.
 				</p>
-				<a class="btn btn--secondary text-sm inline-flex" href={datasetsHref(workspaceId || undefined)}>
+				<a
+					class="btn btn--secondary text-sm inline-flex"
+					href={datasetsHref(
+						workspaceId
+							? FIND_ROUTES.workspaceEvaluationResults(workspaceId, evaluationId)
+							: undefined,
+					)}
+				>
 					Manage datasets
 				</a>
 			</div>

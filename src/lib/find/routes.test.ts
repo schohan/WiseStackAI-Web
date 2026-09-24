@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import {
 	FIND_ROUTES,
 	datasetsHref,
-	decisionsHref,
 	evaluationsHref,
 	isDatasetsPath,
 	isWorkspacesPath,
@@ -36,16 +35,16 @@ describe("FIND_ROUTES", () => {
 });
 
 describe("scoped hrefs", () => {
-	it("evaluations/decisions stay inside a workspace, fall back to the hub", () => {
+	it("evaluations stay inside a workspace and fall back to the hub", () => {
 		expect(evaluationsHref("ws1")).toBe("/app/workspaces/ws1/evaluations");
 		expect(evaluationsHref()).toBe("/app/workspaces");
-		expect(decisionsHref("ws1")).toBe("/app/workspaces/ws1/decisions");
-		expect(decisionsHref()).toBe("/app/workspaces");
 	});
 
-	it("datasets are top-level/reusable, workspace-scoped when given an id", () => {
+	it("datasets always stay at the top level", () => {
 		expect(datasetsHref()).toBe("/app/datasets");
-		expect(datasetsHref("ws1")).toBe("/app/workspaces/ws1/datasets");
+		expect(datasetsHref("/app/workspaces/ws1")).toBe(
+			"/app/datasets?returnTo=%2Fapp%2Fworkspaces%2Fws1",
+		);
 	});
 });
 
@@ -80,8 +79,8 @@ describe("workspaceSectionFromPath", () => {
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/model-matcher/m1")).toBe("model-matcher");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials")).toBe("model-matcher");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials/tr1")).toBe("model-matcher");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("datasets");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("decisions");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("overview");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("overview");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/saved")).toBe("overview");
 	});

@@ -95,6 +95,7 @@
 		window.location.href = href;
 	}
 
+	let openedDatasetFromUrl = false;
 	let confirmDelete = $state<Dataset | null>(null);
 	let actionLoading = $state(false);
 	let actionError = $state<string | null>(null);
@@ -113,6 +114,14 @@
 			}
 			const data = (await res.json()) as { datasets: Dataset[] };
 			datasets = data.datasets;
+			if (!openedDatasetFromUrl && view === "list" && typeof window !== "undefined") {
+				const openId = new URLSearchParams(window.location.search).get("datasetId");
+				const match = openId ? datasets.find((dataset) => dataset._id === openId) : undefined;
+				if (match) {
+					openedDatasetFromUrl = true;
+					viewDataset(match);
+				}
+			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load datasets";
 		} finally {
@@ -309,15 +318,14 @@
 		<div class="flex items-center justify-between mb-6">
 			{#if !embedded}
 				<div>
-					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Golden Datasets</h1>
+					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Datasets</h1>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-						{datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
-						{#if workspaceFilterId}
-							linked to this workspace
-						{:else if activeTeamName}
-							for {activeTeamName}
+						Labeled examples used to evaluate models
+						{#if activeTeamName}
+							· {datasets.length} for {activeTeamName}
+						{:else}
+							· {datasets.length} dataset{datasets.length !== 1 ? "s" : ""}
 						{/if}
-						— upload test data for model evaluations
 					</p>
 				</div>
 			{:else}

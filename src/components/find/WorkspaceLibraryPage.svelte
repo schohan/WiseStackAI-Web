@@ -2,28 +2,16 @@
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import EvaluationDefinitionList from "./EvaluationDefinitionList.svelte";
-	import DatasetManager from "../datasets/DatasetManager.svelte";
-	import DecisionHistory from "../decisions/DecisionHistory.svelte";
 	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
-	import type { ScenarioWorkspace, WorkspaceDetailTab, WorkspaceEvaluation } from "../../lib/find";
-
-	interface Team {
-		_id: string;
-		name: string;
-	}
+	import type { ScenarioWorkspace, WorkspaceEvaluation } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
-		tab: WorkspaceDetailTab;
 		canRunEvaluations: boolean;
-		canCreateDataset: boolean;
-		canEditDataset: boolean;
-		canDeleteDataset: boolean;
-		teams: Team[];
 	}
 
 	let {
@@ -31,12 +19,7 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
-		tab,
 		canRunEvaluations,
-		canCreateDataset,
-		canEditDataset,
-		canDeleteDataset,
-		teams,
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
@@ -83,38 +66,13 @@
 		<p class="text-sm text-slate-500">Loading…</p>
 	{:else if error}
 		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
-	{:else if tab === "evaluations"}
+	{:else}
 		<WorkspaceTabPanel>
 			<EvaluationDefinitionList
 				{orgId}
 				{workspaceId}
 				{evaluations}
 				canRun={canRunEvaluations}
-			/>
-		</WorkspaceTabPanel>
-	{:else if tab === "datasets"}
-		<WorkspaceTabPanel>
-			<DatasetManager
-				{orgId}
-				canCreate={canCreateDataset}
-				canEdit={canEditDataset}
-				canDelete={canDeleteDataset}
-				{teams}
-				{activeTeamId}
-				{activeTeamName}
-				workspaceFilterId={workspaceId}
-				embedded
-			/>
-		</WorkspaceTabPanel>
-	{:else if tab === "decisions"}
-		<WorkspaceTabPanel>
-			<DecisionHistory
-				{orgId}
-				{teams}
-				{activeTeamId}
-				{activeTeamName}
-				workspaceFilterId={workspaceId}
-				embedded
 			/>
 		</WorkspaceTabPanel>
 	{/if}

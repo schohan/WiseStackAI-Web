@@ -84,8 +84,6 @@
 			return "Model Matcher";
 		}
 		if (pathname.endsWith("/saved")) return "Saved model";
-		if (pathname.endsWith("/datasets")) return "Datasets";
-		if (pathname.endsWith("/decisions")) return "Decisions";
 		return null;
 	});
 
@@ -118,10 +116,10 @@
 			? "A workspace is a project container. You'll add evaluations inside it to compare models for each use case."
 			: mode === "workspace"
 				? (workspaceDescription?.trim() ||
-					"Run evaluations for this workspace — compare models, save a champion, and monitor drift.")
+					"Match models, run evaluations, and keep the chosen model for this scenario.")
 				: activeTeamName
-					? `${activeTeamName} · select a workspace to view its evaluations, results, and decisions.`
-					: "Select a workspace to view its evaluations, results, and decisions.",
+					? `${activeTeamName} · select a workspace to match models and run evaluations.`
+					: "Select a workspace to match models and run evaluations.",
 	);
 </script>
 

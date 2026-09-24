@@ -35,9 +35,8 @@ const libProps = await loadWorkspaceLibraryPageProps(
 		client:load
 		orgId={ctx.orgId}
 		{workspaceId}
-		tab="evaluations"
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
-		{...libProps}
+		canRunEvaluations={libProps.canRunEvaluations}
 	/>
 </AppLayout>

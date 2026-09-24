@@ -8,19 +8,17 @@ import {
 
 export type FindHubTab = "workspaces" | "catalog";
 
-/** Tabs shown inside a single workspace (hub itself is workspace-only now). */
+/** Sections inside a single workspace. Datasets stay at `/app/datasets`. */
 export type WorkspaceDetailTab =
 	| "overview"
 	| "evaluations"
 	| "model-matcher"
-	| "datasets"
-	| "decisions"
 	| "settings";
 
 export const FIND_ROUTES = {
 	hub: "/app/workspaces",
 	new: "/app/workspaces/new",
-	/** Top-level, reusable golden datasets library. */
+	/** Top-level reusable datasets. */
 	datasets: "/app/datasets",
 	hubWithFilter: (filter?: LegacyWorkspaceListFilter) => {
 		const normalized = normalizeWorkspaceListFilter(filter);
@@ -94,8 +92,6 @@ export const FIND_ROUTES = {
 		runId: string,
 	) =>
 		`/app/workspaces/${workspaceId}/evaluations/${definitionId}/runs/${runId}`,
-	workspaceDatasets: (workspaceId: string) => `/app/workspaces/${workspaceId}/datasets`,
-	workspaceDecisions: (workspaceId: string) => `/app/workspaces/${workspaceId}/decisions`,
 	workspaceSettings: (workspaceId: string) => `/app/workspaces/${workspaceId}/settings`,
 	/** @deprecated Use `evaluate` — kept for old bookmarks pointing at /app/evaluations/new */
 	evaluateLegacy: (workspaceId: string, query?: Record<string, string>) =>
@@ -123,7 +119,7 @@ export function isFindModelsPath(pathname: string): boolean {
 	return isWorkspacesPath(pathname);
 }
 
-/** Top-level datasets library path matcher (own sidebar entry). */
+/** Top-level datasets path matcher (own sidebar entry). */
 export function isDatasetsPath(pathname: string): boolean {
 	return pathname === "/app/datasets" || pathname.startsWith("/app/datasets/");
 }
@@ -144,8 +140,6 @@ export function workspaceSectionFromPath(pathname: string): WorkspaceDetailTab {
 	if (/\/model-matcher(\/|$)/.test(path) || /\/trials(\/|$)/.test(path)) {
 		return "model-matcher";
 	}
-	if (/\/datasets(\/|$)/.test(path)) return "datasets";
-	if (/\/decisions(\/|$)/.test(path)) return "decisions";
 	if (/\/settings(\/|$)/.test(path)) return "settings";
 	return "overview";
 }
@@ -159,16 +153,11 @@ export function evaluationsHref(workspaceId?: string): string {
 	return FIND_ROUTES.hub;
 }
 
-/** Datasets are top-level/reusable; workspace-scoped view when an id is given. */
-export function datasetsHref(workspaceId?: string): string {
-	if (workspaceId) return FIND_ROUTES.workspaceDatasets(workspaceId);
-	return FIND_ROUTES.datasets;
-}
-
-/** Decisions live inside a workspace; falls back to the workspace hub. */
-export function decisionsHref(workspaceId?: string): string {
-	if (workspaceId) return FIND_ROUTES.workspaceDecisions(workspaceId);
-	return FIND_ROUTES.hub;
+/** Datasets live at the top level. `returnTo` brings the user back to a workspace flow. */
+export function datasetsHref(returnTo?: string): string {
+	if (!returnTo) return FIND_ROUTES.datasets;
+	const params = new URLSearchParams({ returnTo });
+	return `${FIND_ROUTES.datasets}?${params.toString()}`;
 }
 
 /** Start a new evaluation (details → scenario → models → dataset → run). */

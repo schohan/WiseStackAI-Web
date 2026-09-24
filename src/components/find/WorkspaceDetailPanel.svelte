@@ -144,7 +144,7 @@
 						</p>
 					{:else}
 						<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-							Organize evaluations, datasets, and production model decisions for one use case.
+							Match models and run evaluations for one application scenario.
 						</p>
 					{/if}
 				</div>
@@ -257,9 +257,6 @@
 			<div class="mt-6 flex flex-wrap gap-2">
 				<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn btn--secondary btn--sm">
 					Evaluations
-				</a>
-				<a href={FIND_ROUTES.workspaceDatasets(workspaceId)} class="btn btn--secondary btn--sm">
-					Datasets
 				</a>
 				<a href={FIND_ROUTES.workspaceSettings(workspaceId)} class="btn btn--secondary btn--sm">
 					Settings

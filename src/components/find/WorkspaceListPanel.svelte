@@ -250,7 +250,7 @@
 				{#if filter === "archived"}
 					Archive a workspace from its settings page when you want to keep historical data without active use.
 				{:else}
-					Create a workspace to organize evaluations, datasets, and production model decisions.
+					Create a workspace for one application scenario, then match models and run evaluations inside it.
 				{/if}
 			</p>
 			{#if filter === "archived" && workspaceStats.total > 0}

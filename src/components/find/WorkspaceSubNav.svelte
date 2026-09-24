@@ -53,16 +53,12 @@
 
 	const tabs = $derived.by(() => {
 		const items: { id: WorkspaceDetailTab; label: string }[] = [
-			{ id: "overview", label: "Overview" },
+			{ id: "overview", label: "Home" },
 		];
 		if (modelMatcherVisible) {
 			items.push({ id: "model-matcher", label: "Model Matcher" });
 		}
-		items.push(
-			{ id: "evaluations", label: "Evaluations" },
-			{ id: "datasets", label: "Datasets" },
-			{ id: "decisions", label: "Decisions" },
-		);
+		items.push({ id: "evaluations", label: "Evaluations" });
 		return items;
 	});
 
