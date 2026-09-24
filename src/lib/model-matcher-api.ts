@@ -14,6 +14,17 @@ export interface ModelMatcherOutput {
   error?: string;
 }
 
+export interface ModelMatcherJudgment {
+  id: string;
+  leftInferenceId: string;
+  rightInferenceId: string;
+  preference: "left" | "right" | "tie" | "both_poor";
+  stars?: { left?: 1 | 2 | 3 | 4 | 5; right?: 1 | 2 | 3 | 4 | 5 };
+  rater: "user" | "llm_judge";
+  createdAt: string;
+  createdBy?: string;
+}
+
 export interface ModelMatcherRecord {
   _id: string;
   presetId: string;
@@ -22,6 +33,7 @@ export interface ModelMatcherRecord {
   context?: string;
   models: ModelMatcherSnapshotModel[];
   outputs: ModelMatcherOutput[];
+  judgments?: ModelMatcherJudgment[];
   status: string;
   progress: { completed: number; total: number };
   winnerInferenceId?: string;
@@ -144,6 +156,32 @@ export async function setModelMatcherWinner(
     evaluationId: data.evaluationId ?? null,
     winnerModelId: data.winnerModelId ?? null,
   };
+}
+
+export async function addModelMatcherJudgment(
+  orgId: string,
+  trialId: string,
+  input: {
+    leftInferenceId: string;
+    rightInferenceId: string;
+    preference: "left" | "right" | "tie" | "both_poor";
+    stars?: { left?: 1 | 2 | 3 | 4 | 5; right?: 1 | 2 | 3 | 4 | 5 };
+    rater?: "user" | "llm_judge";
+  },
+): Promise<ModelMatcherRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}/judgments`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    trial?: ModelMatcherRecord;
+    error?: string;
+  };
+  if (!res.ok || !data.trial) {
+    throw new Error(data.error ?? "Failed to save judgment");
+  }
+  return data.trial;
 }
 
 export interface ModelMatcherPreviewModel {

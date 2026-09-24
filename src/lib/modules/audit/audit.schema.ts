@@ -76,6 +76,7 @@ export const AUDIT_ACTIONS = [
   "modelMatcher.create",
   "modelMatcher.cancel",
   "modelMatcher.winner",
+  "modelMatcher.judgment",
 
   // Recommendation
   "recommendation.generate",

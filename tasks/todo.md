@@ -1,17 +1,13 @@
-# Trials → Model Matcher (full rename + nav order)
+# Model Matcher Results: Compare & Rate UX
 
 ## Plan
-- [x] Apply identifier map (modules, types, clients, contracts)
-- [x] Nav: Model Matcher before Evaluations
-- [x] Routes/APIs + /trials redirects/aliases
-- [x] Migration 018 (collection, flags, RBAC)
-- [x] UI copy + docs
-- [x] Tests/seeds + verify
+- [x] Dual-pane fixed-height comparator (sync scroll, pickers, expand/focus)
+- [x] Pairwise vote bar + optional stars; persist judgments (user + llm_judge)
+- [x] Live leaderboard (Elo + W–L); Confirm winner → setWinner
+- [x] Gallery mode with truncated cards → Open in Compare
 
 ## Review
-- Workspace sub-nav: Overview → Model Matcher (gated) → Evaluations → …
-- Canonical paths: `/app/workspaces/:id/model-matcher`, `/api/orgs/:orgId/model-matcher`, EP `/model-matcher/*`
-- Legacy `/trials` redirects (app) and API re-exports kept
-- Flag `enableModelMatcher`, RBAC `modelMatcher.read`/`run`, collection `modelMatchers`
-- Migration 018 registered; contracts checksums regenerated
-- Verified: routes/permissions/flow/mock/Python EP tests + contracts check
+- Schema: `judgments[]` on match docs; `POST .../judgments` API
+- Ranking: `matcher-preference-ranking.ts` (Elo + champ-vs-unrated queue)
+- UI: Compare (55vh panes, sticky vote bar) + Gallery + Leaderboard + Save winner
+- Tests: ranking unit + flow `addJudgment` (18 passing)

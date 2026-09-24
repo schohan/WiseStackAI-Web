@@ -21,8 +21,12 @@ import {
   ModelMatcherInvalidStateError,
   ModelMatcherLiveCategoryUnsupportedError,
   ModelMatcherNotFoundError,
+  type AddModelMatcherJudgmentInput,
   type CreateModelMatcherInput,
   type ModelMatcherDocument,
+  type ModelMatcherJudgment,
+  type ModelMatcherJudgmentPreference,
+  type ModelMatcherJudgmentStars,
   type ModelMatcherOutput,
   type SetModelMatcherWinnerInput,
   type ModelMatcherShortlistStatus,
@@ -63,6 +67,43 @@ function isTerminal(status: ModelMatcherDocument["status"]): boolean {
 
 function isActive(status: ModelMatcherDocument["status"]): boolean {
   return (MODEL_MATCHER_ACTIVE_STATUSES as readonly string[]).includes(status);
+}
+
+const JUDGMENT_PREFERENCES: readonly ModelMatcherJudgmentPreference[] = [
+  "left",
+  "right",
+  "tie",
+  "both_poor",
+];
+
+function isJudgmentPreference(
+  value: unknown,
+): value is ModelMatcherJudgmentPreference {
+  return (
+    typeof value === "string" &&
+    (JUDGMENT_PREFERENCES as readonly string[]).includes(value)
+  );
+}
+
+function normalizeJudgmentStars(
+  stars: ModelMatcherJudgmentStars | undefined,
+): ModelMatcherJudgmentStars | undefined {
+  if (!stars) return undefined;
+  const left = normalizeStar(stars.left);
+  const right = normalizeStar(stars.right);
+  if (left == null && right == null) return undefined;
+  return {
+    ...(left != null ? { left } : {}),
+    ...(right != null ? { right } : {}),
+  };
+}
+
+function normalizeStar(
+  value: unknown,
+): 1 | 2 | 3 | 4 | 5 | undefined {
+  if (typeof value !== "number" || !Number.isInteger(value)) return undefined;
+  if (value < 1 || value > 5) return undefined;
+  return value as 1 | 2 | 3 | 4 | 5;
 }
 
 export function serializeModelMatcher(doc: ModelMatcherDocument): Record<string, unknown> {
@@ -246,6 +287,7 @@ export class ModelMatcherService {
         finalScore: m.finalScore,
       })),
       outputs: [],
+      judgments: [],
       status: "queued",
       progress: { completed: 0, total: resolvedModels.length },
       creditsEstimated,
@@ -430,6 +472,82 @@ export class ModelMatcherService {
     return updated ?? trial;
   }
 
+  async addJudgment(
+    trialId: ObjectId,
+    input: AddModelMatcherJudgmentInput,
+    ctx: ModelMatcherContext,
+  ): Promise<ModelMatcherDocument> {
+    await this.assertEnabled();
+    const trial = await this.repo.findById(trialId);
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
+    if (trial.status !== "completed") {
+      throw new ModelMatcherInvalidStateError(
+        "Judgments can only be recorded on a completed trial",
+      );
+    }
+
+    const leftInferenceId = input.leftInferenceId.trim();
+    const rightInferenceId = input.rightInferenceId.trim();
+    if (!leftInferenceId || !rightInferenceId) {
+      throw new ModelMatcherInvalidStateError(
+        "leftInferenceId and rightInferenceId are required",
+      );
+    }
+    if (leftInferenceId === rightInferenceId) {
+      throw new ModelMatcherInvalidStateError(
+        "Cannot compare a model to itself",
+      );
+    }
+
+    const preference = input.preference;
+    if (!isJudgmentPreference(preference)) {
+      throw new ModelMatcherInvalidStateError("preference is invalid");
+    }
+
+    const rater = input.rater ?? "user";
+    if (rater !== "user" && rater !== "llm_judge") {
+      throw new ModelMatcherInvalidStateError("rater is invalid");
+    }
+
+    this.assertSuccessfulOutput(trial, leftInferenceId);
+    this.assertSuccessfulOutput(trial, rightInferenceId);
+
+    const stars = normalizeJudgmentStars(input.stars);
+    const judgment: ModelMatcherJudgment = {
+      id: new ObjectId().toString(),
+      leftInferenceId,
+      rightInferenceId,
+      preference,
+      ...(stars ? { stars } : {}),
+      rater,
+      createdAt: new Date(),
+      createdBy: ctx.actorId,
+    };
+
+    const judgments = [...(trial.judgments ?? []), judgment];
+    const updated = await this.repo.update(trialId, { judgments });
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "modelMatcher.judgment",
+        resourceType: "modelMatcher",
+        resourceId: trialId,
+        after: {
+          judgmentId: judgment.id,
+          leftInferenceId,
+          rightInferenceId,
+          preference,
+          rater,
+        },
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated ?? { ...trial, judgments };
+  }
+
   async setWinner(
     trialId: ObjectId,
     input: SetModelMatcherWinnerInput,
@@ -443,18 +561,7 @@ export class ModelMatcherService {
     }
 
     const inferenceId = input.inferenceId.trim();
-    if (!trial.models.some((m) => m.inferenceId === inferenceId)) {
-      throw new ModelMatcherInvalidStateError(
-        `Model "${inferenceId}" was not part of this trial`,
-      );
-    }
-
-    const output = trial.outputs.find((row) => row.inferenceId === inferenceId);
-    if (!output?.text || output.error) {
-      throw new ModelMatcherInvalidStateError(
-        `Model "${inferenceId}" did not produce a successful output`,
-      );
-    }
+    this.assertSuccessfulOutput(trial, inferenceId);
 
     const resolved = await this.registry.resolveCatalogModelIds([inferenceId]);
     const winnerModelId = resolved.byInferenceId[inferenceId] ?? null;
@@ -508,6 +615,23 @@ export class ModelMatcherService {
       evaluationId,
       winnerModelId,
     };
+  }
+
+  private assertSuccessfulOutput(
+    trial: ModelMatcherDocument,
+    inferenceId: string,
+  ): void {
+    if (!trial.models.some((m) => m.inferenceId === inferenceId)) {
+      throw new ModelMatcherInvalidStateError(
+        `Model "${inferenceId}" was not part of this trial`,
+      );
+    }
+    const output = trial.outputs.find((row) => row.inferenceId === inferenceId);
+    if (!output?.text || output.error) {
+      throw new ModelMatcherInvalidStateError(
+        `Model "${inferenceId}" did not produce a successful output`,
+      );
+    }
   }
 
   private async resolveShortlistTarget(

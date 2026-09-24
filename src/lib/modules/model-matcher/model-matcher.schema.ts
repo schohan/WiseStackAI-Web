@@ -36,6 +36,30 @@ export interface ModelMatcherOutput {
   error?: string;
 }
 
+export type ModelMatcherJudgmentPreference =
+  | "left"
+  | "right"
+  | "tie"
+  | "both_poor";
+
+export type ModelMatcherJudgmentRater = "user" | "llm_judge";
+
+export interface ModelMatcherJudgmentStars {
+  left?: 1 | 2 | 3 | 4 | 5;
+  right?: 1 | 2 | 3 | 4 | 5;
+}
+
+export interface ModelMatcherJudgment {
+  id: string;
+  leftInferenceId: string;
+  rightInferenceId: string;
+  preference: ModelMatcherJudgmentPreference;
+  stars?: ModelMatcherJudgmentStars;
+  rater: ModelMatcherJudgmentRater;
+  createdAt: Date;
+  createdBy?: ObjectId;
+}
+
 export interface ModelMatcherDocument {
   _id: ObjectId;
   organizationId: ObjectId;
@@ -49,6 +73,8 @@ export interface ModelMatcherDocument {
   context?: string;
   models: ModelMatcherSnapshotModel[];
   outputs: ModelMatcherOutput[];
+  /** Pairwise preference votes for ranking during review. */
+  judgments?: ModelMatcherJudgment[];
   status: ModelMatcherStatus;
   progress: ModelMatcherProgress;
   winnerInferenceId?: string;
@@ -82,6 +108,15 @@ export type ModelMatcherShortlistStatus = "appended" | "winner_recorded" | "unre
 export interface SetModelMatcherWinnerInput {
   inferenceId: string;
   evaluationId?: string;
+}
+
+export interface AddModelMatcherJudgmentInput {
+  leftInferenceId: string;
+  rightInferenceId: string;
+  preference: ModelMatcherJudgmentPreference;
+  stars?: ModelMatcherJudgmentStars;
+  /** Defaults to user. llm_judge stores judge votes alongside human ones. */
+  rater?: ModelMatcherJudgmentRater;
 }
 
 export class ModelMatcherNotFoundError extends Error {

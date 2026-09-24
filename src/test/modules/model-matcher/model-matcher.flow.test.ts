@@ -488,6 +488,61 @@ describe("model trial async flow", () => {
     expect(winner.trial.winnerInferenceId).toBe("acme/alpha");
   });
 
+  it("records pairwise judgments for human and llm judge raters", async () => {
+    await seedOrgAndBilling(80);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "compare outputs",
+      },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+
+    const withHuman = await svc.addJudgment(
+      created._id,
+      {
+        leftInferenceId: "acme/alpha",
+        rightInferenceId: "acme/beta",
+        preference: "left",
+        stars: { left: 5, right: 3 },
+      },
+      ctx,
+    );
+    expect(withHuman.judgments).toHaveLength(1);
+    expect(withHuman.judgments?.[0]?.rater).toBe("user");
+    expect(withHuman.judgments?.[0]?.preference).toBe("left");
+    expect(withHuman.judgments?.[0]?.stars?.left).toBe(5);
+
+    const withJudge = await svc.addJudgment(
+      created._id,
+      {
+        leftInferenceId: "acme/alpha",
+        rightInferenceId: "acme/beta",
+        preference: "right",
+        rater: "llm_judge",
+      },
+      ctx,
+    );
+    expect(withJudge.judgments).toHaveLength(2);
+    expect(withJudge.judgments?.[1]?.rater).toBe("llm_judge");
+
+    await expect(
+      svc.addJudgment(
+        created._id,
+        {
+          leftInferenceId: "acme/alpha",
+          rightInferenceId: "acme/alpha",
+          preference: "tie",
+        },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(ModelMatcherInvalidStateError);
+  });
+
   it("refunds when every model fails", async () => {
     await seedOrgAndBilling(50);
     await seedChatModels();
