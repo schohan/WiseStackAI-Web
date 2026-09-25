@@ -14,6 +14,7 @@
 		hidePageHeader?: boolean;
 		chrome?: "overview" | "nested";
 		onWorkspaceNameChange?: (name: string) => void;
+		headerActions?: Snippet;
 		children: Snippet;
 	}
 
@@ -29,6 +30,7 @@
 		hidePageHeader,
 		chrome,
 		onWorkspaceNameChange,
+		headerActions,
 		children,
 	}: Props = $props();
 </script>
@@ -45,6 +47,7 @@
 	{hidePageHeader}
 	{chrome}
 	{onWorkspaceNameChange}
+	{headerActions}
 	mode="workspace"
 >
 	{@render children()}

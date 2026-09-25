@@ -135,6 +135,6 @@
 	</button>
 
 	<p class="text-xs text-slate-500 dark:text-slate-400">
-		After creation, add evaluations (embeddings, chat, etc.) from the workspace overview.
+		After you create it, start a match or an evaluation from the workspace home.
 	</p>
 </form>

@@ -5,7 +5,6 @@
 		FIND_ROUTES,
 		datasetsHref,
 		startEvaluationHref,
-		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
 	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
@@ -17,10 +16,14 @@
 	} from "../../lib/model-matcher-api";
 	import { appendQueryParam } from "../../lib/navigation/return-to";
 	import {
+		buildWorkspaceHomeActivity,
 		championModelLabel,
 		championTierLabel,
 		datasetsUsedByWorkspace,
+		formatWorkspaceHomeDate,
+		formatWorkspaceRelativeTime,
 		latestChampion,
+		type WorkspaceHomeActivity,
 		type WorkspaceHomeDataset,
 	} from "../../lib/find/workspace-home";
 	import type { ScenarioWorkspace, WorkspaceEvaluation } from "../../lib/find";
@@ -47,22 +50,12 @@
 	let error = $state<string | null>(null);
 
 	const showMatcher = $derived(matcherAccess.enabled && matcherAccess.canRead);
+	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
 	const champion = $derived(latestChampion(evaluations));
-	const latestEvaluation = $derived(
-		[...evaluations].sort(
-			(a, b) => Date.parse(b.updatedAt) - Date.parse(a.updatedAt),
-		)[0] ?? null,
+	const activity = $derived(
+		buildWorkspaceHomeActivity(workspaceId, evaluations, showMatcher ? matches : []),
 	);
-	const latestEvaluationView = $derived(
-		latestEvaluation
-			? toWorkspaceEvaluationViewModel(workspaceId, latestEvaluation)
-			: null,
-	);
-	const latestMatch = $derived(
-		[...matches].sort(
-			(a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt),
-		)[0] ?? null,
-	);
+	const hasWork = $derived(evaluations.length > 0 || (showMatcher && matches.length > 0));
 	const usedDatasets = $derived(
 		datasetsUsedByWorkspace(workspaceId, evaluations, datasets),
 	);
@@ -71,14 +64,6 @@
 
 	function datasetHref(datasetId: string): string {
 		return appendQueryParam(datasetsHomeHref, "datasetId", datasetId);
-	}
-
-	function winnerLabel(match: ModelMatcherRecord): string | null {
-		if (!match.winnerInferenceId) return null;
-		const model = match.models.find(
-			(entry) => entry.inferenceId === match.winnerInferenceId,
-		);
-		return model?.displayName ?? match.winnerInferenceId;
 	}
 
 	async function loadDatasets(): Promise<WorkspaceHomeDataset[]> {
@@ -135,17 +120,39 @@
 	onWorkspaceNameChange={onWorkspaceNameChange}
 	chrome="overview"
 >
+	{#snippet headerActions()}
+		{#if !loading && !error && workspace}
+			<div class="flex flex-wrap items-center gap-2">
+				{#if canStartMatch}
+					<a
+						href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
+						class="btn btn--secondary text-sm whitespace-nowrap"
+					>
+						New match
+					</a>
+				{/if}
+				<a
+					href={startEvaluationHref(workspaceId)}
+					class="btn btn--primary text-sm whitespace-nowrap"
+				>
+					New evaluation
+				</a>
+			</div>
+		{/if}
+	{/snippet}
+
 	{#if loading}
 		<p class="text-sm text-slate-500">Loading workspace…</p>
 	{:else if error}
 		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
 	{:else if workspace}
 		<WorkspaceTabPanel>
-			<section aria-label="Current model">
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Current model</h2>
-				{#if champion?.championSelection}
-					{@const modelName = championModelLabel(champion)}
-					{@const tier = championTierLabel(champion.championSelection.tier)}
+			{#if champion?.championSelection}
+				{@const modelName = championModelLabel(champion)}
+				{@const tier = championTierLabel(champion.championSelection.tier)}
+				{@const savedOn = formatWorkspaceHomeDate(champion.championSelection.acceptedAt)}
+				<section aria-label="Current model">
+					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Current model</h2>
 					<a
 						href={FIND_ROUTES.workspaceEvaluationDetail(workspaceId, champion._id)}
 						class="mt-3 block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
@@ -160,112 +167,97 @@
 							{/if}
 							{champion.name}
 						</p>
-					</a>
-				{:else}
-					<div class="mt-3 rounded-xl border border-dashed border-slate-200 dark:border-gray-700 p-4">
-						<p class="text-sm text-slate-600 dark:text-slate-300">
-							No model chosen yet. Run an evaluation and save the model you want to use.
-						</p>
-						<a href={startEvaluationHref(workspaceId)} class="mt-3 inline-flex btn btn--primary text-sm">
-							New evaluation
-						</a>
-					</div>
-				{/if}
-			</section>
-
-			<section class="mt-8 grid gap-4 {showMatcher ? 'lg:grid-cols-2' : ''}" aria-label="Latest activity">
-				{#if showMatcher}
-					<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4">
-						<div class="flex items-start justify-between gap-3">
-							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Model Matcher</h2>
-							<a
-								href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
-								class="text-xs font-medium text-primary hover:underline shrink-0"
-							>
-								View all
-							</a>
-						</div>
-						{#if latestMatch}
-							<a
-								href={FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, latestMatch._id)}
-								class="mt-3 block"
-							>
-								<p class="text-sm font-medium text-slate-900 dark:text-white line-clamp-2">
-									{latestMatch.prompt}
-								</p>
-								<p class="mt-1 text-xs text-slate-500 dark:text-slate-400 capitalize">
-									{latestMatch.status}
-									{#if winnerLabel(latestMatch)}
-										<span aria-hidden="true"> · </span>
-										Winner: {winnerLabel(latestMatch)}
-									{/if}
-								</p>
-							</a>
-						{:else}
-							<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
-								No matches yet. Run a prompt against ranked models to build a shortlist.
-							</p>
-							{#if matcherAccess.canRun}
-								<a
-									href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
-									class="mt-3 inline-flex btn btn--secondary text-sm"
-								>
-									New match
-								</a>
-							{/if}
+						{#if savedOn}
+							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Saved {savedOn}</p>
 						{/if}
-					</div>
-				{/if}
+					</a>
+				</section>
+			{/if}
 
-				<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4">
-					<div class="flex items-start justify-between gap-3">
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Evaluations</h2>
+			{#if !hasWork}
+				<section
+					class="grid gap-4 {canStartMatch ? 'sm:grid-cols-2' : ''}"
+					aria-label="Start here"
+				>
+					{#if canStartMatch}
 						<a
-							href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
-							class="text-xs font-medium text-primary hover:underline shrink-0"
+							href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
+							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
 						>
-							View all
-						</a>
-					</div>
-					{#if latestEvaluationView}
-						<a href={latestEvaluationView.primaryActionHref} class="mt-3 block">
-							<p class="text-sm font-medium text-slate-900 dark:text-white">
-								{latestEvaluationView.evaluation.name}
+							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Match a prompt</h2>
+							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+								Run one prompt on the models you pick and keep the winner.
 							</p>
-							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-								{latestEvaluationView.statusLabel}
-								<span aria-hidden="true"> · </span>
-								{latestEvaluationView.primaryActionLabel}
-							</p>
-						</a>
-					{:else}
-						<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
-							No evaluations yet. Compare models on a dataset for this scenario.
-						</p>
-						<a href={startEvaluationHref(workspaceId)} class="mt-3 inline-flex btn btn--secondary text-sm">
-							New evaluation
 						</a>
 					{/if}
-				</div>
-			</section>
-
-			<section class="mt-8" aria-label="Datasets used here">
-				<div class="flex items-start justify-between gap-3">
-					<div>
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Datasets used here</h2>
-						<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-							Labeled examples this scenario evaluates against. Manage them in Datasets.
+					<a
+						href={startEvaluationHref(workspaceId)}
+						class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
+					>
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Evaluate on a dataset</h2>
+						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+							Compare models against labeled examples for this scenario. Evaluations need a dataset.
 						</p>
-					</div>
-					<a href={createDatasetHref} class="text-xs font-medium text-primary hover:underline shrink-0">
-						Create dataset
 					</a>
-				</div>
-				{#if usedDatasets.length === 0}
-					<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
-						No datasets used in this workspace yet.
-					</p>
-				{:else}
+				</section>
+			{:else}
+				<section class={champion ? "mt-8" : ""} aria-label="Recent activity">
+					<div class="flex items-start justify-between gap-3">
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h2>
+						<div class="flex items-center gap-3 shrink-0">
+							{#if showMatcher}
+								<a
+									href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
+									class="text-xs font-medium text-primary hover:underline"
+								>
+									Model Matcher
+								</a>
+							{/if}
+							<a
+								href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
+								class="text-xs font-medium text-primary hover:underline"
+							>
+								Evaluations
+							</a>
+						</div>
+					</div>
+
+					{#if activity.inProgress.length > 0}
+						<p class="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">In progress</p>
+						<ul class="mt-2 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
+							{#each activity.inProgress as item (item.id)}
+								<li>
+									{@render activityRow(item)}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+
+					{#if activity.recent.length > 0}
+						<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
+							{#each activity.recent as item (item.id)}
+								<li>
+									{@render activityRow(item)}
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+			{/if}
+
+			{#if usedDatasets.length > 0}
+				<section class="mt-8" aria-label="Datasets used here">
+					<div class="flex items-start justify-between gap-3">
+						<div>
+							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Datasets used here</h2>
+							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+								Labeled examples this scenario evaluates against. Manage them in Datasets.
+							</p>
+						</div>
+						<a href={createDatasetHref} class="text-xs font-medium text-primary hover:underline shrink-0">
+							Create dataset
+						</a>
+					</div>
 					<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
 						{#each usedDatasets as dataset (dataset._id)}
 							<li>
@@ -278,8 +270,26 @@
 							</li>
 						{/each}
 					</ul>
-				{/if}
-			</section>
+				</section>
+			{/if}
 		</WorkspaceTabPanel>
 	{/if}
 </FindModelsWorkspaceLayout>
+
+{#snippet activityRow(item: WorkspaceHomeActivity)}
+	{@const when = formatWorkspaceRelativeTime(item.at)}
+	<a
+		href={item.href}
+		class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50"
+		aria-label="{item.kindLabel}: {item.name}"
+	>
+		<span class="badge {item.statusClass} text-xs shrink-0">{item.statusLabel}</span>
+		<span class="min-w-0 flex-1">
+			<span class="block truncate text-sm font-medium text-slate-900 dark:text-white">{item.name}</span>
+			<span class="block text-xs text-slate-500 dark:text-slate-400">{item.kindLabel}</span>
+		</span>
+		{#if when}
+			<time class="shrink-0 text-xs text-slate-400 dark:text-slate-500" datetime={item.at}>{when}</time>
+		{/if}
+	</a>
+{/snippet}

@@ -70,28 +70,26 @@
 			<div class="min-w-0">
 				{#if compact}
 					<p class="text-sm text-slate-700 dark:text-slate-300">
-						A <strong class="font-medium">workspace</strong> holds your model selections, evaluation runs on
-						your data, saved production models, and drift watch across application scenarios.
+						A <strong class="font-medium">workspace</strong> holds prompt matches, evaluations on your data,
+						and the model you save for a scenario.
 					</p>
 				{:else}
 					<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
 						What is a scenario workspace?
 					</p>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
-						Each workspace groups your saved progress for application scenarios (e.g. PII detection,
-						summarization). Everything below stays linked so you can resume without starting over.
+						A workspace is one scenario, such as PII detection or summarization. It holds prompt
+						matches and dataset evaluations, then the model your team saves.
 					</p>
-					<ol
-						class="grid gap-2 sm:grid-cols-2 lg:grid-cols-4 text-xs text-slate-600 dark:text-slate-400"
-					>
+					<ol class="grid gap-2 sm:grid-cols-3 text-xs text-slate-600 dark:text-slate-400">
 						<li class="flex gap-2 items-start">
 							<span
 								class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300 font-semibold"
 								>1</span
 							>
 							<span
-								><strong class="text-slate-800 dark:text-slate-200">Models</strong> — candidate
-								models from the registry</span
+								><strong class="text-slate-800 dark:text-slate-200">Model Matcher</strong> — run one
+								prompt across the models you pick</span
 							>
 						</li>
 						<li class="flex gap-2 items-start">
@@ -100,8 +98,8 @@
 								>2</span
 							>
 							<span
-								><strong class="text-slate-800 dark:text-slate-200">Evaluation</strong> — proof run
-								on your golden dataset (optional)</span
+								><strong class="text-slate-800 dark:text-slate-200">Evaluations</strong> — compare
+								models on a labeled dataset</span
 							>
 						</li>
 						<li class="flex gap-2 items-start">
@@ -110,18 +108,8 @@
 								>3</span
 							>
 							<span
-								><strong class="text-slate-800 dark:text-slate-200">Saved model</strong> — production
-								choice from results</span
-							>
-						</li>
-						<li class="flex gap-2 items-start">
-							<span
-								class="flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-100 text-brand-700 dark:bg-brand-900/40 dark:text-brand-300 font-semibold"
-								>4</span
-							>
-							<span
-								><strong class="text-slate-800 dark:text-slate-200">Drift watch</strong> — alerts when
-								better options appear</span
+								><strong class="text-slate-800 dark:text-slate-200">Saved model</strong> — the model
+								your team keeps for this scenario</span
 							>
 						</li>
 					</ol>

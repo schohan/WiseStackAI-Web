@@ -33,6 +33,8 @@
 		 */
 		chrome?: "overview" | "nested";
 		onWorkspaceNameChange?: (name: string) => void;
+		/** Overview actions, rendered beside the workspace title. */
+		headerActions?: Snippet;
 		children: Snippet;
 	}
 
@@ -49,6 +51,7 @@
 		hidePageHeader = false,
 		chrome = "nested",
 		onWorkspaceNameChange,
+		headerActions,
 		children,
 	}: Props = $props();
 
@@ -113,10 +116,10 @@
 
 	const pageSubtitle = $derived(
 		mode === "new"
-			? "A workspace is a project container. You'll add evaluations inside it to compare models for each use case."
+			? "A workspace is one scenario. Match prompts and run evaluations here, then keep the model you choose."
 			: mode === "workspace"
 				? (workspaceDescription?.trim() ||
-					"Match models, run evaluations, and keep the chosen model for this scenario.")
+					"Match a prompt across models, or evaluate them on a labeled dataset.")
 				: activeTeamName
 					? `${activeTeamName} · select a workspace to match models and run evaluations.`
 					: "Select a workspace to match models and run evaluations.",
@@ -207,18 +210,20 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">{pageSubtitle}</p>
 		</div>
 
-		{#if isHub || isNew}
+		{#if isHub || isNew || headerActions}
 		<div class="flex items-center gap-2 shrink-0">
 			{#if isHub}
 				<WorkspaceFlowExplainer iconTrigger />
 				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm whitespace-nowrap">
 					New workspace
 				</a>
-			{:else}
+			{:else if isNew}
 				<WorkspaceFlowExplainer iconTrigger />
 				<a href={FIND_ROUTES.hub} class="btn btn--secondary text-sm whitespace-nowrap">
 					Back to workspaces
 				</a>
+			{:else if headerActions}
+				{@render headerActions()}
 			{/if}
 		</div>
 		{/if}
