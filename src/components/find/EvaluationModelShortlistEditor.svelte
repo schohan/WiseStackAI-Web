@@ -55,7 +55,10 @@
 	}: Props = $props();
 
 	let searchQuery = $state("");
+	let providerFilter = $state("");
 	let capabilityFilters = $state<string[]>([]);
+	let capabilitiesOpen = $state(false);
+	let rangeOpen = $state(false);
 	let minContextTokens = $state(0);
 	let maxPriceInput = $state(REGISTRY_PRICE_INPUT_MAX);
 	let maxPriceOutput = $state(REGISTRY_PRICE_OUTPUT_MAX);
@@ -114,12 +117,14 @@
 
 	const displayCatalogRows = $derived.by(() => {
 		const q = searchQuery.trim().toLowerCase();
-		if (!q) return catalogRows;
-		return catalogRows.filter(
-			(r) =>
+		return catalogRows.filter((r) => {
+			if (providerFilter && r.providerName !== providerFilter) return false;
+			if (!q) return true;
+			return (
 				r.modelName.toLowerCase().includes(q) ||
-				r.providerName.toLowerCase().includes(q),
-		);
+				r.providerName.toLowerCase().includes(q)
+			);
+		});
 	});
 
 	const shortlistedRows = $derived.by(() => {
@@ -145,8 +150,31 @@
 	const matchModelIds = $derived(new Set(catalogRows.map((m) => m.modelId)));
 
 	const uniqueProviders = $derived.by(() => {
-		const providers = new Set(catalogRows.map((r) => r.providerName));
+		const providers = new Set<string>();
+		for (const model of allModels) {
+			const name = model.provider?.name?.trim();
+			if (name) providers.add(name);
+		}
 		return [...providers].sort((a, b) => a.localeCompare(b));
+	});
+
+	const filtersActive = $derived(
+		Boolean(searchQuery.trim()) ||
+			Boolean(providerFilter) ||
+			capabilityFilters.length > 0 ||
+			rangeFiltersActive,
+	);
+
+	const rangeSummary = $derived.by(() => {
+		const parts: string[] = [];
+		if (minContextTokens > 0) parts.push(`Context ${formatContextFilterValue(minContextTokens)}`);
+		if (maxPriceInputCap != null) {
+			parts.push(`Input ${formatPriceFilterMax(maxPriceInput, REGISTRY_PRICE_INPUT_MAX)}`);
+		}
+		if (maxPriceOutputCap != null) {
+			parts.push(`Output ${formatPriceFilterMax(maxPriceOutput, REGISTRY_PRICE_OUTPUT_MAX)}`);
+		}
+		return parts.join(" · ");
 	});
 
 	function toggleCapability(cap: string) {
@@ -187,8 +215,16 @@
 		onExtraRowsChange(loadedCollectionRows, null);
 	}
 
-	function filterByProvider(provider: string) {
-		searchQuery = provider;
+	function clearFilters() {
+		searchQuery = "";
+		providerFilter = "";
+		if (capabilityFilters.length > 0) {
+			capabilityFilters = [];
+			onCapabilityFiltersChange?.([]);
+		}
+		minContextTokens = 0;
+		maxPriceInput = REGISTRY_PRICE_INPUT_MAX;
+		maxPriceOutput = REGISTRY_PRICE_OUTPUT_MAX;
 	}
 </script>
 
@@ -197,51 +233,137 @@
 		<div
 			class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/30 px-4 py-3 space-y-3"
 		>
-			<div>
-				<label for="model-search" class="form-label text-xs">Search models</label>
-				<input
-					id="model-search"
-					type="search"
-					class="form-input text-sm"
-					placeholder="Filter by model name or provider…"
-					bind:value={searchQuery}
-				/>
+			<div class="flex flex-col sm:flex-row gap-3 sm:items-end">
+				<div class="flex-1 min-w-0">
+					<label for="model-search" class="form-label text-xs">Search models</label>
+					<input
+						id="model-search"
+						type="search"
+						class="form-input text-sm"
+						placeholder="Filter by model name…"
+						bind:value={searchQuery}
+					/>
+				</div>
+				{#if uniqueProviders.length > 1}
+					<div class="sm:w-56 shrink-0">
+						<label for="model-provider-filter" class="form-label text-xs">Provider</label>
+						<select id="model-provider-filter" class="form-select text-sm" bind:value={providerFilter}>
+							<option value="">All providers ({uniqueProviders.length})</option>
+							{#each uniqueProviders as provider (provider)}
+								<option value={provider}>{provider}</option>
+							{/each}
+						</select>
+					</div>
+				{/if}
 			</div>
 
-			{#if uniqueProviders.length > 1 && !searchQuery.trim()}
-				<div>
-					<p class="text-xs text-slate-500 dark:text-slate-400 mb-1.5">Quick filter by provider</p>
-					<div class="flex flex-wrap gap-1.5">
-						{#each uniqueProviders.slice(0, 8) as provider (provider)}
-							<button
-								type="button"
-								class="badge cursor-pointer select-none bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700"
-								onclick={() => filterByProvider(provider)}
-							>
-								{provider}
-							</button>
-						{/each}
-					</div>
+			<div class="flex flex-wrap items-center gap-2">
+				<button
+					type="button"
+					class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors
+						{capabilitiesOpen || capabilityFilters.length > 0
+						? 'border-primary/40 bg-primary/5 text-slate-900 dark:text-white'
+						: 'border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-800'}"
+					aria-expanded={capabilitiesOpen}
+					aria-controls="shortlist-capability-filters"
+					onclick={() => (capabilitiesOpen = !capabilitiesOpen)}
+				>
+					<svg
+						class="w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform {capabilitiesOpen
+							? 'rotate-90'
+							: ''}"
+						viewBox="0 0 20 20"
+						fill="currentColor"
+						aria-hidden="true"
+					>
+						<path
+							fill-rule="evenodd"
+							d="M7.21 14.77a.75.75 0 01.02-1.06L10.94 10 7.23 6.29a.75.75 0 111.06-1.06l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-.02z"
+							clip-rule="evenodd"
+						/>
+					</svg>
+					Capabilities
+					{#if capabilityFilters.length > 0}
+						<span class="badge badge--info">{capabilityFilters.length}</span>
+					{/if}
+				</button>
+
+				{#if showRangeFilters}
+					<button
+						type="button"
+						class="inline-flex items-center gap-1.5 rounded-md border px-2.5 py-1.5 text-xs font-medium transition-colors
+							{rangeOpen || rangeFiltersActive
+							? 'border-primary/40 bg-primary/5 text-slate-900 dark:text-white'
+							: 'border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-800'}"
+						aria-expanded={rangeOpen}
+						aria-controls="shortlist-range-filters"
+						onclick={() => (rangeOpen = !rangeOpen)}
+					>
+						<svg
+							class="w-3.5 h-3.5 shrink-0 text-slate-400 transition-transform {rangeOpen
+								? 'rotate-90'
+								: ''}"
+							viewBox="0 0 20 20"
+							fill="currentColor"
+							aria-hidden="true"
+						>
+							<path
+								fill-rule="evenodd"
+								d="M7.21 14.77a.75.75 0 01.02-1.06L10.94 10 7.23 6.29a.75.75 0 111.06-1.06l4.25 4.25a.75.75 0 010 1.06l-4.25 4.25a.75.75 0 01-1.06-.02z"
+								clip-rule="evenodd"
+							/>
+						</svg>
+						Context &amp; price
+						{#if rangeFiltersActive}
+							<span class="badge badge--info">On</span>
+						{/if}
+					</button>
+				{/if}
+
+				<p class="text-xs text-slate-500 dark:text-slate-400 sm:ml-auto">
+					{displayCatalogRows.length} of {catalogRows.length} model{catalogRows.length === 1
+						? ""
+						: "s"}
+				</p>
+				{#if filtersActive}
+					<button
+						type="button"
+						class="text-xs font-medium text-primary hover:underline"
+						onclick={clearFilters}
+					>
+						Clear filters
+					</button>
+				{/if}
+			</div>
+
+			{#if !capabilitiesOpen && capabilityFilters.length > 0}
+				<div class="flex flex-wrap gap-1.5" aria-label="Selected capabilities">
+					{#each capabilityFilters as cap (cap)}
+						<button
+							type="button"
+							class="badge badge--info cursor-pointer select-none"
+							aria-label="Remove {cap} filter"
+							onclick={() => toggleCapability(cap)}
+						>
+							{cap}
+							<span class="ml-1" aria-hidden="true">×</span>
+						</button>
+					{/each}
 				</div>
 			{/if}
 
-			<div>
-				<p class="form-label mb-2">Capabilities</p>
-				<CapabilityFilterTiers
-					selected={capabilityFilters}
-					onToggle={toggleCapability}
-					compact
-				/>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-					{displayCatalogRows.length} of {catalogRows.length} model{displayCatalogRows.length ===
-					1
-						? ""
-						: "s"} shown
-				</p>
-			</div>
+			{#if capabilitiesOpen}
+				<div id="shortlist-capability-filters">
+					<CapabilityFilterTiers
+						selected={capabilityFilters}
+						onToggle={toggleCapability}
+						compact
+					/>
+				</div>
+			{/if}
 
-			{#if showRangeFilters}
-				<div class="grid gap-4 sm:grid-cols-2">
+			{#if showRangeFilters && rangeOpen}
+				<div id="shortlist-range-filters" class="grid gap-4 sm:grid-cols-2">
 					<FilterSlider
 						id="shortlist-filter-context-min"
 						label="Minimum context window"
@@ -280,18 +402,10 @@
 						/>
 					</div>
 				</div>
+			{:else if showRangeFilters && rangeFiltersActive && rangeSummary}
+				<p class="text-xs text-slate-500 dark:text-slate-400">{rangeSummary}</p>
 			{/if}
 		</div>
-
-		<ModelCollectionAccordion
-			{orgId}
-			{activeTeamId}
-			{matchModelIds}
-			selectedIds={shortlistedIds}
-			onToggle={toggleModel}
-			onSelectAll={onMergeSelection}
-			onRowsLoaded={handleCollectionRowsLoaded}
-		/>
 
 		<div class="card flex flex-col min-h-0 overflow-hidden">
 			<div
@@ -331,7 +445,7 @@
 				</div>
 			</div>
 
-			<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-h-[min(52vh,32rem)]">
+			<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-h-[min(60vh,36rem)]">
 				{#if loading}
 					<div class="space-y-2 p-4">
 						{#each Array(6) as _}
@@ -340,7 +454,7 @@
 					</div>
 				{:else if displayCatalogRows.length === 0}
 					<div class="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-						{#if searchQuery.trim() || capabilityFilters.length || rangeFiltersActive}
+						{#if filtersActive}
 							No models match your filters.
 						{:else}
 							No models available.
@@ -393,6 +507,16 @@
 				{/if}
 			</div>
 		</div>
+
+		<ModelCollectionAccordion
+			{orgId}
+			{activeTeamId}
+			{matchModelIds}
+			selectedIds={shortlistedIds}
+			onToggle={toggleModel}
+			onSelectAll={onMergeSelection}
+			onRowsLoaded={handleCollectionRowsLoaded}
+		/>
 	</div>
 
 	<aside
