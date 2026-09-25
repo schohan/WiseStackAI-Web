@@ -125,6 +125,8 @@
 		{ field: "updatedAt", label: "Last updated" },
 	];
 
+	const LIMIT = 20;
+
 	let activeTab = $state<AdminRegistryTab>(initialTab);
 
 	let stagedModels = $state<StagedRow[]>([]);
