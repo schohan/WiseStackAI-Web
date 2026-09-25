@@ -2,7 +2,7 @@
 	import FindModelsShell from "./FindModelsShell.svelte";
 	import WorkspaceListPanel from "./WorkspaceListPanel.svelte";
 	import WorkspaceDetailPanel from "./WorkspaceDetailPanel.svelte";
-	import { type ScenarioWorkspace, type WorkspaceListFilter } from "../../lib/find";
+	import { FIND_ROUTES, type ScenarioWorkspace, type WorkspaceListFilter } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -39,7 +39,15 @@
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
 
+	function isNarrowViewport(): boolean {
+		return typeof window !== "undefined" && window.innerWidth < 1024;
+	}
+
 	function selectWorkspace(id: string) {
+		if (isNarrowViewport()) {
+			window.location.href = FIND_ROUTES.workspace(id);
+			return;
+		}
 		selectedId = id;
 		syncSelectionToUrl(id);
 	}
@@ -78,18 +86,20 @@
 		</div>
 
 		{#if selectedId}
-			{#key selectedId}
-				<WorkspaceDetailPanel {orgId} workspaceId={selectedId} />
-			{/key}
+			<div class="hidden lg:block">
+				{#key selectedId}
+					<WorkspaceDetailPanel {orgId} workspaceId={selectedId} />
+				{/key}
+			</div>
 		{:else}
 			<div
-				class="card flex min-h-64 flex-col items-center justify-center p-8 text-center"
+				class="card hidden min-h-64 flex-col items-center justify-center p-8 text-center lg:flex"
 			>
 				<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
 					Select a workspace
 				</p>
 				<p class="text-sm text-slate-600 dark:text-slate-400 max-w-sm">
-					Choose a workspace on the left to view its summary, drift monitoring status, and recent evaluations.
+					Choose a workspace on the left to see its current model and recent work.
 				</p>
 			</div>
 		{/if}

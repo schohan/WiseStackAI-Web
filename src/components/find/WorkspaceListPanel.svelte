@@ -162,30 +162,25 @@
 			>
 				{workspace.name}
 			</span>
-			<span class="text-xs text-slate-500 dark:text-slate-400 truncate block">
-				{#if workspace.description}
+			{#if workspace.description}
+				<span class="text-xs text-slate-500 dark:text-slate-400 truncate block">
 					{workspace.description}
-				{:else}
-					{formatEvaluationCount(evaluationCount)}
-					{#if driftMonitored}
-						<span class="text-slate-400 dark:text-slate-500"> · Drift monitored</span>
-					{/if}
+				</span>
+			{/if}
+			<span class="text-xs text-slate-500 dark:text-slate-400 truncate block">
+				{formatEvaluationCount(evaluationCount)}
+				{#if driftMonitored}
+					<span class="text-slate-400 dark:text-slate-500"> · Drift</span>
 				{/if}
+				<span class="text-slate-400 dark:text-slate-500"> · {timeAgo(workspace.updatedAt)}</span>
 			</span>
 		</div>
 	</div>
-	<div class="flex flex-col items-end gap-1 shrink-0">
-		{#if isArchivedWorkspace(workspace)}
-			<span class="badge text-xs bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300">
-				Archived
-			</span>
-		{:else}
-			<span class="badge badge--success text-xs">Active</span>
-		{/if}
-		<span class="text-[11px] text-slate-400 dark:text-slate-500 tabular-nums">
-			{timeAgo(workspace.updatedAt)}
+	{#if isArchivedWorkspace(workspace)}
+		<span class="badge text-xs shrink-0 bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300">
+			Archived
 		</span>
-	</div>
+	{/if}
 {/snippet}
 
 <div class="card p-5">
@@ -289,7 +284,7 @@
 									type="button"
 									onclick={() => selectWorkspace(workspace._id)}
 									aria-current={isSelected ? "true" : undefined}
-									class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors min-w-0
+									class="flex flex-1 items-start justify-between gap-3 rounded-lg px-3 py-3 text-left transition-colors min-w-0
 										{isSelected
 											? 'bg-brand-50 dark:bg-brand-950/40 ring-1 ring-brand-200 dark:ring-brand-900'
 											: 'hover:bg-slate-50 dark:hover:bg-gray-800/50'}"
@@ -299,7 +294,7 @@
 							{:else}
 								<a
 									href={`/app/workspaces?workspace=${workspace._id}${filter === "archived" ? "&filter=archived" : ""}`}
-									class="flex flex-1 items-center justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors min-w-0"
+									class="flex flex-1 items-start justify-between gap-3 rounded-lg px-3 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50 transition-colors min-w-0"
 								>
 									{@render rowBody(workspace, evaluationCount, false)}
 								</a>
