@@ -34,6 +34,8 @@
 	let total = $state(0);
 	let offset = $state(0);
 	let statusFilter = $state("");
+	let createdFrom = $state("");
+	let createdTo = $state("");
 	let triggerBusy = $state(false);
 	let triggerMessage = $state<string | null>(null);
 
@@ -89,6 +91,8 @@
 				offset: String(offset),
 			});
 			if (statusFilter) params.set("status", statusFilter);
+			if (createdFrom) params.set("createdFrom", createdFrom);
+			if (createdTo) params.set("createdTo", createdTo);
 			const res = await fetch(`/api/admin/ops/registry-refresh-jobs?${params}`, {
 				credentials: "include",
 			});
@@ -172,7 +176,7 @@
 	}
 
 	$effect(() => {
-		const _ = [offset, statusFilter];
+		const _ = [offset, statusFilter, createdFrom, createdTo];
 		void fetchJobs();
 	});
 
@@ -192,6 +196,7 @@
 			<select
 				id="rr-status"
 				bind:value={statusFilter}
+				onchange={() => (offset = 0)}
 				class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
 			>
 				<option value="">All statuses</option>
@@ -200,6 +205,24 @@
 				{/each}
 			</select>
 		</div>
+		<label class="text-xs font-medium text-slate-500 dark:text-slate-400">
+			Created from
+			<input
+				type="date"
+				bind:value={createdFrom}
+				onchange={() => (offset = 0)}
+				class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
+			/>
+		</label>
+		<label class="text-xs font-medium text-slate-500 dark:text-slate-400">
+			Created to
+			<input
+				type="date"
+				bind:value={createdTo}
+				onchange={() => (offset = 0)}
+				class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
+			/>
+		</label>
 		<div class="flex flex-wrap items-end gap-2">
 			<button
 				type="button"
@@ -301,7 +324,7 @@
 {#if detailOpen}
 	<div class="fixed inset-0 z-50 flex">
 		<button type="button" class="absolute inset-0 bg-black/40" aria-label="Close detail" onclick={closeDetail}></button>
-		<aside class="relative ml-auto flex h-full w-full max-w-2xl flex-col bg-white dark:bg-gray-900 shadow-xl">
+		<aside class="relative ml-auto flex h-full w-full max-w-4xl flex-col bg-white dark:bg-gray-900 shadow-xl">
 			<div class="flex items-center justify-between gap-3 border-b border-slate-200 dark:border-gray-700 px-4 py-3">
 				<h2 class="text-sm font-semibold truncate">{detailTitle}</h2>
 				<div class="flex items-center gap-2">

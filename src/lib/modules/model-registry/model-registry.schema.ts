@@ -182,6 +182,12 @@ export interface ArtificialAnalysisModelMeta {
 
 // ── Model document ──────────────────────────────────────────────────
 
+export interface ModelLastRefresh {
+  jobId: ObjectId;
+  at: Date;
+  outcome: "created" | "updated" | "skipped" | "error";
+}
+
 export interface ModelDocument {
   _id: ObjectId;
   providerId: ObjectId;
@@ -205,6 +211,8 @@ export interface ModelDocument {
   dataQuality: DataQuality;
   releasedAt?: Date;
   deprecatedAt?: Date;
+  /** Latest registry refresh that touched this staged model. */
+  lastRefresh?: ModelLastRefresh;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -233,6 +241,9 @@ export interface ModelFilters {
   compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
   status?: ModelStatus;
   search?: string;
+  /** Inclusive UTC day (`YYYY-MM-DD`) or ISO timestamp. Compared to staged `updatedAt`. */
+  fetchedFrom?: string;
+  fetchedTo?: string;
   sort?: string;
   order?: "asc" | "desc";
   limit?: number;

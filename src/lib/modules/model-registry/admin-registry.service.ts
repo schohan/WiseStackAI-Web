@@ -20,6 +20,10 @@ import {
   computeRegistryCapabilityCounts,
   registryCapabilityMatchesFilter,
 } from "./registry-capabilities";
+import { sortAdminInferenceRows } from "./inference-provider-groups";
+import { timestampInAdminDateRange } from "../../admin/admin-date-range";
+import { RegistryRefreshOutcomeRepository } from "../registry-refresh/registry-refresh-outcome.repository";
+import type { RefreshRunSummary } from "../registry-refresh/registry-refresh-outcome.schema";
 import type { BulkPromoteFilters } from "../../admin/registry-staged-filters";
 import {
   ModelNotFoundError,
@@ -74,6 +78,12 @@ export interface AdminStagedModelDetail {
   releasedAt?: string;
   createdAt?: string;
   updatedAt?: string;
+  lastRefresh?: {
+    jobId: string;
+    at: string;
+    outcome: "created" | "updated" | "skipped" | "error";
+  };
+  refreshHistory?: RefreshRunSummary[];
   raw: Record<string, unknown>;
 }
 
@@ -110,6 +120,11 @@ export interface AdminStagedModelRow {
   hasInferenceModel: boolean;
   capabilities: string[];
   fetchedAt: string;
+  lastRefresh?: {
+    jobId: string;
+    at: string;
+    outcome: "created" | "updated" | "skipped" | "error";
+  };
 }
 
 export interface AdminInferenceModelRow {
@@ -178,16 +193,19 @@ export class AdminRegistryService {
   private inferenceRepo: InferenceModelRepository;
   private inferenceRegistry: InferenceRegistryService;
   private auditRepo: AuditLogRepository;
+  private refreshOutcomes: RegistryRefreshOutcomeRepository;
 
   constructor(db: Db) {
     this.catalogRepo = new ModelRegistryRepository(db);
     this.inferenceRepo = new InferenceModelRepository(db);
     this.inferenceRegistry = new InferenceRegistryService(db);
     this.auditRepo = new AuditLogRepository(db);
+    this.refreshOutcomes = new RegistryRefreshOutcomeRepository(db);
   }
 
   private async resolveStagedCandidates(
-    filters: BulkPromoteFilters & Pick<ModelFilters, "sort" | "order">,
+    filters: BulkPromoteFilters &
+      Pick<ModelFilters, "sort" | "order" | "fetchedFrom" | "fetchedTo">,
   ): Promise<{
     rows: AdminStagedModelRow[];
     capabilityCounts: Record<string, number>;
@@ -198,7 +216,14 @@ export class AdminRegistryService {
     const activeProviderIds = providers.map((p) => p._id.toString());
     const providerById = new Map(providers.map((p) => [p._id.toString(), p]));
 
-    const { capabilities: capabilityFilters, sort, order, ...baseFilters } = filters;
+    const {
+      capabilities: capabilityFilters,
+      sort,
+      order,
+      fetchedFrom,
+      fetchedTo,
+      ...baseFilters
+    } = filters;
 
     const [allModels, rawInferenceDocs] = await Promise.all([
       this.catalogRepo.findAllModels({ ...baseFilters, activeProviderIds }),
@@ -234,17 +259,34 @@ export class AdminRegistryService {
             toIsoString(model.updatedAt) ??
             toIsoString(model.createdAt) ??
             new Date(0).toISOString(),
+          lastRefresh: model.lastRefresh?.jobId
+            ? {
+                jobId: model.lastRefresh.jobId.toString(),
+                at:
+                  toIsoString(model.lastRefresh.at) ??
+                  toIsoString(model.updatedAt) ??
+                  new Date(0).toISOString(),
+                outcome: model.lastRefresh.outcome,
+              }
+            : undefined,
         },
       ];
     });
 
-    const capabilityCounts = computeRegistryCapabilityCounts(allRows);
+    const dated =
+      fetchedFrom || fetchedTo
+        ? allRows.filter((row) =>
+            timestampInAdminDateRange(row.fetchedAt, fetchedFrom, fetchedTo),
+          )
+        : allRows;
+
+    const capabilityCounts = computeRegistryCapabilityCounts(dated);
 
     const filtered = capabilityFilters?.length
-      ? allRows.filter((row) =>
+      ? dated.filter((row) =>
           registryCapabilityMatchesFilter(row.capabilities, capabilityFilters),
         )
-      : allRows;
+      : dated;
 
     const sorted = sortStagedRows(filtered, sort, order ?? "asc");
 
@@ -277,6 +319,7 @@ export class AdminRegistryService {
 
     const inferenceId = resolveInferenceId(staged, provider);
     const existingDoc = await this.inferenceRepo.findOneByOpenRouterId(inferenceId);
+    const refreshHistory = await this.refreshOutcomes.listRecentRuns(inferenceId);
 
     return {
       kind: "staged",
@@ -300,6 +343,17 @@ export class AdminRegistryService {
       releasedAt: toIsoString(staged.releasedAt),
       createdAt: toIsoString(staged.createdAt),
       updatedAt: toIsoString(staged.updatedAt),
+      lastRefresh: staged.lastRefresh?.jobId
+        ? {
+            jobId: staged.lastRefresh.jobId.toString(),
+            at:
+              toIsoString(staged.lastRefresh.at) ??
+              toIsoString(staged.updatedAt) ??
+              new Date(0).toISOString(),
+            outcome: staged.lastRefresh.outcome,
+          }
+        : undefined,
+      refreshHistory,
       raw: jsonPlain(staged) as Record<string, unknown>,
     };
   }
@@ -340,18 +394,15 @@ export class AdminRegistryService {
   async listInferenceModels(
     filters: InferenceRegistryFilters,
   ): Promise<AdminRegistryListResult<AdminInferenceModelRow>> {
-    const { limit, offset, ...baseFilters } = filters;
-    const capabilityFilters = filters.capabilities;
-    const pageLimit = Math.min(limit ?? 20, 100);
-    const pageOffset = offset ?? 0;
+    const pageLimit = Math.min(filters.limit ?? 20, 100);
+    const pageOffset = filters.offset ?? 0;
+    const capabilityFilters = filters.capabilities ?? [];
 
-    const [allResult, pageResult, rawDocs] = await Promise.all([
-      this.inferenceRegistry.browseInferenceRegistry(baseFilters),
-      this.inferenceRegistry.browseInferenceRegistry({
-        ...baseFilters,
-        capabilities: capabilityFilters,
-        limit: pageLimit,
-        offset: pageOffset,
+    const [collected, rawDocs] = await Promise.all([
+      this.inferenceRegistry.matchInferenceRegistry({
+        search: filters.search,
+        providerPrefix: filters.providerPrefix,
+        status: filters.status,
       }),
       this.inferenceRepo.loadAllInferenceModels(),
     ]);
@@ -371,28 +422,49 @@ export class AdminRegistryService {
       });
     }
 
+    const capabilityCounts = computeRegistryCapabilityCounts(
+      collected.rows.map((row) => ({ capabilities: row.outputModalities })),
+    );
+
+    const matched = collected.rows.filter((row) =>
+      registryCapabilityMatchesFilter(row.outputModalities, capabilityFilters),
+    );
+    const withDates = matched.map((row) => {
+      const dates = datesByInferenceId.get(row.inferenceId);
+      return {
+        id: row.catalogModelId ?? row.inferenceId,
+        inferenceId: row.inferenceId,
+        name: row.name,
+        status: row.status,
+        contextTokens: row.contextTokens,
+        capabilities: row.outputModalities,
+        stagedModelId: row.catalogModelId,
+        firstPromotedAt: dates?.firstPromotedAt,
+        updatedAt: dates?.updatedAt,
+      };
+    });
+    const sorted = sortAdminInferenceRows(
+      withDates,
+      filters.sort,
+      filters.order ?? "asc",
+    );
+
     return {
-      models: pageResult.models.map((row) => {
-        const dates = datesByInferenceId.get(row.inferenceId);
-        return {
-          id: row.catalogModelId ?? row.inferenceId,
-          inferenceId: row.inferenceId,
-          name: row.name,
-          status: row.status,
-          contextTokens: row.contextTokens,
-          capabilities: row.outputModalities,
-          stagedModelId: row.catalogModelId,
-          firstPromotedAt: dates?.firstPromotedAt,
-          updatedAt: dates?.updatedAt,
-        };
-      }),
-      total: pageResult.total,
-      capabilityCounts: computeRegistryCapabilityCounts(
-        allResult.models.map((row) => ({ capabilities: row.outputModalities })),
-      ),
+      models: sorted.slice(pageOffset, pageOffset + pageLimit),
+      total: sorted.length,
+      capabilityCounts,
       limit: pageLimit,
       offset: pageOffset,
     };
+  }
+
+  async summarizeInferenceByProvider(filters: { search?: string }): Promise<{
+    providers: Awaited<
+      ReturnType<InferenceRegistryService["summarizeInferenceByProvider"]>
+    >["providers"];
+    totalModels: number;
+  }> {
+    return this.inferenceRegistry.summarizeInferenceByProvider(filters);
   }
 
   private async loadStagedWithProvider(

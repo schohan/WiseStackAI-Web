@@ -254,8 +254,17 @@ export function buildStagedModelUpsertFromOpenRouter(
   };
 }
 
+export function skipModelUpdateReason(existing: {
+  status: string;
+  dataQuality: string;
+}): string | null {
+  if (existing.status === "deprecated") return "Model is deprecated";
+  if (existing.dataQuality === "complete") return "Data quality is complete";
+  return null;
+}
+
 export function shouldSkipModelUpdate(existing: ModelDocument): boolean {
-  return existing.status === "deprecated" || existing.dataQuality === "complete";
+  return skipModelUpdateReason(existing) != null;
 }
 
 export function mergeOpenRouterEndpointsIntoPayload(

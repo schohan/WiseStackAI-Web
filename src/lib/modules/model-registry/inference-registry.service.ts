@@ -19,6 +19,10 @@ import {
   type RegistryInferenceListRow,
   type RegistryModelEnrichment,
 } from "./inference-model.schema";
+import {
+  summarizeInferenceProviders,
+  type InferenceProviderGroup,
+} from "./inference-provider-groups";
 import { resolveRegistryEnrichment, maxEndpointUptimePercent } from "./registry-enrichment";
 import {
   canonicalizeCapabilityLabel,
@@ -760,11 +764,8 @@ export class InferenceRegistryService {
     this.catalogRepo = new ModelRegistryRepository(db);
   }
 
-  async browseInferenceRegistry(
-    filters: InferenceRegistryFilters,
-  ): Promise<{
-    models: RegistryInferenceListRow[];
-    total: number;
+  async matchInferenceRegistry(filters: InferenceRegistryFilters): Promise<{
+    rows: RegistryInferenceListRow[];
     inferenceSourceCount: number;
     inferenceRecognizedCount: number;
   }> {
@@ -860,6 +861,23 @@ export class InferenceRegistryService {
       rows.push(row);
     }
 
+    return {
+      rows,
+      inferenceSourceCount,
+      inferenceRecognizedCount,
+    };
+  }
+
+  async browseInferenceRegistry(
+    filters: InferenceRegistryFilters,
+  ): Promise<{
+    models: RegistryInferenceListRow[];
+    total: number;
+    inferenceSourceCount: number;
+    inferenceRecognizedCount: number;
+  }> {
+    const collected = await this.matchInferenceRegistry(filters);
+    let rows = collected.rows;
     const sortField = filters.sort ?? "displayName";
     const order = filters.order === "desc" ? -1 : 1;
     rows.sort((a, b) => {
@@ -878,9 +896,23 @@ export class InferenceRegistryService {
     return {
       models: rows,
       total,
-      inferenceSourceCount,
-      inferenceRecognizedCount,
+      inferenceSourceCount: collected.inferenceSourceCount,
+      inferenceRecognizedCount: collected.inferenceRecognizedCount,
     };
+  }
+
+  async summarizeInferenceByProvider(
+    filters: Pick<InferenceRegistryFilters, "search"> = {},
+  ): Promise<{ providers: InferenceProviderGroup[]; totalModels: number }> {
+    const collected = await this.matchInferenceRegistry({ search: filters.search });
+    const providers = summarizeInferenceProviders(
+      collected.rows.map((row) => ({
+        inferenceId: row.inferenceId,
+        providerLabel: row.providerLabel,
+        capabilities: row.outputModalities,
+      })),
+    );
+    return { providers, totalModels: collected.rows.length };
   }
 
   async getInferenceRegistryDetail(

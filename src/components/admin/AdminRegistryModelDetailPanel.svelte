@@ -2,6 +2,7 @@
 	import DetailFieldTable, { type DetailField } from "./ops/DetailFieldTable.svelte";
 	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
 	import AdminComplianceEditor from "./AdminComplianceEditor.svelte";
+	import { refreshOutcomeLabel } from "../../lib/modules/registry-refresh/registry-refresh-outcome.schema";
 
 	interface StagedDetail {
 		kind: "staged";
@@ -25,6 +26,17 @@
 		releasedAt?: string;
 		createdAt?: string;
 		updatedAt?: string;
+		lastRefresh?: {
+			jobId: string;
+			at: string;
+			outcome: string;
+		};
+		refreshHistory?: Array<{
+			jobId: string;
+			at: string;
+			outcome: string;
+			message?: string;
+		}>;
 		raw: Record<string, unknown>;
 	}
 
@@ -105,6 +117,14 @@
 				{ kind: "text", label: "Released", value: fmtTime(data.releasedAt) },
 				{ kind: "text", label: "Created", value: fmtTime(data.createdAt) },
 				{ kind: "text", label: "Updated", value: fmtTime(data.updatedAt) },
+				{
+					kind: "text",
+					label: "Last refresh run",
+					value: data.lastRefresh
+						? `${data.lastRefresh.jobId} · ${refreshOutcomeLabel(data.lastRefresh.outcome)}`
+						: "—",
+					mono: Boolean(data.lastRefresh),
+				},
 				jsonLink("Staged document", "View full staged JSON", data.raw),
 			];
 		}
@@ -198,6 +218,9 @@
 	const capabilities = $derived(
 		data.kind === "staged" ? data.capabilities : data.capabilities,
 	);
+	function shortJobId(jobId: string): string {
+		return jobId.length > 8 ? jobId.slice(-8) : jobId;
+	}
 </script>
 
 <section class="space-y-4">
@@ -205,6 +228,34 @@
 		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Overview</h3>
 		<DetailFieldTable fields={overviewFields} />
 	</div>
+
+	{#if data.kind === "staged"}
+		<div class="space-y-2">
+			<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent refresh runs</h3>
+			{#if data.refreshHistory && data.refreshHistory.length > 0}
+				<ul class="divide-y divide-slate-200 dark:divide-gray-700 rounded-lg border border-slate-200 dark:border-gray-700">
+					{#each data.refreshHistory as run (run.jobId + run.at)}
+						<li class="px-3 py-2 text-sm">
+							<a
+								href={`/app/admin/registry?tab=refresh&jobId=${run.jobId}`}
+								class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline"
+								title={run.jobId}
+							>
+								{shortJobId(run.jobId)}
+							</a>
+							<span class="ml-2 text-slate-700 dark:text-slate-300">{refreshOutcomeLabel(run.outcome)}</span>
+							<span class="ml-2 text-xs text-slate-500 dark:text-slate-400">{fmtTime(run.at)}</span>
+							{#if run.message}
+								<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">{run.message}</p>
+							{/if}
+						</li>
+					{/each}
+				</ul>
+			{:else}
+				<p class="text-sm text-slate-500 dark:text-slate-400">No refresh runs recorded for this model yet.</p>
+			{/if}
+		</div>
+	{/if}
 
 	<div class="space-y-3">
 		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Pricing</h3>

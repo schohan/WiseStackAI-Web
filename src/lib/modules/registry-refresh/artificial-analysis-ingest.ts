@@ -1,16 +1,21 @@
-import type { Db } from "mongodb";
+import type { Db, ObjectId } from "mongodb";
 import { normalizeRegistrySlug } from "../model-registry/inference-model.schema";
 import type {
   ArtificialAnalysisModelMeta,
   ModelBenchmarks,
   ModelDocument,
   ModelLatency,
+  ProviderDocument,
 } from "../model-registry/model-registry.schema";
-import { STAGED_MODELS_COLLECTION } from "../model-registry/model-registry.schema";
+import {
+  PROVIDERS_COLLECTION,
+  STAGED_MODELS_COLLECTION,
+} from "../model-registry/model-registry.schema";
 import {
   fetchArtificialAnalysisModels,
   type ArtificialAnalysisModel,
 } from "./artificial-analysis-client";
+import { recordRegistryRefreshOutcome } from "./registry-refresh-outcome.repository";
 
 export interface ArtificialAnalysisSyncStats {
   matched: number;
@@ -106,6 +111,7 @@ function slugKeysForModel(doc: ModelDocument): string[] {
 export async function syncArtificialAnalysisToStagedModels(
   db: Db,
   signal?: AbortSignal,
+  audit?: { jobId: ObjectId },
 ): Promise<ArtificialAnalysisSyncStats> {
   const stats: ArtificialAnalysisSyncStats = { matched: 0, updated: 0, errors: [] };
 
@@ -121,6 +127,17 @@ export async function syncArtificialAnalysisToStagedModels(
   const bySlug = new Map<string, ArtificialAnalysisModel>();
   for (const m of aaModels) {
     bySlug.set(normalizeRegistrySlug(m.slug), m);
+  }
+
+  const providerSlugById = new Map<string, string>();
+  if (audit) {
+    const providers = await db
+      .collection<Pick<ProviderDocument, "_id" | "slug">>(PROVIDERS_COLLECTION)
+      .find({}, { projection: { slug: 1 } })
+      .toArray();
+    for (const provider of providers) {
+      providerSlugById.set(provider._id.toString(), provider.slug);
+    }
   }
 
   const col = db.collection<ModelDocument>(STAGED_MODELS_COLLECTION);
@@ -141,6 +158,14 @@ export async function syncArtificialAnalysisToStagedModels(
       ...(aaMeta.benchmarks ?? {}),
     };
     const latency = latencyFromAaModel(match) ?? doc.latency;
+    const aaSlug = doc.artificialAnalysis?.modelSlug?.trim();
+    const providerSlug = providerSlugById.get(doc.providerId.toString());
+    const openRouterId =
+      aaSlug?.includes("/")
+        ? aaSlug
+        : providerSlug
+          ? `${providerSlug}/${doc.identifier}`
+          : doc.identifier;
 
     try {
       await col.updateOne(
@@ -160,9 +185,36 @@ export async function syncArtificialAnalysisToStagedModels(
         },
       );
       stats.updated += 1;
+      if (audit) {
+        await recordRegistryRefreshOutcome(db, {
+          jobId: audit.jobId,
+          openRouterId,
+          stagedModelId: doc._id,
+          providerSlug,
+          outcome: "updated",
+          phase: "artificial_analysis",
+          message: "Matched Artificial Analysis benchmarks",
+        });
+      }
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       stats.errors.push(`${doc.identifier}: ${message}`);
+      if (audit) {
+        try {
+          await recordRegistryRefreshOutcome(db, {
+            jobId: audit.jobId,
+            openRouterId,
+            stagedModelId: doc._id,
+            providerSlug,
+            outcome: "error",
+            phase: "artificial_analysis",
+            message,
+          });
+        } catch (auditErr) {
+          const auditMessage = auditErr instanceof Error ? auditErr.message : String(auditErr);
+          stats.errors.push(`audit ${openRouterId}: ${auditMessage}`);
+        }
+      }
     }
   }
 

@@ -3,6 +3,8 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { getRegistryRefreshJobDetailForAdmin } from "../../../../../lib/modules/admin/ops.service";
+import { RegistryRefreshOutcomeRepository } from "../../../../../lib/modules/registry-refresh/registry-refresh-outcome.repository";
+import type { RegistryRefreshOutcomeKind } from "../../../../../lib/modules/registry-refresh/registry-refresh-outcome.schema";
 import { RegistryRefreshService } from "../../../../../lib/modules/registry-refresh/registry-refresh.service";
 import { RegistryRefreshJobNotFoundError } from "../../../../../lib/modules/registry-refresh/registry-refresh.schema";
 
@@ -25,6 +27,34 @@ export async function GET({ request, params }: APIContext): Promise<Response> {
 
   const jobId = params.jobId;
   if (!jobId) return jsonResponse({ error: "Missing jobId" }, 400);
+
+  const url = new URL(request.url);
+  if (url.searchParams.get("list") === "outcomes") {
+    if (!ObjectId.isValid(jobId)) return jsonResponse({ error: "Not found" }, 404);
+    const outcomeParam = url.searchParams.get("outcome");
+    const outcome =
+      outcomeParam === "created" ||
+      outcomeParam === "updated" ||
+      outcomeParam === "skipped" ||
+      outcomeParam === "error"
+        ? (outcomeParam as RegistryRefreshOutcomeKind)
+        : undefined;
+    const limit = Math.min(
+      Math.max(1, parseInt(url.searchParams.get("limit") ?? "20", 10) || 20),
+      100,
+    );
+    const offset = Math.max(0, parseInt(url.searchParams.get("offset") ?? "0", 10) || 0);
+    try {
+      const result = await new RegistryRefreshOutcomeRepository(db).listForJob(new ObjectId(jobId), {
+        outcome,
+        limit,
+        offset,
+      });
+      return jsonResponse(result);
+    } catch {
+      return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
+    }
+  }
 
   try {
     const detail = await getRegistryRefreshJobDetailForAdmin(db, jobId);

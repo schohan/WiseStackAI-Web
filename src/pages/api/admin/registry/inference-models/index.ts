@@ -39,8 +39,23 @@ export async function GET({ request }: APIContext): Promise<Response> {
   const capabilities = url.searchParams.getAll("capability");
   if (capabilities.length) filters.capabilities = capabilities;
 
+  const providerPrefix = url.searchParams.get("providerPrefix");
+  if (providerPrefix) filters.providerPrefix = providerPrefix;
+
+  const sort = url.searchParams.get("sort");
+  if (sort) filters.sort = sort;
+
+  const order = url.searchParams.get("order");
+  if (order === "asc" || order === "desc") filters.order = order;
+
   try {
     const service = new AdminRegistryService(db);
+    if (url.searchParams.get("view") === "groups") {
+      const result = await service.summarizeInferenceByProvider({
+        search: filters.search,
+      });
+      return jsonResponse(result);
+    }
     const result = await service.listInferenceModels(filters);
     return jsonResponse(result);
   } catch {

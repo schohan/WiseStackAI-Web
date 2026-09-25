@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
+import { parseAdminDateBound } from "../../../../../lib/admin/admin-date-range";
 import { listRegistryRefreshJobsForAdmin } from "../../../../../lib/modules/admin/ops.service";
 import { RegistryRefreshService } from "../../../../../lib/modules/registry-refresh/registry-refresh.service";
 import { RegistryRefreshJobConflictError } from "../../../../../lib/modules/registry-refresh/registry-refresh.schema";
@@ -28,6 +29,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
 
   const url = new URL(request.url);
   const status = url.searchParams.get("status") ?? undefined;
+  const createdFrom = parseAdminDateBound(url.searchParams.get("createdFrom"), "start");
+  const createdTo = parseAdminDateBound(url.searchParams.get("createdTo"), "end");
   const limit = Math.min(
     Math.max(1, parseInt(url.searchParams.get("limit") ?? String(DEFAULT_LIMIT), 10) || DEFAULT_LIMIT),
     MAX_LIMIT,
@@ -39,6 +42,8 @@ export async function GET({ request }: APIContext): Promise<Response> {
       limit,
       offset,
       status,
+      createdFrom,
+      createdTo,
     });
     return jsonResponse({ jobs, total });
   } catch {

@@ -44,6 +44,12 @@ export function parseStagedModelFiltersFromSearchParams(
   const order = url.searchParams.get("order");
   if (order === "asc" || order === "desc") filters.order = order;
 
+  const fetchedFrom = url.searchParams.get("fetchedFrom");
+  if (fetchedFrom) filters.fetchedFrom = fetchedFrom;
+
+  const fetchedTo = url.searchParams.get("fetchedTo");
+  if (fetchedTo) filters.fetchedTo = fetchedTo;
+
   return filters;
 }
 

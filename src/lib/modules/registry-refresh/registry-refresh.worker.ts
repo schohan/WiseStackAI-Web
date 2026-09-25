@@ -16,10 +16,12 @@ import {
   buildStagedModelUpsertFromOpenRouter,
   mapOpenRouterEndpoints,
   providerNameFromPrefix,
-  shouldSkipModelUpdate,
+  skipModelUpdateReason,
   splitOpenRouterId,
 } from "./openrouter-ingest";
 import { RegistryRefreshJobRepository } from "./registry-refresh-job.repository";
+import { recordRegistryRefreshOutcome } from "./registry-refresh-outcome.repository";
+import type { RegistryRefreshOutcomeKind, RegistryRefreshPhase } from "./registry-refresh-outcome.schema";
 import {
   emptyRegistryRefreshStats,
   type RegistryRefreshStats,
@@ -91,11 +93,34 @@ async function ensureProviderForPrefix(
   return { _id: result.insertedId, ...doc };
 }
 
+async function safeRecordOutcome(
+  db: Db,
+  stats: RegistryRefreshStats,
+  input: {
+    jobId: ObjectId;
+    openRouterId: string;
+    stagedModelId?: ObjectId;
+    providerSlug?: string;
+    outcome: RegistryRefreshOutcomeKind;
+    phase: RegistryRefreshPhase;
+    message?: string;
+    at?: Date;
+  },
+): Promise<void> {
+  try {
+    await recordRegistryRefreshOutcome(db, input);
+  } catch (err) {
+    const message = err instanceof Error ? err.message : String(err);
+    stats.errors.push(`audit ${input.openRouterId}: ${message}`);
+  }
+}
+
 async function upsertStagedModel(
   db: Db,
   providerId: ObjectId,
   payload: ReturnType<typeof buildStagedModelUpsertFromOpenRouter>,
   stats: RegistryRefreshStats,
+  audit: { jobId: ObjectId; openRouterId: string; providerSlug: string },
 ): Promise<void> {
   if (!payload) return;
 
@@ -108,18 +133,38 @@ async function upsertStagedModel(
   const now = new Date();
 
   if (!existing) {
-    await col.insertOne({
+    const inserted = await col.insertOne({
       providerId,
       ...payload,
       createdAt: now,
       updatedAt: now,
     } as ModelDocument);
     stats.modelsCreated += 1;
+    await safeRecordOutcome(db, stats, {
+      jobId: audit.jobId,
+      openRouterId: audit.openRouterId,
+      stagedModelId: inserted.insertedId,
+      providerSlug: audit.providerSlug,
+      outcome: "created",
+      phase: "ingest",
+      at: now,
+    });
     return;
   }
 
-  if (shouldSkipModelUpdate(existing)) {
+  const skipReason = skipModelUpdateReason(existing);
+  if (skipReason) {
     stats.modelsSkipped += 1;
+    await safeRecordOutcome(db, stats, {
+      jobId: audit.jobId,
+      openRouterId: audit.openRouterId,
+      stagedModelId: existing._id,
+      providerSlug: audit.providerSlug,
+      outcome: "skipped",
+      phase: "ingest",
+      message: skipReason,
+      at: now,
+    });
     return;
   }
 
@@ -143,9 +188,20 @@ async function upsertStagedModel(
     },
   );
   stats.modelsUpdated += 1;
+  await safeRecordOutcome(db, stats, {
+    jobId: audit.jobId,
+    openRouterId: audit.openRouterId,
+    stagedModelId: existing._id,
+    providerSlug: audit.providerSlug,
+    outcome: "updated",
+    phase: "ingest",
+    at: now,
+  });
 }
 
 async function fetchEndpointsForModels(
+  db: Db,
+  jobId: ObjectId,
   modelIds: string[],
   stats: RegistryRefreshStats,
   signal: AbortSignal,
@@ -166,6 +222,15 @@ async function fetchEndpointsForModels(
         stats.endpointsErrors += 1;
         const message = err instanceof Error ? err.message : String(err);
         stats.errors.push(`endpoints ${modelId}: ${message}`);
+        const parts = splitOpenRouterId(modelId);
+        await safeRecordOutcome(db, stats, {
+          jobId,
+          openRouterId: modelId,
+          providerSlug: parts?.providerPrefix,
+          outcome: "error",
+          phase: "endpoints",
+          message,
+        });
       }
     },
     signal,
@@ -176,8 +241,10 @@ async function fetchEndpointsForModels(
 
 async function updateStagedModelEndpoints(
   db: Db,
+  jobId: ObjectId,
   modelId: string,
   endpoints: ReturnType<typeof mapOpenRouterEndpoints>,
+  stats: RegistryRefreshStats,
 ): Promise<void> {
   const col = db.collection<ModelDocument>(STAGED_MODELS_COLLECTION);
   const parts = splitOpenRouterId(modelId);
@@ -191,18 +258,44 @@ async function updateStagedModelEndpoints(
     providerId: provider._id,
     identifier: parts.modelTail,
   });
-  if (!existing || shouldSkipModelUpdate(existing)) return;
+  if (!existing) return;
+
+  const now = new Date();
+  const skipReason = skipModelUpdateReason(existing);
+  if (skipReason) {
+    await safeRecordOutcome(db, stats, {
+      jobId,
+      openRouterId: modelId,
+      stagedModelId: existing._id,
+      providerSlug: parts.providerPrefix,
+      outcome: "skipped",
+      phase: "endpoints",
+      message: skipReason,
+      at: now,
+    });
+    return;
+  }
 
   await col.updateOne(
     { _id: existing._id },
     {
       $set: {
         "openRouter.endpoints": endpoints,
-        "openRouter.endpointsFetchedAt": new Date(),
-        updatedAt: new Date(),
+        "openRouter.endpointsFetchedAt": now,
+        updatedAt: now,
       },
     },
   );
+  await safeRecordOutcome(db, stats, {
+    jobId,
+    openRouterId: modelId,
+    stagedModelId: existing._id,
+    providerSlug: parts.providerPrefix,
+    outcome: "updated",
+    phase: "endpoints",
+    message: "Endpoints refreshed",
+    at: now,
+  });
 }
 
 export async function executeRegistryRefreshJob(
@@ -251,10 +344,35 @@ export async function executeRegistryRefreshJob(
 
           try {
             const payload = buildStagedModelUpsertFromOpenRouter(model);
-            await upsertStagedModel(db, provider._id, payload, stats);
+            if (!payload) {
+              const message = "invalid OpenRouter model";
+              stats.errors.push(`${model.id}: ${message}`);
+              await safeRecordOutcome(db, stats, {
+                jobId,
+                openRouterId: model.id,
+                providerSlug: prefix,
+                outcome: "error",
+                phase: "ingest",
+                message,
+              });
+            } else {
+              await upsertStagedModel(db, provider._id, payload, stats, {
+                jobId,
+                openRouterId: model.id,
+                providerSlug: prefix,
+              });
+            }
           } catch (err) {
             const message = err instanceof Error ? err.message : String(err);
             stats.errors.push(`${model.id}: ${message}`);
+            await safeRecordOutcome(db, stats, {
+              jobId,
+              openRouterId: model.id,
+              providerSlug: prefix,
+              outcome: "error",
+              phase: "ingest",
+              message,
+            });
           }
 
           processed += 1;
@@ -273,12 +391,18 @@ export async function executeRegistryRefreshJob(
       await jobRepo.updateProgress(jobId, 0.5, "fetching_openrouter_endpoints", stats);
 
       const modelIds = models.map((m) => m.id);
-      const endpointsByModel = await fetchEndpointsForModels(modelIds, stats, abort.signal);
+      const endpointsByModel = await fetchEndpointsForModels(
+        db,
+        jobId,
+        modelIds,
+        stats,
+        abort.signal,
+      );
 
       let endpointsProcessed = 0;
       for (const [modelId, endpoints] of endpointsByModel) {
         throwIfAborted(abort.signal);
-        await updateStagedModelEndpoints(db, modelId, endpoints);
+        await updateStagedModelEndpoints(db, jobId, modelId, endpoints, stats);
         endpointsProcessed += 1;
         if (endpointsProcessed % 25 === 0 || endpointsProcessed === endpointsByModel.size) {
           const progress =
@@ -295,7 +419,7 @@ export async function executeRegistryRefreshJob(
 
     if (sources.includes("artificial-analysis")) {
       await jobRepo.updateProgress(jobId, 0.88, "syncing_artificial_analysis", stats);
-      const aaStats = await syncArtificialAnalysisToStagedModels(db, abort.signal);
+      const aaStats = await syncArtificialAnalysisToStagedModels(db, abort.signal, { jobId });
       stats.artificialAnalysisMatched += aaStats.matched;
       stats.errors.push(...aaStats.errors);
     }

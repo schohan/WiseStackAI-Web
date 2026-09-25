@@ -710,6 +710,8 @@ export interface ListRegistryRefreshJobsOptions {
   limit: number;
   offset: number;
   status?: string;
+  createdFrom?: Date;
+  createdTo?: Date;
 }
 
 export async function listRegistryRefreshJobsForAdmin(
@@ -718,6 +720,12 @@ export async function listRegistryRefreshJobsForAdmin(
 ): Promise<{ jobs: RegistryRefreshJobSummary[]; total: number }> {
   const filter: Record<string, unknown> = {};
   if (options.status) filter.status = options.status;
+  if (options.createdFrom || options.createdTo) {
+    const createdAt: Record<string, Date> = {};
+    if (options.createdFrom) createdAt.$gte = options.createdFrom;
+    if (options.createdTo) createdAt.$lte = options.createdTo;
+    filter.createdAt = createdAt;
+  }
 
   const col = db.collection<RegistryRefreshJobDocument>(REGISTRY_REFRESH_JOBS_COLLECTION);
   const [docs, total] = await Promise.all([

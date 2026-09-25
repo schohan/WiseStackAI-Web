@@ -6,6 +6,7 @@
 	import AdminScoringPanel from "./AdminScoringPanel.svelte";
 	import AdminRegistryModelDetailPanel from "./AdminRegistryModelDetailPanel.svelte";
 	import JsonDetailModal from "./ops/JsonDetailModal.svelte";
+	import { refreshOutcomeLabel } from "../../lib/modules/registry-refresh/registry-refresh-outcome.schema";
 	import {
 		parseAdminRegistryTab,
 		type AdminRegistryTab,
@@ -37,6 +38,7 @@
 		hasInferenceModel: boolean;
 		capabilities: string[];
 		fetchedAt: string;
+		lastRefresh?: LastRefresh;
 	}
 
 	interface InferenceRow {
@@ -49,6 +51,24 @@
 		stagedModelId?: string;
 		firstPromotedAt?: string;
 		updatedAt?: string;
+	}
+
+	interface ProviderCapabilityCount {
+		label: string;
+		count: number;
+	}
+
+	interface ProviderGroup {
+		providerPrefix: string;
+		providerLabel: string;
+		count: number;
+		capabilities: ProviderCapabilityCount[];
+	}
+
+	interface LastRefresh {
+		jobId: string;
+		at: string;
+		outcome: "created" | "updated" | "skipped" | "error";
 	}
 
 	interface FieldDiff {
@@ -80,6 +100,8 @@
 		summary: { create: number; update: number; unchanged: number };
 	}
 
+	type InferenceSortField = "name" | "updatedAt" | "firstPromotedAt";
+
 	type StagedSortField =
 		| "displayName"
 		| "providerName"
@@ -97,7 +119,11 @@
 		{ field: "hasInferenceModel", label: "In catalog" },
 	];
 
-	const LIMIT = 20;
+	const INFERENCE_SORT_HEADERS: Array<{ field: InferenceSortField; label: string }> = [
+		{ field: "name", label: "Name" },
+		{ field: "firstPromotedAt", label: "First promoted" },
+		{ field: "updatedAt", label: "Last updated" },
+	];
 
 	let activeTab = $state<AdminRegistryTab>(initialTab);
 
@@ -119,11 +145,19 @@
 	let inferenceOffset = $state(0);
 	let inferenceSearch = $state("");
 	let inferenceSearchInput = $state("");
-	let inferenceLoading = $state(true);
+	let inferenceLoading = $state(false);
 	let inferenceError = $state<string | null>(null);
-	let inferenceCapabilityFilters = $state<string[]>([]);
-	let inferenceCapabilityCounts = $state<Record<string, number>>({});
-	let inferenceFiltersOpen = $state(true);
+	let providerGroups = $state<ProviderGroup[]>([]);
+	let providerModelTotal = $state(0);
+	let providerGroupsLoading = $state(true);
+	let providerGroupsError = $state<string | null>(null);
+	let expandedProvider = $state<string | null>(null);
+	let providerCapability = $state<string | null>(null);
+	let inferenceSortField = $state<InferenceSortField>("updatedAt");
+	let inferenceSortOrder = $state<"asc" | "desc">("desc");
+
+	let stagedFetchedFrom = $state("");
+	let stagedFetchedTo = $state("");
 
 	let selectedStagedIds = $state<Set<string>>(new Set());
 	let selectedStagedRows = $state<Map<string, StagedRow>>(new Map());
@@ -180,15 +214,7 @@
 		promotePreviews.filter((preview) => preview.mode === "unchanged").length,
 	);
 	let promoteActionableCount = $derived(promoteCreateCount + promoteUpdateCount);
-	let activeCapabilityFilters = $derived(
-		activeTab === "staged" ? stagedCapabilityFilters : inferenceCapabilityFilters,
-	);
-	let activeCapabilityCounts = $derived(
-		activeTab === "staged" ? stagedCapabilityCounts : inferenceCapabilityCounts,
-	);
-	let activeFiltersOpen = $derived(activeTab === "staged" ? stagedFiltersOpen : inferenceFiltersOpen);
-	let activeTotal = $derived(activeTab === "staged" ? stagedTotal : inferenceTotal);
-	let hasActiveCapabilityFilters = $derived(activeCapabilityFilters.length > 0);
+	let hasActiveCapabilityFilters = $derived(stagedCapabilityFilters.length > 0);
 	let bulkPromoteActionableCount = $derived(bulkPromotePreview?.promotable ?? 0);
 
 	function stagedSortAria(
@@ -333,6 +359,8 @@
 				offset: String(stagedOffset),
 			});
 			if (stagedSearch.trim()) params.set("search", stagedSearch.trim());
+			if (stagedFetchedFrom) params.set("fetchedFrom", stagedFetchedFrom);
+			if (stagedFetchedTo) params.set("fetchedTo", stagedFetchedTo);
 			appendCapabilityParams(params, stagedCapabilityFilters);
 			params.set("sort", stagedSortField);
 			params.set("order", stagedSortOrder);
@@ -358,16 +386,56 @@
 		}
 	}
 
+	async function fetchProviderGroups() {
+		providerGroupsLoading = true;
+		providerGroupsError = null;
+		try {
+			const params = new URLSearchParams({ view: "groups" });
+			if (inferenceSearch.trim()) params.set("search", inferenceSearch.trim());
+			const res = await fetch(`/api/admin/registry/inference-models?${params}`, {
+				credentials: "include",
+			});
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? `HTTP ${res.status}`);
+			}
+			const data = (await res.json()) as {
+				providers: ProviderGroup[];
+				totalModels: number;
+			};
+			providerGroups = data.providers;
+			providerModelTotal = data.totalModels;
+			if (
+				expandedProvider &&
+				!providerGroups.some((group) => group.providerPrefix === expandedProvider)
+			) {
+				expandedProvider = null;
+				providerCapability = null;
+				inferenceModels = [];
+				inferenceTotal = 0;
+			}
+		} catch (err) {
+			providerGroupsError =
+				err instanceof Error ? err.message : "Failed to load inference providers";
+		} finally {
+			providerGroupsLoading = false;
+		}
+	}
+
 	async function fetchInference() {
+		if (!expandedProvider) return;
 		inferenceLoading = true;
 		inferenceError = null;
 		try {
 			const params = new URLSearchParams({
 				limit: String(LIMIT),
 				offset: String(inferenceOffset),
+				providerPrefix: expandedProvider,
+				sort: inferenceSortField,
+				order: inferenceSortOrder,
 			});
 			if (inferenceSearch.trim()) params.set("search", inferenceSearch.trim());
-			appendCapabilityParams(params, inferenceCapabilityFilters);
+			if (providerCapability) params.append("capability", providerCapability);
 			const res = await fetch(`/api/admin/registry/inference-models?${params}`, {
 				credentials: "include",
 			});
@@ -378,16 +446,19 @@
 			const data = (await res.json()) as {
 				models: InferenceRow[];
 				total: number;
-				capabilityCounts?: Record<string, number>;
 			};
 			inferenceModels = data.models;
 			inferenceTotal = data.total;
-			inferenceCapabilityCounts = data.capabilityCounts ?? {};
 		} catch (err) {
 			inferenceError = err instanceof Error ? err.message : "Failed to load inference models";
 		} finally {
 			inferenceLoading = false;
 		}
+	}
+
+	async function reloadInference() {
+		await fetchProviderGroups();
+		if (expandedProvider) await fetchInference();
 	}
 
 	function onStagedSearch() {
@@ -408,6 +479,53 @@
 	function onInferenceSearch() {
 		inferenceSearch = inferenceSearchInput.trim();
 		inferenceOffset = 0;
+		expandedProvider = null;
+		providerCapability = null;
+		inferenceModels = [];
+		inferenceTotal = 0;
+	}
+
+	function toggleInferenceProvider(prefix: string) {
+		if (expandedProvider === prefix) {
+			expandedProvider = null;
+			providerCapability = null;
+			inferenceModels = [];
+			inferenceTotal = 0;
+			return;
+		}
+		expandedProvider = prefix;
+		providerCapability = null;
+		inferenceOffset = 0;
+	}
+
+	function toggleProviderCapability(prefix: string, label: string) {
+		if (expandedProvider !== prefix) {
+			expandedProvider = prefix;
+			providerCapability = label;
+			inferenceOffset = 0;
+			return;
+		}
+		providerCapability = providerCapability === label ? null : label;
+		inferenceOffset = 0;
+	}
+
+	function toggleInferenceSort(field: InferenceSortField) {
+		if (inferenceSortField === field) {
+			inferenceSortOrder = inferenceSortOrder === "asc" ? "desc" : "asc";
+		} else {
+			inferenceSortField = field;
+			inferenceSortOrder = field === "name" ? "asc" : "desc";
+		}
+		inferenceOffset = 0;
+	}
+
+	function inferenceSortAria(field: InferenceSortField): "ascending" | "descending" | "none" {
+		if (inferenceSortField !== field) return "none";
+		return inferenceSortOrder === "asc" ? "ascending" : "descending";
+	}
+
+	function shortJobId(jobId: string): string {
+		return jobId.length > 8 ? jobId.slice(-8) : jobId;
 	}
 
 	function toggleStagedCapability(cap: string) {
@@ -417,36 +535,13 @@
 		stagedOffset = 0;
 	}
 
-	function toggleInferenceCapability(cap: string) {
-		inferenceCapabilityFilters = inferenceCapabilityFilters.includes(cap)
-			? inferenceCapabilityFilters.filter((c) => c !== cap)
-			: [...inferenceCapabilityFilters, cap];
-		inferenceOffset = 0;
-	}
-
 	function clearStagedCapabilityFilters() {
 		stagedCapabilityFilters = [];
 		stagedOffset = 0;
 	}
 
-	function clearInferenceCapabilityFilters() {
-		inferenceCapabilityFilters = [];
-		inferenceOffset = 0;
-	}
-
-	function toggleActiveCapability(cap: string) {
-		if (activeTab === "staged") toggleStagedCapability(cap);
-		else toggleInferenceCapability(cap);
-	}
-
-	function clearActiveCapabilityFilters() {
-		if (activeTab === "staged") clearStagedCapabilityFilters();
-		else clearInferenceCapabilityFilters();
-	}
-
-	function toggleActiveFiltersOpen() {
-		if (activeTab === "staged") stagedFiltersOpen = !stagedFiltersOpen;
-		else inferenceFiltersOpen = !inferenceFiltersOpen;
+	function toggleStagedFiltersOpen() {
+		stagedFiltersOpen = !stagedFiltersOpen;
 	}
 
 	function toggleStagedSelection(row: StagedRow, checked: boolean) {
@@ -584,7 +679,7 @@
 
 			clearStagedSelection();
 			closePromote();
-			await Promise.all([fetchStaged(), fetchInference()]);
+			await Promise.all([fetchStaged(), reloadInference()]);
 		} catch (err) {
 			promoteError = err instanceof Error ? err.message : "Failed to promote models";
 		} finally {
@@ -667,7 +762,7 @@
 
 			closeBulkPromote();
 			clearStagedSelection();
-			await Promise.all([fetchStaged(), fetchInference()]);
+			await Promise.all([fetchStaged(), reloadInference()]);
 		} catch (err) {
 			bulkPromoteError =
 				err instanceof Error ? err.message : "Failed to promote matching models";
@@ -682,14 +777,24 @@
 		const ___ = stagedCapabilityFilters;
 		const ____ = stagedSortField;
 		const _____ = stagedSortOrder;
+		const ______ = stagedFetchedFrom;
+		const _______ = stagedFetchedTo;
 		if (activeTab === "staged") fetchStaged();
 	});
 
 	$effect(() => {
+		const _ = inferenceSearch;
+		if (activeTab === "inference") void fetchProviderGroups();
+	});
+
+	$effect(() => {
 		const _ = inferenceOffset;
-		const __ = inferenceSearch;
-		const ___ = inferenceCapabilityFilters;
-		if (activeTab === "inference") fetchInference();
+		const __ = expandedProvider;
+		const ___ = providerCapability;
+		const ____ = inferenceSortField;
+		const _____ = inferenceSortOrder;
+		const ______ = inferenceSearch;
+		if (activeTab === "inference" && expandedProvider) void fetchInference();
 	});
 
 	onMount(() => {
@@ -755,21 +860,21 @@
 		<AdminRegistryRefreshPanel {initialJobId} />
 	{:else if activeTab === "scoring"}
 		<AdminScoringPanel />
-	{:else}
+	{:else if activeTab === "staged"}
 
 	<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">
 		<button
 			type="button"
 			class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-			aria-expanded={activeFiltersOpen}
-			onclick={toggleActiveFiltersOpen}
+			aria-expanded={stagedFiltersOpen}
+			onclick={toggleStagedFiltersOpen}
 		>
 			<div>
 				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Capability filters</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					Counts reflect {activeTab === "staged" ? "staged" : "inference"} models matching your search
+					Counts reflect staged models matching your search
 					{#if hasActiveCapabilityFilters}
-						· {activeCapabilityFilters.length} filter{activeCapabilityFilters.length === 1 ? "" : "s"} active
+						· {stagedCapabilityFilters.length} filter{stagedCapabilityFilters.length === 1 ? "" : "s"} active
 					{/if}
 				</p>
 			</div>
@@ -780,14 +885,14 @@
 						class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
 						onclick={(e) => {
 							e.stopPropagation();
-							clearActiveCapabilityFilters();
+							clearStagedCapabilityFilters();
 						}}
 					>
 						Clear filters
 					</button>
 				{/if}
 				<svg
-					class="w-5 h-5 text-slate-400 transition-transform {activeFiltersOpen ? 'rotate-180' : ''}"
+					class="w-5 h-5 text-slate-400 transition-transform {stagedFiltersOpen ? 'rotate-180' : ''}"
 					fill="none"
 					stroke="currentColor"
 					viewBox="0 0 24 24"
@@ -797,30 +902,29 @@
 				</svg>
 			</div>
 		</button>
-		{#if activeFiltersOpen}
+		{#if stagedFiltersOpen}
 			<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4">
 				<CapabilityFilterTiers
-					selected={activeCapabilityFilters}
-					counts={activeCapabilityCounts}
+					selected={stagedCapabilityFilters}
+					counts={stagedCapabilityCounts}
 					compact
-					onToggle={toggleActiveCapability}
+					onToggle={toggleStagedCapability}
 				/>
 			</div>
 		{/if}
 	</section>
 
-	{#if !((activeTab === "staged" && stagedLoading) || (activeTab === "inference" && inferenceLoading)) && Object.keys(activeCapabilityCounts).length > 0}
+	{#if !stagedLoading && Object.keys(stagedCapabilityCounts).length > 0}
 		<p class="text-sm text-slate-600 dark:text-slate-400">
-			Showing <span class="font-medium text-slate-900 dark:text-white">{activeTotal}</span>
-			{activeTab === "staged" ? "staged" : "inference"} model{activeTotal === 1 ? "" : "s"}
+			Showing <span class="font-medium text-slate-900 dark:text-white">{stagedTotal}</span>
+			staged model{stagedTotal === 1 ? "" : "s"}
 			{#if hasActiveCapabilityFilters}
-				with {activeCapabilityFilters.join(" + ")}
+				with {stagedCapabilityFilters.join(" + ")}
 			{/if}
 		</p>
 	{/if}
 
-	{#if activeTab === "staged"}
-		<div class="flex flex-wrap gap-2 items-center">
+	<div class="flex flex-wrap gap-2 items-end">
 			<div class="flex gap-2 min-w-0 flex-1">
 				<input
 					type="search"
@@ -837,6 +941,24 @@
 					Search
 				</button>
 			</div>
+			<label class="text-xs text-slate-500 dark:text-slate-400">
+				Fetched from
+				<input
+					type="date"
+					bind:value={stagedFetchedFrom}
+					onchange={() => (stagedOffset = 0)}
+					class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-slate-900 dark:text-white px-2 py-2 text-sm"
+				/>
+			</label>
+			<label class="text-xs text-slate-500 dark:text-slate-400">
+				Fetched to
+				<input
+					type="date"
+					bind:value={stagedFetchedTo}
+					onchange={() => (stagedOffset = 0)}
+					class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-slate-900 dark:text-white px-2 py-2 text-sm"
+				/>
+			</label>
 			{#if !stagedLoading && stagedTotal > 0}
 				<button
 					type="button"
@@ -932,6 +1054,7 @@
 									</button>
 								</th>
 							{/each}
+							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Last run</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Actions</th>
 						</tr>
 					</thead>
@@ -969,6 +1092,22 @@
 										<span class="inline-flex rounded-full bg-green-100 dark:bg-green-900/40 px-2 py-0.5 text-xs text-green-800 dark:text-green-200">Yes</span>
 									{:else}
 										<span class="inline-flex rounded-full bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-200">No</span>
+									{/if}
+								</td>
+								<td class="px-4 py-3 text-sm whitespace-nowrap">
+									{#if row.lastRefresh}
+										<a
+											href={`/app/admin/registry?tab=refresh&jobId=${row.lastRefresh.jobId}`}
+											class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline"
+											title={row.lastRefresh.jobId}
+										>
+											{shortJobId(row.lastRefresh.jobId)}
+										</a>
+										<div class="text-xs text-slate-500 dark:text-slate-400">
+											{refreshOutcomeLabel(row.lastRefresh.outcome)} · {formatDateTime(row.lastRefresh.at)}
+										</div>
+									{:else}
+										<span class="text-slate-400">—</span>
 									{/if}
 								</td>
 								<td class="px-4 py-3 text-sm">
@@ -1030,83 +1169,148 @@
 			</button>
 		</div>
 
-		{#if inferenceError}
-			<p class="text-sm text-red-600 dark:text-red-400">{inferenceError}</p>
-		{:else if inferenceLoading}
+		{#if !providerGroupsLoading}
+			<p class="text-sm text-slate-600 dark:text-slate-400">
+				Showing <span class="font-medium text-slate-900 dark:text-white">{providerModelTotal}</span>
+				inference model{providerModelTotal === 1 ? "" : "s"} across
+				<span class="font-medium text-slate-900 dark:text-white">{providerGroups.length}</span>
+				provider{providerGroups.length === 1 ? "" : "s"}.
+				Capability counts can add up to more than the provider total when a model has several capabilities.
+			</p>
+		{/if}
+
+		{#if providerGroupsError}
+			<p class="text-sm text-red-600 dark:text-red-400">{providerGroupsError}</p>
+		{:else if providerGroupsLoading}
 			<p class="text-sm text-slate-500 dark:text-slate-400">Loading inference models...</p>
-		{:else if inferenceModels.length === 0}
+		{:else if providerGroups.length === 0}
 			<p class="text-sm text-slate-500 dark:text-slate-400">
-				{hasActiveCapabilityFilters || inferenceSearch
-					? "No inference models match your filters."
-					: "No inference models found."}
+				{inferenceSearch ? "No inference models match your search." : "No inference models found."}
 			</p>
 		{:else}
-			<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
-				<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
-					<thead class="bg-slate-50 dark:bg-gray-800">
-						<tr>
-							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Name</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase min-w-48">Capabilities</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Inference ID</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Context</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Status</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">First promoted</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Last updated</th>
-						</tr>
-					</thead>
-					<tbody class="bg-white dark:bg-gray-900 divide-y divide-slate-200 dark:divide-gray-700">
-						{#each inferenceModels as row}
-							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/50">
-								<td class="px-4 py-3 text-sm text-slate-900 dark:text-white">
+			<div class="space-y-3">
+				{#each providerGroups as group (group.providerPrefix)}
+					<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+						<div class="flex flex-wrap items-start justify-between gap-3 px-4 py-3">
+							<button
+								type="button"
+								class="text-left"
+								aria-expanded={expandedProvider === group.providerPrefix}
+								onclick={() => toggleInferenceProvider(group.providerPrefix)}
+							>
+								<span class="text-sm font-semibold text-slate-900 dark:text-white">{group.providerLabel}</span>
+								<span class="ml-2 text-xs text-slate-500 dark:text-slate-400">{group.providerPrefix}</span>
+							</button>
+							<span class="inline-flex rounded-full bg-slate-100 dark:bg-gray-800 px-2 py-0.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+								{group.count} model{group.count === 1 ? "" : "s"}
+							</span>
+						</div>
+						{#if group.capabilities.length > 0}
+							<div class="flex flex-wrap gap-1.5 px-4 pb-3">
+								{#each group.capabilities as cap (cap.label)}
 									<button
 										type="button"
-										onclick={() => openInferenceDetail(row.inferenceId)}
-										class="font-medium text-brand-600 dark:text-brand-400 hover:underline text-left"
+										class="rounded-full px-2 py-0.5 text-xs {expandedProvider === group.providerPrefix && providerCapability === cap.label
+											? 'bg-brand-600 text-white'
+											: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+										aria-pressed={expandedProvider === group.providerPrefix && providerCapability === cap.label}
+										onclick={() => toggleProviderCapability(group.providerPrefix, cap.label)}
 									>
-										{row.name}
+										{cap.label}
+										<span class="tabular-nums opacity-80">({cap.count})</span>
 									</button>
-								</td>
-								<td class="px-4 py-3 text-sm">
-									<CapabilityBadges capabilities={row.capabilities} />
-								</td>
-								<td class="px-4 py-3 text-sm font-mono text-slate-700 dark:text-slate-300">{row.inferenceId}</td>
-								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.contextTokens.toLocaleString()}</td>
-								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.status ?? "—"}</td>
-								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{formatDateTime(row.firstPromotedAt)}</td>
-								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{formatDateTime(row.updatedAt)}</td>
-							</tr>
-						{/each}
-					</tbody>
-				</table>
+								{/each}
+							</div>
+						{/if}
+						{#if expandedProvider === group.providerPrefix}
+							<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-3 space-y-3">
+								{#if inferenceError}
+									<p class="text-sm text-red-600 dark:text-red-400">{inferenceError}</p>
+								{:else if inferenceLoading}
+									<p class="text-sm text-slate-500 dark:text-slate-400">Loading models...</p>
+								{:else if inferenceModels.length === 0}
+									<p class="text-sm text-slate-500 dark:text-slate-400">No models in this group.</p>
+								{:else}
+									<div class="overflow-x-auto">
+										<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700">
+											<thead>
+												<tr>
+													{#each INFERENCE_SORT_HEADERS as col (col.field)}
+														<th class="px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">
+															<button
+																type="button"
+																class="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 {inferenceSortField === col.field ? 'text-brand-600 dark:text-brand-400' : ''}"
+																aria-sort={inferenceSortAria(col.field)}
+																onclick={() => toggleInferenceSort(col.field)}
+															>
+																{col.label}
+																{#if inferenceSortField === col.field}
+																	<span class="text-[10px]" aria-hidden="true">{inferenceSortOrder === "asc" ? "▲" : "▼"}</span>
+																{/if}
+															</button>
+														</th>
+													{/each}
+													<th class="px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Capabilities</th>
+													<th class="px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Inference ID</th>
+													<th class="px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Context</th>
+													<th class="px-3 py-2 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Status</th>
+												</tr>
+											</thead>
+											<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
+												{#each inferenceModels as row (row.inferenceId)}
+													<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/50">
+														<td class="px-3 py-2 text-sm">
+															<button
+																type="button"
+																onclick={() => openInferenceDetail(row.inferenceId)}
+																class="font-medium text-brand-600 dark:text-brand-400 hover:underline text-left"
+															>
+																{row.name}
+															</button>
+														</td>
+														<td class="px-3 py-2 text-sm whitespace-nowrap text-slate-700 dark:text-slate-300">{formatDateTime(row.firstPromotedAt)}</td>
+														<td class="px-3 py-2 text-sm whitespace-nowrap text-slate-700 dark:text-slate-300">{formatDateTime(row.updatedAt)}</td>
+														<td class="px-3 py-2 text-sm"><CapabilityBadges capabilities={row.capabilities} /></td>
+														<td class="px-3 py-2 text-sm font-mono text-slate-700 dark:text-slate-300">{row.inferenceId}</td>
+														<td class="px-3 py-2 text-sm text-slate-700 dark:text-slate-300">{row.contextTokens.toLocaleString()}</td>
+														<td class="px-3 py-2 text-sm text-slate-700 dark:text-slate-300">{row.status ?? "—"}</td>
+													</tr>
+												{/each}
+											</tbody>
+										</table>
+									</div>
+									{#if inferenceTotalPages > 1}
+										<div class="flex items-center justify-between text-sm">
+											<p class="text-slate-500 dark:text-slate-400">
+												Page {inferencePage} of {inferenceTotalPages} ({inferenceTotal} total)
+											</p>
+											<div class="flex gap-2">
+												<button
+													type="button"
+													disabled={inferencePage <= 1}
+													onclick={() => (inferenceOffset = Math.max(0, inferenceOffset - LIMIT))}
+													class="px-3 py-1 rounded border border-slate-300 dark:border-gray-600 disabled:opacity-50"
+												>
+													Previous
+												</button>
+												<button
+													type="button"
+													disabled={inferencePage >= inferenceTotalPages}
+													onclick={() => (inferenceOffset = inferenceOffset + LIMIT)}
+													class="px-3 py-1 rounded border border-slate-300 dark:border-gray-600 disabled:opacity-50"
+												>
+													Next
+												</button>
+											</div>
+										</div>
+									{/if}
+								{/if}
+							</div>
+						{/if}
+					</section>
+				{/each}
 			</div>
-
-			{#if inferenceTotalPages > 1}
-				<div class="flex items-center justify-between text-sm">
-					<p class="text-slate-500 dark:text-slate-400">
-						Page {inferencePage} of {inferenceTotalPages} ({inferenceTotal} total)
-					</p>
-					<div class="flex gap-2">
-						<button
-							type="button"
-							disabled={inferencePage <= 1}
-							onclick={() => (inferenceOffset = Math.max(0, inferenceOffset - LIMIT))}
-							class="px-3 py-1 rounded border border-slate-300 dark:border-gray-600 disabled:opacity-50"
-						>
-							Previous
-						</button>
-						<button
-							type="button"
-							disabled={inferencePage >= inferenceTotalPages}
-							onclick={() => (inferenceOffset = inferenceOffset + LIMIT)}
-							class="px-3 py-1 rounded border border-slate-300 dark:border-gray-600 disabled:opacity-50"
-						>
-							Next
-						</button>
-					</div>
-				</div>
-			{/if}
 		{/if}
-	{/if}
 	{/if}
 </div>
 
