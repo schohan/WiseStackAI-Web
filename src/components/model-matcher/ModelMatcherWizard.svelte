@@ -11,8 +11,7 @@
 		fetchModelMatcherEstimateByCount,
 		fetchModelMatcherPreview,
 	} from "../../lib/model-matcher-api";
-	import { LIVE_RUN_CATEGORY_IDS } from "../../lib/modules/model-matcher/live-run-categories";
-	import { SCORING_CATEGORIES } from "../../lib/modules/model-scoring/model-scoring.schema";
+	import { deriveMatcherCategory } from "../../lib/modules/model-matcher/matcher-category-from-filters";
 
 	interface Props {
 		orgId: string;
@@ -31,7 +30,7 @@
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
-	let categoryId = $state("text-generation");
+	let capabilityFilters = $state<string[]>([]);
 	let prompt = $state("");
 	let context = $state("");
 	let allModels = $state<RegistryModelForMatch[]>([]);
@@ -53,9 +52,8 @@
 	let previewEpoch = 0;
 	let touchGeneration = 0;
 
-	const liveAllowed = $derived(
-		(LIVE_RUN_CATEGORY_IDS as readonly string[]).includes(categoryId),
-	);
+	const matcherCategory = $derived(deriveMatcherCategory(capabilityFilters));
+	const liveAllowed = $derived(matcherCategory.liveAllowed);
 
 	const catalogIdByInferenceId = $derived(
 		new Map(allModels.map((model) => [model.identifier, model._id])),
@@ -131,13 +129,15 @@
 		void loadWorkspace();
 	});
 
+	let initialPreselectStarted = false;
+
 	$effect(() => {
-		const category = categoryId;
+		if (initialPreselectStarted) return;
+		initialPreselectStarted = true;
 		const epoch = ++previewEpoch;
 		touchGeneration += 1;
 		const touchAtStart = touchGeneration;
-		selectedModelIds = new Set();
-		void applyCategorySelection(category, epoch, touchAtStart);
+		void applyCategorySelection("text-generation", epoch, touchAtStart);
 	});
 
 	$effect(() => {
@@ -209,7 +209,7 @@
 		try {
 			const trial = await createModelMatcher(orgId, {
 				presetId: workspaceId,
-				categoryId,
+				categoryId: matcherCategory.categoryId,
 				prompt,
 				context: context.trim() || undefined,
 				inferenceIds: ids,
@@ -238,32 +238,6 @@
 		</p>
 
 		<form class="space-y-5" {onsubmit}>
-			<div class="max-w-xl">
-				<label class="block text-sm font-medium mb-1" for="trial-category">Category</label>
-				<select
-					id="trial-category"
-					bind:value={categoryId}
-					class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
-				>
-					{#each SCORING_CATEGORIES as cat}
-						<option value={cat.id}>
-							{cat.label}{(LIVE_RUN_CATEGORY_IDS as readonly string[]).includes(cat.id)
-								? ""
-								: " (ranking only)"}
-						</option>
-					{/each}
-				</select>
-				<p class="mt-1 text-xs text-slate-500">
-					Changing category replaces the selection with that category's top-ranked models. Add or
-					remove models before you run.
-				</p>
-				{#if !liveAllowed}
-					<p class="mt-1 text-xs text-amber-600">
-						Live runs are chat/text only in V1. Pick a text-capable category to run.
-					</p>
-				{/if}
-			</div>
-
 			<div class="max-w-3xl">
 				<label class="block text-sm font-medium mb-1" for="trial-prompt">Prompt</label>
 				<textarea
@@ -293,11 +267,15 @@
 				{allModels}
 				loading={modelsLoading}
 				shortlistedIds={selectedModelIds}
+				showRangeFilters
 				onAdd={addModel}
 				onRemove={removeModel}
 				onClear={clearModelSelection}
 				onMergeSelection={mergeModelSelection}
 				onExtraRowsChange={handleCollectionRowsChange}
+				onCapabilityFiltersChange={(filters) => {
+					capabilityFilters = filters;
+				}}
 				selectionHint="Click a model to add or remove it from this match."
 			/>
 
@@ -315,6 +293,11 @@
 
 			{#if error}
 				<p class="text-sm text-red-600">{error}</p>
+			{/if}
+			{#if !liveAllowed}
+				<p class="text-xs text-amber-600">
+					Live runs are chat/text only in V1. Pick a text-capable category to run.
+				</p>
 			{/if}
 
 			<div class="flex gap-3">

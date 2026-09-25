@@ -1,10 +1,23 @@
 <script lang="ts">
 	import ModelCollectionAccordion from "./ModelCollectionAccordion.svelte";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
-	import { catalogCapabilitiesMatchFilters } from "../../lib/find/catalog-model-filter";
+	import {
+		catalogCapabilitiesMatchFilters,
+		catalogModelMatchesRange,
+	} from "../../lib/find/catalog-model-filter";
 	import { catalogModelToRow } from "../../lib/find/catalog-model-rows";
 	import type { PresetMatchResult } from "../../lib/find";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
+	import FilterSlider from "../registry/FilterSlider.svelte";
+	import {
+		REGISTRY_CONTEXT_MAX,
+		REGISTRY_CONTEXT_STEP,
+		REGISTRY_PRICE_INPUT_MAX,
+		REGISTRY_PRICE_OUTPUT_MAX,
+		REGISTRY_PRICE_STEP,
+		formatContextFilterValue,
+		formatPriceFilterMax,
+	} from "../registry/registry-filter-config";
 
 	interface Props {
 		orgId: string;
@@ -19,6 +32,9 @@
 		onClear?: () => void;
 		onMergeSelection: (modelIds: string[]) => void;
 		onExtraRowsChange: (rows: PresetMatchResult[], collectionName: string | null) => void;
+		onCapabilityFiltersChange?: (filters: string[]) => void;
+		/** Context-window and price sliders, plus sort. Matcher only. */
+		showRangeFilters?: boolean;
 		selectionHint?: string;
 	}
 
@@ -33,28 +49,61 @@
 		onClear,
 		onMergeSelection,
 		onExtraRowsChange,
+		onCapabilityFiltersChange,
+		showRangeFilters = false,
 		selectionHint = "Click a model to add or remove it from your evaluation.",
 	}: Props = $props();
 
 	let searchQuery = $state("");
 	let capabilityFilters = $state<string[]>([]);
+	let minContextTokens = $state(0);
+	let maxPriceInput = $state(REGISTRY_PRICE_INPUT_MAX);
+	let maxPriceOutput = $state(REGISTRY_PRICE_OUTPUT_MAX);
+	let sortBy = $state<"context" | "input-price">("context");
 	let loadedCollectionRowsById = $state<Map<string, PresetMatchResult[]>>(new Map());
+
+	const maxPriceInputCap = $derived(
+		maxPriceInput < REGISTRY_PRICE_INPUT_MAX ? maxPriceInput : null,
+	);
+	const maxPriceOutputCap = $derived(
+		maxPriceOutput < REGISTRY_PRICE_OUTPUT_MAX ? maxPriceOutput : null,
+	);
+	const rangeFiltersActive = $derived(
+		showRangeFilters &&
+			(minContextTokens > 0 || maxPriceInputCap != null || maxPriceOutputCap != null),
+	);
 
 	const loadedCollectionRows = $derived(
 		[...loadedCollectionRowsById.values()].flat(),
 	);
 
 	const filteredModels = $derived.by(() => {
-		return allModels.filter((model) =>
-			catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters),
-		);
+		return allModels.filter((model) => {
+			if (!catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters)) {
+				return false;
+			}
+			if (!showRangeFilters) return true;
+			return catalogModelMatchesRange(model, {
+				minContextTokens,
+				maxPriceInput: maxPriceInputCap,
+				maxPriceOutput: maxPriceOutputCap,
+			});
+		});
 	});
 
-	const catalogRows = $derived(
-		[...filteredModels]
-			.map(catalogModelToRow)
-			.sort((a, b) => b.contextWindow - a.contextWindow),
-	);
+	const catalogRows = $derived.by(() => {
+		const rows = filteredModels.map(catalogModelToRow);
+		if (showRangeFilters && sortBy === "input-price") {
+			rows.sort((a, b) => {
+				const price = a.pricing.input1kTokens - b.pricing.input1kTokens;
+				if (price !== 0) return price;
+				return b.contextWindow - a.contextWindow;
+			});
+		} else {
+			rows.sort((a, b) => b.contextWindow - a.contextWindow);
+		}
+		return rows;
+	});
 
 	const matchById = $derived.by(() => {
 		const map = new Map<string, PresetMatchResult>();
@@ -101,11 +150,11 @@
 	});
 
 	function toggleCapability(cap: string) {
-		if (capabilityFilters.includes(cap)) {
-			capabilityFilters = capabilityFilters.filter((c) => c !== cap);
-		} else {
-			capabilityFilters = [...capabilityFilters, cap];
-		}
+		const next = capabilityFilters.includes(cap)
+			? capabilityFilters.filter((c) => c !== cap)
+			: [...capabilityFilters, cap];
+		capabilityFilters = next;
+		onCapabilityFiltersChange?.(next);
 	}
 
 	function toggleModel(modelId: string) {
@@ -190,6 +239,48 @@
 						: "s"} shown
 				</p>
 			</div>
+
+			{#if showRangeFilters}
+				<div class="grid gap-4 sm:grid-cols-2">
+					<FilterSlider
+						id="shortlist-filter-context-min"
+						label="Minimum context window"
+						min={0}
+						max={REGISTRY_CONTEXT_MAX}
+						step={REGISTRY_CONTEXT_STEP}
+						bind:value={minContextTokens}
+						formatValue={formatContextFilterValue}
+					/>
+					<div class="space-y-3">
+						<div>
+							<p class="text-sm font-medium text-slate-700 dark:text-slate-300">
+								Price per 1K tokens
+							</p>
+							<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
+								Drag left to set a maximum — right end means no limit
+							</p>
+						</div>
+						<FilterSlider
+							id="shortlist-filter-price-input-max"
+							label="Input"
+							min={0}
+							max={REGISTRY_PRICE_INPUT_MAX}
+							step={REGISTRY_PRICE_STEP}
+							bind:value={maxPriceInput}
+							formatValue={(n) => formatPriceFilterMax(n, REGISTRY_PRICE_INPUT_MAX)}
+						/>
+						<FilterSlider
+							id="shortlist-filter-price-output-max"
+							label="Output"
+							min={0}
+							max={REGISTRY_PRICE_OUTPUT_MAX}
+							step={REGISTRY_PRICE_STEP}
+							bind:value={maxPriceOutput}
+							formatValue={(n) => formatPriceFilterMax(n, REGISTRY_PRICE_OUTPUT_MAX)}
+						/>
+					</div>
+				</div>
+			{/if}
 		</div>
 
 		<ModelCollectionAccordion
@@ -206,10 +297,38 @@
 			<div
 				class="shrink-0 border-b border-slate-200 dark:border-gray-700 px-4 py-3 bg-slate-50/80 dark:bg-gray-800/40"
 			>
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">All models</h2>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{selectionHint}
-				</p>
+				<div class="flex items-start justify-between gap-3">
+					<div>
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">All models</h2>
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+							{selectionHint}
+						</p>
+					</div>
+					{#if showRangeFilters}
+						<div class="flex flex-wrap justify-end gap-1.5" role="group" aria-label="Sort models">
+							<button
+								type="button"
+								class="badge cursor-pointer select-none {sortBy === 'context'
+									? 'badge--info'
+									: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+								aria-pressed={sortBy === "context"}
+								onclick={() => (sortBy = "context")}
+							>
+								Largest context
+							</button>
+							<button
+								type="button"
+								class="badge cursor-pointer select-none {sortBy === 'input-price'
+									? 'badge--info'
+									: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+								aria-pressed={sortBy === "input-price"}
+								onclick={() => (sortBy = "input-price")}
+							>
+								Lowest input price
+							</button>
+						</div>
+					{/if}
+				</div>
 			</div>
 
 			<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-h-[min(52vh,32rem)]">
@@ -221,7 +340,7 @@
 					</div>
 				{:else if displayCatalogRows.length === 0}
 					<div class="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
-						{#if searchQuery.trim() || capabilityFilters.length}
+						{#if searchQuery.trim() || capabilityFilters.length || rangeFiltersActive}
 							No models match your filters.
 						{:else}
 							No models available.

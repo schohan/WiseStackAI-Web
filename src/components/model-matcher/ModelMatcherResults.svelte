@@ -354,6 +354,18 @@
 		const top = rankRows[0];
 		if (top) winnerId = top.inferenceId;
 	}
+
+	const breadcrumbTrail = $derived([
+		{ label: "Model Matcher", href: FIND_ROUTES.workspaceModelMatcher(workspaceId) },
+		{ label: "Match results" },
+	]);
+
+	const matchTitle = $derived.by(() => {
+		if (!trial) return "Match results";
+		const trimmed = trial.prompt.trim().replace(/\s+/g, " ");
+		if (!trimmed) return "Match results";
+		return trimmed.length > 80 ? `${trimmed.slice(0, 80)}…` : trimmed;
+	});
 </script>
 
 <FindModelsWorkspaceLayout
@@ -363,26 +375,37 @@
 	{activeTeamName}
 	workspaceName={workspace?.name}
 	workspaceDescription={workspace?.description}
+	{breadcrumbTrail}
 >
 	<WorkspaceTabPanel>
+		<div class="mb-4">
+			<a
+				href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
+				class="text-sm text-primary hover:underline"
+			>
+				← All matches
+			</a>
+		</div>
+
 		{#if loading}
 			<p class="text-sm text-slate-500">Loading…</p>
 		{:else if error && !trial}
 			<div class="card p-4 text-sm text-red-600">{error}</div>
 		{:else if trial}
 			<div class="flex flex-wrap items-start justify-between gap-3 mb-4">
-				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Match results</h2>
-					<p class="text-sm text-slate-500 mt-1">{trial.status} · {trial.categoryId}</p>
+				<div class="min-w-0">
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white" title={trial.prompt}>
+						{matchTitle}
+					</h2>
+					<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+						{trial.status} · {trial.categoryId}
+					</p>
 				</div>
-				<div class="flex gap-2">
-					{#if active && canRunModelMatcher}
-						<button type="button" class="btn text-sm" onclick={onCancel} disabled={busy}>
-							Cancel
-						</button>
-					{/if}
-					<a href={FIND_ROUTES.workspaceModelMatcher(workspaceId)} class="btn text-sm">All matches</a>
-				</div>
+				{#if active && canRunModelMatcher}
+					<button type="button" class="btn btn--secondary text-sm" onclick={onCancel} disabled={busy}>
+						Cancel
+					</button>
+				{/if}
 			</div>
 
 			<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 mb-4 text-sm">

@@ -1,9 +1,11 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
+	import ModelMatcherExchangeDrawer from "./ModelMatcherExchangeDrawer.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import { listWorkspaceModelMatchers, type ModelMatcherRecord } from "../../lib/model-matcher-api";
+	import { SCORING_CATEGORIES } from "../../lib/modules/model-scoring/model-scoring.schema";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {
@@ -12,6 +14,15 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		canRunModelMatcher?: boolean;
+	}
+
+	interface MatchWinner {
+		name: string;
+		provider: string;
+		text?: string;
+		error?: string;
+		latencyMs?: number;
+		tokenCount?: number;
 	}
 
 	let {
@@ -26,6 +37,17 @@
 	let trials = $state<ModelMatcherRecord[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	let exchangeTrialId = $state<string | null>(null);
+	let exchangeOpener = $state<HTMLElement | null>(null);
+
+	const exchange = $derived.by(() => {
+		if (!exchangeTrialId) return null;
+		const trial = trials.find((item) => item._id === exchangeTrialId);
+		if (!trial) return null;
+		const winner = matchWinner(trial);
+		if (!winner?.text) return null;
+		return { trial, winner };
+	});
 
 	async function load() {
 		loading = true;
@@ -47,6 +69,92 @@
 	$effect(() => {
 		void load();
 	});
+
+	function matchHref(trialId: string): string {
+		return FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, trialId);
+	}
+
+	function categoryLabel(categoryId: string): string {
+		return SCORING_CATEGORIES.find((category) => category.id === categoryId)?.label ?? categoryId;
+	}
+
+	function statusLabel(status: string): string {
+		switch (status) {
+			case "queued":
+				return "Queued";
+			case "running":
+				return "Running";
+			case "completed":
+				return "Completed";
+			case "failed":
+				return "Failed";
+			case "cancelled":
+				return "Cancelled";
+			default:
+				return status;
+		}
+	}
+
+	function statusClass(status: string): string {
+		switch (status) {
+			case "completed":
+				return "badge--success";
+			case "running":
+			case "queued":
+				return "badge--info";
+			case "failed":
+				return "badge--danger";
+			default:
+				return "bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-slate-200";
+		}
+	}
+
+	function formatDate(iso?: string): string {
+		if (!iso) return "";
+		return new Date(iso).toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+		});
+	}
+
+	function providerLabel(slug: string): string {
+		return slug
+			.replace(/[-_]/g, " ")
+			.replace(/\b\w/g, (char) => char.toUpperCase());
+	}
+
+	function matchWinner(trial: ModelMatcherRecord): MatchWinner | null {
+		const inferenceId = trial.winnerInferenceId;
+		if (!inferenceId) return null;
+		const model = trial.models.find((item) => item.inferenceId === inferenceId);
+		const output = trial.outputs.find((item) => item.inferenceId === inferenceId);
+		const text = output?.text?.trim();
+		return {
+			name: model?.displayName ?? "Selected model",
+			provider: model ? providerLabel(model.providerSlug) : "",
+			text: text || undefined,
+			error: output?.error,
+			latencyMs: output?.latencyMs,
+			tokenCount: output?.tokenCount,
+		};
+	}
+
+	function progressWidth(trial: ModelMatcherRecord): number {
+		const total = trial.progress?.total ?? 0;
+		if (total <= 0) return 0;
+		return Math.min(100, Math.round(((trial.progress?.completed ?? 0) / total) * 100));
+	}
+
+	function openExchange(trialId: string, event: MouseEvent) {
+		exchangeOpener = event.currentTarget instanceof HTMLElement ? event.currentTarget : null;
+		exchangeTrialId = trialId;
+	}
+
+	function closeExchange() {
+		exchangeTrialId = null;
+		exchangeOpener?.focus();
+		exchangeOpener = null;
+	}
 </script>
 
 <FindModelsWorkspaceLayout
@@ -92,24 +200,101 @@
 			{:else}
 				<ul class="space-y-3">
 					{#each trials as trial (trial._id)}
+						{@const winner = matchWinner(trial)}
+						{@const prompt = trial.prompt.trim() || "Untitled match"}
 						<li
-							class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4"
+							class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 sm:p-5"
 						>
-							<div class="flex flex-wrap items-start justify-between gap-3">
-								<div class="min-w-0">
-									<a
-										href={FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, trial._id)}
-										class="font-medium text-slate-900 dark:text-white hover:text-brand-600"
-									>
-										{trial.prompt.slice(0, 80)}{trial.prompt.length > 80 ? "…" : ""}
-									</a>
-									<p class="mt-1 text-xs text-slate-500">
-										{trial.categoryId} · {trial.models.length} models · {trial.status}
+							<div class="flex items-center justify-between gap-3">
+								<span class="badge {statusClass(trial.status)} text-xs">{statusLabel(trial.status)}</span>
+								{#if formatDate(trial.completedAt ?? trial.createdAt)}
+									<p class="text-xs text-slate-400 dark:text-slate-500">
+										{formatDate(trial.completedAt ?? trial.createdAt)}
 									</p>
-								</div>
-								<span class="text-xs font-medium uppercase tracking-wide text-slate-500">
-									{trial.status}
-								</span>
+								{/if}
+							</div>
+
+							<a
+								href={matchHref(trial._id)}
+								class="mt-2 block text-sm font-semibold text-slate-900 dark:text-white line-clamp-2 hover:text-primary"
+								title={prompt}
+							>
+								{prompt}
+							</a>
+
+							<div class="mt-3">
+								{#if trial.status === "running" || trial.status === "queued"}
+									<p class="text-sm text-slate-600 dark:text-slate-300">
+										{#if trial.progress?.total}
+											{trial.progress.completed} of {trial.progress.total} models
+										{:else if trial.status === "queued"}
+											Queued
+										{:else}
+											Running
+										{/if}
+									</p>
+									{#if trial.progress?.total}
+										<div
+											class="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-slate-200 dark:bg-gray-700"
+										>
+											<div class="h-full bg-primary" style="width: {progressWidth(trial)}%"></div>
+										</div>
+									{/if}
+								{:else if trial.status === "failed"}
+									<p class="text-sm text-red-600 dark:text-red-400">
+										{trial.errorMessage || "This match failed."}
+									</p>
+								{:else if trial.status === "cancelled"}
+									<p class="text-sm text-slate-500 dark:text-slate-400">This match was cancelled.</p>
+								{:else if winner}
+									<p class="text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
+										Winner
+									</p>
+									<p class="mt-1 text-sm font-medium text-slate-900 dark:text-white">
+										{winner.name}{#if winner.provider}
+											<span class="font-normal text-slate-500 dark:text-slate-400">
+												· {winner.provider}</span
+											>
+										{/if}
+									</p>
+									{#if winner.text}
+										<p class="mt-1 line-clamp-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
+											{winner.text}
+										</p>
+										<button
+											type="button"
+											class="mt-2 text-xs font-medium text-primary hover:underline"
+											onclick={(event) => openExchange(trial._id, event)}
+										>
+											View prompt and response
+										</button>
+									{:else if winner.error}
+										<p class="mt-1 text-sm text-red-600 dark:text-red-400">{winner.error}</p>
+									{:else}
+										<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">No response recorded</p>
+									{/if}
+								{:else if trial.status === "completed"}
+									<p class="text-sm font-medium text-slate-900 dark:text-white">No winner selected</p>
+									<a
+										href={matchHref(trial._id)}
+										class="mt-1 inline-block text-xs font-medium text-primary hover:underline"
+									>
+										Choose a winner
+									</a>
+								{/if}
+							</div>
+
+							<div
+								class="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-gray-800 dark:text-slate-400"
+							>
+								<p>
+									{categoryLabel(trial.categoryId)}
+									<span aria-hidden="true"> · </span>
+									{trial.models.length} model{trial.models.length === 1 ? "" : "s"}
+								</p>
+								<a href={matchHref(trial._id)} class="shrink-0 font-medium text-primary hover:underline">
+									Open match
+								</a>
 							</div>
 						</li>
 					{/each}
@@ -118,3 +303,16 @@
 		{/if}
 	</WorkspaceTabPanel>
 </FindModelsWorkspaceLayout>
+
+<ModelMatcherExchangeDrawer
+	open={exchange != null}
+	modelName={exchange?.winner.name ?? ""}
+	provider={exchange?.winner.provider ?? ""}
+	prompt={exchange?.trial.prompt ?? ""}
+	context={exchange?.trial.context ?? ""}
+	response={exchange?.winner.text ?? ""}
+	latencyMs={exchange?.winner.latencyMs}
+	tokenCount={exchange?.winner.tokenCount}
+	matchHref={exchange ? matchHref(exchange.trial._id) : ""}
+	onclose={closeExchange}
+/>

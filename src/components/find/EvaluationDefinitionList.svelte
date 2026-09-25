@@ -1,5 +1,4 @@
 <script lang="ts">
-	import WorkspaceEvaluationCard from "./WorkspaceEvaluationCard.svelte";
 	import {
 		FIND_ROUTES,
 		sortWorkspaceEvaluationViewModels,
@@ -7,7 +6,7 @@
 		toRunViewModel,
 		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
-	import type { WorkspaceEvaluation } from "../../lib/find";
+	import type { WorkspaceEvaluation, WorkspaceEvaluationViewModel } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -28,6 +27,7 @@
 	}: Props = $props();
 
 	let expandedIds = $state<Set<string>>(new Set());
+	let openMenuId = $state<string | null>(null);
 
 	const views = $derived(
 		sortWorkspaceEvaluationViewModels(
@@ -44,13 +44,48 @@
 		expandedIds = next;
 	}
 
+	function toggleMenu(id: string) {
+		openMenuId = openMenuId === id ? null : id;
+	}
+
+	function closeMenuFromWindow(event: MouseEvent) {
+		const target = event.target;
+		if (target instanceof Element && target.closest("[data-eval-menu]")) return;
+		openMenuId = null;
+	}
+
+	function closeMenuOnEscape(event: KeyboardEvent) {
+		if (event.key === "Escape") openMenuId = null;
+	}
+
 	function runViewModels(definitionId: string, evaluation: WorkspaceEvaluation) {
 		const runs = evaluation.runs ?? [];
 		return runs.map((run, index) =>
 			toRunViewModel(workspaceId, definitionId, run, runs.length - index),
 		);
 	}
+
+	function formatDate(iso: string): string {
+		return new Date(iso).toLocaleDateString("en-US", {
+			month: "short",
+			day: "numeric",
+		});
+	}
+
+	function metadataLine(view: WorkspaceEvaluationViewModel): string {
+		const parts: string[] = [];
+		if (view.scenarioLabel !== "No scenario") parts.push(view.scenarioLabel);
+		parts.push(view.modelsLabel, view.datasetLabel, view.resultsLabel);
+		if (view.reportLabel !== "No report yet") parts.push(view.reportLabel);
+		if (view.driftLabel !== "Not monitored") parts.push(view.driftLabel);
+		if (view.evaluation.championSelection) {
+			parts.push(`Champion: ${view.evaluation.championSelection.tier}`);
+		}
+		return parts.join(" · ");
+	}
 </script>
+
+<svelte:window onclick={closeMenuFromWindow} onkeydown={closeMenuOnEscape} />
 
 {#if showHeader}
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-4">
@@ -93,16 +128,105 @@
 		</p>
 	</div>
 {:else}
-	<div class="space-y-3">
+	<div class="space-y-2">
 		{#each views as view (view.evaluation._id)}
-			<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 overflow-hidden">
-				<WorkspaceEvaluationCard {view} {compact} />
+			{@const menuOpen = openMenuId === view.evaluation._id}
+			<div
+				class="relative rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 {menuOpen
+					? 'z-20'
+					: ''}"
+			>
+				<div
+					class="flex items-start gap-1 transition-colors hover:bg-slate-50 dark:hover:bg-gray-800/40 {view.runCount > 0
+						? 'rounded-t-xl'
+						: 'rounded-xl'} {compact ? 'px-3 py-2' : 'px-4 py-3'} sm:px-5"
+				>
+					<a
+						href={view.primaryActionHref}
+						class="group min-w-0 flex-1 rounded-lg py-0.5 outline-offset-2"
+						aria-label="{view.primaryActionLabel}: {view.evaluation.name}"
+						title={view.evaluation.description || undefined}
+					>
+						<div class="flex items-start justify-between gap-3">
+							<div class="min-w-0">
+								<div class="flex flex-wrap items-center gap-2">
+									<span class="badge {view.statusClass} text-xs">{view.statusLabel}</span>
+									<h3
+										class="text-sm font-semibold text-slate-900 dark:text-white truncate group-hover:text-primary"
+									>
+										{view.evaluation.name}
+									</h3>
+								</div>
+								<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+									{metadataLine(view)}
+									<span class="sm:hidden">
+										<span aria-hidden="true"> · </span>
+										Updated {formatDate(view.updatedAt)}
+									</span>
+								</p>
+								{#if view.attentionLabel}
+									<p class="mt-1 text-xs font-medium text-amber-700 dark:text-amber-300">
+										{view.attentionLabel}
+									</p>
+								{/if}
+							</div>
+							<p class="hidden sm:block shrink-0 pt-0.5 text-xs text-slate-400 dark:text-slate-500">
+								Updated {formatDate(view.updatedAt)}
+							</p>
+						</div>
+					</a>
 
-				{#if view.runCount > 0}
-					<div class="border-t border-slate-100 dark:border-gray-800 px-4 pb-4 sm:px-5">
+					<div class="relative shrink-0" data-eval-menu>
 						<button
 							type="button"
-							class="mt-3 flex w-full items-center justify-between gap-2 text-left text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-primary"
+							class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
+							aria-label="Actions for {view.evaluation.name}"
+							aria-haspopup="menu"
+							aria-expanded={menuOpen}
+							aria-controls="eval-menu-{view.evaluation._id}"
+							onclick={() => toggleMenu(view.evaluation._id)}
+						>
+							<svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+								<path
+									d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z"
+								/>
+							</svg>
+						</button>
+						{#if menuOpen}
+							<div
+								id="eval-menu-{view.evaluation._id}"
+								role="menu"
+								class="absolute right-0 z-20 mt-1 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+							>
+								<a
+									role="menuitem"
+									href={FIND_ROUTES.workspaceEvaluationDetail(workspaceId, view.evaluation._id)}
+									class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+									onclick={() => (openMenuId = null)}
+								>
+									Manage
+								</a>
+								{#if view.secondaryActionLabel && view.secondaryActionHref && canRun}
+									<a
+										role="menuitem"
+										href={view.secondaryActionHref}
+										class="block px-3 py-2 text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+										onclick={() => (openMenuId = null)}
+									>
+										{view.secondaryActionLabel}
+									</a>
+								{/if}
+							</div>
+						{/if}
+					</div>
+				</div>
+
+				{#if view.runCount > 0}
+					<div class="border-t border-slate-100 dark:border-gray-800 px-4 pb-3 sm:px-5">
+						<button
+							type="button"
+							class="mt-2.5 flex w-full items-center justify-between gap-2 text-left text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-primary"
+							aria-expanded={expandedIds.has(view.evaluation._id)}
 							onclick={() => toggleExpanded(view.evaluation._id)}
 						>
 							<span>
@@ -126,10 +250,10 @@
 						</button>
 
 						{#if expandedIds.has(view.evaluation._id)}
-							<ul class="mt-3 space-y-2">
+							<ul class="mt-2 space-y-1">
 								{#each runViewModels(view.evaluation._id, view.evaluation) as runView (runView.run._id)}
 									<li
-										class="flex flex-col gap-2 rounded-lg border border-slate-100 dark:border-gray-800 bg-slate-50/70 dark:bg-gray-950/30 px-3 py-2.5 sm:flex-row sm:items-center sm:justify-between"
+										class="flex flex-col gap-1 rounded-lg px-2 py-2 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50 dark:hover:bg-gray-800/40"
 									>
 										<div class="min-w-0">
 											<div class="flex flex-wrap items-center gap-2">
@@ -143,13 +267,15 @@
 													{runView.triggerLabel}
 												</span>
 											</div>
-											<p class="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+											<p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
 												{runView.resultsLabel}
 												<span aria-hidden="true"> · </span>
 												{runView.dateLabel}
 											</p>
 											{#if runView.run.status === "running" && runView.run.progress}
-												<div class="mt-2 h-1.5 max-w-xs rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden">
+												<div
+													class="mt-2 h-1.5 max-w-xs rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden"
+												>
 													<div
 														class="h-full bg-primary transition-all"
 														style="width: {Math.min(
@@ -164,37 +290,18 @@
 												</div>
 											{/if}
 										</div>
-										<div class="flex shrink-0 gap-2">
-											<a
-												href={runView.primaryActionHref}
-												class="btn btn--secondary btn--sm text-xs"
-											>
-												{runView.primaryActionLabel}
-											</a>
-										</div>
+										<a
+											href={runView.primaryActionHref}
+											class="shrink-0 text-xs font-medium text-primary hover:underline"
+										>
+											{runView.primaryActionLabel}
+										</a>
 									</li>
 								{/each}
 							</ul>
 						{/if}
 					</div>
 				{/if}
-
-				<div class="border-t border-slate-100 dark:border-gray-800 px-4 py-3 sm:px-5 flex flex-wrap gap-2">
-					<a
-						href={FIND_ROUTES.workspaceEvaluationDetail(workspaceId, view.evaluation._id)}
-						class="btn btn--secondary btn--sm text-xs"
-					>
-						Manage
-					</a>
-					{#if view.secondaryActionLabel && canRun}
-						<a
-							href={FIND_ROUTES.workspaceEvaluationDetail(workspaceId, view.evaluation._id)}
-							class="btn btn--primary btn--sm text-xs"
-						>
-							{view.secondaryActionLabel}
-						</a>
-					{/if}
-				</div>
 			</div>
 		{/each}
 	</div>
