@@ -1,16 +1,23 @@
 import type { Db, ObjectId } from "mongodb";
 import { BILLING_ACCOUNTS_COLLECTION } from "../billing/billing.schema";
+import { estimateDriftMonitorCredits } from "../billing/credit-costs";
+import { isDriftEnabledForPlan } from "../billing/plan-config";
 import {
-	DEFAULT_FEATURE_FLAGS,
 	ORGANIZATIONS_COLLECTION,
 	normalizeOrganizationPlan,
 	type OrganizationPlan,
 } from "../organization/organization.schema";
-import { isDriftEnabledForPlan } from "../billing/plan-config";
+
+/** Credits required to start monitoring (one interaction, rounded up). */
+export const DRIFT_MONITOR_MIN_CREDITS = estimateDriftMonitorCredits(1);
 
 export interface DriftAccessStatus {
+	/** True on every plan except Free. */
 	featureEnabled: boolean;
+	/** True when the plan includes drift. Legacy add-on flag is not required. */
 	billingEnabled: boolean;
+	creditBalance: number;
+	creditsSufficient: boolean;
 	canConfigureWatch: boolean;
 	plan: OrganizationPlan;
 	canViewBilling: boolean;
@@ -23,25 +30,23 @@ export async function getDriftAccess(
 	options?: { permissionKeys?: readonly string[] },
 ): Promise<DriftAccessStatus> {
 	const org = await db
-		.collection<{ plan: OrganizationPlan; featureFlags?: Record<string, boolean> }>(
-			ORGANIZATIONS_COLLECTION,
-		)
+		.collection<{ plan: OrganizationPlan }>(ORGANIZATIONS_COLLECTION)
 		.findOne({ _id: orgId });
 
 	const plan = normalizeOrganizationPlan(org?.plan ?? "free");
-	const planDefaults = DEFAULT_FEATURE_FLAGS[plan] ?? DEFAULT_FEATURE_FLAGS.free;
-	const featureEnabled =
-		org?.featureFlags?.enableDriftMonitoring ??
-		planDefaults.enableDriftMonitoring ??
-		false;
+	// Plan is the source of truth. A stored enableDriftMonitoring: false from
+	// org creation must not keep paid plans on the old Platform-only gate.
+	const featureEnabled = isDriftEnabledForPlan(plan);
 
-	// Drift is included on Growth+ plans and metered via credits (no separate Stripe add-on).
 	const billing = await db
-		.collection<{ driftTrackingEnabled?: boolean }>(BILLING_ACCOUNTS_COLLECTION)
+		.collection<{ driftTrackingEnabled?: boolean; creditBalance?: number }>(
+			BILLING_ACCOUNTS_COLLECTION,
+		)
 		.findOne({ organizationId: orgId });
 
-	const planDriftEnabled = isDriftEnabledForPlan(plan);
-	const billingEnabled = planDriftEnabled || Boolean(billing?.driftTrackingEnabled);
+	const creditBalance = billing?.creditBalance ?? 0;
+	const creditsSufficient = creditBalance >= DRIFT_MONITOR_MIN_CREDITS;
+	const billingEnabled = featureEnabled || Boolean(billing?.driftTrackingEnabled);
 
 	const permissionKeys = new Set(options?.permissionKeys ?? []);
 	const canViewBilling =
@@ -51,7 +56,9 @@ export async function getDriftAccess(
 	return {
 		featureEnabled,
 		billingEnabled,
-		canConfigureWatch: featureEnabled && billingEnabled,
+		creditBalance,
+		creditsSufficient,
+		canConfigureWatch: featureEnabled && creditsSufficient,
 		plan,
 		canViewBilling,
 		canManageBilling,

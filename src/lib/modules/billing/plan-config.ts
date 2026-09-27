@@ -98,11 +98,8 @@ export const PAID_PLANS: OrganizationPlan[] = [
   "enterprise",
 ];
 
-/** @deprecated Drift access is credit-metered; plan gate lives in drift-access. */
-export const DRIFT_ENABLED_PLANS: OrganizationPlan[] = [
-  "growth",
-  "enterprise",
-];
+/** Paid plans. Drift is credit-metered and excluded on Free. */
+export const DRIFT_ENABLED_PLANS: OrganizationPlan[] = [...PAID_PLANS];
 
 export function isDriftEnabledForPlan(plan: string): boolean {
   return DRIFT_ENABLED_PLANS.includes(normalizeOrganizationPlan(plan));

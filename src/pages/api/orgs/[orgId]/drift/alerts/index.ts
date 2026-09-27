@@ -34,7 +34,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 	if (permCheck instanceof Response) return permCheck;
 
 	const access = await getDriftAccess(db, orgId);
-	if (!access.canConfigureWatch) {
+	if (!access.featureEnabled) {
 		return jsonResponse({ alerts: [], access });
 	}
 

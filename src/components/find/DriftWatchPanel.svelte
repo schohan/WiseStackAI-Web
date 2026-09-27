@@ -5,6 +5,8 @@
 	interface DriftAccess {
 		featureEnabled: boolean;
 		billingEnabled: boolean;
+		creditsSufficient: boolean;
+		creditBalance: number;
 		canConfigureWatch: boolean;
 		plan: string;
 		canViewBilling: boolean;
@@ -75,21 +77,19 @@
 	let selectedTypes = $state<Set<string>>(new Set());
 
 	const canShowToggle = $derived(hasSavedModel && access?.canConfigureWatch);
-	const needsPlatformPlan = $derived(
+	const needsPaidPlan = $derived(
 		hasSavedModel && access && !access.featureEnabled && !accessLoading,
 	);
-	const needsDriftAddOn = $derived(
+	const needsCredits = $derived(
 		hasSavedModel &&
 			access &&
 			access.featureEnabled &&
-			!access.billingEnabled &&
+			!access.creditsSufficient &&
 			!accessLoading,
 	);
-	const showUpgrade = $derived(needsPlatformPlan || needsDriftAddOn);
+	const showUpgrade = $derived(needsPaidPlan || needsCredits);
 	const billingHref = $derived(
-		needsDriftAddOn
-			? "/app/settings/billing?intent=drift-addon#drift-addon"
-			: "/app/settings/billing#plan-tiers",
+		needsCredits ? "/app/settings/billing#buy-credits" : "/app/settings/billing#plan-tiers",
 	);
 
 	$effect(() => {
@@ -170,12 +170,12 @@
 					Checking drift monitoring availability…
 				{:else if canShowToggle}
 					Alerts fire when registry, pricing, or workload signals affect your saved model.
-				{:else if needsPlatformPlan}
-					Drift monitoring is included on the Platform plan. Upgrade your organization plan
+				{:else if needsPaidPlan}
+					Drift monitoring is available on every paid plan. Upgrade from the Free plan
 					to watch your saved model for registry, pricing, and workload changes.
-				{:else if needsDriftAddOn}
-					Your plan includes drift monitoring, but the drift tracking add-on is not enabled
-					yet. Turn it on in billing to start alerts for your saved model.
+				{:else if needsCredits}
+					Your plan includes drift monitoring. Add credits to watch your saved model
+					for registry, pricing, and workload changes.
 				{:else}
 					Configure alerts for your saved model.
 				{/if}
@@ -248,11 +248,11 @@
 		<div class="mt-3 space-y-2">
 			{#if access?.canManageBilling}
 				<a href={billingHref} class="btn btn--secondary text-sm inline-flex">
-					{needsPlatformPlan ? "Upgrade plan" : "Enable drift add-on"}
+					{needsPaidPlan ? "Upgrade plan" : "Add credits"}
 				</a>
 			{:else if access?.canViewBilling}
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					You can view billing settings, but only org admins can change plans or enable add-ons.
+					You can view billing settings, but only org admins can change plans or buy credits.
 				</p>
 				<a href={billingHref} class="text-xs text-primary inline-block hover:underline">
 					View billing settings →
@@ -260,9 +260,7 @@
 			{:else}
 				<p class="text-xs text-slate-500 dark:text-slate-400">
 					Ask your org admin to
-					{needsPlatformPlan
-						? "upgrade to Platform"
-						: "enable the drift tracking add-on in billing"}.
+					{needsPaidPlan ? "upgrade from the Free plan" : "add credits in billing"}.
 				</p>
 			{/if}
 		</div>

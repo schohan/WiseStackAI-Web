@@ -1,6 +1,6 @@
 /**
  * POST /api/orgs/[orgId]/billing/add-ons/drift/enable
- * Drift monitoring is included on Growth+ plans and metered via credits (no Stripe add-on).
+ * Drift monitoring is included on every paid plan and metered via credits (no Stripe add-on).
  */
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../../../lib/db-config";
@@ -15,6 +15,7 @@ import { BillingRepository } from "../../../../../../../lib/modules/billing/bill
 import { BillingAccountNotFoundError } from "../../../../../../../lib/modules/billing/billing.schema";
 import { createAuditEntry } from "../../../../../../../lib/modules/audit/audit.helper";
 import { normalizeOrganizationPlan } from "../../../../../../../lib/modules/organization/organization.schema";
+import { estimateDriftMonitorCredits } from "../../../../../../../lib/modules/billing/credit-costs";
 import { isDriftEnabledForPlan } from "../../../../../../../lib/modules/billing/plan-config";
 
 export const prerender = false;
@@ -58,11 +59,23 @@ export async function POST({
       return jsonResponse(
         {
           error:
-            "Drift monitoring is available on Growth and Business plans. Upgrade to enable monitoring (usage is credit-metered).",
+            "Drift monitoring is available on paid plans. Upgrade from Free to enable monitoring (usage is credit-metered).",
           code: "UPGRADE_REQUIRED",
-          requiredPlan: "growth",
+          requiredPlan: "starter",
         },
         403,
+      );
+    }
+
+    const balance = account.creditBalance ?? 0;
+    if (balance < estimateDriftMonitorCredits(1)) {
+      return jsonResponse(
+        {
+          error:
+            "Drift monitoring needs credits. Add credits to your balance to enable it.",
+          code: "INSUFFICIENT_CREDITS",
+        },
+        402,
       );
     }
 

@@ -390,7 +390,7 @@ describe("handleStripeWebhookEvent()", () => {
     expect(account?.driftAddOnSubscriptionItemId ?? undefined).toBeUndefined();
   });
 
-  it("should not enable drift for starter plan subscriptions", async () => {
+  it("should enable drift for starter plan subscriptions (credit-metered)", async () => {
     const prevTeam = process.env.STRIPE_PRICE_TEAM_MONTHLY;
     process.env.STRIPE_PRICE_TEAM_MONTHLY = "price_team_monthly";
 
@@ -425,7 +425,7 @@ describe("handleStripeWebhookEvent()", () => {
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: testOrgId });
-    expect(account?.driftTrackingEnabled).toBe(false);
+    expect(account?.driftTrackingEnabled).toBe(true);
   });
 
   it("should clear drift add-on fields on subscription.deleted (Task 4.6)", async () => {

@@ -7,6 +7,7 @@ import {
 } from "./plan-tiers.js";
 import {
   getMonthlyCreditAllowance,
+  isDriftEnabledForPlan,
   PLAN_MONTHLY_CREDITS,
 } from "./plan-config.js";
 
@@ -38,6 +39,16 @@ describe("plan-tiers", () => {
       "enterprise",
     ]);
     expect(options.find((t) => t.plan === "free")?.maxWorkspaces).toBe(1);
+  });
+
+  it("enables drift on every plan except free", () => {
+    expect(isDriftEnabledForPlan("free")).toBe(false);
+    expect(isDriftEnabledForPlan("starter")).toBe(true);
+    expect(isDriftEnabledForPlan("team")).toBe(true);
+    expect(isDriftEnabledForPlan("growth")).toBe(true);
+    expect(isDriftEnabledForPlan("business")).toBe(true);
+    expect(isDriftEnabledForPlan("platform")).toBe(true);
+    expect(isDriftEnabledForPlan("enterprise")).toBe(true);
   });
 
   it("getMonthlyCreditAllowance matches plan credit pools", () => {

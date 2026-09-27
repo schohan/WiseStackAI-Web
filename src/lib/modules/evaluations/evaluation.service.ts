@@ -776,9 +776,14 @@ export class EvaluationService {
       }
 
       const access = await getDriftAccess(this.db, this.orgId);
-      if (!access.canConfigureWatch) {
+      if (!access.featureEnabled) {
         throw new EvaluationDriftWatchError(
-          "Drift monitoring requires the Platform plan and the drift tracking add-on.",
+          "Drift monitoring is available on paid plans. Upgrade from the Free plan to enable it.",
+        );
+      }
+      if (!access.creditsSufficient) {
+        throw new EvaluationDriftWatchError(
+          "Drift monitoring needs credits. Add credits to your organization balance to enable it.",
         );
       }
 

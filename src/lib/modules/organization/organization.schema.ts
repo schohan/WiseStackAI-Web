@@ -122,6 +122,7 @@ export const DEFAULT_FEATURE_FLAGS: Record<
     enableCustomEvaluation: true,
     enableModelMatcher: true,
     enableApiAccess: true,
+    enableDriftMonitoring: true,
   },
   growth: {
     ...BASE_FLAGS,

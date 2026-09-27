@@ -45,7 +45,7 @@
 	}
 </script>
 
-<section class="card">
+<section class="card" id="buy-credits">
 	<div class="card-header">
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Buy credits</h2>
 		<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">

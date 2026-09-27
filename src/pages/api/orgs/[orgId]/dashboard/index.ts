@@ -192,7 +192,7 @@ export async function GET({
 
     const driftAccess = await getDriftAccess(db, orgId);
     let driftNotifications: DriftAlertSummary[] = [];
-    if (driftAccess.canConfigureWatch) {
+    if (driftAccess.featureEnabled) {
       const driftRepo = new DriftRepository(db, orgId);
       driftNotifications = await driftRepo.listRecentAlerts(5);
     }
