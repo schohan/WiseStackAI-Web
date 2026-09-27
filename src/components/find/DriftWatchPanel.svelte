@@ -11,6 +11,19 @@
 		canManageBilling: boolean;
 	}
 
+	export interface DriftNextAction {
+		label: string;
+		href?: string;
+		onclick?: () => void;
+		disabled?: boolean;
+	}
+
+	export interface DriftSavedModel {
+		tierLabel: string;
+		modelName?: string | null;
+		savedAtLabel?: string | null;
+	}
+
 	interface Props {
 		orgId: string;
 		/** Evaluation that owns drift monitoring (required). */
@@ -19,6 +32,13 @@
 		hasSavedModel: boolean;
 		driftWatch?: WorkspaceDriftWatch;
 		compact?: boolean;
+		/** Shown when no saved model exists. Defaults to the results-link explanation. */
+		emptyMessage?: string;
+		/** Primary action for the no-saved-model state. Omitted on the results page. */
+		nextAction?: DriftNextAction;
+		/** Run complete → Save a model → Turn on monitoring. */
+		showSetupSteps?: boolean;
+		savedModel?: DriftSavedModel;
 		onupdated?: (watch: WorkspaceDriftWatch | undefined) => void;
 	}
 
@@ -28,6 +48,10 @@
 		hasSavedModel,
 		driftWatch,
 		compact = false,
+		emptyMessage,
+		nextAction,
+		showSetupSteps = false,
+		savedModel,
 		onupdated,
 	}: Props = $props();
 
@@ -39,6 +63,9 @@
 		{ id: "new_model", label: "New model releases" },
 		{ id: "workload", label: "Workload score decline" },
 	] as const;
+
+	const defaultEmptyMessage =
+		"Monitoring compares later runs to a model you save from results.";
 
 	let access = $state<DriftAccess | null>(null);
 	let accessLoading = $state(true);
@@ -129,31 +156,28 @@
 </script>
 
 <div
-	class="rounded-lg border border-slate-200 dark:border-gray-700 {compact
+	class="rounded-xl border border-slate-200 dark:border-gray-700 {compact
 		? 'p-4'
-		: 'p-5'} {enabled ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40' : ''}"
+		: 'p-5'} {enabled ? 'bg-emerald-50/60 dark:bg-emerald-950/20 border-emerald-200 dark:border-emerald-900/40' : 'bg-white dark:bg-gray-900/40'}"
 >
 	<div class="flex items-start justify-between gap-4">
 		<div class="min-w-0">
-			<h3 class="text-sm font-semibold text-slate-900 dark:text-white">
-				Monitor for drift
-			</h3>
+			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Drift monitoring</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 				{#if !hasSavedModel}
-					Save a production model for this scenario to enable ongoing drift and new-model
-					watch.
+					{emptyMessage ?? defaultEmptyMessage}
 				{:else if accessLoading}
 					Checking drift monitoring availability…
 				{:else if canShowToggle}
-					We will alert you when registry, pricing, or workload signals affect your saved model.
+					Alerts fire when registry, pricing, or workload signals affect your saved model.
 				{:else if needsPlatformPlan}
 					Drift monitoring is included on the Platform plan. Upgrade your organization plan
-					to watch this scenario for registry, pricing, and workload changes.
+					to watch your saved model for registry, pricing, and workload changes.
 				{:else if needsDriftAddOn}
 					Your plan includes drift monitoring, but the drift tracking add-on is not enabled
-					yet. Turn it on in billing to start alerts for this scenario.
+					yet. Turn it on in billing to start alerts for your saved model.
 				{:else}
-					Configure alerts after you save a model for this scenario.
+					Configure alerts for your saved model.
 				{/if}
 			</p>
 		</div>
@@ -172,6 +196,53 @@
 			</label>
 		{/if}
 	</div>
+
+	{#if hasSavedModel && savedModel}
+		<div class="mt-3 rounded-lg border border-slate-200/80 dark:border-gray-700 bg-slate-50/80 dark:bg-gray-900/50 px-3 py-2">
+			<p class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Saved model</p>
+			<p class="text-sm font-medium text-slate-900 dark:text-white mt-0.5">
+				{savedModel.modelName ?? savedModel.tierLabel}
+			</p>
+			{#if savedModel.modelName || savedModel.savedAtLabel}
+				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+					{#if savedModel.modelName}{savedModel.tierLabel}{/if}
+					{#if savedModel.modelName && savedModel.savedAtLabel}
+						<span aria-hidden="true"> · </span>
+					{/if}
+					{#if savedModel.savedAtLabel}Saved {savedModel.savedAtLabel}{/if}
+				</p>
+			{/if}
+		</div>
+	{/if}
+
+	{#if !hasSavedModel && nextAction}
+		<div class="mt-4">
+			{#if nextAction.href}
+				<a href={nextAction.href} class="btn btn--primary text-sm inline-flex">
+					{nextAction.label}
+				</a>
+			{:else}
+				<button
+					type="button"
+					class="btn btn--primary text-sm"
+					disabled={nextAction.disabled}
+					onclick={() => nextAction.onclick?.()}
+				>
+					{nextAction.label}
+				</button>
+			{/if}
+		</div>
+	{/if}
+
+	{#if !hasSavedModel && showSetupSteps}
+		<ol class="mt-4 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+			<li class="text-emerald-700 dark:text-emerald-400">Run complete</li>
+			<li class="text-slate-300 dark:text-slate-600" aria-hidden="true">/</li>
+			<li class="font-medium text-slate-900 dark:text-white" aria-current="step">Save a model</li>
+			<li class="text-slate-300 dark:text-slate-600" aria-hidden="true">/</li>
+			<li class="text-slate-500 dark:text-slate-400">Turn on monitoring</li>
+		</ol>
+	{/if}
 
 	{#if showUpgrade}
 		<div class="mt-3 space-y-2">
@@ -197,7 +268,7 @@
 		</div>
 	{/if}
 
-	{#if canShowToggle && enabled}
+	{#if canShowToggle}
 		<div class="mt-4 pt-4 border-t border-slate-200/80 dark:border-gray-700/80">
 			<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
 				Alert types

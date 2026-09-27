@@ -8,6 +8,11 @@
 		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
 	import {
+		championModelLabel,
+		championTierLabel,
+		formatWorkspaceHomeDate,
+	} from "../../lib/find/workspace-home";
+	import {
 		cancelEvaluationRun,
 		createEvaluationRun,
 		fetchEvaluationDefinition,
@@ -69,6 +74,59 @@
 			toRunViewModel(workspaceId, definitionId, run, runs.length - index),
 		),
 	);
+
+	/** Newest completed run. Run lists are ordered newest first. */
+	const completedRun = $derived(runs.find((run) => run.status === "completed") ?? null);
+
+	const driftSavedModel = $derived.by(() => {
+		if (!definition?.championSelection) return undefined;
+		const savedOn = formatWorkspaceHomeDate(definition.championSelection.acceptedAt);
+		return {
+			tierLabel: championTierLabel(definition.championSelection.tier),
+			modelName: championModelLabel(definition),
+			savedAtLabel: savedOn || null,
+		};
+	});
+
+	const driftEmptyMessage = $derived.by(() => {
+		if (!definition || definition.championSelection || completedRun) return undefined;
+		if (definition.status === "draft") {
+			return "Finish setup and run this evaluation. You can turn on drift monitoring after you save a model from the results.";
+		}
+		return "Run this evaluation first. Drift monitoring compares later runs to a model you save from the results.";
+	});
+
+	const driftNextAction = $derived.by(() => {
+		if (!definition || definition.championSelection) return undefined;
+		if (completedRun) {
+			return {
+				label: "Review results and save a model",
+				href: FIND_ROUTES.workspaceEvaluationRunResults(
+					workspaceId,
+					definitionId,
+					completedRun._id,
+				),
+			};
+		}
+		if (definition.status === "draft" && canRun) {
+			return {
+				label: "Continue setup",
+				href: FIND_ROUTES.workspaceEvaluationNew(workspaceId, {
+					evaluationId: definitionId,
+				}),
+			};
+		}
+		if (canRun && (definition.defaultConfig?.metrics.length ?? 0) > 0) {
+			return {
+				label: actionLoading ? "Starting…" : "Re-run",
+				disabled: actionLoading,
+				onclick: () => {
+					void handleRerun();
+				},
+			};
+		}
+		return undefined;
+	});
 
 	async function load() {
 		loading = true;
@@ -369,21 +427,17 @@
 			{/if}
 		</section>
 
-		<section class="mb-6 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-5">
-			<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Drift monitoring</h2>
-			<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-				{#if definition.driftWatch?.enabled}
-					Monitoring enabled — new runs can be triggered when drift signals fire.
-				{:else}
-					Enable drift monitoring to compare future runs against your saved champion model.
-				{/if}
-			</p>
+		<section class="mb-6">
 			<DriftWatchPanel
 				{orgId}
 				evaluationId={definitionId}
 				{workspaceId}
 				hasSavedModel={Boolean(definition.championSelection)}
 				driftWatch={definition.driftWatch}
+				emptyMessage={driftEmptyMessage}
+				nextAction={driftNextAction}
+				showSetupSteps={Boolean(completedRun)}
+				savedModel={driftSavedModel}
 				onupdated={handleDriftWatchUpdated}
 			/>
 		</section>

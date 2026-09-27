@@ -6,6 +6,10 @@
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { WorkspaceDriftWatch } from "../../lib/find/types";
 	import {
+		championTierLabel,
+		formatWorkspaceHomeDate,
+	} from "../../lib/find/workspace-home";
+	import {
 		progressPercent,
 		startEvaluationRunPolling,
 	} from "../../lib/evaluation-poll";
@@ -58,6 +62,12 @@
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
 		recommendations?: RecommendationSet;
+		championSelection?: {
+			modelId: string;
+			tier: string;
+			acceptedAt: string;
+		};
+		driftWatch?: WorkspaceDriftWatch;
 		createdAt: string;
 	}
 
@@ -264,12 +274,36 @@
 			});
 	});
 
+	const driftSavedModel = $derived.by(() => {
+		if (!evaluation) return undefined;
+		const champion = evaluation.championSelection;
+		if (champion) {
+			const match = evaluation.recommendations?.recommendations.find(
+				(rec) => rec.modelId === champion.modelId,
+			);
+			const savedOn = formatWorkspaceHomeDate(champion.acceptedAt);
+			return {
+				tierLabel: championTierLabel(champion.tier),
+				modelName: match?.modelName ?? null,
+				savedAtLabel: savedOn || null,
+			};
+		}
+		const tier = evaluation.recommendations?.selectedTier;
+		if (!tier) return undefined;
+		const match = evaluation.recommendations?.recommendations.find((rec) => rec.tier === tier);
+		const selectedAt = evaluation.recommendations?.selectedAt;
+		const savedOn = selectedAt ? formatWorkspaceHomeDate(selectedAt) : "";
+		return {
+			tierLabel: championTierLabel(tier),
+			modelName: match?.modelName ?? null,
+			savedAtLabel: savedOn || null,
+		};
+	});
+
 	$effect(() => {
 		if (!evaluation) return;
-		workspaceDriftWatch = evaluation.driftWatch as typeof workspaceDriftWatch;
-		workspaceHasSavedModel = Boolean(
-			(evaluation as Record<string, unknown>).championSelection,
-		);
+		workspaceDriftWatch = evaluation.driftWatch;
+		workspaceHasSavedModel = Boolean(evaluation.championSelection);
 	});
 
 	async function selectRecommendation(tier: Recommendation["tier"], reason: string) {
@@ -585,6 +619,8 @@
 					hasSavedModel={workspaceHasSavedModel ||
 						Boolean(evaluation.recommendations?.selectedTier)}
 					driftWatch={workspaceDriftWatch}
+					emptyMessage="Save a recommendation above. That model becomes the baseline for drift alerts."
+					savedModel={driftSavedModel}
 					onupdated={(watch) => {
 						workspaceDriftWatch = watch;
 						workspaceHasSavedModel = true;
