@@ -230,29 +230,29 @@ Same shape as eval cancel.
 
 ## Model Matcher jobs
 
-Base path: `/trials`
+Base path: `/model-matcher`
 
 ### `POST /model-matcher/run`
 
-Submit a Model Trial job. Body: `ModelMatcherRunRequest` (`contracts/model-matcher-run-request.schema.json`). **202** `{ job_id, status: "queued", scenario }`.
+Submit a Model Matcher job. Body: `ModelMatcherRunRequest` (`contracts/model-matcher-run-request.schema.json`). **202** `{ job_id, status: "queued", scenario }`.
 
 Live OpenRouter chat runs when `FEATURE_OPENROUTER_MODEL_MATCHER` is on, `OPENROUTER_API_KEY` is set, and `metadata.mock_scenario` is omitted. Otherwise the mock runner is used (`partial-fail` / `all-fail` / `fail-run` / default scenario).
 
-### `GET /trials/{job_id}/status`
+### `GET /model-matcher/{job_id}/status`
 
 `{ job_id, status, progress?, message?, started_at?, completed_at?, error_message? }`.
 
-### `GET /trials/{job_id}/results`
+### `GET /model-matcher/{job_id}/results`
 
 Per-model `outputs` when `status === completed`. Mixed failures include `error_message` (e.g. `"1 of 2 models failed"`). **409** if not ready.
 
-### `POST /trials/{job_id}/cancel`
+### `POST /model-matcher/{job_id}/cancel`
 
 Best-effort cancel.
 
 ### `GET /admin/jobs/model-matcher`
 
-In-memory trial job list for Platform Ops.
+In-memory Model Matcher job list for Platform Ops. `GET /admin/overview` reports `model_matcher_jobs_total` and `model_matcher_jobs_active`.
 
 ---
 
@@ -268,9 +268,9 @@ contracts/
 ├── golden-synthesis-request.schema.json
 ├── golden-synthesis-result.schema.json
 ├── golden-synthesis-status.schema.json
-├── trial-run-request.schema.json
-├── trial-run-status.schema.json
-├── trial-run-result.schema.json
+├── model-matcher-run-request.schema.json
+├── model-matcher-run-status.schema.json
+├── model-matcher-run-result.schema.json
 └── …
 ```
 

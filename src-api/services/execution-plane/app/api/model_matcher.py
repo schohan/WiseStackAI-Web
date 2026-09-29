@@ -12,16 +12,15 @@ from pydantic import BaseModel
 
 from app.auth import require_bearer
 from app.config import Settings, is_openrouter_model_matcher_enabled
-from app.core.trial_job_registry import TrialJobRegistry
-from app.core.trial_live_runner import create_openrouter_chat_fn, run_live_trial
-from app.core.trial_runner import run_mock_trial
-from app.core.trial_submit_payload import (
+from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
+from app.core.model_matcher_live_runner import create_openrouter_chat_fn, run_live_model_matcher
+from app.core.model_matcher_runner import run_mock_model_matcher
+from app.core.model_matcher_submit_payload import (
     ContractValidationError,
-    parse_trial_submit_payload,
+    parse_model_matcher_submit_payload,
 )
 
 router = APIRouter(prefix="/model-matcher", tags=["model-matcher"])
-trials_alias_router = APIRouter(prefix="/trials", tags=["model-matcher"])
 logger = structlog.get_logger()
 
 
@@ -30,8 +29,8 @@ class CancelResponse(BaseModel):
     cancelled: bool
 
 
-def _registry(request: Request) -> TrialJobRegistry:
-    return request.app.state.trial_registry
+def _registry(request: Request) -> ModelMatcherJobRegistry:
+    return request.app.state.model_matcher_registry
 
 
 def _auth_dep(
@@ -48,7 +47,7 @@ AuthDep = Annotated[None, Depends(_auth_dep)]
 async def post_model_matcher_run(
     request: Request,
     _: AuthDep,
-    registry: Annotated[TrialJobRegistry, Depends(_registry)],
+    registry: Annotated[ModelMatcherJobRegistry, Depends(_registry)],
 ) -> dict[str, str]:
     try:
         body = await request.json()
@@ -56,7 +55,7 @@ async def post_model_matcher_run(
         raise HTTPException(status_code=400, detail={"error": "invalid_json"}) from err
 
     try:
-        payload = parse_trial_submit_payload(body)
+        payload = parse_model_matcher_submit_payload(body)
     except ContractValidationError as err:
         raise HTTPException(
             status_code=422,
@@ -88,14 +87,14 @@ async def post_model_matcher_run(
     async def run_job() -> None:
         try:
             if use_live:
-                await run_live_trial(
+                await run_live_model_matcher(
                     payload=payload,
                     registry=registry,
                     abort_event=entry.abort_event,
                     chat=create_openrouter_chat_fn(settings, entry.abort_event),
                 )
             else:
-                await run_mock_trial(
+                await run_mock_model_matcher(
                     payload=payload,
                     registry=registry,
                     abort_event=entry.abort_event,
@@ -128,7 +127,7 @@ async def post_model_matcher_run(
 async def get_model_matcher_status(
     job_id: str,
     _: AuthDep,
-    registry: Annotated[TrialJobRegistry, Depends(_registry)],
+    registry: Annotated[ModelMatcherJobRegistry, Depends(_registry)],
 ) -> dict[str, object]:
     entry = registry.get(job_id)
     if not entry:
@@ -147,7 +146,7 @@ async def get_model_matcher_status(
 async def get_model_matcher_results(
     job_id: str,
     _: AuthDep,
-    registry: Annotated[TrialJobRegistry, Depends(_registry)],
+    registry: Annotated[ModelMatcherJobRegistry, Depends(_registry)],
 ) -> dict[str, object]:
     entry = registry.get(job_id)
     if not entry:
@@ -170,7 +169,7 @@ async def get_model_matcher_results(
 async def cancel_model_matcher(
     job_id: str,
     _: AuthDep,
-    registry: Annotated[TrialJobRegistry, Depends(_registry)],
+    registry: Annotated[ModelMatcherJobRegistry, Depends(_registry)],
 ) -> CancelResponse:
     entry = registry.get(job_id)
     if not entry:
@@ -207,4 +206,3 @@ def _register_routes(api_router: APIRouter) -> None:
 
 
 _register_routes(router)
-_register_routes(trials_alias_router)

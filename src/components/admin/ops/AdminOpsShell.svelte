@@ -603,8 +603,8 @@
 									</tr>
 									<tr class="border-t border-slate-200 dark:border-gray-700">
 										<td class="px-3 py-2">Model Matcher jobs</td>
-										<td class="px-3 py-2">{mem.trial_jobs_active ?? 0}</td>
-										<td class="px-3 py-2">{mem.trial_jobs_total ?? 0}</td>
+										<td class="px-3 py-2">{mem.model_matcher_jobs_active ?? 0}</td>
+										<td class="px-3 py-2">{mem.model_matcher_jobs_total ?? 0}</td>
 									</tr>
 								</tbody>
 							</table>
@@ -993,7 +993,7 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400">
 				In-memory registry: {epOverview.eval_jobs_active}/{epOverview.eval_jobs_total} eval,
 				{epOverview.synthesis_jobs_active}/{epOverview.synthesis_jobs_total} synthesis,
-				{epOverview.trial_jobs_active ?? 0}/{epOverview.trial_jobs_total ?? 0} trials active/total
+				{epOverview.model_matcher_jobs_active ?? 0}/{epOverview.model_matcher_jobs_total ?? 0} model matcher active/total
 			</p>
 		{/if}
 		<div class="grid gap-6 lg:grid-cols-3">

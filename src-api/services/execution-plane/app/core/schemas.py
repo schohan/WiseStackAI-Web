@@ -122,7 +122,7 @@ class StoredJobResults(BaseModel):
     results: list[BackendResultRow]
 
 
-class TrialRunModel(BaseModel):
+class ModelMatcherRunModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     inference_id: str = Field(min_length=1)
@@ -137,7 +137,7 @@ class ModelMatcherRunRequest(BaseModel):
     organization_id: str = Field(min_length=1)
     prompt: str = Field(min_length=1)
     context: str | None = None
-    models: list[TrialRunModel] = Field(min_length=1)
+    models: list[ModelMatcherRunModel] = Field(min_length=1)
     metadata: dict[str, Any] | None = None
 
 

@@ -36,19 +36,6 @@ export function datasetsUsedByWorkspace(
 	);
 }
 
-/** Most recently accepted champion in this workspace. */
-export function latestChampion(
-	evaluations: WorkspaceEvaluation[],
-): WorkspaceEvaluation | null {
-	const withChampion = evaluations.filter((evaluation) => evaluation.championSelection);
-	if (withChampion.length === 0) return null;
-	return [...withChampion].sort(
-		(a, b) =>
-			Date.parse(b.championSelection!.acceptedAt) -
-			Date.parse(a.championSelection!.acceptedAt),
-	)[0];
-}
-
 /** Model name from the saved recommendation, when the evaluation still has it. */
 export function championModelLabel(evaluation: WorkspaceEvaluation): string | null {
 	const modelId = evaluation.championSelection?.modelId;

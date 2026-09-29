@@ -1,4 +1,4 @@
-"""In-memory trial job registry (per-process, lost on restart)."""
+"""In-memory model matcher job registry (per-process, lost on restart)."""
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from app.core.schemas import ExecutionStatus, ModelMatcherRunOutput, ModelMatche
 
 
 @dataclass
-class TrialJobEntry:
+class ModelMatcherJobEntry:
     job_id: str
     status: ExecutionStatus
     started_at: datetime
@@ -26,9 +26,9 @@ class TrialJobEntry:
     task: asyncio.Task[Any] | None = None
 
 
-class TrialJobRegistry:
+class ModelMatcherJobRegistry:
     def __init__(self) -> None:
-        self._jobs: dict[str, TrialJobEntry] = {}
+        self._jobs: dict[str, ModelMatcherJobEntry] = {}
 
     def register(
         self,
@@ -39,8 +39,8 @@ class TrialJobRegistry:
         request: ModelMatcherRunRequest | None = None,
         scenario_name: str | None = None,
         progress: float = 0.0,
-    ) -> TrialJobEntry:
-        entry = TrialJobEntry(
+    ) -> ModelMatcherJobEntry:
+        entry = ModelMatcherJobEntry(
             job_id=job_id,
             status=status,
             started_at=started_at,
@@ -51,7 +51,7 @@ class TrialJobRegistry:
         self._jobs[job_id] = entry
         return entry
 
-    def get(self, job_id: str) -> TrialJobEntry | None:
+    def get(self, job_id: str) -> ModelMatcherJobEntry | None:
         return self._jobs.get(job_id)
 
     def set_status(
@@ -94,5 +94,5 @@ class TrialJobRegistry:
         if entry:
             entry.task = task
 
-    def list_all(self) -> list[TrialJobEntry]:
+    def list_all(self) -> list[ModelMatcherJobEntry]:
         return sorted(self._jobs.values(), key=lambda entry: entry.started_at, reverse=True)

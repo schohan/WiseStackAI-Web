@@ -93,6 +93,7 @@
 	);
 
 	$effect(() => {
+		if (saving) return;
 		enabled = driftWatch?.enabled ?? false;
 		selectedTypes = new Set(
 			driftWatch?.types?.length
@@ -182,18 +183,15 @@
 			</p>
 		</div>
 		{#if canShowToggle}
-			<label class="flex items-center gap-2 shrink-0 cursor-pointer">
-				<input
-					type="checkbox"
-					class="rounded border-slate-300 text-primary focus:ring-primary"
-					checked={enabled}
-					disabled={saving}
-					onchange={toggleEnabled}
-				/>
-				<span class="text-sm font-medium text-slate-700 dark:text-slate-300">
-					{saving ? "Saving…" : enabled ? "On" : "Off"}
-				</span>
-			</label>
+			<button
+				type="button"
+				class="btn text-sm shrink-0 {enabled ? 'btn--secondary' : 'btn--primary'}"
+				aria-pressed={enabled}
+				disabled={saving}
+				onclick={toggleEnabled}
+			>
+				{saving ? "Saving…" : enabled ? "Turn off" : "Turn on"}
+			</button>
 		{/if}
 	</div>
 

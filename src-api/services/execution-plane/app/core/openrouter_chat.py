@@ -1,4 +1,4 @@
-"""OpenRouter chat/completions client for Model Trials."""
+"""OpenRouter chat/completions client for Model Matcher."""
 
 from __future__ import annotations
 

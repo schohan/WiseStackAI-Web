@@ -20,8 +20,8 @@ export interface ExecutionPlaneOverview {
   eval_jobs_active: number;
   synthesis_jobs_total: number;
   synthesis_jobs_active: number;
-  trial_jobs_total?: number;
-  trial_jobs_active?: number;
+  model_matcher_jobs_total?: number;
+  model_matcher_jobs_active?: number;
   scenarios: string[];
 }
 

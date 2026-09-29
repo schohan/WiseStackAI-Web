@@ -13,13 +13,13 @@ The WiseStackAI platform splits **control plane** (web app in `src/`) from **exe
                             │ HTTP (Bearer INTERNAL_SERVICE_TOKEN)
                             │ POST /evals/run, GET /evals/:id/status
                             │ POST /synthesis/run, GET /synthesis/:id/*
-                            │ POST /model-matcher/run, GET /trials/:id/*
+                            │ POST /model-matcher/run, GET /model-matcher/:id/*
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  Execution Plane (FastAPI — src-api/services/execution-plane/)  │
 │  Phase 0: mock scenarios + mock synthesis                       │
 │  Phase 1: real eval runtime (default), mock inference           │
-│  Trials Phase C: OpenRouter chat when FEATURE_OPENROUTER_MODEL_MATCHER │
+│  Model Matcher: OpenRouter chat when FEATURE_OPENROUTER_MODEL_MATCHER │
 │  Phase 3+: sandbox, provider APIs                             │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ (Phase 3+) Docker sandbox
@@ -51,7 +51,7 @@ app/
 │   ├── health.py           # /healthz, /readyz
 │   ├── evals.py            # /evals/* job API
 │   ├── synthesis.py        # /synthesis/* job API
-│   ├── trials.py           # /trials/* job API
+│   ├── model_matcher.py    # /model-matcher/* job API
 │   └── admin.py            # /admin/jobs/*
 └── core/
     ├── schemas.py          # Pydantic models mirroring contracts/
@@ -59,10 +59,10 @@ app/
     ├── synthesis_submit_payload.py
     ├── job_registry.py     # In-memory eval jobs + cancel
     ├── synthesis_job_registry.py
-    ├── trial_job_registry.py
-    ├── trial_submit_payload.py
-    ├── trial_runner.py     # Mock trial scenarios
-    ├── trial_live_runner.py
+    ├── model_matcher_job_registry.py
+    ├── model_matcher_submit_payload.py
+    ├── model_matcher_runner.py     # Mock Model Matcher scenarios
+    ├── model_matcher_live_runner.py
     ├── openrouter_chat.py  # OpenRouter chat/completions
     ├── result_generator.py # Phase 0 mock eval results
     ├── evaluation_runtime.py # Phase 1 orchestrator
@@ -118,9 +118,9 @@ Supported modes in Phase 0:
 - `from_contexts` — Uses inline context strings from the request.
 - `from_documents` — Synthesizes placeholder context from document metadata (real fetch in Phase 2).
 
-### Request lifecycle — trial job
+### Request lifecycle — Model Matcher job
 
-`trials.py` → `parse_trial_submit_payload` → `TrialJobRegistry`. If `metadata.mock_scenario` is set, or OpenRouter is not enabled, `run_mock_trial`. Otherwise `run_live_trial` (OpenRouter chat, concurrency 4). Mixed per-model errors complete the job; all-fail marks `failed`.
+`model_matcher.py` → `parse_model_matcher_submit_payload` → `ModelMatcherJobRegistry`. If `metadata.mock_scenario` is set, or OpenRouter is not enabled, `run_mock_model_matcher`. Otherwise `run_live_model_matcher` (OpenRouter chat, concurrency 4). Mixed per-model errors complete the job; all-fail marks `failed`.
 
 ## Configuration
 
@@ -132,8 +132,8 @@ Settings load from environment with `EXEC_` prefix, plus unprefixed aliases for 
 | `MOCK_DEFAULT_SCENARIO` / `EXEC_DEFAULT_SCENARIO` | `success-realistic` | Default eval mock scenario |
 | `MOCK_EXECUTION_PLANE_PORT` / `EXEC_PORT` | `8001` | Listen port |
 | `EXEC_LOG_LEVEL` | `INFO` | structlog level |
-| `FEATURE_OPENROUTER_MODEL_MATCHER` / `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER` | off | Enable live trial chat |
-| `OPENROUTER_API_KEY` / `EXEC_OPENROUTER_API_KEY` | — | Required for live trials |
+| `FEATURE_OPENROUTER_MODEL_MATCHER` / `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER` | off | Enable live Model Matcher chat. `FEATURE_OPENROUTER_TRIALS` and `EXEC_FEATURE_OPENROUTER_TRIALS` are fallbacks. |
+| `OPENROUTER_API_KEY` / `EXEC_OPENROUTER_API_KEY` | — | Required for live Model Matcher runs |
 | `OPENROUTER_CHAT_URL` / `EXEC_OPENROUTER_CHAT_URL` | OpenRouter chat/completions | Chat endpoint |
 
 ## Cutover from TS mock

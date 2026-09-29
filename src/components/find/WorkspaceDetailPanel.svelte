@@ -16,11 +16,7 @@
 	} from "../../lib/model-matcher-api";
 	import {
 		buildWorkspaceHomeActivity,
-		championModelLabel,
-		championTierLabel,
-		formatWorkspaceHomeDate,
 		formatWorkspaceRelativeTime,
-		latestChampion,
 		type WorkspaceHomeActivity,
 	} from "../../lib/find/workspace-home";
 
@@ -46,13 +42,12 @@
 
 	const showMatcher = $derived(matcherAccess.enabled && matcherAccess.canRead);
 	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
-	const champion = $derived(latestChampion(evaluations));
 	const activity = $derived(
 		buildWorkspaceHomeActivity(workspaceId, evaluations, showMatcher ? matches : []),
 	);
 	const hasWork = $derived(evaluations.length > 0 || (showMatcher && matches.length > 0));
 	const archived = $derived(workspace ? isArchivedWorkspace(workspace) : false);
-	const continueItem = $derived(champion ? null : (activity.inProgress[0] ?? null));
+	const continueItem = $derived(activity.inProgress[0] ?? null);
 	const recentItems = $derived(
 		[...activity.inProgress, ...activity.recent]
 			.filter((item) => item.id !== continueItem?.id)
@@ -173,42 +168,7 @@
 				</div>
 			{/if}
 
-			{#if champion?.championSelection}
-				{@const modelName = championModelLabel(champion)}
-				{@const tier = championTierLabel(champion.championSelection.tier)}
-				{@const savedOn = formatWorkspaceHomeDate(champion.championSelection.acceptedAt)}
-				{@const watching = Boolean(champion.driftWatch?.enabled)}
-				<section class="mt-6" aria-label="Current model">
-					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Current model</h3>
-					<a
-						href={FIND_ROUTES.workspaceEvaluationDetail(workspaceId, champion._id)}
-						class="mt-3 flex items-start justify-between gap-3 rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
-					>
-						<span class="min-w-0">
-							<span class="block text-lg font-semibold text-slate-900 dark:text-white">
-								{modelName ?? tier}
-							</span>
-							<span class="mt-1 block text-sm text-slate-600 dark:text-slate-300">
-								{#if modelName}
-									{tier}
-									<span aria-hidden="true"> · </span>
-								{/if}
-								{champion.name}
-							</span>
-							{#if savedOn}
-								<span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">Saved {savedOn}</span>
-							{/if}
-						</span>
-						<span
-							class="badge text-xs shrink-0 {watching
-								? 'badge--success'
-								: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-300'}"
-						>
-							{watching ? "Watching" : "Not watching"}
-						</span>
-					</a>
-				</section>
-			{:else if continueItem}
+			{#if continueItem}
 				<section class="mt-6" aria-label="Continue">
 					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Continue</h3>
 					<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">

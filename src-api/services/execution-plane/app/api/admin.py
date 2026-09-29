@@ -10,7 +10,7 @@ from app.auth import require_bearer
 from app.config import Settings
 from app.core.job_registry import JobEntry, JobRegistry
 from app.core.synthesis_job_registry import SynthesisJobEntry, SynthesisJobRegistry
-from app.core.trial_job_registry import TrialJobEntry, TrialJobRegistry
+from app.core.model_matcher_job_registry import ModelMatcherJobEntry, ModelMatcherJobRegistry
 
 router = APIRouter(prefix="/admin", tags=["admin"])
 
@@ -23,8 +23,8 @@ def _synthesis_registry(request: Request) -> SynthesisJobRegistry:
     return request.app.state.synthesis_registry
 
 
-def _trial_registry(request: Request) -> TrialJobRegistry:
-    return request.app.state.trial_registry
+def _model_matcher_registry(request: Request) -> ModelMatcherJobRegistry:
+    return request.app.state.model_matcher_registry
 
 
 def _auth_dep(
@@ -96,7 +96,7 @@ def _synthesis_detail(entry: SynthesisJobEntry) -> dict[str, Any]:
     return detail
 
 
-def _trial_summary(entry: TrialJobEntry) -> dict[str, Any]:
+def _model_matcher_summary(entry: ModelMatcherJobEntry) -> dict[str, Any]:
     return {
         "job_id": entry.job_id,
         "status": entry.status,
@@ -113,8 +113,8 @@ def _trial_summary(entry: TrialJobEntry) -> dict[str, Any]:
     }
 
 
-def _trial_detail(entry: TrialJobEntry) -> dict[str, Any]:
-    detail = _trial_summary(entry)
+def _model_matcher_detail(entry: ModelMatcherJobEntry) -> dict[str, Any]:
+    detail = _model_matcher_summary(entry)
     detail["payload"] = entry.request.model_dump(exclude_none=True) if entry.request else None
     if entry.outputs:
         detail["outputs_preview"] = [row.model_dump(exclude_none=True) for row in entry.outputs[:5]]
@@ -127,23 +127,25 @@ async def get_admin_overview(
     _: AuthDep,
     eval_registry: Annotated[JobRegistry, Depends(_eval_registry)],
     synthesis_registry: Annotated[SynthesisJobRegistry, Depends(_synthesis_registry)],
-    trial_registry: Annotated[TrialJobRegistry, Depends(_trial_registry)],
+    model_matcher_registry: Annotated[ModelMatcherJobRegistry, Depends(_model_matcher_registry)],
 ) -> dict[str, Any]:
     eval_jobs = eval_registry.list_all()
     synthesis_jobs = synthesis_registry.list_all()
-    trial_jobs = trial_registry.list_all()
+    model_matcher_jobs = model_matcher_registry.list_all()
     active_eval = sum(1 for job in eval_jobs if job.status in ("queued", "running"))
     active_synthesis = sum(
         1 for job in synthesis_jobs if job.status in ("queued", "parsing", "generating")
     )
-    active_trials = sum(1 for job in trial_jobs if job.status in ("queued", "running"))
+    active_model_matcher = sum(
+        1 for job in model_matcher_jobs if job.status in ("queued", "running")
+    )
     return {
         "eval_jobs_total": len(eval_jobs),
         "eval_jobs_active": active_eval,
         "synthesis_jobs_total": len(synthesis_jobs),
         "synthesis_jobs_active": active_synthesis,
-        "trial_jobs_total": len(trial_jobs),
-        "trial_jobs_active": active_trials,
+        "model_matcher_jobs_total": len(model_matcher_jobs),
+        "model_matcher_jobs_active": active_model_matcher,
         "scenarios": eval_registry.list_scenario_names(),
     }
 
@@ -191,23 +193,21 @@ async def get_synthesis_job(
 
 
 @router.get("/jobs/model-matcher")
-@router.get("/jobs/trials")
-async def list_trial_jobs(
+async def list_model_matcher_jobs(
     _: AuthDep,
-    trial_registry: Annotated[TrialJobRegistry, Depends(_trial_registry)],
+    model_matcher_registry: Annotated[ModelMatcherJobRegistry, Depends(_model_matcher_registry)],
 ) -> dict[str, Any]:
-    jobs = trial_registry.list_all()
-    return {"jobs": [_trial_summary(entry) for entry in jobs], "total": len(jobs)}
+    jobs = model_matcher_registry.list_all()
+    return {"jobs": [_model_matcher_summary(entry) for entry in jobs], "total": len(jobs)}
 
 
 @router.get("/jobs/model-matcher/{job_id}")
-@router.get("/jobs/trials/{job_id}")
-async def get_trial_job(
+async def get_model_matcher_job(
     job_id: str,
     _: AuthDep,
-    trial_registry: Annotated[TrialJobRegistry, Depends(_trial_registry)],
+    model_matcher_registry: Annotated[ModelMatcherJobRegistry, Depends(_model_matcher_registry)],
 ) -> dict[str, Any]:
-    entry = trial_registry.get(job_id)
+    entry = model_matcher_registry.get(job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
-    return _trial_detail(entry)
+    return _model_matcher_detail(entry)

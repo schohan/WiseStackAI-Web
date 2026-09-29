@@ -17,11 +17,11 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8001
     max_concurrent_records_per_run: int = 8
-    feature_openrouter_trials: bool = False
+    feature_openrouter_model_matcher: bool = False
     openrouter_api_key: str | None = None
     openrouter_chat_url: str = "https://openrouter.ai/api/v1/chat/completions"
     openrouter_http_referer: str = "https://wisestackai.com"
-    openrouter_app_title: str = "WiseStackAI Model Trials"
+    openrouter_app_title: str = "WiseStackAI Model Matcher"
     openrouter_timeout_ms: int = 60_000
 
     @classmethod
@@ -48,15 +48,15 @@ class Settings(BaseSettings):
         flag = None
         for key in (
             "FEATURE_OPENROUTER_MODEL_MATCHER",
+            "EXEC_FEATURE_OPENROUTER_MODEL_MATCHER",
             "FEATURE_OPENROUTER_TRIALS",
             "EXEC_FEATURE_OPENROUTER_TRIALS",
-            "EXEC_FEATURE_OPENROUTER_MODEL_MATCHER",
         ):
             if os.getenv(key) is not None:
                 flag = os.getenv(key)
                 break
         if flag is not None:
-            data["feature_openrouter_trials"] = flag in ("true", "1")
+            data["feature_openrouter_model_matcher"] = flag in ("true", "1")
         api_key = os.getenv("EXEC_OPENROUTER_API_KEY") or os.getenv("OPENROUTER_API_KEY")
         if api_key:
             data["openrouter_api_key"] = api_key
@@ -80,12 +80,7 @@ class Settings(BaseSettings):
 
 
 def is_openrouter_model_matcher_enabled(settings: Settings) -> bool:
-    return bool(settings.feature_openrouter_trials and settings.openrouter_api_key)
-
-
-def is_openrouter_trials_enabled(settings: Settings) -> bool:
-    """Deprecated alias for is_openrouter_model_matcher_enabled."""
-    return is_openrouter_model_matcher_enabled(settings)
+    return bool(settings.feature_openrouter_model_matcher and settings.openrouter_api_key)
 
 
 def get_settings() -> Settings:

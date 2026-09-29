@@ -6,7 +6,6 @@ import {
 	championTierLabel,
 	datasetsUsedByWorkspace,
 	formatWorkspaceRelativeTime,
-	latestChampion,
 	type WorkspaceHomeActivity,
 } from "./workspace-home";
 import type { ModelMatcherRecord } from "../model-matcher-api";
@@ -49,17 +48,9 @@ describe("datasetsUsedByWorkspace", () => {
 	});
 });
 
-describe("latestChampion", () => {
-	it("returns the most recently accepted champion", () => {
-		const older = evaluation({
-			_id: "older",
-			championSelection: {
-				modelId: "m1",
-				tier: "budget",
-				acceptedAt: "2026-01-01T00:00:00.000Z",
-			},
-		});
-		const newer = evaluation({
+describe("championModelLabel", () => {
+	it("returns the saved recommendation name for the accepted model", () => {
+		const chosen = evaluation({
 			_id: "newer",
 			championSelection: {
 				modelId: "m2",
@@ -70,10 +61,8 @@ describe("latestChampion", () => {
 				recommendations: [{ modelId: "m2", modelName: "GPT-4o", tier: "performance" }],
 			},
 		});
-		const chosen = latestChampion([older, newer]);
-		expect(chosen?._id).toBe("newer");
-		expect(championModelLabel(chosen!)).toBe("GPT-4o");
-		expect(championTierLabel(chosen?.championSelection?.tier)).toBe("Performance");
+		expect(championModelLabel(chosen)).toBe("GPT-4o");
+		expect(championTierLabel(chosen.championSelection?.tier)).toBe("Performance");
 	});
 
 	it("returns null when the recommendation name is missing", () => {

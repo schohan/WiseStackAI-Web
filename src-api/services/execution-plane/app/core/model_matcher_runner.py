@@ -1,4 +1,4 @@
-"""Deterministic mock trial runner."""
+"""Deterministic mock model matcher runner."""
 
 from __future__ import annotations
 
@@ -7,9 +7,9 @@ from datetime import UTC, datetime
 
 import structlog
 
+from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
+from app.core.model_matcher_live_runner import failed_models_message
 from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
-from app.core.trial_job_registry import TrialJobRegistry
-from app.core.trial_live_runner import failed_models_message
 
 logger = structlog.get_logger()
 
@@ -17,15 +17,15 @@ logger = structlog.get_logger()
 async def _sleep_ms(ms: int, abort_event: asyncio.Event) -> None:
     try:
         await asyncio.wait_for(abort_event.wait(), timeout=ms / 1000)
-        raise asyncio.CancelledError("trial aborted")
+        raise asyncio.CancelledError("model matcher aborted")
     except asyncio.TimeoutError:
         return
 
 
-async def run_mock_trial(
+async def run_mock_model_matcher(
     *,
     payload: ModelMatcherRunRequest,
-    registry: TrialJobRegistry,
+    registry: ModelMatcherJobRegistry,
     abort_event: asyncio.Event,
     scenario_name: str,
 ) -> None:
@@ -33,14 +33,14 @@ async def run_mock_trial(
     models = payload.models
 
     if scenario_name == "fail-run":
-        registry.set_status(job_id, "running", progress=0.2, message="Starting trial")
+        registry.set_status(job_id, "running", progress=0.2, message="Starting model matcher")
         await _sleep_ms(40, abort_event)
         registry.set_status(
             job_id,
             "failed",
             progress=1.0,
             completed_at=datetime.now(UTC),
-            error_message="Mock trial failed",
+            error_message="Mock model matcher failed",
         )
         return
 
@@ -53,7 +53,7 @@ async def run_mock_trial(
     try:
         for index, model in enumerate(models):
             if abort_event.is_set():
-                raise asyncio.CancelledError("trial aborted")
+                raise asyncio.CancelledError("model matcher aborted")
             await _sleep_ms(per_model_ms, abort_event)
             if scenario_name == "all-fail" or (scenario_name == "partial-fail" and index > 0):
                 outputs.append(
@@ -88,9 +88,9 @@ async def run_mock_trial(
             completed_at=datetime.now(UTC),
             outputs=outputs,
             error_message=failed_models_message(failed, len(models)),
-            message="Trial failed",
+            message="Model matcher failed",
         )
-        logger.info("mock trial failed", job_id=job_id, models=len(models))
+        logger.info("mock model matcher failed", job_id=job_id, models=len(models))
         return
 
     registry.set_status(
@@ -100,6 +100,6 @@ async def run_mock_trial(
         completed_at=datetime.now(UTC),
         outputs=outputs,
         error_message=failed_models_message(failed, len(models)) if failed else None,
-        message="Trial complete",
+        message="Model matcher complete",
     )
-    logger.info("mock trial complete", job_id=job_id, models=len(models))
+    logger.info("mock model matcher complete", job_id=job_id, models=len(models))

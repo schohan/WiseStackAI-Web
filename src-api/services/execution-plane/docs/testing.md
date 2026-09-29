@@ -26,7 +26,7 @@ black --check .
 
 ## Test architecture
 
-Tests use **httpx `ASGITransport`** against the FastAPI app factory—no network socket required. Each test gets a fresh in-memory `JobRegistry`, `SynthesisJobRegistry`, and `TrialJobRegistry` via the `client` fixture in `tests/conftest.py`.
+Tests use **httpx `ASGITransport`** against the FastAPI app factory—no network socket required. Each test gets a fresh in-memory `JobRegistry`, `SynthesisJobRegistry`, and `ModelMatcherJobRegistry` via the `client` fixture in `tests/conftest.py`.
 
 Auth in tests uses `Bearer test-token`, matching the fixture settings.
 
@@ -46,8 +46,8 @@ Python tests intentionally mirror `mocks/execution-plane/__tests__/`:
 | `duration.test.ts` | `test_scenarios.py::test_random_job_duration_ms_within_range` | ✅ |
 | `synthesis.test.ts` — run/results | `test_api_synthesis.py::test_synthesis_run_and_results` | ✅ |
 | `synthesis.test.ts` — invalid 422 | `test_api_synthesis.py::test_synthesis_rejects_invalid_payload` | ✅ |
-| `trials.test.ts` — run/results | `test_api_trials.py::test_trial_run_and_results` | ✅ |
-| `trials.test.ts` — fail-run / cancel / admin / 422 | `test_api_trials.py` | ✅ |
+| `trials.test.ts` — run/results | `test_api_model_matcher.py::test_model_matcher_run_and_results` | ✅ |
+| `trials.test.ts` — fail-run / cancel / admin / 422 | `test_api_model_matcher.py` | ✅ |
 
 Additional Python-only coverage:
 
@@ -68,7 +68,7 @@ Additional Python-only coverage:
 | `test_evaluation_runtime.py` | Runtime orchestration + cancel |
 | `test_api_evals.py::test_eval_runtime_multi_model_results` | 5×3 runtime integration |
 | `test_api_evals.py::test_eval_runtime_cancel` | Runtime cancel path |
-| `test_api_trials.py` | Trial mock + live routing + partial failure |
+| `test_api_model_matcher.py` | Model Matcher mock + live routing + partial failure |
 | `test_openrouter_chat.py` | OpenRouter chat client unit tests |
 
 ## Manual smoke test

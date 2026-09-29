@@ -1,4 +1,4 @@
-"""Live OpenRouter trial runner with per-model partial failure."""
+"""Live OpenRouter model matcher runner with per-model partial failure."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from datetime import UTC, datetime
 import structlog
 
 from app.config import Settings
+from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.openrouter_chat import OpenRouterChatError, chat_completion
 from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
-from app.core.trial_job_registry import TrialJobRegistry
 
 logger = structlog.get_logger()
 
-TRIAL_LIVE_CONCURRENCY = 4
+MODEL_MATCHER_LIVE_CONCURRENCY = 4
 
 
 def failed_models_message(failed: int, total: int) -> str:
@@ -44,13 +44,13 @@ def create_openrouter_chat_fn(
     return _chat
 
 
-async def run_live_trial(
+async def run_live_model_matcher(
     *,
     payload: ModelMatcherRunRequest,
-    registry: TrialJobRegistry,
+    registry: ModelMatcherJobRegistry,
     abort_event: asyncio.Event,
     chat: Callable[[str, str, str | None], Awaitable[ModelMatcherRunOutput]],
-    concurrency: int = TRIAL_LIVE_CONCURRENCY,
+    concurrency: int = MODEL_MATCHER_LIVE_CONCURRENCY,
 ) -> None:
     job_id = payload.job_id
     models = payload.models
@@ -124,9 +124,9 @@ async def run_live_trial(
             completed_at=datetime.now(UTC),
             outputs=resolved,
             error_message=failed_models_message(failed, total),
-            message="Trial failed",
+            message="Model matcher failed",
         )
-        logger.info("live trial failed", job_id=job_id, failed=failed, total=total)
+        logger.info("live model matcher failed", job_id=job_id, failed=failed, total=total)
         return
 
     registry.set_status(
@@ -136,6 +136,6 @@ async def run_live_trial(
         completed_at=datetime.now(UTC),
         outputs=resolved,
         error_message=failed_models_message(failed, total) if failed else None,
-        message="Trial complete",
+        message="Model matcher complete",
     )
-    logger.info("live trial complete", job_id=job_id, models=total, failed=failed)
+    logger.info("live model matcher complete", job_id=job_id, models=total, failed=failed)

@@ -1,4 +1,4 @@
-"""Validate inbound trial submit payloads."""
+"""Validate inbound model matcher submit payloads."""
 
 from __future__ import annotations
 
@@ -15,7 +15,7 @@ class ContractValidationError(Exception):
         super().__init__(contract)
 
 
-def parse_trial_submit_payload(body: object) -> ModelMatcherRunRequest:
+def parse_model_matcher_submit_payload(body: object) -> ModelMatcherRunRequest:
     try:
         return ModelMatcherRunRequest.model_validate(body)
     except ValidationError as err:

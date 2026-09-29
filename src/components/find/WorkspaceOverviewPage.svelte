@@ -17,12 +17,8 @@
 	import { appendQueryParam } from "../../lib/navigation/return-to";
 	import {
 		buildWorkspaceHomeActivity,
-		championModelLabel,
-		championTierLabel,
 		datasetsUsedByWorkspace,
-		formatWorkspaceHomeDate,
 		formatWorkspaceRelativeTime,
-		latestChampion,
 		type WorkspaceHomeActivity,
 		type WorkspaceHomeDataset,
 	} from "../../lib/find/workspace-home";
@@ -51,7 +47,6 @@
 
 	const showMatcher = $derived(matcherAccess.enabled && matcherAccess.canRead);
 	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
-	const champion = $derived(latestChampion(evaluations));
 	const activity = $derived(
 		buildWorkspaceHomeActivity(workspaceId, evaluations, showMatcher ? matches : []),
 	);
@@ -147,33 +142,6 @@
 		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
 	{:else if workspace}
 		<WorkspaceTabPanel>
-			{#if champion?.championSelection}
-				{@const modelName = championModelLabel(champion)}
-				{@const tier = championTierLabel(champion.championSelection.tier)}
-				{@const savedOn = formatWorkspaceHomeDate(champion.championSelection.acceptedAt)}
-				<section aria-label="Current model">
-					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Current model</h2>
-					<a
-						href={FIND_ROUTES.workspaceEvaluationDetail(workspaceId, champion._id)}
-						class="mt-3 block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
-					>
-						<p class="text-lg font-semibold text-slate-900 dark:text-white">
-							{modelName ?? tier}
-						</p>
-						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-							{#if modelName}
-								{tier}
-								<span aria-hidden="true"> · </span>
-							{/if}
-							{champion.name}
-						</p>
-						{#if savedOn}
-							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Saved {savedOn}</p>
-						{/if}
-					</a>
-				</section>
-			{/if}
-
 			{#if !hasWork}
 				<section
 					class="grid gap-4 {canStartMatch ? 'sm:grid-cols-2' : ''}"
@@ -201,7 +169,7 @@
 					</a>
 				</section>
 			{:else}
-				<section class={champion ? "mt-8" : ""} aria-label="Recent activity">
+				<section aria-label="Recent activity">
 					<div class="flex items-start justify-between gap-3">
 						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h2>
 						<div class="flex items-center gap-3 shrink-0">

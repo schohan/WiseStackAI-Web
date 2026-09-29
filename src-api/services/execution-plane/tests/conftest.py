@@ -10,7 +10,7 @@ from httpx import ASGITransport, AsyncClient
 from app.config import Settings
 from app.core.job_registry import JobRegistry
 from app.core.synthesis_job_registry import SynthesisJobRegistry
-from app.core.trial_job_registry import TrialJobRegistry
+from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.main import create_app
 
 
@@ -29,7 +29,7 @@ async def client(settings: Settings) -> AsyncIterator[AsyncClient]:
     app.state.settings = settings
     app.state.job_registry = JobRegistry()
     app.state.synthesis_registry = SynthesisJobRegistry()
-    app.state.trial_registry = TrialJobRegistry()
+    app.state.model_matcher_registry = ModelMatcherJobRegistry()
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://test") as http_client:
         yield http_client
@@ -109,7 +109,7 @@ def synthesis_body(job_id: str) -> dict:
     }
 
 
-def trial_body(job_id: str, scenario: str = "success-fast") -> dict:
+def model_matcher_body(job_id: str, scenario: str = "success-fast") -> dict:
     return {
         "job_id": job_id,
         "organization_id": "org_fixture",
