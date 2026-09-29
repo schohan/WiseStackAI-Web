@@ -3,6 +3,7 @@ import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { ApiKeyRepository } from "./api-key.repository";
+import { permissionKeysForUser } from "../../middleware/rbac";
 import {
   API_KEY_PREFIX,
   API_KEY_RANDOM_BYTES,
@@ -12,6 +13,8 @@ import {
   ApiKeyNotFoundError,
   ApiKeyAlreadyRevokedError,
   ApiKeyInvalidError,
+  ApiKeyPermissionEscalationError,
+  ApiKeySystemScopeError,
 } from "./api-key.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -50,6 +53,17 @@ export class ApiKeyService {
     input: CreateApiKeyInput,
     ctx: ApiKeyContext,
   ): Promise<CreateApiKeyResult> {
+    if (input.scope === "system") {
+      throw new ApiKeySystemScopeError();
+    }
+
+    const held = await permissionKeysForUser(this.db, ctx.actorId, this.orgId);
+    for (const permission of input.permissions) {
+      if (!held.has(permission)) {
+        throw new ApiKeyPermissionEscalationError(permission);
+      }
+    }
+
     const rawKey = generateRawKey();
     const hashed = hashKey(rawKey);
     const prefix = rawKey.slice(0, 8);

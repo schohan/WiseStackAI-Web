@@ -1,0 +1,46 @@
+---
+import type { DocsNavLink } from "../../../lib/agent-access/docs-nav";
+
+interface Props {
+  links: DocsNavLink[];
+  groups: string[];
+  currentPath: string;
+}
+
+const { links, groups, currentPath } = Astro.props;
+---
+<div data-docs-nav>
+  <label class="mb-3 block">
+    <span class="sr-only">Filter documentation</span>
+    <input
+      data-docs-filter
+      type="search"
+      placeholder="Filter"
+      class="w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-slate-600 dark:bg-slate-900 dark:text-white"
+    />
+  </label>
+  {groups.map((group) => (
+    <div class="mb-4">
+      <p class="mb-1 text-xs font-semibold uppercase tracking-wide text-slate-500">{group}</p>
+      <ul class="space-y-1">
+        {links.filter((link) => link.group === group).map((link) => (
+          <li>
+            <a
+              data-docs-link
+              href={link.href}
+              aria-current={link.href === currentPath ? "page" : undefined}
+              class:list={[
+                "block rounded px-2 py-1 text-sm",
+                link.href === currentPath
+                  ? "bg-brand-50 font-medium text-brand-700 dark:bg-slate-800 dark:text-brand-300"
+                  : "text-slate-700 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-slate-800",
+              ]}
+            >
+              {link.title}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </div>
+  ))}
+</div>

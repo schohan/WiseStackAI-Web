@@ -98,6 +98,7 @@ export const AUDIT_ACTIONS = [
   // API key lifecycle
   "apikey.create",
   "apikey.revoke",
+  "apikey.use",
 
   // Model registry (superadmin)
   "model.create",

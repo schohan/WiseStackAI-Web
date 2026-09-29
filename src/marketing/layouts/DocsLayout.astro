@@ -1,0 +1,102 @@
+---
+import MarketingLayout from "./MarketingLayout.astro";
+import DocsNav from "../components/docs/DocsNav.astro";
+import { allDocsLinks, neighborLinks } from "../../lib/agent-access/docs-nav";
+
+interface Heading {
+  id?: string;
+  slug?: string;
+  title?: string;
+  text?: string;
+  depth?: number;
+}
+
+interface Props {
+  title: string;
+  description: string;
+  currentPath: string;
+  headings?: Heading[];
+}
+
+const { title, description, currentPath, headings = [] } = Astro.props;
+const links = allDocsLinks();
+const groups = [...new Set(links.map((link) => link.group))];
+const neighbors = neighborLinks(currentPath);
+
+function headingId(heading: Heading): string {
+  return heading.slug ?? heading.id ?? "";
+}
+function headingText(heading: Heading): string {
+  return heading.text ?? heading.title ?? "";
+}
+---
+<MarketingLayout title={title} description={description}>
+  <div class="mx-auto w-full max-w-6xl px-4 py-8">
+    <details class="docs-disclosure mb-6 rounded-lg border border-slate-200 dark:border-slate-700 lg:hidden">
+      <summary class="cursor-pointer px-4 py-3 font-medium text-slate-900 dark:text-white">Documentation</summary>
+      <div class="border-t border-slate-200 px-4 py-3 dark:border-slate-700">
+        <DocsNav links={links} groups={groups} currentPath={currentPath} />
+      </div>
+    </details>
+
+    <div class="lg:grid lg:grid-cols-[16rem_minmax(0,1fr)] lg:gap-10">
+      <aside class="hidden lg:block">
+        <div class="sticky top-24">
+          <DocsNav links={links} groups={groups} currentPath={currentPath} />
+        </div>
+      </aside>
+
+      <div class="xl:grid xl:grid-cols-[minmax(0,1fr)_18rem] xl:gap-8">
+        <article class="mkt-prose min-w-0 text-slate-700 dark:text-slate-300">
+          <h1 class="text-3xl font-semibold text-slate-900 dark:text-white">{title}</h1>
+          <p class="mt-2 text-lg text-slate-600 dark:text-slate-400">{description}</p>
+          <div class="mt-8">
+            <slot />
+          </div>
+          <nav class="mt-12 flex justify-between gap-4 border-t border-slate-200 pt-6 text-sm dark:border-slate-700" aria-label="Document pagination">
+            {neighbors.previous ? (
+              <a class="text-brand-600 hover:underline dark:text-brand-400" href={neighbors.previous.href}>Previous: {neighbors.previous.title}</a>
+            ) : <span></span>}
+            {neighbors.next ? (
+              <a class="text-brand-600 hover:underline dark:text-brand-400" href={neighbors.next.href}>Next: {neighbors.next.title}</a>
+            ) : <span></span>}
+          </nav>
+        </article>
+        <aside class="mt-8 xl:mt-0">
+          <div class="sticky top-24 space-y-6">
+            {headings.length > 0 && (
+              <nav aria-label="On this page">
+                <p class="text-xs font-semibold uppercase tracking-wide text-slate-500">On this page</p>
+                <ul class="mt-2 space-y-1 text-sm">
+                  {headings.filter((heading) => (heading.depth ?? 2) <= 2).map((heading) => (
+                    <li>
+                      <a class="text-slate-600 hover:text-brand-600 dark:text-slate-400" href={`#${headingId(heading)}`}>{headingText(heading)}</a>
+                    </li>
+                  ))}
+                </ul>
+              </nav>
+            )}
+            <slot name="example" />
+          </div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</MarketingLayout>
+
+<script>
+  function bindFilters() {
+    document.querySelectorAll<HTMLInputElement>("[data-docs-filter]").forEach((input) => {
+      const root = input.closest("[data-docs-nav]");
+      if (!root) return;
+      input.addEventListener("input", () => {
+        const query = input.value.trim().toLowerCase();
+        root.querySelectorAll<HTMLElement>("[data-docs-link]").forEach((link) => {
+          const text = (link.textContent ?? "").toLowerCase();
+          link.classList.toggle("hidden", query.length > 0 && !text.includes(query));
+        });
+      });
+    });
+  }
+  bindFilters();
+</script>

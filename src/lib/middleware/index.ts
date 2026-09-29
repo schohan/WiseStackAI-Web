@@ -10,6 +10,8 @@ export {
 
 export {
   requirePermission,
+  requireMachineAccess,
+  permissionKeysForUser,
   requireAnyPermission,
   requireSuperadmin,
   requireSuperadminOrNotFound,
@@ -17,6 +19,8 @@ export {
   getSuperadminUserIds,
   type MembershipDoc,
 } from "./rbac";
+
+export { assertApiAccessEnabled, assertApiKeyGrant } from "./api-key-access";
 
 export { resolveTenantContext } from "./tenant-context";
 

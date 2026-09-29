@@ -1,0 +1,106 @@
+---
+import DocsLayout from "../../layouts/DocsLayout.astro";
+import { mcpCallSample, referenceHeadings } from "../../../lib/agent-access/docs-nav";
+import type { Capability } from "../../../lib/agent-access/catalog";
+
+interface Props {
+  entry: Capability;
+  currentPath: string;
+  defaultSample: "mcp" | "curl";
+}
+
+const { entry, currentPath, defaultSample } = Astro.props;
+const mcpSample = mcpCallSample(entry);
+const curlSample = entry.example.curl;
+---
+<DocsLayout
+  title={defaultSample === "mcp" ? entry.mcpTool : entry.id}
+  description={entry.summary}
+  currentPath={currentPath}
+  headings={referenceHeadings().map((heading) => ({ id: heading.id, title: heading.title, depth: 2 }))}
+>
+  <section id="summary">
+    <h2>Summary</h2>
+    <p>{entry.summary}</p>
+  </section>
+  <section id="permission" class="mt-8">
+    <h2>Permission</h2>
+    <p><code>{entry.permission}</code></p>
+  </section>
+  <section id="inputs" class="mt-8">
+    <h2>Inputs</h2>
+    {entry.inputs.length === 0 ? (
+      <p>This operation takes no inputs.</p>
+    ) : (
+      <table class="w-full text-left text-sm">
+        <thead>
+          <tr>
+            <th class="py-2 pr-3">Name</th>
+            <th class="py-2 pr-3">Type</th>
+            <th class="py-2 pr-3">Required</th>
+            <th class="py-2">Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          {entry.inputs.map((input) => (
+            <tr class="border-t border-slate-200 dark:border-slate-700">
+              <td class="py-2 pr-3"><code>{input.name}</code></td>
+              <td class="py-2 pr-3">{input.type}</td>
+              <td class="py-2 pr-3">{input.required ? "yes" : "no"}</td>
+              <td class="py-2">{input.description}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    )}
+  </section>
+  <section id="result" class="mt-8">
+    <h2>Result</h2>
+    <ul>
+      {entry.resultFields.map((field) => (
+        <li><code>{field.name}</code> — {field.description}</li>
+      ))}
+    </ul>
+  </section>
+  <section id="errors" class="mt-8">
+    <h2>Errors</h2>
+    {entry.errors.length === 0 ? <p>This operation has no extra error codes.</p> : (
+      <ul>{entry.errors.map((code) => <li><code>{code}</code></li>)}</ul>
+    )}
+  </section>
+  <section id="example" class="mt-8 xl:hidden">
+    <h2>Example</h2>
+    <pre class="overflow-x-auto rounded-lg bg-slate-950 p-4 text-xs text-slate-100"><code>{defaultSample === "mcp" ? mcpSample : curlSample}</code></pre>
+  </section>
+
+  <div slot="example" class="hidden rounded-lg border border-slate-200 p-4 dark:border-slate-700 xl:block" data-example-panel>
+    <div class="mb-3 flex gap-2" role="tablist">
+      <button type="button" class="example-tab rounded px-2 py-1 text-xs font-medium" data-example-tab="mcp" aria-selected={defaultSample === "mcp" ? "true" : "false"}>MCP</button>
+      <button type="button" class="example-tab rounded px-2 py-1 text-xs font-medium" data-example-tab="curl" aria-selected={defaultSample === "curl" ? "true" : "false"}>curl</button>
+      <button type="button" class="ml-auto text-xs text-brand-600" data-copy-example>Copy</button>
+    </div>
+    <pre data-example="mcp" class:list={["overflow-x-auto text-xs", defaultSample === "mcp" ? "" : "hidden"]}><code>{mcpSample}</code></pre>
+    <pre data-example="curl" class:list={["overflow-x-auto whitespace-pre-wrap text-xs", defaultSample === "curl" ? "" : "hidden"]}><code>{curlSample}</code></pre>
+    <p class="mt-3 text-xs text-slate-500">{entry.rest.method} {entry.rest.path}</p>
+  </div>
+</DocsLayout>
+
+<script>
+  document.querySelectorAll<HTMLElement>("[data-example-panel]").forEach((panel) => {
+    const tabs = panel.querySelectorAll<HTMLButtonElement>("[data-example-tab]");
+    tabs.forEach((tab) => {
+      tab.addEventListener("click", () => {
+        const which = tab.dataset.exampleTab;
+        panel.querySelectorAll<HTMLElement>("[data-example]").forEach((block) => {
+          block.classList.toggle("hidden", block.dataset.example !== which);
+        });
+        tabs.forEach((other) => other.setAttribute("aria-selected", other === tab ? "true" : "false"));
+      });
+    });
+    panel.querySelector("[data-copy-example]")?.addEventListener("click", async () => {
+      const visible = panel.querySelector<HTMLElement>("[data-example]:not(.hidden)");
+      const text = visible?.innerText ?? "";
+      await navigator.clipboard.writeText(text);
+    });
+  });
+</script>

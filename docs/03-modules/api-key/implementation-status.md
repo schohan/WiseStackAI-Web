@@ -48,18 +48,18 @@ Manages API key lifecycle — creation, hash-based storage, permission scoping, 
 ## Gaps: Design vs Implementation
 
 1. **Admin API routes** — Design specifies `GET /api/admin/api-keys` and `POST /api/admin/api-keys` for system-level API keys (superadmin only). Not implemented; no admin API key routes exist.
-2. **Permission subset validation** — Design: "API key permissions are a subset of the creating user's own permissions — cannot escalate." Implementation does not validate that requested `permissions` are a subset of the actor's permissions; any permission strings can be passed.
-3. **enableApiAccess feature flag** — Design: "API access requires the `enableApiAccess` feature flag (not available on Free tier)." Implementation does not check `enableApiAccess` when creating keys or when authenticating with API keys.
+2. **Permission subset validation** — Closed. `ApiKeyService.createApiKey` rejects any permission the creator does not currently hold (`ApiKeyPermissionEscalationError`). The org create route returns 403 `PERMISSION_ESCALATION`.
+3. **enableApiAccess feature flag** — Machine calls check the flag. A bound API key is rejected with 403 `API_ACCESS_DISABLED` when `featureFlags.enableApiAccess` is not true (free plan). Key creation itself does not consult the flag.
 4. **Revoke reason** — Design: "Revoked keys include `revokedBy`, `revokedAt`, and optionally a reason." Schema and repository support `revokedBy` and `revokedAt` but not `revokeReason`; DELETE endpoint does not accept a reason body.
 5. **Separate api-key-auth middleware** — Design lists `src/lib/middleware/api-key-auth.ts`. Implementation uses `auth.ts` with API key logic inline; no standalone middleware file.
-6. **Scope enforcement** — Design: "scope: `system` (superadmin only) or `organization` (org admin)." Both scopes are accepted for org-level keys; system scope keys would require admin routes. No enforcement that `system` scope is superadmin-only when creating via org route.
+6. **Scope enforcement** — The org create route rejects `scope: "system"` with 403 `SYSTEM_SCOPE_FORBIDDEN`. Admin routes that would create system-scoped keys are still not implemented (gap 1).
 
 ## Integration Points
 
 - **Auth middleware** — `src/lib/middleware/auth.ts` imports `ApiKeyAuthRepository`, `API_KEY_PREFIX`, `ApiKeyDocument`; `requireAuth`/`optionalAuth` fall back to Bearer API key when session absent; `isApiKeyAuth` for downstream permission checks.
-- **RBAC** — API keys carry `permissions` array; `requirePermission` and other RBAC checks use session; API key sessions include `apiKey.permissions` for downstream use. RBAC module does not yet validate permission subset at key creation.
-- **Audit module** — `ApiKeyService` uses `AuditLogRepository` and `createAuditEntry` for `apikey.create` and `apikey.revoke`; hashedKey redacted in audit payloads.
-- **System config / Billing** — `enableApiAccess` exists in `system-config.schema.ts` and `organization.schema.ts` tier defaults but is not consulted by API key module.
+- **RBAC** — API keys carry `permissions`. Cookie sessions still use the role check only. A bound API-key session must also match the key's org, carry the permission on the key, and belong to an org with `enableApiAccess`. Key creation rejects permissions the creator does not hold.
+- **Audit module** — `ApiKeyService` writes `apikey.create` and `apikey.revoke`. Each allowed machine call writes `apikey.use` with the key id. The raw `wsk_` token and the prefix are not stored.
+- **System config / Billing** — `enableApiAccess` in `organization.schema.ts` is checked on machine calls. Free-plan orgs are rejected. Paid-plan defaults turn the flag on.
 
 ## Enhancement Context
 

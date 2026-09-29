@@ -1,7 +1,14 @@
 import { type Db, ObjectId } from "mongodb";
 import type { PermissionKey } from "../modules/rbac/rbac.schema";
+import { PERMISSION_KEYS } from "../modules/rbac/rbac.schema";
 import { MEMBERSHIP_STATUS } from "../modules/membership/membership.schema";
 import { parseUserId } from "./ids";
+import type { ApiKeyAuthSession } from "./auth";
+import { getBoundApiKeySession } from "../request-context";
+import {
+  assertApiKeyGrant,
+  auditMachineCall,
+} from "./api-key-access";
 
 export interface MembershipDoc {
   _id: ObjectId;
@@ -25,11 +32,7 @@ function errorResponse(error: string, code: string, status: number): Response {
   });
 }
 
-/**
- * Require the user to have the given permission in the org.
- * Superadmin has ALL permissions (cascading) and bypasses the permission check.
- */
-export async function requirePermission(
+async function roleHasPermission(
   db: Db,
   userId: string | ObjectId,
   orgId: string | ObjectId,
@@ -87,6 +90,96 @@ export async function requirePermission(
   }
 
   return memberships[0];
+}
+
+/**
+ * Permission keys the user holds in the org. Superadmin holds every key.
+ * An empty set means the user has no active membership.
+ */
+export async function permissionKeysForUser(
+  db: Db,
+  userId: string | ObjectId,
+  orgId: string | ObjectId,
+): Promise<Set<string>> {
+  const userOidResult = parseUserId(userId);
+  if (userOidResult instanceof Response) return new Set();
+
+  const superadminRole = await db.collection("roles").findOne({ name: "superadmin" });
+  if (superadminRole) {
+    const superadminMembership = await db.collection<MembershipDoc>("memberships").findOne({
+      userId: userOidResult,
+      roleId: superadminRole._id,
+    });
+    if (superadminMembership) return new Set(PERMISSION_KEYS);
+  }
+
+  const orgOid = typeof orgId === "string" ? new ObjectId(orgId) : orgId;
+  const memberships = await db
+    .collection<MembershipDoc>("memberships")
+    .find({ userId: userOidResult, organizationId: orgOid, ...ACTIVE_MEMBERSHIP_FILTER })
+    .toArray();
+  if (memberships.length === 0) return new Set();
+
+  const roleIds = [...new Set(memberships.map((m) => m.roleId.toString()))].map(
+    (id) => new ObjectId(id),
+  );
+  const rolePerms = await db
+    .collection("rolePermissions")
+    .find({ roleId: { $in: roleIds } })
+    .toArray();
+  const permissionIds = rolePerms.map((rp) => rp.permissionId as ObjectId);
+  const permissions = await db
+    .collection("permissions")
+    .find({ _id: { $in: permissionIds } })
+    .toArray();
+  return new Set(permissions.map((p) => p.key as string));
+}
+
+/**
+ * Require the user to have the given permission in the org.
+ * Superadmin has ALL permissions (cascading) and bypasses the permission check.
+ * Cookie sessions are unchanged. A bound API-key session must also carry the permission.
+ */
+export async function requirePermission(
+  db: Db,
+  userId: string | ObjectId,
+  orgId: string | ObjectId,
+  permission: PermissionKey,
+): Promise<MembershipDoc | Response> {
+  const apiKeySession = getBoundApiKeySession();
+  if (apiKeySession) {
+    const denied = await assertApiKeyGrant(db, apiKeySession, orgId, permission);
+    if (denied) return denied;
+  }
+
+  const membership = await roleHasPermission(db, userId, orgId, permission);
+  if (membership instanceof Response) return membership;
+
+  if (apiKeySession) {
+    await auditMachineCall(db, apiKeySession, orgId, permission);
+  }
+  return membership;
+}
+
+/**
+ * Full machine-client check: key grant plus the creator's current role.
+ * Returns null when the call is allowed.
+ */
+export async function requireMachineAccess(
+  db: Db,
+  session: ApiKeyAuthSession,
+  orgId: string | ObjectId,
+  permission: PermissionKey,
+  headers?: Headers,
+): Promise<Response | null> {
+  const denied = await assertApiKeyGrant(db, session, orgId, permission);
+  if (denied) return denied;
+
+  const membership = await roleHasPermission(db, session.user.id, orgId, permission);
+  if (membership instanceof Response) return membership;
+
+  await auditMachineCall(db, session, orgId, permission, headers);
+  return null;
 }
 
 /**

@@ -1,0 +1,13 @@
+---
+export const prerender = false;
+
+import ReferenceArticle from "../../../marketing/components/docs/ReferenceArticle.astro";
+import { getCapability } from "../../../lib/agent-access/catalog";
+
+const operation = Astro.params.operation ?? "";
+const entry = getCapability(operation);
+if (!entry || entry.id !== operation) {
+  return new Response("Not found", { status: 404 });
+}
+---
+<ReferenceArticle entry={entry} currentPath={`/docs/api/${entry.id}`} defaultSample="curl" />

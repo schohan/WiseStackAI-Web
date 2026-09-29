@@ -1,0 +1,31 @@
+---
+export const prerender = false;
+
+import DocsLayout from "../../../marketing/layouts/DocsLayout.astro";
+import { capabilitiesByGroup } from "../../../lib/agent-access/catalog";
+
+const groups = capabilitiesByGroup();
+---
+<DocsLayout
+  title="REST reference"
+  description="HTTP operations for model ranking, model matcher, evaluations, and billing."
+  currentPath="/docs/api"
+  headings={groups.map((group) => ({ id: group.group.toLowerCase().replace(/\s+/g, "-"), title: group.group, depth: 2 }))}
+>
+  <p>
+    Every operation below is also an MCP tool. Send <code>Authorization: Bearer wsk_...</code>. The <code>:orgId</code> in the path is the organization stored on the key.
+  </p>
+  {groups.map((group) => (
+    <section id={group.group.toLowerCase().replace(/\s+/g, "-")} class="mt-8">
+      <h2>{group.group}</h2>
+      <ul>
+        {group.entries.map((entry) => (
+          <li>
+            <a href={`/docs/api/${entry.id}`}><code>{entry.rest.method} {entry.rest.path}</code></a>
+            <span> — {entry.summary}</span>
+          </li>
+        ))}
+      </ul>
+    </section>
+  ))}
+</DocsLayout>

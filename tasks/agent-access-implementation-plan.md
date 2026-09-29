@@ -48,23 +48,23 @@ Critical path: 0 → 1 → 2 → 3 → 4 → 5 → 6. Phase 7 waits on 4. Phase 
 
 ### Tasks
 
-- [ ] **0.1** Add `requireMachineAccess` in `src/lib/mcp/auth.ts` (or `src/lib/middleware/api-key-access.ts` if it must be shared without an MCP import). Input: the `ApiKeyAuthSession` from `isApiKeyAuth`, the target org id, and a permission. Checks: key status already enforced by `requireAuth`; `apiKey.organizationId` equals the target org; permission is in `apiKey.permissions`; creator still has that permission via the existing membership lookup; `enableApiAccess` is on for that org (`organization.schema.ts` flags).
-- [ ] **0.2** From `requirePermission`, when `isApiKeyAuth(session)` is true, call `requireMachineAccess` before returning the membership. When the session is a cookie session, skip it. Web UI routes keep working with cookies.
-- [ ] **0.3** Reject a client org id that does not match the key. MCP tools in Phase 4 do not accept an org id. REST routes keep `:orgId` in the path and fail with 403 when it disagrees with the key.
-- [ ] **0.4** Write an audit row on each allowed machine call with `createAuditEntry`. Include the key id. Do not include the raw bearer token.
-- [ ] **0.5** On key creation (`ApiKeyService.createApiKey`), reject permission strings the creator does not hold, and reject `scope: "system"` on the org route. This closes the escalation gap in `docs/03-modules/api-key/implementation-status.md`.
+- [x] **0.1** Add `requireMachineAccess` in `src/lib/mcp/auth.ts` (or `src/lib/middleware/api-key-access.ts` if it must be shared without an MCP import). Input: the `ApiKeyAuthSession` from `isApiKeyAuth`, the target org id, and a permission. Checks: key status already enforced by `requireAuth`; `apiKey.organizationId` equals the target org; permission is in `apiKey.permissions`; creator still has that permission via the existing membership lookup; `enableApiAccess` is on for that org (`organization.schema.ts` flags).
+- [x] **0.2** From `requirePermission`, when `isApiKeyAuth(session)` is true, call `requireMachineAccess` before returning the membership. When the session is a cookie session, skip it. Web UI routes keep working with cookies.
+- [x] **0.3** Reject a client org id that does not match the key. MCP tools in Phase 4 do not accept an org id. REST routes keep `:orgId` in the path and fail with 403 when it disagrees with the key.
+- [x] **0.4** Write an audit row on each allowed machine call with `createAuditEntry`. Include the key id. Do not include the raw bearer token.
+- [x] **0.5** On key creation (`ApiKeyService.createApiKey`), reject permission strings the creator does not hold, and reject `scope: "system"` on the org route. This closes the escalation gap in `docs/03-modules/api-key/implementation-status.md`.
 
 ### Test gate
 
 Vitest, with the existing in-memory Mongo setup:
 
-- [ ] Expired, revoked, and unknown keys return 401.
-- [ ] Key for org A used on org B returns 403.
-- [ ] Permission present on the role and missing on the key returns 403.
-- [ ] Permission present on the key and missing on the creator's role returns 403.
-- [ ] `enableApiAccess` off returns 403 with a stable code.
-- [ ] A cookie session with the same user still passes `requirePermission` without a key permission list.
-- [ ] An allowed call writes one audit row and the row does not contain `wsk_`.
+- [x] Expired, revoked, and unknown keys return 401.
+- [x] Key for org A used on org B returns 403.
+- [x] Permission present on the role and missing on the key returns 403.
+- [x] Permission present on the key and missing on the creator's role returns 403.
+- [x] `enableApiAccess` off returns 403 with a stable code.
+- [x] A cookie session with the same user still passes `requirePermission` without a key permission list.
+- [x] An allowed call writes one audit row and the row does not contain `wsk_`.
 
 ---
 
@@ -74,16 +74,16 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [ ] **1.1** Define the entry type: `id`, `summary`, `permission`, `completion` (`sync` or `poll`), `inputs[]` (name, type, required, description), `resultFields[]`, `errors[]`, `mcpTool`, `rest: { method, path }`, `example` (MCP `tools/call` arguments and a curl snippet).
-- [ ] **1.2** Add the fourteen entries. REST paths and service names match the architecture doc table. Inputs for `find_cheap_models` match `previewTopN` (`categoryId`, optional `providerSlugs`, optional `topN`). Inputs for `run_model_matcher` match `CreateModelMatcherInput`.
-- [ ] **1.3** Export helpers: `getCapability(id)`, `listCapabilities()`, `capabilitiesByGroup()` with groups Models, Model matcher, Evaluations, Billing.
+- [x] **1.1** Define the entry type: `id`, `summary`, `permission`, `completion` (`sync` or `poll`), `inputs[]` (name, type, required, description), `resultFields[]`, `errors[]`, `mcpTool`, `rest: { method, path }`, `example` (MCP `tools/call` arguments and a curl snippet).
+- [x] **1.2** Add the fourteen entries. REST paths and service names match the architecture doc table. Inputs for `find_cheap_models` match `previewTopN` (`categoryId`, optional `providerSlugs`, optional `topN`). Inputs for `run_model_matcher` match `CreateModelMatcherInput`.
+- [x] **1.3** Export helpers: `getCapability(id)`, `listCapabilities()`, `capabilitiesByGroup()` with groups Models, Model matcher, Evaluations, Billing.
 
 ### Test gate
 
-- [ ] Every entry has a non-empty permission, a non-empty example, a REST method, and a REST path.
-- [ ] MCP tool names are unique. REST method + path pairs are unique.
-- [ ] `run_model_matcher` and `run_evaluation` are `poll` completions and their result fields include the id the client polls.
-- [ ] The catalog does not contain an admin credit-grant or plan-change entry.
+- [x] Every entry has a non-empty permission, a non-empty example, a REST method, and a REST path.
+- [x] MCP tool names are unique. REST method + path pairs are unique.
+- [x] `run_model_matcher` and `run_evaluation` are `poll` completions and their result fields include the id the client polls.
+- [x] The catalog does not contain an admin credit-grant or plan-change entry.
 
 ---
 
@@ -93,18 +93,18 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [ ] **2.1** Add a `docs` content collection in `src/content.config.ts`, loader base `src/marketing/content/docs`, schema: `title`, `description`, `order`, `section` (`guides`), `draft`.
-- [ ] **2.2** Write `quickstart.md`, `authentication.md`, and `errors.md`. Quickstart shows key creation, then one `find_cheap_models` call as MCP JSON and as curl against `GET /api/orgs/:orgId/model-matcher/preview`. Authentication documents the Phase 0 rules. Errors include `INSUFFICIENT_CREDITS`, validation, and `FEATURE_DISABLED` with a JSON body.
-- [ ] **2.3** Add `src/marketing/layouts/DocsLayout.astro`. Marketing header, footer, and dark mode stay. Inside: left sidebar (Guides, and empty MCP and REST groups until Phase 3), "On this page" from headings, previous and next, sidebar filter that matches link text on the page. On a narrow viewport the sidebar is a disclosure above the article.
-- [ ] **2.4** Replace `src/pages/docs/index.astro` with the docs home: short intro and cards to Quickstart, Authentication, `/docs/mcp`, and `/docs/api`. Remove the three-card dead end that sends people to `/features` and `/pricing` as if those were the docs.
-- [ ] **2.5** Add routes `src/pages/docs/quickstart.astro`, `authentication.astro`, `errors.astro` that render the collection entries through `DocsLayout`. An MCP overview page at `/docs/mcp` can be a short guide in this phase (endpoint, stateless transport, Cursor and Claude config, polling). The per-tool pages arrive in Phase 3.
-- [ ] **2.6** Add `{ href: "/docs", label: "Docs" }` to `navLinks` in `src/marketing/components/Navbar.astro`. Add `{ href: "/docs/mcp", label: "MCP reference" }` beside API reference in `src/marketing/components/Footer.astro`.
+- [x] **2.1** Add a `docs` content collection in `src/content.config.ts`, loader base `src/marketing/content/docs`, schema: `title`, `description`, `order`, `section` (`guides`), `draft`.
+- [x] **2.2** Write `quickstart.md`, `authentication.md`, and `errors.md`. Quickstart shows key creation, then one `find_cheap_models` call as MCP JSON and as curl against `GET /api/orgs/:orgId/model-matcher/preview`. Authentication documents the Phase 0 rules. Errors include `INSUFFICIENT_CREDITS`, validation, and `FEATURE_DISABLED` with a JSON body.
+- [x] **2.3** Add `src/marketing/layouts/DocsLayout.astro`. Marketing header, footer, and dark mode stay. Inside: left sidebar (Guides, and empty MCP and REST groups until Phase 3), "On this page" from headings, previous and next, sidebar filter that matches link text on the page. On a narrow viewport the sidebar is a disclosure above the article.
+- [x] **2.4** Replace `src/pages/docs/index.astro` with the docs home: short intro and cards to Quickstart, Authentication, `/docs/mcp`, and `/docs/api`. Remove the three-card dead end that sends people to `/features` and `/pricing` as if those were the docs.
+- [x] **2.5** Add routes `src/pages/docs/quickstart.astro`, `authentication.astro`, `errors.astro` that render the collection entries through `DocsLayout`. An MCP overview page at `/docs/mcp` can be a short guide in this phase (endpoint, stateless transport, Cursor and Claude config, polling). The per-tool pages arrive in Phase 3.
+- [x] **2.6** Add `{ href: "/docs", label: "Docs" }` to `navLinks` in `src/marketing/components/Navbar.astro`. Add `{ href: "/docs/mcp", label: "MCP reference" }` beside API reference in `src/marketing/components/Footer.astro`.
 
 ### Test gate
 
-- [ ] Content collection loads the three guides and skips `draft: true`.
-- [ ] Signed-out browser check: `/docs`, `/docs/quickstart`, `/docs/authentication`, `/docs/errors`, `/docs/mcp`. Sidebar links work. The sentence "available inside the app once you're signed in" is gone from any docs page.
-- [ ] Narrow viewport: docs home and quickstart. The disclosure opens and lists the guides.
+- [x] Content collection loads the three guides and skips `draft: true`.
+- [x] Signed-out browser check: `/docs`, `/docs/quickstart`, `/docs/authentication`, `/docs/errors`, `/docs/mcp`. Sidebar links work. The sentence "available inside the app once you're signed in" is gone from any docs page.
+- [x] Narrow viewport: docs home and quickstart. The disclosure opens and lists the guides.
 
 ---
 
@@ -114,18 +114,18 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [ ] **3.1** Add `src/pages/docs/mcp/[tool].astro` and `src/pages/docs/api/[operation].astro`. Unknown ids return 404.
-- [ ] **3.2** Replace `src/pages/docs/api.astro` with the REST reference home: four groups, each linking to its operations. A reader who only opens `/docs/api` sees endpoints, not another overview with no paths.
-- [ ] **3.3** Reference page body, from the catalog entry: summary, permission, inputs table, result fields, errors, sticky example column. MCP page defaults to the `tools/call` sample. REST page defaults to curl. A tab switches. Copy control on the sample.
-- [ ] **3.4** Sidebar MCP and REST groups list every catalog entry. Previous and next walk the catalog order within the group, then the next group.
-- [ ] **3.5** Delete the stub copy in the old `api.astro` (models, evaluations, recommendations, and drift paragraphs that name no method or path). Recommendations and drift are not in this catalog. Do not document them on `/docs/api` until they are catalog entries.
+- [x] **3.1** Add `src/pages/docs/mcp/[tool].astro` and `src/pages/docs/api/[operation].astro`. Unknown ids return 404.
+- [x] **3.2** Replace `src/pages/docs/api.astro` with the REST reference home: four groups, each linking to its operations. A reader who only opens `/docs/api` sees endpoints, not another overview with no paths.
+- [x] **3.3** Reference page body, from the catalog entry: summary, permission, inputs table, result fields, errors, sticky example column. MCP page defaults to the `tools/call` sample. REST page defaults to curl. A tab switches. Copy control on the sample.
+- [x] **3.4** Sidebar MCP and REST groups list every catalog entry. Previous and next walk the catalog order within the group, then the next group.
+- [x] **3.5** Delete the stub copy in the old `api.astro` (models, evaluations, recommendations, and drift paragraphs that name no method or path). Recommendations and drift are not in this catalog. Do not document them on `/docs/api` until they are catalog entries.
 
 ### Test gate
 
-- [ ] A test renders, or requests, every catalog id under `/docs/mcp/[tool]` and `/docs/api/[operation]` and expects 200.
-- [ ] An unknown tool and an unknown operation return 404.
-- [ ] Signed-out browser check: `/docs/api`, one operation page, `/docs/mcp`, one tool page. The example is visible. Sidebar filter narrows the list. Narrow viewport still opens the full sidebar list.
-- [ ] Page source for an operation includes its REST path and its permission.
+- [x] A test renders, or requests, every catalog id under `/docs/mcp/[tool]` and `/docs/api/[operation]` and expects 200.
+- [x] An unknown tool and an unknown operation return 404.
+- [x] Signed-out browser check: `/docs/api`, one operation page, `/docs/mcp`, one tool page. The example is visible. Sidebar filter narrows the list. Narrow viewport still opens the full sidebar list.
+- [x] Page source for an operation includes its REST path and its permission.
 
 ---
 
@@ -135,8 +135,8 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [ ] **4.1** Add `@modelcontextprotocol/sdk`. Build the server in `src/lib/mcp/server.ts` by iterating the catalog. Tool name, description, and input schema come from the entry.
-- [ ] **4.2** Implement handlers in `src/lib/mcp/tools/` as thin wrappers:
+- [x] **4.1** Add `@modelcontextprotocol/sdk`. Build the server in `src/lib/mcp/server.ts` by iterating the catalog. Tool name, description, and input schema come from the entry.
+- [x] **4.2** Implement handlers in `src/lib/mcp/tools/` as thin wrappers:
   - `find_cheap_models` → `ModelScoringService.previewTopN`
   - `compare_models` → `AnalysisService.compareModels`
   - `estimate_model_matcher` → `ModelMatcherService.estimateForCategory`
@@ -151,17 +151,17 @@ Vitest, with the existing in-memory Mongo setup:
   - `get_credits` → `BillingService.getBalance`
   - `get_billing_status` → `BillingService.getBillingStatus`
   - `open_billing_portal` → existing portal session helper used by `src/pages/api/orgs/[orgId]/billing/portal.ts`
-- [ ] **4.3** `src/pages/api/mcp.ts` uses the stateless Streamable HTTP transport. Auth is `requireAuth` plus `requireMachineAccess` for the tool's permission. Org id comes from the key.
-- [ ] **4.4** Map service errors to MCP tool errors with the existing codes: `INSUFFICIENT_CREDITS`, `FEATURE_DISABLED`, validation. Estimate tools stay read-only and do not enqueue work.
-- [ ] **4.5** Point the quickstart guide's MCP URL at `/api/mcp` on the public origin.
+- [x] **4.3** `src/pages/api/mcp.ts` uses the stateless Streamable HTTP transport. Auth is `requireAuth` plus `requireMachineAccess` for the tool's permission. Org id comes from the key.
+- [x] **4.4** Map service errors to MCP tool errors with the existing codes: `INSUFFICIENT_CREDITS`, `FEATURE_DISABLED`, validation. Estimate tools stay read-only and do not enqueue work.
+- [x] **4.5** Point the quickstart guide's MCP URL at `/api/mcp` on the public origin.
 
 ### Test gate
 
-- [ ] SDK client against the handler: `initialize`, then `tools/list` names equal the catalog's `mcpTool` set.
-- [ ] `tools/call` `get_credits` with a fixture key returns the billing balance for that org.
-- [ ] `run_model_matcher` and `run_evaluation` return an id while the mock Execution Plane is the backend. The test does not wait for a terminal status.
-- [ ] `INSUFFICIENT_CREDITS` from a run is a tool error with that code.
-- [ ] A key missing `modelMatcher.run` cannot call `run_model_matcher`.
+- [x] SDK client against the handler: `initialize`, then `tools/list` names equal the catalog's `mcpTool` set.
+- [x] `tools/call` `get_credits` with a fixture key returns the billing balance for that org.
+- [x] `run_model_matcher` and `run_evaluation` return an id while the mock Execution Plane is the backend. The test does not wait for a terminal status.
+- [x] `INSUFFICIENT_CREDITS` from a run is a tool error with that code.
+- [x] A key missing `modelMatcher.run` cannot call `run_model_matcher`.
 
 ---
 
@@ -171,16 +171,16 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [ ] **5.1** `GET /.well-known/wisestack-capabilities.json` serializes the catalog (id, summary, permission, mcp tool, REST method and path, completion). No secrets.
-- [ ] **5.2** `GET /.well-known/agent-card.json` is an A2A v1.0 card. `supportedInterfaces` lists MCP Streamable HTTP at `/api/mcp`. Skills: `find-cheap-models`, `run-model-matcher`, `run-evaluation`, `billing`. Security requirement: HTTP bearer. `GET /.well-known/agent.json` returns the same document.
-- [ ] **5.3** Public-origin responses include `Link: </.well-known/agent-card.json>; rel="service-desc"; type="application/json"`.
-- [ ] **5.4** These routes do not require a key.
+- [x] **5.1** `GET /.well-known/wisestack-capabilities.json` serializes the catalog (id, summary, permission, mcp tool, REST method and path, completion). No secrets.
+- [x] **5.2** `GET /.well-known/agent-card.json` is an A2A v1.0 card. `supportedInterfaces` lists MCP Streamable HTTP at `/api/mcp`. Skills: `find-cheap-models`, `run-model-matcher`, `run-evaluation`, `billing`. Security requirement: HTTP bearer. `GET /.well-known/agent.json` returns the same document.
+- [x] **5.3** Public-origin responses include `Link: </.well-known/agent-card.json>; rel="service-desc"; type="application/json"`.
+- [x] **5.4** These routes do not require a key.
 
 ### Test gate
 
-- [ ] Card JSON validates against the fields the architecture doc requires (`supportedInterfaces`, skills, bearer security).
-- [ ] Capability document ids equal `listCapabilities()` ids.
-- [ ] SHA-256 of the capability response body is exposed to the DNS render script (Phase 6) as a function `hashCapabilityDocument()` with a unit test.
+- [x] Card JSON validates against the fields the architecture doc requires (`supportedInterfaces`, skills, bearer security).
+- [x] Capability document ids equal `listCapabilities()` ids.
+- [x] SHA-256 of the capability response body is exposed to the DNS render script (Phase 6) as a function `hashCapabilityDocument()` with a unit test.
 
 ---
 
@@ -190,18 +190,18 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [ ] **6.1** `scripts/dns/agent-access.zone.json` with the four records in the architecture doc (MCP SVCB, A2A SVCB, `_index` TXT, `_ans` TXT). Host and origin are `${AGENT_HOST}` and `${PUBLIC_ORIGIN}` placeholders.
-- [ ] **6.2** `scripts/dns/render-zone.ts`. Requires `AGENT_HOST` and `PUBLIC_ORIGIN`. Writes `scripts/dns/out/agent-access.zone`. `--cap-file <path>` hashes that file into `cap-sha256` and does not fetch. Without `--cap-file`, fetch `${PUBLIC_ORIGIN}/.well-known/wisestack-capabilities.json`. Missing env exits non-zero and writes nothing.
-- [ ] **6.3** `scripts/dns/publish-zone.ts`. Default dry-run prints the Cloudflare upserts and exits 0. `--apply` requires `DNS_PROVIDER=cloudflare`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ZONE_ID`. Any other `DNS_PROVIDER` exits non-zero and names the supported provider.
-- [ ] **6.4** `scripts/dns/verify-zone.ts`. Resolve the four names, check `alpn`, `port`, and `cap`, fetch the capability document, compare SHA-256 to `cap-sha256`. Non-zero on mismatch.
-- [ ] **6.5** Add `dns:render`, `dns:publish`, and `dns:verify` to `package.json`.
+- [x] **6.1** `scripts/dns/agent-access.zone.json` with the four records in the architecture doc (MCP SVCB, A2A SVCB, `_index` TXT, `_ans` TXT). Host and origin are `${AGENT_HOST}` and `${PUBLIC_ORIGIN}` placeholders.
+- [x] **6.2** `scripts/dns/render-zone.ts`. Requires `AGENT_HOST` and `PUBLIC_ORIGIN`. Writes `scripts/dns/out/agent-access.zone`. `--cap-file <path>` hashes that file into `cap-sha256` and does not fetch. Without `--cap-file`, fetch `${PUBLIC_ORIGIN}/.well-known/wisestack-capabilities.json`. Missing env exits non-zero and writes nothing.
+- [x] **6.3** `scripts/dns/publish-zone.ts`. Default dry-run prints the Cloudflare upserts and exits 0. `--apply` requires `DNS_PROVIDER=cloudflare`, `CLOUDFLARE_API_TOKEN`, and `CLOUDFLARE_ZONE_ID`. Any other `DNS_PROVIDER` exits non-zero and names the supported provider.
+- [x] **6.4** `scripts/dns/verify-zone.ts`. Resolve the four names, check `alpn`, `port`, and `cap`, fetch the capability document, compare SHA-256 to `cap-sha256`. Non-zero on mismatch.
+- [x] **6.5** Add `dns:render`, `dns:publish`, and `dns:verify` to `package.json`.
 
 ### Test gate
 
-- [ ] Golden file: render with a fixed `AGENT_HOST`, `PUBLIC_ORIGIN`, and `--cap-file` matches `scripts/dns/fixtures/agent-access.zone`. No sockets opened (the test fails if render is invoked without `--cap-file` in CI).
-- [ ] Render without `AGENT_HOST` exits non-zero and does not create the output file.
-- [ ] Publish without `--apply` does not call `fetch`. A unit test can stub `fetch` and assert it was not called.
-- [ ] Verify against a fixture packet (recorded answers), not the public resolver. A wrong `cap-sha256` fails the fixture test.
+- [x] Golden file: render with a fixed `AGENT_HOST`, `PUBLIC_ORIGIN`, and `--cap-file` matches `scripts/dns/fixtures/agent-access.zone`. No sockets opened (the test fails if render is invoked without `--cap-file` in CI).
+- [x] Render without `AGENT_HOST` exits non-zero and does not create the output file.
+- [x] Publish without `--apply` does not call `fetch`. A unit test can stub `fetch` and assert it was not called.
+- [x] Verify against a fixture packet (recorded answers), not the public resolver. A wrong `cap-sha256` fails the fixture test.
 
 ---
 
@@ -211,15 +211,15 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [ ] **7.1** Endpoint for A2A `message/send` (and task get) under a path recorded on the card, for example `/api/a2a`. Auth is the same machine-auth helper.
-- [ ] **7.2** Skills `run-model-matcher` and `run-evaluation` create a task, call `createAndRun` or `runEvaluation`, and move `submitted` → `working` → `completed` or `failed` as the existing poll methods report status. `find-cheap-models` and `billing` may complete in the first response.
-- [ ] **7.3** Add the A2A interface to `supportedInterfaces` on the agent card. Update the A2A SVCB `cap` only if the card URL changes. It should stay `/.well-known/agent-card.json`.
+- [x] **7.1** Endpoint for A2A `message/send` (and task get) under a path recorded on the card, for example `/api/a2a`. Auth is the same machine-auth helper.
+- [x] **7.2** Skills `run-model-matcher` and `run-evaluation` create a task, call `createAndRun` or `runEvaluation`, and move `submitted` → `working` → `completed` or `failed` as the existing poll methods report status. `find-cheap-models` and `billing` may complete in the first response.
+- [x] **7.3** Add the A2A interface to `supportedInterfaces` on the agent card. Update the A2A SVCB `cap` only if the card URL changes. It should stay `/.well-known/agent-card.json`.
 
 ### Test gate
 
-- [ ] A task created for `run-model-matcher` returns an id and reaches a terminal state against the mock Execution Plane.
-- [ ] A key without `evaluation.run` cannot start an evaluation task.
-- [ ] The card's interface list includes both MCP and A2A after this phase.
+- [x] A task created for `run-model-matcher` returns an id and reaches a terminal state against the mock Execution Plane.
+- [x] A key without `evaluation.run` cannot start an evaluation task.
+- [x] The card's interface list includes both MCP and A2A after this phase.
 
 ---
 

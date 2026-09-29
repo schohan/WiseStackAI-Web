@@ -1,0 +1,4 @@
+_wisestack._mcp._agents.example.com. 3600 IN SVCB 1 . alpn="mcp" port="443" cap="https://app.example.com/.well-known/wisestack-capabilities.json" cap-sha256="661690bada7e10b4b48032222a563b7a74c810a6eb5561ca2befc3b00397abe4"
+_wisestack._a2a._agents.example.com. 3600 IN SVCB 1 . alpn="a2a" port="443" cap="https://app.example.com/.well-known/agent-card.json"
+_index._agents.example.com. 3600 IN TXT "v=aid1; agents=wisestack"
+_ans.agent.example.com. 3600 IN TXT "v=ans1; version=v1.0.0; p=mcp,a2a; url=https://app.example.com/.well-known/agent-card.json"

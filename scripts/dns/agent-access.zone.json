@@ -1,0 +1,36 @@
+{
+  "records": [
+    {
+      "name": "_wisestack._mcp._agents.${AGENT_HOST}",
+      "type": "SVCB",
+      "priority": 1,
+      "target": ".",
+      "params": {
+        "alpn": "mcp",
+        "port": "443",
+        "cap": "${PUBLIC_ORIGIN}/.well-known/wisestack-capabilities.json"
+      }
+    },
+    {
+      "name": "_wisestack._a2a._agents.${AGENT_HOST}",
+      "type": "SVCB",
+      "priority": 1,
+      "target": ".",
+      "params": {
+        "alpn": "a2a",
+        "port": "443",
+        "cap": "${PUBLIC_ORIGIN}/.well-known/agent-card.json"
+      }
+    },
+    {
+      "name": "_index._agents.${AGENT_HOST}",
+      "type": "TXT",
+      "value": "v=aid1; agents=wisestack"
+    },
+    {
+      "name": "_ans.agent.${AGENT_HOST}",
+      "type": "TXT",
+      "value": "v=ans1; version=v1.0.0; p=mcp,a2a; url=${PUBLIC_ORIGIN}/.well-known/agent-card.json"
+    }
+  ]
+}

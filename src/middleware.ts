@@ -1,6 +1,7 @@
 import { defineMiddleware } from 'astro:middleware';
 import { startTelemetry } from './lib/shared/telemetry';
 import { withRequestContext } from './lib/request-context';
+import { AGENT_CARD_LINK } from './lib/agent-access/capability-document';
 import {
   ensureMongoConnected,
   startMongoConnection,
@@ -32,5 +33,13 @@ export const onRequest = defineMiddleware(async (context, next) => {
     }
   }
 
-  return withRequestContext(() => next());
+  const response = await withRequestContext(() => next());
+  const headers = new Headers(response.headers);
+  const existing = headers.get('Link');
+  headers.set('Link', existing ? `${existing}, ${AGENT_CARD_LINK}` : AGENT_CARD_LINK);
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
 });

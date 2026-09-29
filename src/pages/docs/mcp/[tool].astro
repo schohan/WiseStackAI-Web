@@ -1,0 +1,13 @@
+---
+export const prerender = false;
+
+import ReferenceArticle from "../../../marketing/components/docs/ReferenceArticle.astro";
+import { getCapability } from "../../../lib/agent-access/catalog";
+
+const tool = Astro.params.tool ?? "";
+const entry = getCapability(tool);
+if (!entry || entry.mcpTool !== tool) {
+  return new Response("Not found", { status: 404 });
+}
+---
+<ReferenceArticle entry={entry} currentPath={`/docs/mcp/${entry.mcpTool}`} defaultSample="mcp" />

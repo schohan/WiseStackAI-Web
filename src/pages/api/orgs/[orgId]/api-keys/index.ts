@@ -7,7 +7,11 @@ import {
   resolveTenantContext,
 } from "../../../../../lib/middleware";
 import { ApiKeyService } from "../../../../../lib/modules/api-key/api-key.service";
-import type { ApiKeyScope } from "../../../../../lib/modules/api-key/api-key.schema";
+import {
+  ApiKeyPermissionEscalationError,
+  ApiKeySystemScopeError,
+  type ApiKeyScope,
+} from "../../../../../lib/modules/api-key/api-key.schema";
 
 export const prerender = false;
 
@@ -141,7 +145,13 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
 
     return jsonResponse(result, 201);
-  } catch {
+  } catch (err) {
+    if (err instanceof ApiKeySystemScopeError) {
+      return jsonResponse({ error: err.message, code: "SYSTEM_SCOPE_FORBIDDEN" }, 403);
+    }
+    if (err instanceof ApiKeyPermissionEscalationError) {
+      return jsonResponse({ error: err.message, code: "PERMISSION_ESCALATION" }, 403);
+    }
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

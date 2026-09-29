@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { getAuth } from "../auth";
 import { getMongoDb } from "../db-config";
+import { bindApiKeySession } from "../request-context";
 import { ApiKeyAuthRepository } from "../modules/api-key/api-key.repository";
 import {
   API_KEY_PREFIX,
@@ -112,6 +113,7 @@ export async function requireAuth(
           401,
         );
       }
+      bindApiKeySession(undefined);
       return session as unknown as AuthSession;
     }
   } catch {
@@ -121,7 +123,10 @@ export async function requireAuth(
   const token = extractBearerToken(request);
   if (token) {
     const apiKeySession = await authenticateWithApiKey(token);
-    if (apiKeySession) return apiKeySession;
+    if (apiKeySession) {
+      bindApiKeySession(apiKeySession);
+      return apiKeySession;
+    }
   }
 
   return errorResponse("Unauthorized", "AUTH_REQUIRED", 401);

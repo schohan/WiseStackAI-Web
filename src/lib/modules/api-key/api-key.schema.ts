@@ -76,3 +76,19 @@ export class ApiKeyInvalidError extends Error {
     this.name = "ApiKeyInvalidError";
   }
 }
+
+export class ApiKeySystemScopeError extends Error {
+  constructor() {
+    super("System-scoped API keys cannot be created on an organization route");
+    this.name = "ApiKeySystemScopeError";
+  }
+}
+
+export class ApiKeyPermissionEscalationError extends Error {
+  constructor(permission: string) {
+    super(
+      `API key permission "${permission}" is not held by the creating user`,
+    );
+    this.name = "ApiKeyPermissionEscalationError";
+  }
+}
