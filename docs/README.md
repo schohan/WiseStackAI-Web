@@ -12,6 +12,7 @@
 - **Canonical product behavior:** [00-product/problem.md](00-product/problem.md), [00-product/personas.md](00-product/personas.md), [00-product/user-stories-by-module.md](00-product/user-stories-by-module.md), [00-product/system-use-cases.md](00-product/system-use-cases.md), [00-product/e2e-test-scenarios.md](00-product/e2e-test-scenarios.md).
 - **Feature specs:** [00-product/golden-synthesis.md](00-product/golden-synthesis.md) (UC-1.12), [00-product/platform-ops.md](00-product/platform-ops.md) (UC-0.6).
 - **Evaluation architecture:** [02-architecture/05-eval-pipeline.md](02-architecture/05-eval-pipeline.md); build sequence in [tasks/eval-implementation-plan.md](../tasks/eval-implementation-plan.md) and [tasks/eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md).
+- **External agent access (MCP, REST docs, DNS-AID, ANS):** [02-architecture/06-external-agent-access.md](02-architecture/06-external-agent-access.md); build sequence in [tasks/agent-access-implementation-plan.md](../tasks/agent-access-implementation-plan.md).
 - **After time away:** Add [00-llm-context/main-modules-summary.md](00-llm-context/main-modules-summary.md) and the **one module** you are touching: `03-modules/<module>/module-context.md` and `03-modules/<module>/implementation-status.md`. If the task touches workspaces or datasets, also read [00-llm-context/workspace-glossary.md](00-llm-context/workspace-glossary.md).
 
 ---
@@ -25,7 +26,7 @@ Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/`
 | [00-llm-context/](00-llm-context/) | Agent/engineer orientation: system summary, coding standards, module index, glossary |
 | [00-product/](00-product/) | Canonical product behavior: problem, personas, user stories, SYS use cases, e2e, golden synthesis, Platform Ops |
 | [00_-requirements/](00_-requirements/) | PRD and developer requirement summary (web vs backend split) |
-| [02-architecture/](02-architecture/) | C4 diagrams plus the eval pipeline (Control Plane vs Execution Plane) |
+| [02-architecture/](02-architecture/) | C4 diagrams, the eval pipeline (Control Plane vs Execution Plane), and [external agent access](02-architecture/06-external-agent-access.md) |
 | [03-modules/](03-modules/) | Per-module context and implementation status, including **golden-synthesis**. Gaps: [unimplemented-modules.md](03-modules/unimplemented-modules.md) |
 | [04-marketing-website/](04-marketing-website/) | Public marketing site |
 | [00-prompts/](00-prompts/) | Doc/codegen prompt helpers |
@@ -36,7 +37,7 @@ Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/`
 
 - Check **implementation-status.md** in `03-modules/` for "Gaps" and "Partially supported" — pick one module or one use case to advance.
 - Scan [03-modules/unimplemented-modules.md](03-modules/unimplemented-modules.md) for designed-but-unbuilt modules.
-- Or use the current plan in [tasks/todo.md](../tasks/todo.md) (eval build sequence: [eval-implementation-plan.md](../tasks/eval-implementation-plan.md), [eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md)).
+- Or use the current plan in [tasks/todo.md](../tasks/todo.md) (eval build sequence: [eval-implementation-plan.md](../tasks/eval-implementation-plan.md), [eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md); external agent access: [agent-access-implementation-plan.md](../tasks/agent-access-implementation-plan.md)).
 
 ---
 
