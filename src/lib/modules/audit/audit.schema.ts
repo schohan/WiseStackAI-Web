@@ -20,6 +20,9 @@ export const AUDIT_ACTIONS = [
   "auth.login",
   "auth.logout",
   "auth.login_failed",
+  "auth.password_change",
+  "auth.password_reset_requested",
+  "auth.password_reset",
 
   // Organization lifecycle
   "org.create",

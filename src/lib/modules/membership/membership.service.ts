@@ -1,6 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { ensureDefaultTeamMembership } from "../../db/backfill-team-scoped-data.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema";
+import { findCredentialUserIds } from "../auth/password.service";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { RoleDocument } from "../rbac/rbac.schema";
@@ -362,9 +363,11 @@ export class MembershipService {
     for (const row of teamSummaries) {
       teamsByUserId.set(row.userId.toString(), row.teams);
     }
+    const credentialIds = await findCredentialUserIds(this.db, userIds);
     const membersWithTeams: OrgMemberWithTeams[] = members.map((m) => ({
       ...m,
       teams: teamsByUserId.get(m.userId.toString()) ?? [],
+      hasCredential: credentialIds.has(m.userId.toString()),
     }));
     return { members: membersWithTeams, total };
   }

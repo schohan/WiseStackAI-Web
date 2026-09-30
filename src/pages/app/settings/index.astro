@@ -1,5 +1,6 @@
 ---
 import SettingsLayout from "../../../layouts/SettingsLayout.astro";
+import ChangePasswordSection from "../../../components/app/ChangePasswordSection.svelte";
 import DeleteAccountSection from "../../../components/app/DeleteAccountSection.svelte";
 import ThemePreference from "../../../components/app/ThemePreference.svelte";
 import { ObjectId } from "mongodb";
@@ -10,6 +11,7 @@ import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { formatRoleName } from "../../../lib/format-role-name";
 import { getAuth } from "../../../lib/auth";
 import { getMongoDb } from "../../../lib/db-config";
+import { hasCredentialAccount } from "../../../lib/modules/auth/password.service";
 
 export const prerender = false;
 
@@ -38,6 +40,7 @@ const summary = await getSettingsUserSummary(db, session, {
 });
 
 const showDeleteAccount = await canDeleteOwnAccount(db, session.user.id);
+const canChangePassword = await hasCredentialAccount(db, session.user.id);
 const themeDoc = await db.collection(AUTH_COLLECTIONS.users).findOne(
 	{ _id: new ObjectId(session.user.id) },
 	{ projection: { theme: 1 } },
@@ -112,6 +115,7 @@ const formattedCurrentRole = ctx.currentRoleName ? formatRoleName(ctx.currentRol
 							</div>
 						</div>
 					</section>
+					{canChangePassword && <ChangePasswordSection client:load />}
 					<ThemePreference client:load initial={initialTheme} />
 					{showDeleteAccount && <DeleteAccountSection client:load />}
 				</>

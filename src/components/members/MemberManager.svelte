@@ -1,5 +1,6 @@
 <script lang="ts">
 	import InviteModal from "./InviteModal.svelte";
+	import ResetPasswordModal from "./ResetPasswordModal.svelte";
 	import RoleSelector from "./RoleSelector.svelte";
 
 	interface Role {
@@ -23,6 +24,7 @@
 		user: { id: string; name: string; email: string; image?: string | null };
 		role: { name: string; scope: string; description: string };
 		teams?: MemberTeam[];
+		hasCredential?: boolean;
 	}
 
 	interface Invite {
@@ -70,7 +72,9 @@
 	let addToTeamError = $state<string | null>(null);
 	let confirmRemove = $state<Member | null>(null);
 	let confirmRevoke = $state<Invite | null>(null);
+	let resetMember = $state<Member | null>(null);
 	let actionError = $state<string | null>(null);
+	let passwordNotice = $state<string | null>(null);
 	let actionLoading = $state(false);
 
 	let orgRoles = $derived(roles.filter((r) => r.scope === "organization"));
@@ -318,6 +322,17 @@
 	</div>
 
 	<!-- Action error banner -->
+	{#if passwordNotice}
+		<div class="mb-4 rounded-md bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800 p-3 flex items-center justify-between">
+			<p class="text-sm text-green-800 dark:text-green-200">{passwordNotice}</p>
+			<button class="text-green-700 hover:text-green-900 p-1" onclick={() => (passwordNotice = null)} aria-label="Dismiss notice">
+				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
+				</svg>
+			</button>
+		</div>
+	{/if}
+
 	{#if actionError}
 		<div class="mb-4 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-3 flex items-center justify-between">
 			<p class="text-sm text-red-800 dark:text-red-200">{actionError}</p>
@@ -455,6 +470,16 @@
 									<td class="table-cell text-right">
 										{#if !isSelf(member)}
 											<div class="flex items-center justify-end gap-1">
+												{#if member.hasCredential}
+													<button
+														type="button"
+														class="btn btn--ghost text-sm text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 px-2 py-1"
+														onclick={() => (resetMember = member)}
+														disabled={actionLoading}
+													>
+														Reset password
+													</button>
+												{/if}
 												<button
 													type="button"
 													class="btn btn--ghost text-sm text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 px-2 py-1"
@@ -633,6 +658,19 @@
 			</form>
 		</div>
 	</div>
+{/if}
+
+{#if resetMember}
+	<ResetPasswordModal
+		orgId={orgId}
+		memberId={resetMember._id}
+		memberName={resetMember.user.name || resetMember.user.email}
+		onClose={() => (resetMember = null)}
+		onDone={(message) => {
+			passwordNotice = message;
+			resetMember = null;
+		}}
+	/>
 {/if}
 
 <!-- Remove Member Confirmation -->

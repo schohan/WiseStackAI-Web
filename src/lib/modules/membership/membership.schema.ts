@@ -87,6 +87,8 @@ export interface MemberTeamSummary {
 
 export interface OrgMemberWithTeams extends MembershipWithDetails {
   teams: MemberTeamSummary[];
+  /** True when the user has an email/password account. OAuth-only users are false. */
+  hasCredential: boolean;
 }
 
 // ── Error classes ────────────────────────────────────────────────────

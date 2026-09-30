@@ -3,6 +3,8 @@ import { getMongoDb, getMongoClient } from "./db-config";
 import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { auth as authConfig, isProduction } from "./config";
 import { mockEmailVerificationService } from "./shared/email/mock-email-verification.service";
+import { sendPasswordResetLinkEmail } from "./shared/email/password-email";
+import { notifyPasswordResetComplete } from "./modules/auth/password.service";
 
 /** Origins allowed for cross-origin auth (CORS + CSRF). From BETTER_AUTH_URL + BETTER_AUTH_TRUSTED_ORIGINS. */
 export function getTrustedOrigins(): string[] {
@@ -53,6 +55,17 @@ export function getAuth(): ReturnType<typeof betterAuth> {
     },
     emailAndPassword: {
       enabled: true,
+      revokeSessionsOnPasswordReset: true,
+      sendResetPassword: async ({ user, url }) => {
+        await sendPasswordResetLinkEmail({ to: user.email, resetUrl: url });
+      },
+      onPasswordReset: async ({ user }, request) => {
+        await notifyPasswordResetComplete(
+          getMongoDb(),
+          { id: user.id, email: user.email },
+          request?.headers ?? new Headers(),
+        );
+      },
     },
     emailVerification: {
       sendVerificationEmail: async (data, request) => {

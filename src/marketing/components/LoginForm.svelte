@@ -122,12 +122,7 @@
 			/>
 		</div>
 		<div class="form-group mb-6">
-			<div class="flex items-center justify-between">
-				<label class="form-label" for="login-password">Password</label>
-				<a href="/forgot-password" class="text-sm text-brand-600 hover:text-brand-500">
-					Forgot password?
-				</a>
-			</div>
+			<label class="form-label" for="login-password">Password</label>
 			<div class="relative">
 				<input
 					class="form-input pr-10"
