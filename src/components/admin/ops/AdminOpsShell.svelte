@@ -1,5 +1,4 @@
 <script lang="ts">
-	import { onMount } from "svelte";
 	import StatusBadge from "./StatusBadge.svelte";
 	import EvalRunDetailPanel from "./EvalRunDetailPanel.svelte";
 	import SynthesisDetailPanel from "./SynthesisDetailPanel.svelte";
@@ -428,7 +427,7 @@
 		fetchOrgs();
 	});
 
-	onMount(() => {
+	$effect(() => {
 		if (window.location.hash.replace(/^#/, "").trim() === "registry-refresh") {
 			window.location.replace(ADMIN_REGISTRY_ROUTES.tab("refresh"));
 			return;
