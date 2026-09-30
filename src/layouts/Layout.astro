@@ -19,15 +19,6 @@ try {
 }
 const theme: ThemeChoice = accountTheme ?? cookieTheme ?? "system";
 const themeDocument = themeDocumentState(theme);
-if (accountTheme && cookieTheme !== accountTheme) {
-	Astro.cookies.set(THEME_STORAGE_KEY, accountTheme, {
-		path: "/",
-		maxAge: 60 * 60 * 24 * 365,
-		sameSite: "lax",
-		httpOnly: false,
-		secure: import.meta.env.PROD,
-	});
-}
 ---
 <!DOCTYPE html>
 <html
