@@ -45,8 +45,8 @@ Query access for audit logs is exposed via:
 - Every state-changing API request generates an audit entry via post-handler middleware.
 - Each entry captures: `timestamp`, `actor` (userId, type), `action`, `resourceType`, `resourceId`, `organizationId`, `before` state, `after` state, `metadata` (IP, userAgent, correlationId).
 - Audit write failures are queued for retry — never silently dropped.
-- Retention: 3 years (Enterprise), 1 year (other tiers).
-- TTL or archival is managed by scheduled cleanup jobs.
+- Retention: plan defaults in weeks (free 1, starter 2, growth 4, business 12, enterprise 26). Superadmin may override per org via `settings.operational.auditLogRetentionWeeks`.
+- TTL or archival is managed by scheduled cleanup jobs (planned; not yet implemented).
 
 ## Document Structure
 

@@ -50,6 +50,15 @@ export type OrganizationStatus = "active" | "suspended" | "deactivated";
 
 // ── Settings ─────────────────────────────────────────────────────────
 
+/** Superadmin-tunable operational knobs stored on the org document. */
+export interface OrganizationOperationalSettings {
+  /**
+   * Override for audit log retention in weeks.
+   * Absent or null → use plan default from DEFAULT_AUDIT_LOG_RETENTION_WEEKS.
+   */
+  auditLogRetentionWeeks?: number | null;
+}
+
 export interface OrganizationSettings {
   industry?: string;
   size?: string;
@@ -58,6 +67,43 @@ export interface OrganizationSettings {
   defaultPresetConfig: Record<string, unknown>;
   complianceRequirements: string[];
   budgetThresholds: Record<string, number>;
+  /** Platform/ops overrides; not editable by org admins. */
+  operational?: OrganizationOperationalSettings;
+}
+
+/** Plan-tier defaults for audit log retention (weeks). */
+export const DEFAULT_AUDIT_LOG_RETENTION_WEEKS: Record<OrganizationPlan, number> =
+  {
+    free: 1,
+    starter: 2,
+    growth: 4,
+    business: 12,
+    enterprise: 26,
+  };
+
+/**
+ * Effective audit retention weeks for an org.
+ * Override wins when set to a positive integer; otherwise plan default.
+ * Uses the stored plan id when it has an entry (e.g. business → 12 weeks);
+ * legacy aliases (team/platform) fall through normalizeOrganizationPlan.
+ */
+export function resolveAuditLogRetentionWeeks(org: {
+  plan: string;
+  settings?: { operational?: OrganizationOperationalSettings } | null;
+}): number {
+  const override = org.settings?.operational?.auditLogRetentionWeeks;
+  if (
+    typeof override === "number" &&
+    Number.isFinite(override) &&
+    override > 0
+  ) {
+    return Math.floor(override);
+  }
+  if (org.plan in DEFAULT_AUDIT_LOG_RETENTION_WEEKS) {
+    return DEFAULT_AUDIT_LOG_RETENTION_WEEKS[org.plan as OrganizationPlan];
+  }
+  const plan = normalizeOrganizationPlan(org.plan);
+  return DEFAULT_AUDIT_LOG_RETENTION_WEEKS[plan];
 }
 
 // ── Document ─────────────────────────────────────────────────────────

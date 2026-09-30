@@ -5,7 +5,7 @@
 
 	let { orgId }: Props = $props();
 
-	const PLANS = ["free", "team", "platform", "enterprise"] as const;
+	const PLANS = ["free", "starter", "growth", "enterprise"] as const;
 
 	interface BillingLimits {
 		maxSeats?: number;
@@ -33,6 +33,36 @@
 		stripeSubscriptionId?: string | null;
 	}
 
+	interface OperationalFlagState {
+		key: string;
+		planDefault: boolean;
+		override: boolean | null;
+		effective: boolean;
+	}
+
+	interface OperationalNumberState {
+		planOrPlatformDefault: number;
+		override: number | null;
+		effective: number;
+	}
+
+	interface OperationalStringState {
+		planOrPlatformDefault: string;
+		override: string | null;
+		effective: string;
+	}
+
+	interface OrganizationOperationalView {
+		auditLogRetention: {
+			planDefault: number;
+			override: number | null;
+			effective: number;
+		};
+		featureFlags: OperationalFlagState[];
+		apiRateLimitPerMinute: OperationalNumberState;
+		maintenanceWindowCron: OperationalStringState;
+	}
+
 	interface OrgDetail {
 		_id: string;
 		name: string;
@@ -44,6 +74,7 @@
 		memberCount: number;
 		teamCount: number;
 		billing: BillingInfo | null;
+		operational?: OrganizationOperationalView;
 	}
 
 	function formatDate(iso: string | null | undefined): string {
@@ -53,6 +84,10 @@
 		} catch {
 			return "—";
 		}
+	}
+
+	function flagLabel(key: string): string {
+		return key.replace(/^enable/, "").replace(/([A-Z])/g, " $1").trim();
 	}
 
 	let org = $state<OrgDetail | null>(null);
@@ -70,6 +105,32 @@
 	let creditsSubmitting = $state(false);
 	let creditsError = $state<string | null>(null);
 
+	let opsEditOpen = $state(false);
+	let opsSaving = $state(false);
+	let opsError = $state<string | null>(null);
+	let retentionMode = $state<"default" | "override">("default");
+	let retentionWeeks = $state(1);
+	let rateMode = $state<"default" | "override">("default");
+	let rateLimit = $state(60);
+	let maintenanceMode = $state<"default" | "override">("default");
+	let maintenanceCron = $state("");
+	let flagEdits = $state<Record<string, boolean | null>>({});
+
+	function syncOpsForm(ops: OrganizationOperationalView) {
+		retentionMode = ops.auditLogRetention.override != null ? "override" : "default";
+		retentionWeeks = ops.auditLogRetention.override ?? ops.auditLogRetention.planDefault;
+		rateMode = ops.apiRateLimitPerMinute.override != null ? "override" : "default";
+		rateLimit = ops.apiRateLimitPerMinute.override ?? ops.apiRateLimitPerMinute.planOrPlatformDefault;
+		maintenanceMode = ops.maintenanceWindowCron.override != null ? "override" : "default";
+		maintenanceCron =
+			ops.maintenanceWindowCron.override ?? ops.maintenanceWindowCron.planOrPlatformDefault;
+		const next: Record<string, boolean | null> = {};
+		for (const f of ops.featureFlags) {
+			next[f.key] = f.override;
+		}
+		flagEdits = next;
+	}
+
 	async function fetchDetail() {
 		loading = true;
 		error = null;
@@ -83,6 +144,7 @@
 			if (org) {
 				editName = org.name;
 				editPlan = org.plan;
+				if (org.operational) syncOpsForm(org.operational);
 			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load tenant";
@@ -124,7 +186,7 @@
 					throw new Error(data.error ?? "Failed to update");
 				}
 			}
-			if (editPlan !== org.plan && PLANS.includes(editPlan as (typeof PLANS)[number])) {
+			if (editPlan !== org.plan) {
 				const res = await fetch(`/api/admin/billing/${orgId}`, {
 					method: "PUT",
 					headers: { "Content-Type": "application/json" },
@@ -143,6 +205,64 @@
 		} finally {
 			actionLoading = false;
 		}
+	}
+
+	async function saveOperational() {
+		if (!org?.operational) return;
+		opsSaving = true;
+		opsError = null;
+		try {
+			const body: Record<string, unknown> = {
+				auditLogRetentionWeeks:
+					retentionMode === "override" ? Math.max(1, Math.floor(retentionWeeks)) : null,
+				apiRateLimitPerMinute:
+					rateMode === "override" ? Math.max(1, Math.floor(rateLimit)) : null,
+				maintenanceWindowCron:
+					maintenanceMode === "override" ? maintenanceCron : null,
+			};
+
+			const featureFlags: Record<string, boolean | null> = {};
+			for (const f of org.operational.featureFlags) {
+				const edited = flagEdits[f.key];
+				const previous = f.override;
+				if (edited !== previous) {
+					featureFlags[f.key] = edited;
+				}
+			}
+			if (Object.keys(featureFlags).length > 0) {
+				body.featureFlags = featureFlags;
+			}
+
+			const res = await fetch(`/api/admin/organizations/${orgId}/operational`, {
+				method: "PUT",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify(body),
+				credentials: "include",
+			});
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to save operational settings");
+			}
+			opsEditOpen = false;
+			await fetchDetail();
+		} catch (err) {
+			opsError = err instanceof Error ? err.message : "Save failed";
+		} finally {
+			opsSaving = false;
+		}
+	}
+
+	function setFlagOverride(key: string, mode: "default" | "on" | "off") {
+		flagEdits = {
+			...flagEdits,
+			[key]: mode === "default" ? null : mode === "on",
+		};
+	}
+
+	function flagMode(key: string): "default" | "on" | "off" {
+		const v = flagEdits[key];
+		if (v === null || v === undefined) return "default";
+		return v ? "on" : "off";
 	}
 
 	async function activateOrg() {
@@ -446,6 +566,218 @@
 					</div>
 				</div>
 			{/if}
+
+			{#if org.operational}
+				<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-800/50 p-4 space-y-4">
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<div>
+							<h2 class="text-sm font-medium text-slate-700 dark:text-slate-300">Operational controls</h2>
+							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+								Plan defaults apply unless overridden. Superadmin only.
+							</p>
+						</div>
+						{#if !opsEditOpen}
+							<button
+								type="button"
+								disabled={opsSaving}
+								onclick={() => {
+									if (org?.operational) syncOpsForm(org.operational);
+									opsEditOpen = true;
+									opsError = null;
+								}}
+								class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50"
+							>
+								Edit
+							</button>
+						{/if}
+					</div>
+
+					{#if opsError}
+						<p class="text-sm text-red-600 dark:text-red-400">{opsError}</p>
+					{/if}
+
+					{#if opsEditOpen}
+						<div class="space-y-4">
+							<div class="grid gap-3 sm:grid-cols-2">
+								<div>
+									<label for="ops-retention-mode" class="block text-xs font-medium text-slate-500 dark:text-slate-400">
+										Audit log retention
+									</label>
+									<select
+										id="ops-retention-mode"
+										bind:value={retentionMode}
+										class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+									>
+										<option value="default">Plan default ({org.operational.auditLogRetention.planDefault} weeks)</option>
+										<option value="override">Override</option>
+									</select>
+									{#if retentionMode === "override"}
+										<input
+											type="number"
+											min="1"
+											bind:value={retentionWeeks}
+											class="mt-2 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+											aria-label="Retention weeks override"
+										/>
+									{/if}
+								</div>
+								<div>
+									<label for="ops-rate-mode" class="block text-xs font-medium text-slate-500 dark:text-slate-400">
+										API rate limit / minute
+									</label>
+									<select
+										id="ops-rate-mode"
+										bind:value={rateMode}
+										class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+									>
+										<option value="default">
+											Default ({org.operational.apiRateLimitPerMinute.planOrPlatformDefault})
+										</option>
+										<option value="override">Override</option>
+									</select>
+									{#if rateMode === "override"}
+										<input
+											type="number"
+											min="1"
+											bind:value={rateLimit}
+											class="mt-2 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+											aria-label="Rate limit override"
+										/>
+									{/if}
+								</div>
+								<div class="sm:col-span-2">
+									<label for="ops-maint-mode" class="block text-xs font-medium text-slate-500 dark:text-slate-400">
+										Maintenance window (cron)
+									</label>
+									<select
+										id="ops-maint-mode"
+										bind:value={maintenanceMode}
+										class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
+									>
+										<option value="default">
+											Default ({org.operational.maintenanceWindowCron.planOrPlatformDefault || "none"})
+										</option>
+										<option value="override">Override</option>
+									</select>
+									{#if maintenanceMode === "override"}
+										<input
+											type="text"
+											placeholder="e.g. 0 2 * * 0"
+											bind:value={maintenanceCron}
+											class="mt-2 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white font-mono"
+											aria-label="Maintenance cron override"
+										/>
+									{/if}
+								</div>
+							</div>
+
+							<div>
+								<h3 class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Feature flags</h3>
+								<div class="max-h-64 overflow-y-auto space-y-2 rounded-md border border-slate-200 dark:border-gray-700 p-2">
+									{#each org.operational.featureFlags as flag}
+										<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
+											<span class="text-slate-800 dark:text-slate-200">
+												{flagLabel(flag.key)}
+												<span class="text-xs text-slate-500">(plan: {flag.planDefault ? "on" : "off"})</span>
+											</span>
+											<select
+												value={flagMode(flag.key)}
+												onchange={(e) =>
+													setFlagOverride(
+														flag.key,
+														(e.currentTarget as HTMLSelectElement).value as "default" | "on" | "off",
+													)}
+												class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs text-slate-900 dark:text-white"
+											>
+												<option value="default">Plan default</option>
+												<option value="on">Force on</option>
+												<option value="off">Force off</option>
+											</select>
+										</div>
+									{/each}
+								</div>
+							</div>
+
+							<div class="flex gap-2">
+								<button
+									type="button"
+									disabled={opsSaving}
+									onclick={saveOperational}
+									class="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+								>
+									{opsSaving ? "Saving…" : "Save operational"}
+								</button>
+								<button
+									type="button"
+									disabled={opsSaving}
+									onclick={() => {
+										opsEditOpen = false;
+										opsError = null;
+										if (org?.operational) syncOpsForm(org.operational);
+									}}
+									class="rounded-md border border-slate-300 dark:border-gray-600 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-700"
+								>
+									Cancel
+								</button>
+							</div>
+						</div>
+					{:else}
+						<dl class="grid grid-cols-1 gap-3 sm:grid-cols-2 text-sm">
+							<div>
+								<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Audit log retention</dt>
+								<dd class="mt-0.5 text-slate-900 dark:text-white">
+									{org.operational.auditLogRetention.effective} weeks
+									{#if org.operational.auditLogRetention.override != null}
+										<span class="text-xs text-amber-700 dark:text-amber-300">(override)</span>
+									{:else}
+										<span class="text-xs text-slate-500">(plan default)</span>
+									{/if}
+								</dd>
+							</div>
+							<div>
+								<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">API rate limit / minute</dt>
+								<dd class="mt-0.5 text-slate-900 dark:text-white">
+									{org.operational.apiRateLimitPerMinute.effective}
+									{#if org.operational.apiRateLimitPerMinute.override != null}
+										<span class="text-xs text-amber-700 dark:text-amber-300">(override)</span>
+									{/if}
+								</dd>
+							</div>
+							<div class="sm:col-span-2">
+								<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Maintenance window</dt>
+								<dd class="mt-0.5 text-slate-900 dark:text-white font-mono text-xs">
+									{org.operational.maintenanceWindowCron.effective || "—"}
+									{#if org.operational.maintenanceWindowCron.override != null}
+										<span class="text-xs text-amber-700 dark:text-amber-300 font-sans">(override)</span>
+									{/if}
+								</dd>
+							</div>
+						</dl>
+						<div>
+							<dt class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Feature flags (effective)</dt>
+							<div class="flex flex-wrap gap-1.5">
+								{#each org.operational.featureFlags.filter((f) => f.effective) as flag}
+									<span
+										class:list={[
+											"inline-flex px-2 py-0.5 text-xs rounded",
+											flag.override != null
+												? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
+												: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
+										]}
+										title={flag.override != null ? "Org override" : "Plan default"}
+									>
+										{flagLabel(flag.key)}
+									</span>
+								{/each}
+								{#if org.operational.featureFlags.every((f) => !f.effective)}
+									<span class="text-xs text-slate-500">None enabled</span>
+								{/if}
+							</div>
+						</div>
+					{/if}
+				</div>
+			{/if}
+
 			<div class="pt-2 flex flex-wrap gap-2">
 				<button
 					type="button"

@@ -48,7 +48,7 @@ The audit module provides schema, repository, and helper utilities for appending
 | `audit.service.ts` — "Audit entry construction and write logic" | **Not present** — logic split across `audit.helper.ts` and `audit.repository.ts` |
 | Post-handler middleware that captures before/after state | **Not implemented** — no automatic middleware; each service manually logs after operations |
 | Audit write failures queued for retry | **Not implemented** — writes are fire-and-forget; no retry queue |
-| Retention: 3 years (Enterprise), 1 year (other tiers) | **Not implemented** — no TTL index, no archival/cleanup jobs |
+| Retention: 3 years (Enterprise), 1 year (other tiers) | **Partial** — plan defaults now weeks (1/2/4/12/26) with superadmin override; **no TTL/cleanup job yet** |
 | `audit.export` (Enterprise tier) | **Not implemented** — no export endpoint or logic |
 | Permission checks on read endpoints | N/A — read endpoints do not exist |
 

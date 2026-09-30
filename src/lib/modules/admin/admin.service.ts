@@ -13,6 +13,9 @@ import { seed014EvaluationScenarios } from "../../db/seeds/014-evaluation-scenar
 import { seed016RbacSync } from "../../db/seeds/016-rbac-sync.js";
 import { seed017PresetUpdateMemberRoles } from "../../db/seeds/017-preset-update-member-roles.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema.js";
+import { buildOrganizationOperationalView } from "./admin-operational.service.js";
+import type { OrganizationOperationalView } from "./admin-operational.service.js";
+import type { OrganizationDocument } from "../organization/organization.schema.js";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -44,6 +47,7 @@ export interface OrganizationDetail {
   memberCount: number;
   teamCount: number;
   billing: Record<string, unknown> | null;
+  operational: OrganizationOperationalView;
 }
 
 export interface PlatformHealth {
@@ -181,6 +185,10 @@ export async function getOrganizationDetail(
     memberCount,
     teamCount,
     billing: billing ? (billing as Record<string, unknown>) : null,
+    operational: await buildOrganizationOperationalView(
+      db,
+      org as OrganizationDocument,
+    ),
   };
 }
 
