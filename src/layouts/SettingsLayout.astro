@@ -1,0 +1,117 @@
+---
+import AppLayout from "./AppLayout.astro";
+import { getMongoDb } from "../lib/db-config";
+import { SystemConfigService } from "../lib/modules/system-config/system-config.service";
+import type { FeatureFlagKey } from "../lib/modules/system-config/system-config.schema";
+import { ObjectId } from "mongodb";
+
+interface Props {
+	title: string;
+	activeTab: "profile" | "organization" | "billing" | "governance" | "integrations" | "reports";
+	userEmail?: string;
+	orgName?: string;
+	orgId?: string;
+	isSuperadmin?: boolean;
+	assumedOrg?: boolean;
+	permissionKeys?: string[];
+	hideAppNav?: boolean;
+	activeTeamId?: string;
+	activeTeamName?: string;
+	accessibleTeams?: { id: string; name: string }[];
+	needsTeamSelection?: boolean;
+	teamContextRequired?: boolean;
+	currentRoleName?: string;
+}
+
+const {
+	title,
+	activeTab,
+	userEmail,
+	orgName,
+	orgId,
+	isSuperadmin = false,
+	assumedOrg = false,
+	permissionKeys = [],
+	hideAppNav = false,
+	activeTeamId,
+	activeTeamName,
+	accessibleTeams = [],
+	needsTeamSelection = false,
+	teamContextRequired = false,
+	currentRoleName,
+} = Astro.props;
+
+const featureFlags: Partial<Record<FeatureFlagKey, boolean>> | null =
+	orgId && ObjectId.isValid(orgId)
+		? await new SystemConfigService(getMongoDb()).getFeatureFlagsForOrg(new ObjectId(orgId))
+		: null;
+
+const showBilling =
+	isSuperadmin ||
+	permissionKeys.includes("billing.view") ||
+	permissionKeys.includes("billing.manage");
+
+const showGovernance =
+	isSuperadmin ||
+	permissionKeys.includes("audit.read") ||
+	(permissionKeys.includes("compliance.view") &&
+		Boolean(featureFlags?.enableCompliancePolicies || featureFlags?.enableComplianceDashboard));
+
+const apiAccess =
+	Boolean(featureFlags?.enableApiAccess) &&
+	permissionKeys.some((key) => ["apikey.create", "apikey.revoke"].includes(key));
+const webhooks =
+	Boolean(featureFlags?.enableWebhooks) &&
+	permissionKeys.some((key) => ["webhook.view", "webhook.manage"].includes(key));
+const showIntegrations = isSuperadmin || apiAccess || webhooks;
+
+const showReports =
+	(isSuperadmin || permissionKeys.includes("report.export")) &&
+	Boolean(featureFlags?.enableEnterpriseReports);
+
+const tabs = [
+	{ id: "profile", label: "Profile", href: "/app/settings?tab=profile", visible: true },
+	{ id: "organization", label: "Organization", href: "/app/settings?tab=organization", visible: true },
+	{ id: "billing", label: "Billing", href: "/app/settings/billing", visible: showBilling },
+	{ id: "governance", label: "Governance", href: "/app/settings/governance", visible: showGovernance },
+	{ id: "integrations", label: "Integrations", href: "/app/settings/integrations", visible: showIntegrations },
+	{ id: "reports", label: "Reports", href: "/app/settings/reports", visible: showReports },
+] as const;
+
+function tabClass(id: (typeof tabs)[number]["id"]) {
+	const active = id === activeTab;
+	return active
+		? "shrink-0 px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-brand-600 text-brand-600 dark:border-brand-500 dark:text-brand-400 bg-white dark:bg-gray-900 -mb-px"
+		: "shrink-0 px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors";
+}
+---
+<AppLayout
+	{title}
+	{userEmail}
+	{orgName}
+	{orgId}
+	{isSuperadmin}
+	{assumedOrg}
+	{permissionKeys}
+	{hideAppNav}
+	{activeTeamId}
+	{activeTeamName}
+	{accessibleTeams}
+	{needsTeamSelection}
+	{teamContextRequired}
+	{currentRoleName}
+>
+	<div class="p-6 lg:p-8">
+		<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-6">
+			Settings
+		</h1>
+		<nav class="flex gap-1 overflow-x-auto border-b border-slate-200 dark:border-gray-800 mb-6" aria-label="Settings sections">
+			{tabs.filter((tab) => tab.visible).map((tab) => (
+				<a href={tab.href} class={tabClass(tab.id)} aria-current={tab.id === activeTab ? "page" : undefined}>
+					{tab.label}
+				</a>
+			))}
+		</nav>
+		<slot />
+	</div>
+</AppLayout>

@@ -1,6 +1,6 @@
 ---
 import IntegrationSettings from "../../../components/integrations/IntegrationSettings.svelte";
-import AppLayout from "../../../layouts/AppLayout.astro";
+import SettingsLayout from "../../../layouts/SettingsLayout.astro";
 import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
@@ -25,18 +25,14 @@ if ((!flags.enableApiAccess || (!canCreateKeys && !canRevokeKeys)) &&
     (!flags.enableWebhooks || !canViewWebhooks)) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---
-<AppLayout title="Integrations — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys} {...teamLayout}>
-  <div class="p-6 lg:p-8">
-    <h1 class="mb-2 text-2xl font-bold text-slate-900 dark:text-white">Integration settings</h1>
-    <p class="mb-6 text-sm text-slate-500">Manage programmatic access and outbound delivery for this organization.</p>
-    <IntegrationSettings
-      client:load
-      orgId={ctx.orgId}
-      permissionKeys={permissions}
-      canCreateKeys={canCreateKeys && flags.enableApiAccess}
-      canRevokeKeys={canRevokeKeys && flags.enableApiAccess}
-      canViewWebhooks={canViewWebhooks && flags.enableWebhooks}
-      canManageWebhooks={canManageWebhooks && flags.enableWebhooks}
-    />
-  </div>
-</AppLayout>
+<SettingsLayout title="Integrations — WiseStackAI" activeTab="integrations" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys} {...teamLayout}>
+  <IntegrationSettings
+    client:load
+    orgId={ctx.orgId}
+    permissionKeys={permissions}
+    canCreateKeys={canCreateKeys && flags.enableApiAccess}
+    canRevokeKeys={canRevokeKeys && flags.enableApiAccess}
+    canViewWebhooks={canViewWebhooks && flags.enableWebhooks}
+    canManageWebhooks={canManageWebhooks && flags.enableWebhooks}
+  />
+</SettingsLayout>

@@ -1,4 +1,49 @@
+# Org operational settings & background jobs
+
+## Plan (awaiting confirmation)
+
+### A. Audit log retention (org settings)
+- [ ] Schema: `settings.operational.auditLogRetentionWeeks` override (`null`/absent = plan default)
+- [ ] Plan defaults (weeks): free=1, starter=2, growth=4, business=12, enterprise=26
+- [ ] Resolver: `resolveAuditLogRetentionWeeks(org)` via `normalizeOrganizationPlan`
+- [ ] Docs: update audit retention to weeks-based plan defaults
+
+### B. Feature flags, rate limits, maintenance window (systemConfig org scope)
+- [ ] Reuse existing `SystemConfigService` merge (plan/tier → org override); do **not** drive runtime flags from `organizations.featureFlags`
+- [ ] Expose on tenant detail: all `FEATURE_FLAG_KEYS` (effective + org override state)
+- [ ] Expose platform knobs with org override: `apiRateLimitPerMinute`, `maintenanceWindowCron` (fall back `PLATFORM_DEFAULTS` / global / tier)
+- [ ] Clear-override deletes org-scoped `systemConfig` rows (revert to plan/global)
+
+### C. Superadmin API + UI
+- [ ] Enrich `getOrganizationDetail` with `operational` payload: retention, featureFlags, rateLimit, maintenanceWindow (defaults, overrides, effective)
+- [ ] Add `PUT /api/admin/organizations/[orgId]/operational` that:
+  - writes retention → `organizations.settings.operational`
+  - upserts/deletes org-scoped systemConfig for flags + rate limit + maintenance window
+  - audits via existing org.update / system.config_update paths
+- [ ] `TenantDetail.svelte`: Operational controls section (retention, flags toggles, rate limit, maintenance cron; show plan/default vs override; clear override)
+
+### D. Background jobs backlog (TODO only — not implemented this PR)
+- [ ] Document ops jobs in this file: audit log cleanup by retention, invite/orphan prune (existing TTL note), future maintenance-window aware pause
+- [ ] Cleanup will hook `/api/internal/maintenance` beside drift/webhooks
+
+### E. Tests
+- [ ] Retention defaults / override / clear
+- [ ] Operational PUT: flag override + clear; rate/maintenance upsert + clear
+- [ ] Detail payload includes effective values
+
+## Implementation notes
+- Retention: store override only (plan upgrades change effective weeks unless overridden).
+- Flags/rate/maintenance: persist as `systemConfig` `{ scope: "org", scopeId: orgId }` — matches runtime `getFeatureFlagsForOrg` / `getConfigForOrg` (see lessons.md).
+- Superadmin-only; do not expose operational PUT on tenant org-admin routes.
+- Keep `organizations.featureFlags` untouched for now (legacy stamp-at-create); runtime continues via SystemConfigService.
+
+## Review
+- (pending)
+
+---
+
 # Model Matcher Results: Compare & Rate UX
+
 
 ## Plan
 - [x] Dual-pane fixed-height comparator (sync scroll, pickers, expand/focus)

@@ -1,5 +1,5 @@
 ---
-import AppLayout from "../../../layouts/AppLayout.astro";
+import SettingsLayout from "../../../layouts/SettingsLayout.astro";
 import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
@@ -24,32 +24,8 @@ const canManageBilling =
 	ctx.isSuperadmin || (ctx.permissionKeys?.includes("billing.manage") ?? false);
 const canPurchaseCredits = canManageBilling;
 ---
-<AppLayout title="Billing — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<SettingsLayout title="Billing — WiseStackAI" activeTab="billing" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<div class="p-6 lg:p-8">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-6">
-			Settings
-		</h1>
-		<nav class="flex gap-1 border-b border-slate-200 dark:border-gray-800 mb-6" aria-label="Settings sections">
-			<a
-				href="/app/settings?tab=profile"
-				class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors"
-			>
-				Profile
-			</a>
-			<a
-				href="/app/settings?tab=organization"
-				class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors"
-			>
-				Organization
-			</a>
-			<a
-				href="/app/settings/billing"
-				class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-brand-600 text-brand-600 dark:border-brand-500 dark:text-brand-400 bg-white dark:bg-gray-900 -mb-px"
-			>
-				Billing
-			</a>
-		</nav>
 		{canViewBilling ? (
 			<BillingView
 				client:load
@@ -79,5 +55,4 @@ const canPurchaseCredits = canManageBilling;
 				</a>
 			</section>
 		)}
-	</div>
-</AppLayout>
+</SettingsLayout>

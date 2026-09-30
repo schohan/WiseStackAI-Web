@@ -1,5 +1,5 @@
 ---
-import AppLayout from "../../../layouts/AppLayout.astro";
+import SettingsLayout from "../../../layouts/SettingsLayout.astro";
 import DeleteAccountSection from "../../../components/app/DeleteAccountSection.svelte";
 import ThemePreference from "../../../components/app/ThemePreference.svelte";
 import { ObjectId } from "mongodb";
@@ -31,11 +31,6 @@ if (tab === "billing") {
 	return Astro.redirect("/app/settings/billing");
 }
 
-const showBillingTab =
-	ctx.isSuperadmin ||
-	(ctx.permissionKeys?.includes("billing.view") ?? false) ||
-	(ctx.permissionKeys?.includes("billing.manage") ?? false);
-
 if (currentTab === "organization" && !ctx.orgId && !ctx.isSuperadmin) return Astro.redirect("/app");
 
 const summary = await getSettingsUserSummary(db, session, {
@@ -49,48 +44,9 @@ const themeDoc = await db.collection(AUTH_COLLECTIONS.users).findOne(
 );
 const initialTheme = parseTheme(themeDoc?.theme) ?? "system";
 const formattedCurrentRole = ctx.currentRoleName ? formatRoleName(ctx.currentRoleName) : null;
-
-function tabClass(t: string) {
-	const active = t === currentTab;
-	return active
-		? "px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-brand-600 text-brand-600 dark:border-brand-500 dark:text-brand-400 bg-white dark:bg-gray-900 -mb-px"
-		: "px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors";
-}
 ---
-<AppLayout title="Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<SettingsLayout title="Settings — WiseStackAI" activeTab={currentTab} userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<div class="p-6 lg:p-8">
-		<h1 class="text-2xl font-bold text-slate-900 dark:text-white mb-6">
-			Settings
-		</h1>
-		<nav class="flex gap-1 border-b border-slate-200 dark:border-gray-800 mb-6" aria-label="Settings sections">
-			<a href="/app/settings?tab=profile" class={tabClass("profile")}>
-				Profile
-			</a>
-			<a href="/app/settings?tab=organization" class={tabClass("organization")}>
-				Organization
-			</a>
-			{showBillingTab && (
-				<a href="/app/settings/billing" class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors">
-					Billing
-				</a>
-			)}
-			{(ctx.isSuperadmin || ctx.permissionKeys?.includes("audit.read") || ctx.permissionKeys?.includes("compliance.view")) && (
-				<a href="/app/governance" class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors">
-					Governance
-				</a>
-			)}
-			{(ctx.isSuperadmin || ctx.permissionKeys?.some((key) => ["apikey.create", "apikey.revoke", "webhook.view", "webhook.manage"].includes(key))) && (
-				<a href="/app/settings/integrations" class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors">
-					Integrations
-				</a>
-			)}
-			{(ctx.isSuperadmin || ctx.permissionKeys?.includes("report.export")) && (
-				<a href="/app/settings/reports" class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors">
-					Reports
-				</a>
-			)}
-		</nav>
 		<div class="max-w-2xl space-y-6">
 			{currentTab === "profile" && (
 				<>
@@ -253,5 +209,4 @@ function tabClass(t: string) {
 				</>
 			)}
 		</div>
-	</div>
-</AppLayout>
+</SettingsLayout>

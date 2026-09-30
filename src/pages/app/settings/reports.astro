@@ -1,6 +1,6 @@
 ---
 import ReportsSettings from "../../../components/reports/ReportsSettings.svelte";
-import AppLayout from "../../../layouts/AppLayout.astro";
+import SettingsLayout from "../../../layouts/SettingsLayout.astro";
 import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
@@ -21,9 +21,6 @@ if (!enabled) return Astro.redirect("/app/settings");
 const canGenerate = ctx.isSuperadmin || (ctx.permissionKeys?.includes("report.generate") ?? false);
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---
-<AppLayout title="Reports — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys} {...teamLayout}>
-  <div class="p-6 lg:p-8">
-    <h1 class="mb-6 text-2xl font-bold text-slate-900 dark:text-white">Reports</h1>
-    <ReportsSettings client:load orgId={ctx.orgId} {canGenerate} />
-  </div>
-</AppLayout>
+<SettingsLayout title="Reports — WiseStackAI" activeTab="reports" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys} {...teamLayout}>
+  <ReportsSettings client:load orgId={ctx.orgId} {canGenerate} />
+</SettingsLayout>
