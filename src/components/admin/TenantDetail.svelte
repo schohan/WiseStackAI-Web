@@ -673,21 +673,45 @@
 
 							<div>
 								<h3 class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Feature flags</h3>
-								<div class="max-h-64 overflow-y-auto space-y-2 rounded-md border border-slate-200 dark:border-gray-700 p-2">
+								<div class="max-h-72 overflow-y-auto divide-y divide-slate-200 dark:divide-gray-700 rounded-md border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">
 									{#each org.operational.featureFlags as flag}
-										<div class="flex flex-wrap items-center justify-between gap-2 text-sm">
-											<span class="text-slate-800 dark:text-slate-200">
-												{flagLabel(flag.key)}
-												<span class="text-xs text-slate-500">(plan: {flag.planDefault ? "on" : "off"})</span>
+										{@const mode = flagMode(flag.key)}
+										{@const previewOn = mode === "on" || (mode === "default" && flag.planDefault)}
+										<div class="flex flex-wrap items-center gap-3 px-3 py-2.5">
+											<div class="min-w-0 flex-1">
+												<p class="text-sm font-medium text-slate-900 dark:text-white">{flagLabel(flag.key)}</p>
+												<p class="text-xs text-slate-500 dark:text-slate-400">
+													Plan default:
+													<span class={flag.planDefault ? "text-emerald-700 dark:text-emerald-400" : "text-slate-500"}>
+														{flag.planDefault ? "on" : "off"}
+													</span>
+												</p>
+											</div>
+											<span
+												class:list={[
+													"inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-xs font-semibold",
+													previewOn
+														? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300"
+														: "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400",
+												]}
+											>
+												{previewOn ? "On" : "Off"}
 											</span>
 											<select
-												value={flagMode(flag.key)}
+												value={mode}
 												onchange={(e) =>
 													setFlagOverride(
 														flag.key,
 														(e.currentTarget as HTMLSelectElement).value as "default" | "on" | "off",
 													)}
-												class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs text-slate-900 dark:text-white"
+												class:list={[
+													"shrink-0 rounded-md border px-2 py-1.5 text-xs font-medium",
+													mode === "default"
+														? "border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 text-slate-700 dark:text-slate-200"
+														: mode === "on"
+															? "border-emerald-400 dark:border-emerald-600 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-800 dark:text-emerald-200"
+															: "border-rose-300 dark:border-rose-700 bg-rose-50 dark:bg-rose-950/40 text-rose-800 dark:text-rose-200",
+												]}
 											>
 												<option value="default">Plan default</option>
 												<option value="on">Force on</option>
@@ -754,24 +778,64 @@
 							</div>
 						</dl>
 						<div>
-							<dt class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2">Feature flags (effective)</dt>
-							<div class="flex flex-wrap gap-1.5">
-								{#each org.operational.featureFlags.filter((f) => f.effective) as flag}
-									<span
-										class:list={[
-											"inline-flex px-2 py-0.5 text-xs rounded",
-											flag.override != null
-												? "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-300"
-												: "bg-slate-100 text-slate-700 dark:bg-slate-800 dark:text-slate-300",
-										]}
-										title={flag.override != null ? "Org override" : "Plan default"}
-									>
-										{flagLabel(flag.key)}
+							<div class="mb-2 flex flex-wrap items-center justify-between gap-2">
+								<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Feature flags</dt>
+								<div class="flex flex-wrap gap-3 text-[11px] text-slate-500 dark:text-slate-400">
+									<span class="inline-flex items-center gap-1">
+										<span class="h-2 w-2 rounded-full bg-emerald-500"></span> On
 									</span>
+									<span class="inline-flex items-center gap-1">
+										<span class="h-2 w-2 rounded-full bg-slate-400"></span> Off
+									</span>
+									<span class="inline-flex items-center gap-1">
+										<span class="h-2 w-2 rounded-sm border border-amber-500 bg-amber-100 dark:bg-amber-900/50"></span> Override
+									</span>
+								</div>
+							</div>
+							<div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
+								{#each org.operational.featureFlags as flag}
+									<div
+										class:list={[
+											"flex items-center justify-between gap-2 rounded-md border px-3 py-2",
+											flag.effective
+												? "border-emerald-200 bg-emerald-50/80 dark:border-emerald-800 dark:bg-emerald-950/30"
+												: "border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-900/60",
+											flag.override != null
+												? "ring-1 ring-amber-400/70 dark:ring-amber-500/50"
+												: "",
+										]}
+									>
+										<div class="min-w-0">
+											<p
+												class:list={[
+													"truncate text-sm font-medium",
+													flag.effective
+														? "text-emerald-900 dark:text-emerald-100"
+														: "text-slate-600 dark:text-slate-300",
+												]}
+											>
+												{flagLabel(flag.key)}
+											</p>
+											{#if flag.override != null}
+												<p class="text-[11px] font-medium text-amber-700 dark:text-amber-300">
+													Override · plan was {flag.planDefault ? "on" : "off"}
+												</p>
+											{:else}
+												<p class="text-[11px] text-slate-500 dark:text-slate-400">Plan default</p>
+											{/if}
+										</div>
+										<span
+											class:list={[
+												"inline-flex shrink-0 items-center rounded-md px-2 py-0.5 text-xs font-semibold uppercase tracking-wide",
+												flag.effective
+													? "bg-emerald-600 text-white dark:bg-emerald-500"
+													: "bg-slate-200 text-slate-600 dark:bg-slate-700 dark:text-slate-300",
+											]}
+										>
+											{flag.effective ? "On" : "Off"}
+										</span>
+									</div>
 								{/each}
-								{#if org.operational.featureFlags.every((f) => !f.effective)}
-									<span class="text-xs text-slate-500">None enabled</span>
-								{/if}
 							</div>
 						</div>
 					{/if}
