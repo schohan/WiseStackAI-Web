@@ -27,6 +27,11 @@ import { migration016ModelScoring } from "./migrations/016-model-scoring.js";
 import { migration017ModelTrials } from "./migrations/017-model-trials.js";
 import { migration018RenameModelTrialsToModelMatcher } from "./migrations/018-rename-model-trials-to-model-matcher.js";
 import { migration019RegistryRefreshOutcomes } from "./migrations/019-registry-refresh-outcomes.js";
+import { migration020FinopsWorkloadProfiles } from "./migrations/020-finops-workload-profiles.js";
+import { migration021FinopsPortfolioGuardrails } from "./migrations/021-finops-portfolio-guardrails.js";
+import { migration022GovernanceFoundation } from "./migrations/022-governance-foundation.js";
+import { migration023DriftAlertsWebhooks } from "./migrations/023-drift-alerts-webhooks.js";
+import { migration024EnterpriseReports } from "./migrations/024-enterprise-reports.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -48,6 +53,11 @@ const ALL_MIGRATIONS = [
   migration017ModelTrials,
   migration018RenameModelTrialsToModelMatcher,
   migration019RegistryRefreshOutcomes,
+  migration020FinopsWorkloadProfiles,
+  migration021FinopsPortfolioGuardrails,
+  migration022GovernanceFoundation,
+  migration023DriftAlertsWebhooks,
+  migration024EnterpriseReports,
 ];
 
 async function main(): Promise<void> {

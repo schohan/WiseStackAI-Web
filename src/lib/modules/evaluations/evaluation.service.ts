@@ -35,6 +35,7 @@ import {
 import { PresetRepository } from "../presets/preset.repository";
 import { PresetNotFoundError, PresetDatasetTeamMismatchError } from "../presets/preset.schema";
 import { getDriftAccess } from "../drift/drift-access";
+import { DriftRepository } from "../drift/drift.repository";
 import { EvaluationRepository } from "./evaluation.repository";
 import {
   type EvaluationDocument,
@@ -61,6 +62,17 @@ import {
   EvaluationDriftWatchError,
 } from "./evaluation-governance.schema";
 import { DatasetNotFoundError } from "../golden-datasets/golden-dataset.schema";
+import {
+  meetsBudget,
+  observedTestRunCost,
+  platformCredits,
+  projectCost,
+} from "../finops/cost-projection";
+import type { WorkloadProfileDocument } from "../finops/cost-projection.schema";
+import { WorkloadProfileService } from "../finops/workload-profile.service";
+import { CostGuardrailService } from "../finops/cost-guardrail.service";
+import { ComplianceService } from "../compliance/compliance.service";
+import { NotificationService } from "../notification/notification.service";
 
 /** Balance below this after a run triggers a low-balance warning. */
 const LOW_BALANCE_WARNING_THRESHOLD = 500;
@@ -170,6 +182,8 @@ export class EvaluationService {
 
       await this.validateModelsExist(input.modelIds ?? []);
       await this.checkEvaluationLimit();
+    } else if (input.modelIds?.length) {
+      await this.validateModelsExist(input.modelIds);
     }
 
     const evaluation = await this.repo.create(input, ctx.actorId);
@@ -442,6 +456,7 @@ export class EvaluationService {
     evaluationId: ObjectId,
   ): Promise<{
     estimatedCredits: number;
+    economics: ReturnType<typeof platformCredits>;
     modelCount: number;
     sampleCount: number;
     creditBalance: number;
@@ -472,6 +487,7 @@ export class EvaluationService {
     });
     return {
       estimatedCredits,
+      economics: platformCredits(estimatedCredits),
       modelCount,
       sampleCount,
       creditBalance,
@@ -525,8 +541,10 @@ export class EvaluationService {
   async selectRecommendation(
     evaluationId: ObjectId,
     tier: RecommendationTier,
-    reason: string | undefined,
+    selectionReason: string | undefined,
     ctx: EvaluationContext,
+    skipGuardrail = false,
+    guardrailOverrideReason?: string,
   ): Promise<EvaluationDocument> {
     const evaluation = await this.repo.findById(evaluationId);
     if (!evaluation) {
@@ -535,15 +553,31 @@ export class EvaluationService {
     if (evaluation.status !== "completed") {
       throw new EvaluationInvalidStateError(evaluation.status, "select recommendation");
     }
-    if (!evaluation.recommendations?.recommendations.some((r) => r.tier === tier)) {
+    const recommendation = evaluation.recommendations?.recommendations.find(
+      (entry) => entry.tier === tier,
+    );
+    if (!recommendation) {
       throw new Error(`Recommendation tier "${tier}" is not available`);
+    }
+    if (!skipGuardrail) {
+      await new CostGuardrailService(this.db, this.orgId).enforceSelection({
+        teamId: evaluation.teamId?.toString(),
+        workspaceId: evaluation.presetId?.toString(),
+        selectionType: "recommendation",
+        resourceId: evaluationId,
+        modelId: recommendation.modelId,
+        costs: recommendation,
+        overrideReason: guardrailOverrideReason,
+        ctx,
+      });
     }
 
     const updated = await this.repo.selectRecommendation(
       evaluationId,
       tier,
       ctx.actorId,
-      reason,
+      selectionReason,
+      guardrailOverrideReason,
     );
     if (!updated) {
       throw new EvaluationNotFoundError(evaluationId.toString());
@@ -556,8 +590,10 @@ export class EvaluationService {
         action: "recommendation.select",
         resourceType: "evaluation",
         resourceId: evaluationId,
-        before: { selectedTier: evaluation.recommendations.selectedTier },
-        after: { selectedTier: tier, overrideReason: reason },
+        before: {
+          selectedTier: evaluation.recommendations?.selectedTier,
+        },
+        after: { selectedTier: tier, selectionReason, guardrailOverrideReason },
         headers: ctx.headers,
       }),
     );
@@ -574,6 +610,8 @@ export class EvaluationService {
     if (!before) {
       throw new EvaluationNotFoundError(evaluationId.toString());
     }
+    const candidateIds = input.shortlistedModelIds ?? input.modelIds;
+    if (candidateIds?.length) await this.validateModelsExist(candidateIds);
 
     const updated = await this.repo.update(evaluationId, input);
     if (!updated) {
@@ -601,6 +639,7 @@ export class EvaluationService {
     input: {
       tier: RecommendationTier;
       reason?: string;
+      guardrailOverrideReason?: string;
     },
     ctx: EvaluationContext,
   ): Promise<{
@@ -630,13 +669,25 @@ export class EvaluationService {
 
     const hadCanonical = Boolean(evaluation.canonicalDataset);
 
-    let updatedEval;
+    await new CostGuardrailService(this.db, this.orgId).enforceSelection({
+      teamId: evaluation.teamId?.toString(),
+      workspaceId: evaluation.presetId?.toString(),
+      selectionType: "champion",
+      resourceId: evaluationId,
+      modelId: tierRec.modelId,
+      costs: tierRec,
+      overrideReason: input.guardrailOverrideReason,
+      ctx,
+    });
+
     try {
-      updatedEval = await this.selectRecommendation(
+      await this.selectRecommendation(
         evaluationId,
         input.tier,
         input.reason,
         ctx,
+        true,
+        input.guardrailOverrideReason,
       );
     } catch (err) {
       if (err instanceof EvaluationInvalidStateError) {
@@ -805,6 +856,7 @@ export class EvaluationService {
       if (!updated) {
         throw new EvaluationNotFoundError(evaluationId.toString());
       }
+      await new DriftRepository(this.db, this.orgId).getConfig();
       return updated;
     }
 
@@ -1271,6 +1323,17 @@ export class EvaluationService {
         headers: ctx?.headers ?? new Headers(),
       }),
     );
+    await new NotificationService(this.db, this.orgId).publish({
+      eventType: "evaluation.completed",
+      title: "Evaluation completed",
+      message: `${evaluation.name} completed successfully.`,
+      href: evaluation.presetId
+        ? `/app/workspaces/${evaluation.presetId}/evaluations/${evaluationId}`
+        : `/app/evaluations/${evaluationId}`,
+      severity: "info",
+      inApp: false,
+      data: { evaluationId: evaluationId.toString(), presetId: evaluation.presetId?.toString() },
+    });
 
     return completed ?? evaluation;
   }
@@ -1478,7 +1541,24 @@ export class EvaluationService {
     results: Omit<EvaluationResultDocument, "_id">[],
     models: ModelDocument[],
   ): Promise<NonNullable<EvaluationDocument["recommendations"]>> {
+    const compliant = await new ComplianceService(
+      this.db,
+      this.orgId,
+    ).filterModels(models);
+    models = compliant.allowed;
     const providers = await this.loadProviders(models);
+    const workloadService = new WorkloadProfileService(this.db, this.orgId);
+    const workloadProfile = await workloadService.getEffective({
+      teamId: evaluation.teamId?.toString(),
+      workspaceId: evaluation.presetId?.toString(),
+    });
+    if (workloadProfile) {
+      await Promise.all(
+        models.map((model) =>
+          workloadService.capturePricingSnapshot(workloadProfile, model),
+        ),
+      );
+    }
     const modelById = new Map(models.map((m) => [m._id.toString(), m]));
     const scored = summary.modelResults
       .map((modelResult) => {
@@ -1503,7 +1583,20 @@ export class EvaluationService {
           avgLatency,
         };
       })
-      .filter((entry): entry is NonNullable<typeof entry> => entry !== null);
+      .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      .filter((entry) => {
+        const budget = evaluation.requirements?.maxBudget;
+        if (!budget) return true;
+        if (!workloadProfile) return false;
+        return meetsBudget(
+          projectCost(workloadProfile.scenarios.base, {
+            inputUsdPer1kTokens: entry.model.pricing?.input1kTokens,
+            outputUsdPer1kTokens: entry.model.pricing?.output1kTokens,
+            currency: entry.model.pricing?.currency,
+          }),
+          budget,
+        );
+      });
 
     const recommendations: Recommendation[] = [];
     const performance = [...scored].sort((a, b) => b.quality - a.quality)[0];
@@ -1521,6 +1614,7 @@ export class EvaluationService {
           performance,
           providers,
           "Highest aggregate score across the selected evaluation metrics.",
+          workloadProfile,
         ),
       );
     }
@@ -1531,6 +1625,7 @@ export class EvaluationService {
           budget,
           providers,
           "Lowest observed evaluation cost among the models in this run.",
+          workloadProfile,
         ),
       );
     } else if (budget) {
@@ -1540,6 +1635,7 @@ export class EvaluationService {
           budget,
           providers,
           "Lowest observed cost; also tied with the top evaluated model.",
+          workloadProfile,
         ),
       );
     }
@@ -1550,6 +1646,7 @@ export class EvaluationService {
           balanced,
           providers,
           "Best quality-per-dollar tradeoff for the selected scenario.",
+          workloadProfile,
         ),
       );
     }
@@ -1576,15 +1673,43 @@ export class EvaluationService {
     },
     providers: Map<string, ProviderDocument>,
     rationale: string,
+    workloadProfile?: WorkloadProfileDocument | null,
   ): Recommendation {
     const provider = providers.get(entry.model.providerId.toString());
+    const observed = observedTestRunCost(entry.totalCost);
+    const projection = workloadProfile
+      ? projectCost(
+          workloadProfile.scenarios.base,
+          {
+            inputUsdPer1kTokens: entry.model.pricing?.input1kTokens,
+            outputUsdPer1kTokens: entry.model.pricing?.output1kTokens,
+            currency: entry.model.pricing?.currency,
+          },
+          { assumptions: workloadProfile.assumptions },
+        )
+      : undefined;
+    const monthly = projection?.projectedMonthlyCostUsd ?? undefined;
     return {
       tier,
       modelId: entry.model._id.toString(),
       providerId: entry.model.providerId.toString(),
       modelName: entry.model.displayName,
       providerName: provider?.name ?? "Unknown",
-      projectedMonthlyCost: round2(entry.totalCost * 1000),
+      observedTestRunCostUsd: observed.observedTestRunCostUsd,
+      observedTestRunEconomics: observed,
+      ...(monthly == null
+        ? {}
+        : {
+            projectedMonthlyCost: round2(monthly),
+            projectedMonthlyCostUsd: monthly,
+          }),
+      ...(projection?.projectedCostPerRequestUsd == null
+        ? {}
+        : { projectedCostPerRequestUsd: projection.projectedCostPerRequestUsd }),
+      ...(projection?.projectedAnnualCostUsd == null
+        ? {}
+        : { projectedAnnualCostUsd: projection.projectedAnnualCostUsd }),
+      ...(projection ? { costProjection: projection } : {}),
       performanceScores: entry.modelResult.scores,
       complianceStatus: modelComplianceStatus(entry.model),
       latencyEstimates: {
@@ -1701,6 +1826,7 @@ export class EvaluationService {
         `One or more model IDs are invalid or inactive`,
       );
     }
+    await new ComplianceService(this.db, this.orgId).assertModelsAllowed(modelIds);
   }
 
   private async loadModels(modelIds: ObjectId[]): Promise<ModelDocument[]> {

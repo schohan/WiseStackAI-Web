@@ -70,6 +70,7 @@
 
 	interface ComparisonResult {
 		models: ComparisonModel[];
+		planningScenario?: { name: string; source: "workload_profile" | "inline" };
 		dimensions: {
 			performance: PerformanceDimension[];
 			cost: CostDimension[];
@@ -88,6 +89,11 @@
 	let presets = $state<PresetOption[]>([]);
 	let selectedModelIds = $state<string[]>([]);
 	let selectedPresetId = $state<string>("");
+	let planningMode = $state<"profile" | "inline">("inline");
+	let scenarioName = $state("Comparison workload");
+	let requestsPerMonth = $state(10000);
+	let inputTokensPerRequest = $state(1000);
+	let outputTokensPerRequest = $state(250);
 	let searchQuery = $state("");
 	let modelsLoading = $state(true);
 	let presetsLoading = $state(true);
@@ -251,6 +257,20 @@
 		try {
 			const body: Record<string, unknown> = { modelIds: selectedModelIds };
 			if (selectedPresetId) body.presetId = selectedPresetId;
+			if (planningMode === "profile" && selectedPresetId) {
+				body.workloadProfile = { scenario: "base" };
+			} else {
+				body.inlineScenario = {
+					name: scenarioName.trim(),
+					scenario: {
+						requestsPerPeriod: requestsPerMonth,
+						requestPeriod: "month",
+						inputTokensPerRequest,
+						outputTokensPerRequest,
+						daysPerMonth: 30,
+					},
+				};
+			}
 
 			const res = await fetch(`/api/orgs/${orgId}/analysis/compare`, {
 				method: "POST",
@@ -347,6 +367,27 @@
 				</div>
 			{/if}
 
+			<div class="mb-4 rounded-lg border border-slate-200 dark:border-gray-700 p-4">
+				<div class="flex flex-wrap items-center gap-4 mb-3">
+					<p class="text-sm font-medium">Planning scenario</p>
+					<label class="text-xs"><input type="radio" bind:group={planningMode} value="inline" /> Inline</label>
+					<label class="text-xs">
+						<input type="radio" bind:group={planningMode} value="profile" disabled={!selectedPresetId} />
+						Workspace profile
+					</label>
+				</div>
+				{#if planningMode === "inline"}
+					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+						<label class="text-xs">Name<input class="form-input mt-1 w-full" bind:value={scenarioName} /></label>
+						<label class="text-xs">Requests / month<input class="form-input mt-1 w-full" type="number" min="0" bind:value={requestsPerMonth} /></label>
+						<label class="text-xs">Input tokens / request<input class="form-input mt-1 w-full" type="number" min="0" bind:value={inputTokensPerRequest} /></label>
+						<label class="text-xs">Output tokens / request<input class="form-input mt-1 w-full" type="number" min="0" bind:value={outputTokensPerRequest} /></label>
+					</div>
+				{:else}
+					<p class="text-xs text-slate-500">Uses the effective base workload profile for the selected workspace.</p>
+				{/if}
+			</div>
+
 			<!-- Search -->
 			<div class="mb-3">
 				<input
@@ -436,6 +477,11 @@
 
 	{:else}
 		<!-- Results view -->
+		{#if result.planningScenario}
+			<p class="mb-3 text-sm text-slate-500">
+				Projected with <span class="font-medium text-slate-700 dark:text-slate-200">{result.planningScenario.name}</span>.
+			</p>
+		{/if}
 		<div class="mb-6 flex items-center justify-between">
 			<button
 				class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"

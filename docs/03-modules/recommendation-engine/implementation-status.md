@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Recommendation Engine generates three-tier recommendations (Performance, Budget, Balanced) from preset-to-registry matching. It filters models by compliance and context window, ranks by benchmarks and cost, and produces deterministic tier picks with rationale. Preset-based recommendations are fully implemented; evaluation-based recommendations are not.
+The Recommendation Engine generates three-tier recommendations (Performance, Budget, Balanced) from preset-to-registry matching and completed evaluations. It filters models by constraints, ranks by quality and cost, and produces deterministic tier picks with rationale and explicit projected-versus-observed economics.
 
 ## Implementation Status: Partially Implemented
 
@@ -12,7 +12,8 @@ The Recommendation Engine generates three-tier recommendations (Performance, Bud
 - **Three-tier recommendations** — Performance (max capability), Budget (cost-optimized), Balanced (best value per dollar)
 - **Hard constraint filtering** — Compliance (HIPAA, GDPR, SOC2, data residency), `minContextWindow`
 - **Tier selection logic** — Performance: aggregate benchmark score; Budget: lowest cost with optional `minPerformance`; Balanced: performance-per-dollar ratio
-- **Recommendation structure** — `modelId`, `providerId`, `modelName`, `providerName`, `projectedMonthlyCost`, `performanceScores`, `complianceStatus`, `latencyEstimates`, `rationale`
+- **Recommendation economics** — declared-workload projections expose per-request, monthly, and annual USD fields; evaluation recommendations separately expose `observedTestRunCostUsd`. The legacy `projectedMonthlyCost` alias is emitted only when a real projection exists.
+- **Shared methodology** — projections use the FinOps cost domain, effective org/team/workspace workload profile, captured registry pricing, asymmetric input/output tokens, and explicit missing-price/excluded-extra metadata.
 - **Metadata** — `totalModelsConsidered`, `modelsExcluded`, `unsatisfiedConstraints` (when no models qualify)
 - **Single model / no models** — Single qualifying model returns one recommendation with explanation; zero qualifying models returns empty with `unsatisfiedConstraints`
 - **Deterministic ranking** — No randomness in tier selection
@@ -52,7 +53,7 @@ The Recommendation Engine generates three-tier recommendations (Performance, Bud
 
 | Design Spec | Implementation | Gap |
 |-------------|-----------------|-----|
-| `generateFromEvaluation(evaluationId)` | — | **Not implemented.** No function or service method. Evaluation module never calls recommendation engine; `evaluation.repository.saveRecommendations` exists but is never invoked. |
+| `generateFromEvaluation(evaluationId)` | Evaluation service generates and persists recommendations after backend results | Implemented in the evaluation workflow; evaluation economics retain observed test-run cost separately from declared-workload projections. |
 | `generateFromPresetMatch(presetId, matchedModels)` | `generateRecommendations(preset, models, providers)` | Implemented; signature differs (preset + models + providers directly vs presetId + matchedModels). |
 | No public routes — internal module | GET/POST `/api/orgs/:orgId/presets/:presetId/recommendations` | Design: "internal module called by Evaluation and Preset." Implementation: exposed via REST API under preset path. |
 | `evaluations` — Write: Writes `recommendations` field on evaluation document | `recommendationSets` collection (upsert by presetId) | Design: writes to evaluations. Implementation: separate `recommendationSets` collection; no persistence to evaluations. |
@@ -68,7 +69,7 @@ The Recommendation Engine generates three-tier recommendations (Performance, Bud
 | **Preset** | `PresetService.matchPresetToModels(presetId)` returns matched models; `PresetService.getPreset` for preset requirements; recommendations API nested under preset route |
 | **Model Registry** | `ModelRegistryRepository.findModelsByIds`, `findProvidersByIds` for model metadata, pricing, benchmarks, compliance, latency |
 | **Audit** | `AuditLogRepository.log` for `recommendation.generate` and `recommendation.select` |
-| **Evaluation** | Not integrated. Evaluation schema has `recommendations?: RecommendationSetDocument` embedded; `evaluation.repository.saveRecommendations` exists but is never called. Decision history expects evaluations with `recommendations.selectedTier`; preset recommendations live in `recommendationSets` and are not linked to evaluations. |
+| **Evaluation** | Generates recommendations after result aggregation and persists them on the evaluation. Observed test-run economics and optional workload projections remain separate. |
 
 ## Enhancement Context
 

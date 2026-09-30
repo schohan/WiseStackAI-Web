@@ -69,6 +69,9 @@ export const AUDIT_ACTIONS = [
   "evaluation.run",
   "evaluation.complete",
   "evaluation.cancel",
+  "evaluation.update",
+  "evaluation.run.create",
+  "evaluation.champion.accept",
   "evaluation.share",
   "evaluation.export",
 
@@ -77,10 +80,28 @@ export const AUDIT_ACTIONS = [
   "modelMatcher.cancel",
   "modelMatcher.winner",
   "modelMatcher.judgment",
+  "modelmatcher.create",
+  "modelmatcher.cancel",
+  "modelmatcher.winner",
+  "modelmatcher.judgment",
 
   // Recommendation
   "recommendation.generate",
   "recommendation.select",
+
+  // Drift monitoring
+  "drift.config.update",
+  "drift.alert.create",
+  "drift.alert.acknowledge",
+  "drift.alert.dismiss",
+  "drift.alert.challenger_add",
+  "drift.alert.re_evaluate",
+
+  // Outbound webhooks
+  "webhook.create",
+  "webhook.update",
+  "webhook.delete",
+  "webhook.test",
 
   // Compliance
   "compliance.policy_create",
@@ -95,10 +116,19 @@ export const AUDIT_ACTIONS = [
   "billing.addon_enable",
   "billing.addon_cancel",
 
+  // FinOps planning
+  "finops.guardrail.create",
+  "finops.guardrail.update",
+  "finops.guardrail.override",
+
   // API key lifecycle
   "apikey.create",
   "apikey.revoke",
   "apikey.use",
+
+  // Enterprise report snapshots
+  "report.generate",
+  "report.export",
 
   // Model registry (superadmin)
   "model.create",
@@ -170,6 +200,7 @@ export interface AuditLogQueryOptions {
   to?: Date;
   action?: AuditAction;
   actorId?: ObjectId;
+  resourceType?: string;
   limit: number;
   offset: number;
 }

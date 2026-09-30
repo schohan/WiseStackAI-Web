@@ -11,7 +11,7 @@ The Analysis module provides multi-dimensional model comparison across performan
 - **Model comparison** — `compareModels(modelIds, presetId?)` returns `ComparisonResult` with models and four dimension types
 - **Preset augmentation** — Optional `presetId` merges preset-matched models with explicitly provided `modelIds`; deduplicates and enforces 2–10 model limit
 - **Performance dimension** — Extracts benchmarks from model documents (MMLU, HumanEval, custom keys); normalizes scores (0–100) per benchmark; handles missing data as `null`
-- **Cost dimension** — Projects daily cost at four volume levels (1K, 10K, 100K, 1M tokens/day) using `input1kTokens` and `output1kTokens`; returns input/output/total per model
+- **Cost dimension** — Accepts a named inline workload or the effective workspace workload profile and returns asymmetric input/output pricing plus per-request, monthly, and annual projections. Legacy synthetic volume bands remain available when no planning scenario is supplied.
 - **Compliance dimension** — Exposes HIPAA, GDPR, SOC2, and data residency per model from registry data
 - **Latency dimension** — Exposes P50, P95, P99 per model (from registry); returns three `LatencyDimension` entries (one per percentile) with full entries for frontend filtering
 - **Validation** — 2–10 valid ObjectIds required; `AnalysisValidationError` for insufficient models or invalid IDs
@@ -22,7 +22,7 @@ The Analysis module provides multi-dimensional model comparison across performan
 
 | Method | Path | Auth Required | Permission | Purpose |
 |--------|------|---------------|------------|---------|
-| POST | `/api/orgs/:orgId/analysis/compare` | Yes | model.browse | Compare 2–10 models; optional `presetId` to augment with preset-matched models; returns `ComparisonResult` |
+| POST | `/api/orgs/:orgId/analysis/compare` | Yes | model.browse | Compare 2–10 models; accepts optional `presetId` plus `workloadProfile` or `inlineScenario`; returns `ComparisonResult` |
 
 ## Code Structure
 

@@ -5,6 +5,14 @@ import type {
   ProviderDocument,
 } from "../model-registry/model-registry.schema";
 import { PresetService } from "../presets/preset.service";
+import { projectCost } from "../finops/cost-projection";
+import {
+  COST_METHODOLOGY_VERSION,
+  type NamedPlanningScenario,
+  type WorkloadScenario,
+  type WorkloadScenarioName,
+} from "../finops/cost-projection.schema";
+import { WorkloadProfileService } from "../finops/workload-profile.service";
 import {
   COST_VOLUME_LEVELS,
   AnalysisValidationError,
@@ -19,6 +27,7 @@ import {
   type LatencyDimension,
   type LatencyEntry,
   type CostVolumeLevel,
+  type CompareModelsInput,
 } from "./analysis.schema";
 
 const MIN_MODELS = 2;
@@ -44,6 +53,7 @@ export class AnalysisService {
   async compareModels(
     modelIds: string[],
     presetId?: string,
+    planning?: Pick<CompareModelsInput, "workloadProfile" | "inlineScenario">,
   ): Promise<ComparisonResult> {
     let resolvedIds = modelIds;
 
@@ -94,11 +104,13 @@ export class AnalysisService {
       this.toComparisonModel(m, providerMap),
     );
 
+    const planningScenario = await this.resolvePlanningScenario(presetId, planning);
     return {
       models: comparisonModels,
+      ...(planningScenario ? { planningScenario } : {}),
       dimensions: {
         performance: this.computePerformance(models),
-        cost: this.computeCost(models),
+        cost: this.computeCost(models, planningScenario),
         compliance: this.computeCompliance(models),
         latency: this.computeLatency(models),
       },
@@ -143,26 +155,132 @@ export class AnalysisService {
     return dimensions;
   }
 
-  private computeCost(models: ModelDocument[]): CostDimension[] {
+  private computeCost(
+    models: ModelDocument[],
+    planningScenario?: NamedPlanningScenario,
+  ): CostDimension[] {
+    if (planningScenario) {
+      const projectionDayTokens =
+        planningScenario.scenario.requestPeriod === "day"
+          ? planningScenario.scenario.requestsPerPeriod *
+            (planningScenario.scenario.inputTokensPerRequest +
+              planningScenario.scenario.outputTokensPerRequest)
+          : 0;
+      return [{
+        costKind: "projected",
+        tokensPerDay: projectionDayTokens as CostVolumeLevel,
+        label: planningScenario.name,
+        methodologyVersion: COST_METHODOLOGY_VERSION,
+        assumptions: planningScenario.scenario
+          ? [`Named ${planningScenario.source.replace("_", " ")} scenario.`]
+          : [],
+        costs: models.map((model) => {
+          const requestsPerMonth =
+            planningScenario.scenario.requestPeriod === "day"
+              ? planningScenario.scenario.requestsPerPeriod *
+                planningScenario.scenario.daysPerMonth
+              : planningScenario.scenario.requestsPerPeriod;
+          const projection = projectCost(
+            planningScenario.scenario,
+            {
+              inputUsdPer1kTokens: model.pricing?.input1kTokens,
+              outputUsdPer1kTokens: model.pricing?.output1kTokens,
+              currency: model.pricing?.currency,
+            },
+          );
+          return {
+            modelId: model._id.toString(),
+            input: round4(
+              (requestsPerMonth *
+                planningScenario.scenario.inputTokensPerRequest /
+                1_000) *
+                model.pricing.input1kTokens,
+            ),
+            output: round4(
+              (requestsPerMonth *
+                planningScenario.scenario.outputTokensPerRequest /
+                1_000) *
+                model.pricing.output1kTokens,
+            ),
+            total: projection.projectedMonthlyCostUsd ?? 0,
+            projection,
+          };
+        }),
+      }];
+    }
     return COST_VOLUME_LEVELS.map((tokensPerDay) => {
       const costs: CostBreakdown[] = models.map((m) => {
-        const multiplier = tokensPerDay / 1_000;
-        const dailyInput = m.pricing.input1kTokens * multiplier;
-        const dailyOutput = m.pricing.output1kTokens * multiplier;
+        const inputTokens = tokensPerDay / 2;
+        const outputTokens = tokensPerDay / 2;
+        const projection = projectCost(
+          {
+            requestsPerPeriod: 1,
+            requestPeriod: "day",
+            inputTokensPerRequest: inputTokens,
+            outputTokensPerRequest: outputTokens,
+            daysPerMonth: 1,
+          },
+          {
+            inputUsdPer1kTokens: m.pricing?.input1kTokens,
+            outputUsdPer1kTokens: m.pricing?.output1kTokens,
+            currency: m.pricing?.currency,
+          },
+        );
+        const dailyInput = (inputTokens / 1_000) * m.pricing.input1kTokens;
+        const dailyOutput = (outputTokens / 1_000) * m.pricing.output1kTokens;
         return {
           modelId: m._id.toString(),
           input: round4(dailyInput),
           output: round4(dailyOutput),
-          total: round4(dailyInput + dailyOutput),
+          total: round4(projection.projectedMonthlyCostUsd ?? 0),
         };
       });
 
       return {
+        costKind: "projected" as const,
         tokensPerDay,
         label: VOLUME_LABELS[tokensPerDay],
+        methodologyVersion: COST_METHODOLOGY_VERSION,
+        assumptions: [
+          "Daily token volume is split evenly between input and output tokens.",
+          "One projection day is used; unsupported extras are excluded.",
+        ],
         costs,
       };
     });
+  }
+
+  private async resolvePlanningScenario(
+    presetId: string | undefined,
+    planning?: Pick<CompareModelsInput, "workloadProfile" | "inlineScenario">,
+  ): Promise<NamedPlanningScenario | undefined> {
+    if (planning?.inlineScenario) {
+      validateWorkloadScenario(planning.inlineScenario.scenario);
+      const name = planning.inlineScenario.name.trim();
+      if (!name) throw new AnalysisValidationError("inlineScenario.name is required");
+      return { name, scenario: planning.inlineScenario.scenario, source: "inline" };
+    }
+    if (!presetId && !planning?.workloadProfile) return undefined;
+    const profile = await new WorkloadProfileService(this.db, this.orgId).getEffective({
+      workspaceId: presetId,
+    });
+    if (!profile) {
+      if (planning?.workloadProfile) {
+        throw new AnalysisValidationError("No effective workload profile was found");
+      }
+      return undefined;
+    }
+    const key = planning?.workloadProfile?.scenario ?? "base";
+    const scenario = profile.scenarios[key as WorkloadScenarioName];
+    if (!scenario) {
+      throw new AnalysisValidationError(`Workload profile has no ${key} scenario`);
+    }
+    return {
+      name: `${profile.name} — ${key}`,
+      scenario,
+      source: "workload_profile",
+      workloadProfileId: profile._id.toString(),
+    };
   }
 
   private computeCompliance(models: ModelDocument[]): ComplianceDimension {
@@ -214,6 +332,25 @@ export class AnalysisService {
 
 function round4(n: number): number {
   return Math.round(n * 10_000) / 10_000;
+}
+
+function validateWorkloadScenario(scenario: WorkloadScenario): void {
+  if (!scenario || !["day", "month"].includes(scenario.requestPeriod)) {
+    throw new AnalysisValidationError("inlineScenario.requestPeriod must be day or month");
+  }
+  for (const key of [
+    "requestsPerPeriod",
+    "inputTokensPerRequest",
+    "outputTokensPerRequest",
+    "daysPerMonth",
+  ] as const) {
+    if (!Number.isFinite(scenario[key]) || scenario[key] < 0) {
+      throw new AnalysisValidationError(`inlineScenario.${key} must be non-negative`);
+    }
+  }
+  if (scenario.daysPerMonth < 1 || scenario.daysPerMonth > 31) {
+    throw new AnalysisValidationError("inlineScenario.daysPerMonth must be between 1 and 31");
+  }
 }
 
 function latencyP50Ms(model: ModelDocument): number | null {

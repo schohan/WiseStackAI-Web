@@ -77,7 +77,25 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new AnalysisService(db, orgId);
-    const result = await service.compareModels(modelIds, presetId);
+    const result = await service.compareModels(modelIds, presetId, {
+      workloadProfile:
+        body.workloadProfile && typeof body.workloadProfile === "object"
+          ? (body.workloadProfile as { scenario?: "low" | "base" | "high" })
+          : undefined,
+      inlineScenario:
+        body.inlineScenario && typeof body.inlineScenario === "object"
+          ? (body.inlineScenario as {
+              name: string;
+              scenario: {
+                requestsPerPeriod: number;
+                requestPeriod: "day" | "month";
+                inputTokensPerRequest: number;
+                outputTokensPerRequest: number;
+                daysPerMonth: number;
+              };
+            })
+          : undefined,
+    });
     return jsonResponse(result);
   } catch (err) {
     if (err instanceof AnalysisValidationError) {

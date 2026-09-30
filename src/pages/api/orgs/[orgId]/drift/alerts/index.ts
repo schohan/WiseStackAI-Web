@@ -29,13 +29,13 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 		db,
 		session.user.id,
 		orgId,
-		"preset.read",
+		"drift.view",
 	);
 	if (permCheck instanceof Response) return permCheck;
 
 	const access = await getDriftAccess(db, orgId);
 	if (!access.featureEnabled) {
-		return jsonResponse({ alerts: [], access });
+		return jsonResponse({ error: "Drift monitoring is not enabled", code: "FEATURE_DISABLED" }, 403);
 	}
 
 	const url = new URL(request.url);
@@ -43,7 +43,15 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 	const limit = limitParam ? Math.min(Math.max(Number(limitParam), 1), 20) : 5;
 
 	const repo = new DriftRepository(db, orgId);
-	const alerts = await repo.listRecentAlerts(limit);
+	const status = url.searchParams.get("status");
+	const type = url.searchParams.get("type");
+	const alerts = status || type
+		? await repo.listAlerts({
+				status: status as import("../../../../../../lib/modules/drift/drift.schema").DriftAlertStatus,
+				type: type as import("../../../../../../lib/modules/drift/drift.schema").DriftAlertType,
+				limit,
+			})
+		: await repo.listRecentAlerts(limit);
 
 	return jsonResponse({ alerts, access });
 }

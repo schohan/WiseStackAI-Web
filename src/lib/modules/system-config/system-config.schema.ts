@@ -53,6 +53,8 @@ export const FEATURE_FLAG_KEYS = [
   "enableCompliancePolicies",
   "enableComplianceDashboard",
   "enableAuditExport",
+  "enableEnterpriseReports",
+  "enableWebhooks",
   "enableSsoSaml",
   "enableCustomRoles",
   "enableApiAccess",

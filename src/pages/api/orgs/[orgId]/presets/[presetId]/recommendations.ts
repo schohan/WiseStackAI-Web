@@ -15,6 +15,7 @@ import {
   type RecommendationTier,
 } from "../../../../../../lib/modules/recommendation-engine/recommendation.schema";
 import { PresetNotFoundError } from "../../../../../../lib/modules/presets/preset.schema";
+import { CostGuardrailWarningError } from "../../../../../../lib/modules/finops/cost-guardrail.schema";
 
 export const prerender = false;
 
@@ -142,9 +143,9 @@ export async function POST({
     );
   }
 
-  const reason =
-    typeof body.reason === "string" && body.reason.trim().length > 0
-      ? body.reason.trim()
+  const guardrailOverrideReason =
+    typeof body.guardrailOverrideReason === "string" && body.guardrailOverrideReason.trim().length > 0
+      ? body.guardrailOverrideReason.trim()
       : undefined;
 
   const actorId = parseUserId(session.user.id);
@@ -172,10 +173,21 @@ export async function POST({
       new ObjectId(presetId),
       tier as RecommendationTier,
       { headers: request.headers, actorId },
-      reason,
+      guardrailOverrideReason,
     );
     return jsonResponse(result);
   } catch (err) {
+    if (err instanceof CostGuardrailWarningError) {
+      return jsonResponse(
+        {
+          error: err.message,
+          code: "COST_GUARDRAIL_WARNING",
+          policyId: err.policyId,
+          warnings: err.warnings,
+        },
+        409,
+      );
+    }
     if (err instanceof RecommendationSetNotFoundError) {
       return jsonResponse(
         { error: err.message, code: "NOT_FOUND" },

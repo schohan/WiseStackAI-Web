@@ -1,6 +1,7 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
+	import WorkloadProfileEditor from "../finops/WorkloadProfileEditor.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import {
 		fetchWorkspace,
@@ -15,9 +16,11 @@
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
+		canUpdate?: boolean;
+		planningEnabled?: boolean;
 	}
 
-	let { orgId, workspaceId, activeTeamId, activeTeamName }: Props = $props();
+	let { orgId, workspaceId, activeTeamId, activeTeamName, canUpdate = false, planningEnabled = false }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let loading = $state(true);
@@ -144,6 +147,7 @@
 	{:else if workspace}
 		<WorkspaceTabPanel>
 		<div class="grid gap-6 lg:grid-cols-2">
+			{#if planningEnabled}<WorkloadProfileEditor {orgId} {workspaceId} readOnly={!canUpdate} />{/if}
 			<!-- Details -->
 			<section class="card p-5">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Workspace details</h2>

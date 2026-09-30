@@ -5,6 +5,8 @@ import { getAppUserContext } from "../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../lib/app-layout-props";
 import { getAuth } from "../../../../lib/auth";
 import { getMongoDb } from "../../../../lib/db-config";
+import { SystemConfigService } from "../../../../lib/modules/system-config/system-config.service";
+import { ObjectId } from "mongodb";
 
 export const prerender = false;
 
@@ -18,8 +20,9 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const workspaceId = Astro.params.workspaceId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
+const flags = await new SystemConfigService(db).getFeatureFlagsForOrg(new ObjectId(ctx.orgId));
 ---
 <AppLayout title="Workspace Settings — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<WorkspaceSettingsPage client:load orgId={ctx.orgId} {workspaceId} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} />
+	<WorkspaceSettingsPage client:load orgId={ctx.orgId} {workspaceId} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} canUpdate={ctx.isSuperadmin || (ctx.permissionKeys?.includes("preset.update") ?? false)} planningEnabled={flags.enableTcoDashboard} />
 </AppLayout>

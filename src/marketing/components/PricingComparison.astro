@@ -36,7 +36,7 @@ const categories: FeatureCategory[] = [
   {
     category: "Cost Management",
     rows: [
-      { name: "TCO dashboard", free: false, team: false, platform: true, enterprise: true },
+      { name: "Cost planning portfolio", free: false, team: false, platform: true, enterprise: true },
       { name: "Cost simulation & forecasting", free: false, team: false, platform: true, enterprise: true },
       { name: "Cost guardrails", free: false, team: false, platform: true, enterprise: true },
       { name: "Financial reports", free: false, team: false, platform: true, enterprise: true },
@@ -51,7 +51,7 @@ const categories: FeatureCategory[] = [
       { name: "Audit-ready reports", free: false, team: false, platform: false, enterprise: true },
       { name: "Governance audit trail", free: false, team: false, platform: false, enterprise: true },
       { name: "Data residency filtering", free: false, team: false, platform: false, enterprise: true },
-      { name: "SSO / SAML", free: false, team: false, platform: false, enterprise: true },
+      { name: "Fixed-role access controls", free: false, team: true, platform: true, enterprise: true },
     ],
   },
   {
@@ -59,7 +59,7 @@ const categories: FeatureCategory[] = [
     rows: [
       { name: "API access", free: false, team: "Rate limited", platform: "Standard", enterprise: "Unlimited" },
       { name: "Webhook integrations", free: false, team: false, platform: true, enterprise: true },
-      { name: "Slack / Jira", free: false, team: false, platform: false, enterprise: true },
+      { name: "Slack incoming webhooks", free: false, team: false, platform: true, enterprise: true },
     ],
   },
   {

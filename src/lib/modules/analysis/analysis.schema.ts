@@ -1,3 +1,9 @@
+import type {
+  NamedPlanningScenario,
+  ProjectedCost,
+  WorkloadScenario,
+} from "../finops/cost-projection.schema";
+
 // ── Volume levels for cost projections ───────────────────────────────
 
 export const COST_VOLUME_LEVELS = [1_000, 10_000, 100_000, 1_000_000] as const;
@@ -36,11 +42,15 @@ export interface CostBreakdown {
   input: number;
   output: number;
   total: number;
+  projection?: ProjectedCost;
 }
 
 export interface CostDimension {
+  costKind: "projected";
   tokensPerDay: CostVolumeLevel;
   label: string;
+  methodologyVersion: string;
+  assumptions: string[];
   costs: CostBreakdown[];
 }
 
@@ -76,6 +86,7 @@ export interface LatencyDimension {
 
 export interface ComparisonResult {
   models: ComparisonModel[];
+  planningScenario?: NamedPlanningScenario;
   dimensions: {
     performance: PerformanceDimension[];
     cost: CostDimension[];
@@ -89,6 +100,13 @@ export interface ComparisonResult {
 export interface CompareModelsInput {
   modelIds: string[];
   presetId?: string;
+  workloadProfile?: {
+    scenario?: "low" | "base" | "high";
+  };
+  inlineScenario?: {
+    name: string;
+    scenario: WorkloadScenario;
+  };
 }
 
 // ── Error classes ────────────────────────────────────────────────────

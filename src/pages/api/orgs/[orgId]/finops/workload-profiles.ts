@@ -1,0 +1,111 @@
+import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
+import { getMongoDb } from "../../../../../lib/db-config";
+import {
+  requireAuth,
+  requirePermission,
+  resolveTenantContext,
+} from "../../../../../lib/middleware";
+import {
+  type UpsertWorkloadProfileInput,
+  WorkloadProfileValidationError,
+} from "../../../../../lib/modules/finops/cost-projection.schema";
+import { WorkloadProfileService } from "../../../../../lib/modules/finops/workload-profile.service";
+import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+
+export const prerender = false;
+
+function jsonResponse(data: unknown, status = 200): Response {
+  return new Response(JSON.stringify(data), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+export async function GET({ params, request }: APIContext): Promise<Response> {
+  const context = await requestContext(params, request, "preset.read");
+  if (context instanceof Response) return context;
+
+  const url = new URL(request.url);
+  try {
+    const service = new WorkloadProfileService(context.db, context.orgId);
+    const profile = await service.getEffective({
+      teamId: url.searchParams.get("teamId") ?? undefined,
+      workspaceId: url.searchParams.get("workspaceId") ?? undefined,
+    });
+    return jsonResponse({ profile });
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+export async function PUT({ params, request }: APIContext): Promise<Response> {
+  let body: UpsertWorkloadProfileInput;
+  try {
+    body = (await request.json()) as UpsertWorkloadProfileInput;
+  } catch {
+    return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
+  }
+
+  if (!["organization", "team", "workspace"].includes(body?.scope)) {
+    return jsonResponse(
+      { error: "scope must be organization, team, or workspace", code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+
+  const permission = body.scope === "workspace" ? "preset.update" : "team.manage";
+  const context = await requestContext(params, request, permission);
+  if (context instanceof Response) return context;
+
+  try {
+    const service = new WorkloadProfileService(context.db, context.orgId);
+    const profile = await service.upsert(
+      body,
+      new ObjectId(context.userId),
+    );
+    return jsonResponse({ profile });
+  } catch (error) {
+    return handleError(error);
+  }
+}
+
+async function requestContext(
+  params: APIContext["params"],
+  request: Request,
+  permission: "preset.read" | "preset.update" | "team.manage",
+): Promise<
+  | { db: ReturnType<typeof getMongoDb>; orgId: ObjectId; userId: string }
+  | Response
+> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+  const db = getMongoDb();
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+  const allowed = await requirePermission(
+    db,
+    session.user.id,
+    orgId,
+    permission,
+  );
+  if (allowed instanceof Response) return allowed;
+  if (!(await new SystemConfigService(db).isFeatureEnabled(orgId, "enableTcoDashboard"))) {
+    return jsonResponse({ error: "FinOps planning is not enabled", code: "FEATURE_DISABLED" }, 403);
+  }
+  return { db, orgId, userId: session.user.id };
+}
+
+function handleError(error: unknown): Response {
+  if (error instanceof WorkloadProfileValidationError) {
+    return jsonResponse(
+      { error: error.message, code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
+  console.error("[finops/workload-profiles]", error);
+  return jsonResponse(
+    { error: "Internal server error", code: "INTERNAL_ERROR" },
+    500,
+  );
+}

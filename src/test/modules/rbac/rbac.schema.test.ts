@@ -27,6 +27,7 @@ const EXPECTED_PERMISSION_KEYS: readonly string[] = [
   "drift.configure", "drift.view",
   "report.generate", "report.export",
   "apikey.create", "apikey.revoke",
+  "webhook.view", "webhook.manage",
 ];
 
 const EXPECTED_ROLE_NAMES: readonly RoleName[] = [
@@ -63,9 +64,17 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "evaluation.export",
     "modelMatcher.run",
     "modelMatcher.read",
+    "compliance.configure",
+    "compliance.view",
     "audit.read",
     "apikey.create",
     "apikey.revoke",
+    "webhook.view",
+    "webhook.manage",
+    "report.generate",
+    "report.export",
+    "drift.configure",
+    "drift.view",
   ],
   org_member: [
     "team.create",
@@ -86,7 +95,11 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "modelMatcher.run",
     "modelMatcher.read",
     "model.browse",
+    "compliance.view",
     "audit.read",
+    "report.generate",
+    "report.export",
+    "drift.view",
   ],
   team_admin: [
     "project.create", "project.update", "project.delete",
@@ -95,6 +108,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
     "evaluation.run", "evaluation.read", "evaluation.export",
     "modelMatcher.run", "modelMatcher.read",
+    "drift.view",
   ],
   team_member: [
     "project.create", "project.read", "project.update",
@@ -102,11 +116,13 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "collection.create", "collection.read", "collection.update",
     "dataset.create", "dataset.read", "evaluation.run", "evaluation.read", "evaluation.export",
     "modelMatcher.run", "modelMatcher.read",
+    "drift.view",
   ],
   viewer: [
     "project.read", "preset.read", "collection.read", "dataset.read", "evaluation.read",
     "modelMatcher.read",
     "compliance.view", "billing.view", "audit.read", "report.export",
+    "drift.view",
   ],
 };
 
@@ -134,8 +150,8 @@ describe("PERMISSION_KEYS", () => {
     }
   });
 
-  it("should have exactly 47 permissions", () => {
-    expect(PERMISSION_KEYS).toHaveLength(47);
+  it("should have exactly 49 permissions", () => {
+    expect(PERMISSION_KEYS).toHaveLength(49);
   });
 
   it("should have no duplicate keys", () => {

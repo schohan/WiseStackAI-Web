@@ -11,6 +11,15 @@ export interface ModelMatcherOutput {
   text?: string;
   latencyMs?: number;
   tokenCount?: number;
+  inputTokenCount?: number;
+  outputTokenCount?: number;
+  observedTestRunCostUsd?: number;
+  tokenCostAssumption?: string;
+  costProjection?: {
+    projectedCostPerRequestUsd: number | null;
+    projectedMonthlyCostUsd: number | null;
+    projectedAnnualCostUsd: number | null;
+  };
   error?: string;
 }
 
@@ -33,6 +42,10 @@ export interface ModelMatcherRecord {
   context?: string;
   models: ModelMatcherSnapshotModel[];
   outputs: ModelMatcherOutput[];
+  planningScenario?: {
+    name: string;
+    source: "workload_profile" | "inline";
+  };
   judgments?: ModelMatcherJudgment[];
   status: string;
   progress: { completed: number; total: number };
@@ -82,6 +95,17 @@ export async function createModelMatcher(
     providerSlugs?: string[];
     inferenceIds?: string[];
     teamId?: string;
+    workloadProfile?: { scenario?: "low" | "base" | "high" };
+    inlineScenario?: {
+      name: string;
+      scenario: {
+        requestsPerPeriod: number;
+        requestPeriod: "day" | "month";
+        inputTokensPerRequest: number;
+        outputTokensPerRequest: number;
+        daysPerMonth: number;
+      };
+    };
   },
 ): Promise<ModelMatcherRecord> {
   const res = await fetch(`/api/orgs/${orgId}/model-matcher`, {

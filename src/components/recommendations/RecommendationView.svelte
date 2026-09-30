@@ -13,7 +13,8 @@
 		providerId: string;
 		modelName: string;
 		providerName: string;
-		projectedMonthlyCost: number;
+		projectedMonthlyCost?: number;
+		projectedMonthlyCostUsd?: number;
 		performanceScores: Record<string, number>;
 		complianceStatus: Record<string, boolean>;
 		latencyEstimates: LatencyEstimates;
@@ -103,7 +104,7 @@
 		try {
 			const body: Record<string, string> = { tier: pendingTier };
 			if (overrideReason.trim()) {
-				body.reason = overrideReason.trim();
+				body.guardrailOverrideReason = overrideReason.trim();
 			}
 
 			const res = await fetch(apiBase, {
@@ -114,7 +115,7 @@
 
 			if (!res.ok) {
 				const data = await res.json().catch(() => null);
-				throw new Error(data?.error ?? `Selection failed (${res.status})`);
+				throw new Error(selectionError(data, `Selection failed (${res.status})`));
 			}
 
 			recSet = await res.json();
@@ -126,6 +127,22 @@
 		} finally {
 			selecting = false;
 		}
+	}
+
+	function selectionError(data: unknown, fallback: string): string {
+		if (!data || typeof data !== "object") return fallback;
+		const response = data as {
+			error?: string;
+			code?: string;
+			warnings?: Array<{ message?: string; limitUsd?: number }>;
+		};
+		if (response.code !== "COST_GUARDRAIL_WARNING") {
+			return response.error ?? fallback;
+		}
+		const details = (response.warnings ?? [])
+			.map((warning) => `${warning.message ?? "Cost limit exceeded"} Limit: $${warning.limitUsd ?? 0}.`)
+			.join(" ");
+		return `${details || response.error || fallback} Add an override reason and confirm again to proceed.`;
 	}
 
 	function cancelSelection() {

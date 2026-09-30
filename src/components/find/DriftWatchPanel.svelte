@@ -62,8 +62,8 @@
 		{ id: "pricing", label: "Pricing changes" },
 		{ id: "capability", label: "Capability / benchmarks" },
 		{ id: "deprecation", label: "Deprecation" },
+		{ id: "terms", label: "Compliance / residency" },
 		{ id: "new_model", label: "New model releases" },
-		{ id: "workload", label: "Workload score decline" },
 	] as const;
 
 	const defaultEmptyMessage =
@@ -75,6 +75,14 @@
 	let error = $state<string | null>(null);
 	let enabled = $state(false);
 	let selectedTypes = $state<Set<string>>(new Set());
+	let config = $state<{
+		schedule: "daily" | "weekly";
+		economicSavingsThresholdPercent: number;
+		notifyInApp: boolean;
+	} | null>(null);
+	let alert = $state<Record<string, any> | null>(null);
+	let alertBusy = $state(false);
+	let dismissReason = $state("");
 
 	const canShowToggle = $derived(hasSavedModel && access?.canConfigureWatch);
 	const needsPaidPlan = $derived(
@@ -108,9 +116,83 @@
 			const res = await fetch(`/api/orgs/${orgId}/drift/access`);
 			if (res.ok) {
 				access = (await res.json()) as DriftAccess;
+				if (access.featureEnabled) {
+					const configRes = await fetch(`/api/orgs/${orgId}/drift/config`);
+					if (configRes.ok) config = await configRes.json();
+				}
 			}
 		} finally {
 			accessLoading = false;
+		}
+	}
+
+	async function saveConfig() {
+		if (!config) return;
+		saving = true;
+		error = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/drift/config`, {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(config),
+			});
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.error ?? "Failed to save drift settings");
+			config = data;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to save drift settings";
+		} finally {
+			saving = false;
+		}
+	}
+
+	async function loadLinkedAlert() {
+		const id = new URLSearchParams(window.location.search).get("driftAlert");
+		if (!id) return;
+		const res = await fetch(`/api/orgs/${orgId}/drift/alerts/${id}`);
+		if (res.ok) alert = await res.json();
+	}
+
+	async function updateAlert(body: Record<string, unknown>) {
+		if (!alert || alertBusy) return;
+		alertBusy = true;
+		error = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/drift/alerts/${alert._id}`, {
+				method: "PUT",
+				headers: { "content-type": "application/json" },
+				body: JSON.stringify(body),
+			});
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.error ?? "Failed to update alert");
+			alert = data;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to update alert";
+		} finally {
+			alertBusy = false;
+		}
+	}
+
+	async function reEvaluate() {
+		if (!alert || alertBusy) return;
+		alertBusy = true;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/drift/alerts/${alert._id}/re-evaluate`, { method: "POST" });
+			const data = await res.json();
+			if (!res.ok) throw new Error(data.error ?? "Failed to prepare re-evaluation");
+			if (data.evaluation?._id && workspaceId) {
+				window.location.href = `/app/workspaces/${workspaceId}/evaluations/${data.evaluation._id}`;
+			} else if (data.prefill && workspaceId) {
+				const query = new URLSearchParams({
+					modelIds: data.prefill.modelIds.join(","),
+					triggeredByDriftAlertId: data.prefill.triggeredByDriftAlertId,
+				});
+				window.location.href = `/app/workspaces/${workspaceId}/evaluations/new?${query}`;
+			}
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to prepare re-evaluation";
+		} finally {
+			alertBusy = false;
 		}
 	}
 
@@ -153,6 +235,7 @@
 
 	$effect(() => {
 		loadAccess();
+		loadLinkedAlert();
 	});
 </script>
 
@@ -283,6 +366,73 @@
 					</button>
 				{/each}
 			</div>
+		</div>
+	{/if}
+
+	{#if canShowToggle && config}
+		<div class="mt-4 grid gap-3 border-t border-slate-200/80 pt-4 dark:border-gray-700/80 sm:grid-cols-2">
+			<label class="text-xs text-slate-600 dark:text-slate-400">
+				Scan schedule
+				<select class="input mt-1 w-full" bind:value={config.schedule} onchange={saveConfig} disabled={saving}>
+					<option value="daily">Daily</option>
+					<option value="weekly">Weekly</option>
+				</select>
+			</label>
+			<label class="text-xs text-slate-600 dark:text-slate-400">
+				Minimum projected savings %
+				<input class="input mt-1 w-full" type="number" min="0" max="100" bind:value={config.economicSavingsThresholdPercent} onchange={saveConfig} disabled={saving} />
+			</label>
+			<label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+				<input type="checkbox" bind:checked={config.notifyInApp} onchange={saveConfig} disabled={saving} />
+				Show actionable in-app alerts
+			</label>
+		</div>
+	{/if}
+
+	{#if alert}
+		<div class="mt-4 rounded-lg border border-amber-200 bg-amber-50 p-4 dark:border-amber-900/50 dark:bg-amber-950/20">
+			<div class="flex items-start justify-between gap-3">
+				<div>
+					<p class="text-xs font-semibold uppercase tracking-wide text-amber-700 dark:text-amber-400">{alert.type} drift · {alert.status}</p>
+					<p class="mt-1 text-sm font-medium text-slate-900 dark:text-white">{alert.message}</p>
+					<p class="mt-1 text-xs text-slate-600 dark:text-slate-400">
+						Confidence {Math.round((alert.confidence ?? 0) * 100)}% · Registry data {alert.dataQuality}
+						{#if alert.projectedSavings}
+							· {alert.projectedSavings.percent}% projected savings
+							{#if alert.projectedSavings.monthlyUsd > 0}
+								(${alert.projectedSavings.monthlyUsd.toFixed(2)}/month)
+							{/if}
+						{/if}
+					</p>
+				</div>
+				<button class="text-xs text-slate-500 hover:underline" type="button" onclick={() => (alert = null)}>Close</button>
+			</div>
+			{#if alert.eligibilityEvidence?.length}
+				<ul class="mt-3 grid gap-1 text-xs sm:grid-cols-2">
+					{#each alert.eligibilityEvidence as evidence}
+						<li class={evidence.eligible ? "text-emerald-700 dark:text-emerald-400" : "text-red-700 dark:text-red-400"}>
+							{evidence.eligible ? "✓" : "×"} {evidence.requirement.replaceAll("_", " ")}
+						</li>
+					{/each}
+				</ul>
+			{/if}
+			<div class="mt-4 flex flex-wrap gap-2">
+				{#if alert.status === "new"}
+					<button class="btn btn--secondary text-xs" type="button" disabled={alertBusy} onclick={() => updateAlert({ status: "acknowledged" })}>Acknowledge</button>
+				{/if}
+				{#if alert.alternativeModelId}
+					<button class="btn btn--secondary text-xs" type="button" disabled={alertBusy || alert.challengerAddedAt} onclick={() => updateAlert({ action: "add_challenger" })}>
+						{alert.challengerAddedAt ? "Challenger added" : "Add challenger"}
+					</button>
+					<button class="btn btn--primary text-xs" type="button" disabled={alertBusy} onclick={reEvaluate}>Re-evaluate</button>
+				{/if}
+			</div>
+			{#if alert.status !== "dismissed"}
+				<div class="mt-3 flex gap-2">
+					<input class="input flex-1 text-xs" placeholder="Reason for dismissal" bind:value={dismissReason} />
+					<button class="btn btn--secondary text-xs" type="button" disabled={alertBusy || !dismissReason.trim()} onclick={() => updateAlert({ status: "dismissed", reason: dismissReason })}>Dismiss</button>
+				</div>
+			{/if}
 		</div>
 	{/if}
 

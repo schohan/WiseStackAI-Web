@@ -1,0 +1,102 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ObjectId } from "mongodb";
+import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
+import { scanWatchedChampions } from "../../../lib/modules/drift/drift-scanner.js";
+import { DRIFT_ALERTS_COLLECTION } from "../../../lib/modules/drift/drift.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
+import { WorkloadProfileService } from "../../../lib/modules/finops/workload-profile.service.js";
+
+describe("registry-driven drift scanner", () => {
+	beforeAll(setupTestDb);
+	afterAll(teardownTestDb);
+	beforeEach(clearTestDb);
+
+	it("creates a deduplicated economic alert without charging credits", async () => {
+		const db = getTestDb();
+		const organizationId = new ObjectId();
+		const teamId = new ObjectId();
+		const presetId = new ObjectId();
+		const evaluationId = new ObjectId();
+		const currentId = new ObjectId();
+		const challengerId = new ObjectId();
+		const providerId = new ObjectId();
+		const now = new Date();
+		await db.collection("organizations").insertOne({
+			_id: organizationId,
+			name: "Drift test",
+			plan: "business",
+		});
+		const model = (id: ObjectId, name: string, price: number) => ({
+			_id: id,
+			providerId,
+			identifier: name.toLowerCase(),
+			displayName: name,
+			capabilities: ["chat"],
+			contextWindow: 32_000,
+			pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
+			benchmarks: {},
+			deploymentOptions: ["api"],
+			compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
+			status: "active",
+			dataQuality: "complete",
+			createdAt: now,
+			updatedAt: now,
+		});
+		await db.collection(STAGED_MODELS_COLLECTION).insertMany([
+			model(currentId, "Current", 0.01),
+			model(challengerId, "Challenger", 0.004),
+		]);
+		await db.collection("presets").insertOne({
+			_id: presetId,
+			organizationId,
+			teamId,
+			name: "Support",
+			requirements: { taskType: "chat", compliance: { gdpr: true } },
+			visibility: "team",
+			createdBy: new ObjectId(),
+			createdAt: now,
+			updatedAt: now,
+		});
+		await db.collection("evaluations").insertOne({
+			_id: evaluationId,
+			organizationId,
+			teamId,
+			presetId,
+			name: "Support evaluation",
+			status: "completed",
+			modelIds: [currentId],
+			championSelection: { modelId: currentId.toString(), tier: "balanced", acceptedAt: now, acceptedBy: new ObjectId() },
+			driftWatch: { enabled: true, types: ["economic"] },
+			createdBy: new ObjectId(),
+			createdAt: now,
+			updatedAt: now,
+		});
+		await db.collection("billingAccounts").insertOne({ organizationId, creditBalance: 99 });
+		await new WorkloadProfileService(db, organizationId).upsert({
+			scope: "workspace",
+			workspaceId: presetId.toString(),
+			name: "Support traffic",
+			scenarios: {
+				base: {
+					requestsPerPeriod: 10_000,
+					requestPeriod: "month",
+					inputTokensPerRequest: 1_000,
+					outputTokensPerRequest: 250,
+					daysPerMonth: 30,
+				},
+			},
+		}, new ObjectId());
+
+		const first = await scanWatchedChampions(db, { organizationId, trigger: "scheduled" });
+		const second = await scanWatchedChampions(db, { organizationId, trigger: "registry_refresh" });
+
+		expect(first.alertsCreated).toBe(1);
+		expect(second.alertsCreated).toBe(0);
+		const alert = await db.collection(DRIFT_ALERTS_COLLECTION).findOne({ organizationId });
+		expect(alert?.alternativeModelId).toBe(challengerId.toString());
+		expect(alert?.eligibilityEvidence).toEqual(expect.arrayContaining([
+			expect.objectContaining({ requirement: "gdpr", eligible: true }),
+		]));
+		expect((await db.collection("billingAccounts").findOne({ organizationId }))?.creditBalance).toBe(99);
+	});
+});

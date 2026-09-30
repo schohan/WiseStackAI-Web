@@ -33,7 +33,7 @@
     {
       question: "What's included in Enterprise?",
       answer:
-        "Everything in Business, plus SSO/SAML, compliance policies, audit export, private deployment options, dedicated support, and annual contracted credit pools.",
+        "Everything in Business, plus compliance policies, posture dashboards, governance and planning exports, scoped API keys, signed webhooks, dedicated support, and annual contracted credit pools.",
     },
   ];
 

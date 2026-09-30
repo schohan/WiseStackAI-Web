@@ -1,0 +1,48 @@
+import type { ObjectId } from "mongodb";
+
+export const WEBHOOKS_COLLECTION = "webhooks";
+export const WEBHOOK_DELIVERIES_COLLECTION = "webhookDeliveries";
+
+export const WEBHOOK_EVENT_TYPES = [
+	"drift.alert.created",
+	"drift.alert.acknowledged",
+	"drift.alert.dismissed",
+	"drift.alert.challenger_added",
+	"drift.alert.re_evaluation_started",
+	"evaluation.completed",
+] as const;
+
+export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
+
+export interface WebhookDocument {
+	_id: ObjectId;
+	organizationId: ObjectId;
+	name: string;
+	url: string;
+	secret: string;
+	events: WebhookEventType[];
+	active: boolean;
+	kind: "generic" | "slack_incoming";
+	createdBy: ObjectId;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+export interface WebhookDeliveryDocument {
+	_id: ObjectId;
+	organizationId: ObjectId;
+	webhookId: ObjectId;
+	eventId: string;
+	eventType: WebhookEventType;
+	attempt: number;
+	status: "pending" | "delivered" | "failed";
+	payload: string;
+	responseStatus?: number;
+	responseTimeMs?: number;
+	error?: string;
+	nextRetryAt?: Date;
+	leaseId?: string;
+	leaseExpiresAt?: Date;
+	createdAt: Date;
+	updatedAt: Date;
+}

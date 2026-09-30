@@ -42,8 +42,8 @@ export function buildDashboardNotifications(
 			type: "drift",
 			title: alert.presetName ?? "Workspace drift",
 			message: alert.message,
-			href: alert.presetId
-				? FIND_ROUTES.saved(alert.presetId)
+			href: alert.presetId && alert.evaluationId
+				? `${FIND_ROUTES.workspaceEvaluationDetail(alert.presetId, alert.evaluationId)}?driftAlert=${encodeURIComponent(alert.alertId)}`
 				: FIND_ROUTES.hub,
 			severity: alert.severity,
 			occurredAt: alert.detectedAt,

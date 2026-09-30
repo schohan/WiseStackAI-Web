@@ -11,7 +11,10 @@
 		providerId: string;
 		modelName: string;
 		providerName: string;
-		projectedMonthlyCost: number;
+		projectedMonthlyCost?: number;
+		projectedMonthlyCostUsd?: number;
+		projectedCostPerRequestUsd?: number;
+		projectedAnnualCostUsd?: number;
 		performanceScores: Record<string, number>;
 		complianceStatus: Record<string, boolean>;
 		latencyEstimates: LatencyEstimates;
@@ -113,11 +116,19 @@
 				Projected Monthly Cost
 			</p>
 			<p class="text-2xl font-bold {tierConfig.color} mt-1">
-				{formatCost(recommendation.projectedMonthlyCost)}
+				{recommendation.projectedMonthlyCostUsd != null
+					? formatCost(recommendation.projectedMonthlyCostUsd)
+					: "Workload required"}
 			</p>
 			<p class="text-xs text-slate-400 dark:text-slate-500 mt-0.5">
-				Based on 100K tokens/day
+				Based on the declared workload profile
 			</p>
+			{#if recommendation.projectedCostPerRequestUsd != null}
+				<p class="text-xs text-slate-500 mt-1">
+					{formatCost(recommendation.projectedCostPerRequestUsd)}/request ·
+					{recommendation.projectedAnnualCostUsd == null ? "—" : `${formatCost(recommendation.projectedAnnualCostUsd)}/year`}
+				</p>
+			{/if}
 		</div>
 
 		<!-- Benchmark scores -->

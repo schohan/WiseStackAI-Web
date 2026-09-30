@@ -142,6 +142,14 @@ The web app owns the user-facing workflows and presentation layer:
 - Benchmark normalization and missing-data flags.
 - Compliance and latency dimensions used by the UI.
 
+#### Economic semantics
+
+- `projected` cost is a forecast from a declared workload profile and a captured registry-price snapshot. It is not production or provider-billed spend.
+- `observed_test_run` cost is limited to a Model Matcher or evaluation test run.
+- `platform_credits` are WiseStackAI billing units and are never converted into provider spend.
+- Workload profiles define request volume, request period, input/output tokens per request, days per month, optional low/base/high scenarios, currency, and assumptions.
+- Projections must expose missing price data and excluded extras. Monthly and per-request budget checks use the same declared input/output workload math.
+
 ### 3.6 Evaluations
 
 **Primary users:** AI/ML Engineer.

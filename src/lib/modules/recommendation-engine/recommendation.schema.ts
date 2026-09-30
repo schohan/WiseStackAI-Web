@@ -1,4 +1,8 @@
 import type { ObjectId } from "mongodb";
+import type {
+  ObservedTestRunCost,
+  ProjectedCost,
+} from "../finops/cost-projection.schema";
 
 // ── Collection ───────────────────────────────────────────────────────
 
@@ -30,7 +34,14 @@ export interface Recommendation {
   providerId: string;
   modelName: string;
   providerName: string;
-  projectedMonthlyCost: number;
+  /** @deprecated Use projectedMonthlyCostUsd. Omitted when no workload projection exists. */
+  projectedMonthlyCost?: number;
+  observedTestRunCostUsd?: number;
+  projectedCostPerRequestUsd?: number;
+  projectedMonthlyCostUsd?: number;
+  projectedAnnualCostUsd?: number;
+  costProjection?: ProjectedCost;
+  observedTestRunEconomics?: ObservedTestRunCost;
   performanceScores: Record<string, number>;
   complianceStatus: Record<string, boolean>;
   latencyEstimates: LatencyEstimates;
@@ -58,6 +69,8 @@ export interface RecommendationSetDocument {
   selectedTier?: RecommendationTier;
   selectedBy?: ObjectId;
   selectedAt?: Date;
+  selectionReason?: string;
+  /** Explicit cost-guardrail override justification. */
   overrideReason?: string;
   createdAt: Date;
   updatedAt: Date;

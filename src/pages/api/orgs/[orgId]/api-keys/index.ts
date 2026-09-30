@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
   requirePermission,
+  requireAnyPermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
 import { ApiKeyService } from "../../../../../lib/modules/api-key/api-key.service";
@@ -12,6 +13,7 @@ import {
   ApiKeySystemScopeError,
   type ApiKeyScope,
 } from "../../../../../lib/modules/api-key/api-key.schema";
+import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 
 export const prerender = false;
 
@@ -33,13 +35,16 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   const orgId = await resolveTenantContext(db, params, session);
   if (orgId instanceof Response) return orgId;
 
-  const permCheck = await requirePermission(
+  const permCheck = await requireAnyPermission(
     db,
     session.user.id,
     orgId,
-    "apikey.create",
+    ["apikey.create", "apikey.revoke"],
   );
   if (permCheck instanceof Response) return permCheck;
+  if (!(await new SystemConfigService(db).isFeatureEnabled(orgId, "enableApiAccess"))) {
+    return jsonResponse({ error: "API access is not enabled", code: "FEATURE_DISABLED" }, 403);
+  }
 
   try {
     const service = new ApiKeyService(db, orgId);
@@ -69,6 +74,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     "apikey.create",
   );
   if (permCheck instanceof Response) return permCheck;
+  if (!(await new SystemConfigService(db).isFeatureEnabled(orgId, "enableApiAccess"))) {
+    return jsonResponse({ error: "API access is not enabled", code: "FEATURE_DISABLED" }, 403);
+  }
 
   let body: Record<string, unknown>;
   try {

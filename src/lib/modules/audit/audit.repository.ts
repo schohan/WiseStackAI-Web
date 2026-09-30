@@ -45,6 +45,7 @@ export class AuditLogRepository {
     if (options.actorId) {
       filter["actor.userId"] = options.actorId;
     }
+    if (options.resourceType) filter.resourceType = options.resourceType;
 
     return this.db
       .collection<AuditLogEntry>(AUDIT_LOGS_COLLECTION)

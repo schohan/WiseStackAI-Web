@@ -342,6 +342,10 @@
 		void navigator.clipboard?.writeText(text);
 	}
 
+	function usd(value: number | null | undefined, digits = 4): string {
+		return value == null ? "—" : `$${value.toFixed(digits)}`;
+	}
+
 	function setStar(side: "left" | "right", value: StarValue) {
 		if (side === "left") {
 			leftStars = leftStars === value ? 0 : value;
@@ -446,6 +450,12 @@
 				<p class="mb-3 text-sm text-amber-700 dark:text-amber-300">{trial.errorMessage}</p>
 			{/if}
 
+			{#if trial.planningScenario}
+				<p class="mb-3 text-xs text-slate-500">
+					Projected with <span class="font-medium">{trial.planningScenario.name}</span>.
+				</p>
+			{/if}
+
 			{#if error}
 				<p class="mb-3 text-sm text-red-600">{error}</p>
 			{/if}
@@ -547,6 +557,19 @@
 										{#if out.tokenCount != null}{out.tokenCount} tokens{/if}
 									</p>
 								{/if}
+								{#if out?.observedTestRunCostUsd != null || out?.costProjection}
+									<div class="mt-2 text-xs text-slate-500 space-y-0.5">
+										<p>Observed run {usd(out.observedTestRunCostUsd, 6)}</p>
+										{#if out.costProjection}
+											<p>
+												Projected {usd(out.costProjection.projectedCostPerRequestUsd, 6)}/request ·
+												{usd(out.costProjection.projectedMonthlyCostUsd, 2)}/month ·
+												{usd(out.costProjection.projectedAnnualCostUsd, 2)}/year
+											</p>
+										{/if}
+										{#if out.tokenCostAssumption}<p>{out.tokenCostAssumption}</p>{/if}
+									</div>
+								{/if}
 								<button
 									type="button"
 									class="btn text-xs mt-3 self-start"
@@ -579,7 +602,7 @@
 										<span class="text-xs font-medium text-slate-500">A</span>
 										{#if showModelNames}
 											<select
-												class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm max-w-[14rem]"
+												class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm max-w-56"
 												bind:value={leftId}
 												aria-label="Model A"
 											>
@@ -614,6 +637,12 @@
 											<span>· rank #{leftModel.rank}</span>
 										{/if}
 									</div>
+									{#if leftOut?.costProjection}
+										<p class="w-full text-xs text-slate-500">
+											Run {usd(leftOut.observedTestRunCostUsd, 6)} · {usd(leftOut.costProjection.projectedCostPerRequestUsd, 6)}/request ·
+											{usd(leftOut.costProjection.projectedMonthlyCostUsd, 2)}/month · {usd(leftOut.costProjection.projectedAnnualCostUsd, 2)}/year
+										</p>
+									{/if}
 								</header>
 								<div
 									bind:this={leftPaneEl}
@@ -660,7 +689,7 @@
 										<span class="text-xs font-medium text-slate-500">B</span>
 										{#if showModelNames}
 											<select
-												class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm max-w-[14rem]"
+												class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm max-w-56"
 												bind:value={rightId}
 												aria-label="Model B"
 											>
@@ -695,6 +724,12 @@
 											<span>· rank #{rightModel.rank}</span>
 										{/if}
 									</div>
+									{#if rightOut?.costProjection}
+										<p class="w-full text-xs text-slate-500">
+											Run {usd(rightOut.observedTestRunCostUsd, 6)} · {usd(rightOut.costProjection.projectedCostPerRequestUsd, 6)}/request ·
+											{usd(rightOut.costProjection.projectedMonthlyCostUsd, 2)}/month · {usd(rightOut.costProjection.projectedAnnualCostUsd, 2)}/year
+										</p>
+									{/if}
 								</header>
 								<div
 									bind:this={rightPaneEl}
@@ -842,6 +877,7 @@
 											</th>
 											<th class="py-2 pr-3 font-medium">Stars</th>
 											<th class="py-2 font-medium">Latency</th>
+											<th class="py-2 font-medium">Projected / month</th>
 										</tr>
 									</thead>
 									<tbody>
@@ -867,6 +903,9 @@
 												</td>
 												<td class="py-2 tabular-nums text-slate-500">
 													{out?.latencyMs != null ? `${out.latencyMs} ms` : "—"}
+												</td>
+												<td class="py-2 tabular-nums text-slate-500">
+													{usd(out?.costProjection?.projectedMonthlyCostUsd, 2)}
 												</td>
 											</tr>
 										{/each}

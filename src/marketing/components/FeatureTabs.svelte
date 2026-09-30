@@ -59,7 +59,7 @@
           icon: "share",
           name: "Share & Export Results",
           description:
-            "Share evaluation results within your org or export as PDF/CSV for external stakeholders.",
+            "Share evaluation results within your org or export CSV/JSON for external analysis.",
         },
         {
           icon: "history",
@@ -73,31 +73,31 @@
       id: "platform",
       label: "Platform / FinOps",
       tagline:
-        "Cost visibility, guardrails, and drift monitoring for platform leads and finance teams managing AI spend at scale.",
+        "Workload-based cost planning, guardrails, and registry-driven monitoring for platform and finance teams.",
       features: [
         {
           icon: "tco",
-          name: "TCO Dashboard",
+          name: "Cost Planning Portfolio",
           description:
-            "Aggregate spend visibility across teams, projects, and providers — broken down by every cost dimension.",
+            "Roll up workload-based projections, observed test-run costs, and WiseStack credits without mixing the categories.",
         },
         {
           icon: "forecast",
           name: "Cost Simulation & Forecasting",
           description:
-            "Model annual spend including hidden tokenizer costs and multilingual overhead before committing.",
+            "Project per-request, monthly, and annual costs from declared request volume and input/output token assumptions.",
         },
         {
           icon: "guardrail",
           name: "Cost Guardrails",
           description:
-            "Enforce budget limits per team and workload. Non-conforming models are flagged automatically.",
+            "Set projected-cost limits by organization, team, or workload, with warnings and audited overrides.",
         },
         {
           icon: "drift",
           name: "Drift Monitoring",
           description:
-            "Detect economic, pricing, capability, deprecation, and terms changes across your active selections.",
+            "Monitor registry pricing, capabilities, deprecations, compliance metadata, and eligible new alternatives.",
         },
         {
           icon: "alert",
@@ -107,15 +107,15 @@
         },
         {
           icon: "report",
-          name: "Financial Reports",
+          name: "Planning Reports",
           description:
-            "CFO-ready cost reports with actual vs. projected spend, savings achieved, and optimization path.",
+            "Export CSV or JSON snapshots of assumptions, projections, test-run economics, and optimization opportunities.",
         },
         {
           icon: "multiworkload",
-          name: "Multi-Workload Presets",
+          name: "Portfolio Optimization",
           description:
-            "Portfolio-level optimization — surface cross-team savings by consolidating overlapping requirements.",
+            "Surface requirement-compatible alternatives and cross-workspace overlap without assuming provider discounts.",
         },
       ],
     },
@@ -123,25 +123,25 @@
       id: "enterprise",
       label: "Enterprise Governance",
       tagline:
-        "Compliance automation, audit-ready reporting, and enterprise-grade access control for regulated industries.",
+        "Policy enforcement, current compliance posture, decision evidence, and secure integration controls.",
       features: [
         {
           icon: "compliance",
           name: "Compliance Policy Engine",
           description:
-            "Configure HIPAA, GDPR, SOC2, and EU AI Act requirements. Non-compliant models are automatically excluded.",
+            "Configure HIPAA, GDPR, SOC 2, provider, and residency requirements. Non-compliant or unknown models are blocked.",
         },
         {
           icon: "dashboard",
           name: "Compliance Dashboard",
           description:
-            "Real-time posture monitoring across all active deployments, with flagged gaps and remediation tracking.",
+            "Evaluate saved model selections against current policies and registry metadata, with flagged gaps and drill-downs.",
         },
         {
           icon: "audit",
           name: "Audit-Ready Reports",
           description:
-            "Generate decision, conformity, and cost impact reports exportable as board-ready PDFs.",
+            "Generate immutable decision, conformity, and cost-planning snapshots exportable as CSV or JSON.",
         },
         {
           icon: "trail",
@@ -153,25 +153,25 @@
           icon: "residency",
           name: "Data Residency Filtering",
           description:
-            "Enforce geographic data processing requirements. Only compliant providers reach your teams.",
+            "Apply processing-region allow and deny policies across discovery, recommendations, and evaluations.",
         },
         {
           icon: "sso",
-          name: "SSO / SAML Integration",
+          name: "Enterprise Access Controls",
           description:
-            "Authenticate via corporate identity providers with automated role mapping from IdP groups.",
+            "Use fixed organization and team roles with granular route-level permissions and tenant isolation.",
         },
         {
           icon: "rbac",
-          name: "Role-Based Access Control",
+          name: "Decision Governance",
           description:
-            "Custom roles, approval workflows, and granular permissions across your entire organization.",
+            "Capture champions, selection rationale, policy warnings, override reasons, and actor history.",
         },
         {
           icon: "integrations",
           name: "Integration Channels",
           description:
-            "Slack, Jira, Webhooks, and API keys — route events into your existing operational workflows.",
+            "Use scoped API keys, signed outbound webhooks, and Slack incoming webhooks for operational events.",
         },
       ],
     },

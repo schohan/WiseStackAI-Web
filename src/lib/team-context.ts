@@ -51,6 +51,7 @@ export function isTeamContextExemptPath(pathname: string): boolean {
 	if (pathname === "/app/teams" || pathname.startsWith("/app/teams/")) return true;
 	if (pathname === "/app/settings" || pathname.startsWith("/app/settings/")) return true;
 	if (pathname === "/app/members" || pathname.startsWith("/app/members/")) return true;
+	if (pathname === "/app/planning" || pathname.startsWith("/app/planning/")) return true;
 	if (pathname === "/app/onboarding" || pathname.startsWith("/app/onboarding/")) return true;
 	if (pathname === "/app/no-access") return true;
 	return false;

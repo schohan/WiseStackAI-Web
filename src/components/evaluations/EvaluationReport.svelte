@@ -29,7 +29,11 @@
 		modelName: string;
 		providerName: string;
 		rationale: string;
-		projectedMonthlyCost: number;
+		projectedMonthlyCost?: number;
+		projectedMonthlyCostUsd?: number;
+		projectedCostPerRequestUsd?: number;
+		projectedAnnualCostUsd?: number;
+		observedTestRunCostUsd?: number;
 	}
 
 	interface Evaluation {
@@ -375,7 +379,14 @@
 										{rec.rationale}
 									</p>
 									<p class="text-xs text-slate-500">
-										Proj. monthly cost: ${rec.projectedMonthlyCost.toFixed(2)}
+										Observed test run:
+										{rec.observedTestRunCostUsd == null ? "—" : `$${rec.observedTestRunCostUsd.toFixed(6)}`}
+										· Projected monthly:
+										{rec.projectedMonthlyCostUsd == null ? "workload required" : `$${rec.projectedMonthlyCostUsd.toFixed(2)}`}
+										· Per request:
+										{rec.projectedCostPerRequestUsd == null ? "—" : `$${rec.projectedCostPerRequestUsd.toFixed(6)}`}
+										· Annual:
+										{rec.projectedAnnualCostUsd == null ? "—" : `$${rec.projectedAnnualCostUsd.toFixed(2)}`}
 									</p>
 								</div>
 							{/each}

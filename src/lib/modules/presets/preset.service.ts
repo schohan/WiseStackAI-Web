@@ -9,6 +9,12 @@ import type {
   ProviderDocument,
 } from "../model-registry/model-registry.schema";
 import { EvaluationRepository } from "../evaluations/evaluation.repository";
+import { meetsBudget, projectCost } from "../finops/cost-projection";
+import type { WorkloadScenario } from "../finops/cost-projection.schema";
+import { WorkloadProfileService } from "../finops/workload-profile.service";
+import { CompliancePolicyRepository } from "../compliance/compliance.repository";
+import { evaluateModelCompliance } from "../compliance/policy-evaluator";
+import { getComplianceAccess } from "../compliance/compliance-access";
 import { PresetRepository } from "./preset.repository";
 import {
   TIER_WORKSPACE_LIMITS,
@@ -265,6 +271,21 @@ export class PresetService {
     const providerMap = new Map<string, ProviderDocument>(
       providers.map((p) => [p._id.toString(), p]),
     );
+    const workloadProfile = await new WorkloadProfileService(
+      this.db,
+      this.orgId,
+    ).getEffective({
+      teamId: preset.teamId?.toString(),
+      workspaceId: preset._id.toString(),
+    });
+    const activePolicies = await new CompliancePolicyRepository(
+      this.db,
+      this.orgId,
+    ).list(true);
+    const policies = activePolicies.length > 0 &&
+      (await getComplianceAccess(this.db, this.orgId)).policiesEnabled
+      ? activePolicies
+      : [];
 
     const results: PresetMatchResult[] = [];
 
@@ -279,10 +300,16 @@ export class PresetService {
         model,
         providerMap.get(model.providerId.toString()),
         preset.requirements,
+        workloadProfile?.scenarios.base,
+        evaluateModelCompliance(
+          model,
+          providerMap.get(model.providerId.toString()),
+          policies,
+        ).decision === "compliant",
       );
       const fitScore = this.calculateFitScore(criteria);
 
-      if (fitScore > 0) {
+      if (criteria.compliance && fitScore > 0) {
         const provider = providerMap.get(model.providerId.toString());
         const pricing = row.pricing ?? model.pricing ?? {
           input1kTokens: 0,
@@ -312,13 +339,15 @@ export class PresetService {
     model: ModelDocument,
     provider: ProviderDocument | undefined,
     req: PresetRequirements,
+    workload?: WorkloadScenario,
+    policyCompliant = true,
   ): PresetMatchCriteria {
     return {
       taskType: this.matchesTaskType(model, req.taskType),
       performance: this.matchesPerformance(model, req.minPerformance),
       latency: true, // Latency data requires runtime benchmarks; always passes for registry matching
-      budget: this.matchesBudget(model, req.maxBudget),
-      compliance: this.matchesCompliance(model, req.compliance),
+      budget: this.matchesBudget(model, req.maxBudget, workload),
+      compliance: policyCompliant && this.matchesCompliance(model, req.compliance),
       providers: this.matchesProviderPrefs(model, provider, req.providers),
       deployment: this.matchesDeployment(model, provider, req.deployment),
       contextWindow: this.matchesContextWindow(model, req.minContextWindow),
@@ -351,18 +380,18 @@ export class PresetService {
   private matchesBudget(
     model: ModelDocument,
     maxBudget?: { monthlyUsd?: number; perRequestUsd?: number },
+    workload?: WorkloadScenario,
   ): boolean {
     if (!maxBudget) return true;
-
-    if (maxBudget.perRequestUsd != null) {
-      const pricing = model.pricing;
-      if (!pricing) return false;
-      const avgCostPerRequest =
-        (pricing.input1kTokens + pricing.output1kTokens) / 2;
-      if (avgCostPerRequest > maxBudget.perRequestUsd) return false;
-    }
-
-    return true;
+    if (!workload || !model.pricing) return false;
+    return meetsBudget(
+      projectCost(workload, {
+        inputUsdPer1kTokens: model.pricing.input1kTokens,
+        outputUsdPer1kTokens: model.pricing.output1kTokens,
+        currency: model.pricing.currency,
+      }),
+      maxBudget,
+    );
   }
 
   private matchesCompliance(

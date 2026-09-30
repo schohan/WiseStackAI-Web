@@ -15,6 +15,7 @@ import {
   RECOMMENDATION_TIERS,
   type RecommendationTier,
 } from "../../../../../../lib/modules/recommendation-engine/recommendation.schema";
+import { CostGuardrailWarningError } from "../../../../../../lib/modules/finops/cost-guardrail.schema";
 
 export const prerender = false;
 
@@ -82,7 +83,13 @@ export async function POST({
     const service = new EvaluationService(db, orgId);
     const result = await service.acceptChampion(
       new ObjectId(evaluationId),
-      { tier: tier as RecommendationTier, reason },
+      {
+        tier: tier as RecommendationTier,
+        reason,
+        guardrailOverrideReason: typeof body.guardrailOverrideReason === "string"
+          ? body.guardrailOverrideReason.trim()
+          : undefined,
+      },
       {
         headers: request.headers,
         actorId: new ObjectId(session.user.id),
@@ -90,6 +97,17 @@ export async function POST({
     );
     return jsonResponse(result);
   } catch (err) {
+    if (err instanceof CostGuardrailWarningError) {
+      return jsonResponse(
+        {
+          error: err.message,
+          code: "COST_GUARDRAIL_WARNING",
+          policyId: err.policyId,
+          warnings: err.warnings,
+        },
+        409,
+      );
+    }
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
     }

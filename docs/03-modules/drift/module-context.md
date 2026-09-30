@@ -1,5 +1,12 @@
 # Module: Drift
 
+## Implementation status
+
+Phase 4 drift alerts are implemented. The scanner is registry-driven: it runs
+after a successful registry refresh and through `runDueDriftScans` for configured
+daily/weekly schedules. It does not use production telemetry and does not deduct
+recurring drift credits.
+
 ## Responsibility
 
 Monitors selected evaluations and final model selections on scenario presets for changes that affect the user's application scenario — including economic drift, pricing drift, capability drift, deprecation drift, terms drift, workload drift, and newly released models that match the scenario — and manages alert lifecycle.
@@ -51,6 +58,13 @@ Monitors selected evaluations and final model selections on scenario presets for
 - Thresholds are configurable per drift type (e.g., alert if a 20%+ cheaper alternative appears).
 - Alert statuses: `new` -> `acknowledged` | `dismissed` | `re_evaluating` | `resolved`.
 - Each alert includes: current model vs. alternative/new release, comparison across all dimensions, projected savings, scenario fit, and compliance status where governed by policy.
+- Alert evidence is immutable at detection time: registry price snapshots,
+  effective workload profile, projected monthly/annual savings, eligibility
+  checks, confidence, and source data quality are stored on the alert.
+- Lifecycle actions (acknowledge, dismiss with reason, add challenger, and
+  re-evaluate) are audited and emitted as webhook events.
+- Re-evaluation uses the watched evaluation's canonical dataset automatically.
+  Without one, the API returns a prefill payload for the evaluation wizard.
 - **`workload` drift alerts** include: current validated model scores vs. recent re-evaluation scores; decline threshold (e.g., alert if accuracy drops >5%); link to the triggering re-evaluation.
 - Drift monitoring is a Tier 2 (Platform) feature — gated by `enableDriftMonitoring` feature flag.
 - Notification channels are configurable: in-app, email, Slack, webhook.

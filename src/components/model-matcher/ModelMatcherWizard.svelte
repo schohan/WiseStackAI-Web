@@ -234,7 +234,8 @@
 	<WorkspaceTabPanel>
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">New match</h2>
 		<p class="text-sm text-slate-500 mb-6">
-			One prompt, the models you select, live outputs. Dataset scoring stays on Evaluations.
+			One prompt, the models you select, live outputs. Cost projections use this workspace's base workload planning scenario.
+			<a class="text-primary hover:underline" href={FIND_ROUTES.workspaceSettings(workspaceId)}>Edit workload</a>.
 		</p>
 
 		<form class="space-y-5" {onsubmit}>

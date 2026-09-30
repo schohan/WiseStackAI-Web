@@ -494,7 +494,8 @@ export class EvaluationRepository {
     id: ObjectId,
     tier: NonNullable<EvaluationDocument["recommendations"]>["selectedTier"],
     selectedBy: ObjectId,
-    reason?: string,
+    selectionReason?: string,
+    overrideReason?: string,
   ): Promise<EvaluationDocument | null> {
     const setFields: Record<string, unknown> = {
       "recommendations.selectedTier": tier,
@@ -503,9 +504,8 @@ export class EvaluationRepository {
       updatedAt: new Date(),
     };
 
-    if (reason) {
-      setFields["recommendations.overrideReason"] = reason;
-    }
+    if (selectionReason) setFields["recommendations.selectionReason"] = selectionReason;
+    if (overrideReason) setFields["recommendations.overrideReason"] = overrideReason;
 
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)

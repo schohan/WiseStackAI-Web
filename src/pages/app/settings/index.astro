@@ -75,6 +75,21 @@ function tabClass(t: string) {
 					Billing
 				</a>
 			)}
+			{(ctx.isSuperadmin || ctx.permissionKeys?.includes("audit.read") || ctx.permissionKeys?.includes("compliance.view")) && (
+				<a href="/app/governance" class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors">
+					Governance
+				</a>
+			)}
+			{(ctx.isSuperadmin || ctx.permissionKeys?.some((key) => ["apikey.create", "apikey.revoke", "webhook.view", "webhook.manage"].includes(key))) && (
+				<a href="/app/settings/integrations" class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors">
+					Integrations
+				</a>
+			)}
+			{(ctx.isSuperadmin || ctx.permissionKeys?.includes("report.export")) && (
+				<a href="/app/settings/reports" class="px-4 py-2 text-sm font-medium rounded-t-md border-b-2 border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200 hover:border-slate-300 dark:hover:border-gray-600 -mb-px transition-colors">
+					Reports
+				</a>
+			)}
 		</nav>
 		<div class="max-w-2xl space-y-6">
 			{currentTab === "profile" && (

@@ -1,24 +1,24 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
-import { getMongoDb } from "../../../../../../../../lib/db-config";
+import { getMongoDb } from "../../../../../../../lib/db-config";
 import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
-} from "../../../../../../../../lib/middleware";
+} from "../../../../../../../lib/middleware";
 import {
   DatasetFormatError,
   DatasetLimitError,
   DatasetNameConflictError,
   DatasetStorageLimitError,
-} from "../../../../../../../../lib/modules/golden-datasets/golden-dataset.schema";
-import { GoldenDatasetService } from "../../../../../../../../lib/modules/golden-datasets/golden-dataset.service";
-import { InsufficientCreditsError } from "../../../../../../../../lib/modules/billing/billing.schema";
+} from "../../../../../../../lib/modules/golden-datasets/golden-dataset.schema";
+import { GoldenDatasetService } from "../../../../../../../lib/modules/golden-datasets/golden-dataset.service";
+import { InsufficientCreditsError } from "../../../../../../../lib/modules/billing/billing.schema";
 import {
   SynthesisJobInvalidStateError,
   SynthesisJobNotFoundError,
-} from "../../../../../../../../lib/modules/golden-synthesis/golden-synthesis.schema";
-import { GoldenSynthesisService } from "../../../../../../../../lib/modules/golden-synthesis/golden-synthesis.service";
+} from "../../../../../../../lib/modules/golden-synthesis/golden-synthesis.schema";
+import { GoldenSynthesisService } from "../../../../../../../lib/modules/golden-synthesis/golden-synthesis.service";
 
 export const prerender = false;
 

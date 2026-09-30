@@ -74,6 +74,8 @@ export const PERMISSION_KEYS = [
   "report.export",
   "apikey.create",
   "apikey.revoke",
+  "webhook.view",
+  "webhook.manage",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -131,6 +133,8 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: "report.export", description: "Export reports" },
   { key: "apikey.create", description: "Create API keys" },
   { key: "apikey.revoke", description: "Revoke API keys" },
+  { key: "webhook.view", description: "View webhook configuration and deliveries" },
+  { key: "webhook.manage", description: "Manage and test webhooks" },
 ];
 
 // ── Role definitions ────────────────────────────────────────────────
@@ -189,9 +193,17 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "evaluation.export",
       "modelMatcher.run",
       "modelMatcher.read",
+      "compliance.configure",
+      "compliance.view",
       "audit.read",
+      "drift.configure",
+      "drift.view",
       "apikey.create",
       "apikey.revoke",
+      "webhook.view",
+      "webhook.manage",
+      "report.generate",
+      "report.export",
     ],
   },
   {
@@ -217,7 +229,11 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "modelMatcher.run",
       "modelMatcher.read",
       "model.browse",
+      "compliance.view",
       "audit.read",
+      "report.generate",
+      "report.export",
+      "drift.view",
     ],
   },
   {
@@ -245,6 +261,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "evaluation.export",
       "modelMatcher.run",
       "modelMatcher.read",
+      "drift.view",
     ],
   },
   {
@@ -268,6 +285,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "evaluation.export",
       "modelMatcher.run",
       "modelMatcher.read",
+      "drift.view",
     ],
   },
   {
@@ -284,6 +302,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "compliance.view",
       "billing.view",
       "audit.read",
+      "drift.view",
       "report.export",
     ],
   },

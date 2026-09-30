@@ -191,6 +191,39 @@ describe("model trial async flow", () => {
     expect(created.models[0]?.rank).toBe(1);
   });
 
+  it("snapshots a named inline planning scenario as decision evidence", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    const svc = service();
+
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        teamId: teamId.toString(),
+        categoryId: "text-generation",
+        prompt: "Plan this workload.",
+        inferenceIds: ["acme/alpha"],
+        inlineScenario: {
+          name: "Launch traffic",
+          scenario: {
+            requestsPerPeriod: 25_000,
+            requestPeriod: "month",
+            inputTokensPerRequest: 800,
+            outputTokensPerRequest: 200,
+            daysPerMonth: 30,
+          },
+        },
+      },
+      ctx,
+    );
+
+    expect(created.planningScenario).toMatchObject({
+      name: "Launch traffic",
+      source: "inline",
+      scenario: { requestsPerPeriod: 25_000 },
+    });
+  });
+
   it("refunds credits when the mock run fails", async () => {
     await seedOrgAndBilling(50);
     await seedChatModels();

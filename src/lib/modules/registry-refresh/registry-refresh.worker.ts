@@ -27,6 +27,7 @@ import {
   type RegistryRefreshStats,
 } from "./registry-refresh.schema";
 import { ModelScoringService } from "../model-scoring/model-scoring.service";
+import { scanWatchedChampions } from "../drift/drift-scanner";
 
 const activeAbortControllers = new Map<string, AbortController>();
 const ENDPOINTS_CONCURRENCY = 10;
@@ -434,6 +435,13 @@ export async function executeRegistryRefreshJob(
     }
 
     await jobRepo.markCompleted(jobId, stats);
+    // Registry refreshes are the source of truth for drift. Scanning reads only
+    // registry metadata and never deducts recurring evaluation credits.
+    try {
+      await scanWatchedChampions(db, { trigger: "registry_refresh" });
+    } catch (err) {
+      console.error("[registry-refresh] drift scan failed:", err);
+    }
   } catch (err) {
     if (err instanceof JobCancelledError || (err instanceof Error && err.name === "AbortError")) {
       await jobRepo.markCancelled(jobId, stats);

@@ -12,6 +12,7 @@ import {
   EvaluationNotFoundError,
 } from "../../../../../../../lib/modules/evaluations/evaluation.schema";
 import type { RecommendationTier } from "../../../../../../../lib/modules/recommendation-engine/recommendation.schema";
+import { CostGuardrailWarningError } from "../../../../../../../lib/modules/finops/cost-guardrail.schema";
 
 export const prerender = false;
 
@@ -77,9 +78,24 @@ export async function POST({
         headers: request.headers,
         actorId: new ObjectId(session.user.id),
       },
+      false,
+      typeof body.guardrailOverrideReason === "string"
+        ? body.guardrailOverrideReason.trim()
+        : undefined,
     );
     return jsonResponse(evaluation.recommendations);
   } catch (err) {
+    if (err instanceof CostGuardrailWarningError) {
+      return jsonResponse(
+        {
+          error: err.message,
+          code: "COST_GUARDRAIL_WARNING",
+          policyId: err.policyId,
+          warnings: err.warnings,
+        },
+        409,
+      );
+    }
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse(
         { error: err.message, code: "NOT_FOUND" },

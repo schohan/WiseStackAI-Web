@@ -48,6 +48,13 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 		"preset.update",
 	);
 	if (permCheck instanceof Response) return permCheck;
+	const driftPermission = await requirePermission(
+		db,
+		session.user.id,
+		orgId,
+		"drift.configure",
+	);
+	if (driftPermission instanceof Response) return driftPermission;
 
 	const presetOid = validatePresetId(params.presetId);
 	if (presetOid instanceof Response) return presetOid;

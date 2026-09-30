@@ -97,6 +97,23 @@ export async function POST(context: APIContext): Promise<Response> {
         prompt,
         context: contextText,
         mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,
+        workloadProfile:
+          body.workloadProfile && typeof body.workloadProfile === "object"
+            ? (body.workloadProfile as { scenario?: "low" | "base" | "high" })
+            : undefined,
+        inlineScenario:
+          body.inlineScenario && typeof body.inlineScenario === "object"
+            ? (body.inlineScenario as {
+                name: string;
+                scenario: {
+                  requestsPerPeriod: number;
+                  requestPeriod: "day" | "month";
+                  inputTokensPerRequest: number;
+                  outputTokensPerRequest: number;
+                  daysPerMonth: number;
+                };
+              })
+            : undefined,
       },
       {
         headers: context.request.headers,

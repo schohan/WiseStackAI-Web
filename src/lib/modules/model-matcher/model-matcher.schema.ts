@@ -1,5 +1,9 @@
 import type { ObjectId } from "mongodb";
 import type { ExecutionStatus } from "../cross-service-contracts/execution-status-update";
+import type {
+  NamedPlanningScenario,
+  ProjectedCost,
+} from "../finops/cost-projection.schema";
 import {
   isLiveRunCategory,
   LIVE_RUN_CATEGORY_IDS,
@@ -33,6 +37,11 @@ export interface ModelMatcherOutput {
   text?: string;
   latencyMs?: number;
   tokenCount?: number;
+  inputTokenCount?: number;
+  outputTokenCount?: number;
+  observedTestRunCostUsd?: number;
+  costProjection?: ProjectedCost;
+  tokenCostAssumption?: string;
   error?: string;
 }
 
@@ -73,6 +82,7 @@ export interface ModelMatcherDocument {
   context?: string;
   models: ModelMatcherSnapshotModel[];
   outputs: ModelMatcherOutput[];
+  planningScenario?: NamedPlanningScenario;
   /** Pairwise preference votes for ranking during review. */
   judgments?: ModelMatcherJudgment[];
   status: ModelMatcherStatus;
@@ -101,6 +111,8 @@ export interface CreateModelMatcherInput {
   prompt: string;
   context?: string;
   mockScenario?: string;
+  workloadProfile?: { scenario?: "low" | "base" | "high" };
+  inlineScenario?: { name: string; scenario: NamedPlanningScenario["scenario"] };
 }
 
 export type ModelMatcherShortlistStatus = "appended" | "winner_recorded" | "unresolved";

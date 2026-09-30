@@ -7,9 +7,19 @@ import { InsufficientCreditsError } from "../billing/billing.schema";
 import { estimateModelMatcherCredits } from "../billing/credit-costs";
 import { EvaluationRepository } from "../evaluations/evaluation.repository";
 import { InferenceRegistryService } from "../model-registry/inference-registry.service";
+import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
+import { observedTestRunCost, projectCost } from "../finops/cost-projection";
+import type {
+  NamedPlanningScenario,
+  WorkloadScenario,
+} from "../finops/cost-projection.schema";
+import { WorkloadProfileService } from "../finops/workload-profile.service";
 import { ModelScoringService } from "../model-scoring/model-scoring.service";
 import { ScoringProfileValidationError } from "../model-scoring/model-scoring.schema";
 import { SystemConfigService } from "../system-config/system-config.service";
+import { ComplianceService } from "../compliance/compliance.service";
+import { getComplianceAccess } from "../compliance/compliance-access";
+import { CompliancePolicyRepository } from "../compliance/compliance.repository";
 import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../model-matcher-backend-client";
 import { ModelMatcherRepository } from "./model-matcher.repository";
 import {
@@ -125,6 +135,7 @@ export class ModelMatcherService {
   private auditRepo: AuditLogRepository;
   private flags: SystemConfigService;
   private registry: InferenceRegistryService;
+  private modelRepo: ModelRegistryRepository;
 
   constructor(
     private db: Db,
@@ -139,6 +150,7 @@ export class ModelMatcherService {
     this.auditRepo = new AuditLogRepository(db);
     this.flags = new SystemConfigService(db);
     this.registry = new InferenceRegistryService(db);
+    this.modelRepo = new ModelRegistryRepository(db);
   }
 
   private get backend(): ModelMatcherBackendClient {
@@ -263,9 +275,39 @@ export class ModelMatcherService {
       throw err;
     }
 
+    const activePolicies = await new CompliancePolicyRepository(
+      this.db,
+      this.orgId,
+    ).list(true);
+    const hasActivePolicies = activePolicies.length > 0 &&
+      (await getComplianceAccess(this.db, this.orgId)).policiesEnabled;
+    if (hasActivePolicies) {
+      const resolvedCatalog = await this.registry.resolveCatalogModelIds(
+        resolvedModels.map((model) => model.inferenceId),
+      );
+      const catalogModels = await this.modelRepo.findModelsByIds(
+        resolvedCatalog.modelIds.map((id) => new ObjectId(id)),
+      );
+      const compliant = await new ComplianceService(
+        this.db,
+        this.orgId,
+      ).filterModels(catalogModels);
+      const allowedIds = new Set(compliant.allowed.map((model) => model._id.toString()));
+      resolvedModels = resolvedModels.filter((model) => {
+        const id = resolvedCatalog.byInferenceId[model.inferenceId];
+        return id != null && allowedIds.has(id);
+      });
+      if (resolvedModels.length === 0) {
+        throw new ModelMatcherInvalidStateError(
+          "No models satisfy the organization compliance policy",
+        );
+      }
+    }
+
     const creditsEstimated = estimateModelMatcherCredits(resolvedModels.length);
     const now = new Date();
 
+    const planningScenario = await this.resolvePlanningScenario(input);
     const trial = await this.repo.create({
       organizationId: this.orgId,
       teamId:
@@ -287,6 +329,7 @@ export class ModelMatcherService {
         finalScore: m.finalScore,
       })),
       outputs: [],
+      ...(planningScenario ? { planningScenario } : {}),
       judgments: [],
       status: "queued",
       progress: { completed: 0, total: resolvedModels.length },
@@ -350,7 +393,7 @@ export class ModelMatcherService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "modelMatcher.create",
+        action: "modelmatcher.create",
         resourceType: "modelMatcher",
         resourceId: trial._id,
         after: {
@@ -419,13 +462,13 @@ export class ModelMatcherService {
 
     if (remote.status === "completed") {
       const results = await this.backend.getResults(jobId);
-      const outputs: ModelMatcherOutput[] = results.outputs.map((row) => ({
+      const outputs = await this.addOutputEconomics(trial, results.outputs.map((row) => ({
         inferenceId: row.inference_id,
         text: row.text,
         latencyMs: row.latency_ms,
         tokenCount: row.token_count,
         error: row.error,
-      }));
+      })));
       const updated = await this.repo.setStatus(trialId, "completed", {
         outputs,
         progress: { completed: total, total },
@@ -436,6 +479,114 @@ export class ModelMatcherService {
     }
 
     return trial;
+  }
+
+  private async resolvePlanningScenario(
+    input: CreateModelMatcherInput,
+  ): Promise<NamedPlanningScenario | undefined> {
+    if (input.inlineScenario) {
+      validateWorkloadScenario(input.inlineScenario.scenario);
+      const name = input.inlineScenario.name.trim();
+      if (!name) throw new ModelMatcherInvalidStateError("inlineScenario.name is required");
+      return { name, scenario: input.inlineScenario.scenario, source: "inline" };
+    }
+    const profile = await new WorkloadProfileService(this.db, this.orgId).getEffective({
+      teamId: input.teamId ?? undefined,
+      workspaceId: input.presetId,
+    });
+    if (!profile) {
+      if (input.workloadProfile) {
+        throw new ModelMatcherInvalidStateError("No effective workload profile was found");
+      }
+      return undefined;
+    }
+    const key = input.workloadProfile?.scenario ?? "base";
+    const scenario = profile.scenarios[key];
+    if (!scenario) {
+      throw new ModelMatcherInvalidStateError(`Workload profile has no ${key} scenario`);
+    }
+    return {
+      name: `${profile.name} — ${key}`,
+      scenario,
+      source: "workload_profile",
+      workloadProfileId: profile._id.toString(),
+    };
+  }
+
+  private async addOutputEconomics(
+    trial: ModelMatcherDocument,
+    outputs: ModelMatcherOutput[],
+  ): Promise<ModelMatcherOutput[]> {
+    const resolved = await this.registry.resolveCatalogModelIds(
+      outputs.map((output) => output.inferenceId),
+    );
+    const models = await this.modelRepo.findModelsByIds(
+      resolved.modelIds.map((id) => new ObjectId(id)),
+    );
+    if (trial.planningScenario?.source === "workload_profile") {
+      const workloadService = new WorkloadProfileService(this.db, this.orgId);
+      const profile = await workloadService.getEffective({
+        teamId: trial.teamId?.toString(),
+        workspaceId: trial.presetId.toString(),
+      });
+      if (
+        profile &&
+        profile._id.toString() === trial.planningScenario.workloadProfileId
+      ) {
+        await Promise.all(
+          models.map((model) =>
+            workloadService.capturePricingSnapshot(profile, model),
+          ),
+        );
+      }
+    }
+    const byId = new Map(models.map((model) => [model._id.toString(), model]));
+    return outputs.map((output) => {
+      const modelId = resolved.byInferenceId[output.inferenceId];
+      const model = modelId ? byId.get(modelId) : undefined;
+      if (!model || output.tokenCount == null) return output;
+      const inputTokens = output.inputTokenCount ?? output.tokenCount / 2;
+      const outputTokens = output.outputTokenCount ?? output.tokenCount / 2;
+      const observedProjection = projectCost(
+        {
+          requestsPerPeriod: 1,
+          requestPeriod: "month",
+          inputTokensPerRequest: inputTokens,
+          outputTokensPerRequest: outputTokens,
+          daysPerMonth: 30,
+        },
+        {
+          inputUsdPer1kTokens: model.pricing.input1kTokens,
+          outputUsdPer1kTokens: model.pricing.output1kTokens,
+          currency: model.pricing.currency,
+        },
+        { assumptions: output.inputTokenCount == null
+          ? ["Aggregate token count is assumed to be split 50/50 between input and output."]
+          : [] },
+      );
+      const observedCost = observedProjection.projectedCostPerRequestUsd;
+      const projection = trial.planningScenario
+        ? projectCost(
+            trial.planningScenario.scenario,
+            {
+              inputUsdPer1kTokens: model.pricing.input1kTokens,
+              outputUsdPer1kTokens: model.pricing.output1kTokens,
+              currency: model.pricing.currency,
+            },
+            { assumptions: [trial.planningScenario.name] },
+          )
+        : undefined;
+      return {
+        ...output,
+        ...(observedCost == null
+          ? {}
+          : { observedTestRunCostUsd: observedTestRunCost(observedCost).observedTestRunCostUsd }),
+        ...(projection ? { costProjection: projection } : {}),
+        ...(output.inputTokenCount == null
+          ? { tokenCostAssumption: "Aggregate tokens assumed 50% input / 50% output." }
+          : {}),
+      };
+    });
   }
 
   async cancelModelMatcher(trialId: ObjectId, ctx: ModelMatcherContext): Promise<ModelMatcherDocument> {
@@ -460,7 +611,7 @@ export class ModelMatcherService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "modelMatcher.cancel",
+        action: "modelmatcher.cancel",
         resourceType: "modelMatcher",
         resourceId: trialId,
         before: { status: trial.status },
@@ -531,7 +682,7 @@ export class ModelMatcherService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "modelMatcher.judgment",
+        action: "modelmatcher.judgment",
         resourceType: "modelMatcher",
         resourceId: trialId,
         after: {
@@ -596,7 +747,7 @@ export class ModelMatcherService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "modelMatcher.winner",
+        action: "modelmatcher.winner",
         resourceType: "modelMatcher",
         resourceId: trialId,
         after: {
@@ -684,3 +835,22 @@ export class ModelMatcherService {
 }
 
 export { InsufficientCreditsError };
+
+function validateWorkloadScenario(scenario: WorkloadScenario): void {
+  if (!scenario || !["day", "month"].includes(scenario.requestPeriod)) {
+    throw new ModelMatcherInvalidStateError("inlineScenario.requestPeriod must be day or month");
+  }
+  for (const key of [
+    "requestsPerPeriod",
+    "inputTokensPerRequest",
+    "outputTokensPerRequest",
+    "daysPerMonth",
+  ] as const) {
+    if (!Number.isFinite(scenario[key]) || scenario[key] < 0) {
+      throw new ModelMatcherInvalidStateError(`inlineScenario.${key} must be non-negative`);
+    }
+  }
+  if (scenario.daysPerMonth < 1 || scenario.daysPerMonth > 31) {
+    throw new ModelMatcherInvalidStateError("inlineScenario.daysPerMonth must be between 1 and 31");
+  }
+}

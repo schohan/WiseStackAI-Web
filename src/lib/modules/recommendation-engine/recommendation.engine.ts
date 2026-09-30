@@ -3,6 +3,11 @@ import type {
   ProviderDocument,
   ModelBenchmarks,
 } from "../model-registry/model-registry.schema";
+import { meetsBudget, projectCost } from "../finops/cost-projection";
+import type {
+  ProjectedCost,
+  WorkloadProfileDocument,
+} from "../finops/cost-projection.schema";
 import type { PresetDocument } from "../presets/preset.schema";
 import type {
   Recommendation,
@@ -12,15 +17,13 @@ import type {
 
 // ── Constants ────────────────────────────────────────────────────────
 
-const DEFAULT_TOKENS_PER_DAY = 100_000;
-const DAYS_PER_MONTH = 30;
-
 // ── Public API ───────────────────────────────────────────────────────
 
 export function generateRecommendations(
   preset: PresetDocument,
   models: ModelDocument[],
   providers: Map<string, ProviderDocument>,
+  workloadProfile?: WorkloadProfileDocument | null,
 ): RecommendationEngineResult {
   if (models.length === 0) {
     return {
@@ -33,11 +36,15 @@ export function generateRecommendations(
     };
   }
 
-  const qualifying = filterHardConstraints(models, preset);
+  const qualifying = filterHardConstraints(models, preset, workloadProfile);
   const totalExcluded = models.length - qualifying.length;
 
   if (qualifying.length === 0) {
-    const constraints = describeUnsatisfiedConstraints(models, preset);
+    const constraints = describeUnsatisfiedConstraints(
+      models,
+      preset,
+      workloadProfile,
+    );
     return {
       recommendations: [],
       metadata: {
@@ -50,13 +57,13 @@ export function generateRecommendations(
 
   const recommendations: Recommendation[] = [];
 
-  const perfPick = selectPerformanceTier(qualifying, preset, providers);
+  const perfPick = selectPerformanceTier(qualifying, providers, workloadProfile);
   if (perfPick) recommendations.push(perfPick);
 
-  const budgetPick = selectBudgetTier(qualifying, preset, providers);
+  const budgetPick = selectBudgetTier(qualifying, preset, providers, workloadProfile);
   if (budgetPick) recommendations.push(budgetPick);
 
-  const balancedPick = selectBalancedTier(qualifying, preset, providers);
+  const balancedPick = selectBalancedTier(qualifying, providers, workloadProfile);
   if (balancedPick) recommendations.push(balancedPick);
 
   if (qualifying.length === 1 && recommendations.length > 1) {
@@ -90,6 +97,7 @@ export function generateRecommendations(
 function filterHardConstraints(
   models: ModelDocument[],
   preset: PresetDocument,
+  workloadProfile?: WorkloadProfileDocument | null,
 ): ModelDocument[] {
   return models.filter((model) => {
     const req = preset.requirements;
@@ -110,6 +118,17 @@ function filterHardConstraints(
     if (req.minContextWindow != null) {
       if (model.contextWindow < req.minContextWindow) return false;
     }
+    if (req.maxBudget) {
+      if (!workloadProfile) return false;
+      if (
+        !meetsBudget(
+          projectionFor(model, workloadProfile),
+          req.maxBudget,
+        )
+      ) {
+        return false;
+      }
+    }
 
     return true;
   });
@@ -119,8 +138,8 @@ function filterHardConstraints(
 
 function selectPerformanceTier(
   models: ModelDocument[],
-  preset: PresetDocument,
   providers: Map<string, ProviderDocument>,
+  workloadProfile?: WorkloadProfileDocument | null,
 ): Recommendation | null {
   const scored = models
     .map((m) => ({ model: m, score: aggregateBenchmarkScore(m.benchmarks) }))
@@ -134,13 +153,14 @@ function selectPerformanceTier(
     `Highest overall performance with an aggregate benchmark score of ${best.score.toFixed(1)}. ` +
     `Top benchmarks: ${topBenchmarks.map((b) => `${b.name} (${b.value})`).join(", ")}.`;
 
-  return buildRecommendation("performance", best.model, providers, preset, rationale);
+  return buildRecommendation("performance", best.model, providers, rationale, workloadProfile);
 }
 
 function selectBudgetTier(
   models: ModelDocument[],
   preset: PresetDocument,
   providers: Map<string, ProviderDocument>,
+  workloadProfile?: WorkloadProfileDocument | null,
 ): Recommendation | null {
   let eligible = models;
 
@@ -153,30 +173,39 @@ function selectBudgetTier(
   if (eligible.length === 0) eligible = models;
 
   const sorted = eligible
-    .map((m) => ({ model: m, cost: totalCostPer1k(m) }))
+    .map((m) => ({
+      model: m,
+      cost: projectionFor(m, workloadProfile).projectedCostPerRequestUsd ??
+        totalCostPer1k(m),
+    }))
     .sort((a, b) => a.cost - b.cost);
 
   const cheapest = sorted[0];
   if (!cheapest) return null;
 
-  const monthlyCost = projectMonthlyCost(cheapest.model, preset);
+  const monthlyCost = projectionFor(
+    cheapest.model,
+    workloadProfile,
+  ).projectedMonthlyCostUsd;
   const rationale =
-    `Lowest cost option at $${monthlyCost.toFixed(2)}/month projected. ` +
+    `Lowest cost option${monthlyCost == null ? "" : ` at $${monthlyCost.toFixed(2)}/month projected`}. ` +
     `Input pricing: $${cheapest.model.pricing.input1kTokens}/1K tokens, ` +
     `output pricing: $${cheapest.model.pricing.output1kTokens}/1K tokens.`;
 
-  return buildRecommendation("budget", cheapest.model, providers, preset, rationale);
+  return buildRecommendation("budget", cheapest.model, providers, rationale, workloadProfile);
 }
 
 function selectBalancedTier(
   models: ModelDocument[],
-  preset: PresetDocument,
   providers: Map<string, ProviderDocument>,
+  workloadProfile?: WorkloadProfileDocument | null,
 ): Recommendation | null {
   const scored = models
     .map((m) => {
       const perf = aggregateBenchmarkScore(m.benchmarks);
-      const cost = totalCostPer1k(m);
+      const cost =
+        projectionFor(m, workloadProfile).projectedCostPerRequestUsd ??
+        totalCostPer1k(m);
       const ratio = cost > 0 ? perf / cost : 0;
       return { model: m, perf, cost, ratio };
     })
@@ -185,13 +214,16 @@ function selectBalancedTier(
   const best = scored[0];
   if (!best || best.ratio === 0) return null;
 
-  const monthlyCost = projectMonthlyCost(best.model, preset);
+  const monthlyCost = projectionFor(
+    best.model,
+    workloadProfile,
+  ).projectedMonthlyCostUsd;
   const rationale =
     `Best performance-per-dollar ratio (${best.ratio.toFixed(1)} score/$). ` +
-    `Benchmark score: ${best.perf.toFixed(1)}, projected cost: $${monthlyCost.toFixed(2)}/month. ` +
+    `Benchmark score: ${best.perf.toFixed(1)}${monthlyCost == null ? "" : `, projected cost: $${monthlyCost.toFixed(2)}/month`}. ` +
     `Balances capability with cost efficiency.`;
 
-  return buildRecommendation("balanced", best.model, providers, preset, rationale);
+  return buildRecommendation("balanced", best.model, providers, rationale, workloadProfile);
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────
@@ -200,8 +232,8 @@ function buildRecommendation(
   tier: Recommendation["tier"],
   model: ModelDocument,
   providers: Map<string, ProviderDocument>,
-  preset: PresetDocument,
   rationale: string,
+  workloadProfile?: WorkloadProfileDocument | null,
 ): Recommendation {
   const provider = providers.get(model.providerId.toString());
 
@@ -222,13 +254,27 @@ function buildRecommendation(
     p99: model.latency?.p99 ?? null,
   };
 
+  const projection = projectionFor(model, workloadProfile);
+  const monthly = projection.projectedMonthlyCostUsd ?? undefined;
   return {
     tier,
     modelId: model._id.toString(),
     providerId: model.providerId.toString(),
     modelName: model.displayName,
     providerName: provider?.name ?? "Unknown",
-    projectedMonthlyCost: round2(projectMonthlyCost(model, preset)),
+    ...(monthly == null
+      ? {}
+      : {
+          projectedMonthlyCost: round2(monthly),
+          projectedMonthlyCostUsd: monthly,
+        }),
+    ...(projection.projectedCostPerRequestUsd == null
+      ? {}
+      : { projectedCostPerRequestUsd: projection.projectedCostPerRequestUsd }),
+    ...(projection.projectedAnnualCostUsd == null
+      ? {}
+      : { projectedAnnualCostUsd: projection.projectedAnnualCostUsd }),
+    costProjection: projection,
     performanceScores,
     complianceStatus,
     latencyEstimates,
@@ -252,21 +298,36 @@ function totalCostPer1k(model: ModelDocument): number {
   return model.pricing.input1kTokens + model.pricing.output1kTokens;
 }
 
-function projectMonthlyCost(
+function projectionFor(
   model: ModelDocument,
-  preset: PresetDocument,
-): number {
-  const dailyTokens =
-    preset.requirements.maxBudget?.monthlyUsd != null
-      ? DEFAULT_TOKENS_PER_DAY
-      : DEFAULT_TOKENS_PER_DAY;
-
-  const multiplier = dailyTokens / 1_000;
-  const dailyCost =
-    model.pricing.input1kTokens * multiplier +
-    model.pricing.output1kTokens * multiplier;
-
-  return dailyCost * DAYS_PER_MONTH;
+  workloadProfile?: WorkloadProfileDocument | null,
+): ProjectedCost {
+  const workload = workloadProfile?.scenarios.base ?? {
+    requestsPerPeriod: 0,
+    requestPeriod: "month" as const,
+    inputTokensPerRequest: 0,
+    outputTokensPerRequest: 0,
+    daysPerMonth: 30,
+  };
+  const projection = projectCost(
+    workload,
+    {
+      inputUsdPer1kTokens: model.pricing?.input1kTokens,
+      outputUsdPer1kTokens: model.pricing?.output1kTokens,
+      currency: model.pricing?.currency,
+    },
+    { assumptions: workloadProfile?.assumptions },
+  );
+  if (!workloadProfile) {
+    projection.projectedCostPerRequestUsd = null;
+    projection.projectedMonthlyCostUsd = null;
+    projection.projectedAnnualCostUsd = null;
+    projection.projectionUnavailableReason = "missing_workload_profile";
+    projection.assumptions = [
+      "No declared workload profile is available; projection is unavailable.",
+    ];
+  }
+  return projection;
 }
 
 function meetsMinPerformance(
@@ -295,9 +356,16 @@ function getTopBenchmarks(
 function describeUnsatisfiedConstraints(
   models: ModelDocument[],
   preset: PresetDocument,
+  workloadProfile?: WorkloadProfileDocument | null,
 ): string[] {
   const constraints: string[] = [];
   const req = preset.requirements;
+
+  if (req.maxBudget && !workloadProfile) {
+    constraints.push(
+      "Budget constraints require a declared workload profile",
+    );
+  }
 
   if (req.compliance) {
     const failedCompliance = models.filter((m) => {

@@ -25,7 +25,11 @@
 		modelId: string;
 		modelName: string;
 		providerName: string;
-		projectedMonthlyCost: number;
+		projectedMonthlyCost?: number;
+		projectedMonthlyCostUsd?: number;
+		projectedCostPerRequestUsd?: number;
+		projectedAnnualCostUsd?: number;
+		observedTestRunCostUsd?: number;
 		performanceScores: Record<string, number>;
 		latencyEstimates: { p50: number | null; p95: number | null; p99: number | null };
 		complianceStatus: Record<string, boolean>;
@@ -326,7 +330,7 @@
 			};
 			if (!res.ok) {
 				throw new Error(
-					(data as Record<string, string>).error ?? "Failed to accept validated selection",
+					selectionError(data, "Failed to accept validated selection"),
 				);
 			}
 			if (data.evaluation) {
@@ -360,14 +364,30 @@
 			},
 		);
 		if (!res.ok) {
-			const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-			throw new Error(data.error ?? "Failed to select recommendation");
+			const data = await res.json().catch(() => ({}));
+			throw new Error(selectionError(data, "Failed to select recommendation"));
 		}
 		const updated = (await res.json()) as RecommendationSet;
 		if (evaluation) {
 			evaluation = { ...evaluation, recommendations: updated };
 		}
 		canonicalLinkHint = null;
+	}
+
+	function selectionError(data: unknown, fallback: string): string {
+		if (!data || typeof data !== "object") return fallback;
+		const response = data as {
+			error?: string;
+			code?: string;
+			warnings?: Array<{ message?: string; limitUsd?: number }>;
+		};
+		if (response.code !== "COST_GUARDRAIL_WARNING") {
+			return response.error ?? fallback;
+		}
+		const details = (response.warnings ?? [])
+			.map((warning) => `${warning.message ?? "Cost limit exceeded"} Limit: $${warning.limitUsd ?? 0}.`)
+			.join(" ");
+		return `${details || response.error || fallback} Add an override reason and confirm again to proceed.`;
 	}
 
 	$effect(() => {
@@ -596,7 +616,10 @@
 							<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">{rec.providerName}</p>
 							<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{rec.rationale}</p>
 							<div class="text-sm space-y-1 mb-4">
-								<div class="flex justify-between"><span>Projected cost</span><span>${rec.projectedMonthlyCost.toFixed(2)}</span></div>
+								<div class="flex justify-between"><span>Observed test run</span><span>{rec.observedTestRunCostUsd == null ? "—" : `$${rec.observedTestRunCostUsd.toFixed(6)}`}</span></div>
+								<div class="flex justify-between"><span>Projected monthly</span><span>{rec.projectedMonthlyCostUsd == null ? "Workload required" : `$${rec.projectedMonthlyCostUsd.toFixed(2)}`}</span></div>
+								<div class="flex justify-between"><span>Projected / request</span><span>{rec.projectedCostPerRequestUsd == null ? "—" : `$${rec.projectedCostPerRequestUsd.toFixed(6)}`}</span></div>
+								<div class="flex justify-between"><span>Projected annual</span><span>{rec.projectedAnnualCostUsd == null ? "—" : `$${rec.projectedAnnualCostUsd.toFixed(2)}`}</span></div>
 								<div class="flex justify-between"><span>p50 latency</span><span>{rec.latencyEstimates.p50 ?? "-"}ms</span></div>
 							</div>
 							<button

@@ -7,6 +7,7 @@ import {
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
 } from "../model-registry/model-registry.schema";
+import { AuditLogRepository } from "../audit/audit.repository";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -55,9 +56,10 @@ export interface DecisionDetail {
 }
 
 export interface TimelineEvent {
-  type: "created" | "started" | "completed" | "recommendation_generated" | "selection_made";
+  type: string;
   timestamp: string;
   label: string;
+  action?: string;
 }
 
 // ── Service ──────────────────────────────────────────────────────────
@@ -175,7 +177,7 @@ export class DecisionHistoryService {
           : Promise.resolve(null),
       ]);
 
-    const timeline = this.buildTimeline(evaluation);
+    const timeline = await this.buildTimeline(evaluation);
 
     return {
       evaluation,
@@ -240,7 +242,7 @@ export class DecisionHistoryService {
     return (user.name as string) ?? (user.email as string) ?? null;
   }
 
-  private buildTimeline(evaluation: EvaluationDocument): TimelineEvent[] {
+  private async buildTimeline(evaluation: EvaluationDocument): Promise<TimelineEvent[]> {
     const events: TimelineEvent[] = [];
 
     events.push({
@@ -273,12 +275,43 @@ export class DecisionHistoryService {
       });
     }
 
-    if (evaluation.recommendations?.selectedAt) {
-      const tier = evaluation.recommendations.selectedTier ?? "unknown";
+    const governanceActions = new Set([
+      "recommendation.select",
+      "modelmatcher.winner",
+      "evaluation.champion.accept",
+      "finops.guardrail.override",
+      "compliance.policy_create",
+      "compliance.policy_update",
+      "compliance.policy_delete",
+      "member.role_change",
+      "role.create",
+      "role.update",
+      "role.delete",
+      "permission.update",
+    ]);
+    const auditEntries = await new AuditLogRepository(this.db).findByOrg(
+      this.orgId,
+      { from: evaluation.createdAt, to: new Date(), limit: 200, offset: 0 },
+    );
+    for (const entry of auditEntries) {
+      if (!governanceActions.has(entry.action)) continue;
+      if (
+        entry.resourceType === "evaluation" &&
+        entry.resourceId?.toString() !== evaluation._id.toString()
+      ) continue;
       events.push({
-        type: "selection_made",
-        timestamp: evaluation.recommendations.selectedAt.toISOString(),
-        label: `${tier.charAt(0).toUpperCase() + tier.slice(1)} tier selected`,
+        type: entry.action.includes("champion")
+          ? "champion"
+          : entry.action.includes("override")
+            ? "override"
+            : entry.action.startsWith("compliance.")
+              ? "policy"
+              : entry.action.startsWith("role.") || entry.action === "member.role_change"
+                ? "role"
+                : "selection_made",
+        timestamp: entry.timestamp.toISOString(),
+        label: governanceLabel(entry.action),
+        action: entry.action,
       });
     }
 
@@ -287,6 +320,30 @@ export class DecisionHistoryService {
         new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime(),
     );
 
-    return events;
+    return events.filter((event, index, all) =>
+      all.findIndex((candidate) =>
+        candidate.type === event.type &&
+        candidate.timestamp === event.timestamp &&
+        candidate.label === event.label,
+      ) === index,
+    );
   }
+}
+
+function governanceLabel(action: string): string {
+  const labels: Record<string, string> = {
+    "recommendation.select": "Model recommendation selected",
+    "modelmatcher.winner": "Model Matcher winner selected",
+    "evaluation.champion.accept": "Champion model accepted",
+    "finops.guardrail.override": "Cost guardrail overridden",
+    "compliance.policy_create": "Compliance policy created",
+    "compliance.policy_update": "Compliance policy updated",
+    "compliance.policy_delete": "Compliance policy deleted",
+    "member.role_change": "Member role changed",
+    "role.create": "Role created",
+    "role.update": "Role updated",
+    "role.delete": "Role deleted",
+    "permission.update": "Role permissions updated",
+  };
+  return labels[action] ?? action;
 }

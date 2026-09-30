@@ -157,7 +157,7 @@
                   <div>
                     <span class="field-label">Compliance Requirements</span>
                     <div class="flex gap-2 flex-wrap">
-                      {#each ["SOC 2", "HIPAA", "GDPR", "EU AI Act"] as tag, ti}
+                      {#each ["SOC 2", "HIPAA", "GDPR", "Data residency"] as tag, ti}
                         {@const checked = ti === 0 || ti === 1}
                         <span class="tag {checked ? 'tag--checked' : 'tag--default'} flex items-center gap-1">
                           {#if checked}<span class="text-emerald-500">✓</span>{/if}

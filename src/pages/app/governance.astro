@@ -1,0 +1,53 @@
+---
+import GovernanceDashboard from "../../components/governance/GovernanceDashboard.svelte";
+import AppLayout from "../../layouts/AppLayout.astro";
+import { getAppUserContext } from "../../lib/app-user-context";
+import { teamPropsFromContext } from "../../lib/app-layout-props";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+import { getComplianceAccess } from "../../lib/modules/compliance/compliance-access";
+import { ObjectId } from "mongodb";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId) return Astro.redirect("/app/no-access");
+const canView = ctx.isSuperadmin ||
+  (ctx.permissionKeys?.includes("audit.read") ?? false) ||
+  (ctx.permissionKeys?.includes("compliance.view") ?? false);
+if (!canView) return Astro.redirect("/app");
+const canConfigure = ctx.isSuperadmin ||
+  (ctx.permissionKeys?.includes("compliance.configure") ?? false);
+const canViewCompliance = ctx.isSuperadmin ||
+  (ctx.permissionKeys?.includes("compliance.view") ?? false);
+const canViewAudit = ctx.isSuperadmin ||
+  (ctx.permissionKeys?.includes("audit.read") ?? false);
+const access = await getComplianceAccess(db, new ObjectId(ctx.orgId));
+if (!canViewAudit && !access.policiesEnabled && !access.dashboardEnabled) {
+  return Astro.redirect("/app");
+}
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+---
+
+<AppLayout
+  title="Governance — WiseStackAI"
+  userEmail={session.user?.email}
+  orgName={ctx.orgName}
+  orgId={ctx.orgId}
+  isSuperadmin={ctx.isSuperadmin}
+  assumedOrg={ctx.assumedOrg}
+  permissionKeys={ctx.permissionKeys}
+  {...teamLayout}
+>
+  <GovernanceDashboard
+    client:load
+    orgId={ctx.orgId}
+    {canConfigure}
+    {canViewAudit}
+    policiesEnabled={canViewCompliance && access.policiesEnabled}
+    dashboardEnabled={canViewCompliance && access.dashboardEnabled}
+  />
+</AppLayout>

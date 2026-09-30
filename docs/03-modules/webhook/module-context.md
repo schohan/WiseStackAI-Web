@@ -1,5 +1,12 @@
 # Module: Webhook
 
+## Implementation status
+
+Implemented for signed outbound HTTP endpoints, event subscriptions, delivery
+history, and bounded retries. Slack incoming webhooks reuse the same delivery
+pipeline through `kind: "slack_incoming"`; no separate Slack credential system
+is introduced.
+
 ## Responsibility
 
 Manages outbound webhook endpoints — registration, event routing, delivery with retry logic, and delivery log tracking.
@@ -19,7 +26,8 @@ Manages outbound webhook endpoints — registration, event routing, delivery wit
 
 | Collection | Access | Purpose |
 | --- | --- | --- |
-| `webhooks` (planned) | Read/Write | Webhook endpoint registrations and delivery logs |
+| `webhooks` | Read/Write | Endpoint registrations and event subscriptions |
+| `webhookDeliveries` | Read/Write | Delivery attempts, response status, latency, and retry state |
 
 ## Dependencies
 
@@ -33,7 +41,10 @@ Manages outbound webhook endpoints — registration, event routing, delivery wit
 
 ## Permissions Required
 
-Webhook management is part of integration configuration and requires org-level admin access. Specific permissions are TBD — likely tied to `system.configure` or a dedicated `webhook.manage` permission.
+Webhook management is exposed under organization integration settings.
+Configuration and test delivery require `webhook.manage`; endpoint and delivery
+history reads require `webhook.view`. Both surfaces also require the
+`enableWebhooks` organization feature flag.
 
 ## Invariants
 
@@ -43,7 +54,8 @@ Webhook management is part of integration configuration and requires org-level a
 - Delivery attempts are logged with status code, response time, and error details.
 - Webhook URLs are validated on registration (must be HTTPS in production).
 - Test events use a clearly marked test payload that recipients can distinguish from real events.
-- Webhook payloads include a signature header for verification by the recipient.
+- Generic webhook payloads include `x-wisestack-timestamp` and an
+  `x-wisestack-signature: sha256=...` HMAC over `<timestamp>.<raw-body>`.
 - Webhooks are a Tier 2/3 feature — gated by tier-appropriate feature flags.
 
 ## Key Files

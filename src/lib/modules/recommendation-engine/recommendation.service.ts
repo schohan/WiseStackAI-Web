@@ -3,6 +3,8 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
 import type { ProviderDocument } from "../model-registry/model-registry.schema";
+import { WorkloadProfileService } from "../finops/workload-profile.service";
+import { CostGuardrailService } from "../finops/cost-guardrail.service";
 import { PresetService } from "../presets/preset.service";
 import { PresetNotFoundError } from "../presets/preset.schema";
 import { RecommendationRepository } from "./recommendation.repository";
@@ -67,7 +69,24 @@ export class RecommendationService {
       providers.map((p) => [p._id.toString(), p]),
     );
 
-    const result = generateRecommendations(preset, models, providerMap);
+    const workloadService = new WorkloadProfileService(this.db, this.orgId);
+    const workloadProfile = await workloadService.getEffective({
+      teamId: preset.teamId?.toString(),
+      workspaceId: preset._id.toString(),
+    });
+    if (workloadProfile) {
+      await Promise.all(
+        models.map((model) =>
+          workloadService.capturePricingSnapshot(workloadProfile, model),
+        ),
+      );
+    }
+    const result = generateRecommendations(
+      preset,
+      models,
+      providerMap,
+      workloadProfile,
+    );
 
     const now = new Date();
     const saved = await this.repo.upsertByPresetId(presetId, {
@@ -105,25 +124,42 @@ export class RecommendationService {
     presetId: ObjectId,
     tier: RecommendationTier,
     ctx: RecommendationContext,
-    reason?: string,
+    guardrailOverrideReason?: string,
   ): Promise<RecommendationSetDocument> {
     const existing = await this.repo.findByPresetId(presetId);
     if (!existing) {
       throw new RecommendationSetNotFoundError(presetId.toString());
     }
 
-    const tierExists = existing.recommendations.some((r) => r.tier === tier);
-    if (!tierExists) {
+    const recommendation = existing.recommendations.find(
+      (entry) => entry.tier === tier,
+    );
+    if (!recommendation) {
       throw new RecommendationSetNotFoundError(
         `Tier "${tier}" not found in recommendation set for preset "${presetId}"`,
       );
     }
 
+    const preset = await this.presetService.getPreset(presetId);
+    if (!preset) {
+      throw new PresetNotFoundError(presetId.toString());
+    }
+    await new CostGuardrailService(this.db, this.orgId).enforceSelection({
+      teamId: preset.teamId?.toString(),
+      workspaceId: preset._id.toString(),
+      selectionType: "recommendation",
+      resourceId: existing._id,
+      modelId: recommendation.modelId,
+      costs: recommendation,
+      overrideReason: guardrailOverrideReason,
+      ctx,
+    });
+
     const updated = await this.repo.updateSelection(
       existing._id,
       tier,
       ctx.actorId,
-      reason,
+      guardrailOverrideReason,
     );
 
     if (!updated) {
@@ -142,7 +178,7 @@ export class RecommendationService {
         },
         after: {
           selectedTier: tier,
-          overrideReason: reason ?? null,
+          guardrailOverrideReason: guardrailOverrideReason ?? null,
         },
         headers: ctx.headers,
       }),

@@ -1,0 +1,39 @@
+---
+import PlanningDashboard from "../../components/finops/PlanningDashboard.svelte";
+import AppLayout from "../../layouts/AppLayout.astro";
+import { getAppUserContext } from "../../lib/app-user-context";
+import { teamPropsFromContext } from "../../lib/app-layout-props";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+import { SystemConfigService } from "../../lib/modules/system-config/system-config.service";
+import { ObjectId } from "mongodb";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.isSuperadmin && !ctx.orgId) return Astro.redirect("/app/no-access");
+const canView =
+	ctx.isSuperadmin || (ctx.permissionKeys?.includes("billing.view") ?? false);
+if (!canView || !ctx.orgId) return Astro.redirect("/app");
+const flags = await new SystemConfigService(db).getFeatureFlagsForOrg(new ObjectId(ctx.orgId));
+if (!flags.enableTcoDashboard) return Astro.redirect("/app");
+const canManage =
+	ctx.isSuperadmin || (ctx.permissionKeys?.includes("billing.manage") ?? false);
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+---
+
+<AppLayout
+	title="Planning — WiseStackAI"
+	userEmail={session.user?.email}
+	orgName={ctx.orgName}
+	orgId={ctx.orgId}
+	isSuperadmin={ctx.isSuperadmin}
+	assumedOrg={ctx.assumedOrg}
+	permissionKeys={ctx.permissionKeys}
+	{...teamLayout}
+>
+	<PlanningDashboard client:load orgId={ctx.orgId} {canManage} guardrailsEnabled={flags.enableCostGuardrails} />
+</AppLayout>

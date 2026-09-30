@@ -1,6 +1,10 @@
 import type { ObjectId } from "mongodb";
+import type { WorkloadScenario } from "../finops/cost-projection.schema";
+import type { ModelCompliance, ModelPricing } from "../model-registry/model-registry.schema";
 
 export const DRIFT_ALERTS_COLLECTION = "driftAlerts";
+export const DRIFT_CONFIGS_COLLECTION = "driftConfigs";
+export const DRIFT_WATCH_SNAPSHOTS_COLLECTION = "driftWatchSnapshots";
 
 export type DriftAlertType =
 	| "economic"
@@ -8,7 +12,6 @@ export type DriftAlertType =
 	| "capability"
 	| "deprecation"
 	| "terms"
-	| "workload"
 	| "new_model";
 
 export type DriftAlertStatus =
@@ -20,6 +23,20 @@ export type DriftAlertStatus =
 
 export type DriftAlertSeverity = "info" | "warning" | "critical";
 
+export interface DriftEligibilityEvidence {
+	requirement: string;
+	eligible: boolean;
+	actual?: string | number | boolean | string[];
+	expected?: string | number | boolean | string[];
+}
+
+export interface DriftPriceSnapshot {
+	modelId: string;
+	pricing: ModelPricing;
+	capturedAt: Date;
+	source: "model_registry";
+}
+
 export interface DriftAlertDocument {
 	_id: ObjectId;
 	organizationId: ObjectId;
@@ -27,11 +44,75 @@ export interface DriftAlertDocument {
 	presetId?: ObjectId;
 	currentModelId?: string;
 	alternativeModelId?: string;
+	evaluationId: ObjectId;
+	teamId: ObjectId;
+	message: string;
+	dedupeKey: string;
+	priceSnapshots: {
+		baseline?: DriftPriceSnapshot;
+		current: DriftPriceSnapshot;
+		alternative?: DriftPriceSnapshot;
+	};
+	workloadProfile?: {
+		profileId: ObjectId;
+		name: string;
+		scenario: WorkloadScenario;
+	};
+	projectedSavings?: {
+		monthlyUsd: number;
+		annualUsd: number;
+		percent: number;
+	};
+	eligibilityEvidence: DriftEligibilityEvidence[];
+	compliance?: {
+		before?: ModelCompliance;
+		current?: ModelCompliance;
+		alternative?: ModelCompliance;
+	};
+	confidence: number;
+	dataQuality: "complete" | "partial" | "unverified";
 	severity: DriftAlertSeverity;
 	status: DriftAlertStatus;
+	dismissReason?: string;
+	acknowledgedBy?: ObjectId;
+	acknowledgedAt?: Date;
+	dismissedBy?: ObjectId;
+	dismissedAt?: Date;
+	challengerAddedBy?: ObjectId;
+	challengerAddedAt?: Date;
+	reEvaluationId?: ObjectId;
+	resolvedBy?: ObjectId;
+	resolvedAt?: Date;
 	detectedAt: Date;
 	createdAt: Date;
 	updatedAt: Date;
+}
+
+export interface DriftConfigDocument {
+	_id: ObjectId;
+	organizationId: ObjectId;
+	enabled: boolean;
+	schedule: "daily" | "weekly";
+	economicSavingsThresholdPercent: number;
+	notifyInApp: boolean;
+	lastScheduledScanAt?: Date;
+	schedulerLeaseId?: string;
+	schedulerLeaseExpiresAt?: Date;
+	createdAt: Date;
+	updatedAt: Date;
+}
+
+export interface DriftWatchSnapshotDocument {
+	_id: ObjectId;
+	organizationId: ObjectId;
+	evaluationId: ObjectId;
+	modelId: string;
+	pricing: ModelPricing;
+	status: string;
+	capabilities: string[];
+	compliance: ModelCompliance;
+	dataQuality: "complete" | "partial" | "unverified";
+	capturedAt: Date;
 }
 
 export interface DriftAlertSummary {
@@ -39,8 +120,11 @@ export interface DriftAlertSummary {
 	type: DriftAlertType;
 	severity: DriftAlertSeverity;
 	status: DriftAlertStatus;
+	evaluationId?: string;
 	presetId?: string;
 	presetName?: string;
 	message: string;
+	alternativeModelId?: string;
+	projectedSavings?: DriftAlertDocument["projectedSavings"];
 	detectedAt: string;
 }
