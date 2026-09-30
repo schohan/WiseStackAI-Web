@@ -45,7 +45,16 @@ export class PresetRepository {
     const userId = options?.userId;
     if (teamId) {
       // Strict team scope: resources belong to the active team only.
+      // Private presets are visible only to their creator.
       filter.teamId = teamId;
+      if (userId) {
+        filter.$or = [
+          { visibility: { $ne: "private" as PresetVisibility } },
+          { visibility: "private" as PresetVisibility, createdBy: userId },
+        ];
+      } else {
+        filter.visibility = { $ne: "private" };
+      }
     } else {
       // Org context: org-wide presets, this user's private presets, or any preset created by this user
       const orConditions: Record<string, unknown>[] = [{ visibility: "org" }];
