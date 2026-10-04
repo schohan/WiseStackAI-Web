@@ -1,6 +1,7 @@
 ---
 import NavbarMobile from "./NavbarMobile.svelte";
 import NavbarAuth from "./NavbarAuth.svelte";
+import NavbarLinks from "./NavbarLinks.svelte";
 import { getAuth } from "../../lib/auth";
 import type { NavAuthUser } from "../../lib/auth-state.svelte";
 
@@ -15,19 +16,6 @@ const initialUser: NavAuthUser | null = session?.user
       image: session.user.image ?? null,
     }
   : null;
-
-const navLinks = [
-  { href: "/features", label: "Features" },
-  { href: "/pricing", label: "Pricing" },
-  { href: "/docs", label: "Docs" },
-  { href: "/blog", label: "Blog" },
-  { href: "/about", label: "About" },
-];
-
-function isActive(href: string): boolean {
-  if (href === "/") return pathname === "/";
-  return pathname === href || pathname.startsWith(`${href}/`);
-}
 ---
 <nav class="mkt-nav" aria-label="Main navigation">
   <div class="mkt-container flex items-center justify-between h-16">
@@ -36,26 +24,15 @@ function isActive(href: string): boolean {
       <span class="text-slate-900 dark:text-white">AI</span>
     </a>
 
-    <div class="hidden md:flex items-center gap-8">
-      {navLinks.map((link) => (
-        <a
-          href={link.href}
-          class:list={[
-            "mkt-nav-link",
-            { "text-brand-600 dark:text-brand-400": isActive(link.href) },
-          ]}
-          aria-current={isActive(link.href) ? "page" : undefined}
-        >
-          {link.label}
-        </a>
-      ))}
+    <div class="hidden md:flex items-center">
+      <NavbarLinks client:load initialUser={initialUser} pathname={pathname} />
     </div>
 
     <div class="hidden md:flex items-center gap-4">
       <NavbarAuth client:load initialUser={initialUser} />
     </div>
 
-    <NavbarMobile client:load initialUser={initialUser} />
+    <NavbarMobile client:load initialUser={initialUser} pathname={pathname} />
   </div>
 </nav>
 

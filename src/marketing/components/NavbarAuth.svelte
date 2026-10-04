@@ -61,6 +61,7 @@
 			class="btn btn--primary text-sm px-4 py-2 inline-flex items-center gap-2"
 			class:w-full={vertical}
 			class:justify-center={vertical}
+			aria-label="Open your dashboard"
 		>
 			{#if authState.user.image}
 				<img
@@ -78,7 +79,9 @@
 					{getInitial(authState.user.name ?? authState.user.email)}
 				</span>
 			{/if}
-			Go to Dashboard
+			<span class="truncate max-w-[10rem]">
+				{authState.user.name?.trim() || "Dashboard"}
+			</span>
 		</a>
 		<button
 			type="button"

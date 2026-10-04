@@ -1,21 +1,15 @@
 <script lang="ts">
   import NavbarAuth from "./NavbarAuth.svelte";
+  import NavbarLinks from "./NavbarLinks.svelte";
   import type { NavAuthUser } from "../../lib/auth-state.svelte";
 
   interface Props {
     initialUser?: NavAuthUser | null;
+    pathname: string;
   }
-  let { initialUser = null }: Props = $props();
+  let { initialUser = null, pathname }: Props = $props();
 
   let isOpen = $state(false);
-
-  const navLinks = [
-    { href: "/features", label: "Features" },
-    { href: "/pricing", label: "Pricing" },
-    { href: "/docs", label: "Docs" },
-    { href: "/blog", label: "Blog" },
-    { href: "/about", label: "About" },
-  ];
 
   function toggle() {
     isOpen = !isOpen;
@@ -35,6 +29,16 @@
     if (event.target === event.currentTarget) {
       close();
     }
+  }
+
+  /** The header uses backdrop-filter, which traps position:fixed. Mount the drawer on body. */
+  function portal(node: HTMLElement) {
+    document.body.appendChild(node);
+    return {
+      destroy() {
+        node.remove();
+      },
+    };
   }
 
   $effect(() => {
@@ -73,6 +77,7 @@
 {#if isOpen}
   <!-- svelte-ignore a11y_no_static_element_interactions -->
   <div
+    use:portal
     class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm md:hidden"
     onclick={handleBackdropClick}
     role="presentation"
@@ -85,18 +90,7 @@
              animate-slide-in"
       aria-label="Mobile navigation"
     >
-      <div class="flex flex-col gap-1">
-        {#each navLinks as link}
-          <a
-            href={link.href}
-            class="mkt-nav-link block py-3 px-3 rounded-lg text-base
-                   hover:bg-slate-50 dark:hover:bg-gray-800 transition-colors"
-            onclick={close}
-          >
-            {link.label}
-          </a>
-        {/each}
-      </div>
+      <NavbarLinks vertical {initialUser} {pathname} onNavigate={close} />
 
       <hr class="my-6 border-slate-200 dark:border-gray-700" />
 
