@@ -2,14 +2,18 @@
 
 ## Implementation status
 
-Phase 4 drift alerts are implemented. The scanner is registry-driven: it runs
-after a successful registry refresh and through `runDueDriftScans` for configured
-daily/weekly schedules. It does not use production telemetry and does not deduct
-recurring drift credits.
+Two checks run from `runDueDriftScans`:
+
+1. **Registry scan** (`scanWatchedChampions`). Compares the champion's catalog price, status, capabilities, and compliance with the last snapshot. `economic` alerts from this path are list-price projections. They are the default.
+2. **Functional re-run** (`runFunctionalDriftChecks`). When org config `publishFunctionalAlerts` is true, the scheduler submits one eval job per watched evaluation: the canonical dataset, the champion, and up to `maxChallengers` similar models (preset-eligible, policy-allowed, projected cheaper). A savings alert is written only when every configured metric stays within `scoreTolerance` of the champion (default 0.02). That alert's dedupe key starts with `economic-functional:`. Price-only `economic` alerts are suppressed for that watch while publishing is on.
+
+`publishFunctionalAlerts` defaults off. Eval inference in the execution plane is still `MockInferenceClient`, so scores are not a customer-grade functionality proof until that client calls a real provider. Manual `POST .../re-evaluate` creates the comparison evaluation and calls `runEvaluation`.
+
+The scanner does not read production traffic. Functional runs deduct evaluation credits (with the drift re-eval discount). Registry-only scans do not.
 
 ## Responsibility
 
-Monitors selected evaluations and final model selections on scenario presets for changes that affect the user's application scenario — including economic drift, pricing drift, capability drift, deprecation drift, terms drift, workload drift, and newly released models that match the scenario — and manages alert lifecycle.
+Monitors selected evaluations for registry changes and, when functional publishing is on, re-runs the canonical dataset on the champion and similar models so a cheaper model is reported only when scores hold.
 
 ## Public API
 
@@ -53,9 +57,10 @@ Monitors selected evaluations and final model selections on scenario presets for
 
 - Drift monitoring is scoped to `organizationId`.
 - Watches are configured for selected evaluations and/or final model selections on scenario presets. Unwatched presets do not consume scheduled evaluation budget.
-- Drift types: `economic` (cheaper alternative), `pricing` (price change), `capability` (benchmark change), `deprecation` (model deprecated), `terms` (ToS/compliance change), **`workload` (validated model's scores on canonical golden dataset have declined — detected by scheduled re-evaluation)**.
-- New-model watches compare newly released active models that match the same scenario preset against the current final model list.
-- Thresholds are configurable per drift type (e.g., alert if a 20%+ cheaper alternative appears).
+- Drift types stored on alerts: `economic`, `pricing`, `capability`, `deprecation`, `terms`, `new_model`. There is no separate `workload` alert type. Score comparison from a functional re-run is stored on the `economic` alert as `functionalComparison`.
+- New-model watches still compare newly released eligible models in the registry scan. A functional re-run includes a new model only when it is also projected cheaper than the champion.
+- Org config: `schedule` (`daily` or `weekly`), `economicSavingsThresholdPercent` (default 15), `scoreTolerance` (default 0.02 when unset), `maxCreditsPerRun` (optional), `publishFunctionalAlerts` (default off), `notifyInApp`.
+- Per-evaluation watch: `types`, `functionalRecheck` (omit to follow the type list; `false` keeps price-only economic alerts even when publishing is on), `maxChallengers` (default 3, max 10).
 - Alert statuses: `new` -> `acknowledged` | `dismissed` | `re_evaluating` | `resolved`.
 - Each alert includes: current model vs. alternative/new release, comparison across all dimensions, projected savings, scenario fit, and compliance status where governed by policy.
 - Alert evidence is immutable at detection time: registry price snapshots,
@@ -63,20 +68,19 @@ Monitors selected evaluations and final model selections on scenario presets for
   checks, confidence, and source data quality are stored on the alert.
 - Lifecycle actions (acknowledge, dismiss with reason, add challenger, and
   re-evaluate) are audited and emitted as webhook events.
-- Re-evaluation uses the watched evaluation's canonical dataset automatically.
-  Without one, the API returns a prefill payload for the evaluation wizard.
-- **`workload` drift alerts** include: current validated model scores vs. recent re-evaluation scores; decline threshold (e.g., alert if accuracy drops >5%); link to the triggering re-evaluation.
+- Re-evaluation uses the watched evaluation's canonical dataset. `POST .../re-evaluate` submits that run to the execution plane when the dataset is present. Without one, the API returns a prefill payload and does not submit.
+- A functional `economic` alert includes `reEvaluationId`, per-metric champion and challenger scores, `scoreTolerance`, and the summed run cost for both models. The monthly dollar figure still comes from the workload profile, not from the dataset run cost.
 - Drift monitoring is a Tier 2 (Platform) feature — gated by `enableDriftMonitoring` feature flag.
 - Notification channels are configurable: in-app, email, Slack, webhook.
 - Escalation paths can be assigned per drift type (e.g., economic drift → Finance User; workload drift → AI/ML Engineer).
-- **Evaluation-aware re-evaluate behavior:** When `POST .../re-evaluate` is called on a drift/new-model alert whose preset has `canonicalDataset` and `validatedSelection`, the system automatically creates an evaluation with `modelIds = [preset.validatedSelection.modelId, alert.alternativeModelId]` and `datasetId = preset.canonicalDataset.datasetId`. If the preset has no canonical dataset, the user is prompted to select a dataset manually before the evaluation can be created.
+- **Re-evaluate:** `POST .../re-evaluate` loads the watched evaluation. With a canonical dataset and a valid champion plus alternative, it creates a run (`runTrigger: "drift"`) whose `modelIds` are those two models and calls `runEvaluation`. Without a canonical dataset, the response is a prefill and no job is submitted.
 
 ## Document Structure
 
 ```
 {
   _id, organizationId,
-  type: "economic" | "pricing" | "capability" | "deprecation" | "terms" | "workload" | "new_model",
+  type: "economic" | "pricing" | "capability" | "deprecation" | "terms" | "new_model",
   presetId, currentModelId, alternativeModelId,
   watchSource: "selected_evaluation" | "final_model",
   comparison: {
@@ -86,22 +90,16 @@ Monitors selected evaluations and final model selections on scenario presets for
   status: "new" | "acknowledged" | "dismissed" | "re_evaluating" | "resolved",
   resolvedBy, resolvedAt, resolution,
 
-  // Populated when type === "workload": links to the re-evaluation run that
-  // detected the score decline on the preset's canonical golden dataset.
-  workloadDrift?: {
-    canonicalDatasetId: string,
-    triggeringEvaluationId: string,
-    scoreDecline: {             // per-metric absolute decline values
-      accuracy?: number,
-      completeness?: number,
-      hallucinationRate?: number
-    },
-    baselineEvaluationId: string  // the previously accepted evaluation for comparison
-  },
-
-  // Set when re-evaluate is triggered from this alert; links back to the
-  // evaluation created by the evaluation-aware re-evaluate flow.
+  // Set when a functional re-run or POST .../re-evaluate created the comparison.
   reEvaluationId?: string,
+  functionalComparison?: {
+    scoreTolerance: number,
+    championModelId: string,
+    challengerModelId: string,
+    metrics: { name: string, champion: number, challenger: number }[],
+    championRunCost: number,
+    challengerRunCost: number
+  },
 
   detectedAt, createdAt, updatedAt
 }
@@ -111,10 +109,13 @@ Monitors selected evaluations and final model selections on scenario presets for
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/drift/drift.schema.ts` | Interfaces for DriftAlert (including `workload` type and `workloadDrift` field), DriftConfig documents |
+| `src/lib/modules/drift/drift.schema.ts` | Drift alert, org config (`publishFunctionalAlerts`, `scoreTolerance`, `maxCreditsPerRun`), watch snapshot |
 | `src/lib/modules/drift/drift.repository.ts` | Data access for driftAlerts collection; `setReEvaluationId` |
 | `src/lib/modules/drift/drift.service.ts` | Alert CRUD, configuration management, alert lifecycle; evaluation-aware `triggerReEvaluation` |
-| `src/lib/modules/drift/drift-scanner.ts` | Drift detection logic (used by background worker); includes scheduled workload drift check via preset canonical datasets |
+| `src/lib/modules/drift/drift-scanner.ts` | Registry diff and price-only economic alerts |
+| `src/lib/modules/drift/drift-functional.ts` | Similar-model selection and the per-metric functionality gate |
+| `src/lib/modules/drift/drift-functional-runner.ts` | Submits and polls the eval, then writes a functional economic alert |
+| `src/lib/modules/drift/drift-scheduler.ts` | Daily/weekly lease, then registry scan, then functional checks |
 | `src/pages/api/orgs/[orgId]/drift/config.ts` | GET/PUT drift configuration |
 | `src/pages/api/orgs/[orgId]/drift/alerts/index.ts` | GET list alerts |
 | `src/pages/api/orgs/[orgId]/drift/alerts/[alertId].ts` | GET detail, PUT update status |

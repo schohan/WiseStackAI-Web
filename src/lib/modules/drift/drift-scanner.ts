@@ -9,6 +9,7 @@ import {
 } from "../model-registry/model-registry.schema";
 import { NotificationService } from "../notification/notification.service";
 import { ComplianceService } from "../compliance/compliance.service";
+import { isFunctionalRecheckEnabled } from "../evaluations/evaluation-governance.schema";
 import { getDriftAccess } from "./drift-access";
 import {
 	EVALUATIONS_COLLECTION,
@@ -160,7 +161,9 @@ export async function scanWatchedChampions(
 					}, config.notifyInApp);
 				}
 			}
-			if (types.has("economic") && profile) {
+			const publishFunctional = config.publishFunctionalAlerts === true
+				&& isFunctionalRecheckEnabled(watch.driftWatch);
+			if (types.has("economic") && profile && !publishFunctional) {
 				const currentPrice = blended(model);
 				const best = eligible
 					.map((entry) => ({ ...entry, price: blended(entry.candidate) }))
@@ -246,7 +249,7 @@ function blended(model: ModelDocument): number | null {
 	return Number.isFinite(input) && Number.isFinite(output) ? input + output : null;
 }
 
-function eligibilityEvidence(requirements: PresetRequirements | undefined, model: ModelDocument): DriftEligibilityEvidence[] {
+export function eligibilityEvidence(requirements: PresetRequirements | undefined, model: ModelDocument): DriftEligibilityEvidence[] {
 	if (!requirements) return [{ requirement: "registry_active", eligible: model.status === "active", actual: model.status, expected: "active" }];
 	const evidence: DriftEligibilityEvidence[] = [
 		{ requirement: "registry_active", eligible: model.status === "active", actual: model.status, expected: "active" },
@@ -283,7 +286,7 @@ function complianceEvidence(requirements: PresetRequirements | undefined, model:
 	return evidence;
 }
 
-function savingsFor(
+export function savingsFor(
 	current: ModelDocument,
 	alternative: ModelDocument,
 	workload?: import("../finops/cost-projection.schema").WorkloadScenario,
@@ -306,7 +309,7 @@ function savingsFor(
 	return { monthlyUsd, annualUsd: monthlyUsd * 12, percent: Math.round(percent * 10) / 10 };
 }
 
-async function createAlert(
+export async function createAlert(
 	db: Db,
 	repo: DriftRepository,
 	input: Omit<DriftAlertDocument, "_id" | "createdAt" | "updatedAt" | "status">,

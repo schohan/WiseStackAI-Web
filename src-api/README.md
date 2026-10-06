@@ -19,7 +19,7 @@ Shared JSON Schemas live at the repo root in `contracts/` (canonical source).
 ## Getting started
 
 ```bash
-pnpm execution-plane:py     # from repo root
+pnpm bg:py     # from repo root; requires src-api/services/execution-plane/.venv
 # or
 cd src-api/services/execution-plane && pip install -e ".[dev]" && uvicorn app.main:app --port 8001
 ```
@@ -36,7 +36,13 @@ The web stack talks to whichever service is listening on that URL. Keep `mocks/e
 
 ## Docs
 
-- **[IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md)** — phased build plan (monorepo-specific, kept current)
-- **[services/execution-plane/docs/](services/execution-plane/docs/README.md)** — architecture, API, testing, phases
-- [`../python-service-plan/IMPLEMENTATION-PLAN.md`](../python-service-plan/IMPLEMENTATION-PLAN.md) — original cross-project handoff plan
+Maintainer guide (flows, API, architecture): **[docs/](docs/README.md)**.
+
+- **[docs/architecture.md](docs/architecture.md)** — why the process is split this way, and which runner actually executes
+- **[docs/user-flows.md](docs/user-flows.md)** — evaluation, synthesis, and Model Matcher from the web service into this process
+- **[docs/api-reference.md](docs/api-reference.md)** — routes, bodies, status codes
+- **[docs/maintaining.md](docs/maintaining.md)** — run, test, change a contract
+- **[docs/drift-jobs.md](docs/drift-jobs.md)** — drift job configuration and the eval re-run loop
+- **[IMPLEMENTATION-PLAN.md](IMPLEMENTATION-PLAN.md)** — phased build plan
+- **[services/execution-plane/docs/](services/execution-plane/docs/README.md)** — testing checklist and phase notes (older; prefer `docs/` when they disagree)
 - [`services/execution-plane/README.md`](services/execution-plane/README.md) — service quick start

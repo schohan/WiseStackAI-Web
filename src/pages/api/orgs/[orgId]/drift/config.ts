@@ -42,11 +42,33 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 	}
 	const repo = new DriftRepository(db, orgId);
 	const before = await repo.getConfig();
+	let scoreTolerance: number | undefined;
+	if (body.scoreTolerance !== undefined) {
+		scoreTolerance = Number(body.scoreTolerance);
+		if (!Number.isFinite(scoreTolerance) || scoreTolerance < 0 || scoreTolerance > 1) {
+			return json({ error: "scoreTolerance must be between 0 and 1", code: "VALIDATION_ERROR" }, 400);
+		}
+	}
+	let maxCreditsPerRun: number | null | undefined;
+	if (body.maxCreditsPerRun === null) {
+		maxCreditsPerRun = null;
+	} else if (body.maxCreditsPerRun !== undefined) {
+		maxCreditsPerRun = Number(body.maxCreditsPerRun);
+		if (!Number.isInteger(maxCreditsPerRun) || maxCreditsPerRun < 0) {
+			return json({ error: "maxCreditsPerRun must be a non-negative integer", code: "VALIDATION_ERROR" }, 400);
+		}
+	}
+	const publishFunctionalAlerts = body.publishFunctionalAlerts === undefined
+		? before.publishFunctionalAlerts
+		: body.publishFunctionalAlerts === true;
 	const config = await repo.updateConfig({
 		enabled: body.enabled !== false,
 		schedule,
 		economicSavingsThresholdPercent: threshold,
 		notifyInApp: body.notifyInApp !== false,
+		scoreTolerance,
+		maxCreditsPerRun,
+		publishFunctionalAlerts,
 	});
 	await new AuditLogRepository(db).log(createAuditEntry({
 		organizationId: orgId,

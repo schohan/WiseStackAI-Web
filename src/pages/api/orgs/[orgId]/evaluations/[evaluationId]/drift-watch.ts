@@ -71,7 +71,12 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     const service = new EvaluationService(db, orgId);
     const evaluation = await service.setDriftWatch(
       new ObjectId(evaluationId),
-      { enabled: body.enabled, types: types as DriftWatchType[] | undefined },
+      {
+        enabled: body.enabled,
+        types: types as DriftWatchType[] | undefined,
+        functionalRecheck: typeof body.functionalRecheck === "boolean" ? body.functionalRecheck : undefined,
+        maxChallengers: body.maxChallengers === undefined ? undefined : Number(body.maxChallengers),
+      },
       {
         headers: request.headers,
         actorId: new ObjectId(session.user.id),

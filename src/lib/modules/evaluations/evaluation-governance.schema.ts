@@ -34,6 +34,31 @@ export interface EvaluationDriftWatchConfig {
   enabledAt?: Date;
   enabledBy?: ObjectId;
   types?: DriftWatchType[];
+  /**
+   * When true, the scheduler re-runs the canonical dataset on the champion
+   * and similar models. Omitted means on if `economic` or `new_model` is watched.
+   */
+  functionalRecheck?: boolean;
+  /** Similar models included besides the champion. Default 3. Range 1–10. */
+  maxChallengers?: number;
+}
+
+export function isFunctionalRecheckEnabled(
+  watch: EvaluationDriftWatchConfig | undefined,
+): boolean {
+  if (!watch?.enabled) return false;
+  if (watch.functionalRecheck === false) return false;
+  if (watch.functionalRecheck === true) return true;
+  const types = watch.types ?? DEFAULT_DRIFT_WATCH_TYPES;
+  return types.includes("economic") || types.includes("new_model");
+}
+
+export function resolveMaxChallengers(
+  watch: EvaluationDriftWatchConfig | undefined,
+): number {
+  const value = watch?.maxChallengers;
+  if (value == null || !Number.isInteger(value) || value < 1) return 3;
+  return Math.min(value, 10);
 }
 
 export const DEFAULT_DRIFT_WATCH_TYPES: DriftWatchType[] = [

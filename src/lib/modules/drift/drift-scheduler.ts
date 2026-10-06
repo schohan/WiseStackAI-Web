@@ -1,13 +1,20 @@
-import type { Db } from "mongodb";
+import { type Db, type ObjectId } from "mongodb";
 import { randomUUID } from "node:crypto";
 import { scanWatchedChampions, type DriftScanResult } from "./drift-scanner";
+import { runFunctionalDriftChecks, type FunctionalExecuteInput, type FunctionalRunOutcome } from "./drift-functional-runner";
 import { DRIFT_CONFIGS_COLLECTION, type DriftConfigDocument } from "./drift.schema";
 
 /**
  * Scheduler entry point. A deployment cron may call this at any cadence; each
  * organization is scanned only when its configured daily/weekly interval is due.
  */
-export async function runDueDriftScans(db: Db, now = new Date()): Promise<DriftScanResult[]> {
+export async function runDueDriftScans(
+	db: Db,
+	now = new Date(),
+	deps?: {
+		execute?: (db: Db, organizationId: ObjectId, input: FunctionalExecuteInput) => Promise<FunctionalRunOutcome>;
+	},
+): Promise<DriftScanResult[]> {
 	const results: DriftScanResult[] = [];
 	for (let count = 0; count < 100; count += 1) {
 		const leaseId = randomUUID();
@@ -35,6 +42,11 @@ export async function runDueDriftScans(db: Db, now = new Date()): Promise<DriftS
 			organizationId: config.organizationId,
 			trigger: "scheduled",
 		});
+		const functional = await runFunctionalDriftChecks(db, {
+			organizationId: config.organizationId,
+			execute: deps?.execute,
+		});
+		result.alertsCreated += functional.alertsCreated;
 		results.push(result);
 		await db.collection(DRIFT_CONFIGS_COLLECTION).updateOne(
 			{ _id: config._id, schedulerLeaseId: leaseId },

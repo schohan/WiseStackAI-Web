@@ -70,9 +70,11 @@ Mock-compatible eval, synthesis, and Model Matcher job APIs with in-memory regis
 
 ## Documentation
 
-- **[docs/README.md](docs/README.md)** — documentation index
-- **[docs/architecture.md](docs/architecture.md)** — system design and module map
-- **[docs/api-reference.md](docs/api-reference.md)** — routes, auth, contracts
+Maintainer guide: [`../../docs/README.md`](../../docs/README.md) (architecture, user flows, API, how to change the service).
+
+Service-local notes:
+
+- **[docs/README.md](docs/README.md)** — index for the pages below
 - **[docs/testing.md](docs/testing.md)** — test suite and mock parity
 - **[docs/phases.md](docs/phases.md)** — phased roadmap detail
 

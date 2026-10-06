@@ -197,6 +197,12 @@ export class EvaluationRepository {
         input.triggeredByDriftAlertId,
       );
     }
+    if (input.runTrigger) {
+      doc.runTrigger = input.runTrigger;
+    }
+    if (input.definitionId && ObjectId.isValid(input.definitionId)) {
+      doc.definitionId = new ObjectId(input.definitionId);
+    }
 
     const result = await this.db
       .collection(EVALUATIONS_COLLECTION)

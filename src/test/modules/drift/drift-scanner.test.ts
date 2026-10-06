@@ -4,7 +4,7 @@ import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpe
 import { scanWatchedChampions } from "../../../lib/modules/drift/drift-scanner.js";
 import { DRIFT_ALERTS_COLLECTION } from "../../../lib/modules/drift/drift.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
-import { WorkloadProfileService } from "../../../lib/modules/finops/workload-profile.service.js";
+import { WorkloadProfileRepository } from "../../../lib/modules/finops/workload-profile.repository.js";
 
 describe("registry-driven drift scanner", () => {
 	beforeAll(setupTestDb);
@@ -66,13 +66,13 @@ describe("registry-driven drift scanner", () => {
 			status: "completed",
 			modelIds: [currentId],
 			championSelection: { modelId: currentId.toString(), tier: "balanced", acceptedAt: now, acceptedBy: new ObjectId() },
-			driftWatch: { enabled: true, types: ["economic"] },
+			driftWatch: { enabled: true, types: ["economic"], functionalRecheck: false },
 			createdBy: new ObjectId(),
 			createdAt: now,
 			updatedAt: now,
 		});
 		await db.collection("billingAccounts").insertOne({ organizationId, creditBalance: 99 });
-		await new WorkloadProfileService(db, organizationId).upsert({
+		await new WorkloadProfileRepository(db, organizationId).upsert({
 			scope: "workspace",
 			workspaceId: presetId.toString(),
 			name: "Support traffic",

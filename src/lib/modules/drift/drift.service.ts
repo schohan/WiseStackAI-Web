@@ -106,7 +106,8 @@ export class DriftService {
 				},
 			};
 		}
-		const evaluation = await new EvaluationService(this.db, this.orgId).createEvaluation({
+		const evaluations = new EvaluationService(this.db, this.orgId);
+		const evaluation = await evaluations.createEvaluation({
 			teamId: source.teamId.toString(),
 			presetId: alert.presetId?.toString(),
 			name: `${source.name} — drift re-evaluation`,
@@ -115,10 +116,13 @@ export class DriftService {
 			datasetVersion: source.canonicalDataset.datasetVersion,
 			modelIds,
 			triggeredByDriftAlertId: id.toString(),
+			runTrigger: "drift",
+			definitionId: source._id.toString(),
 			runMode: source.runMode ?? "full",
 			evaluationPreset: source.evaluationPreset ?? "balanced",
 			config: source.config ?? source.defaultConfig ?? { metrics: ["accuracy"], runsPerSample: 1 },
 		}, ctx);
+		await evaluations.runEvaluation(evaluation._id, ctx);
 		const updated = await this.repo.updateAlert(id, {
 			status: "re_evaluating",
 			reEvaluationId: evaluation._id,

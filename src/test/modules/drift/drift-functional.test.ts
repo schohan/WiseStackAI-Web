@@ -1,0 +1,265 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ObjectId } from "mongodb";
+import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
+import { challengerHoldsFunctionality, selectSimilarChallengers } from "../../../lib/modules/drift/drift-functional.js";
+import { runFunctionalDriftChecks } from "../../../lib/modules/drift/drift-functional-runner.js";
+import { scanWatchedChampions } from "../../../lib/modules/drift/drift-scanner.js";
+import { DRIFT_ALERTS_COLLECTION, DRIFT_CONFIGS_COLLECTION } from "../../../lib/modules/drift/drift.schema.js";
+import { STAGED_MODELS_COLLECTION, type ModelDocument } from "../../../lib/modules/model-registry/model-registry.schema.js";
+import { GOLDEN_DATASET_VERSIONS_COLLECTION } from "../../../lib/modules/golden-datasets/golden-dataset.schema.js";
+import { WorkloadProfileRepository } from "../../../lib/modules/finops/workload-profile.repository.js";
+import type { EvaluationSummary } from "../../../lib/modules/evaluations/evaluation.schema.js";
+
+describe("drift functionality gate", () => {
+	it("holds when every metric stays within tolerance", () => {
+		const gate = challengerHoldsFunctionality(
+			{ accuracy: 0.9, tool_accuracy: 0.8 },
+			{ accuracy: 0.88, tool_accuracy: 0.8 },
+			["accuracy", "tool_accuracy"],
+			0.02,
+		);
+		expect(gate.held).toBe(true);
+	});
+
+	it("fails when one metric drops further than the tolerance", () => {
+		const gate = challengerHoldsFunctionality(
+			{ accuracy: 0.9 },
+			{ accuracy: 0.8 },
+			["accuracy"],
+			0.02,
+		);
+		expect(gate.held).toBe(false);
+	});
+
+	it("fails when the challenger is missing a configured metric", () => {
+		const gate = challengerHoldsFunctionality(
+			{ accuracy: 0.9, tool_accuracy: 1 },
+			{ accuracy: 0.9 },
+			["accuracy", "tool_accuracy"],
+			0.02,
+		);
+		expect(gate.held).toBe(false);
+	});
+
+	it("keeps only cheaper eligible models, capped", () => {
+		const now = new Date();
+		const providerId = new ObjectId();
+		const model = (name: string, price: number): ModelDocument => ({
+			_id: new ObjectId(),
+			providerId,
+			identifier: name,
+			displayName: name,
+			capabilities: ["chat"],
+			contextWindow: 32_000,
+			pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
+			benchmarks: {},
+			deploymentOptions: ["api"],
+			compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
+			status: "active",
+			dataQuality: "complete",
+			createdAt: now,
+			updatedAt: now,
+		}) as ModelDocument;
+		const champion = model("champion", 0.01);
+		const cheap = model("cheap", 0.002);
+		const mid = model("mid", 0.004);
+		const pricey = model("pricey", 0.02);
+		const picked = selectSimilarChallengers({
+			champion,
+			candidates: [pricey, mid, cheap],
+			requirements: { taskType: "chat", compliance: { gdpr: true } },
+			workload: {
+				requestsPerPeriod: 1000,
+				requestPeriod: "month",
+				inputTokensPerRequest: 100,
+				outputTokensPerRequest: 50,
+				daysPerMonth: 30,
+			},
+			maxChallengers: 1,
+		});
+		expect(picked.map((item) => item.displayName)).toEqual(["cheap"]);
+	});
+});
+
+describe("functional drift checks", () => {
+	beforeAll(setupTestDb);
+	afterAll(teardownTestDb);
+	beforeEach(clearTestDb);
+
+	it("does not emit a price-only economic alert when a functional recheck is on", async () => {
+		const db = getTestDb();
+		const fixture = await seedWatch(db);
+		const result = await scanWatchedChampions(db, {
+			organizationId: fixture.organizationId,
+			trigger: "scheduled",
+		});
+		expect(result.alertsCreated).toBe(0);
+		expect(await db.collection(DRIFT_ALERTS_COLLECTION).countDocuments({
+			organizationId: fixture.organizationId,
+			type: "economic",
+		})).toBe(0);
+	});
+
+	it("alerts only when the completed run holds functionality and projects savings", async () => {
+		const db = getTestDb();
+		const fixture = await seedWatch(db);
+		const held = await runFunctionalDriftChecks(db, {
+			organizationId: fixture.organizationId,
+			execute: async (_db, _org, input) => outcome(input.modelIds, 0.89),
+		});
+		expect(held.runs).toBe(1);
+		expect(held.alertsCreated).toBe(1);
+		const alert = await db.collection(DRIFT_ALERTS_COLLECTION).findOne({
+			organizationId: fixture.organizationId,
+		});
+		expect(alert?.dedupeKey.startsWith("economic-functional:")).toBe(true);
+		expect(alert?.alternativeModelId).toBe(fixture.challengerId.toString());
+		expect(alert?.functionalComparison?.metrics).toEqual([
+			expect.objectContaining({ name: "accuracy", champion: 0.9, challenger: 0.89 }),
+		]);
+		expect(alert?.reEvaluationId).toBeInstanceOf(ObjectId);
+
+		await db.collection(DRIFT_ALERTS_COLLECTION).deleteMany({ organizationId: fixture.organizationId });
+		const dropped = await runFunctionalDriftChecks(db, {
+			organizationId: fixture.organizationId,
+			execute: async (_db, _org, input) => outcome(input.modelIds, 0.5),
+		});
+		expect(dropped.alertsCreated).toBe(0);
+	});
+
+	it("skips the run when the credit estimate is above the cap", async () => {
+		const db = getTestDb();
+		const fixture = await seedWatch(db);
+		await db.collection(DRIFT_CONFIGS_COLLECTION).updateOne(
+			{ organizationId: fixture.organizationId },
+			{ $set: { maxCreditsPerRun: 0 } },
+		);
+		let called = false;
+		const result = await runFunctionalDriftChecks(db, {
+			organizationId: fixture.organizationId,
+			execute: async () => {
+				called = true;
+				throw new Error("should not submit");
+			},
+		});
+		expect(called).toBe(false);
+		expect(result.runs).toBe(0);
+	});
+});
+
+function outcome(modelIds: string[], challengerScore: number) {
+	const summary: EvaluationSummary = {
+		modelResults: modelIds.map((id, index) => ({
+			modelId: new ObjectId(id),
+			scores: { accuracy: index === 0 ? 0.9 : challengerScore },
+			rank: index + 1,
+		})),
+	};
+	return {
+		evaluationId: new ObjectId().toString(),
+		status: "completed",
+		summary,
+		runCosts: Object.fromEntries(modelIds.map((id, index) => [id, index === 0 ? 0.02 : 0.008])),
+	};
+}
+
+async function seedWatch(db: ReturnType<typeof getTestDb>) {
+	const organizationId = new ObjectId();
+	const teamId = new ObjectId();
+	const presetId = new ObjectId();
+	const evaluationId = new ObjectId();
+	const datasetId = new ObjectId();
+	const currentId = new ObjectId();
+	const challengerId = new ObjectId();
+	const providerId = new ObjectId();
+	const now = new Date();
+	await db.collection("organizations").insertOne({
+		_id: organizationId,
+		name: "Drift test",
+		plan: "business",
+	});
+	const model = (id: ObjectId, name: string, price: number) => ({
+		_id: id,
+		providerId,
+		identifier: name.toLowerCase(),
+		displayName: name,
+		capabilities: ["chat"],
+		contextWindow: 32_000,
+		pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
+		benchmarks: {},
+		deploymentOptions: ["api"],
+		compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
+		status: "active",
+		dataQuality: "complete",
+		createdAt: now,
+		updatedAt: now,
+	});
+	await db.collection(STAGED_MODELS_COLLECTION).insertMany([
+		model(currentId, "Current", 0.01),
+		model(challengerId, "Challenger", 0.004),
+	]);
+	await db.collection("presets").insertOne({
+		_id: presetId,
+		organizationId,
+		teamId,
+		name: "Support",
+		requirements: { taskType: "chat", compliance: { gdpr: true } },
+		visibility: "team",
+		createdBy: new ObjectId(),
+		createdAt: now,
+		updatedAt: now,
+	});
+	await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).insertOne({
+		datasetId,
+		organizationId,
+		version: 1,
+		samples: [{ input: "Hi", expectedOutput: "Hello" }],
+	});
+	await db.collection("evaluations").insertOne({
+		_id: evaluationId,
+		organizationId,
+		teamId,
+		presetId,
+		name: "Support evaluation",
+		status: "completed",
+		modelIds: [currentId],
+		createdBy: new ObjectId(),
+		championSelection: {
+			modelId: currentId.toString(),
+			tier: "balanced",
+			acceptedAt: now,
+			acceptedBy: new ObjectId(),
+		},
+		canonicalDataset: { datasetId, datasetVersion: 1, linkedAt: now, linkedBy: new ObjectId() },
+		driftWatch: { enabled: true, types: ["economic"] },
+		config: { metrics: ["accuracy"], runsPerSample: 1 },
+		createdAt: now,
+		updatedAt: now,
+	});
+	await db.collection("billingAccounts").insertOne({ organizationId, creditBalance: 99 });
+	await db.collection(DRIFT_CONFIGS_COLLECTION).insertOne({
+		organizationId,
+		enabled: true,
+		schedule: "daily",
+		economicSavingsThresholdPercent: 15,
+		notifyInApp: true,
+		publishFunctionalAlerts: true,
+		createdAt: now,
+		updatedAt: now,
+	});
+	await new WorkloadProfileRepository(db, organizationId).upsert({
+		scope: "workspace",
+		workspaceId: presetId.toString(),
+		name: "Support traffic",
+		scenarios: {
+			base: {
+				requestsPerPeriod: 10_000,
+				requestPeriod: "month",
+				inputTokensPerRequest: 1_000,
+				outputTokensPerRequest: 250,
+				daysPerMonth: 30,
+			},
+		},
+	}, new ObjectId());
+	return { organizationId, challengerId, currentId };
+}

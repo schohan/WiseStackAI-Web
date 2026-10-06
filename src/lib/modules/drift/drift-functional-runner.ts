@@ -1,0 +1,378 @@
+import { type Db, ObjectId } from "mongodb";
+import { EvaluationService } from "../evaluations/evaluation.service";
+import {
+	isFunctionalRecheckEnabled,
+	resolveMaxChallengers,
+} from "../evaluations/evaluation-governance.schema";
+import {
+	EVALUATIONS_COLLECTION,
+	type EvaluationDocument,
+	type EvaluationSummary,
+} from "../evaluations/evaluation.schema";
+import { EvaluationRepository } from "../evaluations/evaluation.repository";
+import { EvaluationBackendError } from "../evaluation-backend-client";
+import { GoldenDatasetRepository } from "../golden-datasets/golden-dataset.repository";
+import { WorkloadProfileRepository } from "../finops/workload-profile.repository";
+import {
+	STAGED_MODELS_COLLECTION,
+	type ModelDocument,
+} from "../model-registry/model-registry.schema";
+import { ComplianceService } from "../compliance/compliance.service";
+import { PRESETS_COLLECTION, type PresetDocument } from "../presets/preset.schema";
+import { getDriftAccess } from "./drift-access";
+import {
+	DRIFT_CONFIGS_COLLECTION,
+	DRIFT_WATCH_SNAPSHOTS_COLLECTION,
+	type DriftConfigDocument,
+	type DriftWatchSnapshotDocument,
+} from "./drift.schema";
+import { DriftRepository } from "./drift.repository";
+import {
+	DEFAULT_SCORE_TOLERANCE,
+	challengerHoldsFunctionality,
+	scoresForModel,
+	selectSimilarChallengers,
+} from "./drift-functional";
+import { createAlert, eligibilityEvidence, savingsFor } from "./drift-scanner";
+
+export interface FunctionalRunOutcome {
+	evaluationId: string;
+	status: string;
+	summary?: EvaluationSummary;
+	runCosts: Record<string, number>;
+}
+
+export interface FunctionalExecuteInput {
+	watch: EvaluationDocument;
+	modelIds: string[];
+	actorId: ObjectId;
+	existingRunId?: string;
+}
+
+const TERMINAL = new Set(["completed", "failed", "cancelled"]);
+
+async function defaultExecute(
+	db: Db,
+	organizationId: ObjectId,
+	input: FunctionalExecuteInput,
+): Promise<FunctionalRunOutcome> {
+	const ctx = { actorId: input.actorId, headers: new Headers() };
+	const service = new EvaluationService(db, organizationId);
+	let evaluationId = input.existingRunId;
+	if (!evaluationId) {
+		const dataset = input.watch.canonicalDataset;
+		if (!dataset) throw new Error("Watched evaluation has no canonical dataset");
+		const created = await service.createEvaluation({
+			teamId: input.watch.teamId.toString(),
+			presetId: input.watch.presetId?.toString(),
+			name: `${input.watch.name} - drift re-evaluation`,
+			description: `Scheduled drift comparison for ${input.watch._id.toString()}`,
+			datasetId: dataset.datasetId.toString(),
+			datasetVersion: dataset.datasetVersion,
+			modelIds: input.modelIds,
+			runTrigger: "drift",
+			definitionId: input.watch._id.toString(),
+			runMode: input.watch.runMode ?? "full",
+			evaluationPreset: input.watch.evaluationPreset ?? "balanced",
+			config: input.watch.config ?? input.watch.defaultConfig ?? {
+				metrics: ["accuracy"],
+				runsPerSample: 1,
+			},
+		}, ctx);
+		await service.runEvaluation(created._id, ctx);
+		evaluationId = created._id.toString();
+	}
+
+	let latest = await service.syncFromBackend(new ObjectId(evaluationId), ctx);
+	for (let attempt = 0; attempt < 20 && latest && !TERMINAL.has(latest.status); attempt += 1) {
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		latest = await service.syncFromBackend(new ObjectId(evaluationId), ctx);
+	}
+	const runCosts = await sumRunCosts(db, organizationId, new ObjectId(evaluationId));
+	return {
+		evaluationId,
+		status: latest?.status ?? "failed",
+		summary: latest?.summary,
+		runCosts,
+	};
+}
+
+async function sumRunCosts(
+	db: Db,
+	organizationId: ObjectId,
+	evaluationId: ObjectId,
+): Promise<Record<string, number>> {
+	const repo = new EvaluationRepository(db, organizationId);
+	const costs: Record<string, number> = {};
+	let skip = 0;
+	let total = Number.POSITIVE_INFINITY;
+	while (skip < total) {
+		const batch = await repo.getResults(evaluationId, skip, 200);
+		total = batch.total;
+		for (const row of batch.results) {
+			const id = row.modelId.toString();
+			costs[id] = (costs[id] ?? 0) + (row.metadata?.cost ?? 0);
+		}
+		if (batch.results.length === 0) break;
+		skip += batch.results.length;
+	}
+	return costs;
+}
+
+export async function runFunctionalDriftChecks(
+	db: Db,
+	options: {
+		organizationId: ObjectId;
+		execute?: (db: Db, organizationId: ObjectId, input: FunctionalExecuteInput) => Promise<FunctionalRunOutcome>;
+	},
+): Promise<{ runs: number; alertsCreated: number }> {
+	const execute = options.execute ?? defaultExecute;
+	const organizationId = options.organizationId;
+	if (!(await getDriftAccess(db, organizationId)).featureEnabled) {
+		return { runs: 0, alertsCreated: 0 };
+	}
+	const config = await db.collection<DriftConfigDocument>(DRIFT_CONFIGS_COLLECTION)
+		.findOne({ organizationId });
+	if (!config?.enabled || config.publishFunctionalAlerts !== true) {
+		return { runs: 0, alertsCreated: 0 };
+	}
+
+	const watches = await db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+		.find({
+			organizationId,
+			"driftWatch.enabled": true,
+			championSelection: { $exists: true },
+		})
+		.toArray();
+
+	let runs = 0;
+	let alertsCreated = 0;
+	for (const watch of watches) {
+		if (!isFunctionalRecheckEnabled(watch.driftWatch)) continue;
+		try {
+			const created = await runOneWatch(db, organizationId, watch, config, execute);
+			runs += created.runs;
+			alertsCreated += created.alertsCreated;
+		} catch (err) {
+			console.error("functional drift check failed", {
+				evaluationId: watch._id.toString(),
+				err: err instanceof Error ? err.message : String(err),
+			});
+		}
+	}
+	return { runs, alertsCreated };
+}
+
+async function runOneWatch(
+	db: Db,
+	organizationId: ObjectId,
+	watch: EvaluationDocument,
+	config: DriftConfigDocument,
+	execute: (db: Db, organizationId: ObjectId, input: FunctionalExecuteInput) => Promise<FunctionalRunOutcome>,
+): Promise<{ runs: number; alertsCreated: number }> {
+	const dataset = watch.canonicalDataset;
+	const championId = watch.championSelection?.modelId;
+	const actorId = watch.driftWatch?.enabledBy ?? watch.createdBy;
+	if (!dataset || !championId || !actorId) return { runs: 0, alertsCreated: 0 };
+
+	const snapshot = await db.collection<DriftWatchSnapshotDocument>(DRIFT_WATCH_SNAPSHOTS_COLLECTION)
+		.findOne({ organizationId, evaluationId: watch._id });
+
+	if (snapshot?.functionalRunId) {
+		const existing = await db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+			.findOne({ _id: snapshot.functionalRunId, organizationId });
+		if (existing && (existing.status === "queued" || existing.status === "running" || existing.status === "pending")) {
+			const outcome = await executeWatch(db, organizationId, watch, execute, {
+				watch,
+				modelIds: existing.modelIds.map((id) => id.toString()),
+				actorId,
+				existingRunId: existing._id.toString(),
+			});
+			if (!outcome) return { runs: 0, alertsCreated: 0 };
+			const alertsCreated = await applyOutcome(db, organizationId, watch, config, championId, outcome);
+			if (TERMINAL.has(outcome.status) && outcome.status !== "completed") {
+				await clearFunctionalRun(db, organizationId, watch._id);
+			}
+			return { runs: 0, alertsCreated };
+		}
+	}
+
+	const champion = await findModel(db, championId);
+	if (!champion) return { runs: 0, alertsCreated: 0 };
+	const profile = await new WorkloadProfileRepository(db, organizationId)
+		.findEffective({ teamId: watch.teamId, workspaceId: watch.presetId });
+	if (!profile) return { runs: 0, alertsCreated: 0 };
+
+	const version = await new GoldenDatasetRepository(db, organizationId)
+		.getVersionByNumber(dataset.datasetId, dataset.datasetVersion);
+	const sampleCount = version?.samples?.length ?? 0;
+	if (sampleCount === 0) return { runs: 0, alertsCreated: 0 };
+
+	const preset = watch.presetId
+		? await db.collection<PresetDocument>(PRESETS_COLLECTION).findOne({
+			_id: watch.presetId,
+			organizationId,
+		})
+		: null;
+	const alternatives = await db.collection<ModelDocument>(STAGED_MODELS_COLLECTION)
+		.find({ _id: { $ne: champion._id }, status: "active" })
+		.limit(500)
+		.toArray();
+	const allowed = await new ComplianceService(db, organizationId).filterModels(alternatives);
+	const challengers = selectSimilarChallengers({
+		champion,
+		candidates: allowed.allowed,
+		requirements: preset?.requirements,
+		workload: profile.scenarios.base,
+		maxChallengers: resolveMaxChallengers(watch.driftWatch),
+	});
+	if (challengers.length === 0) return { runs: 0, alertsCreated: 0 };
+
+	const modelIds = [champion._id.toString(), ...challengers.map((model) => model._id.toString())];
+	const metrics = watch.config?.metrics ?? watch.defaultConfig?.metrics ?? ["accuracy"];
+	const runsPerSample = watch.config?.runsPerSample ?? watch.defaultConfig?.runsPerSample ?? 1;
+	const credits = EvaluationService.estimateCreditCost(modelIds.length, sampleCount, {
+		runsPerSample,
+		metrics,
+		driftReEval: true,
+	});
+	if (config.maxCreditsPerRun != null && credits > config.maxCreditsPerRun) {
+		return { runs: 0, alertsCreated: 0 };
+	}
+
+	const outcome = await executeWatch(db, organizationId, watch, execute, { watch, modelIds, actorId });
+	if (!outcome) return { runs: 0, alertsCreated: 0 };
+	await db.collection(DRIFT_WATCH_SNAPSHOTS_COLLECTION).updateOne(
+		{ organizationId, evaluationId: watch._id },
+		{
+			$set: { functionalRunId: new ObjectId(outcome.evaluationId) },
+			$setOnInsert: { organizationId, evaluationId: watch._id, modelId: championId, capturedAt: new Date() },
+		},
+		{ upsert: true },
+	);
+	const alertsCreated = await applyOutcome(db, organizationId, watch, config, champion._id.toString(), outcome);
+	if (TERMINAL.has(outcome.status) && outcome.status !== "completed") {
+		await clearFunctionalRun(db, organizationId, watch._id);
+	}
+	return { runs: 1, alertsCreated };
+}
+
+async function applyOutcome(
+	db: Db,
+	organizationId: ObjectId,
+	watch: EvaluationDocument,
+	config: DriftConfigDocument,
+	championModelId: string,
+	outcome: FunctionalRunOutcome,
+): Promise<number> {
+	if (outcome.status !== "completed" || !outcome.summary) return 0;
+	const champion = await findModel(db, championModelId);
+	if (!champion) return 0;
+	const championScores = scoresForModel(outcome.summary, champion._id.toString())
+		?? scoresForModel(outcome.summary, championModelId);
+	if (!championScores) return 0;
+	const profile = await new WorkloadProfileRepository(db, organizationId)
+		.findEffective({ teamId: watch.teamId, workspaceId: watch.presetId });
+	if (!profile) return 0;
+	const preset = watch.presetId
+		? await db.collection<PresetDocument>(PRESETS_COLLECTION).findOne({
+			_id: watch.presetId,
+			organizationId,
+		})
+		: null;
+	const tolerance = config.scoreTolerance ?? DEFAULT_SCORE_TOLERANCE;
+	const metrics = watch.config?.metrics ?? watch.defaultConfig?.metrics ?? Object.keys(championScores);
+	const repo = new DriftRepository(db, organizationId);
+	let created = 0;
+	for (const row of outcome.summary.modelResults) {
+		const challengerId = row.modelId.toString();
+		if (challengerId === champion._id.toString() || challengerId === championModelId) continue;
+		const gate = challengerHoldsFunctionality(championScores, row.scores, metrics, tolerance);
+		if (!gate.held) continue;
+		const challenger = await findModel(db, challengerId);
+		if (!challenger) continue;
+		const savings = savingsFor(champion, challenger, profile.scenarios.base);
+		if (!savings || savings.percent < config.economicSavingsThresholdPercent) continue;
+		created += await createAlert(db, repo, {
+			organizationId,
+			type: "economic",
+			presetId: watch.presetId,
+			currentModelId: championModelId,
+			alternativeModelId: challengerId,
+			evaluationId: watch._id,
+			teamId: watch.teamId,
+			message: `${challenger.displayName} stayed within ${tolerance} of ${champion.displayName} on the canonical dataset and projects ${savings.percent}% cheaper.`,
+			dedupeKey: `economic-functional:${watch._id}:${challengerId}:${Math.round(savings.percent)}`,
+			priceSnapshots: {
+				current: {
+					modelId: champion._id.toString(),
+					pricing: champion.pricing,
+					capturedAt: new Date(),
+					source: "model_registry",
+				},
+				alternative: {
+					modelId: challenger._id.toString(),
+					pricing: challenger.pricing,
+					capturedAt: new Date(),
+					source: "model_registry",
+				},
+			},
+			workloadProfile: {
+				profileId: profile._id,
+				name: profile.name,
+				scenario: profile.scenarios.base,
+			},
+			projectedSavings: savings,
+			eligibilityEvidence: eligibilityEvidence(preset?.requirements, challenger),
+			functionalComparison: {
+				scoreTolerance: tolerance,
+				championModelId: champion._id.toString(),
+				challengerModelId: challengerId,
+				metrics: gate.metrics,
+				championRunCost: outcome.runCosts[champion._id.toString()]
+					?? outcome.runCosts[championModelId]
+					?? 0,
+				challengerRunCost: outcome.runCosts[challengerId] ?? 0,
+			},
+			reEvaluationId: new ObjectId(outcome.evaluationId),
+			compliance: { current: champion.compliance, alternative: challenger.compliance },
+			confidence: champion.dataQuality === "complete" ? 0.95 : champion.dataQuality === "partial" ? 0.75 : 0.5,
+			dataQuality: champion.dataQuality,
+			severity: savings.percent >= 30 ? "warning" : "info",
+			detectedAt: new Date(),
+		}, config.notifyInApp);
+	}
+	return created;
+}
+
+async function executeWatch(
+	db: Db,
+	organizationId: ObjectId,
+	watch: EvaluationDocument,
+	execute: (db: Db, organizationId: ObjectId, input: FunctionalExecuteInput) => Promise<FunctionalRunOutcome>,
+	input: FunctionalExecuteInput,
+): Promise<FunctionalRunOutcome | null> {
+	try {
+		return await execute(db, organizationId, input);
+	} catch (err) {
+		if (err instanceof EvaluationBackendError && err.statusCode === 404) {
+			await clearFunctionalRun(db, organizationId, watch._id);
+			return null;
+		}
+		throw err;
+	}
+}
+
+async function clearFunctionalRun(db: Db, organizationId: ObjectId, evaluationId: ObjectId): Promise<void> {
+	await db.collection(DRIFT_WATCH_SNAPSHOTS_COLLECTION).updateOne(
+		{ organizationId, evaluationId },
+		{ $unset: { functionalRunId: "" } },
+	);
+}
+
+async function findModel(db: Db, id: string): Promise<ModelDocument | null> {
+	const query = ObjectId.isValid(id)
+		? { $or: [{ _id: new ObjectId(id) }, { identifier: id }, { modelSlug: id }] }
+		: { $or: [{ identifier: id }, { modelSlug: id }, { identifier: id.split("/").pop() }] };
+	return db.collection<ModelDocument>(STAGED_MODELS_COLLECTION).findOne(query);
+}

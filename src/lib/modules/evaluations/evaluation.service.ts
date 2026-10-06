@@ -811,7 +811,12 @@ export class EvaluationService {
 
   async setDriftWatch(
     evaluationId: ObjectId,
-    input: { enabled: boolean; types?: DriftWatchType[] },
+    input: {
+      enabled: boolean;
+      types?: DriftWatchType[];
+      functionalRecheck?: boolean;
+      maxChallengers?: number;
+    },
     ctx: EvaluationContext,
   ): Promise<EvaluationDocument> {
     const before = await this.repo.findById(evaluationId);
@@ -845,11 +850,28 @@ export class EvaluationService {
             )
           : DEFAULT_DRIFT_WATCH_TYPES;
 
+      if (
+        input.maxChallengers !== undefined &&
+        (!Number.isInteger(input.maxChallengers) ||
+          input.maxChallengers < 1 ||
+          input.maxChallengers > 10)
+      ) {
+        throw new EvaluationDriftWatchError(
+          "maxChallengers must be an integer from 1 to 10",
+        );
+      }
+
+      const functionalRecheck =
+        input.functionalRecheck ?? before.driftWatch?.functionalRecheck;
+      const maxChallengers =
+        input.maxChallengers ?? before.driftWatch?.maxChallengers;
       const config: EvaluationDriftWatchConfig = {
         enabled: true,
         enabledAt: before.driftWatch?.enabledAt ?? new Date(),
         enabledBy: before.driftWatch?.enabledBy ?? ctx.actorId,
         types,
+        ...(functionalRecheck === undefined ? {} : { functionalRecheck }),
+        ...(maxChallengers === undefined ? {} : { maxChallengers }),
       };
 
       const updated = await this.repo.setDriftWatch(evaluationId, config);

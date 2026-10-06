@@ -158,14 +158,34 @@ export class DriftRepository {
 		patch: Pick<
 			DriftConfigDocument,
 			"enabled" | "schedule" | "economicSavingsThresholdPercent" | "notifyInApp"
-		>,
+		> & {
+			scoreTolerance?: number;
+			maxCreditsPerRun?: number | null;
+			publishFunctionalAlerts?: boolean;
+		},
 	): Promise<DriftConfigDocument> {
 		await this.getConfig();
+		const set: Record<string, unknown> = {
+			enabled: patch.enabled,
+			schedule: patch.schedule,
+			economicSavingsThresholdPercent: patch.economicSavingsThresholdPercent,
+			notifyInApp: patch.notifyInApp,
+			updatedAt: new Date(),
+		};
+		const unset: Record<string, ""> = {};
+		if (patch.scoreTolerance !== undefined) set.scoreTolerance = patch.scoreTolerance;
+		if (patch.publishFunctionalAlerts !== undefined) {
+			set.publishFunctionalAlerts = patch.publishFunctionalAlerts;
+		}
+		if (patch.maxCreditsPerRun === null) unset.maxCreditsPerRun = "";
+		else if (patch.maxCreditsPerRun !== undefined) set.maxCreditsPerRun = patch.maxCreditsPerRun;
+		const update: Record<string, unknown> = { $set: set };
+		if (Object.keys(unset).length > 0) update.$unset = unset;
 		return (await this.db
 			.collection<DriftConfigDocument>(DRIFT_CONFIGS_COLLECTION)
 			.findOneAndUpdate(
 				{ organizationId: this.orgId },
-				{ $set: { ...patch, updatedAt: new Date() } },
+				update,
 				{ returnDocument: "after" },
 			))!;
 	}

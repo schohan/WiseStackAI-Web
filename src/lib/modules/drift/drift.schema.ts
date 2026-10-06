@@ -81,6 +81,15 @@ export interface DriftAlertDocument {
 	challengerAddedBy?: ObjectId;
 	challengerAddedAt?: Date;
 	reEvaluationId?: ObjectId;
+	/** Scores and run cost from a functional drift eval. Present only when the alert was gated on a completed run. */
+	functionalComparison?: {
+		scoreTolerance: number;
+		championModelId: string;
+		challengerModelId: string;
+		metrics: { name: string; champion: number; challenger: number }[];
+		championRunCost: number;
+		challengerRunCost: number;
+	};
 	resolvedBy?: ObjectId;
 	resolvedAt?: Date;
 	detectedAt: Date;
@@ -94,6 +103,15 @@ export interface DriftConfigDocument {
 	enabled: boolean;
 	schedule: "daily" | "weekly";
 	economicSavingsThresholdPercent: number;
+	/** Absolute score drop allowed versus the champion on each metric. Default 0.02 when unset. */
+	scoreTolerance?: number;
+	/** Skip a functional re-run when its credit estimate is above this. Unset means no cap. */
+	maxCreditsPerRun?: number;
+	/**
+	 * Submit canonical-dataset re-runs and publish savings alerts from those scores.
+	 * Leave off while eval inference is still the mock client.
+	 */
+	publishFunctionalAlerts?: boolean;
 	notifyInApp: boolean;
 	lastScheduledScanAt?: Date;
 	schedulerLeaseId?: string;
@@ -113,6 +131,8 @@ export interface DriftWatchSnapshotDocument {
 	compliance: ModelCompliance;
 	dataQuality: "complete" | "partial" | "unverified";
 	capturedAt: Date;
+	/** Eval run submitted for this watch that is not terminal yet. */
+	functionalRunId?: ObjectId;
 }
 
 export interface DriftAlertSummary {

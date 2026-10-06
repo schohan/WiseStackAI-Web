@@ -207,6 +207,9 @@ export interface CreateEvaluationInput {
     temperature?: number;
     inferenceSettings?: Record<string, unknown>;
   };
+  runTrigger?: EvaluationRunTrigger;
+  /** Watched evaluation this drift run belongs to. */
+  definitionId?: string;
   /** When true, creates a draft evaluation (scenario + models only). */
   draft?: boolean;
 }
