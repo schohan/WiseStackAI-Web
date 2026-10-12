@@ -8,6 +8,7 @@ import {
 } from "../../middleware";
 import { InsufficientCreditsError } from "../billing/billing.schema";
 import { ScoringProfileValidationError } from "../model-scoring/model-scoring.schema";
+import { WorkloadProfileValidationError } from "../finops/cost-projection.schema";
 import { ModelMatcherBackendError } from "../model-matcher-backend-client";
 import {
   ModelMatcherFeatureDisabledError,
@@ -38,7 +39,11 @@ export function trialErrorResponse(err: unknown): Response {
   if (err instanceof ModelMatcherNotFoundError) {
     return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
   }
-  if (err instanceof ModelMatcherInvalidStateError || err instanceof ScoringProfileValidationError) {
+  if (
+    err instanceof ModelMatcherInvalidStateError ||
+    err instanceof ScoringProfileValidationError ||
+    err instanceof WorkloadProfileValidationError
+  ) {
     return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
   }
   if (err instanceof InsufficientCreditsError) {
@@ -58,6 +63,7 @@ export function trialErrorResponse(err: unknown): Response {
       err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 503,
     );
   }
+  console.error("[model-matcher]", err);
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
 }
 

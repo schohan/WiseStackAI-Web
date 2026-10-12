@@ -54,7 +54,8 @@ export type CreditUsageReason =
   | "storage_overage"
   | "archive"
   | "golden_synthesis"
-  | "model_matcher";
+  | "model_matcher"
+  | "quick_prompt";
 
 /** Single credit transaction: amount is signed (negative = deduct, positive = add). */
 export interface CreditUsageRecordDocument {

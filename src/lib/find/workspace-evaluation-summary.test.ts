@@ -41,6 +41,17 @@ describe("toWorkspaceEvaluationViewModel", () => {
 		expect(view.primaryActionLabel).toBe("View results");
 	});
 
+	it("hides re-run for archived evaluations", () => {
+		const view = toWorkspaceEvaluationViewModel("ws-1", {
+			...definition,
+			status: "archived",
+		});
+		expect(view.statusLabel).toBe("Archived");
+		expect(view.primaryActionLabel).toBe("View evaluation");
+		expect(view.secondaryActionLabel).toBeNull();
+		expect(view.attentionLabel).toBeNull();
+	});
+
 	it("links completed run results to run results route", () => {
 		const view = toRunViewModel("ws-1", "def-1", definition.runs![0]!, 1);
 		expect(view.primaryActionHref).toBe(

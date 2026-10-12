@@ -40,9 +40,26 @@ describe("openrouter chat client", () => {
           expect(payload.model).toBe("acme/alpha");
           expect(payload.messages[0]).toEqual({ role: "system", content: "Be brief" });
           expect(payload.messages[1]?.role).toBe("user");
+          const body = payload as { usage?: { include?: boolean } };
+          expect(body.usage?.include).toBe(true);
           return jsonResponse(200, {
-            choices: [{ message: { content: " Gravity is a force. " } }],
-            usage: { total_tokens: 14, completion_tokens: 8 },
+            id: "gen-1",
+            model: "acme/alpha",
+            provider: "Acme",
+            choices: [
+              {
+                finish_reason: "stop",
+                message: { content: " Gravity is a force. " },
+              },
+            ],
+            usage: {
+              prompt_tokens: 6,
+              completion_tokens: 8,
+              total_tokens: 14,
+              cost: 0.000021,
+              prompt_tokens_details: { cached_tokens: 2 },
+              completion_tokens_details: { reasoning_tokens: 3 },
+            },
           });
         },
       },
@@ -50,6 +67,18 @@ describe("openrouter chat client", () => {
     );
     expect(result.text).toBe("Gravity is a force.");
     expect(result.tokenCount).toBe(14);
+    expect(result.usage).toMatchObject({
+      promptTokens: 6,
+      completionTokens: 8,
+      totalTokens: 14,
+      cachedTokens: 2,
+      reasoningTokens: 3,
+      costUsd: 0.000021,
+      finishReason: "stop",
+      generationId: "gen-1",
+      model: "acme/alpha",
+      provider: "Acme",
+    });
     expect(result.latencyMs).toBeGreaterThanOrEqual(0);
   });
 

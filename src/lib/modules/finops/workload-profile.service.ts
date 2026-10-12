@@ -86,9 +86,14 @@ export class WorkloadProfileService {
         return { workspaceId, teamId };
       }
       if (teamId && !workspace.teamId?.equals(teamId)) {
-        throw new WorkloadProfileValidationError(
-          "Workspace does not belong to the selected team",
-        );
+        if (validateReferences) {
+          throw new WorkloadProfileValidationError(
+            "Workspace does not belong to the selected team",
+          );
+        }
+        // Reads follow the workspace. The caller's active team can differ
+        // (Model Matcher, recommendations) and must not fail the lookup.
+        return { workspaceId, teamId: workspace.teamId ?? undefined };
       }
       return {
         workspaceId,

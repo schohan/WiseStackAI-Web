@@ -6,6 +6,24 @@ import type { TrialJobRegistry } from "./model-matcher-job-registry";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+function estimateTokens(text: string): number {
+  return Math.max(1, Math.round(text.length / 4));
+}
+
+function mockUsage(prompt: string, text: string) {
+  const promptTokens = estimateTokens(prompt);
+  const completionTokens = estimateTokens(text);
+  const totalTokens = promptTokens + completionTokens;
+  return {
+    token_count: totalTokens,
+    usage: {
+      prompt_tokens: promptTokens,
+      completion_tokens: completionTokens,
+      total_tokens: totalTokens,
+    },
+  };
+}
+
 export async function runMockTrial(input: {
   payload: ModelMatcherRunRequest;
   registry: TrialJobRegistry;
@@ -49,11 +67,12 @@ export async function runMockTrial(input: {
         error: "Mock model failure",
       });
     } else {
+      const text = `Mock output from ${model.inference_id}: ${promptExcerpt}`;
       outputs.push({
         inference_id: model.inference_id,
-        text: `Mock output from ${model.inference_id}: ${promptExcerpt}`,
+        text,
         latency_ms: 40 + i * 5,
-        token_count: Math.max(8, promptExcerpt.split(/\s+/).length + 12),
+        ...mockUsage(payload.prompt, text),
       });
     }
     registry.setStatus(jobId, "running", {

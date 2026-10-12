@@ -84,6 +84,27 @@ interface EvaluationContext {
   actorId: ObjectId;
 }
 
+function isEvaluationDefinition(doc: EvaluationDocument): boolean {
+  return (
+    doc.kind === "definition" ||
+    (!doc.kind && (doc.status === "draft" || doc.status === "archived"))
+  );
+}
+
+function omitArchivedFamily(rows: EvaluationDocument[]): EvaluationDocument[] {
+  const archivedIds = new Set(
+    rows
+      .filter((row) => row.status === "archived")
+      .map((row) => row._id.toString()),
+  );
+  if (archivedIds.size === 0) return rows;
+  return rows.filter((row) => {
+    if (archivedIds.has(row._id.toString())) return false;
+    if (row.definitionId && archivedIds.has(row.definitionId.toString())) return false;
+    return true;
+  });
+}
+
 // ── Service ──────────────────────────────────────────────────────────
 
 export class EvaluationService {
@@ -634,6 +655,109 @@ export class EvaluationService {
     return updated;
   }
 
+  async archiveEvaluation(
+    evaluationId: ObjectId,
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const before = await this.requireDefinition(evaluationId);
+    if (before.status === "archived") return before;
+    if (before.status !== "draft" && before.status !== "active") {
+      throw new EvaluationInvalidStateError(before.status, "archive");
+    }
+
+    const updated = await this.repo.archiveDefinition(evaluationId, before.status);
+    if (!updated) throw new EvaluationNotFoundError(evaluationId.toString());
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.archive",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        before: { status: before.status },
+        after: { status: updated.status },
+        headers: ctx.headers,
+      }),
+    );
+    return updated;
+  }
+
+  async restoreEvaluation(
+    evaluationId: ObjectId,
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const before = await this.requireDefinition(evaluationId);
+    if (before.status !== "archived") {
+      throw new EvaluationInvalidStateError(before.status, "restore");
+    }
+    const status =
+      before.statusBeforeArchive === "draft" || before.statusBeforeArchive === "active"
+        ? before.statusBeforeArchive
+        : before.datasetId
+          ? "active"
+          : "draft";
+    const updated = await this.repo.restoreDefinition(evaluationId, status);
+    if (!updated) throw new EvaluationNotFoundError(evaluationId.toString());
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.restore",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        before: { status: before.status },
+        after: { status: updated.status },
+        headers: ctx.headers,
+      }),
+    );
+    return updated;
+  }
+
+  async deleteEvaluation(
+    evaluationId: ObjectId,
+    ctx: EvaluationContext,
+  ): Promise<void> {
+    const definition = await this.requireDefinition(evaluationId);
+    const runs = await this.repo.findRunsForDefinition(evaluationId);
+    for (const run of runs) {
+      if (run._id.equals(evaluationId)) continue;
+      if (run.status === "queued" || run.status === "running") {
+        await this.cancelEvaluation(run._id, ctx);
+      }
+    }
+
+    const deleted = await this.repo.deleteDefinitionCascade(evaluationId);
+    if (!deleted) throw new EvaluationNotFoundError(evaluationId.toString());
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.delete",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        before: {
+          name: definition.name,
+          status: definition.status,
+          runCount: runs.filter((run) => !run._id.equals(evaluationId)).length,
+        },
+        after: null,
+        headers: ctx.headers,
+      }),
+    );
+  }
+
+  private async requireDefinition(evaluationId: ObjectId): Promise<EvaluationDocument> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) throw new EvaluationNotFoundError(evaluationId.toString());
+    if (!isEvaluationDefinition(evaluation)) {
+      throw new EvaluationInvalidStateError(evaluation.status, "manage definition");
+    }
+    return evaluation;
+  }
+
   async acceptChampion(
     evaluationId: ObjectId,
     input: {
@@ -961,14 +1085,15 @@ export class EvaluationService {
       throw new EvaluationNotFoundError(definitionId.toString());
     }
 
-    const isDefinition =
-      definition.kind === "definition" ||
-      (!definition.kind && definition.status === "draft");
+    const isDefinition = isEvaluationDefinition(definition);
     if (!isDefinition) {
       throw new EvaluationInvalidStateError(
         definition.status,
         "create run on non-definition",
       );
+    }
+    if (definition.status === "archived") {
+      throw new EvaluationInvalidStateError(definition.status, "create run");
     }
 
     if (!definition.datasetId || definition.datasetVersion == null) {
@@ -1061,8 +1186,11 @@ export class EvaluationService {
 
   async listDefinitionsWithRuns(
     presetId: ObjectId,
+    options?: { archived?: boolean },
   ): Promise<Array<{ definition: EvaluationDocument; runs: EvaluationDocument[] }>> {
-    const definitions = await this.repo.findDefinitionsByPreset(presetId);
+    const definitions = options?.archived
+      ? await this.repo.findDefinitionsByPreset(presetId, "archived")
+      : await this.repo.findDefinitionsByPreset(presetId);
     const ids = definitions.map((d) => d._id);
     const allRuns = await this.repo.findRunsByDefinitionIds(ids);
     const runsByDef = new Map<string, EvaluationDocument[]>();
@@ -1092,19 +1220,20 @@ export class EvaluationService {
     presetId?: ObjectId,
     options?: { definitionsOnly?: boolean },
   ): Promise<EvaluationDocument[]> {
+    let rows: EvaluationDocument[];
     if (presetId && options?.definitionsOnly !== false) {
-      return this.repo.findDefinitionsByPreset(presetId, status);
+      rows = await this.repo.findDefinitionsByPreset(presetId, status);
+    } else if (presetId) {
+      rows = await this.repo.findByPreset(presetId, status);
+    } else if (projectId) {
+      rows = await this.repo.findByProject(projectId, status);
+    } else if (teamId) {
+      rows = await this.repo.findByTeam(teamId, status);
+    } else {
+      rows = await this.repo.findAll(status);
     }
-    if (presetId) {
-      return this.repo.findByPreset(presetId, status);
-    }
-    if (projectId) {
-      return this.repo.findByProject(projectId, status);
-    }
-    if (teamId) {
-      return this.repo.findByTeam(teamId, status);
-    }
-    return this.repo.findAll(status);
+    if (status) return rows;
+    return omitArchivedFamily(rows);
   }
 
   // ── Export ───────────────────────────────────────────────────────
@@ -1301,6 +1430,28 @@ export class EvaluationService {
           latencyMs: row.metadata.latency_ms,
           tokenCount: row.metadata.token_count,
           cost: row.metadata.cost,
+          ...(row.metadata.prompt_tokens != null
+            ? { promptTokens: row.metadata.prompt_tokens }
+            : {}),
+          ...(row.metadata.completion_tokens != null
+            ? { completionTokens: row.metadata.completion_tokens }
+            : {}),
+          ...(row.metadata.cached_tokens != null
+            ? { cachedTokens: row.metadata.cached_tokens }
+            : {}),
+          ...(row.metadata.reasoning_tokens != null
+            ? { reasoningTokens: row.metadata.reasoning_tokens }
+            : {}),
+          ...(row.metadata.provider_cost_usd != null
+            ? { providerCostUsd: row.metadata.provider_cost_usd }
+            : {}),
+          ...(row.metadata.finish_reason ? { finishReason: row.metadata.finish_reason } : {}),
+          ...(row.metadata.native_finish_reason
+            ? { nativeFinishReason: row.metadata.native_finish_reason }
+            : {}),
+          ...(row.metadata.generation_id ? { generationId: row.metadata.generation_id } : {}),
+          ...(row.metadata.served_model ? { servedModel: row.metadata.served_model } : {}),
+          ...(row.metadata.provider ? { provider: row.metadata.provider } : {}),
         },
         createdAt: now,
       }),
@@ -1424,6 +1575,8 @@ export class EvaluationService {
               latencyMs: this.mockLatency(model),
               tokenCount: this.mockTokenCount(sample.input, sample.expectedOutput),
               cost: this.mockCost(model),
+              promptTokens: Math.round(sample.input.length / 4),
+              completionTokens: Math.round(sample.expectedOutput.length / 4),
             },
             createdAt: now,
           });

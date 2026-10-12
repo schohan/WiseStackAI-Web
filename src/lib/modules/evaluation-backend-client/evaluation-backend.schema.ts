@@ -25,6 +25,16 @@ const BackendResultRowSchema = z.object({
     latency_ms: z.number(),
     token_count: z.number(),
     cost: z.number(),
+    prompt_tokens: z.number().optional(),
+    completion_tokens: z.number().optional(),
+    cached_tokens: z.number().optional(),
+    reasoning_tokens: z.number().optional(),
+    provider_cost_usd: z.number().optional(),
+    finish_reason: z.string().optional(),
+    native_finish_reason: z.string().optional(),
+    generation_id: z.string().optional(),
+    served_model: z.string().optional(),
+    provider: z.string().optional(),
   }),
 });
 

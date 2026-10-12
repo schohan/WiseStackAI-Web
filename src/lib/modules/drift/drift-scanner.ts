@@ -42,6 +42,7 @@ export async function scanWatchedChampions(
 	const filter: Record<string, unknown> = {
 		"driftWatch.enabled": true,
 		championSelection: { $exists: true },
+		status: { $ne: "archived" },
 	};
 	if (options.organizationId) filter.organizationId = options.organizationId;
 	const watches = await db

@@ -1,0 +1,283 @@
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { ObjectId, type Db } from "mongodb";
+import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
+import { ModelMatcherBackendError } from "../../../lib/modules/model-matcher-backend-client/model-matcher-backend.schema.js";
+import type { ModelMatcherBackendClient } from "../../../lib/modules/model-matcher-backend-client/model-matcher-backend.client.js";
+import type { ModelMatcherSubmitPayload } from "../../../lib/modules/model-matcher-backend-client/model-matcher-backend.schema.js";
+import {
+  InsufficientCreditsError,
+  QuickPromptService,
+} from "../../../lib/modules/quick-prompt/quick-prompt.service.js";
+import { QuickPromptInvalidStateError } from "../../../lib/modules/quick-prompt/quick-prompt.schema.js";
+import { QUICK_PROMPTS_COLLECTION } from "../../../lib/modules/quick-prompt/quick-prompt.schema.js";
+import {
+  BILLING_ACCOUNTS_COLLECTION,
+  CREDIT_USAGE_RECORDS_COLLECTION,
+  TIER_LIMITS,
+} from "../../../lib/modules/billing/billing.schema.js";
+import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
+import { INFERENCE_MODELS_COLLECTION } from "../../../lib/modules/model-registry/inference-model.schema.js";
+
+let db: Db;
+let orgId: ObjectId;
+const actorId = new ObjectId();
+const ctx = { headers: new Headers(), actorId };
+
+class FakeBackend {
+  submitError: Error | null = null;
+  status: "queued" | "running" | "completed" | "failed" | "cancelled" = "queued";
+  text = "Laguna says hello";
+  submitted: ModelMatcherSubmitPayload[] = [];
+
+  async submitJob(payload: ModelMatcherSubmitPayload) {
+    this.submitted.push(payload);
+    if (this.submitError) throw this.submitError;
+    return { job_id: payload.job_id, status: "queued" as const };
+  }
+
+  async getStatus(jobId: string) {
+    return {
+      job_id: jobId,
+      status: this.status,
+      progress: this.status === "completed" ? 1 : 0,
+      error_message: this.status === "failed" ? "provider error" : undefined,
+    };
+  }
+
+  async getResults(jobId: string) {
+    return {
+      job_id: jobId,
+      status: "completed" as const,
+      outputs: [
+        {
+          inference_id: "poolside/laguna-s-2.1:free",
+          text: this.text,
+          latency_ms: 42,
+          token_count: 14,
+          usage: {
+            prompt_tokens: 6,
+            completion_tokens: 8,
+            total_tokens: 14,
+            cached_tokens: 2,
+            reasoning_tokens: 1,
+            cost_usd: 0.00002,
+            finish_reason: "stop",
+            generation_id: "gen-1",
+            model: "poolside/laguna-s-2.1:free",
+            provider: "Poolside",
+          },
+        },
+      ],
+    };
+  }
+
+  async cancelJob(jobId: string) {
+    return { job_id: jobId, cancelled: true };
+  }
+}
+
+beforeAll(async () => {
+  db = await setupTestDb();
+});
+
+afterAll(async () => {
+  await teardownTestDb();
+});
+
+beforeEach(async () => {
+  await clearTestDb();
+  orgId = new ObjectId();
+});
+
+async function seedOrg(creditBalance: number) {
+  await db.collection(ORGANIZATIONS_COLLECTION).insertOne({
+    _id: orgId,
+    name: "Prompt Org",
+    slug: "prompt-org",
+    ownerId: actorId,
+    plan: "enterprise",
+    settings: { defaultPresetConfig: {}, complianceRequirements: [], budgetThresholds: {} },
+    featureFlags: {},
+    status: "active",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+  await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
+    organizationId: orgId,
+    plan: "enterprise",
+    limits: TIER_LIMITS.enterprise,
+    usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+    creditBalance,
+    status: "active",
+    createdAt: new Date(),
+    updatedAt: new Date(),
+  });
+}
+
+async function seedModel(status = "active") {
+  await db.collection(INFERENCE_MODELS_COLLECTION).insertOne({
+    _id: new ObjectId(),
+    id: "poolside/laguna-s-2.1:free",
+    name: "Laguna S 2.1",
+    status,
+  });
+}
+
+function service(backend: FakeBackend) {
+  return new QuickPromptService(db, orgId, {
+    backendClient: backend as unknown as ModelMatcherBackendClient,
+  });
+}
+
+async function balance(): Promise<number> {
+  const account = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
+  return (account?.creditBalance as number | undefined) ?? 0;
+}
+
+describe("QuickPromptService", () => {
+  it("charges one credit and submits the viewed model", async () => {
+    await seedOrg(5);
+    await seedModel();
+    const backend = new FakeBackend();
+
+    const run = await service(backend).createAndRun(
+      { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
+      ctx,
+    );
+
+    expect(run.status).toBe("queued");
+    expect(run.creditsCharged).toBe(1);
+    expect(await balance()).toBe(4);
+    expect(backend.submitted).toHaveLength(1);
+    expect(backend.submitted[0]?.models).toEqual([
+      {
+        inference_id: "poolside/laguna-s-2.1:free",
+        display_name: "Laguna S 2.1",
+        provider_slug: "poolside",
+      },
+    ]);
+    expect(backend.submitted[0]?.metadata).toEqual({ source: "quick_prompt" });
+
+    const charges = await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).find({
+      organizationId: orgId,
+      reason: "quick_prompt",
+    }).toArray();
+    expect(charges).toHaveLength(1);
+    expect(charges[0]?.amount).toBe(-1);
+  });
+
+  it("stores the model output when the run completes", async () => {
+    await seedOrg(3);
+    await seedModel();
+    const backend = new FakeBackend();
+    const svc = service(backend);
+    const created = await svc.createAndRun(
+      { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
+      ctx,
+    );
+    backend.status = "completed";
+
+    const done = await svc.get(created._id);
+    expect(done.status).toBe("completed");
+    expect(done.output?.text).toBe("Laguna says hello");
+    expect(done.output?.usage).toMatchObject({
+      promptTokens: 6,
+      completionTokens: 8,
+      totalTokens: 14,
+      cachedTokens: 2,
+      reasoningTokens: 1,
+      costUsd: 0.00002,
+      finishReason: "stop",
+      generationId: "gen-1",
+      provider: "Poolside",
+    });
+    expect(await balance()).toBe(2);
+  });
+
+  it("rejects the run and keeps the balance when credits are insufficient", async () => {
+    await seedOrg(0);
+    await seedModel();
+    const backend = new FakeBackend();
+
+    await expect(
+      service(backend).createAndRun(
+        { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(InsufficientCreditsError);
+
+    expect(backend.submitted).toHaveLength(0);
+    expect(await balance()).toBe(0);
+    const failed = await db.collection(QUICK_PROMPTS_COLLECTION).findOne({ organizationId: orgId });
+    expect(failed?.status).toBe("failed");
+  });
+
+  it("refunds the credit when the execution service rejects the job", async () => {
+    await seedOrg(4);
+    await seedModel();
+    const backend = new FakeBackend();
+    backend.submitError = new ModelMatcherBackendError("backend down", 503);
+
+    await expect(
+      service(backend).createAndRun(
+        { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(ModelMatcherBackendError);
+
+    expect(await balance()).toBe(4);
+    const refunds = await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).find({
+      organizationId: orgId,
+      reason: "refund",
+    }).toArray();
+    expect(refunds).toHaveLength(1);
+  });
+
+  it("refunds the credit when the run fails after it was queued", async () => {
+    await seedOrg(4);
+    await seedModel();
+    const backend = new FakeBackend();
+    const svc = service(backend);
+    const created = await svc.createAndRun(
+      { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
+      ctx,
+    );
+    backend.status = "failed";
+
+    const failed = await svc.get(created._id);
+    expect(failed.status).toBe("failed");
+    expect(await balance()).toBe(4);
+  });
+
+  it("reports the credit cost against the organization balance", async () => {
+    await seedOrg(7);
+    const estimate = await service(new FakeBackend()).estimate();
+    expect(estimate).toEqual({
+      creditsEstimated: 1,
+      balance: 7,
+      sufficient: true,
+    });
+  });
+
+  it("rejects an unknown or retired model before charging", async () => {
+    await seedOrg(4);
+    const backend = new FakeBackend();
+    await expect(
+      service(backend).createAndRun(
+        { inferenceId: "missing/model", prompt: "Say hello" },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(QuickPromptInvalidStateError);
+    expect(await balance()).toBe(4);
+
+    await seedModel("deprecated");
+    await expect(
+      service(backend).createAndRun(
+        { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
+        ctx,
+      ),
+    ).rejects.toThrow(/deprecated/);
+    expect(backend.submitted).toHaveLength(0);
+    expect(await balance()).toBe(4);
+  });
+});

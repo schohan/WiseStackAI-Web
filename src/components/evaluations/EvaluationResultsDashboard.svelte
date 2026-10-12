@@ -2,6 +2,8 @@
 	import FindModelsJourneyBanner from "../find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../find/DriftWatchPanel.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
+	import ResponseUsage from "../shared/ResponseUsage.svelte";
+	import { usageFromStoredMetrics } from "../../lib/provider-usage";
 	import { FIND_ROUTES, datasetsHref } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { WorkspaceDriftWatch } from "../../lib/find/types";
@@ -84,7 +86,21 @@
 		expectedOutput: string;
 		actualOutput: string;
 		scores: Record<string, number>;
-		metadata: { latencyMs: number; tokenCount: number; cost: number };
+		metadata: {
+			latencyMs: number;
+			tokenCount: number;
+			cost: number;
+			promptTokens?: number;
+			completionTokens?: number;
+			cachedTokens?: number;
+			reasoningTokens?: number;
+			providerCostUsd?: number;
+			finishReason?: string;
+			nativeFinishReason?: string;
+			generationId?: string;
+			servedModel?: string;
+			provider?: string;
+		};
 	}
 
 	interface Model {
@@ -727,6 +743,13 @@
 											<span class="text-slate-500">{item.metadata.latencyMs}ms - ${item.metadata.cost.toFixed(4)}</span>
 										</div>
 										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap mb-2">{item.actualOutput}</p>
+										<div class="mb-2">
+											<ResponseUsage
+												latencyMs={item.metadata.latencyMs}
+												usage={usageFromStoredMetrics(item.metadata)}
+												estimatedCostUsd={item.metadata.cost}
+											/>
+										</div>
 										<div class="flex flex-wrap gap-2">
 											{#each Object.entries(item.scores) as [metric, score] (metric)}
 												<span class="text-xs font-mono {scoreClass(score, metric)}">{metric}: {formatScore(score, metric)}</span>

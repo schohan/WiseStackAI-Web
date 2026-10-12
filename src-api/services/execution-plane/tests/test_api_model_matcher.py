@@ -51,6 +51,11 @@ async def test_model_matcher_run_and_results(client: AsyncClient) -> None:
     assert body["status"] == "completed"
     assert len(body["outputs"]) == 2
     assert "acme/alpha" in body["outputs"][0]["text"]
+    usage = body["outputs"][0]["usage"]
+    assert usage["prompt_tokens"] > 0
+    assert usage["completion_tokens"] > 0
+    assert usage["total_tokens"] == usage["prompt_tokens"] + usage["completion_tokens"]
+    assert body["outputs"][0]["token_count"] == usage["total_tokens"]
 
 
 @pytest.mark.asyncio

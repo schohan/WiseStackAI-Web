@@ -144,6 +144,8 @@ export interface EvaluationDocument {
   evaluationPreset?: EvaluationPreset;
   options?: EvaluationOptions;
   status: EvaluationStatus;
+  /** Status to restore when an archived definition is brought back. */
+  statusBeforeArchive?: "draft" | "active";
   progress?: EvaluationProgress;
   startedAt?: Date;
   completedAt?: Date;
@@ -178,6 +180,16 @@ export interface EvaluationResultDocument {
     latencyMs: number;
     tokenCount: number;
     cost: number;
+    promptTokens?: number;
+    completionTokens?: number;
+    cachedTokens?: number;
+    reasoningTokens?: number;
+    providerCostUsd?: number;
+    finishReason?: string;
+    nativeFinishReason?: string;
+    generationId?: string;
+    servedModel?: string;
+    provider?: string;
   };
   createdAt: Date;
 }

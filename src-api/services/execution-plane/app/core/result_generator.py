@@ -70,6 +70,18 @@ def _mock_cost(meta: ModelMeta, input_text: str, expected: str) -> float:
     return round(cost, 6)
 
 
+def _mock_metadata(sample: dict[str, str], meta: ModelMeta) -> dict[str, float | str]:
+    prompt_tokens = round(len(sample["input"]) / 4)
+    completion_tokens = round(len(sample["expected_output"]) / 4)
+    return {
+        "latency_ms": float(_mock_latency(meta)),
+        "token_count": float(prompt_tokens + completion_tokens),
+        "cost": float(_mock_cost(meta, sample["input"], sample["expected_output"])),
+        "prompt_tokens": float(prompt_tokens),
+        "completion_tokens": float(completion_tokens),
+    }
+
+
 def _composite_score(scores: dict[str, float]) -> float:
     if not scores:
         return 0.0
@@ -109,15 +121,7 @@ def generate_job_results(payload: EvalSubmitPayload) -> StoredJobResults:
                         expected_output=sample["expected_output"],
                         actual_output=_mock_output(sample["expected_output"], meta.display_name),
                         scores=scores,
-                        metadata={
-                            "latency_ms": float(_mock_latency(meta)),
-                            "token_count": float(
-                                round((len(sample["input"]) + len(sample["expected_output"])) / 4)
-                            ),
-                            "cost": float(
-                                _mock_cost(meta, sample["input"], sample["expected_output"])
-                            ),
-                        },
+                        metadata=_mock_metadata(sample, meta),
                     )
                 )
 

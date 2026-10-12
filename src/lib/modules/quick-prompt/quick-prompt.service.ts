@@ -1,0 +1,346 @@
+import { type Db, ObjectId } from "mongodb";
+import { AuditLogRepository } from "../audit/audit.repository";
+import { createAuditEntry } from "../audit/audit.helper";
+import { BillingRepository } from "../billing/billing.repository";
+import { BillingService } from "../billing/billing.service";
+import { InsufficientCreditsError } from "../billing/billing.schema";
+import { estimateQuickPromptCredits } from "../billing/credit-costs";
+import { providerUsageFromWire } from "../../provider-usage";
+import { getComplianceAccess } from "../compliance/compliance-access";
+import { CompliancePolicyRepository } from "../compliance/compliance.repository";
+import { ComplianceService } from "../compliance/compliance.service";
+import { InferenceRegistryService } from "../model-registry/inference-registry.service";
+import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
+import {
+  ModelMatcherBackendClient,
+  ModelMatcherBackendError,
+} from "../model-matcher-backend-client";
+import { QuickPromptRepository } from "./quick-prompt.repository";
+import {
+  QUICK_PROMPT_ACTIVE_STATUSES,
+  QUICK_PROMPT_MAX_CHARS,
+  QUICK_PROMPT_TERMINAL_STATUSES,
+  QuickPromptInvalidStateError,
+  QuickPromptNotFoundError,
+  type QuickPromptDocument,
+  type QuickPromptOutput,
+} from "./quick-prompt.schema";
+
+export interface QuickPromptContext {
+  headers: Headers;
+  actorId: ObjectId;
+}
+
+export interface CreateQuickPromptInput {
+  inferenceId: string;
+  prompt: string;
+}
+
+function submitErrorMessage(err: unknown): string {
+  if (
+    err instanceof ModelMatcherBackendError &&
+    (err.statusCode === 404 || err.message === "not_found")
+  ) {
+    return "The execution service does not support prompt runs. Restart the local execution plane and try again.";
+  }
+  return err instanceof Error ? err.message : "Failed to submit prompt";
+}
+
+function providerSlugFromInferenceId(inferenceId: string): string {
+  const slug = inferenceId.split("/").filter(Boolean)[0];
+  return slug ?? "unknown";
+}
+
+function isTerminal(status: QuickPromptDocument["status"]): boolean {
+  return (QUICK_PROMPT_TERMINAL_STATUSES as readonly string[]).includes(status);
+}
+
+function isActive(status: QuickPromptDocument["status"]): boolean {
+  return (QUICK_PROMPT_ACTIVE_STATUSES as readonly string[]).includes(status);
+}
+
+export class QuickPromptService {
+  private repo: QuickPromptRepository;
+  private billing: BillingService;
+  private billingRepo: BillingRepository;
+  private auditRepo: AuditLogRepository;
+  private registry: InferenceRegistryService;
+  private modelRepo: ModelRegistryRepository;
+
+  constructor(
+    private db: Db,
+    private orgId: ObjectId,
+    private deps?: { backendClient?: ModelMatcherBackendClient },
+  ) {
+    this.repo = new QuickPromptRepository(db, orgId);
+    this.billing = new BillingService(db, orgId);
+    this.billingRepo = new BillingRepository(db, orgId);
+    this.auditRepo = new AuditLogRepository(db);
+    this.registry = new InferenceRegistryService(db);
+    this.modelRepo = new ModelRegistryRepository(db);
+  }
+
+  private get backend(): ModelMatcherBackendClient {
+    return this.deps?.backendClient ?? new ModelMatcherBackendClient();
+  }
+
+  async createAndRun(
+    input: CreateQuickPromptInput,
+    ctx: QuickPromptContext,
+  ): Promise<QuickPromptDocument> {
+    const inferenceId = input.inferenceId.trim();
+    const prompt = input.prompt.trim();
+    if (!inferenceId) {
+      throw new QuickPromptInvalidStateError("inferenceId is required");
+    }
+    if (!prompt) {
+      throw new QuickPromptInvalidStateError("prompt is required");
+    }
+    if (prompt.length > QUICK_PROMPT_MAX_CHARS) {
+      throw new QuickPromptInvalidStateError(
+        `prompt must be at most ${QUICK_PROMPT_MAX_CHARS} characters`,
+      );
+    }
+
+    const detail = await this.registry.getInferenceRegistryDetail(inferenceId);
+    if (!detail) {
+      throw new QuickPromptInvalidStateError("Model not found");
+    }
+    if (detail.status === "deprecated" || detail.status === "inactive") {
+      throw new QuickPromptInvalidStateError(
+        `This model is ${detail.status} and cannot be prompted`,
+      );
+    }
+
+    await this.assertCompliance(detail.catalogModelId);
+
+    const creditsEstimated = estimateQuickPromptCredits();
+    const now = new Date();
+    const run = await this.repo.create({
+      organizationId: this.orgId,
+      createdBy: ctx.actorId,
+      inferenceId: detail.inferenceId,
+      displayName: detail.name,
+      providerSlug: providerSlugFromInferenceId(detail.inferenceId),
+      prompt,
+      status: "queued",
+      creditsEstimated,
+      creditsCharged: 0,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    if (creditsEstimated > 0) {
+      try {
+        await this.billing.deductCredits(
+          creditsEstimated,
+          "quick_prompt",
+          { referenceId: run._id.toString() },
+          ctx,
+        );
+      } catch (err) {
+        await this.repo.setStatus(run._id, "failed", {
+          errorMessage: err instanceof Error ? err.message : "Insufficient credits",
+        });
+        throw err;
+      }
+      await this.repo.update(run._id, { creditsCharged: creditsEstimated });
+    }
+
+    const executionJobId = run._id.toString();
+    try {
+      await this.backend.submitJob({
+        job_id: executionJobId,
+        organization_id: this.orgId.toString(),
+        prompt,
+        models: [
+          {
+            inference_id: detail.inferenceId,
+            display_name: detail.name,
+            provider_slug: providerSlugFromInferenceId(detail.inferenceId),
+          },
+        ],
+        metadata: { source: "quick_prompt" },
+      });
+    } catch (err) {
+      const message = submitErrorMessage(err);
+      await this.refundCreditsIfNeeded(run._id, creditsEstimated);
+      await this.repo.setStatus(run._id, "failed", { errorMessage: message });
+      if (err instanceof ModelMatcherBackendError && message !== err.message) {
+        throw new ModelMatcherBackendError(message, err.statusCode, err.code);
+      }
+      throw err;
+    }
+
+    const queued = await this.repo.update(run._id, { executionJobId });
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "quickprompt.create",
+        resourceType: "quickPrompt",
+        resourceId: run._id,
+        after: {
+          inferenceId: detail.inferenceId,
+          creditsEstimated,
+        },
+        headers: ctx.headers,
+      }),
+    );
+
+    return queued ?? run;
+  }
+
+  async estimate(): Promise<{
+    creditsEstimated: number;
+    balance: number;
+    sufficient: boolean;
+  }> {
+    const creditsEstimated = estimateQuickPromptCredits();
+    const balance = await this.billingRepo.getBalance();
+    return {
+      creditsEstimated,
+      balance,
+      sufficient: balance >= creditsEstimated,
+    };
+  }
+
+  async get(runId: ObjectId): Promise<QuickPromptDocument> {
+    const run = await this.repo.findById(runId);
+    if (!run) throw new QuickPromptNotFoundError(runId.toString());
+    if (isActive(run.status) || (run.status === "completed" && !run.output)) {
+      return this.syncFromBackend(runId);
+    }
+    return run;
+  }
+
+  async syncFromBackend(runId: ObjectId): Promise<QuickPromptDocument> {
+    const run = await this.repo.findById(runId);
+    if (!run) throw new QuickPromptNotFoundError(runId.toString());
+    if (isTerminal(run.status) && (run.status !== "completed" || run.output)) {
+      return run;
+    }
+
+    const jobId = run.executionJobId ?? run._id.toString();
+    let remote;
+    try {
+      remote = await this.backend.getStatus(jobId);
+    } catch (err) {
+      if (err instanceof ModelMatcherBackendError && err.statusCode === 404) {
+        const updated = await this.repo.setStatus(runId, "failed", {
+          errorMessage: "Prompt job not found on execution plane",
+        });
+        await this.refundCreditsIfNeeded(runId, run.creditsCharged);
+        return updated ?? run;
+      }
+      throw err;
+    }
+
+    if (remote.status === "running" || remote.status === "queued") {
+      return (
+        (await this.repo.setStatus(runId, remote.status, {
+          startedAt: remote.status === "running" && !run.startedAt ? new Date() : run.startedAt,
+          errorMessage: remote.error_message,
+        })) ?? run
+      );
+    }
+
+    if (remote.status === "failed" || remote.status === "cancelled") {
+      const updated = await this.repo.setStatus(runId, remote.status, {
+        errorMessage: remote.error_message,
+      });
+      await this.refundCreditsIfNeeded(runId, run.creditsCharged);
+      return updated ?? run;
+    }
+
+    if (remote.status === "completed") {
+      const results = await this.backend.getResults(jobId);
+      const row = results.outputs.find((output) => output.inference_id === run.inferenceId)
+        ?? results.outputs[0];
+      const usage = row ? providerUsageFromWire(row.usage) : undefined;
+      const output: QuickPromptOutput | undefined = row
+        ? {
+            text: row.text,
+            error: row.error,
+            latencyMs: row.latency_ms,
+            tokenCount: row.token_count ?? usage?.totalTokens,
+            ...(usage ? { usage } : {}),
+          }
+        : undefined;
+      const updated = await this.repo.setStatus(runId, "completed", {
+        output: output ?? {},
+        errorMessage: results.error_message ?? row?.error,
+      });
+      return updated ?? run;
+    }
+
+    return run;
+  }
+
+  private async assertCompliance(catalogModelId: string | undefined): Promise<void> {
+    const activePolicies = await new CompliancePolicyRepository(this.db, this.orgId).list(true);
+    const hasActivePolicies =
+      activePolicies.length > 0 &&
+      (await getComplianceAccess(this.db, this.orgId)).policiesEnabled;
+    if (!hasActivePolicies) return;
+
+    if (!catalogModelId || !ObjectId.isValid(catalogModelId)) {
+      throw new QuickPromptInvalidStateError(
+        "This model does not satisfy the organization compliance policy",
+      );
+    }
+    const models = await this.modelRepo.findModelsByIds([new ObjectId(catalogModelId)]);
+    const compliant = await new ComplianceService(this.db, this.orgId).filterModels(models);
+    if (compliant.allowed.length === 0) {
+      throw new QuickPromptInvalidStateError(
+        "This model does not satisfy the organization compliance policy",
+      );
+    }
+  }
+
+  private async refundCreditsIfNeeded(runId: ObjectId, amount: number): Promise<void> {
+    if (amount <= 0) return;
+    const referenceId = runId.toString();
+    const refunds = await this.billingRepo.getUsageHistory({
+      referenceId,
+      reason: "refund",
+    });
+    if (refunds.length > 0) return;
+
+    const charges = await this.billingRepo.getUsageHistory({
+      referenceId,
+      reason: "quick_prompt",
+    });
+    if (charges.length === 0) return;
+
+    await this.billingRepo.addCredits(amount, "refund", { referenceId });
+  }
+}
+
+export { InsufficientCreditsError };
+
+export function serializeQuickPrompt(doc: QuickPromptDocument) {
+  return {
+    _id: doc._id.toString(),
+    inferenceId: doc.inferenceId,
+    displayName: doc.displayName,
+    providerSlug: doc.providerSlug,
+    prompt: doc.prompt,
+    status: doc.status,
+    output: doc.output
+      ? {
+          text: doc.output.text,
+          error: doc.output.error,
+          latencyMs: doc.output.latencyMs,
+          tokenCount: doc.output.tokenCount,
+          usage: doc.output.usage,
+        }
+      : undefined,
+    creditsEstimated: doc.creditsEstimated,
+    creditsCharged: doc.creditsCharged,
+    errorMessage: doc.errorMessage,
+    createdAt: doc.createdAt.toISOString(),
+    completedAt: doc.completedAt?.toISOString(),
+  };
+}

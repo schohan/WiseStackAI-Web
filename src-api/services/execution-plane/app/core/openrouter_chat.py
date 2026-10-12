@@ -11,6 +11,7 @@ from typing import Any
 import httpx
 
 from app.config import Settings
+from app.core.schemas import ProviderUsage
 
 
 class OpenRouterChatError(Exception):
@@ -24,6 +25,7 @@ class ChatCompletionResult:
     text: str
     latency_ms: int
     token_count: int
+    usage: ProviderUsage | None = None
 
 
 def is_openrouter_model_id(model_id: str) -> bool:
@@ -68,18 +70,78 @@ def _content_from_payload(payload: Any) -> str | None:
     return content if isinstance(content, str) else None
 
 
-def _token_count_from_payload(payload: Any) -> int:
+def _optional_int(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return max(0, round(value))
+
+
+def _optional_float(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    if value < 0:
+        return None
+    return float(value)
+
+
+def _optional_text(value: Any) -> str | None:
+    if not isinstance(value, str):
+        return None
+    trimmed = value.strip()
+    return trimmed or None
+
+
+def _provider_name(value: Any) -> str | None:
+    if isinstance(value, str):
+        return _optional_text(value)
+    if isinstance(value, dict):
+        return _optional_text(value.get("name")) or _optional_text(value.get("id"))
+    return None
+
+
+def _first_choice(payload: dict[str, Any]) -> dict[str, Any] | None:
+    choices = payload.get("choices")
+    if not isinstance(choices, list) or not choices or not isinstance(choices[0], dict):
+        return None
+    return choices[0]
+
+
+def usage_from_payload(payload: Any) -> ProviderUsage | None:
     if not isinstance(payload, dict):
+        return None
+    raw_usage = payload.get("usage")
+    usage = raw_usage if isinstance(raw_usage, dict) else {}
+    prompt_details = usage.get("prompt_tokens_details")
+    completion_details = usage.get("completion_tokens_details")
+    prompt_details = prompt_details if isinstance(prompt_details, dict) else {}
+    completion_details = completion_details if isinstance(completion_details, dict) else {}
+    choice = _first_choice(payload)
+    parsed = ProviderUsage(
+        prompt_tokens=_optional_int(usage.get("prompt_tokens")),
+        completion_tokens=_optional_int(usage.get("completion_tokens")),
+        total_tokens=_optional_int(usage.get("total_tokens")),
+        cached_tokens=_optional_int(prompt_details.get("cached_tokens")),
+        reasoning_tokens=_optional_int(completion_details.get("reasoning_tokens")),
+        cost_usd=_optional_float(usage.get("cost") if usage.get("cost") is not None else usage.get("cost_usd")),
+        finish_reason=_optional_text(choice.get("finish_reason")) if choice else None,
+        native_finish_reason=_optional_text(choice.get("native_finish_reason")) if choice else None,
+        generation_id=_optional_text(payload.get("id")),
+        model=_optional_text(payload.get("model")),
+        provider=_provider_name(payload.get("provider")),
+    )
+    if parsed.model_dump(exclude_none=True):
+        return parsed
+    return None
+
+
+def _token_count_from_payload(payload: Any) -> int:
+    usage = usage_from_payload(payload)
+    if usage is None:
         return 0
-    usage = payload.get("usage")
-    if not isinstance(usage, dict):
-        return 0
-    total = usage.get("total_tokens")
-    if isinstance(total, int | float):
-        return max(0, round(total))
-    completion = usage.get("completion_tokens")
-    if isinstance(completion, int | float):
-        return max(0, round(completion))
+    if usage.total_tokens is not None:
+        return usage.total_tokens
+    if usage.completion_tokens is not None:
+        return usage.completion_tokens
     return 0
 
 
@@ -127,7 +189,11 @@ async def chat_completion(
     async def _send() -> httpx.Response:
         return await send(
             settings.openrouter_chat_url,
-            {"model": model, "messages": messages},
+            {
+                "model": model,
+                "messages": messages,
+                "usage": {"include": True},
+            },
             headers,
             timeout_s,
         )
@@ -172,8 +238,10 @@ async def chat_completion(
     if not text:
         raise OpenRouterChatError("Empty response from model")
 
+    parsed_usage = usage_from_payload(payload)
     return ChatCompletionResult(
         text=text,
         latency_ms=latency_ms,
         token_count=_token_count_from_payload(payload),
+        usage=parsed_usage,
     )

@@ -30,6 +30,29 @@ describe("trial run contracts", () => {
       status: "completed",
       outputs: [{ inference_id: "acme/chat", text: "Hi" }],
     });
-    expect(result.outputs).toHaveLength(1);
+    expect(result.outputs[0]?.text).toBe("Hi");
+  });
+
+  it("keeps provider usage on a trial result", () => {
+    const result = parseModelMatcherRunResult({
+      job_id: "job_1",
+      status: "completed",
+      outputs: [
+        {
+          inference_id: "acme/chat",
+          text: "Hi",
+          token_count: 14,
+          usage: {
+            prompt_tokens: 6,
+            completion_tokens: 8,
+            total_tokens: 14,
+            finish_reason: "stop",
+            cost_usd: 0.00002,
+          },
+        },
+      ],
+    });
+    expect(result.outputs[0]?.usage?.prompt_tokens).toBe(6);
+    expect(result.outputs[0]?.usage?.finish_reason).toBe("stop");
   });
 });

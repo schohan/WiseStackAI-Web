@@ -1,0 +1,173 @@
+<script lang="ts">
+	import { onDestroy } from "svelte";
+	import ResponseUsage from "../shared/ResponseUsage.svelte";
+	import {
+		createQuickPrompt,
+		fetchQuickPrompt,
+		fetchQuickPromptEstimate,
+		QUICK_PROMPT_CREDIT_COST,
+		quickPromptIsActive,
+		type QuickPromptRecord,
+	} from "../../lib/quick-prompt-api";
+
+	interface Props {
+		orgId: string;
+		inferenceId: string;
+		modelName: string;
+		status?: string;
+	}
+
+	let { orgId, inferenceId, modelName, status }: Props = $props();
+
+	let creditCost = $state(QUICK_PROMPT_CREDIT_COST);
+	const canPrompt = $derived(status !== "deprecated" && status !== "inactive");
+
+	let prompt = $state("");
+	let balance = $state<number | null>(null);
+	let balanceLoading = $state(true);
+	let running = $state(false);
+	let error = $state<string | null>(null);
+	let result = $state<QuickPromptRecord | null>(null);
+	let pollGeneration = 0;
+
+	const insufficient = $derived(balance != null && balance < creditCost);
+	const canSubmit = $derived(
+		canPrompt && !running && prompt.trim().length > 0 && !insufficient,
+	);
+
+	async function loadBalance() {
+		balanceLoading = true;
+		try {
+			const estimate = await fetchQuickPromptEstimate(orgId);
+			creditCost = estimate.creditsEstimated;
+			balance = estimate.balance;
+		} catch {
+			balance = null;
+		} finally {
+			balanceLoading = false;
+		}
+	}
+
+	$effect(() => {
+		void orgId;
+		void loadBalance();
+	});
+
+	onDestroy(() => {
+		pollGeneration += 1;
+	});
+
+	function sleep(ms: number) {
+		return new Promise((resolve) => setTimeout(resolve, ms));
+	}
+
+	async function runPrompt() {
+		if (!canSubmit) return;
+		const generation = ++pollGeneration;
+		running = true;
+		error = null;
+		result = null;
+		try {
+			let current = await createQuickPrompt(orgId, {
+				inferenceId,
+				prompt: prompt.trim(),
+			});
+			if (generation !== pollGeneration) return;
+			result = current;
+			while (generation === pollGeneration && quickPromptIsActive(current.status)) {
+				await sleep(1200);
+				if (generation !== pollGeneration) return;
+				current = await fetchQuickPrompt(orgId, current._id);
+				result = current;
+			}
+			await loadBalance();
+		} catch (err) {
+			if (generation === pollGeneration) {
+				error = err instanceof Error ? err.message : "Failed to run prompt";
+			}
+		} finally {
+			if (generation === pollGeneration) running = false;
+		}
+	}
+</script>
+
+<section id="quick-prompt" class="card">
+	<div class="card-header">
+		<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Try this model</h2>
+		<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+			Run one prompt against {modelName}. Each run uses {creditCost} credit from your organization's balance.
+		</p>
+	</div>
+	<div class="card-body space-y-3">
+		{#if !canPrompt}
+			<p class="text-sm text-slate-500 dark:text-slate-400">
+				This model is {status} and cannot be prompted. You can still add it to a collection.
+			</p>
+		{:else}
+			<label class="block text-sm font-medium text-slate-700 dark:text-slate-200" for="quick-prompt-input">
+				Prompt
+			</label>
+			<textarea
+				id="quick-prompt-input"
+				bind:value={prompt}
+				rows="4"
+				disabled={running}
+				class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
+				placeholder="Ask this model something short and representative."
+			></textarea>
+			<div class="flex flex-wrap items-center justify-between gap-3">
+				<p class="text-xs text-slate-500 dark:text-slate-400">
+					{#if balanceLoading}
+						Checking credit balance…
+					{:else if balance == null}
+						Credit balance unavailable.
+						<a href="/app/settings/billing" class="text-brand-600 hover:text-brand-500 font-medium">Billing</a>
+					{:else if insufficient}
+						Not enough credits ({balance.toLocaleString()} remaining, {creditCost} required).
+						<a href="/app/settings/billing" class="text-brand-600 hover:text-brand-500 font-medium">Add credits</a>
+					{:else}
+						{balance.toLocaleString()} credits remaining · {creditCost} per run
+					{/if}
+				</p>
+				<button type="button" class="btn btn--primary text-sm" disabled={!canSubmit} onclick={runPrompt}>
+					{running ? "Running…" : "Run prompt"}
+				</button>
+			</div>
+		{/if}
+
+		{#if error}
+			<p class="text-sm text-danger">{error}</p>
+		{/if}
+
+		{#if result}
+			<div class="rounded-md border border-slate-200 dark:border-gray-700 p-3 space-y-2">
+				<p class="text-xs font-medium uppercase tracking-wide text-slate-500">
+					{result.status === "queued" || result.status === "running"
+						? "Waiting for the model…"
+						: result.status}
+				</p>
+				{#if result.output?.text}
+					<p class="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap">{result.output.text}</p>
+				{/if}
+				{#if result.output?.error}
+					<p class="text-sm text-danger whitespace-pre-wrap">{result.output.error}</p>
+				{/if}
+				{#if result.status === "failed" || result.status === "cancelled"}
+					<p class="text-sm text-slate-600 dark:text-slate-300">
+						{result.errorMessage ?? "The prompt did not finish."}
+						{#if result.creditsCharged > 0}
+							The credit was refunded.
+						{/if}
+					</p>
+				{/if}
+				{#if result.output?.latencyMs != null || result.output?.usage || result.output?.tokenCount != null}
+					<ResponseUsage
+						latencyMs={result.output?.latencyMs}
+						usage={result.output?.usage}
+						tokenCount={result.output?.tokenCount}
+					/>
+				{/if}
+			</div>
+		{/if}
+	</div>
+</section>

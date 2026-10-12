@@ -6,6 +6,10 @@
 		toRunViewModel,
 		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
+	import {
+		deleteEvaluationDefinition,
+		setEvaluationArchived,
+	} from "../../lib/find/evaluation-api";
 	import type { WorkspaceEvaluation, WorkspaceEvaluationViewModel } from "../../lib/find";
 
 	interface Props {
@@ -15,6 +19,9 @@
 		canRun?: boolean;
 		compact?: boolean;
 		showHeader?: boolean;
+		view?: "active" | "archived";
+		onViewChange?: (view: "active" | "archived") => void;
+		onChanged?: () => void;
 	}
 
 	let {
@@ -24,10 +31,15 @@
 		canRun = true,
 		compact = false,
 		showHeader = true,
+		view = "active",
+		onViewChange,
+		onChanged,
 	}: Props = $props();
 
 	let expandedIds = $state<Set<string>>(new Set());
 	let openMenuId = $state<string | null>(null);
+	let actingId = $state<string | null>(null);
+	let actionError = $state<string | null>(null);
 
 	const views = $derived(
 		sortWorkspaceEvaluationViewModels(
@@ -65,6 +77,43 @@
 		);
 	}
 
+	async function archiveEvaluation(evaluation: WorkspaceEvaluation) {
+		if (!canRun || actingId) return;
+		actingId = evaluation._id;
+		actionError = null;
+		openMenuId = null;
+		try {
+			await setEvaluationArchived(orgId, evaluation._id, view !== "archived");
+			onChanged?.();
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not update this evaluation";
+		} finally {
+			actingId = null;
+		}
+	}
+
+	async function removeEvaluation(evaluation: WorkspaceEvaluation) {
+		if (!canRun || actingId) return;
+		const activeRun = (evaluation.runs ?? []).some(
+			(run) => run.status === "queued" || run.status === "running",
+		);
+		const message = activeRun
+			? `Delete “${evaluation.name}”? In-progress runs will be cancelled, and the evaluation will be permanently removed.`
+			: `Delete “${evaluation.name}”? This permanently removes the evaluation and its runs.`;
+		if (!confirm(message)) return;
+		actingId = evaluation._id;
+		actionError = null;
+		openMenuId = null;
+		try {
+			await deleteEvaluationDefinition(orgId, evaluation._id);
+			onChanged?.();
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not delete this evaluation";
+		} finally {
+			actingId = null;
+		}
+	}
+
 	function formatDate(iso: string): string {
 		return new Date(iso).toLocaleDateString("en-US", {
 			month: "short",
@@ -92,16 +141,50 @@
 		<div>
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Evaluations</h2>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-				{views.length === 0
-					? "Create your first evaluation to compare models on a golden dataset."
-					: `${views.length} evaluation${views.length === 1 ? "" : "s"} with run history and re-run controls.`}
+				{view === "archived"
+					? views.length === 0
+						? "Archived evaluations stay out of the active list until you restore them."
+						: `${views.length} archived evaluation${views.length === 1 ? "" : "s"}.`
+					: views.length === 0
+						? "Create your first evaluation to compare models on a golden dataset."
+						: `${views.length} evaluation${views.length === 1 ? "" : "s"} with run history and re-run controls.`}
 			</p>
+			{#if onViewChange}
+				<div class="mt-3 flex gap-2" role="group" aria-label="Evaluation list">
+					<button
+						type="button"
+						class="rounded-full px-3 py-1 text-xs font-medium {view === 'active'
+							? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+							: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700'}"
+						aria-pressed={view === "active"}
+						onclick={() => onViewChange?.("active")}
+					>
+						Active
+					</button>
+					<button
+						type="button"
+						class="rounded-full px-3 py-1 text-xs font-medium {view === 'archived'
+							? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+							: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700'}"
+						aria-pressed={view === "archived"}
+						onclick={() => onViewChange?.("archived")}
+					>
+						Archived
+					</button>
+				</div>
+			{/if}
 		</div>
-		{#if canRun}
+		{#if canRun && view !== "archived"}
 			<a href={startEvaluationHref(workspaceId)} class="btn btn--primary text-sm shrink-0">
 				New evaluation
 			</a>
 		{/if}
+	</div>
+{/if}
+
+{#if actionError}
+	<div class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+		{actionError}
 	</div>
 {/if}
 
@@ -124,7 +207,9 @@
 			/>
 		</svg>
 		<p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-			Shortlist models, attach a dataset, and submit jobs you can track and re-run from here.
+			{view === "archived"
+				? "No archived evaluations."
+				: "Shortlist models, attach a dataset, and submit jobs you can track and re-run from here."}
 		</p>
 	</div>
 {:else}
@@ -206,7 +291,7 @@
 								>
 									Manage
 								</a>
-								{#if view.secondaryActionLabel && view.secondaryActionHref && canRun}
+								{#if view.secondaryActionLabel && view.secondaryActionHref && canRun && view.evaluation.status !== "archived"}
 									<a
 										role="menuitem"
 										href={view.secondaryActionHref}
@@ -215,6 +300,26 @@
 									>
 										{view.secondaryActionLabel}
 									</a>
+								{/if}
+								{#if canRun}
+									<button
+										type="button"
+										role="menuitem"
+										class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+										disabled={actingId === view.evaluation._id}
+										onclick={() => archiveEvaluation(view.evaluation)}
+									>
+										{view.evaluation.status === "archived" ? "Restore" : "Archive"}
+									</button>
+									<button
+										type="button"
+										role="menuitem"
+										class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-gray-700 dark:text-red-400 dark:hover:bg-red-950/40"
+										disabled={actingId === view.evaluation._id}
+										onclick={() => removeEvaluation(view.evaluation)}
+									>
+										Delete
+									</button>
 								{/if}
 							</div>
 						{/if}

@@ -30,10 +30,25 @@ export interface ChatCompletionInput {
   signal?: AbortSignal;
 }
 
+export interface ChatCompletionUsage {
+  promptTokens?: number;
+  completionTokens?: number;
+  totalTokens?: number;
+  cachedTokens?: number;
+  reasoningTokens?: number;
+  costUsd?: number;
+  finishReason?: string;
+  nativeFinishReason?: string;
+  generationId?: string;
+  model?: string;
+  provider?: string;
+}
+
 export interface ChatCompletionResult {
   text: string;
   latencyMs: number;
   tokenCount: number;
+  usage?: ChatCompletionUsage;
 }
 
 export function isOpenRouterModelId(id: string): boolean {
@@ -69,21 +84,69 @@ function contentFromPayload(payload: unknown): string | undefined {
   return undefined;
 }
 
+function finiteNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+function nonNegativeInt(value: unknown): number | undefined {
+  const number = finiteNumber(value);
+  if (number == null) return undefined;
+  return Math.max(0, Math.round(number));
+}
+
+function text(value: unknown): string | undefined {
+  return typeof value === "string" && value.trim() ? value.trim() : undefined;
+}
+
+function providerName(value: unknown): string | undefined {
+  if (typeof value === "string") return text(value);
+  if (value && typeof value === "object") {
+    const record = value as { name?: unknown; id?: unknown };
+    return text(record.name) ?? text(record.id);
+  }
+  return undefined;
+}
+
+export function usageFromPayload(payload: unknown): ChatCompletionUsage | undefined {
+  if (!payload || typeof payload !== "object") return undefined;
+  const record = payload as {
+    id?: unknown;
+    model?: unknown;
+    provider?: unknown;
+    usage?: {
+      prompt_tokens?: unknown;
+      completion_tokens?: unknown;
+      total_tokens?: unknown;
+      cost?: unknown;
+      cost_usd?: unknown;
+      prompt_tokens_details?: { cached_tokens?: unknown };
+      completion_tokens_details?: { reasoning_tokens?: unknown };
+    };
+    choices?: Array<{ finish_reason?: unknown; native_finish_reason?: unknown }>;
+  };
+  const usage = record.usage ?? {};
+  const choice = record.choices?.[0];
+  const mapped: ChatCompletionUsage = {
+    promptTokens: nonNegativeInt(usage.prompt_tokens),
+    completionTokens: nonNegativeInt(usage.completion_tokens),
+    totalTokens: nonNegativeInt(usage.total_tokens),
+    cachedTokens: nonNegativeInt(usage.prompt_tokens_details?.cached_tokens),
+    reasoningTokens: nonNegativeInt(usage.completion_tokens_details?.reasoning_tokens),
+    costUsd: finiteNumber(usage.cost ?? usage.cost_usd),
+    finishReason: text(choice?.finish_reason),
+    nativeFinishReason: text(choice?.native_finish_reason),
+    generationId: text(record.id),
+    model: text(record.model),
+    provider: providerName(record.provider),
+  };
+  if (mapped.costUsd != null && mapped.costUsd < 0) delete mapped.costUsd;
+  return Object.values(mapped).some((value) => value != null) ? mapped : undefined;
+}
+
 function tokenCountFromPayload(payload: unknown): number {
-  if (!payload || typeof payload !== "object") return 0;
-  const usage = (payload as { usage?: { total_tokens?: unknown; completion_tokens?: unknown } })
-    .usage;
-  if (!usage || typeof usage !== "object") return 0;
-  if (typeof usage.total_tokens === "number" && Number.isFinite(usage.total_tokens)) {
-    return Math.max(0, Math.round(usage.total_tokens));
-  }
-  if (
-    typeof usage.completion_tokens === "number" &&
-    Number.isFinite(usage.completion_tokens)
-  ) {
-    return Math.max(0, Math.round(usage.completion_tokens));
-  }
-  return 0;
+  const usage = usageFromPayload(payload);
+  if (!usage) return 0;
+  return usage.totalTokens ?? usage.completionTokens ?? 0;
 }
 
 export async function chatCompletion(
@@ -116,7 +179,11 @@ export async function chatCompletion(
         "http-referer": config.httpReferer,
         "x-title": config.appTitle,
       },
-      body: JSON.stringify({ model: input.model, messages }),
+      body: JSON.stringify({
+        model: input.model,
+        messages,
+        usage: { include: true },
+      }),
       signal,
     });
   } catch (err) {
@@ -150,9 +217,11 @@ export async function chatCompletion(
     throw new OpenRouterChatError("Empty response from model");
   }
 
+  const usage = usageFromPayload(payload);
   return {
     text,
     latencyMs,
     tokenCount: tokenCountFromPayload(payload),
+    ...(usage ? { usage } : {}),
   };
 }

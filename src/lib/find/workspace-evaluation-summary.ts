@@ -130,6 +130,12 @@ function getPrimaryAction(
 	workspaceId: string,
 	evaluation: WorkspaceEvaluation,
 ): { label: string; href: string } {
+	if (evaluation.status === "archived") {
+		return {
+			label: "View evaluation",
+			href: FIND_ROUTES.workspaceEvaluationDetail(workspaceId, evaluation._id),
+		};
+	}
 	if (evaluation.status === "draft") {
 		const resumeQuery: Record<string, string> = { evaluationId: evaluation._id };
 		if (modelIdsFor(evaluation).length > 0) {
@@ -176,7 +182,7 @@ function getSecondaryAction(
 	workspaceId: string,
 	evaluation: WorkspaceEvaluation,
 ): { label: string; href: string } | null {
-	if (evaluation.status === "draft") return null;
+	if (evaluation.status === "draft" || evaluation.status === "archived") return null;
 	const canRerun =
 		evaluation.datasetId &&
 		modelIdsFor(evaluation).length > 0 &&
@@ -189,6 +195,7 @@ function getSecondaryAction(
 }
 
 function getAttentionLabel(evaluation: WorkspaceEvaluation): string | null {
+	if (evaluation.status === "archived") return null;
 	const modelIds = modelIdsFor(evaluation);
 	const failedRun = (evaluation.runs ?? []).find((r) => r.status === "failed");
 	if (failedRun) return "Run failed";

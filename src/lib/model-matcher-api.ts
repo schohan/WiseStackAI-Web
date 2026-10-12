@@ -1,3 +1,5 @@
+import type { ProviderUsage } from "./provider-usage";
+
 export interface ModelMatcherSnapshotModel {
   inferenceId: string;
   displayName: string;
@@ -13,6 +15,7 @@ export interface ModelMatcherOutput {
   tokenCount?: number;
   inputTokenCount?: number;
   outputTokenCount?: number;
+  usage?: ProviderUsage;
   observedTestRunCostUsd?: number;
   tokenCostAssumption?: string;
   costProjection?: {
@@ -48,6 +51,7 @@ export interface ModelMatcherRecord {
   };
   judgments?: ModelMatcherJudgment[];
   status: string;
+  archivedAt?: string;
   progress: { completed: number; total: number };
   winnerInferenceId?: string;
   winnerModelId?: string;
@@ -73,10 +77,11 @@ export async function fetchModelMatcherAccess(orgId: string): Promise<ModelMatch
 export async function listWorkspaceModelMatchers(
   orgId: string,
   workspaceId: string,
+  options?: { archived?: boolean },
 ): Promise<ModelMatcherRecord[]> {
-  const res = await fetch(
-    `/api/orgs/${orgId}/model-matcher?presetId=${encodeURIComponent(workspaceId)}`,
-  );
+  const params = new URLSearchParams({ presetId: workspaceId });
+  if (options?.archived) params.set("archived", "true");
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher?${params}`);
   if (!res.ok) {
     const data = (await res.json().catch(() => ({}))) as Record<string, string>;
     throw new Error(data.error ?? "Failed to load matches");
@@ -134,6 +139,45 @@ export async function fetchModelMatcher(orgId: string, trialId: string): Promise
     throw new Error(data.error ?? "Failed to load match");
   }
   return data.trial;
+}
+
+async function postModelMatcherLifecycle(
+  orgId: string,
+  trialId: string,
+  action: "archive" | "restore" | "delete",
+): Promise<ModelMatcherRecord | null> {
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}/lifecycle`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ action }),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    trial?: ModelMatcherRecord;
+    deleted?: boolean;
+    error?: string;
+  };
+  if (!res.ok) {
+    throw new Error(data.error ?? "Failed to update match");
+  }
+  return data.trial ?? null;
+}
+
+export async function setModelMatcherArchived(
+  orgId: string,
+  trialId: string,
+  archived: boolean,
+): Promise<ModelMatcherRecord> {
+  const trial = await postModelMatcherLifecycle(
+    orgId,
+    trialId,
+    archived ? "archive" : "restore",
+  );
+  if (!trial) throw new Error("Match was not returned");
+  return trial;
+}
+
+export async function deleteModelMatcher(orgId: string, trialId: string): Promise<void> {
+  await postModelMatcherLifecycle(orgId, trialId, "delete");
 }
 
 export async function cancelModelMatcher(orgId: string, trialId: string): Promise<ModelMatcherRecord> {

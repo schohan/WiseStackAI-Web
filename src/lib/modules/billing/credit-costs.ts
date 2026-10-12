@@ -35,6 +35,8 @@ export const CREDIT_COSTS = {
   goldenSynthesisPerDocument: 1,
   /** Credits per model in a Model Matcher run (one prompt × N models). */
   modelMatcherRun: 1,
+  /** One prompt against one registry model. */
+  quickPrompt: 1,
 } as const;
 
 /**
@@ -105,6 +107,11 @@ export function estimateSynthesisCredits(input: {
 /** Estimate credits for a Model Matcher (one prompt against N models). */
 export function estimateModelMatcherCredits(modelCount: number): number {
   return Math.max(0, Math.ceil(modelCount * CREDIT_COSTS.modelMatcherRun));
+}
+
+/** Credits charged to run one prompt against a single registry model. */
+export function estimateQuickPromptCredits(): number {
+  return CREDIT_COSTS.quickPrompt;
 }
 
 /** Infer optional eval check costs from configured metrics. */

@@ -5,12 +5,29 @@ import { ContractValidationError } from "./errors";
  * Wire format: Execution Plane → Control Plane trial outputs.
  * Mirrors `contracts/model-matcher-run-result.schema.json` ($id v1).
  */
+export const ProviderUsageWireSchema = z
+  .object({
+    prompt_tokens: z.number().int().min(0).optional(),
+    completion_tokens: z.number().int().min(0).optional(),
+    total_tokens: z.number().int().min(0).optional(),
+    cached_tokens: z.number().int().min(0).optional(),
+    reasoning_tokens: z.number().int().min(0).optional(),
+    cost_usd: z.number().min(0).optional(),
+    finish_reason: z.string().optional(),
+    native_finish_reason: z.string().optional(),
+    generation_id: z.string().optional(),
+    model: z.string().optional(),
+    provider: z.string().optional(),
+  })
+  .strict();
+
 export const ModelMatcherRunOutputSchema = z
   .object({
     inference_id: z.string().min(1),
     text: z.string().optional(),
     latency_ms: z.number().optional(),
     token_count: z.number().int().min(0).optional(),
+    usage: ProviderUsageWireSchema.optional(),
     error: z.string().optional(),
   })
   .strict();

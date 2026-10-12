@@ -20,6 +20,45 @@ class RecordEvaluationResult:
     latency_ms: int
     token_count: int
     cost: float
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
+    cached_tokens: int | None = None
+    reasoning_tokens: int | None = None
+    provider_cost_usd: float | None = None
+    finish_reason: str | None = None
+    native_finish_reason: str | None = None
+    generation_id: str | None = None
+    served_model: str | None = None
+    provider: str | None = None
+
+
+def _result_metadata(row: RecordEvaluationResult) -> dict[str, float | str]:
+    metadata: dict[str, float | str] = {
+        "latency_ms": float(row.latency_ms),
+        "token_count": float(row.token_count),
+        "cost": float(row.cost),
+    }
+    numeric = {
+        "prompt_tokens": row.prompt_tokens,
+        "completion_tokens": row.completion_tokens,
+        "cached_tokens": row.cached_tokens,
+        "reasoning_tokens": row.reasoning_tokens,
+        "provider_cost_usd": row.provider_cost_usd,
+    }
+    for key, value in numeric.items():
+        if value is not None:
+            metadata[key] = float(value)
+    text = {
+        "finish_reason": row.finish_reason,
+        "native_finish_reason": row.native_finish_reason,
+        "generation_id": row.generation_id,
+        "served_model": row.served_model,
+        "provider": row.provider,
+    }
+    for key, value in text.items():
+        if value:
+            metadata[key] = value
+    return metadata
 
 
 def _composite_score(scores: dict[str, float]) -> float:
@@ -51,11 +90,7 @@ class ResultAggregator:
                     expected_output=row.expected_output,
                     actual_output=row.actual_output,
                     scores=dict(row.scores.scores),
-                    metadata={
-                        "latency_ms": float(row.latency_ms),
-                        "token_count": float(row.token_count),
-                        "cost": float(row.cost),
-                    },
+                    metadata=_result_metadata(row),
                 )
             )
 

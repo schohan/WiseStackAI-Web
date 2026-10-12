@@ -22,9 +22,11 @@ export async function GET(context: APIContext): Promise<Response> {
   const presetId = parseObjectId(presetIdParam ?? undefined, "presetId");
   if (presetId instanceof Response) return presetId;
 
+  const archived = context.url.searchParams.get("archived") === "true";
+
   try {
     const service = trialService(auth.db, auth.orgId);
-    const trials = await service.listByPreset(presetId);
+    const trials = await service.listByPreset(presetId, { archived });
     return jsonResponse({ trials: trials.map(serializeModelMatcher) });
   } catch (err) {
     return trialErrorResponse(err);

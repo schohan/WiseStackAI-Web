@@ -1,12 +1,15 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
+	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
 		addModelMatcherJudgment,
 		cancelModelMatcher,
+		deleteModelMatcher,
 		fetchModelMatcher,
+		setModelMatcherArchived,
 		listWorkspaceEvaluationsForShortlist,
 		setModelMatcherWinner,
 		type ModelMatcherJudgment,
@@ -241,6 +244,37 @@
 		});
 	}
 
+	async function onArchive() {
+		if (!canRunModelMatcher || !trial) return;
+		busy = true;
+		error = null;
+		try {
+			trial = await setModelMatcherArchived(orgId, trialId, !trial.archivedAt);
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Could not update this match";
+		} finally {
+			busy = false;
+		}
+	}
+
+	async function onDelete() {
+		if (!canRunModelMatcher || !trial) return;
+		const running = trial.status === "queued" || trial.status === "running";
+		const message = running
+			? "Delete this match? The run will be cancelled and the match will be permanently removed."
+			: "Delete this match? This permanently removes the prompt, outputs, and winner.";
+		if (!confirm(message)) return;
+		busy = true;
+		error = null;
+		try {
+			await deleteModelMatcher(orgId, trialId);
+			window.location.href = FIND_ROUTES.workspaceModelMatcher(workspaceId);
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Could not delete this match";
+			busy = false;
+		}
+	}
+
 	async function onCancel() {
 		if (!canRunModelMatcher) return;
 		busy = true;
@@ -405,12 +439,28 @@
 						{trial.status} · {trial.categoryId}
 					</p>
 				</div>
-				{#if active && canRunModelMatcher}
-					<button type="button" class="btn btn--secondary text-sm" onclick={onCancel} disabled={busy}>
-						Cancel
-					</button>
+				{#if canRunModelMatcher}
+					<div class="flex flex-wrap gap-2">
+						{#if active}
+							<button type="button" class="btn btn--secondary text-sm" onclick={onCancel} disabled={busy}>
+								Cancel
+							</button>
+						{/if}
+						<button type="button" class="btn btn--secondary text-sm" onclick={onArchive} disabled={busy}>
+							{trial.archivedAt ? "Restore" : "Archive"}
+						</button>
+						<button type="button" class="btn btn--danger text-sm" onclick={onDelete} disabled={busy}>
+							Delete
+						</button>
+					</div>
 				{/if}
 			</div>
+
+			{#if trial.archivedAt}
+				<div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-slate-300">
+					This match is archived and hidden from the active list.
+				</div>
+			{/if}
 
 			<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 mb-4 text-sm">
 				<div class="flex flex-wrap items-center justify-between gap-2">
@@ -548,14 +598,14 @@
 								>
 									{truncatePreview(out?.text ?? "")}
 								</p>
-								{#if out?.latencyMs != null || out?.tokenCount != null}
-									<p class="mt-2 text-xs text-slate-400">
-										{#if out.latencyMs != null}{out.latencyMs} ms{/if}
-										{#if out.latencyMs != null && out.tokenCount != null}
-											<span aria-hidden="true"> · </span>
-										{/if}
-										{#if out.tokenCount != null}{out.tokenCount} tokens{/if}
-									</p>
+								{#if out?.usage || out?.latencyMs != null || out?.tokenCount != null}
+									<div class="mt-3">
+										<ResponseUsage
+											latencyMs={out?.latencyMs}
+											usage={out?.usage}
+											tokenCount={out?.tokenCount}
+										/>
+									</div>
 								{/if}
 								{#if out?.observedTestRunCostUsd != null || out?.costProjection}
 									<div class="mt-2 text-xs text-slate-500 space-y-0.5">
@@ -653,8 +703,14 @@
 									{leftOut?.text ?? "No output"}
 								</div>
 								<footer
-									class="flex flex-wrap gap-2 px-3 py-2 border-t border-slate-100 dark:border-gray-800"
+									class="flex flex-col gap-3 px-3 py-2 border-t border-slate-100 dark:border-gray-800"
 								>
+									<ResponseUsage
+										latencyMs={leftOut?.latencyMs}
+										usage={leftOut?.usage}
+										tokenCount={leftOut?.tokenCount}
+									/>
+									<div class="flex flex-wrap gap-2">
 									<button
 										type="button"
 										class="btn text-xs"
@@ -671,6 +727,7 @@
 									>
 										Copy
 									</button>
+									</div>
 								</footer>
 							</section>
 						{/if}
@@ -740,8 +797,14 @@
 									{rightOut?.text ?? "No output"}
 								</div>
 								<footer
-									class="flex flex-wrap gap-2 px-3 py-2 border-t border-slate-100 dark:border-gray-800"
+									class="flex flex-col gap-3 px-3 py-2 border-t border-slate-100 dark:border-gray-800"
 								>
+									<ResponseUsage
+										latencyMs={rightOut?.latencyMs}
+										usage={rightOut?.usage}
+										tokenCount={rightOut?.tokenCount}
+									/>
+									<div class="flex flex-wrap gap-2">
 									<button
 										type="button"
 										class="btn text-xs"
@@ -758,6 +821,7 @@
 									>
 										Copy
 									</button>
+									</div>
 								</footer>
 							</section>
 						{/if}

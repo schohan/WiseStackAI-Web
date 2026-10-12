@@ -18,6 +18,8 @@ class InferenceResponse:
     latency_ms: int
     token_count: int
     cost: float
+    prompt_tokens: int | None = None
+    completion_tokens: int | None = None
 
 
 def _seed_from_key(key: str) -> int:
@@ -85,7 +87,9 @@ class MockInferenceClient:
         if model.latency_p50_ms:
             latency_ms = round(model.latency_p50_ms * (0.8 + rng.random() * 0.4))
 
-        token_count = round((len(record.input) + len(text)) / 4)
+        prompt_tokens = round(len(record.input) / 4)
+        completion_tokens = round(len(text) / 4)
+        token_count = prompt_tokens + completion_tokens
         cost = _estimate_cost(model, record.input, text)
 
         return InferenceResponse(
@@ -94,6 +98,8 @@ class MockInferenceClient:
             latency_ms=latency_ms,
             token_count=token_count,
             cost=cost,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
         )
 
 

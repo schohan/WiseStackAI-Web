@@ -254,6 +254,8 @@ class EvaluationRuntime:
                     latency_ms=inference.latency_ms,
                     token_count=inference.token_count,
                     cost=inference.cost,
+                    prompt_tokens=inference.prompt_tokens,
+                    completion_tokens=inference.completion_tokens,
                 ),
                 score,
             )

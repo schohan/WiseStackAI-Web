@@ -9,9 +9,20 @@ import structlog
 
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.model_matcher_live_runner import failed_models_message
-from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
+from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest, ProviderUsage
 
 logger = structlog.get_logger()
+
+
+def _mock_usage(prompt: str, text: str) -> tuple[int, ProviderUsage]:
+    prompt_tokens = max(1, round(len(prompt) / 4))
+    completion_tokens = max(1, round(len(text) / 4))
+    total_tokens = prompt_tokens + completion_tokens
+    return total_tokens, ProviderUsage(
+        prompt_tokens=prompt_tokens,
+        completion_tokens=completion_tokens,
+        total_tokens=total_tokens,
+    )
 
 
 async def _sleep_ms(ms: int, abort_event: asyncio.Event) -> None:
@@ -60,12 +71,15 @@ async def run_mock_model_matcher(
                     ModelMatcherRunOutput(inference_id=model.inference_id, error="Mock model failure")
                 )
             else:
+                text = f"Mock output from {model.inference_id}: {prompt_excerpt}"
+                token_count, usage = _mock_usage(payload.prompt, text)
                 outputs.append(
                     ModelMatcherRunOutput(
                         inference_id=model.inference_id,
-                        text=f"Mock output from {model.inference_id}: {prompt_excerpt}",
+                        text=text,
                         latency_ms=40 + index * 5,
-                        token_count=max(8, len(prompt_excerpt.split()) + 12),
+                        token_count=token_count,
+                        usage=usage,
                     )
                 )
             registry.set_status(

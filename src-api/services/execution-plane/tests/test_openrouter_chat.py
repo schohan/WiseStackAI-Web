@@ -36,12 +36,28 @@ async def test_success_parses_text_and_tokens() -> None:
         assert json_body["model"] == "acme/alpha"
         assert json_body["messages"][0]["role"] == "system"
         return httpx.Response(
-            200,
-            json={
-                "choices": [{"message": {"content": " Gravity is a force. "}}],
-                "usage": {"total_tokens": 14},
-            },
-        )
+                200,
+                json={
+                    "id": "gen-1",
+                    "model": "acme/alpha",
+                    "provider": "Acme",
+                    "choices": [
+                        {
+                            "finish_reason": "stop",
+                            "native_finish_reason": "STOP",
+                            "message": {"content": " Gravity is a force. "},
+                        }
+                    ],
+                    "usage": {
+                        "prompt_tokens": 6,
+                        "completion_tokens": 8,
+                        "total_tokens": 14,
+                        "cost": 0.000021,
+                        "prompt_tokens_details": {"cached_tokens": 2},
+                        "completion_tokens_details": {"reasoning_tokens": 3},
+                    },
+                },
+            )
 
     result = await chat_completion(
         settings=_settings(),
@@ -52,6 +68,17 @@ async def test_success_parses_text_and_tokens() -> None:
     )
     assert result.text == "Gravity is a force."
     assert result.token_count == 14
+    assert result.usage is not None
+    assert result.usage.prompt_tokens == 6
+    assert result.usage.completion_tokens == 8
+    assert result.usage.cached_tokens == 2
+    assert result.usage.reasoning_tokens == 3
+    assert result.usage.cost_usd == 0.000021
+    assert result.usage.finish_reason == "stop"
+    assert result.usage.native_finish_reason == "STOP"
+    assert result.usage.generation_id == "gen-1"
+    assert result.usage.model == "acme/alpha"
+    assert result.usage.provider == "Acme"
 
 
 @pytest.mark.asyncio

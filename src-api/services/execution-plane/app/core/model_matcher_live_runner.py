@@ -39,6 +39,7 @@ def create_openrouter_chat_fn(
             text=result.text,
             latency_ms=result.latency_ms,
             token_count=result.token_count,
+            usage=result.usage,
         )
 
     return _chat

@@ -1,4 +1,7 @@
 <script lang="ts">
+	import ResponseUsage from "../shared/ResponseUsage.svelte";
+	import type { ProviderUsage } from "../../lib/provider-usage";
+
 	interface Props {
 		open: boolean;
 		modelName: string;
@@ -8,6 +11,7 @@
 		response: string;
 		latencyMs?: number;
 		tokenCount?: number;
+		usage?: ProviderUsage;
 		matchHref: string;
 		onclose: () => void;
 	}
@@ -21,18 +25,12 @@
 		response,
 		latencyMs,
 		tokenCount,
+		usage,
 		matchHref,
 		onclose,
 	}: Props = $props();
 
 	let closeButton = $state<HTMLButtonElement | null>(null);
-
-	const meta = $derived.by(() => {
-		const parts: string[] = [];
-		if (latencyMs != null) parts.push(`${latencyMs} ms`);
-		if (tokenCount != null) parts.push(`${tokenCount} tokens`);
-		return parts.join(" · ");
-	});
 
 	function onKeydown(event: KeyboardEvent) {
 		if (open && event.key === "Escape") onclose();
@@ -111,9 +109,12 @@
 						Winning response
 					</h3>
 					<p class="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{response}</p>
-					{#if meta}
-						<p class="mt-2 text-xs text-slate-400 dark:text-slate-500">{meta}</p>
-					{/if}
+					<div class="mt-3">
+						<ResponseUsage
+							{latencyMs}
+							usage={usage ?? (tokenCount != null ? { totalTokens: tokenCount } : undefined)}
+						/>
+					</div>
 				</section>
 			</div>
 

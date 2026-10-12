@@ -29,6 +29,8 @@ export interface BackendResultRow {
     latency_ms: number;
     token_count: number;
     cost: number;
+    prompt_tokens?: number;
+    completion_tokens?: number;
   };
 }
 
@@ -132,6 +134,8 @@ export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults
         for (const metric of metrics) {
           scores[metric] = mockScore(metric);
         }
+        const promptTokens = Math.round(sample.input.length / 4);
+        const completionTokens = Math.round(sample.expected_output.length / 4);
         results.push({
           model_id: modelId,
           sample_index: si,
@@ -142,8 +146,10 @@ export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults
           scores,
           metadata: {
             latency_ms: mockLatency(meta),
-            token_count: Math.round((sample.input.length + sample.expected_output.length) / 4),
+            token_count: promptTokens + completionTokens,
             cost: mockCost(meta, sample.input, sample.expected_output),
+            prompt_tokens: promptTokens,
+            completion_tokens: completionTokens,
           },
         });
       }

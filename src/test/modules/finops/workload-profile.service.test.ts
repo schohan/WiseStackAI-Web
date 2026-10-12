@@ -5,6 +5,7 @@ import {
   setupTestDb,
   teardownTestDb,
 } from "../../helpers/mongodb";
+import { WorkloadProfileValidationError } from "../../../lib/modules/finops/cost-projection.schema";
 import { WorkloadProfileService } from "../../../lib/modules/finops/workload-profile.service";
 
 let db: Db;
@@ -38,7 +39,7 @@ beforeEach(async () => {
   await db.collection("organizations").insertOne({
     _id: orgId,
     name: "FinOps test",
-    plan: "business",
+    plan: "enterprise",
   });
   await db.collection("teams").insertOne({
     _id: teamId,
@@ -88,6 +89,49 @@ describe("WorkloadProfileService", () => {
     expect(
       (await service.getEffective({ workspaceId: workspaceId.toString() }))?.name,
     ).toBe("Workspace workload");
+  });
+
+  it("reads the workspace profile when the requested team does not own the workspace", async () => {
+    const service = new WorkloadProfileService(db, orgId);
+    await service.upsert(
+      {
+        scope: "workspace",
+        workspaceId: workspaceId.toString(),
+        name: "Workspace workload",
+        scenarios,
+      },
+      actorId,
+    );
+
+    const effective = await service.getEffective({
+      teamId: new ObjectId().toString(),
+      workspaceId: workspaceId.toString(),
+    });
+
+    expect(effective?.name).toBe("Workspace workload");
+  });
+
+  it("rejects a write when the team does not own the workspace", async () => {
+    const otherTeamId = new ObjectId();
+    await db.collection("teams").insertOne({
+      _id: otherTeamId,
+      organizationId: orgId,
+      name: "Other",
+    });
+    const service = new WorkloadProfileService(db, orgId);
+
+    await expect(
+      service.upsert(
+        {
+          scope: "workspace",
+          teamId: otherTeamId.toString(),
+          workspaceId: workspaceId.toString(),
+          name: "Wrong team",
+          scenarios,
+        },
+        actorId,
+      ),
+    ).rejects.toBeInstanceOf(WorkloadProfileValidationError);
   });
 
   it("does not resolve a profile from another tenant", async () => {

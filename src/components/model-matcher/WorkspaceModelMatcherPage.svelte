@@ -4,7 +4,12 @@
 	import ModelMatcherExchangeDrawer from "./ModelMatcherExchangeDrawer.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
-	import { listWorkspaceModelMatchers, type ModelMatcherRecord } from "../../lib/model-matcher-api";
+	import {
+		deleteModelMatcher,
+		listWorkspaceModelMatchers,
+		setModelMatcherArchived,
+		type ModelMatcherRecord,
+	} from "../../lib/model-matcher-api";
 	import { SCORING_CATEGORIES } from "../../lib/modules/model-scoring/model-scoring.schema";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
@@ -23,6 +28,7 @@
 		error?: string;
 		latencyMs?: number;
 		tokenCount?: number;
+		usage?: ModelMatcherRecord["outputs"][number]["usage"];
 	}
 
 	let {
@@ -37,8 +43,18 @@
 	let trials = $state<ModelMatcherRecord[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	let actionError = $state<string | null>(null);
+	let actingId = $state<string | null>(null);
+	let openMenuId = $state<string | null>(null);
 	let exchangeTrialId = $state<string | null>(null);
 	let exchangeOpener = $state<HTMLElement | null>(null);
+	let view = $state<"active" | "archived">(
+		typeof window !== "undefined" &&
+			new URLSearchParams(window.location.search).get("view") === "archived"
+			? "archived"
+			: "active",
+	);
+	let loadSeq = 0;
 
 	const exchange = $derived.by(() => {
 		if (!exchangeTrialId) return null;
@@ -49,25 +65,89 @@
 		return { trial, winner };
 	});
 
-	async function load() {
-		loading = true;
+	async function load(archived: boolean, quiet = false) {
+		const seq = ++loadSeq;
+		if (!quiet) loading = true;
 		error = null;
 		try {
 			const [{ workspace: ws }, list] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
-				listWorkspaceModelMatchers(orgId, workspaceId),
+				listWorkspaceModelMatchers(orgId, workspaceId, { archived }),
 			]);
+			if (seq !== loadSeq) return;
 			workspace = ws;
 			trials = list;
 		} catch (err) {
+			if (seq !== loadSeq) return;
 			error = err instanceof Error ? err.message : "Failed to load matches";
 		} finally {
-			loading = false;
+			if (!quiet && seq === loadSeq) loading = false;
+		}
+	}
+
+	function setView(next: "active" | "archived") {
+		view = next;
+		openMenuId = null;
+		const url = new URL(window.location.href);
+		if (next === "archived") url.searchParams.set("view", "archived");
+		else url.searchParams.delete("view");
+		window.history.replaceState({}, "", url);
+	}
+
+	function toggleMenu(id: string) {
+		openMenuId = openMenuId === id ? null : id;
+	}
+
+	function closeMenuFromWindow(event: MouseEvent) {
+		const target = event.target;
+		if (target instanceof Element && target.closest("[data-match-menu]")) return;
+		openMenuId = null;
+	}
+
+	function closeMenuOnEscape(event: KeyboardEvent) {
+		if (event.key === "Escape") openMenuId = null;
+	}
+
+	async function archiveMatch(trial: ModelMatcherRecord) {
+		if (!canRunModelMatcher || actingId) return;
+		actingId = trial._id;
+		actionError = null;
+		openMenuId = null;
+		try {
+			await setModelMatcherArchived(orgId, trial._id, view !== "archived");
+			await load(view === "archived", true);
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not update this match";
+		} finally {
+			actingId = null;
+		}
+	}
+
+	async function removeMatch(trial: ModelMatcherRecord) {
+		if (!canRunModelMatcher || actingId) return;
+		const running = trial.status === "queued" || trial.status === "running";
+		const message = running
+			? "Delete this match? The run will be cancelled and the match will be permanently removed."
+			: "Delete this match? This permanently removes the prompt, outputs, and winner.";
+		if (!confirm(message)) return;
+		actingId = trial._id;
+		actionError = null;
+		openMenuId = null;
+		try {
+			await deleteModelMatcher(orgId, trial._id);
+			await load(view === "archived", true);
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not delete this match";
+		} finally {
+			actingId = null;
 		}
 	}
 
 	$effect(() => {
-		void load();
+		orgId;
+		workspaceId;
+		const archived = view === "archived";
+		void load(archived);
 	});
 
 	function matchHref(trialId: string): string {
@@ -136,6 +216,7 @@
 			error: output?.error,
 			latencyMs: output?.latencyMs,
 			tokenCount: output?.tokenCount,
+			usage: output?.usage,
 		};
 	}
 
@@ -157,6 +238,8 @@
 	}
 </script>
 
+<svelte:window onclick={closeMenuFromWindow} onkeydown={closeMenuOnEscape} />
+
 <FindModelsWorkspaceLayout
 	{orgId}
 	{workspaceId}
@@ -175,10 +258,34 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Model Matcher</h2>
 					<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-						Find the best model for a prompt by running it against the models you select.
+						{view === "archived"
+							? "Archived matches stay out of the active list until you restore them."
+							: "Find the best model for a prompt by running it against the models you select."}
 					</p>
+					<div class="mt-3 flex gap-2" role="group" aria-label="Match list">
+						<button
+							type="button"
+							class="rounded-full px-3 py-1 text-xs font-medium {view === 'active'
+								? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+								: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700'}"
+							aria-pressed={view === "active"}
+							onclick={() => setView("active")}
+						>
+							Active
+						</button>
+						<button
+							type="button"
+							class="rounded-full px-3 py-1 text-xs font-medium {view === 'archived'
+								? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+								: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700'}"
+							aria-pressed={view === "archived"}
+							onclick={() => setView("archived")}
+						>
+							Archived
+						</button>
+					</div>
 				</div>
-				{#if canRunModelMatcher}
+				{#if canRunModelMatcher && view !== "archived"}
 					<a
 						href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
 						class="btn btn--primary text-sm shrink-0"
@@ -188,13 +295,20 @@
 				{/if}
 			</div>
 
+			{#if actionError}
+				<div class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+					{actionError}
+				</div>
+			{/if}
+
 			{#if trials.length === 0}
 				<div
 					class="rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-10 text-center"
 				>
 					<p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
-						Pick models the same way you do for an evaluation, run one prompt, then add the winner to an
-						evaluation shortlist. A new match starts from the top-ranked models in the category.
+						{view === "archived"
+							? "No archived matches."
+							: "Pick models the same way you do for an evaluation, run one prompt, then add the winner to an evaluation shortlist. A new match starts from the top-ranked models in the category."}
 					</p>
 				</div>
 			{:else}
@@ -202,16 +316,64 @@
 					{#each trials as trial (trial._id)}
 						{@const winner = matchWinner(trial)}
 						{@const prompt = trial.prompt.trim() || "Untitled match"}
+						{@const menuOpen = openMenuId === trial._id}
 						<li
-							class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 sm:p-5"
+							class="relative rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 sm:p-5 {menuOpen
+								? 'z-20'
+								: ''}"
 						>
 							<div class="flex items-center justify-between gap-3">
 								<span class="badge {statusClass(trial.status)} text-xs">{statusLabel(trial.status)}</span>
-								{#if formatDate(trial.completedAt ?? trial.createdAt)}
-									<p class="text-xs text-slate-400 dark:text-slate-500">
-										{formatDate(trial.completedAt ?? trial.createdAt)}
-									</p>
-								{/if}
+								<div class="flex items-center gap-2">
+									{#if formatDate(trial.completedAt ?? trial.createdAt)}
+										<p class="text-xs text-slate-400 dark:text-slate-500">
+											{formatDate(trial.completedAt ?? trial.createdAt)}
+										</p>
+									{/if}
+									{#if canRunModelMatcher}
+										<div class="relative" data-match-menu>
+											<button
+												type="button"
+												class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
+												aria-label="Actions for this match"
+												aria-haspopup="menu"
+												aria-expanded={menuOpen}
+												onclick={() => toggleMenu(trial._id)}
+											>
+												<svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+													<path
+														d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z"
+													/>
+												</svg>
+											</button>
+											{#if menuOpen}
+												<div
+													role="menu"
+													class="absolute right-0 z-20 mt-1 w-36 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+												>
+													<button
+														type="button"
+														role="menuitem"
+														class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+														disabled={actingId === trial._id}
+														onclick={() => archiveMatch(trial)}
+													>
+														{view === "archived" ? "Restore" : "Archive"}
+													</button>
+													<button
+														type="button"
+														role="menuitem"
+														class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-gray-700 dark:text-red-400 dark:hover:bg-red-950/40"
+														disabled={actingId === trial._id}
+														onclick={() => removeMatch(trial)}
+													>
+														Delete
+													</button>
+												</div>
+											{/if}
+										</div>
+									{/if}
+								</div>
 							</div>
 
 							<a
@@ -313,6 +475,7 @@
 	response={exchange?.winner.text ?? ""}
 	latencyMs={exchange?.winner.latencyMs}
 	tokenCount={exchange?.winner.tokenCount}
+	usage={exchange?.winner.usage}
 	matchHref={exchange ? matchHref(exchange.trial._id) : ""}
 	onclose={closeExchange}
 />

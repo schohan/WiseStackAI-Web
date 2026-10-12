@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import type { ProviderUsage } from "../../provider-usage";
 import type { ExecutionStatus } from "../cross-service-contracts/execution-status-update";
 import type {
   NamedPlanningScenario,
@@ -39,6 +40,8 @@ export interface ModelMatcherOutput {
   tokenCount?: number;
   inputTokenCount?: number;
   outputTokenCount?: number;
+  /** Metrics returned by the provider with the completion. */
+  usage?: ProviderUsage;
   observedTestRunCostUsd?: number;
   costProjection?: ProjectedCost;
   tokenCostAssumption?: string;
@@ -86,6 +89,8 @@ export interface ModelMatcherDocument {
   /** Pairwise preference votes for ranking during review. */
   judgments?: ModelMatcherJudgment[];
   status: ModelMatcherStatus;
+  /** Set while the match is hidden from the active workspace list. */
+  archivedAt?: Date;
   progress: ModelMatcherProgress;
   winnerInferenceId?: string;
   winnerModelId?: string;

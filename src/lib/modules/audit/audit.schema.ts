@@ -77,6 +77,9 @@ export const AUDIT_ACTIONS = [
   "evaluation.champion.accept",
   "evaluation.share",
   "evaluation.export",
+  "evaluation.archive",
+  "evaluation.restore",
+  "evaluation.delete",
 
   // Model trials
   "modelMatcher.create",
@@ -87,6 +90,10 @@ export const AUDIT_ACTIONS = [
   "modelmatcher.cancel",
   "modelmatcher.winner",
   "modelmatcher.judgment",
+  "modelmatcher.archive",
+  "modelmatcher.restore",
+  "modelmatcher.delete",
+  "quickprompt.create",
 
   // Recommendation
   "recommendation.generate",

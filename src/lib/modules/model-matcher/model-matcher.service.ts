@@ -20,6 +20,7 @@ import { SystemConfigService } from "../system-config/system-config.service";
 import { ComplianceService } from "../compliance/compliance.service";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { CompliancePolicyRepository } from "../compliance/compliance.repository";
+import { providerUsageFromWire } from "../../provider-usage";
 import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../model-matcher-backend-client";
 import { ModelMatcherRepository } from "./model-matcher.repository";
 import {
@@ -211,9 +212,12 @@ export class ModelMatcherService {
     };
   }
 
-  async listByPreset(presetId: ObjectId): Promise<ModelMatcherDocument[]> {
+  async listByPreset(
+    presetId: ObjectId,
+    options?: { archived?: boolean },
+  ): Promise<ModelMatcherDocument[]> {
     await this.assertEnabled();
-    return this.repo.findByPreset(presetId);
+    return this.repo.findByPreset(presetId, options);
   }
 
   async getModelMatcher(trialId: ObjectId, ctx?: ModelMatcherContext): Promise<ModelMatcherDocument> {
@@ -462,13 +466,19 @@ export class ModelMatcherService {
 
     if (remote.status === "completed") {
       const results = await this.backend.getResults(jobId);
-      const outputs = await this.addOutputEconomics(trial, results.outputs.map((row) => ({
-        inferenceId: row.inference_id,
-        text: row.text,
-        latencyMs: row.latency_ms,
-        tokenCount: row.token_count,
-        error: row.error,
-      })));
+      const outputs = await this.addOutputEconomics(trial, results.outputs.map((row) => {
+        const usage = providerUsageFromWire(row.usage);
+        return {
+          inferenceId: row.inference_id,
+          text: row.text,
+          latencyMs: row.latency_ms,
+          tokenCount: row.token_count ?? usage?.totalTokens,
+          ...(usage?.promptTokens != null ? { inputTokenCount: usage.promptTokens } : {}),
+          ...(usage?.completionTokens != null ? { outputTokenCount: usage.completionTokens } : {}),
+          ...(usage ? { usage } : {}),
+          error: row.error,
+        };
+      }));
       const updated = await this.repo.setStatus(trialId, "completed", {
         outputs,
         progress: { completed: total, total },
@@ -621,6 +631,65 @@ export class ModelMatcherService {
     );
 
     return updated ?? trial;
+  }
+
+  async setArchived(
+    trialId: ObjectId,
+    archived: boolean,
+    ctx: ModelMatcherContext,
+  ): Promise<ModelMatcherDocument> {
+    await this.assertEnabled();
+    const trial = await this.repo.findById(trialId);
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
+    const alreadyArchived = trial.archivedAt instanceof Date;
+    if (archived === alreadyArchived) return trial;
+
+    const updated = await this.repo.setArchived(trialId, archived);
+    if (!updated) throw new ModelMatcherNotFoundError(trialId.toString());
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: archived ? "modelmatcher.archive" : "modelmatcher.restore",
+        resourceType: "modelMatcher",
+        resourceId: trialId,
+        before: { archivedAt: trial.archivedAt?.toISOString() ?? null },
+        after: { archivedAt: updated.archivedAt?.toISOString() ?? null },
+        headers: ctx.headers,
+      }),
+    );
+
+    return updated;
+  }
+
+  async deleteModelMatcher(trialId: ObjectId, ctx: ModelMatcherContext): Promise<void> {
+    await this.assertEnabled();
+    const trial = await this.repo.findById(trialId);
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
+
+    if (isActive(trial.status)) {
+      await this.cancelModelMatcher(trialId, ctx);
+    }
+
+    const deleted = await this.repo.deleteById(trialId);
+    if (!deleted) throw new ModelMatcherNotFoundError(trialId.toString());
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "modelmatcher.delete",
+        resourceType: "modelMatcher",
+        resourceId: trialId,
+        before: {
+          status: trial.status,
+          presetId: trial.presetId.toString(),
+        },
+        after: null,
+        headers: ctx.headers,
+      }),
+    );
   }
 
   async addJudgment(

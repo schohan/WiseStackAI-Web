@@ -31,16 +31,41 @@ export class ModelMatcherRepository {
 
   async findByPreset(
     presetId: ObjectId,
-    status?: ModelMatcherStatus,
+    options?: { status?: ModelMatcherStatus; archived?: boolean },
   ): Promise<ModelMatcherDocument[]> {
+    const archived = options?.archived === true;
     return this.col()
       .find({
         organizationId: this.orgId,
         presetId,
-        ...(status ? { status } : {}),
+        ...(options?.status ? { status: options.status } : {}),
+        ...(archived
+          ? { archivedAt: { $type: "date" } }
+          : { archivedAt: { $exists: false } }),
       })
       .sort({ createdAt: -1 })
       .toArray();
+  }
+
+  async setArchived(
+    id: ObjectId,
+    archived: boolean,
+  ): Promise<ModelMatcherDocument | null> {
+    await this.col().updateOne(
+      { _id: id, organizationId: this.orgId },
+      archived
+        ? { $set: { archivedAt: new Date(), updatedAt: new Date() } }
+        : { $set: { updatedAt: new Date() }, $unset: { archivedAt: "" } },
+    );
+    return this.findById(id);
+  }
+
+  async deleteById(id: ObjectId): Promise<boolean> {
+    const result = await this.col().deleteOne({
+      _id: id,
+      organizationId: this.orgId,
+    });
+    return result.deletedCount === 1;
   }
 
   async update(

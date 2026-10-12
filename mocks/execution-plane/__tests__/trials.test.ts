@@ -214,7 +214,18 @@ describe("mock execution plane — trials API", () => {
     });
     await waitForTrialStatus(mock, jobId, "completed");
     const results = await fetch(`${mock.url}/model-matcher/${jobId}/results`, { headers: AUTH });
-    const body = (await results.json()) as { outputs: Array<{ text?: string }>; };
+    const body = (await results.json()) as {
+      outputs: Array<{
+        text?: string;
+        token_count?: number;
+        usage?: { prompt_tokens: number; completion_tokens: number; total_tokens: number };
+      }>;
+    };
     expect(body.outputs[0]?.text).toContain("Mock output from");
+    const usage = body.outputs[0]?.usage;
+    expect(usage?.prompt_tokens).toBeGreaterThan(0);
+    expect(usage?.completion_tokens).toBeGreaterThan(0);
+    expect(usage?.total_tokens).toBe((usage?.prompt_tokens ?? 0) + (usage?.completion_tokens ?? 0));
+    expect(body.outputs[0]?.token_count).toBe(usage?.total_tokens);
   });
 });

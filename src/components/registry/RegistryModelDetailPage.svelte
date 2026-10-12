@@ -1,5 +1,7 @@
 <script lang="ts">
 	import AddToScenarioModelSelection from "../find/AddToScenarioModelSelection.svelte";
+	import ModelQuickPrompt from "./ModelQuickPrompt.svelte";
+	import SaveToCollectionModal from "./SaveToCollectionModal.svelte";
 
 	interface RegistryHostingEndpoint {
 		providerName: string;
@@ -77,6 +79,8 @@
 	} = $props();
 
 	let workspaceIdFromUrl = $state("");
+	let collectionOpen = $state(false);
+	let collectionMessage = $state<string | null>(null);
 
 	function readWorkspaceFromUrl() {
 		if (typeof window === "undefined") return;
@@ -223,18 +227,44 @@
 						<p class="text-sm text-slate-600 dark:text-slate-300 mt-3 leading-relaxed">{enrichment.description}</p>
 					{/if}
 				</div>
-				<div class="flex flex-wrap items-center gap-2 shrink-0">
-					{#if model.status}
-						<span class="badge {statusClass}">{model.status}</span>
-					{/if}
-					{#if model.dataQuality}
-						<span class="badge {qualityClass}">Data: {model.dataQuality}</span>
-					{/if}
-					{#if enrichment.hostingProviderCount && enrichment.hostingProviderCount > 1}
-						<span class="badge badge--info">{enrichment.hostingProviderCount} hosts</span>
-					{/if}
+				<div class="flex flex-col items-start sm:items-end gap-2 shrink-0">
+					<div class="flex flex-wrap items-center gap-2">
+						<button
+							type="button"
+							class="btn btn--secondary text-sm"
+							onclick={() => {
+								collectionMessage = null;
+								collectionOpen = true;
+							}}
+						>
+							Add to collection
+						</button>
+						<a href="#quick-prompt" class="btn btn--primary text-sm">Try prompt</a>
+					</div>
+					<div class="flex flex-wrap items-center gap-2">
+						{#if model.status}
+							<span class="badge {statusClass}">{model.status}</span>
+						{/if}
+						{#if model.dataQuality}
+							<span class="badge {qualityClass}">Data: {model.dataQuality}</span>
+						{/if}
+						{#if enrichment.hostingProviderCount && enrichment.hostingProviderCount > 1}
+							<span class="badge badge--info">{enrichment.hostingProviderCount} hosts</span>
+						{/if}
+					</div>
 				</div>
 			</div>
+
+			{#if collectionMessage}
+				<p class="text-sm text-emerald-700 dark:text-emerald-300">{collectionMessage}</p>
+			{/if}
+
+			<ModelQuickPrompt
+				{orgId}
+				inferenceId={model.inferenceId}
+				modelName={model.name}
+				status={model.status}
+			/>
 
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
 				<div class="card p-3">
@@ -491,5 +521,18 @@
 				</div>
 			</div>
 		</div>
+
+		<SaveToCollectionModal
+			{orgId}
+			{activeTeamId}
+			selectedInferenceIds={[model.inferenceId]}
+			selectedCatalogModelIds={model.catalogModelId ? [model.catalogModelId] : []}
+			open={collectionOpen}
+			onclose={() => (collectionOpen = false)}
+			onsaved={(message) => {
+				collectionMessage = message;
+				collectionOpen = false;
+			}}
+		/>
 	{/if}
 </div>

@@ -89,6 +89,35 @@ export async function runLiveTrial(input: {
           text: result.text,
           latency_ms: result.latencyMs,
           token_count: result.tokenCount,
+          ...(result.usage
+            ? {
+                usage: {
+                  ...(result.usage.promptTokens != null
+                    ? { prompt_tokens: result.usage.promptTokens }
+                    : {}),
+                  ...(result.usage.completionTokens != null
+                    ? { completion_tokens: result.usage.completionTokens }
+                    : {}),
+                  ...(result.usage.totalTokens != null
+                    ? { total_tokens: result.usage.totalTokens }
+                    : {}),
+                  ...(result.usage.cachedTokens != null
+                    ? { cached_tokens: result.usage.cachedTokens }
+                    : {}),
+                  ...(result.usage.reasoningTokens != null
+                    ? { reasoning_tokens: result.usage.reasoningTokens }
+                    : {}),
+                  ...(result.usage.costUsd != null ? { cost_usd: result.usage.costUsd } : {}),
+                  ...(result.usage.finishReason ? { finish_reason: result.usage.finishReason } : {}),
+                  ...(result.usage.nativeFinishReason
+                    ? { native_finish_reason: result.usage.nativeFinishReason }
+                    : {}),
+                  ...(result.usage.generationId ? { generation_id: result.usage.generationId } : {}),
+                  ...(result.usage.model ? { model: result.usage.model } : {}),
+                  ...(result.usage.provider ? { provider: result.usage.provider } : {}),
+                },
+              }
+            : {}),
         };
       } catch (err) {
         if (abortSignal.aborted) {

@@ -26,6 +26,23 @@
           "text": { "type": "string" },
           "latency_ms": { "type": "number" },
           "token_count": { "type": "integer", "minimum": 0 },
+          "usage": {
+            "type": "object",
+            "additionalProperties": false,
+            "properties": {
+              "prompt_tokens": { "type": "integer", "minimum": 0 },
+              "completion_tokens": { "type": "integer", "minimum": 0 },
+              "total_tokens": { "type": "integer", "minimum": 0 },
+              "cached_tokens": { "type": "integer", "minimum": 0 },
+              "reasoning_tokens": { "type": "integer", "minimum": 0 },
+              "cost_usd": { "type": "number", "minimum": 0 },
+              "finish_reason": { "type": "string" },
+              "native_finish_reason": { "type": "string" },
+              "generation_id": { "type": "string" },
+              "model": { "type": "string" },
+              "provider": { "type": "string" }
+            }
+          },
           "error": { "type": "string" }
         }
       }

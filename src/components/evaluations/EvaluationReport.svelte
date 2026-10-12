@@ -1,6 +1,8 @@
 <script lang="ts">
 	import ExportMenu from "./ExportMenu.svelte";
 	import ShareModal from "./ShareModal.svelte";
+	import ResponseUsage from "../shared/ResponseUsage.svelte";
+	import { usageFromStoredMetrics } from "../../lib/provider-usage";
 	import { pollEvaluationUntilDone, progressPercent } from "../../lib/evaluation-poll";
 
 	interface ModelResult {
@@ -19,7 +21,21 @@
 		expectedOutput: string;
 		actualOutput: string;
 		scores: Record<string, number>;
-		metadata: { latencyMs: number; tokenCount: number; cost: number };
+		metadata: {
+			latencyMs: number;
+			tokenCount: number;
+			cost: number;
+			promptTokens?: number;
+			completionTokens?: number;
+			cachedTokens?: number;
+			reasoningTokens?: number;
+			providerCostUsd?: number;
+			finishReason?: string;
+			nativeFinishReason?: string;
+			generationId?: string;
+			servedModel?: string;
+			provider?: string;
+		};
 		createdAt: string;
 	}
 
@@ -497,7 +513,12 @@
 											</span>
 										</div>
 										<p class="text-sm text-slate-600 dark:text-slate-300 bg-slate-50 dark:bg-gray-800/50 rounded p-2 mb-2 whitespace-pre-wrap">{result.actualOutput}</p>
-										<div class="flex flex-wrap gap-2">
+										<ResponseUsage
+											latencyMs={result.metadata.latencyMs}
+											usage={usageFromStoredMetrics(result.metadata)}
+											estimatedCostUsd={result.metadata.cost}
+										/>
+										<div class="flex flex-wrap gap-2 mt-2">
 											{#each metrics as metric (metric)}
 												{@const score = result.scores[metric]}
 												{#if score !== undefined}

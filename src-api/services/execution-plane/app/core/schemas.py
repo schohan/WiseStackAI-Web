@@ -108,7 +108,7 @@ class BackendResultRow(BaseModel):
     expected_output: str
     actual_output: str
     scores: dict[str, float]
-    metadata: dict[str, float]
+    metadata: dict[str, float | str]
 
 
 class BackendModelSummary(BaseModel):
@@ -141,6 +141,22 @@ class ModelMatcherRunRequest(BaseModel):
     metadata: dict[str, Any] | None = None
 
 
+class ProviderUsage(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    prompt_tokens: int | None = Field(default=None, ge=0)
+    completion_tokens: int | None = Field(default=None, ge=0)
+    total_tokens: int | None = Field(default=None, ge=0)
+    cached_tokens: int | None = Field(default=None, ge=0)
+    reasoning_tokens: int | None = Field(default=None, ge=0)
+    cost_usd: float | None = Field(default=None, ge=0)
+    finish_reason: str | None = None
+    native_finish_reason: str | None = None
+    generation_id: str | None = None
+    model: str | None = None
+    provider: str | None = None
+
+
 class ModelMatcherRunOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -148,6 +164,7 @@ class ModelMatcherRunOutput(BaseModel):
     text: str | None = None
     latency_ms: float | None = None
     token_count: int | None = Field(default=None, ge=0)
+    usage: ProviderUsage | None = None
     error: str | None = None
 
 

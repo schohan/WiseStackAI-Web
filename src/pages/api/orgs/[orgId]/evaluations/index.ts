@@ -86,11 +86,15 @@ export async function GET({
 
   const definitionsOnly = url.searchParams.get("includeRuns") !== "true";
   const includeRuns = url.searchParams.get("includeRuns") === "true";
+  const archivedOnly = url.searchParams.get("archived") === "true";
+  const effectiveStatus = archivedOnly ? "archived" : status;
 
   try {
     const service = new EvaluationService(db, orgId);
     if (presetId && includeRuns) {
-      const grouped = await service.listDefinitionsWithRuns(presetId);
+      const grouped = await service.listDefinitionsWithRuns(presetId, {
+        archived: archivedOnly,
+      });
       return jsonResponse({
         evaluations: grouped.map(({ definition, runs }) => ({
           ...definition,
@@ -101,7 +105,7 @@ export async function GET({
     const evaluations = await service.listEvaluations(
       teamId,
       projectId,
-      status,
+      effectiveStatus,
       presetId,
       { definitionsOnly: presetId ? definitionsOnly : false },
     );

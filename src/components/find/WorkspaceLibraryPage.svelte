@@ -26,26 +26,47 @@
 	let evaluations = $state<WorkspaceEvaluation[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	let view = $state<"active" | "archived">(
+		typeof window !== "undefined" &&
+			new URLSearchParams(window.location.search).get("view") === "archived"
+			? "archived"
+			: "active",
+	);
+	let loadSeq = 0;
 
-	async function load() {
-		loading = true;
+	async function load(archived: boolean, quiet = false) {
+		const seq = ++loadSeq;
+		if (!quiet) loading = true;
 		error = null;
 		try {
 			const [{ workspace: ws }, evals] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
-				listWorkspaceEvaluations(orgId, workspaceId),
+				listWorkspaceEvaluations(orgId, workspaceId, { archived }),
 			]);
+			if (seq !== loadSeq) return;
 			workspace = ws;
 			evaluations = evals;
 		} catch (err) {
+			if (seq !== loadSeq) return;
 			error = err instanceof Error ? err.message : "Failed to load workspace";
 		} finally {
-			loading = false;
+			if (!quiet && seq === loadSeq) loading = false;
 		}
 	}
 
+	function setView(next: "active" | "archived") {
+		view = next;
+		const url = new URL(window.location.href);
+		if (next === "archived") url.searchParams.set("view", "archived");
+		else url.searchParams.delete("view");
+		window.history.replaceState({}, "", url);
+	}
+
 	$effect(() => {
-		void load();
+		orgId;
+		workspaceId;
+		const archived = view === "archived";
+		void load(archived);
 	});
 
 	function onWorkspaceNameChange(name: string) {
@@ -73,6 +94,9 @@
 				{workspaceId}
 				{evaluations}
 				canRun={canRunEvaluations}
+				{view}
+				onViewChange={setView}
+				onChanged={() => load(view === "archived", true)}
 			/>
 		</WorkspaceTabPanel>
 	{/if}

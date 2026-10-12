@@ -142,6 +142,7 @@ export async function runFunctionalDriftChecks(
 			organizationId,
 			"driftWatch.enabled": true,
 			championSelection: { $exists: true },
+			status: { $ne: "archived" },
 		})
 		.toArray();
 

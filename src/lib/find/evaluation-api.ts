@@ -29,10 +29,14 @@ export async function loadEvaluationsByWorkspace(
 export async function listWorkspaceEvaluations(
 	orgId: string,
 	workspaceId: string,
+	options?: { archived?: boolean },
 ): Promise<WorkspaceEvaluation[]> {
-	const res = await fetch(
-		`/api/orgs/${orgId}/evaluations?presetId=${encodeURIComponent(workspaceId)}&includeRuns=true`,
-	);
+	const params = new URLSearchParams({
+		presetId: workspaceId,
+		includeRuns: "true",
+	});
+	if (options?.archived) params.set("archived", "true");
+	const res = await fetch(`/api/orgs/${orgId}/evaluations?${params}`);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 		throw new Error(data.error ?? "Failed to load evaluations");
@@ -120,6 +124,47 @@ export async function createDraftEvaluation(
 	}
 	const raw = (await res.json()) as Record<string, unknown>;
 	return evaluationRecordToWorkspaceEvaluation(raw);
+}
+
+async function postEvaluationLifecycle(
+	orgId: string,
+	evaluationId: string,
+	action: "archive" | "restore" | "delete",
+): Promise<WorkspaceEvaluation | null> {
+	const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}/lifecycle`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ action }),
+	});
+	const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+	if (!res.ok) {
+		throw new Error(
+			typeof data.error === "string" ? data.error : "Failed to update evaluation",
+		);
+	}
+	if (action === "delete") return null;
+	return evaluationRecordToWorkspaceEvaluation(data);
+}
+
+export async function setEvaluationArchived(
+	orgId: string,
+	evaluationId: string,
+	archived: boolean,
+): Promise<WorkspaceEvaluation> {
+	const evaluation = await postEvaluationLifecycle(
+		orgId,
+		evaluationId,
+		archived ? "archive" : "restore",
+	);
+	if (!evaluation) throw new Error("Evaluation was not returned");
+	return evaluation;
+}
+
+export async function deleteEvaluationDefinition(
+	orgId: string,
+	evaluationId: string,
+): Promise<void> {
+	await postEvaluationLifecycle(orgId, evaluationId, "delete");
 }
 
 export async function updateEvaluationDraft(

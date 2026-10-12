@@ -18,6 +18,10 @@ import type {
   EvaluationChampionSelection,
   EvaluationDriftWatchConfig,
 } from "./evaluation-governance.schema";
+import {
+  DRIFT_ALERTS_COLLECTION,
+  DRIFT_WATCH_SNAPSHOTS_COLLECTION,
+} from "../drift/drift.schema";
 
 export class EvaluationRepository {
   constructor(
@@ -84,7 +88,7 @@ export class EvaluationRepository {
         organizationId: this.orgId,
         presetId,
         $or: [{ kind: "definition" }, { kind: { $exists: false }, status: "draft" }],
-        ...(status ? { status } : {}),
+        ...(status ? { status } : { status: { $ne: "archived" as const } }),
       })
       .sort({ updatedAt: -1 })
       .toArray();
@@ -274,6 +278,79 @@ export class EvaluationRepository {
       .insertOne(doc);
 
     return { _id: result.insertedId, ...doc } as EvaluationDocument;
+  }
+
+  async archiveDefinition(
+    id: ObjectId,
+    statusBeforeArchive: "draft" | "active",
+  ): Promise<EvaluationDocument | null> {
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        {
+          _id: id,
+          organizationId: this.orgId,
+          status: { $in: ["draft", "active"] },
+        },
+        {
+          $set: {
+            status: "archived",
+            statusBeforeArchive,
+            kind: "definition",
+            updatedAt: new Date(),
+          },
+        },
+        { returnDocument: "after" },
+      );
+  }
+
+  async restoreDefinition(
+    id: ObjectId,
+    status: "draft" | "active",
+  ): Promise<EvaluationDocument | null> {
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId, status: "archived" },
+        {
+          $set: { status, kind: "definition", updatedAt: new Date() },
+          $unset: { statusBeforeArchive: "" },
+        },
+        { returnDocument: "after" },
+      );
+  }
+
+  async deleteDefinitionCascade(definitionId: ObjectId): Promise<boolean> {
+    const definition = await this.findById(definitionId);
+    if (!definition) return false;
+
+    const runs = await this.findRunsForDefinition(definitionId);
+    const ids = new Map<string, ObjectId>();
+    ids.set(definitionId.toString(), definitionId);
+    for (const run of runs) {
+      if (!run._id.equals(definitionId)) {
+        ids.set(run._id.toString(), run._id);
+      }
+    }
+    const idList = [...ids.values()];
+
+    await this.db.collection(EVALUATION_RESULTS_COLLECTION).deleteMany({
+      organizationId: this.orgId,
+      evaluationId: { $in: idList },
+    });
+    await this.db.collection(DRIFT_ALERTS_COLLECTION).deleteMany({
+      organizationId: this.orgId,
+      evaluationId: { $in: idList },
+    });
+    await this.db.collection(DRIFT_WATCH_SNAPSHOTS_COLLECTION).deleteMany({
+      organizationId: this.orgId,
+      evaluationId: { $in: idList },
+    });
+    const result = await this.db.collection(EVALUATIONS_COLLECTION).deleteMany({
+      organizationId: this.orgId,
+      _id: { $in: idList },
+    });
+    return result.deletedCount > 0;
   }
 
   async activateDefinition(id: ObjectId): Promise<EvaluationDocument | null> {

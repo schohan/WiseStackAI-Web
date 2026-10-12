@@ -15,8 +15,10 @@
 	import {
 		cancelEvaluationRun,
 		createEvaluationRun,
+		deleteEvaluationDefinition,
 		fetchEvaluationDefinition,
 		listEvaluationRuns,
+		setEvaluationArchived,
 	} from "../../lib/find/evaluation-api";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { WorkspaceEvaluation, WorkspaceEvaluationRun } from "../../lib/find";
@@ -97,7 +99,7 @@
 	});
 
 	const driftNextAction = $derived.by(() => {
-		if (!definition || definition.championSelection) return undefined;
+		if (!definition || definition.status === "archived" || definition.championSelection) return undefined;
 		if (completedRun) {
 			return {
 				label: "Review results and save a model",
@@ -200,6 +202,41 @@
 				applyRunUpdate(runId, updated);
 			});
 			pollStops.push(stop);
+		}
+	}
+
+	async function handleArchive() {
+		if (!definition || !canRun) return;
+		actionLoading = true;
+		actionError = null;
+		try {
+			definition = await setEvaluationArchived(
+				orgId,
+				definitionId,
+				definition.status !== "archived",
+			);
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not update this evaluation";
+		} finally {
+			actionLoading = false;
+		}
+	}
+
+	async function handleDelete() {
+		if (!definition || !canRun) return;
+		const activeRun = runs.some((run) => run.status === "queued" || run.status === "running");
+		const message = activeRun
+			? `Delete “${definition.name}”? In-progress runs will be cancelled, and the evaluation will be permanently removed.`
+			: `Delete “${definition.name}”? This permanently removes the evaluation and its runs.`;
+		if (!confirm(message)) return;
+		actionLoading = true;
+		actionError = null;
+		try {
+			await deleteEvaluationDefinition(orgId, definitionId);
+			window.location.href = evaluationsHref(workspaceId);
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not delete this evaluation";
+			actionLoading = false;
 		}
 	}
 
@@ -314,7 +351,7 @@
 				</p>
 			</div>
 			<div class="flex flex-wrap gap-2 shrink-0">
-				{#if canRun && definition.defaultConfig?.metrics.length}
+				{#if canRun && definition.status !== "archived" && definition.defaultConfig?.metrics.length}
 					<button
 						type="button"
 						class="btn btn--primary text-sm"
@@ -329,8 +366,32 @@
 						Continue setup
 					</button>
 				{/if}
+				{#if canRun}
+					<button
+						type="button"
+						class="btn btn--secondary text-sm"
+						disabled={actionLoading}
+						onclick={handleArchive}
+					>
+						{definition.status === "archived" ? "Restore" : "Archive"}
+					</button>
+					<button
+						type="button"
+						class="btn btn--danger text-sm"
+						disabled={actionLoading}
+						onclick={handleDelete}
+					>
+						Delete
+					</button>
+				{/if}
 			</div>
 		</div>
+
+		{#if definition.status === "archived"}
+			<div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-slate-300">
+				This evaluation is archived and hidden from the active list. Restore it to run it again.
+			</div>
+		{/if}
 
 		{#if actionError}
 			<div class="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 mb-4 text-sm text-danger">
