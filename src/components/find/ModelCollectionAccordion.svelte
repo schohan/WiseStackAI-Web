@@ -15,6 +15,13 @@
 		onToggle: (modelId: string) => void;
 		onSelectAll: (modelIds: string[]) => void;
 		onRowsLoaded: (collectionId: string, rows: PresetMatchResult[], name: string) => void;
+		/** List models that are already in the catalog, so a collection can be selected on its own. */
+		includeCatalogMatches?: boolean;
+		/** Explain an empty list. Stacked catalog pages stay quiet when there are no collections. */
+		showEmpty?: boolean;
+		hideHeading?: boolean;
+		listMaxClass?: string;
+		onCount?: (count: number) => void;
 	}
 
 	let {
@@ -25,6 +32,11 @@
 		onToggle,
 		onSelectAll,
 		onRowsLoaded,
+		includeCatalogMatches = false,
+		showEmpty = false,
+		hideHeading = false,
+		listMaxClass = "max-h-48",
+		onCount,
 	}: Props = $props();
 
 	let collections = $state<ModelCollectionSummary[]>([]);
@@ -36,14 +48,17 @@
 
 	function entriesToMatchRows(
 		data: Awaited<ReturnType<typeof fetchCollectionEvalModels>>,
-	): PresetMatchResult[] {
+	): { display: PresetMatchResult[]; extras: PresetMatchResult[] } {
 		const byId = new Map(data.models.map((m) => [m._id, m]));
-		const rows: PresetMatchResult[] = [];
+		const display: PresetMatchResult[] = [];
+		const extras: PresetMatchResult[] = [];
+		const seen = new Set<string>();
 
 		for (const entry of data.entries ?? []) {
-			if (!entry.catalogModelId || matchModelIds.has(entry.catalogModelId)) continue;
+			if (!entry.catalogModelId || seen.has(entry.catalogModelId)) continue;
+			seen.add(entry.catalogModelId);
 			const catalog = byId.get(entry.catalogModelId);
-			rows.push({
+			const row: PresetMatchResult = {
 				modelId: entry.catalogModelId,
 				modelName: catalog?.displayName ?? entry.displayName ?? entry.inferenceId,
 				providerName: catalog?.providerName ?? "—",
@@ -52,23 +67,29 @@
 				pricing: { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
 				contextWindow: 0,
 				inferenceId: entry.inferenceId,
-			});
+			};
+			const listedInCatalog = matchModelIds.has(entry.catalogModelId);
+			if (!listedInCatalog) extras.push(row);
+			if (!listedInCatalog || includeCatalogMatches) display.push(row);
 		}
-		return rows;
+		return { display, extras };
 	}
 
 	async function loadCollections() {
 		if (!activeTeamId) {
 			collections = [];
+			onCount?.(0);
 			return;
 		}
 		loadingCollections = true;
 		error = null;
 		try {
 			collections = await listModelCollections(orgId, activeTeamId);
+			onCount?.(collections.length);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load collections";
 			collections = [];
+			onCount?.(0);
 		} finally {
 			loadingCollections = false;
 		}
@@ -83,11 +104,11 @@
 
 		try {
 			const data = await fetchCollectionEvalModels(orgId, collectionId);
-			const rows = entriesToMatchRows(data);
+			const { display, extras } = entriesToMatchRows(data);
 			const nextRows = new Map(collectionRows);
-			nextRows.set(collectionId, rows);
+			nextRows.set(collectionId, display);
 			collectionRows = nextRows;
-			onRowsLoaded(collectionId, rows, data.collection.name);
+			onRowsLoaded(collectionId, extras, data.collection.name);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load collection";
 		} finally {
@@ -132,14 +153,16 @@
 	</div>
 {:else if collections.length > 0}
 	<div class="space-y-2">
-		<div class="flex items-center justify-between gap-2">
-			<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-				Saved collections
-			</p>
-			<a href={REGISTRY_ROUTES.collections()} class="text-xs text-primary hover:underline">
-				Manage
-			</a>
-		</div>
+		{#if !hideHeading}
+			<div class="flex items-center justify-between gap-2">
+				<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+					Saved collections
+				</p>
+				<a href={REGISTRY_ROUTES.collections()} class="text-xs text-primary hover:underline">
+					Manage
+				</a>
+			</div>
+		{/if}
 
 		{#each collections as col (col._id)}
 			{@const expanded = expandedIds.has(col._id)}
@@ -184,7 +207,9 @@
 							<div class="px-4 py-3 text-sm text-slate-500">Loading models…</div>
 						{:else if rows.length === 0}
 							<div class="px-4 py-3 text-sm text-slate-500 dark:text-slate-400">
-								No additional models in this collection.
+								{includeCatalogMatches
+									? "This collection has no catalog models to select."
+									: "No additional models in this collection."}
 							</div>
 						{:else}
 							<div
@@ -196,12 +221,13 @@
 								<button
 									type="button"
 									class="btn btn--ghost text-xs py-1 px-2"
+									disabled={rows.length > 0 && selectedInCol === rows.length}
 									onclick={() => selectAllInCollection(rows)}
 								>
-									Select all
+									{rows.length > 0 && selectedInCol === rows.length ? "All selected" : "Select all"}
 								</button>
 							</div>
-							<div class="divide-y divide-slate-100 dark:divide-gray-800 max-h-48 overflow-y-auto">
+							<div class="divide-y divide-slate-100 dark:divide-gray-800 {listMaxClass} overflow-y-auto">
 								{#each rows as row (row.modelId)}
 									{@const selected = selectedIds.has(row.modelId)}
 									<button
@@ -244,6 +270,16 @@
 				{/if}
 			</div>
 		{/each}
+	</div>
+{:else if showEmpty}
+	<div class="rounded-lg border border-slate-200 dark:border-gray-700 px-4 py-8 text-center">
+		<p class="text-sm font-medium text-slate-900 dark:text-white">No saved collections</p>
+		<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
+			Save a set of models in the registry, then select that set here.
+		</p>
+		<a href={REGISTRY_ROUTES.collections()} class="inline-block mt-3 text-xs text-primary hover:underline">
+			Manage collections
+		</a>
 	</div>
 {/if}
 

@@ -11,7 +11,6 @@
 	import {
 		createModelMatcher,
 		fetchModelMatcherEstimateByCount,
-		fetchModelMatcherPreview,
 	} from "../../lib/model-matcher-api";
 	import { deriveMatcherCategory } from "../../lib/modules/model-matcher/matcher-category-from-filters";
 
@@ -42,8 +41,7 @@
 	let selectedModelIds = $state<Set<string>>(new Set());
 	let extraInferenceByCatalogId = $state<Map<string, string>>(new Map());
 	let modelsLoading = $state(false);
-	let loadingPreview = $state(false);
-	let warning = $state<string | null>(null);
+	let step = $state<"prompt" | "models">("prompt");
 	let estimate = $state<{
 		modelCount: number;
 		creditsEstimated: number;
@@ -54,15 +52,9 @@
 	let error = $state<string | null>(null);
 
 	let modelsPromise: Promise<void> | null = null;
-	let previewEpoch = 0;
-	let touchGeneration = 0;
 
 	const matcherCategory = $derived(deriveMatcherCategory(capabilityFilters));
 	const liveAllowed = $derived(matcherCategory.liveAllowed);
-
-	const catalogIdByInferenceId = $derived(
-		new Map(allModels.map((model) => [model.identifier, model._id])),
-	);
 
 	async function loadWorkspace() {
 		const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
@@ -88,38 +80,6 @@
 		return modelsPromise;
 	}
 
-	function touchSelection() {
-		touchGeneration += 1;
-	}
-
-	async function applyCategorySelection(category: string, epoch: number, touchAtStart: number) {
-		loadingPreview = true;
-		try {
-			await ensureModels();
-			if (epoch !== previewEpoch || touchGeneration !== touchAtStart) return;
-			const preview = await fetchModelMatcherPreview(orgId, category);
-			if (epoch !== previewEpoch || touchGeneration !== touchAtStart) return;
-			const ids: string[] = [];
-			for (const model of preview.models) {
-				const catalogId = catalogIdByInferenceId.get(model.inferenceId);
-				if (catalogId) ids.push(catalogId);
-			}
-			selectedModelIds = new Set(ids);
-			const unmatched = preview.models.length - ids.length;
-			if (unmatched > 0) {
-				warning = `${unmatched} top-ranked model${unmatched === 1 ? "" : "s"} could not be preselected because they are not linked to a catalog model.`;
-			} else {
-				warning = preview.warning;
-			}
-		} catch (err) {
-			if (epoch !== previewEpoch || touchGeneration !== touchAtStart) return;
-			error = err instanceof Error ? err.message : "Failed to load models";
-			selectedModelIds = new Set();
-		} finally {
-			if (epoch === previewEpoch) loadingPreview = false;
-		}
-	}
-
 	async function loadEstimate(count: number) {
 		try {
 			const est = await fetchModelMatcherEstimateByCount(orgId, count);
@@ -132,17 +92,7 @@
 
 	$effect(() => {
 		void loadWorkspace();
-	});
-
-	let initialPreselectStarted = false;
-
-	$effect(() => {
-		if (initialPreselectStarted) return;
-		initialPreselectStarted = true;
-		const epoch = ++previewEpoch;
-		touchGeneration += 1;
-		const touchAtStart = touchGeneration;
-		void applyCategorySelection("text-generation", epoch, touchAtStart);
+		void ensureModels();
 	});
 
 	$effect(() => {
@@ -151,26 +101,22 @@
 	});
 
 	function addModel(modelId: string) {
-		touchSelection();
 		const next = new Set(selectedModelIds);
 		next.add(modelId);
 		selectedModelIds = next;
 	}
 
 	function removeModel(modelId: string) {
-		touchSelection();
 		const next = new Set(selectedModelIds);
 		next.delete(modelId);
 		selectedModelIds = next;
 	}
 
 	function clearModelSelection() {
-		touchSelection();
 		selectedModelIds = new Set();
 	}
 
 	function mergeModelSelection(modelIds: string[]) {
-		touchSelection();
 		const next = new Set(selectedModelIds);
 		for (const id of modelIds) next.add(id);
 		selectedModelIds = next;
@@ -198,9 +144,15 @@
 
 	async function onsubmit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!canRunModelMatcher || !liveAllowed || loadingPreview) return;
+		if (!canRunModelMatcher || !liveAllowed) return;
+		if (!prompt.trim()) {
+			step = "prompt";
+			error = "Enter a prompt to run.";
+			return;
+		}
 		const { ids, unresolved } = selectedInferenceIds();
 		if (ids.length === 0) {
+			step = "models";
 			error = "Select at least one model.";
 			return;
 		}
@@ -243,59 +195,15 @@
 	workspaceDescription={workspace?.description}
 >
 	<WorkspaceTabPanel>
-		<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-1">New match</h2>
-		<p class="text-sm text-slate-500 mb-6">
-			One prompt, the models you select, live outputs. Cost projections use this workspace's base workload planning scenario.
-			<a class="text-primary hover:underline" href={FIND_ROUTES.workspaceSettings(workspaceId)}>Edit workload</a>.
-		</p>
+		<div class="mb-4">
+			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">New match</h2>
+			<p class="text-sm text-slate-500 mt-1">
+				Write a prompt, choose models, then run them together. Cost projections use this workspace's base workload.
+				<a class="text-primary hover:underline" href={FIND_ROUTES.workspaceSettings(workspaceId)}>Edit workload</a>.
+			</p>
+		</div>
 
-		<form class="space-y-5" {onsubmit}>
-			<div class="max-w-3xl">
-				<label class="block text-sm font-medium mb-1" for="trial-prompt">Prompt</label>
-				<MatcherPromptSelect
-					{orgId}
-					{workspaceId}
-					disabled={submitting}
-					text={prompt}
-					{templateId}
-					{templateName}
-					{baseline}
-					onapply={(item) => {
-						prompt = item.body;
-						templateId = item.id;
-						templateName = item.name;
-						baseline = item.body;
-					}}
-					onclear={() => {
-						templateId = null;
-						templateName = null;
-						baseline = null;
-					}}
-					ondraft={(body) => {
-						prompt = body;
-					}}
-				/>
-				<textarea
-					id="trial-prompt"
-					bind:value={prompt}
-					required
-					rows="4"
-					class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
-					placeholder="Ask the models something representative of your scenario."
-				></textarea>
-			</div>
-
-			<div class="max-w-3xl">
-				<label class="block text-sm font-medium mb-1" for="trial-context">Context (optional)</label>
-				<textarea
-					id="trial-context"
-					bind:value={context}
-					rows="3"
-					class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
-					placeholder="System or retrieved context to include with the prompt."
-				></textarea>
-			</div>
-
+		<form {onsubmit}>
 			<EvaluationModelShortlistEditor
 				{orgId}
 				activeTeamId={activeTeamId ?? ""}
@@ -303,6 +211,12 @@
 				loading={modelsLoading}
 				shortlistedIds={selectedModelIds}
 				showRangeFilters
+				layout="workflow"
+				{step}
+				onStepChange={(next) => {
+					step = next;
+					error = null;
+				}}
 				onAdd={addModel}
 				onRemove={removeModel}
 				onClear={clearModelSelection}
@@ -312,43 +226,98 @@
 					capabilityFilters = filters;
 				}}
 				selectionHint="Click a model to add or remove it from this match."
-			/>
+			>
+				{#snippet leading()}
+					<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 space-y-4">
+						<div>
+							<label class="block text-sm font-medium mb-1" for="trial-prompt">Prompt</label>
+							<MatcherPromptSelect
+								{orgId}
+								{workspaceId}
+								disabled={submitting}
+								text={prompt}
+								{templateId}
+								{templateName}
+								{baseline}
+								onapply={(item) => {
+									prompt = item.body;
+									templateId = item.id;
+									templateName = item.name;
+									baseline = item.body;
+								}}
+								onclear={() => {
+									templateId = null;
+									templateName = null;
+									baseline = null;
+								}}
+								ondraft={(body) => {
+									prompt = body;
+								}}
+							/>
+							<textarea
+								id="trial-prompt"
+								bind:value={prompt}
+								rows="5"
+								class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
+								placeholder="Ask the models something representative of your scenario."
+							></textarea>
+						</div>
+						<div>
+							<label class="block text-sm font-medium mb-1" for="trial-context">Context (optional)</label>
+							<textarea
+								id="trial-context"
+								bind:value={context}
+								rows="3"
+								class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
+								placeholder="System or retrieved context to include with the prompt."
+							></textarea>
+						</div>
+					</div>
+				{/snippet}
 
-			{#if warning}
-				<p class="text-xs text-amber-600">{warning}</p>
-			{/if}
-			{#if estimate}
-				<p class="text-xs text-slate-500">
-					{estimate.creditsEstimated} credits · balance {estimate.balance}
-					{#if !estimate.sufficient}
-						<span class="text-red-600"> (insufficient)</span>
+				{#snippet asideFooter()}
+					{#if !prompt.trim()}
+						<p class="text-xs text-slate-500">Enter a prompt, then choose the models to compare.</p>
+					{:else if selectedModelIds.size === 0}
+						<p class="text-xs text-slate-500">Select at least one model to run this prompt.</p>
+					{:else if estimate}
+						<p class="text-xs text-slate-500">
+							{estimate.creditsEstimated} credits · balance {estimate.balance}
+							{#if !estimate.sufficient}
+								<span class="text-red-600"> · not enough credits</span>
+							{/if}
+						</p>
 					{/if}
-				</p>
-			{/if}
-
-			{#if error}
-				<p class="text-sm text-red-600">{error}</p>
-			{/if}
-			{#if !liveAllowed}
-				<p class="text-xs text-amber-600">
-					Live runs are chat/text only in V1. Pick a text-capable category to run.
-				</p>
-			{/if}
-
-			<div class="flex gap-3">
-				<button
-					type="submit"
-					class="btn btn--primary text-sm"
-					disabled={!canRunModelMatcher ||
-						!liveAllowed ||
-						submitting ||
-						loadingPreview ||
-						selectedModelIds.size === 0}
-				>
-					{submitting ? "Starting…" : "Run match"}
-				</button>
-				<a href={FIND_ROUTES.workspaceModelMatcher(workspaceId)} class="btn text-sm">Cancel</a>
-			</div>
+					{#if !liveAllowed}
+						<p class="text-xs text-amber-600">
+							Live runs are chat and text only. Choose a text-capable category to run.
+						</p>
+					{/if}
+					{#if !canRunModelMatcher}
+						<p class="text-xs text-amber-600">You don't have permission to run a match.</p>
+					{/if}
+					{#if error}
+						<p class="text-sm text-red-600" role="alert">{error}</p>
+					{/if}
+					<button
+						type="submit"
+						class="btn btn--primary text-sm w-full"
+						disabled={!canRunModelMatcher ||
+							!liveAllowed ||
+							submitting ||
+							!prompt.trim() ||
+							selectedModelIds.size === 0}
+					>
+						{submitting ? "Starting…" : "Run match"}
+					</button>
+					<a
+						href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
+						class="btn text-sm w-full"
+					>
+						Cancel
+					</a>
+				{/snippet}
+			</EvaluationModelShortlistEditor>
 		</form>
 	</WorkspaceTabPanel>
 </FindModelsWorkspaceLayout>
