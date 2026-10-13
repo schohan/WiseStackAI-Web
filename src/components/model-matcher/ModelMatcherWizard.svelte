@@ -2,7 +2,8 @@
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import EvaluationModelShortlistEditor from "../find/EvaluationModelShortlistEditor.svelte";
-	import PromptPicker from "../prompts/PromptPicker.svelte";
+	import MatcherPromptSelect from "./MatcherPromptSelect.svelte";
+	import { matcherPromptDraftKey } from "../../lib/find/matcher-prompt-return";
 	import { FIND_ROUTES, type PresetMatchResult, type ScenarioWorkspace } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
@@ -14,17 +15,11 @@
 	} from "../../lib/model-matcher-api";
 	import { deriveMatcherCategory } from "../../lib/modules/model-matcher/matcher-category-from-filters";
 
-	interface TeamOption {
-		id: string;
-		name: string;
-	}
-
 	interface Props {
 		orgId: string;
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
-		teams?: TeamOption[];
 		canRunModelMatcher?: boolean;
 	}
 
@@ -33,7 +28,6 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
-		teams = [],
 		canRunModelMatcher = false,
 	}: Props = $props();
 
@@ -227,6 +221,11 @@
 				inferenceIds: ids,
 				teamId: activeTeamId,
 			});
+			try {
+				sessionStorage.removeItem(matcherPromptDraftKey(workspaceId));
+			} catch {
+				/* storage unavailable */
+			}
 			window.location.href = FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, trial._id);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to start match";
@@ -253,13 +252,11 @@
 		<form class="space-y-5" {onsubmit}>
 			<div class="max-w-3xl">
 				<label class="block text-sm font-medium mb-1" for="trial-prompt">Prompt</label>
-				<PromptPicker
+				<MatcherPromptSelect
 					{orgId}
-					presetId={workspaceId}
+					{workspaceId}
 					disabled={submitting}
 					text={prompt}
-					{teams}
-					{activeTeamId}
 					{templateId}
 					{templateName}
 					{baseline}
@@ -273,6 +270,9 @@
 						templateId = null;
 						templateName = null;
 						baseline = null;
+					}}
+					ondraft={(body) => {
+						prompt = body;
 					}}
 				/>
 				<textarea

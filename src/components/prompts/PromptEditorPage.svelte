@@ -2,6 +2,7 @@
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
+	import { matcherPromptDraftKey, matcherPromptReturnPath } from "../../lib/find/matcher-prompt-return";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
 		createPromptTemplate,
@@ -53,6 +54,8 @@
 
 	const bodyMax = 8000;
 	const listHref = FIND_ROUTES.workspacePrompts(workspaceId);
+	let returnPath = $state<string | null>(null);
+	const leaveHref = $derived(returnPath ?? listHref);
 
 	let workspaceName = $state<string | undefined>(undefined);
 	let loading = $state(mode === "edit");
@@ -120,13 +123,18 @@
 		if (mode !== "new" || formReady) return;
 		formReady = true;
 		teamId = teams.find((team) => team.id === activeTeamId)?.id ?? teams[0]?.id ?? "";
-		savedSnapshot = JSON.stringify({
-			name: "",
-			body: "",
-			description: "",
-			visibility: "private",
-			teamId: "",
-		});
+		if (typeof window !== "undefined") {
+			returnPath = matcherPromptReturnPath(workspaceId, new URLSearchParams(window.location.search).get("returnTo"));
+			if (returnPath) {
+				try {
+					const draft = sessionStorage.getItem(matcherPromptDraftKey(workspaceId));
+					if (draft) body = draft;
+				} catch {
+					/* storage unavailable */
+				}
+			}
+		}
+		savedSnapshot = snapshot();
 		void fetchWorkspace(orgId, workspaceId)
 			.then((result) => {
 				workspaceName = result.workspace.name;
@@ -237,6 +245,15 @@
 
 	function goToList(focusId?: string) {
 		leaving = true;
+		if (focusId && returnPath && mode === "new") {
+			try {
+				sessionStorage.removeItem(matcherPromptDraftKey(workspaceId));
+			} catch {
+				/* storage unavailable */
+			}
+			window.location.href = `${returnPath}?promptId=${encodeURIComponent(focusId)}`;
+			return;
+		}
 		const href = focusId ? `${listHref}?focus=${encodeURIComponent(focusId)}` : listHref;
 		window.location.href = href;
 	}
@@ -363,6 +380,9 @@
 				{#if duplicatedFrom}
 					<p class="mb-4 text-sm text-slate-600 dark:text-slate-300">Duplicated from {duplicatedFrom}.</p>
 				{/if}
+				{#if mode === "new" && returnPath}
+					<p class="mb-4 text-sm text-slate-500">Saving returns you to the new match.</p>
+				{/if}
 				{#if readOnly}
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">{name}</h2>
 					<p class="mt-2 text-sm text-slate-600 dark:text-slate-300">{readOnlyLine()}</p>
@@ -470,7 +490,7 @@
 							<button type="submit" class="btn btn--primary min-h-11" disabled={!canSave}>
 								{saving ? "Saving…" : "Save"}
 							</button>
-							<button type="button" class="btn btn--ghost min-h-11" onclick={() => requestLeave(listHref)}>
+							<button type="button" class="btn btn--ghost min-h-11" onclick={() => requestLeave(leaveHref)}>
 								Cancel
 							</button>
 						</div>

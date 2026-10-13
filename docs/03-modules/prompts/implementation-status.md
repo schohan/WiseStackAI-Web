@@ -9,7 +9,8 @@
 - Workspace column item **Prompts** after Evaluations, routes `/prompts`, `/prompts/new`, and `/prompts/:promptId`.
 - List with **In this workspace** and **Shared with you**, chips, search, and show more.
 - Editor for owners and org admins. Read-only view with Duplicate for everyone else.
-- **Use a saved prompt** and **Save prompt** on Try this model and the Model Matcher prompt field.
+- **Use a saved prompt** and **Save prompt** on Try this model.
+- New match lists workspace and shared prompts to select, with a link to create a prompt and return to the match.
 - Runs store optional `promptTemplateId` and `promptTemplateEdited`. Result lines use that stored flag.
 
 ## Still nearby, unchanged
