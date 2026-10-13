@@ -10,6 +10,7 @@ import { InsufficientCreditsError } from "../billing/billing.schema";
 import { ScoringProfileValidationError } from "../model-scoring/model-scoring.schema";
 import { WorkloadProfileValidationError } from "../finops/cost-projection.schema";
 import { ModelMatcherBackendError } from "../model-matcher-backend-client";
+import { PromptNotFoundError } from "../prompts/prompt.schema";
 import {
   ModelMatcherFeatureDisabledError,
   ModelMatcherInvalidStateError,
@@ -36,7 +37,7 @@ export function trialErrorResponse(err: unknown): Response {
       400,
     );
   }
-  if (err instanceof ModelMatcherNotFoundError) {
+  if (err instanceof ModelMatcherNotFoundError || err instanceof PromptNotFoundError) {
     return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
   }
   if (

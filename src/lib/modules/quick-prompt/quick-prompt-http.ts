@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { InsufficientCreditsError } from "../billing/billing.schema";
 import { ModelMatcherBackendError } from "../model-matcher-backend-client";
+import { PromptNotFoundError } from "../prompts/prompt.schema";
 import {
   jsonResponse,
   parseObjectId,
@@ -16,7 +17,7 @@ import { QuickPromptService } from "./quick-prompt.service";
 export { jsonResponse, parseObjectId, withModelMatcherAuth };
 
 export function quickPromptErrorResponse(err: unknown): Response {
-  if (err instanceof QuickPromptNotFoundError) {
+  if (err instanceof QuickPromptNotFoundError || err instanceof PromptNotFoundError) {
     return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
   }
   if (err instanceof QuickPromptInvalidStateError) {

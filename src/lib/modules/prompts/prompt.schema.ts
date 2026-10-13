@@ -1,0 +1,106 @@
+import type { ObjectId } from "mongodb";
+import { QUICK_PROMPT_MAX_CHARS } from "../quick-prompt/quick-prompt.schema";
+
+export const PROMPT_TEMPLATES_COLLECTION = "promptTemplates";
+
+export const PROMPT_NAME_MAX = 80;
+export const PROMPT_DESCRIPTION_MAX = 280;
+export const PROMPT_BODY_MAX = QUICK_PROMPT_MAX_CHARS;
+export const PROMPT_LIST_MAX = 50;
+export const PROMPT_DUPLICATE_MAX_ATTEMPT = 20;
+
+export const PROMPT_VISIBILITIES = ["private", "team", "org"] as const;
+export type PromptVisibility = (typeof PROMPT_VISIBILITIES)[number];
+
+export const PROMPT_NAME_COLLATION = { locale: "en", strength: 2 } as const;
+
+export interface PromptTemplateDocument {
+  _id: ObjectId;
+  organizationId: ObjectId;
+  name: string;
+  body: string;
+  description: string | null;
+  visibility: PromptVisibility;
+  teamId: ObjectId | null;
+  presetId: ObjectId | null;
+  createdBy: ObjectId;
+  createdAt: Date;
+  updatedAt: Date;
+}
+
+export interface PromptActor {
+  userId: ObjectId;
+  canManageOrg: boolean;
+  headers?: Headers;
+}
+
+export interface CreatePromptTemplateInput {
+  name: string;
+  body: string;
+  description?: string | null;
+  visibility: PromptVisibility;
+  teamId?: string | null;
+  presetId?: string | null;
+}
+
+export interface UpdatePromptTemplateInput {
+  name: string;
+  body: string;
+  description?: string | null;
+  visibility: PromptVisibility;
+  teamId?: string | null;
+}
+
+export interface ListPromptTemplatesQuery {
+  presetId?: string | null;
+  excludePresetId?: string | null;
+  visibility?: PromptVisibility;
+  mine?: boolean;
+  q?: string;
+  limit?: number;
+  offset?: number;
+}
+
+export class PromptValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "PromptValidationError";
+  }
+}
+
+export class PromptNameConflictError extends Error {
+  constructor(name: string) {
+    super(`A prompt named "${name}" already exists for this sharing setting.`);
+    this.name = "PromptNameConflictError";
+  }
+}
+
+export class PromptNotFoundError extends Error {
+  constructor() {
+    super("This prompt is no longer available.");
+    this.name = "PromptNotFoundError";
+  }
+}
+
+export class PromptForbiddenError extends Error {
+  constructor() {
+    super("You can view prompts, not create them.");
+    this.name = "PromptForbiddenError";
+  }
+}
+
+export function duplicatePromptName(original: string, attempt: number): string {
+  const suffix = attempt <= 1 ? " copy" : ` copy ${attempt}`;
+  const room = PROMPT_NAME_MAX - suffix.length;
+  const base = original.trim().slice(0, Math.max(0, room)).trimEnd();
+  return `${base}${suffix}`.slice(0, PROMPT_NAME_MAX);
+}
+
+export function isDuplicateKeyError(err: unknown): boolean {
+  return (
+    typeof err === "object" &&
+    err !== null &&
+    "code" in err &&
+    (err as { code?: number }).code === 11000
+  );
+}

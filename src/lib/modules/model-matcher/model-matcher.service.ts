@@ -21,6 +21,7 @@ import { ComplianceService } from "../compliance/compliance.service";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { CompliancePolicyRepository } from "../compliance/compliance.repository";
 import { providerUsageFromWire } from "../../provider-usage";
+import { PromptTemplateService } from "../prompts/prompt.service";
 import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../model-matcher-backend-client";
 import { ModelMatcherRepository } from "./model-matcher.repository";
 import {
@@ -56,6 +57,7 @@ function modelMatcherSubmitErrorMessage(err: unknown): string {
 interface ModelMatcherContext {
   headers: Headers;
   actorId: ObjectId;
+  canManageOrg?: boolean;
 }
 
 export interface ModelMatcherCreditEstimate {
@@ -245,6 +247,16 @@ export class ModelMatcherService {
       throw new ModelMatcherInvalidStateError("prompt is required");
     }
 
+    const binding = await new PromptTemplateService(this.db, this.orgId).resolveForRun(
+      input.promptTemplateId,
+      prompt,
+      {
+        userId: ctx.actorId,
+        canManageOrg: ctx.canManageOrg === true,
+        headers: ctx.headers,
+      },
+    );
+
     if (!ObjectId.isValid(input.presetId)) {
       throw new ModelMatcherInvalidStateError("presetId is invalid");
     }
@@ -325,6 +337,12 @@ export class ModelMatcherService {
       providerSlugs: input.providerSlugs?.length ? input.providerSlugs : undefined,
       prompt,
       context: input.context?.trim() || undefined,
+      ...(binding.promptTemplateId
+        ? {
+            promptTemplateId: binding.promptTemplateId,
+            promptTemplateEdited: binding.promptTemplateEdited === true,
+          }
+        : {}),
       models: resolvedModels.map((m) => ({
         inferenceId: m.inferenceId,
         displayName: m.displayName,

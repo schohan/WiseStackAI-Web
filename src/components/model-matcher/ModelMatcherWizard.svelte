@@ -2,6 +2,7 @@
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import EvaluationModelShortlistEditor from "../find/EvaluationModelShortlistEditor.svelte";
+	import PromptPicker from "../prompts/PromptPicker.svelte";
 	import { FIND_ROUTES, type PresetMatchResult, type ScenarioWorkspace } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
@@ -13,11 +14,17 @@
 	} from "../../lib/model-matcher-api";
 	import { deriveMatcherCategory } from "../../lib/modules/model-matcher/matcher-category-from-filters";
 
+	interface TeamOption {
+		id: string;
+		name: string;
+	}
+
 	interface Props {
 		orgId: string;
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
+		teams?: TeamOption[];
 		canRunModelMatcher?: boolean;
 	}
 
@@ -26,6 +33,7 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
+		teams = [],
 		canRunModelMatcher = false,
 	}: Props = $props();
 
@@ -33,6 +41,9 @@
 	let capabilityFilters = $state<string[]>([]);
 	let prompt = $state("");
 	let context = $state("");
+	let templateId = $state<string | null>(null);
+	let templateName = $state<string | null>(null);
+	let baseline = $state<string | null>(null);
 	let allModels = $state<RegistryModelForMatch[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
 	let extraInferenceByCatalogId = $state<Map<string, string>>(new Map());
@@ -211,6 +222,7 @@
 				presetId: workspaceId,
 				categoryId: matcherCategory.categoryId,
 				prompt,
+				...(templateId ? { promptTemplateId: templateId } : {}),
 				context: context.trim() || undefined,
 				inferenceIds: ids,
 				teamId: activeTeamId,
@@ -241,6 +253,28 @@
 		<form class="space-y-5" {onsubmit}>
 			<div class="max-w-3xl">
 				<label class="block text-sm font-medium mb-1" for="trial-prompt">Prompt</label>
+				<PromptPicker
+					{orgId}
+					presetId={workspaceId}
+					disabled={submitting}
+					text={prompt}
+					{teams}
+					{activeTeamId}
+					{templateId}
+					{templateName}
+					{baseline}
+					onapply={(item) => {
+						prompt = item.body;
+						templateId = item.id;
+						templateName = item.name;
+						baseline = item.body;
+					}}
+					onclear={() => {
+						templateId = null;
+						templateName = null;
+						baseline = null;
+					}}
+				/>
 				<textarea
 					id="trial-prompt"
 					bind:value={prompt}

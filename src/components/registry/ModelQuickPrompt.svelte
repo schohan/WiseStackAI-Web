@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
+	import PromptPicker from "../prompts/PromptPicker.svelte";
 	import {
 		createQuickPrompt,
 		fetchQuickPrompt,
@@ -10,19 +11,29 @@
 		type QuickPromptRecord,
 	} from "../../lib/quick-prompt-api";
 
+	interface TeamOption {
+		id: string;
+		name: string;
+	}
+
 	interface Props {
 		orgId: string;
 		inferenceId: string;
 		modelName: string;
 		status?: string;
+		teams?: TeamOption[];
+		activeTeamId?: string;
 	}
 
-	let { orgId, inferenceId, modelName, status }: Props = $props();
+	let { orgId, inferenceId, modelName, status, teams = [], activeTeamId }: Props = $props();
 
 	let creditCost = $state(QUICK_PROMPT_CREDIT_COST);
 	const canPrompt = $derived(status !== "deprecated" && status !== "inactive");
 
 	let prompt = $state("");
+	let templateId = $state<string | null>(null);
+	let templateName = $state<string | null>(null);
+	let baseline = $state<string | null>(null);
 	let balance = $state<number | null>(null);
 	let balanceLoading = $state(true);
 	let running = $state(false);
@@ -71,6 +82,7 @@
 			let current = await createQuickPrompt(orgId, {
 				inferenceId,
 				prompt: prompt.trim(),
+				...(templateId ? { promptTemplateId: templateId } : {}),
 			});
 			if (generation !== pollGeneration) return;
 			result = current;
@@ -107,6 +119,28 @@
 			<label class="block text-sm font-medium text-slate-700 dark:text-slate-200" for="quick-prompt-input">
 				Prompt
 			</label>
+			<PromptPicker
+				{orgId}
+				presetId={null}
+				disabled={running}
+				text={prompt}
+				{teams}
+				{activeTeamId}
+				{templateId}
+				{templateName}
+				{baseline}
+				onapply={(item) => {
+					prompt = item.body;
+					templateId = item.id;
+					templateName = item.name;
+					baseline = item.body;
+				}}
+				onclear={() => {
+					templateId = null;
+					templateName = null;
+					baseline = null;
+				}}
+			/>
 			<textarea
 				id="quick-prompt-input"
 				bind:value={prompt}
@@ -141,6 +175,9 @@
 
 		{#if result}
 			<div class="rounded-md border border-slate-200 dark:border-gray-700 p-3 space-y-2">
+				{#if result.promptProvenance}
+					<p class="text-xs text-slate-500">{result.promptProvenance}</p>
+				{/if}
 				<p class="text-xs font-medium uppercase tracking-wide text-slate-500">
 					{result.status === "queued" || result.status === "running"
 						? "Waiting for the model…"

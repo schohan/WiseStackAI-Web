@@ -7,6 +7,7 @@ import {
   withModelMatcherAuth,
 } from "../../../../../lib/modules/quick-prompt/quick-prompt-http";
 import { serializeQuickPrompt } from "../../../../../lib/modules/quick-prompt/quick-prompt.service";
+import { withPromptProvenance } from "../../../../../lib/modules/prompts/prompt-http";
 
 export const prerender = false;
 
@@ -20,7 +21,15 @@ export async function GET(context: APIContext): Promise<Response> {
   try {
     const service = quickPromptService(auth.db, auth.orgId);
     const run = await service.get(runId);
-    return jsonResponse({ run: serializeQuickPrompt(run) });
+    return jsonResponse({
+      run: await withPromptProvenance(
+        auth.db,
+        auth.orgId,
+        auth.session.user.id,
+        context.request.headers,
+        serializeQuickPrompt(run),
+      ),
+    });
   } catch (err) {
     return quickPromptErrorResponse(err);
   }

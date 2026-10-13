@@ -1,0 +1,39 @@
+---
+import AppLayout from "../../../../../layouts/AppLayout.astro";
+import WorkspacePromptsPage from "../../../../../components/prompts/WorkspacePromptsPage.svelte";
+import { getAppUserContext } from "../../../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
+import { getAuth } from "../../../../../lib/auth";
+import { getMongoDb } from "../../../../../lib/db-config";
+import { resolvePromptPageAccess } from "../../../../../lib/modules/prompts/prompt-page-access";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const workspaceId = Astro.params.workspaceId;
+if (!workspaceId) return Astro.redirect("/app/workspaces");
+
+const access = await resolvePromptPageAccess(db, ctx.orgId, session.user.id, {
+	permissionKeys: ctx.permissionKeys,
+	isSuperadmin: ctx.isSuperadmin,
+});
+---
+<AppLayout title="Prompts — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<WorkspacePromptsPage
+		client:load
+		orgId={ctx.orgId}
+		{workspaceId}
+		activeTeamId={ctx.activeTeamId}
+		activeTeamName={ctx.activeTeamName}
+		canRead={access.canRead}
+		canCreate={access.canCreate}
+	/>
+</AppLayout>

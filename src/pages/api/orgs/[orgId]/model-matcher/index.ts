@@ -9,6 +9,10 @@ import {
   withModelMatcherAuth,
 } from "../../../../../lib/modules/model-matcher/model-matcher-http";
 import { serializeModelMatcher } from "../../../../../lib/modules/model-matcher/model-matcher.service";
+import {
+  loadPromptActor,
+  withPromptProvenance,
+} from "../../../../../lib/modules/prompts/prompt-http";
 
 export const prerender = false;
 
@@ -60,6 +64,8 @@ export async function POST(context: APIContext): Promise<Response> {
   }
 
   const prompt = typeof body.prompt === "string" ? body.prompt : "";
+  const promptTemplateId =
+    typeof body.promptTemplateId === "string" ? body.promptTemplateId : undefined;
   const contextText = typeof body.context === "string" ? body.context : undefined;
   const providers = [
     ...(Array.isArray(body.providerSlugs) ? body.providerSlugs.map(String) : []),
@@ -86,6 +92,12 @@ export async function POST(context: APIContext): Promise<Response> {
   if (teamIdResult instanceof Response) return teamIdResult;
 
   try {
+    const actor = await loadPromptActor(
+      auth.db,
+      auth.orgId,
+      auth.session.user.id,
+      context.request.headers,
+    );
     const service = trialService(auth.db, auth.orgId);
     const trial = await service.createAndRun(
       {
@@ -97,6 +109,7 @@ export async function POST(context: APIContext): Promise<Response> {
         topN,
         inferenceIds,
         prompt,
+        promptTemplateId,
         context: contextText,
         mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,
         workloadProfile:
@@ -120,9 +133,21 @@ export async function POST(context: APIContext): Promise<Response> {
       {
         headers: context.request.headers,
         actorId: new ObjectId(auth.session.user.id),
+        canManageOrg: actor.canManageOrg,
       },
     );
-    return jsonResponse({ trial: serializeModelMatcher(trial) }, 202);
+    return jsonResponse(
+      {
+        trial: await withPromptProvenance(
+          auth.db,
+          auth.orgId,
+          auth.session.user.id,
+          context.request.headers,
+          serializeModelMatcher(trial),
+        ),
+      },
+      202,
+    );
   } catch (err) {
     return trialErrorResponse(err);
   }

@@ -35,5 +35,6 @@ if (!enabled || !canReadModelMatcher(permCtx)) return Astro.redirect(`/app/works
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
 		canRunModelMatcher={canRunModelMatcher(permCtx)}
+		teams={ctx.accessibleTeams ?? []}
 	/>
 </AppLayout>

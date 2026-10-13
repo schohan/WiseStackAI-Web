@@ -95,6 +95,11 @@ export const AUDIT_ACTIONS = [
   "modelmatcher.delete",
   "quickprompt.create",
 
+  // Prompt library
+  "prompt.create",
+  "prompt.update",
+  "prompt.delete",
+
   // Recommendation
   "recommendation.generate",
   "recommendation.select",

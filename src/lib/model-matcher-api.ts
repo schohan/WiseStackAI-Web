@@ -43,6 +43,7 @@ export interface ModelMatcherRecord {
   categoryId: string;
   prompt: string;
   context?: string;
+  promptProvenance?: string | null;
   models: ModelMatcherSnapshotModel[];
   outputs: ModelMatcherOutput[];
   planningScenario?: {
@@ -97,6 +98,7 @@ export async function createModelMatcher(
     categoryId: string;
     prompt: string;
     context?: string;
+    promptTemplateId?: string;
     providerSlugs?: string[];
     inferenceIds?: string[];
     teamId?: string;

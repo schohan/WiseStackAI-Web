@@ -1,5 +1,11 @@
 <script lang="ts">
 	import AddToScenarioModelSelection from "../find/AddToScenarioModelSelection.svelte";
+	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
+	import {
+		collectionsContainingModel,
+		listModelCollections,
+		type ModelCollectionSummary,
+	} from "../../lib/registry/model-collection-api";
 	import ModelQuickPrompt from "./ModelQuickPrompt.svelte";
 	import SaveToCollectionModal from "./SaveToCollectionModal.svelte";
 
@@ -72,15 +78,19 @@
 		orgId,
 		modelRef,
 		activeTeamId,
+		teams = [],
 	}: {
 		orgId: string;
 		modelRef: string;
 		activeTeamId?: string;
+		teams?: { id: string; name: string }[];
 	} = $props();
 
 	let workspaceIdFromUrl = $state("");
 	let collectionOpen = $state(false);
 	let collectionMessage = $state<string | null>(null);
+	let containingCollections = $state<ModelCollectionSummary[]>([]);
+	let membershipRefresh = $state(0);
 
 	function readWorkspaceFromUrl() {
 		if (typeof window === "undefined") return;
@@ -184,6 +194,35 @@
 		load();
 	});
 
+	$effect(() => {
+		const inferenceId = model?.inferenceId;
+		const catalogModelId = model?.catalogModelId;
+		const teamId = activeTeamId;
+		void membershipRefresh;
+		if (!inferenceId || !teamId) {
+			containingCollections = [];
+			return;
+		}
+
+		let cancelled = false;
+		void listModelCollections(orgId, teamId)
+			.then((collections) => {
+				if (cancelled) return;
+				containingCollections = collectionsContainingModel(
+					collections,
+					inferenceId,
+					catalogModelId,
+				);
+			})
+			.catch(() => {
+				if (!cancelled) containingCollections = [];
+			});
+
+		return () => {
+			cancelled = true;
+		};
+	});
+
 	let statusClass = $derived(
 		model?.status === "active" ? "badge--success" :
 		model?.status === "preview" ? "badge--warning" :
@@ -223,6 +262,18 @@
 					<p class="text-xs font-medium text-slate-500 dark:text-slate-400">{model.providerLabel}</p>
 					<h1 class="text-2xl font-bold text-slate-900 dark:text-white mt-1">{model.name}</h1>
 					<code class="text-xs font-mono text-slate-500 dark:text-slate-400 mt-2 block break-all">{model.inferenceId}</code>
+					{#if containingCollections.length > 0}
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
+							In
+							{#each containingCollections as col, i (col._id)}
+								{#if i > 0}<span>, </span>{/if}
+								<a
+									href={REGISTRY_ROUTES.collections(col._id)}
+									class="font-medium text-brand-600 hover:text-brand-500"
+								>{col.name}</a>
+							{/each}
+						</p>
+					{/if}
 					{#if enrichment.description}
 						<p class="text-sm text-slate-600 dark:text-slate-300 mt-3 leading-relaxed">{enrichment.description}</p>
 					{/if}
@@ -259,12 +310,14 @@
 				<p class="text-sm text-emerald-700 dark:text-emerald-300">{collectionMessage}</p>
 			{/if}
 
-			<ModelQuickPrompt
-				{orgId}
-				inferenceId={model.inferenceId}
-				modelName={model.name}
-				status={model.status}
-			/>
+	<ModelQuickPrompt
+		{orgId}
+		inferenceId={model.inferenceId}
+		modelName={model.name}
+		status={model.status}
+		{teams}
+		{activeTeamId}
+	/>
 
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs">
 				<div class="card p-3">
@@ -532,6 +585,7 @@
 			onsaved={(message) => {
 				collectionMessage = message;
 				collectionOpen = false;
+				membershipRefresh += 1;
 			}}
 		/>
 	{/if}

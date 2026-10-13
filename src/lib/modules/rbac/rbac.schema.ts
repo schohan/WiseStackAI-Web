@@ -76,6 +76,10 @@ export const PERMISSION_KEYS = [
   "apikey.revoke",
   "webhook.view",
   "webhook.manage",
+  "prompt.read",
+  "prompt.create",
+  "prompt.update",
+  "prompt.delete",
 ] as const;
 
 export type PermissionKey = (typeof PERMISSION_KEYS)[number];
@@ -135,6 +139,10 @@ export const PERMISSION_DEFINITIONS: ReadonlyArray<{
   { key: "apikey.revoke", description: "Revoke API keys" },
   { key: "webhook.view", description: "View webhook configuration and deliveries" },
   { key: "webhook.manage", description: "Manage and test webhooks" },
+  { key: "prompt.read", description: "List and open prompts they are allowed to see" },
+  { key: "prompt.create", description: "Create prompts and duplicate shared prompts" },
+  { key: "prompt.update", description: "Edit own prompts; org admins may edit any prompt" },
+  { key: "prompt.delete", description: "Delete own prompts; org admins may delete any prompt" },
 ];
 
 // ── Role definitions ────────────────────────────────────────────────
@@ -204,6 +212,10 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "webhook.manage",
       "report.generate",
       "report.export",
+      "prompt.read",
+      "prompt.create",
+      "prompt.update",
+      "prompt.delete",
     ],
   },
   {
@@ -262,6 +274,10 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "modelMatcher.run",
       "modelMatcher.read",
       "drift.view",
+      "prompt.read",
+      "prompt.create",
+      "prompt.update",
+      "prompt.delete",
     ],
   },
   {
@@ -286,6 +302,10 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "modelMatcher.run",
       "modelMatcher.read",
       "drift.view",
+      "prompt.read",
+      "prompt.create",
+      "prompt.update",
+      "prompt.delete",
     ],
   },
   {
@@ -304,6 +324,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "audit.read",
       "drift.view",
       "report.export",
+      "prompt.read",
     ],
   },
 ];

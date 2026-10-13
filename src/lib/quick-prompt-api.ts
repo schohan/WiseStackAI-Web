@@ -14,6 +14,7 @@ export interface QuickPromptRecord {
   displayName: string;
   providerSlug: string;
   prompt: string;
+  promptProvenance?: string | null;
   status: "queued" | "running" | "completed" | "failed" | "cancelled";
   output?: QuickPromptOutput;
   creditsEstimated: number;
@@ -49,7 +50,7 @@ export async function fetchQuickPromptEstimate(orgId: string): Promise<{
 
 export async function createQuickPrompt(
   orgId: string,
-  input: { inferenceId: string; prompt: string },
+  input: { inferenceId: string; prompt: string; promptTemplateId?: string },
 ): Promise<QuickPromptRecord> {
   const res = await fetch(`/api/orgs/${orgId}/quick-prompts`, {
     method: "POST",

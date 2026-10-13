@@ -31,6 +31,14 @@ export function canRunModelMatcher(ctx: PermissionContext): boolean {
 	return hasPermission(ctx, "modelMatcher.run");
 }
 
+export function canReadPrompt(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "prompt.read");
+}
+
+export function canCreatePrompt(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "prompt.create");
+}
+
 export function canEditDataset(ctx: PermissionContext): boolean {
 	return hasPermission(ctx, "dataset.update");
 }

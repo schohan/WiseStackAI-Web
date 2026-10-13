@@ -489,6 +489,9 @@
 						{trial.prompt}
 					</p>
 				{/if}
+				{#if trial.promptProvenance}
+					<p class="mt-2 text-xs text-slate-500">{trial.promptProvenance}</p>
+				{/if}
 				{#if trial.progress?.total}
 					<p class="mt-3 text-xs text-slate-500">
 						Progress {trial.progress.completed}/{trial.progress.total}

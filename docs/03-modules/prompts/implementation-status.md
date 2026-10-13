@@ -1,23 +1,22 @@
 # Prompts — implementation status
 
-**Status:** Not started. Spec: [module-context.md](./module-context.md). Product story: UC-1.14.
+**Status:** Shipped in the workspace. Spec: [module-context.md](./module-context.md). Product story: UC-1.14.
 
 ## Shipped
 
-Nothing. There is no `promptTemplates` collection, no `/prompts` workspace route, and no picker.
+- `promptTemplates` collection, service, and `/api/orgs/:orgId/prompt-templates` (list, create, get, update, delete, duplicate, access).
+- Migration `025-prompt-templates` adds `prompt.read`, `prompt.create`, `prompt.update`, and `prompt.delete`, plus the three partial unique name indexes.
+- Workspace column item **Prompts** after Evaluations, routes `/prompts`, `/prompts/new`, and `/prompts/:promptId`.
+- List with **In this workspace** and **Shared with you**, chips, search, and show more.
+- Editor for owners and org admins. Read-only view with Duplicate for everyone else.
+- **Use a saved prompt** and **Save prompt** on Try this model and the Model Matcher prompt field.
+- Runs store optional `promptTemplateId` and `promptTemplateEdited`. Result lines use that stored flag.
 
-Nearby behavior that stays as-is until this module is built:
+## Still nearby, unchanged
 
-- Registry **Try this model** (`ModelQuickPrompt`) sends a one-off string to `quickPrompts`.
-- Model Matcher stores the prompt string on the match. It does not reference a library.
-- Model collections already use `private` | `team` | `org`. Prompt sharing should copy that select, not invent a fourth scope.
-
-## Gaps
-
-- Workspace column has Home, Model Matcher, Evaluations, Settings. Prompts is missing.
-- No way to reuse text between Try this model and Model Matcher.
-- No team or org sharing for prompt text.
+- Quick prompt execution and match execution stay in `quickPrompts` and `modelMatchers`.
+- Evaluations do not insert prompt templates.
 
 ## Not in this module
 
-Quick prompt execution, match execution, credits, and evaluation datasets. Those modules only gain an optional `promptTemplateId` when a run started from a saved prompt.
+Variable substitution, version history, folders, tags, and sharing outside the organization.

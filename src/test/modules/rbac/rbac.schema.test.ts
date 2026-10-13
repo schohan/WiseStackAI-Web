@@ -28,6 +28,7 @@ const EXPECTED_PERMISSION_KEYS: readonly string[] = [
   "report.generate", "report.export",
   "apikey.create", "apikey.revoke",
   "webhook.view", "webhook.manage",
+  "prompt.read", "prompt.create", "prompt.update", "prompt.delete",
 ];
 
 const EXPECTED_ROLE_NAMES: readonly RoleName[] = [
@@ -75,6 +76,10 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "report.export",
     "drift.configure",
     "drift.view",
+    "prompt.read",
+    "prompt.create",
+    "prompt.update",
+    "prompt.delete",
   ],
   org_member: [
     "team.create",
@@ -109,6 +114,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "evaluation.run", "evaluation.read", "evaluation.export",
     "modelMatcher.run", "modelMatcher.read",
     "drift.view",
+    "prompt.read", "prompt.create", "prompt.update", "prompt.delete",
   ],
   team_member: [
     "project.create", "project.read", "project.update",
@@ -117,12 +123,14 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "dataset.create", "dataset.read", "evaluation.run", "evaluation.read", "evaluation.export",
     "modelMatcher.run", "modelMatcher.read",
     "drift.view",
+    "prompt.read", "prompt.create", "prompt.update", "prompt.delete",
   ],
   viewer: [
     "project.read", "preset.read", "collection.read", "dataset.read", "evaluation.read",
     "modelMatcher.read",
     "compliance.view", "billing.view", "audit.read", "report.export",
     "drift.view",
+    "prompt.read",
   ],
 };
 
@@ -150,8 +158,8 @@ describe("PERMISSION_KEYS", () => {
     }
   });
 
-  it("should have exactly 49 permissions", () => {
-    expect(PERMISSION_KEYS).toHaveLength(49);
+  it("should have exactly 53 permissions", () => {
+    expect(PERMISSION_KEYS).toHaveLength(53);
   });
 
   it("should have no duplicate keys", () => {

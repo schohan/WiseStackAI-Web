@@ -32,6 +32,7 @@ import { migration021FinopsPortfolioGuardrails } from "./migrations/021-finops-p
 import { migration022GovernanceFoundation } from "./migrations/022-governance-foundation.js";
 import { migration023DriftAlertsWebhooks } from "./migrations/023-drift-alerts-webhooks.js";
 import { migration024EnterpriseReports } from "./migrations/024-enterprise-reports.js";
+import { migration025PromptTemplates } from "./migrations/025-prompt-templates.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -58,6 +59,7 @@ const ALL_MIGRATIONS = [
   migration022GovernanceFoundation,
   migration023DriftAlertsWebhooks,
   migration024EnterpriseReports,
+  migration025PromptTemplates,
 ];
 
 async function main(): Promise<void> {

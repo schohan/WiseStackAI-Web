@@ -82,6 +82,9 @@ describe("workspaceSectionFromPath", () => {
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("overview");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("overview");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/prompts")).toBe("prompts");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/prompts/new")).toBe("prompts");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/prompts/p1")).toBe("prompts");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/saved")).toBe("overview");
 	});
 });

@@ -83,6 +83,8 @@ export interface ModelMatcherDocument {
   providerSlugs?: string[];
   prompt: string;
   context?: string;
+  promptTemplateId?: ObjectId;
+  promptTemplateEdited?: boolean;
   models: ModelMatcherSnapshotModel[];
   outputs: ModelMatcherOutput[];
   planningScenario?: NamedPlanningScenario;
@@ -115,6 +117,7 @@ export interface CreateModelMatcherInput {
   inferenceIds?: string[];
   prompt: string;
   context?: string;
+  promptTemplateId?: string;
   mockScenario?: string;
   workloadProfile?: { scenario?: "low" | "base" | "high" };
   inlineScenario?: { name: string; scenario: NamedPlanningScenario["scenario"] };

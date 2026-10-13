@@ -21,6 +21,8 @@ import {
   ModelMatcherInvalidStateError,
   ModelMatcherLiveCategoryUnsupportedError,
 } from "../../../lib/modules/model-matcher/model-matcher.schema.js";
+import { PromptTemplateService } from "../../../lib/modules/prompts/prompt.service.js";
+import { PromptNotFoundError } from "../../../lib/modules/prompts/prompt.schema.js";
 import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
 import { TIER_LIMITS } from "../../../lib/modules/billing/billing.schema.js";
 import { CREDIT_USAGE_RECORDS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
@@ -596,5 +598,55 @@ describe("model trial async flow", () => {
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: orgId });
     expect(billing?.creditBalance).toBe(50);
+  });
+
+  it("does not create a match when the prompt template is unreadable", async () => {
+    await seedOrgAndBilling(20);
+    const prompts = new PromptTemplateService(db, orgId);
+    const secret = await prompts.create(
+      { name: "Secret", body: "Explain gravity", visibility: "private" },
+      { userId: new ObjectId(), canManageOrg: false, headers: new Headers() },
+    );
+    await expect(
+      service().createAndRun(
+        {
+          presetId: presetId.toString(),
+          categoryId: "text-generation",
+          prompt: "Explain gravity",
+          promptTemplateId: secret.id,
+        },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(PromptNotFoundError);
+    expect(await db.collection(MODEL_MATCHERS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
+  });
+
+  it("stores the edited flag without copying the prompt name", async () => {
+    await seedOrgAndBilling(20);
+    await seedChatModels();
+    const prompts = new PromptTemplateService(db, orgId);
+    const saved = await prompts.create(
+      { name: "Gravity", body: "Explain gravity in one sentence.", visibility: "private" },
+      { userId: ctx.actorId, canManageOrg: false, headers: new Headers() },
+    );
+    const created = await service().createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        inferenceIds: ["acme/alpha"],
+        prompt: "Explain gravity in one sentence. Extra.",
+        promptTemplateId: saved.id,
+      },
+      ctx,
+    );
+    expect(created.promptTemplateEdited).toBe(true);
+    expect(created.promptTemplateId?.toString()).toBe(saved.id);
+    expect(JSON.stringify(created)).not.toContain("Gravity");
+    expect(
+      await prompts.provenanceLine(created.promptTemplateId!, true, {
+        userId: new ObjectId(),
+        canManageOrg: false,
+      }),
+    ).toBe("From a prompt you can't access");
   });
 });

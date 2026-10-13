@@ -10,6 +10,8 @@ import {
 } from "../../../lib/modules/quick-prompt/quick-prompt.service.js";
 import { QuickPromptInvalidStateError } from "../../../lib/modules/quick-prompt/quick-prompt.schema.js";
 import { QUICK_PROMPTS_COLLECTION } from "../../../lib/modules/quick-prompt/quick-prompt.schema.js";
+import { PromptTemplateService } from "../../../lib/modules/prompts/prompt.service.js";
+import { PromptNotFoundError } from "../../../lib/modules/prompts/prompt.schema.js";
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
@@ -279,5 +281,81 @@ describe("QuickPromptService", () => {
     ).rejects.toThrow(/deprecated/);
     expect(backend.submitted).toHaveLength(0);
     expect(await balance()).toBe(4);
+  });
+
+  it("stores no provenance when the template id is omitted", async () => {
+    await seedOrg(3);
+    await seedModel();
+    const run = await service(new FakeBackend()).createAndRun(
+      { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
+      ctx,
+    );
+    expect(run.promptTemplateId).toBeUndefined();
+    expect(run.promptTemplateEdited).toBeUndefined();
+  });
+
+  it("rejects an unreadable template before creating the run", async () => {
+    await seedOrg(3);
+    await seedModel();
+    const prompts = new PromptTemplateService(db, orgId);
+    const secret = await prompts.create(
+      { name: "Secret", body: "Say hello", visibility: "private" },
+      { userId: new ObjectId(), canManageOrg: false, headers: new Headers() },
+    );
+    const backend = new FakeBackend();
+    await expect(
+      service(backend).createAndRun(
+        {
+          inferenceId: "poolside/laguna-s-2.1:free",
+          prompt: "Say hello",
+          promptTemplateId: secret.id,
+        },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(PromptNotFoundError);
+    expect(backend.submitted).toHaveLength(0);
+    expect(await db.collection(QUICK_PROMPTS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
+  });
+
+  it("stores whether the submitted text still matches the template", async () => {
+    await seedOrg(4);
+    await seedModel();
+    const prompts = new PromptTemplateService(db, orgId);
+    const actor = { userId: ctx.actorId, canManageOrg: false, headers: new Headers() };
+    const saved = await prompts.create(
+      { name: "Greeting", body: "Say hello", visibility: "private" },
+      actor,
+    );
+    const same = await service(new FakeBackend()).createAndRun(
+      {
+        inferenceId: "poolside/laguna-s-2.1:free",
+        prompt: "Say hello",
+        promptTemplateId: saved.id,
+      },
+      ctx,
+    );
+    expect(same.promptTemplateEdited).toBe(false);
+
+    await prompts.update(
+      new ObjectId(saved.id),
+      { name: "Greeting", body: "A later edit", visibility: "private" },
+      actor,
+    );
+    const stored = await db.collection(QUICK_PROMPTS_COLLECTION).findOne({ _id: same._id });
+    expect(stored?.promptTemplateEdited).toBe(false);
+    expect(await prompts.provenanceLine(new ObjectId(saved.id), false, actor)).toBe("From Greeting");
+
+    const changed = await service(new FakeBackend()).createAndRun(
+      {
+        inferenceId: "poolside/laguna-s-2.1:free",
+        prompt: "Say hello, but edited",
+        promptTemplateId: saved.id,
+      },
+      ctx,
+    );
+    expect(changed.promptTemplateEdited).toBe(true);
+    expect(await prompts.provenanceLine(new ObjectId(saved.id), false, { userId: new ObjectId(), canManageOrg: false })).toBe(
+      "From a prompt you can't access",
+    );
   });
 });

@@ -13,6 +13,7 @@
 	let { workspaceId, orgId, activeTeamId, workspaceName, showModelMatcher = false }: Props = $props();
 
 	let modelMatcherVisible = $state(false);
+	let promptsVisible = $state(false);
 	let pathname = $state("");
 
 	$effect(() => {
@@ -51,6 +52,26 @@
 		};
 	});
 
+	$effect(() => {
+		if (!orgId) {
+			promptsVisible = false;
+			return;
+		}
+		let cancelled = false;
+		void fetch(`/api/orgs/${orgId}/prompt-templates/access`)
+			.then((res) => (res.ok ? res.json() : null))
+			.then((data: { canRead?: boolean } | null) => {
+				if (cancelled || !data) return;
+				promptsVisible = Boolean(data.canRead);
+			})
+			.catch(() => {
+				promptsVisible = false;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
 	const tabs = $derived.by(() => {
 		const items: { id: WorkspaceDetailTab; label: string }[] = [
 			{ id: "overview", label: "Home" },
@@ -59,11 +80,14 @@
 			items.push({ id: "model-matcher", label: "Model Matcher" });
 		}
 		items.push({ id: "evaluations", label: "Evaluations" });
+		if (promptsVisible) {
+			items.push({ id: "prompts", label: "Prompts" });
+		}
 		return items;
 	});
 
 	const linkClass =
-		"shrink-0 rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap lg:w-full lg:text-left";
+		"flex min-h-11 shrink-0 items-center rounded-md px-3 py-2 text-sm font-medium whitespace-nowrap lg:w-full lg:text-left";
 </script>
 
 <aside

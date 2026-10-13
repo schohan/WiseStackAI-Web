@@ -13,6 +13,7 @@ export type WorkspaceDetailTab =
 	| "overview"
 	| "evaluations"
 	| "model-matcher"
+	| "prompts"
 	| "settings";
 
 export const FIND_ROUTES = {
@@ -72,6 +73,10 @@ export const FIND_ROUTES = {
 	},
 	workspaceModelMatcherDetail: (workspaceId: string, trialId: string) =>
 		`/app/workspaces/${workspaceId}/model-matcher/${trialId}`,
+	workspacePrompts: (workspaceId: string) => `/app/workspaces/${workspaceId}/prompts`,
+	workspacePromptNew: (workspaceId: string) => `/app/workspaces/${workspaceId}/prompts/new`,
+	workspacePrompt: (workspaceId: string, promptId: string) =>
+		`/app/workspaces/${workspaceId}/prompts/${promptId}`,
 	workspaceEvaluationNew: (workspaceId: string, query?: Record<string, string>) => {
 		const base = `/app/workspaces/${workspaceId}/evaluations/new`;
 		if (!query || Object.keys(query).length === 0) return base;
@@ -140,6 +145,7 @@ export function workspaceSectionFromPath(pathname: string): WorkspaceDetailTab {
 	if (/\/model-matcher(\/|$)/.test(path) || /\/trials(\/|$)/.test(path)) {
 		return "model-matcher";
 	}
+	if (/\/prompts(\/|$)/.test(path)) return "prompts";
 	if (/\/settings(\/|$)/.test(path)) return "settings";
 	return "overview";
 }

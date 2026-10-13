@@ -8,6 +8,7 @@ import {
   withModelMatcherAuth,
 } from "../../../../../../lib/modules/model-matcher/model-matcher-http";
 import { serializeModelMatcher } from "../../../../../../lib/modules/model-matcher/model-matcher.service";
+import { withPromptProvenance } from "../../../../../../lib/modules/prompts/prompt-http";
 
 export const prerender = false;
 
@@ -24,7 +25,15 @@ export async function GET(context: APIContext): Promise<Response> {
       headers: context.request.headers,
       actorId: new ObjectId(auth.session.user.id),
     });
-    return jsonResponse({ trial: serializeModelMatcher(trial) });
+    return jsonResponse({
+      trial: await withPromptProvenance(
+        auth.db,
+        auth.orgId,
+        auth.session.user.id,
+        context.request.headers,
+        serializeModelMatcher(trial),
+      ),
+    });
   } catch (err) {
     return trialErrorResponse(err);
   }

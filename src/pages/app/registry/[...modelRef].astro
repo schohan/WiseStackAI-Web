@@ -32,5 +32,5 @@ try {
 ---
 <AppLayout title={`Model — WiseStackAI`} userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<RegistryModelDetailPage client:load orgId={ctx.orgId} modelRef={modelRef} activeTeamId={ctx.activeTeamId} />
+	<RegistryModelDetailPage client:load orgId={ctx.orgId} modelRef={modelRef} activeTeamId={ctx.activeTeamId} teams={ctx.accessibleTeams ?? []} />
 </AppLayout>

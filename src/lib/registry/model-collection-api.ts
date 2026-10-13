@@ -218,3 +218,14 @@ export async function createCollectionShareLink(
 export function collectionExportUrl(orgId: string, collectionId: string): string {
 	return `/api/orgs/${orgId}/model-collections/${collectionId}/export`;
 }
+
+export function collectionsContainingModel<
+	T extends { inferenceIds: string[]; modelIds: string[] },
+>(collections: readonly T[], inferenceId: string, catalogModelId?: string): T[] {
+	const catalogId = catalogModelId?.trim();
+	return collections.filter(
+		(collection) =>
+			collection.inferenceIds.includes(inferenceId) ||
+			(catalogId ? collection.modelIds.includes(catalogId) : false),
+	);
+}

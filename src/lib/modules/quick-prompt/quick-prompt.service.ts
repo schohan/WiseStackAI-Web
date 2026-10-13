@@ -6,6 +6,7 @@ import { BillingService } from "../billing/billing.service";
 import { InsufficientCreditsError } from "../billing/billing.schema";
 import { estimateQuickPromptCredits } from "../billing/credit-costs";
 import { providerUsageFromWire } from "../../provider-usage";
+import { PromptTemplateService } from "../prompts/prompt.service";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { CompliancePolicyRepository } from "../compliance/compliance.repository";
 import { ComplianceService } from "../compliance/compliance.service";
@@ -29,11 +30,13 @@ import {
 export interface QuickPromptContext {
   headers: Headers;
   actorId: ObjectId;
+  canManageOrg?: boolean;
 }
 
 export interface CreateQuickPromptInput {
   inferenceId: string;
   prompt: string;
+  promptTemplateId?: string;
 }
 
 function submitErrorMessage(err: unknown): string {
@@ -102,6 +105,16 @@ export class QuickPromptService {
       );
     }
 
+    const binding = await new PromptTemplateService(this.db, this.orgId).resolveForRun(
+      input.promptTemplateId,
+      prompt,
+      {
+        userId: ctx.actorId,
+        canManageOrg: ctx.canManageOrg === true,
+        headers: ctx.headers,
+      },
+    );
+
     const detail = await this.registry.getInferenceRegistryDetail(inferenceId);
     if (!detail) {
       throw new QuickPromptInvalidStateError("Model not found");
@@ -124,6 +137,12 @@ export class QuickPromptService {
       providerSlug: providerSlugFromInferenceId(detail.inferenceId),
       prompt,
       status: "queued",
+      ...(binding.promptTemplateId
+        ? {
+            promptTemplateId: binding.promptTemplateId,
+            promptTemplateEdited: binding.promptTemplateEdited === true,
+          }
+        : {}),
       creditsEstimated,
       creditsCharged: 0,
       createdAt: now,
@@ -327,6 +346,8 @@ export function serializeQuickPrompt(doc: QuickPromptDocument) {
     displayName: doc.displayName,
     providerSlug: doc.providerSlug,
     prompt: doc.prompt,
+    promptTemplateId: doc.promptTemplateId?.toString(),
+    promptTemplateEdited: doc.promptTemplateEdited,
     status: doc.status,
     output: doc.output
       ? {

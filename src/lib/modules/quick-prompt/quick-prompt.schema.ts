@@ -26,6 +26,8 @@ export interface QuickPromptDocument {
   providerSlug: string;
   prompt: string;
   status: ExecutionStatus;
+  promptTemplateId?: ObjectId;
+  promptTemplateEdited?: boolean;
   output?: QuickPromptOutput;
   creditsEstimated: number;
   creditsCharged: number;
