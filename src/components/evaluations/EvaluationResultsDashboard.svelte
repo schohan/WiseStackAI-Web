@@ -5,8 +5,17 @@
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import { usageFromStoredMetrics } from "../../lib/provider-usage";
 	import { FIND_ROUTES, datasetsHref } from "../../lib/find";
+	import {
+		fetchEvaluationDefinition,
+		listEvaluationRuns,
+	} from "../../lib/find/evaluation-api";
+	import { unevaluatedModelIds } from "../../lib/find/unevaluated-evaluation-models";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
-	import type { WorkspaceDriftWatch } from "../../lib/find/types";
+	import type {
+		WorkspaceDriftWatch,
+		WorkspaceEvaluation,
+		WorkspaceEvaluationRun,
+	} from "../../lib/find/types";
 	import {
 		championTierLabel,
 		formatWorkspaceHomeDate,
@@ -58,7 +67,9 @@
 		triggeredByDriftAlertId?: string;
 		datasetId: string;
 		datasetVersion: number;
+		definitionId?: string;
 		modelIds: string[];
+		shortlistedModelIds?: string[];
 		runMode?: "full" | "sample";
 		evaluationPreset?: "performance" | "cost" | "balanced";
 		config: { metrics: string[]; runsPerSample: number; temperature?: number };
@@ -128,6 +139,8 @@
 	let results = $state<EvaluationResult[]>([]);
 	let modelNames = $state<Record<string, string>>({});
 	let modelProviders = $state<Record<string, string>>({});
+	let parentDefinition = $state<WorkspaceEvaluation | null>(null);
+	let siblingRuns = $state<WorkspaceEvaluationRun[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let activeTab = $state<"overview" | "errors" | "records">("overview");
@@ -144,14 +157,40 @@
 		balanced: "Recommended",
 	};
 
+	const evaluatedModelIdSet = $derived.by(() => {
+		const ids = new Set<string>();
+		for (const result of results) ids.add(result.modelId);
+		for (const row of evaluation?.summary?.modelResults ?? []) ids.add(row.modelId);
+		for (const run of siblingRuns) {
+			for (const row of run.summary?.modelResults ?? []) ids.add(row.modelId);
+		}
+		return ids;
+	});
+
+	const pendingModelIds = $derived.by(() => {
+		const assigned = parentDefinition
+			? parentDefinition.shortlistedModelIds?.length
+				? parentDefinition.shortlistedModelIds
+				: (parentDefinition.modelIds ?? [])
+			: [
+					...(evaluation?.shortlistedModelIds ?? []),
+					...(evaluation?.modelIds ?? []),
+				];
+		return unevaluatedModelIds(assigned, evaluatedModelIdSet);
+	});
+
 	const sortedModelResults = $derived(
 		evaluation?.summary?.modelResults
-			? [...evaluation.summary.modelResults].sort((a, b) => a.rank - b.rank)
+			? [...evaluation.summary.modelResults]
+					.filter((row) => !pendingModelIds.includes(row.modelId))
+					.sort((a, b) => a.rank - b.rank)
 			: [],
 	);
 
 	const recommendations = $derived(
-		evaluation?.recommendations?.recommendations ?? [],
+		(evaluation?.recommendations?.recommendations ?? []).filter(
+			(rec) => !pendingModelIds.includes(rec.modelId),
+		),
 	);
 
 	const bestOverall = $derived(
@@ -246,6 +285,28 @@
 					data.models.map((model) => [model._id, model.provider.name]),
 				);
 			}
+
+			const definitionId = evaluation.definitionId;
+			if (definitionId) {
+				try {
+					const [definition, runs] = await Promise.all([
+						fetchEvaluationDefinition(orgId, definitionId),
+						listEvaluationRuns(orgId, definitionId),
+					]);
+					parentDefinition = definition;
+					siblingRuns = runs;
+					const assigned = definition.shortlistedModelIds?.length
+						? definition.shortlistedModelIds
+						: (definition.modelIds ?? []);
+					await ensureModelNames(assigned);
+				} catch {
+					parentDefinition = null;
+					siblingRuns = [];
+				}
+			} else {
+				parentDefinition = null;
+				siblingRuns = [];
+			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load dashboard";
 		} finally {
@@ -275,6 +336,31 @@
 
 	function providerName(modelId: string): string {
 		return modelProviders[modelId] ?? "Unknown";
+	}
+
+	async function ensureModelNames(ids: string[]) {
+		const missing = ids.filter((id) => id && !modelNames[id]);
+		if (missing.length === 0) return;
+		const loaded = await Promise.all(
+			missing.map(async (id) => {
+				const res = await fetch(`/api/models/${id}`);
+				if (!res.ok) return null;
+				const data = (await res.json()) as {
+					model?: { _id?: string; displayName?: string; provider?: { name?: string } };
+				};
+				return data.model ?? null;
+			}),
+		);
+		const names = { ...modelNames };
+		const providers = { ...modelProviders };
+		for (const model of loaded) {
+			if (!model?._id || !model.displayName) continue;
+			const id = String(model._id);
+			names[id] = model.displayName;
+			if (model.provider?.name) providers[id] = model.provider.name;
+		}
+		modelNames = names;
+		modelProviders = providers;
 	}
 
 	function rollupFor(modelId: string): { totalCost: number; avgLatency: number } {
@@ -561,6 +647,11 @@
 				<div class="card overflow-hidden">
 					<div class="card-header">
 						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Model Comparison</h2>
+						{#if pendingModelIds.length > 0}
+							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+								Scores are from models that completed a run on this dataset.
+							</p>
+						{/if}
 					</div>
 					<div class="overflow-x-auto">
 						<table class="w-full text-sm">
@@ -598,6 +689,49 @@
 					</div>
 				</div>
 
+				{#if pendingModelIds.length > 0}
+					<div class="card overflow-hidden">
+						<div class="card-header">
+							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">
+								Not evaluated
+							</h2>
+							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+								These models were added to the evaluation and have not been run against the
+								dataset. A completed run is required before they receive scores or can be
+								saved to a scenario.
+							</p>
+						</div>
+						<ul class="divide-y divide-slate-100 dark:divide-gray-800">
+							{#each pendingModelIds as modelId (modelId)}
+								<li class="flex flex-wrap items-center justify-between gap-3 px-6 py-4">
+									<div class="min-w-0">
+										<p class="font-medium text-slate-900 dark:text-white">
+											{modelName(modelId)}
+										</p>
+										<p class="text-xs text-slate-500 dark:text-slate-400">
+											{providerName(modelId)}
+										</p>
+									</div>
+									<span class="badge badge--warning">No dataset run</span>
+								</li>
+							{/each}
+						</ul>
+						{#if workspaceId && evaluation.definitionId}
+							<div class="border-t border-slate-200 px-6 py-4 dark:border-gray-700">
+								<a
+									class="btn btn--secondary text-sm inline-flex"
+									href={FIND_ROUTES.workspaceEvaluationDetail(
+										workspaceId,
+										evaluation.definitionId,
+									)}
+								>
+									Re-run evaluation
+								</a>
+							</div>
+						{/if}
+					</div>
+				{/if}
+
 				{#if workspaceId}
 					<div class="card p-4 mb-2 border-primary/30 bg-primary/5 dark:bg-primary/10">
 						<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
@@ -607,6 +741,9 @@
 							This evaluation is linked to your workspace. Pick a tier below to save your production
 							model — that choice becomes the “Saved model” step in your journey. Then enable drift
 							watch to get alerts when better options appear.
+							{#if pendingModelIds.length > 0}
+								Scenario choices use only models scored on the dataset.
+							{/if}
 						</p>
 						{#if linkedPresetId}
 							<a
