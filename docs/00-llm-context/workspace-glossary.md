@@ -32,7 +32,7 @@ Datasets are **not** a hub tab — they live at top level under `/app/datasets` 
 
 ## Workspace detail tabs
 
-Inside a workspace (`/app/workspaces/[id]/*`): **Overview**, **Model Matcher** (gated by `enableModelMatcher` + `modelMatcher.read`), **Evaluations**, **Datasets**, **Decisions**, **Settings**.
+Inside a workspace (`/app/workspaces/[id]/*`): **Home**, **Model Matcher** (gated by `enableModelMatcher` + `modelMatcher.read`), **Evaluations**, **Prompts** (gated by `prompt.read`), **Settings**. Datasets stay a top-level sidebar item at `/app/datasets`. Decisions are reached from the workspace hub detail panel, not from this column.
 
 ## Scenario
 
@@ -52,7 +52,7 @@ A **prompt-and-context bake-off** against the top N scored models in a category 
 
 **Shipped:** catalog ranking (`inferenceModels.scoring`), tenant preview, workspace Model Matcher tab (wizard/results/poll), Execution Plane jobs (mock + OpenRouter chat), credits, winner → eval shortlist, Platform Ops Model Matcher tab. Flag `enableModelMatcher`; permissions `modelMatcher.read` / `modelMatcher.run`. Live chat: `FEATURE_OPENROUTER_MODEL_MATCHER` (+ legacy `FEATURE_OPENROUTER_TRIALS` alias) + `OPENROUTER_API_KEY` on the EP. Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
 
-**Not shipped:** TTS/image live run; PRD UC-1.13 / UC-0.7 (Phase D).
+**Not shipped:** TTS/image live run; PRD UC-1.13 / UC-0.7 (Phase D). The new-match prompt field will take a saved prompt once [prompts](../03-modules/prompts/module-context.md) ships (UC-1.14). Until then the field is a plain textarea.
 
 See [model-matcher/module-context.md](../03-modules/model-matcher/module-context.md) and [model-scoring/module-context.md](../03-modules/model-scoring/module-context.md).
 
@@ -63,6 +63,10 @@ A **live catalog** row in `inferenceModels`, promoted from `stagedModels`. Tenan
 ## Manual boost
 
 Superadmin additive 0–100 on an inference model’s score (`scoring.manualBoost`). Applied after `computedScore` so a boost of 100 always outranks any computed score.
+
+## Prompts (saved text)
+
+A **prompt template** is named text stored in `promptTemplates`, reused when someone tries one registry model or starts a Model Matcher run. It is not a quick-prompt run and not a match job. Workspace column item **Prompts** at `/app/workspaces/[id]/prompts`, after Evaluations and before Settings. Sharing is `private` | `team` | `org`, same labels as model collections. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md). **Not shipped.**
 
 ## Model collection
 
@@ -113,4 +117,5 @@ Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Ove
 | Dashboard API | `stats.workspaces` on `GET /api/orgs/:orgId/dashboard` |
 | Scoring | `src/lib/modules/model-scoring/` |
 | Collections | `src/lib/modules/model-collections/` |
+| Prompts (planned) | `docs/03-modules/prompts/module-context.md` |
 | Catalog compare | `src/components/analysis/CompareView.svelte` |

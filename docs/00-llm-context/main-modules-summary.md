@@ -25,6 +25,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*`, `/api/registry/*`, `/api/admin/*` | `stagedModels`, `providers`, `inferenceModels` | Partial |
 | 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/model-matcher/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
 | 11d | Model Matcher | Core Domain | `/api/orgs/:orgId/model-matcher/*`, `/api/admin/ops/model-matcher-jobs` | `modelMatchers` | Phase C |
+| 11e | Prompts | Core Domain | `/api/orgs/:orgId/prompt-templates/*` | `promptTemplates` | Planned |
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
 | 12 | Recommendation Engine | Core Domain | — (internal + preset/eval select APIs) | `recommendationSets` | Partial |
@@ -77,7 +78,7 @@ Registry refresh is not a separate index row: it lives under Admin / Model Regis
 - Org admins can create custom roles from the global permission set (Enterprise tier; not implemented)
 - Enforcement lives in `src/lib/middleware/rbac.ts` (`requirePermission`, `requireSuperadmin`) plus `rbac.schema.ts` seeds — there is no separate `rbac.repository` / `rbac.service`
 
-**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `modelMatcher.run`, `modelMatcher.read`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
+**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `modelMatcher.run`, `modelMatcher.read`, `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete` (planned, UC-1.14), `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
 
 ---
 

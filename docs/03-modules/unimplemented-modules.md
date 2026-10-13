@@ -11,6 +11,7 @@ Modules that have design specifications in `docs/03-modules/` but no code implem
 | **Notification** | `docs/03-modules/notification/module-context.md` | Tier 2/3 | UC-2.5 (delivery), UC-3.8; Platform Lead 7.1 | Medium (enables Drift/Report) |
 | **Report** | `docs/03-modules/report/module-context.md` | Tier 2/3 | UC-1.8, UC-2.6, UC-3.3; Platform Lead 4.3; Finance 5.1, 5.2 | Medium (CFO-ready) |
 | **Webhook** | `docs/03-modules/webhook/module-context.md` | Tier 2/3 | UC-3.8; Platform Lead 7.1 | Medium (integration channel) |
+| **Prompts** | `docs/03-modules/prompts/module-context.md` | Tier 1 | UC-1.14 | High (reuse across Try this model and Model Matcher) |
 
 ---
 
@@ -210,6 +211,39 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 
 ---
 
+## Prompts
+
+### Design Reference
+`docs/03-modules/prompts/module-context.md`
+
+### Planned Capabilities
+- Workspace column item **Prompts** after Evaluations (`/app/workspaces/:id/prompts`)
+- Named prompt text (`promptTemplates`) shared `private` | `team` | `org`
+- Insert and save from registry **Try this model** and from the Model Matcher new-match prompt field
+- Runs store a snapshot plus optional `promptTemplateId`. Later edits to the template do not rewrite the run
+
+### Planned Routes
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/api/orgs/:orgId/prompt-templates` | List visible prompts |
+| POST | `/api/orgs/:orgId/prompt-templates` | Create |
+| GET | `/api/orgs/:orgId/prompt-templates/:promptId` | Get one |
+| PUT | `/api/orgs/:orgId/prompt-templates/:promptId` | Update |
+| DELETE | `/api/orgs/:orgId/prompt-templates/:promptId` | Delete |
+| POST | `/api/orgs/:orgId/prompt-templates/:promptId/duplicate` | Private copy |
+
+### Blocked User Flows
+- **UC-1.14:** Save, share, and reuse prompt templates across Try this model and Model Matcher
+
+### Dependencies on Existing Modules
+- **Model Matcher** — new-match form gains Use a saved prompt / Save prompt. Context field stays per run.
+- **Quick prompt** — `ModelQuickPrompt` gains the same controls. Execution stays in `quickPrompts`.
+- **Model collections** — sharing labels to copy (`private` / `team` / `org`).
+- **RBAC** — seed `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete`. Not in `rbac.schema.ts` yet.
+- **Workspace nav** — `WorkspaceDetailTab` and `WorkspaceSubNav` do not include `prompts` yet.
+
+---
+
 ## Implementation Readiness
 
 | Module | DB Schema | RBAC | Audit | Billing |
@@ -219,3 +253,4 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 | Notification | — | — | — | — |
 | Report | — | `report.generate`, `report.export` | — | — |
 | Webhook | — | TBD (`webhook.manage`) | — | — |
+| Prompts | — (`promptTemplates` planned) | `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete` | `prompt.create`, `prompt.update`, `prompt.delete` | — |

@@ -88,6 +88,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 
 - **UC-1.5** — As **Engineer / Leader**, I get **Performance / Budget / Balanced** recommendations with rationale for the scenario; I can promote one or more recommended models into the scenario's final model list, and overrides are logged.
 - **UC-1.7** — As **Engineer**, I run **async** evaluations (queue, worker, Execution Plane) on selected models for a scenario preset. If no model selection exists, I can choose to run the evaluation on all models matching that scenario preset. I see status through completion, get reports, and may **accept a validated selection** on a preset and link canonical dataset if missing. Traces when shipped.
+- **UC-1.14** — As **Engineer**, I keep **prompt templates** in the workspace (**Prompts**, beside Model Matcher and Evaluations), share them as private, team, or organization, and insert that text when I try one registry model or start a Model Matcher run. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md). Not built.
 - **Leader** — Executive dashboard, approve/override with reasons, compliance summary widgets (T1 visibility; T3 compliance depth).
 
 ---
