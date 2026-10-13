@@ -262,7 +262,7 @@
 		const running = trial.status === "queued" || trial.status === "running";
 		const message = running
 			? "Delete this match? The run will be cancelled and the match will be permanently removed."
-			: "Delete this match? This permanently removes the prompt, outputs, and winner.";
+			: "Delete this match? This permanently removes the prompt, outputs, and recorded selection.";
 		if (!confirm(message)) return;
 		busy = true;
 		error = null;
@@ -339,15 +339,15 @@
 			);
 			trial = result.trial;
 			if (result.shortlistStatus === "appended") {
-				shortlistNote = "Winner added to the evaluation shortlist.";
+				shortlistNote = "Selected model added to the evaluation shortlist.";
 			} else if (result.shortlistStatus === "unresolved") {
 				shortlistNote =
-					"Winner recorded. This inference model could not be mapped to a catalog model for evaluations.";
+					"Selection saved. This model could not be mapped to a catalog model for evaluations.";
 			} else {
-				shortlistNote = "Winner recorded. Start a new evaluation to use it on a shortlist.";
+				shortlistNote = "Selection saved. Start a new evaluation to add it to a shortlist.";
 			}
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to set winner";
+			error = err instanceof Error ? err.message : "Could not save the selection";
 		} finally {
 			busy = false;
 		}
@@ -388,9 +388,29 @@
 		}
 	}
 
-	function confirmTopAsWinner() {
+	function selectHighestScore() {
 		const top = rankRows[0];
 		if (top) winnerId = top.inferenceId;
+	}
+
+	function preferenceSummary(row: {
+		wins: number;
+		losses: number;
+		ties: number;
+		games: number;
+	}): string {
+		const compared = row.wins + row.losses + row.ties;
+		if (row.games === 0 || compared === 0) return "—";
+		const summary = `${row.wins} of ${compared} preferred`;
+		return row.ties > 0 ? `${summary} · ${row.ties} tied` : summary;
+	}
+
+	function ratingLabel(mean: number | null): string {
+		return mean == null ? "—" : `${mean.toFixed(1)} / 5`;
+	}
+
+	function scoreLabel(row: { elo: number; games: number }): string {
+		return row.games === 0 ? "—" : String(row.elo);
 	}
 
 	const breadcrumbTrail = $derived([
@@ -870,12 +890,12 @@
 							</div>
 							<p class="mt-2 text-center text-xs text-slate-500">
 								{#if pairProgress.total > 0}
-									Progress: {pairProgress.rated} / {pairProgress.total} pairs vs current lead
+									Progress: {pairProgress.rated} / {pairProgress.total} comparisons with the highest-scoring model
 									{#if pairProgress.rated < pairProgress.total}
-										· next pair advances after vote
+										· the next pair opens after you record a preference
 									{/if}
 								{:else}
-									Rate pairs to build a preference ranking
+									Compare responses to build model scores
 								{/if}
 							</p>
 						</div>
@@ -883,26 +903,45 @@
 				{/if}
 
 				{#if trial.status === "completed"}
+					{@const recordedModel = successfulModels.find(
+						(model) => model.inferenceId === trial.winnerInferenceId,
+					)}
+					{@const topRow = rankRows[0]}
+					{@const hasScores = rankRows.some((row) => row.games > 0)}
 					<section
-						class="mt-4 rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3"
+						class="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-900/40"
 					>
-						<div class="flex flex-wrap items-center justify-between gap-2">
-							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leaderboard</h3>
-							<div
-								class="inline-flex rounded-md border border-slate-200 dark:border-gray-700 p-0.5"
-								role="group"
-								aria-label="Leaderboard source"
-							>
-								<button
-									type="button"
-									class="rounded px-2 py-1 text-xs font-medium {leaderboardSource === 'human'
-										? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-										: 'text-slate-600 dark:text-slate-300'}"
-									onclick={() => (leaderboardSource = "human")}
+						<div
+							class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-gray-700"
+						>
+							<div class="min-w-0">
+								<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Model scores</h3>
+								<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+									{#if !hasScores}
+										Scores are based on pairwise comparisons of model responses.
+									{:else if decisiveVotes < MATCHER_ELO_MIN_VOTES}
+										Preliminary ranking from {decisiveVotes}
+										{decisiveVotes === 1 ? "comparison" : "comparisons"}.
+									{:else}
+										Ranking from {decisiveVotes} comparisons.
+									{/if}
+								</p>
+							</div>
+							{#if hasJudgeVotes}
+								<div
+									class="inline-flex rounded-md border border-slate-200 p-0.5 dark:border-gray-700"
+									role="group"
+									aria-label="Score source"
 								>
-									Human
-								</button>
-								{#if hasJudgeVotes}
+									<button
+										type="button"
+										class="rounded px-2 py-1 text-xs font-medium {leaderboardSource === 'human'
+											? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+											: 'text-slate-600 dark:text-slate-300'}"
+										onclick={() => (leaderboardSource = "human")}
+									>
+										Reviewer
+									</button>
 									<button
 										type="button"
 										class="rounded px-2 py-1 text-xs font-medium {leaderboardSource === 'llm_judge'
@@ -912,66 +951,108 @@
 									>
 										Judge
 									</button>
-								{/if}
-								{#if hasHumanVotes && hasJudgeVotes}
-									<button
-										type="button"
-										class="rounded px-2 py-1 text-xs font-medium {leaderboardSource === 'both'
-											? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-											: 'text-slate-600 dark:text-slate-300'}"
-										onclick={() => (leaderboardSource = "both")}
-									>
-										Both
-									</button>
-								{/if}
-							</div>
+									{#if hasHumanVotes}
+										<button
+											type="button"
+											class="rounded px-2 py-1 text-xs font-medium {leaderboardSource === 'both'
+												? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+												: 'text-slate-600 dark:text-slate-300'}"
+											onclick={() => (leaderboardSource = "both")}
+										>
+											Combined
+										</button>
+									{/if}
+								</div>
+							{/if}
 						</div>
 
-						{#if rankRows.every((r) => r.games === 0)}
-							<p class="text-sm text-slate-500">
-								No preference votes yet. Compare two models and vote to rank them.
+						{#if !hasScores}
+							<p class="px-4 py-4 text-sm text-slate-500 dark:text-slate-400">
+								No scores yet. Compare two responses above to rank these models.
 							</p>
 						{:else}
+							{#if topRow}
+								{@const topOut = outputFor(topRow.inferenceId)}
+								<div
+									class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-4 dark:border-gray-700 dark:bg-gray-800/40"
+								>
+									<div class="min-w-0">
+										<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+											Highest score
+										</p>
+										<p class="mt-1 truncate text-base font-semibold text-slate-900 dark:text-white">
+											{topRow.displayName}
+										</p>
+										<p class="mt-1 text-sm tabular-nums text-slate-600 dark:text-slate-300">
+											Score {scoreLabel(topRow)}
+											<span class="text-slate-400">·</span>
+											Rating {ratingLabel(topRow.meanStars)}
+											<span class="text-slate-400">·</span>
+											{topOut?.latencyMs != null ? `${topOut.latencyMs} ms` : "Latency —"}
+											<span class="text-slate-400">·</span>
+											{usd(topOut?.costProjection?.projectedMonthlyCostUsd, 2)} / month
+										</p>
+									</div>
+									{#if canRunModelMatcher}
+										<button
+											type="button"
+											class="btn btn--secondary text-sm disabled:cursor-not-allowed disabled:opacity-60"
+											disabled={winnerId === topRow.inferenceId}
+											onclick={selectHighestScore}
+										>
+											{winnerId === topRow.inferenceId ? "Highest score selected" : "Select highest score"}
+										</button>
+									{/if}
+								</div>
+							{/if}
 							<div class="overflow-x-auto">
 								<table class="w-full text-sm text-left">
 									<thead>
-										<tr class="text-xs text-slate-500 border-b border-slate-200 dark:border-gray-700">
-											<th class="py-2 pr-3 font-medium">#</th>
-											<th class="py-2 pr-3 font-medium">Model</th>
-											<th class="py-2 pr-3 font-medium">W–L</th>
-											<th class="py-2 pr-3 font-medium">
-												{decisiveVotes < MATCHER_ELO_MIN_VOTES ? "Pref score" : "Elo"}
-											</th>
-											<th class="py-2 pr-3 font-medium">Stars</th>
-											<th class="py-2 font-medium">Latency</th>
-											<th class="py-2 font-medium">Projected / month</th>
+										<tr class="border-b border-slate-200 text-xs font-medium text-slate-500 dark:border-gray-700">
+											<th scope="col" class="px-4 py-2.5 font-medium">Rank</th>
+											<th scope="col" class="px-4 py-2.5 font-medium">Model</th>
+											<th scope="col" class="px-4 py-2.5 text-right font-medium">Score</th>
+											<th scope="col" class="px-4 py-2.5 font-medium">Comparisons</th>
+											<th scope="col" class="px-4 py-2.5 text-right font-medium">Rating</th>
+											<th scope="col" class="px-4 py-2.5 text-right font-medium">Latency</th>
+											<th scope="col" class="px-4 py-2.5 text-right font-medium">Projected monthly</th>
 										</tr>
 									</thead>
 									<tbody>
 										{#each rankRows as row, i}
 											{@const out = outputFor(row.inferenceId)}
+											{@const recorded = trial.winnerInferenceId === row.inferenceId}
 											<tr
-												class="border-b border-slate-100 dark:border-gray-800 {winnerId ===
-												row.inferenceId
+												class="border-slate-100 dark:border-gray-800 {i < rankRows.length - 1
+													? 'border-b'
+													: ''} {winnerId === row.inferenceId
 													? 'bg-slate-50 dark:bg-gray-800/40'
 													: ''}"
 											>
-												<td class="py-2 pr-3 text-slate-500">{i + 1}</td>
-												<td class="py-2 pr-3 font-medium text-slate-900 dark:text-white">
-													{row.displayName}
+												<td class="px-4 py-3 tabular-nums text-slate-500">{i + 1}</td>
+												<td class="px-4 py-3">
+													<div class="flex flex-wrap items-center gap-2">
+														<span class="font-medium text-slate-900 dark:text-white">
+															{row.displayName}
+														</span>
+														{#if recorded}
+															<span class="badge badge--success">Recorded</span>
+														{/if}
+													</div>
 												</td>
-												<td class="py-2 pr-3 tabular-nums text-slate-600 dark:text-slate-300">
-													{row.wins}–{row.losses}{#if row.ties > 0}
-														· {row.ties}T{/if}
+												<td class="px-4 py-3 text-right tabular-nums font-medium text-slate-900 dark:text-white">
+													{scoreLabel(row)}
 												</td>
-												<td class="py-2 pr-3 tabular-nums">{row.elo}</td>
-												<td class="py-2 pr-3 tabular-nums">
-													{row.meanStars != null ? row.meanStars.toFixed(1) : "—"}
+												<td class="px-4 py-3 text-slate-600 dark:text-slate-300">
+													{preferenceSummary(row)}
 												</td>
-												<td class="py-2 tabular-nums text-slate-500">
+												<td class="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
+													{ratingLabel(row.meanStars)}
+												</td>
+												<td class="px-4 py-3 text-right tabular-nums text-slate-500">
 													{out?.latencyMs != null ? `${out.latencyMs} ms` : "—"}
 												</td>
-												<td class="py-2 tabular-nums text-slate-500">
+												<td class="px-4 py-3 text-right tabular-nums text-slate-500">
 													{usd(out?.costProjection?.projectedMonthlyCostUsd, 2)}
 												</td>
 											</tr>
@@ -979,55 +1060,82 @@
 									</tbody>
 								</table>
 							</div>
-							{#if canRunModelMatcher && rankRows[0]}
-								<button type="button" class="btn text-xs" onclick={confirmTopAsWinner}>
-									Confirm #{1} as winner → shortlist
-								</button>
-							{/if}
 						{/if}
 
 						{#if canRunModelMatcher}
 							<form
-								class="pt-3 border-t border-slate-200 dark:border-gray-700 space-y-3 max-w-xl"
+								class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-gray-700"
 								onsubmit={(e) => {
 									e.preventDefault();
 									void onWinner();
 								}}
 							>
-								<h4 class="text-sm font-semibold">Save winner</h4>
-								<select
-									bind:value={winnerId}
-									class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
-								>
-									<option value="">Select a model</option>
-									{#each successfulModels as model}
-										<option value={model.inferenceId}>{model.displayName}</option>
-									{/each}
-								</select>
-								<select
-									bind:value={evaluationId}
-									class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
-								>
-									<option value="">Add to latest draft evaluation (if any)</option>
-									{#each evaluations as ev}
-										<option value={ev._id}>{ev.name} ({ev.status})</option>
-									{/each}
-								</select>
+								<div>
+									<h4 class="text-sm font-semibold text-slate-900 dark:text-white">
+										Record selected model
+									</h4>
+									<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+										{#if recordedModel}
+											Currently recorded: {recordedModel.displayName}. Saving replaces that selection
+											and can add it to an evaluation shortlist.
+										{:else}
+											Save the model to carry forward, and optionally add it to an evaluation shortlist.
+										{/if}
+									</p>
+								</div>
+								<div class="grid gap-3 sm:grid-cols-2">
+									<div>
+										<label
+											for="selected-model"
+											class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
+										>
+											Model
+										</label>
+										<select
+											id="selected-model"
+											bind:value={winnerId}
+											class="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+										>
+											<option value="">Select a model</option>
+											{#each successfulModels as model}
+												<option value={model.inferenceId}>{model.displayName}</option>
+											{/each}
+										</select>
+									</div>
+									<div>
+										<label
+											for="selected-evaluation"
+											class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
+										>
+											Evaluation
+										</label>
+										<select
+											id="selected-evaluation"
+											bind:value={evaluationId}
+											class="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+										>
+											<option value="">Latest draft evaluation, if one exists</option>
+											{#each evaluations as ev}
+												<option value={ev._id}>{ev.name} ({ev.status})</option>
+											{/each}
+										</select>
+									</div>
+								</div>
 								<div class="flex flex-wrap gap-2">
 									<button type="submit" class="btn btn--primary text-sm" disabled={!winnerId || busy}>
-										Save winner
+										Save selection
 									</button>
 									{#if winnerId}
 										<a
 											href={FIND_ROUTES.workspaceEvaluationNew(workspaceId)}
-											class="btn text-sm"
+											class="btn btn--secondary text-sm"
 										>
 											Start evaluation
 										</a>
 									{/if}
 								</div>
 								{#if shortlistNote}
-									<p class="text-xs text-slate-500">{shortlistNote}</p>
+									<p class="text-xs text-slate-500 dark:text-slate-400">{shortlistNote}</p>
 								{/if}
 							</form>
 						{/if}
