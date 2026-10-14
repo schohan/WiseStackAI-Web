@@ -145,10 +145,18 @@ export const AUDIT_ACTIONS = [
   "report.generate",
   "report.export",
 
+  // Provider connections (superadmin)
+  "provider_connection.create",
+  "provider_connection.update",
+  "provider_connection.delete",
+  "provider_connection.import",
+  "provider_connection.refresh",
+
   // Model registry (superadmin)
   "model.create",
   "model.update",
   "model.deprecate",
+  "model.demote",
   "model.bulk_promote",
   "model.score_recompute",
   "model.score_boost",

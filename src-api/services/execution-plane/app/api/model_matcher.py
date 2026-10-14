@@ -11,7 +11,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from pydantic import BaseModel
 
 from app.auth import require_bearer
-from app.config import Settings, is_openrouter_model_matcher_enabled
+from app.config import Settings, should_run_live_model_matcher
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.model_matcher_live_runner import create_openrouter_chat_fn, run_live_model_matcher
 from app.core.model_matcher_runner import run_mock_model_matcher
@@ -73,7 +73,7 @@ async def post_model_matcher_run(
     metadata = payload.metadata or {}
     explicit_scenario = metadata.get("mock_scenario")
     explicit = explicit_scenario if isinstance(explicit_scenario, str) else None
-    use_live = explicit is None and is_openrouter_model_matcher_enabled(settings)
+    use_live = explicit is None and should_run_live_model_matcher(settings, payload.models)
     scenario_name = explicit if explicit is not None else ("openrouter" if use_live else settings.default_scenario)
 
     entry = registry.register(
@@ -91,7 +91,7 @@ async def post_model_matcher_run(
                     payload=payload,
                     registry=registry,
                     abort_event=entry.abort_event,
-                    chat=create_openrouter_chat_fn(settings, entry.abort_event),
+                    chat=create_openrouter_chat_fn(settings, entry.abort_event, models=payload.models),
                 )
             else:
                 await run_mock_model_matcher(

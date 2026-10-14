@@ -1,9 +1,10 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import { ContractValidationError } from "@contracts";
-import { isOpenRouterModelMatcherEnabled, type MockConfig } from "./config";
+import { shouldRunLiveModelMatcher, type MockConfig } from "./config";
 import type { Logger } from "./logger";
 import type { TrialJobRegistry } from "./model-matcher-job-registry";
-import { createOpenRouterChatFn, runLiveTrial } from "./model-matcher-live-runner";
+import { runLiveTrial } from "./model-matcher-live-runner";
+import { createProviderChatFn } from "./provider-chat";
 import { runMockTrial } from "./model-matcher-runner";
 import { parseModelMatcherSubmitPayload } from "./model-matcher-submit-payload";
 
@@ -122,7 +123,7 @@ async function handleModelMatcherRun(
     typeof payload.metadata?.mock_scenario === "string"
       ? payload.metadata.mock_scenario
       : undefined;
-  const useLive = !explicitScenario && isOpenRouterModelMatcherEnabled(ctx.config);
+  const useLive = !explicitScenario && shouldRunLiveModelMatcher(ctx.config, payload);
   const scenarioName = explicitScenario ?? (useLive ? "openrouter" : ctx.config.defaultScenario);
 
   const entry = ctx.trialRegistry.register({
@@ -143,7 +144,7 @@ async function handleModelMatcherRun(
       registry: ctx.trialRegistry,
       abortSignal: entry.abort.signal,
       logger: child,
-      chat: createOpenRouterChatFn(ctx.config),
+      chat: createProviderChatFn(ctx.config),
     }).catch((err) => {
       child.error({ err: (err as Error).message }, "live model matcher runner failed");
     });

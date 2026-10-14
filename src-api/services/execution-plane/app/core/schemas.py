@@ -21,6 +21,9 @@ class AgentConfig(BaseModel):
     model_id: str = Field(min_length=1)
     provider_id: str = Field(min_length=1)
     inference_settings: dict[str, Any] | None = None
+    api_base_url: str | None = None
+    api_key: str | None = None
+    adapter: str | None = None
 
 
 class EvalConfig(BaseModel):
@@ -50,6 +53,9 @@ class ModelMeta(BaseModel):
     provider_id: str
     pricing: dict[str, float] | None = None
     latency_p50_ms: float | None = None
+    api_base_url: str | None = None
+    api_key: str | None = None
+    adapter: str | None = None
 
 
 class EvalSubmitPayload(EvalRunRequest):
@@ -128,6 +134,9 @@ class ModelMatcherRunModel(BaseModel):
     inference_id: str = Field(min_length=1)
     display_name: str | None = None
     provider_slug: str | None = None
+    api_base_url: str | None = None
+    api_key: str | None = None
+    adapter: str | None = None
 
 
 class ModelMatcherRunRequest(BaseModel):

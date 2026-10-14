@@ -109,7 +109,7 @@
 				{ kind: "text", label: "Inference ID", value: data.inferenceId, mono: true },
 				{
 					kind: "text",
-					label: "In inference catalog",
+					label: "Promoted for inference",
 					value: data.hasInferenceModel ? "Yes" : "No",
 				},
 				{ kind: "text", label: "Context window", value: `${fmtContext(data.contextWindow)} tokens` },

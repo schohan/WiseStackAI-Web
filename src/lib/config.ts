@@ -222,6 +222,15 @@ export const features = {
   },
 } as const;
 
+// ─── Provider connection secrets (AES-256-GCM master key, base64) ─────────
+
+export const providerCredentials = {
+  /** 32-byte key, base64-encoded. Required to store or decrypt provider API secrets. */
+  get encryptionKey(): string | undefined {
+    return getEnv("PROVIDER_CREDENTIALS_KEY");
+  },
+} as const;
+
 // ─── Superadmin (seeds / bootstrap) ───────────────────────────────────────
 
 export const superadmin = {

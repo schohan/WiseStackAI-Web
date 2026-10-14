@@ -21,6 +21,10 @@ import { ComplianceService } from "../compliance/compliance.service";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { CompliancePolicyRepository } from "../compliance/compliance.repository";
 import { providerUsageFromWire } from "../../provider-usage";
+import {
+  resolveInferenceCredentials,
+  toInferenceCredentialWire,
+} from "../provider-connections/resolve-credentials";
 import { PromptTemplateService } from "../prompts/prompt.service";
 import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../model-matcher-backend-client";
 import { ModelMatcherRepository } from "./model-matcher.repository";
@@ -379,17 +383,33 @@ export class ModelMatcherService {
     }
 
     const executionJobId = trial._id.toString();
+    const credentialCache = new Map<
+      string,
+      ReturnType<typeof toInferenceCredentialWire>
+    >();
+    const modelsWithCredentials = [];
+    for (const model of trial.models) {
+      let wire = credentialCache.get(model.providerSlug);
+      if (!wire) {
+        wire = toInferenceCredentialWire(
+          await resolveInferenceCredentials(this.db, model.providerSlug),
+        );
+        credentialCache.set(model.providerSlug, wire);
+      }
+      modelsWithCredentials.push({
+        inference_id: model.inferenceId,
+        display_name: model.displayName,
+        provider_slug: model.providerSlug,
+        ...wire,
+      });
+    }
     try {
       await this.backend.submitJob({
         job_id: executionJobId,
         organization_id: this.orgId.toString(),
         prompt,
         ...(trial.context ? { context: trial.context } : {}),
-        models: trial.models.map((m) => ({
-          inference_id: m.inferenceId,
-          display_name: m.displayName,
-          provider_slug: m.providerSlug,
-        })),
+        models: modelsWithCredentials,
         ...(input.mockScenario
           ? { metadata: { mock_scenario: input.mockScenario } }
           : {}),

@@ -112,12 +112,13 @@ export async function syncArtificialAnalysisToStagedModels(
   db: Db,
   signal?: AbortSignal,
   audit?: { jobId: ObjectId },
+  apiKey?: string | null,
 ): Promise<ArtificialAnalysisSyncStats> {
   const stats: ArtificialAnalysisSyncStats = { matched: 0, updated: 0, errors: [] };
 
   let aaModels: ArtificialAnalysisModel[];
   try {
-    aaModels = await fetchArtificialAnalysisModels(signal);
+    aaModels = await fetchArtificialAnalysisModels(signal, apiKey);
   } catch (err) {
     const message = err instanceof Error ? err.message : String(err);
     stats.errors.push(message);

@@ -2,6 +2,10 @@ import type { ObjectId } from "mongodb";
 import { resolveModelPricing } from "../model-registry/model-pricing";
 import type { ModelDocument } from "../model-registry/model-registry.schema";
 import type { EvaluationDocument } from "../evaluations/evaluation.schema";
+import {
+  toInferenceCredentialWire,
+  type ResolvedInferenceCredentials,
+} from "../provider-connections/resolve-credentials";
 
 /** Omit null/invalid values so the execution plane contract accepts the payload. */
 export function wireInferenceSettings(
@@ -28,6 +32,9 @@ export interface EvalSubmitPayload {
     model_id: string;
     provider_id: string;
     inference_settings?: Record<string, unknown>;
+    api_base_url?: string;
+    api_key?: string;
+    adapter?: string;
   };
   eval_config: {
     metrics: string[];
@@ -41,6 +48,9 @@ export interface EvalSubmitPayload {
     provider_id: string;
     pricing: { input1kTokens: number; output1kTokens: number };
     latency_p50_ms?: number;
+    api_base_url?: string;
+    api_key?: string;
+    adapter?: string;
   }>;
 }
 
@@ -55,6 +65,7 @@ export function buildEvalSubmitPayload(input: {
   }>;
   models: ModelDocument[];
   mockScenario?: string;
+  credentialsByProviderId?: Map<string, ResolvedInferenceCredentials | null>;
 }): EvalSubmitPayload {
   const { evaluation, organizationId, samples, models } = input;
   const primary = models[0];
@@ -67,6 +78,11 @@ export function buildEvalSubmitPayload(input: {
     metadata.mock_scenario = input.mockScenario;
   }
 
+  const credentialsFor = (providerId: { toString(): string }) =>
+    toInferenceCredentialWire(
+      input.credentialsByProviderId?.get(providerId.toString()) ?? null,
+    );
+  const primaryCredentials = credentialsFor(primary.providerId);
   const inferenceSettings = wireInferenceSettings(evaluation.config.inferenceSettings);
   const runsPerSample = evaluation.config.runsPerSample;
   const runs =
@@ -91,6 +107,7 @@ export function buildEvalSubmitPayload(input: {
       model_id: primary._id.toString(),
       provider_id: primary.providerId.toString(),
       ...(inferenceSettings ? { inference_settings: inferenceSettings } : {}),
+      ...primaryCredentials,
     },
     eval_config: {
       metrics: evaluation.config.metrics,
@@ -109,6 +126,7 @@ export function buildEvalSubmitPayload(input: {
           output1kTokens: pricing.output1kTokens,
         },
         latency_p50_ms: m.latency?.p50 ?? undefined,
+        ...credentialsFor(m.providerId),
       };
     }),
   };

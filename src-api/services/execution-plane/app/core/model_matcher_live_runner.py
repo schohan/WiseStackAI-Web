@@ -22,17 +22,57 @@ def failed_models_message(failed: int, total: int) -> str:
     return f"{failed} of {total} models failed"
 
 
+def _native_model_id(inference_id: str, adapter: str | None, provider_slug: str | None) -> str:
+    if not adapter or adapter == "openrouter":
+        return inference_id
+    prefix = f"{provider_slug}/" if provider_slug else ""
+    if prefix and inference_id.startswith(prefix):
+        return inference_id[len(prefix) :]
+    slash = inference_id.find("/")
+    if slash > 0:
+        return inference_id[slash + 1 :]
+    return inference_id
+
+
+def _chat_url(adapter: str | None, api_base_url: str | None, fallback: str) -> str:
+    if not api_base_url or not api_base_url.strip():
+        return fallback
+    base = api_base_url.strip().rstrip("/")
+    if base.endswith("/chat/completions") or base.endswith("/messages"):
+        return base
+    if adapter == "anthropic":
+        return f"{base}/messages"
+    return f"{base}/chat/completions"
+
+
 def create_openrouter_chat_fn(
     settings: Settings,
     abort_event: asyncio.Event,
+    *,
+    models: list | None = None,
 ) -> Callable[[str, str, str | None], Awaitable[ModelMatcherRunOutput]]:
+    by_id = {model.inference_id: model for model in models or []}
+
     async def _chat(inference_id: str, prompt: str, context: str | None) -> ModelMatcherRunOutput:
+        model = by_id.get(inference_id)
+        adapter = getattr(model, "adapter", None) or "openrouter"
+        request_key = getattr(model, "api_key", None)
+        if request_key:
+            api_key = request_key
+        elif adapter == "openrouter":
+            api_key = settings.openrouter_api_key
+        else:
+            api_key = ""
         result = await chat_completion(
             settings=settings,
-            model=inference_id,
+            model=_native_model_id(inference_id, adapter, getattr(model, "provider_slug", None)),
             prompt=prompt,
             context=context,
             abort_event=abort_event,
+            api_key=api_key,
+            chat_url=_chat_url(adapter, getattr(model, "api_base_url", None), settings.openrouter_chat_url),
+            allow_plain_model_id=adapter == "openai-compatible",
+            anthropic=adapter == "anthropic",
         )
         return ModelMatcherRunOutput(
             inference_id=inference_id,

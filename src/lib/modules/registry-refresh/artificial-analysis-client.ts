@@ -38,19 +38,28 @@ export class ArtificialAnalysisClientError extends Error {
   }
 }
 
+/** Explicit key wins. An empty override falls back to ARTIFICIAL_ANALYSIS_API_KEY. */
+export function resolveArtificialAnalysisApiKey(override?: string | null): string | undefined {
+  const trimmed = override?.trim();
+  if (trimmed) return trimmed;
+  return artificialAnalysis.apiKey;
+}
+
 export async function fetchArtificialAnalysisModels(
   signal?: AbortSignal,
+  apiKey?: string | null,
 ): Promise<ArtificialAnalysisModel[]> {
-  if (!artificialAnalysis.apiKey) {
+  const key = resolveArtificialAnalysisApiKey(apiKey);
+  if (!key) {
     throw new ArtificialAnalysisClientError(
-      "ARTIFICIAL_ANALYSIS_API_KEY is not configured",
+      "Artificial Analysis API key is not configured",
     );
   }
 
   const res = await fetch(artificialAnalysis.modelsUrl, {
     headers: {
       accept: "application/json",
-      "x-api-key": artificialAnalysis.apiKey,
+      "x-api-key": key,
     },
     signal,
   });

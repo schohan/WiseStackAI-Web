@@ -314,6 +314,13 @@ export class ModelNotFoundError extends Error {
   }
 }
 
+export class InferenceModelNotPromotedError extends Error {
+  constructor(inferenceId: string) {
+    super(`Model "${inferenceId}" is not promoted for inference`);
+    this.name = "InferenceModelNotPromotedError";
+  }
+}
+
 export class ProviderNotFoundError extends Error {
   constructor(identifier: string) {
     super(`Provider "${identifier}" not found`);

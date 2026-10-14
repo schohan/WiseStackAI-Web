@@ -25,6 +25,7 @@ import type {
   RecommendationTier,
 } from "../recommendation-engine/recommendation.schema";
 import { evaluationBackend } from "../../config";
+import { credentialsByCatalogProviderId } from "../provider-connections/resolve-credentials";
 import { evaluationTrace } from "./evaluation-trace";
 import {
   EvaluationBackendClient,
@@ -282,6 +283,10 @@ export class EvaluationService {
 
     const totalWork =
       modelCount * sampleCount * evaluation.config.runsPerSample;
+    const credentialsByProviderId = await credentialsByCatalogProviderId(
+      this.db,
+      models.map((model) => model.providerId),
+    );
     const payload = buildEvalSubmitPayload({
       evaluation,
       organizationId: this.orgId,
@@ -291,6 +296,7 @@ export class EvaluationService {
       })),
       models,
       mockScenario: evaluationBackend.defaultMockScenario,
+      credentialsByProviderId,
     });
 
     log.info(

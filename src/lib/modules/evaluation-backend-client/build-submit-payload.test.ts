@@ -56,4 +56,41 @@ describe("buildEvalSubmitPayload", () => {
     expect(wireInferenceSettings(null)).toBeUndefined();
     expect(() => parseEvalSubmitPayload(payload)).not.toThrow();
   });
+
+  it("attaches the provider URL and key for the selected model", () => {
+    const providerId = new ObjectId();
+    const evaluation = {
+      _id: new ObjectId(),
+      config: { metrics: ["accuracy"], runsPerSample: 1 },
+      modelIds: [new ObjectId()],
+    } as unknown as EvaluationDocument;
+    const model = {
+      _id: evaluation.modelIds[0],
+      displayName: "GPT",
+      providerId,
+    } as ModelDocument;
+
+    const payload = buildEvalSubmitPayload({
+      evaluation,
+      organizationId: new ObjectId(),
+      samples: [{ input: "hi", expectedOutput: "bye" }],
+      models: [model],
+      credentialsByProviderId: new Map([
+        [
+          providerId.toString(),
+          {
+            adapter: "openai-compatible",
+            apiKey: "sk-direct",
+            apiBaseUrl: "https://api.openai.com/v1",
+            source: "database",
+          },
+        ],
+      ]),
+    });
+
+    expect(payload.agent_config.api_key).toBe("sk-direct");
+    expect(payload.agent_config.api_base_url).toBe("https://api.openai.com/v1");
+    expect(payload.models?.[0]?.adapter).toBe("openai-compatible");
+    expect(JSON.stringify(payload)).toContain("sk-direct");
+  });
 });

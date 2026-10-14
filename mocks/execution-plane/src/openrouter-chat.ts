@@ -21,6 +21,8 @@ export interface OpenRouterChatConfig {
   appTitle: string;
   timeoutMs: number;
   fetchFn?: typeof fetch;
+  /** OpenAI-compatible providers use plain model ids such as `gpt-4o`. */
+  allowPlainModelId?: boolean;
 }
 
 export interface ChatCompletionInput {
@@ -153,8 +155,11 @@ export async function chatCompletion(
   config: OpenRouterChatConfig,
   input: ChatCompletionInput,
 ): Promise<ChatCompletionResult> {
-  if (!isOpenRouterModelId(input.model)) {
+  if (!config.allowPlainModelId && !isOpenRouterModelId(input.model)) {
     throw new OpenRouterChatError("Model id is not an OpenRouter id");
+  }
+  if (!config.apiKey.trim()) {
+    throw new OpenRouterChatError("API key is not configured for this provider");
   }
 
   const messages: Array<{ role: "system" | "user"; content: string }> = [];

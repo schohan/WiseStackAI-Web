@@ -116,7 +116,7 @@
 		{ field: "inferenceId", label: "Inference ID" },
 		{ field: "status", label: "Status" },
 		{ field: "fetchedAt", label: "Fetched" },
-		{ field: "hasInferenceModel", label: "In catalog" },
+		{ field: "hasInferenceModel", label: "Promoted for Inference" },
 	];
 
 	const INFERENCE_SORT_HEADERS: Array<{ field: InferenceSortField; label: string }> = [
@@ -171,6 +171,9 @@
 	let promoteSubmitting = $state(false);
 	let promoteError = $state<string | null>(null);
 	let promoteSuccess = $state<string | null>(null);
+	let demoteTarget = $state<StagedRow | null>(null);
+	let demoteSubmitting = $state(false);
+	let demoteError = $state<string | null>(null);
 
 	let bulkPromoteOpen = $state(false);
 	let bulkPromotePreview = $state<BulkPromotePreview | null>(null);
@@ -633,6 +636,49 @@
 		promoteTargets = [];
 		promotePreviews = [];
 		promoteError = null;
+	}
+
+	function openDemote(row: StagedRow) {
+		demoteTarget = row;
+		demoteError = null;
+		demoteSubmitting = false;
+		promoteSuccess = null;
+	}
+
+	function closeDemote() {
+		if (demoteSubmitting) return;
+		demoteTarget = null;
+		demoteError = null;
+	}
+
+	async function confirmDemote() {
+		if (!demoteTarget) return;
+		const target = demoteTarget;
+		demoteSubmitting = true;
+		demoteError = null;
+		try {
+			const res = await fetch(
+				`/api/admin/registry/staged-models/${target.id}/demote`,
+				{
+					method: "POST",
+					credentials: "include",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ confirm: true }),
+				},
+			);
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? `HTTP ${res.status}`);
+			}
+			const data = (await res.json()) as { result: { inferenceId: string } };
+			promoteSuccess = `Removed ${target.displayName} (${data.result.inferenceId}) from inference. The staged model is unchanged.`;
+			demoteTarget = null;
+			await Promise.all([fetchStaged(), reloadInference()]);
+		} catch (err) {
+			demoteError = err instanceof Error ? err.message : "Failed to demote model";
+		} finally {
+			demoteSubmitting = false;
+		}
 	}
 
 	async function confirmPromote() {
@@ -1113,13 +1159,23 @@
 									{/if}
 								</td>
 								<td class="px-4 py-3 text-sm">
-									<button
-										type="button"
-										onclick={() => openPromote(row)}
-										class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
-									>
-										Promote
-									</button>
+									{#if row.hasInferenceModel}
+										<button
+											type="button"
+											onclick={() => openDemote(row)}
+											class="text-red-600 dark:text-red-400 hover:underline font-medium"
+										>
+											Demote
+										</button>
+									{:else}
+										<button
+											type="button"
+											onclick={() => openPromote(row)}
+											class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
+										>
+											Promote
+										</button>
+									{/if}
 								</td>
 							</tr>
 						{/each}
@@ -1453,6 +1509,51 @@
 						{/if}
 					</button>
 				{/if}
+			</div>
+		</div>
+	</div>
+{/if}
+
+{#if demoteTarget}
+	<div class="fixed inset-0 z-50 flex items-center justify-center p-4">
+		<button
+			type="button"
+			class="absolute inset-0 bg-black/50"
+			aria-label="Close dialog"
+			onclick={closeDemote}
+		></button>
+		<div
+			role="dialog"
+			aria-modal="true"
+			aria-labelledby="demote-title"
+			class="relative w-full max-w-lg rounded-lg bg-white dark:bg-gray-900 shadow-xl border border-slate-200 dark:border-gray-700 p-6"
+		>
+			<h2 id="demote-title" class="text-lg font-semibold text-slate-900 dark:text-white">
+				Demote from inference
+			</h2>
+			<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">
+				{demoteTarget.displayName} (<span class="font-mono">{demoteTarget.inferenceId}</span>) will be removed from the inference catalog immediately. The staged model stays so it can be promoted again later.
+			</p>
+			{#if demoteError}
+				<p class="mt-4 text-sm text-red-600 dark:text-red-400">{demoteError}</p>
+			{/if}
+			<div class="mt-6 flex justify-end gap-3">
+				<button
+					type="button"
+					disabled={demoteSubmitting}
+					onclick={closeDemote}
+					class="px-4 py-2 rounded-md border border-slate-300 dark:border-gray-600 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-50"
+				>
+					Cancel
+				</button>
+				<button
+					type="button"
+					disabled={demoteSubmitting}
+					onclick={confirmDemote}
+					class="px-4 py-2 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50"
+				>
+					{demoteSubmitting ? "Demoting..." : "Demote"}
+				</button>
 			</div>
 		</div>
 	</div>

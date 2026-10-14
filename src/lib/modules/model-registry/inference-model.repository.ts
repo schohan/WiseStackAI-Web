@@ -98,4 +98,11 @@ export class InferenceModelRepository {
         { returnDocument: "after" },
       );
   }
+
+  async deleteInferenceModelById(id: ObjectId): Promise<boolean> {
+    const result = await this.db
+      .collection<InferenceModelDocument>(INFERENCE_MODELS_COLLECTION)
+      .deleteOne({ _id: id });
+    return result.deletedCount === 1;
+  }
 }

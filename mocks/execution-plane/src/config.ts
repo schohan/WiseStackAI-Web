@@ -65,6 +65,16 @@ export function isOpenRouterModelMatcherEnabled(config: MockConfig): boolean {
   return config.featureOpenRouterModelMatcher && Boolean(config.openRouterApiKey);
 }
 
+/** Live chat when the feature flag is on and a key is available from env or the request. */
+export function shouldRunLiveModelMatcher(
+  config: MockConfig,
+  payload: { models: Array<{ api_key?: string }> },
+): boolean {
+  if (!config.featureOpenRouterModelMatcher) return false;
+  if (config.openRouterApiKey) return true;
+  return payload.models.some((model) => Boolean(model.api_key));
+}
+
 export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
   const apiKey =
     overrides.openRouterApiKey ?? process.env.OPENROUTER_API_KEY ?? undefined;

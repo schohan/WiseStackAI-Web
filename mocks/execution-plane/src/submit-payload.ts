@@ -36,6 +36,9 @@ export function parseEvalSubmitPayload(body: unknown): EvalSubmitPayload {
         pricing: row.pricing as ModelMeta["pricing"] | undefined,
         latency_p50_ms:
           typeof row.latency_p50_ms === "number" ? row.latency_p50_ms : undefined,
+        api_base_url: typeof row.api_base_url === "string" ? row.api_base_url : undefined,
+        api_key: typeof row.api_key === "string" ? row.api_key : undefined,
+        adapter: typeof row.adapter === "string" ? row.adapter : undefined,
       };
     });
   }

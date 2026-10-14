@@ -166,9 +166,16 @@ async def chat_completion(
     context: str | None = None,
     abort_event: asyncio.Event | None = None,
     transport: ChatTransport | None = None,
+    api_key: str | None = None,
+    chat_url: str | None = None,
+    allow_plain_model_id: bool = False,
+    anthropic: bool = False,
 ) -> ChatCompletionResult:
-    if not is_openrouter_model_id(model):
+    if not allow_plain_model_id and not anthropic and not is_openrouter_model_id(model):
         raise OpenRouterChatError("Model id is not an OpenRouter id")
+    key = api_key if api_key is not None else (settings.openrouter_api_key or "")
+    if not key.strip():
+        raise OpenRouterChatError("API key is not configured for this provider")
 
     messages: list[dict[str, str]] = []
     trimmed_context = (context or "").strip()
@@ -176,24 +183,41 @@ async def chat_completion(
         messages.append({"role": "system", "content": trimmed_context})
     messages.append({"role": "user", "content": prompt})
 
-    headers = {
-        "authorization": f"Bearer {settings.openrouter_api_key or ''}",
-        "content-type": "application/json",
-        "http-referer": settings.openrouter_http_referer,
-        "x-title": settings.openrouter_app_title,
-    }
+    if anthropic:
+        headers = {
+            "x-api-key": key,
+            "anthropic-version": "2023-06-01",
+            "content-type": "application/json",
+        }
+        body: dict[str, Any] = {
+            "model": model,
+            "max_tokens": 1024,
+            "messages": [{"role": "user", "content": prompt}],
+        }
+        trimmed_context = (context or "").strip()
+        if trimmed_context:
+            body["system"] = trimmed_context
+    else:
+        headers = {
+            "authorization": f"Bearer {key}",
+            "content-type": "application/json",
+            "http-referer": settings.openrouter_http_referer,
+            "x-title": settings.openrouter_app_title,
+        }
+        body = {
+            "model": model,
+            "messages": messages,
+            "usage": {"include": True},
+        }
     timeout_s = max(1.0, settings.openrouter_timeout_ms / 1000)
     send = transport or _default_transport
     started = asyncio.get_running_loop().time()
+    url = chat_url or settings.openrouter_chat_url
 
     async def _send() -> httpx.Response:
         return await send(
-            settings.openrouter_chat_url,
-            {
-                "model": model,
-                "messages": messages,
-                "usage": {"include": True},
-            },
+            url,
+            body,
             headers,
             timeout_s,
         )
@@ -234,7 +258,16 @@ async def chat_completion(
     except ValueError as err:
         raise OpenRouterChatError("OpenRouter returned invalid JSON") from err
 
-    text = (_content_from_payload(payload) or "").strip()
+    if anthropic and isinstance(payload, dict):
+        blocks = payload.get("content")
+        parts: list[str] = []
+        if isinstance(blocks, list):
+            for block in blocks:
+                if isinstance(block, dict) and isinstance(block.get("text"), str):
+                    parts.append(block["text"])
+        text = "\n".join(part for part in parts if part).strip()
+    else:
+        text = (_content_from_payload(payload) or "").strip()
     if not text:
         raise OpenRouterChatError("Empty response from model")
 

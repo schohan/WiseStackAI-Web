@@ -9,6 +9,9 @@ export interface ModelMeta {
     output1kTokens: number;
   };
   latency_p50_ms?: number;
+  api_base_url?: string;
+  api_key?: string;
+  adapter?: string;
 }
 
 export interface EvalSubmitPayload extends EvalRunRequest {

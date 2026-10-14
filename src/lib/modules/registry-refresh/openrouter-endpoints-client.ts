@@ -1,5 +1,5 @@
 import { openRouter } from "../../config";
-import { OpenRouterClientError } from "./openrouter-client";
+import { OpenRouterClientError, resolveOpenRouterApiKey } from "./openrouter-client";
 
 export interface OpenRouterPublicEndpoint {
   name?: string;
@@ -39,12 +39,14 @@ export function openRouterEndpointsUrl(modelId: string): string {
 export async function fetchOpenRouterEndpoints(
   modelId: string,
   signal?: AbortSignal,
+  apiKey?: string | null,
 ): Promise<OpenRouterPublicEndpoint[]> {
   const headers: Record<string, string> = {
     accept: "application/json",
   };
-  if (openRouter.apiKey) {
-    headers.authorization = `Bearer ${openRouter.apiKey}`;
+  const key = resolveOpenRouterApiKey(apiKey);
+  if (key) {
+    headers.authorization = `Bearer ${key}`;
   }
 
   const res = await fetch(openRouterEndpointsUrl(modelId), { headers, signal });

@@ -84,21 +84,30 @@ export class OpenRouterClientError extends Error {
   }
 }
 
-function openRouterHeaders(): Record<string, string> {
+/** Explicit key wins. An empty override falls back to OPENROUTER_API_KEY. */
+export function resolveOpenRouterApiKey(override?: string | null): string | undefined {
+  const trimmed = override?.trim();
+  if (trimmed) return trimmed;
+  return openRouter.apiKey;
+}
+
+function openRouterHeaders(apiKey?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json",
   };
-  if (openRouter.apiKey) {
-    headers.authorization = `Bearer ${openRouter.apiKey}`;
+  const key = resolveOpenRouterApiKey(apiKey);
+  if (key) {
+    headers.authorization = `Bearer ${key}`;
   }
   return headers;
 }
 
 export async function fetchOpenRouterModels(
   signal?: AbortSignal,
+  apiKey?: string | null,
 ): Promise<OpenRouterModel[]> {
   const res = await fetch(openRouter.modelsUrl, {
-    headers: openRouterHeaders(),
+    headers: openRouterHeaders(apiKey),
     signal,
   });
   if (!res.ok) {

@@ -83,5 +83,13 @@ def is_openrouter_model_matcher_enabled(settings: Settings) -> bool:
     return bool(settings.feature_openrouter_model_matcher and settings.openrouter_api_key)
 
 
+def should_run_live_model_matcher(settings: Settings, models: list[object]) -> bool:
+    if not settings.feature_openrouter_model_matcher:
+        return False
+    if settings.openrouter_api_key:
+        return True
+    return any(getattr(model, "api_key", None) for model in models)
+
+
 def get_settings() -> Settings:
     return Settings.from_env()

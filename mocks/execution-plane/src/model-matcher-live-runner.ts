@@ -12,7 +12,14 @@ import type { TrialJobRegistry } from "./model-matcher-job-registry";
 
 export const TRIAL_LIVE_CONCURRENCY = 4;
 
-export type TrialChatFn = (input: ChatCompletionInput) => Promise<ChatCompletionResult>;
+export type TrialChatFn = (
+  input: ChatCompletionInput & {
+    adapter?: string;
+    apiKey?: string;
+    apiBaseUrl?: string;
+    providerSlug?: string;
+  },
+) => Promise<ChatCompletionResult>;
 
 export function failedModelsMessage(failed: number, total: number): string {
   return `${failed} of ${total} models failed`;
@@ -83,6 +90,10 @@ export async function runLiveTrial(input: {
           prompt: payload.prompt,
           context: payload.context,
           signal: abortSignal,
+          adapter: model.adapter,
+          apiKey: model.api_key,
+          apiBaseUrl: model.api_base_url,
+          providerSlug: model.provider_slug,
         });
         return {
           inference_id: model.inference_id,

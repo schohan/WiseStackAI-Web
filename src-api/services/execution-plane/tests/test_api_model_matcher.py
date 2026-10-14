@@ -156,7 +156,7 @@ async def test_model_matcher_live_openrouter_when_flag_enabled() -> None:
     from app.api import model_matcher as model_matcher_api
 
     original = model_matcher_api.create_openrouter_chat_fn
-    model_matcher_api.create_openrouter_chat_fn = lambda _settings, _abort: fake_chat
+    model_matcher_api.create_openrouter_chat_fn = lambda _settings, _abort, **_kwargs: fake_chat
     try:
         transport = ASGITransport(app=app)
         async with AsyncClient(transport=transport, base_url="http://test") as client:

@@ -33,6 +33,7 @@ import { migration022GovernanceFoundation } from "./migrations/022-governance-fo
 import { migration023DriftAlertsWebhooks } from "./migrations/023-drift-alerts-webhooks.js";
 import { migration024EnterpriseReports } from "./migrations/024-enterprise-reports.js";
 import { migration025PromptTemplates } from "./migrations/025-prompt-templates.js";
+import { migration026ProviderConnections } from "./migrations/026-provider-connections.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -60,6 +61,7 @@ const ALL_MIGRATIONS = [
   migration023DriftAlertsWebhooks,
   migration024EnterpriseReports,
   migration025PromptTemplates,
+  migration026ProviderConnections,
 ];
 
 async function main(): Promise<void> {

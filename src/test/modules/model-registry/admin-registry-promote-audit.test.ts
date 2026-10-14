@@ -7,11 +7,13 @@ import {
 } from "../../helpers/mongodb.js";
 import { AdminRegistryService } from "../../../lib/modules/model-registry/admin-registry.service.js";
 import {
+  InferenceModelNotPromotedError,
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
   type ProviderDocument,
 } from "../../../lib/modules/model-registry/model-registry.schema.js";
+import { INFERENCE_MODELS_COLLECTION } from "../../../lib/modules/model-registry/inference-model.schema.js";
 import { AUDIT_LOGS_COLLECTION } from "../../../lib/modules/audit/audit.schema.js";
 
 let db: Db;
@@ -110,6 +112,44 @@ describe("AdminRegistryService promote audit", () => {
     expect(entries[0].action).toBe("model.bulk_promote");
     expect(entries[0].after?.summary).toBe(
       "2 created, 0 updated, 0 unchanged, 0 skipped, 0 failed",
+    );
+  });
+
+  it("removes the inference catalog document and logs model.demote", async () => {
+    const provider = makeProvider();
+    const staged = makeStaged(provider._id);
+    await db.collection(PROVIDERS_COLLECTION).insertOne(provider);
+    await db.collection(STAGED_MODELS_COLLECTION).insertOne(staged);
+
+    const promoted = await service.promoteStagedModel(staged._id.toString(), ctx);
+    await db.collection(AUDIT_LOGS_COLLECTION).deleteMany({});
+
+    const result = await service.demoteStagedModel(staged._id.toString(), ctx);
+
+    expect(result.inferenceId).toBe(promoted.inferenceId);
+    expect(
+      await db.collection(INFERENCE_MODELS_COLLECTION).countDocuments(),
+    ).toBe(0);
+    expect(
+      await db.collection(STAGED_MODELS_COLLECTION).countDocuments(),
+    ).toBe(1);
+
+    const listed = await service.listStagedModels({});
+    expect(listed.models[0]?.hasInferenceModel).toBe(false);
+
+    const entries = await db.collection(AUDIT_LOGS_COLLECTION).find().toArray();
+    expect(entries.map((entry) => entry.action)).toEqual(["model.demote"]);
+    expect(entries[0].after?.summary).toBe("Removed openai/gpt-4o from inference");
+  });
+
+  it("rejects demote when the staged model is not in the inference catalog", async () => {
+    const provider = makeProvider();
+    const staged = makeStaged(provider._id);
+    await db.collection(PROVIDERS_COLLECTION).insertOne(provider);
+    await db.collection(STAGED_MODELS_COLLECTION).insertOne(staged);
+
+    await expect(service.demoteStagedModel(staged._id.toString(), ctx)).rejects.toBeInstanceOf(
+      InferenceModelNotPromotedError,
     );
   });
 });

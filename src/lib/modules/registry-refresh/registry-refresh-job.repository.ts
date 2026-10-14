@@ -16,12 +16,16 @@ export class RegistryRefreshJobRepository {
     createdBy: ObjectId;
     sources: RegistryRefreshSource[];
     trigger: RegistryRefreshTrigger;
+    providerConnectionId?: ObjectId;
   }): Promise<RegistryRefreshJobDocument> {
     const now = new Date();
     const doc: Omit<RegistryRefreshJobDocument, "_id"> = {
       status: "queued",
       trigger: input.trigger,
       sources: input.sources,
+      ...(input.providerConnectionId
+        ? { providerConnectionId: input.providerConnectionId }
+        : {}),
       progress: 0,
       currentStep: "queued",
       stats: emptyRegistryRefreshStats(),

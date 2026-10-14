@@ -26,6 +26,7 @@ import { RegistryRefreshOutcomeRepository } from "../registry-refresh/registry-r
 import type { RefreshRunSummary } from "../registry-refresh/registry-refresh-outcome.schema";
 import type { BulkPromoteFilters } from "../../admin/registry-staged-filters";
 import {
+  InferenceModelNotPromotedError,
   ModelNotFoundError,
   type ModelDocument,
   type ModelFilters,
@@ -627,6 +628,49 @@ export class AdminRegistryService {
       inferenceId: preview.inferenceId,
       mode: "update",
       inferenceModelId: updated._id.toString(),
+    };
+  }
+
+  async demoteStagedModel(
+    stagedModelId: string,
+    ctx: AdminContext,
+  ): Promise<{ inferenceId: string; inferenceModelId: string }> {
+    const staged = await this.loadStagedWithProvider(stagedModelId);
+    const provider = await this.catalogRepo.findProviderById(staged.providerId);
+    if (!provider) throw new ModelNotFoundError(stagedModelId);
+
+    const inferenceId = resolveInferenceId(staged, provider);
+    const existingDoc = await this.inferenceRepo.findOneByOpenRouterId(inferenceId);
+    if (!existingDoc) throw new InferenceModelNotPromotedError(inferenceId);
+
+    const existing = unwrapInferenceDocument(existingDoc) as Record<string, unknown>;
+    const deleted = await this.inferenceRepo.deleteInferenceModelById(existingDoc._id);
+    if (!deleted) throw new ModelNotFoundError(inferenceId);
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: null,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "model.demote",
+        resourceType: "inference_model",
+        resourceId: existingDoc._id,
+        before: {
+          inferenceId,
+          stagedModelId,
+          name: existing.name ?? staged.displayName,
+        },
+        after: {
+          summary: `Removed ${inferenceId} from inference`,
+          stagedModelId,
+          inferenceId,
+        },
+        headers: ctx.headers,
+      }),
+    );
+
+    return {
+      inferenceId,
+      inferenceModelId: existingDoc._id.toString(),
     };
   }
 

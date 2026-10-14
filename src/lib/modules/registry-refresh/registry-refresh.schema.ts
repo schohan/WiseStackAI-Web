@@ -11,7 +11,11 @@ export type RegistryRefreshJobStatus =
 
 export type RegistryRefreshTrigger = "manual" | "scheduled";
 
-export type RegistryRefreshSource = "openrouter" | "artificial-analysis";
+export type RegistryRefreshSource =
+  | "openrouter"
+  | "artificial-analysis"
+  | "openai-compatible"
+  | "anthropic";
 
 export interface RegistryRefreshStats {
   providersCreated: number;
@@ -46,6 +50,8 @@ export interface RegistryRefreshJobDocument {
   status: RegistryRefreshJobStatus;
   trigger: RegistryRefreshTrigger;
   sources: RegistryRefreshSource[];
+  /** Set when the job refreshes one superadmin provider connection. */
+  providerConnectionId?: ObjectId;
   progress: number;
   currentStep?: string;
   stats: RegistryRefreshStats;
@@ -60,6 +66,7 @@ export interface RegistryRefreshJobDocument {
 export interface TriggerRegistryRefreshInput {
   sources?: RegistryRefreshSource[];
   trigger?: RegistryRefreshTrigger;
+  providerConnectionId?: ObjectId;
 }
 
 export class RegistryRefreshJobNotFoundError extends Error {

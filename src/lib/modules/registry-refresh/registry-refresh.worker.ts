@@ -28,6 +28,12 @@ import {
 } from "./registry-refresh.schema";
 import { ModelScoringService } from "../model-scoring/model-scoring.service";
 import { scanWatchedChampions } from "../drift/drift-scanner";
+import { ProviderConnectionRepository } from "../provider-connections/provider-connection.repository";
+import {
+  resolveRefreshApiKey,
+  resolveStoredOrEnvApiKey,
+} from "../provider-connections/resolve-credentials";
+import { ingestDirectProviderModels } from "./direct-provider-ingest";
 
 const activeAbortControllers = new Map<string, AbortController>();
 const ENDPOINTS_CONCURRENCY = 10;
@@ -206,6 +212,7 @@ async function fetchEndpointsForModels(
   modelIds: string[],
   stats: RegistryRefreshStats,
   signal: AbortSignal,
+  apiKey?: string | null,
 ): Promise<Map<string, ReturnType<typeof mapOpenRouterEndpoints>>> {
   const result = new Map<string, ReturnType<typeof mapOpenRouterEndpoints>>();
 
@@ -215,7 +222,7 @@ async function fetchEndpointsForModels(
     async (modelId) => {
       throwIfAborted(signal);
       try {
-        const raw = await fetchOpenRouterEndpoints(modelId, signal);
+        const raw = await fetchOpenRouterEndpoints(modelId, signal, apiKey);
         const mapped = mapOpenRouterEndpoints(raw);
         result.set(modelId, mapped);
         stats.endpointsFetched += 1;
@@ -314,12 +321,38 @@ export async function executeRegistryRefreshJob(
   activeAbortControllers.set(jobId.toString(), abort);
   const stats = emptyRegistryRefreshStats();
   const sources = job.sources?.length ? job.sources : (["openrouter"] as const);
+  const connection = job.providerConnectionId
+    ? await new ProviderConnectionRepository(db).findById(job.providerConnectionId)
+    : null;
+  if (job.providerConnectionId && !connection) {
+    await jobRepo.markFailed(jobId, "Provider connection not found", stats);
+    activeAbortControllers.delete(jobId.toString());
+    return;
+  }
 
   try {
-    if (sources.includes("openrouter")) {
-      await jobRepo.markRunning(jobId, "fetching_openrouter_models");
+    const directAdapter =
+      connection?.adapter === "openai-compatible" || connection?.adapter === "anthropic";
 
-      const models = await fetchOpenRouterModels(abort.signal);
+    if (directAdapter && connection) {
+      await jobRepo.markRunning(jobId, "fetching_provider_models");
+      await ingestDirectProviderModels(
+        db,
+        connection,
+        resolveRefreshApiKey(connection),
+        stats,
+        abort.signal,
+        jobId,
+      );
+    }
+
+    if (!directAdapter && sources.includes("openrouter")) {
+      await jobRepo.markRunning(jobId, "fetching_openrouter_models");
+      const openRouterKey = connection
+        ? resolveRefreshApiKey(connection)
+        : await resolveStoredOrEnvApiKey(db, "openrouter");
+
+      const models = await fetchOpenRouterModels(abort.signal, openRouterKey);
       stats.totalFetched = models.length;
 
       const byProvider = new Map<string, typeof models>();
@@ -398,6 +431,7 @@ export async function executeRegistryRefreshJob(
         modelIds,
         stats,
         abort.signal,
+        openRouterKey,
       );
 
       let endpointsProcessed = 0;
@@ -418,9 +452,17 @@ export async function executeRegistryRefreshJob(
       }
     }
 
-    if (sources.includes("artificial-analysis")) {
+    if (!directAdapter && sources.includes("artificial-analysis")) {
       await jobRepo.updateProgress(jobId, 0.88, "syncing_artificial_analysis", stats);
-      const aaStats = await syncArtificialAnalysisToStagedModels(db, abort.signal, { jobId });
+      const artificialAnalysisKey = connection
+        ? resolveRefreshApiKey(connection)
+        : await resolveStoredOrEnvApiKey(db, "artificial-analysis");
+      const aaStats = await syncArtificialAnalysisToStagedModels(
+        db,
+        abort.signal,
+        { jobId },
+        artificialAnalysisKey,
+      );
       stats.artificialAnalysisMatched += aaStats.matched;
       stats.errors.push(...aaStats.errors);
     }
@@ -435,6 +477,9 @@ export async function executeRegistryRefreshJob(
     }
 
     await jobRepo.markCompleted(jobId, stats);
+    if (connection) {
+      await new ProviderConnectionRepository(db).markRefreshed(connection._id, jobId, new Date());
+    }
     // Registry refreshes are the source of truth for drift. Scanning reads only
     // registry metadata and never deducts recurring evaluation credits.
     try {

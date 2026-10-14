@@ -1,6 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
-import { artificialAnalysis } from "../../config";
 import { AuditLogRepository } from "../audit/audit.repository";
+import { resolveStoredOrEnvApiKey } from "../provider-connections/resolve-credentials";
 import { createAuditEntry } from "../audit/audit.helper";
 import { RegistryRefreshJobRepository } from "./registry-refresh-job.repository";
 import {
@@ -40,9 +40,12 @@ export class RegistryRefreshService {
       );
     }
 
+    const artificialAnalysisKey = input.sources?.length
+      ? undefined
+      : await resolveStoredOrEnvApiKey(this.db, "artificial-analysis");
     const sources: RegistryRefreshSource[] = input.sources?.length
       ? input.sources
-      : artificialAnalysis.apiKey
+      : artificialAnalysisKey
         ? ["openrouter", "artificial-analysis"]
         : ["openrouter"];
 
@@ -50,6 +53,7 @@ export class RegistryRefreshService {
       createdBy: ctx.actorId,
       sources,
       trigger: input.trigger ?? "manual",
+      providerConnectionId: input.providerConnectionId,
     });
 
     await this.auditRepo.log(
