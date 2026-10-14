@@ -86,6 +86,7 @@ export interface RegistryRefreshJobSummary {
   status: string;
   trigger: string;
   sources: string[];
+  sourceNames: string[];
   progress: number;
   currentStep: string | null;
   modelsCreated: number;
@@ -259,6 +260,7 @@ function toRegistryRefreshSummary(
     status: doc.status,
     trigger: doc.trigger,
     sources: doc.sources,
+    sourceNames: doc.sourceNames ?? [],
     progress: doc.progress,
     currentStep: doc.currentStep ?? null,
     modelsCreated: doc.stats?.modelsCreated ?? 0,

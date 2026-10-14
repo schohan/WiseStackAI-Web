@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  applyInferenceCapabilityFilters,
   sortAdminInferenceRows,
   summarizeInferenceProviders,
 } from "./inference-provider-groups";
@@ -51,6 +52,33 @@ describe("summarizeInferenceProviders", () => {
       },
     ]);
     expect(group?.capabilities.map((cap) => cap.label)).toEqual(["Chat"]);
+  });
+});
+
+describe("applyInferenceCapabilityFilters", () => {
+  const rows = [
+    {
+      inferenceId: "openai/gpt-4o",
+      capabilities: ["Chat", "Vision"],
+    },
+    {
+      inferenceId: "openai/text-embedding-3-small",
+      capabilities: ["Embedding"],
+    },
+  ];
+
+  it("keeps faceted counts on the full set and narrows rows with AND matching", () => {
+    const result = applyInferenceCapabilityFilters(rows, ["Chat", "Vision"]);
+    expect(result.rows.map((row) => row.inferenceId)).toEqual(["openai/gpt-4o"]);
+    expect(result.capabilityCounts.Chat).toBe(1);
+    expect(result.capabilityCounts.Embedding).toBe(1);
+    expect(result.capabilityCounts.Vision).toBe(1);
+  });
+
+  it("returns every row when no capability is selected", () => {
+    const result = applyInferenceCapabilityFilters(rows, []);
+    expect(result.rows).toHaveLength(2);
+    expect(result.capabilityCounts.Chat).toBe(1);
   });
 });
 

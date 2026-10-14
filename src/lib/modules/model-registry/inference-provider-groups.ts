@@ -1,5 +1,8 @@
 import { INFERENCE_SYNTHETIC_ID_PREFIX } from "./inference-model.schema";
-import { computeRegistryCapabilityCounts } from "./registry-capabilities";
+import {
+  computeRegistryCapabilityCounts,
+  registryCapabilityMatchesFilter,
+} from "./registry-capabilities";
 
 export interface InferenceProviderCapabilityCount {
   label: string;
@@ -27,6 +30,26 @@ export function providerPrefixFromInferenceId(inferenceId: string): string {
   const slash = inferenceId.indexOf("/");
   if (slash > 0) return inferenceId.slice(0, slash);
   return inferenceId.trim() || "unknown";
+}
+
+/**
+ * Faceted capability counts stay on the unfiltered set (search already applied).
+ * Selected capabilities then narrow the rows with AND matching.
+ */
+export function applyInferenceCapabilityFilters<T extends { capabilities: string[] }>(
+  rows: ReadonlyArray<T>,
+  capabilityFilters: readonly string[] = [],
+): { rows: T[]; capabilityCounts: Record<string, number> } {
+  const capabilityCounts = computeRegistryCapabilityCounts(rows);
+  if (!capabilityFilters.length) {
+    return { rows: [...rows], capabilityCounts };
+  }
+  return {
+    rows: rows.filter((row) =>
+      registryCapabilityMatchesFilter(row.capabilities, [...capabilityFilters]),
+    ),
+    capabilityCounts,
+  };
 }
 
 /**

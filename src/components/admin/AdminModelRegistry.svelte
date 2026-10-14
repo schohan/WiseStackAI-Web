@@ -155,6 +155,9 @@
 	let providerGroupsError = $state<string | null>(null);
 	let expandedProvider = $state<string | null>(null);
 	let providerCapability = $state<string | null>(null);
+	let inferenceCapabilityFilters = $state<string[]>([]);
+	let inferenceCapabilityCounts = $state<Record<string, number>>({});
+	let inferenceFiltersOpen = $state(true);
 	let inferenceSortField = $state<InferenceSortField>("updatedAt");
 	let inferenceSortOrder = $state<"asc" | "desc">("desc");
 
@@ -220,6 +223,7 @@
 	);
 	let promoteActionableCount = $derived(promoteCreateCount + promoteUpdateCount);
 	let hasActiveCapabilityFilters = $derived(stagedCapabilityFilters.length > 0);
+	let hasActiveInferenceCapabilityFilters = $derived(inferenceCapabilityFilters.length > 0);
 	let bulkPromoteActionableCount = $derived(bulkPromotePreview?.promotable ?? 0);
 
 	function stagedSortAria(
@@ -397,6 +401,7 @@
 		try {
 			const params = new URLSearchParams({ view: "groups" });
 			if (inferenceSearch.trim()) params.set("search", inferenceSearch.trim());
+			appendCapabilityParams(params, inferenceCapabilityFilters);
 			const res = await fetch(`/api/admin/registry/inference-models?${params}`, {
 				credentials: "include",
 			});
@@ -407,9 +412,11 @@
 			const data = (await res.json()) as {
 				providers: ProviderGroup[];
 				totalModels: number;
+				capabilityCounts?: Record<string, number>;
 			};
 			providerGroups = data.providers;
 			providerModelTotal = data.totalModels;
+			inferenceCapabilityCounts = data.capabilityCounts ?? {};
 			if (
 				expandedProvider &&
 				!providerGroups.some((group) => group.providerPrefix === expandedProvider)
@@ -428,18 +435,20 @@
 	}
 
 	async function fetchInference() {
-		if (!expandedProvider) return;
+		const provider = expandedProvider;
+		if (!provider) return;
 		inferenceLoading = true;
 		inferenceError = null;
 		try {
 			const params = new URLSearchParams({
 				limit: String(LIMIT),
 				offset: String(inferenceOffset),
-				providerPrefix: expandedProvider,
+				providerPrefix: provider,
 				sort: inferenceSortField,
 				order: inferenceSortOrder,
 			});
 			if (inferenceSearch.trim()) params.set("search", inferenceSearch.trim());
+			appendCapabilityParams(params, inferenceCapabilityFilters);
 			if (providerCapability) params.append("capability", providerCapability);
 			const res = await fetch(`/api/admin/registry/inference-models?${params}`, {
 				credentials: "include",
@@ -452,6 +461,7 @@
 				models: InferenceRow[];
 				total: number;
 			};
+			if (expandedProvider !== provider) return;
 			inferenceModels = data.models;
 			inferenceTotal = data.total;
 		} catch (err) {
@@ -512,6 +522,22 @@
 		}
 		providerCapability = providerCapability === label ? null : label;
 		inferenceOffset = 0;
+	}
+
+	function toggleInferenceCapability(cap: string) {
+		inferenceCapabilityFilters = inferenceCapabilityFilters.includes(cap)
+			? inferenceCapabilityFilters.filter((c) => c !== cap)
+			: [...inferenceCapabilityFilters, cap];
+		inferenceOffset = 0;
+	}
+
+	function clearInferenceCapabilityFilters() {
+		inferenceCapabilityFilters = [];
+		inferenceOffset = 0;
+	}
+
+	function toggleInferenceFiltersOpen() {
+		inferenceFiltersOpen = !inferenceFiltersOpen;
 	}
 
 	function toggleInferenceSort(field: InferenceSortField) {
@@ -832,6 +858,7 @@
 
 	$effect(() => {
 		const _ = inferenceSearch;
+		const __ = inferenceCapabilityFilters;
 		if (activeTab === "inference") void fetchProviderGroups();
 	});
 
@@ -842,6 +869,7 @@
 		const ____ = inferenceSortField;
 		const _____ = inferenceSortOrder;
 		const ______ = inferenceSearch;
+		const _______ = inferenceCapabilityFilters;
 		if (activeTab === "inference" && expandedProvider) void fetchInference();
 	});
 
@@ -1210,6 +1238,58 @@
 			{/if}
 		{/if}
 	{:else}
+		<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">
+			<button
+				type="button"
+				class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
+				aria-expanded={inferenceFiltersOpen}
+				onclick={toggleInferenceFiltersOpen}
+			>
+				<div>
+					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Capability filters</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						Counts reflect inference models matching your search
+						{#if hasActiveInferenceCapabilityFilters}
+							· {inferenceCapabilityFilters.length} filter{inferenceCapabilityFilters.length === 1 ? "" : "s"} active
+						{/if}
+					</p>
+				</div>
+				<div class="flex items-center gap-2 shrink-0">
+					{#if hasActiveInferenceCapabilityFilters}
+						<button
+							type="button"
+							class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
+							onclick={(e) => {
+								e.stopPropagation();
+								clearInferenceCapabilityFilters();
+							}}
+						>
+							Clear filters
+						</button>
+					{/if}
+					<svg
+						class="w-5 h-5 text-slate-400 transition-transform {inferenceFiltersOpen ? 'rotate-180' : ''}"
+						fill="none"
+						stroke="currentColor"
+						viewBox="0 0 24 24"
+						aria-hidden="true"
+					>
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+					</svg>
+				</div>
+			</button>
+			{#if inferenceFiltersOpen}
+				<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4">
+					<CapabilityFilterTiers
+						selected={inferenceCapabilityFilters}
+						counts={inferenceCapabilityCounts}
+						compact
+						onToggle={toggleInferenceCapability}
+					/>
+				</div>
+			{/if}
+		</section>
+
 		<div class="flex gap-2">
 			<input
 				type="search"
@@ -1232,7 +1312,10 @@
 				Showing <span class="font-medium text-slate-900 dark:text-white">{providerModelTotal}</span>
 				inference model{providerModelTotal === 1 ? "" : "s"} across
 				<span class="font-medium text-slate-900 dark:text-white">{providerGroups.length}</span>
-				provider{providerGroups.length === 1 ? "" : "s"}.
+				provider{providerGroups.length === 1 ? "" : "s"}
+				{#if hasActiveInferenceCapabilityFilters}
+					with {inferenceCapabilityFilters.join(" + ")}
+				{/if}.
 				Capability counts can add up to more than the provider total when a model has several capabilities.
 			</p>
 		{/if}
@@ -1243,7 +1326,9 @@
 			<p class="text-sm text-slate-500 dark:text-slate-400">Loading inference models...</p>
 		{:else if providerGroups.length === 0}
 			<p class="text-sm text-slate-500 dark:text-slate-400">
-				{inferenceSearch ? "No inference models match your search." : "No inference models found."}
+				{inferenceSearch || hasActiveInferenceCapabilityFilters
+					? "No inference models match your filters."
+					: "No inference models found."}
 			</p>
 		{:else}
 			<div class="space-y-3">

@@ -53,6 +53,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
     if (url.searchParams.get("view") === "groups") {
       const result = await service.summarizeInferenceByProvider({
         search: filters.search,
+        capabilities: filters.capabilities,
       });
       return jsonResponse(result);
     }

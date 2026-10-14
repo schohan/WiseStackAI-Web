@@ -29,11 +29,11 @@ import {
 import { ModelScoringService } from "../model-scoring/model-scoring.service";
 import { scanWatchedChampions } from "../drift/drift-scanner";
 import { ProviderConnectionRepository } from "../provider-connections/provider-connection.repository";
-import {
-  resolveRefreshApiKey,
-  resolveStoredOrEnvApiKey,
-} from "../provider-connections/resolve-credentials";
+import type { ProviderConnectionDocument } from "../provider-connections/provider-connection.schema";
+import { resolveRefreshApiKey } from "../provider-connections/resolve-credentials";
 import { ingestDirectProviderModels } from "./direct-provider-ingest";
+import { sortRefreshConnections } from "./registry-refresh-targets";
+import type { RegistryRefreshJobDocument } from "./registry-refresh.schema";
 
 const activeAbortControllers = new Map<string, AbortController>();
 const ENDPOINTS_CONCURRENCY = 10;
@@ -306,54 +306,61 @@ async function updateStagedModelEndpoints(
   });
 }
 
-export async function executeRegistryRefreshJob(
+async function connectionsForJob(
   db: Db,
-  jobId: ObjectId,
-): Promise<void> {
-  const jobRepo = new RegistryRefreshJobRepository(db);
-  const catalogRepo = new ModelRegistryRepository(db);
-  const job = await jobRepo.findById(jobId);
-  if (!job || !["queued", "running"].includes(job.status)) {
-    return;
-  }
+  job: RegistryRefreshJobDocument,
+): Promise<ProviderConnectionDocument[]> {
+  const repo = new ProviderConnectionRepository(db);
+  const ids = job.providerConnectionIds?.length
+    ? job.providerConnectionIds
+    : job.providerConnectionId
+      ? [job.providerConnectionId]
+      : [];
 
-  const abort = new AbortController();
-  activeAbortControllers.set(jobId.toString(), abort);
-  const stats = emptyRegistryRefreshStats();
-  const sources = job.sources?.length ? job.sources : (["openrouter"] as const);
-  const connection = job.providerConnectionId
-    ? await new ProviderConnectionRepository(db).findById(job.providerConnectionId)
-    : null;
-  if (job.providerConnectionId && !connection) {
-    await jobRepo.markFailed(jobId, "Provider connection not found", stats);
-    activeAbortControllers.delete(jobId.toString());
-    return;
-  }
-
-  try {
-    const directAdapter =
-      connection?.adapter === "openai-compatible" || connection?.adapter === "anthropic";
-
-    if (directAdapter && connection) {
-      await jobRepo.markRunning(jobId, "fetching_provider_models");
-      await ingestDirectProviderModels(
-        db,
-        connection,
-        resolveRefreshApiKey(connection),
-        stats,
-        abort.signal,
-        jobId,
-      );
+  if (ids.length > 0) {
+    const found: ProviderConnectionDocument[] = [];
+    for (const id of ids) {
+      const doc = await repo.findById(id);
+      if (doc) found.push(doc);
     }
+    return sortRefreshConnections(found);
+  }
 
-    if (!directAdapter && sources.includes("openrouter")) {
-      await jobRepo.markRunning(jobId, "fetching_openrouter_models");
-      const openRouterKey = connection
-        ? resolveRefreshApiKey(connection)
-        : await resolveStoredOrEnvApiKey(db, "openrouter");
+  const wanted = new Set(job.sources?.length ? job.sources : ["openrouter"]);
+  const active = await repo.listActive();
+  return sortRefreshConnections(active.filter((connection) => wanted.has(connection.adapter)));
+}
 
-      const models = await fetchOpenRouterModels(abort.signal, openRouterKey);
-      stats.totalFetched = models.length;
+function progressInSlice(base: number, span: number, local: number): number {
+  return Math.min(0.94, base + local * span);
+}
+
+async function refreshOpenRouterConnection(
+  db: Db,
+  jobRepo: RegistryRefreshJobRepository,
+  catalogRepo: ModelRegistryRepository,
+  jobId: ObjectId,
+  connection: ProviderConnectionDocument,
+  stats: RegistryRefreshStats,
+  signal: AbortSignal,
+  progressBase: number,
+  progressSpan: number,
+): Promise<void> {
+  const openRouterKey = resolveRefreshApiKey(connection);
+  if (!openRouterKey) {
+    throw new Error(
+      `${connection.name} needs an API key stored on the provider source. OpenRouter refresh does not read OPENROUTER_API_KEY from the environment.`,
+    );
+  }
+
+  await jobRepo.updateProgress(
+    jobId,
+    progressInSlice(progressBase, progressSpan, 0.02),
+    `fetching_openrouter_models (${connection.name})`,
+    stats,
+  );
+  const models = await fetchOpenRouterModels(signal, openRouterKey);
+  stats.totalFetched += models.length;
 
       const byProvider = new Map<string, typeof models>();
       for (const model of models) {
@@ -368,13 +375,13 @@ export async function executeRegistryRefreshJob(
       let processed = 0;
 
       for (const prefix of providerPrefixes) {
-        throwIfAborted(abort.signal);
+        throwIfAborted(signal);
 
         const provider = await ensureProviderForPrefix(db, catalogRepo, prefix, stats);
         const providerModels = byProvider.get(prefix) ?? [];
 
         for (const model of providerModels) {
-          throwIfAborted(abort.signal);
+          throwIfAborted(signal);
 
           try {
             const payload = buildStagedModelUpsertFromOpenRouter(model);
@@ -411,18 +418,27 @@ export async function executeRegistryRefreshJob(
 
           processed += 1;
           if (processed % 25 === 0 || processed === models.length) {
-            const progress = 0.05 + (processed / Math.max(models.length, 1)) * 0.45;
+            const progress = progressInSlice(
+              progressBase,
+              progressSpan,
+              0.05 + (processed / Math.max(models.length, 1)) * 0.5,
+            );
             await jobRepo.updateProgress(
               jobId,
               progress,
-              `ingesting_models (${processed}/${models.length})`,
+              `${connection.name}: models (${processed}/${models.length})`,
               stats,
             );
           }
         }
       }
 
-      await jobRepo.updateProgress(jobId, 0.5, "fetching_openrouter_endpoints", stats);
+      await jobRepo.updateProgress(
+        jobId,
+        progressInSlice(progressBase, progressSpan, 0.58),
+        `fetching_openrouter_endpoints (${connection.name})`,
+        stats,
+      );
 
       const modelIds = models.map((m) => m.id);
       const endpointsByModel = await fetchEndpointsForModels(
@@ -430,41 +446,151 @@ export async function executeRegistryRefreshJob(
         jobId,
         modelIds,
         stats,
-        abort.signal,
+        signal,
         openRouterKey,
       );
 
       let endpointsProcessed = 0;
       for (const [modelId, endpoints] of endpointsByModel) {
-        throwIfAborted(abort.signal);
+        throwIfAborted(signal);
         await updateStagedModelEndpoints(db, jobId, modelId, endpoints, stats);
         endpointsProcessed += 1;
         if (endpointsProcessed % 25 === 0 || endpointsProcessed === endpointsByModel.size) {
-          const progress =
-            0.5 + (endpointsProcessed / Math.max(endpointsByModel.size, 1)) * 0.35;
+          const progress = progressInSlice(
+            progressBase,
+            progressSpan,
+            0.58 + (endpointsProcessed / Math.max(endpointsByModel.size, 1)) * 0.4,
+          );
           await jobRepo.updateProgress(
             jobId,
             progress,
-            `endpoints (${endpointsProcessed}/${endpointsByModel.size})`,
+            `${connection.name}: endpoints (${endpointsProcessed}/${endpointsByModel.size})`,
             stats,
           );
         }
       }
+}
+
+async function refreshConnection(
+  db: Db,
+  jobRepo: RegistryRefreshJobRepository,
+  catalogRepo: ModelRegistryRepository,
+  jobId: ObjectId,
+  connection: ProviderConnectionDocument,
+  stats: RegistryRefreshStats,
+  signal: AbortSignal,
+  progressBase: number,
+  progressSpan: number,
+): Promise<void> {
+  if (connection.adapter === "openai-compatible" || connection.adapter === "anthropic") {
+    await jobRepo.updateProgress(
+      jobId,
+      progressInSlice(progressBase, progressSpan, 0.05),
+      `fetching_provider_models (${connection.name})`,
+      stats,
+    );
+    await ingestDirectProviderModels(
+      db,
+      connection,
+      resolveRefreshApiKey(connection),
+      stats,
+      signal,
+      jobId,
+    );
+    return;
+  }
+
+  if (connection.adapter === "openrouter") {
+    await refreshOpenRouterConnection(
+      db,
+      jobRepo,
+      catalogRepo,
+      jobId,
+      connection,
+      stats,
+      signal,
+      progressBase,
+      progressSpan,
+    );
+    return;
+  }
+
+  if (connection.adapter === "artificial-analysis") {
+    await jobRepo.updateProgress(
+      jobId,
+      progressInSlice(progressBase, progressSpan, 0.2),
+      `syncing_artificial_analysis (${connection.name})`,
+      stats,
+    );
+    const aaStats = await syncArtificialAnalysisToStagedModels(
+      db,
+      signal,
+      { jobId },
+      resolveRefreshApiKey(connection),
+    );
+    stats.artificialAnalysisMatched += aaStats.matched;
+    stats.errors.push(...aaStats.errors);
+  }
+}
+
+export async function executeRegistryRefreshJob(
+  db: Db,
+  jobId: ObjectId,
+): Promise<void> {
+  const jobRepo = new RegistryRefreshJobRepository(db);
+  const catalogRepo = new ModelRegistryRepository(db);
+  const job = await jobRepo.findById(jobId);
+  if (!job || !["queued", "running"].includes(job.status)) {
+    return;
+  }
+
+  const abort = new AbortController();
+  activeAbortControllers.set(jobId.toString(), abort);
+  const stats = emptyRegistryRefreshStats();
+  const connectionRepo = new ProviderConnectionRepository(db);
+
+  try {
+    const targets = await connectionsForJob(db, job);
+    if (targets.length === 0) {
+      await jobRepo.markFailed(jobId, "No provider sources to refresh", stats);
+      return;
     }
 
-    if (!directAdapter && sources.includes("artificial-analysis")) {
-      await jobRepo.updateProgress(jobId, 0.88, "syncing_artificial_analysis", stats);
-      const artificialAnalysisKey = connection
-        ? resolveRefreshApiKey(connection)
-        : await resolveStoredOrEnvApiKey(db, "artificial-analysis");
-      const aaStats = await syncArtificialAnalysisToStagedModels(
-        db,
-        abort.signal,
-        { jobId },
-        artificialAnalysisKey,
-      );
-      stats.artificialAnalysisMatched += aaStats.matched;
-      stats.errors.push(...aaStats.errors);
+    await jobRepo.markRunning(jobId, `refreshing ${targets[0]?.name ?? "sources"}`);
+    const span = 0.9 / targets.length;
+    const refreshed: ObjectId[] = [];
+    const failures: string[] = [];
+
+    for (let index = 0; index < targets.length; index += 1) {
+      throwIfAborted(abort.signal);
+      const connection = targets[index];
+      if (!connection) continue;
+      try {
+        await refreshConnection(
+          db,
+          jobRepo,
+          catalogRepo,
+          jobId,
+          connection,
+          stats,
+          abort.signal,
+          index * span,
+          span,
+        );
+        refreshed.push(connection._id);
+      } catch (err) {
+        if (err instanceof JobCancelledError || (err instanceof Error && err.name === "AbortError")) {
+          throw err;
+        }
+        const message = err instanceof Error ? err.message : String(err);
+        failures.push(`${connection.name}: ${message}`);
+        stats.errors.push(`${connection.name}: ${message}`);
+      }
+    }
+
+    if (failures.length === targets.length) {
+      await jobRepo.markFailed(jobId, failures[0] ?? "Registry refresh failed", stats);
+      return;
     }
 
     throwIfAborted(abort.signal);
@@ -477,8 +603,9 @@ export async function executeRegistryRefreshJob(
     }
 
     await jobRepo.markCompleted(jobId, stats);
-    if (connection) {
-      await new ProviderConnectionRepository(db).markRefreshed(connection._id, jobId, new Date());
+    const refreshedAt = new Date();
+    for (const connectionId of refreshed) {
+      await connectionRepo.markRefreshed(connectionId, jobId, refreshedAt);
     }
     // Registry refreshes are the source of truth for drift. Scanning reads only
     // registry metadata and never deducts recurring evaluation credits.

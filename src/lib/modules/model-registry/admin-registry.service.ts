@@ -459,12 +459,11 @@ export class AdminRegistryService {
     };
   }
 
-  async summarizeInferenceByProvider(filters: { search?: string }): Promise<{
-    providers: Awaited<
-      ReturnType<InferenceRegistryService["summarizeInferenceByProvider"]>
-    >["providers"];
-    totalModels: number;
-  }> {
+  async summarizeInferenceByProvider(
+    filters: Pick<InferenceRegistryFilters, "search" | "capabilities"> = {},
+  ): Promise<
+    Awaited<ReturnType<InferenceRegistryService["summarizeInferenceByProvider"]>>
+  > {
     return this.inferenceRegistry.summarizeInferenceByProvider(filters);
   }
 

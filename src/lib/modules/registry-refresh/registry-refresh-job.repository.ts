@@ -15,16 +15,22 @@ export class RegistryRefreshJobRepository {
   async insertQueued(input: {
     createdBy: ObjectId;
     sources: RegistryRefreshSource[];
+    sourceNames?: string[];
     trigger: RegistryRefreshTrigger;
     providerConnectionId?: ObjectId;
+    providerConnectionIds?: ObjectId[];
   }): Promise<RegistryRefreshJobDocument> {
     const now = new Date();
     const doc: Omit<RegistryRefreshJobDocument, "_id"> = {
       status: "queued",
       trigger: input.trigger,
       sources: input.sources,
+      ...(input.sourceNames?.length ? { sourceNames: input.sourceNames } : {}),
       ...(input.providerConnectionId
         ? { providerConnectionId: input.providerConnectionId }
+        : {}),
+      ...(input.providerConnectionIds?.length
+        ? { providerConnectionIds: input.providerConnectionIds }
         : {}),
       progress: 0,
       currentStep: "queued",

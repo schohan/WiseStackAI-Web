@@ -98,11 +98,13 @@ export function toInferenceCredentialWire(
   };
 }
 
-/** Key used while refreshing one connection. Database wins; env is the fallback for aggregate sources. */
+/**
+ * Key used while refreshing one connection.
+ * OpenRouter must be stored on the provider source. Artificial Analysis may still fall back to env.
+ */
 export function resolveRefreshApiKey(connection: ProviderConnectionDocument): string | undefined {
   const stored = connectionApiKey(connection);
   if (stored) return stored;
-  if (connection.adapter === "openrouter") return openRouter.apiKey;
   if (connection.adapter === "artificial-analysis") return artificialAnalysis.apiKey;
   return undefined;
 }
@@ -117,7 +119,7 @@ export async function resolveStoredOrEnvApiKey(
     const key = resolveRefreshApiKey(stored);
     if (key) return key;
   }
-  return adapter === "openrouter" ? openRouter.apiKey : artificialAnalysis.apiKey;
+  return adapter === "openrouter" ? undefined : artificialAnalysis.apiKey;
 }
 
 export async function credentialsByCatalogProviderId(

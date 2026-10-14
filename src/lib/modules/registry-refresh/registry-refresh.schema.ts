@@ -50,8 +50,12 @@ export interface RegistryRefreshJobDocument {
   status: RegistryRefreshJobStatus;
   trigger: RegistryRefreshTrigger;
   sources: RegistryRefreshSource[];
+  /** Display names of the provider sources this job refreshes, in run order. */
+  sourceNames?: string[];
   /** Set when the job refreshes one superadmin provider connection. */
   providerConnectionId?: ObjectId;
+  /** Every provider source included in this job. OpenRouter is one entry. */
+  providerConnectionIds?: ObjectId[];
   progress: number;
   currentStep?: string;
   stats: RegistryRefreshStats;
@@ -67,6 +71,9 @@ export interface TriggerRegistryRefreshInput {
   sources?: RegistryRefreshSource[];
   trigger?: RegistryRefreshTrigger;
   providerConnectionId?: ObjectId;
+  providerConnectionIds?: ObjectId[];
+  /** Refresh every active provider source. */
+  allSources?: boolean;
 }
 
 export class RegistryRefreshJobNotFoundError extends Error {
@@ -80,5 +87,12 @@ export class RegistryRefreshJobConflictError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "RegistryRefreshJobConflictError";
+  }
+}
+
+export class RegistryRefreshValidationError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = "RegistryRefreshValidationError";
   }
 }

@@ -31,6 +31,10 @@ export class ProviderConnectionRepository {
     return this.col().find({}).sort({ name: 1 }).toArray();
   }
 
+  async listActive(): Promise<ProviderConnectionDocument[]> {
+    return this.col().find({ status: "active" }).sort({ name: 1 }).toArray();
+  }
+
   async update(
     id: ObjectId,
     set: Partial<Omit<ProviderConnectionDocument, "_id" | "createdAt">>,

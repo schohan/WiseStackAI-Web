@@ -18,7 +18,8 @@ export function credentialSourceFor(
   if (doc.credentials?.apiKey?.ciphertext || doc.credentials?.secretKey?.ciphertext) {
     return "database";
   }
-  if (environmentFallbackAvailable(doc.adapter)) return "environment";
+  // OpenRouter refresh reads the key from this row. An env var is not a configured source.
+  if (doc.adapter !== "openrouter" && environmentFallbackAvailable(doc.adapter)) return "environment";
   return "missing";
 }
 

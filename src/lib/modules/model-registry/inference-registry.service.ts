@@ -20,6 +20,7 @@ import {
   type RegistryModelEnrichment,
 } from "./inference-model.schema";
 import {
+  applyInferenceCapabilityFilters,
   summarizeInferenceProviders,
   type InferenceProviderGroup,
 } from "./inference-provider-groups";
@@ -902,17 +903,26 @@ export class InferenceRegistryService {
   }
 
   async summarizeInferenceByProvider(
-    filters: Pick<InferenceRegistryFilters, "search"> = {},
-  ): Promise<{ providers: InferenceProviderGroup[]; totalModels: number }> {
+    filters: Pick<InferenceRegistryFilters, "search" | "capabilities"> = {},
+  ): Promise<{
+    providers: InferenceProviderGroup[];
+    totalModels: number;
+    capabilityCounts: Record<string, number>;
+  }> {
     const collected = await this.matchInferenceRegistry({ search: filters.search });
-    const providers = summarizeInferenceProviders(
+    const { rows, capabilityCounts } = applyInferenceCapabilityFilters(
       collected.rows.map((row) => ({
         inferenceId: row.inferenceId,
         providerLabel: row.providerLabel,
         capabilities: row.outputModalities,
       })),
+      filters.capabilities,
     );
-    return { providers, totalModels: collected.rows.length };
+    return {
+      providers: summarizeInferenceProviders(rows),
+      totalModels: rows.length,
+      capabilityCounts,
+    };
   }
 
   async getInferenceRegistryDetail(

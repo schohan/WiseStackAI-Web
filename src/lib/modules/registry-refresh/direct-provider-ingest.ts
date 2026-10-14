@@ -175,7 +175,6 @@ export async function ingestDirectProviderModels(
   stats.totalFetched += listed.length;
 
   const col = db.collection<ModelDocument>(STAGED_MODELS_COLLECTION);
-  let processed = 0;
   for (const model of listed) {
     if (signal.aborted) return;
     const externalId = stagedExternalId(catalogSlug, model.id);
@@ -250,10 +249,6 @@ export async function ingestDirectProviderModels(
     } catch (err) {
       const message = err instanceof Error ? err.message : String(err);
       stats.errors.push(`${externalId}: ${message}`);
-    }
-    processed += 1;
-    if (processed === listed.length) {
-      stats.totalFetched = listed.length;
     }
   }
 }

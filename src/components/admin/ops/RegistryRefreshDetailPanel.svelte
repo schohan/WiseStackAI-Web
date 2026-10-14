@@ -43,7 +43,16 @@
 			{ kind: "text", label: "Job ID", value: String(cp._id ?? ""), mono: true },
 			{ kind: "badge", label: "Status", value: String(cp.status ?? "unknown") },
 			{ kind: "text", label: "Trigger", value: String(cp.trigger ?? "") },
-			{ kind: "text", label: "Sources", value: Array.isArray(cp.sources) ? cp.sources.join(", ") : "" },
+			{
+				kind: "text",
+				label: "Sources",
+				value:
+					Array.isArray(cp.sourceNames) && cp.sourceNames.length > 0
+						? cp.sourceNames.join(", ")
+						: Array.isArray(cp.sources)
+							? cp.sources.join(", ")
+							: "",
+			},
 			{ kind: "text", label: "Progress", value: fmtPct(cp.progress) },
 		];
 

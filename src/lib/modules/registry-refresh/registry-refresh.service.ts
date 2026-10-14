@@ -1,8 +1,15 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
-import { resolveStoredOrEnvApiKey } from "../provider-connections/resolve-credentials";
 import { createAuditEntry } from "../audit/audit.helper";
+import { ProviderConnectionRepository } from "../provider-connections/provider-connection.repository";
+import type { ProviderConnectionDocument } from "../provider-connections/provider-connection.schema";
 import { RegistryRefreshJobRepository } from "./registry-refresh-job.repository";
+import {
+  refreshKeyMissing,
+  refreshKeyMissingMessage,
+  sortRefreshConnections,
+  sourcesForConnections,
+} from "./registry-refresh-targets";
 import {
   cancelRegistryRefreshInProcess,
   executeRegistryRefreshJob,
@@ -10,6 +17,7 @@ import {
 import {
   RegistryRefreshJobConflictError,
   RegistryRefreshJobNotFoundError,
+  RegistryRefreshValidationError,
   type RegistryRefreshJobDocument,
   type RegistryRefreshSource,
   type TriggerRegistryRefreshInput,
@@ -18,6 +26,77 @@ import {
 interface AdminContext {
   headers: Headers;
   actorId: ObjectId;
+}
+
+const KNOWN_SOURCES: RegistryRefreshSource[] = [
+  "openrouter",
+  "artificial-analysis",
+  "openai-compatible",
+  "anthropic",
+];
+
+function isKnownSource(value: string): value is RegistryRefreshSource {
+  return (KNOWN_SOURCES as string[]).includes(value);
+}
+
+export async function planRegistryRefresh(
+  db: Db,
+  input: TriggerRegistryRefreshInput,
+): Promise<ProviderConnectionDocument[]> {
+  const repo = new ProviderConnectionRepository(db);
+  const active = await repo.listActive();
+  let selected: ProviderConnectionDocument[];
+
+  if (input.providerConnectionId) {
+    const doc = await repo.findById(input.providerConnectionId);
+    if (!doc) throw new RegistryRefreshValidationError("Provider source not found");
+    if (doc.status !== "active") {
+      throw new RegistryRefreshValidationError(`Activate ${doc.name} before refreshing it`);
+    }
+    selected = [doc];
+  } else if (input.providerConnectionIds?.length) {
+    selected = [];
+    for (const id of input.providerConnectionIds) {
+      const doc = await repo.findById(id);
+      if (!doc) {
+        throw new RegistryRefreshValidationError(`Provider source not found: ${id.toString()}`);
+      }
+      if (doc.status !== "active") {
+        throw new RegistryRefreshValidationError(`Activate ${doc.name} before refreshing it`);
+      }
+      selected.push(doc);
+    }
+  } else if (input.allSources) {
+    selected = active;
+  } else if (input.sources?.length) {
+    const unknown = input.sources.filter((source) => !isKnownSource(source));
+    if (unknown.length) {
+      throw new RegistryRefreshValidationError(`Unknown provider source: ${unknown.join(", ")}`);
+    }
+    const wanted = new Set(input.sources);
+    selected = active.filter((connection) => wanted.has(connection.adapter));
+    const missingAdapters = input.sources.filter(
+      (source) => !selected.some((connection) => connection.adapter === source),
+    );
+    if (missingAdapters.length) {
+      throw new RegistryRefreshValidationError(
+        `No active provider source for ${missingAdapters.join(", ")}. Add it and store its API key first.`,
+      );
+    }
+  } else {
+    throw new RegistryRefreshValidationError("Choose at least one provider source to refresh");
+  }
+
+  if (selected.length === 0) {
+    throw new RegistryRefreshValidationError("Add a provider source before refreshing");
+  }
+
+  const ordered = sortRefreshConnections(selected);
+  const missingKeys = ordered.filter(refreshKeyMissing);
+  if (missingKeys.length) {
+    throw new RegistryRefreshValidationError(missingKeys.map(refreshKeyMissingMessage).join(" "));
+  }
+  return ordered;
 }
 
 export class RegistryRefreshService {
@@ -40,20 +119,15 @@ export class RegistryRefreshService {
       );
     }
 
-    const artificialAnalysisKey = input.sources?.length
-      ? undefined
-      : await resolveStoredOrEnvApiKey(this.db, "artificial-analysis");
-    const sources: RegistryRefreshSource[] = input.sources?.length
-      ? input.sources
-      : artificialAnalysisKey
-        ? ["openrouter", "artificial-analysis"]
-        : ["openrouter"];
-
+    const connections = await planRegistryRefresh(this.db, input);
+    const sources = sourcesForConnections(connections);
     const job = await this.jobRepo.insertQueued({
       createdBy: ctx.actorId,
       sources,
+      sourceNames: connections.map((connection) => connection.name),
       trigger: input.trigger ?? "manual",
-      providerConnectionId: input.providerConnectionId,
+      providerConnectionId: connections.length === 1 ? connections[0]?._id : input.providerConnectionId,
+      providerConnectionIds: connections.map((connection) => connection._id),
     });
 
     await this.auditRepo.log(
@@ -66,6 +140,7 @@ export class RegistryRefreshService {
         after: {
           jobId: job._id.toString(),
           sources: job.sources,
+          sourceNames: job.sourceNames ?? [],
           trigger: job.trigger,
         },
         headers: ctx.headers,
