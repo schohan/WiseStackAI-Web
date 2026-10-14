@@ -124,10 +124,10 @@
 		try {
 			const res = await fetch("/api/admin/provider-connections", { credentials: "include" });
 			const body = await res.json();
-			if (!res.ok) throw new Error(body.error ?? "Failed to load providers");
+			if (!res.ok) throw new Error(body.error ?? "Failed to load provider sources");
 			connections = body.connections ?? [];
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load providers";
+			error = err instanceof Error ? err.message : "Failed to load provider sources";
 		} finally {
 			loading = false;
 		}
@@ -171,7 +171,7 @@
 			);
 			const body = await res.json();
 			if (!res.ok) throw new Error(body.error ?? "Save failed");
-			notice = editingId ? "Provider updated." : "Provider added.";
+			notice = editingId ? "Provider source updated." : "Provider source added.";
 			formOpen = false;
 			resetForm();
 			await load();
@@ -200,7 +200,7 @@
 	}
 
 	async function remove(row: Connection) {
-		if (!confirm(`Delete provider “${row.name}”?`)) return;
+		if (!confirm(`Delete provider source “${row.name}”?`)) return;
 		error = null;
 		const res = await fetch(`/api/admin/provider-connections/${row.id}`, {
 			method: "DELETE",
@@ -211,7 +211,7 @@
 			error = body.error ?? "Delete failed";
 			return;
 		}
-		notice = "Provider deleted.";
+		notice = "Provider source deleted.";
 		await load();
 	}
 
@@ -295,7 +295,7 @@
 			class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
 			onclick={openCreate}
 		>
-			Add provider
+			Add provider source
 		</button>
 		<label class="rounded-md border border-slate-300 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 cursor-pointer">
 			{importing ? "Importing…" : "Import JSON"}
@@ -318,7 +318,7 @@
 		<form class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4 space-y-4" onsubmit={save}>
 			<div class="flex items-center justify-between gap-3">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white">
-					{editingId ? "Edit provider" : "New provider"}
+					{editingId ? "Edit provider source" : "New provider source"}
 				</h2>
 				<button type="button" class="text-sm text-slate-500 hover:text-slate-800 dark:hover:text-slate-200" onclick={() => (formOpen = false)}>
 					Close
@@ -344,6 +344,17 @@
 							<option value={option.id}>{option.label}</option>
 						{/each}
 					</select>
+					<span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+						{#if adapter === "openrouter"}
+							One source. A refresh loads every provider and model OpenRouter lists.
+						{:else if adapter === "artificial-analysis"}
+							Enriches staged models. This adapter does not add a model host.
+						{:else if adapter === "anthropic"}
+							Direct Anthropic host that the OpenRouter catalog does not cover.
+						{:else}
+							Direct OpenAI-compatible host that the OpenRouter catalog does not cover.
+						{/if}
+					</span>
 				</label>
 				<label class="block text-sm">
 					<span class="text-slate-700 dark:text-slate-300">Catalog provider slug</span>
@@ -386,7 +397,7 @@
 				</label>
 			</div>
 			<button type="submit" class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60" disabled={saving}>
-				{saving ? "Saving…" : "Save provider"}
+				{saving ? "Saving…" : "Save provider source"}
 			</button>
 		</form>
 	{/if}
@@ -405,9 +416,9 @@
 			</thead>
 			<tbody>
 				{#if loading}
-					<tr><td class="px-4 py-6 text-slate-500" colspan="6">Loading providers…</td></tr>
+					<tr><td class="px-4 py-6 text-slate-500" colspan="6">Loading provider sources…</td></tr>
 				{:else if connections.length === 0}
-					<tr><td class="px-4 py-6 text-slate-500" colspan="6">No providers yet.</td></tr>
+					<tr><td class="px-4 py-6 text-slate-500" colspan="6">No provider sources yet.</td></tr>
 				{:else}
 					{#each connections as row (row.id)}
 						<tr class="border-t border-slate-100 dark:border-gray-800">
