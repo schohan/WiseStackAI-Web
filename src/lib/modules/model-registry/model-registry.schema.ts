@@ -188,6 +188,20 @@ export interface ModelLastRefresh {
   outcome: "created" | "updated" | "skipped" | "error";
 }
 
+/** Which catalog source owns the staged row users will see. */
+export type ModelPrimarySource = "openrouter" | "direct";
+
+/** Native id from a direct host, kept when OpenRouter is the canonical row. */
+export interface DirectSourceAlias {
+  connectionSlug: string;
+  nativeId: string;
+  fetchedAt: Date;
+}
+
+export interface ModelSourceAliases {
+  direct?: DirectSourceAlias;
+}
+
 export interface ModelDocument {
   _id: ObjectId;
   providerId: ObjectId;
@@ -213,6 +227,10 @@ export interface ModelDocument {
   deprecatedAt?: Date;
   /** Latest registry refresh that touched this staged model. */
   lastRefresh?: ModelLastRefresh;
+  /** OpenRouter is canonical once it lists the model. Direct-only until then. */
+  primarySource?: ModelPrimarySource;
+  /** Direct-host native id for a model whose canonical row came from OpenRouter. */
+  sourceAliases?: ModelSourceAliases;
   createdAt: Date;
   updatedAt: Date;
 }

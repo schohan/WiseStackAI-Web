@@ -10,6 +10,13 @@ import type { ProviderConnectionDocument } from "../provider-connections/provide
 import { recordRegistryRefreshOutcome } from "./registry-refresh-outcome.repository";
 import { skipModelUpdateReason } from "./openrouter-ingest";
 import type { RegistryRefreshStats } from "./registry-refresh.schema";
+import {
+  directSourceAlias,
+  isOpenRouterStagedRow,
+  matchStagedByFamilyKeys,
+  modelFamilyKey,
+  stagedOpenRouterId,
+} from "./source-identity";
 
 export interface ListedProviderModel {
   id: string;
@@ -175,13 +182,82 @@ export async function ingestDirectProviderModels(
   stats.totalFetched += listed.length;
 
   const col = db.collection<ModelDocument>(STAGED_MODELS_COLLECTION);
+  const providerRows = await col.find({ providerId: provider._id }).toArray();
+  const openRouterRows = providerRows.filter((row) => isOpenRouterStagedRow(row));
+
   for (const model of listed) {
     if (signal.aborted) return;
     const externalId = stagedExternalId(catalogSlug, model.id);
     const identifier = stagedIdentifier(catalogSlug, model.id);
     const now = new Date();
+    const nativeAlias = directSourceAlias(connection.slug, model.id, now);
     try {
+      const familyMatch = matchStagedByFamilyKeys(
+        [modelFamilyKey(identifier), modelFamilyKey(model.id)],
+        openRouterRows,
+      );
+      if (familyMatch.kind === "several") {
+        stats.modelsSkipped += 1;
+        const labels = familyMatch.matches.map((row) => stagedOpenRouterId(row, catalogSlug));
+        await recordRegistryRefreshOutcome(db, {
+          jobId,
+          openRouterId: externalId,
+          providerSlug: catalogSlug,
+          outcome: "skipped",
+          phase: "ingest",
+          message: `Ambiguous OpenRouter match: ${labels.join(", ")}`,
+          at: now,
+        });
+        continue;
+      }
+      if (familyMatch.kind === "one") {
+        await col.updateOne(
+          { _id: familyMatch.match._id },
+          {
+            $set: {
+              "sourceAliases.direct": nativeAlias,
+              updatedAt: now,
+            },
+          },
+        );
+        stats.modelsSkipped += 1;
+        await recordRegistryRefreshOutcome(db, {
+          jobId,
+          openRouterId: externalId,
+          stagedModelId: familyMatch.match._id,
+          providerSlug: catalogSlug,
+          outcome: "skipped",
+          phase: "ingest",
+          message: `Linked native id to OpenRouter model ${stagedOpenRouterId(familyMatch.match, catalogSlug)}`,
+          at: now,
+        });
+        continue;
+      }
+
       const existing = await col.findOne({ providerId: provider._id, identifier });
+      if (existing && isOpenRouterStagedRow(existing)) {
+        await col.updateOne(
+          { _id: existing._id },
+          {
+            $set: {
+              "sourceAliases.direct": nativeAlias,
+              updatedAt: now,
+            },
+          },
+        );
+        stats.modelsSkipped += 1;
+        await recordRegistryRefreshOutcome(db, {
+          jobId,
+          openRouterId: externalId,
+          stagedModelId: existing._id,
+          providerSlug: catalogSlug,
+          outcome: "skipped",
+          phase: "ingest",
+          message: `Linked native id to OpenRouter model ${stagedOpenRouterId(existing, catalogSlug)}`,
+          at: now,
+        });
+        continue;
+      }
       if (!existing) {
         const inserted = await col.insertOne({
           providerId: provider._id,
@@ -196,6 +272,8 @@ export async function ingestDirectProviderModels(
           compliance: DEFAULT_COMPLIANCE,
           status: "active",
           dataQuality: "partial",
+          primarySource: "direct",
+          sourceAliases: { direct: nativeAlias },
           createdAt: now,
           updatedAt: now,
         } as ModelDocument);
@@ -230,6 +308,8 @@ export async function ingestDirectProviderModels(
               $set: {
                 displayName: model.displayName,
                 modelSlug: identifier,
+                primarySource: "direct",
+                "sourceAliases.direct": nativeAlias,
                 updatedAt: now,
               },
             },

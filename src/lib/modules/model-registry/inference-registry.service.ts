@@ -134,6 +134,16 @@ export function openRouterIdOf(doc: InferenceModelDocument): string {
   return "";
 }
 
+/** Canonical inference id plus ids kept after OpenRouter absorbs a direct-only model. */
+export function inferenceLookupIds(doc: InferenceModelDocument): string[] {
+  const canonical = openRouterIdOf(doc);
+  const raw = (doc as { aliases?: unknown }).aliases;
+  const aliases = Array.isArray(raw)
+    ? raw.filter((id): id is string => typeof id === "string" && id.trim().length > 0)
+    : [];
+  return [...new Set([canonical, ...aliases].filter((id) => id.length > 0))];
+}
+
 export function nameFromInferenceDoc(doc: InferenceModelDocument): string {
   const d = doc as Record<string, unknown>;
   return (
@@ -1001,7 +1011,7 @@ export class InferenceRegistryService {
     const rawDocs = await this.inferenceRepo.loadAllInferenceModels();
     const docs = rawDocs
       .map((d) => unwrapInferenceDocument(d))
-      .filter((d) => wanted.has(openRouterIdOf(d)));
+      .filter((d) => inferenceLookupIds(d).some((id) => wanted.has(id)));
 
     const tails = [
       ...new Set(
@@ -1023,7 +1033,9 @@ export class InferenceRegistryService {
       const catalog = lookupCatalogModel(bySlug, openRouterSlugTail(inferenceId));
       if (!catalog) continue;
       const catalogId = catalog._id.toString();
-      byInferenceId[inferenceId] = catalogId;
+      for (const id of inferenceLookupIds(doc)) {
+        if (wanted.has(id)) byInferenceId[id] = catalogId;
+      }
       modelIdSet.add(catalogId);
     }
 

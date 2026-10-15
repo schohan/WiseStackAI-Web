@@ -58,6 +58,7 @@ export class InferenceModelRepository {
 
     return col.findOne({
       $or: [
+        { aliases: openRouterId },
         ...idFields.map((field) => ({ [field]: openRouterId })),
         ...nestedPrefixes.flatMap((prefix) =>
           idFields.map((field) => ({ [`${prefix}.${field}`]: openRouterId })),

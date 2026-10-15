@@ -34,6 +34,13 @@ import { resolveRefreshApiKey } from "../provider-connections/resolve-credential
 import { ingestDirectProviderModels } from "./direct-provider-ingest";
 import { sortRefreshConnections } from "./registry-refresh-targets";
 import type { RegistryRefreshJobDocument } from "./registry-refresh.schema";
+import {
+  absorbableDirectOnlyRows,
+  familyKeysForStagedModel,
+  matchStagedByFamilyKeys,
+  repointPromotedInference,
+} from "./source-identity";
+import { resolveInferenceId } from "../model-registry/staged-to-inference";
 
 const activeAbortControllers = new Map<string, AbortController>();
 const ENDPOINTS_CONCURRENCY = 10;
@@ -122,9 +129,9 @@ async function safeRecordOutcome(
   }
 }
 
-async function upsertStagedModel(
+export async function upsertStagedModel(
   db: Db,
-  providerId: ObjectId,
+  provider: ProviderDocument,
   payload: ReturnType<typeof buildStagedModelUpsertFromOpenRouter>,
   stats: RegistryRefreshStats,
   audit: { jobId: ObjectId; openRouterId: string; providerSlug: string },
@@ -133,16 +140,86 @@ async function upsertStagedModel(
 
   const col = db.collection<ModelDocument>(STAGED_MODELS_COLLECTION);
   const existing = await col.findOne({
-    providerId,
+    providerId: provider._id,
     identifier: payload.identifier,
   });
 
   const now = new Date();
 
   if (!existing) {
+    const providerRows = await col.find({ providerId: provider._id }).toArray();
+    const familyMatch = matchStagedByFamilyKeys(
+      familyKeysForStagedModel(payload),
+      absorbableDirectOnlyRows(providerRows),
+    );
+    if (familyMatch.kind === "several") {
+      stats.errors.push(
+        `${audit.openRouterId}: ambiguous direct-only match; inserted OpenRouter row without absorbing`,
+      );
+    } else if (familyMatch.kind === "one") {
+      const directRow = familyMatch.match;
+      const directAlias = directRow.sourceAliases?.direct?.nativeId
+        ? directRow.sourceAliases.direct
+        : {
+            connectionSlug: directRow.sourceAliases?.direct?.connectionSlug ?? "",
+            nativeId: directRow.identifier,
+            fetchedAt: now,
+          };
+      const oldInferenceId = resolveInferenceId(directRow, provider);
+      await col.updateOne(
+        { _id: directRow._id },
+        {
+          $set: {
+            identifier: payload.identifier,
+            displayName: payload.displayName,
+            description: payload.description,
+            modelSlug: payload.modelSlug,
+            capabilities: payload.capabilities,
+            contextWindow: payload.contextWindow,
+            pricing: payload.pricing,
+            benchmarks: payload.benchmarks,
+            artificialAnalysis: payload.artificialAnalysis,
+            openRouter: payload.openRouter,
+            releasedAt: payload.releasedAt,
+            deprecatedAt: payload.deprecatedAt,
+            primarySource: "openrouter",
+            sourceAliases: {
+              ...directRow.sourceAliases,
+              direct: directAlias,
+            },
+            updatedAt: now,
+          },
+        },
+      );
+      const repoint = await repointPromotedInference(db, oldInferenceId, audit.openRouterId, {
+        modelSlug: payload.modelSlug,
+        catalogIdentifier: payload.identifier,
+        providerSlug: audit.providerSlug,
+        stagedModelId: directRow._id.toString(),
+      });
+      if (repoint === "aliased-existing") {
+        stats.errors.push(
+          `${audit.openRouterId}: inference id ${oldInferenceId} already has a separate catalog row; alias recorded on the OpenRouter row`,
+        );
+      }
+      stats.modelsUpdated += 1;
+      await safeRecordOutcome(db, stats, {
+        jobId: audit.jobId,
+        openRouterId: audit.openRouterId,
+        stagedModelId: directRow._id,
+        providerSlug: audit.providerSlug,
+        outcome: "updated",
+        phase: "ingest",
+        message: "Absorbed direct-only model",
+        at: now,
+      });
+      return;
+    }
+
     const inserted = await col.insertOne({
-      providerId,
+      providerId: provider._id,
       ...payload,
+      primarySource: "openrouter",
       createdAt: now,
       updatedAt: now,
     } as ModelDocument);
@@ -190,6 +267,7 @@ async function upsertStagedModel(
         openRouter: payload.openRouter,
         releasedAt: payload.releasedAt,
         deprecatedAt: payload.deprecatedAt,
+        primarySource: "openrouter",
         updatedAt: now,
       },
     },
@@ -397,7 +475,7 @@ async function refreshOpenRouterConnection(
                 message,
               });
             } else {
-              await upsertStagedModel(db, provider._id, payload, stats, {
+              await upsertStagedModel(db, provider, payload, stats, {
                 jobId,
                 openRouterId: model.id,
                 providerSlug: prefix,
