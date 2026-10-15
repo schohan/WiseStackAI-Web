@@ -2,7 +2,12 @@
 	import DetailFieldTable, { type DetailField } from "./ops/DetailFieldTable.svelte";
 	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
 	import AdminComplianceEditor from "./AdminComplianceEditor.svelte";
+	import ProvenanceFields from "./ProvenanceFields.svelte";
 	import { refreshOutcomeLabel } from "../../lib/modules/registry-refresh/registry-refresh-outcome.schema";
+	import {
+		PRIMARY_SOURCE_LABELS,
+		type ModelProvenanceSummary,
+	} from "../../lib/modules/model-registry/provenance";
 
 	interface StagedDetail {
 		kind: "staged";
@@ -37,6 +42,7 @@
 			outcome: string;
 			message?: string;
 		}>;
+		provenance?: ModelProvenanceSummary;
 		raw: Record<string, unknown>;
 	}
 
@@ -113,6 +119,23 @@
 					value: data.hasInferenceModel ? "Yes" : "No",
 				},
 				{ kind: "text", label: "Context window", value: `${fmtContext(data.contextWindow)} tokens` },
+				...(data.provenance
+					? [
+							{
+								kind: "badge" as const,
+								label: "Primary source",
+								value: PRIMARY_SOURCE_LABELS[data.provenance.primarySource],
+							},
+							{
+								kind: "text" as const,
+								label: "Direct alias",
+								value: data.provenance.directAlias
+									? `${data.provenance.directAlias.connectionSlug} · ${data.provenance.directAlias.nativeId}`
+									: "—",
+								mono: Boolean(data.provenance.directAlias),
+							},
+						]
+					: []),
 				{ kind: "text", label: "Fetched", value: fmtTime(data.fetchedAt) },
 				{ kind: "text", label: "Released", value: fmtTime(data.releasedAt) },
 				{ kind: "text", label: "Created", value: fmtTime(data.createdAt) },
@@ -255,6 +278,21 @@
 				<p class="text-sm text-slate-500 dark:text-slate-400">No refresh runs recorded for this model yet.</p>
 			{/if}
 		</div>
+
+		{#if data.provenance}
+			<div class="space-y-2">
+				<div class="flex flex-wrap items-center justify-between gap-2">
+					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Data provenance</h3>
+					<a
+						href={`/app/admin/provenance?search=${encodeURIComponent(data.identifier)}`}
+						class="text-sm text-brand-600 dark:text-brand-400 hover:underline"
+					>
+						Open in provenance
+					</a>
+				</div>
+				<ProvenanceFields fields={data.provenance.fields} />
+			</div>
+		{/if}
 	{/if}
 
 	<div class="space-y-3">

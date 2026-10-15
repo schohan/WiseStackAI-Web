@@ -39,6 +39,10 @@ import {
   formatBulkPromoteAuditSummary,
   formatPromoteAuditSummary,
 } from "./bulk-promote-audit";
+import {
+  summarizeModelProvenance,
+  type ModelProvenanceSummary,
+} from "./provenance";
 
 function toIsoString(value: unknown): string | undefined {
   if (value instanceof Date) return value.toISOString();
@@ -85,6 +89,7 @@ export interface AdminStagedModelDetail {
     outcome: "created" | "updated" | "skipped" | "error";
   };
   refreshHistory?: RefreshRunSummary[];
+  provenance: ModelProvenanceSummary;
   raw: Record<string, unknown>;
 }
 
@@ -355,6 +360,10 @@ export class AdminRegistryService {
           }
         : undefined,
       refreshHistory,
+      provenance: summarizeModelProvenance({
+        ...staged,
+        promoted: Boolean(existingDoc),
+      }),
       raw: jsonPlain(staged) as Record<string, unknown>,
     };
   }

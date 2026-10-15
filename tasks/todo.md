@@ -93,3 +93,18 @@
 - Unified recommendation, winner, champion, override, policy, and role audit events in decision timelines; added tenant-safe indexes and RBAC backfill.
 - Governance regression suite passes 95/95 and the broader affected suite passes 80/80. Full Vitest is 618/620 with two unrelated existing billing/dataset failures.
 - `git diff --check` and changed-file diagnostics pass (two pre-existing Tailwind suggestions remain). Full build/check remain blocked by unrelated existing synthesis import and repository type errors.
+
+---
+
+# Superadmin model and source provenance
+
+## Plan
+- [x] Provenance classification helpers and aggregation service
+- [x] `GET /api/admin/provenance` hidden from non-superadmins
+- [x] Provenance page: summary, charts, source table, filterable model table
+- [x] Same provenance block on staged model detail
+
+## Review
+- Derived field ownership from `primarySource`, direct aliases, OpenRouter, and Artificial Analysis. Legacy rows stay visible as Unrecorded.
+- Page and API are superadmin-only. A team-admin session is redirected to 404 and the API returns `NOT_FOUND`.
+- Provenance tests: 10/10. Dev catalog aggregation returned 568 staged models.
