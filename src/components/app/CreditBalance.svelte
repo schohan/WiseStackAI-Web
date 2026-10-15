@@ -2,7 +2,12 @@
 	/**
 	 * Credit display in header/dashboard with outcome-based equivalents.
 	 */
+	import { onMount } from "svelte";
 	import { formatCreditOutcomes } from "../../lib/modules/billing/credit-outcomes";
+	import {
+		CREDIT_BALANCE_EVENT,
+		readCreditBalanceEvent,
+	} from "../../lib/billing/credit-balance-events";
 
 	interface Props {
 		orgId: string | undefined;
@@ -15,10 +20,24 @@
 	let balance = $state<number | null>(null);
 	let loading = $state(true);
 	let error = $state(false);
+	let fetchGeneration = 0;
 
 	const outcomes = $derived(
 		balance !== null ? formatCreditOutcomes(balance) : null,
 	);
+
+	onMount(() => {
+		const onBalance = (event: Event) => {
+			const next = readCreditBalanceEvent(event);
+			if (next === null) return;
+			fetchGeneration += 1;
+			balance = next;
+			error = false;
+			loading = false;
+		};
+		window.addEventListener(CREDIT_BALANCE_EVENT, onBalance);
+		return () => window.removeEventListener(CREDIT_BALANCE_EVENT, onBalance);
+	});
 
 	$effect(() => {
 		if (!orgId) {
@@ -27,24 +46,29 @@
 			error = false;
 			return;
 		}
+		const generation = ++fetchGeneration;
 		loading = true;
 		balance = null;
 		error = false;
 		fetch(`/api/orgs/${orgId}/billing/credits`)
 			.then((res) => {
+				if (generation !== fetchGeneration) return null;
 				if (!res.ok) {
 					error = true;
-					return;
+					return null;
 				}
 				return res.json() as Promise<{ balance: number }>;
 			})
 			.then((data) => {
-				if (data != null) balance = data.balance;
+				if (generation !== fetchGeneration || data == null) return;
+				balance = data.balance;
 			})
 			.catch(() => {
+				if (generation !== fetchGeneration) return;
 				error = true;
 			})
 			.finally(() => {
+				if (generation !== fetchGeneration) return;
 				loading = false;
 			});
 	});

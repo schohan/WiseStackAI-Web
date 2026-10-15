@@ -4,6 +4,7 @@ import { getMongoDb } from "../../db-config";
 import {
   requireAuth,
   requirePermission,
+  requireSuperadmin,
   resolveTenantContext,
 } from "../../middleware";
 import { InsufficientCreditsError } from "../billing/billing.schema";
@@ -73,7 +74,12 @@ export async function withModelMatcherAuth(
   permission: PermissionKey | null,
 ): Promise<
   | Response
-  | { session: { user: { id: string } }; orgId: ObjectId; db: ReturnType<typeof getMongoDb> }
+  | {
+      session: { user: { id: string } };
+      orgId: ObjectId;
+      db: ReturnType<typeof getMongoDb>;
+      isSuperadmin: boolean;
+    }
 > {
   const session = await requireAuth(context.request);
   if (session instanceof Response) return session;
@@ -87,7 +93,10 @@ export async function withModelMatcherAuth(
     if (permCheck instanceof Response) return permCheck;
   }
 
-  return { session, orgId, db };
+  const superadminCheck = await requireSuperadmin(db, session.user.id);
+  const isSuperadmin = !(superadminCheck instanceof Response);
+
+  return { session, orgId, db, isSuperadmin };
 }
 
 export function parseObjectId(raw: string | undefined, label: string): ObjectId | Response {
@@ -97,6 +106,12 @@ export function parseObjectId(raw: string | undefined, label: string): ObjectId 
   return new ObjectId(raw);
 }
 
-export function trialService(db: ReturnType<typeof getMongoDb>, orgId: ObjectId): ModelMatcherService {
-  return new ModelMatcherService(db, orgId);
+export function trialService(
+  db: ReturnType<typeof getMongoDb>,
+  orgId: ObjectId,
+  viewer?: { isSuperadmin?: boolean },
+): ModelMatcherService {
+  return new ModelMatcherService(db, orgId, {
+    viewerIsSuperadmin: Boolean(viewer?.isSuperadmin),
+  });
 }

@@ -7,7 +7,7 @@ import {
   type ProviderDocument,
 } from "../model-registry/model-registry.schema";
 import { syncArtificialAnalysisToStagedModels } from "./artificial-analysis-ingest";
-import { fetchOpenRouterModels } from "./openrouter-client";
+import { fetchOpenRouterModels, openRouterApiRoot, verifyOpenRouterApiKey } from "./openrouter-client";
 import {
   fetchOpenRouterEndpoints,
   mapWithConcurrency,
@@ -291,6 +291,7 @@ async function fetchEndpointsForModels(
   stats: RegistryRefreshStats,
   signal: AbortSignal,
   apiKey?: string | null,
+  apiRoot?: string,
 ): Promise<Map<string, ReturnType<typeof mapOpenRouterEndpoints>>> {
   const result = new Map<string, ReturnType<typeof mapOpenRouterEndpoints>>();
 
@@ -300,7 +301,7 @@ async function fetchEndpointsForModels(
     async (modelId) => {
       throwIfAborted(signal);
       try {
-        const raw = await fetchOpenRouterEndpoints(modelId, signal, apiKey);
+        const raw = await fetchOpenRouterEndpoints(modelId, signal, apiKey, apiRoot);
         const mapped = mapOpenRouterEndpoints(raw);
         result.set(modelId, mapped);
         stats.endpointsFetched += 1;
@@ -431,13 +432,25 @@ async function refreshOpenRouterConnection(
     );
   }
 
+  const apiRoot = openRouterApiRoot({
+    modelsUrl: connection.modelsUrl,
+    apiBaseUrl: connection.apiBaseUrl,
+  });
   await jobRepo.updateProgress(
     jobId,
     progressInSlice(progressBase, progressSpan, 0.02),
+    `verifying_openrouter_key (${connection.name})`,
+    stats,
+  );
+  await verifyOpenRouterApiKey(openRouterKey, apiRoot, signal);
+
+  await jobRepo.updateProgress(
+    jobId,
+    progressInSlice(progressBase, progressSpan, 0.04),
     `fetching_openrouter_models (${connection.name})`,
     stats,
   );
-  const models = await fetchOpenRouterModels(signal, openRouterKey);
+  const models = await fetchOpenRouterModels(signal, openRouterKey, apiRoot);
   stats.totalFetched += models.length;
 
       const byProvider = new Map<string, typeof models>();
@@ -526,6 +539,7 @@ async function refreshOpenRouterConnection(
         stats,
         signal,
         openRouterKey,
+        apiRoot,
       );
 
       let endpointsProcessed = 0;
@@ -605,6 +619,7 @@ async function refreshConnection(
       signal,
       { jobId },
       resolveRefreshApiKey(connection),
+      connection.modelsUrl,
     );
     stats.artificialAnalysisMatched += aaStats.matched;
     stats.errors.push(...aaStats.errors);

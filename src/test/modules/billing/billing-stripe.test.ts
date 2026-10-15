@@ -181,7 +181,7 @@ describe("BillingRepository (Stripe fields)", () => {
 // ── Webhook handler (no signature verification in tests) ─────────────────
 
 describe("handleStripeWebhookEvent()", () => {
-  it("should update plan on subscription created without granting plan credits", async () => {
+  it("should grant plan credits and record a plan change when a subscription starts", async () => {
     const prev = process.env.STRIPE_PRICE_TEAM_MONTHLY;
     process.env.STRIPE_PRICE_TEAM_MONTHLY = "price_team_monthly";
 
@@ -217,7 +217,7 @@ describe("handleStripeWebhookEvent()", () => {
       .findOne({ organizationId: testOrgId });
     expect(account?.plan).toBe("starter");
     expect(account?.stripeSubscriptionId).toBe("sub_new");
-    expect(account?.creditBalance).toBe(0);
+    expect(account?.creditBalance).toBe(10_000);
 
     const org = await db.collection(ORGANIZATIONS_COLLECTION).findOne({ _id: testOrgId });
     expect(org?.plan).toBe("starter");
@@ -226,7 +226,20 @@ describe("handleStripeWebhookEvent()", () => {
       .collection(CREDIT_USAGE_RECORDS_COLLECTION)
       .find({ organizationId: testOrgId })
       .toArray();
-    expect(records).toHaveLength(0);
+    expect(records).toHaveLength(1);
+    expect(records[0].reason).toBe("monthly_allowance");
+    expect(records[0].amount).toBe(10_000);
+
+    const planChanges = await db
+      .collection("billingCommerceEvents")
+      .find({ organizationId: testOrgId })
+      .toArray();
+    expect(planChanges).toHaveLength(1);
+    expect(planChanges[0].kind).toBe("plan_change");
+    expect(planChanges[0].paymentStatus).toBe("paid");
+    expect(planChanges[0].planFrom).toBe("free");
+    expect(planChanges[0].planTo).toBe("starter");
+    expect(planChanges[0].creditsAdded).toBe(10_000);
   });
 
   it("should revert to free and clear subscription on subscription deleted", async () => {
@@ -277,6 +290,13 @@ describe("handleStripeWebhookEvent()", () => {
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: testOrgId });
     expect(account?.status).toBe("past_due");
+
+    const failures = await db
+      .collection("billingCommerceEvents")
+      .find({ organizationId: testOrgId, kind: "payment_failed" })
+      .toArray();
+    expect(failures).toHaveLength(1);
+    expect(failures[0].paymentStatus).toBe("failed");
   });
 
   it("should add credits on checkout.session.completed for one-time payment", async () => {
@@ -310,6 +330,16 @@ describe("handleStripeWebhookEvent()", () => {
     expect(records).toHaveLength(1);
     expect(records[0].amount).toBe(100);
     expect(records[0].reason).toBe("top_up");
+
+    const purchases = await db
+      .collection("billingCommerceEvents")
+      .find({ organizationId: testOrgId })
+      .toArray();
+    expect(purchases).toHaveLength(1);
+    expect(purchases[0].kind).toBe("credit_purchase");
+    expect(purchases[0].paymentStatus).toBe("paid");
+    expect(purchases[0].creditsAdded).toBe(100);
+    expect(purchases[0].referenceId).toBe("pi_yyy");
   });
 
   it("should set cancelAtPeriodEnd on subscription.updated", async () => {

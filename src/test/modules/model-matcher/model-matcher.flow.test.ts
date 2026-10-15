@@ -649,4 +649,157 @@ describe("model trial async flow", () => {
       }),
     ).toBe("From a prompt you can't access");
   });
+
+  it("reruns a match that failed for insufficient credits after a top-up", async () => {
+    await seedOrgAndBilling(0);
+    await seedChatModels();
+    const svc = service();
+    await expect(
+      svc.createAndRun(
+        {
+          presetId: presetId.toString(),
+          categoryId: "text-generation",
+          prompt: "Summarize news about AI stocks today",
+          inferenceIds: ["acme/alpha"],
+        },
+        ctx,
+      ),
+    ).rejects.toBeInstanceOf(InsufficientCreditsError);
+
+    const failed = await db
+      .collection(MODEL_MATCHERS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(failed?.status).toBe("failed");
+
+    await db.collection(BILLING_ACCOUNTS_COLLECTION).updateOne(
+      { organizationId: orgId },
+      { $set: { creditBalance: 5 } },
+    );
+
+    const queued = await svc.rerun(
+      failed!._id,
+      { prompt: "Summarize news about AI stocks today" },
+      ctx,
+    );
+    expect(queued.status).toBe("queued");
+    expect(queued.errorMessage).toBeUndefined();
+    expect(queued.outputs).toEqual([]);
+
+    const completed = await waitForStatus(svc, failed!._id, "completed");
+    expect(completed?.status).toBe("completed");
+    expect(completed?.outputs[0]?.text).toContain("Summarize news about AI stocks today");
+
+    const billing = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(4);
+  });
+
+  it("reruns a completed match only after the prompt changes", async () => {
+    await seedOrgAndBilling(10);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "Explain gravity in one sentence.",
+        inferenceIds: ["acme/alpha", "acme/beta"],
+      },
+      ctx,
+    );
+    const completed = await waitForStatus(svc, created._id, "completed");
+    expect(completed?.outputs).toHaveLength(2);
+
+    await expect(
+      svc.rerun(created._id, { prompt: "Explain gravity in one sentence." }, ctx),
+    ).rejects.toBeInstanceOf(ModelMatcherInvalidStateError);
+
+    const untouched = await db
+      .collection(MODEL_MATCHERS_COLLECTION)
+      .findOne({ _id: created._id });
+    expect(untouched?.status).toBe("completed");
+    expect(untouched?.outputs).toHaveLength(2);
+
+    const billingBefore = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billingBefore?.creditBalance).toBe(8);
+
+    const queued = await svc.rerun(
+      created._id,
+      { prompt: "Explain gravity in two sentences." },
+      ctx,
+    );
+    expect(queued.status).toBe("queued");
+    expect(queued.prompt).toBe("Explain gravity in two sentences.");
+    expect(queued.outputs).toEqual([]);
+    expect(queued.judgments ?? []).toEqual([]);
+    expect(queued.winnerInferenceId).toBeUndefined();
+
+    const again = await waitForStatus(svc, created._id, "completed");
+    expect(again?.outputs[0]?.text).toContain("Explain gravity in two sentences.");
+
+    const billingAfter = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billingAfter?.creditBalance).toBe(6);
+  });
+
+  it("keeps a completed match when a rerun cannot be paid for", async () => {
+    await seedOrgAndBilling(2);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "Explain gravity in one sentence.",
+        inferenceIds: ["acme/alpha", "acme/beta"],
+      },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+
+    await expect(
+      svc.rerun(created._id, { prompt: "A different prompt" }, ctx),
+    ).rejects.toBeInstanceOf(InsufficientCreditsError);
+
+    const kept = await db.collection(MODEL_MATCHERS_COLLECTION).findOne({ _id: created._id });
+    expect(kept?.status).toBe("completed");
+    expect(kept?.prompt).toBe("Explain gravity in one sentence.");
+    expect(kept?.outputs).toHaveLength(2);
+  });
+
+  it("refunds a second failed rerun after the first charge was already refunded", async () => {
+    await seedOrgAndBilling(20);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "fail please",
+        inferenceIds: ["acme/alpha"],
+        mockScenario: "fail-run",
+      },
+      ctx,
+    );
+    const failed = await waitForStatus(svc, created._id, "failed");
+    expect(failed?.status).toBe("failed");
+
+    const rerun = await svc.rerun(
+      created._id,
+      { prompt: "fail please", mockScenario: "fail-run" },
+      ctx,
+    );
+    expect(rerun.status).toBe("queued");
+    const failedAgain = await waitForStatus(svc, created._id, "failed");
+    expect(failedAgain?.status).toBe("failed");
+
+    const billing = await db
+      .collection(BILLING_ACCOUNTS_COLLECTION)
+      .findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(20);
+  });
 });

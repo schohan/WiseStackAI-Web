@@ -58,15 +58,28 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new BillingService(db, orgId);
+    const actorId = new ObjectId(session.user.id);
     const newBalance = await service.addCredits(
       pack.credits,
       "top_up",
       { referenceId },
       {
         headers: request.headers,
-        actorId: new ObjectId(session.user.id),
+        actorId,
       },
     );
+    await service.recordCommerceEvent({
+      kind: "credit_purchase",
+      source: "mock",
+      paymentStatus: "simulated",
+      creditsAdded: pack.credits,
+      amountCents: Math.round(pack.priceUsd * 100),
+      currency: "usd",
+      packId: pack.id,
+      actorUserId: actorId,
+      idempotencyKey: referenceId,
+      referenceId,
+    });
     return jsonResponse({
       balance: newBalance,
       added: pack.credits,

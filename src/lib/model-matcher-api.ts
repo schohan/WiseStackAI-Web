@@ -131,6 +131,26 @@ export async function createModelMatcher(
   return data.trial;
 }
 
+export async function rerunModelMatcher(
+  orgId: string,
+  trialId: string,
+  input: { prompt: string },
+): Promise<ModelMatcherRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}/rerun`, {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify(input),
+  });
+  const data = (await res.json().catch(() => ({}))) as {
+    trial?: ModelMatcherRecord;
+    error?: string;
+  };
+  if (!res.ok || !data.trial) {
+    throw new Error(data.error ?? "Failed to run match");
+  }
+  return data.trial;
+}
+
 export async function fetchModelMatcher(orgId: string, trialId: string): Promise<ModelMatcherRecord> {
   const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}`);
   const data = (await res.json().catch(() => ({}))) as {

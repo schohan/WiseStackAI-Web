@@ -399,6 +399,18 @@ describe("BillingService (credits)", () => {
 
       const org = await db.collection("organizations").findOne({ _id: testOrgId });
       expect(org?.plan).toBe("starter");
+
+      const planChanges = await db
+        .collection("billingCommerceEvents")
+        .find({ organizationId: testOrgId })
+        .toArray();
+      expect(planChanges).toHaveLength(1);
+      expect(planChanges[0].kind).toBe("plan_change");
+      expect(planChanges[0].paymentStatus).toBe("simulated");
+      expect(planChanges[0].creditsAdded).toBe(10_000);
+      expect(planChanges[0].amountCents).toBe(9_900);
+      expect(planChanges[0].planFrom).toBe("free");
+      expect(planChanges[0].planTo).toBe("starter");
     });
   });
 });

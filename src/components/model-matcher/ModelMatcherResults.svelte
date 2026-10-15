@@ -9,6 +9,7 @@
 		cancelModelMatcher,
 		deleteModelMatcher,
 		fetchModelMatcher,
+		rerunModelMatcher,
 		setModelMatcherArchived,
 		listWorkspaceEvaluationsForShortlist,
 		setModelMatcherWinner,
@@ -63,6 +64,8 @@
 	let blindMode = $state(false);
 	let namesRevealed = $state(true);
 	let promptExpanded = $state(false);
+	let promptDraft = $state("");
+	let promptSynced = $state("");
 	let focusPane = $state<FocusPane>("none");
 	let leftId = $state("");
 	let rightId = $state("");
@@ -77,6 +80,20 @@
 
 	const active = $derived(
 		trial ? trial.status === "queued" || trial.status === "running" : false,
+	);
+
+	const canEditPrompt = $derived(
+		Boolean(
+			canRunModelMatcher &&
+				trial &&
+				(trial.status === "failed" ||
+					trial.status === "cancelled" ||
+					trial.status === "completed"),
+		),
+	);
+
+	const promptChanged = $derived(
+		trial ? promptDraft.trim() !== trial.prompt.trim() : false,
 	);
 
 	const judgments = $derived((trial?.judgments ?? []) as ModelMatcherJudgment[]);
@@ -192,6 +209,8 @@
 			]);
 			workspace = ws;
 			trial = t;
+			if (promptDraft === promptSynced) promptDraft = t.prompt;
+			promptSynced = t.prompt;
 			winnerId = t.winnerInferenceId ?? "";
 			evaluations = evals;
 			const ok = t.models.filter((model) => {
@@ -271,6 +290,38 @@
 			window.location.href = FIND_ROUTES.workspaceModelMatcher(workspaceId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not delete this match";
+			busy = false;
+		}
+	}
+
+	async function onRerun() {
+		if (!canRunModelMatcher || !trial) return;
+		const prompt = promptDraft.trim();
+		if (!prompt) return;
+		if (trial.status === "completed" && prompt === trial.prompt.trim()) return;
+		if (trial.status === "completed") {
+			const confirmed = confirm(
+				"Rerun this match with the updated prompt? Previous outputs and votes will be replaced.",
+			);
+			if (!confirmed) return;
+		}
+		busy = true;
+		error = null;
+		try {
+			const next = await rerunModelMatcher(orgId, trialId, { prompt });
+			promptDraft = next.prompt;
+			promptSynced = next.prompt;
+			panesInitialized = false;
+			leftId = "";
+			rightId = "";
+			winnerId = "";
+			leftStars = 0;
+			rightStars = 0;
+			focusPane = "none";
+			trial = next;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Could not run this match";
+		} finally {
 			busy = false;
 		}
 	}
@@ -465,6 +516,24 @@
 							<button type="button" class="btn btn--secondary text-sm" onclick={onCancel} disabled={busy}>
 								Cancel
 							</button>
+						{:else if trial.status === "failed" || trial.status === "cancelled"}
+							<button
+								type="button"
+								class="btn btn--primary text-sm"
+								onclick={onRerun}
+								disabled={busy || !promptDraft.trim()}
+							>
+								{busy ? "Starting…" : "Run again"}
+							</button>
+						{:else if trial.status === "completed" && promptChanged}
+							<button
+								type="button"
+								class="btn btn--primary text-sm"
+								onclick={onRerun}
+								disabled={busy || !promptDraft.trim()}
+							>
+								{busy ? "Starting…" : "Rerun"}
+							</button>
 						{/if}
 						<button type="button" class="btn btn--secondary text-sm" onclick={onArchive} disabled={busy}>
 							{trial.archivedAt ? "Restore" : "Archive"}
@@ -486,19 +555,66 @@
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<p class="font-medium text-slate-900 dark:text-white">Prompt</p>
 					<div class="flex gap-2">
+						{#if !canEditPrompt}
+							<button
+								type="button"
+								class="btn text-xs"
+								onclick={() => (promptExpanded = !promptExpanded)}
+							>
+								{promptExpanded ? "Collapse" : "Expand"}
+							</button>
+						{/if}
 						<button
 							type="button"
 							class="btn text-xs"
-							onclick={() => (promptExpanded = !promptExpanded)}
+							onclick={() => copyText(canEditPrompt ? promptDraft : trial.prompt)}
 						>
-							{promptExpanded ? "Collapse" : "Expand"}
-						</button>
-						<button type="button" class="btn text-xs" onclick={() => copyText(trial.prompt)}>
 							Copy
 						</button>
 					</div>
 				</div>
-				{#if promptExpanded}
+				{#if canEditPrompt}
+					<label class="sr-only" for="match-prompt-draft">Prompt</label>
+					<textarea
+						id="match-prompt-draft"
+						bind:value={promptDraft}
+						rows="4"
+						class="mt-2 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-gray-600 dark:bg-gray-900 dark:text-slate-100"
+					></textarea>
+					{#if trial.context}
+						<p class="mt-3 font-medium text-slate-900 dark:text-white">Context</p>
+						<p class="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{trial.context}</p>
+					{/if}
+					<div class="mt-3 flex flex-wrap items-center gap-3">
+						<button
+							type="button"
+							class="btn btn--primary text-sm"
+							onclick={onRerun}
+							disabled={busy ||
+								!promptDraft.trim() ||
+								(trial.status === "completed" && !promptChanged)}
+						>
+							{busy ? "Starting…" : trial.status === "completed" ? "Rerun" : "Run again"}
+						</button>
+						<p class="text-xs text-slate-500">
+							{#if !promptDraft.trim()}
+								Enter a prompt to run this match again.
+							{:else if trial.status === "completed" && !promptChanged}
+								Change the prompt to run this match again.
+							{:else if trial.status === "completed"}
+								Replaces the current outputs and votes
+								{#if trial.creditsEstimated > 0}
+									· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
+								{/if}
+							{:else}
+								Uses the same models
+								{#if trial.creditsEstimated > 0}
+									· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
+								{/if}
+							{/if}
+						</p>
+					</div>
+				{:else if promptExpanded}
 					<p class="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{trial.prompt}</p>
 					{#if trial.context}
 						<p class="mt-3 font-medium text-slate-900 dark:text-white">Context</p>
@@ -519,18 +635,30 @@
 				{/if}
 			</div>
 
-			{#if trial.errorMessage}
-				<p class="mb-3 text-sm text-amber-700 dark:text-amber-300">{trial.errorMessage}</p>
+			{#if error}
+				<p class="mb-3 text-sm text-red-600" role="alert">
+					{error}
+					{#if error.includes("Insufficient credits")}
+						<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
+							Add credits
+						</a>
+					{/if}
+				</p>
+			{:else if trial.errorMessage}
+				<p class="mb-3 text-sm text-amber-700 dark:text-amber-300">
+					{trial.errorMessage}
+					{#if trial.errorMessage.includes("Insufficient credits")}
+						<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
+							Add credits
+						</a>
+					{/if}
+				</p>
 			{/if}
 
 			{#if trial.planningScenario}
 				<p class="mb-3 text-xs text-slate-500">
 					Projected with <span class="font-medium">{trial.planningScenario.name}</span>.
 				</p>
-			{/if}
-
-			{#if error}
-				<p class="mb-3 text-sm text-red-600">{error}</p>
 			{/if}
 
 			{#if successfulModels.length === 0}
@@ -546,6 +674,8 @@
 							</header>
 							{#if out?.error}
 								<p class="text-sm text-red-600">{out.error}</p>
+							{:else if trial.status === "failed" || trial.status === "cancelled"}
+								<p class="text-sm text-slate-400">Did not run</p>
 							{:else}
 								<p class="text-sm text-slate-400">Waiting for output…</p>
 							{/if}

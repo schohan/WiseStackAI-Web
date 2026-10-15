@@ -68,6 +68,55 @@ export class ModelMatcherRepository {
     return result.deletedCount === 1;
   }
 
+  /**
+   * Replace a finished match with a new queued run.
+   * Returns null when the match is no longer in a terminal status.
+   */
+  async resetForRerun(
+    id: ObjectId,
+    patch: {
+      prompt: string;
+      promptTemplateEdited?: boolean;
+      creditsEstimated: number;
+      creditsCharged: number;
+      executionJobId: string;
+      totalModels: number;
+    },
+  ): Promise<ModelMatcherDocument | null> {
+    return this.col().findOneAndUpdate(
+      {
+        _id: id,
+        organizationId: this.orgId,
+        status: { $in: ["completed", "failed", "cancelled"] },
+      },
+      {
+        $set: {
+          prompt: patch.prompt,
+          ...(patch.promptTemplateEdited != null
+            ? { promptTemplateEdited: patch.promptTemplateEdited }
+            : {}),
+          status: "queued",
+          outputs: [],
+          judgments: [],
+          progress: { completed: 0, total: patch.totalModels },
+          creditsEstimated: patch.creditsEstimated,
+          creditsCharged: patch.creditsCharged,
+          executionJobId: patch.executionJobId,
+          updatedAt: new Date(),
+        },
+        $unset: {
+          errorMessage: "",
+          completedAt: "",
+          startedAt: "",
+          winnerInferenceId: "",
+          winnerModelId: "",
+          archivedAt: "",
+        },
+      },
+      { returnDocument: "after" },
+    );
+  }
+
   async update(
     id: ObjectId,
     patch: Partial<ModelMatcherDocument>,

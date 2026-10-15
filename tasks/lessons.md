@@ -1,5 +1,25 @@
 # Lessons Learned
 
+## 2026-10-15: OpenRouter model refresh ignores a bad stored API key
+
+**Bug:** Replacing the OpenRouter provider source key with a bad value still completed a model refresh (465 models, 0 errors).
+
+**Root cause:** `GET /api/v1/models` and the per-model endpoints catalog are public. OpenRouter returns HTTP 200 for a missing or rejected bearer token. Refresh only checked that some key string was stored, then treated that 200 as success. `GET /api/v1/key` is the call that rejects the key (401). The refresh also ignored `modelsUrl` / `apiBaseUrl` on the provider source and always used `OPENROUTER_MODELS_URL`.
+
+**Pattern to watch for:** Do not treat a successful OpenRouter catalog fetch as proof the stored key works. Verify `GET {source}/key` with the key decrypted from that provider source, and send catalog requests to the URL stored on the source.
+
+**Fix:** OpenRouter refresh now fails when `/key` rejects the stored key, before any models are ingested. Catalog requests use the source `modelsUrl` or `apiBaseUrl`. Artificial Analysis refresh fails the job when the stored key is rejected, and uses the source `modelsUrl`.
+
+## 2026-10-15: Default org has no billing account and no way to create one
+
+**Bug:** Superadmin on the Default organization saw "Billing account not found for organization …" on Billing, with only Retry. Admin plan edits failed the same way.
+
+**Root cause:** Seed 006 creates the Default org without a `billingAccounts` row. `OrganizationService.createOrganization` does create one. Billing reads and plan changes throw `BillingAccountNotFoundError` and the UI never offered to create the missing account.
+
+**Pattern to watch for:** Any org created outside `OrganizationService.createOrganization` (seeds, manual inserts) must also get a billing account. Do not only show the 404. People who can manage billing need a create action, and a backfill seed must cover orgs that already exist.
+
+**Fix:** Settings → Billing and the admin tenant page can create the account from the current plan. Seed 022 backfills orgs that are missing one. Seed 006 now creates the account for new Default orgs.
+
 ## 2026-09-22: Trials tab follows system-config plan ids, not the billing screen
 
 **Bug:** A Starter org with credits still had no workspace Model Matcher tab.
@@ -43,3 +63,13 @@
 **Pattern to watch for:** Any role with `*.create` for a resource users edit in the UI should also include `*.update` unless delete/manage is intentionally restricted (compare `team_member` already having `project.update`).
 
 **Fix:** Added `preset.update` to `team_member` and `org_member` in `rbac.schema.ts`; seed 017 backfills role-permission mappings on existing databases.
+
+## 2026-10-15: Superadmin still sees Model Matcher when the org plan keeps the flag off
+
+**Bug:** On the Default organization (plan `free`), the workspace nav hid Model Matcher from the superadmin.
+
+**Root cause:** `enableModelMatcher` is false for the free tier, including the systemConfig row `scope: tier, scopeId: free`. The workspace tab, the page redirect, and `ModelMatcherService.assertEnabled()` all required that flag. Superadmin permission bypass does not turn feature flags on.
+
+**Pattern to watch for:** Do not enable the flag on the Default org or the free tier to unblock a superadmin. Other members of a free org should still not see Model Matcher. Bypass the flag only for `isSuperadmin`, in the access response, the page gate, and the service.
+
+**Fix:** `modelMatcherOpenForViewer` treats a superadmin as enabled. API handlers pass `viewerIsSuperadmin` into the service.

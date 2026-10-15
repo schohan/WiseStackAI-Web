@@ -12,6 +12,7 @@ import { seed006SuperadminDefaultOrg } from "../../db/seeds/006-superadmin-defau
 import { seed014EvaluationScenarios } from "../../db/seeds/014-evaluation-scenarios.js";
 import { seed016RbacSync } from "../../db/seeds/016-rbac-sync.js";
 import { seed017PresetUpdateMemberRoles } from "../../db/seeds/017-preset-update-member-roles.js";
+import { seed022BackfillBillingAccounts } from "../../db/seeds/022-backfill-billing-accounts.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema.js";
 import { buildOrganizationOperationalView } from "./admin-operational.service.js";
 import type { OrganizationOperationalView } from "./admin-operational.service.js";
@@ -97,6 +98,7 @@ const ALL_SEEDS: Seed[] = [
   seed014EvaluationScenarios,
   seed016RbacSync,
   seed017PresetUpdateMemberRoles,
+  seed022BackfillBillingAccounts,
 ];
 const SEEDS_COLLECTION = "_seeds";
 

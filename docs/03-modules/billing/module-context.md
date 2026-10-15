@@ -16,6 +16,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | POST | `/api/orgs/:orgId/billing/portal` | Create Stripe customer portal session |
 | GET | `/api/admin/billing` | Admin: billing dashboard across all orgs |
 | GET | `/api/admin/billing/orgs/:orgId` | Admin: detailed billing for a specific org |
+| GET | `/api/admin/billing/:orgId/commerce-events` | Admin: purchase, plan-change, and payment history (same JSON shape for a future customer-service client) |
 | PUT | `/api/admin/billing/orgs/:orgId/plan` | Admin: force plan change |
 | POST | `/api/webhooks/stripe` | Stripe webhook handler (subscription events) |
 
@@ -25,6 +26,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | --- | --- | --- |
 | `billingAccounts` | Read/Write | Subscription state, usage counters, credit balance, Stripe IDs |
 | `creditUsageRecords` | Read/Write | Per-transaction credit usage history (deduct/add with reason, evaluationId) |
+| `billingCommerceEvents` | Read/Write | Commercial history: purchases, plan changes, grants, renewals, payment status |
 | `organizations` | Read | Org plan and tier info |
 
 ## Dependencies

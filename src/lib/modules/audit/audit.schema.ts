@@ -93,6 +93,7 @@ export const AUDIT_ACTIONS = [
   "modelmatcher.archive",
   "modelmatcher.restore",
   "modelmatcher.delete",
+  "modelmatcher.rerun",
   "quickprompt.create",
 
   // Prompt library
@@ -124,6 +125,7 @@ export const AUDIT_ACTIONS = [
   "compliance.policy_delete",
 
   // Billing
+  "billing.account_create",
   "billing.tier_change",
   "billing.payment",
   "billing.credit_add",

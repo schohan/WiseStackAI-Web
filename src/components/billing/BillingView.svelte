@@ -6,6 +6,7 @@
 	import { formatTierLimit } from "../../lib/modules/billing/plan-tiers";
 	import { getPlanDisplayName } from "../../lib/modules/billing/plan-config";
 	import { formatBillingApiError } from "../../lib/billing/api-errors";
+	import { publishCreditBalance } from "../../lib/billing/credit-balance-events";
 	import { MOCK_CREDIT_PACKS } from "../../lib/modules/billing/mock-credit-packs";
 
 	interface Props {
@@ -32,6 +33,9 @@
 
 	let loading = $state(true);
 	let error = $state<string | null>(null);
+	let errorCode = $state<string | null>(null);
+	let settingUp = $state(false);
+	let setupError = $state<string | null>(null);
 	let orgName = $state<string | null>(null);
 	let billing = $state<BillingSnapshot | null>(null);
 	let workspaceCount = $state(0);
@@ -59,7 +63,11 @@
 				error?: string;
 				code?: string;
 			};
-			throw new Error(formatBillingApiError(data, "Failed to load billing"));
+			const failure = new Error(
+				formatBillingApiError(data, "Failed to load billing"),
+			) as Error & { code?: string };
+			failure.code = data.code;
+			throw failure;
 		}
 		const data = (await res.json()) as {
 			orgName?: string | null;
@@ -73,6 +81,10 @@
 		workspaceLimit =
 			typeof data.workspaceLimit === "number" ? data.workspaceLimit : null;
 
+		if (typeof data.billing.creditBalance === "number") {
+			publishCreditBalance(data.billing.creditBalance);
+		}
+
 		const topOff = data.billing.autoTopOff;
 		autoTopOffEnabled = topOff?.enabled ?? false;
 		autoTopOffThreshold = topOff?.threshold ?? 500;
@@ -80,14 +92,42 @@
 	}
 
 	async function loadAll() {
-		loading = true;
+		const initialLoad = billing === null;
+		if (initialLoad) loading = true;
 		error = null;
+		errorCode = null;
 		try {
 			await fetchBilling();
 		} catch (e) {
 			error = e instanceof Error ? e.message : "Failed to load billing";
+			errorCode =
+				e instanceof Error && "code" in e && typeof e.code === "string"
+					? e.code
+					: null;
 		} finally {
 			loading = false;
+		}
+	}
+
+	async function setupBilling() {
+		if (!canManageBilling || settingUp) return;
+		settingUp = true;
+		setupError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/billing`, { method: "POST" });
+			const data = (await res.json().catch(() => ({}))) as {
+				error?: string;
+				code?: string;
+			};
+			if (!res.ok) {
+				throw new Error(formatBillingApiError(data, "Could not set up billing"));
+			}
+			await loadAll();
+		} catch (e) {
+			setupError = e instanceof Error ? e.message : "Could not set up billing";
+			errorCode = "BILLING_NOT_FOUND";
+		} finally {
+			settingUp = false;
 		}
 	}
 
@@ -114,6 +154,7 @@
 			}
 			if (billing && typeof data.creditBalance === "number") {
 				billing = { ...billing, creditBalance: data.creditBalance };
+				publishCreditBalance(data.creditBalance);
 			}
 			autoTopOffMessage = autoTopOffEnabled
 				? "Auto top-off saved."
@@ -140,6 +181,29 @@
 			<div class="card-body">
 				<p class="text-slate-500 dark:text-slate-400">Loading billing…</p>
 			</div>
+		</div>
+	{:else if errorCode === "BILLING_NOT_FOUND" && canManageBilling}
+		<div
+			class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4"
+		>
+			<h2 class="text-sm font-semibold text-amber-900 dark:text-amber-100">
+				Billing account not set up
+			</h2>
+			<p class="mt-1 text-sm text-amber-800 dark:text-amber-200">
+				This organization does not have a billing account yet, so its plan, credits, and
+				limits cannot be configured. Set one up from the organization's current plan.
+			</p>
+			{#if setupError}
+				<p class="mt-2 text-sm text-amber-800 dark:text-amber-200">{setupError}</p>
+			{/if}
+			<button
+				type="button"
+				class="btn--secondary mt-3"
+				disabled={settingUp}
+				onclick={() => setupBilling()}
+			>
+				{settingUp ? "Setting up…" : "Set up billing"}
+			</button>
 		</div>
 	{:else if error}
 		<div

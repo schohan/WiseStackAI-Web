@@ -20,6 +20,7 @@ import { seed018UnifiedCreditsBilling } from "./seeds/018-unified-credits-billin
 import { seed019ModelScoringAndTrials } from "./seeds/019-model-scoring-and-trials.js";
 import { seed020CurrentPlanFeatureFlags } from "./seeds/020-current-plan-feature-flags.js";
 import { seed021GovernanceRbac } from "./seeds/021-governance-rbac.js";
+import { seed022BackfillBillingAccounts } from "./seeds/022-backfill-billing-accounts.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -37,6 +38,7 @@ const ALL_SEEDS: Seed[] = [
   seed019ModelScoringAndTrials,
   seed020CurrentPlanFeatureFlags,
   seed021GovernanceRbac,
+  seed022BackfillBillingAccounts,
 ];
 
 async function main(): Promise<void> {

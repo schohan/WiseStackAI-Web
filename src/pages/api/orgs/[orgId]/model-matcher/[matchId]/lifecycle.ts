@@ -39,7 +39,7 @@ export async function POST(context: APIContext): Promise<Response> {
   };
 
   try {
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     if (action === "delete") {
       await service.deleteModelMatcher(trialId, ctx);
       return jsonResponse({ deleted: true });

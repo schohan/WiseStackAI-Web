@@ -56,15 +56,24 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new BillingService(db, new ObjectId(orgId));
+    const actorId = new ObjectId(session.user.id);
     const newBalance = await service.addCredits(
       amount,
       "admin_grant",
       { referenceId: note },
       {
         headers: request.headers,
-        actorId: new ObjectId(session.user.id),
+        actorId,
       },
     );
+    await service.recordCommerceEvent({
+      kind: "admin_grant",
+      source: "admin",
+      paymentStatus: "comped",
+      creditsAdded: amount,
+      actorUserId: actorId,
+      note: note ?? null,
+    });
     return jsonResponse({ balance: newBalance, added: amount });
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {

@@ -40,7 +40,7 @@ export async function POST(context: APIContext): Promise<Response> {
       : undefined;
 
   try {
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     const result = await service.setWinner(
       trialId,
       { inferenceId, evaluationId },

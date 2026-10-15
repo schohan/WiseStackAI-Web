@@ -5,6 +5,7 @@ import { getAppUserContext } from "../../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../lib/auth";
 import { getMongoDb } from "../../../../../lib/db-config";
+import { modelMatcherOpenForViewer } from "../../../../../lib/modules/model-matcher/model-matcher-access";
 import { canReadModelMatcher, canRunModelMatcher } from "../../../../../lib/permissions";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 
@@ -25,7 +26,8 @@ if (!trialId) return Astro.redirect(`/app/workspaces/${workspaceId}/model-matche
 
 const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
 const flags = new SystemConfigService(db);
-const enabled = await flags.isFeatureEnabled(ctx.membership.organizationId, "enableModelMatcher");
+const flagEnabled = await flags.isFeatureEnabled(ctx.membership.organizationId, "enableModelMatcher");
+const enabled = modelMatcherOpenForViewer(flagEnabled, ctx.isSuperadmin);
 if (!enabled || !canReadModelMatcher(permCtx)) return Astro.redirect(`/app/workspaces/${workspaceId}`);
 ---
 <AppLayout title="Match results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}

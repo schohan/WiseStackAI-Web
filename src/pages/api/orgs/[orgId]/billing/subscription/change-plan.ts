@@ -12,6 +12,7 @@ import {
   isStripeConfigured,
 } from "../../../../../../lib/modules/billing/stripe";
 import { BillingRepository } from "../../../../../../lib/modules/billing/billing.repository";
+import { BillingService } from "../../../../../../lib/modules/billing/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../../lib/modules/billing/billing.schema";
 import { logAudit, parseObjectId } from "../../../../../../lib/middleware";
 import { createAuditEntry } from "../../../../../../lib/modules/audit/audit.helper";
@@ -121,13 +122,29 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       );
     }
 
-    await updateSubscriptionToPlan(
-      account.stripeSubscriptionId,
-      priceId,
-    );
-
     const actorId = parseObjectId(session.user.id, "userId");
     if (actorId instanceof Response) return actorId;
+
+    const commerceEventKey = `stripe:plan:${account.stripeSubscriptionId}:${targetPlan}:${crypto.randomUUID()}`;
+    await updateSubscriptionToPlan(account.stripeSubscriptionId, priceId, {
+      commerceEventKey,
+      actorUserId: actorId.toString(),
+      plan: targetPlan,
+    });
+
+    await new BillingService(db, orgId).recordCommerceEvent({
+      kind: "plan_change",
+      source: "stripe",
+      paymentStatus: "pending",
+      creditsAdded: 0,
+      planFrom: account.plan,
+      planTo: targetPlan,
+      actorUserId: actorId,
+      idempotencyKey: commerceEventKey,
+      referenceId: account.stripeSubscriptionId,
+      note: "Plan change requested",
+    });
+
     await logAudit(
       db,
       createAuditEntry({

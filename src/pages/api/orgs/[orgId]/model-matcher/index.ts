@@ -29,7 +29,7 @@ export async function GET(context: APIContext): Promise<Response> {
   const archived = context.url.searchParams.get("archived") === "true";
 
   try {
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     const trials = await service.listByPreset(presetId, { archived });
     return jsonResponse({ trials: trials.map(serializeModelMatcher) });
   } catch (err) {
@@ -98,7 +98,7 @@ export async function POST(context: APIContext): Promise<Response> {
       auth.session.user.id,
       context.request.headers,
     );
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     const trial = await service.createAndRun(
       {
         presetId,

@@ -22,7 +22,7 @@ export async function GET(context: APIContext): Promise<Response> {
       );
     }
     try {
-      const service = trialService(auth.db, auth.orgId);
+      const service = trialService(auth.db, auth.orgId, auth);
       const estimate = await service.estimateForCount(modelCount);
       return jsonResponse(estimate);
     } catch (err) {
@@ -49,7 +49,7 @@ export async function GET(context: APIContext): Promise<Response> {
   const topN = topNRaw ? Number(topNRaw) : undefined;
 
   try {
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     const estimate = await service.estimateForCategory({
       categoryId,
       providerSlugs: providers.length ? providers : undefined,

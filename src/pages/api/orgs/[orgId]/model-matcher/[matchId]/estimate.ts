@@ -16,7 +16,7 @@ export async function GET(context: APIContext): Promise<Response> {
   if (trialId instanceof Response) return trialId;
 
   try {
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     const estimate = await service.estimateForModelMatcher(trialId);
     return new Response(JSON.stringify(estimate), {
       status: 200,

@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
@@ -55,6 +56,51 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       },
       workspaceCount: workspaceUsage?.current ?? 0,
       workspaceLimit: workspaceUsage?.limit ?? billing.limits.maxWorkspaces,
+    });
+  } catch (err) {
+    if (err instanceof BillingAccountNotFoundError) {
+      return jsonResponse(
+        { error: err.message, code: "BILLING_NOT_FOUND" },
+        404,
+      );
+    }
+    return jsonResponse(
+      { error: "Internal server error", code: "INTERNAL_ERROR" },
+      500,
+    );
+  }
+}
+
+export async function POST({ params, request }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+
+  const permCheck = await requirePermission(
+    db,
+    session.user.id,
+    orgId,
+    "billing.manage",
+  );
+  if (permCheck instanceof Response) return permCheck;
+
+  try {
+    const service = new BillingService(db, orgId);
+    const billing = await service.ensureBillingAccount({
+      headers: request.headers,
+      actorId: new ObjectId(session.user.id),
+    });
+    return jsonResponse({
+      billing: {
+        plan: billing.plan,
+        creditBalance: billing.creditBalance,
+        limits: billing.limits,
+        autoTopOff: billing.autoTopOff ?? null,
+      },
     });
   } catch (err) {
     if (err instanceof BillingAccountNotFoundError) {

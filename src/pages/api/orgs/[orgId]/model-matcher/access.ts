@@ -6,6 +6,7 @@ import {
 } from "../../../../../lib/middleware";
 import { getPermissionsForUserInOrg } from "../../../../../lib/middleware/rbac";
 import { getMongoDb } from "../../../../../lib/db-config";
+import { modelMatcherOpenForViewer } from "../../../../../lib/modules/model-matcher/model-matcher-access";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 import { jsonResponse } from "../../../../../lib/modules/model-matcher/model-matcher-http";
 import { hasPermission } from "../../../../../lib/permissions";
@@ -21,10 +22,11 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   if (orgId instanceof Response) return orgId;
 
   const flags = new SystemConfigService(db);
-  const enabled = await flags.isFeatureEnabled(orgId, "enableModelMatcher");
+  const flagEnabled = await flags.isFeatureEnabled(orgId, "enableModelMatcher");
 
   const superadminCheck = await requireSuperadmin(db, session.user.id);
   const isSuperadmin = !(superadminCheck instanceof Response);
+  const enabled = modelMatcherOpenForViewer(flagEnabled, isSuperadmin);
 
   const permissionKeys = await getPermissionsForUserInOrg(
     db,

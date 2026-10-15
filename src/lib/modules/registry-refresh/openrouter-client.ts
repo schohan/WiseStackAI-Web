@@ -91,6 +91,51 @@ export function resolveOpenRouterApiKey(override?: string | null): string | unde
   return openRouter.apiKey;
 }
 
+/**
+ * Root for one OpenRouter source. A models URL or base URL stored on the
+ * provider connection wins over OPENROUTER_MODELS_URL.
+ */
+export function openRouterApiRoot(input?: {
+  modelsUrl?: string | null;
+  apiBaseUrl?: string | null;
+}): string {
+  const models = input?.modelsUrl?.trim();
+  if (models) return models.replace(/\/models\/?$/, "").replace(/\/$/, "");
+  const base = input?.apiBaseUrl?.trim();
+  if (base) return base.replace(/\/$/, "");
+  return openRouter.modelsUrl.replace(/\/models\/?$/, "").replace(/\/$/, "");
+}
+
+/**
+ * The models and endpoints catalogs are public: a missing or rejected bearer
+ * token still returns HTTP 200. GET /key is the authenticated check.
+ */
+export async function verifyOpenRouterApiKey(
+  apiKey: string,
+  apiRoot: string,
+  signal?: AbortSignal,
+): Promise<void> {
+  const key = apiKey.trim();
+  if (!key) {
+    throw new OpenRouterClientError("OpenRouter API key is missing");
+  }
+  const root = apiRoot.replace(/\/$/, "");
+  const res = await fetch(`${root}/key`, {
+    headers: {
+      accept: "application/json",
+      authorization: `Bearer ${key}`,
+    },
+    signal,
+  });
+  if (!res.ok) {
+    const body = await res.text().catch(() => "");
+    throw new OpenRouterClientError(
+      `OpenRouter API key was rejected (${res.status}): ${body.slice(0, 200)}`,
+      res.status,
+    );
+  }
+}
+
 function openRouterHeaders(apiKey?: string | null): Record<string, string> {
   const headers: Record<string, string> = {
     accept: "application/json",
@@ -105,8 +150,10 @@ function openRouterHeaders(apiKey?: string | null): Record<string, string> {
 export async function fetchOpenRouterModels(
   signal?: AbortSignal,
   apiKey?: string | null,
+  apiRoot?: string,
 ): Promise<OpenRouterModel[]> {
-  const res = await fetch(openRouter.modelsUrl, {
+  const root = (apiRoot?.trim() || openRouterApiRoot()).replace(/\/$/, "");
+  const res = await fetch(`${root}/models`, {
     headers: openRouterHeaders(apiKey),
     signal,
   });

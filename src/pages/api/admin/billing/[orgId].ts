@@ -7,11 +7,13 @@ import {
   BillingAccountNotFoundError,
   InvalidPlanError,
 } from "../../../../lib/modules/billing/billing.schema";
-import type { OrganizationPlan } from "../../../../lib/modules/organization/organization.schema";
+import { CUSTOMER_PLANS } from "../../../../lib/modules/billing/plan-config";
+import {
+  isOrganizationPlan,
+  normalizeOrganizationPlan,
+} from "../../../../lib/modules/organization/organization.schema";
 
 export const prerender = false;
-
-const VALID_PLANS: OrganizationPlan[] = ["free", "team", "platform", "enterprise"];
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -83,19 +85,35 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   }
 
   const { plan } = body;
-  if (!plan || typeof plan !== "string" || !VALID_PLANS.includes(plan as OrganizationPlan)) {
+  if (!plan || typeof plan !== "string" || !isOrganizationPlan(plan)) {
     return jsonResponse(
-      { error: `plan must be one of: ${VALID_PLANS.join(", ")}`, code: "VALIDATION_ERROR" },
+      { error: `plan must be one of: ${CUSTOMER_PLANS.join(", ")}`, code: "VALIDATION_ERROR" },
       400,
     );
   }
 
   try {
     const service = new BillingService(db, new ObjectId(orgId));
-    const updated = await service.changePlan(plan as OrganizationPlan, {
+    const previousPlan = await service.findAccountPlan();
+    const actorId = new ObjectId(session.user.id);
+    const nextPlan = normalizeOrganizationPlan(plan);
+    const updated = await service.changePlan(nextPlan, {
       headers: request.headers,
-      actorId: new ObjectId(session.user.id),
+      actorId,
     });
+
+    if (previousPlan && normalizeOrganizationPlan(previousPlan) !== updated.plan) {
+      await service.recordCommerceEvent({
+        kind: "plan_change",
+        source: "admin",
+        paymentStatus: "not_charged",
+        creditsAdded: 0,
+        planFrom: previousPlan,
+        planTo: updated.plan,
+        actorUserId: actorId,
+        note: "Plan changed by superadmin",
+      });
+    }
 
     return jsonResponse({ billing: updated });
   } catch (err) {

@@ -34,6 +34,7 @@ import { migration023DriftAlertsWebhooks } from "./migrations/023-drift-alerts-w
 import { migration024EnterpriseReports } from "./migrations/024-enterprise-reports.js";
 import { migration025PromptTemplates } from "./migrations/025-prompt-templates.js";
 import { migration026ProviderConnections } from "./migrations/026-provider-connections.js";
+import { migration027BillingCommerceEvents } from "./migrations/027-billing-commerce-events.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -62,6 +63,7 @@ const ALL_MIGRATIONS = [
   migration024EnterpriseReports,
   migration025PromptTemplates,
   migration026ProviderConnections,
+  migration027BillingCommerceEvents,
 ];
 
 async function main(): Promise<void> {

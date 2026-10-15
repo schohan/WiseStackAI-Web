@@ -25,6 +25,7 @@ import {
   resolveInferenceCredentials,
   toInferenceCredentialWire,
 } from "../provider-connections/resolve-credentials";
+import { PromptNotFoundError } from "../prompts/prompt.schema";
 import { PromptTemplateService } from "../prompts/prompt.service";
 import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../model-matcher-backend-client";
 import { ModelMatcherRepository } from "./model-matcher.repository";
@@ -39,6 +40,7 @@ import {
   ModelMatcherNotFoundError,
   type AddModelMatcherJudgmentInput,
   type CreateModelMatcherInput,
+  type RerunModelMatcherInput,
   type ModelMatcherDocument,
   type ModelMatcherJudgment,
   type ModelMatcherJudgmentPreference,
@@ -56,6 +58,13 @@ function modelMatcherSubmitErrorMessage(err: unknown): string {
     return "The execution service does not support Model Matcher. Restart the local execution plane and try again.";
   }
   return err instanceof Error ? err.message : "Failed to submit trial";
+}
+
+function rethrowSubmitError(err: unknown, message: string): never {
+  if (err instanceof ModelMatcherBackendError && message !== err.message) {
+    throw new ModelMatcherBackendError(message, err.statusCode, err.code);
+  }
+  throw err;
 }
 
 interface ModelMatcherContext {
@@ -147,7 +156,11 @@ export class ModelMatcherService {
   constructor(
     private db: Db,
     private orgId: ObjectId,
-    private deps?: { backendClient?: ModelMatcherBackendClient },
+    private deps?: {
+      backendClient?: ModelMatcherBackendClient;
+      /** Superadmins use Model Matcher even when the org plan keeps the flag off. */
+      viewerIsSuperadmin?: boolean;
+    },
   ) {
     this.repo = new ModelMatcherRepository(db, orgId);
     this.scoring = new ModelScoringService(db);
@@ -165,6 +178,7 @@ export class ModelMatcherService {
   }
 
   async assertEnabled(): Promise<void> {
+    if (this.deps?.viewerIsSuperadmin) return;
     const enabled = await this.flags.isFeatureEnabled(this.orgId, "enableModelMatcher");
     if (!enabled) throw new ModelMatcherFeatureDisabledError();
   }
@@ -383,50 +397,15 @@ export class ModelMatcherService {
     }
 
     const executionJobId = trial._id.toString();
-    const credentialCache = new Map<
-      string,
-      ReturnType<typeof toInferenceCredentialWire>
-    >();
-    const modelsWithCredentials = [];
-    for (const model of trial.models) {
-      let wire = credentialCache.get(model.providerSlug);
-      if (!wire) {
-        wire = toInferenceCredentialWire(
-          await resolveInferenceCredentials(this.db, model.providerSlug),
-        );
-        credentialCache.set(model.providerSlug, wire);
-      }
-      modelsWithCredentials.push({
-        inference_id: model.inferenceId,
-        display_name: model.displayName,
-        provider_slug: model.providerSlug,
-        ...wire,
-      });
-    }
     try {
-      await this.backend.submitJob({
-        job_id: executionJobId,
-        organization_id: this.orgId.toString(),
-        prompt,
-        ...(trial.context ? { context: trial.context } : {}),
-        models: modelsWithCredentials,
-        ...(input.mockScenario
-          ? { metadata: { mock_scenario: input.mockScenario } }
-          : {}),
-      });
+      await this.submitTrialJob(trial, prompt, input.mockScenario);
     } catch (err) {
       const message = modelMatcherSubmitErrorMessage(err);
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       await this.repo.setStatus(trial._id, "failed", {
         errorMessage: message,
       });
-      if (
-        err instanceof ModelMatcherBackendError &&
-        message !== err.message
-      ) {
-        throw new ModelMatcherBackendError(message, err.statusCode, err.code);
-      }
-      throw err;
+      throw rethrowSubmitError(err, message);
     }
 
     const queued = await this.repo.update(trial._id, { executionJobId });
@@ -448,6 +427,97 @@ export class ModelMatcherService {
     );
 
     return queued ?? trial;
+  }
+
+  /**
+   * Run a finished match again.
+   * Failed and cancelled matches can use the same prompt.
+   * A completed match runs again only when the prompt text changes, and the
+   * previous outputs and votes are replaced after the new job is accepted.
+   */
+  async rerun(
+    trialId: ObjectId,
+    input: RerunModelMatcherInput,
+    ctx: ModelMatcherContext,
+  ): Promise<ModelMatcherDocument> {
+    await this.assertEnabled();
+    const trial = await this.repo.findById(trialId);
+    if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
+    if (!isTerminal(trial.status)) {
+      throw new ModelMatcherInvalidStateError("This match is already running");
+    }
+
+    const prompt = input.prompt.trim();
+    if (!prompt) {
+      throw new ModelMatcherInvalidStateError("prompt is required");
+    }
+    if (trial.status === "completed" && prompt === trial.prompt.trim()) {
+      throw new ModelMatcherInvalidStateError(
+        "Change the prompt before running a completed match again",
+      );
+    }
+
+    const promptTemplateEdited = await this.promptEditedFlag(trial, prompt, ctx);
+    const creditsEstimated = estimateModelMatcherCredits(trial.models.length);
+    if (creditsEstimated > 0) {
+      try {
+        await this.billing.deductCredits(
+          creditsEstimated,
+          "model_matcher",
+          { referenceId: trial._id.toString() },
+          ctx,
+        );
+      } catch (err) {
+        if (trial.status !== "completed") {
+          await this.repo.setStatus(trial._id, "failed", {
+            errorMessage: err instanceof Error ? err.message : "Insufficient credits",
+          });
+        }
+        throw err;
+      }
+    }
+
+    try {
+      await this.submitTrialJob(trial, prompt, input.mockScenario);
+    } catch (err) {
+      const message = modelMatcherSubmitErrorMessage(err);
+      await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
+      if (trial.status !== "completed") {
+        await this.repo.setStatus(trial._id, "failed", { errorMessage: message });
+      }
+      throw rethrowSubmitError(err, message);
+    }
+
+    const queued = await this.repo.resetForRerun(trial._id, {
+      prompt,
+      ...(promptTemplateEdited != null ? { promptTemplateEdited } : {}),
+      creditsEstimated,
+      creditsCharged: creditsEstimated,
+      executionJobId: trial._id.toString(),
+      totalModels: trial.models.length,
+    });
+    if (!queued) {
+      await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
+      throw new ModelMatcherInvalidStateError("This match is already running");
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "modelmatcher.rerun",
+        resourceType: "modelMatcher",
+        resourceId: trial._id,
+        after: {
+          previousStatus: trial.status,
+          promptChanged: prompt !== trial.prompt.trim(),
+          creditsEstimated,
+        },
+        headers: ctx.headers,
+      }),
+    );
+
+    return queued;
   }
 
   async syncFromBackend(
@@ -919,25 +989,89 @@ export class ModelMatcherService {
     return definitions[0] ?? null;
   }
 
+  private async promptEditedFlag(
+    trial: ModelMatcherDocument,
+    prompt: string,
+    ctx: ModelMatcherContext,
+  ): Promise<boolean | undefined> {
+    if (!trial.promptTemplateId) return undefined;
+    try {
+      const binding = await new PromptTemplateService(this.db, this.orgId).resolveForRun(
+        trial.promptTemplateId.toString(),
+        prompt,
+        {
+          userId: ctx.actorId,
+          canManageOrg: ctx.canManageOrg === true,
+          headers: ctx.headers,
+        },
+      );
+      return binding.promptTemplateEdited === true;
+    } catch (err) {
+      if (!(err instanceof PromptNotFoundError)) throw err;
+      return prompt !== trial.prompt.trim() || trial.promptTemplateEdited === true;
+    }
+  }
+
+  private async submitTrialJob(
+    trial: ModelMatcherDocument,
+    prompt: string,
+    mockScenario?: string,
+  ): Promise<void> {
+    const credentialCache = new Map<
+      string,
+      ReturnType<typeof toInferenceCredentialWire>
+    >();
+    const modelsWithCredentials = [];
+    for (const model of trial.models) {
+      let wire = credentialCache.get(model.providerSlug);
+      if (!wire) {
+        wire = toInferenceCredentialWire(
+          await resolveInferenceCredentials(this.db, model.providerSlug),
+        );
+        credentialCache.set(model.providerSlug, wire);
+      }
+      modelsWithCredentials.push({
+        inference_id: model.inferenceId,
+        display_name: model.displayName,
+        provider_slug: model.providerSlug,
+        ...wire,
+      });
+    }
+    await this.backend.submitJob({
+      job_id: trial._id.toString(),
+      organization_id: this.orgId.toString(),
+      prompt,
+      ...(trial.context ? { context: trial.context } : {}),
+      models: modelsWithCredentials,
+      ...(mockScenario ? { metadata: { mock_scenario: mockScenario } } : {}),
+    });
+  }
+
   private async refundCreditsIfNeeded(
     trialId: ObjectId,
     amount: number,
   ): Promise<void> {
     if (amount <= 0) return;
     const referenceId = trialId.toString();
-    const refunds = await this.billingRepo.getUsageHistory({
+    const [charges, refunds] = await Promise.all([
+      this.billingRepo.getUsageHistory({
+        referenceId,
+        reason: "model_matcher",
+        limit: 100,
+      }),
+      this.billingRepo.getUsageHistory({
+        referenceId,
+        reason: "refund",
+        limit: 100,
+      }),
+    ]);
+    const charged = charges.reduce((sum, row) => sum + Math.abs(row.amount), 0);
+    const refunded = refunds.reduce((sum, row) => sum + Math.abs(row.amount), 0);
+    const outstanding = charged - refunded;
+    if (outstanding <= 0) return;
+    await this.billingRepo.addCredits(Math.min(amount, outstanding), "refund", {
       referenceId,
-      reason: "refund",
     });
-    if (refunds.length > 0) return;
-
-    const charges = await this.billingRepo.getUsageHistory({
-      referenceId,
-      reason: "model_matcher",
-    });
-    if (charges.length === 0) return;
-
-    await this.billingRepo.addCredits(amount, "refund", { referenceId });
   }
 }
 

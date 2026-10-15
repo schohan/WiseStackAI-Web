@@ -27,7 +27,16 @@ import {
   type PlanUsageLimitItem,
   type PlanUsageLimitKey,
 } from "./plan-usage";
-import { getMonthlyCreditAllowance } from "./plan-config";
+import { getMonthlyCreditAllowance, getPlanTierConfig } from "./plan-config";
+import {
+  listCommerceEvents,
+  recordCommerceEvent,
+} from "./commerce-event.repository";
+import type {
+  CommerceEventListFilters,
+  CommerceEventView,
+  RecordCommerceEventInput,
+} from "./commerce-event.schema";
 
 export type { PlanUsageLimitItem } from "./plan-usage";
 
@@ -369,6 +378,39 @@ export class BillingService {
     };
   }
 
+  /**
+   * Create a billing account from the organization's current plan when one
+   * is missing. Returns the existing account when it is already present.
+   */
+  async ensureBillingAccount(
+    ctx: BillingContext,
+  ): Promise<BillingAccountDocument> {
+    const existing = await this.repo.findByOrg();
+    if (existing) return existing;
+
+    const org = await this.db
+      .collection(ORGANIZATIONS_COLLECTION)
+      .findOne({ _id: this.orgId }, { projection: { plan: 1 } });
+    const plan = normalizeOrganizationPlan(
+      typeof org?.plan === "string" ? org.plan : "free",
+    );
+    const created = await this.repo.create(plan);
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "billing.account_create",
+        resourceType: "billingAccount",
+        resourceId: created._id,
+        after: created as unknown as Record<string, unknown>,
+        headers: ctx.headers,
+      }),
+    );
+
+    return created;
+  }
+
   async changePlan(
     newPlan: OrganizationPlan,
     ctx: BillingContext,
@@ -379,7 +421,23 @@ export class BillingService {
 
     const before = await this.repo.findByOrg();
     if (!before) {
-      throw new BillingAccountNotFoundError(this.orgId.toString());
+      const created = await this.repo.create(newPlan);
+      await this.db.collection(ORGANIZATIONS_COLLECTION).updateOne(
+        { _id: this.orgId },
+        { $set: { plan: newPlan, updatedAt: new Date() } },
+      );
+      await this.auditRepo.log(
+        createAuditEntry({
+          organizationId: this.orgId,
+          actor: { userId: ctx.actorId, type: "user" },
+          action: "billing.account_create",
+          resourceType: "billingAccount",
+          resourceId: created._id,
+          after: created as unknown as Record<string, unknown>,
+          headers: ctx.headers,
+        }),
+      );
+      return created;
     }
 
     const updated = await this.repo.updatePlan(newPlan);
@@ -434,14 +492,31 @@ export class BillingService {
     let creditBalance = updated.creditBalance ?? 0;
     if (planChanged) {
       const allowance = getMonthlyCreditAllowance(newPlan);
+      const referenceId = `mock_plan_${newPlan}_${Date.now()}`;
+      let creditsAdded = 0;
       if (allowance > 0) {
         creditBalance = await this.addCredits(
           allowance,
           "plan_allowance",
-          { referenceId: `mock_plan_${newPlan}_${Date.now()}` },
+          { referenceId },
           ctx,
         );
+        creditsAdded = allowance;
       }
+      const price = getPlanTierConfig(newPlan).priceUsdMonthly;
+      await this.recordCommerceEvent({
+        kind: "plan_change",
+        source: "mock",
+        paymentStatus: "simulated",
+        creditsAdded,
+        amountCents: price == null ? null : Math.round(price * 100),
+        currency: price == null ? null : "usd",
+        planFrom: normalizeOrganizationPlan(before.plan),
+        planTo: updated.plan,
+        actorUserId: ctx.actorId,
+        idempotencyKey: referenceId,
+        referenceId,
+      });
     }
 
     return {
@@ -466,6 +541,30 @@ export class BillingService {
       throw new BillingAccountNotFoundError(this.orgId.toString());
     }
     return updated;
+  }
+
+  async findAccountPlan(): Promise<OrganizationPlan | null> {
+    const account = await this.repo.findByOrg();
+    return account?.plan ?? null;
+  }
+
+  /**
+   * Append-only commercial history for purchases, plan changes, and payments.
+   * Callers that already applied credits should record the outcome here.
+   */
+  async recordCommerceEvent(
+    input: Omit<RecordCommerceEventInput, "organizationId">,
+  ): Promise<void> {
+    await recordCommerceEvent(this.db, {
+      ...input,
+      organizationId: this.orgId,
+    });
+  }
+
+  async listCommerceEvents(
+    filters: CommerceEventListFilters = {},
+  ): Promise<{ events: CommerceEventView[]; total: number; limit: number; offset: number }> {
+    return listCommerceEvents(this.db, this.orgId, filters);
   }
 
   // ── Private helpers ──────────────────────────────────────────────

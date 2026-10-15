@@ -2,7 +2,9 @@ import { ObjectId, type Db } from "mongodb";
 import type { Seed } from "./001-rbac.js";
 import { superadmin as superadminConfig } from "../../config.js";
 import { AUTH_COLLECTIONS } from "../../modules/auth/auth.schema.js";
+import { BillingRepository } from "../../modules/billing/billing.repository.js";
 import { OrganizationRepository } from "../../modules/organization/organization.repository.js";
+import { normalizeOrganizationPlan } from "../../modules/organization/organization.schema.js";
 
 const DEFAULT_ORG_SLUG = "default";
 
@@ -43,6 +45,19 @@ export const seed006SuperadminDefaultOrg: Seed = {
       console.log("  ✓ Created default organization");
     } else {
       console.log("  – Default organization already exists");
+    }
+
+    const billingRepo = new BillingRepository(db, defaultOrg._id);
+    const existingBilling = await billingRepo.findByOrg();
+    if (!existingBilling) {
+      await billingRepo.create(
+        normalizeOrganizationPlan(
+          typeof defaultOrg.plan === "string" ? defaultOrg.plan : "free",
+        ),
+      );
+      console.log("  ✓ Created billing account for default organization");
+    } else {
+      console.log("  – Default organization billing account already exists");
     }
 
     const orgAdminRole = await rolesCollection.findOne({ name: "org_admin" });

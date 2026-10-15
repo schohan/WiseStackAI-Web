@@ -1,4 +1,6 @@
 <script lang="ts">
+	import PurchaseHistoryPanel from "./PurchaseHistoryPanel.svelte";
+
 	interface Props {
 		orgId: string;
 	}
@@ -104,6 +106,7 @@
 	let creditsNote = $state("");
 	let creditsSubmitting = $state(false);
 	let creditsError = $state<string | null>(null);
+	let historyRefresh = $state(0);
 
 	let opsEditOpen = $state(false);
 	let opsSaving = $state(false);
@@ -153,6 +156,29 @@
 		}
 	}
 
+	async function createBillingAccount() {
+		if (!org || actionLoading) return;
+		actionLoading = true;
+		error = null;
+		try {
+			const res = await fetch(`/api/admin/billing/${orgId}`, {
+				method: "PUT",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ plan: org.plan }),
+				credentials: "include",
+			});
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to create billing account");
+			}
+			await fetchDetail();
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Failed to create billing account";
+		} finally {
+			actionLoading = false;
+		}
+	}
+
 	async function assumeOrg() {
 		assumeLoading = true;
 		try {
@@ -186,7 +212,7 @@
 					throw new Error(data.error ?? "Failed to update");
 				}
 			}
-			if (editPlan !== org.plan) {
+			if (editPlan !== org.plan || !org.billing) {
 				const res = await fetch(`/api/admin/billing/${orgId}`, {
 					method: "PUT",
 					headers: { "Content-Type": "application/json" },
@@ -199,6 +225,7 @@
 				}
 			}
 			editOpen = false;
+			historyRefresh += 1;
 			await fetchDetail();
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Update failed";
@@ -327,6 +354,7 @@
 			addCreditsOpen = false;
 			creditsAmount = 100;
 			creditsNote = "";
+			historyRefresh += 1;
 			await fetchDetail();
 		} catch (err) {
 			creditsError = err instanceof Error ? err.message : "Add credits failed";
@@ -565,7 +593,25 @@
 						</button>
 					</div>
 				</div>
+			{:else}
+				<div class="rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-950/30 p-4 space-y-3">
+					<h2 class="text-sm font-medium text-amber-900 dark:text-amber-100">Billing</h2>
+					<p class="text-sm text-amber-800 dark:text-amber-200">
+						No billing account exists for this organization, so the plan and credits cannot be configured.
+						Create one from the current {org.plan} plan.
+					</p>
+					<button
+						type="button"
+						disabled={actionLoading}
+						onclick={createBillingAccount}
+						class="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+					>
+						{actionLoading ? "Creating…" : "Create billing account"}
+					</button>
+				</div>
 			{/if}
+
+			<PurchaseHistoryPanel {orgId} refreshToken={historyRefresh} />
 
 			{#if org.operational}
 				<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-800/50 p-4 space-y-4">

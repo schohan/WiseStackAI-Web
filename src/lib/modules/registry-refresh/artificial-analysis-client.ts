@@ -48,6 +48,7 @@ export function resolveArtificialAnalysisApiKey(override?: string | null): strin
 export async function fetchArtificialAnalysisModels(
   signal?: AbortSignal,
   apiKey?: string | null,
+  modelsUrl?: string | null,
 ): Promise<ArtificialAnalysisModel[]> {
   const key = resolveArtificialAnalysisApiKey(apiKey);
   if (!key) {
@@ -56,7 +57,8 @@ export async function fetchArtificialAnalysisModels(
     );
   }
 
-  const res = await fetch(artificialAnalysis.modelsUrl, {
+  const url = modelsUrl?.trim() || artificialAnalysis.modelsUrl;
+  const res = await fetch(url, {
     headers: {
       accept: "application/json",
       "x-api-key": key,

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { publishCreditBalance } from "../../lib/billing/credit-balance-events";
 	import { MOCK_CREDIT_PACKS } from "../../lib/modules/billing/mock-credit-packs";
 
 	interface Props {
@@ -36,6 +37,7 @@
 				throw new Error(data.error ?? "Purchase failed");
 			}
 			success = `Added ${(data.added ?? 0).toLocaleString()} credits. Balance: ${(data.balance ?? 0).toLocaleString()}.`;
+			if (typeof data.balance === "number") publishCreditBalance(data.balance);
 			await onPurchased?.();
 		} catch (e) {
 			error = e instanceof Error ? e.message : "Purchase failed";

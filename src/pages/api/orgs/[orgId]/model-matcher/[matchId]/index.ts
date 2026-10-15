@@ -20,7 +20,7 @@ export async function GET(context: APIContext): Promise<Response> {
   if (trialId instanceof Response) return trialId;
 
   try {
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     const trial = await service.getModelMatcher(trialId, {
       headers: context.request.headers,
       actorId: new ObjectId(auth.session.user.id),
@@ -47,7 +47,7 @@ export async function DELETE(context: APIContext): Promise<Response> {
   if (trialId instanceof Response) return trialId;
 
   try {
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     const trial = await service.cancelModelMatcher(trialId, {
       headers: context.request.headers,
       actorId: new ObjectId(auth.session.user.id),

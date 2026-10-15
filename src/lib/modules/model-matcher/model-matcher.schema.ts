@@ -106,6 +106,12 @@ export interface ModelMatcherDocument {
   updatedAt: Date;
 }
 
+export interface RerunModelMatcherInput {
+  prompt: string;
+  /** Test-only execution-plane scenario. Omitted runs use the live or default path. */
+  mockScenario?: string;
+}
+
 export interface CreateModelMatcherInput {
   presetId: string;
   teamId?: string | null;

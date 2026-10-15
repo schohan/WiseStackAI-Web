@@ -9,6 +9,7 @@ import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
 } from "../../../lib/modules/billing/billing.schema.js";
+import { BILLING_COMMERCE_EVENTS_COLLECTION } from "../../../lib/modules/billing/commerce-event.schema.js";
 
 let db: Db;
 let testOrgId: ObjectId;
@@ -94,6 +95,18 @@ describe("POST /api/orgs/:orgId/billing/mock-purchase", () => {
     expect(records).toHaveLength(1);
     expect(records[0].amount).toBe(120_000);
     expect(records[0].reason).toBe("top_up");
+
+    const purchases = await db
+      .collection(BILLING_COMMERCE_EVENTS_COLLECTION)
+      .find({ organizationId: testOrgId })
+      .toArray();
+    expect(purchases).toHaveLength(1);
+    expect(purchases[0].kind).toBe("credit_purchase");
+    expect(purchases[0].paymentStatus).toBe("simulated");
+    expect(purchases[0].creditsAdded).toBe(120_000);
+    expect(purchases[0].amountCents).toBe(50_000);
+    expect(purchases[0].packId).toBe("120k");
+    expect(purchases[0].actorUserId?.toString()).toBe(testUserId);
   });
 
   it("should return 400 for invalid pack", async () => {

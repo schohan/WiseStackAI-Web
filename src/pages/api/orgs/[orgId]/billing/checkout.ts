@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
@@ -16,6 +17,7 @@ import {
 } from "../../../../../lib/modules/organization/organization.schema";
 import { PAID_PLANS } from "../../../../../lib/modules/billing/plan-config";
 import { BillingRepository } from "../../../../../lib/modules/billing/billing.repository";
+import { BillingService } from "../../../../../lib/modules/billing/billing.service";
 import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../../../../lib/modules/organization/organization.schema";
 
@@ -125,6 +127,11 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       (session.user as { email?: string }).email ?? undefined;
     const customerName = (org as { name?: string } | null)?.name ?? undefined;
 
+    const actorUserId = ObjectId.isValid(session.user.id) ? session.user.id : undefined;
+    const targetPlan =
+      mode === "subscription" && typeof body.plan === "string"
+        ? normalizeOrganizationPlan(body.plan)
+        : null;
     const result = await createCheckoutSession({
       orgId,
       db,
@@ -135,6 +142,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       customerEmail,
       customerName,
       creditsAmount,
+      actorUserId,
+      packId: mode === "one_time" && typeof body.packId === "string" ? body.packId : undefined,
+      plan: targetPlan ?? undefined,
     });
 
     if (!result.url) {
@@ -143,6 +153,22 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         500,
       );
     }
+
+    const account = await new BillingRepository(db, orgId).findByOrg();
+    await new BillingService(db, orgId).recordCommerceEvent({
+      kind: mode === "one_time" ? "credit_purchase" : "plan_change",
+      source: "stripe",
+      paymentStatus: "pending",
+      creditsAdded: mode === "one_time" ? (creditsAmount ?? 0) : 0,
+      currency: "usd",
+      packId: mode === "one_time" && typeof body.packId === "string" ? body.packId : null,
+      planFrom: account?.plan ?? null,
+      planTo: targetPlan,
+      actorUserId: actorUserId ? new ObjectId(actorUserId) : null,
+      idempotencyKey: result.commerceEventKey,
+      referenceId: result.sessionId,
+      note: mode === "one_time" ? "Checkout started" : "Subscription checkout started",
+    });
 
     return jsonResponse(
       { sessionId: result.sessionId, url: result.url },

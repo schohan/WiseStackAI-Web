@@ -55,7 +55,7 @@ export async function POST(context: APIContext): Promise<Response> {
   }
 
   try {
-    const service = trialService(auth.db, auth.orgId);
+    const service = trialService(auth.db, auth.orgId, auth);
     const trial = await service.addJudgment(
       trialId,
       {

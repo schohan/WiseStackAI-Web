@@ -1,5 +1,8 @@
-import { openRouter } from "../../config";
-import { OpenRouterClientError, resolveOpenRouterApiKey } from "./openrouter-client";
+import {
+  OpenRouterClientError,
+  openRouterApiRoot,
+  resolveOpenRouterApiKey,
+} from "./openrouter-client";
 
 export interface OpenRouterPublicEndpoint {
   name?: string;
@@ -29,8 +32,8 @@ interface OpenRouterEndpointsResponse {
   };
 }
 
-export function openRouterEndpointsUrl(modelId: string): string {
-  const base = openRouter.modelsUrl.replace(/\/models\/?$/, "");
+export function openRouterEndpointsUrl(modelId: string, apiRoot?: string): string {
+  const base = (apiRoot?.trim() || openRouterApiRoot()).replace(/\/$/, "");
   const [author, ...slugParts] = modelId.split("/");
   const slug = slugParts.join("/");
   return `${base}/models/${author}/${slug}/endpoints`;
@@ -40,6 +43,7 @@ export async function fetchOpenRouterEndpoints(
   modelId: string,
   signal?: AbortSignal,
   apiKey?: string | null,
+  apiRoot?: string,
 ): Promise<OpenRouterPublicEndpoint[]> {
   const headers: Record<string, string> = {
     accept: "application/json",
@@ -49,7 +53,7 @@ export async function fetchOpenRouterEndpoints(
     headers.authorization = `Bearer ${key}`;
   }
 
-  const res = await fetch(openRouterEndpointsUrl(modelId), { headers, signal });
+  const res = await fetch(openRouterEndpointsUrl(modelId, apiRoot), { headers, signal });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new OpenRouterClientError(
