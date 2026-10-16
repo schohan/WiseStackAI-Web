@@ -1,4 +1,5 @@
 import { artificialAnalysis } from "../../config";
+import { providerRequestFailureMessage } from "./provider-http-error";
 
 export interface ArtificialAnalysisCreator {
   id?: string;
@@ -69,7 +70,12 @@ export async function fetchArtificialAnalysisModels(
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new ArtificialAnalysisClientError(
-      `Artificial Analysis models API failed (${res.status}): ${body.slice(0, 200)}`,
+      providerRequestFailureMessage({
+        status: res.status,
+        body,
+        during: "listing models",
+        url,
+      }),
       res.status,
     );
   }

@@ -1,4 +1,5 @@
 import { openRouter } from "../../config";
+import { providerRequestFailureMessage } from "./provider-http-error";
 
 export interface OpenRouterModelArchitecture {
   modality?: string;
@@ -130,7 +131,12 @@ export async function verifyOpenRouterApiKey(
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new OpenRouterClientError(
-      `OpenRouter API key was rejected (${res.status}): ${body.slice(0, 200)}`,
+      providerRequestFailureMessage({
+        status: res.status,
+        body,
+        during: "verifying the API key",
+        url: `${root}/key`,
+      }),
       res.status,
     );
   }
@@ -160,7 +166,12 @@ export async function fetchOpenRouterModels(
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new OpenRouterClientError(
-      `OpenRouter models API failed (${res.status}): ${body.slice(0, 200)}`,
+      providerRequestFailureMessage({
+        status: res.status,
+        body,
+        during: "listing models",
+        url: `${root}/models`,
+      }),
       res.status,
     );
   }

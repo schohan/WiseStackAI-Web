@@ -7,6 +7,7 @@ import {
   type ProviderDocument,
 } from "../model-registry/model-registry.schema";
 import type { ProviderConnectionDocument } from "../provider-connections/provider-connection.schema";
+import { providerRequestFailureMessage } from "./provider-http-error";
 import { recordRegistryRefreshOutcome } from "./registry-refresh-outcome.repository";
 import { skipModelUpdateReason } from "./openrouter-ingest";
 import type { RegistryRefreshStats } from "./registry-refresh.schema";
@@ -102,11 +103,17 @@ export async function fetchDirectProviderModels(
     headers.authorization = `Bearer ${apiKey}`;
   }
 
-  const res = await fetch(modelsListUrl(connection), { headers, signal });
+  const url = modelsListUrl(connection);
+  const res = await fetch(url, { headers, signal });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(
-      `${connection.name} models API failed (${res.status}): ${body.slice(0, 200)}`,
+      providerRequestFailureMessage({
+        status: res.status,
+        body,
+        during: "listing models",
+        url,
+      }),
     );
   }
   const payload = (await res.json()) as unknown;

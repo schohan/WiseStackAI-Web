@@ -8,7 +8,7 @@
 
 **Pattern to watch for:** Do not treat a successful OpenRouter catalog fetch as proof the stored key works. Verify `GET {source}/key` with the key decrypted from that provider source, and send catalog requests to the URL stored on the source.
 
-**Fix:** OpenRouter refresh now fails when `/key` rejects the stored key, before any models are ingested. Catalog requests use the source `modelsUrl` or `apiBaseUrl`. Artificial Analysis refresh fails the job when the stored key is rejected, and uses the source `modelsUrl`.
+**Fix:** OpenRouter refresh now fails when `/key` rejects the stored key, before any models are ingested. Catalog requests use the source `modelsUrl` or `apiBaseUrl`. Artificial Analysis refresh fails the job when the stored key is rejected, and uses the source `modelsUrl`. The job error says authentication failed (401) due to a bad API key. It does not repeat provider text such as "Missing Authentication header", which describes the same rejected key.
 
 ## 2026-10-15: Default org has no billing account and no way to create one
 

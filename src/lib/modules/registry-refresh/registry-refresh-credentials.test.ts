@@ -193,7 +193,9 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
       apiKey: "bad-openrouter-key",
     });
     const calls = installFetch((call) => {
-      if (call.url.endsWith("/key")) return json(401, { error: { message: "User not found.", code: 401 } });
+      if (call.url.endsWith("/key")) {
+        return json(401, { error: { message: "Missing Authentication header", code: 401 } });
+      }
       if (call.url.endsWith("/models")) {
         return json(200, {
           data: [{ id: "zzshouldnot/ingest", name: "Should not ingest" }],
@@ -206,7 +208,9 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
     const stored = await storedConnection(slug);
 
     expect(finished.status).toBe("failed");
-    expect(finished.errorMessage).toMatch(/OpenRouter API key was rejected \(401\)/);
+    expect(finished.errorMessage).toBe(
+      "OpenRouter: Authentication failed (401) due to a bad API key. The key stored on this provider source was rejected while verifying the API key (https://catalog.example.test/api/v1/key). Update the API key and refresh again.",
+    );
     expect(finished.stats.totalFetched).toBe(0);
     expect(calls.map((call) => call.url)).toEqual(["https://catalog.example.test/api/v1/key"]);
     expect(calls[0]?.headers.get("authorization")).toBe(`Bearer ${storedApiKey(stored)}`);
@@ -329,7 +333,9 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
     const stored = await storedConnection(slug);
 
     expect(finished.status).toBe("failed");
-    expect(finished.errorMessage).toMatch(/401/);
+    expect(finished.errorMessage).toBe(
+      "Direct Host: Authentication failed (401) due to a bad API key. The key stored on this provider source was rejected while listing models (https://direct.example.test/v1/models). Update the API key and refresh again.",
+    );
     expect(stored.lastRefreshAt ?? null).toBeNull();
   });
 
@@ -377,7 +383,9 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
     const stored = await storedConnection(slug);
 
     expect(finished.status).toBe("failed");
-    expect(finished.errorMessage).toMatch(/401/);
+    expect(finished.errorMessage).toBe(
+      "Artificial Analysis: Authentication failed (401) due to a bad API key. The key stored on this provider source was rejected while listing models (https://aa.example.test/api/v2/data/llms/models). Update the API key and refresh again.",
+    );
     expect(calls[0]?.url).toBe(stored.modelsUrl);
     expect(calls[0]?.headers.get("x-api-key")).toBe(storedApiKey(stored));
     expect(calls[0]?.headers.get("x-api-key")).not.toBe(ENV_AA_KEY);

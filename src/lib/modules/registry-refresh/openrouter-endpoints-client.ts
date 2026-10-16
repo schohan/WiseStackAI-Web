@@ -3,6 +3,7 @@ import {
   openRouterApiRoot,
   resolveOpenRouterApiKey,
 } from "./openrouter-client";
+import { providerRequestFailureMessage } from "./provider-http-error";
 
 export interface OpenRouterPublicEndpoint {
   name?: string;
@@ -53,11 +54,17 @@ export async function fetchOpenRouterEndpoints(
     headers.authorization = `Bearer ${key}`;
   }
 
-  const res = await fetch(openRouterEndpointsUrl(modelId, apiRoot), { headers, signal });
+  const url = openRouterEndpointsUrl(modelId, apiRoot);
+  const res = await fetch(url, { headers, signal });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new OpenRouterClientError(
-      `OpenRouter endpoints API failed for ${modelId} (${res.status}): ${body.slice(0, 200)}`,
+      providerRequestFailureMessage({
+        status: res.status,
+        body,
+        during: `fetching endpoints for ${modelId}`,
+        url,
+      }),
       res.status,
     );
   }
