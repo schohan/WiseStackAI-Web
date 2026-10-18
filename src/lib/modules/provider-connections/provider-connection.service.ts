@@ -1,8 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
-import { RegistryRefreshService } from "../registry-refresh/registry-refresh.service";
-import type { RegistryRefreshJobDocument, RegistryRefreshSource } from "../registry-refresh/registry-refresh.schema";
 import { encryptSecret } from "./credentials-crypto";
 import { ProviderConnectionRepository } from "./provider-connection.repository";
 import {
@@ -13,7 +11,6 @@ import {
   ProviderConnectionValidationError,
   type EncryptedSecret,
   type ImportProviderConnectionsResult,
-  type ProviderConnectionAdapter,
   type ProviderConnectionDocument,
   type ProviderConnectionStatus,
   type ProviderConnectionView,
@@ -119,13 +116,6 @@ function applySecret(
   if (instruction === "keep") return current;
   if (instruction === "clear") return undefined;
   return encryptSecret(instruction);
-}
-
-function sourcesForAdapter(adapter: ProviderConnectionAdapter): RegistryRefreshSource[] {
-  if (adapter === "artificial-analysis") return ["artificial-analysis"];
-  if (adapter === "openai-compatible") return ["openai-compatible"];
-  if (adapter === "anthropic") return ["anthropic"];
-  return ["openrouter"];
 }
 
 export function patchFromRequestBody(
@@ -403,26 +393,6 @@ export class ProviderConnectionService {
     return { created, updated, errors };
   }
 
-  async refresh(id: string, ctx: AdminContext): Promise<RegistryRefreshJobDocument> {
-    const existing = await this.requireDoc(id);
-    if (existing.status !== "active") {
-      throw new ProviderConnectionValidationError("Activate the provider before refreshing models");
-    }
-    const job = await new RegistryRefreshService(this.db).triggerJob(
-      {
-        sources: sourcesForAdapter(existing.adapter),
-        trigger: "manual",
-        providerConnectionId: existing._id,
-      },
-      ctx,
-    );
-    await this.audit(ctx, "provider_connection.refresh", existing._id, null, {
-      ...toProviderConnectionView(existing),
-      lastRefreshJobId: job._id.toString(),
-    });
-    return job;
-  }
-
   private async requireDoc(id: string): Promise<ProviderConnectionDocument> {
     if (!ObjectId.isValid(id)) throw new ProviderConnectionNotFoundError(id);
     const doc = await this.repo.findById(new ObjectId(id));
@@ -435,8 +405,7 @@ export class ProviderConnectionService {
     action:
       | "provider_connection.create"
       | "provider_connection.update"
-      | "provider_connection.delete"
-      | "provider_connection.refresh",
+      | "provider_connection.delete",
     resourceId: ObjectId,
     before: ProviderConnectionView | null,
     after: ProviderConnectionView | null,

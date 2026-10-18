@@ -215,22 +215,6 @@
 		await load();
 	}
 
-	async function refresh(row: Connection) {
-		error = null;
-		notice = null;
-		const res = await fetch(`/api/admin/provider-connections/${row.id}/refresh`, {
-			method: "POST",
-			credentials: "include",
-		});
-		const body = await res.json();
-		if (!res.ok) {
-			error = body.error ?? "Refresh failed";
-			return;
-		}
-		notice = `Model refresh started (${body.job?.id ?? "job queued"}).`;
-		await load();
-	}
-
 	async function onImportFile(event: Event) {
 		const input = event.target as HTMLInputElement;
 		const file = input.files?.[0];
@@ -433,7 +417,6 @@
 							<td class="px-4 py-3">
 								<div class="flex flex-wrap gap-2">
 									<button type="button" class="text-brand-600 dark:text-brand-400 hover:underline" onclick={() => openEdit(row)}>Edit</button>
-									<button type="button" class="text-brand-600 dark:text-brand-400 hover:underline" onclick={() => refresh(row)} disabled={row.status !== "active"}>Refresh models</button>
 									{#if row.status === "active"}
 										<button type="button" class="text-slate-600 dark:text-slate-300 hover:underline" onclick={() => setStatus(row, "inactive")}>Deactivate</button>
 									{:else}

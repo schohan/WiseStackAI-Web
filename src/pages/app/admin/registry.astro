@@ -17,8 +17,14 @@ const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.isSuperadmin) return Astro.redirect("/404");
 
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+if (Astro.url.searchParams.get("tab") === "refresh") {
+	const runId = Astro.url.searchParams.get("jobId") ?? "";
+	const dest = runId
+		? `/app/admin/jobs?runId=${encodeURIComponent(runId)}`
+		: "/app/admin/jobs";
+	return Astro.redirect(dest);
+}
 const initialTab = parseAdminRegistryTab(Astro.url.search);
-const initialJobId = Astro.url.searchParams.get("jobId") ?? "";
 const initialStagedModelId = parseAdminRegistryStagedModelId(Astro.url.search);
 const initialInferenceRef = parseAdminRegistryInferenceRef(Astro.url.search);
 ---
@@ -34,12 +40,11 @@ const initialInferenceRef = parseAdminRegistryInferenceRef(Astro.url.search);
 	<div class="p-4 sm:p-6 lg:p-8">
 		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Model Registry</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
-			Review staged catalog models, promote them into the live inference catalog, and refresh ingestion from providers.
+			Review staged catalog models and promote them into the live inference catalog. Scheduled refresh lives under Jobs.
 		</p>
 		<AdminModelRegistry
 			client:load
 			{initialTab}
-			{initialJobId}
 			{initialStagedModelId}
 			{initialInferenceRef}
 		/>

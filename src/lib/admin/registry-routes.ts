@@ -1,6 +1,6 @@
-/** Route builders for admin Model Registry (staged, inference, refresh). */
+/** Route builders for admin Model Registry (staged, inference, scoring). */
 
-export type AdminRegistryTab = "staged" | "inference" | "refresh" | "scoring";
+export type AdminRegistryTab = "staged" | "inference" | "scoring";
 
 export const ADMIN_REGISTRY_ROUTES = {
 	hub: "/app/admin/registry",
@@ -18,7 +18,6 @@ export const ADMIN_REGISTRY_ROUTES = {
 export function parseAdminRegistryTab(search: string): AdminRegistryTab {
 	const tab = new URLSearchParams(search).get("tab");
 	if (tab === "inference") return "inference";
-	if (tab === "refresh") return "refresh";
 	if (tab === "scoring") return "scoring";
 	return "staged";
 }

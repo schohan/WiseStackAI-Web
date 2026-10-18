@@ -2,7 +2,6 @@
 	import { onMount } from "svelte";
 	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
-	import AdminRegistryRefreshPanel from "./AdminRegistryRefreshPanel.svelte";
 	import AdminScoringPanel from "./AdminScoringPanel.svelte";
 	import AdminRegistryModelDetailPanel from "./AdminRegistryModelDetailPanel.svelte";
 	import JsonDetailModal from "./ops/JsonDetailModal.svelte";
@@ -14,14 +13,12 @@
 
 	interface Props {
 		initialTab?: AdminRegistryTab;
-		initialJobId?: string;
 		initialStagedModelId?: string;
 		initialInferenceRef?: string;
 	}
 
 	let {
 		initialTab = "staged",
-		initialJobId = "",
 		initialStagedModelId = "",
 		initialInferenceRef = "",
 	}: Props = $props();
@@ -249,7 +246,7 @@
 		if (typeof window === "undefined") return;
 		const url = new URL(window.location.href);
 		url.searchParams.set("tab", next);
-		if (next !== "refresh") url.searchParams.delete("jobId");
+		url.searchParams.delete("jobId");
 		if (next !== "staged") url.searchParams.delete("stagedModelId");
 		if (next !== "inference") url.searchParams.delete("inferenceRef");
 		history.replaceState(null, "", url);
@@ -914,15 +911,6 @@
 		</button>
 		<button
 			type="button"
-			class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {activeTab === 'refresh'
-				? 'border-brand-600 text-brand-600 dark:text-brand-400'
-				: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-			onclick={() => setTab("refresh")}
-		>
-			Registry refresh
-		</button>
-		<button
-			type="button"
 			class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {activeTab === 'scoring'
 				? 'border-brand-600 text-brand-600 dark:text-brand-400'
 				: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
@@ -932,9 +920,7 @@
 		</button>
 	</div>
 
-	{#if activeTab === "refresh"}
-		<AdminRegistryRefreshPanel {initialJobId} />
-	{:else if activeTab === "scoring"}
+	{#if activeTab === "scoring"}
 		<AdminScoringPanel />
 	{:else if activeTab === "staged"}
 
@@ -1173,7 +1159,7 @@
 								<td class="px-4 py-3 text-sm whitespace-nowrap">
 									{#if row.lastRefresh}
 										<a
-											href={`/app/admin/registry?tab=refresh&jobId=${row.lastRefresh.jobId}`}
+											href={`/app/admin/jobs?runId=${row.lastRefresh.jobId}`}
 											class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline"
 											title={row.lastRefresh.jobId}
 										>

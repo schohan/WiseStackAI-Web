@@ -19,11 +19,13 @@ export class RegistryRefreshJobRepository {
     trigger: RegistryRefreshTrigger;
     providerConnectionId?: ObjectId;
     providerConnectionIds?: ObjectId[];
+    platformJobId?: ObjectId;
   }): Promise<RegistryRefreshJobDocument> {
     const now = new Date();
     const doc: Omit<RegistryRefreshJobDocument, "_id"> = {
       status: "queued",
       trigger: input.trigger,
+      ...(input.platformJobId ? { platformJobId: input.platformJobId } : {}),
       sources: input.sources,
       ...(input.sourceNames?.length ? { sourceNames: input.sourceNames } : {}),
       ...(input.providerConnectionId
@@ -58,13 +60,34 @@ export class RegistryRefreshJobRepository {
       .findOne({ status: { $in: ["queued", "running"] } });
   }
 
+  async findActiveForPlatformJob(platformJobId: ObjectId): Promise<RegistryRefreshJobDocument | null> {
+    return this.db
+      .collection<RegistryRefreshJobDocument>(REGISTRY_REFRESH_JOBS_COLLECTION)
+      .findOne({ platformJobId, status: { $in: ["queued", "running"] } });
+  }
+
+  async findActivePlatformJobIds(platformJobIds: ObjectId[]): Promise<ObjectId[]> {
+    if (platformJobIds.length === 0) return [];
+    const docs = await this.db
+      .collection<RegistryRefreshJobDocument>(REGISTRY_REFRESH_JOBS_COLLECTION)
+      .find({
+        platformJobId: { $in: platformJobIds },
+        status: { $in: ["queued", "running"] },
+      })
+      .project<{ platformJobId: ObjectId }>({ platformJobId: 1 })
+      .toArray();
+    return docs.flatMap((doc) => (doc.platformJobId ? [doc.platformJobId] : []));
+  }
+
   async list(options: {
     limit: number;
     offset: number;
     status?: RegistryRefreshJobStatus;
+    platformJobId?: ObjectId;
   }): Promise<{ jobs: RegistryRefreshJobDocument[]; total: number }> {
     const filter: Record<string, unknown> = {};
     if (options.status) filter.status = options.status;
+    if (options.platformJobId) filter.platformJobId = options.platformJobId;
 
     const col = this.db.collection<RegistryRefreshJobDocument>(
       REGISTRY_REFRESH_JOBS_COLLECTION,

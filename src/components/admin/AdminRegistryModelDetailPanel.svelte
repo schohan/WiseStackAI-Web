@@ -260,7 +260,7 @@
 					{#each data.refreshHistory as run (run.jobId + run.at)}
 						<li class="px-3 py-2 text-sm">
 							<a
-								href={`/app/admin/registry?tab=refresh&jobId=${run.jobId}`}
+								href={`/app/admin/jobs?runId=${run.jobId}`}
 								class="font-mono text-xs text-brand-600 dark:text-brand-400 hover:underline"
 								title={run.jobId}
 							>

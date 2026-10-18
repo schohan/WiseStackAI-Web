@@ -61,7 +61,14 @@ The Admin module provides superadmin operations for tenant management, platform 
 | GET | `/api/admin/ops/execution-plane/evals/:jobId` | Yes | superadmin | Live eval job |
 | GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Yes | superadmin | Live synthesis job |
 | GET | `/api/admin/ops/registry-refresh-jobs` | Yes | superadmin | List registry refresh |
-| POST | `/api/admin/ops/registry-refresh-jobs` | Yes | superadmin | Trigger registry refresh |
+| GET | `/api/admin/jobs` | Yes | superadmin | List platform jobs |
+| POST | `/api/admin/jobs` | Yes | superadmin | Create a scheduled job |
+| GET | `/api/admin/jobs/:jobId` | Yes | superadmin | Job detail |
+| PATCH | `/api/admin/jobs/:jobId` | Yes | superadmin | Update a job |
+| DELETE | `/api/admin/jobs/:jobId` | Yes | superadmin | Delete a job with no active run |
+| POST | `/api/admin/jobs/:jobId/run` | Yes | superadmin | Run a job now |
+| GET | `/api/admin/jobs/:jobId/runs` | Yes | superadmin | Runs for a job |
+| POST | `/api/admin/ops/registry-refresh-jobs` | Yes | superadmin | Retired; create the job under Jobs |
 | GET | `/api/admin/ops/registry-refresh-jobs/:jobId` | Yes | superadmin | Registry refresh detail |
 | POST | `/api/admin/ops/registry-refresh-jobs/:jobId` | Yes | superadmin | Cancel registry refresh |
 | POST | `/api/superadmin/assume-org` | Yes | superadmin | Set/clear assumed-org cookie |

@@ -4,7 +4,6 @@
 	import SynthesisDetailPanel from "./SynthesisDetailPanel.svelte";
 	import ModelMatcherDetailPanel from "./ModelMatcherDetailPanel.svelte";
 	import JsonDetailModal from "./JsonDetailModal.svelte";
-	import { ADMIN_REGISTRY_ROUTES } from "../../../lib/admin/registry-routes";
 
 	type Tab = "overview" | "evals" | "synthesis" | "model-matcher" | "execution-plane";
 
@@ -429,7 +428,7 @@
 
 	$effect(() => {
 		if (window.location.hash.replace(/^#/, "").trim() === "registry-refresh") {
-			window.location.replace(ADMIN_REGISTRY_ROUTES.tab("refresh"));
+			window.location.replace("/app/admin/jobs");
 			return;
 		}
 		tab = tabFromHash(window.location.hash);
@@ -754,7 +753,7 @@
 				<div class="flex items-center justify-between gap-3">
 					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent registry refresh jobs</h2>
 					<a
-						href={ADMIN_REGISTRY_ROUTES.tab("refresh")}
+						href="/app/admin/jobs"
 						class="text-sm text-brand-600 dark:text-brand-400 hover:underline"
 					>
 						View all →
@@ -784,7 +783,7 @@
 									<td class="px-3 py-2 whitespace-nowrap text-xs">{fmtTime(job.createdAt)}</td>
 									<td class="px-3 py-2">
 										<a
-											href={ADMIN_REGISTRY_ROUTES.tab("refresh", { jobId: job._id })}
+											href={`/app/admin/jobs?runId=${job._id}`}
 											class="text-brand-600 dark:text-brand-400 hover:underline text-sm"
 										>
 											View

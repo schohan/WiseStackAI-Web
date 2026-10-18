@@ -78,7 +78,7 @@ Superadmin UI at `/app/admin/registry?tab=scoring` (not Platform Ops). Edits glo
 
 ## Registry refresh
 
-In-process ingest job (OpenRouter / Artificial Analysis) stored in `registryRefreshJobs`. Triggered from Platform Ops Overview or `/app/admin/registry?tab=refresh`. Recomputes scores after ingest; scoring failure does not fail ingest.
+In-process ingest run (OpenRouter / Artificial Analysis) stored in `registryRefreshJobs`. Superadmin creates a scheduled definition in `platformJobs` at `/app/admin/jobs` (nav: **Jobs**) and can also run it now. Recomputes scores after ingest; scoring failure does not fail ingest.
 
 ## Progress stages
 
@@ -104,7 +104,7 @@ In-process ingest job (OpenRouter / Artificial Analysis) stored in `registryRefr
 
 ## Platform Ops
 
-Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Overview, Evals, **Synthesis**, Execution plane. Registry refresh jobs are listed on **Overview** (hash `#registry-refresh` maps there); trigger/history also live on `/app/admin/registry?tab=refresh`. The `#synthesis` tab lists persisted synthesis jobs across tenants; the Execution plane tab lists **in-memory** jobs on the worker (lost on restart). **Scoring** is not an Ops tab — it lives on `/app/admin/registry?tab=scoring`. Product spec: [platform-ops.md](../00-product/platform-ops.md).
+Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Overview, Evals, **Synthesis**, Execution plane. Recent registry refresh runs are listed on **Overview**; creating, scheduling, and running them lives at `/app/admin/jobs` (nav: **Jobs**). The `#synthesis` tab lists persisted synthesis jobs across tenants; the Execution plane tab lists **in-memory** jobs on the worker (lost on restart). **Scoring** is not an Ops tab — it lives on `/app/admin/registry?tab=scoring`. Product spec: [platform-ops.md](../00-product/platform-ops.md).
 
 ## Code references
 

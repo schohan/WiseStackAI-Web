@@ -45,7 +45,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 26 | Realtime (SSE) | Control Plane | `/api/orgs/.../evaluations/:runId/stream` | — | Planned |
 | 27 | Metrics aggregation | Control Plane | — (internal) + UI consumption | `metrics_runs`, `metrics_rollups` (planned) | Planned |
 
-Registry refresh is not a separate index row: it lives under Admin / Model Registry (`registryRefreshJobs`, in-process worker).
+Registry refresh runs are not a separate index row. Definitions live in superadmin **Jobs** (`platformJobs`, `/app/admin/jobs`); each run is stored in `registryRefreshJobs` and executed by the in-process worker.
 
 ---
 
@@ -228,8 +228,8 @@ Registry refresh is not a separate index row: it lives under Admin / Model Regis
 - System use case: SYS-4, application use cases: UC-1.2, UC-0.2
 - Read by all authenticated users. Write by superadmin only.
 - **Staging vs live:** `stagedModels` ingest from OpenRouter / Artificial Analysis; superadmin **promotes** into live `inferenceModels`. Tenant browse uses the inference catalog.
-- Tenant UI: `/app/registry` **Browse** + **Collections** tabs. Admin: `/app/admin/registry?tab=staged|inference|refresh|scoring`
-- **Registry refresh:** in-process worker (`src/lib/modules/registry-refresh/`); jobs in `registryRefreshJobs`; trigger/list from Platform Ops. After ingest, scoring is recomputed (failure is recorded on the job and does not fail ingest).
+- Tenant UI: `/app/registry` **Browse** + **Collections** tabs. Admin: `/app/admin/registry?tab=staged|inference|scoring`
+- **Registry refresh:** scheduled from `/app/admin/jobs` (`platformJobs`). Runs stay in `registryRefreshJobs` and execute in-process (`src/lib/modules/registry-refresh/`). After ingest, scoring is recomputed (failure is recorded on the run and does not fail ingest).
 
 **Provider key fields:** `_id`, `name`, `slug`, `regions`, `complianceCertifications`, `status`
 
@@ -357,9 +357,9 @@ These are Tier 2/3 features. Summary:
 | Module | Responsibility |
 | --- | --- |
 | **System Config** | Feature flags (including `enableModelMatcher`), rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. |
-| **Admin** | Superadmin dashboard: tenant listing, platform health, **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, **registry refresh**), registry management (staged / inference / refresh / **scoring**), support tools. |
+| **Admin** | Superadmin dashboard: tenant listing, platform health, **Jobs** (`/app/admin/jobs`), **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, recent registry refresh runs), registry management (staged / inference / **scoring**), support tools. |
 
-**Registry refresh (under Admin):** `GET/POST /api/admin/ops/registry-refresh-jobs`. In-process worker; not a BullMQ queue.
+**Jobs (under Admin):** `/app/admin/jobs` and `/api/admin/jobs`. Registry refresh is the first job type. Every job requires an hourly, daily, or weekly UTC schedule and can also be run now. The maintenance route starts due jobs. Runs stay in `registryRefreshJobs`; list/detail/cancel remain on `/api/admin/ops/registry-refresh-jobs`. In-process worker; not a BullMQ queue.
 
 ---
 

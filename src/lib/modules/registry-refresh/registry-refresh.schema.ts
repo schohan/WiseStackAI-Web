@@ -49,6 +49,8 @@ export interface RegistryRefreshJobDocument {
   _id: ObjectId;
   status: RegistryRefreshJobStatus;
   trigger: RegistryRefreshTrigger;
+  /** Platform job definition that started this run, when one exists. */
+  platformJobId?: ObjectId;
   sources: RegistryRefreshSource[];
   /** Display names of the provider sources this job refreshes, in run order. */
   sourceNames?: string[];
@@ -74,6 +76,7 @@ export interface TriggerRegistryRefreshInput {
   providerConnectionIds?: ObjectId[];
   /** Refresh every active provider source. */
   allSources?: boolean;
+  platformJobId?: ObjectId;
 }
 
 export class RegistryRefreshJobNotFoundError extends Error {

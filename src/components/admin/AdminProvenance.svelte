@@ -342,7 +342,7 @@
 								<td class="px-3 py-2 text-slate-700 dark:text-slate-300">
 									{#if source.lastJob && source.lastRefreshJobId}
 										<a
-											href={`/app/admin/registry?tab=refresh&jobId=${source.lastRefreshJobId}`}
+											href={`/app/admin/jobs?runId=${source.lastRefreshJobId}`}
 											class="text-brand-600 hover:underline dark:text-brand-400"
 										>
 											{source.lastJob.status}

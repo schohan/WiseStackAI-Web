@@ -154,6 +154,14 @@ export const AUDIT_ACTIONS = [
   "provider_connection.import",
   "provider_connection.refresh",
 
+  // Platform jobs (superadmin)
+  "platform_job.create",
+  "platform_job.update",
+  "platform_job.delete",
+  "platform_job.run",
+  "registry_refresh.trigger",
+  "registry_refresh.cancel",
+
   // Model registry (superadmin)
   "model.create",
   "model.update",

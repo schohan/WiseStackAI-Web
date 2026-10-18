@@ -75,7 +75,7 @@ Clicking a live synthesis row loads `/api/admin/ops/execution-plane/synthesis/:j
 
 ### Registry refresh (on Overview)
 
-Superadmin-triggered (or scheduled) pulls from OpenRouter / Artificial Analysis into `providers` + `stagedModels`. History, trigger, detail, and cancel live under `/api/admin/ops/registry-refresh-jobs`. Registry refresh is **not** a tenant synthesis or eval job; it keeps the global model catalog current (UC-0.2).
+Recent registry refresh runs are summarized here. Creating and scheduling them is a superadmin **Jobs** task at `/app/admin/jobs`: every job has an hourly, daily, or weekly UTC schedule and can also be run now. Runs still land in `registryRefreshJobs` and pull OpenRouter / Artificial Analysis (and other saved provider sources) into `providers` + `stagedModels`. Detail and cancel stay on `/api/admin/ops/registry-refresh-jobs`. Registry refresh is **not** a tenant synthesis or eval job; it keeps the global model catalog current (UC-0.2).
 
 ---
 

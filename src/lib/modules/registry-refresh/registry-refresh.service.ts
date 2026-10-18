@@ -128,6 +128,7 @@ export class RegistryRefreshService {
       trigger: input.trigger ?? "manual",
       providerConnectionId: connections.length === 1 ? connections[0]?._id : input.providerConnectionId,
       providerConnectionIds: connections.map((connection) => connection._id),
+      platformJobId: input.platformJobId,
     });
 
     await this.auditRepo.log(

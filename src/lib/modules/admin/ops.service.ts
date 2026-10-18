@@ -714,6 +714,7 @@ export interface ListRegistryRefreshJobsOptions {
   status?: string;
   createdFrom?: Date;
   createdTo?: Date;
+  platformJobId?: string;
 }
 
 export async function listRegistryRefreshJobsForAdmin(
@@ -722,6 +723,9 @@ export async function listRegistryRefreshJobsForAdmin(
 ): Promise<{ jobs: RegistryRefreshJobSummary[]; total: number }> {
   const filter: Record<string, unknown> = {};
   if (options.status) filter.status = options.status;
+  if (options.platformJobId && ObjectId.isValid(options.platformJobId)) {
+    filter.platformJobId = new ObjectId(options.platformJobId);
+  }
   if (options.createdFrom || options.createdTo) {
     const createdAt: Record<string, Date> = {};
     if (options.createdFrom) createdAt.$gte = options.createdFrom;

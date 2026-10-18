@@ -1,15 +1,8 @@
 import type { APIContext } from "astro";
-import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { parseAdminDateBound } from "../../../../../lib/admin/admin-date-range";
 import { listRegistryRefreshJobsForAdmin } from "../../../../../lib/modules/admin/ops.service";
-import { RegistryRefreshService } from "../../../../../lib/modules/registry-refresh/registry-refresh.service";
-import {
-  RegistryRefreshJobConflictError,
-  RegistryRefreshValidationError,
-  type RegistryRefreshSource,
-} from "../../../../../lib/modules/registry-refresh/registry-refresh.schema";
 
 export const prerender = false;
 
@@ -63,51 +56,11 @@ export async function POST({ request }: APIContext): Promise<Response> {
   const superadminCheck = await requireSuperadmin(db, session.user.id);
   if (superadminCheck instanceof Response) return superadminCheck;
 
-  let body: { sources?: string[]; connectionIds?: string[]; all?: boolean } = {};
-  try {
-    body = (await request.json()) as { sources?: string[]; connectionIds?: string[]; all?: boolean };
-  } catch {
-    return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
-  }
-
-  const connectionIds = Array.isArray(body.connectionIds) ? body.connectionIds : [];
-  if (connectionIds.some((id) => !ObjectId.isValid(id))) {
-    return jsonResponse({ error: "A provider source id is invalid", code: "VALIDATION_ERROR" }, 400);
-  }
-
-  try {
-    const service = new RegistryRefreshService(db);
-    const job = await service.triggerJob(
-      {
-        sources: body.sources?.length ? (body.sources as RegistryRefreshSource[]) : undefined,
-        providerConnectionIds: connectionIds.length
-          ? connectionIds.map((id) => new ObjectId(id))
-          : undefined,
-        allSources: body.all === true,
-        trigger: "manual",
-      },
-      {
-        headers: request.headers,
-        actorId: new ObjectId(session.user.id),
-      },
-    );
-    return jsonResponse({
-      job: {
-        _id: job._id.toString(),
-        status: job.status,
-        sources: job.sources,
-        trigger: job.trigger,
-        createdAt: job.createdAt.toISOString(),
-      },
-    }, 201);
-  } catch (err) {
-    if (err instanceof RegistryRefreshValidationError) {
-      return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
-    }
-    if (err instanceof RegistryRefreshJobConflictError) {
-      return jsonResponse({ error: err.message, code: "CONFLICT" }, 409);
-    }
-    const message = err instanceof Error ? err.message : "Failed to start registry refresh";
-    return jsonResponse({ error: message, code: "INTERNAL_ERROR" }, 500);
-  }
+  return jsonResponse(
+    {
+      error: "Create a scheduled job under Jobs and use Run now.",
+      code: "GONE",
+    },
+    410,
+  );
 }
