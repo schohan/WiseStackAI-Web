@@ -25,7 +25,7 @@ import type {
   RecommendationTier,
 } from "../recommendation-engine/recommendation.schema";
 import { evaluationBackend } from "../../config";
-import { credentialsByCatalogProviderId } from "../provider-connections/resolve-credentials";
+import { credentialsByCatalogProviderId } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 import { evaluationTrace } from "./evaluation-trace";
 import {
   EvaluationBackendClient,

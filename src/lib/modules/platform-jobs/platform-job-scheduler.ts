@@ -1,7 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { randomUUID } from "node:crypto";
-import { RegistryRefreshService } from "../registry-refresh/registry-refresh.service";
-import { RegistryRefreshJobConflictError } from "../registry-refresh/registry-refresh.schema";
+import { RegistryRefreshService } from "../../features/model-ingestion/workflows/job-management/registry-refresh.service";
+import { RegistryRefreshJobConflictError } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
 import { computeNextRunAt } from "./platform-job-schedule";
 import {
   PLATFORM_JOBS_COLLECTION,

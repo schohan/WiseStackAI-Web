@@ -5,7 +5,7 @@ import type { EvaluationDocument } from "../evaluations/evaluation.schema";
 import {
   toInferenceCredentialWire,
   type ResolvedInferenceCredentials,
-} from "../provider-connections/resolve-credentials";
+} from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 
 /** Omit null/invalid values so the execution plane contract accepts the payload. */
 export function wireInferenceSettings(

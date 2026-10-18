@@ -1,12 +1,12 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
-import { RegistryRefreshJobRepository } from "../registry-refresh/registry-refresh-job.repository";
-import { planRegistryRefresh, RegistryRefreshService } from "../registry-refresh/registry-refresh.service";
+import { RegistryRefreshJobRepository } from "../../features/model-ingestion/workflows/job-management/registry-refresh-job.repository";
+import { planRegistryRefresh, RegistryRefreshService } from "../../features/model-ingestion/workflows/job-management/registry-refresh.service";
 import {
   RegistryRefreshJobConflictError,
   type RegistryRefreshJobDocument,
-} from "../registry-refresh/registry-refresh.schema";
+} from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
 import {
   computeNextRunAt,
   formatPlatformJobSchedule,

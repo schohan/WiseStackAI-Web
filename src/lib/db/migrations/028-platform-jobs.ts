@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import { PLATFORM_JOBS_COLLECTION } from "../../modules/platform-jobs/platform-job.schema.js";
-import { REGISTRY_REFRESH_JOBS_COLLECTION } from "../../modules/registry-refresh/registry-refresh.schema.js";
+import { REGISTRY_REFRESH_JOBS_COLLECTION } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 export const migration028PlatformJobs: Migration = {

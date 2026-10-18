@@ -229,7 +229,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Read by all authenticated users. Write by superadmin only.
 - **Staging vs live:** `stagedModels` ingest from OpenRouter / Artificial Analysis; superadmin **promotes** into live `inferenceModels`. Tenant browse uses the inference catalog.
 - Tenant UI: `/app/registry` **Browse** + **Collections** tabs. Admin: `/app/admin/registry?tab=staged|inference|scoring`
-- **Registry refresh:** scheduled from `/app/admin/jobs` (`platformJobs`). Runs stay in `registryRefreshJobs` and execute in-process (`src/lib/modules/registry-refresh/`). After ingest, scoring is recomputed (failure is recorded on the run and does not fail ingest).
+- **Registry refresh:** scheduled from `/app/admin/jobs` (`platformJobs`). Runs stay in `registryRefreshJobs` and execute in-process (`src/lib/features/model-ingestion/workflows/job-management/`). After ingest, scoring is recomputed (failure is recorded on the run and does not fail ingest). Spec: [`docs/features/model-ingestion/README.md`](../features/model-ingestion/README.md).
 
 **Provider key fields:** `_id`, `name`, `slug`, `regions`, `complianceCertifications`, `status`
 

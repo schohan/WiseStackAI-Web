@@ -24,7 +24,7 @@ import { providerUsageFromWire } from "../../provider-usage";
 import {
   resolveInferenceCredentials,
   toInferenceCredentialWire,
-} from "../provider-connections/resolve-credentials";
+} from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 import { PromptNotFoundError } from "../prompts/prompt.schema";
 import { PromptTemplateService } from "../prompts/prompt.service";
 import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../model-matcher-backend-client";

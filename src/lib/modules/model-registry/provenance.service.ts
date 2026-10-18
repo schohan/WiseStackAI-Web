@@ -1,9 +1,9 @@
 import { type Db, type Document, ObjectId } from "mongodb";
-import { ProviderConnectionRepository } from "../provider-connections/provider-connection.repository";
-import { toProviderConnectionView } from "../provider-connections/provider-connection.view";
-import type { ProviderConnectionAdapter } from "../provider-connections/provider-connection.schema";
-import { REGISTRY_REFRESH_JOBS_COLLECTION } from "../registry-refresh/registry-refresh.schema";
-import type { RegistryRefreshJobDocument } from "../registry-refresh/registry-refresh.schema";
+import { ProviderConnectionRepository } from "../../features/model-ingestion/workflows/source-management/provider-connection.repository";
+import { toProviderConnectionView } from "../../features/model-ingestion/workflows/source-management/provider-connection.view";
+import type { ProviderConnectionAdapter } from "../../features/model-ingestion/workflows/source-management/provider-connection.schema";
+import { REGISTRY_REFRESH_JOBS_COLLECTION } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
+import type { RegistryRefreshJobDocument } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
 import { INFERENCE_MODELS_COLLECTION } from "./inference-model.schema";
 import {
   PROVIDERS_COLLECTION,

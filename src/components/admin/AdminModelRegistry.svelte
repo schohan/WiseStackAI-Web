@@ -5,7 +5,7 @@
 	import AdminScoringPanel from "./AdminScoringPanel.svelte";
 	import AdminRegistryModelDetailPanel from "./AdminRegistryModelDetailPanel.svelte";
 	import JsonDetailModal from "./ops/JsonDetailModal.svelte";
-	import { refreshOutcomeLabel } from "../../lib/modules/registry-refresh/registry-refresh-outcome.schema";
+	import { refreshOutcomeLabel } from "../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
 	import {
 		parseAdminRegistryTab,
 		type AdminRegistryTab,

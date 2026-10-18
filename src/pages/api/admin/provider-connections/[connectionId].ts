@@ -6,11 +6,11 @@ import {
   ProviderConnectionConflictError,
   ProviderConnectionNotFoundError,
   ProviderConnectionValidationError,
-} from "../../../../lib/modules/provider-connections/provider-connection.schema";
+} from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.schema";
 import {
   patchFromRequestBody,
   ProviderConnectionService,
-} from "../../../../lib/modules/provider-connections/provider-connection.service";
+} from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.service";
 
 export const prerender = false;
 

@@ -22,8 +22,8 @@ import {
 } from "./registry-capabilities";
 import { sortAdminInferenceRows } from "./inference-provider-groups";
 import { timestampInAdminDateRange } from "../../admin/admin-date-range";
-import { RegistryRefreshOutcomeRepository } from "../registry-refresh/registry-refresh-outcome.repository";
-import type { RefreshRunSummary } from "../registry-refresh/registry-refresh-outcome.schema";
+import { RegistryRefreshOutcomeRepository } from "../../features/model-ingestion/workflows/job-management/registry-refresh-outcome.repository";
+import type { RefreshRunSummary } from "../../features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
 import type { BulkPromoteFilters } from "../../admin/registry-staged-filters";
 import {
   InferenceModelNotPromotedError,

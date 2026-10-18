@@ -1,6 +1,6 @@
 <script lang="ts">
 	import DetailFieldTable, { type DetailField } from "./DetailFieldTable.svelte";
-	import { refreshOutcomeLabel } from "../../../lib/modules/registry-refresh/registry-refresh-outcome.schema";
+	import { refreshOutcomeLabel } from "../../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
 
 	interface Props {
 		data: Record<string, unknown>;

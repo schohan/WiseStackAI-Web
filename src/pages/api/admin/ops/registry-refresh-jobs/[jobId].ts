@@ -3,10 +3,10 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { getRegistryRefreshJobDetailForAdmin } from "../../../../../lib/modules/admin/ops.service";
-import { RegistryRefreshOutcomeRepository } from "../../../../../lib/modules/registry-refresh/registry-refresh-outcome.repository";
-import type { RegistryRefreshOutcomeKind } from "../../../../../lib/modules/registry-refresh/registry-refresh-outcome.schema";
-import { RegistryRefreshService } from "../../../../../lib/modules/registry-refresh/registry-refresh.service";
-import { RegistryRefreshJobNotFoundError } from "../../../../../lib/modules/registry-refresh/registry-refresh.schema";
+import { RegistryRefreshOutcomeRepository } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.repository";
+import type { RegistryRefreshOutcomeKind } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
+import { RegistryRefreshService } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.service";
+import { RegistryRefreshJobNotFoundError } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.schema";
 
 export const prerender = false;
 

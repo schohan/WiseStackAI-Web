@@ -2,7 +2,7 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
-import { RegistryRefreshValidationError } from "../../../../lib/modules/registry-refresh/registry-refresh.schema";
+import { RegistryRefreshValidationError } from "../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.schema";
 import {
   PlatformJobConflictError,
   PlatformJobNotFoundError,

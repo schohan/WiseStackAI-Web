@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { PROVIDER_CONNECTIONS_COLLECTION } from "../../modules/provider-connections/provider-connection.schema.js";
+import { PROVIDER_CONNECTIONS_COLLECTION } from "../../features/model-ingestion/workflows/source-management/provider-connection.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 export const migration026ProviderConnections: Migration = {

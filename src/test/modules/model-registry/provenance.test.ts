@@ -2,7 +2,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Db, ObjectId } from "mongodb";
 import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
 import { requireSuperadminOrNotFound } from "../../../lib/middleware/rbac.js";
-import { emptyRegistryRefreshStats } from "../../../lib/modules/registry-refresh/registry-refresh.schema.js";
+import { emptyRegistryRefreshStats } from "../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.schema.js";
 import { ProvenanceService } from "../../../lib/modules/model-registry/provenance.service.js";
 import {
   FRESHNESS_MS,

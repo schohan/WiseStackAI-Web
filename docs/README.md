@@ -13,7 +13,7 @@
 - **Feature specs:** [00-product/golden-synthesis.md](00-product/golden-synthesis.md) (UC-1.12), [00-product/platform-ops.md](00-product/platform-ops.md) (UC-0.6).
 - **Evaluation architecture:** [02-architecture/05-eval-pipeline.md](02-architecture/05-eval-pipeline.md); build sequence in [tasks/eval-implementation-plan.md](../tasks/eval-implementation-plan.md) and [tasks/eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md).
 - **External agent access (MCP, REST docs, DNS-AID, ANS):** [02-architecture/06-external-agent-access.md](02-architecture/06-external-agent-access.md); build sequence in [tasks/agent-access-implementation-plan.md](../tasks/agent-access-implementation-plan.md); ANS ops checklist in [02-architecture/ans-registration-checklist.md](02-architecture/ans-registration-checklist.md).
-- **After time away:** Add [00-llm-context/main-modules-summary.md](00-llm-context/main-modules-summary.md) and the **one module** you are touching: `03-modules/<module>/module-context.md` and `03-modules/<module>/implementation-status.md`. If the task touches workspaces or datasets, also read [00-llm-context/workspace-glossary.md](00-llm-context/workspace-glossary.md). Saved prompts (UC-1.14, not built): [03-modules/prompts/module-context.md](03-modules/prompts/module-context.md).
+- **After time away:** Add [00-llm-context/main-modules-summary.md](00-llm-context/main-modules-summary.md). For a product capability, open [features/README.md](features/README.md) and that feature's dossier. For a platform module, open `03-modules/<module>/module-context.md` and `implementation-status.md`. If the task touches workspaces or datasets, also read [00-llm-context/workspace-glossary.md](00-llm-context/workspace-glossary.md). Saved prompts (UC-1.14, not built): [03-modules/prompts/module-context.md](03-modules/prompts/module-context.md).
 
 ---
 
@@ -28,6 +28,7 @@ Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/`
 | [00_-requirements/](00_-requirements/) | PRD and developer requirement summary (web vs backend split) |
 | [02-architecture/](02-architecture/) | C4 diagrams, the eval pipeline (Control Plane vs Execution Plane), and [external agent access](02-architecture/06-external-agent-access.md) |
 | [03-modules/](03-modules/) | Per-module context and implementation status, including **golden-synthesis**. Gaps: [unimplemented-modules.md](03-modules/unimplemented-modules.md) |
+| [features/](features/) | Product capabilities grouped by feature, then workflow. Template: [_template/](features/_template/). Queue: [features/README.md](features/README.md) |
 | [04-marketing-website/](04-marketing-website/) | Public marketing site |
 | [00-prompts/](00-prompts/) | Doc/codegen prompt helpers |
 
@@ -57,7 +58,7 @@ See the **"Context by task"** section in [00-llm-context/system-summary.md](00-l
 
 ## 5. Where code lives
 
-- **Control Plane (this web app):** shared code in `src/lib/` (db, auth, middleware) and `src/components/ui/`; domain logic in `src/lib/modules/<module>/` (including `golden-synthesis/`) and `src/pages/api/...` for that module.
+- **Control Plane (this web app):** shared code in `src/lib/` (db, auth, middleware) and `src/components/ui/`. Platform modules stay in `src/lib/modules/<module>/`. A moved product capability lives in `src/lib/features/<feature>/workflows/<workflow>/`. API routes stay in `src/pages/api/...`.
 - **Cross-service contracts:** canonical JSON Schemas in `contracts/`; TypeScript validators in `src/lib/modules/cross-service-contracts/`.
 - **Execution Plane:** Python service in `src-api/services/execution-plane/`; local mock in `mocks/execution-plane/`.
 - **Rule:** Change only the **target module** plus shared layers when the task explicitly requires it.

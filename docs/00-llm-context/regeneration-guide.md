@@ -6,7 +6,7 @@
 
 ## Before You Touch Any Code
 
-**When returning after time away:** read system-summary, main-modules-summary, then the one module you are touching (module-context + implementation-status) and the relevant slice of `docs/00-product/user-stories-by-module.md` (and `system-use-cases.md` for SYS-x).
+**When returning after time away:** read system-summary, main-modules-summary, then the one place you are touching. For a product capability, open `docs/features/<feature>/README.md` (index: `docs/features/README.md`). For a platform module, open module-context + implementation-status. Also read the relevant slice of `docs/00-product/user-stories-by-module.md` (and `system-use-cases.md` for SYS-x).
 
 Read these files in this order. Total time: 10–15 minutes.
 
@@ -15,7 +15,7 @@ Read these files in this order. Total time: 10–15 minutes.
 | 1 | `docs/00-llm-context/system-summary.md` | Recall the product, stack, architecture, and module map |
 | 2 | `docs/00-llm-context/main-modules-summary.md` | Understand current module boundaries, status, and dependencies |
 | 3 | `docs/00-llm-context/coding-standards.md` | Refresh the patterns and conventions before generating code |
-| 4 | `docs/03-modules/<module>/module-context.md` | Read the context for the specific module you are working on |
+| 4 | `docs/features/<feature>/README.md`, or `docs/03-modules/<module>/module-context.md` | Feature dossier for a product capability. Module context for a platform module |
 | 5 | The relevant section of `docs/00-product/user-stories-by-module.md` and/or `docs/00-product/system-use-cases.md` | Understand the feature requirements and business rules |
 
 ---

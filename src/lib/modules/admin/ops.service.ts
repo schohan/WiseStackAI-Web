@@ -19,7 +19,7 @@ import {
 import {
   REGISTRY_REFRESH_JOBS_COLLECTION,
   type RegistryRefreshJobDocument,
-} from "../registry-refresh/registry-refresh.schema";
+} from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
 
 const ACTIVE_EVAL_STATUSES = new Set(["queued", "running"]);
 const ACTIVE_SYNTHESIS_STATUSES = new Set(["queued", "parsing", "generating"]);

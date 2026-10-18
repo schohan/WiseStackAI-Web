@@ -2,8 +2,8 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
-import { ProviderConnectionValidationError } from "../../../../lib/modules/provider-connections/provider-connection.schema";
-import { ProviderConnectionService } from "../../../../lib/modules/provider-connections/provider-connection.service";
+import { ProviderConnectionValidationError } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.schema";
+import { ProviderConnectionService } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.service";
 
 export const prerender = false;
 

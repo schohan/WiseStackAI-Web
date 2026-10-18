@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Provides superadmin operations for tenant management, platform health monitoring, **Platform Ops** (eval runs, synthesis jobs, execution-plane queue, registry refresh), support tools, and global registry management.
+Provides superadmin operations for tenant management, platform health monitoring, **Platform Ops** (eval runs, synthesis jobs, execution-plane queue, registry refresh), support tools, and global registry management. Registry refresh and provider connections are the [model ingestion](../../features/model-ingestion/README.md) feature.
 
 ## Public API
 

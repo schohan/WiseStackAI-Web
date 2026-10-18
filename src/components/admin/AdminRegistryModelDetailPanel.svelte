@@ -3,7 +3,7 @@
 	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
 	import AdminComplianceEditor from "./AdminComplianceEditor.svelte";
 	import ProvenanceFields from "./ProvenanceFields.svelte";
-	import { refreshOutcomeLabel } from "../../lib/modules/registry-refresh/registry-refresh-outcome.schema";
+	import { refreshOutcomeLabel } from "../../lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
 	import {
 		PRIMARY_SOURCE_LABELS,
 		type ModelProvenanceSummary,

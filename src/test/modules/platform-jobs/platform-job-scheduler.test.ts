@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
 import { runDuePlatformJobs } from "../../../lib/modules/platform-jobs/platform-job-scheduler.js";
 import { PLATFORM_JOBS_COLLECTION } from "../../../lib/modules/platform-jobs/platform-job.schema.js";
-import { REGISTRY_REFRESH_JOBS_COLLECTION } from "../../../lib/modules/registry-refresh/registry-refresh.schema.js";
+import { REGISTRY_REFRESH_JOBS_COLLECTION } from "../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.schema.js";
 
 const now = new Date("2026-06-01T12:00:00.000Z");
 

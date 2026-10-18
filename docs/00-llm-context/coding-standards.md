@@ -508,6 +508,7 @@ await db.collection("auditLogs").insertOne({
 | App pages | `src/pages/app/*.astro` |
 | API routes | `src/pages/api/**/*.ts` |
 | Module logic (services, repos) | `src/lib/modules/<module>/*.ts` |
+| Feature workflow logic | `src/lib/features/<feature>/workflows/<workflow>/*.ts` |
 | Middleware | `src/lib/middleware/*.ts` |
 | Shared utilities | `src/lib/*.ts` |
 | Type definitions | Co-located in module or in `src/lib/modules/<module>/<module>.schema.ts` |
@@ -525,9 +526,9 @@ Marketing pages and components are isolated from the application domain:
 
 | Layer | Can import from | Cannot import from |
 | --- | --- | --- |
-| Marketing components | `src/components/ui/`, `src/marketing/` | `src/components/app/`, `src/lib/modules/`, `src/lib/middleware/` |
+| Marketing components | `src/components/ui/`, `src/marketing/` | `src/components/app/`, `src/lib/modules/`, `src/lib/features/`, `src/lib/middleware/` |
 | App components | `src/components/`, `src/lib/` | `src/marketing/` |
-| Shared UI (`components/ui/`) | Nothing app-specific | `src/lib/modules/`, `src/marketing/` |
+| Shared UI (`components/ui/`) | Nothing app-specific | `src/lib/modules/`, `src/lib/features/`, `src/marketing/` |
 
 Marketing pages should be static or SSR-rendered with minimal client JS. They use `MarketingLayout.astro`. App pages use `AppLayout.astro` with auth checks.
 
@@ -577,5 +578,5 @@ Marketing pages should be static or SSR-rendered with minimal client JS. They us
 - Never hard-code color values — use theme tokens from `theme.css`.
 - Never duplicate `@apply` rules across Svelte `<style>` blocks — extract to shared CSS.
 - Never create per-component CSS files — use `components.css` or feature CSS files.
-- Never import from `src/lib/modules/` or `src/components/app/` in marketing pages — marketing has no access to domain logic.
+- Never import from `src/lib/modules/`, `src/lib/features/`, or `src/components/app/` in marketing pages — marketing has no access to domain logic.
 - Never import from `src/marketing/` in app components — the app does not depend on marketing code.
