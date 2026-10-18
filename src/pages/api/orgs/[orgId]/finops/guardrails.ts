@@ -8,11 +8,11 @@ import {
 } from "../../../../../lib/middleware";
 import {
   CostGuardrailService,
-} from "../../../../../lib/modules/finops/cost-guardrail.service";
+} from "../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.service";
 import {
   CostGuardrailValidationError,
   type UpsertCostGuardrailPolicyInput,
-} from "../../../../../lib/modules/finops/cost-guardrail.schema";
+} from "../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 
 export const prerender = false;

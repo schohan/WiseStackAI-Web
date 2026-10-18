@@ -9,8 +9,8 @@ import {
   createPortalSession,
   getOrCreateStripeCustomer,
   isStripeConfigured,
-} from "../../../../../lib/modules/billing/stripe";
-import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+} from "../../../../../lib/features/billing/workflows/accounts/stripe";
+import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 
 export const prerender = false;
 

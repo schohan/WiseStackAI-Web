@@ -1,18 +1,18 @@
 import { type Db, ObjectId } from "mongodb";
-import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
+import { ModelRegistryRepository } from "../../features/model-registry/workflows/catalog/model-registry.repository";
 import type {
   ModelDocument,
   ProviderDocument,
-} from "../model-registry/model-registry.schema";
+} from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import { PresetService } from "../presets/preset.service";
-import { projectCost } from "../finops/cost-projection";
+import { projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
 import {
   COST_METHODOLOGY_VERSION,
   type NamedPlanningScenario,
   type WorkloadScenario,
   type WorkloadScenarioName,
-} from "../finops/cost-projection.schema";
-import { WorkloadProfileService } from "../finops/workload-profile.service";
+} from "../../features/finops/workflows/portfolio/cost-projection.schema";
+import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
 import {
   COST_VOLUME_LEVELS,
   AnalysisValidationError,

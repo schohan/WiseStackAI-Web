@@ -1,6 +1,6 @@
 import type { APIContext } from "astro";
 import { requireAuth } from "../../../lib/middleware";
-import { SAMPLE_DATASET_CATALOG } from "../../../lib/modules/golden-datasets/sample-catalog";
+import { SAMPLE_DATASET_CATALOG } from "../../../lib/features/golden-datasets/workflows/datasets/sample-catalog";
 
 export const prerender = false;
 

@@ -4,7 +4,7 @@ import {
   trialErrorResponse,
   trialService,
   withModelMatcherAuth,
-} from "../../../../../../lib/modules/model-matcher/model-matcher-http";
+} from "../../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-http";
 
 export const prerender = false;
 

@@ -2,7 +2,7 @@ import type {
   NamedPlanningScenario,
   ProjectedCost,
   WorkloadScenario,
-} from "../finops/cost-projection.schema";
+} from "../../features/finops/workflows/portfolio/cost-projection.schema";
 
 // ── Volume levels for cost projections ───────────────────────────────
 

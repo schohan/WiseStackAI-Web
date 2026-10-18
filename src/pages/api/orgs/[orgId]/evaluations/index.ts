@@ -7,12 +7,12 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
-import { EvaluationService } from "../../../../../lib/modules/evaluations/evaluation.service";
+import { EvaluationService } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
   EvaluationLimitError,
   type EvaluationStatus,
-} from "../../../../../lib/modules/evaluations/evaluation.schema";
+} from "../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 export const prerender = false;
 

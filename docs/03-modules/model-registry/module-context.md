@@ -102,9 +102,9 @@ Legacy `/app/collections` redirects to the Collections tab. See [model-collectio
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/model-registry/model-registry.schema.ts` | Interfaces for Provider and Model documents |
-| `src/lib/modules/model-registry/model-registry.repository.ts` | Data access for models and providers collections |
-| `src/lib/modules/model-registry/model-registry.service.ts` | Search, filtering, comparison, deprecation logic |
+| `src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | Interfaces for Provider and Model documents |
+| `src/lib/features/model-registry/workflows/catalog/model-registry.repository.ts` | Data access for models and providers collections |
+| `src/lib/features/model-registry/workflows/catalog/model-registry.service.ts` | Search, filtering, comparison, deprecation logic |
 | `src/pages/api/models/index.ts` | GET list/search, POST create |
 | `src/pages/api/models/[modelId].ts` | GET detail, PUT update, DELETE deprecate |
 | `src/pages/api/providers/index.ts` | GET list, POST create |

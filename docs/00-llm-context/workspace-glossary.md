@@ -115,7 +115,7 @@ Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Ove
 | List filter | `listWorkspaces()` → presets with `scenarioId` |
 | Stats | `computeWorkspaceStats()` in `src/lib/find/workspace-stats.ts` |
 | Dashboard API | `stats.workspaces` on `GET /api/orgs/:orgId/dashboard` |
-| Scoring | `src/lib/modules/model-scoring/` |
-| Collections | `src/lib/modules/model-collections/` |
+| Scoring | `src/lib/features/model-scoring/workflows/scoring/` |
+| Collections | `src/lib/features/model-collections/workflows/collections/` |
 | Prompts (planned) | `docs/03-modules/prompts/module-context.md` |
 | Catalog compare | `src/components/analysis/CompareView.svelte` |

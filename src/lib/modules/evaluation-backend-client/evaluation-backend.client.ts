@@ -1,5 +1,5 @@
 import { evaluationBackend } from "../../config";
-import { evaluationTrace } from "../evaluations/evaluation-trace";
+import { evaluationTrace } from "../../features/evaluations/workflows/runs/evaluation-trace";
 import type { EvalSubmitPayload } from "./build-submit-payload";
 import {
   EvalJobResultsResponseSchema,

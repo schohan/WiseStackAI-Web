@@ -6,15 +6,15 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { BillingRepository } from "../../../../../../lib/modules/billing/billing.repository";
-import { InsufficientCreditsError } from "../../../../../../lib/modules/billing/billing.schema";
+import { BillingRepository } from "../../../../../../lib/features/billing/workflows/accounts/billing.repository";
+import { InsufficientCreditsError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { EvaluationBackendError } from "../../../../../../lib/modules/evaluation-backend-client";
-import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
-import { evaluationTrace } from "../../../../../../lib/modules/evaluations/evaluation-trace";
+import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
+import { evaluationTrace } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-trace";
 import {
   EvaluationNotFoundError,
   EvaluationInvalidStateError,
-} from "../../../../../../lib/modules/evaluations/evaluation.schema";
+} from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 import { logger } from "../../../../../../lib/shared/logger";
 
 const LOW_BALANCE_WARNING_THRESHOLD = 10;

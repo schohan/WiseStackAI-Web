@@ -3,7 +3,7 @@ import type { Migration } from "../migration-runner.js";
 import {
   COST_GUARDRAIL_OVERRIDES_COLLECTION,
   COST_GUARDRAIL_POLICIES_COLLECTION,
-} from "../../modules/finops/cost-guardrail.schema.js";
+} from "../../features/finops/workflows/portfolio/cost-guardrail.schema.js";
 
 export const migration021FinopsPortfolioGuardrails: Migration = {
   name: "finops-portfolio-guardrails",

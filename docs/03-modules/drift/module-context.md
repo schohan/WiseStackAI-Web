@@ -109,13 +109,13 @@ Monitors selected evaluations for registry changes and, when functional publishi
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/drift/drift.schema.ts` | Drift alert, org config (`publishFunctionalAlerts`, `scoreTolerance`, `maxCreditsPerRun`), watch snapshot |
-| `src/lib/modules/drift/drift.repository.ts` | Data access for driftAlerts collection; `setReEvaluationId` |
-| `src/lib/modules/drift/drift.service.ts` | Alert CRUD, configuration management, alert lifecycle; evaluation-aware `triggerReEvaluation` |
-| `src/lib/modules/drift/drift-scanner.ts` | Registry diff and price-only economic alerts |
-| `src/lib/modules/drift/drift-functional.ts` | Similar-model selection and the per-metric functionality gate |
-| `src/lib/modules/drift/drift-functional-runner.ts` | Submits and polls the eval, then writes a functional economic alert |
-| `src/lib/modules/drift/drift-scheduler.ts` | Daily/weekly lease, then registry scan, then functional checks |
+| `src/lib/features/drift/workflows/watch/drift.schema.ts` | Drift alert, org config (`publishFunctionalAlerts`, `scoreTolerance`, `maxCreditsPerRun`), watch snapshot |
+| `src/lib/features/drift/workflows/watch/drift.repository.ts` | Data access for driftAlerts collection; `setReEvaluationId` |
+| `src/lib/features/drift/workflows/watch/drift.service.ts` | Alert CRUD, configuration management, alert lifecycle; evaluation-aware `triggerReEvaluation` |
+| `src/lib/features/drift/workflows/watch/drift-scanner.ts` | Registry diff and price-only economic alerts |
+| `src/lib/features/drift/workflows/watch/drift-functional.ts` | Similar-model selection and the per-metric functionality gate |
+| `src/lib/features/drift/workflows/watch/drift-functional-runner.ts` | Submits and polls the eval, then writes a functional economic alert |
+| `src/lib/features/drift/workflows/watch/drift-scheduler.ts` | Daily/weekly lease, then registry scan, then functional checks |
 | `src/pages/api/orgs/[orgId]/drift/config.ts` | GET/PUT drift configuration |
 | `src/pages/api/orgs/[orgId]/drift/alerts/index.ts` | GET list alerts |
 | `src/pages/api/orgs/[orgId]/drift/alerts/[alertId].ts` | GET detail, PUT update status |

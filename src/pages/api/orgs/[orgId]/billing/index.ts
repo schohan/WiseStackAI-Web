@@ -6,8 +6,8 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { BillingService } from "../../../../../lib/modules/billing/billing.service";
-import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
+import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../../../../lib/modules/organization/organization.schema";
 
 export const prerender = false;

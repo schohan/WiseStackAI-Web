@@ -11,16 +11,16 @@ import {
 import {
   COLLECTION_CREATE_PERMISSIONS,
   COLLECTION_READ_PERMISSIONS,
-} from "../../../../../lib/modules/model-collections/collection-permissions";
-import { canAccessModelCollection } from "../../../../../lib/modules/model-collections/collection-access";
+} from "../../../../../lib/features/model-collections/workflows/collections/collection-permissions";
+import { canAccessModelCollection } from "../../../../../lib/features/model-collections/workflows/collections/collection-access";
 import {
   ModelCollectionService,
   serializeModelCollection,
-} from "../../../../../lib/modules/model-collections/model-collection.service";
+} from "../../../../../lib/features/model-collections/workflows/collections/model-collection.service";
 import {
   ModelCollectionNameConflictError,
   type CreateModelCollectionInput,
-} from "../../../../../lib/modules/model-collections/model-collection.schema";
+} from "../../../../../lib/features/model-collections/workflows/collections/model-collection.schema";
 
 export const prerender = false;
 

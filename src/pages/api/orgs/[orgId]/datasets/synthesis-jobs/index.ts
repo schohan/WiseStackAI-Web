@@ -7,20 +7,20 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../../lib/middleware";
-import type { GoldenDatasetSample } from "../../../../../../lib/modules/golden-datasets/golden-dataset.schema";
+import type { GoldenDatasetSample } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import {
   DatasetFormatError,
   DatasetLimitError,
   DatasetNameConflictError,
   DatasetStorageLimitError,
-} from "../../../../../../lib/modules/golden-datasets/golden-dataset.schema";
-import { GoldenDatasetService } from "../../../../../../lib/modules/golden-datasets/golden-dataset.service";
-import { InsufficientCreditsError } from "../../../../../../lib/modules/billing/billing.schema";
+} from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+import { GoldenDatasetService } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
+import { InsufficientCreditsError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import {
   SynthesisJobInvalidStateError,
   SynthesisJobNotFoundError,
-} from "../../../../../../lib/modules/golden-synthesis/golden-synthesis.schema";
-import { GoldenSynthesisService } from "../../../../../../lib/modules/golden-synthesis/golden-synthesis.service";
+} from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
+import { GoldenSynthesisService } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
 
 export const prerender = false;
 

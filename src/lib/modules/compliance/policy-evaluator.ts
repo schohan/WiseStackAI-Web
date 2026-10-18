@@ -1,7 +1,7 @@
 import type {
   ModelDocument,
   ProviderDocument,
-} from "../model-registry/model-registry.schema";
+} from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import type {
   ComplianceEvaluation,
   ComplianceFramework,

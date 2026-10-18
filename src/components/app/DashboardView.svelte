@@ -1,6 +1,6 @@
 <script lang="ts">
 	import PlanUsageLimitsPanel from "../billing/PlanUsageLimitsPanel.svelte";
-	import type { PlanUsageSummary } from "../../lib/modules/billing/billing.service";
+	import type { PlanUsageSummary } from "../../lib/features/billing/workflows/accounts/billing.service";
 	import DashboardNotificationsPanel from "./DashboardNotificationsPanel.svelte";
 	import RecentlyUpdatedWorkspacesStrip from "../find/RecentlyUpdatedWorkspacesStrip.svelte";
 	import type { RecentWorkspaceItem } from "../find/RecentlyUpdatedWorkspacesStrip.svelte";

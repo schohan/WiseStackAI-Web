@@ -11,14 +11,14 @@ import {
   getPriceIdForPlan,
   getCreditPackById,
   isStripeConfigured,
-} from "../../../../../lib/modules/billing/stripe";
+} from "../../../../../lib/features/billing/workflows/accounts/stripe";
 import {
   normalizeOrganizationPlan,
 } from "../../../../../lib/modules/organization/organization.schema";
-import { PAID_PLANS } from "../../../../../lib/modules/billing/plan-config";
-import { BillingRepository } from "../../../../../lib/modules/billing/billing.repository";
-import { BillingService } from "../../../../../lib/modules/billing/billing.service";
-import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+import { PAID_PLANS } from "../../../../../lib/features/billing/workflows/accounts/plan-config";
+import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
+import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
+import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../../../../lib/modules/organization/organization.schema";
 
 export const prerender = false;

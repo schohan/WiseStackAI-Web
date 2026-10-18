@@ -6,11 +6,11 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { EvaluationService } from "../../../../../lib/modules/evaluations/evaluation.service";
+import { EvaluationService } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
   EvaluationInvalidStateError,
-} from "../../../../../lib/modules/evaluations/evaluation.schema";
+} from "../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 export const prerender = false;
 
@@ -110,7 +110,7 @@ export async function PUT({
     );
   }
 
-  const input: import("../../../../../lib/modules/evaluations/evaluation.schema").UpdateEvaluationInput =
+  const input: import("../../../../../lib/features/evaluations/workflows/runs/evaluation.schema").UpdateEvaluationInput =
     {};
   if (typeof body.name === "string") input.name = body.name.trim();
   if (typeof body.description === "string") input.description = body.description.trim();

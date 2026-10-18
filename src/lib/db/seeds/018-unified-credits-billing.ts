@@ -1,9 +1,9 @@
 import type { Db } from "mongodb";
 import type { Seed } from "./001-rbac.js";
-import { BILLING_ACCOUNTS_COLLECTION } from "../../modules/billing/billing.schema.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../features/billing/workflows/accounts/billing.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../modules/organization/organization.schema.js";
-import { TIER_LIMITS } from "../../modules/billing/billing.schema.js";
-import { FREE_SEED_CREDITS } from "../../modules/billing/plan-config.js";
+import { TIER_LIMITS } from "../../features/billing/workflows/accounts/billing.schema.js";
+import { FREE_SEED_CREDITS } from "../../features/billing/workflows/accounts/plan-config.js";
 
 const LEGACY_PLAN_MAP: Record<string, string> = {
   team: "starter",

@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import type { Migration } from "../migration-runner.js";
-import { INFERENCE_MODELS_COLLECTION } from "../../modules/model-registry/inference-model.schema.js";
+import { INFERENCE_MODELS_COLLECTION } from "../../features/model-registry/workflows/catalog/inference-model.schema.js";
 
 export const migration016ModelScoring: Migration = {
   name: "model-scoring-indexes",

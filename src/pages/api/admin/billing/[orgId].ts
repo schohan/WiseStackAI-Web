@@ -2,12 +2,12 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
-import { BillingService } from "../../../../lib/modules/billing/billing.service";
+import { BillingService } from "../../../../lib/features/billing/workflows/accounts/billing.service";
 import {
   BillingAccountNotFoundError,
   InvalidPlanError,
-} from "../../../../lib/modules/billing/billing.schema";
-import { CUSTOMER_PLANS } from "../../../../lib/modules/billing/plan-config";
+} from "../../../../lib/features/billing/workflows/accounts/billing.schema";
+import { CUSTOMER_PLANS } from "../../../../lib/features/billing/workflows/accounts/plan-config";
 import {
   isOrganizationPlan,
   normalizeOrganizationPlan,

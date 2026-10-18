@@ -4,7 +4,7 @@ import {
   getCatalogEntry,
   isValidSampleId,
   loadSamplePreview,
-} from "../../../lib/modules/golden-datasets/sample-catalog";
+} from "../../../lib/features/golden-datasets/workflows/datasets/sample-catalog";
 
 export const prerender = false;
 

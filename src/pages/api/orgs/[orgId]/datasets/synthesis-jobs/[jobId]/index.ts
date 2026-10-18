@@ -9,8 +9,8 @@ import {
 import {
   SynthesisJobInvalidStateError,
   SynthesisJobNotFoundError,
-} from "../../../../../../../lib/modules/golden-synthesis/golden-synthesis.schema";
-import { GoldenSynthesisService } from "../../../../../../../lib/modules/golden-synthesis/golden-synthesis.service";
+} from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
+import { GoldenSynthesisService } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
 
 export const prerender = false;
 

@@ -25,7 +25,7 @@
 		nextUnratedChallenger,
 		rankModelsFromJudgments,
 		type LeaderboardSource,
-	} from "../../lib/modules/model-matcher/matcher-preference-ranking";
+	} from "../../lib/features/model-matcher/workflows/matcher/matcher-preference-ranking";
 
 	interface Props {
 		orgId: string;

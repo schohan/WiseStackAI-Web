@@ -15,21 +15,21 @@ import { ModelMatcherBackendClient } from "../../../lib/modules/model-matcher-ba
 import {
   InsufficientCreditsError,
   ModelMatcherService,
-} from "../../../lib/modules/model-matcher/model-matcher.service.js";
+} from "../../../lib/features/model-matcher/workflows/matcher/model-matcher.service.js";
 import {
   MODEL_MATCHERS_COLLECTION,
   ModelMatcherInvalidStateError,
   ModelMatcherLiveCategoryUnsupportedError,
-} from "../../../lib/modules/model-matcher/model-matcher.schema.js";
+} from "../../../lib/features/model-matcher/workflows/matcher/model-matcher.schema.js";
 import { PromptTemplateService } from "../../../lib/modules/prompts/prompt.service.js";
 import { PromptNotFoundError } from "../../../lib/modules/prompts/prompt.schema.js";
-import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
-import { TIER_LIMITS } from "../../../lib/modules/billing/billing.schema.js";
-import { CREDIT_USAGE_RECORDS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
+import { TIER_LIMITS } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
+import { CREDIT_USAGE_RECORDS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
-import { INFERENCE_MODELS_COLLECTION } from "../../../lib/modules/model-registry/inference-model.schema.js";
-import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
-import { EVALUATIONS_COLLECTION } from "../../../lib/modules/evaluations/evaluation.schema.js";
+import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
+import { EVALUATIONS_COLLECTION } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
 
 let db: Db;
 let mock: MockHandle;

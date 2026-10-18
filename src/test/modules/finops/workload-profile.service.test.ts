@@ -5,8 +5,8 @@ import {
   setupTestDb,
   teardownTestDb,
 } from "../../helpers/mongodb";
-import { WorkloadProfileValidationError } from "../../../lib/modules/finops/cost-projection.schema";
-import { WorkloadProfileService } from "../../../lib/modules/finops/workload-profile.service";
+import { WorkloadProfileValidationError } from "../../../lib/features/finops/workflows/portfolio/cost-projection.schema";
+import { WorkloadProfileService } from "../../../lib/features/finops/workflows/portfolio/workload-profile.service";
 
 let db: Db;
 let orgId: ObjectId;

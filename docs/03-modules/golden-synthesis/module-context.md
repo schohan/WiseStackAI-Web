@@ -97,10 +97,10 @@ Schemas: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-sta
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/golden-synthesis/golden-synthesis.schema.ts` | Job/document types, defaults, upload allow-list |
-| `src/lib/modules/golden-synthesis/golden-synthesis.service.ts` | Create, sync, commit, cancel, backend payload |
-| `src/lib/modules/golden-synthesis/golden-synthesis-job.repository.ts` | Job persistence |
-| `src/lib/modules/golden-synthesis/dataset-source-document.repository.ts` | Source document persistence |
+| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Job/document types, defaults, upload allow-list |
+| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Create, sync, commit, cancel, backend payload |
+| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job persistence |
+| `src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source document persistence |
 | `src/lib/modules/synthesis-backend-client/synthesis-backend.client.ts` | Execution Plane HTTP client |
 | `src/lib/modules/cross-service-contracts/golden-synthesis-*.ts` | Zod mirrors of JSON Schemas |
 | `src/lib/modules/admin/ops.service.ts` | Superadmin list/detail/cancel |

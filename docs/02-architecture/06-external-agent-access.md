@@ -91,11 +91,11 @@ Services the tools call, and must not reimplement:
 
 | Tool group | Service |
 | --- | --- |
-| Cheap models | `ModelScoringService.previewTopN` in `src/lib/modules/model-scoring/model-scoring.service.ts` |
+| Cheap models | `ModelScoringService.previewTopN` in `src/lib/features/model-scoring/workflows/scoring/model-scoring.service.ts` |
 | Compare | `AnalysisService.compareModels` |
-| Model matcher | `ModelMatcherService` in `src/lib/modules/model-matcher/model-matcher.service.ts` |
-| Evaluation | `EvaluationService` in `src/lib/modules/evaluations/evaluation.service.ts` |
-| Billing | `BillingService` in `src/lib/modules/billing/billing.service.ts` |
+| Model matcher | `ModelMatcherService` in `src/lib/features/model-matcher/workflows/matcher/model-matcher.service.ts` |
+| Evaluation | `EvaluationService` in `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` |
+| Billing | `BillingService` in `src/lib/features/billing/workflows/accounts/billing.service.ts` |
 
 Tools do not HTTP-loop back into Astro routes, and they do not call the Execution Plane. Matcher and evaluation services already do that.
 

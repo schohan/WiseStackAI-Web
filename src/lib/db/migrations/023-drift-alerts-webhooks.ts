@@ -4,7 +4,7 @@ import {
 	DRIFT_ALERTS_COLLECTION,
 	DRIFT_CONFIGS_COLLECTION,
 	DRIFT_WATCH_SNAPSHOTS_COLLECTION,
-} from "../../modules/drift/drift.schema.js";
+} from "../../features/drift/workflows/watch/drift.schema.js";
 import { NOTIFICATIONS_COLLECTION } from "../../modules/notification/notification.service.js";
 import {
 	WEBHOOKS_COLLECTION,

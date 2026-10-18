@@ -1,5 +1,5 @@
 import type { ObjectId } from "mongodb";
-import { TIER_LIMITS } from "../billing/billing.schema";
+import { TIER_LIMITS } from "../../features/billing/workflows/accounts/billing.schema";
 import type { OrganizationPlan } from "../organization/organization.schema";
 import type { RecommendationTier } from "../recommendation-engine/recommendation.schema";
 

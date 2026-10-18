@@ -6,10 +6,10 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { EvaluationRepository } from "../../../../../../lib/modules/evaluations/evaluation.repository";
-import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
-import { EvaluationNotFoundError } from "../../../../../../lib/modules/evaluations/evaluation.schema";
-import { EvaluationAcceptChampionError } from "../../../../../../lib/modules/evaluations/evaluation-governance.schema";
+import { EvaluationRepository } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.repository";
+import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
+import { EvaluationNotFoundError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { EvaluationAcceptChampionError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-governance.schema";
 import {
   RECOMMENDATION_TIERS,
   type RecommendationTier,

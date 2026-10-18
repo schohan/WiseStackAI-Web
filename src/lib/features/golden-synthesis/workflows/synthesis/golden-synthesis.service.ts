@@ -1,0 +1,399 @@
+import { randomUUID } from "node:crypto";
+import { type Db, ObjectId } from "mongodb";
+import { features } from "../../../../config";
+import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
+import { createAuditEntry } from "../../../../modules/audit/audit.helper";
+import { BillingService } from "../../../billing/workflows/accounts/billing.service";
+import {
+  CREDIT_COSTS,
+  estimateSynthesisCredits,
+} from "../../../billing/workflows/accounts/credit-costs";
+import { getFileStorageProvider } from "../../../../modules/file-storage";
+import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
+import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
+import { SynthesisBackendClient } from "../../../../modules/synthesis-backend-client/synthesis-backend.client";
+import { DatasetSourceDocumentRepository } from "./dataset-source-document.repository";
+import { GoldenSynthesisJobRepository } from "./golden-synthesis-job.repository";
+import {
+  isAllowedDocumentUpload,
+  DEFAULT_SYNTHESIS_OPTIONS,
+  DocumentUploadError,
+  type CreateSynthesisJobInput,
+  type GoldenSynthesisJobDocument,
+  SynthesisJobInvalidStateError,
+  SynthesisJobNotFoundError,
+  SourceDocumentNotFoundError,
+} from "./golden-synthesis.schema";
+
+interface SynthesisContext {
+  headers: Headers;
+  actorId: ObjectId;
+}
+
+function mapDraftToSample(
+  draft: {
+    input: string;
+    expected_output: string;
+    context?: string[];
+    source_file?: string;
+    evaluation_criteria?: string[];
+  },
+  jobId: string,
+  provider: string,
+): GoldenDatasetSample {
+  return {
+    input: draft.input,
+    expectedOutput: draft.expected_output,
+    ...(draft.context ? { context: draft.context } : {}),
+    ...(draft.source_file ? { sourceFile: draft.source_file } : {}),
+    ...(draft.evaluation_criteria ? { evaluationCriteria: draft.evaluation_criteria } : {}),
+    synthesisMetadata: {
+      provider,
+      jobId,
+      generatedAt: new Date().toISOString(),
+    },
+  };
+}
+
+export class GoldenSynthesisService {
+  private jobRepo: GoldenSynthesisJobRepository;
+  private docRepo: DatasetSourceDocumentRepository;
+  private backend: SynthesisBackendClient;
+  private auditRepo: AuditLogRepository;
+
+  constructor(
+    private db: Db,
+    private orgId: ObjectId,
+  ) {
+    this.jobRepo = new GoldenSynthesisJobRepository(db, orgId);
+    this.docRepo = new DatasetSourceDocumentRepository(db, orgId);
+    this.backend = new SynthesisBackendClient();
+    this.auditRepo = new AuditLogRepository(db);
+  }
+
+  assertFeatureEnabled(): void {
+    if (!features.goldenSynthesis) {
+      throw new SynthesisJobInvalidStateError(
+        "Golden synthesis is not enabled for this environment",
+      );
+    }
+  }
+
+  async uploadDocument(
+    input: {
+      teamId: ObjectId | null;
+      fileName: string;
+      mimeType: string;
+      data: Buffer;
+    },
+    ctx: SynthesisContext,
+  ) {
+    this.assertFeatureEnabled();
+
+    if (!isAllowedDocumentUpload(input.fileName, input.mimeType)) {
+      throw new DocumentUploadError(`Unsupported file type: ${input.mimeType || input.fileName}`);
+    }
+
+    const storage = getFileStorageProvider();
+    const key = `${randomUUID()}-${input.fileName}`;
+    const ref = await storage.put(this.orgId.toString(), key, input.data, {
+      mimeType: input.mimeType,
+      originalName: input.fileName,
+      sizeBytes: input.data.length,
+    });
+
+    const doc = await this.docRepo.create({
+      organizationId: this.orgId,
+      teamId: input.teamId,
+      createdBy: ctx.actorId,
+      originalName: input.fileName,
+      mimeType: input.mimeType,
+      sizeBytes: input.data.length,
+      storageProvider: ref.storageProvider,
+      storageKey: ref.storageKey,
+      status: "uploaded",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "dataset.document.uploaded",
+        resourceType: "datasetSourceDocument",
+        resourceId: doc._id,
+        after: { originalName: doc.originalName, mimeType: doc.mimeType },
+        headers: ctx.headers,
+      }),
+    );
+
+    return doc;
+  }
+
+  async createJob(input: CreateSynthesisJobInput, ctx: SynthesisContext) {
+    this.assertFeatureEnabled();
+
+    const options = {
+      ...DEFAULT_SYNTHESIS_OPTIONS,
+      ...input.options,
+    };
+
+    const documentIds =
+      input.documentIds?.map((id) => new ObjectId(id)).filter((id) => ObjectId.isValid(id.toString())) ??
+      [];
+
+    if (input.mode === "from_contexts") {
+      if (!input.contexts || input.contexts.length === 0) {
+        throw new SynthesisJobInvalidStateError("At least one context group is required");
+      }
+    } else if (documentIds.length === 0) {
+      throw new SynthesisJobInvalidStateError("At least one document is required");
+    }
+
+    const contextCount =
+      input.mode === "from_contexts" ? (input.contexts?.length ?? 0) : documentIds.length;
+
+    const creditsEstimated = estimateSynthesisCredits({
+      contextCount,
+      documentCount: documentIds.length,
+      maxGoldensPerContext: options.maxGoldensPerContext,
+    });
+
+    const job = await this.jobRepo.create({
+      organizationId: this.orgId,
+      teamId:
+        input.teamId && input.teamId.trim() !== ""
+          ? new ObjectId(input.teamId)
+          : null,
+      createdBy: ctx.actorId,
+      status: "queued",
+      provider: input.provider ?? "deepeval",
+      mode: input.mode,
+      options,
+      contexts: input.contexts,
+      documentIds: documentIds.length > 0 ? documentIds : undefined,
+      draftSamples: [],
+      progress: 0,
+      creditsEstimated,
+      creditsCharged: 0,
+      datasetName: input.name.trim(),
+      datasetDescription: input.description?.trim(),
+      datasetScope: input.scope,
+      presetId: input.presetId ? new ObjectId(input.presetId) : undefined,
+      evaluationId: input.evaluationId ? new ObjectId(input.evaluationId) : undefined,
+      projectId: input.projectId ? new ObjectId(input.projectId) : undefined,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+
+    if (documentIds.length > 0) {
+      await this.docRepo.linkToJob(documentIds, job._id);
+    }
+
+    const executionJobId = job._id.toString();
+    const payload = await this.buildBackendPayload(job, documentIds);
+    await this.backend.submitJob(payload);
+
+    await this.jobRepo.update(job._id, { executionJobId });
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "dataset.synthesis.started",
+        resourceType: "goldenSynthesisJob",
+        resourceId: job._id,
+        after: { mode: job.mode, provider: job.provider },
+        headers: ctx.headers,
+      }),
+    );
+
+    return job;
+  }
+
+  async syncJob(jobId: ObjectId): Promise<GoldenSynthesisJobDocument> {
+    const job = await this.jobRepo.findById(jobId);
+    if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
+
+    if (
+      job.status === "ready_for_review" ||
+      job.status === "failed" ||
+      job.status === "cancelled" ||
+      job.status === "committed"
+    ) {
+      return job;
+    }
+
+    const executionJobId = job.executionJobId ?? job._id.toString();
+    const status = await this.backend.getStatus(executionJobId);
+
+    if (status.status === "ready_for_review") {
+      const results = await this.backend.getResults(executionJobId);
+      const draftSamples = results.draft_samples.map((d) =>
+        mapDraftToSample(d, job._id.toString(), job.provider),
+      );
+
+      const creditsCharged =
+        draftSamples.length * CREDIT_COSTS.goldenSynthesisPerGolden +
+        (job.documentIds?.length ?? 0) * CREDIT_COSTS.goldenSynthesisPerDocument;
+
+      await this.jobRepo.setStatus(jobId, "ready_for_review", {
+        draftSamples,
+        progress: 1,
+        creditsCharged,
+      });
+
+      return (await this.jobRepo.findById(jobId))!;
+    }
+
+    if (status.status === "failed" || status.status === "cancelled") {
+      await this.jobRepo.setStatus(jobId, status.status, {
+        progress: status.progress ?? job.progress,
+        errorMessage: status.error_message,
+      });
+      return (await this.jobRepo.findById(jobId))!;
+    }
+
+    await this.jobRepo.update(jobId, {
+      status: status.status,
+      progress: status.progress ?? job.progress,
+      errorMessage: status.error_message,
+    });
+
+    return (await this.jobRepo.findById(jobId))!;
+  }
+
+  async commitJob(
+    jobId: ObjectId,
+    samples: GoldenDatasetSample[],
+    ctx: SynthesisContext,
+  ) {
+    const job = await this.syncJob(jobId);
+    if (job.status !== "ready_for_review") {
+      throw new SynthesisJobInvalidStateError(
+        `Job must be ready_for_review to commit (current: ${job.status})`,
+      );
+    }
+
+    if (samples.length === 0) {
+      throw new SynthesisJobInvalidStateError("At least one sample is required to commit");
+    }
+
+    if (job.creditsCharged > 0) {
+      const billing = new BillingService(this.db, this.orgId);
+      await billing.deductCredits(
+        job.creditsCharged,
+        "golden_synthesis",
+        { referenceId: job._id.toString() },
+        ctx,
+      );
+    }
+
+    const datasetService = new GoldenDatasetService(this.db, this.orgId);
+    const dataset = await datasetService.createDataset(
+      {
+        scope: job.datasetScope ?? "team",
+        teamId: job.teamId?.toString() ?? null,
+        evaluationId: job.evaluationId?.toString(),
+        presetId: job.presetId?.toString(),
+        projectId: job.projectId?.toString(),
+        name: job.datasetName ?? "Synthesized dataset",
+        description: job.datasetDescription,
+        format: "json",
+      },
+      samples,
+      ctx,
+    );
+
+    if (job.documentIds?.length) {
+      await this.docRepo.linkToDataset(job.documentIds, dataset._id);
+    }
+
+    await this.jobRepo.setStatus(jobId, "committed", {
+      resultDatasetId: dataset._id,
+      draftSamples: samples,
+    });
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "dataset.synthesis.committed",
+        resourceType: "goldenSynthesisJob",
+        resourceId: job._id,
+        after: { datasetId: dataset._id.toString(), sampleCount: samples.length },
+        headers: ctx.headers,
+      }),
+    );
+
+    return dataset;
+  }
+
+  async cancelJob(jobId: ObjectId, ctx: SynthesisContext): Promise<void> {
+    const job = await this.jobRepo.findById(jobId);
+    if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
+
+    const executionJobId = job.executionJobId ?? job._id.toString();
+    await this.backend.cancelJob(executionJobId);
+    await this.jobRepo.setStatus(jobId, "cancelled", { progress: job.progress });
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "dataset.synthesis.cancelled",
+        resourceType: "goldenSynthesisJob",
+        resourceId: job._id,
+        headers: ctx.headers,
+      }),
+    );
+  }
+
+  async getJob(jobId: ObjectId): Promise<GoldenSynthesisJobDocument> {
+    const job = await this.syncJob(jobId);
+    if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
+    return job;
+  }
+
+  private async buildBackendPayload(
+    job: GoldenSynthesisJobDocument,
+    documentIds: ObjectId[],
+  ) {
+    const storage = getFileStorageProvider();
+    const documents = await this.docRepo.findByIds(documentIds);
+
+    if (job.mode === "from_documents" && documents.length !== documentIds.length) {
+      throw new SourceDocumentNotFoundError("one or more documents");
+    }
+
+    const docPayload = await Promise.all(
+      documents.map(async (doc) => ({
+        document_id: doc._id.toString(),
+        original_name: doc.originalName,
+        mime_type: doc.mimeType,
+        download_url: await storage.getSignedUrl({
+          storageProvider: doc.storageProvider,
+          storageKey: doc.storageKey,
+          mimeType: doc.mimeType,
+          originalName: doc.originalName,
+          sizeBytes: doc.sizeBytes,
+        }),
+      })),
+    );
+
+    return {
+      job_id: job._id.toString(),
+      organization_id: this.orgId.toString(),
+      mode: job.mode,
+      provider: job.provider,
+      ...(job.mode === "from_contexts" ? { contexts: job.contexts } : {}),
+      ...(job.mode === "from_documents" ? { documents: docPayload } : {}),
+      options: {
+        max_goldens_per_context: job.options.maxGoldensPerContext,
+        include_expected_output: job.options.includeExpectedOutput,
+        source_files: documents.map((d) => d.originalName),
+      },
+    };
+  }
+}

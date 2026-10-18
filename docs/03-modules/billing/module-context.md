@@ -97,10 +97,10 @@ Credit usage records (creditUsageRecords): `{ _id, organizationId, amount (signe
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/billing/billing.schema.ts` | Interfaces for BillingAccount document |
-| `src/lib/modules/billing/billing.repository.ts` | Data access for billingAccounts collection |
-| `src/lib/modules/billing/billing.service.ts` | Usage tracking, limit enforcement, plan changes |
-| `src/lib/modules/billing/stripe.ts` | Stripe client wrapper and webhook processing |
+| `src/lib/features/billing/workflows/accounts/billing.schema.ts` | Interfaces for BillingAccount document |
+| `src/lib/features/billing/workflows/accounts/billing.repository.ts` | Data access for billingAccounts collection |
+| `src/lib/features/billing/workflows/accounts/billing.service.ts` | Usage tracking, limit enforcement, plan changes |
+| `src/lib/features/billing/workflows/accounts/stripe.ts` | Stripe client wrapper and webhook processing |
 | `src/pages/api/orgs/[orgId]/billing/index.ts` | GET billing overview |
 | `src/pages/api/orgs/[orgId]/billing/credits.ts` | GET credit balance + optional usage history |
 | `src/pages/api/orgs/[orgId]/billing/usage.ts` | GET usage breakdown |

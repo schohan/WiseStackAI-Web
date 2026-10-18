@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { PROVIDERS_COLLECTION } from "../../modules/model-registry/model-registry.schema.js";
+import { PROVIDERS_COLLECTION } from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 export const migration002ProviderStatusActiveInactive: Migration = {

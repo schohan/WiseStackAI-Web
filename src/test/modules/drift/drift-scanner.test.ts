@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId } from "mongodb";
 import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
-import { scanWatchedChampions } from "../../../lib/modules/drift/drift-scanner.js";
-import { DRIFT_ALERTS_COLLECTION } from "../../../lib/modules/drift/drift.schema.js";
-import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
-import { WorkloadProfileRepository } from "../../../lib/modules/finops/workload-profile.repository.js";
+import { scanWatchedChampions } from "../../../lib/features/drift/workflows/watch/drift-scanner.js";
+import { DRIFT_ALERTS_COLLECTION } from "../../../lib/features/drift/workflows/watch/drift.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
+import { WorkloadProfileRepository } from "../../../lib/features/finops/workflows/portfolio/workload-profile.repository.js";
 
 describe("registry-driven drift scanner", () => {
 	beforeAll(setupTestDb);

@@ -1,7 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { ComplianceService } from "../compliance/compliance.service";
-import { PortfolioPlanningService } from "../finops/portfolio-planning.service";
+import { PortfolioPlanningService } from "../../features/finops/workflows/portfolio/portfolio-planning.service";
 import type { CompliancePolicyDocument } from "../compliance/compliance.schema";
 import {
   REPORT_SNAPSHOTS_COLLECTION,

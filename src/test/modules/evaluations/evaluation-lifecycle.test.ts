@@ -1,13 +1,13 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId, type Db } from "mongodb";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
-import { EvaluationService } from "../../../lib/modules/evaluations/evaluation.service.js";
+import { EvaluationService } from "../../../lib/features/evaluations/workflows/runs/evaluation.service.js";
 import {
   EVALUATIONS_COLLECTION,
   EVALUATION_RESULTS_COLLECTION,
   EvaluationInvalidStateError,
-} from "../../../lib/modules/evaluations/evaluation.schema.js";
-import { DRIFT_ALERTS_COLLECTION } from "../../../lib/modules/drift/drift.schema.js";
+} from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
+import { DRIFT_ALERTS_COLLECTION } from "../../../lib/features/drift/workflows/watch/drift.schema.js";
 
 let db: Db;
 let orgId: ObjectId;

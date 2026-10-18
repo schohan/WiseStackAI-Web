@@ -5,8 +5,8 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { ModelCollectionRepository } from "../../../lib/modules/model-collections/model-collection.repository.js";
-import { MODEL_COLLECTIONS_COLLECTION } from "../../../lib/modules/model-collections/model-collection.schema.js";
+import { ModelCollectionRepository } from "../../../lib/features/model-collections/workflows/collections/model-collection.repository.js";
+import { MODEL_COLLECTIONS_COLLECTION } from "../../../lib/features/model-collections/workflows/collections/model-collection.schema.js";
 
 describe("ModelCollectionRepository", () => {
   const orgId = new ObjectId();

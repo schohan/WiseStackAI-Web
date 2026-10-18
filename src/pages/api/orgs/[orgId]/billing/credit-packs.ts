@@ -10,9 +10,9 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { isStripeConfigured, getCreditPacks } from "../../../../../lib/modules/billing/stripe";
-import { BillingRepository } from "../../../../../lib/modules/billing/billing.repository";
-import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+import { isStripeConfigured, getCreditPacks } from "../../../../../lib/features/billing/workflows/accounts/stripe";
+import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
+import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 
 export const prerender = false;
 

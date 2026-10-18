@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { formatBulkPromoteAuditSummary } from "../../lib/modules/model-registry/bulk-promote-audit";
+	import { formatBulkPromoteAuditSummary } from "../../lib/features/model-registry/workflows/catalog/bulk-promote-audit";
 
 	interface OrgOption {
 		_id: string;

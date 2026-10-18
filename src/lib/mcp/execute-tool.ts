@@ -1,23 +1,23 @@
 import { ObjectId, type Db } from "mongodb";
 import { AnalysisService } from "../modules/analysis/analysis.service";
-import { InsufficientCreditsError } from "../modules/billing/billing.schema";
-import { BillingService } from "../modules/billing/billing.service";
+import { InsufficientCreditsError } from "../features/billing/workflows/accounts/billing.schema";
+import { BillingService } from "../features/billing/workflows/accounts/billing.service";
 import {
   createPortalSession,
   getOrCreateStripeCustomer,
   isStripeConfigured,
-} from "../modules/billing/stripe";
-import { BillingAccountNotFoundError } from "../modules/billing/billing.schema";
-import { EvaluationService } from "../modules/evaluations/evaluation.service";
-import type { CreateEvaluationInput } from "../modules/evaluations/evaluation.schema";
-import { ModelMatcherService } from "../modules/model-matcher/model-matcher.service";
+} from "../features/billing/workflows/accounts/stripe";
+import { BillingAccountNotFoundError } from "../features/billing/workflows/accounts/billing.schema";
+import { EvaluationService } from "../features/evaluations/workflows/runs/evaluation.service";
+import type { CreateEvaluationInput } from "../features/evaluations/workflows/runs/evaluation.schema";
+import { ModelMatcherService } from "../features/model-matcher/workflows/matcher/model-matcher.service";
 import {
   ModelMatcherFeatureDisabledError,
   ModelMatcherInvalidStateError,
   ModelMatcherNotFoundError,
-} from "../modules/model-matcher/model-matcher.schema";
-import { ScoringProfileValidationError } from "../modules/model-scoring/model-scoring.schema";
-import { ModelScoringService } from "../modules/model-scoring/model-scoring.service";
+} from "../features/model-matcher/workflows/matcher/model-matcher.schema";
+import { ScoringProfileValidationError } from "../features/model-scoring/workflows/scoring/model-scoring.schema";
+import { ModelScoringService } from "../features/model-scoring/workflows/scoring/model-scoring.service";
 import { getCapability } from "../agent-access/catalog";
 
 export interface ToolActor {

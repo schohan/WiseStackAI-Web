@@ -6,11 +6,11 @@ import type {
   OpenRouterEndpoint,
   OpenRouterModelMeta,
   OpenRouterReasoningMeta,
-} from "../../../../modules/model-registry/model-registry.schema";
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 import {
   capabilitiesFromModalityString,
   modalityToCapabilityLabel,
-} from "../../../../modules/model-registry/registry-capabilities";
+} from "../../../model-registry/workflows/catalog/registry-capabilities";
 import type { OpenRouterModel } from "./openrouter-client";
 import type { OpenRouterPublicEndpoint } from "./openrouter-endpoints-client";
 

@@ -1,7 +1,7 @@
 import type { ObjectId } from "mongodb";
-import { resolveModelPricing } from "../model-registry/model-pricing";
-import type { ModelDocument } from "../model-registry/model-registry.schema";
-import type { EvaluationDocument } from "../evaluations/evaluation.schema";
+import { resolveModelPricing } from "../../features/model-registry/workflows/catalog/model-pricing";
+import type { ModelDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
+import type { EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
 import {
   toInferenceCredentialWire,
   type ResolvedInferenceCredentials,

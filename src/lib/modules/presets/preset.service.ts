@@ -2,16 +2,16 @@ import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { OrganizationPlan } from "../organization/organization.schema";
-import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
-import { InferenceRegistryService } from "../model-registry/inference-registry.service";
+import { ModelRegistryRepository } from "../../features/model-registry/workflows/catalog/model-registry.repository";
+import { InferenceRegistryService } from "../../features/model-registry/workflows/catalog/inference-registry.service";
 import type {
   ModelDocument,
   ProviderDocument,
-} from "../model-registry/model-registry.schema";
-import { EvaluationRepository } from "../evaluations/evaluation.repository";
-import { meetsBudget, projectCost } from "../finops/cost-projection";
-import type { WorkloadScenario } from "../finops/cost-projection.schema";
-import { WorkloadProfileService } from "../finops/workload-profile.service";
+} from "../../features/model-registry/workflows/catalog/model-registry.schema";
+import { EvaluationRepository } from "../../features/evaluations/workflows/runs/evaluation.repository";
+import { meetsBudget, projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
+import type { WorkloadScenario } from "../../features/finops/workflows/portfolio/cost-projection.schema";
+import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
 import { CompliancePolicyRepository } from "../compliance/compliance.repository";
 import { evaluateModelCompliance } from "../compliance/policy-evaluator";
 import { getComplianceAccess } from "../compliance/compliance-access";

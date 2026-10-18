@@ -3,7 +3,7 @@ import { getMongoDb } from "../../../lib/db-config";
 import {
   constructWebhookEvent,
   handleStripeWebhookEvent,
-} from "../../../lib/modules/billing/stripe";
+} from "../../../lib/features/billing/workflows/accounts/stripe";
 
 export const prerender = false;
 

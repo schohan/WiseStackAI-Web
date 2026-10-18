@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import type { Migration } from "../migration-runner.js";
-import { MODEL_MATCHERS_COLLECTION } from "../../modules/model-matcher/model-matcher.schema.js";
+import { MODEL_MATCHERS_COLLECTION } from "../../features/model-matcher/workflows/matcher/model-matcher.schema.js";
 
 const LEGACY_COLLECTION = "modelTrials";
 

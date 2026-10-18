@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type Db, ObjectId } from "mongodb";
 import { PresetService } from "./preset.service";
 import { WorkspaceDeleteBlockedError, PRESETS_COLLECTION } from "./preset.schema";
-import { EVALUATIONS_COLLECTION } from "../evaluations/evaluation.schema";
+import { EVALUATIONS_COLLECTION } from "../../features/evaluations/workflows/runs/evaluation.schema";
 
 interface FakeState {
 	preset: Record<string, unknown> | null;

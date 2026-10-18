@@ -1,4 +1,4 @@
-import { registryCapabilityMatchesFilter } from "../modules/model-registry/registry-capabilities";
+import { registryCapabilityMatchesFilter } from "../features/model-registry/workflows/catalog/registry-capabilities";
 
 /** Match catalog model capabilities against selected use-case filter labels. */
 export function catalogCapabilitiesMatchFilters(

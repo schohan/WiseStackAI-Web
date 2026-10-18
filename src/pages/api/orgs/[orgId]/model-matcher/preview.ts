@@ -6,12 +6,12 @@ import {
   requireSuperadmin,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { modelMatcherOpenForViewer } from "../../../../../lib/modules/model-matcher/model-matcher-access";
-import { ModelScoringService } from "../../../../../lib/modules/model-scoring/model-scoring.service";
+import { modelMatcherOpenForViewer } from "../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-access";
+import { ModelScoringService } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.service";
 import {
   SCORING_CATEGORIES,
   ScoringProfileValidationError,
-} from "../../../../../lib/modules/model-scoring/model-scoring.schema";
+} from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 
 export const prerender = false;

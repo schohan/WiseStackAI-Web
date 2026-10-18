@@ -6,13 +6,13 @@ import {
   trialErrorResponse,
   trialService,
   withModelMatcherAuth,
-} from "../../../../../../lib/modules/model-matcher/model-matcher-http";
-import { serializeModelMatcher } from "../../../../../../lib/modules/model-matcher/model-matcher.service";
+} from "../../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-http";
+import { serializeModelMatcher } from "../../../../../../lib/features/model-matcher/workflows/matcher/model-matcher.service";
 import type {
   ModelMatcherJudgmentPreference,
   ModelMatcherJudgmentRater,
   ModelMatcherJudgmentStars,
-} from "../../../../../../lib/modules/model-matcher/model-matcher.schema";
+} from "../../../../../../lib/features/model-matcher/workflows/matcher/model-matcher.schema";
 
 export const prerender = false;
 

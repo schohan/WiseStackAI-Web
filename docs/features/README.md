@@ -40,15 +40,15 @@ Update the spec in the same change as the code.
 
 | Order | Feature | Status | Code today |
 | --- | --- | --- | --- |
-| 1 | [Model ingestion](model-ingestion/README.md) | Moved | `src/lib/features/model-ingestion/` (staged promote still in `src/lib/modules/model-registry/`) |
-| 2 | Model registry catalog | Not started | `src/lib/modules/model-registry/` |
-| 3 | Model scoring | Not started | `src/lib/modules/model-scoring/` |
-| 4 | Model matcher | Not started | `src/lib/modules/model-matcher/` |
-| 5 | Model collections | Not started | `src/lib/modules/model-collections/` |
-| 6 | Evaluations | Not started | `src/lib/modules/evaluations/` |
-| 7 | Golden datasets and golden synthesis | Not started | `src/lib/modules/golden-datasets/`, `src/lib/modules/golden-synthesis/` |
-| 8 | Drift | Not started | `src/lib/modules/drift/` |
-| 9 | FinOps | Not started | `src/lib/modules/finops/` |
-| 10 | Billing | Not started | `src/lib/modules/billing/` |
+| 1 | [Model ingestion](model-ingestion/README.md) | Moved | `src/lib/features/model-ingestion/` |
+| 2 | [Model registry](model-registry/README.md) | Moved | `src/lib/features/model-registry/workflows/catalog/` |
+| 3 | [Model scoring](model-scoring/README.md) | Moved | `src/lib/features/model-scoring/workflows/scoring/` |
+| 4 | [Model matcher](model-matcher/README.md) | Moved | `src/lib/features/model-matcher/workflows/matcher/` |
+| 5 | [Model collections](model-collections/README.md) | Moved | `src/lib/features/model-collections/workflows/collections/` |
+| 6 | [Evaluations](evaluations/README.md) | Moved | `src/lib/features/evaluations/workflows/runs/` |
+| 7 | [Golden datasets](golden-datasets/README.md), [golden synthesis](golden-synthesis/README.md) | Moved | `src/lib/features/golden-datasets/workflows/datasets/`, `src/lib/features/golden-synthesis/workflows/synthesis/` |
+| 8 | [Drift](drift/README.md) | Moved | `src/lib/features/drift/workflows/watch/` |
+| 9 | [FinOps](finops/README.md) | Moved | `src/lib/features/finops/workflows/portfolio/` |
+| 10 | [Billing](billing/README.md) | Moved | `src/lib/features/billing/workflows/accounts/` |
 
-Each later feature is its own change: write the dossier, then move folders that are already one module. Staged promote moves with the model registry catalog only if those files can move without logic edits.
+The queue above is moved. Each feature was a whole existing module folder. Staged promote stayed inside the model registry folder. Platform modules stay in `src/lib/modules/`.

@@ -6,9 +6,9 @@ import {
   clearTestDb,
   getTestDb,
 } from "../../helpers/mongodb.js";
-import { getDriftAccess } from "../../../lib/modules/drift/drift-access.js";
+import { getDriftAccess } from "../../../lib/features/drift/workflows/watch/drift-access.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
-import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 
 describe("getDriftAccess", () => {
   beforeAll(async () => {

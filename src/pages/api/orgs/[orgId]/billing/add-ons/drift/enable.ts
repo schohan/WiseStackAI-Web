@@ -11,12 +11,12 @@ import {
   logAudit,
   parseUserId,
 } from "../../../../../../../lib/middleware";
-import { BillingRepository } from "../../../../../../../lib/modules/billing/billing.repository";
-import { BillingAccountNotFoundError } from "../../../../../../../lib/modules/billing/billing.schema";
+import { BillingRepository } from "../../../../../../../lib/features/billing/workflows/accounts/billing.repository";
+import { BillingAccountNotFoundError } from "../../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { createAuditEntry } from "../../../../../../../lib/modules/audit/audit.helper";
 import { normalizeOrganizationPlan } from "../../../../../../../lib/modules/organization/organization.schema";
-import { estimateDriftMonitorCredits } from "../../../../../../../lib/modules/billing/credit-costs";
-import { isDriftEnabledForPlan } from "../../../../../../../lib/modules/billing/plan-config";
+import { estimateDriftMonitorCredits } from "../../../../../../../lib/features/billing/workflows/accounts/credit-costs";
+import { isDriftEnabledForPlan } from "../../../../../../../lib/features/billing/workflows/accounts/plan-config";
 
 export const prerender = false;
 

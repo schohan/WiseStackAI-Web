@@ -1,16 +1,16 @@
 import type { Db, ObjectId } from "mongodb";
-import { normalizeRegistrySlug } from "../../../../modules/model-registry/inference-model.schema";
+import { normalizeRegistrySlug } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import type {
   ArtificialAnalysisModelMeta,
   ModelBenchmarks,
   ModelDocument,
   ModelLatency,
   ProviderDocument,
-} from "../../../../modules/model-registry/model-registry.schema";
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 import {
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
-} from "../../../../modules/model-registry/model-registry.schema";
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 import {
   fetchArtificialAnalysisModels,
   type ArtificialAnalysisModel,

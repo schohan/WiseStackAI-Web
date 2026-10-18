@@ -13,7 +13,7 @@ import {
   PresetDatasetTeamMismatchError,
   PresetAcceptEvaluationError,
 } from "../../../../../../lib/modules/presets/preset.schema";
-import { DatasetNotFoundError } from "../../../../../../lib/modules/golden-datasets/golden-dataset.schema";
+import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 export const prerender = false;
 

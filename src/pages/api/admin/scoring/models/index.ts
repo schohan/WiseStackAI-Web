@@ -2,8 +2,8 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
-import { ModelScoringService } from "../../../../../lib/modules/model-scoring/model-scoring.service";
-import { ScoringProfileValidationError } from "../../../../../lib/modules/model-scoring/model-scoring.schema";
+import { ModelScoringService } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.service";
+import { ScoringProfileValidationError } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 
 export const prerender = false;
 

@@ -7,7 +7,7 @@
 	import {
 		PRIMARY_SOURCE_LABELS,
 		type ModelProvenanceSummary,
-	} from "../../lib/modules/model-registry/provenance";
+	} from "../../lib/features/model-registry/workflows/catalog/provenance";
 
 	interface StagedDetail {
 		kind: "staged";

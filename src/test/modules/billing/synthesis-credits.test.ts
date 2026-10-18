@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateSynthesisCredits } from "../../../lib/modules/billing/credit-costs";
+import { estimateSynthesisCredits } from "../../../lib/features/billing/workflows/accounts/credit-costs";
 
 describe("estimateSynthesisCredits", () => {
   it("estimates goldens and document parsing costs", () => {

@@ -299,7 +299,7 @@ Audit actions: `prompt.create`, `prompt.update`, `prompt.delete`. Visibility cha
 
 Hidden prompts return 404, not 403, so existence does not leak.
 
-Read check, used by list, get, duplicate, and the insert picker. Do not call `canAccessModelCollection`. That helper returns true for every non-private collection (`src/lib/modules/model-collections/collection-access.ts`), which would show a team prompt to the whole org.
+Read check, used by list, get, duplicate, and the insert picker. Do not call `canAccessModelCollection`. That helper returns true for every non-private collection (`src/lib/features/model-collections/workflows/collections/collection-access.ts`), which would show a team prompt to the whole org.
 
 | Visibility | Readable when |
 | --- | --- |
@@ -452,7 +452,7 @@ Synthesized from this review. Each task is a piece of the spec above. Checkbox a
   - Verify: non-owner sees full text and Duplicate, no Save. Org admin gets the editor. Duplicate opens the new copy.
 - [ ] **T5 (P1, human: ~4h / CC: ~25min)** — Picker — Insert and save from Try this model and Model Matcher
   - Surfaced by: Journey — reuse without retyping
-  - Files: `src/components/prompts/PromptPicker.svelte`, `src/components/registry/ModelQuickPrompt.svelte`, `src/components/model-matcher/ModelMatcherWizard.svelte`, `src/lib/modules/quick-prompt/`, `src/lib/modules/model-matcher/`, `src/test/modules/quick-prompt/quick-prompt.service.test.ts`, `src/test/modules/model-matcher/`
+  - Files: `src/components/prompts/PromptPicker.svelte`, `src/components/registry/ModelQuickPrompt.svelte`, `src/components/model-matcher/ModelMatcherWizard.svelte`, `src/lib/modules/quick-prompt/`, `src/lib/features/model-matcher/workflows/matcher/`, `src/test/modules/quick-prompt/quick-prompt.service.test.ts`, `src/test/modules/model-matcher/`
   - Verify: replace confirm when the box has text. Run stores the snapshot plus optional `promptTemplateId` and `promptTemplateEdited`. An omitted id does not 404. An unreadable id 404s and does not create the run. Context is not filled from a prompt. Provenance is text, not a link.
 
 _No new tasks from AI slop, beyond the visual rules already in this spec._

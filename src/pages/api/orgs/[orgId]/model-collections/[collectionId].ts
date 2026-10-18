@@ -11,16 +11,16 @@ import {
   COLLECTION_DELETE_PERMISSIONS,
   COLLECTION_READ_PERMISSIONS,
   COLLECTION_UPDATE_PERMISSIONS,
-} from "../../../../../lib/modules/model-collections/collection-permissions";
-import { canAccessModelCollection } from "../../../../../lib/modules/model-collections/collection-access";
+} from "../../../../../lib/features/model-collections/workflows/collections/collection-permissions";
+import { canAccessModelCollection } from "../../../../../lib/features/model-collections/workflows/collections/collection-access";
 import {
   ModelCollectionService,
   serializeModelCollection,
-} from "../../../../../lib/modules/model-collections/model-collection.service";
+} from "../../../../../lib/features/model-collections/workflows/collections/model-collection.service";
 import {
   ModelCollectionNameConflictError,
   ModelCollectionNotFoundError,
-} from "../../../../../lib/modules/model-collections/model-collection.schema";
+} from "../../../../../lib/features/model-collections/workflows/collections/model-collection.schema";
 
 export const prerender = false;
 
@@ -48,7 +48,7 @@ async function loadAccessibleCollection(
   orgId: ObjectId,
   collectionOid: ObjectId,
   userId: ObjectId,
-): Promise<Response | import("../../../../../lib/modules/model-collections/model-collection.schema").ModelCollectionDocument> {
+): Promise<Response | import("../../../../../lib/features/model-collections/workflows/collections/model-collection.schema").ModelCollectionDocument> {
   const service = new ModelCollectionService(db, orgId);
   const collection = await service.getCollection(collectionOid);
   if (!collection) {

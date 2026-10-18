@@ -1,11 +1,11 @@
 import { type Db, ObjectId } from "mongodb";
-import { ModelRegistryRepository } from "../../../../modules/model-registry/model-registry.repository";
+import { ModelRegistryRepository } from "../../../model-registry/workflows/catalog/model-registry.repository";
 import {
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
   type ProviderDocument,
-} from "../../../../modules/model-registry/model-registry.schema";
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { syncArtificialAnalysisToStagedModels } from "./artificial-analysis-ingest";
 import { fetchOpenRouterModels, openRouterApiRoot, verifyOpenRouterApiKey } from "./openrouter-client";
 import {
@@ -26,8 +26,8 @@ import {
   emptyRegistryRefreshStats,
   type RegistryRefreshStats,
 } from "./registry-refresh.schema";
-import { ModelScoringService } from "../../../../modules/model-scoring/model-scoring.service";
-import { scanWatchedChampions } from "../../../../modules/drift/drift-scanner";
+import { ModelScoringService } from "../../../model-scoring/workflows/scoring/model-scoring.service";
+import { scanWatchedChampions } from "../../../drift/workflows/watch/drift-scanner";
 import { ProviderConnectionRepository } from "../source-management/provider-connection.repository";
 import type { ProviderConnectionDocument } from "../source-management/provider-connection.schema";
 import { resolveRefreshApiKey } from "../source-management/resolve-credentials";
@@ -40,7 +40,7 @@ import {
   matchStagedByFamilyKeys,
   repointPromotedInference,
 } from "./source-identity";
-import { resolveInferenceId } from "../../../../modules/model-registry/staged-to-inference";
+import { resolveInferenceId } from "../../../model-registry/workflows/catalog/staged-to-inference";
 
 const activeAbortControllers = new Map<string, AbortController>();
 const ENDPOINTS_CONCURRENCY = 10;

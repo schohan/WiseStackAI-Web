@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { estimateModelMatcherCredits } from "../../../lib/modules/billing/credit-costs";
+import { estimateModelMatcherCredits } from "../../../lib/features/billing/workflows/accounts/credit-costs";
 
 describe("estimateModelMatcherCredits", () => {
   it("charges one credit per model", () => {

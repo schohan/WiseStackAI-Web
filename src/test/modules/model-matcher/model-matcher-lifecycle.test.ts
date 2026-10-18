@@ -1,11 +1,11 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId, type Db } from "mongodb";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
-import { ModelMatcherService } from "../../../lib/modules/model-matcher/model-matcher.service.js";
+import { ModelMatcherService } from "../../../lib/features/model-matcher/workflows/matcher/model-matcher.service.js";
 import {
   MODEL_MATCHERS_COLLECTION,
   ModelMatcherNotFoundError,
-} from "../../../lib/modules/model-matcher/model-matcher.schema.js";
+} from "../../../lib/features/model-matcher/workflows/matcher/model-matcher.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
 
 let db: Db;

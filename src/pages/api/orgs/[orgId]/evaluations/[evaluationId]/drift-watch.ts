@@ -6,12 +6,12 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
-import { EvaluationNotFoundError } from "../../../../../../lib/modules/evaluations/evaluation.schema";
+import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
+import { EvaluationNotFoundError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 import {
   EvaluationDriftWatchError,
   type DriftWatchType,
-} from "../../../../../../lib/modules/evaluations/evaluation-governance.schema";
+} from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-governance.schema";
 
 export const prerender = false;
 

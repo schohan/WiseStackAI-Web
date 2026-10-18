@@ -5,13 +5,13 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { BillingRepository } from "../../../lib/modules/billing/billing.repository.js";
-import { BillingService } from "../../../lib/modules/billing/billing.service.js";
+import { BillingRepository } from "../../../lib/features/billing/workflows/accounts/billing.repository.js";
+import { BillingService } from "../../../lib/features/billing/workflows/accounts/billing.service.js";
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
   InsufficientCreditsError,
-} from "../../../lib/modules/billing/billing.schema.js";
+} from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 
 let db: Db;
 let testOrgId: ObjectId;

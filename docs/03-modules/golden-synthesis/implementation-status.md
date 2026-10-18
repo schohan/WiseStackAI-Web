@@ -39,12 +39,12 @@ Golden synthesis generates draft evaluation rows (`input` / `expectedOutput`) fr
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/golden-synthesis/golden-synthesis.schema.ts` | Types, collection names, defaults, allow-list |
-| `src/lib/modules/golden-synthesis/golden-synthesis.service.ts` | Orchestration |
-| `src/lib/modules/golden-synthesis/golden-synthesis-job.repository.ts` | Job CRUD |
-| `src/lib/modules/golden-synthesis/dataset-source-document.repository.ts` | Source docs |
+| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Types, collection names, defaults, allow-list |
+| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Orchestration |
+| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job CRUD |
+| `src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source docs |
 | `src/lib/modules/synthesis-backend-client/synthesis-backend.client.ts` | EP client |
-| `src/lib/modules/billing/credit-costs.ts` | `estimateSynthesisCredits`, `goldenSynthesisPerGolden/PerDocument` |
+| `src/lib/features/billing/workflows/accounts/credit-costs.ts` | `estimateSynthesisCredits`, `goldenSynthesisPerGolden/PerDocument` |
 | `src/pages/api/orgs/[orgId]/datasets/documents.ts` | Upload |
 | `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/index.ts` | POST start |
 | `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/[jobId]/index.ts` | GET + DELETE |

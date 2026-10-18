@@ -7,10 +7,10 @@ import {
   resolveTenantContext,
   getSuperadminUserIds,
 } from "../../../../../../lib/middleware";
-import { canAccessModelCollection } from "../../../../../../lib/modules/model-collections/collection-access";
-import { COLLECTION_READ_PERMISSIONS } from "../../../../../../lib/modules/model-collections/collection-permissions";
-import { ModelCollectionService } from "../../../../../../lib/modules/model-collections/model-collection.service";
-import { ModelCollectionNotFoundError } from "../../../../../../lib/modules/model-collections/model-collection.schema";
+import { canAccessModelCollection } from "../../../../../../lib/features/model-collections/workflows/collections/collection-access";
+import { COLLECTION_READ_PERMISSIONS } from "../../../../../../lib/features/model-collections/workflows/collections/collection-permissions";
+import { ModelCollectionService } from "../../../../../../lib/features/model-collections/workflows/collections/model-collection.service";
+import { ModelCollectionNotFoundError } from "../../../../../../lib/features/model-collections/workflows/collections/model-collection.schema";
 
 export const prerender = false;
 

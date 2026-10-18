@@ -1,11 +1,11 @@
 import type { Db } from "mongodb";
-import { InferenceModelRepository } from "../../../../modules/model-registry/inference-model.repository";
-import type { InferenceModelDocument } from "../../../../modules/model-registry/inference-model.schema";
+import { InferenceModelRepository } from "../../../model-registry/workflows/catalog/inference-model.repository";
+import type { InferenceModelDocument } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import type {
   DirectSourceAlias,
   ModelDocument,
   ModelPrimarySource,
-} from "../../../../modules/model-registry/model-registry.schema";
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 
 export interface StagedFamilyIdentity {
   identifier: string;

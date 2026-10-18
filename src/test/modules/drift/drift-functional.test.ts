@@ -1,14 +1,14 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId } from "mongodb";
 import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
-import { challengerHoldsFunctionality, selectSimilarChallengers } from "../../../lib/modules/drift/drift-functional.js";
-import { runFunctionalDriftChecks } from "../../../lib/modules/drift/drift-functional-runner.js";
-import { scanWatchedChampions } from "../../../lib/modules/drift/drift-scanner.js";
-import { DRIFT_ALERTS_COLLECTION, DRIFT_CONFIGS_COLLECTION } from "../../../lib/modules/drift/drift.schema.js";
-import { STAGED_MODELS_COLLECTION, type ModelDocument } from "../../../lib/modules/model-registry/model-registry.schema.js";
-import { GOLDEN_DATASET_VERSIONS_COLLECTION } from "../../../lib/modules/golden-datasets/golden-dataset.schema.js";
-import { WorkloadProfileRepository } from "../../../lib/modules/finops/workload-profile.repository.js";
-import type { EvaluationSummary } from "../../../lib/modules/evaluations/evaluation.schema.js";
+import { challengerHoldsFunctionality, selectSimilarChallengers } from "../../../lib/features/drift/workflows/watch/drift-functional.js";
+import { runFunctionalDriftChecks } from "../../../lib/features/drift/workflows/watch/drift-functional-runner.js";
+import { scanWatchedChampions } from "../../../lib/features/drift/workflows/watch/drift-scanner.js";
+import { DRIFT_ALERTS_COLLECTION, DRIFT_CONFIGS_COLLECTION } from "../../../lib/features/drift/workflows/watch/drift.schema.js";
+import { STAGED_MODELS_COLLECTION, type ModelDocument } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
+import { GOLDEN_DATASET_VERSIONS_COLLECTION } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
+import { WorkloadProfileRepository } from "../../../lib/features/finops/workflows/portfolio/workload-profile.repository.js";
+import type { EvaluationSummary } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
 
 describe("drift functionality gate", () => {
 	it("holds when every metric stays within tolerance", () => {

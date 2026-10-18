@@ -1,9 +1,9 @@
 import type { Db } from "mongodb";
-import { STAGED_MODELS_COLLECTION } from "../../modules/model-registry/model-registry.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
 import {
   mergeSupportFlagsIntoCapabilities,
   STAGED_SUPPORT_FLAG_FIELDS,
-} from "../../modules/model-registry/registry-capabilities.js";
+} from "../../features/model-registry/workflows/catalog/registry-capabilities.js";
 import type { Migration } from "../migration-runner.js";
 
 function hasStagedSupportField(doc: Record<string, unknown>): boolean {

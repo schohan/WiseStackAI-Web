@@ -6,8 +6,8 @@ import {
   trialErrorResponse,
   trialService,
   withModelMatcherAuth,
-} from "../../../../../../lib/modules/model-matcher/model-matcher-http";
-import { serializeModelMatcher } from "../../../../../../lib/modules/model-matcher/model-matcher.service";
+} from "../../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-http";
+import { serializeModelMatcher } from "../../../../../../lib/features/model-matcher/workflows/matcher/model-matcher.service";
 import { withPromptProvenance } from "../../../../../../lib/modules/prompts/prompt-http";
 
 export const prerender = false;

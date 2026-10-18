@@ -2,7 +2,7 @@ import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { parseStagedModelFiltersFromSearchParams } from "../../../../../lib/admin/registry-staged-filters";
 import { requireAuth, requireSuperadminOrNotFound } from "../../../../../lib/middleware";
-import { AdminRegistryService } from "../../../../../lib/modules/model-registry/admin-registry.service";
+import { AdminRegistryService } from "../../../../../lib/features/model-registry/workflows/catalog/admin-registry.service";
 
 export const prerender = false;
 

@@ -4,7 +4,7 @@
 		getMockPlanTierOptions,
 		isMockSelfServePlan,
 		formatTierLimit,
-	} from "../../lib/modules/billing/plan-tiers";
+	} from "../../lib/features/billing/workflows/accounts/plan-tiers";
 
 	interface Props {
 		orgId: string;

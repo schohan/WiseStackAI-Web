@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inferenceLookupIds } from "../../../../modules/model-registry/inference-registry.service";
+import { inferenceLookupIds } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import { ObjectId } from "mongodb";
 import {
   familyKeysForStagedModel,

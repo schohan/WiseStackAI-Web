@@ -1,17 +1,17 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
-import { BillingRepository } from "../billing/billing.repository";
-import { BillingService } from "../billing/billing.service";
-import { InsufficientCreditsError } from "../billing/billing.schema";
-import { estimateQuickPromptCredits } from "../billing/credit-costs";
+import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository";
+import { BillingService } from "../../features/billing/workflows/accounts/billing.service";
+import { InsufficientCreditsError } from "../../features/billing/workflows/accounts/billing.schema";
+import { estimateQuickPromptCredits } from "../../features/billing/workflows/accounts/credit-costs";
 import { providerUsageFromWire } from "../../provider-usage";
 import { PromptTemplateService } from "../prompts/prompt.service";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { CompliancePolicyRepository } from "../compliance/compliance.repository";
 import { ComplianceService } from "../compliance/compliance.service";
-import { InferenceRegistryService } from "../model-registry/inference-registry.service";
-import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
+import { InferenceRegistryService } from "../../features/model-registry/workflows/catalog/inference-registry.service";
+import { ModelRegistryRepository } from "../../features/model-registry/workflows/catalog/model-registry.repository";
 import {
   ModelMatcherBackendClient,
   ModelMatcherBackendError,

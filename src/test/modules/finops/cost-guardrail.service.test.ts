@@ -5,11 +5,11 @@ import {
   setupTestDb,
   teardownTestDb,
 } from "../../helpers/mongodb";
-import { CostGuardrailService } from "../../../lib/modules/finops/cost-guardrail.service";
+import { CostGuardrailService } from "../../../lib/features/finops/workflows/portfolio/cost-guardrail.service";
 import {
   COST_GUARDRAIL_OVERRIDES_COLLECTION,
   CostGuardrailWarningError,
-} from "../../../lib/modules/finops/cost-guardrail.schema";
+} from "../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
 
 let db: Db;
 let orgId: ObjectId;

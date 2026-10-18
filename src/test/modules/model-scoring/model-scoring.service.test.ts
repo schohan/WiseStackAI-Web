@@ -5,9 +5,9 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { ModelScoringService } from "../../../lib/modules/model-scoring/model-scoring.service.js";
-import { INFERENCE_MODELS_COLLECTION } from "../../../lib/modules/model-registry/inference-model.schema.js";
-import { scoringSubjectFromInferenceDoc } from "../../../lib/modules/model-scoring/model-scoring.extract.js";
+import { ModelScoringService } from "../../../lib/features/model-scoring/workflows/scoring/model-scoring.service.js";
+import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
+import { scoringSubjectFromInferenceDoc } from "../../../lib/features/model-scoring/workflows/scoring/model-scoring.extract.js";
 
 let db: Db;
 

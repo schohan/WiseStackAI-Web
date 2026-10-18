@@ -1,5 +1,5 @@
 import { FIND_ROUTES } from "../find/routes";
-import type { DriftAlertSummary } from "../modules/drift/drift.schema";
+import type { DriftAlertSummary } from "../features/drift/workflows/watch/drift.schema";
 
 export type DashboardNotificationType =
 	| "drift"

@@ -6,7 +6,7 @@
 		REFRESH_OUTCOME_LABELS,
 		type ProvenanceField,
 		type ProvenancePrimarySource,
-	} from "../../lib/modules/model-registry/provenance";
+	} from "../../lib/features/model-registry/workflows/catalog/provenance";
 
 	interface ChartBar {
 		key: string;

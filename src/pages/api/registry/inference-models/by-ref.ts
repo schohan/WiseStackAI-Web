@@ -1,7 +1,7 @@
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth } from "../../../../lib/middleware";
-import { InferenceRegistryService } from "../../../../lib/modules/model-registry/inference-registry.service";
+import { InferenceRegistryService } from "../../../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 
 export const prerender = false;
 

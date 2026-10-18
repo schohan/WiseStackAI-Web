@@ -6,16 +6,16 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
+import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
-} from "../../../../../../lib/modules/evaluations/evaluation.schema";
-import { EvaluationAcceptChampionError } from "../../../../../../lib/modules/evaluations/evaluation-governance.schema";
+} from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { EvaluationAcceptChampionError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-governance.schema";
 import {
   RECOMMENDATION_TIERS,
   type RecommendationTier,
 } from "../../../../../../lib/modules/recommendation-engine/recommendation.schema";
-import { CostGuardrailWarningError } from "../../../../../../lib/modules/finops/cost-guardrail.schema";
+import { CostGuardrailWarningError } from "../../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
 
 export const prerender = false;
 

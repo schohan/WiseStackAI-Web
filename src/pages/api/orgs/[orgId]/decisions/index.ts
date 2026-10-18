@@ -7,7 +7,7 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
-import { DecisionHistoryService } from "../../../../../lib/modules/evaluations/decision-history.service";
+import { DecisionHistoryService } from "../../../../../lib/features/evaluations/workflows/runs/decision-history.service";
 
 export const prerender = false;
 

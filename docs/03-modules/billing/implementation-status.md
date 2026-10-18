@@ -52,10 +52,10 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/modules/billing/billing.schema.ts` | 191 | BillingAccountDocument, BillingLimits, BillingUsage, CreditUsageRecordDocument, TIER_LIMITS, error classes |
-| `src/lib/modules/billing/billing.repository.ts` | 291 | Data access: billingAccounts, creditUsageRecords; Stripe lookups; credit deduct/add |
-| `src/lib/modules/billing/billing.service.ts` | 383 | Usage tracking, limit enforcement, plan changes, credit ops, drift reconciliation |
-| `src/lib/modules/billing/stripe.ts` | 604 | Stripe client, plans, credit packs, checkout, portal, subscription ops, drift add-on, webhook handlers |
+| `src/lib/features/billing/workflows/accounts/billing.schema.ts` | 191 | BillingAccountDocument, BillingLimits, BillingUsage, CreditUsageRecordDocument, TIER_LIMITS, error classes |
+| `src/lib/features/billing/workflows/accounts/billing.repository.ts` | 291 | Data access: billingAccounts, creditUsageRecords; Stripe lookups; credit deduct/add |
+| `src/lib/features/billing/workflows/accounts/billing.service.ts` | 383 | Usage tracking, limit enforcement, plan changes, credit ops, drift reconciliation |
+| `src/lib/features/billing/workflows/accounts/stripe.ts` | 604 | Stripe client, plans, credit packs, checkout, portal, subscription ops, drift add-on, webhook handlers |
 | `src/pages/api/orgs/[orgId]/billing/index.ts` | ~53 | GET billing overview |
 | `src/pages/api/orgs/[orgId]/billing/credits.ts` | ~93 | GET credit balance + usage history |
 | `src/pages/api/orgs/[orgId]/billing/plans.ts` | ~79 | GET available plans |

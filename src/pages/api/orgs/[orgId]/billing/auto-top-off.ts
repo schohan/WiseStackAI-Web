@@ -10,9 +10,9 @@ import {
   requireOrgAdmin,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { BillingService } from "../../../../../lib/modules/billing/billing.service";
-import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
-import { getMockCreditPackById } from "../../../../../lib/modules/billing/mock-credit-packs";
+import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
+import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
+import { getMockCreditPackById } from "../../../../../lib/features/billing/workflows/accounts/mock-credit-packs";
 
 export const prerender = false;
 

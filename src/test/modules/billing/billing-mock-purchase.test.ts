@@ -8,8 +8,8 @@ import {
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
-} from "../../../lib/modules/billing/billing.schema.js";
-import { BILLING_COMMERCE_EVENTS_COLLECTION } from "../../../lib/modules/billing/commerce-event.schema.js";
+} from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
+import { BILLING_COMMERCE_EVENTS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/commerce-event.schema.js";
 
 let db: Db;
 let testOrgId: ObjectId;

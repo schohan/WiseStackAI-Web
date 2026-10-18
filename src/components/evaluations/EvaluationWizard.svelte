@@ -19,7 +19,7 @@
 		pollEvaluationUntilDone,
 		progressPercent,
 	} from "../../lib/evaluation-poll";
-	import type { EvaluationStatus } from "../../lib/modules/evaluations/evaluation.schema";
+	import type { EvaluationStatus } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 	interface Team {
 		_id: string;

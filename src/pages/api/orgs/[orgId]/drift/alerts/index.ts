@@ -5,8 +5,8 @@ import {
 	requirePermission,
 	resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { getDriftAccess } from "../../../../../../lib/modules/drift/drift-access";
-import { DriftRepository } from "../../../../../../lib/modules/drift/drift.repository";
+import { getDriftAccess } from "../../../../../../lib/features/drift/workflows/watch/drift-access";
+import { DriftRepository } from "../../../../../../lib/features/drift/workflows/watch/drift.repository";
 
 export const prerender = false;
 
@@ -47,8 +47,8 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 	const type = url.searchParams.get("type");
 	const alerts = status || type
 		? await repo.listAlerts({
-				status: status as import("../../../../../../lib/modules/drift/drift.schema").DriftAlertStatus,
-				type: type as import("../../../../../../lib/modules/drift/drift.schema").DriftAlertType,
+				status: status as import("../../../../../../lib/features/drift/workflows/watch/drift.schema").DriftAlertStatus,
+				type: type as import("../../../../../../lib/features/drift/workflows/watch/drift.schema").DriftAlertType,
 				limit,
 			})
 		: await repo.listRecentAlerts(limit);

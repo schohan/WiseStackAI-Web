@@ -16,9 +16,9 @@ import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
   TIER_LIMITS,
-} from "../../../lib/modules/billing/billing.schema.js";
+} from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
-import { INFERENCE_MODELS_COLLECTION } from "../../../lib/modules/model-registry/inference-model.schema.js";
+import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
 
 let db: Db;
 let orgId: ObjectId;

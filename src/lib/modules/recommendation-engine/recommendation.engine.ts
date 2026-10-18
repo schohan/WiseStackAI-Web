@@ -2,12 +2,12 @@ import type {
   ModelDocument,
   ProviderDocument,
   ModelBenchmarks,
-} from "../model-registry/model-registry.schema";
-import { meetsBudget, projectCost } from "../finops/cost-projection";
+} from "../../features/model-registry/workflows/catalog/model-registry.schema";
+import { meetsBudget, projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
 import type {
   ProjectedCost,
   WorkloadProfileDocument,
-} from "../finops/cost-projection.schema";
+} from "../../features/finops/workflows/portfolio/cost-projection.schema";
 import type { PresetDocument } from "../presets/preset.schema";
 import type {
   Recommendation,

@@ -1,11 +1,11 @@
 import { type Db, ObjectId } from "mongodb";
-import { ModelRegistryRepository } from "../../../../modules/model-registry/model-registry.repository";
+import { ModelRegistryRepository } from "../../../model-registry/workflows/catalog/model-registry.repository";
 import {
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
   type ProviderDocument,
-} from "../../../../modules/model-registry/model-registry.schema";
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 import type { ProviderConnectionDocument } from "../source-management/provider-connection.schema";
 import { providerRequestFailureMessage } from "./provider-http-error";
 import { recordRegistryRefreshOutcome } from "./registry-refresh-outcome.repository";

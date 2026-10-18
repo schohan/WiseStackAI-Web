@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import type { Migration } from "../migration-runner.js";
-import { WORKLOAD_PROFILES_COLLECTION } from "../../modules/finops/cost-projection.schema.js";
+import { WORKLOAD_PROFILES_COLLECTION } from "../../features/finops/workflows/portfolio/cost-projection.schema.js";
 
 export const migration020FinopsWorkloadProfiles: Migration = {
   name: "finops-workload-profiles",

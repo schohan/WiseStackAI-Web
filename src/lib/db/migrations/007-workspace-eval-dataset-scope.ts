@@ -2,8 +2,8 @@ import type { Db, ObjectId } from "mongodb";
 import { PRESETS_COLLECTION } from "../../modules/presets/preset.schema.js";
 import {
   EVALUATIONS_COLLECTION,
-} from "../../modules/evaluations/evaluation.schema.js";
-import { GOLDEN_DATASETS_COLLECTION } from "../../modules/golden-datasets/golden-dataset.schema.js";
+} from "../../features/evaluations/workflows/runs/evaluation.schema.js";
+import { GOLDEN_DATASETS_COLLECTION } from "../../features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 const JOURNEY_UNSET = {

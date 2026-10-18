@@ -2,8 +2,8 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
-import { BillingService } from "../../../../../lib/modules/billing/billing.service";
-import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
+import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 
 export const prerender = false;
 

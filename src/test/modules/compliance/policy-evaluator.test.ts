@@ -5,7 +5,7 @@ import type { CompliancePolicyDocument } from "../../../lib/modules/compliance/c
 import type {
   ModelDocument,
   ProviderDocument,
-} from "../../../lib/modules/model-registry/model-registry.schema";
+} from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema";
 
 const policy = (overrides: Partial<CompliancePolicyDocument> = {}): CompliancePolicyDocument => ({
   _id: new ObjectId(),

@@ -6,9 +6,9 @@ import {
 	requirePermission,
 	resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { GoldenDatasetService } from "../../../../../../lib/modules/golden-datasets/golden-dataset.service";
-import { inferSuggestedMetrics } from "../../../../../../lib/modules/golden-datasets/dataset-metrics";
-import { DatasetNotFoundError } from "../../../../../../lib/modules/golden-datasets/golden-dataset.schema";
+import { GoldenDatasetService } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
+import { inferSuggestedMetrics } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-metrics";
+import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 export const prerender = false;
 

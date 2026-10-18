@@ -1,10 +1,10 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
-import { ModelRegistryRepository } from "../model-registry/model-registry.repository";
-import type { ProviderDocument } from "../model-registry/model-registry.schema";
-import { WorkloadProfileService } from "../finops/workload-profile.service";
-import { CostGuardrailService } from "../finops/cost-guardrail.service";
+import { ModelRegistryRepository } from "../../features/model-registry/workflows/catalog/model-registry.repository";
+import type { ProviderDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
+import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
+import { CostGuardrailService } from "../../features/finops/workflows/portfolio/cost-guardrail.service";
 import { PresetService } from "../presets/preset.service";
 import { PresetNotFoundError } from "../presets/preset.schema";
 import { RecommendationRepository } from "./recommendation.repository";

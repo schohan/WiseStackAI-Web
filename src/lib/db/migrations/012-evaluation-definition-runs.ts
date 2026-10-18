@@ -2,7 +2,7 @@ import type { Db, ObjectId } from "mongodb";
 import {
   EVALUATIONS_COLLECTION,
   type EvaluationDocument,
-} from "../../modules/evaluations/evaluation.schema.js";
+} from "../../features/evaluations/workflows/runs/evaluation.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 /**

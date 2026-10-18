@@ -5,7 +5,7 @@ import {
 } from "../../modules/system-config/system-config.schema.js";
 import {
   TIER_LIMITS,
-} from "../../modules/billing/billing.schema.js";
+} from "../../features/billing/workflows/accounts/billing.schema.js";
 import type { OrganizationPlan } from "../../modules/organization/organization.schema.js";
 import { ObjectId } from "mongodb";
 

@@ -11,7 +11,7 @@ import {
   type OrganizationPlan,
 } from "./organization.schema";
 import { OrganizationRepository } from "./organization.repository";
-import { BillingRepository } from "../billing/billing.repository";
+import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository";
 
 // ── Types ────────────────────────────────────────────────────────────
 

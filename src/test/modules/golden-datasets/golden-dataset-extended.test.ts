@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { GoldenDatasetService } from "../../../lib/modules/golden-datasets/golden-dataset.service";
+import { GoldenDatasetService } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
 
 describe("GoldenDatasetService.parseSamples — extended fields", () => {
   it("parses optional context and sourceFile", () => {

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { PlanUsageLimitItem } from "../../lib/modules/billing/plan-usage";
-	import type { PlanUsageSummary } from "../../lib/modules/billing/billing.service";
-	import { formatCreditOutcomes } from "../../lib/modules/billing/credit-outcomes";
-	import { getPlanDisplayName } from "../../lib/modules/billing/plan-config";
+	import type { PlanUsageLimitItem } from "../../lib/features/billing/workflows/accounts/plan-usage";
+	import type { PlanUsageSummary } from "../../lib/features/billing/workflows/accounts/billing.service";
+	import { formatCreditOutcomes } from "../../lib/features/billing/workflows/accounts/credit-outcomes";
+	import { getPlanDisplayName } from "../../lib/features/billing/workflows/accounts/plan-config";
 
 	interface Props {
 		planUsage: PlanUsageSummary | null;

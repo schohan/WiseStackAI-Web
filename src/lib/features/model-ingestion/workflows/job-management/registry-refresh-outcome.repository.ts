@@ -1,5 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
-import { STAGED_MODELS_COLLECTION } from "../../../../modules/model-registry/model-registry.schema";
+import { STAGED_MODELS_COLLECTION } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import {
   REFRESH_HISTORY_LIMIT,
   REGISTRY_REFRESH_OUTCOMES_COLLECTION,

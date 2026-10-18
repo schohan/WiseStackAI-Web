@@ -10,10 +10,10 @@ import {
   getPriceIdForPlan,
   isStripeConfigured,
   type AvailablePlan,
-} from "../../../../../lib/modules/billing/stripe";
-import { formatTierLimit } from "../../../../../lib/modules/billing/plan-tiers";
-import { BillingRepository } from "../../../../../lib/modules/billing/billing.repository";
-import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+} from "../../../../../lib/features/billing/workflows/accounts/stripe";
+import { formatTierLimit } from "../../../../../lib/features/billing/workflows/accounts/plan-tiers";
+import { BillingRepository } from "../../../../../lib/features/billing/workflows/accounts/billing.repository";
+import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import type { OrganizationPlan } from "../../../../../lib/modules/organization/organization.schema";
 
 export const prerender = false;

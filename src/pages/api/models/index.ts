@@ -1,8 +1,8 @@
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../lib/db-config";
 import { requireAuth } from "../../../lib/middleware";
-import { ModelRegistryService } from "../../../lib/modules/model-registry/model-registry.service";
-import type { ModelFilters } from "../../../lib/modules/model-registry/model-registry.schema";
+import { ModelRegistryService } from "../../../lib/features/model-registry/workflows/catalog/model-registry.service";
+import type { ModelFilters } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema";
 
 export const prerender = false;
 

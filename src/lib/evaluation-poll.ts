@@ -1,4 +1,4 @@
-import type { EvaluationStatus } from "./modules/evaluations/evaluation.schema";
+import type { EvaluationStatus } from "./features/evaluations/workflows/runs/evaluation.schema";
 
 const TERMINAL: EvaluationStatus[] = ["completed", "failed", "cancelled"];
 

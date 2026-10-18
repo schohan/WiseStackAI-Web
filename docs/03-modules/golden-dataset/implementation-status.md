@@ -41,9 +41,9 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 
 | File | Purpose |
 |------|---------|
-| `src/lib/modules/golden-datasets/golden-dataset.schema.ts` | `GoldenDatasetDocument`, `GoldenDatasetVersionDocument`, `GoldenDatasetSample`, `CreateDatasetInput`, `UpdateDatasetInput`, `DatasetVersionRef`, `TIER_DATASET_LIMITS`, `TIER_DATASET_STORAGE_LIMITS`, error classes |
-| `src/lib/modules/golden-datasets/golden-dataset.repository.ts` | `findByTeam`, `findByProject`, `findAll`, `findById`, `findByNameInTeam`, `create`, `update`, `delete`, `countByOrg`, `totalStorageMb`, `pushVersion`, `createVersion`, `getVersion`, `getVersionByNumber`, `getVersionSamples`, `deleteVersionsByDataset` |
-| `src/lib/modules/golden-datasets/golden-dataset.service.ts` | `createDataset`, `getDataset`, `listDatasets`, `getVersionSamples`, `createVersion`, `updateDataset`, `deleteDataset`, `parseSamples` (static); tier limit checks, audit logging |
+| `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.ts` | `GoldenDatasetDocument`, `GoldenDatasetVersionDocument`, `GoldenDatasetSample`, `CreateDatasetInput`, `UpdateDatasetInput`, `DatasetVersionRef`, `TIER_DATASET_LIMITS`, `TIER_DATASET_STORAGE_LIMITS`, error classes |
+| `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.repository.ts` | `findByTeam`, `findByProject`, `findAll`, `findById`, `findByNameInTeam`, `create`, `update`, `delete`, `countByOrg`, `totalStorageMb`, `pushVersion`, `createVersion`, `getVersion`, `getVersionByNumber`, `getVersionSamples`, `deleteVersionsByDataset` |
+| `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.service.ts` | `createDataset`, `getDataset`, `listDatasets`, `getVersionSamples`, `createVersion`, `updateDataset`, `deleteDataset`, `parseSamples` (static); tier limit checks, audit logging |
 | `src/pages/api/orgs/[orgId]/datasets/index.ts` | GET list, POST create |
 | `src/pages/api/orgs/[orgId]/datasets/[datasetId]/index.ts` | GET detail, PUT update, DELETE |
 | `src/pages/api/orgs/[orgId]/datasets/[datasetId]/versions.ts` | GET version samples (query param `version`), POST new version |

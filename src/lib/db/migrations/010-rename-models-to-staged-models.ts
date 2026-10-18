@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { STAGED_MODELS_COLLECTION } from "../../modules/model-registry/model-registry.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 const LEGACY_MODELS_COLLECTION = "models";

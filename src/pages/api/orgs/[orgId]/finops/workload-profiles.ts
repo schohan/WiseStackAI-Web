@@ -9,8 +9,8 @@ import {
 import {
   type UpsertWorkloadProfileInput,
   WorkloadProfileValidationError,
-} from "../../../../../lib/modules/finops/cost-projection.schema";
-import { WorkloadProfileService } from "../../../../../lib/modules/finops/workload-profile.service";
+} from "../../../../../lib/features/finops/workflows/portfolio/cost-projection.schema";
+import { WorkloadProfileService } from "../../../../../lib/features/finops/workflows/portfolio/workload-profile.service";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 
 export const prerender = false;

@@ -80,9 +80,9 @@ Astro SSR + API   ◄────────  Realtime Gateway (SSE)        ◄
 
 | Path | Change |
 |------|--------|
-| `src/lib/modules/evaluations/evaluation.service.ts` | Replace `runEvaluation` body with **enqueue** to `eval-orchestrator`; keep credit reservation, status transitions; remove inline mock execution. |
-| `src/lib/modules/evaluations/evaluation.schema.ts` | Align statuses with spec (`queued`, `running`, `completed`, `failed`, `cancelled`); ensure `progress: { completed, total }` and per-model `errorDetails`. |
-| `src/lib/modules/evaluations/evaluation.repository.ts` | Add `updateProgress`, `recordPerModelError`. |
+| `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Replace `runEvaluation` body with **enqueue** to `eval-orchestrator`; keep credit reservation, status transitions; remove inline mock execution. |
+| `src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | Align statuses with spec (`queued`, `running`, `completed`, `failed`, `cancelled`); ensure `progress: { completed, total }` and per-model `errorDetails`. |
+| `src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | Add `updateProgress`, `recordPerModelError`. |
 | `src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/run.ts` | Return **202 Accepted** with `runId`; clients poll status or subscribe via `/realtime`. |
 | `src/pages/api/internal/evaluations/[runId]/status.ts` | NEW — accepts `ExecutionStatusUpdate` from Python (token-gated). |
 | `src/pages/api/internal/evaluations/[runId]/trace.ts` | NEW — accepts batched `TraceEvent`s from Python (token-gated). |

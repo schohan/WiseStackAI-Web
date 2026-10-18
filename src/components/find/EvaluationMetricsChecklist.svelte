@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { AVAILABLE_METRICS } from "../../lib/modules/evaluations/evaluation.schema";
+	import { AVAILABLE_METRICS } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 	interface Props {
 		suggestedMetrics?: string[];

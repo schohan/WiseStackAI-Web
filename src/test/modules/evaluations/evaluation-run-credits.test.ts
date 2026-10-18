@@ -12,22 +12,22 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { BillingRepository } from "../../../lib/modules/billing/billing.repository.js";
+import { BillingRepository } from "../../../lib/features/billing/workflows/accounts/billing.repository.js";
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
-} from "../../../lib/modules/billing/billing.schema.js";
-import { EvaluationService } from "../../../lib/modules/evaluations/evaluation.service.js";
-import { InsufficientCreditsError } from "../../../lib/modules/billing/billing.schema.js";
-import { EvaluationRepository } from "../../../lib/modules/evaluations/evaluation.repository.js";
+} from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
+import { EvaluationService } from "../../../lib/features/evaluations/workflows/runs/evaluation.service.js";
+import { InsufficientCreditsError } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
+import { EvaluationRepository } from "../../../lib/features/evaluations/workflows/runs/evaluation.repository.js";
 import {
   EVALUATIONS_COLLECTION,
-} from "../../../lib/modules/evaluations/evaluation.schema.js";
+} from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
 import {
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
-} from "../../../lib/modules/golden-datasets/golden-dataset.schema.js";
-import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
+} from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
 
 let db: Db;
 let mockBackend: MockHandle;

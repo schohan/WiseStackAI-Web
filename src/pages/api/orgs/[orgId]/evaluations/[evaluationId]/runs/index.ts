@@ -6,13 +6,13 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../../lib/middleware";
-import { EvaluationService } from "../../../../../../../lib/modules/evaluations/evaluation.service";
+import { EvaluationService } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
   EvaluationInvalidStateError,
   EvaluationLimitError,
-} from "../../../../../../../lib/modules/evaluations/evaluation.schema";
-import { InsufficientCreditsError } from "../../../../../../../lib/modules/billing/billing.schema";
+} from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { InsufficientCreditsError } from "../../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { EvaluationBackendError } from "../../../../../../../lib/modules/evaluation-backend-client";
 
 export const prerender = false;
@@ -120,7 +120,7 @@ export async function POST({
   }
 
   const config = body.config as Record<string, unknown> | undefined;
-  let parsedConfig: import("../../../../../../../lib/modules/evaluations/evaluation.schema").EvaluationConfig | undefined;
+  let parsedConfig: import("../../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema").EvaluationConfig | undefined;
   if (config) {
     if (
       !Array.isArray(config.metrics) ||

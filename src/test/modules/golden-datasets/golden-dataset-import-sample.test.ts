@@ -5,11 +5,11 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { GoldenDatasetService } from "../../../lib/modules/golden-datasets/golden-dataset.service.js";
+import { GoldenDatasetService } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service.js";
 import {
   DatasetLimitError,
   SampleAlreadyImportedError,
-} from "../../../lib/modules/golden-datasets/golden-dataset.schema.js";
+} from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
 
 let db: Db;
 let orgIdFree: ObjectId;

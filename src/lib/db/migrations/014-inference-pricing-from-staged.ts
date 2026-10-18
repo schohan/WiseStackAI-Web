@@ -3,14 +3,14 @@ import {
   INFERENCE_MODELS_COLLECTION,
   normalizeRegistrySlug,
   openRouterSlugTail,
-} from "../../modules/model-registry/inference-model.schema.js";
+} from "../../features/model-registry/workflows/catalog/inference-model.schema.js";
 import {
   pricingFromCatalogModel,
   pricingPer1kFromInferenceDoc,
   unwrapInferenceDocument,
-} from "../../modules/model-registry/inference-registry.service.js";
-import type { ModelDocument, ModelPricing } from "../../modules/model-registry/model-registry.schema.js";
-import { STAGED_MODELS_COLLECTION } from "../../modules/model-registry/model-registry.schema.js";
+} from "../../features/model-registry/workflows/catalog/inference-registry.service.js";
+import type { ModelDocument, ModelPricing } from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 function str(v: unknown): string | undefined {

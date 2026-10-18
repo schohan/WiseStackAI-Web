@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { REGISTRY_CAPABILITY_FILTER_TIERS } from "../../lib/modules/model-registry/registry-capabilities";
+	import { REGISTRY_CAPABILITY_FILTER_TIERS } from "../../lib/features/model-registry/workflows/catalog/registry-capabilities";
 
 	interface Props {
 		selected: string[];

@@ -4,8 +4,8 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../lib/middleware";
 import { AuditLogRepository } from "../../../../../lib/modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../../lib/modules/audit/audit.helper";
-import { DriftRepository } from "../../../../../lib/modules/drift/drift.repository";
-import { getDriftAccess } from "../../../../../lib/modules/drift/drift-access";
+import { DriftRepository } from "../../../../../lib/features/drift/workflows/watch/drift.repository";
+import { getDriftAccess } from "../../../../../lib/features/drift/workflows/watch/drift-access";
 
 export const prerender = false;
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });

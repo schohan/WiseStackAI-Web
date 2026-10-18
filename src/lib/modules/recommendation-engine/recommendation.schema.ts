@@ -2,7 +2,7 @@ import type { ObjectId } from "mongodb";
 import type {
   ObservedTestRunCost,
   ProjectedCost,
-} from "../finops/cost-projection.schema";
+} from "../../features/finops/workflows/portfolio/cost-projection.schema";
 
 // ── Collection ───────────────────────────────────────────────────────
 

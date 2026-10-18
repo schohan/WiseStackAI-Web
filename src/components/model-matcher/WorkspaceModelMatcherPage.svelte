@@ -10,7 +10,7 @@
 		setModelMatcherArchived,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
-	import { SCORING_CATEGORIES } from "../../lib/modules/model-scoring/model-scoring.schema";
+	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
 	interface Props {

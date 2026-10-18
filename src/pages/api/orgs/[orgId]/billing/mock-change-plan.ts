@@ -10,12 +10,12 @@ import {
   requireOrgAdmin,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { BillingService } from "../../../../../lib/modules/billing/billing.service";
+import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import {
   BillingAccountNotFoundError,
   InvalidPlanError,
-} from "../../../../../lib/modules/billing/billing.schema";
-import { isMockSelfServePlan } from "../../../../../lib/modules/billing/plan-tiers";
+} from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
+import { isMockSelfServePlan } from "../../../../../lib/features/billing/workflows/accounts/plan-tiers";
 import type { OrganizationPlan } from "../../../../../lib/modules/organization/organization.schema";
 
 export const prerender = false;

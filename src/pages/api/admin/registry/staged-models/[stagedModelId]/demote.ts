@@ -2,11 +2,11 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../lib/db-config";
 import { requireAuth, requireSuperadminOrNotFound } from "../../../../../../lib/middleware";
-import { AdminRegistryService } from "../../../../../../lib/modules/model-registry/admin-registry.service";
+import { AdminRegistryService } from "../../../../../../lib/features/model-registry/workflows/catalog/admin-registry.service";
 import {
   InferenceModelNotPromotedError,
   ModelNotFoundError,
-} from "../../../../../../lib/modules/model-registry/model-registry.schema";
+} from "../../../../../../lib/features/model-registry/workflows/catalog/model-registry.schema";
 
 export const prerender = false;
 

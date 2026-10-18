@@ -5,7 +5,7 @@ import { AUDIT_LOGS_COLLECTION } from "../../../../modules/audit/audit.schema";
 import {
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
-} from "../../../../modules/model-registry/model-registry.schema";
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { decryptSecret } from "../source-management/credentials-crypto";
 import {
   PROVIDER_CONNECTIONS_COLLECTION,

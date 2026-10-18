@@ -6,10 +6,10 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
-import { EvaluationNotFoundError } from "../../../../../../lib/modules/evaluations/evaluation.schema";
-import { EvaluationAcceptChampionError } from "../../../../../../lib/modules/evaluations/evaluation-governance.schema";
-import { DatasetNotFoundError } from "../../../../../../lib/modules/golden-datasets/golden-dataset.schema";
+import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
+import { EvaluationNotFoundError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { EvaluationAcceptChampionError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-governance.schema";
+import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import { PresetDatasetTeamMismatchError } from "../../../../../../lib/modules/presets/preset.schema";
 
 export const prerender = false;

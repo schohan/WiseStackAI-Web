@@ -16,12 +16,12 @@
 import "dotenv/config";
 import { MongoClient, type ObjectId } from "mongodb";
 import { getDatabaseConfig } from "../db-config.js";
-import { CREDIT_USAGE_RECORDS_COLLECTION } from "../modules/billing/billing.schema.js";
-import { DRIFT_ALERTS_COLLECTION } from "../modules/drift/drift.schema.js";
+import { CREDIT_USAGE_RECORDS_COLLECTION } from "../features/billing/workflows/accounts/billing.schema.js";
+import { DRIFT_ALERTS_COLLECTION } from "../features/drift/workflows/watch/drift.schema.js";
 import {
   EVALUATIONS_COLLECTION,
   EVALUATION_RESULTS_COLLECTION,
-} from "../modules/evaluations/evaluation.schema.js";
+} from "../features/evaluations/workflows/runs/evaluation.schema.js";
 import { PRESETS_COLLECTION } from "../modules/presets/preset.schema.js";
 import { RECOMMENDATION_SETS_COLLECTION } from "../modules/recommendation-engine/recommendation.schema.js";
 

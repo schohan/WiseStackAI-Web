@@ -1,8 +1,8 @@
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadminOrNotFound } from "../../../../lib/middleware";
-import { parseProvenanceListQuery } from "../../../../lib/modules/model-registry/provenance";
-import { ProvenanceService } from "../../../../lib/modules/model-registry/provenance.service";
+import { parseProvenanceListQuery } from "../../../../lib/features/model-registry/workflows/catalog/provenance";
+import { ProvenanceService } from "../../../../lib/features/model-registry/workflows/catalog/provenance.service";
 
 export const prerender = false;
 

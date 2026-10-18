@@ -7,8 +7,8 @@ import { setupTestDb, teardownTestDb } from "../helpers/mongodb.js";
 import { listCapabilities } from "../../lib/agent-access/catalog.js";
 import { API_KEYS_COLLECTION } from "../../lib/modules/api-key/api-key.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../lib/modules/organization/organization.schema.js";
-import { BILLING_ACCOUNTS_COLLECTION } from "../../lib/modules/billing/billing.schema.js";
-import { InsufficientCreditsError } from "../../lib/modules/billing/billing.schema.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../lib/features/billing/workflows/accounts/billing.schema.js";
+import { InsufficientCreditsError } from "../../lib/features/billing/workflows/accounts/billing.schema.js";
 import {
   PERMISSION_DEFINITIONS,
   ROLE_DEFINITIONS,

@@ -15,7 +15,7 @@ import {
   type RecommendationTier,
 } from "../../../../../../lib/modules/recommendation-engine/recommendation.schema";
 import { PresetNotFoundError } from "../../../../../../lib/modules/presets/preset.schema";
-import { CostGuardrailWarningError } from "../../../../../../lib/modules/finops/cost-guardrail.schema";
+import { CostGuardrailWarningError } from "../../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
 
 export const prerender = false;
 

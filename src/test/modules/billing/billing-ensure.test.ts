@@ -5,9 +5,9 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { BillingService } from "../../../lib/modules/billing/billing.service.js";
-import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
-import { FREE_SEED_CREDITS } from "../../../lib/modules/billing/plan-config.js";
+import { BillingService } from "../../../lib/features/billing/workflows/accounts/billing.service.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
+import { FREE_SEED_CREDITS } from "../../../lib/features/billing/workflows/accounts/plan-config.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
 
 let db: Db;

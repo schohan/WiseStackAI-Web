@@ -7,15 +7,15 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
-import { GoldenDatasetService } from "../../../../../lib/modules/golden-datasets/golden-dataset.service";
+import { GoldenDatasetService } from "../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
 import {
   DatasetFormatError,
   DatasetLimitError,
   DatasetNameConflictError,
   DatasetStorageLimitError,
   SampleAlreadyImportedError,
-} from "../../../../../lib/modules/golden-datasets/golden-dataset.schema";
-import { isValidSampleId } from "../../../../../lib/modules/golden-datasets/sample-catalog";
+} from "../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+import { isValidSampleId } from "../../../../../lib/features/golden-datasets/workflows/datasets/sample-catalog";
 
 export const prerender = false;
 

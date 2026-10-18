@@ -6,7 +6,7 @@ import {
   type ModelPricing,
   type ModelCompliance,
   type ModelBenchmarks,
-} from "../../modules/model-registry/model-registry.schema.js";
+} from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
 
 interface ProviderSeed {
   name: string;

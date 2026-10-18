@@ -1,14 +1,14 @@
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
-import { InferenceModelRepository } from "../../../../modules/model-registry/inference-model.repository";
-import { INFERENCE_MODELS_COLLECTION } from "../../../../modules/model-registry/inference-model.schema";
+import { InferenceModelRepository } from "../../../model-registry/workflows/catalog/inference-model.repository";
+import { INFERENCE_MODELS_COLLECTION } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import {
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
   type ProviderDocument,
-} from "../../../../modules/model-registry/model-registry.schema";
+} from "../../../model-registry/workflows/catalog/model-registry.schema";
 import type { ProviderConnectionDocument } from "../source-management/provider-connection.schema";
 import { ingestDirectProviderModels } from "./direct-provider-ingest";
 import { buildStagedModelUpsertFromOpenRouter } from "./openrouter-ingest";

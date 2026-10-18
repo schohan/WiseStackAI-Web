@@ -1,13 +1,13 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
-import { InsufficientCreditsError } from "../billing/billing.schema";
+import { InsufficientCreditsError } from "../../features/billing/workflows/accounts/billing.schema";
 import { ModelMatcherBackendError } from "../model-matcher-backend-client";
 import { PromptNotFoundError } from "../prompts/prompt.schema";
 import {
   jsonResponse,
   parseObjectId,
   withModelMatcherAuth,
-} from "../model-matcher/model-matcher-http";
+} from "../../features/model-matcher/workflows/matcher/model-matcher-http";
 import {
   QuickPromptInvalidStateError,
   QuickPromptNotFoundError,

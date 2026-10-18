@@ -6,11 +6,11 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { EvaluationService } from "../../../../../../lib/modules/evaluations/evaluation.service";
+import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
   EvaluationInvalidStateError,
-} from "../../../../../../lib/modules/evaluations/evaluation.schema";
+} from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 export const prerender = false;
 

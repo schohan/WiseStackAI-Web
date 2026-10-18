@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { BILLING_ACCOUNTS_COLLECTION } from "../../modules/billing/billing.schema.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../features/billing/workflows/accounts/billing.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 /**

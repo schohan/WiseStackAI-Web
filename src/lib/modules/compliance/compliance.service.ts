@@ -6,7 +6,7 @@ import {
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
   type ProviderDocument,
-} from "../model-registry/model-registry.schema";
+} from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import { CompliancePolicyRepository } from "./compliance.repository";
 import {
   COMPLIANCE_FRAMEWORKS,

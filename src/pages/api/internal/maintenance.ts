@@ -1,7 +1,7 @@
 import type { APIRoute } from "astro";
 import { timingSafeEqual } from "node:crypto";
 import { getMongoDb } from "../../../lib/db-config";
-import { runDueDriftScans } from "../../../lib/modules/drift/drift-scheduler";
+import { runDueDriftScans } from "../../../lib/features/drift/workflows/watch/drift-scheduler";
 import { runDuePlatformJobs } from "../../../lib/modules/platform-jobs/platform-job-scheduler";
 import { runDueWebhookDeliveries } from "../../../lib/modules/webhook/webhook.service";
 

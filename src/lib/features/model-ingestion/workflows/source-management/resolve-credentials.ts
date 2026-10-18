@@ -1,6 +1,6 @@
 import type { Db, ObjectId } from "mongodb";
 import { artificialAnalysis, openRouter } from "../../../../config";
-import { PROVIDERS_COLLECTION } from "../../../../modules/model-registry/model-registry.schema";
+import { PROVIDERS_COLLECTION } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { decryptOptional } from "./credentials-crypto";
 import { ProviderConnectionRepository } from "./provider-connection.repository";
 import type {

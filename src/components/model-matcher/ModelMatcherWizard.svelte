@@ -12,7 +12,7 @@
 		createModelMatcher,
 		fetchModelMatcherEstimateByCount,
 	} from "../../lib/model-matcher-api";
-	import { deriveMatcherCategory } from "../../lib/modules/model-matcher/matcher-category-from-filters";
+	import { deriveMatcherCategory } from "../../lib/features/model-matcher/workflows/matcher/matcher-category-from-filters";
 
 	interface Props {
 		orgId: string;

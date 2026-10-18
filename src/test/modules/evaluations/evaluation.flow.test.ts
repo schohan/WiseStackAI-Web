@@ -11,14 +11,14 @@ import {
 import { startMockForTest } from "../../../../mocks/execution-plane/src/test-harness.js";
 import type { MockHandle } from "../../../../mocks/execution-plane/src/server.js";
 import { EvaluationBackendClient } from "../../../lib/modules/evaluation-backend-client/evaluation-backend.client.js";
-import { EvaluationService } from "../../../lib/modules/evaluations/evaluation.service.js";
-import { EVALUATIONS_COLLECTION } from "../../../lib/modules/evaluations/evaluation.schema.js";
-import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/modules/billing/billing.schema.js";
+import { EvaluationService } from "../../../lib/features/evaluations/workflows/runs/evaluation.service.js";
+import { EVALUATIONS_COLLECTION } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
+import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import {
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
-} from "../../../lib/modules/golden-datasets/golden-dataset.schema.js";
-import { STAGED_MODELS_COLLECTION } from "../../../lib/modules/model-registry/model-registry.schema.js";
+} from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
+import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
 
 let db: Db;
 let mock: MockHandle;

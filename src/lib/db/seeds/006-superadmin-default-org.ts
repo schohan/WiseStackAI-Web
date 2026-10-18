@@ -2,7 +2,7 @@ import { ObjectId, type Db } from "mongodb";
 import type { Seed } from "./001-rbac.js";
 import { superadmin as superadminConfig } from "../../config.js";
 import { AUTH_COLLECTIONS } from "../../modules/auth/auth.schema.js";
-import { BillingRepository } from "../../modules/billing/billing.repository.js";
+import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository.js";
 import { OrganizationRepository } from "../../modules/organization/organization.repository.js";
 import { normalizeOrganizationPlan } from "../../modules/organization/organization.schema.js";
 

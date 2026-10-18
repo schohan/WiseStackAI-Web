@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { ObjectId } from "mongodb";
 import { buildEvalSubmitPayload, wireInferenceSettings } from "./build-submit-payload";
 import { parseEvalSubmitPayload } from "../../../../mocks/execution-plane/src/submit-payload";
-import type { EvaluationDocument } from "../evaluations/evaluation.schema";
-import type { ModelDocument } from "../model-registry/model-registry.schema";
+import type { EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
+import type { ModelDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 
 describe("buildEvalSubmitPayload", () => {
   it("handles models without pricing", () => {

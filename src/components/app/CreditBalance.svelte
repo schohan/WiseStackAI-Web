@@ -3,7 +3,7 @@
 	 * Credit display in header/dashboard with outcome-based equivalents.
 	 */
 	import { onMount } from "svelte";
-	import { formatCreditOutcomes } from "../../lib/modules/billing/credit-outcomes";
+	import { formatCreditOutcomes } from "../../lib/features/billing/workflows/accounts/credit-outcomes";
 	import {
 		CREDIT_BALANCE_EVENT,
 		readCreditBalanceEvent,

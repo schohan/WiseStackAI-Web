@@ -18,7 +18,7 @@ Keeps the global model catalog current by storing provider sources, running refr
 | --- | --- | --- | --- | --- |
 | Source management | Superadmin creates, updates, imports, or deletes a provider connection | `providerConnections` holds the source and its encrypted credentials | `src/lib/features/model-ingestion/workflows/source-management/` | [spec](workflows/source-management/spec.md) |
 | Job management | Superadmin runs a job now, or a platform job schedule fires | Active sources are pulled into `providers` and `stagedModels`; the run is stored on `registryRefreshJobs` | `src/lib/features/model-ingestion/workflows/job-management/` | [spec](workflows/job-management/spec.md) |
-| Staged promote | Superadmin promotes or demotes staged rows | Selected staged models are copied into or removed from `inferenceModels` | `src/lib/modules/model-registry/` | [spec](workflows/staged-promote/spec.md) |
+| Staged promote | Superadmin promotes or demotes staged rows | Selected staged models are copied into or removed from `inferenceModels` | `src/lib/features/model-registry/workflows/catalog/` | [spec](../model-registry/workflows/staged-promote/spec.md) |
 
 Staged promote stays in model registry for this pass. Splitting those files out of the catalog module would move catalog reads in the same change.
 
@@ -36,4 +36,4 @@ Source adapters (OpenRouter, Artificial Analysis, direct OpenAI-compatible and A
 
 ## Status
 
-Moved. Domain code for source management and job management is under `src/lib/features/model-ingestion/`. Staged promote is still under `src/lib/modules/model-registry/`.
+Moved. Domain code for source management and job management is under `src/lib/features/model-ingestion/`. Staged promote moved with the model registry catalog and was not split out of that module.

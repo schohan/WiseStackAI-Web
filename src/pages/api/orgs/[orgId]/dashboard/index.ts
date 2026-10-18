@@ -8,20 +8,20 @@ import {
   resolveTeamIdForRequest,
   getSuperadminUserIds,
 } from "../../../../../lib/middleware";
-import { BillingService } from "../../../../../lib/modules/billing/billing.service";
-import type { PlanUsageSummary } from "../../../../../lib/modules/billing/billing.service";
-import { BillingAccountNotFoundError } from "../../../../../lib/modules/billing/billing.schema";
+import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
+import type { PlanUsageSummary } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
+import { BillingAccountNotFoundError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
 
 import { logger } from "../../../../../lib/shared/logger";
 import { buildDashboardNotifications } from "../../../../../lib/dashboard/notifications";
 import { getWorkspaceResumeUrl } from "../../../../../lib/find/workspace-progress";
 import { evaluationRecordToWorkspaceEvaluation } from "../../../../../lib/find/evaluation-mapper";
 import type { WorkspaceEvaluation } from "../../../../../lib/find/types";
-import { EvaluationService } from "../../../../../lib/modules/evaluations/evaluation.service";
-import { getDriftAccess } from "../../../../../lib/modules/drift/drift-access";
-import { DriftRepository } from "../../../../../lib/modules/drift/drift.repository";
-import type { DriftAlertSummary } from "../../../../../lib/modules/drift/drift.schema";
-import { ModelCollectionService } from "../../../../../lib/modules/model-collections/model-collection.service";
+import { EvaluationService } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
+import { getDriftAccess } from "../../../../../lib/features/drift/workflows/watch/drift-access";
+import { DriftRepository } from "../../../../../lib/features/drift/workflows/watch/drift.repository";
+import type { DriftAlertSummary } from "../../../../../lib/features/drift/workflows/watch/drift.schema";
+import { ModelCollectionService } from "../../../../../lib/features/model-collections/workflows/collections/model-collection.service";
 import { PresetService } from "../../../../../lib/modules/presets/preset.service";
 import {
   computeWorkspaceStats,

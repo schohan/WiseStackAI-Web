@@ -10,10 +10,10 @@ import {
   getPriceIdForPlan,
   isUpgrade,
   isStripeConfigured,
-} from "../../../../../../lib/modules/billing/stripe";
-import { BillingRepository } from "../../../../../../lib/modules/billing/billing.repository";
-import { BillingService } from "../../../../../../lib/modules/billing/billing.service";
-import { BillingAccountNotFoundError } from "../../../../../../lib/modules/billing/billing.schema";
+} from "../../../../../../lib/features/billing/workflows/accounts/stripe";
+import { BillingRepository } from "../../../../../../lib/features/billing/workflows/accounts/billing.repository";
+import { BillingService } from "../../../../../../lib/features/billing/workflows/accounts/billing.service";
+import { BillingAccountNotFoundError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
 import { logAudit, parseObjectId } from "../../../../../../lib/middleware";
 import { createAuditEntry } from "../../../../../../lib/modules/audit/audit.helper";
 import { normalizeOrganizationPlan } from "../../../../../../lib/modules/organization/organization.schema";

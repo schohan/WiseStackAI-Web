@@ -1,4 +1,4 @@
-import type { ModelFilters } from "../modules/model-registry/model-registry.schema";
+import type { ModelFilters } from "../features/model-registry/workflows/catalog/model-registry.schema";
 
 export interface BulkPromoteFilters {
   search?: string;

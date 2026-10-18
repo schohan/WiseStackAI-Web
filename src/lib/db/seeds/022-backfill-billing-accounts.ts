@@ -1,6 +1,6 @@
 import type { Db } from "mongodb";
 import type { Seed } from "./001-rbac.js";
-import { BillingRepository } from "../../modules/billing/billing.repository.js";
+import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository.js";
 import {
   ORGANIZATIONS_COLLECTION,
   normalizeOrganizationPlan,

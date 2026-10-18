@@ -6,9 +6,9 @@ import {
 } from "../../../../../lib/middleware";
 import { getPermissionsForUserInOrg } from "../../../../../lib/middleware/rbac";
 import { getMongoDb } from "../../../../../lib/db-config";
-import { modelMatcherOpenForViewer } from "../../../../../lib/modules/model-matcher/model-matcher-access";
+import { modelMatcherOpenForViewer } from "../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-access";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
-import { jsonResponse } from "../../../../../lib/modules/model-matcher/model-matcher-http";
+import { jsonResponse } from "../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-http";
 import { hasPermission } from "../../../../../lib/permissions";
 
 export const prerender = false;

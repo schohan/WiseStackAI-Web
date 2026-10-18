@@ -5,7 +5,7 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { PortfolioPlanningService } from "../../../../../lib/modules/finops/portfolio-planning.service";
+import { PortfolioPlanningService } from "../../../../../lib/features/finops/workflows/portfolio/portfolio-planning.service";
 import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
 
 export const prerender = false;

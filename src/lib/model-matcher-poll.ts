@@ -1,4 +1,4 @@
-import type { ModelMatcherStatus } from "./modules/model-matcher/model-matcher.schema";
+import type { ModelMatcherStatus } from "./features/model-matcher/workflows/matcher/model-matcher.schema";
 
 const TERMINAL: ModelMatcherStatus[] = ["completed", "failed", "cancelled"];
 

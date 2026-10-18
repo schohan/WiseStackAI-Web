@@ -8,7 +8,7 @@ import {
 import {
   listCommerceEvents,
   recordCommerceEvent,
-} from "../../../lib/modules/billing/commerce-event.repository.js";
+} from "../../../lib/features/billing/workflows/accounts/commerce-event.repository.js";
 
 let db: Db;
 let testOrgId: ObjectId;

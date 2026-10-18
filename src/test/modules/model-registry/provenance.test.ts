@@ -3,7 +3,7 @@ import { type Db, ObjectId } from "mongodb";
 import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
 import { requireSuperadminOrNotFound } from "../../../lib/middleware/rbac.js";
 import { emptyRegistryRefreshStats } from "../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.schema.js";
-import { ProvenanceService } from "../../../lib/modules/model-registry/provenance.service.js";
+import { ProvenanceService } from "../../../lib/features/model-registry/workflows/catalog/provenance.service.js";
 import {
   FRESHNESS_MS,
   buildProvenanceFields,
@@ -11,7 +11,7 @@ import {
   freshnessBucket,
   parseProvenanceListQuery,
   summarizeModelProvenance,
-} from "../../../lib/modules/model-registry/provenance.js";
+} from "../../../lib/features/model-registry/workflows/catalog/provenance.js";
 
 describe("provenance classification", () => {
   const now = new Date("2026-10-15T12:00:00.000Z");

@@ -11,12 +11,12 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
-import { BillingService } from "../../../../../lib/modules/billing/billing.service";
+import { BillingService } from "../../../../../lib/features/billing/workflows/accounts/billing.service";
 import {
   isCommerceEventKind,
   isCommercePaymentStatus,
   type CommerceEventListFilters,
-} from "../../../../../lib/modules/billing/commerce-event.schema";
+} from "../../../../../lib/features/billing/workflows/accounts/commerce-event.schema";
 
 export const prerender = false;
 

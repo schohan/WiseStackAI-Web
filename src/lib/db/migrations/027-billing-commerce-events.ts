@@ -1,5 +1,5 @@
 import type { Db } from "mongodb";
-import { BILLING_COMMERCE_EVENTS_COLLECTION } from "../../modules/billing/commerce-event.schema.js";
+import { BILLING_COMMERCE_EVENTS_COLLECTION } from "../../features/billing/workflows/accounts/commerce-event.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 export const migration027BillingCommerceEvents: Migration = {

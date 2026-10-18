@@ -9,7 +9,7 @@ import {
 import {
   DEFAULT_SCORING_PROFILE,
   MODEL_SCORING_CONFIG_KEY,
-} from "../../modules/model-scoring/model-scoring.schema.js";
+} from "../../features/model-scoring/workflows/scoring/model-scoring.schema.js";
 
 const SYSTEM_ACTOR_ID = new ObjectId("000000000000000000000000");
 

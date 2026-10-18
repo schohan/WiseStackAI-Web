@@ -9,7 +9,7 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { BillingRepository } from "../../../lib/modules/billing/billing.repository.js";
+import { BillingRepository } from "../../../lib/features/billing/workflows/accounts/billing.repository.js";
 import {
   handleStripeWebhookEvent,
   getAvailablePlans,
@@ -19,11 +19,11 @@ import {
   getCreditPackById,
   getDriftAddOnPriceId,
   isDriftAddOnAvailable,
-} from "../../../lib/modules/billing/stripe.js";
+} from "../../../lib/features/billing/workflows/accounts/stripe.js";
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
-} from "../../../lib/modules/billing/billing.schema.js";
+} from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
 
 let db: Db;

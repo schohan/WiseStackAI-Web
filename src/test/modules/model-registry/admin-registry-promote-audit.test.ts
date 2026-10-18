@@ -5,15 +5,15 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { AdminRegistryService } from "../../../lib/modules/model-registry/admin-registry.service.js";
+import { AdminRegistryService } from "../../../lib/features/model-registry/workflows/catalog/admin-registry.service.js";
 import {
   InferenceModelNotPromotedError,
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
   type ProviderDocument,
-} from "../../../lib/modules/model-registry/model-registry.schema.js";
-import { INFERENCE_MODELS_COLLECTION } from "../../../lib/modules/model-registry/inference-model.schema.js";
+} from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
+import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
 import { AUDIT_LOGS_COLLECTION } from "../../../lib/modules/audit/audit.schema.js";
 
 let db: Db;

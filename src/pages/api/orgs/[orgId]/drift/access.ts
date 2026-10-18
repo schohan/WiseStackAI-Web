@@ -6,7 +6,7 @@ import {
 	resolveTenantContext,
 } from "../../../../../lib/middleware";
 import { getPermissionsForUserInOrg } from "../../../../../lib/middleware/rbac";
-import { getDriftAccess } from "../../../../../lib/modules/drift/drift-access";
+import { getDriftAccess } from "../../../../../lib/features/drift/workflows/watch/drift-access";
 
 export const prerender = false;
 

@@ -1,10 +1,10 @@
 import { type Db, ObjectId } from "mongodb";
 import { evaluationBackend } from "../../config";
-import { EVALUATIONS_COLLECTION, type EvaluationDocument } from "../evaluations/evaluation.schema";
+import { EVALUATIONS_COLLECTION, type EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
 import {
   GOLDEN_SYNTHESIS_JOBS_COLLECTION,
   type GoldenSynthesisJobDocument,
-} from "../golden-synthesis/golden-synthesis.schema";
+} from "../../features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import {
   ExecutionPlaneAdminClient,
   type ExecutionPlaneOverview,
@@ -15,7 +15,7 @@ import { ModelMatcherBackendClient } from "../model-matcher-backend-client";
 import {
   MODEL_MATCHERS_COLLECTION,
   type ModelMatcherDocument,
-} from "../model-matcher/model-matcher.schema";
+} from "../../features/model-matcher/workflows/matcher/model-matcher.schema";
 import {
   REGISTRY_REFRESH_JOBS_COLLECTION,
   type RegistryRefreshJobDocument,

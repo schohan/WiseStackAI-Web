@@ -53,10 +53,10 @@ The Evaluation module orchestrates model evaluation runs against golden datasets
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/modules/evaluations/evaluation.schema.ts` | 166 | `EvaluationDocument`, `EvaluationResultDocument`, `CreateEvaluationInput`, `EvaluationConfig`, `EvaluationStatus`, `SharedWith`, `EvaluationSummary`, `ModelResult`, `TIER_EVALUATION_LIMITS`, `AVAILABLE_METRICS`, error classes |
-| `src/lib/modules/evaluations/evaluation.repository.ts` | 239 | `findByTeam`, `findByProject`, `findAll`, `findById`, `create`, `updateStatus`, `saveSummary`, `saveRecommendations`, `addSharedWith`, `getSharedWith`, `findSharedWithUser`, `saveResults`, `getResults`, `deleteResultsByEvaluation`, `countThisMonth` |
-| `src/lib/modules/evaluations/evaluation.service.ts` | 531 | `createEvaluation`, `runEvaluation`, `getEvaluation`, `getEstimatedCreditCost`, `getEvaluationReport`, `getResults`, `cancelEvaluation`, `listEvaluations`, `exportAsCSV`, `exportAsJSON`, `shareEvaluation`, `getSharedWith`; mock engine: `generateMockResults`, `computeSummary` |
-| `src/lib/modules/evaluations/decision-history.service.ts` | 287 | `getDecisionHistory`, `getDecisionDetail`, `searchDecisions`; filters by `recommendations.selectedTier` |
+| `src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | 166 | `EvaluationDocument`, `EvaluationResultDocument`, `CreateEvaluationInput`, `EvaluationConfig`, `EvaluationStatus`, `SharedWith`, `EvaluationSummary`, `ModelResult`, `TIER_EVALUATION_LIMITS`, `AVAILABLE_METRICS`, error classes |
+| `src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | 239 | `findByTeam`, `findByProject`, `findAll`, `findById`, `create`, `updateStatus`, `saveSummary`, `saveRecommendations`, `addSharedWith`, `getSharedWith`, `findSharedWithUser`, `saveResults`, `getResults`, `deleteResultsByEvaluation`, `countThisMonth` |
+| `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | 531 | `createEvaluation`, `runEvaluation`, `getEvaluation`, `getEstimatedCreditCost`, `getEvaluationReport`, `getResults`, `cancelEvaluation`, `listEvaluations`, `exportAsCSV`, `exportAsJSON`, `shareEvaluation`, `getSharedWith`; mock engine: `generateMockResults`, `computeSummary` |
+| `src/lib/features/evaluations/workflows/runs/decision-history.service.ts` | 287 | `getDecisionHistory`, `getDecisionDetail`, `searchDecisions`; filters by `recommendations.selectedTier` |
 | `src/pages/api/orgs/[orgId]/evaluations/index.ts` | 244 | GET list, POST create |
 | `src/pages/api/orgs/[orgId]/evaluations/[evaluationId].ts` | 130 | GET detail, DELETE cancel |
 | `src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/run.ts` | 106 | POST run (sync) |
@@ -147,7 +147,7 @@ The Evaluation module orchestrates model evaluation runs against golden datasets
 
 | Design Spec | Implementation | Gap |
 |-------------|----------------|------|
-| `src/lib/modules/evaluation/` (singular) | `src/lib/modules/evaluations/` (plural) | Directory name differs. |
+| `src/lib/modules/evaluation/` (singular) | `src/lib/features/evaluations/workflows/runs/` (plural) | Directory name differs. |
 | `[evalId]` in routes | `[evaluationId]` in routes | Param name differs. |
 
 ## Integration Points

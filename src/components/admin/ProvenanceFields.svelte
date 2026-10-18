@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { ProvenanceField } from "../../lib/modules/model-registry/provenance";
+	import type { ProvenanceField } from "../../lib/features/model-registry/workflows/catalog/provenance";
 
 	interface Props {
 		fields: ProvenanceField[];

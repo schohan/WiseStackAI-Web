@@ -3,11 +3,11 @@
 	import BillingHelpPanel from "./BillingHelpPanel.svelte";
 	import MockCreditPurchaseForm from "./MockCreditPurchaseForm.svelte";
 	import MockPlanChangeForm from "./MockPlanChangeForm.svelte";
-	import { formatTierLimit } from "../../lib/modules/billing/plan-tiers";
-	import { getPlanDisplayName } from "../../lib/modules/billing/plan-config";
+	import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
+	import { getPlanDisplayName } from "../../lib/features/billing/workflows/accounts/plan-config";
 	import { formatBillingApiError } from "../../lib/billing/api-errors";
 	import { publishCreditBalance } from "../../lib/billing/credit-balance-events";
-	import { MOCK_CREDIT_PACKS } from "../../lib/modules/billing/mock-credit-packs";
+	import { MOCK_CREDIT_PACKS } from "../../lib/features/billing/workflows/accounts/mock-credit-packs";
 
 	interface Props {
 		orgId: string;
