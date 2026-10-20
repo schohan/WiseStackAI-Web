@@ -14,6 +14,7 @@
 		type ModelMatcherAccess,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
+	import { fetchPromptAccess, type PromptAccess } from "../../lib/prompt-template-api";
 	import { appendQueryParam } from "../../lib/navigation/return-to";
 	import {
 		buildWorkspaceHomeActivity,
@@ -42,11 +43,17 @@
 		canRead: false,
 		canRun: false,
 	});
+	let promptAccess = $state<PromptAccess>({ canRead: false, canCreate: false });
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
 	const showMatcher = $derived(matcherAccess.enabled && matcherAccess.canRead);
 	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
+	const canReadPrompts = $derived(promptAccess.canRead);
+	const startCardCount = $derived(1 + (canStartMatch ? 1 : 0) + (canReadPrompts ? 1 : 0));
+	const startGridClass = $derived(
+		startCardCount >= 3 ? "sm:grid-cols-2 lg:grid-cols-3" : startCardCount === 2 ? "sm:grid-cols-2" : "",
+	);
 	const activity = $derived(
 		buildWorkspaceHomeActivity(workspaceId, evaluations, showMatcher ? matches : []),
 	);
@@ -72,14 +79,16 @@
 		loading = true;
 		error = null;
 		try {
-			const [{ workspace: ws }, evals, access] = await Promise.all([
+			const [{ workspace: ws }, evals, access, prompts] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
 				listWorkspaceEvaluations(orgId, workspaceId),
 				fetchModelMatcherAccess(orgId),
+				fetchPromptAccess(orgId).catch(() => ({ canRead: false, canCreate: false })),
 			]);
 			workspace = ws;
 			evaluations = evals;
 			matcherAccess = access;
+			promptAccess = prompts;
 			const [matchList, datasetList] = await Promise.all([
 				access.enabled && access.canRead
 					? listWorkspaceModelMatchers(orgId, workspaceId).catch(() => [])
@@ -118,6 +127,14 @@
 	{#snippet headerActions()}
 		{#if !loading && !error && workspace}
 			<div class="flex flex-wrap items-center gap-2">
+				{#if canReadPrompts}
+					<a
+						href={FIND_ROUTES.workspacePrompts(workspaceId)}
+						class="btn btn--secondary text-sm whitespace-nowrap"
+					>
+						Manage prompts
+					</a>
+				{/if}
 				{#if canStartMatch}
 					<a
 						href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
@@ -144,7 +161,7 @@
 		<WorkspaceTabPanel>
 			{#if !hasWork}
 				<section
-					class="grid gap-4 {canStartMatch ? 'sm:grid-cols-2' : ''}"
+					class="grid gap-4 {startGridClass}"
 					aria-label="Start here"
 				>
 					{#if canStartMatch}
@@ -152,7 +169,7 @@
 							href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
 							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
 						>
-							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Match a prompt</h2>
+							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Find Best Model</h2>
 							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
 								Run one prompt on the models you pick and keep the winner.
 							</p>
@@ -167,6 +184,17 @@
 							Compare models against labeled examples for this scenario. Evaluations need a dataset.
 						</p>
 					</a>
+					{#if canReadPrompts}
+						<a
+							href={FIND_ROUTES.workspacePrompts(workspaceId)}
+							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
+						>
+							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Prompts</h2>
+							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+								Create and manage reusable prompts for this workspace.
+							</p>
+						</a>
+					{/if}
 				</section>
 			{:else}
 				<section aria-label="Recent activity">
@@ -187,6 +215,14 @@
 							>
 								Evaluations
 							</a>
+							{#if canReadPrompts}
+								<a
+									href={FIND_ROUTES.workspacePrompts(workspaceId)}
+									class="text-xs font-medium text-primary hover:underline"
+								>
+									Prompts
+								</a>
+							{/if}
 						</div>
 					</div>
 

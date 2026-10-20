@@ -14,6 +14,7 @@
 		type ModelMatcherAccess,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
+	import { fetchPromptAccess, type PromptAccess } from "../../lib/prompt-template-api";
 	import {
 		buildWorkspaceHomeActivity,
 		formatWorkspaceRelativeTime,
@@ -37,11 +38,15 @@
 		canRead: false,
 		canRun: false,
 	});
+	let promptAccess = $state<PromptAccess>({ canRead: false, canCreate: false });
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
 	const showMatcher = $derived(matcherAccess.enabled && matcherAccess.canRead);
 	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
+	const canReadPrompts = $derived(promptAccess.canRead);
+	const startCardCount = $derived(1 + (canStartMatch ? 1 : 0) + (canReadPrompts ? 1 : 0));
+	const startGridClass = $derived(startCardCount >= 2 ? "sm:grid-cols-2" : "");
 	const activity = $derived(
 		buildWorkspaceHomeActivity(workspaceId, evaluations, showMatcher ? matches : []),
 	);
@@ -61,14 +66,16 @@
 		loading = true;
 		error = null;
 		try {
-			const [{ workspace: ws }, evals, access] = await Promise.all([
+			const [{ workspace: ws }, evals, access, prompts] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
 				listWorkspaceEvaluations(orgId, workspaceId),
 				fetchModelMatcherAccess(orgId),
+				fetchPromptAccess(orgId).catch(() => ({ canRead: false, canCreate: false })),
 			]);
 			workspace = ws;
 			evaluations = evals;
 			matcherAccess = access;
+			promptAccess = prompts;
 			matches =
 				access.enabled && access.canRead
 					? await listWorkspaceModelMatchers(orgId, workspaceId).catch(() => [])
@@ -78,6 +85,7 @@
 			workspace = null;
 			evaluations = [];
 			matches = [];
+			promptAccess = { canRead: false, canCreate: false };
 		} finally {
 			loading = false;
 		}
@@ -140,9 +148,17 @@
 						</p>
 					{/if}
 				</div>
-				{#if !archived}
+				{#if !archived || canReadPrompts}
 					<div class="flex flex-wrap items-center gap-2 shrink-0">
-						{#if canStartMatch}
+						{#if canReadPrompts}
+							<a
+								href={FIND_ROUTES.workspacePrompts(workspaceId)}
+								class="btn btn--secondary text-sm whitespace-nowrap"
+							>
+								Manage prompts
+							</a>
+						{/if}
+						{#if !archived && canStartMatch}
 							<a
 								href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
 								class="btn btn--secondary text-sm whitespace-nowrap"
@@ -150,12 +166,14 @@
 								New match
 							</a>
 						{/if}
-						<a
-							href={startEvaluationHref(workspaceId)}
-							class="btn btn--primary text-sm whitespace-nowrap"
-						>
-							New evaluation
-						</a>
+						{#if !archived}
+							<a
+								href={startEvaluationHref(workspaceId)}
+								class="btn btn--primary text-sm whitespace-nowrap"
+							>
+								New evaluation
+							</a>
+						{/if}
 					</div>
 				{/if}
 			</div>
@@ -179,7 +197,7 @@
 				</section>
 			{:else if !hasWork && !archived}
 				<section
-					class="mt-6 grid gap-4 {canStartMatch ? 'sm:grid-cols-2' : ''}"
+					class="mt-6 grid gap-4 {startGridClass}"
 					aria-label="Start here"
 				>
 					{#if canStartMatch}
@@ -187,7 +205,7 @@
 							href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
 							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
 						>
-							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Match a prompt</h3>
+							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Find Best Model</h3>
 							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
 								Run one prompt on the models you pick and keep the winner.
 							</p>
@@ -202,6 +220,17 @@
 							Compare models against labeled examples for this scenario. Evaluations need a dataset.
 						</p>
 					</a>
+					{#if canReadPrompts}
+						<a
+							href={FIND_ROUTES.workspacePrompts(workspaceId)}
+							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
+						>
+							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Prompts</h3>
+							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
+								Create and manage reusable prompts for this workspace.
+							</p>
+						</a>
+					{/if}
 				</section>
 			{/if}
 
@@ -224,6 +253,14 @@
 							>
 								Evaluations
 							</a>
+							{#if canReadPrompts}
+								<a
+									href={FIND_ROUTES.workspacePrompts(workspaceId)}
+									class="text-xs font-medium text-primary hover:underline"
+								>
+									Prompts
+								</a>
+							{/if}
 						</div>
 					</div>
 					<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">

@@ -31,6 +31,21 @@ export interface PromptTemplateInput {
   presetId?: string | null;
 }
 
+export interface PromptAccess {
+  canRead: boolean;
+  canCreate: boolean;
+}
+
+export async function fetchPromptAccess(orgId: string): Promise<PromptAccess> {
+  const res = await fetch(`/api/orgs/${orgId}/prompt-templates/access`);
+  if (!res.ok) return { canRead: false, canCreate: false };
+  const data = (await res.json()) as { canRead?: boolean; canCreate?: boolean };
+  return {
+    canRead: Boolean(data.canRead),
+    canCreate: Boolean(data.canCreate),
+  };
+}
+
 export class PromptApiError extends Error {
   status: number;
   code?: string;
