@@ -5,7 +5,7 @@
 
 script="$0"
 usage() {
-	echo "Usage: $script [-bg|-realbg]" >&2
+	echo "Usage: $script [-b|-bg|-realbg]" >&2
 	echo "  (default)   mock evaluation backend" >&2
 	echo "  -bg, -realbg  Python execution plane, live LLM calls" >&2
 }
@@ -13,7 +13,7 @@ usage() {
 cmd="dev:full"
 for arg in "$@"; do
 	case "$arg" in
-		-bg|-realbg)
+		-b|-bg|-realbg)
 			cmd="dev:full:bg"
 			;;
 		-h|--help)

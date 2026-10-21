@@ -152,6 +152,17 @@
 	let trialJobs = $state<TrialRow[]>([]);
 	let trialTotal = $state(0);
 	let trialOffset = $state(0);
+	type TrialSortKey =
+		| "_id"
+		| "tenant"
+		| "status"
+		| "categoryId"
+		| "progress"
+		| "modelCount"
+		| "creditsCharged"
+		| "createdAt";
+	let trialSortKey = $state<TrialSortKey>("createdAt");
+	let trialSortDir = $state<"asc" | "desc">("desc");
 
 	let epEvals = $state<EpJobRow[]>([]);
 	let epSynthesis = $state<EpJobRow[]>([]);
@@ -190,6 +201,62 @@
 		if (progress == null) return "—";
 		return `${Math.round(progress * 100)}%`;
 	}
+
+	function toggleTrialSort(key: TrialSortKey) {
+		if (trialSortKey === key) {
+			trialSortDir = trialSortDir === "asc" ? "desc" : "asc";
+			return;
+		}
+		trialSortKey = key;
+		const textKeys: TrialSortKey[] = ["_id", "tenant", "status", "categoryId"];
+		trialSortDir = textKeys.includes(key) ? "asc" : "desc";
+	}
+
+	function trialSortValue(job: TrialRow, key: TrialSortKey): string | number | null {
+		switch (key) {
+			case "_id":
+				return job._id;
+			case "tenant":
+				return (job.organizationName ?? job.organizationId).toLowerCase();
+			case "status":
+				return job.status;
+			case "categoryId":
+				return job.categoryId;
+			case "progress":
+				return job.progress;
+			case "modelCount":
+				return job.modelCount;
+			case "creditsCharged":
+				return job.creditsCharged;
+			case "createdAt":
+				return job.createdAt;
+		}
+	}
+
+	function compareSortValues(
+		a: string | number | null,
+		b: string | number | null,
+		dir: "asc" | "desc",
+	): number {
+		if (a == null && b == null) return 0;
+		if (a == null) return 1;
+		if (b == null) return -1;
+		const sign = dir === "asc" ? 1 : -1;
+		if (typeof a === "number" && typeof b === "number") return (a - b) * sign;
+		return String(a).localeCompare(String(b), undefined, { numeric: true, sensitivity: "base" }) * sign;
+	}
+
+	const sortedTrialJobs = $derived.by(() =>
+		[...trialJobs].sort((a, b) => {
+			const primary = compareSortValues(
+				trialSortValue(a, trialSortKey),
+				trialSortValue(b, trialSortKey),
+				trialSortDir,
+			);
+			if (primary !== 0) return primary;
+			return a._id.localeCompare(b._id);
+		}),
+	);
 
 	async function fetchOrgs() {
 		try {
@@ -456,6 +523,24 @@
 		}
 	});
 </script>
+
+{#snippet trialSortHeader(label: string, key: TrialSortKey)}
+	<th
+		class="px-3 py-2 text-left text-xs uppercase text-slate-500"
+		aria-sort={trialSortKey === key ? (trialSortDir === "asc" ? "ascending" : "descending") : "none"}
+	>
+		<button
+			type="button"
+			class="inline-flex items-center gap-1 uppercase hover:text-slate-800 dark:hover:text-slate-200"
+			onclick={() => toggleTrialSort(key)}
+		>
+			{label}
+			{#if trialSortKey === key}
+				<span aria-hidden="true">{trialSortDir === "asc" ? "↑" : "↓"}</span>
+			{/if}
+		</button>
+	</th>
+{/snippet}
 
 <div class="space-y-4">
 	<div class="flex flex-wrap items-center justify-between gap-4">
@@ -940,19 +1025,19 @@
 				<table class="min-w-full divide-y divide-slate-200 dark:divide-gray-700 text-sm">
 					<thead class="bg-slate-50 dark:bg-gray-800/50">
 						<tr>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Job</th>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Tenant</th>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Status</th>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Category</th>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Progress</th>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Models</th>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Credits</th>
-							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Created</th>
+							{@render trialSortHeader("Job", "_id")}
+							{@render trialSortHeader("Tenant", "tenant")}
+							{@render trialSortHeader("Status", "status")}
+							{@render trialSortHeader("Category", "categoryId")}
+							{@render trialSortHeader("Progress", "progress")}
+							{@render trialSortHeader("Models", "modelCount")}
+							{@render trialSortHeader("Credits", "creditsCharged")}
+							{@render trialSortHeader("Created", "createdAt")}
 							<th class="px-3 py-2 text-left text-xs uppercase text-slate-500">Details</th>
 						</tr>
 					</thead>
 					<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
-						{#each trialJobs as job}
+						{#each sortedTrialJobs as job}
 							<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40">
 								<td class="px-3 py-2 font-mono text-xs">{job._id}</td>
 								<td class="px-3 py-2">
@@ -960,7 +1045,9 @@
 										{orgLink(job.organizationId, job.organizationName)}
 									</a>
 								</td>
-								<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
+								<td class="px-3 py-2" title={job.status === "completed(partial)" ? (job.errorMessage ?? undefined) : undefined}>
+									<StatusBadge status={job.status} />
+								</td>
 								<td class="px-3 py-2">{job.categoryId}</td>
 								<td class="px-3 py-2">{fmtProgressPct(job.progress)}</td>
 								<td class="px-3 py-2">{job.modelCount}</td>

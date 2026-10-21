@@ -7,6 +7,9 @@
 
 	const tone = $derived.by(() => {
 		const s = status.toLowerCase();
+		if (s === "completed(partial)") {
+			return "bg-orange-100 text-orange-800 dark:bg-orange-950/50 dark:text-orange-300";
+		}
 		if (["completed", "ready_for_review", "committed", "ok"].includes(s)) {
 			return "bg-emerald-100 text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300";
 		}

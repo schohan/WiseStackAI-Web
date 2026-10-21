@@ -20,6 +20,7 @@ import {
   REGISTRY_REFRESH_JOBS_COLLECTION,
   type RegistryRefreshJobDocument,
 } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
+import { modelMatcherOpsStatus } from "./model-matcher-ops-status";
 
 const ACTIVE_EVAL_STATUSES = new Set(["queued", "running"]);
 const ACTIVE_SYNTHESIS_STATUSES = new Set(["queued", "parsing", "generating"]);
@@ -237,7 +238,12 @@ function toModelMatcherSummary(
     _id: doc._id.toString(),
     organizationId: doc.organizationId.toString(),
     organizationName: orgNames.get(doc.organizationId.toString()) ?? null,
-    status: doc.status,
+    status: modelMatcherOpsStatus({
+      status: doc.status,
+      modelCount: doc.models?.length ?? 0,
+      outputs: doc.outputs ?? [],
+      errorMessage: doc.errorMessage,
+    }),
     categoryId: doc.categoryId,
     modelCount: doc.models?.length ?? 0,
     progress:
