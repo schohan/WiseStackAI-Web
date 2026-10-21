@@ -31,6 +31,7 @@ class Settings(BaseSettings):
     job_seal_key: str | None = None
     job_lease_seconds: int = 60
     unit_max_attempts: int = 3
+    control_plane_url: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -84,6 +85,9 @@ class Settings(BaseSettings):
         )
         if timeout_raw:
             data["openrouter_timeout_ms"] = int(timeout_raw)
+        control_plane = os.getenv("EXEC_CONTROL_PLANE_URL") or os.getenv("CONTROL_PLANE_URL")
+        if control_plane:
+            data["control_plane_url"] = control_plane
         return cls(**data)
 
 

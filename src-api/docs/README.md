@@ -2,7 +2,7 @@
 
 Maintainer guide for the Python execution plane in `src-api/services/execution-plane/`.
 
-The web app (`src/`) is the control plane. It owns users, billing, datasets, and MongoDB. This service accepts a job, runs it in-process, and answers polls. It does not talk to users and it does not write the application database.
+The web app (`src/`) is the control plane. It owns users, billing, datasets, and MongoDB. This service accepts a job, stores it in its own database, runs it in-process, and answers polls. It does not talk to users and it does not write the application database.
 
 ## Read this first
 
@@ -20,9 +20,9 @@ Service-local notes still live under [`services/execution-plane/docs/`](../servi
 
 | Job family | Submit | Work that actually runs | Terminal success |
 |------------|--------|-------------------------|------------------|
-| Evaluation | `POST /evals/run` | `EvaluationRuntime` with `MockInferenceClient`, unless `eval_config.metadata.mock_scenario` is set | `completed` |
-| Golden synthesis | `POST /synthesis/run` | `run_mock_synthesis` only. Documents are not fetched | `ready_for_review` |
-| Model Matcher | `POST /model-matcher/run` | OpenRouter chat when the feature flag and API key are set and no mock scenario is requested; otherwise the mock runner | `completed` |
+| Evaluation | `POST /evals/run` | `EvaluationRuntime`. Mock inference unless `EXEC_INFERENCE_MODE=live`. A request `mock_scenario` still selects the named scenario | `completed` |
+| Golden synthesis | `POST /synthesis/run` | `run_live_synthesis` when `EXEC_SYNTHESIS_MODE=live` (fetches documents). Otherwise `run_mock_synthesis` | `ready_for_review` |
+| Model Matcher | `POST /model-matcher/run` | Provider chat when the feature flag is on and a key is set and no mock scenario is requested; otherwise the mock runner | `completed` |
 
 Health probes (`GET /healthz`, `GET /readyz`) are unauthenticated. Every other route requires `Authorization: Bearer <INTERNAL_SERVICE_TOKEN>`.
 
@@ -30,7 +30,7 @@ Health probes (`GET /healthz`, `GET /readyz`) are unauthenticated. Every other r
 
 ```
 src-api/services/execution-plane/
-├── app/main.py              # app factory, three in-memory registries
+├── app/main.py              # app factory, job store, three registries
 ├── app/config.py            # EXEC_* settings and unprefixed aliases
 ├── app/auth.py              # Bearer check (hmac.compare_digest)
 ├── app/api/                 # HTTP handlers

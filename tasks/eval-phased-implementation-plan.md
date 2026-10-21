@@ -1,5 +1,11 @@
 # Eval Module — Phased Web Implementation Plan (Mock-First)
 
+> **Superseded for execution work.** The live plan is [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md).
+>
+> Withdrawn: BullMQ, Redis, `eval-orchestrator` as a queue, sandbox containers, DeepEval, TruLens, LangSmith, and Bedrock SDKs. The web services already POST to the execution plane and poll. Do not add a worker to replace that.
+>
+> Control-plane callbacks stay. They are specified in the live plan and are not tied to BullMQ. Unchecked callback routes below are that phase, not a reason to introduce a queue.
+
 **Master plan:** [`tasks/eval-implementation-plan.md`](./eval-implementation-plan.md)
 **Source spec:** [`docs/scratch/eval-requirements.md`](../docs/scratch/eval-requirements.md)
 **Scope:** Web/Astro project only (`wisestackai-web`). Python project (`wisestackai-api`) is mocked.
@@ -79,15 +85,15 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 
 ## 5. Phase 1 — Control Plane Orchestrator (Mock End-to-End)
 
-**Outcome:** A user creates an evaluation in the real web app, clicks Run, the request is enqueued via BullMQ, the worker dispatches to the mock, callbacks land on internal routes, and the DB plus UI flip through `queued → running → completed` with mock results saved.
+**Outcome (historical, not the build):** This phase described a BullMQ worker. That queue is withdrawn. The shipped path is `EvaluationService` posting to `POST /evals/run` and polling status. Callbacks remain a later phase in `src-api/IMPLEMENTATION-PLAN.md`.
 
 ### 5.1 Infra deps
-- [ ] **1.1** Add `bullmq`, `ioredis` to `package.json`. Add `REDIS_URL` to `src/lib/config.ts`.
-- [ ] **1.2** Local Redis: `infra/docker-compose.yml` adds `mongo` + `redis` services and a placeholder for `execution-plane` (the mock fills this slot until Phase 5).
+- [ ] **1.1** Withdrawn. Do not add BullMQ or Redis for evaluations.
+- [ ] **1.2** Withdrawn. Do not add a Redis service for an eval worker.
 
 ### 5.2 Orchestrator module
-- [ ] **1.3** Build `src/lib/modules/eval-orchestrator/` per its `design.md` — `EvalOrchestratorService`, `EvalQueue`, `EvalQueueWorker`, `ExecutionPlaneClient`, `StatusMonitor`, errors.
-- [ ] **1.4** Worker entry `scripts/eval-worker.ts`. Add `dev:worker` npm script.
+- [ ] **1.3** Withdrawn. Do not build a BullMQ `eval-orchestrator`. Dispatch stays in `EvaluationService`.
+- [ ] **1.4** Withdrawn. There is no `scripts/eval-worker.ts`.
 
 ### 5.3 Refactor existing eval flow
 - [ ] **1.5** Migration `src/lib/db/migrations/004-evaluation-status-rename.ts`: `pending → queued`. Update `evaluation.schema.ts` enum to `"queued" | "running" | "completed" | "failed" | "cancelled"`. Update `evaluation.repository.ts` (`updateProgress`, `recordPerModelError`).
@@ -148,9 +154,9 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 - [ ] **3.2** Result-callback handler invokes `MetricsAggregationService.recordRun` after persisting result.
 - [ ] **3.3** Mock posts realistic per-run metrics; new scenarios `trend-improving`, `trend-regressing`, `trend-flaky` to drive UI charts.
 - [ ] **3.4** `src/components/evaluations/metrics/` — `MetricsDashboard`, `TrendChart`, `HistoricalComparison`, `ModelRankingTable`, `MetricCard`, `ParetoChart`.
-- [ ] **3.5** Continuous-eval hook: BullMQ repeat jobs gated by `evaluation.continuousEvaluation` flag.
+- [ ] **3.5** Withdrawn. Do not schedule continuous eval with BullMQ. Drift re-checks already submit a normal `POST /evals/run` from the web app.
 
-**Verify:** Run N evaluations against `trend-improving` → dashboard shows ascending trend; toggle continuous-eval → next run appears in BullMQ.
+**Verify:** Historical only. Do not add a queue to prove this phase.
 
 ---
 
@@ -169,7 +175,7 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 
 ## 9. Phase 5 — Real Python Cutover
 
-**Trigger:** Python project's Phase 1 lands (`POST /internal/eval/run` returning real callbacks).
+**Trigger:** The Python service in `src-api/services/execution-plane/` is the process behind `EXECUTION_PLANE_URL`. Routes are `/evals/*`, not `/internal/eval/*`. Callbacks are the later phase in the live plan. They do not block cutover.
 
 - [ ] **5.1** Cross-language fixture suite: every fixture under `mocks/execution-plane/fixtures/` is also consumed by Python's `pytest`. Both must accept the same files.
 - [ ] **5.2** `infra/docker-compose.yml`: pin `wisestack/execution-plane:<tag>`; document override in `infra/docker-compose.override.yml.example`.
@@ -317,7 +323,7 @@ Scenario selection precedence:
 | Test flakes from real timers | Inject a `clock` in `ScenarioContext`; tests use fake timers; production mode uses real timers. |
 | Mock leaks into prod build | `mocks/` outside `src/`; Astro build excludes it; CI guard checks no import path references `mocks/`. |
 | `pending → queued` migration breaks live data | Idempotent migration with rollback path; test on a snapshot before deploy. |
-| BullMQ + Redis adds infra complexity in dev | `dev:full` script wires Redis via Docker compose; `dev` (no worker) keeps the existing simple loop until Phase 1 lands. |
+| BullMQ + Redis | Withdrawn. Do not add either for evaluations. |
 | Mock auth weaker than prod | Same `INTERNAL_SERVICE_TOKEN` shape; CI test asserts 401 on missing bearer. |
 
 ---

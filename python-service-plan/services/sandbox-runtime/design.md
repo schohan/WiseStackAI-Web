@@ -1,6 +1,8 @@
 # Service: sandbox-runtime
 
-> **Project:** This service lives in the **Python project** (`wisestackai-api`), separate from the web/Astro project. The web Control Plane never talks to the sandbox directly — only the Execution Plane does, in-process.
+> **Withdrawn.** Do not build this service. Sandbox containers are out of the execution-plane plan. The live plan is [`src-api/IMPLEMENTATION-PLAN.md`](../../../src-api/IMPLEMENTATION-PLAN.md). The rest of this file is historical design only.
+
+> **Project:** This note was written when the execution plane was expected to live in a separate `wisestackai-api` repo. That split did not happen.
 
 ## Responsibility
 

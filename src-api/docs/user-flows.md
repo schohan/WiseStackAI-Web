@@ -10,7 +10,7 @@ Job ids are the control plane's document ids, sent as strings:
 | Golden synthesis job | `GoldenSynthesisService` | `job_id` | `/synthesis/{job_id}/...` |
 | Model Matcher trial | `ModelMatcherService` | `job_id` | `/model-matcher/{job_id}/...` |
 
-Credits, audit rows, and the documents the UI reads are control-plane concerns. This service never refunds anything. If submit throws, the web service refunds. If the process restarts, the next sync has to notice the job is gone.
+Credits, audit rows, and the documents the UI reads are control-plane concerns. This service never refunds anything. If submit throws, the web service refunds. A restart resumes a stored non-terminal job. If the row is actually gone, the next sync gets `404` and the web client reads `not_found` from FastAPI `detail`.
 
 ## Run an evaluation
 
@@ -34,7 +34,7 @@ What this service does next:
 
 1. Rejects a second submit while that id is `queued` or `running` (`409 job_already_active`).
 2. If `mock_scenario` was sent, sleeps through the named scenario and stores generated rows. No per-sample scoring.
-3. If it was not sent, `EvaluationRuntime` scores every sample against every model, `runs_per_sample` times, using `MockInferenceClient`.
+3. If it was not sent, `EvaluationRuntime` scores every sample against every model, `runs_per_sample` times. `EXEC_INFERENCE_MODE=mock` uses `MockInferenceClient`. `live` calls the provider chat client with the credentials on each model.
 
 The UI does not hold the HTTP connection open. Later page loads call `EvaluationService.syncFromBackend`, which:
 
@@ -66,20 +66,20 @@ Browser
        POST /synthesis/run
          job_id, organization_id
          mode: "from_contexts" | "from_documents"
-         provider: "deepeval" (recorded, not called)
+         provider: "deepeval" (stored on the draft; the live runner calls the chat client, not a DeepEval library)
          contexts and/or documents[]
          options.max_goldens_per_context (default 2, max 20)
          options.include_expected_output (default true)
   ← 202 { job_id, status: "queued" }
 ```
 
-The mock runner moves `parsing` → `generating` → `ready_for_review` in a few hundred milliseconds. `syncJob` on the control plane:
+`EXEC_SYNTHESIS_MODE=mock` moves `parsing` → `generating` → `ready_for_review` in a few hundred milliseconds. `live` fetches each document and generates drafts with the provider. `syncJob` on the control plane:
 
 - `ready_for_review`: `GET /synthesis/{id}/results`, map `draft_samples` into the job, charge credits from the draft count.
 - `failed` or `cancelled`: copy `error_message`.
 - anything else: copy `status` and `progress` and keep polling.
 
-`from_documents` does not download `download_url`. Each document becomes two placeholder sentences that include `original_name`. Review and commit happen entirely in the control plane (`commitJob`). This service has no commit route. After commit, Mongo status becomes `committed`, which is not a status this service ever returns.
+Mock `from_documents` does not download `download_url`. Each document becomes two placeholder sentences that include `original_name`. Live mode GETs `download_url` and generates drafts from the text. Review and commit happen entirely in the control plane (`commitJob`). This service has no commit route. After commit, Mongo status becomes `committed`, which is not a status this service ever returns.
 
 Sending no contexts and no documents fails the job with `No contexts or documents provided`. That is a `failed` job, not a `422`. The body was valid; the runner rejected the combination.
 
@@ -140,10 +140,12 @@ If the org sets `publishFunctionalAlerts`, the same scan also submits one eval: 
 
 ## What a restart looks like to a user
 
-The page still shows `queued` or `running`, because that status is in Mongo. The next sync calls this process and gets `404`.
+The page still shows `queued` or `running` until the next sync. This process resumes the job from the database and the poll continues. Mock scenarios that only sleep start over. Runtime eval, live synthesis, and Model Matcher continue from the last committed unit.
 
-- Model Matcher marks the trial failed and refunds, because it treats every `404` as a missing job.
-- Evaluation refunds only when the client sets `code` to `not_found`. The Python body is `{"detail": {"job_id", "error": "not_found"}}`. The TypeScript client reads a top-level `error`, so `code` stays unset and the evaluation stays `running` with credits still charged. The Node mock returns the flat object, and that refund branch does run.
-- Synthesis has no `404` handler in `syncJob`. The error propagates.
+If the row is gone, status returns `404` and the body is `{"detail": {"job_id", "error": "not_found"}}`. The web clients also accept a flat `{ "error": "not_found" }` from the Node mock.
 
-If you are debugging "stuck running after a restart," check which process is on port 8001 and which job family it is before you change scoring code.
+- Evaluation sync fails the run and refunds credits when `statusCode` is 404 and `code` is `not_found`.
+- Synthesis sync fails the Mongo job with `Synthesis job not found on execution plane`. Credits are charged later, at commit, so this path does not refund.
+- Model Matcher marks the trial failed and refunds on any HTTP 404.
+
+If a job stays `running` with no progress, check that this process is up, that `/readyz` is 200, and that the job row is still non-terminal. Scoring code is the wrong place to start.

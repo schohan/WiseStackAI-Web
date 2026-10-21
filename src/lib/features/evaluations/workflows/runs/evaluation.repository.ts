@@ -12,6 +12,7 @@ import {
   type SharedWith,
   type EvaluationKind,
   type EvaluationRunTrigger,
+  type EvaluationTraceEvent,
 } from "./evaluation.schema";
 import type {
   EvaluationCanonicalDatasetLink,
@@ -651,6 +652,16 @@ export class EvaluationRepository {
       .insertMany(results);
 
     return res.insertedCount;
+  }
+
+  async replaceTraceEvents(
+    id: ObjectId,
+    events: EvaluationTraceEvent[],
+  ): Promise<void> {
+    await this.db.collection(EVALUATIONS_COLLECTION).updateOne(
+      { _id: id, organizationId: this.orgId },
+      { $set: { traceEvents: events, updatedAt: new Date() } },
+    );
   }
 
   async hasResults(evaluationId: ObjectId): Promise<boolean> {

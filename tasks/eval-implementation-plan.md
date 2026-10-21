@@ -1,5 +1,11 @@
 # Evaluation Platform — Web (Astro) Implementation Plan
 
+> **Superseded for execution work.** The live plan is [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md).
+>
+> Withdrawn: BullMQ, Redis workers, sandbox containers, DeepEval, TruLens, LangSmith, and Bedrock SDKs. Do not implement those items from the sections below.
+>
+> Still in force: the web app submits to the execution plane and polls. Control-plane callbacks (`POST /api/internal/evaluations/{runId}/status|trace|result`) stay in the live plan. They are not a queue.
+
 **Source spec:** [`docs/scratch/eval-requirements.md`](../docs/scratch/eval-requirements.md)
 
 **Scope of this plan:** the **web/Astro project only** (this repo, `wisestackai-web`).
@@ -9,9 +15,8 @@ The full architecture has 4 buckets. The Python services (Execution Plane + Sand
 | Bucket | Project | Plan |
 |---|---|---|
 | **Frontend / UI** (TypeScript, Astro + Svelte 5) | this repo | this document |
-| **Control Plane** (TypeScript, Astro API + BullMQ) | this repo | this document |
-| **Execution Plane** (Python / FastAPI) | `wisestackai-api` (separate) | [`python-service-plan/IMPLEMENTATION-PLAN.md`](../python-service-plan/IMPLEMENTATION-PLAN.md) |
-| **Sandbox Runtime** (Docker) | `wisestackai-api` (separate) | [`python-service-plan/IMPLEMENTATION-PLAN.md`](../python-service-plan/IMPLEMENTATION-PLAN.md) |
+| **Control Plane** (TypeScript, Astro API, poll) | this repo | [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md) |
+| **Execution Plane** (Python / FastAPI) | this repo, `src-api/services/execution-plane/` | [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md) |
 
 **Cross-cutting:** the seven JSON Schemas under [`contracts/`](../contracts/) are the **canonical source** for every wire format that crosses a service boundary. They are mirrored into the Python project; both sides validate inbound and outbound payloads against them. See [`contracts/README.md`](../contracts/README.md) for the sync workflow.
 
@@ -97,7 +102,7 @@ Astro SSR + API   ◄────────  Realtime Gateway (SSE)        ◄
 The following are tracked in the Python project's plan ([`python-service-plan/IMPLEMENTATION-PLAN.md`](../python-service-plan/IMPLEMENTATION-PLAN.md)):
 
 - Anything under `services/execution-plane/` (FastAPI app, dataset normalizer, runtime, engine, adapters).
-- Anything under `services/sandbox-runtime/` (Dockerfile, entrypoint, harness, orchestrator).
+- Sandbox containers. `python-service-plan/services/sandbox-runtime/` is withdrawn.
 - Pydantic model generation from `contracts/`.
 
 This repo does **not** contain a `services/` directory; the Python project owns it.
@@ -110,12 +115,12 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
 
 ### Phase A — Contracts + Infra Foundation (1 week)
 
-**Outcomes:** JSON schemas frozen and committed; Redis/BullMQ stood up locally; docker-compose wires the web stack and a placeholder for the Python image.
+**Outcomes:** JSON schemas frozen and committed. Redis, BullMQ, and a separate Python repo are withdrawn. The execution plane is `src-api/services/execution-plane/`.
 
 - [ ] **A1** `contracts/` — write 7 JSON Schemas from §5 of `eval-requirements.md` (`EvalRunRequest`, `ExecutionStatusUpdate`, `TraceEvent`, `ToolCallPayload`, `ToolResultPayload`, `EvaluationResult`, `SandboxSpawnRequest`).
 - [ ] **A2** `contracts/.checksums.txt` — sha256 manifest committed; CI step verifies.
 - [ ] **A3** `src/lib/modules/cross-service-contracts/` — TS types + zod validators derived from JSON schemas (commit generated output, regenerate via script).
-- [ ] **A4** `infra/docker-compose.yml` — services: `mongo`, `redis`, `web` (Astro), `eval-worker` (BullMQ consumer), `execution-plane` (pulls `wisestack/execution-plane:dev` from registry — owned by Python project).
+- [ ] **A4** Withdrawn. Do not add a BullMQ `eval-worker` or Redis for evaluations.
 - [ ] **A5** Add `bullmq` + `ioredis` to `package.json`; add Redis URL to `src/lib/config.ts` (`REDIS_URL`).
 - [ ] **A6** Document the 4-bucket architecture in `docs/02-architecture/05-eval-pipeline.md` (with link to `python-service-plan/`).
 - [ ] **A7** Sync the schemas into the Python project (manual copy on first round; see `contracts/README.md`).
@@ -128,7 +133,7 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
 
 **Outcomes:** Eval runs are enqueued; old sync mock execution removed; status transitions still work; UI continues to display completed runs (a stub Python service is enough for now — Phase 1 of the Python plan).
 
-- [ ] **B1** `src/lib/modules/eval-orchestrator/` — `EvalOrchestratorService` (enqueue, monitor, cancel), `EvalQueue` (BullMQ wrapper), `ExecutionPlaneClient` (HTTP client to FastAPI), `StatusMonitor` (cron for stuck jobs).
+- [ ] **B1** Withdrawn. Do not build a BullMQ orchestrator. `EvaluationService` already submits and polls.
 - [ ] **B2** Refactor `evaluation.service.ts.runEvaluation`:
   - Validate + reserve credits (existing).
   - Build `EvalRunRequest` payload from evaluation doc (validated by `cross-service-contracts`).
@@ -141,7 +146,7 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
 - [ ] **B4** Update `POST /api/orgs/:orgId/evaluations/:evaluationId/run` to return `202 Accepted { runId }`.
 - [ ] **B5** Add `EvaluationStatus = "queued" | "running" | "completed" | "failed" | "cancelled"`; migrate existing data (`pending` → `queued`) via `src/lib/db/migrations/004-evaluation-status-rename.ts`.
 - [ ] **B6** Add `progress: { completed, total }` updates from status callback handler.
-- [ ] **B7** Worker entry point: `scripts/eval-worker.ts` — long-running BullMQ consumer that calls Execution Plane via HTTP.
+- [ ] **B7** Withdrawn. There is no eval worker process.
 - [ ] **B8** Update `evaluations.test.ts` and friends to assert 202 + later poll for completed status (use a fake worker in tests).
 
 **Verification:** Create evaluation → POST run → response is 202 with `runId` → DB shows `queued` → Phase-1 Python service flips it to `completed` via callback.
@@ -169,7 +174,7 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
 - [ ] **D1** `src/lib/modules/metrics-aggregation/` — collections `metrics_runs`, `metrics_rollups`; `MetricsAggregationService.recordRun`, `.queryTrend`, `.compareRuns(runIdA, runIdB)`, `.rankModels`, `.whatChanged`.
 - [ ] **D2** Result-callback handler from B3 invokes `MetricsAggregationService.recordRun` after persisting the result.
 - [ ] **D3** `src/components/evaluations/metrics/` — MetricsDashboard, TrendChart (sparkline), HistoricalComparison (side-by-side run diff), ModelRankingTable, MetricCard, ParetoChart.
-- [ ] **D4** Hook into `continuousEvaluation` toggle on evaluation doc → schedule recurring runs via BullMQ repeat jobs.
+- [ ] **D4** Withdrawn. Do not schedule repeat runs with BullMQ. Drift submits a normal eval run from the web app.
 
 **Verification:** Org dashboard shows tool_accuracy / completion_rate / task_success_rate trends across last N runs; toggle continuous → next scheduled run appears in queue.
 
@@ -212,7 +217,7 @@ graph LR
 **Cross-project sync points:**
 - After web Phase A: hand the schemas to Python team; both sides freeze on the same contracts.
 - After web Phase B: web side accepts callbacks; Python team can start sending real status updates from their Phase 1.
-- After web Phase C: trace UI is ready; Python's sandbox phase produces useful trace events to render.
+- Trace events for a completed runtime eval are available from `GET /evals/{id}/trace`. There is no sandbox phase.
 - After web Phase D: metrics dashboards are ready; Python's real-inference phase fills them with non-mock data.
 
 ---
@@ -235,7 +240,7 @@ graph LR
 | Idempotency | `run_id` is canonical; status callbacks are idempotent (status transitions are monotonic; web rejects regressions with 409). |
 | Observability | Each web service emits structured JSON logs with `run_id` correlation. |
 | Failure modes | Python failure → web Control Plane refunds credits, marks `failed`, stores `errorDetails`. Sandbox kill → run fails, no leaked containers (Python responsibility). |
-| Scaling | Web stateless; horizontal scale via replica count. BullMQ consumer scales independently. |
+| Scaling | Web app scales as a stateless HTTP service. The execution plane uses one process until Postgres leases are the deploy gate. There is no BullMQ consumer. |
 
 ---
 
@@ -274,4 +279,4 @@ Start in this order — each `design.md` is the authoritative spec for that modu
 2. [`python-service-plan/IMPLEMENTATION-PLAN.md`](../python-service-plan/IMPLEMENTATION-PLAN.md) — phased build plan for the Python project.
 3. [`python-service-plan/contracts/README.md`](../python-service-plan/contracts/README.md) — mirror of the schemas, with sync rules.
 4. [`python-service-plan/services/execution-plane/design.md`](../python-service-plan/services/execution-plane/design.md)
-5. [`python-service-plan/services/sandbox-runtime/design.md`](../python-service-plan/services/sandbox-runtime/design.md)
+5. Sandbox design is withdrawn. Do not implement `python-service-plan/services/sandbox-runtime/design.md`.

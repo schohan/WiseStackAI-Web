@@ -8,6 +8,7 @@ Drop-in replacement for `mocks/execution-plane/` on the same HTTP surface.
 |--------|------|------|
 | GET | `/healthz` | none |
 | GET | `/readyz` | none |
+| GET | `/metrics` | none |
 | POST | `/evals/run` | Bearer |
 | GET | `/evals/{job_id}/status` | Bearer |
 | GET | `/evals/{job_id}/results` | Bearer |
@@ -66,7 +67,7 @@ pytest
 
 ## Phase 0 scope
 
-Mock-compatible eval, synthesis, and Model Matcher job APIs with in-memory registries. Phase 1 adds the real evaluation runtime (default when `mock_scenario` is not set). Model Matcher live chat uses OpenRouter when `FEATURE_OPENROUTER_MODEL_MATCHER` is on. Sandbox and eval provider inference remain Phase 3+.
+Mock-compatible eval, synthesis, and Model Matcher job APIs. The default eval path is the runtime. Live provider chat is `EXEC_INFERENCE_MODE=live`, `EXEC_SYNTHESIS_MODE=live`, and the Model Matcher flag. Jobs persist in `JobStore`. See [`../../IMPLEMENTATION-PLAN.md`](../../IMPLEMENTATION-PLAN.md).
 
 ## Documentation
 

@@ -2,7 +2,7 @@
 
 ## System context
 
-The WiseStackAI platform splits **control plane** (web app in `src/`) from **execution plane** (this service in `src-api/services/execution-plane/`). The web app orchestrates user workflows, persists state in MongoDB, and dispatches work to the execution plane over HTTP. The execution plane is stateless: it accepts jobs, runs them in background asyncio tasks, and exposes poll-based status/results endpoints.
+The WiseStackAI platform splits **control plane** (web app in `src/`) from **execution plane** (this service in `src-api/services/execution-plane/`). The web app orchestrates user workflows, persists product state in MongoDB, and dispatches work to the execution plane over HTTP. The execution plane accepts jobs, stores them in its own database, runs them in background asyncio tasks, and exposes poll-based status/results endpoints.
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -17,15 +17,14 @@ The WiseStackAI platform splits **control plane** (web app in `src/`) from **exe
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  Execution Plane (FastAPI — src-api/services/execution-plane/)  │
-│  Phase 0: mock scenarios + mock synthesis                       │
-│  Phase 1: real eval runtime (default), mock inference           │
-│  Model Matcher: OpenRouter chat when FEATURE_OPENROUTER_MODEL_MATCHER │
-│  Phase 3+: sandbox, provider APIs                             │
+│  JobStore + registries                                          │
+│  Eval runtime (mock unless EXEC_INFERENCE_MODE=live)            │
+│  Synthesis fetches documents when EXEC_SYNTHESIS_MODE=live      │
+│  Model Matcher chat when the flag and a key are set             │
 └───────────────────────────┬─────────────────────────────────────┘
-                            │ (Phase 3+) Docker sandbox
-                            │ (Phase 4+) Provider APIs
+                            │ live chat HTTP
                             ▼
-                     External systems
+                     Model providers
 ```
 
 **Contract of record:** `mocks/execution-plane/` defines the HTTP API the web stack expects today. The Python service mirrors those routes—not the older `/internal/eval/*` paths from early design docs.
@@ -34,8 +33,8 @@ The WiseStackAI platform splits **control plane** (web app in `src/`) from **exe
 
 These rules apply across all phases:
 
-1. **Stateless** — Job state lives in per-process in-memory registries. Restarts lose in-flight jobs; the web `StatusMonitor` reconciles.
-2. **No MongoDB** — The execution plane never touches application databases.
+1. **Durable jobs** — `JobStore` persists jobs and checkpoints. One uvicorn process at launch. Postgres is required before a second process.
+2. **No product MongoDB** — The execution plane never touches the application database. It has its own job database.
 3. **No user-facing routes** — Only internal job APIs plus health probes.
 4. **Bearer auth** — Protected routes require `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}` with constant-time comparison.
 5. **Schema validation** — Inbound payloads validated against repo-root `contracts/*.schema.json` (hand-maintained Pydantic models in Phase 0; generated models planned).
@@ -113,10 +112,10 @@ sequenceDiagram
 
 Similar flow via `synthesis.py` → `parse_synthesis_submit_payload` → `SynthesisJobRegistry` → `run_mock_synthesis`. Terminal success status is `ready_for_review` (not `completed`).
 
-Supported modes in Phase 0:
+Supported modes:
 
 - `from_contexts` — Uses inline context strings from the request.
-- `from_documents` — Synthesizes placeholder context from document metadata (real fetch in Phase 2).
+- `from_documents` — Mock mode uses placeholder text from document metadata. `EXEC_SYNTHESIS_MODE=live` fetches `download_url` and generates drafts with the chat client.
 
 ### Request lifecycle — Model Matcher job
 
@@ -153,9 +152,9 @@ See [Phased Roadmap](./phases.md) for full detail. High-level additions:
 
 | Phase | Adds |
 |-------|------|
-| 1 | Real eval runtime with mock inference |
-| 2 | Document fetch + DeepEval synthesis adapter |
-| 3 | Docker sandbox runtime |
-| 4 | Real provider inference (OpenAI, Anthropic, …) |
-| 5 | Control plane HTTP callbacks |
-| 6 | Production hardening (metrics, gunicorn, K8s) |
+| 1 | Eval runtime, job database, live chat (done) |
+| Launch | Postgres, live modes, readiness, lost-job handling |
+| Callbacks | `POST /api/internal/evaluations/{runId}/status`, `/trace`, `/result` |
+| After deploy | Metrics, runbook, then a second process |
+
+Sandbox containers, BullMQ, DeepEval, TruLens, LangSmith, and Bedrock SDKs are withdrawn. See [`../../IMPLEMENTATION-PLAN.md`](../../IMPLEMENTATION-PLAN.md).

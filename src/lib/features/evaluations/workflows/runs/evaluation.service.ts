@@ -25,7 +25,9 @@ import type {
   RecommendationTier,
 } from "../../../../modules/recommendation-engine/recommendation.schema";
 import { evaluationBackend } from "../../../../config";
+import type { ExecutionStatusUpdate } from "../../../../modules/cross-service-contracts/execution-status-update";
 import { credentialsByCatalogProviderId } from "../../../model-ingestion/workflows/source-management/resolve-credentials";
+import { statusCallbackDecision } from "./evaluation-callback-decision";
 import { evaluationTrace } from "./evaluation-trace";
 import {
   EvaluationBackendClient,
@@ -48,6 +50,7 @@ import {
   type ModelResult,
   type SharedWith,
   type EvaluationRunTrigger,
+  type EvaluationTraceEvent,
   EvaluationNotFoundError,
   EvaluationLimitError,
   EvaluationInvalidStateError,
@@ -1517,6 +1520,76 @@ export class EvaluationService {
     });
 
     return completed ?? evaluation;
+  }
+
+  async applyStatusCallback(
+    evaluationId: ObjectId,
+    update: ExecutionStatusUpdate,
+  ): Promise<"ok" | "not_found" | "conflict"> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) return "not_found";
+    const decision = statusCallbackDecision(evaluation.status, update.status);
+    if (decision === "conflict") return "conflict";
+    if (decision === "idempotent") return "ok";
+
+    const total = evaluation.progress?.total ?? 0;
+    const completedUnits =
+      update.progress != null && total > 0
+        ? Math.min(total, Math.round(update.progress * total))
+        : evaluation.progress?.completed ?? 0;
+    const progress = total > 0 ? { completed: completedUnits, total } : evaluation.progress;
+
+    if (decision === "defer_completed") {
+      if (progress) {
+        await this.repo.updateStatus(evaluationId, evaluation.status, { progress });
+      }
+      return "ok";
+    }
+
+    const terminal = update.status === "failed" || update.status === "cancelled";
+    const updated = await this.repo.updateStatus(evaluationId, update.status, {
+      startedAt:
+        update.status === "running" && !evaluation.startedAt ? new Date() : evaluation.startedAt,
+      ...(terminal ? { completedAt: new Date() } : {}),
+      progress,
+    });
+    if (terminal) {
+      await this.refundCreditsIfNeeded(evaluationId, evaluation);
+    }
+    return updated ? "ok" : "not_found";
+  }
+
+  async applyTraceCallback(
+    evaluationId: ObjectId,
+    events: EvaluationTraceEvent[],
+  ): Promise<"ok" | "not_found" | "conflict"> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) return "not_found";
+    await this.repo.replaceTraceEvents(evaluationId, events);
+    return "ok";
+  }
+
+  async applyResultCallback(
+    evaluationId: ObjectId,
+    remote: EvalJobResultsResponse,
+  ): Promise<"ok" | "not_found" | "conflict"> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) return "not_found";
+    if (evaluation.status === "failed" || evaluation.status === "cancelled") {
+      return "conflict";
+    }
+    if (await this.repo.hasResults(evaluationId)) {
+      if (evaluation.status !== "completed") {
+        const total = evaluation.progress?.total ?? remote.results.length;
+        await this.repo.updateStatus(evaluationId, "completed", {
+          completedAt: evaluation.completedAt ?? new Date(),
+          progress: { completed: total, total },
+        });
+      }
+      return "ok";
+    }
+    await this.persistBackendResults(evaluation, remote);
+    return "ok";
   }
 
   private async refundCreditsIfNeeded(

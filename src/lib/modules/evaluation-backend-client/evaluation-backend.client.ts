@@ -1,4 +1,5 @@
 import { evaluationBackend } from "../../config";
+import { executionPlaneError } from "../execution-plane-client/error-body";
 import { evaluationTrace } from "../../features/evaluations/workflows/runs/evaluation-trace";
 import type { EvalSubmitPayload } from "./build-submit-payload";
 import {
@@ -121,20 +122,16 @@ export class EvaluationBackendClient {
     }
 
     if (!res.ok) {
-      const errBody = raw as {
-        error?: string;
-        contract?: string;
-        issues?: unknown;
-      };
+      const errBody = executionPlaneError(raw);
       log.warn(
-        { status: res.status, url, contract: errBody.contract, issues: errBody.issues, body: errBody },
+        { status: res.status, url, contract: errBody.contract, issues: errBody.issues, body: raw },
         "evaluation backend error response",
       );
       throw new EvaluationBackendError(
-        errBody.error ?? `Backend request failed (${res.status})`,
+        errBody.code ?? `Backend request failed (${res.status})`,
         res.status,
-        errBody.error,
-        errBody.issues ?? errBody,
+        errBody.code,
+        errBody.issues ?? raw,
       );
     }
 

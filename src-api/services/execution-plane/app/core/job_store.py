@@ -10,10 +10,11 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
-from sqlalchemy import DateTime, Float, Integer, String, Text, select, update
+from sqlalchemy import DateTime, Float, Integer, String, Text, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
+from app.core.metrics import RunMetrics
 from app.core.secrets import fernet_for, seal_secrets, strip_secrets, unseal_secrets
 
 logger = structlog.get_logger()
@@ -138,10 +139,12 @@ class JobStore:
         seal_key: str | None,
         owner: str,
         lease_seconds: int = 60,
+        metrics: RunMetrics | None = None,
     ) -> None:
         self.database_url = database_url
         self.owner = owner
         self.lease_seconds = lease_seconds
+        self._metrics = metrics
         self._fernet = fernet_for(seal_key)
         self._engine = create_async_engine(database_url)
         self._sessions = async_sessionmaker(self._engine, expire_on_commit=False)
@@ -160,6 +163,10 @@ class JobStore:
                 await conn.exec_driver_sql("PRAGMA busy_timeout=5000")
             await conn.run_sync(Base.metadata.create_all)
         self._writer = asyncio.create_task(self._write_loop())
+
+    async def ping(self) -> None:
+        async with self._engine.connect() as conn:
+            await conn.execute(text("SELECT 1"))
 
     async def close(self) -> None:
         await self.release_owner()
@@ -203,6 +210,7 @@ class JobStore:
         expires = now + timedelta(seconds=self.lease_seconds)
         async with self._sessions() as session:
             row = await session.get(JobRow, snapshot.job_id)
+            previous_status = None if row is None else row.status
             if row is None:
                 row = JobRow(
                     job_id=snapshot.job_id,
@@ -242,6 +250,14 @@ class JobStore:
                     row.lease_owner = self.owner
                     row.lease_expires_at = expires
             await session.commit()
+        if self._metrics is not None:
+            self._metrics.record(
+                kind=snapshot.kind,
+                previous=previous_status,
+                status=snapshot.status,
+                started_at=_aware(snapshot.started_at),
+                completed_at=_aware(snapshot.completed_at),
+            )
 
     def _to_job(self, row: JobRow) -> StoredJob:
         payload = _loads(row.payload_json)

@@ -1,4 +1,5 @@
 import { evaluationBackend } from "../../config";
+import { executionPlaneError } from "../execution-plane-client/error-body";
 import {
   GoldenSynthesisResultSchema,
   GoldenSynthesisStatusSchema,
@@ -84,9 +85,11 @@ export class SynthesisBackendClient {
     }
 
     if (!res.ok) {
+      const errBody = executionPlaneError(parsed);
       throw new SynthesisBackendError(
-        (parsed as { error?: string })?.error ?? text ?? `Request failed (${res.status})`,
+        errBody.code ?? text ?? `Request failed (${res.status})`,
         res.status,
+        errBody.code,
       );
     }
 

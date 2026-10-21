@@ -111,6 +111,7 @@ When you change a route, update the test next to it:
 | OpenRouter client | `tests/test_openrouter_chat.py` |
 | Scenario names | `tests/test_scenarios.py` |
 | Result rows | `tests/test_result_generator.py` |
+| Durable jobs | `tests/test_durable_jobs.py` |
 
 OpenRouter tests pass a fake transport into `chat_completion`. Do not add a test that calls `https://openrouter.ai` by default.
 
@@ -173,6 +174,12 @@ Inference ids must look like `provider/model`. Ids that start with `__id/` are r
 | `max_concurrent_records_per_run` | `EXEC_MAX_CONCURRENT_RECORDS_PER_RUN` | `8` |
 | OpenRouter flag | see the live section above | off |
 | `openrouter_api_key` | `EXEC_OPENROUTER_API_KEY`, `OPENROUTER_API_KEY` | unset |
+| `inference_mode` | `EXEC_INFERENCE_MODE` | `mock` |
+| `synthesis_mode` | `EXEC_SYNTHESIS_MODE` | `mock` |
+| `job_database_url` | `EXEC_JOB_DATABASE_URL` | `sqlite+aiosqlite:///./data/jobs.db` |
+| `job_seal_key` | `EXEC_JOB_SEAL_KEY` | unset; required when any live mode is on |
+| `job_lease_seconds` | `EXEC_JOB_LEASE_SECONDS` | `60` |
+| `unit_max_attempts` | `EXEC_UNIT_MAX_ATTEMPTS` | `3` |
 
 `default_scenario` selects the Model Matcher mock when live mode is off and the request has no `mock_scenario`. It does not select the eval runner. Eval mock vs runtime is only `metadata.mock_scenario` on that request.
 
@@ -188,16 +195,16 @@ Logs are JSON via structlog (`execution_plane_started`, `eval job starting`, `ev
 
 **`GET .../results` is 409.** The job is not in the success status for that family (`completed`, or `ready_for_review` for synthesis). Poll status. `failed` never grows a results body on the public route. Model Matcher failures that still have per-model output are on `GET /admin/jobs/model-matcher/{id}`.
 
-**Job vanished after reload.** `--reload` restarts the process and clears the registries. The control plane still says `running`. That is expected until sync handles `404`. See [User flows](./user-flows.md).
+**Job vanished after reload.** Non-terminal jobs are in the job database and resume on startup. If the row is gone, the next web sync gets `404` and fails the Mongo document. See [User flows](./user-flows.md).
 
-**Two workers, duplicate runs.** Registries are not shared. Stay on one process.
+**Two workers, duplicate runs.** SQLite claims are not safe across processes. Use one uvicorn process, or Postgres, before you raise the replica count.
 
-**Synthesis drafts ignore the PDF.** `from_documents` never fetches `download_url`. Placeholder text is the current behavior, not a dropped request.
+**Synthesis drafts ignore the PDF.** `EXEC_SYNTHESIS_MODE` is `mock`. Live mode fetches `download_url`. Mock mode uses placeholder sentences from `original_name`.
 
 **Live trial fails every model with "Model id is not an OpenRouter id".** `inference_id` has no `/`. The catalog id and the provider model id are different fields. The submit body must send the provider id.
 
 **Live trial times out.** Default timeout is 60 seconds per model. Cancel aborts the in-flight `httpx` call by racing `abort_event`. Raised timeout: `OPENROUTER_TIMEOUT_MS`.
 
-**Schema 422 you cannot see in the UI.** The response is `{"detail": {"error": "schema_violation", "issues": [...]}}`. The web client looks for top-level `error` and will show a generic failure. Read the execution-plane log or `curl` the route while you change contracts.
+**Schema 422 in the UI.** The response is `{"detail": {"error": "schema_violation", "issues": [...]}}`. The web client unwraps `detail.error`. The issues are on `EvaluationBackendError.details`. Read the execution-plane log or `curl` the route while you change contracts.
 
 Related: [Architecture](./architecture.md), [API reference](./api-reference.md), [User flows](./user-flows.md).

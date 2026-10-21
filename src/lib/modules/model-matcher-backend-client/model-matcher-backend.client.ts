@@ -1,4 +1,5 @@
 import { evaluationBackend } from "../../config";
+import { executionPlaneError } from "../execution-plane-client/error-body";
 import type { ModelMatcherRunResult } from "../cross-service-contracts/model-matcher-run-result";
 import type { ModelMatcherRunStatus } from "../cross-service-contracts/model-matcher-run-status";
 import {
@@ -91,15 +92,15 @@ export class ModelMatcherBackendClient {
     }
 
     if (!res.ok) {
-      const errObj = parsed as { error?: string; issues?: unknown; contract?: string };
+      const errBody = executionPlaneError(parsed);
       const issueHint =
-        Array.isArray(errObj.issues) && errObj.issues.length > 0
-          ? `: ${JSON.stringify(errObj.issues).slice(0, 500)}`
+        Array.isArray(errBody.issues) && errBody.issues.length > 0
+          ? `: ${JSON.stringify(errBody.issues).slice(0, 500)}`
           : "";
       throw new ModelMatcherBackendError(
-        `${errObj.error ?? text ?? `Request failed (${res.status})`}${issueHint}`,
+        `${errBody.code ?? text ?? `Request failed (${res.status})`}${issueHint}`,
         res.status,
-        errObj.contract,
+        errBody.code ?? errBody.contract,
       );
     }
 

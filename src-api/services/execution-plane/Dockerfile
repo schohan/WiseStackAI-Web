@@ -1,3 +1,5 @@
+# Production env: .env.production.example. One process. Postgres via EXEC_JOB_DATABASE_URL.
+# Do not bake a SQLite file into this image.
 FROM python:3.12-slim AS builder
 
 WORKDIR /build

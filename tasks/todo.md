@@ -108,3 +108,22 @@
 - Derived field ownership from `primarySource`, direct aliases, OpenRouter, and Artificial Analysis. Legacy rows stay visible as Unrecorded.
 - Page and API are superadmin-only. A team-admin session is redirected to 404 and the API returns `NOT_FOUND`.
 - Provenance tests: 10/10. Dev catalog aggregation returned 568 staged models.
+
+---
+
+# Execution plane production launch
+
+Live plan: `src-api/IMPLEMENTATION-PLAN.md`. Poll stays the web contract. Callbacks run when `EXEC_CONTROL_PLANE_URL` is set. Sandbox containers, BullMQ, DeepEval, TruLens, LangSmith, and Bedrock SDKs are withdrawn.
+
+## Plan
+- [x] `/readyz` fails when the job database is unreachable
+- [x] Web clients unwrap FastAPI `detail.error` so a missing eval refunds and a missing synthesis job fails
+- [x] GitHub Actions job runs ruff, black, and pytest
+- [x] Plans and `src-api/docs/` match the durable job store and live runners
+
+## Review
+- `/readyz` pings the job database. Missing eval and synthesis jobs fail from the FastAPI `detail` envelope. CI runs ruff, black, and pytest.
+- Eval callbacks: `ControlPlaneClient` posts status, trace, and result to `/api/internal/evaluations/{runId}/...` when `EXEC_CONTROL_PLANE_URL` is set. Result posts are idempotent. A completed status does not mark Mongo completed before the rows exist. Poll still works with the URL empty.
+- `GET /metrics` is Prometheus text. Production env template is `.env.production.example`. Operator steps are in `services/execution-plane/docs/runbook.md`.
+- Pytest: 69 passed. Ruff passed. Callback decision tests passed.
+- Still an operator step, not code: fill the production secrets and run one live-provider eval, synthesis, and trial against Postgres. Stay on one replica until the lease test has been run against that database.

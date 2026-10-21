@@ -16,6 +16,7 @@ import {
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
 import { SynthesisBackendClient } from "../../../../modules/synthesis-backend-client/synthesis-backend.client";
+import { SynthesisBackendError } from "../../../../modules/synthesis-backend-client/synthesis-backend.schema";
 import { DatasetSourceDocumentRepository } from "./dataset-source-document.repository";
 import { GoldenSynthesisJobRepository } from "./golden-synthesis-job.repository";
 import {
@@ -230,7 +231,22 @@ export class GoldenSynthesisService {
     }
 
     const executionJobId = job.executionJobId ?? job._id.toString();
-    const status = await this.backend.getStatus(executionJobId);
+    let status;
+    try {
+      status = await this.backend.getStatus(executionJobId);
+    } catch (err) {
+      if (
+        err instanceof SynthesisBackendError &&
+        err.statusCode === 404 &&
+        err.code === "not_found"
+      ) {
+        await this.jobRepo.setStatus(jobId, "failed", {
+          errorMessage: "Synthesis job not found on execution plane",
+        });
+        return (await this.jobRepo.findById(jobId)) ?? job;
+      }
+      throw err;
+    }
 
     if (status.status === "ready_for_review") {
       const results = await this.backend.getResults(executionJobId);

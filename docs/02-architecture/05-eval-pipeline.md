@@ -2,11 +2,9 @@
 
 This document summarizes how **custom evaluations** and **golden synthesis jobs** cross the boundary between the **web monolith** (this repository) and the **Python services** (separate repository, `wisestackai-api`). It complements [02-containers.md](./02-containers.md) (C4 L2), the evaluation module context in [`docs/03-modules/evaluation/module-context.md`](../03-modules/evaluation/module-context.md), and [`docs/03-modules/golden-synthesis/module-context.md`](../03-modules/golden-synthesis/module-context.md).
 
-**Authoritative build plans:**
+**Authoritative build plan:** [`src-api/IMPLEMENTATION-PLAN.md`](../../src-api/IMPLEMENTATION-PLAN.md).
 
-- Web (this repo): [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md)
-- Phased, mock-first execution: [`tasks/eval-phased-implementation-plan.md`](../../tasks/eval-phased-implementation-plan.md)
-- Python scaffold handoff: [`python-service-plan/IMPLEMENTATION-PLAN.md`](../../python-service-plan/IMPLEMENTATION-PLAN.md)
+The execution plane lives in this repo at `src-api/services/execution-plane/`. The web app submits a job and polls. Jobs survive a restart in the execution-plane database. Control-plane callbacks remain a later phase in that plan. BullMQ, sandbox containers, DeepEval, TruLens, LangSmith, and Bedrock SDKs are withdrawn. The sections below that describe a separate repo, a queue, or `/internal/eval/run` are historical.
 
 **Canonical contracts:** [`contracts/README.md`](../../contracts/README.md) — JSON Schemas for payloads that cross service boundaries (eval run + golden synthesis); mirrored and validated on both sides.
 

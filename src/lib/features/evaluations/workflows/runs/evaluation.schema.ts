@@ -45,6 +45,15 @@ export type RunStatus =
 
 export type EvaluationStatus = DefinitionStatus | RunStatus;
 
+export interface EvaluationTraceEvent {
+  run_id: string;
+  event_type: "tool_call" | "tool_result" | "agent_message" | "error" | "state_update";
+  timestamp: string;
+  step_id?: string;
+  parent_step_id?: string;
+  payload?: Record<string, unknown>;
+}
+
 export type EvaluationKind = "definition" | "run";
 
 export type EvaluationRunTrigger = "initial" | "manual_rerun" | "drift";
@@ -147,6 +156,8 @@ export interface EvaluationDocument {
   /** Status to restore when an archived definition is brought back. */
   statusBeforeArchive?: "draft" | "active";
   progress?: EvaluationProgress;
+  /** Latest trace snapshot pushed by the execution plane. Replaced on each callback. */
+  traceEvents?: EvaluationTraceEvent[];
   startedAt?: Date;
   completedAt?: Date;
   summary?: EvaluationSummary;

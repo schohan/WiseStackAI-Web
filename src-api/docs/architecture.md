@@ -1,8 +1,8 @@
 # Architecture
 
-The control plane has to stay a web app: sessions, credits, RBAC, and MongoDB. Evaluation work is bursty, cancelable, and will eventually call model providers and a sandbox. Putting that work in the request that rendered the page would tie up the web process and make the provider clients impossible to test without the whole app.
+The control plane has to stay a web app: sessions, credits, RBAC, and MongoDB. Evaluation work is bursty and cancelable, and it calls model providers. Putting that work in the request that rendered the page would tie up the web process and make the provider clients impossible to test without the whole app.
 
-The execution plane is the other process. The web app submits a job, gets `202`, and polls. This process keeps the job in memory and runs it on the asyncio loop.
+The execution plane is the other process. The web app submits a job, gets `202`, and polls. This process stores the job in its own database and runs it on the asyncio loop. A restart resumes non-terminal work from the last checkpoint.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
@@ -17,26 +17,27 @@ The execution plane is the other process. The web app submits a job, gets `202`,
                              ▼
 ┌──────────────────────────────────────────────────────────────┐
 │ Execution plane (src-api/services/execution-plane/)          │
-│ FastAPI  ·  in-memory registries  ·  background tasks        │
+│ FastAPI  ·  JobStore  ·  background tasks                    │
 └────────────┬───────────────────────────────┬─────────────────┘
-             │ eval runtime (default)        │ Model Matcher live path
+             │ eval / synthesis              │ Model Matcher
              ▼                               ▼
-      MockInferenceClient              OpenRouter chat/completions
-      (deterministic fake output)      (only when flag + API key)
+      ProviderInferenceClient          provider chat/completions
+      when EXEC_*_MODE=live            when the flag and a key are set
+      otherwise mock output
 ```
 
-There is no callback into the web app. There is no queue. A restart drops every in-flight job. Whether the control plane then fails the Mongo document and refunds credits depends on the job family and on how the client reads the `404` body. See [User flows](./user-flows.md) and the error envelope in the [API reference](./api-reference.md).
+There is no queue. Poll is how the web app learns status today. Control-plane callbacks are the next phase in [`IMPLEMENTATION-PLAN.md`](../IMPLEMENTATION-PLAN.md): this process will also POST status, trace, and result to the web app. Those routes are not built yet. A missing job is `404` with `error: not_found` inside FastAPI `detail`. The web clients unwrap that. See [User flows](./user-flows.md).
 
 ## Constraints that are still in force
 
-1. **Process memory only.** `JobRegistry`, `SynthesisJobRegistry`, and `ModelMatcherJobRegistry` are created in `lifespan` and stored on `app.state`. They are not shared across workers. Run one uvicorn process until a real store exists.
-2. **No MongoDB and no user identity.** `organization_id` is an opaque string on the payload. Auth is one shared service token.
-3. **Poll, do not push.** Status, results, and traces are GET endpoints. `TraceRecorder.flush` is a no-op.
+1. **Job database, one process at launch.** `JobStore` is created in `lifespan`. SQLite (`EXEC_JOB_DATABASE_URL`, default `sqlite+aiosqlite:///./data/jobs.db`) is for local runs. Production uses Postgres (`postgresql+asyncpg://...`). Registries mirror the store for the running process. Stay on one uvicorn process until a second process is tested against Postgres leases.
+2. **No product MongoDB and no user identity.** `organization_id` is an opaque string on the payload. Auth is one shared service token. `EXEC_JOB_SEAL_KEY` is required when any live mode is on. `api_key` values are sealed in the job database and removed after a terminal status.
+3. **Poll is the contract.** Status, results, and traces are GET endpoints. When `EXEC_CONTROL_PLANE_URL` is set, eval runs also POST status, trace, and result to the web app. An empty URL disables those posts. A callback failure does not fail the job.
 4. **Contracts are the HTTP surface.** Repo-root `contracts/*.schema.json` is what the web Zod modules mirror. Python checks the same fields with Pydantic models in `app/core/schemas.py`. Extra keys on submit bodies are rejected (`extra="forbid"` on the request models).
 
 ## Process startup
 
-`create_app` in `app/main.py` builds the FastAPI app and mounts five routers: health, admin, evals, synthesis, model matcher. `lifespan` loads `Settings.from_env()`, configures structlog JSON logs, and allocates three empty registries. Shutdown sets the registries to `None`. Tests bypass lifespan and assign registries themselves (`tests/conftest.py`).
+`create_app` in `app/main.py` builds the FastAPI app and mounts five routers: health, admin, evals, synthesis, model matcher. `lifespan` loads `Settings.from_env()`, configures structlog JSON logs, opens `JobStore`, and allocates three registries backed by that store. It resumes non-terminal jobs, then starts a lease heartbeat. Shutdown releases leases and closes the store. Tests use the same lifespan with a temporary SQLite file (`tests/conftest.py`).
 
 Settings prefer `EXEC_*` names and fall back to the unprefixed names the web app and the Node mock already use (`INTERNAL_SERVICE_TOKEN`, `MOCK_DEFAULT_SCENARIO`, `OPENROUTER_API_KEY`, and so on). The full table is in [Maintaining the service](./maintaining.md).
 
@@ -71,7 +72,7 @@ The web app will still send `mock_scenario` when `MOCK_DEFAULT_SCENARIO` is set 
 1. `DatasetNormalizer.normalize` reads `dataset.samples` or `dataset.rows`. A sample needs a string `input`. `expected_output` may be plain text or a JSON object with `expected_tools` / `tools`. An empty record list fails the job with `error_message: "empty_dataset"`. Validation issues (blank input) are logged and do not fail the job.
 2. Metrics default to `tool_accuracy`, `completion_rate`, `task_success_rate`. `matching_mode` defaults to `ordered`. `dag` is scored as `flexible`.
 3. Work units are `records × model_ids × runs_per_sample`. A semaphore caps in-flight units at `max_concurrent_records_per_run` (default 8).
-4. Each unit calls `MockInferenceClient`. Output is deterministic from `sha256(run_id:sample_index:model_id:run_index)`. The client pretends to drop a tool call about 15% of the time when more than one is expected, and mutates one argument about 10% of the time. It does not call a provider.
+4. Each unit calls `MockInferenceClient` when `EXEC_INFERENCE_MODE=mock` (the default). Output is deterministic from `sha256(run_id:sample_index:model_id:run_index)`. The client pretends to drop a tool call about 15% of the time when more than one is expected, and mutates one argument about 10% of the time. `EXEC_INFERENCE_MODE=live` uses `ProviderInferenceClient` with the key, adapter, and base URL on the model.
 5. `EvaluationEngine.score` compares tool calls (name plus arguments) or, when there are no expected tools, token overlap with `expected_output`. `task_success_rate` is 1 when similarity is at least 0.8 on the text path. An unknown metric name is filled with `tool_accuracy`. The metric `accuracy` uses the text overlap even on the tool path.
 6. `ResultAggregator` averages scores per model and ranks models by a composite. `hallucinationRate` is inverted (`1 - value`) before averaging into the composite. Rank 1 is the highest composite. Progress stays at most `0.99` until the run finishes, then `1.0`.
 7. Trace events (`agent_message`, `tool_call`, `tool_result`) are buffered in `TraceRecorder` and copied onto the job only when the run completes. A cancelled or failed runtime job has an empty trace list.
@@ -92,10 +93,10 @@ The web app will still send `mock_scenario` when `MOCK_DEFAULT_SCENARIO` is set 
 
 ## Synthesis path
 
-`POST /synthesis/run` always calls `run_mock_synthesis`. There is no provider branch.
+`POST /synthesis/run` calls `run_live_synthesis` when `EXEC_SYNTHESIS_MODE=live` and the request has no mock scenario. Otherwise it calls `run_mock_synthesis`.
 
 - `from_contexts` uses `contexts` (a list of string lists).
-- `from_documents` invents two sentences per document from `original_name`. It does not GET `download_url`.
+- `from_documents` in the mock runner invents two sentences per document from `original_name`. The live runner GETs `download_url`, reads PDF text with `pypdf` or decodes other bodies as text, and asks the provider chat client for draft rows.
 
 Empty input fails immediately with `error_message` `No contexts or documents provided`. Otherwise the status walk is `queued` → `parsing` → `generating` → `ready_for_review`. Each context yields `max_goldens_per_context` drafts (default 2, max 20). `include_expected_output: false` stores an empty `expected_output`. The control plane commits drafts into a dataset after this service is done. This service never sees that commit.
 
@@ -126,10 +127,8 @@ Mock scenario names that change behavior: `fail-run` (job fails, no outputs), `a
 
 ## What this design gives up
 
-- **Durability.** A deploy or crash loses queued and running work. Model Matcher sync treats HTTP `404` as a failed trial and refunds. Evaluation sync refunds only when the client exposes code `not_found`. FastAPI nests that field under `detail`, and the evaluation client reads a top-level `error`, so a restarted eval stays `running` in Mongo. That mismatch is described in the [API reference](./api-reference.md).
-- **Horizontal scale.** Two uvicorn workers are two registries. The same `run_id` can run twice.
-- **Real eval inference.** Scores today measure the mock client, not a provider. Model Matcher is the only live HTTP client.
-- **Synthesis quality.** Draft text is a template. `provider` is stored and ignored.
+- **Single process.** Two uvicorn workers without Postgres can claim the same SQLite row. Launch with one process. Postgres `FOR UPDATE SKIP LOCKED` is what makes a second process safe, and that still needs a deploy test.
+- **Live mode is opt-in.** `EXEC_INFERENCE_MODE` and `EXEC_SYNTHESIS_MODE` default to `mock`. A web process with `MOCK_DEFAULT_SCENARIO` set never reaches the eval runtime.
 - **Generated models.** `schemas.py` can drift from `contracts/` because the generator output is not what the handlers import.
 
 ## Drift monitoring
@@ -143,6 +142,6 @@ Scheduled drift does not run inside this process. When an org sets `publishFunct
 | Add or rename a route | `app/api/*.py`, then the matching client under `src/lib/modules/` |
 | Change submit fields | `contracts/*.schema.json`, `app/core/schemas.py`, the parser in `*_submit_payload.py`, the web Zod module |
 | Change scoring | `app/core/evaluation_engine.py` and `tests/test_evaluation_engine.py` |
-| Call a real eval provider | Replace `MockInferenceClient` inside `EvaluationRuntime`. Keep the `InferenceResponse` shape |
-| Fetch synthesis documents | Replace the `from_documents` branch in `app/core/synthesis_runner.py` |
-| Persist jobs | Replace the three registries. Keep `get` / `set_status` / `cancel` behavior, including terminal-status rules in the handlers |
+| Call a real eval provider | Set `EXEC_INFERENCE_MODE=live`. The client is `ProviderInferenceClient` in `app/core/inference_client.py` |
+| Fetch synthesis documents | `app/core/synthesis_live_runner.py` when `EXEC_SYNTHESIS_MODE=live` |
+| Change how jobs are stored | `app/core/job_store.py`. Keep `get` / `set_status` / `cancel` behavior, including terminal-status rules in the handlers |

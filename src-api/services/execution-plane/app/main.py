@@ -14,9 +14,11 @@ from fastapi import FastAPI
 from app import __version__
 from app.api import admin, evals, health, model_matcher, synthesis
 from app.config import Settings, get_settings, live_secrets_required
+from app.core.control_plane_client import ControlPlaneClient
 from app.core.job_launch import resume_persisted_jobs
 from app.core.job_registry import JobRegistry
 from app.core.job_store import JobStore
+from app.core.metrics import RunMetrics
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.synthesis_job_registry import SynthesisJobRegistry
 
@@ -51,16 +53,20 @@ async def lifespan(app: FastAPI):
     if live_secrets_required(settings) and not (settings.job_seal_key and settings.job_seal_key.strip()):
         raise RuntimeError("EXEC_JOB_SEAL_KEY is required when live model calls are enabled")
     owner = f"{socket.gethostname()}:{os.getpid()}"
+    metrics = RunMetrics()
     store = JobStore(
         settings.job_database_url,
         seal_key=settings.job_seal_key,
         owner=owner,
         lease_seconds=settings.job_lease_seconds,
+        metrics=metrics,
     )
     await store.setup()
+    callbacks = ControlPlaneClient(settings.control_plane_url, settings.internal_service_token)
+    app.state.metrics = metrics
     app.state.job_store = store
     app.state.worker_id = owner
-    app.state.job_registry = JobRegistry(store)
+    app.state.job_registry = JobRegistry(store, callbacks=callbacks)
     app.state.synthesis_registry = SynthesisJobRegistry(store)
     app.state.model_matcher_registry = ModelMatcherJobRegistry(store)
     stop = asyncio.Event()
@@ -72,6 +78,7 @@ async def lifespan(app: FastAPI):
         default_scenario=settings.default_scenario,
         inference_mode=settings.inference_mode,
         synthesis_mode=settings.synthesis_mode,
+        callbacks_enabled=callbacks.enabled,
     )
     yield
     stop.set()

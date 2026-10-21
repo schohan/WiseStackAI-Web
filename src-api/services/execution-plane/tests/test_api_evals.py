@@ -44,6 +44,19 @@ async def test_readyz_without_auth(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_readyz_fails_when_job_store_ping_fails(client: AsyncClient) -> None:
+    store = client._transport.app.state.job_store  # type: ignore[attr-defined]
+
+    async def fail_ping() -> None:
+        raise ConnectionError("job database unavailable")
+
+    store.ping = fail_ping
+    response = await client.get("/readyz")
+    assert response.status_code == 503
+    assert response.json()["status"] == "unavailable"
+
+
+@pytest.mark.asyncio
 async def test_eval_run_rejects_invalid_bearer(client: AsyncClient) -> None:
     response = await client.post(
         "/evals/run",

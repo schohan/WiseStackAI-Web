@@ -22,4 +22,4 @@ The Python execution plane is a FastAPI service that runs evaluation jobs, golde
 
 ## Current status
 
-Eval jobs default to the in-process runtime with mock inference. Synthesis is still the mock runner (documents are not fetched). Model Matcher calls OpenRouter when `FEATURE_OPENROUTER_MODEL_MATCHER` is on and an API key is set. Sandbox and real eval-provider inference are not built. Details: [`src-api/docs/architecture.md`](../../../docs/architecture.md).
+Eval jobs default to the in-process runtime. Inference and synthesis stay on the mock runners until `EXEC_INFERENCE_MODE` and `EXEC_SYNTHESIS_MODE` are `live`. Model Matcher calls the provider when `FEATURE_OPENROUTER_MODEL_MATCHER` is on and a key is set. Jobs are stored in `JobStore`. Details: [`src-api/docs/architecture.md`](../../../docs/architecture.md).

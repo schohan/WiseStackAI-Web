@@ -73,7 +73,7 @@ Additional Python-only coverage:
 
 ## Manual smoke test
 
-1. Start Python service: `pnpm execution-plane:py`
+1. Start Python service: `pnpm bg:py`
 2. Set web `.env`: `EXECUTION_PLANE_URL=http://localhost:8001`
 3. Run an evaluation workspace flow and a dataset synthesis intake flow in the web UI
 4. Confirm jobs complete and results appear
@@ -82,9 +82,7 @@ Additional Python-only coverage:
 
 | Phase | Planned tests |
 |-------|---------------|
-| 1 | `test_evaluation_engine.py`, `test_evaluation_runtime.py`, integration with mock inference |
-| 2 | `test_deepeval_adapter.py`, document fetch mocks |
-| 3 | `test_sandbox_client.py` with mock Docker backend |
-| 4 | Provider client unit tests with httpx mocks |
-| 5 | `test_control_plane_client.py` callback payloads |
-| 6 | Load/smoke in CI against Docker image |
+| Callbacks | `test_control_plane_client.py` for status, trace, and result posts |
+| After deploy | Smoke against the Docker image with Postgres |
+
+`tests/test_durable_jobs.py` covers leases, sealed keys, and resume. Provider calls use an injected transport. There is no sandbox suite and no DeepEval suite.

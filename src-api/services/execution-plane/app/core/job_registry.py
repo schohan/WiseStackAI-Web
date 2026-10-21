@@ -1,4 +1,4 @@
-"""In-memory eval job registry (per-process, lost on restart)."""
+"""Eval job registry. Durable rows live in JobStore. Callbacks are optional."""
 
 from __future__ import annotations
 
@@ -7,6 +7,9 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+import structlog
+
+from app.core.control_plane_client import ControlPlaneClient
 from app.core.job_store import JobSnapshot, JobStore, StoredJob
 from app.core.schemas import EvalSubmitPayload, ExecutionStatus, StoredJobResults
 from app.core.trace_recorder import TraceEvent
@@ -30,9 +33,25 @@ class JobEntry:
 
 
 class JobRegistry:
-    def __init__(self, store: JobStore | None = None) -> None:
+    def __init__(
+        self,
+        store: JobStore | None = None,
+        callbacks: ControlPlaneClient | None = None,
+    ) -> None:
         self.store = store
+        self.callbacks = callbacks
         self._jobs: dict[str, JobEntry] = {}
+
+    def _notify(self, entry: JobEntry, *, result: bool = False, trace: bool = False) -> None:
+        client = self.callbacks
+        if client is None or not client.enabled:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            return
+        task = loop.create_task(client.notify_eval(entry, result=result, trace=trace))
+        task.add_done_callback(_consume_task_error)
 
     def _publish(self, entry: JobEntry) -> None:
         if self.store is None:
@@ -105,12 +124,14 @@ class JobRegistry:
         if error_message is not None:
             entry.error_message = error_message
         self._publish(entry)
+        self._notify(entry, result=results is not None and status == "completed")
 
     def set_trace_events(self, run_id: str, events: list[TraceEvent]) -> None:
         entry = self._jobs.get(run_id)
         if entry:
             entry.trace_events = list(events)
             self._publish(entry)
+            self._notify(entry, trace=True)
 
     def restore(self, stored: StoredJob) -> JobEntry:
         existing = self._jobs.get(stored.job_id)
@@ -157,3 +178,11 @@ class JobRegistry:
 
     def list_all(self) -> list[JobEntry]:
         return sorted(self._jobs.values(), key=lambda entry: entry.started_at, reverse=True)
+
+
+def _consume_task_error(task: asyncio.Task[Any]) -> None:
+    if task.cancelled():
+        return
+    error = task.exception()
+    if error is not None:
+        structlog.get_logger().warning("control plane notify task failed", err=str(error))
