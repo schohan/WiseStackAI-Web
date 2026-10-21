@@ -6,6 +6,8 @@ import {
   toInferenceCredentialWire,
   type ResolvedInferenceCredentials,
 } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
+import { resolveInferenceId } from "../../features/model-registry/workflows/catalog/staged-to-inference";
+import type { ProviderDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 
 /** Omit null/invalid values so the execution plane contract accepts the payload. */
 export function wireInferenceSettings(
@@ -35,6 +37,8 @@ export interface EvalSubmitPayload {
     api_base_url?: string;
     api_key?: string;
     adapter?: string;
+    inference_id?: string;
+    provider_slug?: string;
   };
   eval_config: {
     metrics: string[];
@@ -51,6 +55,8 @@ export interface EvalSubmitPayload {
     api_base_url?: string;
     api_key?: string;
     adapter?: string;
+    inference_id?: string;
+    provider_slug?: string;
   }>;
 }
 
@@ -66,6 +72,7 @@ export function buildEvalSubmitPayload(input: {
   models: ModelDocument[];
   mockScenario?: string;
   credentialsByProviderId?: Map<string, ResolvedInferenceCredentials | null>;
+  providersById?: Map<string, ProviderDocument>;
 }): EvalSubmitPayload {
   const { evaluation, organizationId, samples, models } = input;
   const primary = models[0];
@@ -82,6 +89,18 @@ export function buildEvalSubmitPayload(input: {
     toInferenceCredentialWire(
       input.credentialsByProviderId?.get(providerId.toString()) ?? null,
     );
+  const inferenceFor = (model: ModelDocument) => {
+    const provider = input.providersById?.get(model.providerId.toString());
+    const tail =
+      model.artificialAnalysis?.modelSlug?.trim() ||
+      model.modelSlug?.trim() ||
+      model.identifier?.trim();
+    if (!provider || !tail) return {};
+    return {
+      inference_id: resolveInferenceId(model, provider),
+      provider_slug: provider.slug,
+    };
+  };
   const primaryCredentials = credentialsFor(primary.providerId);
   const inferenceSettings = wireInferenceSettings(evaluation.config.inferenceSettings);
   const runsPerSample = evaluation.config.runsPerSample;
@@ -108,6 +127,7 @@ export function buildEvalSubmitPayload(input: {
       provider_id: primary.providerId.toString(),
       ...(inferenceSettings ? { inference_settings: inferenceSettings } : {}),
       ...primaryCredentials,
+      ...inferenceFor(primary),
     },
     eval_config: {
       metrics: evaluation.config.metrics,
@@ -127,6 +147,7 @@ export function buildEvalSubmitPayload(input: {
         },
         latency_p50_ms: m.latency?.p50 ?? undefined,
         ...credentialsFor(m.providerId),
+        ...inferenceFor(m),
       };
     }),
   };

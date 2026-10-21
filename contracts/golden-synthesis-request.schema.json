@@ -48,6 +48,20 @@
         }
       }
     },
+    "model": {
+      "type": "object",
+      "description": "Model used when the execution plane synthesis mode is live.",
+      "additionalProperties": false,
+      "required": ["inference_id"],
+      "properties": {
+        "inference_id": { "type": "string", "minLength": 1 },
+        "display_name": { "type": "string" },
+        "provider_slug": { "type": "string" },
+        "api_base_url": { "type": "string" },
+        "api_key": { "type": "string" },
+        "adapter": { "type": "string" }
+      }
+    },
     "options": {
       "type": "object",
       "additionalProperties": false,

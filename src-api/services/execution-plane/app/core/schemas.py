@@ -56,6 +56,8 @@ class ModelMeta(BaseModel):
     api_base_url: str | None = None
     api_key: str | None = None
     adapter: str | None = None
+    inference_id: str | None = None
+    provider_slug: str | None = None
 
 
 class EvalSubmitPayload(EvalRunRequest):
@@ -85,6 +87,17 @@ class GoldenSynthesisOptions(BaseModel):
     source_files: list[str] | None = None
 
 
+class SynthesisModel(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    inference_id: str = Field(min_length=1)
+    display_name: str | None = None
+    provider_slug: str | None = None
+    api_base_url: str | None = None
+    api_key: str | None = None
+    adapter: str | None = None
+
+
 class GoldenSynthesisRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -95,6 +108,7 @@ class GoldenSynthesisRequest(BaseModel):
     contexts: list[list[str]] | None = None
     documents: list[GoldenSynthesisDocumentRef] | None = None
     options: GoldenSynthesisOptions | None = None
+    model: SynthesisModel | None = None
 
 
 class GoldenDraftSample(BaseModel):

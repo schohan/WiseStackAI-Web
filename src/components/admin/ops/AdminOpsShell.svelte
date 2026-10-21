@@ -550,7 +550,12 @@
 			{@const cp = overview.controlPlane as ControlPlaneOverview}
 			<div class="grid gap-4 lg:grid-cols-2">
 				<section class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 space-y-3">
-					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Execution plane</h2>
+					<div class="flex items-center justify-between gap-2">
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Execution plane</h2>
+						<a href="/app/admin/execution-plane" class="text-xs font-medium text-brand-600 hover:underline dark:text-brand-400">
+							Open API console
+						</a>
+					</div>
 					<dl class="grid grid-cols-2 gap-2 text-sm">
 						<dt class="text-slate-500">URL</dt>
 						<dd class="font-mono text-xs truncate">{String(ep.url ?? "—")}</dd>

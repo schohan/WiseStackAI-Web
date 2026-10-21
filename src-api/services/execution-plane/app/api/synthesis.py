@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import UTC, datetime
 from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.auth import require_bearer
 from app.config import Settings
+from app.core.job_launch import load_synthesis, schedule_synthesis
+from app.core.job_store import TERMINAL_STATUSES
 from app.core.synthesis_job_registry import SynthesisJobRegistry
-from app.core.synthesis_runner import run_mock_synthesis
 from app.core.synthesis_submit_payload import (
     ContractValidationError,
     parse_synthesis_submit_payload,
@@ -43,12 +44,12 @@ def _auth_dep(
 AuthDep = Annotated[None, Depends(_auth_dep)]
 
 
-@router.post("/run", status_code=202)
+@router.post("/run", status_code=202, response_model=None)
 async def post_synthesis_run(
     request: Request,
     _: AuthDep,
     registry: Annotated[SynthesisJobRegistry, Depends(_registry)],
-) -> dict[str, str]:
+) -> dict[str, str] | JSONResponse:
     try:
         body = await request.json()
     except Exception as err:
@@ -62,44 +63,42 @@ async def post_synthesis_run(
             detail={"error": "schema_violation", "contract": err.contract, "issues": err.issues},
         ) from err
 
-    existing = registry.get(payload.job_id)
-    if existing and existing.status not in ("ready_for_review", "failed", "cancelled"):
-        raise HTTPException(
-            status_code=409,
-            detail={"error": "job_already_active", "job_id": payload.job_id},
+    settings: Settings = request.app.state.settings
+    existing = await load_synthesis(request.app, payload.job_id)
+    if existing and existing.status in TERMINAL_STATUSES:
+        return JSONResponse(
+            status_code=200,
+            content={"job_id": payload.job_id, "status": existing.status},
         )
+    if existing:
+        schedule_synthesis(request.app, existing)
+        await request.app.state.job_store.drain()
+        return {"job_id": payload.job_id, "status": "queued"}
 
+    scenario_name = "live" if settings.synthesis_mode == "live" else "mock"
     entry = registry.register(
         job_id=payload.job_id,
         status="queued",
         started_at=datetime.now(UTC),
         request=payload,
+        scenario_name=scenario_name,
     )
+    schedule_synthesis(request.app, entry)
+    await request.app.state.job_store.drain()
 
-    async def run_job() -> None:
-        try:
-            await run_mock_synthesis(
-                payload=payload,
-                registry=registry,
-                abort_event=entry.abort_event,
-            )
-        except Exception as err:  # noqa: BLE001
-            logger.error("synthesis runner failed", job_id=payload.job_id, err=str(err))
-
-    task = asyncio.create_task(run_job())
-    registry.attach_task(payload.job_id, task)
-
-    logger.info("mock synthesis starting", job_id=payload.job_id)
+    logger.info("synthesis starting", job_id=payload.job_id, mode=scenario_name)
     return {"job_id": payload.job_id, "status": "queued"}
 
 
 @router.get("/{job_id}/status")
 async def get_synthesis_status(
     job_id: str,
+    request: Request,
     _: AuthDep,
     registry: Annotated[SynthesisJobRegistry, Depends(_registry)],
 ) -> dict[str, object]:
-    entry = registry.get(job_id)
+    del registry
+    entry = await load_synthesis(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     return {
@@ -116,10 +115,12 @@ async def get_synthesis_status(
 @router.get("/{job_id}/results")
 async def get_synthesis_results(
     job_id: str,
+    request: Request,
     _: AuthDep,
     registry: Annotated[SynthesisJobRegistry, Depends(_registry)],
 ) -> dict[str, object]:
-    entry = registry.get(job_id)
+    del registry
+    entry = await load_synthesis(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     if entry.status != "ready_for_review":
@@ -139,13 +140,15 @@ async def get_synthesis_results(
 @router.post("/{job_id}/cancel")
 async def post_synthesis_cancel(
     job_id: str,
+    request: Request,
     _: AuthDep,
     registry: Annotated[SynthesisJobRegistry, Depends(_registry)],
 ) -> CancelResponse:
-    entry = registry.get(job_id)
+    entry = await load_synthesis(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     cancelled = registry.cancel(job_id)
     if cancelled:
         registry.set_status(job_id, "cancelled", completed_at=datetime.now(UTC))
+        await request.app.state.job_store.drain()
     return CancelResponse(job_id=job_id, cancelled=cancelled)

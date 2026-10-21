@@ -7,7 +7,7 @@ import {
 
 export const SynthesisSubmitResponseSchema = z.object({
   job_id: z.string().min(1),
-  status: z.literal("queued"),
+  status: z.string().min(1),
 });
 
 export type SynthesisSubmitResponse = z.infer<typeof SynthesisSubmitResponseSchema>;

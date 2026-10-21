@@ -1,4 +1,4 @@
-"""Admin introspection API — list in-memory jobs for ops/support."""
+"""Admin introspection API — jobs persisted in the execution-plane store."""
 
 from __future__ import annotations
 
@@ -8,6 +8,9 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from app.auth import require_bearer
 from app.config import Settings
+from app.core.job_launch import load_eval, load_model_matcher, load_synthesis
+from app.core.job_store import JobStore
+from app.core.secrets import redact_secrets
 from app.core.job_registry import JobEntry, JobRegistry
 from app.core.synthesis_job_registry import SynthesisJobEntry, SynthesisJobRegistry
 from app.core.model_matcher_job_registry import ModelMatcherJobEntry, ModelMatcherJobRegistry
@@ -38,6 +41,15 @@ def _auth_dep(
 AuthDep = Annotated[None, Depends(_auth_dep)]
 
 
+async def _hydrate(request: Request, kind: str, registry: Any) -> None:
+    store: JobStore | None = getattr(request.app.state, "job_store", None)
+    if store is None:
+        return
+    for stored in await store.list_jobs(kind):
+        if registry.get(stored.job_id) is None and stored.payload is not None:
+            registry.restore(stored)
+
+
 def _eval_summary(entry: JobEntry) -> dict[str, Any]:
     org_id = None
     if entry.payload and entry.payload.agent_config:
@@ -60,7 +72,9 @@ def _eval_summary(entry: JobEntry) -> dict[str, Any]:
 
 def _eval_detail(entry: JobEntry) -> dict[str, Any]:
     detail = _eval_summary(entry)
-    detail["payload"] = entry.payload.model_dump() if entry.payload else None
+    detail["payload"] = (
+        redact_secrets(entry.payload.model_dump(mode="json")) if entry.payload else None
+    )
     if entry.results:
         detail["summary"] = entry.results.summary
         detail["results_preview"] = [row.model_dump() for row in entry.results.results[:5]]
@@ -89,7 +103,9 @@ def _synthesis_summary(entry: SynthesisJobEntry) -> dict[str, Any]:
 
 def _synthesis_detail(entry: SynthesisJobEntry) -> dict[str, Any]:
     detail = _synthesis_summary(entry)
-    detail["payload"] = entry.request.model_dump() if entry.request else None
+    detail["payload"] = (
+        redact_secrets(entry.request.model_dump(mode="json")) if entry.request else None
+    )
     if entry.draft_samples:
         detail["draft_samples_preview"] = [sample.model_dump() for sample in entry.draft_samples[:5]]
         detail["draft_samples_total"] = len(entry.draft_samples)
@@ -115,7 +131,9 @@ def _model_matcher_summary(entry: ModelMatcherJobEntry) -> dict[str, Any]:
 
 def _model_matcher_detail(entry: ModelMatcherJobEntry) -> dict[str, Any]:
     detail = _model_matcher_summary(entry)
-    detail["payload"] = entry.request.model_dump(exclude_none=True) if entry.request else None
+    detail["payload"] = (
+        redact_secrets(entry.request.model_dump(mode="json")) if entry.request else None
+    )
     if entry.outputs:
         detail["outputs_preview"] = [row.model_dump(exclude_none=True) for row in entry.outputs[:5]]
         detail["outputs_total"] = len(entry.outputs)
@@ -128,7 +146,11 @@ async def get_admin_overview(
     eval_registry: Annotated[JobRegistry, Depends(_eval_registry)],
     synthesis_registry: Annotated[SynthesisJobRegistry, Depends(_synthesis_registry)],
     model_matcher_registry: Annotated[ModelMatcherJobRegistry, Depends(_model_matcher_registry)],
+    request: Request,
 ) -> dict[str, Any]:
+    await _hydrate(request, "eval", eval_registry)
+    await _hydrate(request, "synthesis", synthesis_registry)
+    await _hydrate(request, "model_matcher", model_matcher_registry)
     eval_jobs = eval_registry.list_all()
     synthesis_jobs = synthesis_registry.list_all()
     model_matcher_jobs = model_matcher_registry.list_all()
@@ -153,8 +175,10 @@ async def get_admin_overview(
 @router.get("/jobs/evals")
 async def list_eval_jobs(
     _: AuthDep,
+    request: Request,
     eval_registry: Annotated[JobRegistry, Depends(_eval_registry)],
 ) -> dict[str, Any]:
+    await _hydrate(request, "eval", eval_registry)
     jobs = eval_registry.list_all()
     return {"jobs": [_eval_summary(entry) for entry in jobs], "total": len(jobs)}
 
@@ -163,9 +187,9 @@ async def list_eval_jobs(
 async def get_eval_job(
     job_id: str,
     _: AuthDep,
-    eval_registry: Annotated[JobRegistry, Depends(_eval_registry)],
+    request: Request,
 ) -> dict[str, Any]:
-    entry = eval_registry.get(job_id)
+    entry = await load_eval(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     return _eval_detail(entry)
@@ -174,8 +198,10 @@ async def get_eval_job(
 @router.get("/jobs/synthesis")
 async def list_synthesis_jobs(
     _: AuthDep,
+    request: Request,
     synthesis_registry: Annotated[SynthesisJobRegistry, Depends(_synthesis_registry)],
 ) -> dict[str, Any]:
+    await _hydrate(request, "synthesis", synthesis_registry)
     jobs = synthesis_registry.list_all()
     return {"jobs": [_synthesis_summary(entry) for entry in jobs], "total": len(jobs)}
 
@@ -184,9 +210,9 @@ async def list_synthesis_jobs(
 async def get_synthesis_job(
     job_id: str,
     _: AuthDep,
-    synthesis_registry: Annotated[SynthesisJobRegistry, Depends(_synthesis_registry)],
+    request: Request,
 ) -> dict[str, Any]:
-    entry = synthesis_registry.get(job_id)
+    entry = await load_synthesis(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     return _synthesis_detail(entry)
@@ -195,8 +221,10 @@ async def get_synthesis_job(
 @router.get("/jobs/model-matcher")
 async def list_model_matcher_jobs(
     _: AuthDep,
+    request: Request,
     model_matcher_registry: Annotated[ModelMatcherJobRegistry, Depends(_model_matcher_registry)],
 ) -> dict[str, Any]:
+    await _hydrate(request, "model_matcher", model_matcher_registry)
     jobs = model_matcher_registry.list_all()
     return {"jobs": [_model_matcher_summary(entry) for entry in jobs], "total": len(jobs)}
 
@@ -205,9 +233,9 @@ async def list_model_matcher_jobs(
 async def get_model_matcher_job(
     job_id: str,
     _: AuthDep,
-    model_matcher_registry: Annotated[ModelMatcherJobRegistry, Depends(_model_matcher_registry)],
+    request: Request,
 ) -> dict[str, Any]:
-    entry = model_matcher_registry.get(job_id)
+    entry = await load_model_matcher(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     return _model_matcher_detail(entry)

@@ -88,17 +88,46 @@ export class ExecutionPlaneAdminClient {
     return this.request("GET", `/admin/jobs/model-matcher/${encodeURIComponent(jobId)}`);
   }
 
+  /** Round-trip that preserves upstream HTTP status, including 4xx and 5xx. */
+  async exchange(method: string, path: string, body?: unknown): Promise<ExecutionPlaneExchange> {
+    return this.call(method, path, body, 20_000);
+  }
+
   private async request<T>(method: string, path: string): Promise<T> {
+    const exchange = await this.call(method, path, undefined, 10_000);
+    if (exchange.status < 200 || exchange.status >= 300) {
+      const parsed = exchange.body;
+      const detail =
+        typeof parsed === "object" && parsed && "detail" in parsed
+          ? JSON.stringify((parsed as { detail: unknown }).detail)
+          : exchange.text || `HTTP ${exchange.status}`;
+      throw new ExecutionPlaneAdminError(detail, exchange.status);
+    }
+    return (exchange.body ?? {}) as T;
+  }
+
+  private async call(
+    method: string,
+    path: string,
+    body: unknown,
+    timeoutMs: number,
+  ): Promise<ExecutionPlaneExchange> {
+    if (!path.startsWith("/") || path.startsWith("//") || path.includes("..") || path.includes("://")) {
+      throw new ExecutionPlaneAdminError("Refusing to call a path outside the execution plane", 400);
+    }
     const url = `${this.url}${path}`;
+    const started = Date.now();
     let res: Response;
     try {
       res = await fetch(url, {
         method,
         headers: {
           authorization: `Bearer ${this.token}`,
-          "content-type": "application/json",
+          accept: "application/json",
+          ...(body !== undefined ? { "content-type": "application/json" } : {}),
         },
-        signal: AbortSignal.timeout(10000),
+        body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {
       throw new ExecutionPlaneAdminError(
@@ -110,19 +139,24 @@ export class ExecutionPlaneAdminClient {
     const text = await res.text().catch(() => "");
     let parsed: unknown;
     try {
-      parsed = text ? JSON.parse(text) : {};
+      parsed = text ? JSON.parse(text) : null;
     } catch {
-      parsed = { raw: text };
+      parsed = text ? { raw: text } : null;
     }
 
-    if (!res.ok) {
-      const detail =
-        typeof parsed === "object" && parsed && "detail" in parsed
-          ? JSON.stringify((parsed as { detail: unknown }).detail)
-          : text || `HTTP ${res.status}`;
-      throw new ExecutionPlaneAdminError(detail, res.status);
-    }
-
-    return parsed as T;
+    return {
+      status: res.status,
+      durationMs: Date.now() - started,
+      body: parsed,
+      text,
+    };
   }
+}
+
+export interface ExecutionPlaneExchange {
+  status: number;
+  durationMs: number;
+  body: unknown;
+  /** Raw response text. Used for error messages. Not shown in the console. */
+  text: string;
 }

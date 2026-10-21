@@ -35,8 +35,6 @@ async def test_infer_emits_expected_tools_with_drop_probability_zero(monkeypatch
 
     import random
 
-    original_random = random.Random.random
-
     def always_keep(_self: random.Random) -> float:
         return 1.0
 

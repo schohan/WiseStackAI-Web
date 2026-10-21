@@ -22,6 +22,17 @@ export const GoldenSynthesisOptionsSchema = z
   })
   .strict();
 
+export const SynthesisModelSchema = z
+  .object({
+    inference_id: z.string().min(1),
+    display_name: z.string().optional(),
+    provider_slug: z.string().optional(),
+    api_base_url: z.string().optional(),
+    api_key: z.string().optional(),
+    adapter: z.string().optional(),
+  })
+  .strict();
+
 export const GoldenSynthesisRequestSchema = z
   .object({
     job_id: z.string().min(1),
@@ -31,6 +42,7 @@ export const GoldenSynthesisRequestSchema = z
     contexts: z.array(z.array(z.string())).optional(),
     documents: z.array(GoldenSynthesisDocumentRefSchema).optional(),
     options: GoldenSynthesisOptionsSchema.optional(),
+    model: SynthesisModelSchema.optional(),
   })
   .strict();
 

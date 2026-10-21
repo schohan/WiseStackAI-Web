@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
 
+from app.core.job_store import JobSnapshot, JobStore, StoredJob
 from app.core.schemas import GoldenDraftSample, GoldenSynthesisRequest, SynthesisStatus
 
 
@@ -19,6 +20,7 @@ class SynthesisJobEntry:
     message: str | None = None
     completed_at: datetime | None = None
     request: GoldenSynthesisRequest | None = None
+    scenario_name: str = "mock"
     draft_samples: list[GoldenDraftSample] | None = None
     error_message: str | None = None
     abort_event: asyncio.Event = field(default_factory=asyncio.Event)
@@ -26,8 +28,32 @@ class SynthesisJobEntry:
 
 
 class SynthesisJobRegistry:
-    def __init__(self) -> None:
+    def __init__(self, store: JobStore | None = None) -> None:
+        self.store = store
         self._jobs: dict[str, SynthesisJobEntry] = {}
+
+    def _publish(self, entry: SynthesisJobEntry) -> None:
+        if self.store is None:
+            return
+        drafts = None
+        if entry.draft_samples is not None:
+            drafts = {"draft_samples": [sample.model_dump(mode="json") for sample in entry.draft_samples]}
+        self.store.enqueue(
+            JobSnapshot(
+                job_id=entry.job_id,
+                kind="synthesis",
+                status=entry.status,
+                scenario_name=entry.scenario_name,
+                progress=entry.progress,
+                message=entry.message,
+                error_message=entry.error_message,
+                payload=entry.request.model_dump(mode="json") if entry.request else None,
+                result=drafts,
+                trace=None,
+                started_at=entry.started_at,
+                completed_at=entry.completed_at,
+            )
+        )
 
     def register(
         self,
@@ -36,6 +62,7 @@ class SynthesisJobRegistry:
         status: SynthesisStatus,
         started_at: datetime,
         request: GoldenSynthesisRequest | None = None,
+        scenario_name: str = "mock",
         progress: float = 0.0,
     ) -> SynthesisJobEntry:
         entry = SynthesisJobEntry(
@@ -43,9 +70,11 @@ class SynthesisJobRegistry:
             status=status,
             started_at=started_at,
             request=request,
+            scenario_name=scenario_name,
             progress=progress,
         )
         self._jobs[job_id] = entry
+        self._publish(entry)
         return entry
 
     def get(self, job_id: str) -> SynthesisJobEntry | None:
@@ -76,6 +105,30 @@ class SynthesisJobRegistry:
             entry.draft_samples = draft_samples
         if error_message is not None:
             entry.error_message = error_message
+        self._publish(entry)
+
+    def restore(self, stored: StoredJob) -> SynthesisJobEntry:
+        existing = self._jobs.get(stored.job_id)
+        if existing:
+            return existing
+        request = GoldenSynthesisRequest.model_validate(stored.payload) if stored.payload else None
+        drafts = None
+        if isinstance(stored.result, dict) and isinstance(stored.result.get("draft_samples"), list):
+            drafts = [GoldenDraftSample.model_validate(row) for row in stored.result["draft_samples"]]
+        entry = SynthesisJobEntry(
+            job_id=stored.job_id,
+            status=stored.status,  # type: ignore[arg-type]
+            started_at=stored.started_at,
+            progress=stored.progress,
+            message=stored.message,
+            completed_at=stored.completed_at,
+            request=request,
+            scenario_name=stored.scenario_name or "mock",
+            draft_samples=drafts,
+            error_message=stored.error_message,
+        )
+        self._jobs[stored.job_id] = entry
+        return entry
 
     def cancel(self, job_id: str) -> bool:
         entry = self._jobs.get(job_id)

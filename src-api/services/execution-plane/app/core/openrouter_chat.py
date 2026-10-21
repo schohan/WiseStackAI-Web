@@ -170,6 +170,8 @@ async def chat_completion(
     chat_url: str | None = None,
     allow_plain_model_id: bool = False,
     anthropic: bool = False,
+    temperature: float | None = None,
+    max_tokens: int | None = None,
 ) -> ChatCompletionResult:
     if not allow_plain_model_id and not anthropic and not is_openrouter_model_id(model):
         raise OpenRouterChatError("Model id is not an OpenRouter id")
@@ -191,9 +193,11 @@ async def chat_completion(
         }
         body: dict[str, Any] = {
             "model": model,
-            "max_tokens": 1024,
+            "max_tokens": max_tokens if max_tokens is not None else 1024,
             "messages": [{"role": "user", "content": prompt}],
         }
+        if temperature is not None:
+            body["temperature"] = temperature
         trimmed_context = (context or "").strip()
         if trimmed_context:
             body["system"] = trimmed_context
@@ -209,6 +213,10 @@ async def chat_completion(
             "messages": messages,
             "usage": {"include": True},
         }
+        if temperature is not None:
+            body["temperature"] = temperature
+        if max_tokens is not None:
+            body["max_tokens"] = max_tokens
     timeout_s = max(1.0, settings.openrouter_timeout_ms / 1000)
     send = transport or _default_transport
     started = asyncio.get_running_loop().time()

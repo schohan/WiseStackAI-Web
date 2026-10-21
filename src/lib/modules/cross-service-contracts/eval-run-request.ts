@@ -15,6 +15,8 @@ export const EvalRunRequestSchema = z
         model_id: z.string().min(1),
         provider_id: z.string().min(1),
         inference_settings: z.record(z.unknown()).optional(),
+        inference_id: z.string().min(1).optional(),
+        provider_slug: z.string().optional(),
       })
       .passthrough(),
     eval_config: z

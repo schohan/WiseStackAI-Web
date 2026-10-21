@@ -8,18 +8,16 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings
-from app.core.job_registry import JobRegistry
-from app.core.synthesis_job_registry import SynthesisJobRegistry
-from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.main import create_app
 
 
 @pytest.fixture
-def settings() -> Settings:
+def settings(tmp_path) -> Settings:
     return Settings(
         internal_service_token="test-token",
         default_scenario="success-fast",
         log_level="WARNING",
+        job_database_url=f"sqlite+aiosqlite:///{tmp_path}/jobs.db",
     )
 
 
@@ -27,12 +25,10 @@ def settings() -> Settings:
 async def client(settings: Settings) -> AsyncIterator[AsyncClient]:
     app = create_app(settings)
     app.state.settings = settings
-    app.state.job_registry = JobRegistry()
-    app.state.synthesis_registry = SynthesisJobRegistry()
-    app.state.model_matcher_registry = ModelMatcherJobRegistry()
-    transport = ASGITransport(app=app)
-    async with AsyncClient(transport=transport, base_url="http://test") as http_client:
-        yield http_client
+    async with app.router.lifespan_context(app):
+        transport = ASGITransport(app=app)
+        async with AsyncClient(transport=transport, base_url="http://test") as http_client:
+            yield http_client
 
 
 AUTH_HEADERS = {

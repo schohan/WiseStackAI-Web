@@ -1,0 +1,35 @@
+---
+import AppLayout from "../../../layouts/AppLayout.astro";
+import ExecutionPlaneConsole from "../../../components/admin/execution-plane/ExecutionPlaneConsole.svelte";
+import { getAppUserContext } from "../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../lib/app-layout-props";
+import { getAuth } from "../../../lib/auth";
+import { getMongoDb } from "../../../lib/db-config";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.isSuperadmin) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+---
+<AppLayout
+	title="Execution plane — WiseStackAI"
+	userEmail={session.user?.email}
+	orgName={ctx.orgName}
+	orgId={ctx.orgId}
+	isSuperadmin={true}
+	assumedOrg={ctx.assumedOrg}
+	permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<div class="p-4 sm:p-6 lg:p-8">
+		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-1">Execution plane console</h1>
+		<p class="text-sm text-slate-600 dark:text-slate-400 mb-4 max-w-3xl">
+			Call every execution-plane route by hand. Use it to learn the API, reproduce a stuck job, or compare a request with the JSON the service returned. Ops still shows customer jobs stored in the app database.
+		</p>
+		<ExecutionPlaneConsole client:load />
+	</div>
+</AppLayout>

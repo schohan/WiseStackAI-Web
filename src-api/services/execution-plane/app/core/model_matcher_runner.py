@@ -7,6 +7,7 @@ from datetime import UTC, datetime
 
 import structlog
 
+from app.core.job_store import JobStore
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.model_matcher_live_runner import failed_models_message
 from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest, ProviderUsage
@@ -23,6 +24,23 @@ def _mock_usage(prompt: str, text: str) -> tuple[int, ProviderUsage]:
         completion_tokens=completion_tokens,
         total_tokens=total_tokens,
     )
+
+
+async def _cached_mock_output(
+    store: JobStore | None,
+    job_id: str,
+    inference_id: str,
+) -> ModelMatcherRunOutput | None:
+    if store is None:
+        return None
+    rows = await store.list_checkpoints(job_id)
+    for row in rows:
+        if row.unit_key != inference_id or row.state not in {"succeeded", "failed_permanent"}:
+            continue
+        raw = row.payload.get("output")
+        if isinstance(raw, dict):
+            return ModelMatcherRunOutput.model_validate(raw)
+    return None
 
 
 async def _sleep_ms(ms: int, abort_event: asyncio.Event) -> None:
@@ -65,23 +83,35 @@ async def run_mock_model_matcher(
         for index, model in enumerate(models):
             if abort_event.is_set():
                 raise asyncio.CancelledError("model matcher aborted")
-            await _sleep_ms(per_model_ms, abort_event)
-            if scenario_name == "all-fail" or (scenario_name == "partial-fail" and index > 0):
-                outputs.append(
-                    ModelMatcherRunOutput(inference_id=model.inference_id, error="Mock model failure")
-                )
+            cached = await _cached_mock_output(registry.store, job_id, model.inference_id)
+            if cached is not None:
+                outputs.append(cached)
             else:
-                text = f"Mock output from {model.inference_id}: {prompt_excerpt}"
-                token_count, usage = _mock_usage(payload.prompt, text)
-                outputs.append(
-                    ModelMatcherRunOutput(
+                await _sleep_ms(per_model_ms, abort_event)
+                if scenario_name == "all-fail" or (scenario_name == "partial-fail" and index > 0):
+                    output = ModelMatcherRunOutput(
+                        inference_id=model.inference_id, error="Mock model failure"
+                    )
+                    state = "failed_permanent"
+                else:
+                    text = f"Mock output from {model.inference_id}: {prompt_excerpt}"
+                    token_count, usage = _mock_usage(payload.prompt, text)
+                    output = ModelMatcherRunOutput(
                         inference_id=model.inference_id,
                         text=text,
                         latency_ms=40 + index * 5,
                         token_count=token_count,
                         usage=usage,
                     )
-                )
+                    state = "succeeded"
+                if registry.store is not None:
+                    await registry.store.commit_checkpoint(
+                        job_id,
+                        model.inference_id,
+                        state,
+                        {"output": output.model_dump(mode="json")},
+                    )
+                outputs.append(output)
             registry.set_status(
                 job_id,
                 "running",

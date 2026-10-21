@@ -1,5 +1,7 @@
 """Application settings loaded from environment variables."""
 
+from typing import Literal
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -23,6 +25,12 @@ class Settings(BaseSettings):
     openrouter_http_referer: str = "https://wisestackai.com"
     openrouter_app_title: str = "WiseStackAI Model Matcher"
     openrouter_timeout_ms: int = 60_000
+    inference_mode: Literal["mock", "live"] = "mock"
+    synthesis_mode: Literal["mock", "live"] = "mock"
+    job_database_url: str = "sqlite+aiosqlite:///./data/jobs.db"
+    job_seal_key: str | None = None
+    job_lease_seconds: int = 60
+    unit_max_attempts: int = 3
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -77,6 +85,14 @@ class Settings(BaseSettings):
         if timeout_raw:
             data["openrouter_timeout_ms"] = int(timeout_raw)
         return cls(**data)
+
+
+def live_secrets_required(settings: Settings) -> bool:
+    return (
+        settings.inference_mode == "live"
+        or settings.synthesis_mode == "live"
+        or bool(settings.feature_openrouter_model_matcher)
+    )
 
 
 def is_openrouter_model_matcher_enabled(settings: Settings) -> bool:

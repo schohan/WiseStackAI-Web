@@ -2,18 +2,19 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import UTC, datetime
 from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.auth import require_bearer
-from app.config import Settings, get_settings
-from app.core.evaluation_runtime import EvaluationRuntime
+from app.config import Settings
+from app.core.job_launch import eval_submit_view, load_eval, schedule_eval
 from app.core.job_registry import JobRegistry
+from app.core.job_store import TERMINAL_STATUSES
 from app.core.scenarios import get_scenario
 from app.core.submit_payload import ContractValidationError, parse_eval_submit_payload
 
@@ -28,10 +29,6 @@ class CancelResponse(BaseModel):
 
 def _registry(request: Request) -> JobRegistry:
     return request.app.state.job_registry
-
-
-def _settings_dep() -> Settings:
-    return get_settings()
 
 
 def _auth_dep(
@@ -52,13 +49,12 @@ def _mock_scenario_name(payload, settings: Settings) -> str | None:
     return None
 
 
-@router.post("/run", status_code=202)
+@router.post("/run", status_code=202, response_model=None)
 async def post_eval_run(
     request: Request,
     _: AuthDep,
     registry: Annotated[JobRegistry, Depends(_registry)],
-    settings: Annotated[Settings, Depends(_settings_dep)],
-) -> dict[str, object]:
+) -> dict[str, object] | JSONResponse:
     try:
         body = await request.json()
     except Exception as err:
@@ -72,11 +68,10 @@ async def post_eval_run(
             detail={"error": "schema_violation", "contract": err.contract, "issues": err.issues},
         ) from err
 
+    settings: Settings = request.app.state.settings
     scenario_name = _mock_scenario_name(payload, settings)
-    use_mock = scenario_name is not None
-    if use_mock:
-        scenario = get_scenario(scenario_name)
-        if not scenario:
+    if scenario_name is not None:
+        if get_scenario(scenario_name) is None:
             raise HTTPException(
                 status_code=400,
                 detail={"error": "unknown_scenario", "scenario": scenario_name},
@@ -85,12 +80,13 @@ async def post_eval_run(
     else:
         mode_label = "runtime"
 
-    existing = registry.get(payload.run_id)
-    if existing and existing.status not in ("completed", "failed", "cancelled"):
-        raise HTTPException(
-            status_code=409,
-            detail={"error": "job_already_active", "job_id": payload.run_id},
-        )
+    existing = await load_eval(request.app, payload.run_id)
+    if existing and existing.status in TERMINAL_STATUSES:
+        return JSONResponse(status_code=200, content=eval_submit_view(existing, acknowledge=False))
+    if existing:
+        schedule_eval(request.app, existing)
+        await request.app.state.job_store.drain()
+        return eval_submit_view(existing, acknowledge=True)
 
     entry = registry.register(
         run_id=payload.run_id,
@@ -99,52 +95,27 @@ async def post_eval_run(
         scenario_name=mode_label,
         payload=payload,
     )
-
-    async def run_job() -> None:
-        try:
-            if use_mock:
-                await scenario(
-                    {
-                        "payload": payload,
-                        "registry": registry,
-                        "abort_event": entry.abort_event,
-                    }
-                )
-            else:
-                runtime = EvaluationRuntime(
-                    payload=payload,
-                    registry=registry,
-                    abort_event=entry.abort_event,
-                    max_concurrent_records=settings.max_concurrent_records_per_run,
-                )
-                await runtime.run()
-        except Exception as err:  # noqa: BLE001
-            logger.error("eval job failed", run_id=payload.run_id, err=str(err))
-
-    task = asyncio.create_task(run_job())
-    registry.attach_task(payload.run_id, task)
+    schedule_eval(request.app, entry)
+    await request.app.state.job_store.drain()
 
     logger.info(
         "eval job starting",
         run_id=payload.run_id,
         mode=mode_label,
-        mock=use_mock,
+        mock=mode_label != "runtime",
     )
-    response: dict[str, object] = {"job_id": payload.run_id, "status": "queued"}
-    if use_mock:
-        response["scenario"] = scenario_name
-    else:
-        response["mode"] = "runtime"
-    return response
+    return eval_submit_view(entry, acknowledge=True)
 
 
 @router.get("/{job_id}/status")
 async def get_eval_status(
     job_id: str,
+    request: Request,
     _: AuthDep,
     registry: Annotated[JobRegistry, Depends(_registry)],
 ) -> dict[str, object]:
-    entry = registry.get(job_id)
+    del registry
+    entry = await load_eval(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     response: dict[str, object] = {
@@ -164,10 +135,12 @@ async def get_eval_status(
 @router.get("/{job_id}/trace")
 async def get_eval_trace(
     job_id: str,
+    request: Request,
     _: AuthDep,
     registry: Annotated[JobRegistry, Depends(_registry)],
 ) -> dict[str, object]:
-    entry = registry.get(job_id)
+    del registry
+    entry = await load_eval(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     return {
@@ -179,10 +152,12 @@ async def get_eval_trace(
 @router.get("/{job_id}/results")
 async def get_eval_results(
     job_id: str,
+    request: Request,
     _: AuthDep,
     registry: Annotated[JobRegistry, Depends(_registry)],
 ) -> dict[str, object]:
-    entry = registry.get(job_id)
+    del registry
+    entry = await load_eval(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     if entry.status != "completed":
@@ -203,11 +178,14 @@ async def get_eval_results(
 @router.post("/{job_id}/cancel")
 async def post_eval_cancel(
     job_id: str,
+    request: Request,
     _: AuthDep,
     registry: Annotated[JobRegistry, Depends(_registry)],
 ) -> CancelResponse:
-    entry = registry.get(job_id)
+    entry = await load_eval(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     cancelled = registry.cancel(job_id)
+    if cancelled:
+        await request.app.state.job_store.drain()
     return CancelResponse(job_id=job_id, cancelled=cancelled)

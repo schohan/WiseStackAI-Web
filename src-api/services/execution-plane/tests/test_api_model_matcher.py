@@ -11,12 +11,10 @@ import pytest
 from httpx import ASGITransport, AsyncClient
 
 from app.config import Settings
-from app.core.job_registry import JobRegistry
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.model_matcher_live_runner import failed_models_message, run_live_model_matcher
 from app.core.openrouter_chat import OpenRouterChatError
 from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
-from app.core.synthesis_job_registry import SynthesisJobRegistry
 from app.main import create_app
 from tests.conftest import AUTH_HEADERS, model_matcher_body
 
@@ -135,42 +133,42 @@ async def test_model_matcher_all_fail(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_model_matcher_live_openrouter_when_flag_enabled() -> None:
+async def test_model_matcher_live_openrouter_when_flag_enabled(tmp_path) -> None:
     settings = Settings(
         internal_service_token="test-token",
         default_scenario="success-fast",
         log_level="WARNING",
         feature_openrouter_model_matcher=True,
         openrouter_api_key="sk-test",
+        job_seal_key="test-seal",
+        job_database_url=f"sqlite+aiosqlite:///{tmp_path}/jobs.db",
     )
     app = create_app(settings)
     app.state.settings = settings
-    app.state.job_registry = JobRegistry()
-    app.state.synthesis_registry = SynthesisJobRegistry()
-    app.state.model_matcher_registry = ModelMatcherJobRegistry()
 
     async def fake_chat(inference_id: str, prompt: str, context: str | None) -> ModelMatcherRunOutput:
         del prompt, context
         return ModelMatcherRunOutput(inference_id=inference_id, text=f"Live {inference_id}", token_count=7)
 
-    from app.api import model_matcher as model_matcher_api
+    from app.core import job_launch
 
-    original = model_matcher_api.create_openrouter_chat_fn
-    model_matcher_api.create_openrouter_chat_fn = lambda _settings, _abort, **_kwargs: fake_chat
+    original = job_launch.create_openrouter_chat_fn
+    job_launch.create_openrouter_chat_fn = lambda _settings, _abort, **_kwargs: fake_chat
     try:
-        transport = ASGITransport(app=app)
-        async with AsyncClient(transport=transport, base_url="http://test") as client:
-            job_id = f"match_live_{int(time.time() * 1000)}"
-            body = model_matcher_body(job_id)
-            del body["metadata"]
-            submit = await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=body)
-            assert submit.status_code == 202
-            assert submit.json()["scenario"] == "openrouter"
-            await wait_for_model_matcher_status(client, job_id, "completed")
-            results = await client.get(f"/model-matcher/{job_id}/results", headers=AUTH_HEADERS)
-            assert results.json()["outputs"][0]["text"] == "Live acme/alpha"
+        async with app.router.lifespan_context(app):
+            transport = ASGITransport(app=app)
+            async with AsyncClient(transport=transport, base_url="http://test") as client:
+                job_id = f"match_live_{int(time.time() * 1000)}"
+                body = model_matcher_body(job_id)
+                del body["metadata"]
+                submit = await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=body)
+                assert submit.status_code == 202
+                assert submit.json()["scenario"] == "openrouter"
+                await wait_for_model_matcher_status(client, job_id, "completed")
+                results = await client.get(f"/model-matcher/{job_id}/results", headers=AUTH_HEADERS)
+                assert results.json()["outputs"][0]["text"] == "Live acme/alpha"
     finally:
-        model_matcher_api.create_openrouter_chat_fn = original
+        job_launch.create_openrouter_chat_fn = original
 
 
 @pytest.mark.asyncio

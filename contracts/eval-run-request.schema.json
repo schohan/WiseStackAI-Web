@@ -28,7 +28,13 @@
         "inference_settings": {
           "type": "object",
           "additionalProperties": true
-        }
+        },
+        "inference_id": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Provider model id, for example openai/gpt-4o. Required for live inference."
+        },
+        "provider_slug": { "type": "string" }
       }
     },
     "eval_config": {

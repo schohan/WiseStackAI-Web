@@ -4,9 +4,10 @@ from __future__ import annotations
 
 import asyncio
 from dataclasses import dataclass, field
-from datetime import UTC, datetime
+from datetime import datetime
 from typing import Any
 
+from app.core.job_store import JobSnapshot, JobStore, StoredJob
 from app.core.schemas import EvalSubmitPayload, ExecutionStatus, StoredJobResults
 from app.core.trace_recorder import TraceEvent
 
@@ -29,8 +30,29 @@ class JobEntry:
 
 
 class JobRegistry:
-    def __init__(self) -> None:
+    def __init__(self, store: JobStore | None = None) -> None:
+        self.store = store
         self._jobs: dict[str, JobEntry] = {}
+
+    def _publish(self, entry: JobEntry) -> None:
+        if self.store is None:
+            return
+        self.store.enqueue(
+            JobSnapshot(
+                job_id=entry.run_id,
+                kind="eval",
+                status=entry.status,
+                scenario_name=entry.scenario_name,
+                progress=entry.progress,
+                message=entry.message,
+                error_message=entry.error_message,
+                payload=entry.payload.model_dump(mode="json") if entry.payload else None,
+                result=entry.results.model_dump(mode="json") if entry.results else None,
+                trace=[event.model_dump(mode="json") for event in entry.trace_events],
+                started_at=entry.started_at,
+                completed_at=entry.completed_at,
+            )
+        )
 
     def register(
         self,
@@ -51,6 +73,7 @@ class JobRegistry:
             payload=payload,
         )
         self._jobs[run_id] = entry
+        self._publish(entry)
         return entry
 
     def get(self, run_id: str) -> JobEntry | None:
@@ -81,11 +104,36 @@ class JobRegistry:
             entry.results = results
         if error_message is not None:
             entry.error_message = error_message
+        self._publish(entry)
 
     def set_trace_events(self, run_id: str, events: list[TraceEvent]) -> None:
         entry = self._jobs.get(run_id)
         if entry:
             entry.trace_events = list(events)
+            self._publish(entry)
+
+    def restore(self, stored: StoredJob) -> JobEntry:
+        existing = self._jobs.get(stored.job_id)
+        if existing:
+            return existing
+        payload = EvalSubmitPayload.model_validate(stored.payload) if stored.payload else None
+        results = StoredJobResults.model_validate(stored.result) if stored.result else None
+        trace = [TraceEvent.model_validate(event) for event in (stored.trace or [])]
+        entry = JobEntry(
+            run_id=stored.job_id,
+            status=stored.status,  # type: ignore[arg-type]
+            started_at=stored.started_at,
+            scenario_name=stored.scenario_name or "runtime",
+            progress=stored.progress,
+            message=stored.message,
+            completed_at=stored.completed_at,
+            results=results,
+            error_message=stored.error_message,
+            payload=payload,
+            trace_events=trace,
+        )
+        self._jobs[stored.job_id] = entry
+        return entry
 
     def cancel(self, run_id: str) -> bool:
         entry = self._jobs.get(run_id)

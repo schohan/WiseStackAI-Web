@@ -5,7 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.core.evaluation_engine import RecordScore, RunMetrics
-from app.core.schemas import BackendModelSummary, BackendResultRow, ModelMeta, StoredJobResults
+from app.core.schemas import BackendModelSummary, BackendResultRow, StoredJobResults
 
 
 @dataclass(frozen=True)

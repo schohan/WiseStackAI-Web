@@ -287,6 +287,7 @@ export class EvaluationService {
       this.db,
       models.map((model) => model.providerId),
     );
+    const providersById = await this.loadProviders(models);
     const payload = buildEvalSubmitPayload({
       evaluation,
       organizationId: this.orgId,
@@ -297,6 +298,7 @@ export class EvaluationService {
       models,
       mockScenario: evaluationBackend.defaultMockScenario,
       credentialsByProviderId,
+      providersById,
     });
 
     log.info(

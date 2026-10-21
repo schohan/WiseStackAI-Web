@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { type Db, ObjectId } from "mongodb";
-import { features } from "../../../../config";
+import { features, synthesisRuntime } from "../../../../config";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
@@ -9,6 +9,10 @@ import {
   estimateSynthesisCredits,
 } from "../../../billing/workflows/accounts/credit-costs";
 import { getFileStorageProvider } from "../../../../modules/file-storage";
+import {
+  resolveInferenceCredentials,
+  toInferenceCredentialWire,
+} from "../../../model-ingestion/workflows/source-management/resolve-credentials";
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
 import { SynthesisBackendClient } from "../../../../modules/synthesis-backend-client/synthesis-backend.client";
@@ -382,6 +386,23 @@ export class GoldenSynthesisService {
       })),
     );
 
+    const inferenceId = synthesisRuntime.inferenceId?.trim();
+    let model: {
+      inference_id: string;
+      provider_slug?: string;
+      api_base_url?: string;
+      api_key?: string;
+      adapter?: string;
+    } | undefined;
+    if (inferenceId) {
+      const slash = inferenceId.indexOf("/");
+      const slug = slash > 0 ? inferenceId.slice(0, slash) : inferenceId;
+      const wire = toInferenceCredentialWire(
+        await resolveInferenceCredentials(this.db, slug),
+      );
+      model = { inference_id: inferenceId, provider_slug: slug, ...wire };
+    }
+
     return {
       job_id: job._id.toString(),
       organization_id: this.orgId.toString(),
@@ -389,6 +410,7 @@ export class GoldenSynthesisService {
       provider: job.provider,
       ...(job.mode === "from_contexts" ? { contexts: job.contexts } : {}),
       ...(job.mode === "from_documents" ? { documents: docPayload } : {}),
+      ...(model ? { model } : {}),
       options: {
         max_goldens_per_context: job.options.maxGoldensPerContext,
         include_expected_output: job.options.includeExpectedOutput,

@@ -190,6 +190,13 @@ export const fileStorage = {
 
 // ─── OpenRouter (registry refresh ingestion) ───────────────────────────────
 
+export const synthesisRuntime = {
+  /** Provider model id sent with live synthesis jobs, for example openai/gpt-4o-mini. */
+  get inferenceId(): string | undefined {
+    return getEnv("SYNTHESIS_INFERENCE_ID");
+  },
+} as const;
+
 export const openRouter = {
   get apiKey(): string | undefined {
     return getEnv("OPENROUTER_API_KEY");

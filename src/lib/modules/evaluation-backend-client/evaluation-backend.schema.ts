@@ -58,8 +58,9 @@ export type BackendResultRow = z.infer<typeof BackendResultRowSchema>;
 
 export const EvalSubmitResponseSchema = z.object({
   job_id: z.string().min(1),
-  status: z.literal("queued"),
+  status: z.string().min(1),
   scenario: z.string().optional(),
+  mode: z.string().optional(),
 });
 
 export type EvalSubmitResponse = z.infer<typeof EvalSubmitResponseSchema>;

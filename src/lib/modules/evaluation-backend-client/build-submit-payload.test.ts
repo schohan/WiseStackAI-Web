@@ -93,4 +93,32 @@ describe("buildEvalSubmitPayload", () => {
     expect(payload.models?.[0]?.adapter).toBe("openai-compatible");
     expect(JSON.stringify(payload)).toContain("sk-direct");
   });
+
+  it("sends the provider inference id when the provider is known", () => {
+    const providerId = new ObjectId();
+    const evaluation = {
+      _id: new ObjectId(),
+      config: { metrics: ["accuracy"], runsPerSample: 1 },
+      modelIds: [new ObjectId()],
+    } as unknown as EvaluationDocument;
+    const model = {
+      _id: evaluation.modelIds[0],
+      displayName: "GPT",
+      providerId,
+      identifier: "gpt-4o-mini",
+    } as ModelDocument;
+
+    const payload = buildEvalSubmitPayload({
+      evaluation,
+      organizationId: new ObjectId(),
+      samples: [{ input: "hi", expectedOutput: "bye" }],
+      models: [model],
+      providersById: new Map([
+        [providerId.toString(), { slug: "openai" } as never],
+      ]),
+    });
+
+    expect(payload.models[0].inference_id).toBe("openai/gpt-4o-mini");
+    expect(payload.agent_config.inference_id).toBe("openai/gpt-4o-mini");
+  });
 });

@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import structlog
 
 from app.config import Settings
+from app.core.job_store import JobStore
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.openrouter_chat import OpenRouterChatError, chat_completion
 from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
@@ -85,6 +86,91 @@ def create_openrouter_chat_fn(
     return _chat
 
 
+def _permanent_status(status: int | None) -> bool:
+    return status is not None and 400 <= status < 500 and status != 429
+
+
+async def _run_matcher_model(
+    *,
+    store: JobStore | None,
+    job_id: str,
+    inference_id: str,
+    prompt: str,
+    context: str | None,
+    chat: Callable[[str, str, str | None], Awaitable[ModelMatcherRunOutput]],
+    max_attempts: int,
+    abort_event: asyncio.Event,
+) -> ModelMatcherRunOutput:
+    attempt = 1
+    if store is not None:
+        checkpoint = await store.begin_attempt(job_id, inference_id)
+        if checkpoint.state == "succeeded":
+            return ModelMatcherRunOutput.model_validate(checkpoint.payload["output"])
+        if checkpoint.state == "failed_permanent":
+            raw = checkpoint.payload.get("output")
+            if isinstance(raw, dict):
+                return ModelMatcherRunOutput.model_validate(raw)
+            return ModelMatcherRunOutput(
+                inference_id=inference_id,
+                error=str(checkpoint.payload.get("error") or "Model request failed"),
+            )
+        attempt = checkpoint.attempt_count
+        if attempt > max_attempts:
+            output = ModelMatcherRunOutput(
+                inference_id=inference_id,
+                error="attempt_budget_exceeded",
+            )
+            await store.commit_checkpoint(
+                job_id,
+                inference_id,
+                "failed_permanent",
+                {"output": output.model_dump(mode="json")},
+            )
+            return output
+
+    while True:
+        if abort_event.is_set():
+            raise asyncio.CancelledError
+        try:
+            output = await chat(inference_id, prompt, context)
+        except OpenRouterChatError as err:
+            permanent = _permanent_status(err.status)
+            if store is None or permanent or attempt >= max_attempts:
+                output = ModelMatcherRunOutput(inference_id=inference_id, error=str(err))
+                if store is not None:
+                    await store.commit_checkpoint(
+                        job_id,
+                        inference_id,
+                        "failed_permanent",
+                        {"output": output.model_dump(mode="json")},
+                    )
+                return output
+            checkpoint = await store.begin_attempt(job_id, inference_id)
+            attempt = checkpoint.attempt_count
+            continue
+        except Exception as err:  # noqa: BLE001
+            output = ModelMatcherRunOutput(
+                inference_id=inference_id,
+                error=str(err) or "Model request failed",
+            )
+            if store is not None:
+                await store.commit_checkpoint(
+                    job_id,
+                    inference_id,
+                    "failed_permanent",
+                    {"output": output.model_dump(mode="json")},
+                )
+            return output
+        if store is not None:
+            await store.commit_checkpoint(
+                job_id,
+                inference_id,
+                "succeeded",
+                {"output": output.model_dump(mode="json")},
+            )
+        return output
+
+
 async def run_live_model_matcher(
     *,
     payload: ModelMatcherRunRequest,
@@ -92,6 +178,7 @@ async def run_live_model_matcher(
     abort_event: asyncio.Event,
     chat: Callable[[str, str, str | None], Awaitable[ModelMatcherRunOutput]],
     concurrency: int = MODEL_MATCHER_LIVE_CONCURRENCY,
+    max_attempts: int = 3,
 ) -> None:
     job_id = payload.job_id
     models = payload.models
@@ -115,17 +202,19 @@ async def run_live_model_matcher(
                 return
             model = models[index]
             try:
-                outputs[index] = await chat(model.inference_id, payload.prompt, payload.context)
+                outputs[index] = await _run_matcher_model(
+                    store=registry.store,
+                    job_id=job_id,
+                    inference_id=model.inference_id,
+                    prompt=payload.prompt,
+                    context=payload.context,
+                    chat=chat,
+                    max_attempts=max_attempts,
+                    abort_event=abort_event,
+                )
             except asyncio.CancelledError:
                 outputs[index] = ModelMatcherRunOutput(inference_id=model.inference_id, error="Cancelled")
                 raise
-            except OpenRouterChatError as err:
-                outputs[index] = ModelMatcherRunOutput(inference_id=model.inference_id, error=str(err))
-            except Exception as err:  # noqa: BLE001
-                outputs[index] = ModelMatcherRunOutput(
-                    inference_id=model.inference_id,
-                    error=str(err) or "Model request failed",
-                )
             async with lock:
                 finished += 1
                 done = finished

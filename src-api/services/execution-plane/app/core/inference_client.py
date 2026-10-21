@@ -1,13 +1,18 @@
-"""Provider-agnostic inference client — Phase 1 uses deterministic mock output."""
+"""Provider-agnostic inference client.
+
+Mock mode is deterministic. Live mode calls the same HTTP chat client Model Matcher uses.
+"""
 
 from __future__ import annotations
 
 import hashlib
 import random
-import time
 from dataclasses import dataclass
+from typing import Any
 
+from app.config import Settings
 from app.core.dataset_normalizer import ExpectedToolCall, NormalizedRecord
+from app.core.openrouter_chat import ChatTransport, OpenRouterChatError, chat_completion
 from app.core.schemas import ModelMeta
 
 
@@ -20,6 +25,7 @@ class InferenceResponse:
     cost: float
     prompt_tokens: int | None = None
     completion_tokens: int | None = None
+    cost_from_provider: bool = False
 
 
 def _seed_from_key(key: str) -> int:
@@ -52,9 +58,8 @@ class MockInferenceClient:
         seed_key = f"{self._run_id}:{record.index}:{model.model_id}:{run_index}"
         rng = random.Random(_seed_from_key(seed_key))
 
-        started = time.perf_counter()
-        # Simulate small provider latency without blocking the event loop long.
-        await _async_sleep_ms(rng.randint(5, 25))
+        simulated_ms = rng.randint(5, 25)
+        await _async_sleep_ms(simulated_ms)
 
         expected_tools = list(record.expected_tools)
         actual_tools: list[ExpectedToolCall] = []
@@ -83,7 +88,7 @@ class MockInferenceClient:
         else:
             text = f"[Mock response from {model.display_name}]"
 
-        latency_ms = round((time.perf_counter() - started) * 1000)
+        latency_ms = simulated_ms
         if model.latency_p50_ms:
             latency_ms = round(model.latency_p50_ms * (0.8 + rng.random() * 0.4))
 
@@ -107,3 +112,160 @@ async def _async_sleep_ms(ms: int) -> None:
     import asyncio
 
     await asyncio.sleep(ms / 1000)
+
+
+class InferenceError(Exception):
+    def __init__(self, message: str, *, permanent: bool, status: int | None = None) -> None:
+        super().__init__(message)
+        self.permanent = permanent
+        self.status = status
+
+
+def _permanent_http(status: int | None) -> bool:
+    return status is not None and 400 <= status < 500 and status != 429
+
+
+def _native_model_id(inference_id: str, adapter: str | None, provider_slug: str | None) -> str:
+    if not adapter or adapter == "openrouter":
+        return inference_id
+    prefix = f"{provider_slug}/" if provider_slug else ""
+    if prefix and inference_id.startswith(prefix):
+        return inference_id[len(prefix) :]
+    slash = inference_id.find("/")
+    if slash > 0:
+        return inference_id[slash + 1 :]
+    return inference_id
+
+
+def _chat_url(adapter: str | None, api_base_url: str | None, fallback: str) -> str:
+    if not api_base_url or not api_base_url.strip():
+        return fallback
+    base = api_base_url.strip().rstrip("/")
+    if base.endswith("/chat/completions") or base.endswith("/messages"):
+        return base
+    if adapter == "anthropic":
+        return f"{base}/messages"
+    return f"{base}/chat/completions"
+
+
+def _optional_float(value: Any) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return float(value)
+
+
+def _optional_int(value: Any) -> int | None:
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return max(0, int(value))
+
+
+def inference_controls(settings_bag: dict[str, Any] | None) -> tuple[float | None, int | None]:
+    raw = settings_bag or {}
+    temperature = _optional_float(raw.get("temperature"))
+    max_tokens = _optional_int(raw.get("max_tokens"))
+    if max_tokens is None:
+        max_tokens = _optional_int(raw.get("maxTokens"))
+    return temperature, max_tokens
+
+
+class ProviderInferenceClient:
+    """Live chat completion for one catalog model."""
+
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        inference_settings: dict[str, Any] | None = None,
+        transport: ChatTransport | None = None,
+    ) -> None:
+        self._settings = settings
+        self._temperature, self._max_tokens = inference_controls(inference_settings)
+        self._transport = transport
+
+    async def complete(
+        self,
+        *,
+        inference_id: str | None,
+        adapter: str | None,
+        api_key: str | None,
+        api_base_url: str | None,
+        provider_slug: str | None,
+        prompt: str,
+        context: str | None,
+        run_index: int = 0,
+    ) -> InferenceResponse:
+        del run_index
+        if not inference_id or not inference_id.strip():
+            raise InferenceError("Model is missing inference_id", permanent=True)
+        chosen = adapter or "openrouter"
+        key = api_key
+        if not key and chosen == "openrouter":
+            key = self._settings.openrouter_api_key
+        if not key or not key.strip():
+            raise InferenceError("API key is not configured for this model", permanent=True)
+        try:
+            result = await chat_completion(
+                settings=self._settings,
+                model=_native_model_id(inference_id, chosen, provider_slug),
+                prompt=prompt,
+                context=context,
+                transport=self._transport,
+                api_key=key,
+                chat_url=_chat_url(chosen, api_base_url, self._settings.openrouter_chat_url),
+                allow_plain_model_id=chosen == "openai-compatible",
+                anthropic=chosen == "anthropic",
+                temperature=self._temperature,
+                max_tokens=self._max_tokens,
+            )
+        except OpenRouterChatError as err:
+            raise InferenceError(str(err), permanent=_permanent_http(err.status), status=err.status) from err
+
+        prompt_tokens = result.usage.prompt_tokens if result.usage else None
+        completion_tokens = result.usage.completion_tokens if result.usage else None
+        token_count = result.token_count or ((prompt_tokens or 0) + (completion_tokens or 0))
+        priced = result.usage is not None and result.usage.cost_usd is not None
+        return InferenceResponse(
+            text=result.text,
+            tool_calls=[],
+            latency_ms=result.latency_ms,
+            token_count=token_count,
+            cost=result.usage.cost_usd if priced and result.usage is not None else 0.0,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_from_provider=priced,
+        )
+
+    async def infer(
+        self,
+        *,
+        record: NormalizedRecord,
+        model: ModelMeta,
+        run_index: int,
+    ) -> InferenceResponse:
+        context = "\n".join(record.context) if record.context else None
+        provider_slug = getattr(model, "provider_slug", None)
+        if not isinstance(provider_slug, str):
+            provider_slug = None
+        response = await self.complete(
+            inference_id=model.inference_id,
+            adapter=model.adapter,
+            api_key=model.api_key,
+            api_base_url=model.api_base_url,
+            provider_slug=provider_slug,
+            prompt=record.input,
+            context=context,
+            run_index=run_index,
+        )
+        if not response.cost_from_provider:
+            response = InferenceResponse(
+                text=response.text,
+                tool_calls=response.tool_calls,
+                latency_ms=response.latency_ms,
+                token_count=response.token_count,
+                cost=_estimate_cost(model, record.input, response.text),
+                prompt_tokens=response.prompt_tokens,
+                completion_tokens=response.completion_tokens,
+                cost_from_provider=False,
+            )
+        return response

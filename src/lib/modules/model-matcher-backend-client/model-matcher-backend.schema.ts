@@ -7,7 +7,7 @@ import {
 
 export const ModelMatcherSubmitResponseSchema = z.object({
   job_id: z.string().min(1),
-  status: z.literal("queued"),
+  status: z.string().min(1),
   scenario: z.string().optional(),
 });
 

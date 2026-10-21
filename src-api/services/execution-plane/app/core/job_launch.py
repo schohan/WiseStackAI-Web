@@ -1,0 +1,241 @@
+"""Start and resume eval, synthesis, and model-matcher jobs."""
+
+from __future__ import annotations
+
+import asyncio
+from typing import Any
+
+import structlog
+from fastapi import FastAPI
+
+from app.config import Settings
+from app.core.evaluation_runtime import EvaluationRuntime
+from app.core.inference_client import ProviderInferenceClient
+from app.core.job_registry import JobEntry, JobRegistry
+from app.core.job_store import TERMINAL_STATUSES, JobStore, StoredJob
+from app.core.model_matcher_job_registry import ModelMatcherJobEntry, ModelMatcherJobRegistry
+from app.core.model_matcher_live_runner import create_openrouter_chat_fn, run_live_model_matcher
+from app.core.model_matcher_runner import run_mock_model_matcher
+from app.core.scenarios import get_scenario
+from app.core.synthesis_job_registry import SynthesisJobEntry, SynthesisJobRegistry
+from app.core.synthesis_live_runner import run_live_synthesis
+from app.core.synthesis_runner import run_mock_synthesis
+
+logger = structlog.get_logger()
+
+
+def task_running(entry: Any) -> bool:
+    task = getattr(entry, "task", None)
+    return task is not None and not task.done()
+
+
+async def load_eval(app: FastAPI, job_id: str) -> JobEntry | None:
+    registry: JobRegistry = app.state.job_registry
+    found = registry.get(job_id)
+    if found:
+        return found
+    store: JobStore | None = getattr(app.state, "job_store", None)
+    if store is None:
+        return None
+    stored = await store.get_job(job_id)
+    if stored is None or stored.kind != "eval" or stored.payload is None:
+        return None
+    return registry.restore(stored)
+
+
+async def load_synthesis(app: FastAPI, job_id: str) -> SynthesisJobEntry | None:
+    registry: SynthesisJobRegistry = app.state.synthesis_registry
+    found = registry.get(job_id)
+    if found:
+        return found
+    store: JobStore | None = getattr(app.state, "job_store", None)
+    if store is None:
+        return None
+    stored = await store.get_job(job_id)
+    if stored is None or stored.kind != "synthesis" or stored.payload is None:
+        return None
+    return registry.restore(stored)
+
+
+async def load_model_matcher(app: FastAPI, job_id: str) -> ModelMatcherJobEntry | None:
+    registry: ModelMatcherJobRegistry = app.state.model_matcher_registry
+    found = registry.get(job_id)
+    if found:
+        return found
+    store: JobStore | None = getattr(app.state, "job_store", None)
+    if store is None:
+        return None
+    stored = await store.get_job(job_id)
+    if stored is None or stored.kind != "model_matcher" or stored.payload is None:
+        return None
+    return registry.restore(stored)
+
+
+def schedule_eval(app: FastAPI, entry: JobEntry) -> None:
+    if entry.payload is None or task_running(entry):
+        return
+    registry: JobRegistry = app.state.job_registry
+    store: JobStore = app.state.job_store
+    settings: Settings = app.state.settings
+    payload = entry.payload
+
+    async def run_job() -> None:
+        try:
+            if entry.scenario_name != "runtime":
+                scenario = get_scenario(entry.scenario_name)
+                if scenario is None:
+                    registry.set_status(
+                        entry.run_id,
+                        "failed",
+                        error_message="unknown_scenario",
+                        message="Unknown mock scenario",
+                    )
+                    return
+                await scenario(
+                    {
+                        "payload": payload,
+                        "registry": registry,
+                        "abort_event": entry.abort_event,
+                    }
+                )
+            else:
+                inference = None
+                if settings.inference_mode == "live":
+                    inference = ProviderInferenceClient(
+                        settings,
+                        inference_settings=payload.agent_config.inference_settings,
+                    )
+                runtime = EvaluationRuntime(
+                    payload=payload,
+                    registry=registry,
+                    abort_event=entry.abort_event,
+                    max_concurrent_records=settings.max_concurrent_records_per_run,
+                    inference=inference,
+                    store=store,
+                    max_attempts=settings.unit_max_attempts,
+                )
+                await runtime.run()
+        except Exception as err:  # noqa: BLE001
+            logger.error("eval job failed", run_id=payload.run_id, err=str(err))
+        finally:
+            await store.drain()
+
+    registry.attach_task(entry.run_id, asyncio.create_task(run_job()))
+
+
+def schedule_synthesis(app: FastAPI, entry: SynthesisJobEntry) -> None:
+    if entry.request is None or task_running(entry):
+        return
+    registry: SynthesisJobRegistry = app.state.synthesis_registry
+    store: JobStore = app.state.job_store
+    settings: Settings = app.state.settings
+    payload = entry.request
+
+    async def run_job() -> None:
+        try:
+            if entry.scenario_name == "live":
+                await run_live_synthesis(
+                    payload=payload,
+                    registry=registry,
+                    abort_event=entry.abort_event,
+                    settings=settings,
+                    store=store,
+                    max_attempts=settings.unit_max_attempts,
+                )
+            else:
+                await run_mock_synthesis(
+                    payload=payload,
+                    registry=registry,
+                    abort_event=entry.abort_event,
+                )
+        except Exception as err:  # noqa: BLE001
+            logger.error("synthesis runner failed", job_id=payload.job_id, err=str(err))
+        finally:
+            await store.drain()
+
+    registry.attach_task(entry.job_id, asyncio.create_task(run_job()))
+
+
+def schedule_model_matcher(app: FastAPI, entry: ModelMatcherJobEntry) -> None:
+    if entry.request is None or task_running(entry):
+        return
+    registry: ModelMatcherJobRegistry = app.state.model_matcher_registry
+    store: JobStore = app.state.job_store
+    settings: Settings = app.state.settings
+    payload = entry.request
+    scenario_name = entry.scenario_name or settings.default_scenario
+
+    async def run_job() -> None:
+        try:
+            if scenario_name == "openrouter":
+                await run_live_model_matcher(
+                    payload=payload,
+                    registry=registry,
+                    abort_event=entry.abort_event,
+                    chat=create_openrouter_chat_fn(
+                        settings, entry.abort_event, models=payload.models
+                    ),
+                    max_attempts=settings.unit_max_attempts,
+                )
+            else:
+                await run_mock_model_matcher(
+                    payload=payload,
+                    registry=registry,
+                    abort_event=entry.abort_event,
+                    scenario_name=scenario_name,
+                )
+        except asyncio.CancelledError:
+            from datetime import UTC, datetime
+
+            registry.set_status(payload.job_id, "cancelled", completed_at=datetime.now(UTC))
+        except Exception as err:  # noqa: BLE001
+            from datetime import UTC, datetime
+
+            logger.error("model matcher runner failed", job_id=payload.job_id, err=str(err))
+            registry.set_status(
+                payload.job_id,
+                "failed",
+                completed_at=datetime.now(UTC),
+                error_message=str(err),
+            )
+        finally:
+            await store.drain()
+
+    registry.attach_task(entry.job_id, asyncio.create_task(run_job()))
+
+
+async def resume_persisted_jobs(app: FastAPI) -> None:
+    store: JobStore | None = getattr(app.state, "job_store", None)
+    if store is None:
+        return
+    claimed = await store.claim_resumable()
+    for stored in claimed:
+        _resume_one(app, stored)
+    if claimed:
+        logger.info("resumed persisted jobs", count=len(claimed))
+
+
+def _resume_one(app: FastAPI, stored: StoredJob) -> None:
+    if stored.status in TERMINAL_STATUSES or stored.payload is None:
+        return
+    if stored.kind == "eval":
+        entry = app.state.job_registry.restore(stored)
+        schedule_eval(app, entry)
+    elif stored.kind == "synthesis":
+        entry = app.state.synthesis_registry.restore(stored)
+        schedule_synthesis(app, entry)
+    elif stored.kind == "model_matcher":
+        entry = app.state.model_matcher_registry.restore(stored)
+        schedule_model_matcher(app, entry)
+
+
+def eval_submit_view(entry: JobEntry, *, acknowledge: bool) -> dict[str, object]:
+    body: dict[str, object] = {
+        "job_id": entry.run_id,
+        "status": "queued" if acknowledge else entry.status,
+    }
+    if entry.scenario_name == "runtime":
+        body["mode"] = "runtime"
+    else:
+        body["scenario"] = entry.scenario_name
+    return body
