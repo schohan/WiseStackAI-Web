@@ -10,6 +10,7 @@ from datetime import UTC, datetime
 import pytest
 from httpx import ASGITransport, AsyncClient
 
+from app.api.model_matcher import model_matcher_status_body
 from app.config import Settings
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.model_matcher_live_runner import failed_models_message, run_live_model_matcher
@@ -35,6 +36,36 @@ async def wait_for_model_matcher_status(
     raise AssertionError(f"timeout waiting for model matcher status {target}")
 
 
+def test_model_matcher_status_omits_unset_fields() -> None:
+    started = datetime(2026, 10, 21, 16, 11, 16, tzinfo=UTC)
+    entry = ModelMatcherJobRegistry().register(
+        job_id="job-1",
+        status="queued",
+        started_at=started,
+    )
+    assert model_matcher_status_body(entry) == {
+        "job_id": "job-1",
+        "status": "queued",
+        "progress": 0.0,
+        "started_at": started.isoformat(),
+    }
+
+
+@pytest.mark.asyncio
+async def test_model_matcher_status_response_has_no_nulls(client: AsyncClient) -> None:
+    job_id = f"match_status_{int(time.time() * 1000)}"
+    submit = await client.post(
+        "/model-matcher/run", headers=AUTH_HEADERS, json=model_matcher_body(job_id)
+    )
+    assert submit.status_code == 202
+    status = await client.get(f"/model-matcher/{job_id}/status", headers=AUTH_HEADERS)
+    assert status.status_code == 200
+    body = status.json()
+    assert None not in body.values()
+    assert body["job_id"] == job_id
+    assert body["status"] in {"queued", "running", "completed"}
+
+
 @pytest.mark.asyncio
 async def test_model_matcher_run_and_results(client: AsyncClient) -> None:
     job_id = f"match_{int(time.time() * 1000)}"
@@ -54,6 +85,28 @@ async def test_model_matcher_run_and_results(client: AsyncClient) -> None:
     assert usage["completion_tokens"] > 0
     assert usage["total_tokens"] == usage["prompt_tokens"] + usage["completion_tokens"]
     assert body["outputs"][0]["token_count"] == usage["total_tokens"]
+
+
+@pytest.mark.asyncio
+async def test_model_matcher_rerun_replaces_finished_result(client: AsyncClient) -> None:
+    job_id = f"match_rerun_{int(time.time() * 1000)}"
+    first = model_matcher_body(job_id)
+    submit = await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=first)
+    assert submit.status_code == 202
+    await wait_for_model_matcher_status(client, job_id, "completed")
+
+    second = model_matcher_body(job_id)
+    second["prompt"] = "Describe orbits in one sentence."
+    rerun = await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=second)
+    assert rerun.status_code == 202
+    assert rerun.json()["status"] == "queued"
+
+    await wait_for_model_matcher_status(client, job_id, "completed")
+    results = await client.get(f"/model-matcher/{job_id}/results", headers=AUTH_HEADERS)
+    texts = [row.get("text", "") for row in results.json()["outputs"]]
+    assert texts
+    assert all("Describe orbits in one sentence." in text for text in texts)
+    assert all("Explain gravity in one sentence." not in text for text in texts)
 
 
 @pytest.mark.asyncio

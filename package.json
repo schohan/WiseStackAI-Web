@@ -6,6 +6,7 @@
     "dev": "astro dev",
     "dev:test": "./scripts/dev-test",
     "dev:full": "concurrently -k -n web,mock -c blue,magenta \"pnpm dev\" \"pnpm mock:bg\"",
+    "dev:full:bg": "./scripts/dev-full-bg",
     "build": "astro build",
     "preview": "astro preview",
     "astro": "astro",

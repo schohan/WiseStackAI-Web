@@ -7,9 +7,11 @@
 	import {
 		deleteModelMatcher,
 		listWorkspaceModelMatchers,
+		rerunModelMatcher,
 		setModelMatcherArchived,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
+	import { startModelMatcherPolling } from "../../lib/model-matcher-poll";
 	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 	import type { ScenarioWorkspace } from "../../lib/find";
 
@@ -48,6 +50,8 @@
 	let openMenuId = $state<string | null>(null);
 	let exchangeTrialId = $state<string | null>(null);
 	let exchangeOpener = $state<HTMLElement | null>(null);
+	let editingId = $state<string | null>(null);
+	let promptDraft = $state("");
 	let view = $state<"active" | "archived">(
 		typeof window !== "undefined" &&
 			new URLSearchParams(window.location.search).get("view") === "archived"
@@ -88,6 +92,8 @@
 	function setView(next: "active" | "archived") {
 		view = next;
 		openMenuId = null;
+		editingId = null;
+		promptDraft = "";
 		const url = new URL(window.location.href);
 		if (next === "archived") url.searchParams.set("view", "archived");
 		else url.searchParams.delete("view");
@@ -149,6 +155,87 @@
 		const archived = view === "archived";
 		void load(archived);
 	});
+
+	const runningIds = $derived(
+		trials
+			.filter((trial) => trial.status === "queued" || trial.status === "running")
+			.map((trial) => trial._id)
+			.join("\n"),
+	);
+
+	$effect(() => {
+		const archivedView = view === "archived";
+		const ids = runningIds.split("\n").filter(Boolean);
+		const stops = ids.map((id) =>
+			startModelMatcherPolling(orgId, id, (next) => {
+				const updated = next as ModelMatcherRecord;
+				trials = trials.flatMap((item) => {
+					if (item._id !== id) return [item];
+					if (
+						archivedView &&
+						!updated.archivedAt &&
+						updated.status !== "queued" &&
+						updated.status !== "running"
+					) {
+						return [];
+					}
+					return [updated];
+				});
+			}),
+		);
+		return () => {
+			for (const stop of stops) stop();
+		};
+	});
+
+	function canEditMatch(trial: ModelMatcherRecord): boolean {
+		return (
+			canRunModelMatcher &&
+			(trial.status === "completed" || trial.status === "failed" || trial.status === "cancelled")
+		);
+	}
+
+	function startEdit(trial: ModelMatcherRecord) {
+		if (!canEditMatch(trial)) return;
+		openMenuId = null;
+		if (exchangeTrialId === trial._id) closeExchange();
+		editingId = trial._id;
+		promptDraft = trial.prompt;
+	}
+
+	function cancelEdit() {
+		editingId = null;
+		promptDraft = "";
+	}
+
+	async function rerunMatch(trial: ModelMatcherRecord) {
+		if (!canRunModelMatcher || actingId) return;
+		const prompt = promptDraft.trim();
+		if (!prompt) return;
+		if (trial.status === "completed") {
+			const changed = prompt !== trial.prompt.trim();
+			const confirmed = confirm(
+				changed
+					? "Run this match again with the updated prompt? The current response will be replaced."
+					: "Run this match again? The current response will be replaced.",
+			);
+			if (!confirmed) return;
+		}
+		actingId = trial._id;
+		actionError = null;
+		openMenuId = null;
+		try {
+			const next = await rerunModelMatcher(orgId, trial._id, { prompt });
+			if (exchangeTrialId === trial._id) closeExchange();
+			editingId = null;
+			promptDraft = "";
+			trials = trials.map((item) => (item._id === trial._id ? next : item));
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not run this match";
+		} finally {
+			actingId = null;
+		}
+	}
 
 	function matchHref(trialId: string): string {
 		return FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, trialId);
@@ -351,6 +438,17 @@
 													role="menu"
 													class="absolute right-0 z-20 mt-1 w-36 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
 												>
+													{#if canEditMatch(trial)}
+														<button
+															type="button"
+															role="menuitem"
+															class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+															disabled={actingId === trial._id}
+															onclick={() => startEdit(trial)}
+														>
+															Edit
+														</button>
+													{/if}
 													<button
 														type="button"
 														role="menuitem"
@@ -376,13 +474,57 @@
 								</div>
 							</div>
 
-							<a
-								href={matchHref(trial._id)}
-								class="mt-2 block text-sm font-semibold text-slate-900 dark:text-white line-clamp-2 hover:text-primary"
-								title={prompt}
-							>
-								{prompt}
-							</a>
+							{#if editingId === trial._id}
+								<form
+									class="mt-2"
+									onsubmit={(event) => {
+										event.preventDefault();
+										void rerunMatch(trial);
+									}}
+								>
+									<label class="sr-only" for="match-prompt-{trial._id}">Prompt</label>
+									<textarea
+										id="match-prompt-{trial._id}"
+										bind:value={promptDraft}
+										rows="4"
+										autofocus
+										class="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-gray-600 dark:bg-gray-900 dark:text-slate-100"
+									></textarea>
+									<div class="mt-2 flex flex-wrap items-center gap-2">
+										<button
+											type="submit"
+											class="btn btn--primary text-sm"
+											disabled={actingId === trial._id || !promptDraft.trim()}
+										>
+											{actingId === trial._id ? "Starting…" : "Run again"}
+										</button>
+										<button
+											type="button"
+											class="btn btn--secondary text-sm"
+											disabled={actingId === trial._id}
+											onclick={cancelEdit}
+										>
+											Cancel
+										</button>
+										<p class="text-xs text-slate-500">
+											{promptDraft.trim() !== trial.prompt.trim()
+												? "Updates the prompt and replaces the current response"
+												: "Replaces the current response"}
+											{#if trial.creditsEstimated > 0}
+												· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
+											{/if}
+										</p>
+									</div>
+								</form>
+							{:else}
+								<a
+									href={matchHref(trial._id)}
+									class="mt-2 block text-sm font-semibold text-slate-900 dark:text-white line-clamp-2 hover:text-primary"
+									title={prompt}
+								>
+									{prompt}
+								</a>
+							{/if}
 
 							<div class="mt-3">
 								{#if trial.status === "running" || trial.status === "queued"}
@@ -454,9 +596,20 @@
 									<span aria-hidden="true"> · </span>
 									{trial.models.length} model{trial.models.length === 1 ? "" : "s"}
 								</p>
-								<a href={matchHref(trial._id)} class="shrink-0 font-medium text-primary hover:underline">
-									Open match
-								</a>
+								<div class="flex shrink-0 items-center gap-3">
+									{#if canEditMatch(trial) && editingId !== trial._id}
+										<button
+											type="button"
+											class="font-medium text-primary hover:underline"
+											onclick={() => startEdit(trial)}
+										>
+											Edit
+										</button>
+									{/if}
+									<a href={matchHref(trial._id)} class="font-medium text-primary hover:underline">
+										Open match
+									</a>
+								</div>
 							</div>
 						</li>
 					{/each}
@@ -477,5 +630,9 @@
 	tokenCount={exchange?.winner.tokenCount}
 	usage={exchange?.winner.usage}
 	matchHref={exchange ? matchHref(exchange.trial._id) : ""}
+	canEdit={exchange != null && canEditMatch(exchange.trial)}
+	onedit={() => {
+		if (exchange) startEdit(exchange.trial);
+	}}
 	onclose={closeExchange}
 />

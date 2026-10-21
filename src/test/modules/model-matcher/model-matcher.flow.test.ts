@@ -695,7 +695,7 @@ describe("model trial async flow", () => {
     expect(billing?.creditBalance).toBe(4);
   });
 
-  it("reruns a completed match only after the prompt changes", async () => {
+  it("reruns a completed match in place, with or without a new prompt", async () => {
     await seedOrgAndBilling(10);
     await seedChatModels();
     const svc = service();
@@ -710,21 +710,23 @@ describe("model trial async flow", () => {
     );
     const completed = await waitForStatus(svc, created._id, "completed");
     expect(completed?.outputs).toHaveLength(2);
+    await svc.setWinner(created._id, { inferenceId: "acme/alpha" }, ctx);
 
-    await expect(
-      svc.rerun(created._id, { prompt: "Explain gravity in one sentence." }, ctx),
-    ).rejects.toBeInstanceOf(ModelMatcherInvalidStateError);
-
-    const untouched = await db
-      .collection(MODEL_MATCHERS_COLLECTION)
-      .findOne({ _id: created._id });
-    expect(untouched?.status).toBe("completed");
-    expect(untouched?.outputs).toHaveLength(2);
-
-    const billingBefore = await db
-      .collection(BILLING_ACCOUNTS_COLLECTION)
-      .findOne({ organizationId: orgId });
-    expect(billingBefore?.creditBalance).toBe(8);
+    const refreshed = await svc.rerun(
+      created._id,
+      { prompt: "Explain gravity in one sentence." },
+      ctx,
+    );
+    expect(refreshed.status).toBe("queued");
+    expect(refreshed.prompt).toBe("Explain gravity in one sentence.");
+    expect(refreshed.outputs).toEqual([]);
+    expect(refreshed.judgments ?? []).toEqual([]);
+    expect(refreshed.winnerInferenceId).toBe("acme/alpha");
+    const samePrompt = await waitForStatus(svc, created._id, "completed");
+    expect(samePrompt?.winnerInferenceId).toBe("acme/alpha");
+    expect(samePrompt?.outputs.find((row) => row.inferenceId === "acme/alpha")?.text).toContain(
+      "Explain gravity in one sentence.",
+    );
 
     const queued = await svc.rerun(
       created._id,
@@ -735,15 +737,20 @@ describe("model trial async flow", () => {
     expect(queued.prompt).toBe("Explain gravity in two sentences.");
     expect(queued.outputs).toEqual([]);
     expect(queued.judgments ?? []).toEqual([]);
-    expect(queued.winnerInferenceId).toBeUndefined();
 
     const again = await waitForStatus(svc, created._id, "completed");
-    expect(again?.outputs[0]?.text).toContain("Explain gravity in two sentences.");
+    expect(again?.prompt).toBe("Explain gravity in two sentences.");
+    expect(again?.winnerInferenceId).toBe("acme/alpha");
+    expect(again?.outputs.find((row) => row.inferenceId === "acme/alpha")?.text).toContain(
+      "Explain gravity in two sentences.",
+    );
+    const stored = await db.collection(MODEL_MATCHERS_COLLECTION).find({ organizationId: orgId }).toArray();
+    expect(stored).toHaveLength(1);
 
     const billingAfter = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: orgId });
-    expect(billingAfter?.creditBalance).toBe(6);
+    expect(billingAfter?.creditBalance).toBe(4);
   });
 
   it("keeps a completed match when a rerun cannot be paid for", async () => {

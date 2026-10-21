@@ -430,10 +430,10 @@ export class ModelMatcherService {
   }
 
   /**
-   * Run a finished match again.
-   * Failed and cancelled matches can use the same prompt.
-   * A completed match runs again only when the prompt text changes, and the
-   * previous outputs and votes are replaced after the new job is accepted.
+   * Run a finished match again on the same record.
+   * The new run replaces the previous outputs and votes.
+   * An edited prompt replaces the stored prompt. The selected winner is kept
+   * so the list can show that model's new response.
    */
   async rerun(
     trialId: ObjectId,
@@ -450,11 +450,6 @@ export class ModelMatcherService {
     const prompt = input.prompt.trim();
     if (!prompt) {
       throw new ModelMatcherInvalidStateError("prompt is required");
-    }
-    if (trial.status === "completed" && prompt === trial.prompt.trim()) {
-      throw new ModelMatcherInvalidStateError(
-        "Change the prompt before running a completed match again",
-      );
     }
 
     const promptTemplateEdited = await this.promptEditedFlag(trial, prompt, ctx);

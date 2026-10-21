@@ -108,8 +108,6 @@ export class ModelMatcherRepository {
           errorMessage: "",
           completedAt: "",
           startedAt: "",
-          winnerInferenceId: "",
-          winnerModelId: "",
           archivedAt: "",
         },
       },

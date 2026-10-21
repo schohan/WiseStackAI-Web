@@ -1,4 +1,31 @@
 #!/bin/bash
-# Web app + mock evaluation backend (required for async evaluation runs).
-exec pnpm dev:full
-#exec pnpm dev
+# Web app + evaluation backend.
+# Default: mock backend (pnpm dev:full).
+# -bg or -realbg: Python execution plane with live LLM calls (pnpm dev:full:bg).
+
+script="$0"
+usage() {
+	echo "Usage: $script [-bg|-realbg]" >&2
+	echo "  (default)   mock evaluation backend" >&2
+	echo "  -bg, -realbg  Python execution plane, live LLM calls" >&2
+}
+
+cmd="dev:full"
+for arg in "$@"; do
+	case "$arg" in
+		-bg|-realbg)
+			cmd="dev:full:bg"
+			;;
+		-h|--help)
+			usage
+			exit 0
+			;;
+		*)
+			echo "Unknown option: $arg" >&2
+			usage
+			exit 1
+			;;
+	esac
+done
+
+exec pnpm "$cmd"

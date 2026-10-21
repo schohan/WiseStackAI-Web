@@ -298,10 +298,12 @@
 		if (!canRunModelMatcher || !trial) return;
 		const prompt = promptDraft.trim();
 		if (!prompt) return;
-		if (trial.status === "completed" && prompt === trial.prompt.trim()) return;
 		if (trial.status === "completed") {
+			const changed = prompt !== trial.prompt.trim();
 			const confirmed = confirm(
-				"Rerun this match with the updated prompt? Previous outputs and votes will be replaced.",
+				changed
+					? "Run this match again with the updated prompt? The current response will be replaced."
+					: "Run this match again? The current response will be replaced.",
 			);
 			if (!confirmed) return;
 		}
@@ -314,10 +316,10 @@
 			panesInitialized = false;
 			leftId = "";
 			rightId = "";
-			winnerId = "";
 			leftStars = 0;
 			rightStars = 0;
 			focusPane = "none";
+			winnerId = next.winnerInferenceId ?? "";
 			trial = next;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not run this match";
@@ -516,23 +518,14 @@
 							<button type="button" class="btn btn--secondary text-sm" onclick={onCancel} disabled={busy}>
 								Cancel
 							</button>
-						{:else if trial.status === "failed" || trial.status === "cancelled"}
+						{:else if trial.status === "failed" || trial.status === "cancelled" || trial.status === "completed"}
 							<button
 								type="button"
 								class="btn btn--primary text-sm"
 								onclick={onRerun}
 								disabled={busy || !promptDraft.trim()}
 							>
-								{busy ? "Starting…" : "Run again"}
-							</button>
-						{:else if trial.status === "completed" && promptChanged}
-							<button
-								type="button"
-								class="btn btn--primary text-sm"
-								onclick={onRerun}
-								disabled={busy || !promptDraft.trim()}
-							>
-								{busy ? "Starting…" : "Rerun"}
+								{busy ? "Starting…" : trial.status === "completed" ? "Rerun" : "Run again"}
 							</button>
 						{/if}
 						<button type="button" class="btn btn--secondary text-sm" onclick={onArchive} disabled={busy}>
@@ -590,24 +583,20 @@
 							type="button"
 							class="btn btn--primary text-sm"
 							onclick={onRerun}
-							disabled={busy ||
-								!promptDraft.trim() ||
-								(trial.status === "completed" && !promptChanged)}
+							disabled={busy || !promptDraft.trim()}
 						>
 							{busy ? "Starting…" : trial.status === "completed" ? "Rerun" : "Run again"}
 						</button>
 						<p class="text-xs text-slate-500">
 							{#if !promptDraft.trim()}
 								Enter a prompt to run this match again.
-							{:else if trial.status === "completed" && !promptChanged}
-								Change the prompt to run this match again.
-							{:else if trial.status === "completed"}
-								Replaces the current outputs and votes
+							{:else if promptChanged}
+								Updates the prompt and replaces the current response
 								{#if trial.creditsEstimated > 0}
 									· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
 								{/if}
 							{:else}
-								Uses the same models
+								Replaces the current response
 								{#if trial.creditsEstimated > 0}
 									· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
 								{/if}

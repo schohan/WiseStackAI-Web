@@ -7,14 +7,13 @@ from typing import Annotated
 
 import structlog
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.auth import require_bearer
 from app.config import Settings, should_run_live_model_matcher
 from app.core.job_launch import load_model_matcher, schedule_model_matcher
 from app.core.job_store import TERMINAL_STATUSES
-from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
+from app.core.model_matcher_job_registry import ModelMatcherJobEntry, ModelMatcherJobRegistry
 from app.core.model_matcher_submit_payload import (
     ContractValidationError,
     parse_model_matcher_submit_payload,
@@ -48,7 +47,7 @@ async def post_model_matcher_run(
     request: Request,
     _: AuthDep,
     registry: Annotated[ModelMatcherJobRegistry, Depends(_registry)],
-) -> dict[str, str] | JSONResponse:
+) -> dict[str, str]:
     try:
         body = await request.json()
     except Exception as err:
@@ -64,16 +63,7 @@ async def post_model_matcher_run(
 
     settings: Settings = request.app.state.settings
     existing = await load_model_matcher(request.app, payload.job_id)
-    if existing and existing.status in TERMINAL_STATUSES:
-        return JSONResponse(
-            status_code=200,
-            content={
-                "job_id": payload.job_id,
-                "status": existing.status,
-                "scenario": existing.scenario_name or settings.default_scenario,
-            },
-        )
-    if existing:
+    if existing and existing.status not in TERMINAL_STATUSES:
         schedule_model_matcher(request.app, existing)
         await request.app.state.job_store.drain()
         return {
@@ -81,6 +71,9 @@ async def post_model_matcher_run(
             "status": "queued",
             "scenario": existing.scenario_name or settings.default_scenario,
         }
+    if existing is not None:
+        # A finished match is one record. The next submit replaces its result.
+        await request.app.state.job_store.clear_checkpoints(payload.job_id)
 
     metadata = payload.metadata or {}
     explicit_scenario = metadata.get("mock_scenario")
@@ -106,6 +99,23 @@ async def post_model_matcher_run(
     return {"job_id": payload.job_id, "status": "queued", "scenario": scenario_name}
 
 
+def model_matcher_status_body(entry: ModelMatcherJobEntry) -> dict[str, object]:
+    """Status fields are optional strings in the contract, so unset values are omitted."""
+    body: dict[str, object] = {
+        "job_id": entry.job_id,
+        "status": entry.status,
+        "progress": entry.progress,
+        "started_at": entry.started_at.isoformat(),
+    }
+    if entry.message is not None:
+        body["message"] = entry.message
+    if entry.completed_at is not None:
+        body["completed_at"] = entry.completed_at.isoformat()
+    if entry.error_message is not None:
+        body["error_message"] = entry.error_message
+    return body
+
+
 async def get_model_matcher_status(
     job_id: str,
     request: Request,
@@ -116,15 +126,7 @@ async def get_model_matcher_status(
     entry = await load_model_matcher(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
-    return {
-        "job_id": job_id,
-        "status": entry.status,
-        "progress": entry.progress,
-        "message": entry.message,
-        "started_at": entry.started_at.isoformat(),
-        "completed_at": entry.completed_at.isoformat() if entry.completed_at else None,
-        "error_message": entry.error_message,
-    }
+    return model_matcher_status_body(entry)
 
 
 async def get_model_matcher_results(

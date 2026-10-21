@@ -1,3 +1,4 @@
+import type { ZodType, ZodTypeDef } from "zod";
 import { evaluationBackend } from "../../config";
 import { executionPlaneError } from "../execution-plane-client/error-body";
 import type { ModelMatcherRunResult } from "../cross-service-contracts/model-matcher-run-result";
@@ -61,7 +62,7 @@ export class ModelMatcherBackendClient {
     method: string,
     path: string,
     body: unknown | undefined,
-    schema: { safeParse: (input: unknown) => { success: boolean; data?: T; error?: unknown } },
+    schema: ZodType<T, ZodTypeDef, unknown>,
   ): Promise<T> {
     const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;
     let res: Response;
@@ -106,8 +107,18 @@ export class ModelMatcherBackendClient {
 
     const result = schema.safeParse(parsed);
     if (!result.success) {
-      throw new ModelMatcherBackendError("Response schema validation failed", res.status, "invalid_response");
+      const issues = result.error.issues.map((issue) => ({
+        path: issue.path.map(String).join("."),
+        message: issue.message,
+      }));
+      console.error("[model-matcher] invalid execution plane response", { url, issues });
+      const hint = JSON.stringify(issues).slice(0, 500);
+      throw new ModelMatcherBackendError(
+        `Response schema validation failed: ${hint}`,
+        502,
+        "invalid_response",
+      );
     }
-    return result.data as T;
+    return result.data;
   }
 }

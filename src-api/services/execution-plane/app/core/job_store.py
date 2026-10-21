@@ -10,7 +10,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
-from sqlalchemy import DateTime, Float, Integer, String, Text, select, text, update
+from sqlalchemy import DateTime, Float, Integer, String, Text, delete, select, text, update
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
 
@@ -376,6 +376,12 @@ class JobStore:
             stmt = select(CheckpointRow).where(CheckpointRow.job_id == job_id)
             rows = (await session.execute(stmt)).scalars().all()
         return [self._to_checkpoint(row) for row in rows]
+
+    async def clear_checkpoints(self, job_id: str) -> None:
+        """Drop cached model outputs so a replacement run calls the models again."""
+        async with self._sessions() as session:
+            await session.execute(delete(CheckpointRow).where(CheckpointRow.job_id == job_id))
+            await session.commit()
 
     async def begin_attempt(self, job_id: str, unit_key: str) -> StoredCheckpoint:
         now = datetime.now(UTC)
