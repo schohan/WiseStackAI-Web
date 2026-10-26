@@ -305,7 +305,16 @@ export class GoldenSynthesisService {
       await billing.deductCredits(
         job.creditsCharged,
         "golden_synthesis",
-        { referenceId: job._id.toString() },
+        {
+          referenceId: job._id.toString(),
+          attribution: {
+            activityId: job._id.toString(),
+            teamId: job.teamId,
+            projectId: job.projectId ?? null,
+            workspaceId: job.presetId ?? null,
+            createdBy: job.createdBy,
+          },
+        },
         ctx,
       );
     }

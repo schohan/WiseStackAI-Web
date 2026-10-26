@@ -19,6 +19,7 @@ export function catalogModelToRow(model: RegistryModelForMatch): PresetMatchResu
 			currency: pricing.currency ?? "USD",
 		},
 		contextWindow: model.contextWindow ?? 0,
+		inferenceId: model.identifier,
 	};
 }
 

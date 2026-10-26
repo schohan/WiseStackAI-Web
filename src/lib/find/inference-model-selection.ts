@@ -1,3 +1,4 @@
+import { isOpenRouterLatestAlias } from "../features/model-registry/workflows/catalog/inference-model.schema";
 import type { RegistryModelForMatch } from "./scenario-model-match";
 
 /** Row shape from `GET /api/registry/inference-models`. */
@@ -13,10 +14,14 @@ export interface InferenceSelectionApiRow {
 	compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
 }
 
+/** Registry browse already holds every row in memory; one page can return the full active set. */
+const SELECTION_PAGE_SIZE = 15_000;
+
 /** Map an active inference row to a registry model used in evaluation shortlists. */
 export function inferenceRowToRegistryModel(
 	row: InferenceSelectionApiRow,
 ): RegistryModelForMatch | null {
+	if (isOpenRouterLatestAlias(row.inferenceId)) return null;
 	const selectionId = row.catalogModelId?.trim();
 	if (!selectionId) return null;
 
@@ -38,10 +43,37 @@ export function inferenceRowToRegistryModel(
 export async function fetchActiveInferenceModelsForSelection(): Promise<
 	RegistryModelForMatch[]
 > {
-	const res = await fetch("/api/registry/inference-models?status=active&limit=200");
-	if (!res.ok) throw new Error("Failed to load models");
-	const data = (await res.json()) as { models: InferenceSelectionApiRow[] };
-	return (data.models ?? [])
-		.map(inferenceRowToRegistryModel)
-		.filter((model): model is RegistryModelForMatch => model !== null);
+	const models: RegistryModelForMatch[] = [];
+	let offset = 0;
+	let total = Number.POSITIVE_INFINITY;
+
+	while (offset < total) {
+		const params = new URLSearchParams({
+			status: "active",
+			limit: String(SELECTION_PAGE_SIZE),
+			offset: String(offset),
+			sort: "displayName",
+			order: "asc",
+		});
+		const res = await fetch(`/api/registry/inference-models?${params.toString()}`);
+		if (!res.ok) throw new Error("Failed to load models");
+		const data = (await res.json()) as {
+			models?: InferenceSelectionApiRow[];
+			total?: number;
+		};
+		const page = data.models ?? [];
+		if (typeof data.total === "number" && Number.isFinite(data.total)) {
+			total = data.total;
+		} else if (page.length < SELECTION_PAGE_SIZE) {
+			total = offset + page.length;
+		}
+		for (const row of page) {
+			const model = inferenceRowToRegistryModel(row);
+			if (model) models.push(model);
+		}
+		if (page.length === 0) break;
+		offset += page.length;
+	}
+
+	return models;
 }

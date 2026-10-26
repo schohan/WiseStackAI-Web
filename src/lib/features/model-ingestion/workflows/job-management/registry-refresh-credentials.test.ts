@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ObjectId, type Db } from "mongodb";
 import { AUDIT_LOGS_COLLECTION } from "../../../../modules/audit/audit.schema";
+import { INFERENCE_MODELS_COLLECTION } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import {
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
@@ -276,6 +277,91 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
     const staged = await db.collection(STAGED_MODELS_COLLECTION).findOne({ identifier: "tiny-model" });
     expect(staged?.displayName).toBe("Tiny Model");
     expect(stored.lastRefreshAt).toBeInstanceOf(Date);
+  });
+
+  it("skips OpenRouter latest aliases and retires providers created from them", async () => {
+    const slug = `zz-or-alias-${suffix()}`;
+    const prefix = `zzalias${suffix()}`;
+    const aliasSlug = `~zzalias${suffix()}`;
+    const doc = await createSource(
+      {
+        name: "OpenRouter",
+        slug,
+        adapter: "openrouter",
+        modelsUrl: "https://catalog.example.test/api/v1/models",
+        apiKey: "sk-db-openrouter-alias",
+      },
+      [prefix, aliasSlug],
+    );
+    const aliasProvider = await db.collection(PROVIDERS_COLLECTION).insertOne({
+      name: aliasSlug,
+      slug: aliasSlug,
+      status: "active",
+      sourceKeys: { openrouter: aliasSlug },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const inferenceId = `${aliasSlug}/gpt-latest`;
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertOne({
+      id: inferenceId,
+      providerSlug: aliasSlug,
+      status: "active",
+      name: "GPT Latest",
+    });
+    await db.collection(STAGED_MODELS_COLLECTION).insertOne({
+      providerId: aliasProvider.insertedId,
+      identifier: "gpt-latest",
+      displayName: "GPT Latest",
+      status: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    installFetch((call) => {
+      if (call.url.endsWith("/key")) return json(200, { data: { label: "ok" } });
+      if (call.url.endsWith("/endpoints")) {
+        return json(200, { data: { endpoints: [{ provider_name: "Example Host", tag: "default" }] } });
+      }
+      if (call.url.endsWith("/models")) {
+        return json(200, {
+          data: [
+            {
+              id: `${prefix}/tiny-model`,
+              name: "Tiny Model",
+              architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+            },
+            {
+              id: "~openai/gpt-latest",
+              name: "OpenAI: GPT Latest",
+              architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+            },
+          ],
+        });
+      }
+      return json(500, { error: call.url });
+    });
+
+    try {
+      const finished = await runRefresh(doc._id, ["openrouter"]);
+      expect(finished.status).toBe("completed");
+      expect(finished.stats.totalFetched).toBe(1);
+      expect(
+        await db.collection(STAGED_MODELS_COLLECTION).findOne({
+          providerId: aliasProvider.insertedId,
+          identifier: "gpt-latest",
+        }),
+      ).toMatchObject({ status: "inactive" });
+      expect(
+        await db.collection(PROVIDERS_COLLECTION).findOne({ _id: aliasProvider.insertedId }),
+      ).toMatchObject({ status: "inactive" });
+      expect(
+        await db.collection(INFERENCE_MODELS_COLLECTION).findOne({ id: inferenceId }),
+      ).toMatchObject({ status: "inactive" });
+      expect(
+        await db.collection(STAGED_MODELS_COLLECTION).findOne({ identifier: "tiny-model" }),
+      ).toMatchObject({ displayName: "Tiny Model", status: "active" });
+    } finally {
+      await db.collection(INFERENCE_MODELS_COLLECTION).deleteMany({ id: inferenceId });
+    }
   });
 
   it("refreshes an OpenAI-compatible source with the stored key and models URL", async () => {

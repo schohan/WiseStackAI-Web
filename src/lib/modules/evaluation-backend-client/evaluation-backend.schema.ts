@@ -1,14 +1,20 @@
 import { z } from "zod";
 import { ExecutionStatusSchema } from "../cross-service-contracts/execution-status-update";
 
+/** In-progress jobs send JSON null for fields that are not set yet. */
+const optionalText = z
+  .string()
+  .nullish()
+  .transform((value) => value ?? undefined);
+
 export const EvalJobStatusResponseSchema = z.object({
   job_id: z.string().min(1),
   status: ExecutionStatusSchema,
   progress: z.number().min(0).max(1).optional(),
-  message: z.string().optional(),
-  started_at: z.string().optional(),
-  completed_at: z.string().optional(),
-  error_message: z.string().optional(),
+  message: optionalText,
+  started_at: optionalText,
+  completed_at: optionalText,
+  error_message: optionalText,
 });
 
 export type EvalJobStatusResponse = z.infer<typeof EvalJobStatusResponseSchema>;

@@ -47,6 +47,7 @@ function services(): ToolServices {
       getResults: async () => ({ results: [], total: 0, skip: 0, limit: 20 }),
     },
     billing: { getBalance: async () => 1, getBillingStatus: async () => ({}) as never },
+    spend: { summarize: async () => ({ totalSpent: 0 }) as never },
     openPortal: async () => ({ url: "https://billing.example" }),
   };
 }

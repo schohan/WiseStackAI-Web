@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { untrack } from "svelte";
 	import BillingHelpPanel from "./BillingHelpPanel.svelte";
+	import CreditSpendReport from "./CreditSpendReport.svelte";
 	import MockCreditPurchaseForm from "./MockCreditPurchaseForm.svelte";
 	import MockPlanChangeForm from "./MockPlanChangeForm.svelte";
 	import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
@@ -239,6 +240,8 @@
 				</p>
 			</div>
 		</section>
+
+		<CreditSpendReport {orgId} />
 
 		{#if canManageBilling}
 			<section class="card">

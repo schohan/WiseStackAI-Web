@@ -2,6 +2,9 @@ import { ObjectId, type Db } from "mongodb";
 import { AnalysisService } from "../modules/analysis/analysis.service";
 import { InsufficientCreditsError } from "../features/billing/workflows/accounts/billing.schema";
 import { BillingService } from "../features/billing/workflows/accounts/billing.service";
+import { CreditSpendService } from "../features/billing/workflows/spend/credit-spend.service";
+import type { CreditSpendQuery } from "../features/billing/workflows/spend/credit-spend.service";
+import { isCreditUsageReason } from "../features/billing/workflows/accounts/billing.schema";
 import {
   createPortalSession,
   getOrCreateStripeCustomer,
@@ -55,6 +58,7 @@ export interface ToolServices {
     | "getResults"
   >;
   billing: Pick<BillingService, "getBalance" | "getBillingStatus">;
+  spend: Pick<CreditSpendService, "summarize">;
   openPortal: (returnUrl: string) => Promise<{ url: string }>;
 }
 
@@ -68,6 +72,14 @@ function asString(value: unknown): string | undefined {
 
 function asNumber(value: unknown): number | undefined {
   return typeof value === "number" ? value : undefined;
+}
+
+function parseSpendDate(value: string, bound: "from" | "to"): Date | undefined {
+  if (/^\d{4}-\d{2}-\d{2}$/.test(value)) {
+    return new Date(bound === "to" ? `${value}T23:59:59.999Z` : `${value}T00:00:00.000Z`);
+  }
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? undefined : parsed;
 }
 
 function asStringArray(value: unknown): string[] | undefined {
@@ -87,6 +99,7 @@ export function defaultToolServices(db: Db, actor: ToolActor): ToolServices {
     matcher: new ModelMatcherService(db, actor.orgId),
     evaluations: new EvaluationService(db, actor.orgId),
     billing: new BillingService(db, actor.orgId),
+    spend: new CreditSpendService(db, actor.orgId),
     openPortal: async (returnUrl: string) => {
       if (!isStripeConfigured()) {
         throw Object.assign(new Error("Billing is not configured"), {
@@ -292,6 +305,46 @@ export async function executeTool(
       case "get_credits": {
         const balance = await services.billing.getBalance();
         return { ok: true, data: { balance } };
+      }
+      case "get_credit_spend": {
+        const query: CreditSpendQuery = {};
+        const from = asString(args.from);
+        const to = asString(args.to);
+        if (from) {
+          const parsed = parseSpendDate(from, "from");
+          if (!parsed) return fail("VALIDATION_ERROR", "from is invalid");
+          query.from = parsed;
+        }
+        if (to) {
+          const parsed = parseSpendDate(to, "to");
+          if (!parsed) return fail("VALIDATION_ERROR", "to is invalid");
+          query.to = parsed;
+        }
+        const teamId = asString(args.teamId);
+        const projectId = asString(args.projectId);
+        const workspaceId = asString(args.workspaceId);
+        if (teamId) {
+          const id = oid(teamId, "teamId");
+          if (!(id instanceof ObjectId)) return id;
+          query.teamId = id;
+        }
+        if (projectId) {
+          const id = oid(projectId, "projectId");
+          if (!(id instanceof ObjectId)) return id;
+          query.projectId = id;
+        }
+        if (workspaceId) {
+          const id = oid(workspaceId, "workspaceId");
+          if (!(id instanceof ObjectId)) return id;
+          query.workspaceId = id;
+        }
+        const reason = asString(args.reason);
+        if (reason) {
+          if (!isCreditUsageReason(reason)) return fail("VALIDATION_ERROR", "reason is invalid");
+          query.reason = reason;
+        }
+        const summary = await services.spend.summarize(query);
+        return { ok: true, data: summary };
       }
       case "get_billing_status": {
         const status = await services.billing.getBillingStatus();

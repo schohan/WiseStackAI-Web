@@ -1,3 +1,7 @@
+import {
+	EVALUATION_INTERNAL_FAILURE_MESSAGE,
+	isInsufficientCreditsFailure,
+} from "../features/evaluations/workflows/runs/evaluation-failure-message";
 import { FIND_ROUTES } from "./routes";
 import { getEvaluationProgress } from "./workspace-progress";
 import type {
@@ -35,6 +39,9 @@ export interface WorkspaceEvaluationRunViewModel {
 	triggerLabel: string;
 	statusLabel: string;
 	statusClass: string;
+	/** Shown when the run failed. Null for every other status. */
+	failureMessage: string | null;
+	failureNeedsCredits: boolean;
 	resultsLabel: string;
 	/** When the run finished, started, or was submitted (locale-formatted). */
 	dateLabel: string;
@@ -234,12 +241,19 @@ export function toRunViewModel(
 		);
 	}
 
+	const failureMessage =
+		run.status === "failed"
+			? run.errorMessage?.trim() || EVALUATION_INTERNAL_FAILURE_MESSAGE
+			: null;
+
 	return {
 		run,
 		runNumber,
 		triggerLabel: formatRunTrigger(run),
 		statusLabel: STATUS_LABELS[run.status] ?? run.status,
 		statusClass: evaluationStatusClass(run.status),
+		failureMessage,
+		failureNeedsCredits: isInsufficientCreditsFailure(failureMessage),
 		resultsLabel:
 			run.status === "running" && run.progress
 				? `${run.progress.completed}/${run.progress.total} samples`

@@ -15,6 +15,7 @@ import {
   EvaluationNotFoundError,
   EvaluationInvalidStateError,
 } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { evaluationRunClientError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-run-error";
 import { logger } from "../../../../../../lib/shared/logger";
 
 const LOW_BALANCE_WARNING_THRESHOLD = 10;
@@ -110,38 +111,25 @@ export async function POST({
         409,
       );
     }
-    if (err instanceof InsufficientCreditsError) {
-      trace.warn(
-        { balance: err.balance, required: err.required },
-        "insufficient credits",
-      );
-      return jsonResponse(
-        {
-          error: err.message,
-          code: "INSUFFICIENT_CREDITS",
-          balance: err.balance,
-          required: err.required,
-        },
-        402,
-      );
-    }
-    if (err instanceof EvaluationBackendError) {
-      trace.error(
-        {
-          err: err.message,
-          backendStatus: err.statusCode,
-          code: err.code,
-          issues: err.details,
-        },
-        "evaluation backend error",
-      );
-      return jsonResponse(
-        {
-          error: err.message,
-          code: err.code ?? "EVALUATION_BACKEND_ERROR",
-        },
-        err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 503,
-      );
+    if (err instanceof InsufficientCreditsError || err instanceof EvaluationBackendError) {
+      if (err instanceof InsufficientCreditsError) {
+        trace.warn(
+          { balance: err.balance, required: err.required },
+          "insufficient credits",
+        );
+      } else {
+        trace.error(
+          {
+            err: err.message,
+            backendStatus: err.statusCode,
+            code: err.code,
+            issues: err.details,
+          },
+          "evaluation backend error",
+        );
+      }
+      const clientError = evaluationRunClientError(err);
+      return jsonResponse(clientError.body, clientError.status);
     }
 
     trace.error(
@@ -156,14 +144,7 @@ export async function POST({
       "unhandled evaluation run error",
     );
 
-    const message =
-      err instanceof Error ? err.message : "Internal server error";
-    return jsonResponse(
-      {
-        error: message,
-        code: "INTERNAL_ERROR",
-      },
-      500,
-    );
+    const clientError = evaluationRunClientError(err);
+    return jsonResponse(clientError.body, clientError.status);
   }
 }

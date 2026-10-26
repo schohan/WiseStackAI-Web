@@ -1,6 +1,18 @@
 import type { ModelMatcherStatus } from "./features/model-matcher/workflows/matcher/model-matcher.schema";
 
-const TERMINAL: ModelMatcherStatus[] = ["completed", "failed", "cancelled"];
+/**
+ * A completed match is still in progress until the execution plane has
+ * persisted outputs. Stopping on the status alone leaves the page on an
+ * empty comparison until the next full load.
+ */
+export function modelMatcherPollSettled(trial: {
+  status: ModelMatcherStatus;
+  outputs?: unknown;
+}): boolean {
+  if (trial.status === "failed" || trial.status === "cancelled") return true;
+  if (trial.status !== "completed") return false;
+  return Array.isArray(trial.outputs) && trial.outputs.length > 0;
+}
 
 export interface PollModelMatcherOptions {
   intervalMs?: number;
@@ -25,7 +37,7 @@ export async function pollModelMatcherUntilDone(
     const data = (await res.json()) as { trial: Record<string, unknown> & { status: ModelMatcherStatus } };
     const trial = data.trial;
     options.onTick?.(trial);
-    if (TERMINAL.includes(trial.status)) {
+    if (modelMatcherPollSettled(trial)) {
       return { status: trial.status, trial };
     }
     if (attempt < maxAttempts - 1) {
@@ -52,12 +64,14 @@ export function startModelMatcherPolling(
           const data = (await res.json()) as {
             trial: Record<string, unknown> & { status: ModelMatcherStatus };
           };
+          if (stopped) return;
           onUpdate(data.trial);
-          if (TERMINAL.includes(data.trial.status)) return;
+          if (modelMatcherPollSettled(data.trial)) return;
         }
       } catch {
         // keep polling
       }
+      if (stopped) return;
       await new Promise((r) => setTimeout(r, intervalMs));
     }
   }

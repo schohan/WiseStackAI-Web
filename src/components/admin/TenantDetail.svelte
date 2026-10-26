@@ -1,5 +1,6 @@
 <script lang="ts">
 	import PurchaseHistoryPanel from "./PurchaseHistoryPanel.svelte";
+	import CreditSpendReport from "../billing/CreditSpendReport.svelte";
 
 	interface Props {
 		orgId: string;
@@ -610,6 +611,8 @@
 					</button>
 				</div>
 			{/if}
+
+			<CreditSpendReport {orgId} spendUrl={`/api/admin/billing/${orgId}/spend`} />
 
 			<PurchaseHistoryPanel {orgId} refreshToken={historyRefresh} />
 

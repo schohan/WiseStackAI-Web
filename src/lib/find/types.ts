@@ -99,6 +99,8 @@ export interface ScenarioWorkspace {
 export interface WorkspaceEvaluationRun {
 	_id: string;
 	status: string;
+	/** User-facing reason when status is failed. */
+	errorMessage?: string;
 	runTrigger?: string;
 	progress?: WorkspaceEvaluationProgress;
 	summary?: WorkspaceEvaluationSummary;

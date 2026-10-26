@@ -178,7 +178,11 @@ export class ModelRegistryRepository {
   async findProviders(): Promise<ProviderDocument[]> {
     return this.db
       .collection<ProviderDocument>(PROVIDERS_COLLECTION)
-      .find({ status: { $ne: "inactive" } })
+      .find({
+        status: { $ne: "inactive" },
+        slug: { $not: /^~/ },
+        name: { $not: /^~/ },
+      })
       .sort({ name: 1 })
       .toArray();
   }

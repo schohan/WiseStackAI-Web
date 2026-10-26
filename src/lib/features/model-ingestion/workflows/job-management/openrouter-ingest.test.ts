@@ -9,6 +9,7 @@ import {
   providerNameFromPrefix,
   splitOpenRouterId,
 } from "./openrouter-ingest";
+import { isOpenRouterLatestAlias } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import type { OpenRouterModel } from "./openrouter-client";
 import type { OpenRouterPublicEndpoint } from "./openrouter-endpoints-client";
 
@@ -71,6 +72,18 @@ describe("openrouter-ingest", () => {
 
   it("formats provider names from slug prefixes", () => {
     expect(providerNameFromPrefix("meta-llama")).toBe("Meta Llama");
+  });
+
+  it("rejects OpenRouter latest-resolution aliases", () => {
+    expect(isOpenRouterLatestAlias("~openai/gpt-latest")).toBe(true);
+    expect(isOpenRouterLatestAlias("openai/gpt-4o")).toBe(false);
+    expect(
+      buildStagedModelUpsertFromOpenRouter({
+        ...SAMPLE_MODEL,
+        id: "~openai/gpt-latest",
+        name: "OpenAI: GPT Latest",
+      }),
+    ).toBeNull();
   });
 
   it("maps pricing from per-token OpenRouter rates to per-1k tokens", () => {

@@ -11,6 +11,7 @@ import type {
 } from "./model-registry.schema";
 import {
   INFERENCE_SYNTHETIC_ID_PREFIX,
+  isOpenRouterLatestAlias,
   normalizeRegistrySlug,
   openRouterSlugTail,
   type InferenceModelDocument,
@@ -643,13 +644,15 @@ function lookupCatalogModel(
   );
 }
 
-function catalogModelIdFromInferenceDoc(
+export function catalogModelIdFromInferenceDoc(
   doc: InferenceModelDocument,
   catalog?: ModelDocument,
 ): string | undefined {
-  if (catalog) return catalog._id.toString();
   const d = doc as Record<string, unknown>;
-  return str(d.stagedModelId) ?? str(d.staged_model_id);
+  const own = str(d.stagedModelId) ?? str(d.staged_model_id);
+  if (own) return own;
+  if (catalog) return catalog._id.toString();
+  return undefined;
 }
 
 function catalogSlugQueryKeys(tails: string[]): string[] {
@@ -802,7 +805,7 @@ export class InferenceRegistryService {
     let rows: RegistryInferenceListRow[] = [];
     for (const doc of docs) {
       const inferenceId = openRouterIdOf(doc);
-      if (!inferenceId) continue;
+      if (!inferenceId || isOpenRouterLatestAlias(inferenceId)) continue;
 
       const tail = openRouterSlugTail(inferenceId);
       const catalog = lookupCatalogModel(bySlug, tail);
@@ -901,7 +904,11 @@ export class InferenceRegistryService {
 
     const total = rows.length;
     const offset = filters.offset ?? 0;
-    const limit = Math.min(filters.limit ?? 20, 100);
+    const requested = filters.limit ?? 20;
+    const limit = Math.min(
+      Number.isFinite(requested) && requested > 0 ? Math.trunc(requested) : 20,
+      15_000,
+    );
     rows = rows.slice(offset, offset + limit);
 
     return {
@@ -944,7 +951,7 @@ export class InferenceRegistryService {
 
     const doc = unwrapInferenceDocument(raw);
     const inferenceId = openRouterIdOf(doc);
-    if (!inferenceId) return null;
+    if (!inferenceId || isOpenRouterLatestAlias(inferenceId)) return null;
 
     const tail = openRouterSlugTail(inferenceId);
     const catalogMatches =
@@ -1029,10 +1036,10 @@ export class InferenceRegistryService {
 
     for (const doc of docs) {
       const inferenceId = openRouterIdOf(doc);
-      if (!inferenceId) continue;
+      if (!inferenceId || isOpenRouterLatestAlias(inferenceId)) continue;
       const catalog = lookupCatalogModel(bySlug, openRouterSlugTail(inferenceId));
-      if (!catalog) continue;
-      const catalogId = catalog._id.toString();
+      const catalogId = catalogModelIdFromInferenceDoc(doc, catalog);
+      if (!catalogId) continue;
       for (const id of inferenceLookupIds(doc)) {
         if (wanted.has(id)) byInferenceId[id] = catalogId;
       }

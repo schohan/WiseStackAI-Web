@@ -14,6 +14,7 @@ import {
   resolveEffectiveLimits,
   type BillingAccountDocument,
   type LimitCheckResult,
+  type CreditLedgerWriteOptions,
   type CreditUsageHistoryFilters,
   type CreditUsageRecordDocument,
   type CreditUsageReason,
@@ -210,7 +211,7 @@ export class BillingService {
   async deductCredits(
     amount: number,
     reason: CreditUsageReason,
-    options: { evaluationId?: ObjectId; referenceId?: string } = {},
+    options: CreditLedgerWriteOptions = {},
     ctx?: BillingContext,
   ): Promise<number> {
     if (amount <= 0) {
@@ -251,7 +252,7 @@ export class BillingService {
   async addCredits(
     amount: number,
     reason: CreditUsageReason,
-    options: { referenceId?: string } = {},
+    options: CreditLedgerWriteOptions = {},
     ctx?: BillingContext,
   ): Promise<number> {
     if (amount <= 0) {

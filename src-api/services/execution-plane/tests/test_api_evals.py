@@ -106,6 +106,8 @@ async def test_eval_run_status_and_results(client: AsyncClient) -> None:
     status_body = status_response.json()
     assert status_body["status"] == "completed"
     assert status_body["progress"] == 1
+    assert isinstance(status_body["completed_at"], str)
+    assert "error_message" not in status_body
 
     results_response = await client.get(f"/evals/{job_id}/results", headers=AUTH_HEADERS)
     assert results_response.status_code == 200
@@ -136,6 +138,9 @@ async def test_eval_success_realistic_not_immediate(client: AsyncClient) -> None
     status_body = status_response.json()
     assert status_body["status"] in ("queued", "running")
     assert status_body["status"] != "completed"
+    assert "completed_at" not in status_body
+    assert "error_message" not in status_body
+    assert status_body.get("message") is None or isinstance(status_body["message"], str)
 
     results_response = await client.get(f"/evals/{job_id}/results", headers=AUTH_HEADERS)
     assert results_response.status_code == 409

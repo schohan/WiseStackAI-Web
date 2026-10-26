@@ -39,6 +39,7 @@ export function evaluationRunRecordToWorkspaceRun(
 	return {
 		_id: String(raw._id),
 		status: String(raw.status ?? "queued"),
+		errorMessage: raw.errorMessage ? String(raw.errorMessage) : undefined,
 		runTrigger: raw.runTrigger ? String(raw.runTrigger) : undefined,
 		progress: mapProgress(raw.progress as Record<string, unknown> | undefined),
 		summary: mapSummary(raw.summary as Record<string, unknown> | undefined),

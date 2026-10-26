@@ -52,6 +52,40 @@ describe("toWorkspaceEvaluationViewModel", () => {
 		expect(view.attentionLabel).toBeNull();
 	});
 
+	it("explains a failed run without exposing an internal detail that was not stored", () => {
+		const view = toRunViewModel(
+			"ws-1",
+			"def-1",
+			{
+				_id: "run-failed",
+				status: "failed",
+				createdAt: "2024-02-03T00:00:00.000Z",
+				updatedAt: "2024-02-03T00:00:00.000Z",
+			},
+			1,
+		);
+		expect(view.failureMessage).toMatch(/Internal error/);
+		expect(view.failureNeedsCredits).toBe(false);
+	});
+
+	it("keeps a credit failure specific", () => {
+		const view = toRunViewModel(
+			"ws-1",
+			"def-1",
+			{
+				_id: "run-credits",
+				status: "failed",
+				errorMessage:
+					"Insufficient credits for Acme: balance 0, required 12. Please top up or upgrade your plan.",
+				createdAt: "2024-02-03T00:00:00.000Z",
+				updatedAt: "2024-02-03T00:00:00.000Z",
+			},
+			1,
+		);
+		expect(view.failureMessage).toMatch(/Insufficient credits/);
+		expect(view.failureNeedsCredits).toBe(true);
+	});
+
 	it("links completed run results to run results route", () => {
 		const view = toRunViewModel("ws-1", "def-1", definition.runs![0]!, 1);
 		expect(view.primaryActionHref).toBe(

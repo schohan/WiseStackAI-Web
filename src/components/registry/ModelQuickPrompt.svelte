@@ -23,9 +23,22 @@
 		status?: string;
 		teams?: TeamOption[];
 		activeTeamId?: string;
+		teamId?: string;
+		projectId?: string;
+		workspaceId?: string;
 	}
 
-	let { orgId, inferenceId, modelName, status, teams = [], activeTeamId }: Props = $props();
+	let {
+		orgId,
+		inferenceId,
+		modelName,
+		status,
+		teams = [],
+		activeTeamId,
+		teamId,
+		projectId,
+		workspaceId,
+	}: Props = $props();
 
 	let creditCost = $state(QUICK_PROMPT_CREDIT_COST);
 	const canPrompt = $derived(status !== "deprecated" && status !== "inactive");
@@ -83,6 +96,9 @@
 				inferenceId,
 				prompt: prompt.trim(),
 				...(templateId ? { promptTemplateId: templateId } : {}),
+				...(teamId ? { teamId } : {}),
+				...(projectId ? { projectId } : {}),
+				...(workspaceId ? { workspaceId } : {}),
 			});
 			if (generation !== pollGeneration) return;
 			result = current;

@@ -75,6 +75,7 @@ function services(options?: { credits?: boolean }): ToolServices {
       getResults: async () => ({ results: [], total: 0, skip: 0, limit: 100 }),
     },
     billing: { getBalance: async () => 42, getBillingStatus: async () => ({ creditBalance: 42 }) as never },
+    spend: { summarize: async () => ({ totalSpent: 0 }) as never },
     openPortal: async () => ({ url: "https://billing.example/portal" }),
   };
 }

@@ -1,6 +1,8 @@
+import { ObjectId } from "mongodb";
 import { describe, expect, it } from "vitest";
 import type { InferenceModelDocument } from "./inference-model.schema";
 import {
+  catalogModelIdFromInferenceDoc,
   pricingFromCatalogModel,
   pricingPer1kFromInferenceDoc,
   resolveRegistryPricing,
@@ -88,5 +90,34 @@ describe("registry pricing extraction", () => {
       output1kTokens: 0.0007999999999999999,
       currency: "USD",
     });
+  });
+});
+
+describe("catalogModelIdFromInferenceDoc", () => {
+  const sharedTailMatch = {
+    _id: new ObjectId("6a433ca72cd52aca7ac4cb88"),
+  } as ModelDocument;
+
+  it("keeps the inference model's own staged id when another model shares the slug tail", () => {
+    const doc = {
+      _id: new ObjectId(),
+      id: "mistral/mistral-large",
+      stagedModelId: "6a25cc9d0b4459f22f83eab8",
+    } as unknown as InferenceModelDocument;
+
+    expect(catalogModelIdFromInferenceDoc(doc, sharedTailMatch)).toBe(
+      "6a25cc9d0b4459f22f83eab8",
+    );
+  });
+
+  it("uses the slug-matched catalog model when the inference doc has no staged id", () => {
+    const doc = {
+      _id: new ObjectId(),
+      id: "mistral/mistral-large",
+    } as unknown as InferenceModelDocument;
+
+    expect(catalogModelIdFromInferenceDoc(doc, sharedTailMatch)).toBe(
+      "6a433ca72cd52aca7ac4cb88",
+    );
   });
 });

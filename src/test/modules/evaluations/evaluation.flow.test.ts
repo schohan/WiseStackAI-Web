@@ -201,11 +201,39 @@ describe("evaluation async flow", () => {
     const synced = await service.syncFromBackend(evalId, ctx);
     expect(synced?.status).toBe("failed");
     expect(synced?.completedAt).toBeTruthy();
+    expect(synced?.errorMessage).toMatch(/Internal error/);
+    expect(synced?.errorMessage).not.toMatch(/not found/i);
 
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: orgId });
     expect(account?.creditBalance).toBe(90);
+  });
+
+  it("shows a credit failure and hides other failure details", async () => {
+    const { evalId } = await seedEvalFixtures();
+    const service = new EvaluationService(db, orgId);
+    const credit =
+      "Insufficient credits for Acme: balance 1, required 12. Please top up or upgrade your plan.";
+    const creditResult = await service.applyStatusCallback(evalId, {
+      run_id: evalId.toString(),
+      status: "failed",
+      message: credit,
+    });
+    expect(creditResult).toBe("ok");
+    const saved = await db.collection(EVALUATIONS_COLLECTION).findOne({ _id: evalId });
+    expect(saved?.errorMessage).toBe(credit);
+
+    const { evalId: otherId } = await seedEvalFixtures();
+    await service.applyStatusCallback(otherId, {
+      run_id: otherId.toString(),
+      status: "failed",
+      message: "arcee-ai/trinity-mini is no longer available on OpenRouter",
+    });
+    const hidden = await db.collection(EVALUATIONS_COLLECTION).findOne({ _id: otherId });
+    expect(hidden?.status).toBe("failed");
+    expect(String(hidden?.errorMessage)).toMatch(/Internal error/);
+    expect(String(hidden?.errorMessage)).not.toContain("trinity");
   });
 
   it("refunds credits when backend job disappears after a charged run", async () => {

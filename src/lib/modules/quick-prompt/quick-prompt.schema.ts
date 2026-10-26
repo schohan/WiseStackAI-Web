@@ -28,6 +28,11 @@ export interface QuickPromptDocument {
   status: ExecutionStatus;
   promptTemplateId?: ObjectId;
   promptTemplateEdited?: boolean;
+  /** Team that started the prompt, when the caller has one. */
+  teamId?: ObjectId | null;
+  projectId?: ObjectId | null;
+  /** Workspace preset id. */
+  presetId?: ObjectId | null;
   output?: QuickPromptOutput;
   creditsEstimated: number;
   creditsCharged: number;

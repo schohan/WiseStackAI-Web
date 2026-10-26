@@ -7,6 +7,7 @@ are checkpointed so a restarted worker skips them.
 from __future__ import annotations
 
 import asyncio
+import re
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
 
@@ -23,6 +24,26 @@ from app.core.trace_recorder import TraceEvent, TraceRecorder
 
 logger = structlog.get_logger()
 MatchingMode = Literal["ordered", "flexible", "dag"]
+_CREDIT_RE = re.compile(r"insufficient[_\s-]*credits?|not enough credits", re.IGNORECASE)
+
+
+def is_credit_failure(message: str) -> bool:
+    return bool(_CREDIT_RE.search(message))
+
+
+def status_error_message(errors: list[str]) -> str:
+    """Detail stored on a failed job. The control plane decides what the user sees."""
+    unique: list[str] = []
+    for item in errors:
+        text = " ".join(item.split())
+        if text and text not in unique:
+            unique.append(text[:500])
+    credit = next((item for item in unique if is_credit_failure(item)), None)
+    if credit:
+        return credit[:1000]
+    if not unique:
+        return "all units failed"
+    return "; ".join(unique)[:1000]
 
 
 class InferenceClient(Protocol):
@@ -109,6 +130,7 @@ class EvaluationRuntime:
         self._max_attempts = max(1, max_attempts)
         self._cancelled = False
         self._prior_events: list[TraceEvent] = []
+        self._unit_errors: list[str] = []
 
     async def run(self) -> StoredJobResults | None:
         run_id = self._run_id
@@ -116,6 +138,7 @@ class EvaluationRuntime:
         issues = DatasetNormalizer.validate(normalized.records)
 
         if not normalized.records:
+            logger.error("evaluation failed", run_id=run_id, error_message="empty_dataset")
             self._registry.set_status(
                 run_id,
                 "failed",
@@ -231,13 +254,20 @@ class EvaluationRuntime:
                 return None
 
             if completed_units == 0:
+                detail = status_error_message(self._unit_errors)
+                logger.error(
+                    "evaluation units failed",
+                    run_id=run_id,
+                    failed_units=failed_units,
+                    error_message=detail,
+                )
                 self._registry.set_status(
                     run_id,
                     "failed",
                     progress=1.0,
                     message="evaluation failed",
                     completed_at=datetime.now(UTC),
-                    error_message="all units failed",
+                    error_message=detail,
                 )
                 return None
 
@@ -276,13 +306,14 @@ class EvaluationRuntime:
             )
             raise
         except Exception as err:  # noqa: BLE001
-            logger.error("evaluation runtime failed", run_id=run_id, err=str(err))
+            detail = str(err)[:1000]
+            logger.error("evaluation runtime failed", run_id=run_id, err=detail)
             self._registry.set_status(
                 run_id,
                 "failed",
                 message="evaluation failed",
                 completed_at=datetime.now(UTC),
-                error_message=str(err),
+                error_message=detail or "evaluation_failed",
             )
             return None
         finally:
@@ -320,7 +351,10 @@ class EvaluationRuntime:
                         self._prior_events.extend(events)
                         return result, score
                     if checkpoint.state == "failed_permanent":
-                        return None, None
+                        error = checkpoint.payload.get("error")
+                        return self._note_unit_failure(
+                            error if isinstance(error, str) else "unit failed",
+                        )
                     attempt = checkpoint.attempt_count
                     if attempt > self._max_attempts:
                         await self._store.commit_checkpoint(
@@ -329,7 +363,7 @@ class EvaluationRuntime:
                             "failed_permanent",
                             {"error": "attempt_budget_exceeded"},
                         )
-                        return None, None
+                        return self._note_unit_failure("attempt_budget_exceeded")
                 try:
                     inference = await self._inference.infer(
                         record=record,
@@ -348,7 +382,7 @@ class EvaluationRuntime:
                             )
                         if self._store is None and not err.permanent:
                             raise
-                        return None, None
+                        return self._note_unit_failure(str(err))
                     continue
 
             step_base = f"{record.index}:{model_id}:{run_index}"
@@ -408,6 +442,11 @@ class EvaluationRuntime:
                     _checkpoint_payload(result, unit_events),
                 )
             return result, score
+
+    def _note_unit_failure(self, message: str) -> tuple[None, None]:
+        text = " ".join(message.split()).strip() or "unit failed"
+        self._unit_errors.append(text[:500])
+        return None, None
 
     async def _settled_units(self) -> dict[str, StoredCheckpoint]:
         if self._store is None:

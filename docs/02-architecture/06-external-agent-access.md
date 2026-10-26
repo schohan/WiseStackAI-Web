@@ -143,6 +143,7 @@ The org id in REST paths is the key's organization. Callers send `Authorization:
 | `get-evaluation` | `get_evaluation` | `GET /api/orgs/:orgId/evaluations/:evaluationId` | `evaluation.read` | `EvaluationService.getEvaluation` | poll |
 | `get-evaluation-results` | `get_evaluation_results` | `GET /api/orgs/:orgId/evaluations/:evaluationId/results` | `evaluation.read` | `EvaluationService.getResults` | sync |
 | `get-credits` | `get_credits` | `GET /api/orgs/:orgId/billing/credits` | `billing.view` | `BillingService.getBalance` | sync |
+| `get-credit-spend` | `get_credit_spend` | `GET /api/orgs/:orgId/billing/spend` | `billing.view` | `CreditSpendService.summarize` | sync |
 | `get-billing-status` | `get_billing_status` | `GET /api/orgs/:orgId/billing` | `billing.view` | `BillingService.getBillingStatus` | sync |
 | `open-billing-portal` | `open_billing_portal` | `POST /api/orgs/:orgId/billing/portal` | `billing.manage` | Stripe portal session | sync |
 

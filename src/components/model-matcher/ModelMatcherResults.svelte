@@ -77,6 +77,8 @@
 	let leftPaneEl = $state<HTMLElement | null>(null);
 	let rightPaneEl = $state<HTMLElement | null>(null);
 	let syncingScroll = false;
+	let copiedSide = $state<"left" | "right" | null>(null);
+	let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 	const active = $derived(
 		trial ? trial.status === "queued" || trial.status === "running" : false,
@@ -98,14 +100,23 @@
 
 	const judgments = $derived((trial?.judgments ?? []) as ModelMatcherJudgment[]);
 
-	const successfulModels = $derived(
-		trial
-			? trial.models.filter((model) => {
-					const out = trial.outputs.find((o) => o.inferenceId === model.inferenceId);
-					return Boolean(out?.text) && !out?.error;
-				})
-			: [],
-	);
+	function successfulFrom(record: ModelMatcherRecord) {
+		return record.models.filter((model) => {
+			const out = record.outputs.find((o) => o.inferenceId === model.inferenceId);
+			return Boolean(out?.text) && !out?.error;
+		});
+	}
+
+	function syncPanes(record: ModelMatcherRecord) {
+		if (panesInitialized || record.status !== "completed") return;
+		const ok = successfulFrom(record);
+		if (ok.length === 0) return;
+		pickInitialPanes(ok);
+		panesInitialized = true;
+		if (blindMode) namesRevealed = false;
+	}
+
+	const successfulModels = $derived(trial ? successfulFrom(trial) : []);
 
 	const rankRows = $derived(
 		rankModelsFromJudgments(
@@ -213,15 +224,7 @@
 			promptSynced = t.prompt;
 			winnerId = t.winnerInferenceId ?? "";
 			evaluations = evals;
-			const ok = t.models.filter((model) => {
-				const out = t.outputs.find((o) => o.inferenceId === model.inferenceId);
-				return Boolean(out?.text) && !out?.error;
-			});
-			if (!panesInitialized && ok.length > 0) {
-				pickInitialPanes(ok);
-				panesInitialized = true;
-				if (blindMode) namesRevealed = false;
-			}
+			syncPanes(t);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load match";
 		} finally {
@@ -234,19 +237,11 @@
 	});
 
 	$effect(() => {
-		if (!trial || !active) return;
+		if (!active) return;
 		const stop = startModelMatcherPolling(orgId, trialId, (next) => {
-			trial = next as ModelMatcherRecord;
-			if (!panesInitialized) {
-				const ok = next.models.filter((model) => {
-					const out = next.outputs.find((o) => o.inferenceId === model.inferenceId);
-					return Boolean(out?.text) && !out?.error;
-				});
-				if (ok.length >= 2) {
-					pickInitialPanes(ok);
-					panesInitialized = true;
-				}
-			}
+			const record = next as ModelMatcherRecord;
+			trial = record;
+			syncPanes(record);
 		});
 		return () => stop();
 	});
@@ -425,8 +420,18 @@
 		return model.displayName;
 	}
 
-	function copyText(text: string) {
-		void navigator.clipboard?.writeText(text);
+	async function copyText(text: string, side?: "left" | "right") {
+		try {
+			await navigator.clipboard.writeText(text);
+		} catch {
+			return;
+		}
+		if (!side) return;
+		copiedSide = side;
+		clearTimeout(copiedTimer);
+		copiedTimer = setTimeout(() => {
+			if (copiedSide === side) copiedSide = null;
+		}, 1600);
 	}
 
 	function usd(value: number | null | undefined, digits = 4): string {
@@ -478,6 +483,42 @@
 		return trimmed.length > 80 ? `${trimmed.slice(0, 80)}…` : trimmed;
 	});
 </script>
+
+{#snippet compareActions(side: "left" | "right", text: string | undefined)}
+	<div class="flex flex-wrap gap-2">
+		<button
+			type="button"
+			class="inline-flex items-center rounded-md border border-brand-300 bg-brand-50 px-2.5 py-1 text-xs font-medium text-brand-700 underline decoration-brand-400 underline-offset-2 hover:bg-brand-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:border-brand-700 dark:bg-brand-950/50 dark:text-brand-200 dark:decoration-brand-500 dark:hover:bg-brand-900/50"
+			aria-pressed={focusPane === side}
+			onclick={() => (focusPane = focusPane === side ? "none" : side)}
+		>
+			{focusPane === side ? "Exit focus" : "Focus"}
+		</button>
+		<span class="relative inline-flex">
+			<button
+				type="button"
+				class="inline-flex items-center rounded-md border border-slate-400 bg-white px-2.5 py-1 text-xs font-medium text-slate-800 underline decoration-slate-400 underline-offset-2 hover:bg-slate-100 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-slate-500 disabled:cursor-not-allowed disabled:no-underline disabled:opacity-40 dark:border-slate-500 dark:bg-slate-800 dark:text-slate-100 dark:decoration-slate-400 dark:hover:bg-slate-700"
+				onclick={() => text && copyText(text, side)}
+				disabled={!text}
+				aria-describedby={copiedSide === side ? `copied-${side}` : undefined}
+			>
+				Copy
+			</button>
+			{#if copiedSide === side}
+				<span
+					id="copied-{side}"
+					role="status"
+					class="pointer-events-none absolute bottom-full left-1/2 z-20 mb-2 -translate-x-1/2 whitespace-nowrap rounded-md bg-slate-900 px-2 py-1 text-[11px] font-medium text-white shadow-md dark:bg-white dark:text-slate-900"
+				>
+					Text copied
+					<span
+						class="absolute left-1/2 top-full -translate-x-1/2 border-4 border-transparent border-t-slate-900 dark:border-t-white"
+					></span>
+				</span>
+			{/if}
+		</span>
+	</div>
+{/snippet}
 
 <FindModelsWorkspaceLayout
 	{orgId}
@@ -650,7 +691,7 @@
 				</p>
 			{/if}
 
-			{#if successfulModels.length === 0}
+			{#if trial.status !== "completed" || successfulModels.length === 0}
 				<div class="grid gap-3 md:grid-cols-2">
 					{#each trial.models as model}
 						{@const out = outputFor(model.inferenceId)}
@@ -852,24 +893,7 @@
 										usage={leftOut?.usage}
 										tokenCount={leftOut?.tokenCount}
 									/>
-									<div class="flex flex-wrap gap-2">
-									<button
-										type="button"
-										class="btn text-xs"
-										onclick={() =>
-											(focusPane = focusPane === "left" ? "none" : "left")}
-									>
-										{focusPane === "left" ? "Exit focus" : "Focus"}
-									</button>
-									<button
-										type="button"
-										class="btn text-xs"
-										onclick={() => leftOut?.text && copyText(leftOut.text)}
-										disabled={!leftOut?.text}
-									>
-										Copy
-									</button>
-									</div>
+									{@render compareActions("left", leftOut?.text)}
 								</footer>
 							</section>
 						{/if}
@@ -946,24 +970,7 @@
 										usage={rightOut?.usage}
 										tokenCount={rightOut?.tokenCount}
 									/>
-									<div class="flex flex-wrap gap-2">
-									<button
-										type="button"
-										class="btn text-xs"
-										onclick={() =>
-											(focusPane = focusPane === "right" ? "none" : "right")}
-									>
-										{focusPane === "right" ? "Exit focus" : "Focus"}
-									</button>
-									<button
-										type="button"
-										class="btn text-xs"
-										onclick={() => rightOut?.text && copyText(rightOut.text)}
-										disabled={!rightOut?.text}
-									>
-										Copy
-									</button>
-									</div>
+									{@render compareActions("right", rightOut?.text)}
 								</footer>
 							</section>
 						{/if}

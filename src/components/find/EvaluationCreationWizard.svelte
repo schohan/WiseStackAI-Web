@@ -423,7 +423,14 @@
 			class="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 mb-5"
 			role="alert"
 		>
-			<p class="text-sm text-danger">{error}</p>
+			<p class="text-sm text-danger">
+				{error}
+				{#if error.toLowerCase().includes("credit")}
+					<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
+						Add credits
+					</a>
+				{/if}
+			</p>
 		</div>
 	{/if}
 

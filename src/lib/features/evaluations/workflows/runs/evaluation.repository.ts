@@ -530,7 +530,9 @@ export class EvaluationRepository {
   async updateStatus(
     id: ObjectId,
     status: EvaluationStatus,
-    extra?: Partial<Pick<EvaluationDocument, "startedAt" | "completedAt" | "progress">>,
+    extra?: Partial<
+      Pick<EvaluationDocument, "startedAt" | "completedAt" | "progress" | "errorMessage">
+    >,
   ): Promise<EvaluationDocument | null> {
     const setFields: Record<string, unknown> = {
       status,
@@ -539,6 +541,7 @@ export class EvaluationRepository {
     if (extra?.startedAt) setFields.startedAt = extra.startedAt;
     if (extra?.completedAt) setFields.completedAt = extra.completedAt;
     if (extra?.progress) setFields.progress = extra.progress;
+    if (extra?.errorMessage) setFields.errorMessage = extra.errorMessage;
 
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)

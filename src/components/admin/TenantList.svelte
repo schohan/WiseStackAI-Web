@@ -1,4 +1,6 @@
 <script lang="ts">
+	import CreditSpendRanking from "./CreditSpendRanking.svelte";
+
 	interface OrgSummary {
 		_id: string;
 		name: string;
@@ -148,6 +150,7 @@
 </script>
 
 <div class="space-y-4">
+	<CreditSpendRanking />
 	<div class="flex flex-wrap items-center gap-3">
 		<div class="flex gap-2 flex-1 min-w-0">
 			<input

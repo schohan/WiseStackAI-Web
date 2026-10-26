@@ -21,6 +21,10 @@
 		formatWorkspaceHomeDate,
 	} from "../../lib/find/workspace-home";
 	import {
+		EVALUATION_INTERNAL_FAILURE_MESSAGE,
+		isInsufficientCreditsFailure,
+	} from "../../lib/features/evaluations/workflows/runs/evaluation-failure-message";
+	import {
 		progressPercent,
 		startEvaluationRunPolling,
 	} from "../../lib/evaluation-poll";
@@ -74,6 +78,7 @@
 		evaluationPreset?: "performance" | "cost" | "balanced";
 		config: { metrics: string[]; runsPerSample: number; temperature?: number };
 		status: "queued" | "running" | "completed" | "failed" | "cancelled";
+		errorMessage?: string;
 		progress?: { completed: number; total: number };
 		startedAt?: string;
 		completedAt?: string;
@@ -579,9 +584,19 @@
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-2 capitalize">
 				Evaluation {evaluation.status}
 			</h2>
-			<p class="text-sm text-slate-500 dark:text-slate-400">
-				Results will appear after the run completes. This page refreshes automatically.
-			</p>
+			{#if evaluation.status === "failed"}
+				{@const failureMessage = evaluation.errorMessage?.trim() || EVALUATION_INTERNAL_FAILURE_MESSAGE}
+				<p class="text-sm text-danger">{failureMessage}</p>
+				{#if isInsufficientCreditsFailure(failureMessage)}
+					<a href="/app/settings/billing" class="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+						Add credits
+					</a>
+				{/if}
+			{:else}
+				<p class="text-sm text-slate-500 dark:text-slate-400">
+					Results will appear after the run completes. This page refreshes automatically.
+				</p>
+			{/if}
 			{#if runProgressPct != null}
 				<div class="mt-6 max-w-xs mx-auto">
 					<div class="h-2 rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden">

@@ -3,8 +3,17 @@ import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import { BillingRepository } from "../../../billing/workflows/accounts/billing.repository";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
-import { InsufficientCreditsError } from "../../../billing/workflows/accounts/billing.schema";
-import { estimateModelMatcherCredits } from "../../../billing/workflows/accounts/credit-costs";
+import { InsufficientCreditsError, type CreditLedgerWriteOptions } from "../../../billing/workflows/accounts/billing.schema";
+import {
+  CREDIT_COSTS,
+  estimateModelMatcherCredits,
+} from "../../../billing/workflows/accounts/credit-costs";
+import {
+  buildEqualModelLines,
+  refundLedgerOptions,
+  selectChargeToReverse,
+} from "../../../billing/workflows/spend/credit-spend-lines";
+import { loadInferenceRateSnapshots } from "../../../billing/workflows/spend/credit-spend-rates";
 import { EvaluationRepository } from "../../../evaluations/workflows/runs/evaluation.repository";
 import { InferenceRegistryService } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import { ModelRegistryRepository } from "../../../model-registry/workflows/catalog/model-registry.repository";
@@ -384,7 +393,7 @@ export class ModelMatcherService {
         await this.billing.deductCredits(
           creditsEstimated,
           "model_matcher",
-          { referenceId: trial._id.toString() },
+          await this.matcherChargeOptions(trial, creditsEstimated),
           ctx,
         );
       } catch (err) {
@@ -459,7 +468,7 @@ export class ModelMatcherService {
         await this.billing.deductCredits(
           creditsEstimated,
           "model_matcher",
-          { referenceId: trial._id.toString() },
+          await this.matcherChargeOptions(trial, creditsEstimated),
           ctx,
         );
       } catch (err) {
@@ -1064,9 +1073,57 @@ export class ModelMatcherService {
     const refunded = refunds.reduce((sum, row) => sum + Math.abs(row.amount), 0);
     const outstanding = charged - refunded;
     if (outstanding <= 0) return;
-    await this.billingRepo.addCredits(Math.min(amount, outstanding), "refund", {
-      referenceId,
-    });
+    const refundAmount = Math.min(amount, outstanding);
+    const charge = selectChargeToReverse(charges, refunds);
+    await this.billingRepo.addCredits(
+      refundAmount,
+      "refund",
+      charge
+        ? refundLedgerOptions(charge, refundAmount, { referenceId })
+        : { referenceId },
+    );
+  }
+
+  private async matcherChargeOptions(
+    trial: ModelMatcherDocument,
+    credits: number,
+  ): Promise<CreditLedgerWriteOptions> {
+    const rates = await loadInferenceRateSnapshots(
+      this.db,
+      trial.models.map((model) => model.inferenceId),
+    );
+    const lines = buildEqualModelLines(
+      -credits,
+      trial.models.map((model) => {
+        const pricing = rates.get(model.inferenceId);
+        return {
+          inferenceId: model.inferenceId,
+          displayName: model.displayName,
+          providerSlug: model.providerSlug,
+          sampleCount: 1,
+          unitCredits: CREDIT_COSTS.modelMatcherRun,
+          rateSource: "charge_time" as const,
+          ...(pricing
+            ? {
+                input1kTokens: pricing.input1kTokens,
+                output1kTokens: pricing.output1kTokens,
+                currency: pricing.currency,
+              }
+            : {}),
+        };
+      }),
+    );
+    return {
+      referenceId: trial._id.toString(),
+      attribution: {
+        activityId: trial._id.toString(),
+        teamId: trial.teamId,
+        projectId: trial.projectId ?? null,
+        workspaceId: trial.presetId,
+        createdBy: trial.createdBy,
+        ...(lines.length > 0 ? { models: lines } : {}),
+      },
+    };
   }
 }
 

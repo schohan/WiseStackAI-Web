@@ -153,6 +153,11 @@ export interface EvaluationDocument {
   evaluationPreset?: EvaluationPreset;
   options?: EvaluationOptions;
   status: EvaluationStatus;
+  /**
+   * User-facing reason when a run fails. Credit problems are specific.
+   * Other failures use a generic message; the original detail is logged.
+   */
+  errorMessage?: string;
   /** Status to restore when an archived definition is brought back. */
   statusBeforeArchive?: "draft" | "active";
   progress?: EvaluationProgress;

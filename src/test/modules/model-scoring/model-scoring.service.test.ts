@@ -65,6 +65,17 @@ describe("scoringSubjectFromInferenceDoc", () => {
       expect.arrayContaining(["Chat", "Text-to-text"]),
     );
   });
+
+  it("ignores OpenRouter latest-resolution aliases", () => {
+    const subject = scoringSubjectFromInferenceDoc(
+      inferenceDoc({
+        id: "~openai/gpt-latest",
+        name: "GPT Latest",
+        providerSlug: "~openai",
+      }) as never,
+    );
+    expect(subject).toBeNull();
+  });
 });
 
 describe("ModelScoringService", () => {

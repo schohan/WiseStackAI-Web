@@ -40,22 +40,71 @@ export interface BillingUsage {
 // ── Evaluation credits (UC-P.2, Flow 2.1) ───────────────────────────
 
 /** Reason for a credit balance change. */
-export type CreditUsageReason =
-  | "evaluation_run"
-  | "top_up"
-  | "plan_allowance"
-  | "monthly_allowance"
-  | "refund"
-  | "adjustment"
-  | "admin_grant"
-  | "drift_monitor"
-  | "quality_analysis"
-  | "safety_analysis"
-  | "storage_overage"
-  | "archive"
-  | "golden_synthesis"
-  | "model_matcher"
-  | "quick_prompt";
+export const CREDIT_USAGE_REASONS = [
+  "evaluation_run",
+  "top_up",
+  "plan_allowance",
+  "monthly_allowance",
+  "refund",
+  "adjustment",
+  "admin_grant",
+  "drift_monitor",
+  "quality_analysis",
+  "safety_analysis",
+  "storage_overage",
+  "archive",
+  "golden_synthesis",
+  "model_matcher",
+  "quick_prompt",
+] as const;
+
+export type CreditUsageReason = (typeof CREDIT_USAGE_REASONS)[number];
+
+export function isCreditUsageReason(value: string): value is CreditUsageReason {
+  return (CREDIT_USAGE_REASONS as readonly string[]).includes(value);
+}
+
+/** Where a model rate on a spend line came from. */
+export type CreditRateSource = "charge_time" | "backfill";
+
+/** One model's share of a credit charge or refund. Lines sum to the parent amount. */
+export interface CreditSpendModelLine {
+  modelId?: string;
+  inferenceId?: string;
+  displayName: string;
+  providerSlug?: string;
+  /** Signed credits. Negative on a charge, positive on a refund. */
+  credits: number;
+  sampleCount?: number;
+  /** Flat credits applied per billable sample, or per model when sampleCount is 1. */
+  unitCredits: number;
+  input1kTokens?: number;
+  output1kTokens?: number;
+  currency?: string;
+  /** Set when production pricing settles a provider bill onto this line. */
+  providerCostUsd?: number;
+  rateSource?: CreditRateSource;
+}
+
+/** Scope copied onto a spend or refund row at write time. */
+export interface CreditSpendAttribution {
+  activityId?: string;
+  teamId?: ObjectId | null;
+  projectId?: ObjectId | null;
+  workspaceId?: ObjectId | null;
+  createdBy?: ObjectId;
+  models?: CreditSpendModelLine[];
+  /** Charge row this refund reverses. */
+  reversesUsageId?: ObjectId;
+  /** Original spend reason, stored on refund rows so reports can net by activity. */
+  spendReason?: CreditUsageReason;
+}
+
+export interface CreditLedgerWriteOptions {
+  evaluationId?: ObjectId;
+  referenceId?: string;
+  attribution?: CreditSpendAttribution;
+}
 
 /** Single credit transaction: amount is signed (negative = deduct, positive = add). */
 export interface CreditUsageRecordDocument {
@@ -66,8 +115,18 @@ export interface CreditUsageRecordDocument {
   reason: CreditUsageReason;
   /** When reason is evaluation_run, link to evaluation. */
   evaluationId?: ObjectId;
-  /** Optional reference (e.g. Stripe payment id for top_up). */
+  /** Optional reference (e.g. Stripe payment id for top_up, or a run id). */
   referenceId?: string;
+  /** Run or job id for spend and refund rows. */
+  activityId?: string;
+  teamId?: ObjectId | null;
+  projectId?: ObjectId | null;
+  /** Workspace preset id. */
+  workspaceId?: ObjectId | null;
+  createdBy?: ObjectId;
+  models?: CreditSpendModelLine[];
+  reversesUsageId?: ObjectId;
+  spendReason?: CreditUsageReason;
   createdAt: Date;
 }
 

@@ -4,7 +4,12 @@ import { createAuditEntry } from "../audit/audit.helper";
 import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository";
 import { BillingService } from "../../features/billing/workflows/accounts/billing.service";
 import { InsufficientCreditsError } from "../../features/billing/workflows/accounts/billing.schema";
-import { estimateQuickPromptCredits } from "../../features/billing/workflows/accounts/credit-costs";
+import { estimateQuickPromptCredits, CREDIT_COSTS } from "../../features/billing/workflows/accounts/credit-costs";
+import {
+  buildEqualModelLines,
+  refundLedgerOptions,
+  selectChargeToReverse,
+} from "../../features/billing/workflows/spend/credit-spend-lines";
 import { providerUsageFromWire } from "../../provider-usage";
 import { PromptTemplateService } from "../prompts/prompt.service";
 import { getComplianceAccess } from "../compliance/compliance-access";
@@ -37,6 +42,9 @@ export interface CreateQuickPromptInput {
   inferenceId: string;
   prompt: string;
   promptTemplateId?: string;
+  teamId?: string;
+  projectId?: string;
+  workspaceId?: string;
 }
 
 function submitErrorMessage(err: unknown): string {
@@ -52,6 +60,15 @@ function submitErrorMessage(err: unknown): string {
 function providerSlugFromInferenceId(inferenceId: string): string {
   const slug = inferenceId.split("/").filter(Boolean)[0];
   return slug ?? "unknown";
+}
+
+function optionalObjectId(value: string | undefined, label: string): ObjectId | undefined {
+  const trimmed = value?.trim();
+  if (!trimmed) return undefined;
+  if (!ObjectId.isValid(trimmed)) {
+    throw new QuickPromptInvalidStateError(`${label} is invalid`);
+  }
+  return new ObjectId(trimmed);
 }
 
 function isTerminal(status: QuickPromptDocument["status"]): boolean {
@@ -127,6 +144,9 @@ export class QuickPromptService {
 
     await this.assertCompliance(detail.catalogModelId);
 
+    const teamId = optionalObjectId(input.teamId, "teamId");
+    const projectId = optionalObjectId(input.projectId, "projectId");
+    const presetId = optionalObjectId(input.workspaceId, "workspaceId");
     const creditsEstimated = estimateQuickPromptCredits();
     const now = new Date();
     const run = await this.repo.create({
@@ -143,6 +163,9 @@ export class QuickPromptService {
             promptTemplateEdited: binding.promptTemplateEdited === true,
           }
         : {}),
+      ...(teamId ? { teamId } : {}),
+      ...(projectId ? { projectId } : {}),
+      ...(presetId ? { presetId } : {}),
       creditsEstimated,
       creditsCharged: 0,
       createdAt: now,
@@ -154,7 +177,29 @@ export class QuickPromptService {
         await this.billing.deductCredits(
           creditsEstimated,
           "quick_prompt",
-          { referenceId: run._id.toString() },
+          {
+            referenceId: run._id.toString(),
+            attribution: {
+              activityId: run._id.toString(),
+              teamId: teamId ?? null,
+              projectId: projectId ?? null,
+              workspaceId: presetId ?? null,
+              createdBy: ctx.actorId,
+              models: buildEqualModelLines(-creditsEstimated, [
+                {
+                  inferenceId: detail.inferenceId,
+                  displayName: detail.name,
+                  providerSlug: providerSlugFromInferenceId(detail.inferenceId),
+                  sampleCount: 1,
+                  unitCredits: CREDIT_COSTS.quickPrompt,
+                  input1kTokens: detail.pricing.input1kTokens,
+                  output1kTokens: detail.pricing.output1kTokens,
+                  currency: detail.pricing.currency,
+                  rateSource: "charge_time",
+                },
+              ]),
+            },
+          },
           ctx,
         );
       } catch (err) {
@@ -325,7 +370,6 @@ export class QuickPromptService {
       referenceId,
       reason: "refund",
     });
-    if (refunds.length > 0) return;
 
     const charges = await this.billingRepo.getUsageHistory({
       referenceId,
@@ -333,7 +377,20 @@ export class QuickPromptService {
     });
     if (charges.length === 0) return;
 
-    await this.billingRepo.addCredits(amount, "refund", { referenceId });
+    const charged = charges.reduce((sum, row) => sum + Math.abs(row.amount), 0);
+    const refunded = refunds.reduce((sum, row) => sum + Math.abs(row.amount), 0);
+    const outstanding = charged - refunded;
+    if (outstanding <= 0) return;
+
+    const refundAmount = Math.min(amount, outstanding);
+    const charge = selectChargeToReverse(charges, refunds);
+    await this.billingRepo.addCredits(
+      refundAmount,
+      "refund",
+      charge
+        ? refundLedgerOptions(charge, refundAmount, { referenceId })
+        : { referenceId },
+    );
   }
 }
 
@@ -348,6 +405,9 @@ export function serializeQuickPrompt(doc: QuickPromptDocument) {
     prompt: doc.prompt,
     promptTemplateId: doc.promptTemplateId?.toString(),
     promptTemplateEdited: doc.promptTemplateEdited,
+    teamId: doc.teamId?.toString(),
+    projectId: doc.projectId?.toString(),
+    workspaceId: doc.presetId?.toString(),
     status: doc.status,
     output: doc.output
       ? {

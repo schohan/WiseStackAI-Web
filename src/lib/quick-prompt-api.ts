@@ -50,7 +50,14 @@ export async function fetchQuickPromptEstimate(orgId: string): Promise<{
 
 export async function createQuickPrompt(
   orgId: string,
-  input: { inferenceId: string; prompt: string; promptTemplateId?: string },
+  input: {
+    inferenceId: string;
+    prompt: string;
+    promptTemplateId?: string;
+    teamId?: string;
+    projectId?: string;
+    workspaceId?: string;
+  },
 ): Promise<QuickPromptRecord> {
   const res = await fetch(`/api/orgs/${orgId}/quick-prompts`, {
     method: "POST",

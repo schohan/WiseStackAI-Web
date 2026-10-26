@@ -77,6 +77,10 @@
 		),
 	);
 
+	const newestRunFailure = $derived(
+		runViews[0]?.run.status === "failed" ? runViews[0] : null,
+	);
+
 	/** Newest completed run. Run lists are ordered newest first. */
 	const completedRun = $derived(runs.find((run) => run.status === "completed") ?? null);
 
@@ -169,6 +173,10 @@
 				? {
 						...r,
 						status: String(updated.status),
+						errorMessage:
+							typeof updated.errorMessage === "string"
+								? updated.errorMessage
+								: r.errorMessage,
 						progress:
 							updated.progress &&
 							typeof (updated.progress as { completed: number }).completed === "number"
@@ -396,6 +404,23 @@
 		{#if actionError}
 			<div class="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 mb-4 text-sm text-danger">
 				{actionError}
+				{#if actionError.toLowerCase().includes("credit")}
+					<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
+						Add credits
+					</a>
+				{/if}
+			</div>
+		{/if}
+
+		{#if newestRunFailure?.failureMessage}
+			<div class="mb-4 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
+				<p class="font-medium text-slate-900 dark:text-white">Run failed</p>
+				<p class="mt-1">{newestRunFailure.failureMessage}</p>
+				{#if newestRunFailure.failureNeedsCredits}
+					<a href="/app/settings/billing" class="mt-2 inline-block font-medium text-primary hover:underline">
+						Add credits
+					</a>
+				{/if}
 			</div>
 		{/if}
 
@@ -468,6 +493,9 @@
 									</td>
 									<td class="px-4 py-3">
 										<span class="badge {runView.statusClass} text-xs">{runView.statusLabel}</span>
+										{#if runView.failureMessage}
+											<p class="mt-1 max-w-xs text-xs text-danger">{runView.failureMessage}</p>
+										{/if}
 									</td>
 									<td class="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
 										{runView.dateLabel}

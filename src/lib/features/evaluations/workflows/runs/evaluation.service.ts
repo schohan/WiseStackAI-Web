@@ -5,6 +5,11 @@ import type { OrganizationPlan } from "../../../../modules/organization/organiza
 import { BillingRepository } from "../../../billing/workflows/accounts/billing.repository";
 import { InsufficientCreditsError, TIER_LIMITS } from "../../../billing/workflows/accounts/billing.schema";
 import {
+  refundLedgerOptions,
+  selectChargeToReverse,
+  buildEqualModelLines,
+} from "../../../billing/workflows/spend/credit-spend-lines";
+import {
   estimateEvaluationCredits,
   evalChecksFromMetrics,
   type EvalCheckFlags,
@@ -28,6 +33,7 @@ import { evaluationBackend } from "../../../../config";
 import type { ExecutionStatusUpdate } from "../../../../modules/cross-service-contracts/execution-status-update";
 import { credentialsByCatalogProviderId } from "../../../model-ingestion/workflows/source-management/resolve-credentials";
 import { statusCallbackDecision } from "./evaluation-callback-decision";
+import { userFacingEvaluationFailure } from "./evaluation-failure-message";
 import { evaluationTrace } from "./evaluation-trace";
 import {
   EvaluationBackendClient,
@@ -263,64 +269,69 @@ export class EvaluationService {
     const sampleCount = samples.length;
     const creditCost = await this.estimateCreditCostForEvaluation(evaluation);
 
-    if (creditCost > 0) {
-      const billingRepo = this.billingRepoForOrganization(evaluation.organizationId);
-      await this.deductRunCredits(
-        billingRepo,
-        evaluation.organizationId,
-        evaluationId,
-        creditCost,
-      );
-    }
-
-    const models = await this.loadModels(evaluation.modelIds);
-    if (models.length === 0) {
-      log.error(
-        { modelIds: evaluation.modelIds.map((id) => id.toString()) },
-        "no models resolved for evaluation",
-      );
-      throw new Error(
-        "No models found for this evaluation. Check that selected models still exist in the registry.",
-      );
-    }
-
     const totalWork =
       modelCount * sampleCount * evaluation.config.runsPerSample;
-    const credentialsByProviderId = await credentialsByCatalogProviderId(
-      this.db,
-      models.map((model) => model.providerId),
-    );
-    const providersById = await this.loadProviders(models);
-    const payload = buildEvalSubmitPayload({
-      evaluation,
-      organizationId: this.orgId,
-      samples: samples.map((s) => ({
-        input: s.input,
-        expectedOutput: s.expectedOutput,
-      })),
-      models,
-      mockScenario: evaluationBackend.defaultMockScenario,
-      credentialsByProviderId,
-      providersById,
-    });
-
-    log.info(
-      {
-        creditCost,
-        totalWork,
-        backendUrl: evaluationBackend.baseUrl,
-      },
-      "submitting to evaluation backend",
-    );
 
     try {
+      if (creditCost > 0) {
+        const billingRepo = this.billingRepoForOrganization(evaluation.organizationId);
+        await this.deductRunCredits(
+          billingRepo,
+          evaluation,
+          creditCost,
+          sampleCount,
+        );
+      }
+
+      const models = await this.loadModels(evaluation.modelIds);
+      if (models.length === 0) {
+        log.error(
+          { modelIds: evaluation.modelIds.map((id) => id.toString()) },
+          "no models resolved for evaluation",
+        );
+        throw new Error(
+          "No models found for this evaluation. Check that selected models still exist in the registry.",
+        );
+      }
+
+      const credentialsByProviderId = await credentialsByCatalogProviderId(
+        this.db,
+        models.map((model) => model.providerId),
+      );
+      const providersById = await this.loadProviders(models);
+      const payload = buildEvalSubmitPayload({
+        evaluation,
+        organizationId: this.orgId,
+        samples: samples.map((s) => ({
+          input: s.input,
+          expectedOutput: s.expectedOutput,
+        })),
+        models,
+        mockScenario: evaluationBackend.defaultMockScenario,
+        credentialsByProviderId,
+        providersById,
+      });
+
+      log.info(
+        {
+          creditCost,
+          totalWork,
+          backendUrl: evaluationBackend.baseUrl,
+        },
+        "submitting to evaluation backend",
+      );
+
       await this.backendClient.submitRun(payload);
     } catch (err) {
-      log.error({ err }, "evaluation backend submit failed");
       if (creditCost > 0) {
-        await this.refundCreditsIfNeeded(evaluationId, evaluation);
-        log.info({ creditCost }, "credits refunded after submit failure");
+        try {
+          await this.refundCreditsIfNeeded(evaluationId, evaluation);
+          log.info({ creditCost }, "credits refunded after evaluation failure");
+        } catch (refundErr) {
+          log.error({ err: refundErr }, "credit refund failed");
+        }
       }
+      await this.recordRunFailure(evaluationId, err, log);
       throw err;
     }
 
@@ -394,9 +405,12 @@ export class EvaluationService {
           { jobId },
           "backend job not found; marking evaluation failed and refunding credits",
         );
-        const updated = await this.repo.updateStatus(evaluationId, "failed", {
-          completedAt: new Date(),
-        });
+        const updated = await this.failEvaluation(
+          evaluationId,
+          "backend job not found",
+          { completedAt: new Date() },
+          log,
+        );
         await this.refundCreditsIfNeeded(evaluationId, evaluation);
         return updated ?? evaluation;
       }
@@ -428,7 +442,18 @@ export class EvaluationService {
       );
     }
 
-    if (remote.status === "failed" || remote.status === "cancelled") {
+    if (remote.status === "failed") {
+      const updated = await this.failEvaluation(
+        evaluationId,
+        remote.error_message ?? remote.message,
+        { completedAt: new Date(), progress },
+        log,
+      );
+      await this.refundCreditsIfNeeded(evaluationId, evaluation);
+      return updated;
+    }
+
+    if (remote.status === "cancelled") {
       const updated = await this.repo.updateStatus(evaluationId, remote.status, {
         completedAt: new Date(),
         progress,
@@ -447,11 +472,15 @@ export class EvaluationService {
             ctx,
           );
         } catch (err) {
-          await this.repo.updateStatus(evaluationId, "failed", {
-            completedAt: new Date(),
-          });
+          const raw = err instanceof Error ? err.message : String(err);
+          const updated = await this.failEvaluation(
+            evaluationId,
+            raw,
+            { completedAt: new Date() },
+            log,
+          );
           await this.refundCreditsIfNeeded(evaluationId, evaluation);
-          throw err;
+          return updated ?? evaluation;
         }
       }
       return (
@@ -476,6 +505,9 @@ export class EvaluationService {
       evaluation.status === "running"
     ) {
       return this.syncFromBackend(evaluationId, ctx);
+    }
+    if (evaluation.status === "failed") {
+      return this.withFailureMessage(evaluation);
     }
     return evaluation;
   }
@@ -1192,7 +1224,8 @@ export class EvaluationService {
     if (!definition) {
       throw new EvaluationNotFoundError(definitionId.toString());
     }
-    return this.repo.findRunsForDefinition(definitionId);
+    const runs = await this.repo.findRunsForDefinition(definitionId);
+    return Promise.all(runs.map((run) => this.withFailureMessage(run)));
   }
 
   async listDefinitionsWithRuns(
@@ -1546,7 +1579,22 @@ export class EvaluationService {
       return "ok";
     }
 
-    const terminal = update.status === "failed" || update.status === "cancelled";
+    if (update.status === "failed") {
+      const updated = await this.failEvaluation(
+        evaluationId,
+        update.message,
+        { completedAt: new Date(), progress },
+        evaluationTrace("service.applyStatusCallback", {
+          orgId: this.orgId.toString(),
+          evaluationId: evaluationId.toString(),
+          jobId: evaluationId.toString(),
+        }),
+      );
+      await this.refundCreditsIfNeeded(evaluationId, evaluation);
+      return updated ? "ok" : "not_found";
+    }
+
+    const terminal = update.status === "cancelled";
     const updated = await this.repo.updateStatus(evaluationId, update.status, {
       startedAt:
         update.status === "running" && !evaluation.startedAt ? new Date() : evaluation.startedAt,
@@ -1592,6 +1640,65 @@ export class EvaluationService {
     return "ok";
   }
 
+  private async recordRunFailure(
+    evaluationId: ObjectId,
+    err: unknown,
+    log: ReturnType<typeof evaluationTrace>,
+  ): Promise<void> {
+    const raw = err instanceof Error ? err.message : String(err);
+    await this.failEvaluation(evaluationId, raw, { completedAt: new Date() }, log);
+  }
+
+  private async failEvaluation(
+    evaluationId: ObjectId,
+    raw: string | undefined,
+    extra: {
+      completedAt?: Date;
+      progress?: EvaluationDocument["progress"];
+    },
+    log: ReturnType<typeof evaluationTrace>,
+  ): Promise<EvaluationDocument | null> {
+    const failure = userFacingEvaluationFailure(raw);
+    if (failure.code === "insufficient_credits") {
+      log.warn({ detail: failure.logDetail }, "evaluation run failed");
+    } else {
+      log.error({ detail: failure.logDetail }, "evaluation run failed");
+    }
+    return this.repo.updateStatus(evaluationId, "failed", {
+      ...extra,
+      errorMessage: failure.errorMessage,
+    });
+  }
+
+  /** Fill in a user-facing reason for a failed run that was stored before one existed. */
+  private async withFailureMessage(
+    evaluation: EvaluationDocument,
+  ): Promise<EvaluationDocument> {
+    if (evaluation.status !== "failed" || evaluation.errorMessage?.trim()) {
+      return evaluation;
+    }
+    const log = evaluationTrace("service.withFailureMessage", {
+      orgId: this.orgId.toString(),
+      evaluationId: evaluation._id.toString(),
+      jobId: evaluation._id.toString(),
+    });
+    let raw: string | undefined;
+    try {
+      const remote = await this.backendClient.getStatus(evaluation._id.toString());
+      raw = remote.error_message ?? remote.message;
+    } catch (err) {
+      log.error({ err }, "could not load evaluation failure detail");
+      raw = err instanceof Error ? err.message : "evaluation failed";
+    }
+    const updated = await this.failEvaluation(
+      evaluation._id,
+      raw,
+      { completedAt: evaluation.completedAt ?? new Date() },
+      log,
+    );
+    return updated ?? evaluation;
+  }
+
   private async refundCreditsIfNeeded(
     evaluationId: ObjectId,
     evaluation: EvaluationDocument,
@@ -1605,21 +1712,35 @@ export class EvaluationService {
 
     const billingRepo = this.billingRepoForOrganization(evaluation.organizationId);
 
-    const refunds = await billingRepo.getUsageHistory({
-      evaluationId,
-      reason: "refund",
-    });
-    if (refunds.length > 0) return;
+    const [refunds, charges] = await Promise.all([
+      billingRepo.getUsageHistory({
+        evaluationId,
+        reason: "refund",
+        limit: 100,
+      }),
+      billingRepo.getUsageHistory({
+        evaluationId,
+        reason: "evaluation_run",
+        limit: 100,
+      }),
+    ]);
+    const charged = charges.reduce((sum, row) => sum + Math.abs(row.amount), 0);
+    const refunded = refunds.reduce((sum, row) => sum + Math.abs(row.amount), 0);
+    const outstanding = charged - refunded;
+    if (outstanding <= 0 || charges.length === 0) return;
 
-    const charges = await billingRepo.getUsageHistory({
-      evaluationId,
-      reason: "evaluation_run",
-    });
-    if (charges.length === 0) return;
-
-    await billingRepo.addCredits(creditCost, "refund", {
-      referenceId: evaluationId.toString(),
-    });
+    const refundAmount = Math.min(creditCost, outstanding);
+    const charge = selectChargeToReverse(charges, refunds);
+    await billingRepo.addCredits(
+      refundAmount,
+      "refund",
+      charge
+        ? refundLedgerOptions(charge, refundAmount, {
+            evaluationId,
+            referenceId: evaluationId.toString(),
+          })
+        : { evaluationId, referenceId: evaluationId.toString() },
+    );
   }
 
   // ── Mock evaluation engine (used when persisting locally without backend rows) ──
@@ -2051,22 +2172,51 @@ export class EvaluationService {
 
   private async deductRunCredits(
     billingRepo: BillingRepository,
-    organizationId: ObjectId,
-    evaluationId: ObjectId,
+    evaluation: EvaluationDocument,
     creditCost: number,
+    sampleCount: number,
   ): Promise<void> {
     if (creditCost <= 0) return;
     const balance = await billingRepo.getBalance();
     if (balance < creditCost) {
-      await this.throwInsufficientCredits(organizationId, balance, creditCost);
+      await this.throwInsufficientCredits(evaluation.organizationId, balance, creditCost);
     }
-    const newBalance = await billingRepo.deductCredits(
-      creditCost,
-      "evaluation_run",
-      { evaluationId },
+    const models = await this.loadModels(evaluation.modelIds);
+    const providers = await this.loadProviders(models);
+    const runs = evaluation.config?.runsPerSample ?? 1;
+    const billableSamples = Math.max(0, sampleCount * runs);
+    const lines = buildEqualModelLines(
+      -creditCost,
+      models.map((model) => {
+        const pricing = resolveModelPricing(model.pricing);
+        const provider = providers.get(model.providerId.toString());
+        return {
+          modelId: model._id.toString(),
+          displayName: model.displayName,
+          ...(provider ? { providerSlug: provider.slug } : {}),
+          sampleCount: billableSamples,
+          unitCredits: 0,
+          input1kTokens: pricing.input1kTokens,
+          output1kTokens: pricing.output1kTokens,
+          currency: pricing.currency,
+          rateSource: "charge_time" as const,
+        };
+      }),
     );
+    const newBalance = await billingRepo.deductCredits(creditCost, "evaluation_run", {
+      evaluationId: evaluation._id,
+      referenceId: evaluation._id.toString(),
+      attribution: {
+        activityId: evaluation._id.toString(),
+        teamId: evaluation.teamId,
+        projectId: evaluation.projectId ?? null,
+        workspaceId: evaluation.presetId ?? null,
+        createdBy: evaluation.createdBy,
+        ...(lines.length > 0 ? { models: lines } : {}),
+      },
+    });
     if (newBalance === null) {
-      await this.throwInsufficientCredits(organizationId, balance, creditCost);
+      await this.throwInsufficientCredits(evaluation.organizationId, balance, creditCost);
     }
   }
 

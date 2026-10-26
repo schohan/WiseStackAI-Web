@@ -377,6 +377,16 @@
 												<span aria-hidden="true"> · </span>
 												{runView.dateLabel}
 											</p>
+											{#if runView.failureMessage}
+												<p class="mt-1 text-[11px] text-danger">
+													{runView.failureMessage}
+													{#if runView.failureNeedsCredits}
+														<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
+															Add credits
+														</a>
+													{/if}
+												</p>
+											{/if}
 											{#if runView.run.status === "running" && runView.run.progress}
 												<div
 													class="mt-2 h-1.5 max-w-xs rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden"

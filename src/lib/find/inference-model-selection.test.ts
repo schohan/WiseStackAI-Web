@@ -39,6 +39,16 @@ describe("inferenceRowToRegistryModel", () => {
 			inferenceRowToRegistryModel({ ...row, catalogModelId: undefined }),
 		).toBeNull();
 	});
+
+	it("drops OpenRouter latest-resolution aliases", () => {
+		expect(
+			inferenceRowToRegistryModel({
+				...row,
+				inferenceId: "~openai/gpt-latest",
+				providerLabel: "~openai",
+			}),
+		).toBeNull();
+	});
 });
 
 describe("fetchActiveInferenceModelsForSelection", () => {
@@ -67,10 +77,45 @@ describe("fetchActiveInferenceModelsForSelection", () => {
 
 		const models = await fetchActiveInferenceModelsForSelection();
 		expect(fetchMock).toHaveBeenCalledWith(
-			"/api/registry/inference-models?status=active&limit=200",
+			"/api/registry/inference-models?status=active&limit=15000&offset=0&sort=displayName&order=asc",
 		);
 		expect(models).toHaveLength(1);
 		expect(models[0]?._id).toBe("abc123");
+
+		vi.unstubAllGlobals();
+	});
+
+	it("follows pages until every active model is loaded", async () => {
+		const row = {
+			inferenceId: "openai/gpt-4",
+			name: "GPT-4",
+			outputModalities: ["Chat"],
+			contextTokens: 128000,
+			pricing: { input1kTokens: 0.03, output1kTokens: 0.06, currency: "USD" },
+			catalogModelId: "page-1",
+			providerLabel: "OpenAI",
+		};
+		const fetchMock = vi
+			.fn()
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({ models: [row], total: 2 }),
+			})
+			.mockResolvedValueOnce({
+				ok: true,
+				json: async () => ({
+					models: [{ ...row, inferenceId: "anthropic/claude", catalogModelId: "page-2", providerLabel: "Anthropic", name: "Claude" }],
+					total: 2,
+				}),
+			});
+		vi.stubGlobal("fetch", fetchMock);
+
+		const models = await fetchActiveInferenceModelsForSelection();
+		expect(models.map((model) => model._id)).toEqual(["page-1", "page-2"]);
+		expect(fetchMock).toHaveBeenNthCalledWith(
+			2,
+			"/api/registry/inference-models?status=active&limit=15000&offset=1&sort=displayName&order=asc",
+		);
 
 		vi.unstubAllGlobals();
 	});

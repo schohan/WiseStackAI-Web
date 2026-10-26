@@ -13,7 +13,9 @@ import {
   EvaluationLimitError,
 } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 import { InsufficientCreditsError } from "../../../../../../../lib/features/billing/workflows/accounts/billing.schema";
+import { evaluationRunClientError } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation-run-error";
 import { EvaluationBackendError } from "../../../../../../../lib/modules/evaluation-backend-client";
+import { logger } from "../../../../../../../lib/shared/logger";
 
 export const prerender = false;
 
@@ -180,26 +182,27 @@ export async function POST({
     if (err instanceof EvaluationLimitError) {
       return jsonResponse({ error: err.message, code: "EVALUATION_LIMIT_REACHED" }, 403);
     }
-    if (err instanceof InsufficientCreditsError) {
-      return jsonResponse(
-        {
-          error: err.message,
-          code: "INSUFFICIENT_CREDITS",
-          balance: err.balance,
-          required: err.required,
-        },
-        402,
-      );
+    if (err instanceof InsufficientCreditsError || err instanceof EvaluationBackendError) {
+      if (!(err instanceof InsufficientCreditsError)) {
+        logger.error(
+          {
+            err: err.message,
+            backendStatus: err.statusCode,
+            code: err.code,
+            orgId: orgId.toString(),
+            evaluationId: definitionId,
+          },
+          "evaluation run failed",
+        );
+      }
+      const clientError = evaluationRunClientError(err);
+      return jsonResponse(clientError.body, clientError.status);
     }
-    if (err instanceof EvaluationBackendError) {
-      return jsonResponse(
-        { error: err.message, code: err.code ?? "EVALUATION_BACKEND_ERROR" },
-        err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 503,
-      );
-    }
-    return jsonResponse(
-      { error: "Internal server error", code: "INTERNAL_ERROR" },
-      500,
+    logger.error(
+      { err, orgId: orgId.toString(), evaluationId: definitionId },
+      "evaluation run failed",
     );
+    const clientError = evaluationRunClientError(err);
+    return jsonResponse(clientError.body, clientError.status);
   }
 }

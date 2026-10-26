@@ -32,6 +32,14 @@ export interface InferenceRegistryFilters {
   offset?: number;
 }
 
+/**
+ * OpenRouter latest-resolution aliases (`~author/family-latest`) float to whatever
+ * model is newest. They are not a provider and not a concrete model.
+ */
+export function isOpenRouterLatestAlias(id: string): boolean {
+  return id.trim().startsWith("~");
+}
+
 /** Portion after the first `/`, for matching `artificialAnalysis.modelSlug` (e.g. `kwaivgi/kling-v3.0-pro` → `kling-v3.0-pro`). */
 export function openRouterSlugTail(openRouterId: string): string {
   const idx = openRouterId.indexOf("/");

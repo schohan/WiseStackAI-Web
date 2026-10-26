@@ -36,6 +36,7 @@ import { migration025PromptTemplates } from "./migrations/025-prompt-templates.j
 import { migration026ProviderConnections } from "./migrations/026-provider-connections.js";
 import { migration027BillingCommerceEvents } from "./migrations/027-billing-commerce-events.js";
 import { migration028PlatformJobs } from "./migrations/028-platform-jobs.js";
+import { migration029CreditSpendIndexes } from "./migrations/029-credit-spend-indexes.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -66,6 +67,7 @@ const ALL_MIGRATIONS = [
   migration026ProviderConnections,
   migration027BillingCommerceEvents,
   migration028PlatformJobs,
+  migration029CreditSpendIndexes,
 ];
 
 async function main(): Promise<void> {

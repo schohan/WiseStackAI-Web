@@ -7,7 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.core.evaluation_runtime import EvaluationRuntime
+from app.core.evaluation_runtime import EvaluationRuntime, status_error_message
+from app.core.inference_client import InferenceError
 from app.core.job_registry import JobRegistry
 from app.core.submit_payload import parse_eval_submit_payload
 
@@ -100,3 +101,60 @@ async def test_runtime_cancel_stops_before_completion() -> None:
     assert result is None
     final = registry.get(payload.run_id)
     assert final.status == "cancelled"
+
+
+class _FailingInference:
+    def __init__(self, message: str) -> None:
+        self._message = message
+
+    async def infer(self, *, record, model, run_index):  # noqa: ANN001
+        del record, model, run_index
+        raise InferenceError(self._message, permanent=True)
+
+
+async def _fail_job(message: str, run_id: str):
+    registry = JobRegistry()
+    payload = _runtime_payload(run_id=run_id, model_ids=["model_a"], runs_per_sample=1)
+    entry = registry.register(
+        run_id=payload.run_id,
+        status="queued",
+        started_at=datetime.now(UTC),
+        scenario_name="runtime",
+    )
+    runtime = EvaluationRuntime(
+        payload=payload,
+        registry=registry,
+        abort_event=entry.abort_event,
+        inference=_FailingInference(message),
+    )
+    await runtime.run()
+    return registry.get(payload.run_id)
+
+
+@pytest.mark.asyncio
+async def test_runtime_records_unit_failure_detail() -> None:
+    entry = await _fail_job("model is no longer available", "run_runtime_unit_failed")
+    assert entry.status == "failed"
+    assert entry.error_message is not None
+    assert "no longer available" in entry.error_message
+
+
+@pytest.mark.asyncio
+async def test_runtime_keeps_credit_failures_identifiable() -> None:
+    entry = await _fail_job(
+        "Insufficient credits: balance 0, required 4",
+        "run_runtime_credits",
+    )
+    assert entry.status == "failed"
+    assert entry.error_message is not None
+    assert "Insufficient credits" in entry.error_message
+
+
+def test_status_error_message_prefers_a_credit_failure() -> None:
+    message = status_error_message(
+        [
+            "model is no longer available",
+            "provider returned 402 insufficient credits",
+        ]
+    )
+    assert "insufficient credits" in message.lower()

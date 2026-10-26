@@ -495,7 +495,7 @@
 					</div>
 				{:else}
 					<div class="divide-y divide-slate-100 dark:divide-gray-800">
-						{#each displayCatalogRows as match (match.modelId)}
+						{#each displayCatalogRows as match (`${match.inferenceId ?? match.modelId}:${match.providerName}`)}
 							{@const selected = shortlistedIds.has(match.modelId)}
 							<button
 								type="button"

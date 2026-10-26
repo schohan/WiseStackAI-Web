@@ -9,6 +9,7 @@ import {
   type BillingAccountDocument,
   type BillingLimits,
   type BillingUsageField,
+  type CreditLedgerWriteOptions,
   type CreditUsageReason,
   type CreditUsageRecordDocument,
   type CreditUsageHistoryFilters,
@@ -244,7 +245,7 @@ export class BillingRepository {
   async deductCredits(
     amount: number,
     reason: CreditUsageReason,
-    options: { evaluationId?: ObjectId; referenceId?: string } = {},
+    options: CreditLedgerWriteOptions = {},
   ): Promise<number | null> {
     if (amount <= 0) throw new Error("deductCredits amount must be positive");
 
@@ -264,17 +265,9 @@ export class BillingRepository {
 
     if (!result) return null;
 
-    const record = {
-      organizationId: this.orgId,
-      amount: -amount,
-      reason,
-      createdAt: new Date(),
-      ...(options.evaluationId && { evaluationId: options.evaluationId }),
-      ...(options.referenceId && { referenceId: options.referenceId }),
-    };
     await this.db
       .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
-      .insertOne(record as OptionalUnlessRequiredId<CreditUsageRecordDocument>);
+      .insertOne(ledgerRecord(this.orgId, -amount, reason, options));
 
     const newBalance = result.creditBalance ?? 0;
     await this.tryAutoTopOff(newBalance);
@@ -288,7 +281,7 @@ export class BillingRepository {
   async addCredits(
     amount: number,
     reason: CreditUsageReason,
-    options: { referenceId?: string } = {},
+    options: CreditLedgerWriteOptions = {},
   ): Promise<number> {
     if (amount <= 0) throw new Error("addCredits amount must be positive");
 
@@ -309,16 +302,9 @@ export class BillingRepository {
       );
     }
 
-    const record = {
-      organizationId: this.orgId,
-      amount,
-      reason,
-      createdAt: new Date(),
-      ...(options.referenceId && { referenceId: options.referenceId }),
-    };
     await this.db
       .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
-      .insertOne(record as OptionalUnlessRequiredId<CreditUsageRecordDocument>);
+      .insertOne(ledgerRecord(this.orgId, amount, reason, options));
 
     return result.creditBalance ?? 0;
   }
@@ -355,4 +341,31 @@ export class BillingRepository {
       referenceId: `auto_topoff_${topOff.packId}_${Date.now()}`,
     });
   }
+}
+
+function ledgerRecord(
+  organizationId: ObjectId,
+  amount: number,
+  reason: CreditUsageReason,
+  options: CreditLedgerWriteOptions,
+): OptionalUnlessRequiredId<CreditUsageRecordDocument> {
+  const record: OptionalUnlessRequiredId<CreditUsageRecordDocument> = {
+    organizationId,
+    amount,
+    reason,
+    createdAt: new Date(),
+  };
+  if (options.evaluationId) record.evaluationId = options.evaluationId;
+  if (options.referenceId) record.referenceId = options.referenceId;
+  const attribution = options.attribution;
+  if (!attribution) return record;
+  if (attribution.activityId) record.activityId = attribution.activityId;
+  if (attribution.teamId !== undefined) record.teamId = attribution.teamId;
+  if (attribution.projectId !== undefined) record.projectId = attribution.projectId;
+  if (attribution.workspaceId !== undefined) record.workspaceId = attribution.workspaceId;
+  if (attribution.createdBy) record.createdBy = attribution.createdBy;
+  if (attribution.models && attribution.models.length > 0) record.models = attribution.models;
+  if (attribution.reversesUsageId) record.reversesUsageId = attribution.reversesUsageId;
+  if (attribution.spendReason) record.spendReason = attribution.spendReason;
+  return record;
 }

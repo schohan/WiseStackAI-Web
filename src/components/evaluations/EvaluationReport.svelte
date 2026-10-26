@@ -4,6 +4,10 @@
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import { usageFromStoredMetrics } from "../../lib/provider-usage";
 	import { pollEvaluationUntilDone, progressPercent } from "../../lib/evaluation-poll";
+	import {
+		EVALUATION_INTERNAL_FAILURE_MESSAGE,
+		isInsufficientCreditsFailure,
+	} from "../../lib/features/evaluations/workflows/runs/evaluation-failure-message";
 
 	interface ModelResult {
 		modelId: string;
@@ -67,6 +71,7 @@
 			temperature?: number;
 		};
 		status: "queued" | "running" | "completed" | "failed" | "cancelled";
+		errorMessage?: string;
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
@@ -279,8 +284,14 @@
 					</div>
 				{/if}
 			{:else if evaluation.status === "failed"}
+				{@const failureMessage = evaluation.errorMessage?.trim() || EVALUATION_INTERNAL_FAILURE_MESSAGE}
 				<h3 class="text-base font-medium text-danger mb-1">Evaluation Failed</h3>
-				<p class="text-sm text-slate-500 dark:text-slate-400">Something went wrong during the evaluation run.</p>
+				<p class="text-sm text-danger">{failureMessage}</p>
+				{#if isInsufficientCreditsFailure(failureMessage)}
+					<a href="/app/settings/billing" class="mt-3 inline-block text-sm font-medium text-primary hover:underline">
+						Add credits
+					</a>
+				{/if}
 			{:else}
 				<h3 class="text-base font-medium text-slate-500 mb-1">Evaluation Cancelled</h3>
 				<p class="text-sm text-slate-400">This evaluation was cancelled.</p>

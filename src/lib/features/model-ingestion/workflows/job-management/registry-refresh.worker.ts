@@ -6,6 +6,10 @@ import {
   type ModelDocument,
   type ProviderDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
+import {
+  INFERENCE_MODELS_COLLECTION,
+  isOpenRouterLatestAlias,
+} from "../../../model-registry/workflows/catalog/inference-model.schema";
 import { syncArtificialAnalysisToStagedModels } from "./artificial-analysis-ingest";
 import { fetchOpenRouterModels, openRouterApiRoot, verifyOpenRouterApiKey } from "./openrouter-client";
 import {
@@ -450,7 +454,9 @@ async function refreshOpenRouterConnection(
     `fetching_openrouter_models (${connection.name})`,
     stats,
   );
-  const models = await fetchOpenRouterModels(signal, openRouterKey, apiRoot);
+  const models = (await fetchOpenRouterModels(signal, openRouterKey, apiRoot)).filter(
+    (model) => !isOpenRouterLatestAlias(model.id),
+  );
   stats.totalFetched += models.length;
 
       const byProvider = new Map<string, typeof models>();
@@ -626,6 +632,50 @@ async function refreshConnection(
   }
 }
 
+/** Drop providers and models created from OpenRouter `~author/...` aliases. */
+async function retireOpenRouterLatestAliases(db: Db): Promise<void> {
+  const now = new Date();
+  const providers = db.collection<ProviderDocument>(PROVIDERS_COLLECTION);
+  const aliasProviders = await providers
+    .find(
+      {
+        $or: [
+          { slug: { $regex: /^~/ } },
+          { name: { $regex: /^~/ } },
+          { "sourceKeys.openrouter": { $regex: /^~/ } },
+        ],
+      },
+      { projection: { _id: 1 } },
+    )
+    .toArray();
+
+  if (aliasProviders.length > 0) {
+    const providerIds = aliasProviders.map((provider) => provider._id);
+    await providers.updateMany(
+      { _id: { $in: providerIds } },
+      { $set: { status: "inactive", updatedAt: now } },
+    );
+    await db.collection(STAGED_MODELS_COLLECTION).updateMany(
+      { providerId: { $in: providerIds }, status: { $ne: "inactive" } },
+      { $set: { status: "inactive", updatedAt: now } },
+    );
+  }
+
+  await db.collection(INFERENCE_MODELS_COLLECTION).updateMany(
+    {
+      status: { $ne: "inactive" },
+      $or: [
+        { id: { $regex: /^~/ } },
+        { slug: { $regex: /^~/ } },
+        { providerSlug: { $regex: /^~/ } },
+        { canonical_slug: { $regex: /^~/ } },
+        { canonicalSlug: { $regex: /^~/ } },
+      ],
+    },
+    { $set: { status: "inactive", updatedAt: now } },
+  );
+}
+
 export async function executeRegistryRefreshJob(
   db: Db,
   jobId: ObjectId,
@@ -644,6 +694,7 @@ export async function executeRegistryRefreshJob(
 
   try {
     const targets = await connectionsForJob(db, job);
+    await retireOpenRouterLatestAliases(db);
     if (targets.length === 0) {
       await jobRepo.markFailed(jobId, "No provider sources to refresh", stats);
       return;

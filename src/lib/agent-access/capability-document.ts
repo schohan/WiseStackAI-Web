@@ -70,7 +70,7 @@ export function agentCard(origin: string) {
       {
         id: "billing",
         name: "Billing",
-        description: "Read credits and plan, and open the invoice portal.",
+        description: "Read credits, spend, and plan, and open the invoice portal.",
       },
     ],
     securitySchemes: {

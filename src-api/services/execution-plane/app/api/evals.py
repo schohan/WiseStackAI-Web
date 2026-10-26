@@ -12,8 +12,9 @@ from pydantic import BaseModel
 
 from app.auth import require_bearer
 from app.config import Settings
+from app.core.evaluation_runtime import status_error_message
 from app.core.job_launch import eval_submit_view, load_eval, schedule_eval
-from app.core.job_registry import JobRegistry
+from app.core.job_registry import JobEntry, JobRegistry
 from app.core.job_store import TERMINAL_STATUSES
 from app.core.scenarios import get_scenario
 from app.core.submit_payload import ContractValidationError, parse_eval_submit_payload
@@ -107,6 +108,25 @@ async def post_eval_run(
     return eval_submit_view(entry, acknowledge=True)
 
 
+def eval_status_body(job_id: str, entry: JobEntry) -> dict[str, object]:
+    """Unset status strings are omitted. The web contract rejects JSON null."""
+    body: dict[str, object] = {
+        "job_id": job_id,
+        "status": entry.status,
+        "progress": entry.progress,
+        "started_at": entry.started_at.isoformat(),
+    }
+    if entry.message is not None:
+        body["message"] = entry.message
+    if entry.completed_at is not None:
+        body["completed_at"] = entry.completed_at.isoformat()
+    if entry.error_message is not None:
+        body["error_message"] = entry.error_message
+    if entry.trace_events:
+        body["trace_event_count"] = len(entry.trace_events)
+    return body
+
+
 @router.get("/{job_id}/status")
 async def get_eval_status(
     job_id: str,
@@ -118,18 +138,20 @@ async def get_eval_status(
     entry = await load_eval(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
-    response: dict[str, object] = {
-        "job_id": job_id,
-        "status": entry.status,
-        "progress": entry.progress,
-        "message": entry.message,
-        "started_at": entry.started_at.isoformat(),
-        "completed_at": entry.completed_at.isoformat() if entry.completed_at else None,
-        "error_message": entry.error_message,
-    }
-    if entry.trace_events:
-        response["trace_event_count"] = len(entry.trace_events)
-    return response
+    body = eval_status_body(job_id, entry)
+    if entry.status == "failed" and entry.error_message in {None, "all units failed", "evaluation failed"}:
+        rows = await request.app.state.job_store.list_checkpoints(job_id)
+        errors = [
+            str(row.payload.get("error")).strip()
+            for row in rows
+            if row.state == "failed_permanent"
+            and isinstance(row.payload.get("error"), str)
+            and str(row.payload.get("error")).strip()
+        ]
+        detail = status_error_message(errors)
+        if detail != "all units failed":
+            body["error_message"] = detail
+    return body
 
 
 @router.get("/{job_id}/trace")
