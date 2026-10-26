@@ -6,6 +6,7 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
+import { toCustomerEvaluation } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import { EvaluationNotFoundError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 import {
@@ -82,7 +83,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         actorId: new ObjectId(session.user.id),
       },
     );
-    return jsonResponse({ evaluation });
+    return jsonResponse({ evaluation: toCustomerEvaluation(evaluation) });
   } catch (err) {
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);

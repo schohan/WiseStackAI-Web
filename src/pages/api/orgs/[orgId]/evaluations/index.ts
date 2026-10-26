@@ -7,6 +7,7 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
+import { toCustomerEvaluation } from "../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { EvaluationService } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
@@ -97,8 +98,8 @@ export async function GET({
       });
       return jsonResponse({
         evaluations: grouped.map(({ definition, runs }) => ({
-          ...definition,
-          runs,
+          ...toCustomerEvaluation(definition),
+          runs: runs.map((run) => toCustomerEvaluation(run)),
         })),
       });
     }
@@ -109,7 +110,7 @@ export async function GET({
       presetId,
       { definitionsOnly: presetId ? definitionsOnly : false },
     );
-    return jsonResponse({ evaluations });
+    return jsonResponse({ evaluations: evaluations.map((row) => toCustomerEvaluation(row)) });
   } catch {
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
@@ -336,7 +337,7 @@ export async function POST({
       },
     );
 
-    return jsonResponse(evaluation, 201);
+    return jsonResponse(toCustomerEvaluation(evaluation), 201);
   } catch (err) {
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse(

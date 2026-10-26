@@ -2,6 +2,7 @@ import type { APIRoute } from "astro";
 import { timingSafeEqual } from "node:crypto";
 import { getMongoDb } from "../../../lib/db-config";
 import { runDueDriftScans } from "../../../lib/features/drift/workflows/watch/drift-scheduler";
+import { reconcileStaleExecutionJobs } from "../../../lib/features/operations/reconcile-stale-jobs";
 import { runDuePlatformJobs } from "../../../lib/modules/platform-jobs/platform-job-scheduler";
 import { runDueWebhookDeliveries } from "../../../lib/modules/webhook/webhook.service";
 
@@ -15,12 +16,13 @@ export const POST: APIRoute = async ({ request }) => {
 		return Response.json({ error: "Unauthorized", code: "UNAUTHORIZED" }, { status: 401 });
 	}
 	const db = getMongoDb();
-	const [drift, webhooks, jobs] = await Promise.all([
+	const [drift, webhooks, jobs, staleJobs] = await Promise.all([
 		runDueDriftScans(db),
 		runDueWebhookDeliveries(db),
 		runDuePlatformJobs(db),
+		reconcileStaleExecutionJobs(db),
 	]);
-	return Response.json({ drift, webhooks, jobs });
+	return Response.json({ drift, webhooks, jobs, staleJobs });
 };
 
 function sameSecret(expected: string, supplied: string): boolean {

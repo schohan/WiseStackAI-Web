@@ -6,6 +6,7 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
+import { toCustomerEvaluation } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationInvalidStateError,
@@ -76,7 +77,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       action === "archive"
         ? await service.archiveEvaluation(evaluationId, ctx)
         : await service.restoreEvaluation(evaluationId, ctx);
-    return jsonResponse(evaluation);
+    return jsonResponse(toCustomerEvaluation(evaluation));
   } catch (err) {
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);

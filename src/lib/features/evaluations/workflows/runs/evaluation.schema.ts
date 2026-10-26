@@ -7,6 +7,10 @@ import type {
   RecommendationTier,
 } from "../../../../modules/recommendation-engine/recommendation.schema";
 import type {
+  EvaluationFailureSource,
+  EvaluationOperatorFailureCode,
+} from "./evaluation-failure-message";
+import type {
   EvaluationCanonicalDatasetLink,
   EvaluationChampionSelection,
   EvaluationDriftWatchConfig,
@@ -158,6 +162,12 @@ export interface EvaluationDocument {
    * Other failures use a generic message; the original detail is logged.
    */
   errorMessage?: string;
+  /** Operator code. Never return on customer APIs. */
+  failureCode?: EvaluationOperatorFailureCode;
+  /** Redacted original detail. Never return on customer APIs. */
+  failureDetail?: string;
+  /** Where the failure was recorded. Never return on customer APIs. */
+  failureSource?: EvaluationFailureSource;
   /** Status to restore when an archived definition is brought back. */
   statusBeforeArchive?: "draft" | "active";
   progress?: EvaluationProgress;

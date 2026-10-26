@@ -6,6 +6,7 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../../lib/middleware";
+import { toCustomerEvaluation } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { EvaluationService } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
@@ -28,7 +29,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 
 function serializeEvaluation(doc: Record<string, unknown>) {
   return JSON.parse(
-    JSON.stringify(doc, (_key, value) => {
+    JSON.stringify(toCustomerEvaluation(doc), (_key, value) => {
       if (value instanceof ObjectId) return value.toString();
       return value;
     }),

@@ -71,6 +71,7 @@ export const AUDIT_ACTIONS = [
   "evaluation.create",
   "evaluation.run",
   "evaluation.complete",
+  "evaluation.failed",
   "evaluation.cancel",
   "evaluation.update",
   "evaluation.run.create",
@@ -94,7 +95,14 @@ export const AUDIT_ACTIONS = [
   "modelmatcher.restore",
   "modelmatcher.delete",
   "modelmatcher.rerun",
+  "modelmatcher.failed",
   "quickprompt.create",
+
+  // Golden synthesis
+  "dataset.synthesis.started",
+  "dataset.synthesis.committed",
+  "dataset.synthesis.cancelled",
+  "dataset.synthesis.failed",
 
   // Prompt library
   "prompt.create",

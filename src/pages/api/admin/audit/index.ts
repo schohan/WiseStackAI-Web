@@ -5,6 +5,7 @@ import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import { lookupUserEmailsById } from "../../../../lib/modules/audit/audit-actor";
 import { AuditLogRepository } from "../../../../lib/modules/audit/audit.repository";
 import type { AuditAction } from "../../../../lib/modules/audit/audit.schema";
+import { EVALUATIONS_COLLECTION } from "../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 export const prerender = false;
 
@@ -64,9 +65,13 @@ export async function GET({ request }: APIContext): Promise<Response> {
     db,
     entries.map((entry) => entry.actor.userId),
   );
+  const evaluationStatusById = await loadEvaluationStatuses(db, entries);
 
   const serialized = entries.map((e) => {
     const userId = e.actor.userId?.toString() ?? null;
+    const resourceId = e.resourceId?.toString() ?? null;
+    const isEvaluation =
+      e.resourceType === "evaluation" || e.resourceType === "evaluation_run";
     return {
       _id: e._id.toString(),
       organizationId: e.organizationId?.toString() ?? null,
@@ -77,7 +82,10 @@ export async function GET({ request }: APIContext): Promise<Response> {
       },
       action: e.action,
       resourceType: e.resourceType,
-      resourceId: e.resourceId?.toString() ?? null,
+      resourceId,
+      resourceStatus: resourceId ? (evaluationStatusById.get(resourceId) ?? null) : null,
+      resourceHref:
+        isEvaluation && resourceId ? `/app/admin/ops?run=${encodeURIComponent(resourceId)}` : null,
       before: e.before,
       after: e.after,
       timestamp: e.timestamp.toISOString(),
@@ -85,4 +93,29 @@ export async function GET({ request }: APIContext): Promise<Response> {
   });
 
   return jsonResponse({ entries: serialized, total });
+}
+
+async function loadEvaluationStatuses(
+  db: ReturnType<typeof getMongoDb>,
+  entries: { resourceType: string; resourceId: { toString(): string } | null }[],
+): Promise<Map<string, string>> {
+  const ids = [
+    ...new Set(
+      entries
+        .filter(
+          (entry) =>
+            (entry.resourceType === "evaluation" || entry.resourceType === "evaluation_run") &&
+            entry.resourceId &&
+            ObjectId.isValid(entry.resourceId.toString()),
+        )
+        .map((entry) => entry.resourceId!.toString()),
+    ),
+  ];
+  if (ids.length === 0) return new Map();
+  const docs = await db
+    .collection(EVALUATIONS_COLLECTION)
+    .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } })
+    .project({ status: 1 })
+    .toArray();
+  return new Map(docs.map((doc) => [doc._id.toString(), String(doc.status)]));
 }

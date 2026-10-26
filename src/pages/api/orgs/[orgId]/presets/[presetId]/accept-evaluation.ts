@@ -7,6 +7,7 @@ import {
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
 import { EvaluationRepository } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.repository";
+import { toCustomerEvaluation } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import { EvaluationNotFoundError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 import { EvaluationAcceptChampionError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-governance.schema";
@@ -112,7 +113,7 @@ export async function POST({
     );
 
     return jsonResponse({
-      evaluation: result.evaluation,
+      evaluation: toCustomerEvaluation(result.evaluation),
       suggestLinkCanonicalDataset: result.suggestLinkCanonicalDataset,
       linkCanonicalDatasetHint: result.linkCanonicalDatasetHint,
     });

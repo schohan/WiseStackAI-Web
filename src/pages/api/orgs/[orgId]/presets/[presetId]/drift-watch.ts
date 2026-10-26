@@ -7,6 +7,7 @@ import {
 	resolveTenantContext,
 } from "../../../../../../lib/middleware";
 import { EvaluationRepository } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.repository";
+import { toCustomerEvaluation } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import { EvaluationNotFoundError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 import {
@@ -113,7 +114,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 			},
 		);
 
-		return jsonResponse({ evaluation: updated });
+		return jsonResponse({ evaluation: toCustomerEvaluation(updated) });
 	} catch (err) {
 		if (err instanceof EvaluationNotFoundError) {
 			return jsonResponse(

@@ -203,6 +203,9 @@ describe("evaluation async flow", () => {
     expect(synced?.completedAt).toBeTruthy();
     expect(synced?.errorMessage).toMatch(/Internal error/);
     expect(synced?.errorMessage).not.toMatch(/not found/i);
+    expect(synced?.failureCode).toBe("execution_job_missing");
+    expect(synced?.failureDetail).toBe("backend job not found");
+    expect(synced?.failureSource).toBe("sync");
 
     const account = await db
       .collection(BILLING_ACCOUNTS_COLLECTION)
@@ -223,6 +226,8 @@ describe("evaluation async flow", () => {
     expect(creditResult).toBe("ok");
     const saved = await db.collection(EVALUATIONS_COLLECTION).findOne({ _id: evalId });
     expect(saved?.errorMessage).toBe(credit);
+    expect(saved?.failureCode).toBe("insufficient_credits");
+    expect(saved?.failureSource).toBe("status_callback");
 
     const { evalId: otherId } = await seedEvalFixtures();
     await service.applyStatusCallback(otherId, {
@@ -234,6 +239,8 @@ describe("evaluation async flow", () => {
     expect(hidden?.status).toBe("failed");
     expect(String(hidden?.errorMessage)).toMatch(/Internal error/);
     expect(String(hidden?.errorMessage)).not.toContain("trinity");
+    expect(hidden?.failureCode).toBe("execution_failed");
+    expect(String(hidden?.failureDetail)).toContain("trinity");
   });
 
   it("refunds credits when backend job disappears after a charged run", async () => {

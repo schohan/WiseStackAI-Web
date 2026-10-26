@@ -1,6 +1,10 @@
 import { type Db, ObjectId } from "mongodb";
 import { evaluationBackend } from "../../config";
+import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository";
+import { EvaluationService } from "../../features/evaluations/workflows/runs/evaluation.service";
 import { EVALUATIONS_COLLECTION, type EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
+import { GoldenSynthesisService } from "../../features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
+import { ModelMatcherService } from "../../features/model-matcher/workflows/matcher/model-matcher.service";
 import {
   GOLDEN_SYNTHESIS_JOBS_COLLECTION,
   type GoldenSynthesisJobDocument,
@@ -22,10 +26,12 @@ import {
 } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
 import { modelMatcherOpsStatus } from "./model-matcher-ops-status";
 
-const ACTIVE_EVAL_STATUSES = new Set(["queued", "running"]);
-const ACTIVE_SYNTHESIS_STATUSES = new Set(["queued", "parsing", "generating"]);
-const ACTIVE_TRIAL_STATUSES = new Set(["queued", "running"]);
-const ACTIVE_REGISTRY_REFRESH_STATUSES = new Set(["queued", "running"]);
+const EXECUTION_RECORD_UNAVAILABLE = "Execution job record is no longer available.";
+
+const ACTIVE_EVAL_STATUSES = new Set<string>(["queued", "running"]);
+const ACTIVE_SYNTHESIS_STATUSES = new Set<string>(["queued", "parsing", "generating"]);
+const ACTIVE_TRIAL_STATUSES = new Set<string>(["queued", "running"]);
+const ACTIVE_REGISTRY_REFRESH_STATUSES = new Set<string>(["queued", "running"]);
 
 export interface ListEvalRunsOptions {
   limit: number;
@@ -186,6 +192,63 @@ async function orgNameMap(db: Db, orgIds: ObjectId[]): Promise<Map<string, strin
     .project({ name: 1 })
     .toArray();
   return new Map(orgs.map((o) => [o._id.toString(), o.name as string]));
+}
+
+function isExecutionRecordMissing(err: unknown): boolean {
+  if (!err || typeof err !== "object") return false;
+  const statusCode = "statusCode" in err ? Number((err as { statusCode: unknown }).statusCode) : NaN;
+  const code = "code" in err ? String((err as { code: unknown }).code ?? "") : "";
+  const message = err instanceof Error ? err.message : "";
+  return statusCode === 404 || code === "not_found" || message === "not_found";
+}
+
+function executionPlaneView(input: {
+  missing: boolean;
+  error: string | null;
+  status: unknown;
+  detail: unknown;
+  trace?: unknown;
+  results: unknown;
+  executionJobId?: string;
+}): Record<string, unknown> {
+  if (input.missing) {
+    return {
+      availability: "missing",
+      message: EXECUTION_RECORD_UNAVAILABLE,
+      status: null,
+      detail: null,
+      trace: null,
+      results: null,
+      error: null,
+      ...(input.executionJobId ? { executionJobId: input.executionJobId } : {}),
+    };
+  }
+  return {
+    availability: input.error ? "unreachable" : "available",
+    message: null,
+    status: input.status,
+    detail: input.detail,
+    ...(input.trace !== undefined ? { trace: input.trace } : {}),
+    results: input.results,
+    error: input.error,
+    ...(input.executionJobId ? { executionJobId: input.executionJobId } : {}),
+  };
+}
+
+async function evaluationCreditTotals(
+  db: Db,
+  organizationId: ObjectId,
+  evaluationId: ObjectId,
+): Promise<{ creditsCharged: number; creditsRefunded: number }> {
+  const repo = new BillingRepository(db, organizationId);
+  const [charges, refunds] = await Promise.all([
+    repo.getUsageHistory({ evaluationId, reason: "evaluation_run", limit: 100 }),
+    repo.getUsageHistory({ evaluationId, reason: "refund", limit: 100 }),
+  ]);
+  return {
+    creditsCharged: charges.reduce((sum, row) => sum + Math.abs(row.amount), 0),
+    creditsRefunded: refunds.reduce((sum, row) => sum + Math.abs(row.amount), 0),
+  };
 }
 
 function toEvalRunSummary(doc: EvaluationDocument, orgNames: Map<string, string>): EvalRunSummary {
@@ -406,7 +469,8 @@ export async function getEvalRunDetailForAdmin(
   });
   if (!doc) return null;
 
-  const orgNames = await orgNameMap(db, [doc.organizationId]);
+  let current = doc;
+  const orgNames = await orgNameMap(db, [current.organizationId]);
   const backend = new EvaluationBackendClient();
   const epAdmin = new ExecutionPlaneAdminClient();
 
@@ -415,58 +479,83 @@ export async function getEvalRunDetailForAdmin(
   let backendTrace: unknown = null;
   let backendResults: unknown = null;
   let backendError: string | null = null;
+  let missing = false;
 
   try {
     backendStatus = await backend.getStatus(runId);
   } catch (err) {
-    backendError = err instanceof Error ? err.message : "status unavailable";
-  }
-
-  try {
-    backendDetail = await epAdmin.getEvalJob(runId);
-  } catch {
-    // job may have aged out of in-memory registry
-  }
-
-  if (backendStatus && typeof backendStatus === "object" && "status" in backendStatus) {
-    const status = (backendStatus as { status: string }).status;
-    if (status === "completed") {
+    if (isExecutionRecordMissing(err) && (current.status === "queued" || current.status === "running")) {
       try {
-        backendResults = await backend.getResults(runId);
+        const service = new EvaluationService(db, current.organizationId);
+        const updated = await service.syncFromBackend(current._id);
+        if (updated) current = updated;
       } catch {
-        // ignore
+        // The panel still reports that the execution record is gone.
+      }
+      missing = true;
+    } else if (isExecutionRecordMissing(err)) {
+      missing = true;
+    } else {
+      backendError = err instanceof Error ? err.message : "status unavailable";
+    }
+  }
+
+  if (!missing) {
+    try {
+      backendDetail = await epAdmin.getEvalJob(runId);
+    } catch {
+      // job may have aged out of in-memory registry
+    }
+
+    if (backendStatus && typeof backendStatus === "object" && "status" in backendStatus) {
+      const status = (backendStatus as { status: string }).status;
+      if (status === "completed") {
+        try {
+          backendResults = await backend.getResults(runId);
+        } catch {
+          // ignore
+        }
       }
     }
+
+    try {
+      const traceUrl = `${evaluationBackend.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(runId)}/trace`;
+      const traceRes = await fetch(traceUrl, {
+        headers: { authorization: `Bearer ${evaluationBackend.token}` },
+      });
+      if (traceRes.ok) {
+        backendTrace = await traceRes.json();
+      }
+    } catch {
+      // trace endpoint optional
+    }
   }
 
-  try {
-    const traceUrl = `${evaluationBackend.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(runId)}/trace`;
-    const traceRes = await fetch(traceUrl, {
-      headers: { authorization: `Bearer ${evaluationBackend.token}` },
-    });
-    if (traceRes.ok) {
-      backendTrace = await traceRes.json();
-    }
-  } catch {
-    // trace endpoint optional
-  }
+  const credits = await evaluationCreditTotals(db, current.organizationId, current._id);
 
   return {
     controlPlane: {
-      ...toEvalRunSummary(doc, orgNames),
-      config: doc.config ?? null,
-      summary: doc.summary ?? null,
-      progress: doc.progress ?? null,
-      runTrigger: doc.runTrigger ?? null,
-      scenarioId: doc.scenarioId ?? null,
+      ...toEvalRunSummary(current, orgNames),
+      config: current.config ?? null,
+      summary: current.summary ?? null,
+      progress: current.progress ?? null,
+      runTrigger: current.runTrigger ?? null,
+      scenarioId: current.scenarioId ?? null,
+      errorMessage: current.errorMessage ?? null,
+      failureCode: current.failureCode ?? null,
+      failureDetail: current.failureDetail ?? null,
+      failureSource: current.failureSource ?? null,
+      creditsCharged: credits.creditsCharged,
+      creditsRefunded: credits.creditsRefunded,
     },
-    executionPlane: {
+    executionPlane: executionPlaneView({
+      missing,
+      error: backendError,
       status: backendStatus,
       detail: backendDetail,
       trace: backendTrace,
       results: backendResults,
-      error: backendError,
-    },
+    }),
   };
 }
 
@@ -511,8 +600,9 @@ export async function getSynthesisJobDetailForAdmin(
     .findOne({ _id: new ObjectId(jobId) });
   if (!doc) return null;
 
-  const orgNames = await orgNameMap(db, [doc.organizationId]);
-  const executionJobId = doc.executionJobId ?? doc._id.toString();
+  let current = doc;
+  const orgNames = await orgNameMap(db, [current.organizationId]);
+  const executionJobId = current.executionJobId ?? current._id.toString();
   const backend = new SynthesisBackendClient();
   const epAdmin = new ExecutionPlaneAdminClient();
 
@@ -520,17 +610,31 @@ export async function getSynthesisJobDetailForAdmin(
   let backendDetail: unknown = null;
   let backendResults: unknown = null;
   let backendError: string | null = null;
+  let missing = false;
 
   try {
     backendStatus = await backend.getStatus(executionJobId);
   } catch (err) {
-    backendError = err instanceof Error ? err.message : "status unavailable";
+    if (isExecutionRecordMissing(err) && ACTIVE_SYNTHESIS_STATUSES.has(current.status)) {
+      try {
+        current = await new GoldenSynthesisService(db, current.organizationId).syncJob(current._id);
+      } catch {
+        // The panel still reports that the execution record is gone.
+      }
+      missing = true;
+    } else if (isExecutionRecordMissing(err)) {
+      missing = true;
+    } else {
+      backendError = err instanceof Error ? err.message : "status unavailable";
+    }
   }
 
-  try {
-    backendDetail = await epAdmin.getSynthesisJob(executionJobId);
-  } catch {
-    // aged out
+  if (!missing) {
+    try {
+      backendDetail = await epAdmin.getSynthesisJob(executionJobId);
+    } catch {
+      // aged out
+    }
   }
 
   if (
@@ -548,21 +652,22 @@ export async function getSynthesisJobDetailForAdmin(
 
   return {
     controlPlane: {
-      ...toSynthesisSummary(doc, orgNames),
-      options: doc.options,
-      contexts: doc.contexts ?? null,
-      documentIds: doc.documentIds?.map((id) => id.toString()) ?? null,
-      datasetName: doc.datasetName ?? null,
-      draftSamplesPreview: doc.draftSamples?.slice(0, 5) ?? [],
-      draftSamplesTotal: doc.draftSamples?.length ?? 0,
+      ...toSynthesisSummary(current, orgNames),
+      options: current.options,
+      contexts: current.contexts ?? null,
+      documentIds: current.documentIds?.map((id) => id.toString()) ?? null,
+      datasetName: current.datasetName ?? null,
+      draftSamplesPreview: current.draftSamples?.slice(0, 5) ?? [],
+      draftSamplesTotal: current.draftSamples?.length ?? 0,
     },
-    executionPlane: {
-      executionJobId,
+    executionPlane: executionPlaneView({
+      missing,
+      error: backendError,
       status: backendStatus,
       detail: backendDetail,
       results: backendResults,
-      error: backendError,
-    },
+      executionJobId,
+    }),
   };
 }
 
@@ -651,8 +756,9 @@ export async function getModelMatcherJobDetailForAdmin(
     .findOne({ _id: new ObjectId(jobId) });
   if (!doc) return null;
 
-  const orgNames = await orgNameMap(db, [doc.organizationId]);
-  const executionJobId = doc.executionJobId ?? doc._id.toString();
+  let current = doc;
+  const orgNames = await orgNameMap(db, [current.organizationId]);
+  const executionJobId = current.executionJobId ?? current._id.toString();
   const backend = new ModelMatcherBackendClient();
   const epAdmin = new ExecutionPlaneAdminClient();
 
@@ -660,17 +766,33 @@ export async function getModelMatcherJobDetailForAdmin(
   let backendDetail: unknown = null;
   let backendResults: unknown = null;
   let backendError: string | null = null;
+  let missing = false;
 
   try {
     backendStatus = await backend.getStatus(executionJobId);
   } catch (err) {
-    backendError = err instanceof Error ? err.message : "status unavailable";
+    if (isExecutionRecordMissing(err) && ACTIVE_TRIAL_STATUSES.has(current.status)) {
+      try {
+        current = await new ModelMatcherService(db, current.organizationId, {
+          viewerIsSuperadmin: true,
+        }).syncFromBackend(current._id);
+      } catch {
+        // The panel still reports that the execution record is gone.
+      }
+      missing = true;
+    } else if (isExecutionRecordMissing(err)) {
+      missing = true;
+    } else {
+      backendError = err instanceof Error ? err.message : "status unavailable";
+    }
   }
 
-  try {
-    backendDetail = await epAdmin.getModelMatcherJob(executionJobId);
-  } catch {
-    // aged out
+  if (!missing) {
+    try {
+      backendDetail = await epAdmin.getModelMatcherJob(executionJobId);
+    } catch {
+      // aged out
+    }
   }
 
   if (
@@ -688,23 +810,24 @@ export async function getModelMatcherJobDetailForAdmin(
 
   return {
     controlPlane: {
-      ...toModelMatcherSummary(doc, orgNames),
-      prompt: doc.prompt,
-      context: doc.context ?? null,
-      models: doc.models,
-      outputs: doc.outputs,
-      winnerInferenceId: doc.winnerInferenceId ?? null,
-      winnerModelId: doc.winnerModelId ?? null,
-      creditsEstimated: doc.creditsEstimated,
-      executionJobId: doc.executionJobId ?? null,
+      ...toModelMatcherSummary(current, orgNames),
+      prompt: current.prompt,
+      context: current.context ?? null,
+      models: current.models,
+      outputs: current.outputs,
+      winnerInferenceId: current.winnerInferenceId ?? null,
+      winnerModelId: current.winnerModelId ?? null,
+      creditsEstimated: current.creditsEstimated,
+      executionJobId: current.executionJobId ?? null,
     },
-    executionPlane: {
-      executionJobId,
+    executionPlane: executionPlaneView({
+      missing,
+      error: backendError,
       status: backendStatus,
       detail: backendDetail,
       results: backendResults,
-      error: backendError,
-    },
+      executionJobId,
+    }),
   };
 }
 
@@ -769,5 +892,30 @@ export async function getRegistryRefreshJobDetailForAdmin(
       cancelledAt: doc.cancelledAt?.toISOString() ?? null,
     },
   };
+}
+
+/** Start a new run for the definition behind this run. Charges the tenant. */
+export async function rerunEvalRunForAdmin(
+  db: Db,
+  runId: string,
+  actorId: string,
+  headers: Headers,
+): Promise<{ runId: string; definitionId: string }> {
+  if (!ObjectId.isValid(runId) || !ObjectId.isValid(actorId)) {
+    throw new Error("Invalid run id");
+  }
+  const doc = await db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).findOne({
+    _id: new ObjectId(runId),
+  });
+  if (!doc) throw new Error("Run not found");
+  const service = new EvaluationService(db, doc.organizationId);
+  const definition = await service.resolveDefinition(doc._id);
+  if (!definition) throw new Error("Evaluation definition not found");
+  const run = await service.createRunForDefinition(
+    definition._id,
+    { trigger: "manual_rerun" },
+    { actorId: new ObjectId(actorId), headers },
+  );
+  return { runId: run._id.toString(), definitionId: definition._id.toString() };
 }
 

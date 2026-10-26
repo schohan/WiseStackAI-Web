@@ -171,6 +171,8 @@
 	let epError = $state<string | null>(null);
 
 	let detailOpen = $state(false);
+	let rerunBusy = $state(false);
+	let summaryCopied = $state(false);
 	let detailLoading = $state(false);
 	let detailTitle = $state("");
 	let detailData = $state<Record<string, unknown> | null>(null);
@@ -450,6 +452,56 @@
 		}
 	}
 
+	async function copySupportSummary() {
+		const cp = detailData?.controlPlane as Record<string, unknown> | undefined;
+		if (!cp) return;
+		const lines = [
+			`Run ${cp._id ?? ""}`,
+			`Name ${cp.name ?? ""}`,
+			`Status ${cp.status ?? ""}`,
+			`Tenant ${cp.organizationId ?? ""}`,
+			`Workspace ${cp.presetId ?? ""}`,
+			`Definition ${cp.definitionId ?? ""}`,
+			`Failure code ${cp.failureCode ?? ""}`,
+			`Customer message ${cp.errorMessage ?? ""}`,
+			`Detail ${cp.failureDetail ?? (cp.status === "failed" ? "Original detail was not retained." : "")}`,
+			`Started ${cp.startedAt ?? ""}`,
+			`Completed ${cp.completedAt ?? ""}`,
+		];
+		await navigator.clipboard.writeText(lines.join("\n"));
+		summaryCopied = true;
+	}
+
+	function evaluationHref(cp: Record<string, unknown> | undefined): string | null {
+		if (!cp?.presetId) return null;
+		const definitionId = String(cp.definitionId ?? cp._id ?? "");
+		if (!definitionId) return null;
+		return `/app/workspaces/${cp.presetId}/evaluations/${definitionId}`;
+	}
+
+	async function rerunDetail() {
+		if (!detailId) return;
+		const confirmed = window.confirm(
+			"Start a new run for this evaluation? This spends the tenant's credits.",
+		);
+		if (!confirmed) return;
+		rerunBusy = true;
+		try {
+			const res = await fetch(`/api/admin/ops/eval-runs/${detailId}?action=rerun`, {
+				method: "POST",
+				credentials: "include",
+			});
+			const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+			if (!res.ok) throw new Error(data.error ?? `HTTP ${res.status}`);
+			refreshActiveTab();
+			if (data.runId) await openEvalDetail(data.runId);
+		} catch (err) {
+			alert(err instanceof Error ? err.message : "Re-run failed");
+		} finally {
+			rerunBusy = false;
+		}
+	}
+
 	async function cancelDetailJob() {
 		if (!detailId) return;
 		cancelBusy = true;
@@ -489,8 +541,15 @@
 		return ["queued", "running", "parsing", "generating"].includes(status);
 	}
 
+	let openedRunFromQuery = false;
+
 	$effect(() => {
 		fetchOrgs();
+		if (openedRunFromQuery) return;
+		const run = new URLSearchParams(window.location.search).get("run");
+		if (!run) return;
+		openedRunFromQuery = true;
+		void openEvalDetail(run);
 	});
 
 	$effect(() => {
@@ -1181,6 +1240,22 @@
 							<button type="button" disabled={cancelBusy} onclick={cancelDetailJob} class="rounded-md bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700 disabled:opacity-50">
 								Cancel job
 							</button>
+						{/if}
+						{#if (detailKind === "eval" || detailKind === "ep-eval") && cp}
+							{@const evaluationLink = evaluationHref(cp)}
+							{#if evaluationLink}
+								<a href={evaluationLink} class="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 dark:border-gray-600 dark:hover:bg-gray-800">
+									Open evaluation
+								</a>
+							{/if}
+							<button type="button" onclick={copySupportSummary} class="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 dark:border-gray-600 dark:hover:bg-gray-800">
+								{summaryCopied ? "Copied" : "Copy summary"}
+							</button>
+							{#if detailKind === "eval"}
+								<button type="button" disabled={rerunBusy} onclick={rerunDetail} class="rounded-md bg-primary px-2 py-1 text-xs text-white disabled:opacity-50">
+									{rerunBusy ? "Starting…" : "Start new run"}
+								</button>
+							{/if}
 						{/if}
 					{/if}
 					<button type="button" onclick={() => (detailOpen = false)} class="rounded-md px-2 py-1 text-sm hover:bg-slate-100 dark:hover:bg-gray-800">Close</button>

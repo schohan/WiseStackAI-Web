@@ -106,7 +106,15 @@
 		if (ep.executionJobId) {
 			fields.push({ kind: "text", label: "Execution job", value: String(ep.executionJobId), mono: true });
 		}
-		if (ep.error) fields.push({ kind: "text", label: "Backend error", value: String(ep.error) });
+		if (ep.availability === "missing") {
+			fields.push({
+				kind: "text",
+				label: "Record",
+				value: String(ep.message ?? "Execution job record is no longer available."),
+			});
+		} else if (ep.error) {
+			fields.push({ kind: "text", label: "Backend error", value: String(ep.error) });
+		}
 		if (hasPayload(ep.status)) fields.push(jsonLink("Status", "View status", ep.status));
 		if (hasPayload(ep.detail)) fields.push(jsonLink("Detail", "View job detail", ep.detail));
 		if (hasPayload(ep.results)) fields.push(jsonLink("Results", "View results", ep.results));

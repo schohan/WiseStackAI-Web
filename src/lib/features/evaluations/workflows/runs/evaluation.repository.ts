@@ -531,7 +531,16 @@ export class EvaluationRepository {
     id: ObjectId,
     status: EvaluationStatus,
     extra?: Partial<
-      Pick<EvaluationDocument, "startedAt" | "completedAt" | "progress" | "errorMessage">
+      Pick<
+        EvaluationDocument,
+        | "startedAt"
+        | "completedAt"
+        | "progress"
+        | "errorMessage"
+        | "failureCode"
+        | "failureDetail"
+        | "failureSource"
+      >
     >,
   ): Promise<EvaluationDocument | null> {
     const setFields: Record<string, unknown> = {
@@ -542,6 +551,9 @@ export class EvaluationRepository {
     if (extra?.completedAt) setFields.completedAt = extra.completedAt;
     if (extra?.progress) setFields.progress = extra.progress;
     if (extra?.errorMessage) setFields.errorMessage = extra.errorMessage;
+    if (extra?.failureCode) setFields.failureCode = extra.failureCode;
+    if (extra?.failureDetail) setFields.failureDetail = extra.failureDetail;
+    if (extra?.failureSource) setFields.failureSource = extra.failureSource;
 
     return this.db
       .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)

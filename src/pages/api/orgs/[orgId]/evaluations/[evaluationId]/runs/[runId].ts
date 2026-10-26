@@ -6,6 +6,7 @@ import {
   requirePermission,
   resolveTenantContext,
 } from "../../../../../../../lib/middleware";
+import { toCustomerEvaluation } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { EvaluationService } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import { EvaluationNotFoundError } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
@@ -73,7 +74,7 @@ export async function GET({
       return jsonResponse({ error: "Run not found", code: "NOT_FOUND" }, 404);
     }
 
-    return jsonResponse(run);
+    return jsonResponse(toCustomerEvaluation(run));
   } catch (err) {
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);

@@ -7,6 +7,7 @@ import {
   resolveTenantContext,
 } from "../../../../../lib/middleware";
 import { EvaluationService } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
+import { toCustomerEvaluation } from "../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import {
   EvaluationNotFoundError,
   EvaluationInvalidStateError,
@@ -63,7 +64,7 @@ export async function GET({
       );
     }
 
-    return jsonResponse(evaluation);
+    return jsonResponse(toCustomerEvaluation(evaluation));
   } catch (err) {
     console.error("[evaluations.GET]", err);
     return jsonResponse(
@@ -148,7 +149,7 @@ export async function PUT({
         actorId: new ObjectId(session.user.id),
       },
     );
-    return jsonResponse(evaluation);
+    return jsonResponse(toCustomerEvaluation(evaluation));
   } catch (err) {
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse({ error: err.message, code: "NOT_FOUND" }, 404);
@@ -198,7 +199,7 @@ export async function DELETE({
       },
     );
 
-    return jsonResponse(evaluation);
+    return jsonResponse(toCustomerEvaluation(evaluation));
   } catch (err) {
     if (err instanceof EvaluationNotFoundError) {
       return jsonResponse(

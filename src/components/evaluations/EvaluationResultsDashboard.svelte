@@ -6,6 +6,7 @@
 	import { usageFromStoredMetrics } from "../../lib/provider-usage";
 	import { FIND_ROUTES, datasetsHref } from "../../lib/find";
 	import {
+		createEvaluationRun,
 		fetchEvaluationDefinition,
 		listEvaluationRuns,
 	} from "../../lib/find/evaluation-api";
@@ -155,6 +156,13 @@
 		datasetId: string;
 		datasetVersion: number;
 	} | null>(null);
+	let rerunBusy = $state(false);
+	let rerunError = $state<string | null>(null);
+
+	const rerunDefinitionId = $derived(evaluation?.definitionId ?? "");
+	const canRerun = $derived(
+		Boolean(rerunDefinitionId) && parentDefinition?.status !== "archived",
+	);
 
 	const tierLabels: Record<Recommendation["tier"], string> = {
 		performance: "Best Performance",
@@ -258,6 +266,30 @@
 		}
 		return map;
 	});
+
+	async function rerunEvaluation() {
+		if (!rerunDefinitionId) return;
+		rerunBusy = true;
+		rerunError = null;
+		try {
+			const run = await createEvaluationRun(orgId, rerunDefinitionId, {
+				trigger: "manual_rerun",
+			});
+			const workspace = workspaceId || evaluation?.presetId;
+			if (workspace && run._id) {
+				window.location.href = FIND_ROUTES.workspaceEvaluationRunResults(
+					workspace,
+					rerunDefinitionId,
+					run._id,
+				);
+				return;
+			}
+			window.location.href = `/app/evaluations/${run._id}`;
+		} catch (err) {
+			rerunError = err instanceof Error ? err.message : "Could not start a new run";
+			rerunBusy = false;
+		}
+	}
 
 	async function fetchDashboard() {
 		loading = true;
@@ -591,6 +623,21 @@
 					<a href="/app/settings/billing" class="mt-3 inline-block text-sm font-medium text-primary hover:underline">
 						Add credits
 					</a>
+				{/if}
+				{#if canRerun}
+					<div class="mt-4">
+						<button
+							type="button"
+							class="btn btn--primary text-sm"
+							disabled={rerunBusy}
+							onclick={rerunEvaluation}
+						>
+							{rerunBusy ? "Starting…" : "Run again"}
+						</button>
+						{#if rerunError}
+							<p class="mt-2 text-sm text-danger">{rerunError}</p>
+						{/if}
+					</div>
 				{/if}
 			{:else}
 				<p class="text-sm text-slate-500 dark:text-slate-400">

@@ -240,9 +240,7 @@ export class GoldenSynthesisService {
         err.statusCode === 404 &&
         err.code === "not_found"
       ) {
-        await this.jobRepo.setStatus(jobId, "failed", {
-          errorMessage: "Synthesis job not found on execution plane",
-        });
+        await this.markJobFailed(jobId, "Synthesis job not found on execution plane");
         return (await this.jobRepo.findById(jobId)) ?? job;
       }
       throw err;
@@ -268,10 +266,14 @@ export class GoldenSynthesisService {
     }
 
     if (status.status === "failed" || status.status === "cancelled") {
-      await this.jobRepo.setStatus(jobId, status.status, {
-        progress: status.progress ?? job.progress,
-        errorMessage: status.error_message,
-      });
+      if (status.status === "failed") {
+        await this.markJobFailed(jobId, status.error_message, status.progress ?? job.progress);
+      } else {
+        await this.jobRepo.setStatus(jobId, status.status, {
+          progress: status.progress ?? job.progress,
+          errorMessage: status.error_message,
+        });
+      }
       return (await this.jobRepo.findById(jobId))!;
     }
 
@@ -442,5 +444,29 @@ export class GoldenSynthesisService {
         source_files: documents.map((d) => d.originalName),
       },
     };
+  }
+
+  private async markJobFailed(
+    jobId: ObjectId,
+    errorMessage?: string,
+    progress?: number,
+  ): Promise<void> {
+    const current = await this.jobRepo.findById(jobId);
+    await this.jobRepo.setStatus(jobId, "failed", {
+      ...(errorMessage ? { errorMessage } : {}),
+      ...(progress != null ? { progress } : {}),
+    });
+    if (current?.status === "failed") return;
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: null, type: "system" },
+        action: "dataset.synthesis.failed",
+        resourceType: "goldenSynthesisJob",
+        resourceId: jobId,
+        after: { status: "failed" },
+        headers: new Headers(),
+      }),
+    );
   }
 }

@@ -1,9 +1,12 @@
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
+import { InsufficientCreditsError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
+import { EvaluationInvalidStateError } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 import {
   cancelEvalRunOnBackend,
   getEvalRunDetailForAdmin,
+  rerunEvalRunForAdmin,
 } from "../../../../../lib/modules/admin/ops.service";
 
 export const prerender = false;
@@ -47,15 +50,26 @@ export async function POST({ request, params }: APIContext): Promise<Response> {
   if (!runId) return jsonResponse({ error: "Missing runId" }, 400);
 
   const url = new URL(request.url);
-  if (url.searchParams.get("action") !== "cancel") {
+  const action = url.searchParams.get("action");
+  if (action !== "cancel" && action !== "rerun") {
     return jsonResponse({ error: "Unsupported action" }, 400);
   }
 
   try {
+    if (action === "rerun") {
+      const result = await rerunEvalRunForAdmin(db, runId, session.user.id, request.headers);
+      return jsonResponse(result, 202);
+    }
     const result = await cancelEvalRunOnBackend(runId);
     return jsonResponse(result);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Cancel failed";
-    return jsonResponse({ error: message }, 502);
+    if (err instanceof InsufficientCreditsError) {
+      return jsonResponse({ error: err.message, code: "INSUFFICIENT_CREDITS" }, 402);
+    }
+    if (err instanceof EvaluationInvalidStateError) {
+      return jsonResponse({ error: err.message, code: "INVALID_STATE" }, 409);
+    }
+    const message = err instanceof Error ? err.message : "Request failed";
+    return jsonResponse({ error: message }, action === "rerun" ? 400 : 502);
   }
 }

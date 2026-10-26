@@ -397,7 +397,7 @@ export class ModelMatcherService {
           ctx,
         );
       } catch (err) {
-        await this.repo.setStatus(trial._id, "failed", {
+        await this.markTrialFailed(trial._id, {
           errorMessage: err instanceof Error ? err.message : "Insufficient credits",
         });
         throw err;
@@ -411,9 +411,7 @@ export class ModelMatcherService {
     } catch (err) {
       const message = modelMatcherSubmitErrorMessage(err);
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
-      await this.repo.setStatus(trial._id, "failed", {
-        errorMessage: message,
-      });
+      await this.markTrialFailed(trial._id, { errorMessage: message });
       throw rethrowSubmitError(err, message);
     }
 
@@ -473,7 +471,7 @@ export class ModelMatcherService {
         );
       } catch (err) {
         if (trial.status !== "completed") {
-          await this.repo.setStatus(trial._id, "failed", {
+          await this.markTrialFailed(trial._id, {
             errorMessage: err instanceof Error ? err.message : "Insufficient credits",
           });
         }
@@ -487,7 +485,7 @@ export class ModelMatcherService {
       const message = modelMatcherSubmitErrorMessage(err);
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       if (trial.status !== "completed") {
-        await this.repo.setStatus(trial._id, "failed", { errorMessage: message });
+        await this.markTrialFailed(trial._id, { errorMessage: message });
       }
       throw rethrowSubmitError(err, message);
     }
@@ -540,7 +538,7 @@ export class ModelMatcherService {
       remote = await this.backend.getStatus(jobId);
     } catch (err) {
       if (err instanceof ModelMatcherBackendError && err.statusCode === 404) {
-        const updated = await this.repo.setStatus(trialId, "failed", {
+        const updated = await this.markTrialFailed(trialId, {
           errorMessage: "Trial job not found on execution plane",
         });
         await this.refundCreditsIfNeeded(trialId, trial.creditsCharged);
@@ -568,10 +566,16 @@ export class ModelMatcherService {
     }
 
     if (remote.status === "failed" || remote.status === "cancelled") {
-      const updated = await this.repo.setStatus(trialId, remote.status, {
-        progress,
-        errorMessage: remote.error_message,
-      });
+      const updated =
+        remote.status === "failed"
+          ? await this.markTrialFailed(trialId, {
+              progress,
+              errorMessage: remote.error_message,
+            })
+          : await this.repo.setStatus(trialId, remote.status, {
+              progress,
+              errorMessage: remote.error_message,
+            });
       await this.refundCreditsIfNeeded(trialId, trial.creditsCharged);
       return updated ?? trial;
     }
@@ -1124,6 +1128,27 @@ export class ModelMatcherService {
         ...(lines.length > 0 ? { models: lines } : {}),
       },
     };
+  }
+
+  private async markTrialFailed(
+    trialId: ObjectId,
+    extra: Partial<ModelMatcherDocument>,
+  ): Promise<ModelMatcherDocument | null> {
+    const current = await this.repo.findById(trialId);
+    const updated = await this.repo.setStatus(trialId, "failed", extra);
+    if (current?.status === "failed") return updated;
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: null, type: "system" },
+        action: "modelmatcher.failed",
+        resourceType: "modelMatcher",
+        resourceId: trialId,
+        after: { status: "failed" },
+        headers: new Headers(),
+      }),
+    );
+    return updated;
   }
 }
 

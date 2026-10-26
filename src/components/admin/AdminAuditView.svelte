@@ -15,6 +15,8 @@
 		action: string;
 		resourceType: string;
 		resourceId: string | null;
+		resourceStatus: string | null;
+		resourceHref: string | null;
 		before: Record<string, unknown> | null;
 		after: Record<string, unknown> | null;
 		timestamp: string;
@@ -98,6 +100,7 @@
 			if (a.amount != null && entry.action.includes("credit"))
 				return `+${a.amount} credits`;
 			if (a.plan != null) return `plan: ${a.plan}`;
+			if (entry.action === "evaluation.run" && a.submitted === true) return "submitted";
 			if (a.status != null) return String(a.status);
 			if (a.name != null) return String(a.name);
 			if (Object.keys(a).length > 0) return JSON.stringify(a);
@@ -278,7 +281,7 @@
 									aria-label={`View full summary for ${e.action}`}
 									onclick={() => (selected = e)}
 								>
-									{summary(e)}
+									{summary(e)}{#if e.resourceStatus} <span class="text-slate-500 dark:text-slate-400">· now {e.resourceStatus}</span>{/if}
 								</button>
 							</td>
 						</tr>
@@ -373,7 +376,18 @@
 					</div>
 					<p class="mt-2 whitespace-pre-wrap break-words text-sm leading-relaxed text-slate-800 dark:text-slate-200">
 						{detailSummary(entry)}
+						{#if entry.resourceStatus}
+							<span class="text-slate-500 dark:text-slate-400"> · now {entry.resourceStatus}</span>
+						{/if}
 					</p>
+					{#if entry.resourceHref}
+						<a
+							href={entry.resourceHref}
+							class="mt-2 inline-block text-sm text-brand-600 hover:underline dark:text-brand-400"
+						>
+							Open in Ops
+						</a>
+					{/if}
 				</section>
 
 				<section>

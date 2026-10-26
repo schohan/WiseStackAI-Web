@@ -4,6 +4,8 @@
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import { usageFromStoredMetrics } from "../../lib/provider-usage";
 	import { pollEvaluationUntilDone, progressPercent } from "../../lib/evaluation-poll";
+	import { createEvaluationRun } from "../../lib/find/evaluation-api";
+	import { FIND_ROUTES } from "../../lib/find";
 	import {
 		EVALUATION_INTERNAL_FAILURE_MESSAGE,
 		isInsufficientCreditsFailure,
@@ -72,6 +74,8 @@
 		};
 		status: "queued" | "running" | "completed" | "failed" | "cancelled";
 		errorMessage?: string;
+		definitionId?: string;
+		presetId?: string;
 		startedAt?: string;
 		completedAt?: string;
 		summary?: { modelResults: ModelResult[] };
@@ -101,6 +105,8 @@
 	let selectedModelFilter = $state<string>("all");
 	let showShareModal = $state(false);
 	let pollProgressPct = $state<number | null>(null);
+	let rerunBusy = $state(false);
+	let rerunError = $state<string | null>(null);
 
 	let sortedModelResults = $derived(
 		evaluation?.summary?.modelResults
@@ -121,6 +127,28 @@
 			(a, b) => a - b,
 		),
 	);
+
+	async function rerunEvaluation() {
+		const definitionId = evaluation?.definitionId;
+		if (!definitionId) return;
+		rerunBusy = true;
+		rerunError = null;
+		try {
+			const run = await createEvaluationRun(orgId, definitionId, { trigger: "manual_rerun" });
+			if (evaluation?.presetId && run._id) {
+				window.location.href = FIND_ROUTES.workspaceEvaluationRunResults(
+					evaluation.presetId,
+					definitionId,
+					run._id,
+				);
+				return;
+			}
+			window.location.href = `/app/evaluations/${run._id}`;
+		} catch (err) {
+			rerunError = err instanceof Error ? err.message : "Could not start a new run";
+			rerunBusy = false;
+		}
+	}
 
 	function toggleSample(index: number) {
 		expandedSample = expandedSample === index ? null : index;
@@ -291,6 +319,21 @@
 					<a href="/app/settings/billing" class="mt-3 inline-block text-sm font-medium text-primary hover:underline">
 						Add credits
 					</a>
+				{/if}
+				{#if evaluation.definitionId}
+					<div class="mt-4">
+						<button
+							type="button"
+							class="btn btn--primary text-sm"
+							disabled={rerunBusy}
+							onclick={rerunEvaluation}
+						>
+							{rerunBusy ? "Starting…" : "Run again"}
+						</button>
+						{#if rerunError}
+							<p class="mt-2 text-sm text-danger">{rerunError}</p>
+						{/if}
+					</div>
 				{/if}
 			{:else}
 				<h3 class="text-base font-medium text-slate-500 mb-1">Evaluation Cancelled</h3>

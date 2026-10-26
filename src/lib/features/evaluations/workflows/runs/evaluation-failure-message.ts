@@ -8,8 +8,32 @@ export const EVALUATION_INTERNAL_FAILURE_MESSAGE =
 
 const CREDIT_PATTERN = /insufficient[_\s-]*credits?|not enough credits/i;
 const ORG_CREDIT_MESSAGE = /^insufficient credits\b/i;
+const JOB_MISSING_PATTERN =
+	/backend job not found|execution job (?:not found|missing)|job not found|\bnot_found\b/i;
+const FAILURE_DETAIL_MAX = 500;
+const CREDENTIAL_PATTERNS: RegExp[] = [
+	/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{8,}\b/g,
+	/\bBearer\s+[A-Za-z0-9._+\-/=]{8,}/gi,
+	/\b(?:api[_-]?key|token|secret|password)\b\s*[:=]\s*["']?[^\s"',]{6,}/gi,
+];
+
+export const EVALUATION_OPERATOR_FAILURE_CODES = [
+	"insufficient_credits",
+	"execution_job_missing",
+	"execution_failed",
+	"submit_failed",
+	"result_persist_failed",
+	"internal",
+] as const;
 
 export type EvaluationFailureCode = "insufficient_credits" | "internal";
+export type EvaluationOperatorFailureCode =
+	(typeof EVALUATION_OPERATOR_FAILURE_CODES)[number];
+export type EvaluationFailureSource =
+	| "submit"
+	| "status_callback"
+	| "sync"
+	| "result_persist";
 
 export interface EvaluationFailureMessage {
 	code: EvaluationFailureCode;
@@ -17,6 +41,13 @@ export interface EvaluationFailureMessage {
 	errorMessage: string;
 	/** Original detail. Log this; do not return it to the client. */
 	logDetail: string;
+}
+
+export interface ClassifiedEvaluationFailure extends EvaluationFailureMessage {
+	/** Stable operator code. Admin only. */
+	operatorCode: EvaluationOperatorFailureCode;
+	/** Truncated, redacted original text. Admin only. */
+	failureDetail: string;
 }
 
 export function isInsufficientCreditsFailure(message: string | null | undefined): boolean {
@@ -45,6 +76,48 @@ export function userFacingEvaluationFailure(
 		errorMessage: EVALUATION_INTERNAL_FAILURE_MESSAGE,
 		logDetail: detail || "evaluation failed",
 	};
+}
+
+/**
+ * Classify a failure for storage. Customer text stays on `errorMessage`.
+ * `operatorCode` and `failureDetail` are for support and must not be returned
+ * from org or workspace APIs.
+ */
+export function classifyEvaluationFailure(
+	raw: string | null | undefined,
+	source: EvaluationFailureSource,
+): ClassifiedEvaluationFailure {
+	const facing = userFacingEvaluationFailure(raw);
+	const detail = (raw ?? "").trim();
+	return {
+		...facing,
+		operatorCode: operatorCodeFor(facing.code, detail, source),
+		failureDetail: sanitizeFailureDetail(facing.logDetail),
+	};
+}
+
+export function sanitizeFailureDetail(raw: string): string {
+	let text = raw.replace(/\s+/g, " ").trim();
+	for (const pattern of CREDENTIAL_PATTERNS) {
+		text = text.replace(pattern, "[redacted]");
+	}
+	if (text.length > FAILURE_DETAIL_MAX) {
+		text = `${text.slice(0, FAILURE_DETAIL_MAX - 1)}…`;
+	}
+	return text || "evaluation failed";
+}
+
+function operatorCodeFor(
+	customerCode: EvaluationFailureCode,
+	detail: string,
+	source: EvaluationFailureSource,
+): EvaluationOperatorFailureCode {
+	if (customerCode === "insufficient_credits") return "insufficient_credits";
+	if (JOB_MISSING_PATTERN.test(detail)) return "execution_job_missing";
+	if (source === "submit") return "submit_failed";
+	if (source === "result_persist") return "result_persist_failed";
+	if (source === "status_callback" || source === "sync") return "execution_failed";
+	return "internal";
 }
 
 function creditMessageForUser(detail: string): string {

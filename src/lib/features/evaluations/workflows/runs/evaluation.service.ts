@@ -33,7 +33,11 @@ import { evaluationBackend } from "../../../../config";
 import type { ExecutionStatusUpdate } from "../../../../modules/cross-service-contracts/execution-status-update";
 import { credentialsByCatalogProviderId } from "../../../model-ingestion/workflows/source-management/resolve-credentials";
 import { statusCallbackDecision } from "./evaluation-callback-decision";
-import { userFacingEvaluationFailure } from "./evaluation-failure-message";
+import {
+  classifyEvaluationFailure,
+  EVALUATION_INTERNAL_FAILURE_MESSAGE,
+  type EvaluationFailureSource,
+} from "./evaluation-failure-message";
 import { evaluationTrace } from "./evaluation-trace";
 import {
   EvaluationBackendClient,
@@ -410,6 +414,7 @@ export class EvaluationService {
           "backend job not found",
           { completedAt: new Date() },
           log,
+          "sync",
         );
         await this.refundCreditsIfNeeded(evaluationId, evaluation);
         return updated ?? evaluation;
@@ -448,6 +453,7 @@ export class EvaluationService {
         remote.error_message ?? remote.message,
         { completedAt: new Date(), progress },
         log,
+        "sync",
       );
       await this.refundCreditsIfNeeded(evaluationId, evaluation);
       return updated;
@@ -478,6 +484,7 @@ export class EvaluationService {
             raw,
             { completedAt: new Date() },
             log,
+            "result_persist",
           );
           await this.refundCreditsIfNeeded(evaluationId, evaluation);
           return updated ?? evaluation;
@@ -1589,6 +1596,7 @@ export class EvaluationService {
           evaluationId: evaluationId.toString(),
           jobId: evaluationId.toString(),
         }),
+        "status_callback",
       );
       await this.refundCreditsIfNeeded(evaluationId, evaluation);
       return updated ? "ok" : "not_found";
@@ -1646,7 +1654,7 @@ export class EvaluationService {
     log: ReturnType<typeof evaluationTrace>,
   ): Promise<void> {
     const raw = err instanceof Error ? err.message : String(err);
-    await this.failEvaluation(evaluationId, raw, { completedAt: new Date() }, log);
+    await this.failEvaluation(evaluationId, raw, { completedAt: new Date() }, log, "submit");
   }
 
   private async failEvaluation(
@@ -1657,45 +1665,59 @@ export class EvaluationService {
       progress?: EvaluationDocument["progress"];
     },
     log: ReturnType<typeof evaluationTrace>,
+    source: EvaluationFailureSource,
   ): Promise<EvaluationDocument | null> {
-    const failure = userFacingEvaluationFailure(raw);
-    if (failure.code === "insufficient_credits") {
-      log.warn({ detail: failure.logDetail }, "evaluation run failed");
-    } else {
-      log.error({ detail: failure.logDetail }, "evaluation run failed");
+    const existing = await this.repo.findById(evaluationId);
+    if (existing?.status === "failed" && existing.failureCode) {
+      return existing;
     }
-    return this.repo.updateStatus(evaluationId, "failed", {
+    const failure = classifyEvaluationFailure(raw, source);
+    if (failure.code === "insufficient_credits") {
+      log.warn({ detail: failure.logDetail, code: failure.operatorCode }, "evaluation run failed");
+    } else {
+      log.error({ detail: failure.logDetail, code: failure.operatorCode }, "evaluation run failed");
+    }
+    const updated = await this.repo.updateStatus(evaluationId, "failed", {
       ...extra,
       errorMessage: failure.errorMessage,
+      failureCode: failure.operatorCode,
+      failureDetail: failure.failureDetail,
+      failureSource: source,
     });
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: null, type: "system" },
+        action: "evaluation.failed",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        after: { status: "failed", failureCode: failure.operatorCode },
+        headers: new Headers(),
+      }),
+    );
+    return updated;
   }
 
-  /** Fill in a user-facing reason for a failed run that was stored before one existed. */
+  /**
+   * Fill a customer message for a failed run stored before one existed.
+   * Does not ask the execution plane, so a missing job cannot replace the record.
+   */
   private async withFailureMessage(
     evaluation: EvaluationDocument,
   ): Promise<EvaluationDocument> {
-    if (evaluation.status !== "failed" || evaluation.errorMessage?.trim()) {
-      return evaluation;
-    }
-    const log = evaluationTrace("service.withFailureMessage", {
-      orgId: this.orgId.toString(),
-      evaluationId: evaluation._id.toString(),
-      jobId: evaluation._id.toString(),
+    if (evaluation.status !== "failed") return evaluation;
+    if (evaluation.failureCode && evaluation.errorMessage?.trim()) return evaluation;
+    if (evaluation.errorMessage?.trim() && !evaluation.failureCode) return evaluation;
+    const updated = await this.repo.updateStatus(evaluation._id, "failed", {
+      completedAt: evaluation.completedAt ?? new Date(),
+      errorMessage: evaluation.errorMessage?.trim() || EVALUATION_INTERNAL_FAILURE_MESSAGE,
+      ...(evaluation.failureCode
+        ? {}
+        : {
+            failureCode: "internal" as const,
+            failureDetail: "Original detail was not retained.",
+          }),
     });
-    let raw: string | undefined;
-    try {
-      const remote = await this.backendClient.getStatus(evaluation._id.toString());
-      raw = remote.error_message ?? remote.message;
-    } catch (err) {
-      log.error({ err }, "could not load evaluation failure detail");
-      raw = err instanceof Error ? err.message : "evaluation failed";
-    }
-    const updated = await this.failEvaluation(
-      evaluation._id,
-      raw,
-      { completedAt: evaluation.completedAt ?? new Date() },
-      log,
-    );
     return updated ?? evaluation;
   }
 

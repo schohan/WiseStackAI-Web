@@ -86,6 +86,22 @@
 
 		if (cp.runTrigger) fields.push({ kind: "text", label: "Trigger", value: String(cp.runTrigger) });
 		if (cp.scenarioId) fields.push({ kind: "text", label: "Scenario", value: String(cp.scenarioId) });
+		if (cp.errorMessage) fields.push({ kind: "text", label: "Customer message", value: String(cp.errorMessage) });
+		if (cp.failureCode) fields.push({ kind: "text", label: "Failure code", value: String(cp.failureCode), mono: true });
+		if (cp.status === "failed") {
+			fields.push({
+				kind: "text",
+				label: "Failure detail",
+				value: cp.failureDetail ? String(cp.failureDetail) : "Original detail was not retained.",
+			});
+		}
+		if (cp.failureSource) fields.push({ kind: "text", label: "Failure source", value: String(cp.failureSource) });
+		if (cp.creditsCharged != null) {
+			fields.push({ kind: "number", label: "Credits charged", value: Number(cp.creditsCharged) });
+		}
+		if (cp.creditsRefunded != null) {
+			fields.push({ kind: "number", label: "Credits refunded", value: Number(cp.creditsRefunded) });
+		}
 
 		fields.push(
 			{ kind: "text", label: "Started", value: fmtTime(cp.startedAt) },
@@ -103,7 +119,15 @@
 		if (!ep) return [];
 		const fields: DetailField[] = [];
 
-		if (ep.error) fields.push({ kind: "text", label: "Error", value: String(ep.error) });
+		if (ep.availability === "missing") {
+			fields.push({
+				kind: "text",
+				label: "Record",
+				value: String(ep.message ?? "Execution job record is no longer available."),
+			});
+		} else if (ep.error) {
+			fields.push({ kind: "text", label: "Error", value: String(ep.error) });
+		}
 
 		const status = ep.status;
 		if (hasPayload(status)) {
