@@ -2,8 +2,8 @@ import { ObjectId, type Db } from "mongodb";
 import { AnalysisService } from "../modules/analysis/analysis.service";
 import { InsufficientCreditsError } from "../features/billing/workflows/accounts/billing.schema";
 import { BillingService } from "../features/billing/workflows/accounts/billing.service";
-import { CreditSpendService } from "../features/billing/workflows/spend/credit-spend.service";
-import type { CreditSpendQuery } from "../features/billing/workflows/spend/credit-spend.service";
+import { CreditSpendService } from "../features/spend/workflows/reporting/credit-spend.service";
+import type { CreditSpendQuery } from "../features/spend/workflows/reporting/credit-spend.service";
 import { isCreditUsageReason } from "../features/billing/workflows/accounts/billing.schema";
 import {
   createPortalSession,

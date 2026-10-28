@@ -9,8 +9,10 @@ import {
   buildEqualModelLines,
   refundLedgerOptions,
   selectChargeToReverse,
-} from "../../features/billing/workflows/spend/credit-spend-lines";
+} from "../../features/spend/workflows/reporting/credit-spend-lines";
 import { providerUsageFromWire } from "../../provider-usage";
+import { recordProviderCosts } from "../../features/spend/workflows/provider-cost/provider-cost.service";
+import { resolveInferenceCredentials } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 import { PromptTemplateService } from "../prompts/prompt.service";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { CompliancePolicyRepository } from "../compliance/compliance.repository";
@@ -212,6 +214,16 @@ export class QuickPromptService {
     }
 
     const executionJobId = run._id.toString();
+    const resolved = await resolveInferenceCredentials(
+      this.db,
+      providerSlugFromInferenceId(detail.inferenceId),
+    );
+    run.billingProvider = resolved?.adapter ?? "unknown";
+    if (resolved?.connectionId) run.billingConnectionId = resolved.connectionId;
+    await this.repo.update(run._id, {
+      billingProvider: run.billingProvider,
+      ...(run.billingConnectionId ? { billingConnectionId: run.billingConnectionId } : {}),
+    });
     try {
       await this.backend.submitJob({
         job_id: executionJobId,
@@ -336,6 +348,25 @@ export class QuickPromptService {
         output: output ?? {},
         errorMessage: results.error_message ?? row?.error,
       });
+      const cost = usage?.costUsd;
+      if (typeof cost === "number" && Number.isFinite(cost)) {
+        await recordProviderCosts(this.db, [
+          {
+            sourceKey: `quick_prompt:${run._id.toString()}`,
+            organizationId: this.orgId,
+            createdBy: run.createdBy,
+            activityId: run._id.toString(),
+            reason: "quick_prompt",
+            billingProvider: run.billingProvider ?? "unknown",
+            ...(run.billingConnectionId ? { connectionId: run.billingConnectionId } : {}),
+            modelId: run.inferenceId,
+            displayName: run.displayName,
+            providerCostUsd: cost,
+            ...(usage?.generationId ? { generationId: usage.generationId } : {}),
+            ...(usage?.provider ? { servingProvider: usage.provider } : {}),
+          },
+        ]);
+      }
       return updated ?? run;
     }
 

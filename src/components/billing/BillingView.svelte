@@ -1,7 +1,6 @@
 <script lang="ts">
 	import { untrack } from "svelte";
 	import BillingHelpPanel from "./BillingHelpPanel.svelte";
-	import CreditSpendReport from "./CreditSpendReport.svelte";
 	import MockCreditPurchaseForm from "./MockCreditPurchaseForm.svelte";
 	import MockPlanChangeForm from "./MockPlanChangeForm.svelte";
 	import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
@@ -241,7 +240,17 @@
 			</div>
 		</section>
 
-		<CreditSpendReport {orgId} />
+		<section class="card">
+			<div class="card-body flex flex-wrap items-center justify-between gap-3">
+				<div>
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Credit spend</h2>
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+						See who spent credits, and how much each evaluation, model match, and prompt cost.
+					</p>
+				</div>
+				<a href="/app/spend" class="btn btn--secondary">Open spend</a>
+			</div>
+		</section>
 
 		{#if canManageBilling}
 			<section class="card">

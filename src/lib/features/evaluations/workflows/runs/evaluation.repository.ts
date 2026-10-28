@@ -527,6 +527,17 @@ export class EvaluationRepository {
       .toArray();
   }
 
+  async setRunBilling(
+    id: ObjectId,
+    billingRoutes: NonNullable<EvaluationDocument["billingRoutes"]>,
+    spendActorId: ObjectId,
+  ): Promise<void> {
+    await this.db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).updateOne(
+      { _id: id, organizationId: this.orgId },
+      { $set: { billingRoutes, spendActorId, updatedAt: new Date() } },
+    );
+  }
+
   async updateStatus(
     id: ObjectId,
     status: EvaluationStatus,

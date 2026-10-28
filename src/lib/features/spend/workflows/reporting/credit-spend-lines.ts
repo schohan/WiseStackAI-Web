@@ -2,7 +2,7 @@ import type {
   CreditLedgerWriteOptions,
   CreditSpendModelLine,
   CreditUsageRecordDocument,
-} from "../accounts/billing.schema";
+} from "../../../billing/workflows/accounts/billing.schema";
 
 const MICROS = 1_000_000;
 

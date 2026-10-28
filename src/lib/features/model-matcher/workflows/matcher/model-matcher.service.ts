@@ -12,8 +12,8 @@ import {
   buildEqualModelLines,
   refundLedgerOptions,
   selectChargeToReverse,
-} from "../../../billing/workflows/spend/credit-spend-lines";
-import { loadInferenceRateSnapshots } from "../../../billing/workflows/spend/credit-spend-rates";
+} from "../../../spend/workflows/reporting/credit-spend-lines";
+import { loadInferenceRateSnapshots } from "../../../spend/workflows/reporting/credit-spend-rates";
 import { EvaluationRepository } from "../../../evaluations/workflows/runs/evaluation.repository";
 import { InferenceRegistryService } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import { ModelRegistryRepository } from "../../../model-registry/workflows/catalog/model-registry.repository";
@@ -30,6 +30,7 @@ import { ComplianceService } from "../../../../modules/compliance/compliance.ser
 import { getComplianceAccess } from "../../../../modules/compliance/compliance-access";
 import { CompliancePolicyRepository } from "../../../../modules/compliance/compliance.repository";
 import { providerUsageFromWire } from "../../../../provider-usage";
+import { recordProviderCosts } from "../../../spend/workflows/provider-cost/provider-cost.service";
 import {
   resolveInferenceCredentials,
   toInferenceCredentialWire,
@@ -393,7 +394,7 @@ export class ModelMatcherService {
         await this.billing.deductCredits(
           creditsEstimated,
           "model_matcher",
-          await this.matcherChargeOptions(trial, creditsEstimated),
+          await this.matcherChargeOptions(trial, creditsEstimated, ctx.actorId),
           ctx,
         );
       } catch (err) {
@@ -402,8 +403,11 @@ export class ModelMatcherService {
         });
         throw err;
       }
-      await this.repo.update(trial._id, { creditsCharged: creditsEstimated });
+      await this.repo.update(trial._id, { creditsCharged: creditsEstimated, spendActorId: ctx.actorId });
+    } else {
+      await this.repo.update(trial._id, { spendActorId: ctx.actorId });
     }
+    trial.spendActorId = ctx.actorId;
 
     const executionJobId = trial._id.toString();
     try {
@@ -466,7 +470,7 @@ export class ModelMatcherService {
         await this.billing.deductCredits(
           creditsEstimated,
           "model_matcher",
-          await this.matcherChargeOptions(trial, creditsEstimated),
+          await this.matcherChargeOptions(trial, creditsEstimated, ctx.actorId),
           ctx,
         );
       } catch (err) {
@@ -478,6 +482,9 @@ export class ModelMatcherService {
         throw err;
       }
     }
+
+    trial.spendActorId = ctx.actorId;
+    await this.repo.update(trial._id, { spendActorId: ctx.actorId });
 
     try {
       await this.submitTrialJob(trial, prompt, input.mockScenario);
@@ -600,6 +607,7 @@ export class ModelMatcherService {
         progress: { completed: total, total },
         errorMessage: results.error_message,
       });
+      await this.recordMatcherProviderCosts(trial, outputs);
       void ctx;
       return updated ?? trial;
     }
@@ -1027,24 +1035,30 @@ export class ModelMatcherService {
   ): Promise<void> {
     const credentialCache = new Map<
       string,
-      ReturnType<typeof toInferenceCredentialWire>
+      Awaited<ReturnType<typeof resolveInferenceCredentials>>
     >();
     const modelsWithCredentials = [];
+    const billingRoutes: NonNullable<ModelMatcherDocument["billingRoutes"]> = [];
     for (const model of trial.models) {
-      let wire = credentialCache.get(model.providerSlug);
-      if (!wire) {
-        wire = toInferenceCredentialWire(
-          await resolveInferenceCredentials(this.db, model.providerSlug),
-        );
-        credentialCache.set(model.providerSlug, wire);
+      let resolved = credentialCache.get(model.providerSlug);
+      if (resolved === undefined) {
+        resolved = await resolveInferenceCredentials(this.db, model.providerSlug);
+        credentialCache.set(model.providerSlug, resolved);
       }
+      billingRoutes.push({
+        inferenceId: model.inferenceId,
+        billingProvider: resolved?.adapter ?? "unknown",
+        ...(resolved?.connectionId ? { connectionId: resolved.connectionId } : {}),
+      });
       modelsWithCredentials.push({
         inference_id: model.inferenceId,
         display_name: model.displayName,
         provider_slug: model.providerSlug,
-        ...wire,
+        ...toInferenceCredentialWire(resolved),
       });
     }
+    trial.billingRoutes = billingRoutes;
+    await this.repo.update(trial._id, { billingRoutes });
     await this.backend.submitJob({
       job_id: trial._id.toString(),
       organization_id: this.orgId.toString(),
@@ -1088,9 +1102,39 @@ export class ModelMatcherService {
     );
   }
 
+  private async recordMatcherProviderCosts(
+    trial: ModelMatcherDocument,
+    outputs: ModelMatcherDocument["outputs"],
+  ): Promise<void> {
+    const writes = outputs.flatMap((output) => {
+      const cost = output.usage?.costUsd;
+      if (typeof cost !== "number" || !Number.isFinite(cost)) return [];
+      const route = trial.billingRoutes?.find((item) => item.inferenceId === output.inferenceId);
+      const model = trial.models.find((item) => item.inferenceId === output.inferenceId);
+      return [
+        {
+          sourceKey: `model_matcher:${trial._id.toString()}:${output.inferenceId}`,
+          organizationId: this.orgId,
+          createdBy: trial.spendActorId ?? trial.createdBy,
+          activityId: trial._id.toString(),
+          reason: "model_matcher" as const,
+          billingProvider: route?.billingProvider ?? "unknown",
+          ...(route?.connectionId ? { connectionId: route.connectionId } : {}),
+          modelId: output.inferenceId,
+          displayName: model?.displayName || output.inferenceId,
+          providerCostUsd: cost,
+          ...(output.usage?.generationId ? { generationId: output.usage.generationId } : {}),
+          ...(output.usage?.provider ? { servingProvider: output.usage.provider } : {}),
+        },
+      ];
+    });
+    await recordProviderCosts(this.db, writes);
+  }
+
   private async matcherChargeOptions(
     trial: ModelMatcherDocument,
     credits: number,
+    actorId: ObjectId,
   ): Promise<CreditLedgerWriteOptions> {
     const rates = await loadInferenceRateSnapshots(
       this.db,
@@ -1124,7 +1168,7 @@ export class ModelMatcherService {
         teamId: trial.teamId,
         projectId: trial.projectId ?? null,
         workspaceId: trial.presetId,
-        createdBy: trial.createdBy,
+        createdBy: actorId,
         ...(lines.length > 0 ? { models: lines } : {}),
       },
     };

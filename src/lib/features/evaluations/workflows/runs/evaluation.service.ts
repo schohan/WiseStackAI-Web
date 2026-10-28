@@ -8,7 +8,12 @@ import {
   refundLedgerOptions,
   selectChargeToReverse,
   buildEqualModelLines,
-} from "../../../billing/workflows/spend/credit-spend-lines";
+} from "../../../spend/workflows/reporting/credit-spend-lines";
+import {
+  evaluationCostSourceKey,
+  recordProviderCosts,
+  routeForProvider,
+} from "../../../spend/workflows/provider-cost/provider-cost.service";
 import {
   estimateEvaluationCredits,
   evalChecksFromMetrics,
@@ -284,6 +289,7 @@ export class EvaluationService {
           evaluation,
           creditCost,
           sampleCount,
+          ctx.actorId,
         );
       }
 
@@ -302,6 +308,14 @@ export class EvaluationService {
         this.db,
         models.map((model) => model.providerId),
       );
+      const billingRoutes = [...credentialsByProviderId.entries()].map(([providerId, creds]) => ({
+        providerId,
+        billingProvider: creds?.adapter ?? "unknown",
+        ...(creds?.connectionId ? { connectionId: creds.connectionId } : {}),
+      }));
+      await this.repo.setRunBilling(evaluation._id, billingRoutes, ctx.actorId);
+      evaluation.billingRoutes = billingRoutes;
+      evaluation.spendActorId = ctx.actorId;
       const providersById = await this.loadProviders(models);
       const payload = buildEvalSubmitPayload({
         evaluation,
@@ -1459,6 +1473,52 @@ export class EvaluationService {
 
   // ── Backend sync helpers ───────────────────────────────────────────
 
+  private async recordEvaluationProviderCosts(
+    evaluation: EvaluationDocument,
+    remote: EvalJobResultsResponse,
+  ): Promise<void> {
+    const billed = remote.results.filter(
+      (row) => typeof row.metadata.provider_cost_usd === "number",
+    );
+    if (billed.length === 0) return;
+    const models = await this.loadModels(
+      billed.map((row) => new ObjectId(row.model_id)),
+    );
+    const providerByModel = new Map(
+      models.map((model) => [model._id.toString(), model.providerId.toString()]),
+    );
+    const nameByModel = new Map(models.map((model) => [model._id.toString(), model.displayName]));
+    await recordProviderCosts(
+      this.db,
+      billed.map((row) => {
+        const route = routeForProvider(
+          evaluation.billingRoutes,
+          providerByModel.get(row.model_id),
+        );
+        return {
+          sourceKey: evaluationCostSourceKey(
+            evaluation._id.toString(),
+            row.model_id,
+            row.sample_index,
+            row.run_index,
+          ),
+          organizationId: this.orgId,
+          createdBy: evaluation.spendActorId ?? evaluation.createdBy,
+          activityId: evaluation._id.toString(),
+          reason: "evaluation_run" as const,
+          billingProvider: route.billingProvider,
+          ...(route.connectionId ? { connectionId: route.connectionId } : {}),
+          modelId: row.model_id,
+          displayName:
+            row.metadata.served_model || nameByModel.get(row.model_id) || row.model_id,
+          providerCostUsd: row.metadata.provider_cost_usd!,
+          ...(row.metadata.generation_id ? { generationId: row.metadata.generation_id } : {}),
+          ...(row.metadata.provider ? { servingProvider: row.metadata.provider } : {}),
+        };
+      }),
+    );
+  }
+
   private async persistBackendResults(
     evaluation: EvaluationDocument,
     remote: EvalJobResultsResponse,
@@ -1509,6 +1569,7 @@ export class EvaluationService {
     );
 
     await this.repo.saveResults(resultDocs);
+    await this.recordEvaluationProviderCosts(evaluation, remote);
 
     const summary: EvaluationSummary = {
       modelResults: remote.summary.model_results.map((mr) => ({
@@ -2197,6 +2258,7 @@ export class EvaluationService {
     evaluation: EvaluationDocument,
     creditCost: number,
     sampleCount: number,
+    actorId: ObjectId,
   ): Promise<void> {
     if (creditCost <= 0) return;
     const balance = await billingRepo.getBalance();
@@ -2233,7 +2295,7 @@ export class EvaluationService {
         teamId: evaluation.teamId,
         projectId: evaluation.projectId ?? null,
         workspaceId: evaluation.presetId ?? null,
-        createdBy: evaluation.createdBy,
+        createdBy: actorId,
         ...(lines.length > 0 ? { models: lines } : {}),
       },
     });

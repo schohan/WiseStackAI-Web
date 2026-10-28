@@ -184,6 +184,14 @@ export interface EvaluationDocument {
   driftWatch?: EvaluationDriftWatchConfig;
   /** Set when this run was created from a drift alert re-evaluate action. */
   triggeredByDriftAlertId?: ObjectId;
+  /** Upstream connection used for each catalog provider when this run was dispatched. */
+  billingRoutes?: Array<{
+    providerId: string;
+    billingProvider: string;
+    connectionId?: string;
+  }>;
+  /** Member who started the latest run. Provider cost and the credit charge use this actor. */
+  spendActorId?: ObjectId;
   createdBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;

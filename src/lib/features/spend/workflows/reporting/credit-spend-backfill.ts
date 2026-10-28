@@ -14,7 +14,7 @@ import {
   type CreditSpendModelLine,
   type CreditUsageReason,
   type CreditUsageRecordDocument,
-} from "../accounts/billing.schema";
+} from "../../../billing/workflows/accounts/billing.schema";
 import { buildEqualModelLines, refundLedgerOptions } from "./credit-spend-lines";
 import { loadInferenceRateSnapshots } from "./credit-spend-rates";
 

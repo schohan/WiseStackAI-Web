@@ -17,7 +17,7 @@
 		loading = true;
 		error = null;
 		try {
-			const res = await fetch("/api/admin/billing/spend", { credentials: "include" });
+			const res = await fetch("/api/admin/spend/organizations", { credentials: "include" });
 			const data = (await res.json().catch(() => ({}))) as {
 				organizations?: OrgSpend[];
 				error?: string;
@@ -53,7 +53,7 @@
 			{#each organizations as org (org.organizationId)}
 				<li class="flex items-center justify-between gap-3 py-2">
 					<a
-						href={`/app/admin/tenants/${org.organizationId}`}
+						href={`/app/admin/spend?org=${org.organizationId}`}
 						class="text-brand-600 dark:text-brand-400 hover:underline truncate"
 					>
 						{org.name}

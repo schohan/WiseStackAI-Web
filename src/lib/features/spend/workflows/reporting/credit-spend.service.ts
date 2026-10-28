@@ -6,6 +6,7 @@ import { TEAMS_COLLECTION } from "../../../../modules/teams/team.schema";
 import { EVALUATIONS_COLLECTION } from "../../../evaluations/workflows/runs/evaluation.schema";
 import { GOLDEN_SYNTHESIS_JOBS_COLLECTION } from "../../../golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { MODEL_MATCHERS_COLLECTION } from "../../../model-matcher/workflows/matcher/model-matcher.schema";
+import { AUTH_COLLECTIONS } from "../../../../modules/auth/auth.schema";
 import { QUICK_PROMPTS_COLLECTION } from "../../../../modules/quick-prompt/quick-prompt.schema";
 import {
   CREDIT_USAGE_RECORDS_COLLECTION,
@@ -13,13 +14,15 @@ import {
   type CreditSpendModelLine,
   type CreditUsageReason,
   type CreditUsageRecordDocument,
-} from "../accounts/billing.schema";
+} from "../../../billing/workflows/accounts/billing.schema";
 import { roundCredits } from "./credit-spend-lines";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 const UNASSIGNED = "Unassigned";
 const TOP_RUNS = 10;
 const RANK_LIMIT = 50;
+const DEFAULT_EXECUTION_LIMIT = 25;
+const MAX_EXECUTION_LIMIT = 100;
 
 const ADDED_REASONS = new Set<CreditUsageReason>([
   "top_up",
@@ -43,6 +46,12 @@ export interface CreditSpendQuery {
   projectId?: ObjectId;
   workspaceId?: ObjectId;
   reason?: CreditUsageReason;
+  createdBy?: ObjectId;
+}
+
+export interface CreditSpendExecutionQuery extends CreditSpendQuery {
+  limit?: number;
+  cursor?: string;
 }
 
 export interface CreditSpendBucket {
@@ -97,8 +106,25 @@ export interface CreditSpendSummary {
   byReason: CreditSpendReasonRow[];
   byTeam: CreditSpendBucket[];
   byProject: CreditSpendBucket[];
+  byMember: CreditSpendBucket[];
   topRuns: CreditSpendRunRow[];
   byModel: CreditSpendModelRow[];
+}
+
+export interface CreditSpendExecutionLine {
+  id: string;
+  createdAt: string;
+  reason: string;
+  credits: number;
+  name: string;
+  activityId: string | null;
+  createdBy: string | null;
+  memberName: string;
+}
+
+export interface CreditSpendExecutionPage {
+  executions: CreditSpendExecutionLine[];
+  nextCursor: string | null;
 }
 
 export interface OrgSpendRank {
@@ -146,6 +172,7 @@ interface WindowTotals {
   byReason: CreditSpendReasonRow[];
   byTeam: CreditSpendBucket[];
   byProject: CreditSpendBucket[];
+  byMember: CreditSpendBucket[];
   topRuns: CreditSpendRunRow[];
   byModel: CreditSpendModelRow[];
 }
@@ -179,8 +206,71 @@ export class CreditSpendService {
       byReason: current.byReason,
       byTeam: current.byTeam,
       byProject: current.byProject,
+      byMember: current.byMember,
       topRuns: current.topRuns,
       byModel: current.byModel,
+    };
+  }
+
+  async listExecutions(query: CreditSpendExecutionQuery = {}): Promise<CreditSpendExecutionPage> {
+    const to = query.to ?? new Date();
+    const from = query.from ?? new Date(to.getTime() - 30 * DAY_MS);
+    if (from > to) throw new CreditSpendQueryError("from must be before to");
+    const limit = clampLimit(query.limit);
+    const clauses: Record<string, unknown>[] = [
+      { organizationId: this.orgId },
+      { createdAt: { $gte: from, $lte: to } },
+      { $or: [{ reason: "refund" }, { amount: { $lt: 0 } }] },
+    ];
+    if (query.teamId) clauses.push({ teamId: query.teamId });
+    if (query.projectId) clauses.push({ projectId: query.projectId });
+    if (query.workspaceId) clauses.push({ workspaceId: query.workspaceId });
+    if (query.createdBy) clauses.push({ createdBy: query.createdBy });
+    if (query.reason) {
+      clauses.push({
+        $or: [{ reason: query.reason }, { reason: "refund", spendReason: query.reason }],
+      });
+    }
+    if (query.cursor) clauses.push(cursorClause(query.cursor));
+
+    const rows = await this.db
+      .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
+      .find({ $and: clauses })
+      .sort({ createdAt: -1, _id: -1 })
+      .limit(limit + 1)
+      .toArray();
+    const page = rows.slice(0, limit);
+    const names = await this.activityNames(
+      page.map((row) => ({
+        id: row.activityId ?? row.evaluationId?.toString() ?? row.referenceId ?? "",
+        reason: activityReason(row) ?? row.reason,
+      })),
+    );
+    const memberNames = await userLabels(
+      this.db,
+      page.map((row) => row.createdBy?.toString() ?? "").filter(Boolean),
+    );
+    const last = page.at(-1);
+    return {
+      executions: page.map((row) => {
+        const activityId = row.activityId ?? row.evaluationId?.toString() ?? row.referenceId ?? null;
+        const reason = activityReason(row) ?? row.reason;
+        const memberId = row.createdBy?.toString() ?? null;
+        return {
+          id: row._id.toString(),
+          createdAt: row.createdAt.toISOString(),
+          reason,
+          credits: roundCredits(-row.amount),
+          name: (activityId && names.get(activityId)) || activityId || reason,
+          activityId,
+          createdBy: memberId,
+          memberName: label(memberId, memberNames),
+        };
+      }),
+      nextCursor:
+        rows.length > limit && last
+          ? `${last.createdAt.toISOString()}|${last._id.toString()}`
+          : null,
     };
   }
 
@@ -240,6 +330,7 @@ export class CreditSpendService {
     const reasons = new Map<string, ReasonBucket>();
     const teams = new Map<string, ScopeBucket>();
     const projects = new Map<string, ScopeBucket>();
+    const members = new Map<string, ScopeBucket>();
     const runs = new Map<string, RunBucket>();
     const models = new Map<string, ModelBucket>();
 
@@ -264,6 +355,7 @@ export class CreditSpendService {
 
       addScope(teams, row.teamId?.toString() ?? null, credits, key, row.amount < 0);
       addScope(projects, row.projectId?.toString() ?? null, credits, key, row.amount < 0);
+      addScope(members, row.createdBy?.toString() ?? null, credits, key, row.amount < 0);
 
       const run = runs.get(key) ?? {
         reason: reason ?? row.reason,
@@ -286,9 +378,10 @@ export class CreditSpendService {
       }
     }
 
-    const [teamNames, projectNames, workspaceNames, runNames] = await Promise.all([
+    const [teamNames, projectNames, memberNames, workspaceNames, runNames] = await Promise.all([
       namesById(this.db, TEAMS_COLLECTION, idsOf(teams)),
       namesById(this.db, PROJECTS_COLLECTION, idsOf(projects)),
+      userLabels(this.db, idsOf(members)),
       namesById(
         this.db,
         PRESETS_COLLECTION,
@@ -330,6 +423,7 @@ export class CreditSpendService {
         .sort((a, b) => b.credits - a.credits),
       byTeam: scopeRows(teams, teamNames),
       byProject: scopeRows(projects, projectNames),
+      byMember: scopeRows(members, memberNames),
       topRuns,
       byModel: [...models.values()]
         .map((bucket) => ({
@@ -387,6 +481,24 @@ export class CreditSpendService {
     ]);
     return names;
   }
+
+  private async activityNames(
+    entries: { id: string; reason: string }[],
+  ): Promise<Map<string, string>> {
+    const runs = new Map<string, RunBucket>();
+    for (const entry of entries) {
+      if (!entry.id || runs.has(entry.id)) continue;
+      runs.set(entry.id, {
+        reason: entry.reason,
+        teamId: null,
+        projectId: null,
+        workspaceId: null,
+        credits: 0,
+        models: new Set<string>(),
+      });
+    }
+    return this.runNames(runs);
+  }
 }
 
 export function parseCreditSpendQuery(url: URL): CreditSpendQuery {
@@ -409,6 +521,60 @@ export function parseCreditSpendQuery(url: URL): CreditSpendQuery {
     query.reason = reason;
   }
   return query;
+}
+
+export function parseCreditSpendExecutionQuery(url: URL): CreditSpendExecutionQuery {
+  const query: CreditSpendExecutionQuery = parseCreditSpendQuery(url);
+  const createdBy = url.searchParams.get("createdBy");
+  if (createdBy) query.createdBy = parseObjectIdParam(createdBy, "createdBy");
+  const limit = url.searchParams.get("limit");
+  if (limit) {
+    const parsed = Number(limit);
+    if (!Number.isInteger(parsed) || parsed < 1) {
+      throw new CreditSpendQueryError("Invalid limit");
+    }
+    query.limit = parsed;
+  }
+  const cursor = url.searchParams.get("cursor");
+  if (cursor) query.cursor = cursor;
+  return query;
+}
+
+function clampLimit(limit: number | undefined): number {
+  if (limit == null) return DEFAULT_EXECUTION_LIMIT;
+  return Math.min(limit, MAX_EXECUTION_LIMIT);
+}
+
+function cursorClause(cursor: string): Record<string, unknown> {
+  const split = cursor.lastIndexOf("|");
+  if (split <= 0) throw new CreditSpendQueryError("Invalid cursor");
+  const createdAt = new Date(cursor.slice(0, split));
+  const id = cursor.slice(split + 1);
+  if (Number.isNaN(createdAt.getTime()) || !ObjectId.isValid(id)) {
+    throw new CreditSpendQueryError("Invalid cursor");
+  }
+  const objectId = new ObjectId(id);
+  return {
+    $or: [{ createdAt: { $lt: createdAt } }, { createdAt, _id: { $lt: objectId } }],
+  };
+}
+
+async function userLabels(db: Db, ids: string[]): Promise<Map<string, string>> {
+  const objectIds = [...new Set(ids.filter((id) => ObjectId.isValid(id)))].map(
+    (id) => new ObjectId(id),
+  );
+  if (objectIds.length === 0) return new Map();
+  const docs = await db
+    .collection(AUTH_COLLECTIONS.users)
+    .find({ _id: { $in: objectIds } }, { projection: { name: 1, email: 1 } })
+    .toArray();
+  return new Map(
+    docs.map((doc) => {
+      const name = String(doc.name ?? "").trim();
+      const email = String(doc.email ?? "").trim();
+      return [doc._id.toString(), name || email || "Member"] as const;
+    }),
+  );
 }
 
 function parseDateParam(value: string, bound: "from" | "to"): Date {

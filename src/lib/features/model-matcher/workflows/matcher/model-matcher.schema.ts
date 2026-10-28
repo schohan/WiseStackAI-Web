@@ -98,6 +98,14 @@ export interface ModelMatcherDocument {
   winnerModelId?: string;
   creditsEstimated: number;
   creditsCharged: number;
+  /** Upstream connection used for each model when this match was dispatched. */
+  billingRoutes?: Array<{
+    inferenceId: string;
+    billingProvider: string;
+    connectionId?: string;
+  }>;
+  /** Member who started the latest run. */
+  spendActorId?: ObjectId;
   executionJobId?: string;
   errorMessage?: string;
   startedAt?: Date;

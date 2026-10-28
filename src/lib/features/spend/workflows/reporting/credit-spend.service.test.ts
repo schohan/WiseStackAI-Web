@@ -8,8 +8,8 @@ import {
 import {
   BILLING_ACCOUNTS_COLLECTION,
   CREDIT_USAGE_RECORDS_COLLECTION,
-} from "../accounts/billing.schema.js";
-import { BillingRepository } from "../accounts/billing.repository.js";
+} from "../../../billing/workflows/accounts/billing.schema.js";
+import { BillingRepository } from "../../../billing/workflows/accounts/billing.repository.js";
 import { TEAMS_COLLECTION } from "../../../../modules/teams/team.schema.js";
 import { PROJECTS_COLLECTION } from "../../../../modules/project/project.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organization.schema.js";
@@ -36,7 +36,7 @@ vi.mock("../../../../db-config", () => ({
 }));
 
 vi.mock("../../../../middleware", () => ({
-  requireAuth: () => ({ user: { id: "test-user-id" }, session: {} }),
+  requireAuth: () => ({ user: { id: "6567a1b2c3d4e5f607182930" }, session: {} }),
   resolveTenantContext: async () => testOrgId,
   requirePermission: async () => gate.permission ?? undefined,
   requireSuperadmin: async () => gate.superadmin ?? undefined,
@@ -276,6 +276,96 @@ describe("CreditSpendService", () => {
     expect(ranked[0]).toMatchObject({ organizationId: testOrgId.toString(), name: "Acme", creditsSpent: 20 });
     expect(ranked[1]).toMatchObject({ organizationId: other.toString(), name: "Beta", creditsSpent: 5 });
   });
+
+  it("groups spend by the member who started the execution", async () => {
+    const ada = new ObjectId();
+    const grace = new ObjectId();
+    const now = new Date();
+    await db.collection("users").insertMany([
+      { _id: ada, name: "Ada", email: "ada@example.com" },
+      { _id: grace, name: "", email: "grace@example.com" },
+    ]);
+    await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertMany([
+      {
+        organizationId: testOrgId,
+        amount: -4,
+        reason: "evaluation_run",
+        activityId: "eval-ada",
+        createdBy: ada,
+        createdAt: now,
+      },
+      {
+        organizationId: testOrgId,
+        amount: -1,
+        reason: "model_matcher",
+        activityId: "match-grace",
+        createdBy: grace,
+        createdAt: now,
+      },
+      {
+        organizationId: testOrgId,
+        amount: -2,
+        reason: "quick_prompt",
+        activityId: "prompt-none",
+        createdAt: now,
+      },
+    ]);
+    const summary = await new CreditSpendService(db, testOrgId).summarize({
+      from: new Date(now.getTime() - 86_400_000),
+      to: new Date(now.getTime() + 86_400_000),
+    });
+    expect(summary.byMember).toEqual([
+      { id: ada.toString(), name: "Ada", credits: 4, runCount: 1 },
+      { id: null, name: "Unassigned", credits: 2, runCount: 1 },
+      { id: grace.toString(), name: "grace@example.com", credits: 1, runCount: 1 },
+    ]);
+  });
+
+  it("pages executions and keeps the next page older", async () => {
+    const actor = new ObjectId();
+    const older = new Date("2026-06-01T00:00:00Z");
+    const newer = new Date("2026-06-02T00:00:00Z");
+    await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertMany([
+      {
+        organizationId: testOrgId,
+        amount: -3,
+        reason: "evaluation_run",
+        activityId: "older-run",
+        createdBy: actor,
+        createdAt: older,
+      },
+      {
+        organizationId: testOrgId,
+        amount: -8,
+        reason: "model_matcher",
+        activityId: "newer-run",
+        createdBy: actor,
+        createdAt: newer,
+      },
+      {
+        organizationId: testOrgId,
+        amount: 20,
+        reason: "top_up",
+        createdBy: actor,
+        createdAt: newer,
+      },
+    ]);
+    const service = new CreditSpendService(db, testOrgId);
+    const range = { from: new Date("2026-05-01T00:00:00Z"), to: new Date("2026-06-30T00:00:00Z") };
+    const first = await service.listExecutions({ ...range, createdBy: actor, limit: 1 });
+    expect(first.executions).toHaveLength(1);
+    expect(first.executions[0]?.activityId).toBe("newer-run");
+    expect(first.executions[0]?.credits).toBe(8);
+    expect(first.nextCursor).toBeTruthy();
+    const second = await service.listExecutions({
+      ...range,
+      createdBy: actor,
+      limit: 1,
+      cursor: first.nextCursor ?? undefined,
+    });
+    expect(second.executions[0]?.activityId).toBe("older-run");
+    expect(second.nextCursor).toBeNull();
+  });
 });
 
 describe("credit spend backfill", () => {
@@ -409,6 +499,97 @@ describe("GET credit spend routes", () => {
       request: new Request("http://localhost/api/admin/billing/x/spend"),
     } as unknown as import("astro").APIContext);
     expect(res.status).toBe(403);
+  });
+
+  it("returns the org summary from the spend route", async () => {
+    const member = new ObjectId();
+    await db.collection("users").insertOne({ _id: member, name: "Ada", email: "ada@example.com" });
+    await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertOne({
+      organizationId: testOrgId,
+      amount: -3,
+      reason: "evaluation_run",
+      activityId: "eval-1",
+      createdBy: member,
+      createdAt: new Date(),
+    });
+    const { GET } = await import("../../../../../pages/api/orgs/[orgId]/spend/index.js");
+    const res = await GET({
+      params: { orgId: testOrgId.toString() },
+      request: new Request("http://localhost/api/orgs/x/spend"),
+    } as unknown as import("astro").APIContext);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.totalSpent).toBe(3);
+    expect(body.byMember[0]).toMatchObject({ id: member.toString(), name: "Ada", credits: 3 });
+  });
+
+  it("forces a member to their own execution lines", async () => {
+    gate.permission = new Response(JSON.stringify({ error: "Forbidden" }), { status: 403 });
+    const self = new ObjectId("6567a1b2c3d4e5f607182930");
+    const other = new ObjectId();
+    const createdAt = new Date();
+    await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertMany([
+      {
+        organizationId: testOrgId,
+        amount: -2,
+        reason: "quick_prompt",
+        activityId: "mine",
+        createdBy: self,
+        createdAt,
+      },
+      {
+        organizationId: testOrgId,
+        amount: -9,
+        reason: "quick_prompt",
+        activityId: "theirs",
+        createdBy: other,
+        createdAt,
+      },
+    ]);
+    const { GET } = await import("../../../../../pages/api/orgs/[orgId]/spend/executions.js");
+    const res = await GET({
+      params: { orgId: testOrgId.toString() },
+      request: new Request(
+        `http://localhost/api/orgs/x/spend/executions?createdBy=${other.toString()}`,
+      ),
+    } as unknown as import("astro").APIContext);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.executions).toHaveLength(1);
+    expect(body.executions[0].activityId).toBe("mine");
+  });
+
+  it("lets a billing reader filter executions to one member", async () => {
+    const other = new ObjectId();
+    const createdAt = new Date();
+    await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertMany([
+      {
+        organizationId: testOrgId,
+        amount: -2,
+        reason: "quick_prompt",
+        activityId: "mine",
+        createdBy: new ObjectId("6567a1b2c3d4e5f607182930"),
+        createdAt,
+      },
+      {
+        organizationId: testOrgId,
+        amount: -9,
+        reason: "evaluation_run",
+        activityId: "theirs",
+        createdBy: other,
+        createdAt,
+      },
+    ]);
+    const { GET } = await import("../../../../../pages/api/orgs/[orgId]/spend/executions.js");
+    const res = await GET({
+      params: { orgId: testOrgId.toString() },
+      request: new Request(
+        `http://localhost/api/orgs/x/spend/executions?createdBy=${other.toString()}`,
+      ),
+    } as unknown as import("astro").APIContext);
+    expect(res.status).toBe(200);
+    const body = await res.json();
+    expect(body.executions.map((row: { activityId: string }) => row.activityId)).toEqual(["theirs"]);
   });
 
   it("rejects an invalid reason", async () => {

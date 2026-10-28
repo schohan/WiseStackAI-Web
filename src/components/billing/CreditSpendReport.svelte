@@ -48,6 +48,7 @@
 		byReason: SpendReason[];
 		byTeam: SpendBucket[];
 		byProject: SpendBucket[];
+		byMember: SpendBucket[];
 		topRuns: SpendRun[];
 		byModel: SpendModel[];
 	}
@@ -118,7 +119,7 @@
 		loading = true;
 		error = null;
 		try {
-			const url = spendUrl ?? `/api/orgs/${orgId}/billing/spend`;
+			const url = spendUrl ?? `/api/orgs/${orgId}/spend`;
 			const res = await fetch(`${url}?${rangeQuery()}`, { credentials: "include" });
 			const data = (await res.json().catch(() => ({}))) as SpendSummary & { error?: string };
 			if (!res.ok) throw new Error(data.error ?? "Failed to load credit spend");
@@ -145,7 +146,7 @@
 		<div>
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Credit spend</h2>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-				Credits leaving the wallet, grouped by team, project, run, and model.
+				Credits leaving the wallet, grouped by member, team, project, run, and model.
 			</p>
 		</div>
 		<div class="flex flex-wrap items-center gap-2">
@@ -218,6 +219,22 @@
 									</span>
 									<span class="tabular-nums font-medium">{credits(row.credits)}</span>
 								</li>
+							{/each}
+						</ul>
+					</div>
+					<div>
+						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">By member</h3>
+						<ul class="mt-2 divide-y divide-slate-200 dark:divide-gray-700 text-sm">
+							{#each summary.byMember ?? [] as row (`member-${row.id ?? "none"}`)}
+								<li class="flex items-center justify-between py-2">
+									<span class="text-slate-700 dark:text-slate-200">
+										{row.name}
+										<span class="text-slate-400">· {row.runCount} runs</span>
+									</span>
+									<span class="tabular-nums font-medium">{credits(row.credits)}</span>
+								</li>
+							{:else}
+								<li class="py-2 text-slate-500 dark:text-slate-400">No member spend.</li>
 							{/each}
 						</ul>
 					</div>

@@ -912,7 +912,13 @@
 				aria-labelledby="tenant-tab-spend"
 				hidden={tab !== "spend"}
 			>
-				<CreditSpendReport {orgId} spendUrl={`/api/admin/billing/${orgId}/spend`} />
+				<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">
+					<a class="text-brand-600 dark:text-brand-400 hover:underline" href={`/app/admin/spend?org=${orgId}`}>
+						Open this organization in Spend
+					</a>
+					for the full report, including provider charges across tenants.
+				</p>
+				<CreditSpendReport {orgId} spendUrl={`/api/admin/spend/organizations/${orgId}`} />
 			</div>
 		{/if}
 

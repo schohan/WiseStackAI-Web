@@ -314,7 +314,7 @@ export class GoldenSynthesisService {
             teamId: job.teamId,
             projectId: job.projectId ?? null,
             workspaceId: job.presetId ?? null,
-            createdBy: job.createdBy,
+            createdBy: ctx.actorId,
           },
         },
         ctx,

@@ -5,7 +5,7 @@
 import "dotenv/config";
 import { MongoClient } from "mongodb";
 import { getDatabaseConfig } from "../db-config.js";
-import { backfillCreditSpend } from "../features/billing/workflows/spend/credit-spend-backfill.js";
+import { backfillCreditSpend } from "../features/spend/workflows/reporting/credit-spend-backfill.js";
 
 async function main(): Promise<void> {
   const config = getDatabaseConfig();

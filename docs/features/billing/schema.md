@@ -5,7 +5,7 @@
 | Collection | Workflow | Purpose |
 | --- | --- | --- |
 | `billingAccounts` | Accounts | Subscription, usage counters, credit balance, Stripe ids. |
-| `creditUsageRecords` | Accounts, Spend | Deduct and add ledger lines. Spend and refund rows also store `activityId`, team, project, workspace, and model lines. |
+| `creditUsageRecords` | Accounts | Deduct and add ledger lines. Spend and refund rows also store `activityId`, team, project, workspace, actor, and model lines. Spend reads this collection. |
 | `billingCommerceEvents` | Accounts | Purchases, plan changes, grants, renewals, payment status. |
 
 ## Reads

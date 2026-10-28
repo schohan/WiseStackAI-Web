@@ -10,7 +10,7 @@ import {
   CreditSpendQueryError,
   CreditSpendService,
   parseCreditSpendQuery,
-} from "../../../../../lib/features/billing/workflows/spend/credit-spend.service";
+} from "../../../../../lib/features/spend/workflows/reporting/credit-spend.service";
 
 export const prerender = false;
 

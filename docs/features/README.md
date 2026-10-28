@@ -50,5 +50,6 @@ Update the spec in the same change as the code.
 | 8 | [Drift](drift/README.md) | Moved | `src/lib/features/drift/workflows/watch/` |
 | 9 | [FinOps](finops/README.md) | Moved | `src/lib/features/finops/workflows/portfolio/` |
 | 10 | [Billing](billing/README.md) | Moved | `src/lib/features/billing/workflows/accounts/` |
+| 11 | [Spend](spend/README.md) | Moved | `src/lib/features/spend/` |
 
 The queue above is moved. Each feature was a whole existing module folder. Staged promote stayed inside the model registry folder. Platform modules stay in `src/lib/modules/`.

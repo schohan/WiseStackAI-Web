@@ -359,7 +359,7 @@ export const CAPABILITIES: readonly Capability[] = [
     permission: "billing.view",
     completion: "sync",
     mcpTool: "get_credit_spend",
-    rest: { method: "GET", path: "/api/orgs/:orgId/billing/spend" },
+    rest: { method: "GET", path: "/api/orgs/:orgId/spend" },
     inputs: [
       { name: "from", type: "string", required: false, description: "Range start, ISO date or YYYY-MM-DD. Defaults to 30 days before to." },
       { name: "to", type: "string", required: false, description: "Range end, ISO date or YYYY-MM-DD. Defaults to now." },
@@ -375,6 +375,7 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "byProject", type: "string[]", required: true, description: "Spend ranked by project." },
       { name: "topRuns", type: "string[]", required: true, description: "Largest runs in the range." },
       { name: "byModel", type: "string[]", required: true, description: "Models and their token rates. Evaluations unless reason is set." },
+      { name: "byMember", type: "string[]", required: true, description: "Spend ranked by the member who started the execution." },
     ],
     errors: ["VALIDATION_ERROR"],
     exampleArgs: { from: "2026-01-01", to: "2026-01-31" },

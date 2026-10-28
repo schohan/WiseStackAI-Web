@@ -33,6 +33,9 @@ export interface QuickPromptDocument {
   projectId?: ObjectId | null;
   /** Workspace preset id. */
   presetId?: ObjectId | null;
+  /** Upstream connection billed for this prompt. */
+  billingProvider?: string;
+  billingConnectionId?: string;
   output?: QuickPromptOutput;
   creditsEstimated: number;
   creditsCharged: number;
