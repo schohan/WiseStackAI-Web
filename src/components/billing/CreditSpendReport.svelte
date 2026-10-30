@@ -274,41 +274,33 @@
 
 				<div>
 					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Largest runs</h3>
-					<div class="mt-2 overflow-x-auto">
-						<table class="min-w-full text-sm">
-							<thead class="text-left text-xs text-slate-500 dark:text-slate-400">
-								<tr>
-									<th class="py-2 pr-3 font-medium">Run</th>
-									<th class="py-2 pr-3 font-medium">Activity</th>
-									<th class="py-2 pr-3 font-medium">Team</th>
-									<th class="py-2 pr-3 font-medium">Project</th>
-									<th class="py-2 pr-3 font-medium">Workspace</th>
-									<th class="py-2 pr-3 font-medium text-right">Credits</th>
-								</tr>
-							</thead>
-							<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
-								{#each summary.topRuns as run (run.activityId)}
-									<tr>
-										<td class="py-2 pr-3 text-slate-800 dark:text-slate-100">
-											<div class="max-w-xs truncate">{run.name}</div>
-											{#if run.models.length > 0}
-												<div class="text-xs text-slate-400 truncate">{run.models.join(", ")}</div>
-											{/if}
-										</td>
-										<td class="py-2 pr-3">{reasonLabel(run.reason)}</td>
-										<td class="py-2 pr-3">{run.teamName}</td>
-										<td class="py-2 pr-3">{run.projectName}</td>
-										<td class="py-2 pr-3">{run.workspaceName}</td>
-										<td class="py-2 pr-3 text-right tabular-nums font-medium">{credits(run.credits)}</td>
-									</tr>
-								{:else}
-									<tr>
-										<td class="py-2 text-slate-500 dark:text-slate-400" colspan="6">No runs in this period.</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
+					<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+						Ranked by credits spent in this period.
+					</p>
+					<ul class="mt-2 divide-y divide-slate-200 dark:divide-gray-700 text-sm">
+						{#each summary.topRuns as run (run.activityId)}
+							<li class="flex items-start justify-between gap-4 py-2">
+								<div class="min-w-0">
+									<p class="truncate text-slate-800 dark:text-slate-100">{run.name}</p>
+									<p class="text-xs text-slate-500 dark:text-slate-400">
+										{reasonLabel(run.reason)}
+										· {run.teamName}
+										· {run.projectName}
+										· {run.workspaceName}
+									</p>
+									{#if run.models.length > 0}
+										<p class="truncate text-xs text-slate-400">{run.models.join(", ")}</p>
+									{/if}
+								</div>
+								<div class="shrink-0 text-right">
+									<p class="tabular-nums font-medium text-slate-900 dark:text-white">{credits(run.credits)}</p>
+									<p class="text-xs text-slate-400">credits</p>
+								</div>
+							</li>
+						{:else}
+							<li class="py-2 text-slate-500 dark:text-slate-400">No runs in this period.</li>
+						{/each}
+					</ul>
 				</div>
 
 				<div>
