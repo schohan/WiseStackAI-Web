@@ -60,6 +60,34 @@ describe("mock evaluation backend — job API", () => {
     expect(body.status).toBe("ok");
   });
 
+  it("returns 200 on /readyz without a bearer", async () => {
+    const res = await fetch(`${mock.url}/readyz`);
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { status: string };
+    expect(body.status).toBe("ok");
+  });
+
+  it("returns an empty trace for a known eval", async () => {
+    const jobId = "job_test_trace";
+    const submit = await fetch(`${mock.url}/evals/run`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify(submitBody(jobId)),
+    });
+    expect(submit.status).toBe(202);
+
+    const res = await fetch(`${mock.url}/evals/${jobId}/trace`, { headers: AUTH });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as { job_id: string; events: unknown[] };
+    expect(body.job_id).toBe(jobId);
+    expect(body.events).toEqual([]);
+  });
+
+  it("returns 404 on /evals/:jobId/trace when the job is unknown", async () => {
+    const res = await fetch(`${mock.url}/evals/missing/trace`, { headers: AUTH });
+    expect(res.status).toBe(404);
+  });
+
   it("rejects POST /evals/run without a bearer", async () => {
     const res = await fetch(`${mock.url}/evals/run`, {
       method: "POST",

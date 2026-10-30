@@ -37,8 +37,10 @@ Mutating routes require `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}`.
 | Method | Path | Description |
 | --- | --- | --- |
 | `GET` | `/healthz` | Liveness. |
+| `GET` | `/readyz` | Readiness. No auth. `200` `{ status: "ok" }` while the process is serving. |
 | `POST` | `/evals/run` | Submit job. Body: `EvalRunRequest` fields + `model_ids[]`, `runs_per_sample`, optional `models[]` metadata. **202** `{ job_id, status: "queued" }`. |
 | `GET` | `/evals/:jobId/status` | `{ job_id, status, progress?, message?, started_at?, completed_at? }`. |
+| `GET` | `/evals/:jobId/trace` | `{ job_id, events }`. Mock scenarios return an empty `events` list. **404** if the job is unknown. |
 | `GET` | `/evals/:jobId/results` | Full `summary` + per-sample `results` when `status === "completed"`; **409** if not ready. |
 | `POST` | `/evals/:jobId/cancel` | Best-effort cancel. |
 | `POST` | `/model-matcher/run` | Submit a Model Trial job. Body: `ModelMatcherRunRequest`. **202** `{ job_id, status: "queued" }`. |

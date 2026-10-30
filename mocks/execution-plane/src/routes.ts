@@ -77,9 +77,14 @@ export async function dispatch(
     return send(res, 200, { status: "ok", scenarios: listScenarios().length });
   }
 
+  if (method === "GET" && path === "/readyz") {
+    return send(res, 200, { status: "ok" });
+  }
+
   const evalRunMatch = method === "POST" && path === "/evals/run";
   const evalStatusMatch = path.match(/^\/evals\/([^/]+)\/status$/);
   const evalResultsMatch = path.match(/^\/evals\/([^/]+)\/results$/);
+  const evalTraceMatch = path.match(/^\/evals\/([^/]+)\/trace$/);
   const evalCancelMatch = path.match(/^\/evals\/([^/]+)\/cancel$/);
 
   const synthesisRunMatch = method === "POST" && path === "/synthesis/run";
@@ -108,6 +113,7 @@ export async function dispatch(
     trialRunMatch ||
     (evalStatusMatch && method === "GET") ||
     (evalResultsMatch && method === "GET") ||
+    (evalTraceMatch && method === "GET") ||
     (evalCancelMatch && method === "POST") ||
     (synthesisStatusMatch && method === "GET") ||
     (synthesisResultsMatch && method === "GET") ||
@@ -150,6 +156,10 @@ export async function dispatch(
 
   if (method === "GET" && evalResultsMatch) {
     return handleEvalResults(res, ctx, decodeURIComponent(evalResultsMatch[1]));
+  }
+
+  if (method === "GET" && evalTraceMatch) {
+    return handleEvalTrace(res, ctx, decodeURIComponent(evalTraceMatch[1]));
   }
 
   if (method === "POST" && evalCancelMatch) {
@@ -236,6 +246,14 @@ function handleEvalStatus(res: ServerResponse, ctx: Context, jobId: string): voi
     completed_at: entry.completedAt ? new Date(entry.completedAt).toISOString() : undefined,
     error_message: entry.errorMessage,
   });
+}
+
+function handleEvalTrace(res: ServerResponse, ctx: Context, jobId: string): void {
+  const entry = ctx.registry.get(jobId);
+  if (!entry) {
+    return send(res, 404, { job_id: jobId, error: "not_found" });
+  }
+  send(res, 200, { job_id: jobId, events: [] });
 }
 
 function handleEvalResults(res: ServerResponse, ctx: Context, jobId: string): void {
