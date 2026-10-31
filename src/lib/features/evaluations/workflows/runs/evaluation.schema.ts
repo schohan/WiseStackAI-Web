@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
 import type { PresetRequirements } from "../../../../modules/presets/preset.schema";
 import type {
@@ -184,6 +185,8 @@ export interface EvaluationDocument {
   driftWatch?: EvaluationDriftWatchConfig;
   /** Set when this run was created from a drift alert re-evaluate action. */
   triggeredByDriftAlertId?: ObjectId;
+  /** Models dispatched on this run. Display uses this snapshot, not a later catalog lookup. */
+  modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
   /** Upstream connection used for each catalog provider when this run was dispatched. */
   billingRoutes?: Array<{
     providerId: string;

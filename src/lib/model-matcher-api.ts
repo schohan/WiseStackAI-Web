@@ -45,6 +45,7 @@ export interface ModelMatcherRecord {
   context?: string;
   promptProvenance?: string | null;
   models: ModelMatcherSnapshotModel[];
+  runner?: "mock" | "live";
   outputs: ModelMatcherOutput[];
   planningScenario?: {
     name: string;

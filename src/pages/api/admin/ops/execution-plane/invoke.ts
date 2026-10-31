@@ -9,6 +9,10 @@ import {
   ExecutionPlaneConsoleError,
   prepareInvoke,
 } from "../../../../../lib/modules/admin/execution-plane-console";
+import {
+  attachMissingSynthesisCredentialsFromDb,
+  redactApiKeys,
+} from "../../../../../lib/modules/admin/synthesis-console-credentials";
 
 export const prerender = false;
 
@@ -52,7 +56,11 @@ export async function POST({ request }: APIContext): Promise<Response> {
   const client = new ExecutionPlaneAdminClient();
   try {
     const prepared = prepareInvoke(payload as { operationId: unknown; pathParams?: unknown; body?: unknown });
-    const upstream = await client.exchange(prepared.method, prepared.path, prepared.body);
+    const outbound =
+      prepared.operationId === "synthesis-run" && prepared.body
+        ? await attachMissingSynthesisCredentialsFromDb(getMongoDb(), prepared.body)
+        : prepared.body;
+    const upstream = await client.exchange(prepared.method, prepared.path, outbound);
     return jsonResponse({
       baseUrl: client.url,
       exchange: {
@@ -60,7 +68,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
         path: prepared.path,
         status: upstream.status,
         durationMs: upstream.durationMs,
-        requestBody: prepared.body ?? null,
+        requestBody: outbound ? redactApiKeys(outbound) : null,
         responseBody: upstream.body,
       },
     });

@@ -160,6 +160,24 @@ def _optional_int(value: Any) -> int | None:
     return max(0, int(value))
 
 
+def missing_api_key_message(
+    inference_id: str,
+    route: str,
+    display_name: str | None = None,
+) -> str:
+    label = inference_id.strip()
+    name = display_name.strip() if isinstance(display_name, str) else ""
+    if name and name != label:
+        label = f"{name} ({label})"
+    if route == "openrouter":
+        return (
+            f"API key is not configured for {label}. "
+            "The request is routed through OpenRouter, but no OpenRouter API key was on the request "
+            "or in EXEC_OPENROUTER_API_KEY."
+        )
+    return f"API key is not configured for {label} ({route})."
+
+
 def inference_controls(settings_bag: dict[str, Any] | None) -> tuple[float | None, int | None]:
     raw = settings_bag or {}
     temperature = _optional_float(raw.get("temperature"))
@@ -193,6 +211,7 @@ class ProviderInferenceClient:
         provider_slug: str | None,
         prompt: str,
         context: str | None,
+        display_name: str | None = None,
         run_index: int = 0,
     ) -> InferenceResponse:
         del run_index
@@ -203,7 +222,10 @@ class ProviderInferenceClient:
         if not key and chosen == "openrouter":
             key = self._settings.openrouter_api_key
         if not key or not key.strip():
-            raise InferenceError("API key is not configured for this model", permanent=True)
+            raise InferenceError(
+                missing_api_key_message(inference_id, chosen, display_name),
+                permanent=True,
+            )
         try:
             result = await chat_completion(
                 settings=self._settings,
@@ -255,6 +277,7 @@ class ProviderInferenceClient:
             provider_slug=provider_slug,
             prompt=record.input,
             context=context,
+            display_name=model.display_name,
             run_index=run_index,
         )
         if not response.cost_from_provider:

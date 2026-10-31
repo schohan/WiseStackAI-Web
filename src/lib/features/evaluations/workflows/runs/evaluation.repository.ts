@@ -531,10 +531,18 @@ export class EvaluationRepository {
     id: ObjectId,
     billingRoutes: NonNullable<EvaluationDocument["billingRoutes"]>,
     spendActorId: ObjectId,
+    modelSnapshots?: EvaluationDocument["modelSnapshots"],
   ): Promise<void> {
     await this.db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).updateOne(
       { _id: id, organizationId: this.orgId },
-      { $set: { billingRoutes, spendActorId, updatedAt: new Date() } },
+      {
+        $set: {
+          billingRoutes,
+          spendActorId,
+          ...(modelSnapshots ? { modelSnapshots } : {}),
+          updatedAt: new Date(),
+        },
+      },
     );
   }
 

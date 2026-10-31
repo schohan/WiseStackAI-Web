@@ -22,6 +22,7 @@ import {
 import { formatCreditOutcomes } from "../../../billing/workflows/accounts/credit-outcomes";
 import { GoldenDatasetRepository } from "../../../golden-datasets/workflows/datasets/golden-dataset.repository";
 import { resolveModelPricing } from "../../../model-registry/workflows/catalog/model-pricing";
+import { resolveInferenceId } from "../../../model-registry/workflows/catalog/staged-to-inference";
 import {
   STAGED_MODELS_COLLECTION,
   PROVIDERS_COLLECTION,
@@ -313,10 +314,22 @@ export class EvaluationService {
         billingProvider: creds?.adapter ?? "unknown",
         ...(creds?.connectionId ? { connectionId: creds.connectionId } : {}),
       }));
-      await this.repo.setRunBilling(evaluation._id, billingRoutes, ctx.actorId);
+      const providersById = await this.loadProviders(models);
+      const runner = evaluationBackend.defaultMockScenario ? "mock" : "live";
+      const modelSnapshots = models.map((model) => {
+        const provider = providersById.get(model.providerId.toString());
+        return {
+          modelId: model._id.toString(),
+          requestedInferenceId: provider ? resolveInferenceId(model, provider) : null,
+          displayName: model.displayName,
+          providerSlug: provider?.slug ?? null,
+          runner,
+        };
+      });
+      await this.repo.setRunBilling(evaluation._id, billingRoutes, ctx.actorId, modelSnapshots);
       evaluation.billingRoutes = billingRoutes;
       evaluation.spendActorId = ctx.actorId;
-      const providersById = await this.loadProviders(models);
+      evaluation.modelSnapshots = [...modelSnapshots];
       const payload = buildEvalSubmitPayload({
         evaluation,
         organizationId: this.orgId,

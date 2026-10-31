@@ -1,6 +1,8 @@
 import { randomUUID } from "node:crypto";
 import { type Db, ObjectId } from "mongodb";
-import { features, synthesisRuntime } from "../../../../config";
+import { features } from "../../../../config";
+import { resolvePlatformModel } from "../../../../modules/platform-models/platform-models";
+import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
@@ -35,6 +37,22 @@ interface SynthesisContext {
   actorId: ObjectId;
 }
 
+function synthesisMetadataFor(
+  jobId: string,
+  provider: string,
+  model: RunModelSnapshot | undefined,
+  generatedAt = new Date().toISOString(),
+): NonNullable<GoldenDatasetSample["synthesisMetadata"]> {
+  return {
+    provider,
+    jobId,
+    generatedAt,
+    ...(model?.requestedInferenceId ? { inferenceId: model.requestedInferenceId } : {}),
+    ...(model?.displayName ? { displayName: model.displayName } : {}),
+    ...(model ? { runner: model.runner } : {}),
+  };
+}
+
 function mapDraftToSample(
   draft: {
     input: string;
@@ -45,6 +63,7 @@ function mapDraftToSample(
   },
   jobId: string,
   provider: string,
+  model?: RunModelSnapshot,
 ): GoldenDatasetSample {
   return {
     input: draft.input,
@@ -52,11 +71,7 @@ function mapDraftToSample(
     ...(draft.context ? { context: draft.context } : {}),
     ...(draft.source_file ? { sourceFile: draft.source_file } : {}),
     ...(draft.evaluation_criteria ? { evaluationCriteria: draft.evaluation_criteria } : {}),
-    synthesisMetadata: {
-      provider,
-      jobId,
-      generatedAt: new Date().toISOString(),
-    },
+    synthesisMetadata: synthesisMetadataFor(jobId, provider, model),
   };
 }
 
@@ -165,6 +180,14 @@ export class GoldenSynthesisService {
       maxGoldensPerContext: options.maxGoldensPerContext,
     });
 
+    const resolved = await resolvePlatformModel(this.db, "goldenSynthesis");
+    const modelSnapshot: RunModelSnapshot = {
+      requestedInferenceId: resolved.inferenceId,
+      displayName: resolved.displayName,
+      providerSlug: resolved.providerSlug,
+      runner: "live",
+    };
+
     const job = await this.jobRepo.create({
       organizationId: this.orgId,
       teamId:
@@ -174,6 +197,7 @@ export class GoldenSynthesisService {
       createdBy: ctx.actorId,
       status: "queued",
       provider: input.provider ?? "deepeval",
+      model: modelSnapshot,
       mode: input.mode,
       options,
       contexts: input.contexts,
@@ -198,9 +222,13 @@ export class GoldenSynthesisService {
 
     const executionJobId = job._id.toString();
     const payload = await this.buildBackendPayload(job, documentIds);
-    await this.backend.submitJob(payload);
+    const submitted = await this.backend.submitJob(payload);
+    const runner = submitted.scenario === "mock" || submitted.scenario === "live"
+      ? submitted.scenario
+      : modelSnapshot.runner;
+    job.model = { ...modelSnapshot, runner };
 
-    await this.jobRepo.update(job._id, { executionJobId });
+    await this.jobRepo.update(job._id, { executionJobId, model: job.model });
 
     await this.auditRepo.log(
       createAuditEntry({
@@ -249,7 +277,7 @@ export class GoldenSynthesisService {
     if (status.status === "ready_for_review") {
       const results = await this.backend.getResults(executionJobId);
       const draftSamples = results.draft_samples.map((d) =>
-        mapDraftToSample(d, job._id.toString(), job.provider),
+        mapDraftToSample(d, job._id.toString(), job.provider, job.model),
       );
 
       const creditsCharged =
@@ -321,6 +349,16 @@ export class GoldenSynthesisService {
       );
     }
 
+    const stamped = samples.map((sample) => ({
+      ...sample,
+      synthesisMetadata: synthesisMetadataFor(
+        job._id.toString(),
+        job.provider,
+        job.model,
+        sample.synthesisMetadata?.generatedAt,
+      ),
+    }));
+
     const datasetService = new GoldenDatasetService(this.db, this.orgId);
     const dataset = await datasetService.createDataset(
       {
@@ -333,7 +371,7 @@ export class GoldenSynthesisService {
         description: job.datasetDescription,
         format: "json",
       },
-      samples,
+      stamped,
       ctx,
     );
 
@@ -343,7 +381,7 @@ export class GoldenSynthesisService {
 
     await this.jobRepo.setStatus(jobId, "committed", {
       resultDatasetId: dataset._id,
-      draftSamples: samples,
+      draftSamples: stamped,
     });
 
     await this.auditRepo.log(
@@ -413,9 +451,14 @@ export class GoldenSynthesisService {
       })),
     );
 
-    const inferenceId = synthesisRuntime.inferenceId?.trim();
+    const inferenceId = (
+      job.model
+        ? job.model.requestedInferenceId
+        : (await resolvePlatformModel(this.db, "goldenSynthesis")).inferenceId
+    )?.trim();
     let model: {
       inference_id: string;
+      display_name?: string;
       provider_slug?: string;
       api_base_url?: string;
       api_key?: string;
@@ -427,7 +470,12 @@ export class GoldenSynthesisService {
       const wire = toInferenceCredentialWire(
         await resolveInferenceCredentials(this.db, slug),
       );
-      model = { inference_id: inferenceId, provider_slug: slug, ...wire };
+      model = {
+        inference_id: inferenceId,
+        provider_slug: job.model?.providerSlug || slug,
+        ...(job.model?.displayName ? { display_name: job.model.displayName } : {}),
+        ...wire,
+      };
     }
 
     return {

@@ -7,6 +7,12 @@
 	import { createEvaluationRun } from "../../lib/find/evaluation-api";
 	import { FIND_ROUTES } from "../../lib/find";
 	import {
+		distinctServedModel,
+		runModelDetail,
+		runModelTitle,
+		type RunModelSnapshot,
+	} from "../../lib/modules/platform-models/run-model";
+	import {
 		EVALUATION_INTERNAL_FAILURE_MESSAGE,
 		isInsufficientCreditsFailure,
 	} from "../../lib/features/evaluations/workflows/runs/evaluation-failure-message";
@@ -67,6 +73,7 @@
 		datasetId: string;
 		datasetVersion: number;
 		modelIds: string[];
+		modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
 		config: {
 			metrics: string[];
 			runsPerSample: number;
@@ -97,6 +104,7 @@
 
 	let evaluation = $state<Evaluation | null>(null);
 	let results = $state<EvaluationResult[]>([]);
+	let modelNames = $state<Record<string, string>>({});
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
@@ -183,9 +191,41 @@
 		return `${(ms / 1000).toFixed(1)}s`;
 	}
 
+	function snapshotFor(modelId: string) {
+		return evaluation?.modelSnapshots?.find((item) => item.modelId === modelId);
+	}
+
 	function getModelName(modelId: string): string {
-		const idx = evaluation?.modelIds.indexOf(modelId) ?? -1;
-		return idx >= 0 ? `Model ${idx + 1}` : modelId.slice(-6);
+		return runModelTitle(snapshotFor(modelId), modelNames[modelId]);
+	}
+
+	function getModelDetail(modelId: string): string {
+		const snapshot = snapshotFor(modelId);
+		const served = distinctServedModel(
+			results.filter((row) => row.modelId === modelId).map((row) => row.metadata?.servedModel),
+			snapshot?.requestedInferenceId,
+		);
+		if (!snapshot && modelNames[modelId]) return modelId;
+		return runModelDetail(snapshot, { servedModel: served, fallbackId: modelId });
+	}
+
+	async function loadCatalogNames(ids: string[]) {
+		const missing = ids.filter((id) => id && !modelNames[id] && !snapshotFor(id)?.displayName);
+		if (missing.length === 0) return;
+		const loaded = await Promise.all(
+			missing.map(async (id) => {
+				const res = await fetch(`/api/models/${id}`);
+				if (!res.ok) return null;
+				const data = (await res.json()) as { model?: { _id?: string; displayName?: string } };
+				return data.model ?? null;
+			}),
+		);
+		const names = { ...modelNames };
+		for (const model of loaded) {
+			if (!model?._id || !model.displayName) continue;
+			names[String(model._id)] = model.displayName;
+		}
+		modelNames = names;
 	}
 
 	$effect(() => {
@@ -216,6 +256,10 @@
 					},
 				});
 				evaluation = terminal.evaluation as unknown as Evaluation;
+			}
+
+			if (evaluation?.modelIds?.length) {
+				await loadCatalogNames(evaluation.modelIds);
 			}
 
 			if (evaluation?.status === "completed") {
@@ -390,6 +434,7 @@
 										</td>
 										<td class="px-4 py-3 font-medium text-slate-900 dark:text-white">
 											{getModelName(mr.modelId)}
+											<p class="text-xs font-normal text-slate-500 dark:text-slate-400">{getModelDetail(mr.modelId)}</p>
 										</td>
 										{#each metrics as metric (metric)}
 											<td class="px-4 py-3 text-right font-mono {scoreColorClass(mr.scores[metric] ?? 0, metric)}">

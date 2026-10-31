@@ -169,6 +169,8 @@ async def get_admin_overview(
         "model_matcher_jobs_total": len(model_matcher_jobs),
         "model_matcher_jobs_active": active_model_matcher,
         "scenarios": eval_registry.list_scenario_names(),
+        "synthesis_mode": request.app.state.settings.synthesis_mode,
+        "inference_mode": request.app.state.settings.inference_mode,
     }
 
 

@@ -54,6 +54,7 @@
 		fields.push(
 			{ kind: "text", label: "Mode", value: String(cp.mode ?? "") },
 			{ kind: "text", label: "Provider", value: String(cp.provider ?? "") },
+			{ kind: "text", label: "Model", value: String(cp.modelsLabel ?? "Model was not recorded") },
 			{ kind: "number", label: "Progress", value: Number(cp.progress ?? 0) },
 			{ kind: "number", label: "Draft samples", value: Number(cp.draftSampleCount ?? 0) },
 			{ kind: "number", label: "Credits estimated", value: Number(cp.creditsEstimated ?? 0) },

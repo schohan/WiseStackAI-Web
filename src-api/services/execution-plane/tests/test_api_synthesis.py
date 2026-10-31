@@ -36,6 +36,7 @@ async def test_synthesis_run_and_results(client: AsyncClient) -> None:
         json=synthesis_body(job_id),
     )
     assert submit.status_code == 202
+    assert submit.json()["scenario"] == "mock"
 
     await wait_for_synthesis_status(client, job_id, "ready_for_review")
 

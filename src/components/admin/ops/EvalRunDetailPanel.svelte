@@ -80,6 +80,9 @@
 		}
 
 		fields.push({ kind: "number", label: "Models", value: Number(cp.modelCount ?? 0) });
+		if (cp.modelsLabel) {
+			fields.push({ kind: "text", label: "Model", value: String(cp.modelsLabel) });
+		}
 
 		const progress = fmtProgress(cp.progress);
 		if (progress) fields.push({ kind: "text", label: "Progress", value: progress });

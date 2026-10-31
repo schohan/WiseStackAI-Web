@@ -54,6 +54,7 @@
 		fields.push(
 			{ kind: "text", label: "Category", value: String(cp.categoryId ?? "") },
 			{ kind: "number", label: "Models", value: Number(cp.modelCount ?? 0) },
+			{ kind: "text", label: "Model", value: String(cp.modelsLabel ?? "Model was not recorded") },
 			{
 				kind: "text",
 				label: "Progress",

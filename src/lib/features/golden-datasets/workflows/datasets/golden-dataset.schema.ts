@@ -29,6 +29,9 @@ export interface GoldenDatasetSample {
     provider: string;
     jobId: string;
     generatedAt: string;
+    inferenceId?: string;
+    displayName?: string;
+    runner?: "mock" | "live";
   };
 }
 

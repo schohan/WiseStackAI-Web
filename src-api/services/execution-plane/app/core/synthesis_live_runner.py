@@ -184,6 +184,7 @@ async def run_live_synthesis(
                         provider_slug=model.provider_slug,
                         prompt=prompt,
                         context=None,
+                        display_name=model.display_name,
                     )
                     rows = parse_goldens(result.text, max_per_context)
                     break

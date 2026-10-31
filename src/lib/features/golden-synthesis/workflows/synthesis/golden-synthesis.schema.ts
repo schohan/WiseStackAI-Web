@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type { DatasetScope } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { SynthesisStatus } from "../../../../modules/cross-service-contracts/golden-synthesis-status";
@@ -44,6 +45,8 @@ export interface GoldenSynthesisJobDocument {
   createdBy: ObjectId;
   status: SynthesisJobStatus;
   provider: SynthesisProvider;
+  /** Model requested for this job, and whether the runner called it. */
+  model?: RunModelSnapshot;
   mode: SynthesisMode;
   options: GoldenSynthesisOptions;
   contexts?: string[][];

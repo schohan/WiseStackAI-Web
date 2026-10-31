@@ -58,6 +58,12 @@
 	let pollLog = $state<PollSample[]>([]);
 	let activeJobId = $state("");
 	let hydrated = $state(false);
+	let synthesisModel = $state<{
+		inferenceId: string | null;
+		displayName: string | null;
+		providerSlug: string | null;
+	} | null>(null);
+	let synthesisMode = $state<"mock" | "live" | null>(null);
 	let copied = $state<string | null>(null);
 
 	let pollToken = 0;
@@ -84,6 +90,28 @@
 	});
 
 	const responseJobIds = $derived(exchange ? readJobIds(exchange.responseBody) : []);
+
+	const synthesisRequestNote = $derived.by(() => {
+		if (operation.id !== "synthesis-run" || !bodyText.trim()) return null;
+		let modelId: string | null = null;
+		try {
+			const body = JSON.parse(bodyText) as { model?: { inference_id?: string } };
+			modelId = body.model?.inference_id?.trim() || null;
+		} catch {
+			return null;
+		}
+		if (synthesisMode === "mock") {
+			return modelId
+				? `Mock runner. ${modelId} is on this request and will not be called.`
+				: "Mock runner. No model will be called.";
+		}
+		if (synthesisMode === "live") {
+			return modelId
+				? `Live synthesis will call ${modelId}.`
+				: "Live synthesis requires a model. This request has none.";
+		}
+		return modelId ? `Model on this request: ${modelId}.` : "No model on this request.";
+	});
 
 	function methodTone(method: string): string {
 		return method === "GET"
@@ -148,6 +176,13 @@
 		const preset = op.presets.find((item) => item.id === presetId);
 		if (!preset) return;
 		const body = preset.build();
+		if (op.id === "synthesis-run" && synthesisModel?.inferenceId && !body.model) {
+			body.model = {
+				inference_id: synthesisModel.inferenceId,
+				...(synthesisModel.displayName ? { display_name: synthesisModel.displayName } : {}),
+				...(synthesisModel.providerSlug ? { provider_slug: synthesisModel.providerSlug } : {}),
+			};
+		}
 		bodyText = JSON.stringify(body, null, 2);
 		bodyError = null;
 		exchange = null;
@@ -386,6 +421,31 @@
 		const hash = window.location.hash.replace(/^#/, "");
 		loadOperation(getOperation(hash) ? hash : "healthz");
 		hydrated = true;
+		void fetch("/api/admin/platform-models", { credentials: "include" })
+			.then(async (res) => {
+				if (!res.ok) return;
+				const payload = (await res.json()) as {
+					modes?: { synthesisMode?: "mock" | "live" | null };
+					useCases?: Array<{
+						useCaseId: string;
+						inferenceId: string | null;
+						displayName: string | null;
+						providerSlug: string | null;
+					}>;
+				};
+				synthesisMode = payload.modes?.synthesisMode ?? null;
+				const row = payload.useCases?.find((item) => item.useCaseId === "goldenSynthesis");
+				synthesisModel = row
+					? {
+							inferenceId: row.inferenceId,
+							displayName: row.displayName,
+							providerSlug: row.providerSlug,
+						}
+					: null;
+			})
+			.catch(() => {
+				synthesisModel = null;
+			});
 		void fetch("/api/admin/ops/execution-plane/invoke", { credentials: "include" })
 			.then(async (res) => {
 				const payload = (await res.json().catch(() => ({}))) as { baseUrl?: string; error?: string };
@@ -572,6 +632,9 @@
 				</label>
 				{#if bodyError}
 					<p class="text-sm text-red-600 dark:text-red-400">{bodyError}</p>
+				{/if}
+				{#if synthesisRequestNote}
+					<p class="text-sm text-slate-600 dark:text-slate-300">{synthesisRequestNote}</p>
 				{/if}
 			{/if}
 

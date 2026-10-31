@@ -74,6 +74,7 @@
 	let jobMessage = $state<string | undefined>();
 	let jobError = $state<string | undefined>();
 	let draftSamples = $state<Sample[]>([]);
+	let synthesisModelLabel = $state<string | null>(null);
 	let pollTimer: ReturnType<typeof setInterval> | null = null;
 
 	let uploading = $state(false);
@@ -140,11 +141,13 @@
 			message?: string;
 			errorMessage?: string;
 			draftSamples?: Sample[];
+			modelLabel?: string;
 		};
 		jobStatus = data.status;
 		jobProgress = data.progress ?? 0;
 		jobMessage = data.message;
 		jobError = data.errorMessage;
+		synthesisModelLabel = data.modelLabel ?? synthesisModelLabel;
 		if (data.draftSamples) draftSamples = data.draftSamples;
 		if (
 			data.status === "ready_for_review" ||
@@ -362,6 +365,10 @@
 				onmaxchange={(v) => (maxGoldensPerContext = v)}
 				onincludechange={(v) => (includeExpectedOutput = v)}
 			/>
+		{/if}
+
+		{#if synthesisModelLabel}
+			<p class="text-sm text-slate-600 dark:text-slate-300">{synthesisModelLabel}</p>
 		{/if}
 
 		{#if synthesisJobId && jobStatus !== "idle"}

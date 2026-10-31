@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DatasetUploader from "./DatasetUploader.svelte";
+	import { formatRunModel } from "../../lib/modules/platform-models/run-model";
 	import DatasetGuideButton from "./DatasetGuideButton.svelte";
 
 	interface DatasetVersionRef {
@@ -32,6 +33,11 @@
 		input: string;
 		expectedOutput: string;
 		evaluationCriteria?: string[];
+		synthesisMetadata?: {
+			inferenceId?: string;
+			displayName?: string;
+			runner?: "mock" | "live";
+		};
 	}
 
 	interface Props {
@@ -375,6 +381,19 @@
 			{:else if samples.length === 0}
 				<p class="text-sm text-slate-500 dark:text-slate-400 text-center py-6">No samples in this version.</p>
 			{:else}
+				{@const synthesized = samples.find((sample) => sample.synthesisMetadata)}
+				{#if synthesized?.synthesisMetadata}
+					<p class="mb-3 text-sm text-slate-600 dark:text-slate-300">
+						{synthesized.synthesisMetadata.inferenceId || synthesized.synthesisMetadata.displayName || synthesized.synthesisMetadata.runner
+							? formatRunModel({
+									requestedInferenceId: synthesized.synthesisMetadata.inferenceId ?? null,
+									displayName: synthesized.synthesisMetadata.displayName ?? null,
+									providerSlug: null,
+									runner: synthesized.synthesisMetadata.runner ?? "live",
+								})
+							: "Model was not recorded"}
+					</p>
+				{/if}
 				<div class="overflow-x-auto">
 					<table class="w-full text-sm">
 						<thead>

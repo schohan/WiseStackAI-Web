@@ -29,6 +29,12 @@
 		progressPercent,
 		startEvaluationRunPolling,
 	} from "../../lib/evaluation-poll";
+	import {
+		distinctServedModel,
+		runModelDetail,
+		runModelTitle,
+		type RunModelSnapshot,
+	} from "../../lib/modules/platform-models/run-model";
 
 	interface ModelResult {
 		modelId: string;
@@ -74,6 +80,7 @@
 		datasetVersion: number;
 		definitionId?: string;
 		modelIds: string[];
+		modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
 		shortlistedModelIds?: string[];
 		runMode?: "full" | "sample";
 		evaluationPreset?: "performance" | "cost" | "balanced";
@@ -367,8 +374,22 @@
 		return "text-red-600 dark:text-red-400";
 	}
 
+	function snapshotFor(modelId: string) {
+		return evaluation?.modelSnapshots?.find((item) => item.modelId === modelId);
+	}
+
 	function modelName(modelId: string): string {
-		return modelNames[modelId] ?? modelId.slice(-6);
+		return runModelTitle(snapshotFor(modelId), modelNames[modelId]);
+	}
+
+	function modelDetail(modelId: string): string {
+		const snapshot = snapshotFor(modelId);
+		const served = distinctServedModel(
+			results.filter((row) => row.modelId === modelId).map((row) => row.metadata?.servedModel),
+			snapshot?.requestedInferenceId,
+		);
+		if (!snapshot && modelNames[modelId]) return modelId;
+		return runModelDetail(snapshot, { servedModel: served, fallbackId: modelId });
 	}
 
 	function providerName(modelId: string): string {
@@ -735,6 +756,7 @@
 										<td class="px-4 py-3">#{result.rank}</td>
 										<td class="px-4 py-3">
 											<p class="font-medium text-slate-900 dark:text-white">{modelName(result.modelId)}</p>
+											<p class="text-xs text-slate-500 dark:text-slate-400">{modelDetail(result.modelId)}</p>
 											<p class="text-xs text-slate-500 dark:text-slate-400">{providerName(result.modelId)}</p>
 										</td>
 										{#each evaluation.config.metrics as metric (metric)}
@@ -769,6 +791,9 @@
 									<div class="min-w-0">
 										<p class="font-medium text-slate-900 dark:text-white">
 											{modelName(modelId)}
+										</p>
+										<p class="text-xs text-slate-500 dark:text-slate-400">
+											{modelDetail(modelId)}
 										</p>
 										<p class="text-xs text-slate-500 dark:text-slate-400">
 											{providerName(modelId)}

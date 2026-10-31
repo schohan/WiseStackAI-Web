@@ -254,6 +254,7 @@ interface StoredEvaluation {
   createdBy?: ObjectId;
   billingRoutes?: Array<BillingRoute & { providerId: string }>;
   modelIds?: ObjectId[];
+  modelSnapshots?: Array<{ modelId: string; displayName: string | null }>;
 }
 
 /**
@@ -281,7 +282,7 @@ export async function backfillProviderCosts(db: Db): Promise<{ upserted: number 
     if (evaluation === undefined) {
       evaluation = await evaluations.findOne(
         { _id: row.evaluationId },
-        { projection: { createdBy: 1, billingRoutes: 1 } },
+        { projection: { createdBy: 1, billingRoutes: 1, modelSnapshots: 1 } },
       );
       evalCache.set(evalId, evaluation);
     }
@@ -310,7 +311,10 @@ export async function backfillProviderCosts(db: Db): Promise<{ upserted: number 
       billingProvider: route.billingProvider,
       ...(route.connectionId ? { connectionId: route.connectionId } : {}),
       modelId: row.modelId.toString(),
-      displayName: row.metadata?.servedModel || row.modelId.toString(),
+      displayName:
+        evaluation?.modelSnapshots?.find((snapshot) => snapshot.modelId === modelKey)?.displayName ||
+        row.metadata?.servedModel ||
+        row.modelId.toString(),
       providerCostUsd: row.metadata!.providerCostUsd!,
       ...(row.metadata?.generationId ? { generationId: row.metadata.generationId } : {}),
       ...(row.metadata?.provider ? { servingProvider: row.metadata.provider } : {}),

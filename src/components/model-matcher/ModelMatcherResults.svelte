@@ -685,6 +685,22 @@
 				</p>
 			{/if}
 
+			{#if trial.models.length === 0}
+				<p class="mb-3 text-sm text-slate-500">Model was not recorded.</p>
+			{:else}
+				<p class="mb-3 text-xs text-slate-500">
+					{#if trial.runner === "mock"}Mock runner. No provider was called. {/if}
+					Models:
+					{trial.models
+						.map((model) => {
+							const served = outputFor(model.inferenceId)?.usage?.model;
+							const servedNote = served && served !== model.inferenceId ? `, served ${served}` : "";
+							return `${model.displayName} (${model.inferenceId}${servedNote})`;
+						})
+						.join(", ")}
+				</p>
+			{/if}
+
 			{#if trial.planningScenario}
 				<p class="mb-3 text-xs text-slate-500">
 					Projected with <span class="font-medium">{trial.planningScenario.name}</span>.

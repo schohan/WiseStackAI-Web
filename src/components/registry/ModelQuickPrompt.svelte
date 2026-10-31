@@ -199,6 +199,10 @@
 						? "Waiting for the model…"
 						: result.status}
 				</p>
+				<p class="text-sm text-slate-700 dark:text-slate-200">
+					{result.displayName}
+					<span class="font-mono text-xs text-slate-500">({result.inferenceId})</span>
+				</p>
 				{#if result.output?.text}
 					<p class="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap">{result.output.text}</p>
 				{/if}

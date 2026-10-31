@@ -25,6 +25,12 @@ import {
   type RegistryRefreshJobDocument,
 } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
 import { modelMatcherOpsStatus } from "./model-matcher-ops-status";
+import {
+  formatRunModel,
+  formatRunModelList,
+  MODEL_NOT_RECORDED,
+} from "../platform-models/run-model";
+import { STAGED_MODELS_COLLECTION } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 
 const EXECUTION_RECORD_UNAVAILABLE = "Execution job record is no longer available.";
 
@@ -249,6 +255,35 @@ async function evaluationCreditTotals(
     creditsCharged: charges.reduce((sum, row) => sum + Math.abs(row.amount), 0),
     creditsRefunded: refunds.reduce((sum, row) => sum + Math.abs(row.amount), 0),
   };
+}
+
+async function evalModelsLabel(db: Db, doc: EvaluationDocument): Promise<string> {
+  if (doc.modelSnapshots?.length) return formatRunModelList(doc.modelSnapshots);
+  const ids = doc.modelIds ?? [];
+  if (ids.length === 0) return MODEL_NOT_RECORDED;
+  const models = await db
+    .collection<{ _id: ObjectId; displayName?: string }>(STAGED_MODELS_COLLECTION)
+    .find({ _id: { $in: ids } }, { projection: { displayName: 1 } })
+    .toArray();
+  const names = new Map(models.map((model) => [model._id.toString(), model.displayName]));
+  return ids
+    .map((id) => {
+      const key = id.toString();
+      const name = names.get(key);
+      return name ? `${name} (${key})` : `Unknown model (${key})`;
+    })
+    .join(", ");
+}
+
+function matcherModelsLabel(doc: ModelMatcherDocument): string {
+  if (!doc.models?.length) return MODEL_NOT_RECORDED;
+  const prefix = doc.runner === "mock" ? "Mock runner. " : "";
+  const lines = doc.models.map((model) => {
+    const served = doc.outputs?.find((output) => output.inferenceId === model.inferenceId)?.usage?.model;
+    const servedNote = served && served !== model.inferenceId ? `, served ${served}` : "";
+    return `${model.displayName} (${model.inferenceId}${servedNote})`;
+  });
+  return `${prefix}${lines.join(", ")}`;
 }
 
 function toEvalRunSummary(doc: EvaluationDocument, orgNames: Map<string, string>): EvalRunSummary {
@@ -532,10 +567,12 @@ export async function getEvalRunDetailForAdmin(
   }
 
   const credits = await evaluationCreditTotals(db, current.organizationId, current._id);
+  const modelsLabel = await evalModelsLabel(db, current);
 
   return {
     controlPlane: {
       ...toEvalRunSummary(current, orgNames),
+      modelsLabel,
       config: current.config ?? null,
       summary: current.summary ?? null,
       progress: current.progress ?? null,
@@ -657,6 +694,7 @@ export async function getSynthesisJobDetailForAdmin(
       contexts: current.contexts ?? null,
       documentIds: current.documentIds?.map((id) => id.toString()) ?? null,
       datasetName: current.datasetName ?? null,
+      modelsLabel: current.model ? formatRunModel(current.model) : MODEL_NOT_RECORDED,
       draftSamplesPreview: current.draftSamples?.slice(0, 5) ?? [],
       draftSamplesTotal: current.draftSamples?.length ?? 0,
     },
@@ -815,6 +853,8 @@ export async function getModelMatcherJobDetailForAdmin(
       context: current.context ?? null,
       models: current.models,
       outputs: current.outputs,
+      modelsLabel: matcherModelsLabel(current),
+      runner: current.runner ?? null,
       winnerInferenceId: current.winnerInferenceId ?? null,
       winnerModelId: current.winnerModelId ?? null,
       creditsEstimated: current.creditsEstimated,

@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import type { RunModelRunner } from "../../../../modules/platform-models/run-model";
 import type { ProviderUsage } from "../../../../provider-usage";
 import type { ExecutionStatus } from "../../../../modules/cross-service-contracts/execution-status-update";
 import type {
@@ -86,6 +87,8 @@ export interface ModelMatcherDocument {
   promptTemplateId?: ObjectId;
   promptTemplateEdited?: boolean;
   models: ModelMatcherSnapshotModel[];
+  /** mock when a mock scenario was sent. Otherwise the request was sent as live. */
+  runner?: RunModelRunner;
   outputs: ModelMatcherOutput[];
   planningScenario?: NamedPlanningScenario;
   /** Pairwise preference votes for ranking during review. */

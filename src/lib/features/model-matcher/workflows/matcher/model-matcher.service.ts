@@ -1058,7 +1058,9 @@ export class ModelMatcherService {
       });
     }
     trial.billingRoutes = billingRoutes;
-    await this.repo.update(trial._id, { billingRoutes });
+    const runner = mockScenario ? "mock" : "live";
+    trial.runner = runner;
+    await this.repo.update(trial._id, { billingRoutes, runner });
     await this.backend.submitJob({
       job_id: trial._id.toString(),
       organization_id: this.orgId.toString(),

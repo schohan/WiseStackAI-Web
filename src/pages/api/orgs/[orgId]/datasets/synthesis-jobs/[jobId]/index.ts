@@ -11,6 +11,7 @@ import {
   SynthesisJobNotFoundError,
 } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { GoldenSynthesisService } from "../../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
+import { formatRunModel, type RunModelSnapshot } from "../../../../../../../lib/modules/platform-models/run-model";
 
 export const prerender = false;
 
@@ -33,12 +34,14 @@ function serializeJob(job: {
   errorMessage?: string;
   resultDatasetId?: ObjectId;
   datasetName?: string;
+  model?: RunModelSnapshot;
 }) {
   return {
     jobId: job._id.toString(),
     status: job.status,
     mode: job.mode,
     provider: job.provider,
+    modelLabel: job.model ? formatRunModel(job.model) : "Model was not recorded",
     progress: job.progress,
     draftSamples: job.draftSamples,
     creditsEstimated: job.creditsEstimated,

@@ -68,12 +68,20 @@ async def post_synthesis_run(
     if existing and existing.status in TERMINAL_STATUSES:
         return JSONResponse(
             status_code=200,
-            content={"job_id": payload.job_id, "status": existing.status},
+            content={
+                "job_id": payload.job_id,
+                "status": existing.status,
+                "scenario": existing.scenario_name or "mock",
+            },
         )
     if existing:
         schedule_synthesis(request.app, existing)
         await request.app.state.job_store.drain()
-        return {"job_id": payload.job_id, "status": "queued"}
+        return {
+            "job_id": payload.job_id,
+            "status": "queued",
+            "scenario": existing.scenario_name or "mock",
+        }
 
     scenario_name = "live" if settings.synthesis_mode == "live" else "mock"
     entry = registry.register(
@@ -87,7 +95,7 @@ async def post_synthesis_run(
     await request.app.state.job_store.drain()
 
     logger.info("synthesis starting", job_id=payload.job_id, mode=scenario_name)
-    return {"job_id": payload.job_id, "status": "queued"}
+    return {"job_id": payload.job_id, "status": "queued", "scenario": scenario_name}
 
 
 @router.get("/{job_id}/status")

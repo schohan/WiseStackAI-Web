@@ -1,3 +1,76 @@
+# Platform model defaults and run provenance
+
+Superadmin chooses the platform model for a use case. Every run records the model that actually ran, and that snapshot is what the UI shows.
+
+Env stays the fallback. `SYNTHESIS_INFERENCE_ID` is unset today, and `EXEC_SYNTHESIS_MODE=mock`, so synthesis never calls a model. Eval and model matcher already use the models the user picks. Synthesis is the platform-owned slot.
+
+## Provenance snapshot
+
+Store this on the run at dispatch time. Do not look it up again from the live catalog when rendering.
+
+- `requestedInferenceId` — id sent to the provider, or null
+- `displayName` — catalog name at dispatch time
+- `providerSlug`
+- `runner` — `mock` or `live`
+- `servedModel` — provider-reported id when it differs from the request
+
+Multi-model runs (eval, model matcher) store one entry per model. Mock runs say the mock runner was used and no model was called. Older rows with no snapshot say "Model was not recorded."
+
+## Plan
+
+### 1. Shared model identity
+- [x] Add a small shared type and formatter for the snapshot (`requestedInferenceId`, `displayName`, `providerSlug`, `runner`, optional `servedModel`)
+- [x] Resolver: global `systemConfig` key wins, then the env var for that use case, then unset
+- [x] First use-case key: `platformModels.goldenSynthesis` (string inference id). Leave room for more keys without a new page
+- [x] Store inference ids only. Credentials stay on provider connections
+- [x] Audit the config write through the existing `system.config_update` path
+
+### 2. Superadmin settings page
+- [x] Page at `/app/admin/platform-models`, linked from the admin nav in `AppLayout.astro`
+- [x] List each platform use case, the effective model, and where it came from (settings or env)
+- [x] Picker limited to inference models that have an active provider connection
+- [x] Save, clear (fall back to env), and show the current `EXEC_SYNTHESIS_MODE` as read-only. A saved model is not called while synthesis is mock
+- [x] Superadmin-only, same gate as `/api/admin/config`
+
+### 3. Golden synthesis uses the setting
+- [x] `GoldenSynthesisService.buildBackendPayload` resolves the model through the shared resolver instead of reading `SYNTHESIS_INFERENCE_ID` only
+- [x] Persist the snapshot on `goldenSynthesisJobs` when the job is created
+- [x] Copy inference id and display name into each sample's `synthesisMetadata` on commit
+- [x] API Console synthesis presets (`from_contexts`, `from_documents`) inject the same resolved model
+- [x] If the operator edits the console body, the job result still reports the model on the payload, or mock when `EXEC_SYNTHESIS_MODE` is mock
+- [x] Live mode with no model still fails with `model_required`. Mock mode ignores the model and records `runner: "mock"`
+
+### 4. Show the model on every run
+- [x] **Synthesis:** review step, saved dataset rows, and admin `SynthesisDetailPanel` show display name, inference id, and runner
+- [x] **Eval:** snapshot inference id and display name on the run at dispatch (today only catalog `modelIds` are stored, and the dashboard re-fetches the current name). Show that snapshot on the results dashboard, report, and `EvalRunDetailPanel`. Show `servedModel` when the provider id differs. Admin detail lists models, not only the count
+- [x] **Model matcher:** results and `ModelMatcherDetailPanel` show inference id next to the display name already stored on the match. Record `runner` and `servedModel` when the provider returns one
+- [x] **Quick prompt:** history and the run view show the stored `inferenceId` and `displayName` (already on the document)
+- [x] **Drift re-eval:** the new eval run uses the same eval snapshot, so the champion and challengers stay visible after a registry rename
+- [x] **Spend rows:** prefer the snapshot display name over a live catalog lookup
+- [x] Historical eval and matcher rows with no snapshot fall back to the catalog name, then "Unknown model" plus the stored id. Historical synthesis rows say "Model was not recorded"
+
+### 5. Tests and docs
+- [x] Resolver tests: settings override, env fallback, unset
+- [x] Synthesis job stores the snapshot and sends that inference id on the execution-plane payload
+- [x] Console preset includes the same id
+- [x] Eval and matcher dispatch persist the snapshot and do not change it if the catalog model is later renamed
+- [x] UI states: live model, mock runner, missing historical snapshot
+- [x] Short note in golden-synthesis config docs: settings override, env fallback, mock mode does not call the model
+
+## Out of scope
+- Changing `EXEC_SYNTHESIS_MODE` from the settings page. The execution plane reads that from its own env
+- Per-org model overrides. Global only for this pass
+- Storing API keys in `systemConfig`
+- Backfilling a model onto old synthesis jobs
+
+## Review
+- Settings override `platformModels.goldenSynthesis` wins over `SYNTHESIS_INFERENCE_ID`. Superadmin page is `/app/admin/platform-models`.
+- Synthesis jobs store the snapshot and copy it onto committed samples. The execution plane returns `scenario` so mock runs say the model was not called.
+- Eval runs store `modelSnapshots` at dispatch. Matcher stores `runner`. Results, reports, dataset rows, quick prompt, spend, and admin ops show the stored model.
+- Tests: platform-model resolver and labels, eval flow, matcher flow, provider-cost, execution-plane synthesis and admin overview.
+
+---
+
 # Org operational settings & background jobs
 
 ## Plan

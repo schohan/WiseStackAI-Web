@@ -23,6 +23,8 @@ export interface ExecutionPlaneOverview {
   model_matcher_jobs_total?: number;
   model_matcher_jobs_active?: number;
   scenarios: string[];
+  synthesis_mode?: "mock" | "live";
+  inference_mode?: "mock" | "live";
 }
 
 export class ExecutionPlaneAdminClient {
