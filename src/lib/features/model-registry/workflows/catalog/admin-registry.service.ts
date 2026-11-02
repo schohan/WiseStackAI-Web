@@ -24,7 +24,13 @@ import { sortAdminInferenceRows } from "./inference-provider-groups";
 import { timestampInAdminDateRange } from "../../../../admin/admin-date-range";
 import { RegistryRefreshOutcomeRepository } from "../../../model-ingestion/workflows/job-management/registry-refresh-outcome.repository";
 import type { RefreshRunSummary } from "../../../model-ingestion/workflows/job-management/registry-refresh-outcome.schema";
-import type { BulkPromoteFilters } from "../../../../admin/registry-staged-filters";
+import {
+  resolveStagedProviderSlug,
+  stagedRowMatchesProvider,
+  summarizeStagedProviders,
+  type BulkPromoteFilters,
+  type StagedProviderOption,
+} from "../../../../admin/registry-staged-filters";
 import {
   InferenceModelNotPromotedError,
   ModelNotFoundError,
@@ -149,6 +155,8 @@ export interface AdminRegistryListResult<T> {
   models: T[];
   total: number;
   capabilityCounts: Record<string, number>;
+  /** Providers present after search, date, and capability filters (provider filter excluded). */
+  providerOptions?: StagedProviderOption[];
   limit: number;
   offset: number;
 }
@@ -215,6 +223,7 @@ export class AdminRegistryService {
   ): Promise<{
     rows: AdminStagedModelRow[];
     capabilityCounts: Record<string, number>;
+    providerOptions: StagedProviderOption[];
     modelById: Map<string, ModelDocument>;
     providerById: Map<string, ProviderDocument>;
   }> {
@@ -228,6 +237,7 @@ export class AdminRegistryService {
       order,
       fetchedFrom,
       fetchedTo,
+      provider: providerFilter,
       ...baseFilters
     } = filters;
 
@@ -286,17 +296,35 @@ export class AdminRegistryService {
           )
         : allRows;
 
-    const capabilityCounts = computeRegistryCapabilityCounts(dated);
-
-    const filtered = capabilityFilters?.length
+    const providerSlug = resolveStagedProviderSlug(providerFilter, providerById);
+    const providerScoped = dated.filter((row) =>
+      stagedRowMatchesProvider(row, providerSlug),
+    );
+    const capabilityCounts = computeRegistryCapabilityCounts(providerScoped);
+    const capabilityScoped = capabilityFilters?.length
       ? dated.filter((row) =>
           registryCapabilityMatchesFilter(row.capabilities, capabilityFilters),
         )
       : dated;
+    const providerOptions = summarizeStagedProviders(
+      capabilityScoped,
+      providerSlug
+        ? {
+            slug: providerSlug,
+            name: dated.find((row) => row.providerSlug === providerSlug)?.providerName,
+          }
+        : undefined,
+    );
+
+    const filtered = capabilityFilters?.length
+      ? providerScoped.filter((row) =>
+          registryCapabilityMatchesFilter(row.capabilities, capabilityFilters),
+        )
+      : providerScoped;
 
     const sorted = sortStagedRows(filtered, sort, order ?? "asc");
 
-    return { rows: sorted, capabilityCounts, modelById, providerById };
+    return { rows: sorted, capabilityCounts, providerOptions, modelById, providerById };
   }
 
   async listStagedModels(
@@ -306,13 +334,14 @@ export class AdminRegistryService {
     const pageLimit = Math.min(limit ?? 20, 100);
     const pageOffset = offset ?? 0;
 
-    const { rows, capabilityCounts } =
+    const { rows, capabilityCounts, providerOptions } =
       await this.resolveStagedCandidates(candidateFilters);
 
     return {
       models: rows.slice(pageOffset, pageOffset + pageLimit),
       total: rows.length,
       capabilityCounts,
+      providerOptions,
       limit: pageLimit,
       offset: pageOffset,
     };
@@ -469,7 +498,7 @@ export class AdminRegistryService {
   }
 
   async summarizeInferenceByProvider(
-    filters: Pick<InferenceRegistryFilters, "search" | "capabilities"> = {},
+    filters: Pick<InferenceRegistryFilters, "search" | "capabilities" | "providerPrefix"> = {},
   ): Promise<
     Awaited<ReturnType<InferenceRegistryService["summarizeInferenceByProvider"]>>
   > {

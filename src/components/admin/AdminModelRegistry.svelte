@@ -135,6 +135,8 @@
 	let stagedError = $state<string | null>(null);
 	let stagedCapabilityFilters = $state<string[]>([]);
 	let stagedCapabilityCounts = $state<Record<string, number>>({});
+	let stagedProviderFilter = $state("");
+	let stagedProviderOptions = $state<Array<{ slug: string; name: string; count: number }>>([]);
 	let stagedFiltersOpen = $state(true);
 	let stagedSortField = $state<StagedSortField>("displayName");
 	let stagedSortOrder = $state<"asc" | "desc">("asc");
@@ -154,6 +156,10 @@
 	let providerCapability = $state<string | null>(null);
 	let inferenceCapabilityFilters = $state<string[]>([]);
 	let inferenceCapabilityCounts = $state<Record<string, number>>({});
+	let inferenceProviderFilter = $state("");
+	let inferenceProviderOptions = $state<
+		Array<{ providerPrefix: string; providerLabel: string; count: number }>
+	>([]);
 	let inferenceFiltersOpen = $state(true);
 	let inferenceSortField = $state<InferenceSortField>("updatedAt");
 	let inferenceSortOrder = $state<"asc" | "desc">("desc");
@@ -221,6 +227,47 @@
 	let promoteActionableCount = $derived(promoteCreateCount + promoteUpdateCount);
 	let hasActiveCapabilityFilters = $derived(stagedCapabilityFilters.length > 0);
 	let hasActiveInferenceCapabilityFilters = $derived(inferenceCapabilityFilters.length > 0);
+	let hasActiveStagedFilters = $derived(
+		hasActiveCapabilityFilters || stagedProviderFilter.length > 0,
+	);
+	let stagedFilterCount = $derived(
+		stagedCapabilityFilters.length + (stagedProviderFilter ? 1 : 0),
+	);
+	let stagedProviderFilterLabel = $derived(
+		stagedProviderOptions.find((provider) => provider.slug === stagedProviderFilter)?.name ??
+			stagedProviderFilter,
+	);
+	let stagedProviderSelectOptions = $derived(
+		stagedProviderOptions.map((provider) => ({
+			value: provider.slug,
+			label: provider.name,
+			count: provider.count,
+		})),
+	);
+	let hasActiveInferenceFilters = $derived(
+		hasActiveInferenceCapabilityFilters || inferenceProviderFilter.length > 0,
+	);
+	let inferenceFilterCount = $derived(
+		inferenceCapabilityFilters.length + (inferenceProviderFilter ? 1 : 0),
+	);
+	let inferenceProviderFilterLabel = $derived(
+		inferenceProviderOptions.find(
+			(provider) => provider.providerPrefix === inferenceProviderFilter,
+		)?.providerLabel ?? inferenceProviderFilter,
+	);
+	let inferenceProviderSelectOptions = $derived(
+		[...inferenceProviderOptions]
+			.sort(
+				(a, b) =>
+					a.providerLabel.localeCompare(b.providerLabel) ||
+					a.providerPrefix.localeCompare(b.providerPrefix),
+			)
+			.map((provider) => ({
+				value: provider.providerPrefix,
+				label: provider.providerLabel,
+				count: provider.count,
+			})),
+	);
 	let bulkPromoteActionableCount = $derived(bulkPromotePreview?.promotable ?? 0);
 
 	function stagedSortAria(
@@ -234,6 +281,7 @@
 		const body: Record<string, unknown> = {};
 		if (stagedSearch.trim()) body.search = stagedSearch.trim();
 		if (stagedCapabilityFilters.length) body.capabilities = stagedCapabilityFilters;
+		if (stagedProviderFilter) body.provider = stagedProviderFilter;
 		return body;
 	}
 
@@ -368,6 +416,7 @@
 			if (stagedFetchedFrom) params.set("fetchedFrom", stagedFetchedFrom);
 			if (stagedFetchedTo) params.set("fetchedTo", stagedFetchedTo);
 			appendCapabilityParams(params, stagedCapabilityFilters);
+			if (stagedProviderFilter) params.set("provider", stagedProviderFilter);
 			params.set("sort", stagedSortField);
 			params.set("order", stagedSortOrder);
 			const res = await fetch(`/api/admin/registry/staged-models?${params}`, {
@@ -381,10 +430,12 @@
 				models: StagedRow[];
 				total: number;
 				capabilityCounts?: Record<string, number>;
+				providerOptions?: Array<{ slug: string; name: string; count: number }>;
 			};
 			stagedModels = data.models;
 			stagedTotal = data.total;
 			stagedCapabilityCounts = data.capabilityCounts ?? {};
+			stagedProviderOptions = data.providerOptions ?? [];
 		} catch (err) {
 			stagedError = err instanceof Error ? err.message : "Failed to load staged models";
 		} finally {
@@ -398,6 +449,7 @@
 		try {
 			const params = new URLSearchParams({ view: "groups" });
 			if (inferenceSearch.trim()) params.set("search", inferenceSearch.trim());
+			if (inferenceProviderFilter) params.set("providerPrefix", inferenceProviderFilter);
 			appendCapabilityParams(params, inferenceCapabilityFilters);
 			const res = await fetch(`/api/admin/registry/inference-models?${params}`, {
 				credentials: "include",
@@ -408,12 +460,24 @@
 			}
 			const data = (await res.json()) as {
 				providers: ProviderGroup[];
+				providerOptions?: Array<{
+					providerPrefix: string;
+					providerLabel: string;
+					count: number;
+				}>;
 				totalModels: number;
 				capabilityCounts?: Record<string, number>;
 			};
 			providerGroups = data.providers;
 			providerModelTotal = data.totalModels;
 			inferenceCapabilityCounts = data.capabilityCounts ?? {};
+			inferenceProviderOptions =
+				data.providerOptions ??
+				data.providers.map((group) => ({
+					providerPrefix: group.providerPrefix,
+					providerLabel: group.providerLabel,
+					count: group.count,
+				}));
 			if (
 				expandedProvider &&
 				!providerGroups.some((group) => group.providerPrefix === expandedProvider)
@@ -528,8 +592,20 @@
 		inferenceOffset = 0;
 	}
 
-	function clearInferenceCapabilityFilters() {
+	function setInferenceProvider(prefix: string) {
+		inferenceProviderFilter = prefix;
+		inferenceOffset = 0;
+		if (prefix && expandedProvider && expandedProvider !== prefix) {
+			expandedProvider = null;
+			providerCapability = null;
+			inferenceModels = [];
+			inferenceTotal = 0;
+		}
+	}
+
+	function clearInferenceFilters() {
 		inferenceCapabilityFilters = [];
+		inferenceProviderFilter = "";
 		inferenceOffset = 0;
 	}
 
@@ -563,8 +639,14 @@
 		stagedOffset = 0;
 	}
 
-	function clearStagedCapabilityFilters() {
+	function setStagedProvider(slug: string) {
+		stagedProviderFilter = slug;
+		stagedOffset = 0;
+	}
+
+	function clearStagedFilters() {
 		stagedCapabilityFilters = [];
+		stagedProviderFilter = "";
 		stagedOffset = 0;
 	}
 
@@ -846,6 +928,7 @@
 		const _ = stagedOffset;
 		const __ = stagedSearch;
 		const ___ = stagedCapabilityFilters;
+		const ________ = stagedProviderFilter;
 		const ____ = stagedSortField;
 		const _____ = stagedSortOrder;
 		const ______ = stagedFetchedFrom;
@@ -856,6 +939,7 @@
 	$effect(() => {
 		const _ = inferenceSearch;
 		const __ = inferenceCapabilityFilters;
+		const ___ = inferenceProviderFilter;
 		if (activeTab === "inference") void fetchProviderGroups();
 	});
 
@@ -884,6 +968,28 @@
 </script>
 
 <div class="space-y-4">
+	{#snippet providerSelect(
+		id: string,
+		selected: string,
+		options: Array<{ value: string; label: string; count: number }>,
+		onChange: (value: string) => void,
+	)}
+		<div class="max-w-sm">
+			<label for={id} class="form-label">Provider</label>
+			<select
+				{id}
+				class="form-select"
+				value={selected}
+				onchange={(event) => onChange(event.currentTarget.value)}
+			>
+				<option value="">All providers</option>
+				{#each options as option (option.value)}
+					<option value={option.value}>{option.label} ({option.count})</option>
+				{/each}
+			</select>
+		</div>
+	{/snippet}
+
 	{#if promoteSuccess}
 		<div class="rounded-md border border-green-200 dark:border-green-800 bg-green-50 dark:bg-green-950/30 px-4 py-3 text-sm text-green-800 dark:text-green-200">
 			{promoteSuccess}
@@ -932,22 +1038,22 @@
 			onclick={toggleStagedFiltersOpen}
 		>
 			<div>
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Capability filters</h2>
+				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Filters</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 					Counts reflect staged models matching your search
-					{#if hasActiveCapabilityFilters}
-						· {stagedCapabilityFilters.length} filter{stagedCapabilityFilters.length === 1 ? "" : "s"} active
+					{#if hasActiveStagedFilters}
+						· {stagedFilterCount} filter{stagedFilterCount === 1 ? "" : "s"} active
 					{/if}
 				</p>
 			</div>
 			<div class="flex items-center gap-2 shrink-0">
-				{#if hasActiveCapabilityFilters}
+				{#if hasActiveStagedFilters}
 					<button
 						type="button"
 						class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
 						onclick={(e) => {
 							e.stopPropagation();
-							clearStagedCapabilityFilters();
+							clearStagedFilters();
 						}}
 					>
 						Clear filters
@@ -965,7 +1071,13 @@
 			</div>
 		</button>
 		{#if stagedFiltersOpen}
-			<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4">
+			<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4 space-y-4">
+				{@render providerSelect(
+					"staged-provider-filter",
+					stagedProviderFilter,
+					stagedProviderSelectOptions,
+					setStagedProvider,
+				)}
 				<CapabilityFilterTiers
 					selected={stagedCapabilityFilters}
 					counts={stagedCapabilityCounts}
@@ -980,6 +1092,9 @@
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			Showing <span class="font-medium text-slate-900 dark:text-white">{stagedTotal}</span>
 			staged model{stagedTotal === 1 ? "" : "s"}
+			{#if stagedProviderFilter}
+				from {stagedProviderFilterLabel}
+			{/if}
 			{#if hasActiveCapabilityFilters}
 				with {stagedCapabilityFilters.join(" + ")}
 			{/if}
@@ -1038,7 +1153,7 @@
 			<p class="text-sm text-slate-500 dark:text-slate-400">Loading staged models...</p>
 		{:else if stagedModels.length === 0}
 			<p class="text-sm text-slate-500 dark:text-slate-400">
-				{hasActiveCapabilityFilters || stagedSearch
+				{hasActiveStagedFilters || stagedSearch
 					? "No staged models match your filters."
 					: "No staged models found."}
 			</p>
@@ -1232,22 +1347,22 @@
 				onclick={toggleInferenceFiltersOpen}
 			>
 				<div>
-					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Capability filters</h2>
+					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Filters</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 						Counts reflect inference models matching your search
-						{#if hasActiveInferenceCapabilityFilters}
-							· {inferenceCapabilityFilters.length} filter{inferenceCapabilityFilters.length === 1 ? "" : "s"} active
+						{#if hasActiveInferenceFilters}
+							· {inferenceFilterCount} filter{inferenceFilterCount === 1 ? "" : "s"} active
 						{/if}
 					</p>
 				</div>
 				<div class="flex items-center gap-2 shrink-0">
-					{#if hasActiveInferenceCapabilityFilters}
+					{#if hasActiveInferenceFilters}
 						<button
 							type="button"
 							class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
 							onclick={(e) => {
 								e.stopPropagation();
-								clearInferenceCapabilityFilters();
+								clearInferenceFilters();
 							}}
 						>
 							Clear filters
@@ -1265,7 +1380,13 @@
 				</div>
 			</button>
 			{#if inferenceFiltersOpen}
-				<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4">
+				<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4 space-y-4">
+					{@render providerSelect(
+						"inference-provider-filter",
+						inferenceProviderFilter,
+						inferenceProviderSelectOptions,
+						setInferenceProvider,
+					)}
 					<CapabilityFilterTiers
 						selected={inferenceCapabilityFilters}
 						counts={inferenceCapabilityCounts}
@@ -1296,9 +1417,14 @@
 		{#if !providerGroupsLoading}
 			<p class="text-sm text-slate-600 dark:text-slate-400">
 				Showing <span class="font-medium text-slate-900 dark:text-white">{providerModelTotal}</span>
-				inference model{providerModelTotal === 1 ? "" : "s"} across
-				<span class="font-medium text-slate-900 dark:text-white">{providerGroups.length}</span>
-				provider{providerGroups.length === 1 ? "" : "s"}
+				inference model{providerModelTotal === 1 ? "" : "s"}
+				{#if inferenceProviderFilter}
+					from {inferenceProviderFilterLabel}
+				{:else}
+					across
+					<span class="font-medium text-slate-900 dark:text-white">{providerGroups.length}</span>
+					provider{providerGroups.length === 1 ? "" : "s"}
+				{/if}
 				{#if hasActiveInferenceCapabilityFilters}
 					with {inferenceCapabilityFilters.join(" + ")}
 				{/if}.
@@ -1312,7 +1438,7 @@
 			<p class="text-sm text-slate-500 dark:text-slate-400">Loading inference models...</p>
 		{:else if providerGroups.length === 0}
 			<p class="text-sm text-slate-500 dark:text-slate-400">
-				{inferenceSearch || hasActiveInferenceCapabilityFilters
+				{inferenceSearch || hasActiveInferenceFilters
 					? "No inference models match your filters."
 					: "No inference models found."}
 			</p>
@@ -1648,7 +1774,7 @@
 				Promote all matching staged models
 			</h2>
 			<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-				Applies to models matching your current search and capability filters.
+				Applies to models matching your current search, provider, and capability filters.
 			</p>
 
 			{#if bulkPromoteLoading}

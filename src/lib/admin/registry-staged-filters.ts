@@ -3,7 +3,73 @@ import type { ModelFilters } from "../features/model-registry/workflows/catalog/
 export interface BulkPromoteFilters {
   search?: string;
   capabilities?: string[];
+  /** Provider slug, or a provider document id. */
+  provider?: string;
   status?: ModelFilters["status"];
+}
+
+export interface StagedProviderOption {
+  slug: string;
+  name: string;
+  count: number;
+}
+
+export interface StagedProviderRow {
+  providerSlug: string;
+  providerName: string;
+}
+
+/** Map a filter value to a provider slug. 24-char hex ids resolve through the provider map. */
+export function resolveStagedProviderSlug(
+  provider: string | undefined,
+  providersById: ReadonlyMap<string, { slug: string }>,
+): string {
+  const value = provider?.trim() ?? "";
+  if (!value) return "";
+  if (/^[a-f0-9]{24}$/i.test(value)) {
+    return providersById.get(value)?.slug ?? value;
+  }
+  return value;
+}
+
+export function stagedRowMatchesProvider(
+  row: StagedProviderRow,
+  providerSlug: string,
+): boolean {
+  if (!providerSlug) return true;
+  return row.providerSlug === providerSlug;
+}
+
+/** Provider facet counts. Pass `selected` so a chosen provider stays visible at count 0. */
+export function summarizeStagedProviders(
+  rows: readonly StagedProviderRow[],
+  selected?: { slug: string; name?: string },
+): StagedProviderOption[] {
+  const counts = new Map<string, StagedProviderOption>();
+  for (const row of rows) {
+    const existing = counts.get(row.providerSlug);
+    if (existing) {
+      existing.count += 1;
+    } else {
+      counts.set(row.providerSlug, {
+        slug: row.providerSlug,
+        name: row.providerName,
+        count: 1,
+      });
+    }
+  }
+
+  if (selected?.slug && !counts.has(selected.slug)) {
+    counts.set(selected.slug, {
+      slug: selected.slug,
+      name: selected.name?.trim() || selected.slug,
+      count: 0,
+    });
+  }
+
+  return [...counts.values()].sort(
+    (a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug),
+  );
 }
 
 const MODEL_STATUSES = new Set([
@@ -65,6 +131,10 @@ export function parseBulkPromoteFiltersFromBody(
   if (Array.isArray(body.capabilities)) {
     const caps = body.capabilities.filter((c): c is string => typeof c === "string");
     if (caps.length) filters.capabilities = caps;
+  }
+
+  if (typeof body.provider === "string" && body.provider.trim()) {
+    filters.provider = body.provider.trim();
   }
 
   if (

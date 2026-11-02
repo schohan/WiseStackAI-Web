@@ -22,6 +22,7 @@ import {
 } from "./inference-model.schema";
 import {
   applyInferenceCapabilityFilters,
+  providerPrefixFromInferenceId,
   summarizeInferenceProviders,
   type InferenceProviderGroup,
 } from "./inference-provider-groups";
@@ -920,23 +921,58 @@ export class InferenceRegistryService {
   }
 
   async summarizeInferenceByProvider(
-    filters: Pick<InferenceRegistryFilters, "search" | "capabilities"> = {},
+    filters: Pick<InferenceRegistryFilters, "search" | "capabilities" | "providerPrefix"> = {},
   ): Promise<{
     providers: InferenceProviderGroup[];
+    providerOptions: Array<{
+      providerPrefix: string;
+      providerLabel: string;
+      count: number;
+    }>;
     totalModels: number;
     capabilityCounts: Record<string, number>;
   }> {
     const collected = await this.matchInferenceRegistry({ search: filters.search });
+    const mapped = collected.rows.map((row) => ({
+      inferenceId: row.inferenceId,
+      providerLabel: row.providerLabel,
+      capabilities: row.outputModalities,
+    }));
+    const capabilityScoped = applyInferenceCapabilityFilters(
+      mapped,
+      filters.capabilities,
+    ).rows;
+    const providerOptions = summarizeInferenceProviders(capabilityScoped).map((group) => ({
+      providerPrefix: group.providerPrefix,
+      providerLabel: group.providerLabel,
+      count: group.count,
+    }));
+
+    const providerPrefix = filters.providerPrefix?.trim() ?? "";
+    const providerScoped = providerPrefix
+      ? mapped.filter(
+          (row) => providerPrefixFromInferenceId(row.inferenceId) === providerPrefix,
+        )
+      : mapped;
     const { rows, capabilityCounts } = applyInferenceCapabilityFilters(
-      collected.rows.map((row) => ({
-        inferenceId: row.inferenceId,
-        providerLabel: row.providerLabel,
-        capabilities: row.outputModalities,
-      })),
+      providerScoped,
       filters.capabilities,
     );
+
+    if (
+      providerPrefix &&
+      !providerOptions.some((option) => option.providerPrefix === providerPrefix)
+    ) {
+      providerOptions.push({
+        providerPrefix,
+        providerLabel: providerPrefix,
+        count: 0,
+      });
+    }
+
     return {
       providers: summarizeInferenceProviders(rows),
+      providerOptions,
       totalModels: rows.length,
       capabilityCounts,
     };

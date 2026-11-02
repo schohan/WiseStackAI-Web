@@ -54,6 +54,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
       const result = await service.summarizeInferenceByProvider({
         search: filters.search,
         capabilities: filters.capabilities,
+        providerPrefix: filters.providerPrefix,
       });
       return jsonResponse(result);
     }
