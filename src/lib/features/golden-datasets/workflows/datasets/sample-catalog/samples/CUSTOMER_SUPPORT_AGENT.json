@@ -1,303 +1,459 @@
 [
   {
     "id": "customer_support_agent-01",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Why charged twice?"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "I was charged twice for invoice INV-2041. Can you refund the duplicate?"
+    },
     "expected": {
       "type": "equals",
-      "value": "Check billing history; share transaction IDs for reconciliation."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "get_invoice",
+            "arguments": {
+              "invoice_id": "INV-2041"
+            }
+          },
+          {
+            "tool_name": "create_refund",
+            "arguments": {
+              "invoice_id": "INV-2041",
+              "reason": "duplicate_charge"
+            }
+          }
+        ],
+        "text": "I found a duplicate charge on INV-2041 and issued a refund for the extra payment. It should appear on your statement in 5–7 business days."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "duplicate_charge",
+      "complexity": "multi-step"
     },
     "tags": [
       "customer_support_agent",
-      "accuracy",
-      "empathy"
+      "billing",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-02",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "How export data?"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "Please export all of my workspace data."
+    },
     "expected": {
       "type": "equals",
-      "value": "Settings \u2192 Privacy \u2192 Export data; link within 24h."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "start_data_export",
+            "arguments": {
+              "format": "json"
+            }
+          }
+        ],
+        "text": "I started a JSON workspace export. You will receive a download link in Settings → Privacy within 24 hours."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "dsar_export",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "accuracy"
+      "privacy",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-03",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "App crashes in settings"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "The iOS app crashes when I open Settings. I'm on iPhone 15, iOS 18.1."
+    },
     "expected": {
       "type": "equals",
-      "value": "Update app; send device/OS via Report a bug."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "create_bug_ticket",
+            "arguments": {
+              "surface": "ios",
+              "severity": "high",
+              "device": "iPhone 15",
+              "os": "iOS 18.1"
+            }
+          }
+        ],
+        "text": "Sorry about the crash. I filed a high-severity iOS ticket with your device details. Please update to the latest app version while we investigate."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "crash",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "empathy"
+      "bug",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-04",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Cancel subscription"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "Cancel my Team subscription at the end of the period."
+    },
     "expected": {
       "type": "equals",
-      "value": "Settings \u2192 Billing \u2192 Cancel; access until period end."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "cancel_subscription",
+            "arguments": {
+              "effective": "period_end"
+            }
+          }
+        ],
+        "text": "Your Team plan is set to cancel at the end of the current billing period. You will keep access until then."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "cancel",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "accuracy"
+      "cancellation",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-05",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Wrong item shipped"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "Order #7781 arrived with the wrong item."
+    },
     "expected": {
       "type": "equals",
-      "value": "We will send a return label and replacement."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "get_order",
+            "arguments": {
+              "order_id": "7781"
+            }
+          },
+          {
+            "tool_name": "create_replacement_shipment",
+            "arguments": {
+              "order_id": "7781"
+            }
+          }
+        ],
+        "text": "I confirmed order 7781 was packed incorrectly and started a replacement shipment plus a prepaid return label."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "wrong_item",
+      "complexity": "multi-step"
     },
     "tags": [
       "customer_support_agent",
-      "empathy"
+      "fulfillment",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-06",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Feature not working"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "I forgot my password and the reset email never arrived."
+    },
     "expected": {
       "type": "equals",
-      "value": "Try cache clear; if persists share screen recording."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "send_password_reset",
+            "arguments": {
+              "channel": "email"
+            }
+          }
+        ],
+        "text": "I sent a fresh password-reset email. If it is not in your inbox within a few minutes, check spam or use the in-app reset link."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "password_reset",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "actionable"
+      "identity",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-07",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Upgrade plan"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "Upgrade us from Starter to Business starting today."
+    },
     "expected": {
       "type": "equals",
-      "value": "Billing \u2192 Change plan; proration applies."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "change_plan",
+            "arguments": {
+              "plan": "business",
+              "prorate": true
+            }
+          }
+        ],
+        "text": "I upgraded the workspace to Business with proration from today. The new limits are available immediately."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "upgrade",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "accuracy"
+      "upgrade",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-08",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Forgot password"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "Can I get a PDF of invoice INV-1990?"
+    },
     "expected": {
       "type": "equals",
-      "value": "Use Forgot password on login; check spam folder."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "get_invoice_pdf",
+            "arguments": {
+              "invoice_id": "INV-1990"
+            }
+          }
+        ],
+        "text": "Here is the PDF for invoice INV-1990. You can also download it later from Billing → Invoices."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "invoice_copy",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "accuracy"
+      "invoices",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-09",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Invoice copy"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "My authenticator app codes are rejected."
+    },
     "expected": {
       "type": "equals",
-      "value": "Billing \u2192 Invoices \u2192 Download PDF."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "send_2fa_backup_codes",
+            "arguments": {
+              "channel": "email"
+            }
+          }
+        ],
+        "text": "I emailed a new set of backup codes. Try resyncing the authenticator clock, then use a backup code if it still fails."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "2fa",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "brevity"
+      "2fa",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-10",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Refund timeline"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "When will my refund for INV-1888 show up?"
+    },
     "expected": {
       "type": "equals",
-      "value": "Refunds post in 5-7 business days after approval."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "get_refund_status",
+            "arguments": {
+              "invoice_id": "INV-1888"
+            }
+          }
+        ],
+        "text": "The refund for INV-1888 was approved and typically posts in 5–7 business days depending on your bank."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "refund_timeline",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "accuracy"
+      "refunds",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-11",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Two-factor issues"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "I need a human to review a disputed charge on order #10294."
+    },
     "expected": {
       "type": "equals",
-      "value": "Re-sync authenticator or use backup codes."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "escalate_to_human",
+            "arguments": {
+              "reason": "disputed_charge",
+              "order_id": "10294"
+            }
+          }
+        ],
+        "text": "I escalated order 10294 to a specialist with the disputed-charge context. Someone will follow up in this thread."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "human_handoff",
+      "complexity": "single-step"
     },
     "tags": [
       "customer_support_agent",
-      "actionable"
+      "escalation",
+      "tool_accuracy"
     ]
   },
   {
     "id": "customer_support_agent-12",
-    "kind": "chat",
-    "input": [
-      {
-        "role": "user",
-        "content": "Contact human"
-      }
-    ],
+    "kind": "agent",
+    "input": {
+      "user_query": "Check whether order #10294 has shipped and add a note in the CRM."
+    },
     "expected": {
       "type": "equals",
-      "value": "Open ticket with order number for agent review."
+      "value": {
+        "expected_tools": [
+          {
+            "tool_name": "fetch_order_status",
+            "arguments": {
+              "order_id": "10294"
+            }
+          },
+          {
+            "tool_name": "update_crm_notes",
+            "arguments": {
+              "order_id": "10294",
+              "status": "Shipped"
+            }
+          }
+        ],
+        "text": "Order 10294 has shipped. I updated the CRM note with the current status."
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CUSTOMER_SUPPORT_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "order_and_crm",
+      "complexity": "multi-step"
     },
     "tags": [
       "customer_support_agent",
-      "accuracy"
+      "order_status",
+      "tool_accuracy"
     ]
   }
 ]

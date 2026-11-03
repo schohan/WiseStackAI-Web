@@ -1,4 +1,10 @@
 <script lang="ts">
+	import type { ExpectedAssertion, JsonValue } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+	import {
+		expectedPreviewText,
+		jsonPreviewText,
+	} from "../../lib/features/golden-datasets/workflows/datasets/sample-catalog/preview-text";
+
 	interface Team {
 		_id: string;
 		name: string;
@@ -16,8 +22,9 @@
 	}
 
 	interface GoldenSampleRow {
-		input: string;
-		expectedOutput: string;
+		input: JsonValue | string;
+		expected?: ExpectedAssertion;
+		expectedOutput?: string;
 		evaluationCriteria?: string[];
 	}
 
@@ -62,6 +69,7 @@
 
 	let selectedSampleId = $state<string | null>(null);
 	let previewLoading = $state(false);
+	let previewError = $state<string | null>(null);
 	let previewEntry = $state<CatalogEntry | null>(null);
 	let previewRows = $state<GoldenSampleRow[]>([]);
 
@@ -98,6 +106,17 @@
 	function truncate(str: string, max: number): string {
 		if (str.length <= max) return str;
 		return str.slice(0, max) + "…";
+	}
+
+	function rowInput(row: GoldenSampleRow): string {
+		return jsonPreviewText(row.input);
+	}
+
+	function rowExpected(row: GoldenSampleRow): string {
+		if (typeof row.expectedOutput === "string" && row.expectedOutput.length > 0) {
+			return row.expectedOutput;
+		}
+		return expectedPreviewText(row.expected);
 	}
 
 	let catalogLoadedForOrgId = $state<string | null>(null);
@@ -156,6 +175,7 @@
 		if (variant === "accordion") {
 			expandedSampleId = expandedSampleId === id ? null : id;
 			if (expandedSampleId !== id) {
+				previewError = null;
 				previewEntry = null;
 				previewRows = [];
 				return;
@@ -163,6 +183,8 @@
 		}
 
 		previewLoading = true;
+		previewError = null;
+		const requestId = id;
 		try {
 			const res = await fetch(`/api/sample-datasets/${encodeURIComponent(id)}`);
 			if (!res.ok) {
@@ -173,14 +195,16 @@
 				entry: CatalogEntry;
 				preview: GoldenSampleRow[];
 			};
+			if (selectedSampleId !== requestId) return;
 			previewEntry = data.entry;
 			previewRows = data.preview;
 		} catch (e) {
-			importError = e instanceof Error ? e.message : "Preview failed";
+			if (selectedSampleId !== requestId) return;
+			previewError = e instanceof Error ? e.message : "Preview failed";
 			previewEntry = null;
 			previewRows = [];
 		} finally {
-			previewLoading = false;
+			if (selectedSampleId === requestId) previewLoading = false;
 		}
 	}
 
@@ -376,6 +400,8 @@
 								<div class="px-4 pb-4 border-t border-slate-100 dark:border-gray-800 bg-white dark:bg-gray-900/20">
 									{#if previewLoading}
 										<p class="text-sm text-slate-500 py-3">Loading preview…</p>
+									{:else if previewError}
+										<p class="text-sm text-amber-800 dark:text-amber-100 py-3">{previewError}</p>
 									{:else if previewEntry}
 										<p class="text-xs text-slate-500 dark:text-slate-400 py-3">{previewEntry.description}</p>
 										<p class="text-xs font-medium text-slate-500 uppercase tracking-wide mb-2">
@@ -394,8 +420,8 @@
 													{#each previewRows as row, i (i)}
 														<tr class="border-t border-slate-100 dark:border-gray-800">
 															<td class="p-2 text-slate-400 align-top">{i + 1}</td>
-															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.input, 120)}</td>
-															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.expectedOutput, 120)}</td>
+															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowInput(row), 120)}</td>
+															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowExpected(row), 120)}</td>
 														</tr>
 													{/each}
 												</tbody>
@@ -475,6 +501,8 @@
 				<div class="card p-4 min-h-[20rem]">
 					{#if previewLoading}
 						<p class="text-sm text-slate-500">Loading preview…</p>
+					{:else if previewError}
+						<p class="text-sm text-amber-800 dark:text-amber-100">{previewError}</p>
 					{:else if previewEntry}
 						<div class="flex items-start justify-between gap-2 mb-3">
 							<div>
@@ -496,8 +524,8 @@
 									{#each previewRows as row, i (i)}
 										<tr class="border-t border-slate-100 dark:border-gray-800">
 											<td class="p-2 text-slate-400 align-top">{i + 1}</td>
-											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.input, 120)}</td>
-											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(row.expectedOutput, 120)}</td>
+											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowInput(row), 120)}</td>
+											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowExpected(row), 120)}</td>
 										</tr>
 									{/each}
 								</tbody>

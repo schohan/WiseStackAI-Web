@@ -3,264 +3,324 @@
     "id": "topic_classification-01",
     "kind": "structured_output",
     "input": {
-      "prompt": "How do I change my billing plan?"
+      "text": "How do I change from the Team plan to Business without losing projects?"
     },
     "expected": {
       "type": "equals",
-      "value": "billing"
+      "value": {
+        "topic": "billing",
+        "queue": "subscriptions"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "chat"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "billing"
     ]
   },
   {
     "id": "topic_classification-02",
     "kind": "structured_output",
     "input": {
-      "prompt": "App crashes on launch"
+      "text": "The iOS app crashes immediately after Face ID on launch."
     },
     "expected": {
       "type": "equals",
-      "value": "technical_bug"
+      "value": {
+        "topic": "technical_bug",
+        "queue": "mobile"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "ticket"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "bug"
     ]
   },
   {
     "id": "topic_classification-03",
     "kind": "structured_output",
     "input": {
-      "prompt": "Request GDPR data export"
+      "text": "Please process a GDPR data-export request for user 83411."
     },
     "expected": {
       "type": "equals",
-      "value": "privacy"
+      "value": {
+        "topic": "privacy",
+        "queue": "dsar"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "email"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "privacy"
     ]
   },
   {
     "id": "topic_classification-04",
     "kind": "structured_output",
     "input": {
-      "prompt": "Feature idea: dark mode"
+      "text": "Feature idea: add a dark mode toggle on the evaluation dashboard."
     },
     "expected": {
       "type": "equals",
-      "value": "product_feedback"
+      "value": {
+        "topic": "product_feedback",
+        "queue": "product"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "forum"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "feedback"
     ]
   },
   {
     "id": "topic_classification-05",
     "kind": "structured_output",
     "input": {
-      "prompt": "Cannot log in after password reset"
+      "text": "I reset my password twice and still cannot log in on the web app."
     },
     "expected": {
       "type": "equals",
-      "value": "account_access"
+      "value": {
+        "topic": "account_access",
+        "queue": "identity"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "chat"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "access"
     ]
   },
   {
     "id": "topic_classification-06",
     "kind": "structured_output",
     "input": {
-      "prompt": "Refund for duplicate charge"
+      "text": "We were charged twice for invoice INV-2041 and need a refund."
     },
     "expected": {
       "type": "equals",
-      "value": "billing"
+      "value": {
+        "topic": "refunds",
+        "queue": "collections"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "email"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "refunds"
     ]
   },
   {
     "id": "topic_classification-07",
     "kind": "structured_output",
     "input": {
-      "prompt": "Slow performance on reports page"
+      "text": "The reports page takes more than 20 seconds to render for large workspaces."
     },
     "expected": {
       "type": "equals",
-      "value": "performance"
+      "value": {
+        "topic": "performance",
+        "queue": "platform"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "ticket"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "performance"
     ]
   },
   {
     "id": "topic_classification-08",
     "kind": "structured_output",
     "input": {
-      "prompt": "Partnership inquiry for enterprise"
+      "text": "We are an enterprise prospect evaluating a 500-seat rollout. Who owns partnerships?"
     },
     "expected": {
       "type": "equals",
-      "value": "sales"
+      "value": {
+        "topic": "sales",
+        "queue": "enterprise_ae"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "web_form"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "sales"
     ]
   },
   {
     "id": "topic_classification-09",
     "kind": "structured_output",
     "input": {
-      "prompt": "Where is order #7781?"
+      "text": "Where is order #7781? Tracking still says label created."
     },
     "expected": {
       "type": "equals",
-      "value": "order_status"
+      "value": {
+        "topic": "order_status",
+        "queue": "fulfillment"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "chat"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "orders"
     ]
   },
   {
     "id": "topic_classification-10",
     "kind": "structured_output",
     "input": {
-      "prompt": "Harassment in community forum"
+      "text": "A community member is harassing others in the #general forum."
     },
     "expected": {
       "type": "equals",
-      "value": "trust_safety"
+      "value": {
+        "topic": "trust_safety",
+        "queue": "moderation"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "forum"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "trust_safety"
     ]
   },
   {
     "id": "topic_classification-11",
     "kind": "structured_output",
     "input": {
-      "prompt": "API rate limit question"
+      "text": "What is the rate limit on POST /v1/evaluations for a bearer token?"
     },
     "expected": {
       "type": "equals",
-      "value": "developer"
+      "value": {
+        "topic": "developer",
+        "queue": "api_support"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "ticket"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "developer"
     ]
   },
   {
     "id": "topic_classification-12",
     "kind": "structured_output",
     "input": {
-      "prompt": "Office wifi guest password?"
+      "text": "Need the Dublin office guest Wi-Fi password for visitors tomorrow."
     },
     "expected": {
       "type": "equals",
-      "value": "internal_it"
+      "value": {
+        "topic": "internal_it",
+        "queue": "workplace"
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOPIC_CLASSIFICATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "channel": "slack"
     },
     "tags": [
       "topic_classification",
-      "routing"
+      "internal_it"
     ]
   }
 ]

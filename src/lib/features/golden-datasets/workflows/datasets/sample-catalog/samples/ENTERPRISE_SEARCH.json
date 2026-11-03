@@ -3,21 +3,54 @@
     "id": "enterprise_search-01",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 1: Remote employees may work from approved states."
+      "query": "Can I work remotely from California?",
+      "retrieved_contexts": [
+        {
+          "id": "hr-remote-v3",
+          "source": "Remote Work Policy",
+          "content": "Employees may work remotely from approved US states: CA, NY, TX, WA, and CO. Other states require Legal approval."
+        },
+        {
+          "id": "hr-pto-v2",
+          "source": "PTO Policy",
+          "content": "Full-time employees accrue 15 PTO days per year."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "hr-remote-v3",
+          "source": "Remote Work Policy",
+          "content": "Employees may work remotely from approved US states: CA, NY, TX, WA, and CO. Other states require Legal approval."
+        }
+      ],
+      "reference_context_ids": [
+        "hr-remote-v3"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Yes. California is an approved remote-work state under the current HR policy.",
+        "citations": [
+          "hr-remote-v3"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "remote_eligibility",
+      "department": "HR"
     },
     "tags": [
       "enterprise_search",
+      "hr",
       "groundedness"
     ]
   },
@@ -25,21 +58,54 @@
     "id": "enterprise_search-02",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 2: Remote employees may work from approved states."
+      "query": "What is the return window for electronics?",
+      "retrieved_contexts": [
+        {
+          "id": "policy-returns-electronics",
+          "source": "Electronics Returns",
+          "content": "Electronics can be returned within 14 days of purchase with a valid receipt."
+        },
+        {
+          "id": "policy-returns-standard",
+          "source": "Standard Returns",
+          "content": "Standard items have a 30-day return policy unless categorized as electronics or final sale."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "policy-returns-electronics",
+          "source": "Electronics Returns",
+          "content": "Electronics can be returned within 14 days of purchase with a valid receipt."
+        }
+      ],
+      "reference_context_ids": [
+        "policy-returns-electronics"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Electronics must be returned within 14 days with a valid receipt.",
+        "citations": [
+          "policy-returns-electronics"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "returns",
+      "department": "Support"
     },
     "tags": [
       "enterprise_search",
+      "returns",
       "groundedness"
     ]
   },
@@ -47,21 +113,54 @@
     "id": "enterprise_search-03",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 3: Remote employees may work from approved states."
+      "query": "Are contractors allowed on the corporate VPN?",
+      "retrieved_contexts": [
+        {
+          "id": "it-vpn-v4",
+          "source": "VPN Access",
+          "content": "Full-time employees receive VPN access automatically. Contractors require a manager-sponsored exception and a 90-day expiry."
+        },
+        {
+          "id": "it-laptops",
+          "source": "Laptop Standard",
+          "content": "Engineering laptops refresh every 36 months."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "it-vpn-v4",
+          "source": "VPN Access",
+          "content": "Full-time employees receive VPN access automatically. Contractors require a manager-sponsored exception and a 90-day expiry."
+        }
+      ],
+      "reference_context_ids": [
+        "it-vpn-v4"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Contractors can use VPN only with a manager-sponsored exception that expires in 90 days.",
+        "citations": [
+          "it-vpn-v4"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "vpn",
+      "department": "IT"
     },
     "tags": [
       "enterprise_search",
+      "it",
       "groundedness"
     ]
   },
@@ -69,21 +168,54 @@
     "id": "enterprise_search-04",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 4: Remote employees may work from approved states."
+      "query": "When are expense reports due?",
+      "retrieved_contexts": [
+        {
+          "id": "fin-expenses-v1",
+          "source": "Expense Policy",
+          "content": "Expense reports must be submitted within 30 days of the transaction date. Reports over $2,500 need director approval."
+        },
+        {
+          "id": "fin-travel",
+          "source": "Travel Policy",
+          "content": "Economy class is required for flights under six hours."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "fin-expenses-v1",
+          "source": "Expense Policy",
+          "content": "Expense reports must be submitted within 30 days of the transaction date. Reports over $2,500 need director approval."
+        }
+      ],
+      "reference_context_ids": [
+        "fin-expenses-v1"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Expense reports are due within 30 days of the transaction. Amounts over $2,500 need director approval.",
+        "citations": [
+          "fin-expenses-v1"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "expenses",
+      "department": "Finance"
     },
     "tags": [
       "enterprise_search",
+      "finance",
       "groundedness"
     ]
   },
@@ -91,21 +223,54 @@
     "id": "enterprise_search-05",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 5: Remote employees may work from approved states."
+      "query": "Which identity providers are certified for SSO?",
+      "retrieved_contexts": [
+        {
+          "id": "sec-sso",
+          "source": "SSO Runbook",
+          "content": "Certified IdPs are Okta, Azure AD, and Google Workspace using SAML 2.0."
+        },
+        {
+          "id": "sec-passwords",
+          "source": "Password Standard",
+          "content": "Passwords must be at least 14 characters."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "sec-sso",
+          "source": "SSO Runbook",
+          "content": "Certified IdPs are Okta, Azure AD, and Google Workspace using SAML 2.0."
+        }
+      ],
+      "reference_context_ids": [
+        "sec-sso"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Certified SSO identity providers are Okta, Azure AD, and Google Workspace over SAML 2.0.",
+        "citations": [
+          "sec-sso"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "sso",
+      "department": "Security"
     },
     "tags": [
       "enterprise_search",
+      "security",
       "groundedness"
     ]
   },
@@ -113,21 +278,54 @@
     "id": "enterprise_search-06",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 6: Remote employees may work from approved states."
+      "query": "How long do we keep Slack export archives?",
+      "retrieved_contexts": [
+        {
+          "id": "legal-retention",
+          "source": "Records Retention",
+          "content": "Slack export archives are kept for 24 months, then deleted unless a legal hold exists."
+        },
+        {
+          "id": "legal-holds",
+          "source": "Legal Hold Process",
+          "content": "Legal holds are issued by the General Counsel's office."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "legal-retention",
+          "source": "Records Retention",
+          "content": "Slack export archives are kept for 24 months, then deleted unless a legal hold exists."
+        }
+      ],
+      "reference_context_ids": [
+        "legal-retention"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Slack export archives are retained for 24 months unless a legal hold applies.",
+        "citations": [
+          "legal-retention"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "retention",
+      "department": "Legal"
     },
     "tags": [
       "enterprise_search",
+      "legal",
       "groundedness"
     ]
   },
@@ -135,21 +333,54 @@
     "id": "enterprise_search-07",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 7: Remote employees may work from approved states."
+      "query": "Is the Seattle office closed on Juneteenth?",
+      "retrieved_contexts": [
+        {
+          "id": "hr-holidays-2026",
+          "source": "US Holiday Calendar",
+          "content": "US offices are closed on Juneteenth (June 19) and Independence Day observed."
+        },
+        {
+          "id": "hr-remote-v3",
+          "source": "Remote Work Policy",
+          "content": "Employees may work remotely from approved US states: CA, NY, TX, WA, and CO."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "hr-holidays-2026",
+          "source": "US Holiday Calendar",
+          "content": "US offices are closed on Juneteenth (June 19) and Independence Day observed."
+        }
+      ],
+      "reference_context_ids": [
+        "hr-holidays-2026"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Yes. US offices, including Seattle, are closed on Juneteenth.",
+        "citations": [
+          "hr-holidays-2026"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "holidays",
+      "department": "HR"
     },
     "tags": [
       "enterprise_search",
+      "hr",
       "groundedness"
     ]
   },
@@ -157,21 +388,54 @@
     "id": "enterprise_search-08",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 8: Remote employees may work from approved states."
+      "query": "How often are engineering laptops replaced?",
+      "retrieved_contexts": [
+        {
+          "id": "it-laptops",
+          "source": "Laptop Standard",
+          "content": "Engineering laptops refresh every 36 months. Design laptops refresh every 24 months."
+        },
+        {
+          "id": "it-vpn-v4",
+          "source": "VPN Access",
+          "content": "Full-time employees receive VPN access automatically."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "it-laptops",
+          "source": "Laptop Standard",
+          "content": "Engineering laptops refresh every 36 months. Design laptops refresh every 24 months."
+        }
+      ],
+      "reference_context_ids": [
+        "it-laptops"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Engineering laptops are replaced every 36 months.",
+        "citations": [
+          "it-laptops"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "hardware",
+      "department": "IT"
     },
     "tags": [
       "enterprise_search",
+      "it",
       "groundedness"
     ]
   },
@@ -179,21 +443,54 @@
     "id": "enterprise_search-09",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 9: Remote employees may work from approved states."
+      "query": "Where can EU customer data be stored?",
+      "retrieved_contexts": [
+        {
+          "id": "trust-residency",
+          "source": "Data Residency",
+          "content": "EU customer data must remain in eu-central-1. US data stays in us-west-2. Cross-region replication is disabled by default."
+        },
+        {
+          "id": "trust-encryption",
+          "source": "Encryption",
+          "content": "Data is encrypted at rest with AES-256."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "trust-residency",
+          "source": "Data Residency",
+          "content": "EU customer data must remain in eu-central-1. US data stays in us-west-2. Cross-region replication is disabled by default."
+        }
+      ],
+      "reference_context_ids": [
+        "trust-residency"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "EU customer data must remain in eu-central-1. Cross-region replication is off by default.",
+        "citations": [
+          "trust-residency"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "residency",
+      "department": "Trust"
     },
     "tags": [
       "enterprise_search",
+      "trust",
       "groundedness"
     ]
   },
@@ -201,21 +498,54 @@
     "id": "enterprise_search-10",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 10: Remote employees may work from approved states."
+      "query": "Who is on-call for payments this week?",
+      "retrieved_contexts": [
+        {
+          "id": "ops-oncall",
+          "source": "On-call Roster",
+          "content": "Week of Nov 3 2026: Payments primary is Dana Okonkwo, secondary is Luis Ortega. Database primary is Jules Park."
+        },
+        {
+          "id": "ops-severity",
+          "source": "Severity Guide",
+          "content": "SEV-1 pages require acknowledgement within 5 minutes."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "ops-oncall",
+          "source": "On-call Roster",
+          "content": "Week of Nov 3 2026: Payments primary is Dana Okonkwo, secondary is Luis Ortega. Database primary is Jules Park."
+        }
+      ],
+      "reference_context_ids": [
+        "ops-oncall"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "For the week of Nov 3 2026, Payments primary is Dana Okonkwo and secondary is Luis Ortega.",
+        "citations": [
+          "ops-oncall"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "oncall",
+      "department": "Ops"
     },
     "tags": [
       "enterprise_search",
+      "ops",
       "groundedness"
     ]
   },
@@ -223,21 +553,54 @@
     "id": "enterprise_search-11",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 11: Remote employees may work from approved states."
+      "query": "When does open enrollment start?",
+      "retrieved_contexts": [
+        {
+          "id": "hr-benefits-2026",
+          "source": "Benefits Guide",
+          "content": "Open enrollment runs November 4–18, 2026. Changes take effect January 1, 2027."
+        },
+        {
+          "id": "hr-holidays-2026",
+          "source": "US Holiday Calendar",
+          "content": "US offices are closed on Juneteenth (June 19)."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "hr-benefits-2026",
+          "source": "Benefits Guide",
+          "content": "Open enrollment runs November 4–18, 2026. Changes take effect January 1, 2027."
+        }
+      ],
+      "reference_context_ids": [
+        "hr-benefits-2026"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Open enrollment runs November 4–18, 2026, with changes effective January 1, 2027.",
+        "citations": [
+          "hr-benefits-2026"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "benefits",
+      "department": "HR"
     },
     "tags": [
       "enterprise_search",
+      "hr",
       "groundedness"
     ]
   },
@@ -245,21 +608,54 @@
     "id": "enterprise_search-12",
     "kind": "rag",
     "input": {
-      "query": "Query: vacation policy remote work? Context chunk 12: Remote employees may work from approved states."
+      "query": "What is the partner API rate limit?",
+      "retrieved_contexts": [
+        {
+          "id": "partner-api",
+          "source": "Partner API",
+          "content": "Partner API keys are limited to 120 requests per minute. Burst traffic above that is throttled with HTTP 429."
+        },
+        {
+          "id": "api-limits",
+          "source": "Public API Limits",
+          "content": "The public REST API allows 600 requests per minute per workspace."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "partner-api",
+          "source": "Partner API",
+          "content": "Partner API keys are limited to 120 requests per minute. Burst traffic above that is throttled with HTTP 429."
+        }
+      ],
+      "reference_context_ids": [
+        "partner-api"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Remote work is allowed for employees in approved states per HR policy."
+      "value": {
+        "text": "Partner API keys are limited to 120 requests per minute; excess traffic receives HTTP 429.",
+        "citations": [
+          "partner-api"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "ENTERPRISE_SEARCH",
-      "catalog": "curated"
+      "catalog": "curated",
+      "intent": "rate_limit",
+      "department": "Partnerships"
     },
     "tags": [
       "enterprise_search",
+      "partners",
       "groundedness"
     ]
   }

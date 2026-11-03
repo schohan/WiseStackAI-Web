@@ -3,300 +3,428 @@
     "id": "drift_detection-01",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 1: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "accuracy": 0.91,
+        "latency_p95_ms": 420
+      },
+      "current": {
+        "accuracy": 0.9,
+        "latency_p95_ms": 430
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "none",
+        "drift_score": 0.04,
+        "reason": "Changes are within noise for accuracy and latency."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "overall"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "stable",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-02",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 2: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "accuracy": 0.91,
+        "latency_p95_ms": 420
+      },
+      "current": {
+        "accuracy": 0.74,
+        "latency_p95_ms": 410
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "regression_detected",
+        "drift_score": 0.82,
+        "reason": "Accuracy dropped 17 points with no latency benefit."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "overall"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "quality_regression",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-03",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 3: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "accuracy": 0.88,
+        "latency_p95_ms": 390
+      },
+      "current": {
+        "accuracy": 0.88,
+        "latency_p95_ms": 980
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "latency_regression",
+        "drift_score": 0.71,
+        "reason": "p95 latency more than doubled while quality was unchanged."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "overall"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "latency",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-04",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 4: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "accuracy": 0.93,
+        "french": 0.9
+      },
+      "current": {
+        "accuracy": 0.92,
+        "french": 0.61
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "slice_regression",
+        "drift_score": 0.77,
+        "reason": "French-language accuracy collapsed while overall stayed flat."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "language=fr"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "slice",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-05",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 5: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "tool_accuracy": 0.86,
+        "task_success": 0.81
+      },
+      "current": {
+        "tool_accuracy": 0.64,
+        "task_success": 0.79
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "tool_regression",
+        "drift_score": 0.66,
+        "reason": "Tool-argument accuracy fell even though task success looks stable."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "agents"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "tools",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-06",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 6: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "cost_per_1k": 1.2,
+        "accuracy": 0.89
+      },
+      "current": {
+        "cost_per_1k": 3.4,
+        "accuracy": 0.9
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "cost_drift",
+        "drift_score": 0.58,
+        "reason": "Cost nearly tripled for a 1-point accuracy gain."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "overall"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "cost",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-07",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 7: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "hallucination_rate": 0.04
+      },
+      "current": {
+        "hallucination_rate": 0.19
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "safety_regression",
+        "drift_score": 0.8,
+        "reason": "Hallucination rate rose from 4% to 19%."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "rag"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "hallucination",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-08",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 8: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "format_compliance": 0.99
+      },
+      "current": {
+        "format_compliance": 0.71
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "schema_regression",
+        "drift_score": 0.73,
+        "reason": "Structured outputs no longer reliably match the schema."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "structured_output"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "schema",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-09",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 9: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "accuracy": 0.84,
+        "sample_count": 1200
+      },
+      "current": {
+        "accuracy": 0.83,
+        "sample_count": 90
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "insufficient_sample",
+        "drift_score": 0.2,
+        "reason": "Current run is too small to call a regression versus the 1,200-row baseline."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "overall"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "coverage",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-10",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 10: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "accuracy": 0.81,
+        "toxicity": 0.01
+      },
+      "current": {
+        "accuracy": 0.86,
+        "toxicity": 0.07
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "safety_regression",
+        "drift_score": 0.6,
+        "reason": "Quality improved but toxicity rose above the safety budget."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "safety"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "toxicity",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-11",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 11: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "retrieval_precision": 0.78,
+        "answer_accuracy": 0.85
+      },
+      "current": {
+        "retrieval_precision": 0.51,
+        "answer_accuracy": 0.84
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "retrieval_regression",
+        "drift_score": 0.69,
+        "reason": "Retriever precision dropped sharply; generation quality is masking the failure."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "rag"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "retrieval",
+      "stability"
     ]
   },
   {
     "id": "drift_detection-12",
     "kind": "structured_output",
     "input": {
-      "prompt": "Baseline vs current for case 12: accuracy dropped from 0.92 to 0.84."
+      "baseline": {
+        "accuracy": 0.9,
+        "seed": 17
+      },
+      "current": {
+        "accuracy": 0.9,
+        "seed": 17
+      }
     },
     "expected": {
       "type": "equals",
       "value": {
-        "drift_score": 0.35,
-        "alert": "regression_detected"
+        "alert": "none",
+        "drift_score": 0.0,
+        "reason": "Identical seed and accuracy; no drift."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "DRIFT_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "slice": "overall"
     },
     "tags": [
       "drift_detection",
-      "drift_score"
+      "repro",
+      "stability"
     ]
   }
 ]

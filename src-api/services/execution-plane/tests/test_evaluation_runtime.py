@@ -7,8 +7,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from app.core.dataset_normalizer import ExpectedToolCall
-from app.core.evaluation_runtime import EvaluationRuntime, status_error_message
+from app.core.dataset_normalizer import DatasetNormalizer, ExpectedToolCall
+from app.core.evaluation_runtime import EvaluationRuntime, _runtime_messages, status_error_message
 from app.core.inference_client import InferenceError, InferenceResponse, MockInferenceClient
 from app.core.job_registry import JobRegistry
 from app.core.submit_payload import parse_eval_submit_payload
@@ -308,3 +308,58 @@ async def test_agent_tool_loop_accepts_flexible_trajectory_and_emits_trace_event
     assert {"inference_request", "inference_response", "tool_call", "tool_result", "state_update"} <= set(
         event_types
     )
+
+
+def test_runtime_messages_pass_retrieved_chunks_not_reference_context() -> None:
+    dataset = DatasetNormalizer.normalize(
+        {
+            "samples": [
+                {
+                    "id": "rag-1",
+                    "kind": "rag",
+                    "input": {
+                        "query": "Can I work remotely from California?",
+                        "retrieved_contexts": [
+                            {
+                                "id": "hr-remote-v3",
+                                "source": "Remote Work Policy",
+                                "content": "Employees may work remotely from approved US states: CA, NY, TX, WA, and CO.",
+                            },
+                            {
+                                "id": "hr-pto-v2",
+                                "source": "PTO Policy",
+                                "content": "Full-time employees accrue 15 PTO days per year.",
+                            },
+                        ],
+                    },
+                    "context": {
+                        "reference_contexts": [
+                            {
+                                "id": "hr-remote-v3",
+                                "source": "Remote Work Policy",
+                                "content": "Employees may work remotely from approved US states: CA, NY, TX, WA, and CO.",
+                            }
+                        ],
+                        "reference_context_ids": ["hr-remote-v3"],
+                    },
+                    "expected": {
+                        "type": "equals",
+                        "value": {
+                            "text": "Yes. California is an approved remote-work state.",
+                            "citations": ["hr-remote-v3"],
+                        },
+                    },
+                    "environment": {},
+                    "metadata": {},
+                    "tags": ["rag"],
+                }
+            ]
+        }
+    )
+    messages = _runtime_messages(dataset.records[0])
+    assert [message.role for message in messages] == ["system", "user"]
+    assert "Retrieved context 1:" in messages[0].content
+    assert "Remote Work Policy" in messages[0].content
+    assert "PTO Policy" in messages[0].content
+    assert messages[1].content == "Can I work remotely from California?"
+    assert "reference_contexts" not in messages[0].content

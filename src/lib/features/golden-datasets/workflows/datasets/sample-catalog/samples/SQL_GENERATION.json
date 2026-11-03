@@ -3,21 +3,54 @@
     "id": "sql_generation-01",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 1: last 10 users by created_at."
+      "question": "List the 10 most recently created users who have not been deleted."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT id, name, created_at FROM users WHERE deleted_at IS NULL ORDER BY created_at DESC LIMIT 10;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "users",
       "execution_accuracy"
     ]
   },
@@ -25,21 +58,54 @@
     "id": "sql_generation-02",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 2: last 10 users by created_at."
+      "question": "How many paid invoices were there in October 2026?"
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT COUNT(*) FROM invoices WHERE paid_at >= DATE '2026-10-01' AND paid_at < DATE '2026-11-01';"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "invoices",
       "execution_accuracy"
     ]
   },
@@ -47,21 +113,54 @@
     "id": "sql_generation-03",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 3: last 10 users by created_at."
+      "question": "Top 5 users by completed order volume."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT u.id, u.name, COUNT(*) AS completed_orders FROM users u JOIN orders o ON o.user_id = u.id WHERE o.status = 'completed' GROUP BY u.id, u.name ORDER BY completed_orders DESC LIMIT 5;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "orders",
       "execution_accuracy"
     ]
   },
@@ -69,21 +168,54 @@
     "id": "sql_generation-04",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 4: last 10 users by created_at."
+      "question": "Find users with no orders."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT u.id, u.name FROM users u LEFT JOIN orders o ON o.user_id = u.id WHERE o.id IS NULL;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "users",
       "execution_accuracy"
     ]
   },
@@ -91,21 +223,54 @@
     "id": "sql_generation-05",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 5: last 10 users by created_at."
+      "question": "Average order value in dollars for shipped orders."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT AVG(total_cents) / 100.0 AS avg_order_dollars FROM orders WHERE status = 'shipped';"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "orders",
       "execution_accuracy"
     ]
   },
@@ -113,21 +278,54 @@
     "id": "sql_generation-06",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 6: last 10 users by created_at."
+      "question": "Daily event counts named signup for the last 7 days."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT DATE(occurred_at) AS day, COUNT(*) FROM events WHERE name = 'signup' AND occurred_at >= CURRENT_DATE - INTERVAL '7 days' GROUP BY DATE(occurred_at) ORDER BY day;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "events",
       "execution_accuracy"
     ]
   },
@@ -135,21 +333,54 @@
     "id": "sql_generation-07",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 7: last 10 users by created_at."
+      "question": "Orders over $500 that are still unpaid."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT o.id, o.total_cents FROM orders o LEFT JOIN invoices i ON i.order_id = o.id WHERE o.total_cents > 50000 AND i.paid_at IS NULL;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "billing",
       "execution_accuracy"
     ]
   },
@@ -157,21 +388,54 @@
     "id": "sql_generation-08",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 8: last 10 users by created_at."
+      "question": "Email of the user who placed order 10294."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT u.email FROM users u JOIN orders o ON o.user_id = u.id WHERE o.id = 10294;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "lookup",
       "execution_accuracy"
     ]
   },
@@ -179,21 +443,54 @@
     "id": "sql_generation-09",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 9: last 10 users by created_at."
+      "question": "Count of soft-deleted users created in 2025."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT COUNT(*) FROM users WHERE deleted_at IS NOT NULL AND created_at >= DATE '2025-01-01' AND created_at < DATE '2026-01-01';"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "users",
       "execution_accuracy"
     ]
   },
@@ -201,21 +498,54 @@
     "id": "sql_generation-10",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 10: last 10 users by created_at."
+      "question": "Revenue by order status."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT status, SUM(total_cents) AS revenue_cents FROM orders GROUP BY status ORDER BY revenue_cents DESC;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "orders",
       "execution_accuracy"
     ]
   },
@@ -223,21 +553,54 @@
     "id": "sql_generation-11",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 11: last 10 users by created_at."
+      "question": "Users who triggered a login_failed event more than 3 times in a day."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT user_id, DATE(occurred_at) AS day, COUNT(*) AS failures FROM events WHERE name = 'login_failed' GROUP BY user_id, DATE(occurred_at) HAVING COUNT(*) > 3;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "security",
       "execution_accuracy"
     ]
   },
@@ -245,21 +608,54 @@
     "id": "sql_generation-12",
     "kind": "text_generation",
     "input": {
-      "prompt": "Schema: users(id,name,created_at). Question 12: last 10 users by created_at."
+      "question": "Most recent paid invoice per order."
+    },
+    "context": {
+      "tables": {
+        "users": [
+          "id",
+          "name",
+          "email",
+          "created_at",
+          "deleted_at"
+        ],
+        "orders": [
+          "id",
+          "user_id",
+          "status",
+          "total_cents",
+          "created_at"
+        ],
+        "invoices": [
+          "id",
+          "order_id",
+          "amount_cents",
+          "paid_at"
+        ],
+        "events": [
+          "id",
+          "user_id",
+          "name",
+          "occurred_at"
+        ]
+      }
     },
     "expected": {
       "type": "equals",
-      "value": "SELECT id, name, created_at FROM users ORDER BY created_at DESC LIMIT 10;"
+      "value": "SELECT DISTINCT ON (order_id) id, order_id, amount_cents, paid_at FROM invoices WHERE paid_at IS NOT NULL ORDER BY order_id, paid_at DESC;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "SQL_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "dialect": "postgres"
     },
     "tags": [
       "sql_generation",
+      "invoices",
       "execution_accuracy"
     ]
   }

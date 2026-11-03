@@ -14,7 +14,12 @@ from typing import Any, Literal
 import httpx
 
 from app.config import Settings
-from app.core.dataset_normalizer import ExpectedToolCall, NormalizedRecord
+from app.core.dataset_normalizer import (
+    ExpectedToolCall,
+    NormalizedRecord,
+    retrieved_context_texts,
+    user_query_text,
+)
 from app.core.openrouter_chat import (
     ChatTransport,
     OpenRouterChatError,
@@ -517,7 +522,13 @@ class ProviderInferenceClient:
         model: ModelMeta,
         run_index: int,
     ) -> InferenceResponse:
-        context = "\n".join(record.context) if record.context else None
+        retrieved = retrieved_context_texts(record) if record.kind == "rag" else []
+        prompt = user_query_text(record) if retrieved else record.input
+        context = (
+            "\n\n".join(retrieved)
+            if retrieved
+            else ("\n".join(record.context) if record.context else None)
+        )
         provider_slug = getattr(model, "provider_slug", None)
         if not isinstance(provider_slug, str):
             provider_slug = None
@@ -527,7 +538,7 @@ class ProviderInferenceClient:
             api_key=model.api_key,
             api_base_url=model.api_base_url,
             provider_slug=provider_slug,
-            prompt=record.input,
+            prompt=prompt,
             context=context,
             display_name=model.display_name,
             run_index=run_index,

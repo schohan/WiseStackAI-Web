@@ -3,21 +3,24 @@
     "id": "financial_report_summary-01",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q1: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Q1 FY2026: Revenue $128.4M, up 12% YoY. Gross margin 48.1%. Operating income $14.2M. Diluted EPS $0.41."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "Q1 FY2026 revenue was $128.4M (+12% YoY) with 48.1% gross margin, $14.2M operating income, and $0.41 diluted EPS."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q1 FY2026"
     },
     "tags": [
       "financial_report_summary",
+      "q1",
       "numerical_accuracy"
     ]
   },
@@ -25,21 +28,24 @@
     "id": "financial_report_summary-02",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q2: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Q2 FY2026: Revenue $131.0M, up 9% YoY. Gross margin 47.4% after a 70 bps logistics headwind. Free cash flow $22.8M."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "Q2 FY2026 revenue was $131.0M (+9% YoY). Gross margin was 47.4% after a 70 bps logistics headwind. Free cash flow was $22.8M."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q2 FY2026"
     },
     "tags": [
       "financial_report_summary",
+      "q2",
       "numerical_accuracy"
     ]
   },
@@ -47,21 +53,24 @@
     "id": "financial_report_summary-03",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q3: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Q3 FY2026: Subscription ARR reached $410M. Net revenue retention 112%. Customer count 1,842, adding 96 net new logos."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "Q3 FY2026 ARR was $410M with 112% net revenue retention and 1,842 customers after 96 net new logos."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q3 FY2026"
     },
     "tags": [
       "financial_report_summary",
+      "q3",
       "numerical_accuracy"
     ]
   },
@@ -69,21 +78,24 @@
     "id": "financial_report_summary-04",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q4: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Q4 FY2026: Revenue $149.6M. Full-year revenue $540.0M, +11% YoY. Board approved a $40M share repurchase."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "Q4 FY2026 revenue was $149.6M. Full-year revenue was $540.0M (+11% YoY). The board approved a $40M share repurchase."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q4 FY2026"
     },
     "tags": [
       "financial_report_summary",
+      "q4",
       "numerical_accuracy"
     ]
   },
@@ -91,21 +103,24 @@
     "id": "financial_report_summary-05",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q1: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Guidance FY2027: Revenue $590M to $605M. Operating margin 12% to 13%. Capex approximately $18M."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "FY2027 guidance is $590–$605M revenue, 12–13% operating margin, and about $18M capex."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "FY2027 guidance"
     },
     "tags": [
       "financial_report_summary",
+      "guidance",
       "numerical_accuracy"
     ]
   },
@@ -113,21 +128,25 @@
     "id": "financial_report_summary-06",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q2: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Segment: Cloud subscriptions $96.2M (75% of revenue). Professional services $32.2M. Cloud gross margin 71%."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "Cloud subscriptions were $96.2M (75% of revenue) at 71% gross margin. Professional services were $32.2M."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q1 FY2026",
+      "slice": "segment"
     },
     "tags": [
       "financial_report_summary",
+      "segments",
       "numerical_accuracy"
     ]
   },
@@ -135,21 +154,25 @@
     "id": "financial_report_summary-07",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q3: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Balance sheet at quarter end: Cash $210M. Deferred revenue $88M. Remaining performance obligations $265M, 61% current."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "Quarter-end cash was $210M, deferred revenue $88M, and RPO $265M with 61% current."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q2 FY2026",
+      "slice": "balance_sheet"
     },
     "tags": [
       "financial_report_summary",
+      "balance_sheet",
       "numerical_accuracy"
     ]
   },
@@ -157,21 +180,25 @@
     "id": "financial_report_summary-08",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q4: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Headcount ended the quarter at 1,104, up 8% YoY. R&D was 28% of revenue. S&M was 34% of revenue."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "Headcount was 1,104 (+8% YoY). R&D was 28% of revenue and sales & marketing was 34%."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q3 FY2026",
+      "slice": "opex"
     },
     "tags": [
       "financial_report_summary",
+      "opex",
       "numerical_accuracy"
     ]
   },
@@ -179,21 +206,25 @@
     "id": "financial_report_summary-09",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q1: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Credit facility: $150M undrawn revolver. Net leverage 0.4x. Interest expense $1.1M for the quarter."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "The $150M revolver was undrawn. Net leverage was 0.4x and quarterly interest expense was $1.1M."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q1 FY2026",
+      "slice": "debt"
     },
     "tags": [
       "financial_report_summary",
+      "debt",
       "numerical_accuracy"
     ]
   },
@@ -201,21 +232,25 @@
     "id": "financial_report_summary-10",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q2: Revenue grew 12% YoY; gross margin 48%."
+      "document": "International revenue was 37% of total, led by EMEA at 22% and APAC at 9%. FX was a 120 bps tailwind."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "International revenue was 37% of total (EMEA 22%, APAC 9%) with a 120 bps FX tailwind."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q2 FY2026",
+      "slice": "geo"
     },
     "tags": [
       "financial_report_summary",
+      "geo",
       "numerical_accuracy"
     ]
   },
@@ -223,21 +258,25 @@
     "id": "financial_report_summary-11",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q3: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Non-GAAP operating income $21.5M versus GAAP operating income $14.2M. SBC was $6.8M. Amortization of acquired intangibles $0.5M."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "Non-GAAP operating income was $21.5M versus $14.2M GAAP, after $6.8M stock-based compensation and $0.5M acquired-intangible amortization."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q1 FY2026",
+      "slice": "non_gaap"
     },
     "tags": [
       "financial_report_summary",
+      "non_gaap",
       "numerical_accuracy"
     ]
   },
@@ -245,21 +284,25 @@
     "id": "financial_report_summary-12",
     "kind": "text_generation",
     "input": {
-      "prompt": "Earnings note Q4: Revenue grew 12% YoY; gross margin 48%."
+      "document": "Effective tax rate 18.4% after $2.1M of R&D credits. Cash taxes paid $3.4M."
     },
     "expected": {
       "type": "equals",
-      "value": "Revenue +12% YoY; gross margin 48%."
+      "value": "The effective tax rate was 18.4% after $2.1M of R&D credits, with $3.4M cash taxes paid."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "FINANCIAL_REPORT_SUMMARY",
-      "catalog": "curated"
+      "catalog": "curated",
+      "period": "Q4 FY2026",
+      "slice": "tax"
     },
     "tags": [
       "financial_report_summary",
+      "tax",
       "numerical_accuracy"
     ]
   }

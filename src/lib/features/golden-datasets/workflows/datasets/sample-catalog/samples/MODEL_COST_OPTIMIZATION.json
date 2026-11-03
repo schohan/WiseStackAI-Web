@@ -3,24 +3,27 @@
     "id": "model_cost_optimization-01",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 1: Summarize this 200-token changelog in one sentence."
+      "workload": "Classify 20k support tickets/day into 12 topics. Max latency 400ms. Accuracy floor 0.90."
     },
     "expected": {
       "type": "equals",
       "value": {
         "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "reason": "High-volume classification with a modest accuracy floor is served by a small model."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "high"
     },
     "tags": [
       "model_cost_optimization",
+      "classification",
       "cost_vs_quality"
     ]
   },
@@ -28,24 +31,27 @@
     "id": "model_cost_optimization-02",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 2: Summarize this 200-token changelog in one sentence."
+      "workload": "Summarize 10-K filings with numerical fidelity. Volume 40 docs/day. Accuracy critical."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "large",
+        "reason": "Low volume and numerical risk justify a large model."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "low"
     },
     "tags": [
       "model_cost_optimization",
+      "summarization",
       "cost_vs_quality"
     ]
   },
@@ -53,24 +59,27 @@
     "id": "model_cost_optimization-03",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 3: Summarize this 200-token changelog in one sentence."
+      "workload": "RAG over HR policies, 300 queries/hour, groundedness required, p95 under 1.5s."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "medium",
+        "reason": "Grounded policy Q&A needs a mid-size model with retrieval, not the largest flagship."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "medium"
     },
     "tags": [
       "model_cost_optimization",
+      "rag",
       "cost_vs_quality"
     ]
   },
@@ -78,24 +87,27 @@
     "id": "model_cost_optimization-04",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 4: Summarize this 200-token changelog in one sentence."
+      "workload": "Autocomplete short SQL from a known schema. 2M calls/day. Occasional wrong JOIN is acceptable."
     },
     "expected": {
       "type": "equals",
       "value": {
         "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "reason": "Extremely high volume and constrained output favor a small specialized model."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "very_high"
     },
     "tags": [
       "model_cost_optimization",
+      "sql",
       "cost_vs_quality"
     ]
   },
@@ -103,24 +115,27 @@
     "id": "model_cost_optimization-05",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 5: Summarize this 200-token changelog in one sentence."
+      "workload": "Agent that can refund and cancel subscriptions. Mistakes are costly. 80 conversations/day."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "large",
+        "reason": "Tool-using refunds have high downside, so route to a large model despite low volume."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "low"
     },
     "tags": [
       "model_cost_optimization",
+      "agent",
       "cost_vs_quality"
     ]
   },
@@ -128,24 +143,27 @@
     "id": "model_cost_optimization-06",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 6: Summarize this 200-token changelog in one sentence."
+      "workload": "Nightly batch embedding of 5 million product titles. No generation needed."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "embedding",
+        "reason": "Embedding-only workloads should not use a chat model."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "batch"
     },
     "tags": [
       "model_cost_optimization",
+      "embeddings",
       "cost_vs_quality"
     ]
   },
@@ -153,24 +171,27 @@
     "id": "model_cost_optimization-07",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 7: Summarize this 200-token changelog in one sentence."
+      "workload": "Rewrite marketing emails in brand voice. 1,200/day. Human reviews every send."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "medium",
+        "reason": "Human review lowers risk; a medium model is enough for brand-voice rewrite."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "medium"
     },
     "tags": [
       "model_cost_optimization",
+      "rewrite",
       "cost_vs_quality"
     ]
   },
@@ -178,24 +199,27 @@
     "id": "model_cost_optimization-08",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 8: Summarize this 200-token changelog in one sentence."
+      "workload": "Extract 15 fields from invoices with a JSON schema. 8,000 docs/day. Format compliance required."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "small_structured",
+        "reason": "Schema-constrained extraction is a small structured-output model job."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "high"
     },
     "tags": [
       "model_cost_optimization",
+      "extraction",
       "cost_vs_quality"
     ]
   },
@@ -203,24 +227,27 @@
     "id": "model_cost_optimization-09",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 9: Summarize this 200-token changelog in one sentence."
+      "workload": "Code generation for internal scripts. 50 tasks/day. Tests must pass."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "code",
+        "reason": "Use a code-specialized model rather than a general large chat model."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "low"
     },
     "tags": [
       "model_cost_optimization",
+      "code",
       "cost_vs_quality"
     ]
   },
@@ -228,24 +255,27 @@
     "id": "model_cost_optimization-10",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 10: Summarize this 200-token changelog in one sentence."
+      "workload": "Moderation of user comments. 100k/day. False negatives are worse than false positives."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "small_safety",
+        "reason": "High-volume moderation should use a small safety classifier, not a general LLM."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "very_high"
     },
     "tags": [
       "model_cost_optimization",
+      "safety",
       "cost_vs_quality"
     ]
   },
@@ -253,24 +283,27 @@
     "id": "model_cost_optimization-11",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 11: Summarize this 200-token changelog in one sentence."
+      "workload": "Interactive coding copilot in the IDE. p95 latency 300ms. 20k completions/hour."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "small_code",
+        "reason": "Latency and volume require a small code model; reserve large models for chat-with-repo."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "high"
     },
     "tags": [
       "model_cost_optimization",
+      "copilot",
       "cost_vs_quality"
     ]
   },
@@ -278,24 +311,27 @@
     "id": "model_cost_optimization-12",
     "kind": "structured_output",
     "input": {
-      "prompt": "Workload prompt 12: Summarize this 200-token changelog in one sentence."
+      "workload": "Board-level strategy memo generation, 4 documents per quarter, factual citations required."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "recommended_tier": "small",
-        "reason": "Low complexity summary"
+        "recommended_tier": "large",
+        "reason": "Rare, high-stakes writing with citations should use a large model."
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MODEL_COST_OPTIMIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "volume": "very_low"
     },
     "tags": [
       "model_cost_optimization",
+      "longform",
       "cost_vs_quality"
     ]
   }

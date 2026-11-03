@@ -79,7 +79,10 @@ describe("GoldenDatasetService.importSample", () => {
     expect(version?.samples[0]).toMatchObject({
       id: "content_moderation-01",
       kind: "structured_output",
-      expected: { type: "equals", value: "false" },
+      expected: {
+        type: "equals",
+        value: expect.objectContaining({ flagged: false, category: "none", action: "allow" }),
+      },
       metadata: { scenarioId: "CONTENT_MODERATION", catalog: "curated" },
       tags: expect.arrayContaining(["content_moderation", "safe"]),
     });

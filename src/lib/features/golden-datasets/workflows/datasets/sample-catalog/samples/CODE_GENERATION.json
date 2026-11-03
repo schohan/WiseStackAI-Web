@@ -3,21 +3,25 @@
     "id": "code_generation-01",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 1."
+      "prompt": "Write a TypeScript arrow function named sum that adds two numbers."
     },
     "expected": {
       "type": "equals",
       "value": "export const sum = (a: number, b: number): number => a + b;"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "typescript",
+      "task": "sum"
     },
     "tags": [
       "code_generation",
+      "typescript",
       "correctness"
     ]
   },
@@ -25,21 +29,25 @@
     "id": "code_generation-02",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 2."
+      "prompt": "Write a Python function unique_sorted(values: list[int]) -> list[int] that returns sorted unique ints."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "def unique_sorted(values: list[int]) -> list[int]:\n    return sorted(set(values))"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "python",
+      "task": "unique_sorted"
     },
     "tags": [
       "code_generation",
+      "python",
       "correctness"
     ]
   },
@@ -47,21 +55,25 @@
     "id": "code_generation-03",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 3."
+      "prompt": "Write a JavaScript function isBlank(value) that is true for null, undefined, or whitespace-only strings."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "export const isBlank = (value) => value == null || String(value).trim() === '';"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "javascript",
+      "task": "isBlank"
     },
     "tags": [
       "code_generation",
+      "javascript",
       "correctness"
     ]
   },
@@ -69,21 +81,25 @@
     "id": "code_generation-04",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 4."
+      "prompt": "Write a SQL-safe Python helper quote_ident(name: str) that wraps a lowercase identifier in double quotes."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "def quote_ident(name: str) -> str:\n    return '\"' + name.replace('\"', '\"\"').lower() + '\"'"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "python",
+      "task": "quote_ident"
     },
     "tags": [
       "code_generation",
+      "python",
       "correctness"
     ]
   },
@@ -91,21 +107,25 @@
     "id": "code_generation-05",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 5."
+      "prompt": "Write a TypeScript function clamp(n, min, max) that constrains n to [min, max]."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "export const clamp = (n: number, min: number, max: number): number => Math.min(max, Math.max(min, n));"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "typescript",
+      "task": "clamp"
     },
     "tags": [
       "code_generation",
+      "typescript",
       "correctness"
     ]
   },
@@ -113,21 +133,25 @@
     "id": "code_generation-06",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 6."
+      "prompt": "Write a Go function TitleCase(s string) string that title-cases ASCII words."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "func TitleCase(s string) string {\n\treturn strings.Title(strings.ToLower(s))\n}"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "go",
+      "task": "title_case"
     },
     "tags": [
       "code_generation",
+      "go",
       "correctness"
     ]
   },
@@ -135,21 +159,25 @@
     "id": "code_generation-07",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 7."
+      "prompt": "Write a Rust function even_count(nums: &[i32]) -> usize that counts even numbers."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "fn even_count(nums: &[i32]) -> usize {\n    nums.iter().filter(|n| *n % 2 == 0).count()\n}"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "rust",
+      "task": "even_count"
     },
     "tags": [
       "code_generation",
+      "rust",
       "correctness"
     ]
   },
@@ -157,43 +185,51 @@
     "id": "code_generation-08",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 8."
+      "prompt": "Write a Python dataclass User(id: str, email: str, active: bool = True)."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "@dataclass\nclass User:\n    id: str\n    email: str\n    active: bool = True"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "python",
+      "task": "dataclass"
     },
     "tags": [
       "code_generation",
-      "correctness"
+      "python",
+      "formatCompliance"
     ]
   },
   {
     "id": "code_generation-09",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 9."
+      "prompt": "Write a TypeScript type guard isRecord(value: unknown): value is Record<string, unknown>."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "export const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "typescript",
+      "task": "type_guard"
     },
     "tags": [
       "code_generation",
+      "typescript",
       "correctness"
     ]
   },
@@ -201,21 +237,25 @@
     "id": "code_generation-10",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 10."
+      "prompt": "Write a bash one-liner that prints the first 5 lines of /var/log/syslog."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "head -n 5 /var/log/syslog"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "bash",
+      "task": "head"
     },
     "tags": [
       "code_generation",
+      "bash",
       "correctness"
     ]
   },
@@ -223,21 +263,25 @@
     "id": "code_generation-11",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 11."
+      "prompt": "Write a Java method int indexOfIgnoreCase(List<String> items, String needle). Return -1 if missing."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "int indexOfIgnoreCase(List<String> items, String needle) {\n    for (int i = 0; i < items.size(); i++) {\n        if (items.get(i).equalsIgnoreCase(needle)) return i;\n    }\n    return -1;\n}"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "java",
+      "task": "index_of"
     },
     "tags": [
       "code_generation",
+      "java",
       "correctness"
     ]
   },
@@ -245,22 +289,26 @@
     "id": "code_generation-12",
     "kind": "text_generation",
     "input": {
-      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 12."
+      "prompt": "Write a SQL CHECK that amount_cents is strictly positive."
     },
     "expected": {
       "type": "equals",
-      "value": "export const sum = (a: number, b: number): number => a + b;"
+      "value": "CONSTRAINT amount_positive CHECK (amount_cents > 0)"
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "CODE_GENERATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "language": "sql",
+      "task": "check_constraint"
     },
     "tags": [
       "code_generation",
-      "correctness"
+      "sql",
+      "formatCompliance"
     ]
   }
 ]

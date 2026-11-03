@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
-from app.core.dataset_normalizer import DatasetNormalizer
+from app.core.dataset_normalizer import (
+    DatasetNormalizer,
+    retrieved_context_texts,
+    user_query_text,
+)
 
 
 def _case(kind: str, *, expected: dict | None = None, **overrides: object) -> dict:
@@ -62,6 +66,57 @@ def test_normalize_all_supported_text_case_kinds() -> None:
         "World",
         '{"type":"object"}',
     ]
+
+
+def test_rag_input_exposes_query_and_retrieved_chunks() -> None:
+    dataset = DatasetNormalizer.normalize(
+        {
+            "samples": [
+                _case(
+                    "rag",
+                    input={
+                        "query": "What is the electronics return window?",
+                        "retrieved_contexts": [
+                            {
+                                "id": "policy-returns-electronics",
+                                "source": "Electronics Returns",
+                                "content": "Electronics can be returned within 14 days of purchase with a valid receipt.",
+                            },
+                            {
+                                "id": "policy-returns-standard",
+                                "source": "Standard Returns",
+                                "content": "Standard items have a 30-day return policy.",
+                            },
+                        ],
+                    },
+                    context={
+                        "reference_contexts": [
+                            {
+                                "id": "policy-returns-electronics",
+                                "source": "Electronics Returns",
+                                "content": "Electronics can be returned within 14 days of purchase with a valid receipt.",
+                            }
+                        ],
+                        "reference_context_ids": ["policy-returns-electronics"],
+                    },
+                    expected={
+                        "type": "equals",
+                        "value": {
+                            "text": "Electronics must be returned within 14 days with a valid receipt.",
+                            "citations": ["policy-returns-electronics"],
+                        },
+                    },
+                )
+            ]
+        }
+    )
+    record = dataset.records[0]
+    assert user_query_text(record) == "What is the electronics return window?"
+    texts = retrieved_context_texts(record)
+    assert len(texts) == 2
+    assert "14 days" in texts[0]
+    assert texts[0].startswith("[Electronics Returns]")
+    assert "30-day" in texts[1]
 
 
 def test_normalize_agent_tools_from_typed_expected_assertion() -> None:

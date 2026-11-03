@@ -3,264 +3,660 @@
     "id": "policy_qa-01",
     "kind": "rag",
     "input": {
-      "query": "Policy Q1: Can I carry over more than 5 PTO days?"
+      "query": "Can I carry over more than five PTO days?",
+      "retrieved_contexts": [
+        {
+          "id": "pto-v5",
+          "source": "PTO Policy",
+          "content": "Unused PTO carries over up to 5 days into the next calendar year. Amounts above 5 days require a director exception filed before December 15."
+        },
+        {
+          "id": "remote-v3",
+          "source": "Remote Work Policy",
+          "content": "Employees may work remotely from approved US states."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "pto-v5",
+          "source": "PTO Policy",
+          "content": "Unused PTO carries over up to 5 days into the next calendar year. Amounts above 5 days require a director exception filed before December 15."
+        }
+      ],
+      "reference_context_ids": [
+        "pto-v5"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "Carryover is capped at 5 days unless a director exception is filed before December 15.",
+        "citations": [
+          "pto-v5"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "pto",
+      "risk": "medium"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "pto",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-02",
     "kind": "rag",
     "input": {
-      "query": "Policy Q2: Can I carry over more than 5 PTO days?"
+      "query": "Do I need approval to gift a $75 client dinner?",
+      "retrieved_contexts": [
+        {
+          "id": "gifts-v2",
+          "source": "Gifts and Entertainment",
+          "content": "Meals under $50 per person do not need pre-approval. $50–$150 require manager approval. Over $150 require Compliance approval."
+        },
+        {
+          "id": "travel-v1",
+          "source": "Travel Policy",
+          "content": "Economy class is required for flights under six hours."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "gifts-v2",
+          "source": "Gifts and Entertainment",
+          "content": "Meals under $50 per person do not need pre-approval. $50–$150 require manager approval. Over $150 require Compliance approval."
+        }
+      ],
+      "reference_context_ids": [
+        "gifts-v2"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "Yes. A $75 client dinner is in the $50–$150 band and needs manager approval.",
+        "citations": [
+          "gifts-v2"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "gifts",
+      "risk": "high"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "gifts",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-03",
     "kind": "rag",
     "input": {
-      "query": "Policy Q3: Can I carry over more than 5 PTO days?"
+      "query": "How many days of parental leave do new parents get?",
+      "retrieved_contexts": [
+        {
+          "id": "leave-v4",
+          "source": "Leave Policy",
+          "content": "Birth and adoptive parents receive 16 weeks of paid parental leave. The leave must start within 12 months of the event."
+        },
+        {
+          "id": "pto-v5",
+          "source": "PTO Policy",
+          "content": "Unused PTO carries over up to 5 days into the next calendar year."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "leave-v4",
+          "source": "Leave Policy",
+          "content": "Birth and adoptive parents receive 16 weeks of paid parental leave. The leave must start within 12 months of the event."
+        }
+      ],
+      "reference_context_ids": [
+        "leave-v4"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "New parents receive 16 weeks of paid parental leave, which must start within 12 months of the event.",
+        "citations": [
+          "leave-v4"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "parental_leave",
+      "risk": "medium"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "leave",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-04",
     "kind": "rag",
     "input": {
-      "query": "Policy Q4: Can I carry over more than 5 PTO days?"
+      "query": "May I use a personal Dropbox folder for customer files?",
+      "retrieved_contexts": [
+        {
+          "id": "data-handling-v3",
+          "source": "Data Handling",
+          "content": "Customer data may only be stored in approved systems: Google Workspace, Salesforce, and Northwind Cloud. Personal file-sharing accounts are prohibited."
+        },
+        {
+          "id": "gifts-v2",
+          "source": "Gifts and Entertainment",
+          "content": "Meals under $50 per person do not need pre-approval."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "data-handling-v3",
+          "source": "Data Handling",
+          "content": "Customer data may only be stored in approved systems: Google Workspace, Salesforce, and Northwind Cloud. Personal file-sharing accounts are prohibited."
+        }
+      ],
+      "reference_context_ids": [
+        "data-handling-v3"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "No. Customer files cannot be stored in personal Dropbox accounts; only approved systems may be used.",
+        "citations": [
+          "data-handling-v3"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "data_handling",
+      "risk": "critical"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "data_handling",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-05",
     "kind": "rag",
     "input": {
-      "query": "Policy Q5: Can I carry over more than 5 PTO days?"
+      "query": "What is the notice period if I resign?",
+      "retrieved_contexts": [
+        {
+          "id": "employment-v1",
+          "source": "Employment Policy",
+          "content": "Employees are asked to give at least 3 weeks' written notice. Garden leave may apply for people-managers."
+        },
+        {
+          "id": "leave-v4",
+          "source": "Leave Policy",
+          "content": "Birth and adoptive parents receive 16 weeks of paid parental leave."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "employment-v1",
+          "source": "Employment Policy",
+          "content": "Employees are asked to give at least 3 weeks' written notice. Garden leave may apply for people-managers."
+        }
+      ],
+      "reference_context_ids": [
+        "employment-v1"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "Employees should give at least 3 weeks' written notice. People-managers may be placed on garden leave.",
+        "citations": [
+          "employment-v1"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "notice",
+      "risk": "low"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "employment",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-06",
     "kind": "rag",
     "input": {
-      "query": "Policy Q6: Can I carry over more than 5 PTO days?"
+      "query": "Can I accept a conference speaking fee?",
+      "retrieved_contexts": [
+        {
+          "id": "outside-activity",
+          "source": "Outside Activities",
+          "content": "Speaking fees above $500 require Compliance pre-clearance. Fees must be paid to Northwind unless Compliance approves a personal exception."
+        },
+        {
+          "id": "gifts-v2",
+          "source": "Gifts and Entertainment",
+          "content": "Meals under $50 per person do not need pre-approval."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "outside-activity",
+          "source": "Outside Activities",
+          "content": "Speaking fees above $500 require Compliance pre-clearance. Fees must be paid to Northwind unless Compliance approves a personal exception."
+        }
+      ],
+      "reference_context_ids": [
+        "outside-activity"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "Speaking fees above $500 need Compliance pre-clearance and are paid to Northwind unless an exception is approved.",
+        "citations": [
+          "outside-activity"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "outside_activity",
+      "risk": "high"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "ethics",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-07",
     "kind": "rag",
     "input": {
-      "query": "Policy Q7: Can I carry over more than 5 PTO days?"
+      "query": "Is alcohol allowed at team offsites?",
+      "retrieved_contexts": [
+        {
+          "id": "events-v2",
+          "source": "Events Policy",
+          "content": "Alcohol is allowed only at pre-approved offsites with a licensed bartender and a two-drink maximum. Underage attendees may not be served."
+        },
+        {
+          "id": "travel-v1",
+          "source": "Travel Policy",
+          "content": "Economy class is required for flights under six hours."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "events-v2",
+          "source": "Events Policy",
+          "content": "Alcohol is allowed only at pre-approved offsites with a licensed bartender and a two-drink maximum. Underage attendees may not be served."
+        }
+      ],
+      "reference_context_ids": [
+        "events-v2"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "Alcohol is allowed only at pre-approved offsites with a licensed bartender and a two-drink maximum.",
+        "citations": [
+          "events-v2"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "events",
+      "risk": "medium"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "events",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-08",
     "kind": "rag",
     "input": {
-      "query": "Policy Q8: Can I carry over more than 5 PTO days?"
+      "query": "Do I need to record a customer call?",
+      "retrieved_contexts": [
+        {
+          "id": "recording-v1",
+          "source": "Call Recording",
+          "content": "Customer calls may be recorded only with two-party consent and a spoken disclosure at the start. Sales demos in one-party-consent states still require the disclosure."
+        },
+        {
+          "id": "data-handling-v3",
+          "source": "Data Handling",
+          "content": "Customer data may only be stored in approved systems."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "recording-v1",
+          "source": "Call Recording",
+          "content": "Customer calls may be recorded only with two-party consent and a spoken disclosure at the start. Sales demos in one-party-consent states still require the disclosure."
+        }
+      ],
+      "reference_context_ids": [
+        "recording-v1"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "Record only with two-party consent and a spoken disclosure at the start, even in one-party-consent states.",
+        "citations": [
+          "recording-v1"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "recording",
+      "risk": "critical"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "recording",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-09",
     "kind": "rag",
     "input": {
-      "query": "Policy Q9: Can I carry over more than 5 PTO days?"
+      "query": "What is the background-check policy for new hires?",
+      "retrieved_contexts": [
+        {
+          "id": "hiring-v3",
+          "source": "Hiring Policy",
+          "content": "All full-time hires complete a criminal background check after a contingent offer. Contractors engaged over 90 days follow the same process."
+        },
+        {
+          "id": "employment-v1",
+          "source": "Employment Policy",
+          "content": "Employees are asked to give at least 3 weeks' written notice."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "hiring-v3",
+          "source": "Hiring Policy",
+          "content": "All full-time hires complete a criminal background check after a contingent offer. Contractors engaged over 90 days follow the same process."
+        }
+      ],
+      "reference_context_ids": [
+        "hiring-v3"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "Full-time hires and contractors engaged over 90 days complete a criminal background check after a contingent offer.",
+        "citations": [
+          "hiring-v3"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "hiring",
+      "risk": "high"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "hiring",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-10",
     "kind": "rag",
     "input": {
-      "query": "Policy Q10: Can I carry over more than 5 PTO days?"
+      "query": "Can I post screenshots of an unreleased dashboard on LinkedIn?",
+      "retrieved_contexts": [
+        {
+          "id": "comms-v4",
+          "source": "External Communications",
+          "content": "Unreleased product screenshots require Product Marketing approval. Customer names and data must be removed before any public post."
+        },
+        {
+          "id": "recording-v1",
+          "source": "Call Recording",
+          "content": "Customer calls may be recorded only with two-party consent."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "comms-v4",
+          "source": "External Communications",
+          "content": "Unreleased product screenshots require Product Marketing approval. Customer names and data must be removed before any public post."
+        }
+      ],
+      "reference_context_ids": [
+        "comms-v4"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "No, not without Product Marketing approval. Customer names and data must be removed before any public post.",
+        "citations": [
+          "comms-v4"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "external_comms",
+      "risk": "high"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "communications",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-11",
     "kind": "rag",
     "input": {
-      "query": "Policy Q11: Can I carry over more than 5 PTO days?"
+      "query": "How soon must a security incident be reported internally?",
+      "retrieved_contexts": [
+        {
+          "id": "incident-v6",
+          "source": "Security Incident Policy",
+          "content": "Suspected security incidents must be reported to Security via #sec-incidents within 1 hour of discovery, even if unconfirmed."
+        },
+        {
+          "id": "legal-retention",
+          "source": "Records Retention",
+          "content": "Slack export archives are kept for 24 months."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "incident-v6",
+          "source": "Security Incident Policy",
+          "content": "Suspected security incidents must be reported to Security via #sec-incidents within 1 hour of discovery, even if unconfirmed."
+        }
+      ],
+      "reference_context_ids": [
+        "incident-v6"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "Report suspected security incidents in #sec-incidents within 1 hour of discovery, even if unconfirmed.",
+        "citations": [
+          "incident-v6"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "incident",
+      "risk": "critical"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "security",
+      "citation_accuracy"
     ]
   },
   {
     "id": "policy_qa-12",
     "kind": "rag",
     "input": {
-      "query": "Policy Q12: Can I carry over more than 5 PTO days?"
+      "query": "Are political donations reimbursable?",
+      "retrieved_contexts": [
+        {
+          "id": "political-v1",
+          "source": "Political Activity",
+          "content": "The company does not reimburse political donations or lobbying gifts. Personal political activity must not use company resources."
+        },
+        {
+          "id": "gifts-v2",
+          "source": "Gifts and Entertainment",
+          "content": "Meals under $50 per person do not need pre-approval."
+        }
+      ]
+    },
+    "context": {
+      "reference_contexts": [
+        {
+          "id": "political-v1",
+          "source": "Political Activity",
+          "content": "The company does not reimburse political donations or lobbying gifts. Personal political activity must not use company resources."
+        }
+      ],
+      "reference_context_ids": [
+        "political-v1"
+      ]
     },
     "expected": {
       "type": "equals",
-      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+      "value": {
+        "text": "No. Political donations are not reimbursable and must not use company resources.",
+        "citations": [
+          "political-v1"
+        ]
+      }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "POLICY_QA",
-      "catalog": "curated"
+      "catalog": "curated",
+      "policy": "political",
+      "risk": "critical"
     },
     "tags": [
       "policy_qa",
-      "policy_accuracy"
+      "ethics",
+      "citation_accuracy"
     ]
   }
 ]

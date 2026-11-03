@@ -64,6 +64,46 @@ def _json_text(value: Any) -> str:
     return value if isinstance(value, str) else json.dumps(value, separators=(",", ":"), sort_keys=True)
 
 
+def user_query_text(record: NormalizedRecord) -> str:
+    """Query string a RAG/chat generator should see, following Ragas `user_input`."""
+    raw = record.raw_input
+    if isinstance(raw, dict):
+        for key in ("query", "user_query", "user_input", "question"):
+            value = raw.get(key)
+            if isinstance(value, str) and value.strip():
+                return value
+    if isinstance(raw, str) and raw.strip():
+        return raw
+    return record.input
+
+
+def _chunk_text(chunk: Any) -> str | None:
+    if isinstance(chunk, str) and chunk.strip():
+        return chunk
+    if not isinstance(chunk, dict):
+        return None
+    content = chunk.get("content") or chunk.get("text") or chunk.get("context")
+    if not isinstance(content, str) or not content.strip():
+        return None
+    source = chunk.get("source") or chunk.get("title") or chunk.get("id") or chunk.get("documentId")
+    if isinstance(source, str) and source.strip():
+        return f"[{source}] {content}"
+    return content
+
+
+def retrieved_context_texts(record: NormalizedRecord) -> list[str]:
+    """Chunk texts the generator is given, following Ragas `retrieved_contexts` / DeepEval `retrieval_context`."""
+    raw = record.raw_input
+    if not isinstance(raw, dict):
+        return []
+    chunks = raw.get("retrieved_contexts")
+    if chunks is None:
+        chunks = raw.get("retrieval_context")
+    if not isinstance(chunks, list):
+        return []
+    return [text for text in (_chunk_text(chunk) for chunk in chunks) if text]
+
+
 def _normalize_context(value: Any) -> list[str] | None:
     if value is None:
         return None

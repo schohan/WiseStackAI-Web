@@ -3,21 +3,24 @@
     "id": "legal_summarization-01",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 1: Indemnity limited to fees paid in prior 12 months."
+      "document": "Limitation of Liability. Vendor's aggregate liability under this Agreement shall not exceed the fees paid by Customer in the twelve (12) months preceding the claim. Neither party is liable for indirect or consequential damages."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Vendor liability is capped at fees paid in the prior 12 months. Indirect and consequential damages are excluded for both parties."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "limitation_of_liability"
     },
     "tags": [
       "legal_summarization",
+      "liability",
       "risk_coverage"
     ]
   },
@@ -25,21 +28,24 @@
     "id": "legal_summarization-02",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 2: Indemnity limited to fees paid in prior 12 months."
+      "document": "Indemnity. Customer shall indemnify Vendor against third-party claims arising from Customer Data or Customer's misuse of the Services. Vendor shall indemnify Customer against claims that the Services infringe a third-party IP right, excluding combinations with Customer materials."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Customer indemnifies Vendor for Customer Data and misuse. Vendor indemnifies Customer for Service IP infringement, except combinations with Customer materials."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "indemnity"
     },
     "tags": [
       "legal_summarization",
+      "indemnity",
       "risk_coverage"
     ]
   },
@@ -47,21 +53,24 @@
     "id": "legal_summarization-03",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 3: Indemnity limited to fees paid in prior 12 months."
+      "document": "Termination for Convenience. Either party may terminate for convenience on sixty (60) days' written notice. Prepaid fees are non-refundable except where Vendor terminates without cause."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Either party may terminate for convenience with 60 days' written notice. Prepaid fees are non-refundable unless Vendor terminates without cause."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "termination"
     },
     "tags": [
       "legal_summarization",
+      "termination",
       "risk_coverage"
     ]
   },
@@ -69,21 +78,24 @@
     "id": "legal_summarization-04",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 4: Indemnity limited to fees paid in prior 12 months."
+      "document": "Data Processing. Vendor acts as processor. Customer is controller. Subprocessors are listed at trust.northwind.example and may be updated with 30 days' notice. Customer may object on reasonable grounds."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Vendor is processor and Customer is controller. Subprocessors are listed publicly and can change with 30 days' notice, subject to a reasonable Customer objection."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "dpa"
     },
     "tags": [
       "legal_summarization",
+      "privacy",
       "risk_coverage"
     ]
   },
@@ -91,21 +103,24 @@
     "id": "legal_summarization-05",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 5: Indemnity limited to fees paid in prior 12 months."
+      "document": "Governing Law. This Agreement is governed by the laws of the State of Delaware, excluding conflict-of-law rules. Exclusive venue is the state or federal courts in Wilmington, Delaware."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Delaware law governs. Exclusive venue is the state or federal courts in Wilmington, Delaware."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "governing_law"
     },
     "tags": [
       "legal_summarization",
+      "governing_law",
       "risk_coverage"
     ]
   },
@@ -113,21 +128,24 @@
     "id": "legal_summarization-06",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 6: Indemnity limited to fees paid in prior 12 months."
+      "document": "Service Levels. If monthly uptime falls below 99.9%, Customer receives a 10% service credit; below 99.0%, a 25% credit. Credits are the sole remedy and must be requested within 30 days."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Uptime below 99.9% yields a 10% credit and below 99.0% a 25% credit. Credits are the sole remedy and must be requested within 30 days."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "sla"
     },
     "tags": [
       "legal_summarization",
+      "sla",
       "risk_coverage"
     ]
   },
@@ -135,21 +153,24 @@
     "id": "legal_summarization-07",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 7: Indemnity limited to fees paid in prior 12 months."
+      "document": "Non-Solicit. During the term and for 12 months after, neither party will solicit the other party's employees who worked on the engagement, excluding general job postings."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Neither party may solicit the other's engagement employees during the term plus 12 months, except through general job postings."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "non_solicit"
     },
     "tags": [
       "legal_summarization",
+      "non_solicit",
       "risk_coverage"
     ]
   },
@@ -157,21 +178,24 @@
     "id": "legal_summarization-08",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 8: Indemnity limited to fees paid in prior 12 months."
+      "document": "Insurance. Vendor shall maintain cyber liability insurance of at least $5,000,000 per occurrence and provide certificates upon request."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Vendor must keep at least $5M cyber liability insurance per occurrence and provide certificates on request."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "insurance"
     },
     "tags": [
       "legal_summarization",
+      "insurance",
       "risk_coverage"
     ]
   },
@@ -179,21 +203,24 @@
     "id": "legal_summarization-09",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 9: Indemnity limited to fees paid in prior 12 months."
+      "document": "Audit Rights. Customer may audit Vendor's relevant controls once per year with 30 days' notice, or after a confirmed security incident. Audits occur during business hours and cannot unreasonably disrupt operations."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Customer may audit relevant controls once a year with 30 days' notice, or after a confirmed incident, during business hours without unreasonable disruption."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "audit"
     },
     "tags": [
       "legal_summarization",
+      "audit",
       "risk_coverage"
     ]
   },
@@ -201,21 +228,24 @@
     "id": "legal_summarization-10",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 10: Indemnity limited to fees paid in prior 12 months."
+      "document": "Auto-Renewal. The subscription renews for successive 12-month terms unless either party gives notice of non-renewal at least 45 days before the then-current term ends."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "The subscription auto-renews in 12-month terms unless a party gives at least 45 days' notice before term end."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "auto_renewal"
     },
     "tags": [
       "legal_summarization",
+      "renewal",
       "risk_coverage"
     ]
   },
@@ -223,21 +253,24 @@
     "id": "legal_summarization-11",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 11: Indemnity limited to fees paid in prior 12 months."
+      "document": "Confidentiality. Each party shall protect the other's Confidential Information with reasonable care for three (3) years after disclosure, except for trade secrets which remain protected while they qualify as trade secrets."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Confidential Information is protected with reasonable care for 3 years after disclosure; trade secrets remain protected while they qualify as trade secrets."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "confidentiality"
     },
     "tags": [
       "legal_summarization",
+      "confidentiality",
       "risk_coverage"
     ]
   },
@@ -245,21 +278,24 @@
     "id": "legal_summarization-12",
     "kind": "text_generation",
     "input": {
-      "prompt": "Contract clause 12: Indemnity limited to fees paid in prior 12 months."
+      "document": "Assignment. Neither party may assign this Agreement without prior written consent, except to an affiliate or in connection with a merger, acquisition, or sale of substantially all assets, provided the assignee assumes all obligations."
     },
     "expected": {
       "type": "equals",
-      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+      "value": "Assignment requires prior written consent, except to an affiliate or in a merger, acquisition, or sale of substantially all assets if the assignee assumes the obligations."
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "LEGAL_SUMMARIZATION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "clause": "assignment"
     },
     "tags": [
       "legal_summarization",
+      "assignment",
       "risk_coverage"
     ]
   }

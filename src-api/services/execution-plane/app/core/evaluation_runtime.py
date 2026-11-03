@@ -14,7 +14,12 @@ from typing import Any, Literal, Protocol
 
 import structlog
 
-from app.core.dataset_normalizer import DatasetNormalizer, NormalizedRecord
+from app.core.dataset_normalizer import (
+    DatasetNormalizer,
+    NormalizedRecord,
+    retrieved_context_texts,
+    user_query_text,
+)
 from app.core.evaluation_engine import EvaluationEngine, RecordScore
 from app.core.inference_client import (
     InferenceError,
@@ -141,6 +146,16 @@ def _checkpoint_payload(
 
 
 def _runtime_messages(record: NormalizedRecord) -> list[RuntimeMessage]:
+    retrieved = retrieved_context_texts(record) if record.kind == "rag" else []
+    if retrieved:
+        packed = "\n\n".join(
+            f"Retrieved context {index + 1}: {text}" for index, text in enumerate(retrieved)
+        )
+        return [
+            RuntimeMessage(role="system", content=packed),
+            RuntimeMessage(role="user", content=user_query_text(record)),
+        ]
+
     messages: list[RuntimeMessage] = []
     if record.context:
         messages.append(RuntimeMessage(role="system", content="\n".join(record.context)))

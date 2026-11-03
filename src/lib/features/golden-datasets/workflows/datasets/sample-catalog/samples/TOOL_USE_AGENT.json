@@ -3,31 +3,35 @@
     "id": "tool_use_agent-01",
     "kind": "agent",
     "input": {
-      "task": "Task 1: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Create a Sev-2 ticket titled VPN outage and assign it to the Network team."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
+            "tool_name": "create_ticket",
+            "arguments": {
               "title": "VPN outage",
-              "team": "Network"
+              "team": "Network",
+              "severity": "2"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "single-step"
     },
     "tags": [
       "tool_use_agent",
+      "ticketing",
       "tool_accuracy"
     ]
   },
@@ -35,31 +39,40 @@
     "id": "tool_use_agent-02",
     "kind": "agent",
     "input": {
-      "task": "Task 2: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Look up order 55410 and email the customer its tracking number."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "get_order",
+            "arguments": {
+              "order_id": "55410"
+            }
+          },
+          {
+            "tool_name": "send_email",
+            "arguments": {
+              "template": "shipping_update",
+              "order_id": "55410"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "multi-step"
     },
     "tags": [
       "tool_use_agent",
+      "fulfillment",
       "tool_accuracy"
     ]
   },
@@ -67,31 +80,35 @@
     "id": "tool_use_agent-03",
     "kind": "agent",
     "input": {
-      "task": "Task 3: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Page the payments primary on-call for a SEV-1 chargeback spike."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "page_oncall",
+            "arguments": {
+              "service": "payments",
+              "severity": "1",
+              "reason": "chargeback spike"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "single-step"
     },
     "tags": [
       "tool_use_agent",
+      "oncall",
       "tool_accuracy"
     ]
   },
@@ -99,31 +116,34 @@
     "id": "tool_use_agent-04",
     "kind": "agent",
     "input": {
-      "task": "Task 4: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Search Confluence for the EU data-residency policy and summarize the allowed region."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "search_docs",
+            "arguments": {
+              "query": "EU data residency policy",
+              "corpus": "confluence"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "single-step"
     },
     "tags": [
       "tool_use_agent",
+      "search",
       "tool_accuracy"
     ]
   },
@@ -131,31 +151,40 @@
     "id": "tool_use_agent-05",
     "kind": "agent",
     "input": {
-      "task": "Task 5: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Disable API key key_live_9f3a belonging to workspace ws_41, then confirm it can no longer call the API."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "revoke_api_key",
+            "arguments": {
+              "key_id": "key_live_9f3a",
+              "workspace_id": "ws_41"
+            }
+          },
+          {
+            "tool_name": "probe_api_key",
+            "arguments": {
+              "key_id": "key_live_9f3a"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "multi-step"
     },
     "tags": [
       "tool_use_agent",
+      "security",
       "tool_accuracy"
     ]
   },
@@ -163,31 +192,39 @@
     "id": "tool_use_agent-06",
     "kind": "agent",
     "input": {
-      "task": "Task 6: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Schedule a 30-minute incident review tomorrow at 15:00 UTC with Dana and Luis."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "create_calendar_event",
+            "arguments": {
+              "title": "Incident review",
+              "start": "tomorrowT15:00:00Z",
+              "duration_minutes": 30,
+              "attendees": [
+                "Dana",
+                "Luis"
+              ]
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "single-step"
     },
     "tags": [
       "tool_use_agent",
+      "calendar",
       "tool_accuracy"
     ]
   },
@@ -195,31 +232,40 @@
     "id": "tool_use_agent-07",
     "kind": "agent",
     "input": {
-      "task": "Task 7: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Query warehouse inventory for SKU ABC-1002 and open a restock PO if quantity is below 10."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "get_inventory",
+            "arguments": {
+              "sku": "ABC-1002"
+            }
+          },
+          {
+            "tool_name": "create_purchase_order",
+            "arguments": {
+              "sku": "ABC-1002",
+              "reason": "below_threshold"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "multi-step"
     },
     "tags": [
       "tool_use_agent",
+      "inventory",
       "tool_accuracy"
     ]
   },
@@ -227,31 +273,33 @@
     "id": "tool_use_agent-08",
     "kind": "agent",
     "input": {
-      "task": "Task 8: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Translate this error code E-4031 using the internal error catalog."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "lookup_error_code",
+            "arguments": {
+              "code": "E-4031"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "single-step"
     },
     "tags": [
       "tool_use_agent",
+      "catalog",
       "tool_accuracy"
     ]
   },
@@ -259,31 +307,35 @@
     "id": "tool_use_agent-09",
     "kind": "agent",
     "input": {
-      "task": "Task 9: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Create a Salesforce opportunity for Acme Corp, $48,000 ACV, stage Qualification."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "create_crm_opportunity",
+            "arguments": {
+              "account": "Acme Corp",
+              "acv": 48000,
+              "stage": "Qualification"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "single-step"
     },
     "tags": [
       "tool_use_agent",
+      "crm",
       "tool_accuracy"
     ]
   },
@@ -291,31 +343,41 @@
     "id": "tool_use_agent-10",
     "kind": "agent",
     "input": {
-      "task": "Task 10: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Check GitHub actions for repo wisestackai-web on main and rerun the failed eval job if it is red."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "get_ci_status",
+            "arguments": {
+              "repo": "wisestackai-web",
+              "ref": "main"
+            }
+          },
+          {
+            "tool_name": "rerun_ci_job",
+            "arguments": {
+              "repo": "wisestackai-web",
+              "job": "eval"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "multi-step"
     },
     "tags": [
       "tool_use_agent",
+      "ci",
       "tool_accuracy"
     ]
   },
@@ -323,31 +385,41 @@
     "id": "tool_use_agent-11",
     "kind": "agent",
     "input": {
-      "task": "Task 11: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "Reset the staging database to snapshot snap_2026_10_01 and notify #eng-staging."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "restore_database",
+            "arguments": {
+              "environment": "staging",
+              "snapshot_id": "snap_2026_10_01"
+            }
+          },
+          {
+            "tool_name": "post_slack_message",
+            "arguments": {
+              "channel": "#eng-staging",
+              "message": "Staging restored to snap_2026_10_01"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "multi-step"
     },
     "tags": [
       "tool_use_agent",
+      "infra",
       "tool_accuracy"
     ]
   },
@@ -355,31 +427,49 @@
     "id": "tool_use_agent-12",
     "kind": "agent",
     "input": {
-      "task": "Task 12: Create ticket titled \"VPN outage\" and assign to Network team."
+      "user_query": "If the EU residency flag is off for workspace ws_88, turn it on and record an audit note."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "tools": [
+        "expected_tools": [
           {
-            "name": "create_ticket",
-            "args": {
-              "title": "VPN outage",
-              "team": "Network"
+            "tool_name": "get_workspace_flag",
+            "arguments": {
+              "workspace_id": "ws_88",
+              "flag": "eu_residency"
+            }
+          },
+          {
+            "tool_name": "set_workspace_flag",
+            "arguments": {
+              "workspace_id": "ws_88",
+              "flag": "eu_residency",
+              "value": true
+            }
+          },
+          {
+            "tool_name": "write_audit_note",
+            "arguments": {
+              "workspace_id": "ws_88",
+              "note": "Enabled eu_residency"
             }
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "TOOL_USE_AGENT",
-      "catalog": "curated"
+      "catalog": "curated",
+      "complexity": "conditional"
     },
     "tags": [
       "tool_use_agent",
+      "flags",
       "tool_accuracy"
     ]
   }

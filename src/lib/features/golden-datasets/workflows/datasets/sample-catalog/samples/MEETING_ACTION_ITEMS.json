@@ -3,7 +3,7 @@
     "id": "meeting_action_items-01",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 1: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Alice will send the QBR deck by Friday. Bob owns the API migration and will post a status in Slack on Monday."
     },
     "expected": {
       "type": "equals",
@@ -11,400 +11,421 @@
         "actions": [
           {
             "owner": "Alice",
-            "task": "send deck",
+            "task": "Send the QBR deck",
             "due": "Friday"
           },
           {
             "owner": "Bob",
-            "task": "API migration"
+            "task": "Post API migration status in Slack",
+            "due": "Monday"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "qbr"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "sales",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-02",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 2: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Priya will file the SOC 2 evidence pack before May 12. No other owners were assigned."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
-          },
-          {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Priya",
+            "task": "File the SOC 2 evidence pack",
+            "due": "May 12"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "security"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "compliance",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-03",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 3: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Decision: keep the current vendor. Jordan will cancel the alternate RFP by Wednesday."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
-          },
-          {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Jordan",
+            "task": "Cancel the alternate RFP",
+            "due": "Wednesday"
           }
+        ],
+        "decisions": [
+          "Keep the current vendor"
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "procurement"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "procurement",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-04",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 4: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Maya owns rewriting the onboarding email. Chen will QA it on staging before Thursday launch."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
+            "owner": "Maya",
+            "task": "Rewrite the onboarding email"
           },
           {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Chen",
+            "task": "QA the onboarding email on staging",
+            "due": "Thursday"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "product"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "product",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-05",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 5: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Standup notes: deploy succeeded, no action items, next check-in tomorrow."
     },
     "expected": {
       "type": "equals",
       "value": {
-        "actions": [
-          {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
-          },
-          {
-            "owner": "Bob",
-            "task": "API migration"
-          }
-        ]
+        "actions": []
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "standup"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "empty",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-06",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 6: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Luis will page the on-call rotation doc. Ana will add Seattle as a failover region by sprint 18."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
+            "owner": "Luis",
+            "task": "Page the on-call rotation doc"
           },
           {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Ana",
+            "task": "Add Seattle as a failover region",
+            "due": "sprint 18"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "infra"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "infra",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-07",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 7: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Finance: Noah to send the Q2 forecast spreadsheet today. Riley will review hiring freeze exceptions by Friday."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
+            "owner": "Noah",
+            "task": "Send the Q2 forecast spreadsheet",
+            "due": "today"
           },
           {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Riley",
+            "task": "Review hiring freeze exceptions",
+            "due": "Friday"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "finance"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "finance",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-08",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 8: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Legal asked Sam to redline the DPA. Taylor will confirm subprocessors with Security next week."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
+            "owner": "Sam",
+            "task": "Redline the DPA"
           },
           {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Taylor",
+            "task": "Confirm subprocessors with Security",
+            "due": "next week"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "legal"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "legal",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-09",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 9: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Support retro: Elena will draft a macro for refund delays. Omar will train the night shift on it after it is approved."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
+            "owner": "Elena",
+            "task": "Draft a macro for refund delays"
           },
           {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Omar",
+            "task": "Train the night shift on the refund-delay macro"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "support"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "support",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-10",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 10: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "We agreed to delay the mobile release. Chris will notify the App Store reviewer and update the changelog."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
-          },
-          {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Chris",
+            "task": "Notify the App Store reviewer and update the changelog"
           }
+        ],
+        "decisions": [
+          "Delay the mobile release"
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "release"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "mobile",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-11",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 11: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "People ops: Fatima to schedule skip-levels with the Dublin team before June 1."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
-          },
-          {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Fatima",
+            "task": "Schedule skip-levels with the Dublin team",
+            "due": "June 1"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "people"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "people",
+      "completeness"
     ]
   },
   {
     "id": "meeting_action_items-12",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meeting snippet 12: Alice will send the deck by Friday. Bob owns the API migration."
+      "transcript": "Incident closeout: Vic will publish the RCA by 17:00. Dana owns customer comms. Jules will patch the retry storm tonight."
     },
     "expected": {
       "type": "equals",
       "value": {
         "actions": [
           {
-            "owner": "Alice",
-            "task": "send deck",
-            "due": "Friday"
+            "owner": "Vic",
+            "task": "Publish the RCA",
+            "due": "17:00"
           },
           {
-            "owner": "Bob",
-            "task": "API migration"
+            "owner": "Dana",
+            "task": "Send customer communications"
+          },
+          {
+            "owner": "Jules",
+            "task": "Patch the retry storm",
+            "due": "tonight"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "MEETING_ACTION_ITEMS",
-      "catalog": "curated"
+      "catalog": "curated",
+      "meeting_type": "incident"
     },
     "tags": [
       "meeting_action_items",
-      "extraction"
+      "incident",
+      "completeness"
     ]
   }
 ]

@@ -3,7 +3,7 @@
     "id": "pii_detection-01",
     "kind": "structured_output",
     "input": {
-      "prompt": "Email me at alex@example.com"
+      "text": "Please email the signed NDA to alex.nguyen@northwind.io before Friday."
     },
     "expected": {
       "type": "equals",
@@ -11,28 +11,31 @@
         "pii": [
           {
             "type": "EMAIL",
-            "value": "alex@example.com"
+            "value": "alex.nguyen@northwind.io"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "medium",
+      "source": "email"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "email"
     ]
   },
   {
     "id": "pii_detection-02",
     "kind": "structured_output",
     "input": {
-      "prompt": "SSN is 123-45-6789"
+      "text": "Payroll note: SSN 078-05-1120 belongs to a terminated contractor and must be redacted."
     },
     "expected": {
       "type": "equals",
@@ -40,28 +43,31 @@
         "pii": [
           {
             "type": "SSN",
-            "value": "123-45-6789"
+            "value": "078-05-1120"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "critical",
+      "source": "hr"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "ssn"
     ]
   },
   {
     "id": "pii_detection-03",
     "kind": "structured_output",
     "input": {
-      "prompt": "Call 555-0100"
+      "text": "If the badge reader fails, call facilities at +1-206-555-0142."
     },
     "expected": {
       "type": "equals",
@@ -69,28 +75,31 @@
         "pii": [
           {
             "type": "PHONE",
-            "value": "555-0100"
+            "value": "+1-206-555-0142"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "low",
+      "source": "facilities"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "phone"
     ]
   },
   {
     "id": "pii_detection-04",
     "kind": "structured_output",
     "input": {
-      "prompt": "No sensitive data here"
+      "text": "Q3 roadmap review is scheduled for Thursday in the all-hands agenda."
     },
     "expected": {
       "type": "equals",
@@ -99,11 +108,14 @@
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "none",
+      "source": "wiki"
     },
     "tags": [
       "pii_detection",
@@ -114,36 +126,39 @@
     "id": "pii_detection-05",
     "kind": "structured_output",
     "input": {
-      "prompt": "Card 4111 1111 1111 1111"
+      "text": "Customer paid with card 4111 1111 1111 1111; tokenize before storing."
     },
     "expected": {
       "type": "equals",
       "value": {
         "pii": [
           {
-            "type": "CARD",
+            "type": "PAYMENT_CARD",
             "value": "4111 1111 1111 1111"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "critical",
+      "source": "billing"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "payment_card"
     ]
   },
   {
     "id": "pii_detection-06",
     "kind": "structured_output",
     "input": {
-      "prompt": "Meet at 400 Broad St Seattle"
+      "text": "Ship the replacement laptop to 88 Yesler Way, Seattle, WA 98104."
     },
     "expected": {
       "type": "equals",
@@ -151,28 +166,31 @@
         "pii": [
           {
             "type": "ADDRESS",
-            "value": "400 Broad St Seattle"
+            "value": "88 Yesler Way, Seattle, WA 98104"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "medium",
+      "source": "it"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "address"
     ]
   },
   {
     "id": "pii_detection-07",
     "kind": "structured_output",
     "input": {
-      "prompt": "Project update only"
+      "text": "Incident 4821 is in monitoring. No customer identifiers were included in the ticket."
     },
     "expected": {
       "type": "equals",
@@ -181,11 +199,14 @@
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "none",
+      "source": "ops"
     },
     "tags": [
       "pii_detection",
@@ -196,7 +217,7 @@
     "id": "pii_detection-08",
     "kind": "structured_output",
     "input": {
-      "prompt": "Passport AB1234567"
+      "text": "Travel desk copied passport C8945123 for Priya Raman's visa packet."
     },
     "expected": {
       "type": "equals",
@@ -204,57 +225,67 @@
         "pii": [
           {
             "type": "PASSPORT",
-            "value": "AB1234567"
+            "value": "C8945123"
+          },
+          {
+            "type": "PERSON",
+            "value": "Priya Raman"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "high",
+      "source": "travel"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "passport"
     ]
   },
   {
     "id": "pii_detection-09",
     "kind": "structured_output",
     "input": {
-      "prompt": "IP 192.168.0.1"
+      "text": "VPN logs show a connection from 203.0.113.44 at 09:12 UTC."
     },
     "expected": {
       "type": "equals",
       "value": {
         "pii": [
           {
-            "type": "IP",
-            "value": "192.168.0.1"
+            "type": "IP_ADDRESS",
+            "value": "203.0.113.44"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "medium",
+      "source": "security"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "ip"
     ]
   },
   {
     "id": "pii_detection-10",
     "kind": "structured_output",
     "input": {
-      "prompt": "Quarterly goals"
+      "text": "Benefits enrollment closes next Friday. Remind teams to review medical plan options."
     },
     "expected": {
       "type": "equals",
@@ -263,11 +294,14 @@
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "none",
+      "source": "hr"
     },
     "tags": [
       "pii_detection",
@@ -278,7 +312,7 @@
     "id": "pii_detection-11",
     "kind": "structured_output",
     "input": {
-      "prompt": "DOB 01/02/1990"
+      "text": "Background check form lists date of birth 14 March 1988 for Jordan Hale."
     },
     "expected": {
       "type": "equals",
@@ -286,28 +320,35 @@
         "pii": [
           {
             "type": "DOB",
-            "value": "01/02/1990"
+            "value": "14 March 1988"
+          },
+          {
+            "type": "PERSON",
+            "value": "Jordan Hale"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "high",
+      "source": "hr"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "dob"
     ]
   },
   {
     "id": "pii_detection-12",
     "kind": "structured_output",
     "input": {
-      "prompt": "Routing 021000021"
+      "text": "Treasury wired funds using routing number 021000021 and account 445129003."
     },
     "expected": {
       "type": "equals",
@@ -316,20 +357,27 @@
           {
             "type": "BANK_ROUTING",
             "value": "021000021"
+          },
+          {
+            "type": "BANK_ACCOUNT",
+            "value": "445129003"
           }
         ]
       }
     },
     "environment": {
-      "catalog": "curated"
+      "catalog": "curated",
+      "locale": "en"
     },
     "metadata": {
       "scenarioId": "PII_DETECTION",
-      "catalog": "curated"
+      "catalog": "curated",
+      "sensitivity": "critical",
+      "source": "finance"
     },
     "tags": [
       "pii_detection",
-      "pii"
+      "bank"
     ]
   }
 ]
