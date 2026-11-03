@@ -549,7 +549,7 @@
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white" title={trial.prompt}>
 						{matchTitle}
 					</h2>
-					<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+					<p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
 						{trial.status} · {trial.categoryId}
 					</p>
 				</div>
@@ -580,12 +580,12 @@
 			</div>
 
 			{#if trial.archivedAt}
-				<div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-slate-300">
+				<div class="mb-4 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-700 shadow-card dark:border-gray-700 dark:bg-gray-900 dark:text-slate-200">
 					This match is archived and hidden from the active list.
 				</div>
 			{/if}
 
-			<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-4 mb-4 text-sm">
+			<div class="mb-4 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-card dark:border-gray-700 dark:bg-gray-900">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<p class="font-medium text-slate-900 dark:text-white">Prompt</p>
 					<div class="flex gap-2">
@@ -617,7 +617,7 @@
 					></textarea>
 					{#if trial.context}
 						<p class="mt-3 font-medium text-slate-900 dark:text-white">Context</p>
-						<p class="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{trial.context}</p>
+						<p class="mt-1 whitespace-pre-wrap text-slate-700 dark:text-slate-200">{trial.context}</p>
 					{/if}
 					<div class="mt-3 flex flex-wrap items-center gap-3">
 						<button
@@ -628,7 +628,7 @@
 						>
 							{busy ? "Starting…" : trial.status === "completed" ? "Rerun" : "Run again"}
 						</button>
-						<p class="text-xs text-slate-500">
+						<p class="text-xs text-slate-600 dark:text-slate-300">
 							{#if !promptDraft.trim()}
 								Enter a prompt to run this match again.
 							{:else if promptChanged}
@@ -645,21 +645,21 @@
 						</p>
 					</div>
 				{:else if promptExpanded}
-					<p class="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{trial.prompt}</p>
+					<p class="mt-1 whitespace-pre-wrap text-slate-700 dark:text-slate-200">{trial.prompt}</p>
 					{#if trial.context}
 						<p class="mt-3 font-medium text-slate-900 dark:text-white">Context</p>
-						<p class="mt-1 whitespace-pre-wrap text-slate-600 dark:text-slate-300">{trial.context}</p>
+						<p class="mt-1 whitespace-pre-wrap text-slate-700 dark:text-slate-200">{trial.context}</p>
 					{/if}
 				{:else}
-					<p class="mt-1 line-clamp-2 whitespace-pre-wrap text-slate-600 dark:text-slate-300">
+					<p class="mt-1 line-clamp-2 whitespace-pre-wrap text-slate-700 dark:text-slate-200">
 						{trial.prompt}
 					</p>
 				{/if}
 				{#if trial.promptProvenance}
-					<p class="mt-2 text-xs text-slate-500">{trial.promptProvenance}</p>
+					<p class="mt-2 text-xs text-slate-600 dark:text-slate-300">{trial.promptProvenance}</p>
 				{/if}
 				{#if trial.progress?.total}
-					<p class="mt-3 text-xs text-slate-500">
+					<p class="mt-3 text-xs text-slate-600 dark:text-slate-300">
 						Progress {trial.progress.completed}/{trial.progress.total}
 					</p>
 				{/if}
@@ -686,9 +686,9 @@
 			{/if}
 
 			{#if trial.models.length === 0}
-				<p class="mb-3 text-sm text-slate-500">Model was not recorded.</p>
+				<p class="mb-3 text-sm text-slate-600 dark:text-slate-300">Model was not recorded.</p>
 			{:else}
-				<p class="mb-3 text-xs text-slate-500">
+				<p class="mb-3 text-xs text-slate-600 dark:text-slate-300">
 					{#if trial.runner === "mock"}Mock runner. No provider was called. {/if}
 					Models:
 					{trial.models
@@ -702,7 +702,7 @@
 			{/if}
 
 			{#if trial.planningScenario}
-				<p class="mb-3 text-xs text-slate-500">
+				<p class="mb-3 text-xs text-slate-600 dark:text-slate-300">
 					Projected with <span class="font-medium">{trial.planningScenario.name}</span>.
 				</p>
 			{/if}
@@ -712,18 +712,18 @@
 					{#each trial.models as model}
 						{@const out = outputFor(model.inferenceId)}
 						<article
-							class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4"
+							class="rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900"
 						>
 							<header class="flex items-baseline justify-between gap-2 mb-2">
 								<h3 class="font-medium text-sm">{model.rank}. {model.displayName}</h3>
-								<span class="text-xs text-slate-500">{model.finalScore.toFixed(1)}</span>
+								<span class="text-xs text-slate-600 dark:text-slate-300">{model.finalScore.toFixed(1)}</span>
 							</header>
 							{#if out?.error}
 								<p class="text-sm text-red-600">{out.error}</p>
 							{:else if trial.status === "failed" || trial.status === "cancelled"}
-								<p class="text-sm text-slate-400">Did not run</p>
+								<p class="text-sm text-slate-600 dark:text-slate-300">Did not run</p>
 							{:else}
-								<p class="text-sm text-slate-400">Waiting for output…</p>
+								<p class="text-sm text-slate-600 dark:text-slate-300">Waiting for output…</p>
 							{/if}
 						</article>
 					{/each}
@@ -780,11 +780,11 @@
 							{@const out = outputFor(model.inferenceId)}
 							{@const row = rankRows.find((r) => r.inferenceId === model.inferenceId)}
 							<article
-								class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 flex flex-col"
+								class="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900"
 							>
 								<header class="flex items-baseline justify-between gap-2 mb-2">
 									<h3 class="font-medium text-sm">{model.displayName}</h3>
-									<span class="text-xs text-slate-500">
+									<span class="text-xs text-slate-600 dark:text-slate-300">
 										{#if row?.meanStars != null}
 											★ {row.meanStars.toFixed(1)}
 										{:else}
@@ -793,7 +793,7 @@
 									</span>
 								</header>
 								<p
-									class="text-sm whitespace-pre-wrap text-slate-700 dark:text-slate-200 flex-1 line-clamp-6"
+									class="line-clamp-6 flex-1 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100"
 								>
 									{truncatePreview(out?.text ?? "")}
 								</p>
@@ -807,7 +807,7 @@
 									</div>
 								{/if}
 								{#if out?.observedTestRunCostUsd != null || out?.costProjection}
-									<div class="mt-2 text-xs text-slate-500 space-y-0.5">
+									<div class="mt-2 space-y-0.5 text-xs text-slate-600 dark:text-slate-300">
 										<p>Observed run {usd(out.observedTestRunCostUsd, 6)}</p>
 										{#if out.costProjection}
 											<p>
@@ -839,16 +839,16 @@
 					>
 						{#if focusPane !== "right"}
 							<section
-								class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 flex flex-col min-h-0 {focusPane ===
+								class="flex min-h-0 flex-col rounded-xl border border-slate-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-900 {focusPane ===
 								'left'
 									? 'lg:col-span-2'
 									: ''}"
 							>
 								<header
-									class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-100 dark:border-gray-800"
+									class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-gray-700"
 								>
 									<div class="flex flex-wrap items-center gap-2 min-w-0">
-										<span class="text-xs font-medium text-slate-500">A</span>
+										<span class="text-xs font-medium text-slate-600 dark:text-slate-300">A</span>
 										{#if showModelNames}
 											<select
 												class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm max-w-56"
@@ -879,7 +879,7 @@
 											{/each}
 										</div>
 									</div>
-									<div class="flex items-center gap-1 text-xs text-slate-400">
+									<div class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
 										{#if leftOut?.latencyMs != null}<span>{leftOut.latencyMs} ms</span>{/if}
 										{#if leftOut?.tokenCount != null}<span>· {leftOut.tokenCount} tok</span>{/if}
 										{#if leftModel && showModelNames}
@@ -887,7 +887,7 @@
 										{/if}
 									</div>
 									{#if leftOut?.costProjection}
-										<p class="w-full text-xs text-slate-500">
+										<p class="w-full text-xs text-slate-600 dark:text-slate-300">
 											Run {usd(leftOut.observedTestRunCostUsd, 6)} · {usd(leftOut.costProjection.projectedCostPerRequestUsd, 6)}/request ·
 											{usd(leftOut.costProjection.projectedMonthlyCostUsd, 2)}/month · {usd(leftOut.costProjection.projectedAnnualCostUsd, 2)}/year
 										</p>
@@ -895,14 +895,14 @@
 								</header>
 								<div
 									bind:this={leftPaneEl}
-									class="overflow-y-auto p-3 text-sm whitespace-pre-wrap text-slate-700 dark:text-slate-200"
+									class="overflow-y-auto whitespace-pre-wrap p-3 text-sm text-slate-800 dark:text-slate-100"
 									style="height: 55vh;"
 									onscroll={() => onPaneScroll("left")}
 								>
 									{leftOut?.text ?? "No output"}
 								</div>
 								<footer
-									class="flex flex-col gap-3 px-3 py-2 border-t border-slate-100 dark:border-gray-800"
+									class="flex flex-col gap-3 border-t border-slate-200 px-3 py-2 dark:border-gray-700"
 								>
 									<ResponseUsage
 										latencyMs={leftOut?.latencyMs}
@@ -916,16 +916,16 @@
 
 						{#if focusPane !== "left"}
 							<section
-								class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 flex flex-col min-h-0 {focusPane ===
+								class="flex min-h-0 flex-col rounded-xl border border-slate-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-900 {focusPane ===
 								'right'
 									? 'lg:col-span-2'
 									: ''}"
 							>
 								<header
-									class="flex flex-wrap items-center justify-between gap-2 px-3 py-2 border-b border-slate-100 dark:border-gray-800"
+									class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-200 px-3 py-2 dark:border-gray-700"
 								>
 									<div class="flex flex-wrap items-center gap-2 min-w-0">
-										<span class="text-xs font-medium text-slate-500">B</span>
+										<span class="text-xs font-medium text-slate-600 dark:text-slate-300">B</span>
 										{#if showModelNames}
 											<select
 												class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-sm max-w-56"
@@ -956,7 +956,7 @@
 											{/each}
 										</div>
 									</div>
-									<div class="flex items-center gap-1 text-xs text-slate-400">
+									<div class="flex items-center gap-1 text-xs text-slate-600 dark:text-slate-300">
 										{#if rightOut?.latencyMs != null}<span>{rightOut.latencyMs} ms</span>{/if}
 										{#if rightOut?.tokenCount != null}<span>· {rightOut.tokenCount} tok</span>{/if}
 										{#if rightModel && showModelNames}
@@ -964,7 +964,7 @@
 										{/if}
 									</div>
 									{#if rightOut?.costProjection}
-										<p class="w-full text-xs text-slate-500">
+										<p class="w-full text-xs text-slate-600 dark:text-slate-300">
 											Run {usd(rightOut.observedTestRunCostUsd, 6)} · {usd(rightOut.costProjection.projectedCostPerRequestUsd, 6)}/request ·
 											{usd(rightOut.costProjection.projectedMonthlyCostUsd, 2)}/month · {usd(rightOut.costProjection.projectedAnnualCostUsd, 2)}/year
 										</p>
@@ -972,14 +972,14 @@
 								</header>
 								<div
 									bind:this={rightPaneEl}
-									class="overflow-y-auto p-3 text-sm whitespace-pre-wrap text-slate-700 dark:text-slate-200"
+									class="overflow-y-auto whitespace-pre-wrap p-3 text-sm text-slate-800 dark:text-slate-100"
 									style="height: 55vh;"
 									onscroll={() => onPaneScroll("right")}
 								>
 									{rightOut?.text ?? "No output"}
 								</div>
 								<footer
-									class="flex flex-col gap-3 px-3 py-2 border-t border-slate-100 dark:border-gray-800"
+									class="flex flex-col gap-3 border-t border-slate-200 px-3 py-2 dark:border-gray-700"
 								>
 									<ResponseUsage
 										latencyMs={rightOut?.latencyMs}
@@ -1030,7 +1030,7 @@
 									Both poor
 								</button>
 							</div>
-							<p class="mt-2 text-center text-xs text-slate-500">
+							<p class="mt-2 text-center text-xs text-slate-600 dark:text-slate-300">
 								{#if pairProgress.total > 0}
 									Progress: {pairProgress.rated} / {pairProgress.total} comparisons with the highest-scoring model
 									{#if pairProgress.rated < pairProgress.total}
@@ -1051,14 +1051,14 @@
 					{@const topRow = rankRows[0]}
 					{@const hasScores = rankRows.some((row) => row.games > 0)}
 					<section
-						class="mt-4 overflow-hidden rounded-lg border border-slate-200 bg-white dark:border-gray-700 dark:bg-gray-900/40"
+						class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-900"
 					>
 						<div
 							class="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-gray-700"
 						>
 							<div class="min-w-0">
 								<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Model scores</h3>
-								<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+								<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
 									{#if !hasScores}
 										Scores are based on pairwise comparisons of model responses.
 									{:else if decisiveVotes < MATCHER_ELO_MIN_VOTES}
@@ -1109,29 +1109,27 @@
 						</div>
 
 						{#if !hasScores}
-							<p class="px-4 py-4 text-sm text-slate-500 dark:text-slate-400">
+							<p class="px-4 py-4 text-sm text-slate-600 dark:text-slate-300">
 								No scores yet. Compare two responses above to rank these models.
 							</p>
 						{:else}
 							{#if topRow}
 								{@const topOut = outputFor(topRow.inferenceId)}
 								<div
-									class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 bg-slate-50 px-4 py-4 dark:border-gray-700 dark:bg-gray-800/40"
+									class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-4 py-4 dark:border-gray-700"
 								>
 									<div class="min-w-0">
-										<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-											Highest score
-										</p>
+										<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Highest score</p>
 										<p class="mt-1 truncate text-base font-semibold text-slate-900 dark:text-white">
 											{topRow.displayName}
 										</p>
-										<p class="mt-1 text-sm tabular-nums text-slate-600 dark:text-slate-300">
+										<p class="mt-1 text-sm tabular-nums text-slate-700 dark:text-slate-200">
 											Score {scoreLabel(topRow)}
-											<span class="text-slate-400">·</span>
+											<span class="text-slate-500">·</span>
 											Rating {ratingLabel(topRow.meanStars)}
-											<span class="text-slate-400">·</span>
+											<span class="text-slate-500">·</span>
 											{topOut?.latencyMs != null ? `${topOut.latencyMs} ms` : "Latency —"}
-											<span class="text-slate-400">·</span>
+											<span class="text-slate-500">·</span>
 											{usd(topOut?.costProjection?.projectedMonthlyCostUsd, 2)} / month
 										</p>
 									</div>
@@ -1150,7 +1148,7 @@
 							<div class="overflow-x-auto">
 								<table class="w-full text-sm text-left">
 									<thead>
-										<tr class="border-b border-slate-200 text-xs font-medium text-slate-500 dark:border-gray-700">
+										<tr class="border-b border-slate-200 text-xs font-medium text-slate-600 dark:border-gray-700 dark:text-slate-300">
 											<th scope="col" class="px-4 py-2.5 font-medium">Rank</th>
 											<th scope="col" class="px-4 py-2.5 font-medium">Model</th>
 											<th scope="col" class="px-4 py-2.5 text-right font-medium">Score</th>
@@ -1165,20 +1163,25 @@
 											{@const out = outputFor(row.inferenceId)}
 											{@const recorded = trial.winnerInferenceId === row.inferenceId}
 											<tr
-												class="border-slate-100 dark:border-gray-800 {i < rankRows.length - 1
+												class="border-slate-200 dark:border-gray-700 {i < rankRows.length - 1
 													? 'border-b'
-													: ''} {winnerId === row.inferenceId
-													? 'bg-slate-50 dark:bg-gray-800/40'
 													: ''}"
 											>
-												<td class="px-4 py-3 tabular-nums text-slate-500">{i + 1}</td>
+												<td class="px-4 py-3 tabular-nums text-slate-600 dark:text-slate-300">{i + 1}</td>
 												<td class="px-4 py-3">
 													<div class="flex flex-wrap items-center gap-2">
 														<span class="font-medium text-slate-900 dark:text-white">
 															{row.displayName}
 														</span>
+														{#if winnerId === row.inferenceId}
+															<span class="text-xs font-medium text-slate-600 dark:text-slate-300">
+																Selected
+															</span>
+														{/if}
 														{#if recorded}
-															<span class="badge badge--success">Recorded</span>
+															<span class="text-xs font-medium text-emerald-700 dark:text-emerald-400">
+																Recorded
+															</span>
 														{/if}
 													</div>
 												</td>
@@ -1191,10 +1194,10 @@
 												<td class="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
 													{ratingLabel(row.meanStars)}
 												</td>
-												<td class="px-4 py-3 text-right tabular-nums text-slate-500">
+												<td class="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
 													{out?.latencyMs != null ? `${out.latencyMs} ms` : "—"}
 												</td>
-												<td class="px-4 py-3 text-right tabular-nums text-slate-500">
+												<td class="px-4 py-3 text-right tabular-nums text-slate-600 dark:text-slate-300">
 													{usd(out?.costProjection?.projectedMonthlyCostUsd, 2)}
 												</td>
 											</tr>
@@ -1216,7 +1219,7 @@
 									<h4 class="text-sm font-semibold text-slate-900 dark:text-white">
 										Record selected model
 									</h4>
-									<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+									<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
 										{#if recordedModel}
 											Currently recorded: {recordedModel.displayName}. Saving replaces that selection
 											and can add it to an evaluation shortlist.
@@ -1277,7 +1280,7 @@
 									{/if}
 								</div>
 								{#if shortlistNote}
-									<p class="text-xs text-slate-500 dark:text-slate-400">{shortlistNote}</p>
+									<p class="text-xs text-slate-600 dark:text-slate-300">{shortlistNote}</p>
 								{/if}
 							</form>
 						{/if}

@@ -18,7 +18,7 @@
 		isSample?: boolean;
 	}
 
-	type DatasetSource = "library" | "samples" | "upload" | "generate";
+	type DatasetView = "library" | "templates";
 
 	interface Props {
 		orgId: string;
@@ -50,11 +50,11 @@
 		onimported,
 	}: Props = $props();
 
-	let source = $state<DatasetSource>("library");
+	let view = $state<DatasetView>("library");
 	let scopeFilter = $state<"all" | "org" | "team" | "evaluation">("all");
 	let searchQuery = $state("");
-	let showUploadSlideOver = $state(false);
-	let sourceInitialized = $state(false);
+	let createIntent = $state<"upload" | "generate" | null>(null);
+	let viewInitialized = $state(false);
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -89,11 +89,8 @@
 		return "Team";
 	}
 
-	function switchSource(next: DatasetSource) {
-		source = next;
-		if (next === "upload" || next === "generate") {
-			showUploadSlideOver = true;
-		}
+	function openCreate(intent: "upload" | "generate") {
+		createIntent = intent;
 	}
 
 	function clearSelection() {
@@ -102,48 +99,59 @@
 
 	async function handleImported(dataset: Dataset) {
 		await onimported(dataset);
-		source = "library";
+		view = "library";
+		createIntent = null;
 	}
 
 	$effect(() => {
-		if (sourceInitialized || loading) return;
-		source = datasets.length > 0 ? "library" : "samples";
-		sourceInitialized = true;
+		if (viewInitialized || loading) return;
+		view = datasets.length > 0 ? "library" : "templates";
+		viewInitialized = true;
 	});
 </script>
 
 <div class="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start">
 	<div class="flex-1 min-w-0 w-full space-y-4">
-		<div
-			class="inline-flex rounded-lg border border-slate-200 dark:border-gray-700 p-1 bg-slate-50 dark:bg-gray-900/40"
-			role="tablist"
-			aria-label="Dataset source"
-		>
-			{#each [
-				{ id: "library", label: "Datasets", count: datasets.length },
-				{ id: "samples", label: "Sample templates" },
-				{ id: "upload", label: "Upload file" },
-				{ id: "generate", label: "Generate" },
-			] as tab (tab.id)}
-				<button
-					type="button"
-					role="tab"
-					aria-selected={source === tab.id}
-					class="px-3 py-2 text-sm font-medium rounded-md transition-colors
-						{source === tab.id
-						? 'bg-white dark:bg-gray-800 text-slate-900 dark:text-white shadow-sm'
-						: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-					onclick={() => switchSource(tab.id as DatasetSource)}
-				>
-					{tab.label}
-					{#if tab.count != null && tab.count > 0}
-						<span class="ml-1 text-xs text-slate-400">({tab.count})</span>
-					{/if}
-				</button>
-			{/each}
+		<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+			<div
+				class="inline-flex rounded-lg border border-slate-200 dark:border-gray-700 p-1 bg-slate-50 dark:bg-gray-900/40"
+				role="tablist"
+				aria-label="Choose a dataset"
+			>
+				{#each [
+					{ id: "library" as const, label: "Your datasets", count: datasets.length },
+					{ id: "templates" as const, label: "Sample templates" },
+				] as tab (tab.id)}
+					<button
+						type="button"
+						role="tab"
+						aria-selected={view === tab.id}
+						class="px-3 py-2 text-sm font-medium rounded-md transition-colors
+							{view === tab.id
+							? 'bg-white dark:bg-gray-800 text-slate-900 dark:text-white shadow-sm'
+							: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
+						onclick={() => (view = tab.id)}
+					>
+						{tab.label}
+						{#if tab.count != null}
+							<span class="ml-1 text-xs text-slate-400">({tab.count})</span>
+						{/if}
+					</button>
+				{/each}
+			</div>
+			{#if canCreate}
+				<div class="flex flex-wrap gap-2">
+					<button type="button" class="btn btn--secondary text-sm" onclick={() => openCreate("upload")}>
+						Upload file
+					</button>
+					<button type="button" class="btn btn--secondary text-sm" onclick={() => openCreate("generate")}>
+						Generate
+					</button>
+				</div>
+			{/if}
 		</div>
 
-		{#if source === "library"}
+		{#if view === "library"}
 			<div class="card overflow-hidden">
 				<div
 					class="px-4 py-3 border-b border-slate-200 dark:border-gray-700 bg-slate-50/80 dark:bg-gray-800/40 space-y-3"
@@ -188,13 +196,13 @@
 								{/if}
 							</p>
 							<p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
-								Import a curated sample to get started, or upload your own golden dataset.
+								Start from a sample template, or add your own file.
 							</p>
 							<div class="flex flex-wrap justify-center gap-2">
 								<button
 									type="button"
 									class="btn btn--primary text-sm"
-									onclick={() => (source = "samples")}
+									onclick={() => (view = "templates")}
 								>
 									Browse sample templates
 								</button>
@@ -202,7 +210,7 @@
 									<button
 										type="button"
 										class="btn btn--secondary text-sm"
-										onclick={() => switchSource("upload")}
+										onclick={() => openCreate("upload")}
 									>
 										Upload file
 									</button>
@@ -251,7 +259,7 @@
 					{/if}
 				</div>
 			</div>
-		{:else if source === "samples"}
+		{:else}
 			<SampleDatasetGallery
 				{orgId}
 				{teams}
@@ -261,32 +269,6 @@
 				autoSelectFirst={false}
 				onimported={handleImported}
 			/>
-		{:else if source === "upload" || source === "generate"}
-			<div class="card p-8 text-center">
-				<p class="text-sm text-slate-600 dark:text-slate-400 mb-1">
-					{source === "generate"
-						? "Generate goldens from documents or pasted contexts."
-						: "Upload a CSV, JSON, or JSONL golden dataset."}
-				</p>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
-					{source === "generate"
-						? "Review and edit draft rows before saving."
-						: "Your file should include input/expected-output pairs for evaluation."}
-				</p>
-				{#if canCreate}
-					<button
-						type="button"
-						class="btn btn--primary text-sm"
-						onclick={() => (showUploadSlideOver = true)}
-					>
-						Open {source === "generate" ? "generate" : "upload"} panel
-					</button>
-				{:else}
-					<p class="text-xs text-slate-500 dark:text-slate-400">
-						You don't have permission to create datasets. Use sample templates instead.
-					</p>
-				{/if}
-			</div>
 		{/if}
 	</div>
 
@@ -324,14 +306,17 @@
 				</div>
 			{:else}
 				<p class="text-xs text-slate-500 dark:text-slate-400">
-					Select a dataset from your library, import a sample template, or upload a file.
+					Choose one of your datasets or a sample template.
+					{#if canCreate}
+						Upload and Generate add a new one.
+					{/if}
 				</p>
 			{/if}
 		</div>
 	</aside>
 </div>
 
-{#if showUploadSlideOver}
+{#if createIntent}
 	<DatasetImportSlideOver
 		{orgId}
 		{teams}
@@ -340,17 +325,10 @@
 		{presetId}
 		{evaluationId}
 		allowEvaluationScope={!!evaluationId}
-		initialTab={source === "generate" ? "generate" : "upload"}
+		intent={createIntent}
 		onimported={(dataset) => {
-			handleImported(dataset as Dataset);
-			showUploadSlideOver = false;
-			source = "library";
+			void handleImported(dataset as Dataset);
 		}}
-		onclose={() => {
-			showUploadSlideOver = false;
-			if ((source === "upload" || source === "generate") && !selectedDatasetId) {
-				source = datasets.length > 0 ? "library" : "samples";
-			}
-		}}
+		onclose={() => (createIntent = null)}
 	/>
 {/if}

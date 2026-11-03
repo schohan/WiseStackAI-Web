@@ -23,6 +23,9 @@
 		allowOrgScope?: boolean;
 		allowEvaluationScope?: boolean;
 		embedded?: boolean;
+		initialMode?: IntakeMode;
+		enabledModes?: IntakeMode[];
+		showPageHeader?: boolean;
 		onsave: (datasetId?: string) => void;
 		oncancel: () => void;
 	}
@@ -38,6 +41,9 @@
 		allowOrgScope = false,
 		allowEvaluationScope = false,
 		embedded = false,
+		initialMode = "import",
+		enabledModes,
+		showPageHeader = true,
 		onsave,
 		oncancel,
 	}: Props = $props();
@@ -45,7 +51,25 @@
 	const isNewVersion = $derived(!!datasetId);
 	const synthesisEnabled = $derived(!isNewVersion);
 
-	let mode = $state<IntakeMode>("import");
+	// Remounted by the caller when the starting mode changes.
+	// svelte-ignore state_referenced_locally
+	let mode = $state<IntakeMode>(initialMode);
+
+	const modeLabels: Record<IntakeMode, string> = {
+		import: "Import",
+		documents: "From documents",
+		contexts: "From contexts",
+	};
+
+	const visibleModes = $derived.by((): IntakeMode[] => {
+		const offered: IntakeMode[] = synthesisEnabled
+			? ["import", "documents", "contexts"]
+			: ["import"];
+		const allowed = enabledModes?.length
+			? offered.filter((item) => enabledModes.includes(item))
+			: offered;
+		return allowed.length > 0 ? allowed : offered;
+	});
 
 	// Metadata
 	let name = $state("");
@@ -265,6 +289,12 @@
 		}
 	}
 
+	$effect(() => {
+		if (visibleModes.includes(mode)) return;
+		const fallback = visibleModes.includes(initialMode) ? initialMode : visibleModes[0];
+		if (fallback) mode = fallback;
+	});
+
 	async function handleCancelJob() {
 		if (!synthesisJobId) return;
 		await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${synthesisJobId}`, {
@@ -277,47 +307,47 @@
 
 <div class={workspaceTabNarrowPageClass(embedded)}>
 	<div class="flex items-center gap-3 mb-6">
-		<button
-			class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700"
-			onclick={oncancel}
-		>
-			← Back
-		</button>
-		<h1 class="text-xl font-bold text-slate-900 dark:text-white">
-			{isNewVersion ? "Upload New Version" : "Create Golden Dataset"}
-		</h1>
+		{#if showPageHeader}
+			<button
+				class="flex items-center gap-1.5 text-sm text-slate-500 hover:text-slate-700"
+				onclick={oncancel}
+			>
+				← Back
+			</button>
+			<h1 class="text-xl font-bold text-slate-900 dark:text-white">
+				{isNewVersion ? "Upload New Version" : "Create Golden Dataset"}
+			</h1>
+		{/if}
 		<div class="ml-auto">
 			<DatasetGuideButton guideId={guideId} />
 		</div>
 	</div>
 
-	{#if synthesisEnabled}
-		<div class="flex gap-1 mb-4 border-b border-slate-200 dark:border-gray-700">
-			{#each [
-				{ id: "import" as IntakeMode, label: "Import" },
-				{ id: "documents" as IntakeMode, label: "From documents" },
-				{ id: "contexts" as IntakeMode, label: "From contexts" },
-			] as tab (tab.id)}
+	{#if visibleModes.length > 1}
+		<div class="flex gap-1 mb-4 border-b border-slate-200 dark:border-gray-700" role="tablist">
+			{#each visibleModes as tab (tab)}
 				<button
 					type="button"
-					class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {mode === tab.id
+					role="tab"
+					aria-selected={mode === tab}
+					class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {mode === tab
 						? 'border-blue-500 text-blue-600'
 						: 'border-transparent text-slate-500 hover:text-slate-700'}"
 					onclick={() => {
-						mode = tab.id;
+						mode = tab;
 						stopPolling();
 						synthesisJobId = null;
 						jobStatus = "idle";
 					}}
 				>
-					{tab.label}
+					{modeLabels[tab]}
 				</button>
 			{/each}
 		</div>
 	{/if}
 
 	<div class="space-y-6">
-		<GoldenDatasetHelp variant={mode === "import" ? "full" : "compact"} />
+		<GoldenDatasetHelp variant={mode === "import" && showPageHeader ? "full" : "compact"} />
 
 		{#if !isNewVersion}
 			<DatasetMetadataForm

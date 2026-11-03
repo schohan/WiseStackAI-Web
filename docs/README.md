@@ -7,6 +7,7 @@
 ## 1. What to read first
 
 - **Always:** [00-llm-context/system-summary.md](00-llm-context/system-summary.md), then [00-llm-context/coding-standards.md](00-llm-context/coding-standards.md).
+- **New multi-tenant SaaS (separate repo):** personal skill `multi-tenant-saas` at `~/.cursor/skills/multi-tenant-saas/SKILL.md`. Invoke that skill when scaffolding a new product. It does not apply to feature work in this repository.
 - **Executive product:** [00_-requirements/product-requirements-document.md](00_-requirements/product-requirements-document.md) and [00-llm-context/project-brief.md](00-llm-context/project-brief.md).
 - **Web vs backend workflow split:** [00_-requirements/requirement-summary.md](00_-requirements/requirement-summary.md).
 - **Canonical product behavior:** [00-product/problem.md](00-product/problem.md), [00-product/personas.md](00-product/personas.md), [00-product/user-stories-by-module.md](00-product/user-stories-by-module.md), [00-product/system-use-cases.md](00-product/system-use-cases.md), [00-product/e2e-test-scenarios.md](00-product/e2e-test-scenarios.md).

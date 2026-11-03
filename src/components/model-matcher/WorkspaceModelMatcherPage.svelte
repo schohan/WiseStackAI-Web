@@ -265,14 +265,14 @@
 	function statusClass(status: string): string {
 		switch (status) {
 			case "completed":
-				return "badge--success";
+				return "text-emerald-700 dark:text-emerald-400";
 			case "running":
 			case "queued":
-				return "badge--info";
+				return "text-sky-700 dark:text-sky-400";
 			case "failed":
-				return "badge--danger";
+				return "text-red-700 dark:text-red-400";
 			default:
-				return "bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-slate-200";
+				return "text-slate-600 dark:text-slate-300";
 		}
 	}
 
@@ -344,7 +344,7 @@
 			<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-4">
 				<div>
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Model Matcher</h2>
-					<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
+					<p class="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
 						{view === "archived"
 							? "Archived matches stay out of the active list until you restore them."
 							: "Find the best model for a prompt by running it against the models you select."}
@@ -392,7 +392,7 @@
 				<div
 					class="rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-10 text-center"
 				>
-					<p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+					<p class="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
 						{view === "archived"
 							? "No archived matches."
 							: "Pick models the same way you do for an evaluation, run one prompt, then add the winner to an evaluation shortlist. A new match starts from the top-ranked models in the category."}
@@ -405,15 +405,18 @@
 						{@const prompt = trial.prompt.trim() || "Untitled match"}
 						{@const menuOpen = openMenuId === trial._id}
 						<li
-							class="relative rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 sm:p-5 {menuOpen
+							class="relative rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900 sm:p-5 {menuOpen
 								? 'z-20'
 								: ''}"
 						>
 							<div class="flex items-center justify-between gap-3">
-								<span class="badge {statusClass(trial.status)} text-xs">{statusLabel(trial.status)}</span>
+								<span class="inline-flex items-center gap-1.5 text-xs font-medium {statusClass(trial.status)}">
+									<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
+									{statusLabel(trial.status)}
+								</span>
 								<div class="flex items-center gap-2">
 									{#if formatDate(trial.completedAt ?? trial.createdAt)}
-										<p class="text-xs text-slate-400 dark:text-slate-500">
+										<p class="text-xs text-slate-600 dark:text-slate-300">
 											{formatDate(trial.completedAt ?? trial.createdAt)}
 										</p>
 									{/if}
@@ -506,7 +509,7 @@
 										>
 											Cancel
 										</button>
-										<p class="text-xs text-slate-500">
+										<p class="text-xs text-slate-600 dark:text-slate-300">
 											{promptDraft.trim() !== trial.prompt.trim()
 												? "Updates the prompt and replaces the current response"
 												: "Replaces the current response"}
@@ -519,7 +522,7 @@
 							{:else}
 								<a
 									href={matchHref(trial._id)}
-									class="mt-2 block text-sm font-semibold text-slate-900 dark:text-white line-clamp-2 hover:text-primary"
+									class="mt-3 block text-base font-semibold leading-snug text-slate-900 line-clamp-2 hover:text-primary dark:text-white"
 									title={prompt}
 								>
 									{prompt}
@@ -549,20 +552,18 @@
 										{trial.errorMessage || "This match failed."}
 									</p>
 								{:else if trial.status === "cancelled"}
-									<p class="text-sm text-slate-500 dark:text-slate-400">This match was cancelled.</p>
+									<p class="text-sm text-slate-600 dark:text-slate-300">This match was cancelled.</p>
 								{:else if winner}
-									<p class="text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-										Winner
-									</p>
-									<p class="mt-1 text-sm font-medium text-slate-900 dark:text-white">
+									<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Winner</p>
+									<p class="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
 										{winner.name}{#if winner.provider}
-											<span class="font-normal text-slate-500 dark:text-slate-400">
+											<span class="font-normal text-slate-600 dark:text-slate-300">
 												· {winner.provider}</span
 											>
 										{/if}
 									</p>
 									{#if winner.text}
-										<p class="mt-1 line-clamp-2 whitespace-pre-wrap text-sm text-slate-600 dark:text-slate-300">
+										<p class="mt-1 line-clamp-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
 											{winner.text}
 										</p>
 										<button
@@ -575,7 +576,7 @@
 									{:else if winner.error}
 										<p class="mt-1 text-sm text-red-600 dark:text-red-400">{winner.error}</p>
 									{:else}
-										<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">No response recorded</p>
+										<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">No response recorded</p>
 									{/if}
 								{:else if trial.status === "completed"}
 									<p class="text-sm font-medium text-slate-900 dark:text-white">No winner selected</p>
@@ -589,7 +590,7 @@
 							</div>
 
 							<div
-								class="mt-3 flex items-center justify-between gap-3 border-t border-slate-100 pt-3 text-xs text-slate-500 dark:border-gray-800 dark:text-slate-400"
+								class="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-3 text-xs text-slate-600 dark:border-gray-700 dark:text-slate-300"
 							>
 								<p>
 									{categoryLabel(trial.categoryId)}

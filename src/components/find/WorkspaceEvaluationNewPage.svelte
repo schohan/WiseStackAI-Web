@@ -76,8 +76,8 @@
 	<div class="mb-2">
 		<h1 class="text-xl font-semibold text-slate-900 dark:text-white">{pageTitle}</h1>
 		<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-			Follow each step: define your evaluation, shortlist models, attach a dataset, choose
-			metrics, run, save your production model, then track drift runs.
+			Name the evaluation, shortlist models, and attach a dataset. Select an unlocked step to jump
+			straight to it.
 		</p>
 	</div>
 

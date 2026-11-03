@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DatasetUploader from "./DatasetUploader.svelte";
 	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
+	import type { IntakeMode } from "./intake/types";
 
 	interface Team {
 		_id: string;
@@ -23,7 +24,8 @@
 		presetId?: string;
 		evaluationId?: string;
 		allowEvaluationScope?: boolean;
-		initialTab?: "upload" | "samples" | "generate";
+		/** `upload` and `generate` open that flow only. `browse` keeps every option. */
+		intent?: "upload" | "generate" | "browse";
 		onimported: (dataset: ImportedDataset) => void;
 		onclose: () => void;
 	}
@@ -36,13 +38,40 @@
 		presetId,
 		evaluationId,
 		allowEvaluationScope = false,
-		initialTab = "upload",
+		intent = "browse",
 		onimported,
 		onclose,
 	}: Props = $props();
 
-	let panelTab = $state<"upload" | "samples" | "generate">(
-		initialTab === "generate" ? "generate" : initialTab,
+	let browseTab = $state<"upload" | "samples" | "generate">("upload");
+	const panelTab = $derived(intent === "browse" ? browseTab : intent);
+
+	const focused = $derived(intent === "upload" || intent === "generate");
+
+	const panelTitle = $derived(
+		intent === "generate"
+			? "Generate a dataset"
+			: intent === "upload"
+				? "Upload a file"
+				: "Add golden dataset",
+	);
+
+	const panelSubtitle = $derived(
+		intent === "generate"
+			? "Create goldens from documents or pasted context, then review the rows."
+			: intent === "upload"
+				? "CSV, JSON, or JSONL with an input and an expected output on each row."
+				: "Import a file, generate goldens, or start from a sample.",
+	);
+
+	const uploaderMode = $derived<IntakeMode>(
+		intent === "generate" || panelTab === "generate" ? "documents" : "import",
+	);
+
+	const uploaderModes = $derived<IntakeMode[]>(
+		intent === "generate" || panelTab === "generate"
+			? ["documents", "contexts"]
+			: ["import"],
 	);
 
 	function handleBackdropKey(e: KeyboardEvent) {
@@ -70,7 +99,7 @@
 	}
 </script>
 
-<div class="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label="Import dataset">
+<div class="fixed inset-0 z-50 flex justify-end" role="dialog" aria-modal="true" aria-label={panelTitle}>
 	<div
 		class="absolute inset-0 bg-black/40 backdrop-blur-sm"
 		role="button"
@@ -84,9 +113,9 @@
 			class="sticky top-0 z-10 bg-white dark:bg-gray-900 border-b border-slate-200 dark:border-gray-800 px-5 py-4 flex items-center justify-between gap-3"
 		>
 			<div class="min-w-0">
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Add golden dataset</h2>
+				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">{panelTitle}</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					Import, upload, or generate goldens — without leaving the evaluation.
+					{panelSubtitle}
 				</p>
 			</div>
 			<button
@@ -101,6 +130,7 @@
 			</button>
 		</div>
 
+		{#if !focused}
 		<div class="flex border-b border-slate-200 dark:border-gray-800 px-5 gap-4 overflow-x-auto">
 			{#each [
 				{ id: "upload" as const, label: "Upload / import" },
@@ -112,33 +142,16 @@
 					class="py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap {panelTab === tab.id
 						? 'border-primary text-primary'
 						: 'border-transparent text-slate-500'}"
-					onclick={() => (panelTab = tab.id)}
+					onclick={() => (browseTab = tab.id)}
 				>
 					{tab.label}
 				</button>
 			{/each}
 		</div>
+		{/if}
 
 		<div class="flex-1 overflow-y-auto px-5 py-4">
-			{#if panelTab === "upload" || panelTab === "generate"}
-				{#if canCreate}
-					<DatasetUploader
-						{orgId}
-						{teams}
-						defaultTeamId={importTeamId}
-						{presetId}
-						{evaluationId}
-						allowEvaluationScope={allowEvaluationScope || !!evaluationId}
-						embedded
-						onsave={handleUploaded}
-						oncancel={onclose}
-					/>
-				{:else}
-					<p class="text-sm text-slate-500 dark:text-slate-400">
-						You do not have permission to create datasets. Ask an admin or use sample datasets.
-					</p>
-				{/if}
-			{:else}
+			{#if !focused && panelTab === "samples"}
 				<SampleDatasetGallery
 					{orgId}
 					{teams}
@@ -149,6 +162,27 @@
 						onclose();
 					}}
 				/>
+			{:else if canCreate}
+				{#key `${intent}:${focused ? intent : panelTab}`}
+					<DatasetUploader
+						{orgId}
+						{teams}
+						defaultTeamId={importTeamId}
+						{presetId}
+						{evaluationId}
+						allowEvaluationScope={allowEvaluationScope || !!evaluationId}
+						initialMode={uploaderMode}
+						enabledModes={uploaderModes}
+						showPageHeader={false}
+						embedded
+						onsave={handleUploaded}
+						oncancel={onclose}
+					/>
+				{/key}
+			{:else}
+				<p class="text-sm text-slate-500 dark:text-slate-400">
+					You do not have permission to create datasets. Ask an admin or use sample datasets.
+				</p>
 			{/if}
 		</div>
 	</div>

@@ -2,71 +2,86 @@
 	import {
 		EVALUATION_CREATION_STEPS,
 		type EvaluationCreationStepId,
-		stepIndex,
 	} from "../../lib/find/evaluation-creation-steps";
+
+	interface StepAccess {
+		selectable: boolean;
+		unlocked: boolean;
+		reason: string | null;
+	}
 
 	interface Props {
 		currentStep: EvaluationCreationStepId;
-		maxReachableStep?: EvaluationCreationStepId;
+		/** Same order as EVALUATION_CREATION_STEPS. */
+		access: StepAccess[];
+		busy?: boolean;
+		onselect: (step: EvaluationCreationStepId) => void;
 	}
 
-	let { currentStep, maxReachableStep = currentStep }: Props = $props();
+	let { currentStep, access, busy = false, onselect }: Props = $props();
 
-	const currentIdx = $derived(stepIndex(currentStep));
-	const maxIdx = $derived(stepIndex(maxReachableStep));
 </script>
 
-<nav aria-label="New evaluation progress" class="mb-8">
-	<ol class="flex flex-col gap-3 sm:flex-row sm:items-start sm:gap-0">
+<nav aria-label="New evaluation progress" class="mb-8" aria-busy={busy}>
+	<ol class="flex flex-col gap-1 sm:flex-row sm:items-center">
 		{#each EVALUATION_CREATION_STEPS as step, index (step.id)}
+			{@const gate = access[index]}
 			{@const isActive = step.id === currentStep}
-			{@const isComplete = index < currentIdx}
-			{@const isReachable = index <= maxIdx}
-			<li class="flex flex-1 min-w-0 items-start sm:flex-col sm:items-stretch">
-				<div class="flex items-center gap-2 sm:flex-col sm:items-start sm:gap-1.5 w-full">
-					<div class="flex items-center gap-2 shrink-0">
+			{@const isComplete =
+				!isActive && index < EVALUATION_CREATION_STEPS.length - 1 && !!access[index + 1]?.unlocked}
+			{@const canJump = !isActive && !busy && !!gate?.selectable}
+			{@const locked = !isActive && !gate?.selectable}
+			<li class="flex min-w-0 items-center {index < EVALUATION_CREATION_STEPS.length - 1 ? 'sm:flex-1' : ''}">
+				<button
+					type="button"
+					class="flex min-w-0 items-center gap-2 rounded-lg px-2 py-1.5 text-left transition-colors
+						focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600
+						{canJump ? 'hover:bg-slate-100 dark:hover:bg-gray-800 cursor-pointer' : ''}
+						{isActive ? 'cursor-default' : ''}
+						{locked ? 'cursor-not-allowed' : ''}"
+					aria-current={isActive ? "step" : undefined}
+					aria-disabled={locked ? true : undefined}
+					title={canJump ? `Go to ${step.label}` : locked ? (gate?.reason ?? undefined) : undefined}
+					onclick={() => {
+						if (canJump) onselect(step.id);
+					}}
+				>
+					<span
+						class="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-xs font-semibold
+							{isActive
+							? 'bg-brand-600 text-white'
+							: isComplete
+								? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
+								: locked
+									? 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'
+									: 'bg-slate-200 text-slate-700 dark:bg-gray-700 dark:text-slate-300'}"
+						aria-hidden="true"
+					>
+						{isComplete ? "✓" : index + 1}
+					</span>
+					<span class="min-w-0">
 						<span
-							class="flex h-7 w-7 items-center justify-center rounded-full text-xs font-semibold
-								{isActive
-								? 'bg-brand-600 text-white'
-								: isComplete
-									? 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300'
-									: isReachable
-										? 'bg-slate-200 text-slate-700 dark:bg-gray-700 dark:text-slate-300'
-										: 'bg-slate-100 text-slate-400 dark:bg-gray-800 dark:text-slate-500'}"
-							aria-hidden="true"
-						>
-							{isComplete ? "✓" : index + 1}
-						</span>
-						{#if index < EVALUATION_CREATION_STEPS.length - 1}
-							<span
-								class="hidden sm:block h-0.5 flex-1 mx-1 rounded-full mt-3.5
-									{index < currentIdx ? 'bg-brand-600' : 'bg-slate-200 dark:bg-gray-700'}"
-								aria-hidden="true"
-							></span>
-						{/if}
-					</div>
-					<div class="min-w-0 sm:mt-1">
-						<p
-							class="text-xs font-semibold truncate
+							class="block truncate text-xs font-semibold
 								{isActive
 								? 'text-brand-700 dark:text-brand-300'
-								: isComplete
-									? 'text-slate-700 dark:text-slate-300'
-									: isReachable
-										? 'text-slate-600 dark:text-slate-400'
-										: 'text-slate-400 dark:text-slate-500'}"
-							aria-current={isActive ? "step" : undefined}
+								: locked
+									? 'text-slate-400 dark:text-slate-500'
+									: 'text-slate-700 dark:text-slate-300'}"
 						>
 							{step.label}
-						</p>
-						{#if isActive}
-							<p class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
-								{step.description}
-							</p>
+						</span>
+						{#if locked && gate?.reason}
+							<span class="sr-only">. {gate.reason}</span>
 						{/if}
-					</div>
-				</div>
+					</span>
+				</button>
+				{#if index < EVALUATION_CREATION_STEPS.length - 1}
+					<span
+						class="mx-1 hidden h-px min-w-4 flex-1 sm:block
+							{access[index + 1]?.unlocked ? 'bg-brand-600' : 'bg-slate-200 dark:bg-gray-700'}"
+						aria-hidden="true"
+					></span>
+				{/if}
 			</li>
 		{/each}
 	</ol>

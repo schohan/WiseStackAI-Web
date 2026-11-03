@@ -68,20 +68,18 @@
 				class="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-gray-800"
 			>
 				<div class="min-w-0">
-					<p class="text-[11px] font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-						Winner
-					</p>
+					<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Winner</p>
 					<h2 id="matcher-exchange-title" class="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
 						{modelName}
 					</h2>
 					{#if provider}
-						<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">{provider}</p>
+						<p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">{provider}</p>
 					{/if}
 				</div>
 				<button
 					type="button"
 					bind:this={closeButton}
-					class="shrink-0 rounded-md p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+					class="shrink-0 rounded-md p-2 text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200"
 					onclick={onclose}
 					aria-label="Close"
 				>
@@ -93,25 +91,19 @@
 
 			<div class="flex-1 space-y-5 overflow-y-auto px-5 py-4">
 				<section>
-					<h3 class="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-						Prompt
-					</h3>
+					<h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">Prompt</h3>
 					<p class="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{prompt}</p>
 				</section>
 
 				{#if context.trim()}
 					<section>
-						<h3 class="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-							Context
-						</h3>
+						<h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">Context</h3>
 						<p class="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{context}</p>
 					</section>
 				{/if}
 
 				<section>
-					<h3 class="text-xs font-medium uppercase tracking-wide text-slate-400 dark:text-slate-500">
-						Winning response
-					</h3>
+					<h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">Winning response</h3>
 					<p class="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{response}</p>
 					<div class="mt-3">
 						<ResponseUsage

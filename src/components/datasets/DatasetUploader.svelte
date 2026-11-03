@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DatasetIntakeShell from "./intake/DatasetIntakeShell.svelte";
+	import type { IntakeMode } from "./intake/types";
 
 	interface Team {
 		_id: string;
@@ -19,6 +20,9 @@
 		allowOrgScope?: boolean;
 		allowEvaluationScope?: boolean;
 		embedded?: boolean;
+		initialMode?: IntakeMode;
+		enabledModes?: IntakeMode[];
+		showPageHeader?: boolean;
 		onsave: (datasetId?: string) => void;
 		oncancel: () => void;
 	}

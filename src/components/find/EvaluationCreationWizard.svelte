@@ -13,6 +13,8 @@
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
 		EVALUATION_CREATION_STEPS,
+		canSelectEvaluationStep,
+		evaluationStepBlockedReason,
 		type EvaluationCreationStepId,
 		stepIndex,
 	} from "../../lib/find/evaluation-creation-steps";
@@ -56,7 +58,6 @@
 	}: Props = $props();
 
 	let currentStep = $state<EvaluationCreationStepId>("details");
-	let maxReachableStep = $state<EvaluationCreationStepId>("details");
 
 	let evaluationDescription = $state("");
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
@@ -97,17 +98,25 @@
 		EVALUATION_CREATION_STEPS.find((s) => s.id === currentStep) ?? EVALUATION_CREATION_STEPS[0],
 	);
 
-	const datasetContinueHint = $derived(
-		currentStep === "dataset" && !selectedDatasetId
-			? "Select a dataset from your library, import a sample template, or upload a file to continue."
-			: null,
+	const stepGate = $derived({
+		name: evaluationName,
+		modelCount: selectedModelIds.size,
+		hasDataset: !!selectedDatasetId && selectedDatasetVersion > 0,
+	});
+
+	const stepAccess = $derived(
+		EVALUATION_CREATION_STEPS.map((step) => ({
+			selectable: step.id === currentStep || canSelectEvaluationStep(step.id, stepGate),
+			unlocked: canSelectEvaluationStep(step.id, stepGate),
+			reason: step.id === currentStep ? null : evaluationStepBlockedReason(step.id, stepGate),
+		})),
 	);
 
-	function setMaxStep(step: EvaluationCreationStepId) {
-		if (stepIndex(step) > stepIndex(maxReachableStep)) {
-			maxReachableStep = step;
-		}
-	}
+	const datasetContinueHint = $derived(
+		currentStep === "dataset" && !selectedDatasetId
+			? "Choose a dataset or a sample template to continue."
+			: null,
+	);
 
 	function syncUrl() {
 		if (typeof window === "undefined" || !draftEvaluationId) return;
@@ -141,13 +150,10 @@
 		}
 		if (ev.datasetId && ev.shortlistedModelIds?.length) {
 			currentStep = "run";
-			maxReachableStep = "run";
 		} else if (ev.shortlistedModelIds?.length) {
 			currentStep = "dataset";
-			maxReachableStep = "dataset";
 		} else if (ev.name) {
 			currentStep = "models";
-			maxReachableStep = "models";
 		}
 	}
 
@@ -187,15 +193,64 @@
 		}
 	}
 
-	async function continueFromDetails() {
+	async function persistDraftAndModels() {
 		const name = evaluationName.trim();
-		if (!name) {
-			error = "Enter an evaluation title.";
-			return;
+		if (!name) throw new Error("Enter an evaluation title.");
+		if (selectedModelIds.size === 0) throw new Error("Select at least one model.");
+
+		if (!draftEvaluationId) {
+			const ev = await createDraftEvaluation(orgId, {
+				presetId: workspaceId,
+				teamId: activeTeamId,
+				name,
+				description: evaluationDescription.trim() || undefined,
+			});
+			draftEvaluationId = ev._id;
+			datasetsFetchedForEvalId = null;
+		} else {
+			await updateEvaluationDraft(orgId, draftEvaluationId, {
+				name,
+				description: evaluationDescription.trim() || undefined,
+			});
 		}
+		syncUrl();
+		await updateEvaluationModelSelection(
+			orgId,
+			draftEvaluationId,
+			Array.from(selectedModelIds),
+		);
+	}
+
+	async function persistDataset() {
+		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
+			throw new Error("Choose a dataset or a sample template.");
+		}
+		if (!draftEvaluationId) throw new Error("Save models before attaching a dataset.");
+		await updateEvaluationDraft(orgId, draftEvaluationId, {
+			datasetId: selectedDatasetId,
+			datasetVersion: selectedDatasetVersion,
+		});
+	}
+
+	async function goToStep(target: EvaluationCreationStepId) {
+		if (target === currentStep || submitting) return;
+		if (!canSelectEvaluationStep(target, stepGate)) return;
+
 		error = null;
-		currentStep = "models";
-		setMaxStep("models");
+		const movingForward = stepIndex(target) > stepIndex(currentStep);
+		if (movingForward && stepIndex(target) >= stepIndex("dataset")) {
+			submitting = true;
+			try {
+				await persistDraftAndModels();
+				if (target === "run") await persistDataset();
+			} catch (err) {
+				error = err instanceof Error ? err.message : "Failed to save this step";
+				return;
+			} finally {
+				submitting = false;
+			}
+		}
+		currentStep = target;
 	}
 
 	function addModel(modelId: string) {
@@ -225,42 +280,12 @@
 		collectionLabel = name;
 	}
 
-	async function continueFromModels() {
-		if (selectedModelIds.size === 0) {
-			error = "Select at least one model.";
-			return;
-		}
-		submitting = true;
-		error = null;
-		try {
-			if (!draftEvaluationId) {
-				const ev = await createDraftEvaluation(orgId, {
-					presetId: workspaceId,
-					teamId: activeTeamId,
-					name: evaluationName.trim(),
-					description: evaluationDescription.trim() || undefined,
-				});
-				draftEvaluationId = ev._id;
-			} else {
-				await updateEvaluationDraft(orgId, draftEvaluationId, {
-					name: evaluationName.trim(),
-					description: evaluationDescription.trim() || undefined,
-				});
-			}
-			syncUrl();
-			await updateEvaluationModelSelection(
-				orgId,
-				draftEvaluationId,
-				Array.from(selectedModelIds),
-			);
-			datasetsFetchedForEvalId = null;
-			currentStep = "dataset";
-			setMaxStep("dataset");
-		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to save model selection";
-		} finally {
-			submitting = false;
-		}
+	function continueFromDetails() {
+		void goToStep("models");
+	}
+
+	function continueFromModels() {
+		void goToStep("dataset");
 	}
 
 	function clearDatasetSelection() {
@@ -286,27 +311,8 @@
 		selectDataset(imported);
 	}
 
-	async function continueFromDataset() {
-		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
-			error =
-				"Select a dataset from your library, import a sample template, or upload a file.";
-			return;
-		}
-		if (!draftEvaluationId) return;
-		submitting = true;
-		error = null;
-		try {
-			await updateEvaluationDraft(orgId, draftEvaluationId, {
-				datasetId: selectedDatasetId,
-				datasetVersion: selectedDatasetVersion,
-			});
-			currentStep = "run";
-			setMaxStep("run");
-		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to save dataset";
-		} finally {
-			submitting = false;
-		}
+	function continueFromDataset() {
+		void goToStep("run");
 	}
 
 	async function loadSuggestedMetrics(force = false) {
@@ -376,7 +382,7 @@
 	function goBack() {
 		error = null;
 		const idx = stepIndex(currentStep);
-		if (idx <= 0) return;
+		if (idx <= 0 || submitting) return;
 		currentStep = EVALUATION_CREATION_STEPS[idx - 1].id;
 	}
 
@@ -407,7 +413,7 @@
 </script>
 
 <div>
-	<EvaluationCreationStepper {currentStep} {maxReachableStep} />
+	<EvaluationCreationStepper {currentStep} access={stepAccess} busy={submitting} onselect={(step) => void goToStep(step)} />
 
 	<div class="mb-6">
 		<h1 class="text-xl font-semibold text-slate-900 dark:text-white">
@@ -578,8 +584,8 @@
 				<div class="flex flex-col items-end gap-1.5">
 					<button
 						type="button"
-						class="btn btn--primary {!selectedDatasetId && !submitting ? 'opacity-50' : ''}"
-						disabled={submitting}
+						class="btn btn--primary"
+						disabled={submitting || !selectedDatasetId || selectedDatasetVersion <= 0}
 						onclick={continueFromDataset}
 					>
 						Continue to run
