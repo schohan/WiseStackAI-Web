@@ -20,6 +20,11 @@ export function wireInferenceSettings(
   return undefined;
 }
 
+/** Contract fields are optional numbers. Null from stored config must be omitted, not sent. */
+function optionalNumber(value: unknown): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
 export interface EvalSubmitPayload {
   run_id: string;
   dataset: {
@@ -102,13 +107,16 @@ export function buildEvalSubmitPayload(input: {
     };
   };
   const primaryCredentials = credentialsFor(primary.providerId);
+  const temperature = optionalNumber(config.temperature);
+  const seed = optionalNumber(config.seed);
+  const concurrency = optionalNumber(config.concurrency);
+  const timeoutSeconds = optionalNumber(config.timeoutSeconds);
+  const maxRetries = optionalNumber(config.maxRetries);
   const mergedInferenceSettings = {
     ...(config.inferenceSettings ?? {}),
     ...(config.parameters ?? {}),
-    ...(config.temperature !== undefined
-      ? { temperature: config.temperature }
-      : {}),
-    ...(config.seed !== undefined ? { seed: config.seed } : {}),
+    ...(temperature !== undefined ? { temperature } : {}),
+    ...(seed !== undefined ? { seed } : {}),
   };
   const inferenceSettings =
     Object.keys(mergedInferenceSettings).length > 0
@@ -119,6 +127,15 @@ export function buildEvalSubmitPayload(input: {
     typeof runsPerSample === "number" && Number.isFinite(runsPerSample)
       ? Math.max(1, Math.floor(runsPerSample))
       : 1;
+  const maxCostUsd = optionalNumber(config.budget?.maxCostUsd);
+  const maxTokens = optionalNumber(config.budget?.maxTokens);
+  const budget =
+    maxCostUsd !== undefined || maxTokens !== undefined
+      ? {
+          ...(maxCostUsd !== undefined ? { max_cost_usd: maxCostUsd } : {}),
+          ...(maxTokens !== undefined ? { max_tokens: maxTokens } : {}),
+        }
+      : undefined;
 
   return {
     run_id: evaluation._id.toString(),
@@ -135,17 +152,12 @@ export function buildEvalSubmitPayload(input: {
     },
     eval_config: {
       metrics: config.metrics,
-      seed: config.seed,
-      concurrency: config.concurrency,
-      budget: config.budget
-        ? {
-            max_cost_usd: config.budget.maxCostUsd,
-            max_tokens: config.budget.maxTokens,
-          }
-        : undefined,
-      timeout_seconds: config.timeoutSeconds,
-      max_retries: config.maxRetries,
-      metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
+      ...(seed !== undefined ? { seed } : {}),
+      ...(concurrency !== undefined ? { concurrency } : {}),
+      ...(budget ? { budget } : {}),
+      ...(timeoutSeconds !== undefined ? { timeout_seconds: timeoutSeconds } : {}),
+      ...(maxRetries !== undefined ? { max_retries: maxRetries } : {}),
+      ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
     },
     model_ids: evaluation.modelIds.map((id) => id.toString()),
     runs_per_sample: runs,

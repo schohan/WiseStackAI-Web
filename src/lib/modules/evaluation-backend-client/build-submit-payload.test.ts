@@ -48,6 +48,41 @@ describe("buildEvalSubmitPayload", () => {
     expect(payload.agent_config).not.toHaveProperty("inference_settings");
   });
 
+  it("omits null run controls so the execution contract accepts the payload", () => {
+    const evaluation = {
+      _id: new ObjectId(),
+      config: {
+        metrics: ["accuracy"],
+        runsPerSample: 1,
+        seed: null,
+        concurrency: null,
+        timeoutSeconds: null,
+        maxRetries: null,
+        budget: { maxCostUsd: null, maxTokens: null },
+        temperature: null,
+      },
+      modelIds: [new ObjectId()],
+    } as unknown as EvaluationDocument;
+
+    const payload = buildEvalSubmitPayload({
+      evaluation,
+      organizationId: new ObjectId(),
+      samples: [testCase()],
+      models: [
+        { _id: evaluation.modelIds[0], displayName: "Test Model", providerId: new ObjectId() },
+      ] as ModelDocument[],
+      mockScenario: "success-realistic",
+    });
+
+    const wire = JSON.parse(JSON.stringify(payload)) as typeof payload;
+    expect(wire.eval_config).toEqual({
+      metrics: ["accuracy"],
+      metadata: { mock_scenario: "success-realistic" },
+    });
+    expect(wire.agent_config).not.toHaveProperty("inference_settings");
+    expect(() => parseEvalSubmitPayload(wire)).not.toThrow();
+  });
+
   it("omits null inferenceSettings so the mock backend accepts the payload", () => {
     const evaluation = {
       _id: new ObjectId(),
