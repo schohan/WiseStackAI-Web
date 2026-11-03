@@ -12,6 +12,27 @@ import {
   type EvalSubmitResponse,
 } from "./evaluation-backend.schema";
 
+function zodIssueSample(error: unknown): {
+  count: number;
+  sample: Array<{ path: unknown; message: string }>;
+} {
+  if (!error || typeof error !== "object" || !("issues" in error)) {
+    return { count: 0, sample: [] };
+  }
+  const issues = (error as { issues?: unknown }).issues;
+  if (!Array.isArray(issues)) return { count: 0, sample: [] };
+  return {
+    count: issues.length,
+    sample: issues.slice(0, 5).map((issue) => {
+      const row = issue as { path?: unknown; message?: unknown };
+      return {
+        path: row.path,
+        message: typeof row.message === "string" ? row.message : "Invalid value",
+      };
+    }),
+  };
+}
+
 export class EvaluationBackendClient {
   constructor(
     private readonly baseUrl = evaluationBackend.baseUrl,
@@ -137,8 +158,9 @@ export class EvaluationBackendClient {
 
     const parsed = schema.safeParse(raw);
     if (!parsed.success) {
+      const issues = zodIssueSample(parsed.error);
       log.error(
-        { url, response: raw, zodError: parsed.error },
+        { url, issueCount: issues.count, issues: issues.sample },
         "invalid evaluation backend response",
       );
       throw new EvaluationBackendError(

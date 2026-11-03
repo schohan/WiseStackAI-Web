@@ -154,146 +154,134 @@
 	{/snippet}
 
 	{#if loading}
-		<p class="text-sm text-slate-500">Loading workspace…</p>
+		<div class="card card-body">
+			<p class="text-sm text-slate-500">Loading workspace…</p>
+		</div>
 	{:else if error}
-		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
+		<div class="card card-body text-sm text-red-600 dark:text-red-400">{error}</div>
 	{:else if workspace}
 		<WorkspaceTabPanel>
-			{#if !hasWork}
-				<section
-					class="grid gap-4 {startGridClass}"
-					aria-label="Start here"
-				>
-					{#if canStartMatch}
-						<a
-							href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
-							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
-						>
-							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Find Best Model</h2>
-							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-								Run one prompt on the models you pick and keep the winner.
-							</p>
-						</a>
-					{/if}
-					<a
-						href={startEvaluationHref(workspaceId)}
-						class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
-					>
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Evaluate on a dataset</h2>
-						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-							Compare models against labeled examples for this scenario. Evaluations need a dataset.
-						</p>
-					</a>
-					{#if canReadPrompts}
-						<a
-							href={FIND_ROUTES.workspacePrompts(workspaceId)}
-							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
-						>
-							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Prompts</h2>
-							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-								Create and manage reusable prompts for this workspace.
-							</p>
-						</a>
-					{/if}
-				</section>
-			{:else}
-				<section aria-label="Recent activity">
-					<div class="flex items-start justify-between gap-3">
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h2>
-						<div class="flex items-center gap-3 shrink-0">
-							{#if showMatcher}
-								<a
-									href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
-									class="text-xs font-medium text-primary hover:underline"
-								>
-									Model Matcher
-								</a>
-							{/if}
-							<a
-								href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
-								class="text-xs font-medium text-primary hover:underline"
-							>
-								Evaluations
-							</a>
-							{#if canReadPrompts}
-								<a
-									href={FIND_ROUTES.workspacePrompts(workspaceId)}
-									class="text-xs font-medium text-primary hover:underline"
-								>
-									Prompts
-								</a>
-							{/if}
+			<div class="page-stack">
+				{#if !hasWork}
+					<section class="grid gap-4 {startGridClass}" aria-label="Start here">
+						{#if canStartMatch}
+							{@render startCard(
+								FIND_ROUTES.workspaceModelMatcherNew(workspaceId),
+								"Find Best Model",
+								"Run one prompt on the models you pick and keep the winner.",
+							)}
+						{/if}
+						{@render startCard(
+							startEvaluationHref(workspaceId),
+							"Evaluate on a dataset",
+							"Compare models against labeled examples for this scenario. Evaluations need a dataset.",
+						)}
+						{#if canReadPrompts}
+							{@render startCard(
+								FIND_ROUTES.workspacePrompts(workspaceId),
+								"Prompts",
+								"Create and manage reusable prompts for this workspace.",
+							)}
+						{/if}
+					</section>
+				{:else}
+					<section class="card overflow-hidden" aria-label="Recent activity">
+						<div class="card-header flex flex-wrap items-center justify-between gap-3">
+							<h2 class="card-title">Recent</h2>
+							{@render sectionLinks()}
 						</div>
-					</div>
-
-					{#if activity.inProgress.length > 0}
-						<p class="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">In progress</p>
-						<ul class="mt-2 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
+						{#if activity.inProgress.length > 0}
+							<h3 class="card-subhead">In progress</h3>
 							{#each activity.inProgress as item (item.id)}
-								<li>
-									{@render activityRow(item)}
-								</li>
+								{@render activityRow(item)}
 							{/each}
-						</ul>
-					{/if}
-
-					{#if activity.recent.length > 0}
-						<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
-							{#each activity.recent as item (item.id)}
-								<li>
+						{/if}
+						{#if activity.recent.length > 0}
+							<div class={activity.inProgress.length > 0 ? "border-t border-slate-200 dark:border-gray-700" : ""}>
+								{#each activity.recent as item (item.id)}
 									{@render activityRow(item)}
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</section>
-			{/if}
+								{/each}
+							</div>
+						{/if}
+					</section>
+				{/if}
 
-			{#if usedDatasets.length > 0}
-				<section class="mt-8" aria-label="Datasets used here">
-					<div class="flex items-start justify-between gap-3">
-						<div>
-							<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Datasets used here</h2>
-							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-								Labeled examples this scenario evaluates against. Manage them in Datasets.
-							</p>
+				{#if usedDatasets.length > 0}
+					<section class="card overflow-hidden" aria-label="Datasets used here">
+						<div class="card-header flex flex-wrap items-start justify-between gap-3">
+							<div class="min-w-0">
+								<h2 class="card-title">Datasets used here</h2>
+								<p class="card-lede">
+									Labeled examples this scenario evaluates against. Manage them in Datasets.
+								</p>
+							</div>
+							<a href={createDatasetHref} class="shrink-0 text-sm font-medium text-primary hover:underline">
+								Create dataset
+							</a>
 						</div>
-						<a href={createDatasetHref} class="text-xs font-medium text-primary hover:underline shrink-0">
-							Create dataset
-						</a>
-					</div>
-					<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
 						{#each usedDatasets as dataset (dataset._id)}
-							<li>
-								<a
-									href={datasetHref(dataset._id)}
-									class="block px-4 py-3 text-sm font-medium text-slate-900 dark:text-white hover:bg-slate-50 dark:hover:bg-gray-800/50"
-								>
-									{dataset.name}
-								</a>
-							</li>
+							<a href={datasetHref(dataset._id)} class="list-row">
+								<span class="data-row-title">{dataset.name}</span>
+							</a>
 						{/each}
-					</ul>
-				</section>
-			{/if}
+					</section>
+				{/if}
+			</div>
 		</WorkspaceTabPanel>
 	{/if}
 </FindModelsWorkspaceLayout>
+
+{#snippet sectionLinks()}
+	<div class="flex flex-wrap items-center gap-x-4 gap-y-1">
+		{#if showMatcher}
+			<a
+				href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
+				class="text-sm font-medium text-primary hover:underline"
+			>
+				Model Matcher
+			</a>
+		{/if}
+		<a
+			href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
+			class="text-sm font-medium text-primary hover:underline"
+		>
+			Evaluations
+		</a>
+		{#if canReadPrompts}
+			<a
+				href={FIND_ROUTES.workspacePrompts(workspaceId)}
+				class="text-sm font-medium text-primary hover:underline"
+			>
+				Prompts
+			</a>
+		{/if}
+	</div>
+{/snippet}
+
+{#snippet startCard(href: string, title: string, body: string)}
+	<a
+		{href}
+		class="card block p-5 no-underline hover:border-brand-300 dark:hover:border-brand-700"
+	>
+		<h2 class="card-title">{title}</h2>
+		<p class="page-lede">{body}</p>
+	</a>
+{/snippet}
 
 {#snippet activityRow(item: WorkspaceHomeActivity)}
 	{@const when = formatWorkspaceRelativeTime(item.at)}
 	<a
 		href={item.href}
-		class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50"
+		class="list-row"
 		aria-label="{item.kindLabel}: {item.name}"
 	>
-		<span class="badge {item.statusClass} text-xs shrink-0">{item.statusLabel}</span>
+		<span class="badge {item.statusClass} shrink-0 text-xs">{item.statusLabel}</span>
 		<span class="min-w-0 flex-1">
-			<span class="block truncate text-sm font-medium text-slate-900 dark:text-white">{item.name}</span>
-			<span class="block text-xs text-slate-500 dark:text-slate-400">{item.kindLabel}</span>
+			<span class="data-row-title block">{item.name}</span>
+			<span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">{item.kindLabel}</span>
 		</span>
 		{#if when}
-			<time class="shrink-0 text-xs text-slate-400 dark:text-slate-500" datetime={item.at}>{when}</time>
+			<time class="shrink-0 text-xs text-slate-500 dark:text-slate-400" datetime={item.at}>{when}</time>
 		{/if}
 	</a>
 {/snippet}

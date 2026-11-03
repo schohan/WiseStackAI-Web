@@ -30,7 +30,7 @@ class EvalConfig(BaseModel):
 
     matching_mode: Literal["ordered", "flexible", "dag"] | None = None
     timeout_seconds: int | None = Field(default=None, ge=1)
-    max_retries: int | None = Field(default=None, ge=0)
+    max_retries: int = Field(default=2, ge=0)
     max_agent_steps: int | None = Field(default=None, ge=1, le=100)
     max_tokens: int | None = Field(default=None, ge=1)
     max_cost_usd: float | None = Field(default=None, gt=0)

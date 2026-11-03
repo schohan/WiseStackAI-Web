@@ -91,7 +91,7 @@
 </script>
 
 <aside
-	class="sticky top-14 z-20 border-b border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-900 lg:z-10 lg:flex lg:h-[calc(100vh-3.5rem)] lg:w-56 lg:shrink-0 lg:flex-col lg:self-start lg:border-b-0 lg:border-r"
+	class="sticky top-14 z-20 shrink-0 border-b border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-900 lg:z-10 lg:flex lg:h-[calc(100vh-3.5rem)] lg:w-56 lg:flex-col lg:self-start lg:border-b-0 lg:border-r"
 	aria-label="Workspace"
 >
 	<div class="border-b border-slate-200 px-3 py-3 dark:border-gray-800">

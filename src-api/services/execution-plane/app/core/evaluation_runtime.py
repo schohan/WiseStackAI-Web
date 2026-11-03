@@ -453,7 +453,8 @@ class EvaluationRuntime:
             )
             unit_key = eval_unit_key(record.index, model_id, run_index)
             attempt = 0
-            while True:
+            inference = None
+            for _ in range(self._max_attempts):
                 if self._store is not None:
                     checkpoint = await self._store.begin_attempt(self._run_id, unit_key)
                     if checkpoint.state == "succeeded":
@@ -465,7 +466,7 @@ class EvaluationRuntime:
                         return self._note_unit_failure(
                             error if isinstance(error, str) else "unit failed",
                         )
-                    attempt = checkpoint.attempt_count
+                    attempt = max(attempt + 1, checkpoint.attempt_count)
                     if attempt > self._max_attempts:
                         await self._store.commit_checkpoint(
                             self._run_id,
@@ -474,6 +475,8 @@ class EvaluationRuntime:
                             {"error": "attempt_budget_exceeded"},
                         )
                         return self._note_unit_failure("attempt_budget_exceeded")
+                else:
+                    attempt += 1
                 try:
                     inference = await self._execute_inference(
                         record=record, model=meta, run_index=run_index, step_base=unit_key
@@ -485,7 +488,7 @@ class EvaluationRuntime:
                         step_id=f"{unit_key}:retry:{attempt}",
                         payload={"attempt": attempt, "permanent": err.permanent, "error": str(err)[:300]},
                     )
-                    if self._store is None or err.permanent or attempt >= self._max_attempts:
+                    if err.permanent or attempt >= self._max_attempts:
                         if self._store is not None:
                             await self._store.commit_checkpoint(
                                 self._run_id,
@@ -493,10 +496,10 @@ class EvaluationRuntime:
                                 "failed_permanent",
                                 {"error": str(err)},
                             )
-                        if self._store is None and not err.permanent:
-                            raise
                         return self._note_unit_failure(str(err))
                     continue
+            if inference is None:
+                return self._note_unit_failure("attempt_budget_exceeded")
 
             await self._recorder.record(
                 event_type="agent_message",

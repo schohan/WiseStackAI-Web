@@ -129,7 +129,7 @@
 	);
 </script>
 
-<div class={isWorkspace ? "lg:flex lg:items-start" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6"}>
+<div class={isWorkspace ? "flex min-h-[calc(100vh-3.5rem)] flex-col lg:flex-row lg:items-stretch" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6"}>
 	{#if isWorkspace && workspaceId}
 		<WorkspaceSubNav
 			{orgId}
@@ -138,7 +138,7 @@
 			workspaceName={displayName}
 		/>
 	{/if}
-	<div class={isWorkspace ? "min-w-0 flex-1 px-4 py-6 sm:px-6 lg:px-8" : "min-w-0"}>
+	<div class={isWorkspace ? "workspace-canvas" : "min-w-0"}>
 	{#if !isHub}
 		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400" aria-label="Breadcrumb">
 			<ol class="flex flex-wrap items-center gap-1.5">
@@ -194,7 +194,7 @@
 	{/if}
 
 	{#if showTitleBlock}
-	<header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+	<header class="page-header mb-6">
 		<div class="min-w-0 flex-1">
 			{#if isWorkspace && workspaceId}
 				<WorkspaceNameEditor
@@ -210,7 +210,7 @@
 			{:else}
 				<h1 class="text-2xl font-bold text-slate-900 dark:text-white">{pageTitle}</h1>
 			{/if}
-			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1 max-w-2xl">{pageSubtitle}</p>
+			<p class="page-lede">{pageSubtitle}</p>
 		</div>
 
 		{#if isHub || isNew || headerActions}

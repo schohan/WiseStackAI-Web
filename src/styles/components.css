@@ -174,3 +174,140 @@
 .table-cell {
   @apply px-4 py-3 text-slate-700 dark:text-slate-300;
 }
+
+/* ─── Page structure ─── */
+
+.workspace-canvas {
+  @apply min-w-0 flex-1 bg-slate-100 px-4 py-6 dark:bg-gray-950 sm:px-6 lg:px-8;
+}
+
+.page-stack {
+  @apply flex flex-col gap-6;
+}
+
+.page-header {
+  @apply flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between;
+}
+
+.page-title {
+  @apply text-lg font-semibold tracking-tight text-slate-900 dark:text-white;
+}
+
+.page-lede {
+  @apply mt-1 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400;
+}
+
+.card-title {
+  @apply text-sm font-semibold text-slate-900 dark:text-white;
+}
+
+.card-lede {
+  @apply mt-1 max-w-2xl text-xs leading-relaxed text-slate-500 dark:text-slate-400;
+}
+
+.card-footer {
+  @apply flex items-center border-t border-slate-200 px-4 py-3 dark:border-gray-700;
+}
+
+.badge--neutral {
+  @apply bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-slate-300;
+}
+
+/* ─── Filter chips ─── */
+
+.chip-row {
+  @apply mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-gray-700;
+}
+
+.chip {
+  @apply inline-flex min-h-11 items-center rounded-full border border-slate-200
+         bg-slate-50 px-3.5 text-sm font-medium text-slate-600 transition-colors
+         hover:border-slate-300 hover:bg-white
+         dark:border-gray-600 dark:bg-gray-900 dark:text-slate-300 dark:hover:bg-gray-700;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+}
+
+.chip--active,
+.chip[aria-pressed="true"] {
+  @apply border-brand-300 bg-brand-50 text-brand-700 hover:bg-brand-50
+         dark:border-brand-700 dark:bg-brand-950/50 dark:text-brand-300 dark:hover:bg-brand-950/50;
+}
+
+.chip-clear {
+  @apply inline-flex min-h-11 items-center px-2 text-sm font-medium text-slate-500
+         hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200;
+}
+
+/* ─── Record lists ─── */
+
+.data-list-head {
+  @apply hidden border-b border-slate-200 bg-slate-50 px-4 py-2.5
+         text-xs font-medium uppercase tracking-wider text-slate-500
+         dark:border-gray-700 dark:bg-gray-900/70 dark:text-slate-400
+         lg:grid lg:grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)_minmax(6.5rem,10rem)_5.5rem]
+         lg:items-center lg:gap-x-4;
+}
+
+.data-row {
+  @apply flex min-h-11 flex-col justify-center gap-0.5 px-4 py-2.5 no-underline
+         transition-colors hover:bg-slate-50 dark:hover:bg-gray-700/40
+         lg:grid lg:grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)_minmax(6.5rem,10rem)_5.5rem]
+         lg:items-center lg:gap-x-4;
+
+  & + & {
+    @apply border-t border-slate-100 dark:border-gray-800;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: -2px;
+  }
+}
+
+.data-row-title {
+  @apply truncate text-sm font-medium text-slate-900 dark:text-white;
+}
+
+.data-row-meta {
+  @apply text-xs text-slate-500 lg:hidden;
+}
+
+.data-row-preview {
+  @apply truncate text-xs text-slate-500 lg:min-w-0;
+}
+
+.data-row-aside {
+  @apply hidden truncate text-xs text-slate-500 lg:block;
+}
+
+.data-row-end {
+  @apply hidden text-xs text-slate-500 lg:block lg:text-right;
+}
+
+.card-subhead {
+  @apply border-b border-slate-200 bg-slate-50 px-4 py-2
+         text-xs font-medium uppercase tracking-wider text-slate-500
+         dark:border-gray-700 dark:bg-gray-900/70 dark:text-slate-400;
+}
+
+.list-row {
+  @apply flex min-h-11 items-center gap-3 px-4 py-2.5 no-underline transition-colors
+         hover:bg-slate-50 dark:hover:bg-gray-700/40;
+
+  & + & {
+    @apply border-t border-slate-100 dark:border-gray-800;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: -2px;
+  }
+}
+
+.list-row + .card-subhead {
+  @apply border-t border-slate-200 dark:border-gray-700;
+}

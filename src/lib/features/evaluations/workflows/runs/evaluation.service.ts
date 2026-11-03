@@ -36,6 +36,10 @@ import type {
   RecommendationTier,
 } from "../../../../modules/recommendation-engine/recommendation.schema";
 import { evaluationBackend } from "../../../../config";
+import { jobAttemptBudget } from "../../../../job-retries";
+
+/** Failed result reads per run. Stops a bad payload from being fetched forever. */
+const resultReadAttempts = new Map<string, number>();
 import type { ExecutionStatusUpdate } from "../../../../modules/cross-service-contracts/execution-status-update";
 import { credentialsByCatalogProviderId } from "../../../model-ingestion/workflows/source-management/resolve-credentials";
 import { statusCallbackDecision } from "./evaluation-callback-decision";
@@ -454,7 +458,11 @@ export class EvaluationService {
         return updated ?? evaluation;
       }
       log.error({ err }, "sync getStatus failed");
-      throw err;
+      return {
+        ...evaluation,
+        errorMessage:
+          "Still checking this job. The last status check did not succeed, so it may look unchanged.",
+      };
     }
     log.debug(
       { remoteStatus: remote.status, progress: remote.progress },
@@ -504,7 +512,34 @@ export class EvaluationService {
 
     if (remote.status === "completed") {
       if (!(await this.repo.hasResults(evaluationId))) {
-        const remoteResults = await this.backendClient.getResults(jobId);
+        let remoteResults;
+        try {
+          remoteResults = await this.backendClient.getResults(jobId);
+          resultReadAttempts.delete(jobId);
+        } catch (err) {
+          const attempt = (resultReadAttempts.get(jobId) ?? 0) + 1;
+          resultReadAttempts.set(jobId, attempt);
+          const budget = jobAttemptBudget(evaluation.config?.maxRetries);
+          log.error({ err, attempt, budget }, "sync getResults failed");
+          if (attempt >= budget) {
+            resultReadAttempts.delete(jobId);
+            const updated = await this.failEvaluation(
+              evaluationId,
+              "evaluation results could not be read",
+              { completedAt: new Date(), progress },
+              log,
+              "result_persist",
+            );
+            await this.refundCreditsIfNeeded(evaluationId, evaluation);
+            return updated ?? evaluation;
+          }
+          return {
+            ...evaluation,
+            progress: progress ?? evaluation.progress,
+            errorMessage:
+              "This job finished, but the results could not be saved yet. It stays in progress until they can be read.",
+          };
+        }
         try {
           return await this.persistBackendResults(
             evaluation,
@@ -1231,6 +1266,17 @@ export class EvaluationService {
     await this.checkEvaluationLimit();
 
     const existingRuns = await this.repo.findRunsForDefinition(definitionId);
+    const activeRun = existingRuns.find(
+      (run) => run.status === "queued" || run.status === "running",
+    );
+    if (activeRun) {
+      throw new EvaluationInvalidStateError(
+        activeRun.status,
+        "re-run",
+        "A job is already running for this evaluation. Wait for it to finish before starting another.",
+      );
+    }
+
     const trigger =
       input.trigger ??
       (existingRuns.length === 0 ? "initial" : "manual_rerun");

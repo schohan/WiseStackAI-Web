@@ -78,7 +78,8 @@
 		</label>
 		<label class="form-group">
 			<span class="form-label text-xs">Retries</span>
-			<input class="form-input text-sm" type="number" min="0" max="10" value={config.maxRetries ?? ""} onchange={(e) => update({ maxRetries: numberValue((e.currentTarget as HTMLInputElement).value) })} />
+			<input class="form-input text-sm" type="number" min="0" max="10" placeholder="2" value={config.maxRetries ?? ""} onchange={(e) => update({ maxRetries: numberValue((e.currentTarget as HTMLInputElement).value) })} />
+			<span class="text-xs text-slate-500">Blank uses 2 retries.</span>
 		</label>
 		<label class="form-group">
 			<span class="form-label text-xs">Max cost (USD)</span>

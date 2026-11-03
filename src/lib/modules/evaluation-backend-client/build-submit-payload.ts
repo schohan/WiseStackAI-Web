@@ -9,6 +9,7 @@ import {
 } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
 import { resolveInferenceId } from "../../features/model-registry/workflows/catalog/staged-to-inference";
 import type { ProviderDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
+import { DEFAULT_JOB_MAX_RETRIES } from "../../job-retries";
 
 /** Omit null/invalid values so the execution plane contract accepts the payload. */
 export function wireInferenceSettings(
@@ -111,7 +112,7 @@ export function buildEvalSubmitPayload(input: {
   const seed = optionalNumber(config.seed);
   const concurrency = optionalNumber(config.concurrency);
   const timeoutSeconds = optionalNumber(config.timeoutSeconds);
-  const maxRetries = optionalNumber(config.maxRetries);
+  const maxRetries = optionalNumber(config.maxRetries) ?? DEFAULT_JOB_MAX_RETRIES;
   const mergedInferenceSettings = {
     ...(config.inferenceSettings ?? {}),
     ...(config.parameters ?? {}),
@@ -156,7 +157,7 @@ export function buildEvalSubmitPayload(input: {
       ...(concurrency !== undefined ? { concurrency } : {}),
       ...(budget ? { budget } : {}),
       ...(timeoutSeconds !== undefined ? { timeout_seconds: timeoutSeconds } : {}),
-      ...(maxRetries !== undefined ? { max_retries: maxRetries } : {}),
+      max_retries: maxRetries,
       ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
     },
     model_ids: evaluation.modelIds.map((id) => id.toString()),

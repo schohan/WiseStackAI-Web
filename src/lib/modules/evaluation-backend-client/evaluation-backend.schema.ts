@@ -7,6 +7,41 @@ const optionalText = z
   .nullish()
   .transform((value) => value ?? undefined);
 
+function finiteNumber(value: number | null | undefined): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? value : undefined;
+}
+
+/**
+ * Dataset cases send structured input (RAG `{ query, retrieved_contexts }`,
+ * chat messages). The execution plane echoes that value; stored results are text.
+ */
+export function textFromWire(value: unknown): string {
+  if (typeof value === "string") return value;
+  if (value == null) return "";
+  if (typeof value === "number" || typeof value === "boolean") return String(value);
+  try {
+    return JSON.stringify(value, null, 2);
+  } catch {
+    return "";
+  }
+}
+
+const wireText = z
+  .union([
+    z.string(),
+    z.number(),
+    z.boolean(),
+    z.null(),
+    z.array(z.unknown()),
+    z.record(z.unknown()),
+  ])
+  .transform((value) => textFromWire(value));
+
+const optionalFinite = z
+  .number()
+  .nullish()
+  .transform((value) => finiteNumber(value));
+
 export const EvalJobStatusResponseSchema = z.object({
   job_id: z.string().min(1),
   status: ExecutionStatusSchema,
@@ -34,25 +69,64 @@ const BackendResultRowSchema = z.object({
     message: z.string(),
   }).optional(),
   evaluator_evidence: z.record(z.unknown()).optional(),
-  input: z.string(),
-  expected_output: z.string(),
-  actual_output: z.string(),
-  scores: z.record(z.number()),
-  metadata: z.object({
-    latency_ms: z.number(),
-    token_count: z.number(),
-    cost: z.number(),
-    prompt_tokens: z.number().optional(),
-    completion_tokens: z.number().optional(),
-    cached_tokens: z.number().optional(),
-    reasoning_tokens: z.number().optional(),
-    provider_cost_usd: z.number().optional(),
-    finish_reason: z.string().optional(),
-    native_finish_reason: z.string().optional(),
-    generation_id: z.string().optional(),
-    served_model: z.string().optional(),
-    provider: z.string().optional(),
-  }),
+  input: wireText,
+  expected_output: wireText,
+  actual_output: wireText,
+  scores: z
+    .record(z.number().nullable())
+    .transform((scores) =>
+      Object.fromEntries(
+        Object.entries(scores).filter(
+          (entry): entry is [string, number] =>
+            typeof entry[1] === "number" && Number.isFinite(entry[1]),
+        ),
+      ),
+    ),
+  metadata: z
+    .object({
+      latency_ms: z.number().nullish(),
+      token_count: z.number().nullish(),
+      cost: z.number().nullish(),
+      prompt_tokens: optionalFinite,
+      completion_tokens: optionalFinite,
+      cached_tokens: optionalFinite,
+      reasoning_tokens: optionalFinite,
+      provider_cost_usd: optionalFinite,
+      finish_reason: optionalText,
+      native_finish_reason: optionalText,
+      generation_id: optionalText,
+      served_model: optionalText,
+      provider: optionalText,
+    })
+    .transform((meta) => {
+      const prompt = meta.prompt_tokens;
+      const completion = meta.completion_tokens;
+      const reported = finiteNumber(meta.token_count);
+      const tokenCount =
+        reported ??
+        (prompt != null || completion != null ? (prompt ?? 0) + (completion ?? 0) : 0);
+      return {
+        latency_ms: finiteNumber(meta.latency_ms) ?? 0,
+        token_count: tokenCount,
+        cost: finiteNumber(meta.cost) ?? 0,
+        ...(prompt != null ? { prompt_tokens: prompt } : {}),
+        ...(completion != null ? { completion_tokens: completion } : {}),
+        ...(meta.cached_tokens != null ? { cached_tokens: meta.cached_tokens } : {}),
+        ...(meta.reasoning_tokens != null
+          ? { reasoning_tokens: meta.reasoning_tokens }
+          : {}),
+        ...(meta.provider_cost_usd != null
+          ? { provider_cost_usd: meta.provider_cost_usd }
+          : {}),
+        ...(meta.finish_reason ? { finish_reason: meta.finish_reason } : {}),
+        ...(meta.native_finish_reason
+          ? { native_finish_reason: meta.native_finish_reason }
+          : {}),
+        ...(meta.generation_id ? { generation_id: meta.generation_id } : {}),
+        ...(meta.served_model ? { served_model: meta.served_model } : {}),
+        ...(meta.provider ? { provider: meta.provider } : {}),
+      };
+    }),
 });
 
 export const EvalJobResultsResponseSchema = z.object({

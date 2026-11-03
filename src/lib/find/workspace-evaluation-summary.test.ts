@@ -41,6 +41,24 @@ describe("toWorkspaceEvaluationViewModel", () => {
 		expect(view.primaryActionLabel).toBe("View results");
 	});
 
+	it("hides re-run while a job is queued or running", () => {
+		const view = toWorkspaceEvaluationViewModel("ws-1", {
+			...definition,
+			runs: [
+				{
+					_id: "run-live",
+					status: "running",
+					createdAt: "2024-02-03T00:00:00.000Z",
+					updatedAt: "2024-02-03T00:00:00.000Z",
+				},
+				...definition.runs!,
+			],
+		});
+		expect(view.activeRunCount).toBe(1);
+		expect(view.secondaryActionLabel).toBeNull();
+		expect(view.primaryActionLabel).toBe("View progress");
+	});
+
 	it("hides re-run for archived evaluations", () => {
 		const view = toWorkspaceEvaluationViewModel("ws-1", {
 			...definition,

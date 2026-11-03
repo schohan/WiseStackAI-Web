@@ -108,6 +108,14 @@ def schedule_eval(app: FastAPI, entry: JobEntry) -> None:
                     inference = MockInferenceClient(run_id=payload.run_id)
                 else:
                     raise RuntimeError(f"unsupported inference adapter: {settings.inference_mode}")
+                retries = (
+                    payload.eval_config.max_retries if payload.eval_config is not None else None
+                )
+                max_attempts = (
+                    max(1, retries + 1)
+                    if retries is not None
+                    else max(1, settings.unit_max_attempts)
+                )
                 runtime = EvaluationRuntime(
                     payload=payload,
                     registry=registry,
@@ -115,7 +123,7 @@ def schedule_eval(app: FastAPI, entry: JobEntry) -> None:
                     max_concurrent_records=settings.max_concurrent_records_per_run,
                     inference=inference,
                     store=store,
-                    max_attempts=settings.unit_max_attempts,
+                    max_attempts=max_attempts,
                     max_agent_steps=settings.agent_max_steps,
                 )
                 await runtime.run()

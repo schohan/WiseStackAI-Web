@@ -470,9 +470,10 @@ export class EvaluationLimitError extends Error {
 }
 
 export class EvaluationInvalidStateError extends Error {
-  constructor(currentStatus: string, attemptedAction: string) {
+  constructor(currentStatus: string, attemptedAction: string, message?: string) {
     super(
-      `Cannot ${attemptedAction} an evaluation with status "${currentStatus}"`,
+      message ??
+        `Cannot ${attemptedAction} an evaluation with status "${currentStatus}"`,
     );
     this.name = "EvaluationInvalidStateError";
   }

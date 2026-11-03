@@ -195,31 +195,71 @@
 	<a
 		href={FIND_ROUTES.workspacePrompt(workspaceId, item.id)}
 		data-prompt-id={item.id}
-		class="flex min-h-11 flex-col justify-center gap-0.5 border-b border-slate-100 py-2 no-underline hover:bg-slate-50 dark:border-gray-800 dark:hover:bg-gray-800/60 lg:flex-row lg:items-center lg:gap-4"
+		class="data-row"
 	>
-		<span class="truncate text-sm font-medium text-slate-900 dark:text-white" title={item.name}>
+		<span class="data-row-title" title={item.name}>
 			{item.name}
 		</span>
-		<span class="text-xs text-slate-500 lg:hidden">
+		<span class="data-row-meta">
 			{promptSharingWord(item)} · {promptTimeAgo(item.updatedAt)}
 		</span>
-		<span class="truncate text-xs text-slate-500 lg:min-w-0 lg:flex-1">{promptPreview(item)}</span>
-		<span class="hidden shrink-0 text-xs text-slate-500 lg:inline">{promptSharingWord(item)}</span>
-		<span class="hidden shrink-0 text-xs text-slate-500 lg:inline">{promptTimeAgo(item.updatedAt)}</span>
+		<span class="data-row-preview">{promptPreview(item)}</span>
+		<span class="data-row-aside">{promptSharingWord(item)}</span>
+		<span class="data-row-end">{promptTimeAgo(item.updatedAt)}</span>
 	</a>
+{/snippet}
+
+{#snippet listHead()}
+	<div class="data-list-head" aria-hidden="true">
+		<span>Name</span>
+		<span>Preview</span>
+		<span>Sharing</span>
+		<span class="data-row-end">Updated</span>
+	</div>
 {/snippet}
 
 {#snippet moreButton(group: "in" | "shared" | "flat", shown: number, total: number, state: "idle" | "loading" | "error")}
 	{#if shown < total || state === "error"}
-		<button
-			type="button"
-			class="btn btn--secondary mt-3 min-h-11"
-			disabled={state === "loading"}
-			onclick={() => showMore(group)}
-		>
-			{moreLabel(shown, total, state)}
-		</button>
+		<div class="card-footer">
+			<button
+				type="button"
+				class="btn btn--secondary min-h-11"
+				disabled={state === "loading"}
+				onclick={() => showMore(group)}
+			>
+				{moreLabel(shown, total, state)}
+			</button>
+		</div>
 	{/if}
+{/snippet}
+
+{#snippet groupSection(
+	title: string,
+	empty: string,
+	items: PromptTemplateRecord[],
+	group: "in" | "shared",
+	total: number,
+	state: "idle" | "loading" | "error",
+)}
+	<section class="card overflow-hidden" aria-label={title}>
+		<div class="card-header flex items-center justify-between gap-3">
+			<h3 class="card-title">{title}</h3>
+			{#if total > 0}
+				<span class="badge badge--neutral">{total}</span>
+			{/if}
+		</div>
+		{#if items.length === 0}
+			<div class="card-body">
+				<p class="text-sm text-slate-500">{empty}</p>
+			</div>
+		{:else}
+			{@render listHead()}
+			{#each items as item (item.id)}
+				{@render row(item)}
+			{/each}
+			{@render moreButton(group, items.length, total, state)}
+		{/if}
+	</section>
 {/snippet}
 
 <FindModelsWorkspaceLayout
@@ -232,103 +272,113 @@
 >
 	<WorkspaceTabPanel>
 		{#if !canRead}
-			<p class="text-sm text-slate-700 dark:text-slate-200">You don't have access to prompts.</p>
+			<div class="card card-body">
+				<p class="text-sm text-slate-700 dark:text-slate-200">You don't have access to prompts.</p>
+			</div>
 		{:else}
-			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Prompts</h2>
-			<p class="mt-1 text-sm text-slate-500">Reusable text for Try this model and Model Matcher.</p>
-			{#if canCreate}
-				<a class="btn btn--primary mt-4 min-h-11" href={FIND_ROUTES.workspacePromptNew(workspaceId)}>
-					New prompt
-				</a>
-			{/if}
+			<div class="page-stack">
+				<header class="page-header">
+					<div class="min-w-0">
+						<h2 class="page-title">Prompts</h2>
+						<p class="page-lede">Reusable text for Try this model and Model Matcher.</p>
+					</div>
+					{#if canCreate}
+						<a class="btn btn--primary min-h-11 shrink-0" href={FIND_ROUTES.workspacePromptNew(workspaceId)}>
+							New prompt
+						</a>
+					{/if}
+				</header>
 
-			<div class="mt-4 max-w-xl">
-				<label class="form-label" for="prompt-search">Search prompts</label>
-				<input
-					id="prompt-search"
-					class="form-input"
-					placeholder="Search by name or text"
-					bind:value={query}
-				/>
-			</div>
+				<section class="card" aria-label="Find prompts">
+					<div class="card-body">
+						<div class="max-w-xl">
+							<label class="form-label" for="prompt-search">Search prompts</label>
+							<input
+								id="prompt-search"
+								class="form-input mt-1.5"
+								placeholder="Search by name or text"
+								bind:value={query}
+							/>
+						</div>
+						<div class="chip-row" role="group" aria-label="Filter prompts">
+							{#each [{ id: "mine", label: "Mine" }, { id: "team", label: "Team" }, { id: "org", label: "Organization" }] as option (option.id)}
+								<button
+									type="button"
+									class="chip"
+									aria-pressed={chip === option.id}
+									onclick={() => (chip = chip === option.id ? null : (option.id as Chip))}
+								>
+									{option.label}
+								</button>
+							{/each}
+							{#if chip}
+								<button type="button" class="chip-clear" onclick={clearFilters}>
+									Clear filter
+								</button>
+							{/if}
+						</div>
+					</div>
+				</section>
 
-			<div class="mt-3 flex flex-wrap items-center gap-2" role="group" aria-label="Filter prompts">
-				{#each [{ id: "mine", label: "Mine" }, { id: "team", label: "Team" }, { id: "org", label: "Organization" }] as option (option.id)}
-					<button
-						type="button"
-						class="min-h-11 rounded-full px-3 text-sm {chip === option.id
-							? 'bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300'
-							: 'text-slate-600 hover:bg-slate-100 dark:text-slate-300 dark:hover:bg-gray-800'}"
-						aria-pressed={chip === option.id}
-						onclick={() => (chip = chip === option.id ? null : (option.id as Chip))}
-					>
-						{option.label}
-					</button>
-				{/each}
-				{#if chip}
-					<button type="button" class="min-h-11 px-2 text-sm text-slate-600 dark:text-slate-300" onclick={clearFilters}>
-						Clear filter
-					</button>
+				{#if teamDirectoryError}
+					<div class="card card-body flex flex-wrap items-center gap-3" role="alert">
+						<p class="text-sm text-slate-700 dark:text-slate-200">Couldn't load team prompts.</p>
+						<button type="button" class="btn btn--secondary min-h-11" onclick={() => reload()}>Retry</button>
+					</div>
 				{/if}
-			</div>
 
-			{#if teamDirectoryError}
-				<p class="mt-4 text-sm text-slate-700 dark:text-slate-200" role="alert">
-					Couldn't load team prompts.
-					<button type="button" class="btn btn--ghost min-h-11" onclick={() => reload()}>Retry</button>
-				</p>
-			{/if}
-
-			<div class="mt-6">
 				{#if phase === "loading"}
-					<p class="text-sm text-slate-500">Loading prompts…</p>
+					<div class="card card-body">
+						<p class="text-sm text-slate-500">Loading prompts…</p>
+					</div>
 				{:else if phase === "searching"}
-					<p class="text-sm text-slate-500">Searching…</p>
+					<div class="card card-body">
+						<p class="text-sm text-slate-500">Searching…</p>
+					</div>
 				{:else if error}
-					<p class="text-sm text-slate-700 dark:text-slate-200" role="alert">
-						{error}
-						<button type="button" class="btn btn--ghost min-h-11" onclick={() => reload()}>Retry</button>
-					</p>
+					<div class="card card-body flex flex-wrap items-center gap-3" role="alert">
+						<p class="text-sm text-slate-700 dark:text-slate-200">{error}</p>
+						<button type="button" class="btn btn--secondary min-h-11" onclick={() => reload()}>Retry</button>
+					</div>
 				{:else if filtering && (chip ? flatTotal === 0 : inTotal === 0 && sharedTotal === 0)}
-					<p class="text-sm text-slate-700 dark:text-slate-200">No prompts match.</p>
-					<button type="button" class="btn btn--ghost mt-2 min-h-11" onclick={clearFilters}>Clear</button>
+					<div class="card card-body">
+						<p class="text-sm text-slate-700 dark:text-slate-200">No prompts match.</p>
+						<button type="button" class="btn btn--secondary mt-3 min-h-11" onclick={clearFilters}>Clear</button>
+					</div>
 				{:else if fullEmpty}
-					<p class="text-sm text-slate-700 dark:text-slate-200">You don't have any prompts yet.</p>
-					<p class="mt-1 text-sm text-slate-500">Save one here, or write it while you try a model.</p>
+					<div class="card card-body">
+						<p class="text-sm text-slate-700 dark:text-slate-200">You don't have any prompts yet.</p>
+						<p class="mt-1 text-sm text-slate-500">Save one here, or write it while you try a model.</p>
+					</div>
 				{:else if chip}
-					<div>
+					<section class="card overflow-hidden" aria-label="Results">
+						<div class="card-header flex items-center justify-between gap-3">
+							<h3 class="card-title">Results</h3>
+							<span class="badge badge--neutral">{flatTotal}</span>
+						</div>
+						{@render listHead()}
 						{#each flatItems as item (item.id)}
 							{@render row(item)}
 						{/each}
 						{@render moreButton("flat", flatItems.length, flatTotal, flatMoreState)}
-					</div>
+					</section>
 				{:else}
-					<section>
-						<h3 class="text-sm font-medium text-slate-700 dark:text-slate-200">In this workspace</h3>
-						{#if inItems.length === 0}
-							<p class="mt-2 text-sm text-slate-500">Nothing saved in this workspace yet.</p>
-						{:else}
-							<div class="mt-2">
-								{#each inItems as item (item.id)}
-									{@render row(item)}
-								{/each}
-								{@render moreButton("in", inItems.length, inTotal, inMoreState)}
-							</div>
-						{/if}
-					</section>
-					<section class="mt-6">
-						<h3 class="text-sm font-medium text-slate-700 dark:text-slate-200">Shared with you</h3>
-						{#if sharedItems.length === 0}
-							<p class="mt-2 text-sm text-slate-500">Nothing shared with you yet.</p>
-						{:else}
-							<div class="mt-2">
-								{#each sharedItems as item (item.id)}
-									{@render row(item)}
-								{/each}
-								{@render moreButton("shared", sharedItems.length, sharedTotal, sharedMoreState)}
-							</div>
-						{/if}
-					</section>
+					{@render groupSection(
+						"In this workspace",
+						"Nothing saved in this workspace yet.",
+						inItems,
+						"in",
+						inTotal,
+						inMoreState,
+					)}
+					{@render groupSection(
+						"Shared with you",
+						"Nothing shared with you yet.",
+						sharedItems,
+						"shared",
+						sharedTotal,
+						sharedMoreState,
+					)}
 				{/if}
 			</div>
 		{/if}

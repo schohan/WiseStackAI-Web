@@ -845,6 +845,7 @@
 							<tbody>
 								{#each sortedModelResults as result (result.modelId)}
 									{@const rollup = rollupFor(result.modelId)}
+									{@const primaryStats = modelMetricStats(results, result.modelId, evaluation.config.metrics[0] ?? "")}
 									<tr class="border-b border-slate-100 dark:border-gray-800">
 										<td class="px-4 py-3">#{result.rank}</td>
 										<td class="px-4 py-3">
@@ -863,7 +864,6 @@
 												{/if}
 											</td>
 										{/each}
-										{@const primaryStats = modelMetricStats(results, result.modelId, evaluation.config.metrics[0] ?? "")}
 										<td class="px-4 py-3 text-right text-xs text-slate-500">
 											{primaryStats ? `±${(primaryStats.confidence95 * 100).toFixed(1)}pp · n=${primaryStats.count}` : "—"}
 										</td>

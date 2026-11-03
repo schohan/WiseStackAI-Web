@@ -128,14 +128,14 @@ async def _run_matcher_model(
             )
             return output
 
-    while True:
+    while attempt <= max_attempts:
         if abort_event.is_set():
             raise asyncio.CancelledError
         try:
             output = await chat(inference_id, prompt, context)
         except OpenRouterChatError as err:
             permanent = _permanent_status(err.status)
-            if store is None or permanent or attempt >= max_attempts:
+            if permanent or attempt >= max_attempts:
                 output = ModelMatcherRunOutput(inference_id=inference_id, error=str(err))
                 if store is not None:
                     await store.commit_checkpoint(
@@ -145,8 +145,10 @@ async def _run_matcher_model(
                         {"output": output.model_dump(mode="json")},
                     )
                 return output
-            checkpoint = await store.begin_attempt(job_id, inference_id)
-            attempt = checkpoint.attempt_count
+            attempt += 1
+            if store is not None:
+                checkpoint = await store.begin_attempt(job_id, inference_id)
+                attempt = max(attempt, checkpoint.attempt_count)
             continue
         except Exception as err:  # noqa: BLE001
             output = ModelMatcherRunOutput(
@@ -169,6 +171,16 @@ async def _run_matcher_model(
                 {"output": output.model_dump(mode="json")},
             )
         return output
+
+    output = ModelMatcherRunOutput(inference_id=inference_id, error="attempt_budget_exceeded")
+    if store is not None:
+        await store.commit_checkpoint(
+            job_id,
+            inference_id,
+            "failed_permanent",
+            {"output": output.model_dump(mode="json")},
+        )
+    return output
 
 
 async def run_live_model_matcher(

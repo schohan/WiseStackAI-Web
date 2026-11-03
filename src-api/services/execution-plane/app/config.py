@@ -33,6 +33,7 @@ class Settings(BaseSettings):
     job_database_url: str = "sqlite+aiosqlite:///./data/jobs.db"
     job_seal_key: str | None = None
     job_lease_seconds: int = 60
+    # First try plus DEFAULT retries (2). Matches src/lib/job-retries.ts.
     unit_max_attempts: int = 3
     control_plane_url: str = ""
     callback_max_attempts: int = 8

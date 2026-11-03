@@ -35,7 +35,7 @@
 		onMergeSelection: (modelIds: string[]) => void;
 		onExtraRowsChange: (rows: PresetMatchResult[], collectionName: string | null) => void;
 		onCapabilityFiltersChange?: (filters: string[]) => void;
-		/** Context-window and price sliders, plus sort. Matcher only. */
+		/** Context-window and price sliders, plus sort. */
 		showRangeFilters?: boolean;
 		selectionHint?: string;
 		/**

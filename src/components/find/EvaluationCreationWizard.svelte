@@ -509,8 +509,8 @@
 				></textarea>
 			</div>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-4">
-				Start with your goal — next you'll filter models by capability and shortlist candidates
-				for this evaluation.
+				Start with your goal — next you'll filter models by capability, context, and price, then
+				shortlist candidates for this evaluation.
 			</p>
 		</div>
 	{:else if currentStep === "models"}
@@ -522,6 +522,7 @@
 			{collectionLabel}
 			loading={modelsLoading}
 			shortlistedIds={selectedModelIds}
+			showRangeFilters
 			onAdd={addModel}
 			onRemove={removeModel}
 			onClear={clearModelSelection}

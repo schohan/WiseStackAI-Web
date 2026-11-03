@@ -77,6 +77,7 @@ describe("buildEvalSubmitPayload", () => {
     const wire = JSON.parse(JSON.stringify(payload)) as typeof payload;
     expect(wire.eval_config).toEqual({
       metrics: ["accuracy"],
+      max_retries: 2,
       metadata: { mock_scenario: "success-realistic" },
     });
     expect(wire.agent_config).not.toHaveProperty("inference_settings");

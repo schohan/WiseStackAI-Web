@@ -62,6 +62,7 @@
 	const activeRuns = $derived(
 		runs.filter((r) => r.status === "queued" || r.status === "running"),
 	);
+	const rerunBlocked = $derived(activeRuns.length > 0);
 
 	/** Stable key — only changes when the set of active run ids changes, not on progress ticks. */
 	const activeRunIdsKey = $derived(
@@ -122,7 +123,11 @@
 				}),
 			};
 		}
-		if (canRun && (definition.defaultConfig?.metrics.length ?? 0) > 0) {
+		if (
+			canRun &&
+			!rerunBlocked &&
+			(definition.defaultConfig?.metrics.length ?? 0) > 0
+		) {
 			return {
 				label: actionLoading ? "Starting…" : "Re-run",
 				disabled: actionLoading,
@@ -174,9 +179,9 @@
 						...r,
 						status: String(updated.status),
 						errorMessage:
-							typeof updated.errorMessage === "string"
+							typeof updated.errorMessage === "string" && updated.errorMessage.trim()
 								? updated.errorMessage
-								: r.errorMessage,
+								: undefined,
 						progress:
 							updated.progress &&
 							typeof (updated.progress as { completed: number }).completed === "number"
@@ -249,7 +254,7 @@
 	}
 
 	async function handleRerun() {
-		if (!definition?.defaultConfig?.metrics.length) return;
+		if (!definition?.defaultConfig?.metrics.length || rerunBlocked) return;
 		actionLoading = true;
 		actionError = null;
 		try {
@@ -362,8 +367,9 @@
 				{#if canRun && definition.status !== "archived" && definition.defaultConfig?.metrics.length}
 					<button
 						type="button"
-						class="btn btn--primary text-sm"
-						disabled={actionLoading}
+						class="btn btn--primary text-sm disabled:cursor-not-allowed disabled:opacity-50"
+						disabled={actionLoading || rerunBlocked}
+						title={rerunBlocked ? "Wait for the current job to finish" : undefined}
 						onclick={handleRerun}
 					>
 						{actionLoading ? "Starting…" : "Re-run"}
@@ -438,7 +444,16 @@
 									</p>
 									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 										Submitted {new Date(run.createdAt).toLocaleString()}
+										{#if run.progress && run.progress.total > 0}
+											· {run.progress.completed}/{run.progress.total} samples
+										{/if}
+										· Updated {new Date(run.updatedAt).toLocaleString()}
 									</p>
+									{#if run.errorMessage}
+										<p class="mt-2 text-xs text-amber-800 dark:text-amber-200">
+											{run.errorMessage}
+										</p>
+									{/if}
 								</div>
 								{#if canRun}
 									<button

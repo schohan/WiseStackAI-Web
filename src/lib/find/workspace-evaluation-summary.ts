@@ -190,6 +190,10 @@ function getSecondaryAction(
 	evaluation: WorkspaceEvaluation,
 ): { label: string; href: string } | null {
 	if (evaluation.status === "draft" || evaluation.status === "archived") return null;
+	const activeRun = (evaluation.runs ?? []).some(
+		(run) => run.status === "running" || run.status === "queued",
+	);
+	if (activeRun) return null;
 	const canRerun =
 		evaluation.datasetId &&
 		modelIdsFor(evaluation).length > 0 &&
