@@ -15,24 +15,56 @@ export type DatasetFormat = "json" | "csv" | "jsonl";
 /** Where a dataset is visible and who owns it. */
 export type DatasetScope = "org" | "team" | "evaluation";
 
-// ── Sample ──────────────────────────────────────────────────────────
+// ── Test-case contract ──────────────────────────────────────────────
 
+/** Values that can be persisted in a dataset without coercion or loss. */
+export type JsonPrimitive = string | number | boolean | null;
+export type JsonValue = JsonPrimitive | JsonObject | JsonValue[];
+export interface JsonObject {
+  [key: string]: JsonValue;
+}
+
+export const GOLDEN_DATASET_CASE_KINDS = [
+  "text_generation",
+  "chat",
+  "rag",
+  "structured_output",
+  "agent",
+] as const;
+export type GoldenDatasetCaseKind = (typeof GOLDEN_DATASET_CASE_KINDS)[number];
+
+export type ExpectedAssertion =
+  | { type: "equals"; value: JsonValue }
+  | { type: "contains"; value: string | string[] }
+  | { type: "matches"; pattern: string; flags?: string }
+  | { type: "json_schema"; schema: JsonObject };
+
+export interface GoldenDatasetEnvironment {
+  [key: string]: JsonValue;
+}
+
+export interface GoldenDatasetMetadata {
+  [key: string]: JsonValue;
+}
+
+/**
+ * A portable, self-contained evaluation test case.
+ *
+ * IDs are caller-assigned rather than generated during parsing so re-importing
+ * a file preserves test-case identity across dataset versions.
+ */
 export interface GoldenDatasetSample {
-  input: string;
-  expectedOutput: string;
-  evaluationCriteria?: string[];
-  /** Retrieval context chunks (DeepEval-style). */
-  context?: string[];
-  /** Originating document name when synthesized from files. */
+  id: string;
+  kind: GoldenDatasetCaseKind;
+  input: JsonValue;
+  /** Optional supporting documents, messages, or tool state. */
+  context?: JsonValue;
+  expected: ExpectedAssertion;
+  environment: GoldenDatasetEnvironment;
+  metadata: GoldenDatasetMetadata;
+  tags: string[];
+  /** Originating document name when the test case was synthesized from a file. */
   sourceFile?: string;
-  synthesisMetadata?: {
-    provider: string;
-    jobId: string;
-    generatedAt: string;
-    inferenceId?: string;
-    displayName?: string;
-    runner?: "mock" | "live";
-  };
 }
 
 // ── Version reference (lightweight, stored in dataset's versions[]) ─

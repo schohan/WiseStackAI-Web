@@ -1,86 +1,302 @@
 [
   {
-    "input": "Why charged twice?",
-    "expectedOutput": "Check billing history; share transaction IDs for reconciliation.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-01",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Why charged twice?"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Check billing history; share transaction IDs for reconciliation."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "accuracy",
       "empathy"
     ]
   },
   {
-    "input": "How export data?",
-    "expectedOutput": "Settings → Privacy → Export data; link within 24h.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-02",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "How export data?"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Settings \u2192 Privacy \u2192 Export data; link within 24h."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "accuracy"
     ]
   },
   {
-    "input": "App crashes in settings",
-    "expectedOutput": "Update app; send device/OS via Report a bug.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-03",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "App crashes in settings"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Update app; send device/OS via Report a bug."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "empathy"
     ]
   },
   {
-    "input": "Cancel subscription",
-    "expectedOutput": "Settings → Billing → Cancel; access until period end.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-04",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Cancel subscription"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Settings \u2192 Billing \u2192 Cancel; access until period end."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "accuracy"
     ]
   },
   {
-    "input": "Wrong item shipped",
-    "expectedOutput": "We will send a return label and replacement.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-05",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Wrong item shipped"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "We will send a return label and replacement."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "empathy"
     ]
   },
   {
-    "input": "Feature not working",
-    "expectedOutput": "Try cache clear; if persists share screen recording.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-06",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Feature not working"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Try cache clear; if persists share screen recording."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "actionable"
     ]
   },
   {
-    "input": "Upgrade plan",
-    "expectedOutput": "Billing → Change plan; proration applies.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-07",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Upgrade plan"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Billing \u2192 Change plan; proration applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "accuracy"
     ]
   },
   {
-    "input": "Forgot password",
-    "expectedOutput": "Use Forgot password on login; check spam folder.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-08",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Forgot password"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Use Forgot password on login; check spam folder."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "accuracy"
     ]
   },
   {
-    "input": "Invoice copy",
-    "expectedOutput": "Billing → Invoices → Download PDF.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-09",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Invoice copy"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Billing \u2192 Invoices \u2192 Download PDF."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "brevity"
     ]
   },
   {
-    "input": "Refund timeline",
-    "expectedOutput": "Refunds post in 5-7 business days after approval.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-10",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Refund timeline"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Refunds post in 5-7 business days after approval."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "accuracy"
     ]
   },
   {
-    "input": "Two-factor issues",
-    "expectedOutput": "Re-sync authenticator or use backup codes.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-11",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Two-factor issues"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Re-sync authenticator or use backup codes."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "actionable"
     ]
   },
   {
-    "input": "Contact human",
-    "expectedOutput": "Open ticket with order number for agent review.",
-    "evaluationCriteria": [
+    "id": "customer_support_agent-12",
+    "kind": "chat",
+    "input": [
+      {
+        "role": "user",
+        "content": "Contact human"
+      }
+    ],
+    "expected": {
+      "type": "equals",
+      "value": "Open ticket with order number for agent review."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CUSTOMER_SUPPORT_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "customer_support_agent",
       "accuracy"
     ]
   }

@@ -1,96 +1,276 @@
 [
   {
-    "input": "Doc excerpt 1: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-01",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 1: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 2: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-02",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 2: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 3: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-03",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 3: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 4: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-04",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 4: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 5: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-05",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 5: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 6: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-06",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 6: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 7: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-07",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 7: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 8: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-08",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 8: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 9: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-09",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 9: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 10: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-10",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 10: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 11: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-11",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 11: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]
   },
   {
-    "input": "Doc excerpt 12: Our SLA is 99.9% uptime. Question: What is the SLA?",
-    "expectedOutput": "The stated SLA is 99.9% uptime.",
-    "evaluationCriteria": [
+    "id": "doc_qa-12",
+    "kind": "rag",
+    "input": {
+      "query": "Doc excerpt 12: Our SLA is 99.9% uptime. Question: What is the SLA?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The stated SLA is 99.9% uptime."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "DOC_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "doc_qa",
       "groundedness",
       "accuracy"
     ]

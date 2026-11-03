@@ -1,85 +1,368 @@
 [
   {
-    "input": "Contact jane.doe@company.com",
-    "expectedOutput": "{\"entities\":[{\"type\":\"EMAIL\",\"value\":\"jane.doe@company.com\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-01",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Contact jane.doe@company.com"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "EMAIL",
+            "value": "jane.doe@company.com"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "Order #9921 to 400 Broad St",
-    "expectedOutput": "{\"entities\":[{\"type\":\"ORDER_ID\",\"value\":\"9921\"},{\"type\":\"ADDRESS\",\"value\":\"400 Broad St\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-02",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Order #9921 to 400 Broad St"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "ORDER_ID",
+            "value": "9921"
+          },
+          {
+            "type": "ADDRESS",
+            "value": "400 Broad St"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "Invoice INV-2024-009 from Acme Corp",
-    "expectedOutput": "{\"entities\":[{\"type\":\"INVOICE\",\"value\":\"INV-2024-009\"},{\"type\":\"ORG\",\"value\":\"Acme Corp\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-03",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Invoice INV-2024-009 from Acme Corp"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "INVOICE",
+            "value": "INV-2024-009"
+          },
+          {
+            "type": "ORG",
+            "value": "Acme Corp"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "CEO Maria Chen at TechCo",
-    "expectedOutput": "{\"entities\":[{\"type\":\"PERSON\",\"value\":\"Maria Chen\"},{\"type\":\"ORG\",\"value\":\"TechCo\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-04",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "CEO Maria Chen at TechCo"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "PERSON",
+            "value": "Maria Chen"
+          },
+          {
+            "type": "ORG",
+            "value": "TechCo"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "SKU ABC-1002 quantity 3",
-    "expectedOutput": "{\"entities\":[{\"type\":\"SKU\",\"value\":\"ABC-1002\"},{\"type\":\"QTY\",\"value\":\"3\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-05",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "SKU ABC-1002 quantity 3"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "SKU",
+            "value": "ABC-1002"
+          },
+          {
+            "type": "QTY",
+            "value": "3"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "Flight UA154 departs SFO",
-    "expectedOutput": "{\"entities\":[{\"type\":\"FLIGHT\",\"value\":\"UA154\"},{\"type\":\"LOC\",\"value\":\"SFO\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-06",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Flight UA154 departs SFO"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "FLIGHT",
+            "value": "UA154"
+          },
+          {
+            "type": "LOC",
+            "value": "SFO"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "Patient ID P-77821",
-    "expectedOutput": "{\"entities\":[{\"type\":\"PATIENT_ID\",\"value\":\"P-77821\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-07",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Patient ID P-77821"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "PATIENT_ID",
+            "value": "P-77821"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "No entities in this line",
-    "expectedOutput": "{\"entities\":[]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-08",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "No entities in this line"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": []
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "Wire to IBAN DE89370400440532013000",
-    "expectedOutput": "{\"entities\":[{\"type\":\"IBAN\",\"value\":\"DE89370400440532013000\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-09",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Wire to IBAN DE89370400440532013000"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "IBAN",
+            "value": "DE89370400440532013000"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "Ticket #4412 escalated",
-    "expectedOutput": "{\"entities\":[{\"type\":\"TICKET\",\"value\":\"4412\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-10",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Ticket #4412 escalated"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "TICKET",
+            "value": "4412"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "Warehouse WH-07 Seattle",
-    "expectedOutput": "{\"entities\":[{\"type\":\"WAREHOUSE\",\"value\":\"WH-07\"},{\"type\":\"CITY\",\"value\":\"Seattle\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-11",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Warehouse WH-07 Seattle"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "WAREHOUSE",
+            "value": "WH-07"
+          },
+          {
+            "type": "CITY",
+            "value": "Seattle"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   },
   {
-    "input": "Policy POL-HR-003 section 2",
-    "expectedOutput": "{\"entities\":[{\"type\":\"POLICY\",\"value\":\"POL-HR-003\"}]}",
-    "evaluationCriteria": [
+    "id": "entity_extraction-12",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Policy POL-HR-003 section 2"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "entities": [
+          {
+            "type": "POLICY",
+            "value": "POL-HR-003"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "ENTITY_EXTRACTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "entity_extraction",
       "entity_extraction"
     ]
   }

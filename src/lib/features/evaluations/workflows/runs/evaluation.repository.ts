@@ -1,22 +1,32 @@
-import { type Db, ObjectId } from "mongodb";
+import { createHash } from "node:crypto";
+import { type Db, ObjectId, type Document, type Filter } from "mongodb";
 import {
   EVALUATIONS_COLLECTION,
+  EVALUATION_ARTIFACTS_COLLECTION,
   EVALUATION_RESULTS_COLLECTION,
+  EVALUATION_TRACES_COLLECTION,
   type EvaluationDocument,
+  type EvaluationArtifactDocument,
   type EvaluationResultDocument,
+  type EvaluationResultFilters,
   type EvaluationStatus,
   type EvaluationSummary,
+  type EvaluationTraceDocument,
+  type EvaluationTraceEvent,
+  type EvaluationTraceFilters,
   type CreateEvaluationInput,
   type UpdateEvaluationInput,
   type CreateEvaluationRunInput,
   type SharedWith,
   type EvaluationKind,
   type EvaluationRunTrigger,
-  type EvaluationTraceEvent,
 } from "./evaluation.schema";
 import type {
   EvaluationCanonicalDatasetLink,
   EvaluationChampionSelection,
+  EvaluationBaseline,
+  EvaluationDataPolicy,
+  EvaluationGovernanceDecision,
   EvaluationDriftWatchConfig,
 } from "./evaluation-governance.schema";
 import {
@@ -164,6 +174,12 @@ export class EvaluationRepository {
         metrics: input.config!.metrics,
         runsPerSample: input.config!.runsPerSample,
         inferenceSettings: input.config!.inferenceSettings,
+        seed: input.config!.seed,
+        concurrency: input.config!.concurrency,
+        budget: input.config!.budget,
+        timeoutSeconds: input.config!.timeoutSeconds,
+        maxRetries: input.config!.maxRetries,
+        parameters: input.config!.parameters,
       };
       doc.runMode = input.runMode ?? "full";
       doc.evaluationPreset = input.evaluationPreset ?? "balanced";
@@ -251,6 +267,12 @@ export class EvaluationRepository {
         runsPerSample: config.runsPerSample,
         temperature: config.temperature,
         inferenceSettings: config.inferenceSettings,
+        seed: config.seed,
+        concurrency: config.concurrency,
+        budget: config.budget,
+        timeoutSeconds: config.timeoutSeconds,
+        maxRetries: config.maxRetries,
+        parameters: config.parameters,
       },
       runMode: definition.runMode ?? "full",
       evaluationPreset: definition.evaluationPreset ?? "balanced",
@@ -260,6 +282,7 @@ export class EvaluationRepository {
         storeRawOutputs: true,
       },
       runTrigger: input.trigger ?? "initial",
+      ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
       status: "queued",
       progress: { completed: 0, total: 0 },
       createdBy,
@@ -270,6 +293,8 @@ export class EvaluationRepository {
     if (definition.projectId) {
       doc.projectId = definition.projectId;
     }
+    if (definition.baseline) doc.baseline = definition.baseline;
+    if (definition.dataPolicy) doc.dataPolicy = definition.dataPolicy;
     if (input.triggeredByDriftAlertId) {
       doc.triggeredByDriftAlertId = new ObjectId(input.triggeredByDriftAlertId);
     }
@@ -336,6 +361,14 @@ export class EvaluationRepository {
     const idList = [...ids.values()];
 
     await this.db.collection(EVALUATION_RESULTS_COLLECTION).deleteMany({
+      organizationId: this.orgId,
+      evaluationId: { $in: idList },
+    });
+    await this.db.collection(EVALUATION_TRACES_COLLECTION).deleteMany({
+      organizationId: this.orgId,
+      evaluationId: { $in: idList },
+    });
+    await this.db.collection(EVALUATION_ARTIFACTS_COLLECTION).deleteMany({
       organizationId: this.orgId,
       evaluationId: { $in: idList },
     });
@@ -514,6 +547,38 @@ export class EvaluationRepository {
       );
   }
 
+  async setGovernance(
+    id: ObjectId,
+    patch: { baseline?: EvaluationBaseline; dataPolicy?: EvaluationDataPolicy },
+  ): Promise<EvaluationDocument | null> {
+    return this.db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).findOneAndUpdate(
+      { _id: id, organizationId: this.orgId, kind: "definition" },
+      { $set: { ...patch, updatedAt: new Date() } },
+      { returnDocument: "after" },
+    );
+  }
+
+  async saveGovernanceDecision(
+    id: ObjectId,
+    decision: EvaluationGovernanceDecision,
+  ): Promise<void> {
+    await this.db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).updateOne(
+      { _id: id, organizationId: this.orgId },
+      { $set: { governanceDecision: decision, updatedAt: new Date() } },
+    );
+  }
+
+  async findRunByIdempotencyKey(
+    definitionId: ObjectId,
+    key: string,
+  ): Promise<EvaluationDocument | null> {
+    return this.db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).findOne({
+      organizationId: this.orgId,
+      definitionId,
+      idempotencyKey: key,
+    });
+  }
+
   async findWithDriftWatchEnabled(
     presetId: ObjectId,
   ): Promise<EvaluationDocument[]> {
@@ -682,20 +747,73 @@ export class EvaluationRepository {
     if (results.length === 0) return 0;
 
     const res = await this.db
-      .collection(EVALUATION_RESULTS_COLLECTION)
-      .insertMany(results);
+      .collection<EvaluationResultDocument>(EVALUATION_RESULTS_COLLECTION)
+      .bulkWrite(
+        results.map((result) => ({
+          updateOne: {
+            filter: {
+              organizationId: this.orgId,
+              evaluationId: result.evaluationId,
+              modelId: result.modelId,
+              caseId: result.caseId,
+              attempt: result.attempt,
+            },
+            update: {
+              $set: { ...result, updatedAt: new Date() },
+              $setOnInsert: { createdAt: result.createdAt },
+            },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      );
 
-    return res.insertedCount;
+    return res.upsertedCount + res.modifiedCount;
   }
 
-  async replaceTraceEvents(
+  async saveTraceEvents(
     id: ObjectId,
     events: EvaluationTraceEvent[],
-  ): Promise<void> {
-    await this.db.collection(EVALUATIONS_COLLECTION).updateOne(
-      { _id: id, organizationId: this.orgId },
-      { $set: { traceEvents: events, updatedAt: new Date() } },
-    );
+  ): Promise<number> {
+    if (events.length === 0) return 0;
+    const now = new Date();
+    const traces = events.map((event) => toTraceDocument(this.orgId, id, event, now));
+    const artifacts = traces.flatMap((trace) => toArtifactDocuments(trace, now));
+    const traceResult = await this.db
+      .collection<EvaluationTraceDocument>(EVALUATION_TRACES_COLLECTION)
+      .bulkWrite(
+        traces.map((trace) => ({
+          updateOne: {
+            filter: {
+              organizationId: this.orgId,
+              evaluationId: id,
+              eventKey: trace.eventKey,
+            },
+            update: { $setOnInsert: trace },
+            upsert: true,
+          },
+        })),
+        { ordered: false },
+      );
+    if (artifacts.length > 0) {
+      await this.db
+        .collection<EvaluationArtifactDocument>(EVALUATION_ARTIFACTS_COLLECTION)
+        .bulkWrite(
+          artifacts.map((artifact) => ({
+            updateOne: {
+              filter: {
+                organizationId: this.orgId,
+                evaluationId: id,
+                artifactKey: artifact.artifactKey,
+              },
+              update: { $setOnInsert: artifact },
+              upsert: true,
+            },
+          })),
+          { ordered: false },
+        );
+    }
+    return traceResult.upsertedCount;
   }
 
   async hasResults(evaluationId: ObjectId): Promise<boolean> {
@@ -709,23 +827,58 @@ export class EvaluationRepository {
     evaluationId: ObjectId,
     skip = 0,
     limit = 100,
+    filters: EvaluationResultFilters = {},
   ): Promise<{ results: EvaluationResultDocument[]; total: number }> {
     const col =
       this.db.collection<EvaluationResultDocument>(
         EVALUATION_RESULTS_COLLECTION,
       );
 
+    const query: Filter<EvaluationResultDocument> = {
+      organizationId: this.orgId,
+      evaluationId,
+      ...(filters.modelId ? { modelId: filters.modelId } : {}),
+      ...(filters.tags?.length ? { tags: { $all: filters.tags } } : {}),
+      ...(filters.status ? { attemptState: filters.status } : {}),
+      ...(filters.scoreMetric && filters.minScore != null
+        ? { [`scores.${filters.scoreMetric}`]: { $gte: filters.minScore } }
+        : {}),
+      ...metadataFilter("caseMetadata", filters.metadataKey, filters.metadataValue),
+    };
     const [results, total] = await Promise.all([
       col
-        .find({ evaluationId, organizationId: this.orgId })
-        .sort({ modelId: 1, sampleIndex: 1, runIndex: 1 })
+        .find(query)
+        .sort({ modelId: 1, caseId: 1, attempt: 1 })
         .skip(skip)
         .limit(limit)
         .toArray(),
-      col.countDocuments({ evaluationId, organizationId: this.orgId }),
+      col.countDocuments(query),
     ]);
 
     return { results, total };
+  }
+
+  async getTraceEvents(
+    evaluationId: ObjectId,
+    skip = 0,
+    limit = 100,
+    filters: EvaluationTraceFilters = {},
+  ): Promise<{ traces: EvaluationTraceDocument[]; total: number }> {
+    const col = this.db.collection<EvaluationTraceDocument>(EVALUATION_TRACES_COLLECTION);
+    const query: Filter<EvaluationTraceDocument> = {
+      organizationId: this.orgId,
+      evaluationId,
+      ...(filters.modelId ? { modelId: filters.modelId } : {}),
+      ...(filters.tags?.length ? { tags: { $all: filters.tags } } : {}),
+      ...(filters.status ? { status: filters.status } : {}),
+      ...(filters.eventType ? { eventType: filters.eventType } : {}),
+      ...metadataFilter("metadata", filters.metadataKey, filters.metadataValue),
+    };
+    const [traces, total] = await Promise.all([
+      col.find(query).sort({ timestamp: 1, eventKey: 1 }).skip(skip).limit(limit).toArray(),
+      col.countDocuments(query),
+    ]);
+    return { traces, total };
   }
 
   async deleteResultsByEvaluation(evaluationId: ObjectId): Promise<number> {
@@ -750,4 +903,107 @@ export class EvaluationRepository {
       });
   }
 
+}
+
+function metadataFilter(
+  field: "caseMetadata" | "metadata",
+  key?: string,
+  value?: string,
+): Filter<Document> {
+  if (!key || value === undefined) return {};
+  return { [`${field}.${key}`]: value };
+}
+
+function toTraceDocument(
+  organizationId: ObjectId,
+  evaluationId: ObjectId,
+  event: EvaluationTraceEvent,
+  createdAt: Date,
+): Omit<EvaluationTraceDocument, "_id"> {
+  const payload = event.payload ?? {};
+  const modelId = readObjectId(payload.model_id ?? payload.modelId);
+  const tags = stringArray(payload.tags);
+  const metadata = objectValue(payload.metadata);
+  const status = stringValue(payload.status);
+  const eventKey = digest({
+    eventType: event.event_type,
+    timestamp: event.timestamp,
+    stepId: event.step_id,
+    parentStepId: event.parent_step_id,
+    payload,
+  });
+  return {
+    organizationId,
+    evaluationId,
+    eventKey,
+    eventType: event.event_type,
+    timestamp: new Date(event.timestamp),
+    ...(event.step_id ? { stepId: event.step_id } : {}),
+    ...(event.parent_step_id ? { parentStepId: event.parent_step_id } : {}),
+    ...(modelId ? { modelId } : {}),
+    tags,
+    metadata,
+    ...(status ? { status } : {}),
+    ...(Object.keys(payload).length ? { payload } : {}),
+    createdAt,
+  };
+}
+
+function toArtifactDocuments(
+  trace: Omit<EvaluationTraceDocument, "_id">,
+  createdAt: Date,
+): Omit<EvaluationArtifactDocument, "_id">[] {
+  const raw = trace.payload?.artifacts ?? trace.payload?.artifact;
+  const values = Array.isArray(raw) ? raw : raw ? [raw] : [];
+  return values.flatMap((value, index) => {
+    if (!value || typeof value !== "object" || Array.isArray(value)) return [];
+    const artifact = value as Record<string, unknown>;
+    const type = stringValue(artifact.type) ?? "artifact";
+    return [{
+      organizationId: trace.organizationId,
+      evaluationId: trace.evaluationId,
+      artifactKey: digest({ traceEventKey: trace.eventKey, index, artifact }),
+      traceEventKey: trace.eventKey,
+      type,
+      ...(stringValue(artifact.name) ? { name: stringValue(artifact.name) } : {}),
+      ...(stringValue(artifact.uri) ? { uri: stringValue(artifact.uri) } : {}),
+      ...(stringValue(artifact.content_type) ? { contentType: stringValue(artifact.content_type) } : {}),
+      metadata: objectValue(artifact.metadata),
+      createdAt,
+    }];
+  });
+}
+
+function digest(value: unknown): string {
+  return createHash("sha256").update(stableJson(value)).digest("hex");
+}
+
+function stableJson(value: unknown): string {
+  if (Array.isArray(value)) return `[${value.map(stableJson).join(",")}]`;
+  if (value && typeof value === "object") {
+    const row = value as Record<string, unknown>;
+    return `{${Object.keys(row)
+      .sort()
+      .map((key) => `${JSON.stringify(key)}:${stableJson(row[key])}`)
+      .join(",")}}`;
+  }
+  return JSON.stringify(value);
+}
+
+function readObjectId(value: unknown): ObjectId | undefined {
+  return typeof value === "string" && ObjectId.isValid(value) ? new ObjectId(value) : undefined;
+}
+
+function stringArray(value: unknown): string[] {
+  return Array.isArray(value) ? value.filter((item): item is string => typeof item === "string") : [];
+}
+
+function objectValue(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : {};
+}
+
+function stringValue(value: unknown): string | undefined {
+  return typeof value === "string" && value ? value : undefined;
 }

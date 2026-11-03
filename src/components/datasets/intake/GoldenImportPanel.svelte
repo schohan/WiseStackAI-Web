@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Sample } from "./types";
+	import type { GoldenDatasetCaseKind, Sample } from "./types";
 
 	interface Props {
 		samples: Sample[];
@@ -24,19 +24,62 @@
 		return null;
 	}
 
-	function validateSamples(data: unknown[]) {
+	const kinds: GoldenDatasetCaseKind[] = [
+		"text_generation",
+		"chat",
+		"rag",
+		"structured_output",
+		"agent",
+	];
+
+	function createSample(
+		input: string,
+		expectedValue: string,
+		kind: GoldenDatasetCaseKind = "text_generation",
+		id = crypto.randomUUID(),
+	): Sample {
+		return {
+			id,
+			kind,
+			input,
+			expected: { type: "equals", value: expectedValue },
+			environment: {},
+			metadata: {},
+			tags: [],
+		};
+	}
+
+	function expectedText(sample: Sample): string {
+		const value = sample.expected.value;
+		return typeof value === "string" ? value : JSON.stringify(value);
+	}
+
+	function validateSamples(data: unknown[]): Sample[] {
+		const rows: Sample[] = [];
 		for (let i = 0; i < data.length; i++) {
 			const item = data[i] as Record<string, unknown>;
 			if (!item || typeof item !== "object") {
 				throw new Error(`Sample at index ${i} is not an object.`);
 			}
-			if (typeof item.input !== "string" || !item.input.trim()) {
-				throw new Error(`Sample at index ${i}: "input" must be a non-empty string.`);
+			if (
+				typeof item.id !== "string" ||
+				!kinds.includes(item.kind as GoldenDatasetCaseKind) ||
+				!("input" in item) ||
+				!item.expected ||
+				typeof item.expected !== "object" ||
+				!item.environment ||
+				typeof item.environment !== "object" ||
+				!item.metadata ||
+				typeof item.metadata !== "object" ||
+				!Array.isArray(item.tags)
+			) {
+				throw new Error(
+					`Sample ${i + 1} must use the typed contract: id, kind, input, expected, environment, metadata, and tags.`,
+				);
 			}
-			if (typeof item.expectedOutput !== "string" || !item.expectedOutput.trim()) {
-				throw new Error(`Sample at index ${i}: "expectedOutput" must be a non-empty string.`);
-			}
+			rows.push(item as unknown as Sample);
 		}
+		return rows;
 	}
 
 	function parseCsv(text: string): Sample[] {
@@ -48,15 +91,18 @@
 		if (inputIdx === -1 || outputIdx === -1) {
 			throw new Error('CSV header must contain "input" and "expectedOutput" columns.');
 		}
+		const kindIdx = header.indexOf("kind");
+		const idIdx = header.indexOf("id");
 		const result: Sample[] = [];
 		for (let i = 1; i < lines.length; i++) {
 			const cols = lines[i].split(",");
 			const input = cols[inputIdx]?.trim() ?? "";
-			const expectedOutput = cols[outputIdx]?.trim() ?? "";
-			if (!input || !expectedOutput) {
-				throw new Error(`Row ${i + 1}: input and expectedOutput must not be empty.`);
+			const expected = cols[outputIdx]?.trim() ?? "";
+			const kind = (kindIdx >= 0 ? cols[kindIdx]?.trim() : "text_generation") as GoldenDatasetCaseKind;
+			if (!input || !expected || !kinds.includes(kind)) {
+				throw new Error(`Row ${i + 1}: input, expectedOutput, and a valid kind are required.`);
 			}
-			result.push({ input, expectedOutput });
+			result.push(createSample(input, expected, kind, idIdx >= 0 ? cols[idIdx]?.trim() || undefined : undefined));
 		}
 		return result;
 	}
@@ -65,14 +111,8 @@
 		const lines = text.split("\n").filter((l) => l.trim());
 		const result: Sample[] = [];
 		for (let i = 0; i < lines.length; i++) {
-			const item = JSON.parse(lines[i]) as Record<string, unknown>;
-			if (typeof item.input !== "string" || !item.input.trim()) {
-				throw new Error(`JSONL line ${i + 1}: input required`);
-			}
-			if (typeof item.expectedOutput !== "string" || !item.expectedOutput.trim()) {
-				throw new Error(`JSONL line ${i + 1}: expectedOutput required`);
-			}
-			result.push({ input: item.input, expectedOutput: item.expectedOutput });
+			const item = JSON.parse(lines[i]);
+			result.push(...validateSamples([item]));
 		}
 		return result;
 	}
@@ -95,8 +135,7 @@
 			if (format === "json") {
 				const data = JSON.parse(text);
 				if (!Array.isArray(data)) throw new Error("JSON must be an array of samples.");
-				validateSamples(data);
-				parsed = data as Sample[];
+				parsed = validateSamples(data);
 			} else if (format === "jsonl") {
 				parsed = parseJsonl(text);
 			} else {
@@ -112,12 +151,21 @@
 	function truncate(str: string, maxLen: number): string {
 		return str.length <= maxLen ? str : str.slice(0, maxLen) + "...";
 	}
+
+	function addManualSample() {
+		const next = [...samples, createSample("", "")];
+		onsampleschange(next);
+		onformatchange("json");
+	}
 </script>
 
 <div class="card p-5">
-	<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">
+	<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-1">
 		{file ? "File Selected" : "Upload golden file"}
 	</h2>
+	<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+		JSON and JSONL must contain typed samples. CSV maps <code>input</code>, <code>expectedOutput</code>, and optional <code>id</code>/<code>kind</code> to typed samples.
+	</p>
 
 	{#if !file}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -153,6 +201,12 @@
 			</label>
 			<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Accepts .json, .csv, and .jsonl</p>
 		</div>
+		<div class="mt-3 flex items-center gap-3">
+			<span class="text-xs text-slate-500 dark:text-slate-400">Or author samples directly:</span>
+			<button type="button" class="btn btn--secondary text-xs" onclick={addManualSample}>
+				Add typed sample
+			</button>
+		</div>
 	{:else}
 		<div class="flex items-center justify-between bg-slate-50 dark:bg-gray-800 rounded-lg p-3">
 			<div>
@@ -173,6 +227,58 @@
 		</div>
 	{/if}
 
+	{#if !file && samples.length > 0}
+		<div class="mt-4 space-y-3">
+			{#each samples as sample, index (sample.id)}
+				<div class="grid gap-2 rounded-lg border border-slate-200 p-3 dark:border-gray-700 sm:grid-cols-2">
+					<select
+						class="form-input text-sm"
+						value={sample.kind}
+						onchange={(e) => {
+							const next = [...samples];
+							next[index] = { ...sample, kind: (e.currentTarget as HTMLSelectElement).value as GoldenDatasetCaseKind };
+							onsampleschange(next);
+						}}
+					>
+						{#each kinds as kind}<option value={kind}>{kind}</option>{/each}
+					</select>
+					<input
+						class="form-input text-sm"
+						placeholder="Tags, comma separated"
+						value={sample.tags.join(", ")}
+						oninput={(e) => {
+							const next = [...samples];
+							next[index] = { ...sample, tags: (e.currentTarget as HTMLInputElement).value.split(",").map((tag) => tag.trim()).filter(Boolean) };
+							onsampleschange(next);
+						}}
+					/>
+					<textarea
+						class="form-input text-sm"
+						rows="2"
+						placeholder="Input"
+						value={typeof sample.input === "string" ? sample.input : JSON.stringify(sample.input)}
+						oninput={(e) => {
+							const next = [...samples];
+							next[index] = { ...sample, input: (e.currentTarget as HTMLTextAreaElement).value };
+							onsampleschange(next);
+						}}
+					></textarea>
+					<textarea
+						class="form-input text-sm"
+						rows="2"
+						placeholder="Expected value"
+						value={expectedText(sample)}
+						oninput={(e) => {
+							const next = [...samples];
+							next[index] = { ...sample, expected: { ...sample.expected, value: (e.currentTarget as HTMLTextAreaElement).value } };
+							onsampleschange(next);
+						}}
+					></textarea>
+				</div>
+			{/each}
+		</div>
+	{/if}
+
 	{#if parseError}
 		<div class="mt-3 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 p-3">
 			<p class="text-sm text-red-800 dark:text-red-200">{parseError}</p>
@@ -184,6 +290,7 @@
 			<table class="w-full text-sm">
 				<thead>
 					<tr class="border-b border-slate-200 dark:border-gray-700">
+						<th class="text-left py-2 px-2 text-xs uppercase text-slate-500">Kind</th>
 						<th class="text-left py-2 px-2 text-xs uppercase text-slate-500">Input</th>
 						<th class="text-left py-2 px-2 text-xs uppercase text-slate-500">Expected</th>
 					</tr>
@@ -191,8 +298,9 @@
 				<tbody>
 					{#each previewSamples as sample}
 						<tr class="border-b border-slate-100 dark:border-gray-800">
+							<td class="py-2 px-2 text-xs text-slate-500">{sample.kind}</td>
 							<td class="py-2 px-2 max-w-xs truncate">{truncate(sample.input, 60)}</td>
-							<td class="py-2 px-2 max-w-xs truncate">{truncate(sample.expectedOutput, 60)}</td>
+							<td class="py-2 px-2 max-w-xs truncate">{truncate(expectedText(sample), 60)}</td>
 						</tr>
 					{/each}
 				</tbody>

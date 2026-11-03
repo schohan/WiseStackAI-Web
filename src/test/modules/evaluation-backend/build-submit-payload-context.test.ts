@@ -2,8 +2,8 @@ import { describe, expect, it } from "vitest";
 import { buildEvalSubmitPayload } from "../../../lib/modules/evaluation-backend-client/build-submit-payload";
 import { ObjectId } from "mongodb";
 
-describe("buildEvalSubmitPayload — context forwarding", () => {
-  it("includes context and evaluation_criteria when present", () => {
+describe("buildEvalSubmitPayload — typed case forwarding", () => {
+  it("includes the typed context and assertion when present", () => {
     const evaluation = {
       _id: new ObjectId(),
       modelIds: [new ObjectId()],
@@ -15,10 +15,14 @@ describe("buildEvalSubmitPayload — context forwarding", () => {
       organizationId: new ObjectId(),
       samples: [
         {
+          id: "case-context",
+          kind: "rag",
           input: "Q",
-          expectedOutput: "A",
-          context: ["doc chunk"],
-          evaluationCriteria: ["relevance"],
+          context: { documents: ["doc chunk"] },
+          expected: { type: "contains", value: "A" },
+          environment: {},
+          metadata: {},
+          tags: ["relevance"],
         },
       ],
       models: [
@@ -31,7 +35,7 @@ describe("buildEvalSubmitPayload — context forwarding", () => {
       ] as never,
     });
 
-    expect(payload.dataset.samples[0].context).toEqual(["doc chunk"]);
-    expect(payload.dataset.samples[0].evaluation_criteria).toEqual(["relevance"]);
+    expect(payload.dataset.samples[0].context).toEqual({ documents: ["doc chunk"] });
+    expect(payload.dataset.samples[0].expected).toEqual({ type: "contains", value: "A" });
   });
 });

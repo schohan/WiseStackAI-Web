@@ -140,6 +140,30 @@ export async function POST({
         typeof config.runsPerSample === "number" ? config.runsPerSample : 1,
       temperature:
         typeof config.temperature === "number" ? config.temperature : undefined,
+      seed: typeof config.seed === "number" ? config.seed : undefined,
+      concurrency:
+        typeof config.concurrency === "number" ? config.concurrency : undefined,
+      budget:
+        config.budget && typeof config.budget === "object"
+          ? {
+              maxCostUsd:
+                typeof (config.budget as Record<string, unknown>).maxCostUsd === "number"
+                  ? (config.budget as Record<string, number>).maxCostUsd
+                  : undefined,
+              maxTokens:
+                typeof (config.budget as Record<string, unknown>).maxTokens === "number"
+                  ? (config.budget as Record<string, number>).maxTokens
+                  : undefined,
+            }
+          : undefined,
+      timeoutSeconds:
+        typeof config.timeoutSeconds === "number" ? config.timeoutSeconds : undefined,
+      maxRetries:
+        typeof config.maxRetries === "number" ? config.maxRetries : undefined,
+      parameters:
+        config.parameters && typeof config.parameters === "object"
+          ? (config.parameters as Record<string, unknown>)
+          : undefined,
     };
   }
 
@@ -149,6 +173,13 @@ export async function POST({
     body.trigger === "initial"
       ? body.trigger
       : undefined;
+  const idempotencyKey = request.headers.get("idempotency-key")?.trim();
+  if (idempotencyKey && (idempotencyKey.length > 128 || !/^[A-Za-z0-9._:-]+$/.test(idempotencyKey))) {
+    return jsonResponse(
+      { error: "Idempotency-Key must be 1-128 URL-safe characters", code: "VALIDATION_ERROR" },
+      400,
+    );
+  }
 
   try {
     const service = new EvaluationService(db, orgId);
@@ -162,6 +193,7 @@ export async function POST({
           ObjectId.isValid(body.triggeredByDriftAlertId)
             ? body.triggeredByDriftAlertId
             : undefined,
+        idempotencyKey: idempotencyKey || undefined,
       },
       {
         headers: request.headers,

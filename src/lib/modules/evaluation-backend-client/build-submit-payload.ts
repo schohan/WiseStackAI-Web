@@ -2,6 +2,7 @@ import type { ObjectId } from "mongodb";
 import { resolveModelPricing } from "../../features/model-registry/workflows/catalog/model-pricing";
 import type { ModelDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import type { EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
+import type { GoldenDatasetSample } from "../../features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import {
   toInferenceCredentialWire,
   type ResolvedInferenceCredentials,
@@ -22,12 +23,7 @@ export function wireInferenceSettings(
 export interface EvalSubmitPayload {
   run_id: string;
   dataset: {
-    samples: Array<{
-      input: string;
-      expected_output: string;
-      context?: string[];
-      evaluation_criteria?: string[];
-    }>;
+    samples: GoldenDatasetSample[];
   };
   agent_config: {
     organization_id: string;
@@ -42,6 +38,11 @@ export interface EvalSubmitPayload {
   };
   eval_config: {
     metrics: string[];
+    seed?: number;
+    concurrency?: number;
+    budget?: { max_cost_usd?: number; max_tokens?: number };
+    timeout_seconds?: number;
+    max_retries?: number;
     metadata?: Record<string, unknown>;
   };
   model_ids: string[];
@@ -63,18 +64,17 @@ export interface EvalSubmitPayload {
 export function buildEvalSubmitPayload(input: {
   evaluation: EvaluationDocument;
   organizationId: ObjectId;
-  samples: Array<{
-    input: string;
-    expectedOutput: string;
-    context?: string[];
-    evaluationCriteria?: string[];
-  }>;
+  samples: GoldenDatasetSample[];
   models: ModelDocument[];
   mockScenario?: string;
   credentialsByProviderId?: Map<string, ResolvedInferenceCredentials | null>;
   providersById?: Map<string, ProviderDocument>;
 }): EvalSubmitPayload {
   const { evaluation, organizationId, samples, models } = input;
+  const config = evaluation.config;
+  if (!config) {
+    throw new Error("Evaluation run config is required");
+  }
   const primary = models[0];
   if (!primary) {
     throw new Error("Evaluation requires at least one model");
@@ -102,8 +102,19 @@ export function buildEvalSubmitPayload(input: {
     };
   };
   const primaryCredentials = credentialsFor(primary.providerId);
-  const inferenceSettings = wireInferenceSettings(evaluation.config.inferenceSettings);
-  const runsPerSample = evaluation.config.runsPerSample;
+  const mergedInferenceSettings = {
+    ...(config.inferenceSettings ?? {}),
+    ...(config.parameters ?? {}),
+    ...(config.temperature !== undefined
+      ? { temperature: config.temperature }
+      : {}),
+    ...(config.seed !== undefined ? { seed: config.seed } : {}),
+  };
+  const inferenceSettings =
+    Object.keys(mergedInferenceSettings).length > 0
+      ? wireInferenceSettings(mergedInferenceSettings)
+      : undefined;
+  const runsPerSample = config.runsPerSample;
   const runs =
     typeof runsPerSample === "number" && Number.isFinite(runsPerSample)
       ? Math.max(1, Math.floor(runsPerSample))
@@ -112,14 +123,7 @@ export function buildEvalSubmitPayload(input: {
   return {
     run_id: evaluation._id.toString(),
     dataset: {
-      samples: samples.map((s) => ({
-        input: s.input,
-        expected_output: s.expectedOutput,
-        ...(s.context && s.context.length > 0 ? { context: s.context } : {}),
-        ...(s.evaluationCriteria && s.evaluationCriteria.length > 0
-          ? { evaluation_criteria: s.evaluationCriteria }
-          : {}),
-      })),
+      samples,
     },
     agent_config: {
       organization_id: organizationId.toString(),
@@ -130,7 +134,17 @@ export function buildEvalSubmitPayload(input: {
       ...inferenceFor(primary),
     },
     eval_config: {
-      metrics: evaluation.config.metrics,
+      metrics: config.metrics,
+      seed: config.seed,
+      concurrency: config.concurrency,
+      budget: config.budget
+        ? {
+            max_cost_usd: config.budget.maxCostUsd,
+            max_tokens: config.budget.maxTokens,
+          }
+        : undefined,
+      timeout_seconds: config.timeoutSeconds,
+      max_retries: config.maxRetries,
       metadata: Object.keys(metadata).length > 0 ? metadata : undefined,
     },
     model_ids: evaluation.modelIds.map((id) => id.toString()),

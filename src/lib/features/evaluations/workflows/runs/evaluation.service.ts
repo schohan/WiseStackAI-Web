@@ -59,7 +59,10 @@ import { EvaluationRepository } from "./evaluation.repository";
 import {
   type EvaluationDocument,
   type EvaluationResultDocument,
+  type EvaluationResultFilters,
   type EvaluationSummary,
+  type EvaluationTraceDocument,
+  type EvaluationTraceFilters,
   type CreateEvaluationInput,
   type UpdateEvaluationInput,
   type CreateEvaluationRunInput,
@@ -93,6 +96,13 @@ import { WorkloadProfileService } from "../../../finops/workflows/portfolio/work
 import { CostGuardrailService } from "../../../finops/workflows/portfolio/cost-guardrail.service";
 import { ComplianceService } from "../../../../modules/compliance/compliance.service";
 import { NotificationService } from "../../../../modules/notification/notification.service";
+import { WebhookService } from "../../../../modules/webhook/webhook.service";
+import type {
+  EvaluationBaseline,
+  EvaluationDataPolicy,
+  EvaluationGateOutcome,
+  EvaluationGovernanceDecision,
+} from "./evaluation-governance.schema";
 
 /** Balance below this after a run triggers a low-balance warning. */
 const LOW_BALANCE_WARNING_THRESHOLD = 500;
@@ -333,10 +343,7 @@ export class EvaluationService {
       const payload = buildEvalSubmitPayload({
         evaluation,
         organizationId: this.orgId,
-        samples: samples.map((s) => ({
-          input: s.input,
-          expectedOutput: s.expectedOutput,
-        })),
+        samples,
         models,
         mockScenario: evaluationBackend.defaultMockScenario,
         credentialsByProviderId,
@@ -616,14 +623,32 @@ export class EvaluationService {
     evaluationId: ObjectId,
     skip = 0,
     limit = 100,
+    filtersOrCtx: EvaluationResultFilters | EvaluationContext = {},
     ctx?: EvaluationContext,
   ): Promise<{
     results: EvaluationResultDocument[];
     total: number;
   }> {
-    await this.getEvaluation(evaluationId, ctx);
+    const filters = "actorId" in filtersOrCtx ? {} : filtersOrCtx;
+    const callbackContext = "actorId" in filtersOrCtx ? filtersOrCtx : ctx;
+    const evaluation = await this.getEvaluation(evaluationId, callbackContext);
+    if (!evaluation) throw new EvaluationNotFoundError(evaluationId.toString());
+    const page = await this.repo.getResults(evaluationId, skip, limit, filters);
+    return {
+      ...page,
+      results: this.redactResults(page.results, evaluation.dataPolicy),
+    };
+  }
 
-    return this.repo.getResults(evaluationId, skip, limit);
+  async getTraceEvents(
+    evaluationId: ObjectId,
+    skip = 0,
+    limit = 100,
+    filters: EvaluationTraceFilters = {},
+  ): Promise<{ traces: EvaluationTraceDocument[]; total: number }> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) throw new EvaluationNotFoundError(evaluationId.toString());
+    return this.repo.getTraceEvents(evaluationId, skip, limit, filters);
   }
 
   async getRecommendations(
@@ -1131,6 +1156,11 @@ export class EvaluationService {
     if (!updated) {
       throw new EvaluationNotFoundError(evaluationId.toString());
     }
+    await new WebhookService(this.db, this.orgId).publish(
+      "evaluation.cancelled",
+      { evaluationId: evaluationId.toString() },
+      { idempotencyKey: `evaluation:${evaluationId}:cancelled` },
+    );
     return updated;
   }
 
@@ -1171,6 +1201,13 @@ export class EvaluationService {
     }
     if (definition.status === "archived") {
       throw new EvaluationInvalidStateError(definition.status, "create run");
+    }
+    if (input.idempotencyKey) {
+      const existing = await this.repo.findRunByIdempotencyKey(
+        definitionId,
+        input.idempotencyKey,
+      );
+      if (existing) return existing;
     }
 
     if (!definition.datasetId || definition.datasetVersion == null) {
@@ -1220,6 +1257,11 @@ export class EvaluationService {
       { ...input, trigger },
       ctx.actorId,
     );
+    await new WebhookService(this.db, this.orgId).publish(
+      "evaluation.queued",
+      { evaluationId: run._id.toString(), definitionId: definitionId.toString() },
+      { idempotencyKey: `evaluation:${run._id}:queued` },
+    );
 
     if (definition.status === "draft") {
       await this.repo.update(definitionId, {
@@ -1249,6 +1291,40 @@ export class EvaluationService {
     await this.runEvaluation(run._id, ctx);
     const refreshed = await this.repo.findById(run._id);
     return refreshed ?? run;
+  }
+
+  async configureGovernance(
+    evaluationId: ObjectId,
+    input: { baseline?: EvaluationBaseline; dataPolicy?: EvaluationDataPolicy },
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const definition = await this.requireDefinition(evaluationId);
+    if (input.baseline) {
+      if (!input.baseline.approvalReason.trim() || input.baseline.gates.length === 0) {
+        throw new Error("Baseline approval reason and at least one metric gate are required");
+      }
+      for (const gate of input.baseline.gates) {
+        if (!gate.metric.trim() || !Number.isFinite(gate.threshold)) {
+          throw new Error("Each baseline gate needs a metric and finite threshold");
+        }
+      }
+    }
+    if (input.dataPolicy && (!Number.isInteger(input.dataPolicy.retentionDays) || input.dataPolicy.retentionDays < 1)) {
+      throw new Error("retentionDays must be a positive integer");
+    }
+    const updated = await this.repo.setGovernance(evaluationId, input);
+    if (!updated) throw new EvaluationNotFoundError(evaluationId.toString());
+    await this.auditRepo.log(createAuditEntry({
+      organizationId: this.orgId,
+      actor: { userId: ctx.actorId, type: "user" },
+      action: "evaluation.governance.configure",
+      resourceType: "evaluation",
+      resourceId: evaluationId,
+      before: { baseline: definition.baseline, dataPolicy: definition.dataPolicy },
+      after: { baseline: updated.baseline, dataPolicy: updated.dataPolicy },
+      headers: ctx.headers,
+    }));
+    return updated;
   }
 
   async listRunsForDefinition(
@@ -1322,6 +1398,9 @@ export class EvaluationService {
   ): Promise<{ csv: string; filename: string }> {
     const { evaluation, results } =
       await this.getEvaluationReport(evaluationId);
+    if (!evaluation.config) {
+      throw new EvaluationInvalidStateError(evaluation.status, "export");
+    }
 
     const models = await this.loadModels(evaluation.modelIds);
     const modelNameMap = new Map(
@@ -1396,7 +1475,7 @@ export class EvaluationService {
         name: m.displayName,
         provider: m.providerId,
       })),
-      results: results.map((r) => ({
+      results: this.redactResults(results, evaluation.dataPolicy).map((r) => ({
         model: modelNameMap.get(r.modelId.toString()) ?? r.modelId.toString(),
         modelId: r.modelId,
         sampleIndex: r.sampleIndex,
@@ -1539,13 +1618,26 @@ export class EvaluationService {
   ): Promise<EvaluationDocument> {
     const evaluationId = evaluation._id;
     const now = new Date();
+    const version = evaluation.datasetId && evaluation.datasetVersion != null
+      ? await this.datasetRepo.getVersionByNumber(evaluation.datasetId, evaluation.datasetVersion)
+      : null;
     const resultDocs: Omit<EvaluationResultDocument, "_id">[] = remote.results.map(
-      (row) => ({
+      (row) => {
+        const testCase = version?.samples[row.sample_index];
+        return {
         evaluationId,
         organizationId: this.orgId,
         modelId: new ObjectId(row.model_id),
+        caseId: row.case_id ?? testCase?.id ?? `legacy-${row.sample_index}`,
+        caseKind: row.case_kind ?? testCase?.kind ?? "legacy",
+        tags: row.tags ?? testCase?.tags ?? [],
+        caseMetadata: row.case_metadata ?? testCase?.metadata ?? {},
         sampleIndex: row.sample_index,
         runIndex: row.run_index,
+        attempt: row.attempt ?? row.run_index + 1,
+        attemptState: row.attempt_state ?? "succeeded",
+        ...(row.attempt_error ? { attemptError: row.attempt_error } : {}),
+        evaluatorEvidence: row.evaluator_evidence ?? { scores: row.scores },
         input: row.input,
         expectedOutput: row.expected_output,
         actualOutput: row.actual_output,
@@ -1578,7 +1670,9 @@ export class EvaluationService {
           ...(row.metadata.provider ? { provider: row.metadata.provider } : {}),
         },
         createdAt: now,
-      }),
+        updatedAt: now,
+      };
+      },
     );
 
     await this.repo.saveResults(resultDocs);
@@ -1602,6 +1696,10 @@ export class EvaluationService {
       models,
     );
     await this.repo.saveRecommendations(evaluationId, recommendations);
+    const governanceDecision = this.evaluateGovernance(evaluation, resultDocs);
+    if (governanceDecision) {
+      await this.repo.saveGovernanceDecision(evaluationId, governanceDecision);
+    }
 
     const total = evaluation.progress?.total ?? resultDocs.length;
     const completed = await this.repo.updateStatus(evaluationId, "completed", {
@@ -1631,7 +1729,16 @@ export class EvaluationService {
       severity: "info",
       inApp: false,
       data: { evaluationId: evaluationId.toString(), presetId: evaluation.presetId?.toString() },
+      webhookIdempotencyKey: `evaluation:${evaluationId}:completed`,
     });
+    const webhook = new WebhookService(this.db, this.orgId);
+    if (governanceDecision?.status === "failed") {
+      await webhook.publish(
+        "evaluation.gate_failed",
+        { evaluationId: evaluationId.toString(), governance: governanceDecision },
+        { idempotencyKey: `evaluation:${evaluationId}:gate_failed` },
+      );
+    }
 
     return completed ?? evaluation;
   }
@@ -1686,6 +1793,13 @@ export class EvaluationService {
     if (terminal) {
       await this.refundCreditsIfNeeded(evaluationId, evaluation);
     }
+    if (updated && (update.status === "running" || update.status === "cancelled")) {
+      await new WebhookService(this.db, this.orgId).publish(
+        update.status === "running" ? "evaluation.running" : "evaluation.cancelled",
+        { evaluationId: evaluationId.toString(), progress },
+        { idempotencyKey: `evaluation:${evaluationId}:${update.status}` },
+      );
+    }
     return updated ? "ok" : "not_found";
   }
 
@@ -1695,7 +1809,10 @@ export class EvaluationService {
   ): Promise<"ok" | "not_found" | "conflict"> {
     const evaluation = await this.repo.findById(evaluationId);
     if (!evaluation) return "not_found";
-    await this.repo.replaceTraceEvents(evaluationId, events);
+    if (events.some((event) => event.run_id !== evaluationId.toString())) {
+      return "conflict";
+    }
+    await this.repo.saveTraceEvents(evaluationId, events);
     return "ok";
   }
 
@@ -1758,6 +1875,11 @@ export class EvaluationService {
       failureDetail: failure.failureDetail,
       failureSource: source,
     });
+    await new WebhookService(this.db, this.orgId).publish(
+      "evaluation.failed",
+      { evaluationId: evaluationId.toString(), failureCode: failure.operatorCode },
+      { idempotencyKey: `evaluation:${evaluationId}:failed` },
+    );
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
@@ -1839,6 +1961,54 @@ export class EvaluationService {
     );
   }
 
+  private evaluateGovernance(
+    evaluation: EvaluationDocument,
+    results: Omit<EvaluationResultDocument, "_id">[],
+  ): EvaluationGovernanceDecision | undefined {
+    const baseline = evaluation.baseline;
+    if (!baseline) return undefined;
+    const outcomes: EvaluationGateOutcome[] = baseline.gates.map((gate) => {
+      const matching = results.filter((result) => {
+        if (gate.slice?.tags?.length && !gate.slice.tags.every((tag) => result.tags.includes(tag))) return false;
+        return Object.entries(gate.slice?.metadata ?? {}).every(
+          ([key, value]) => result.caseMetadata[key] === value,
+        );
+      });
+      const values = matching
+        .map((result) => result.scores[gate.metric])
+        .filter((value): value is number => typeof value === "number");
+      const observed = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : null;
+      const passed = observed !== null && (gate.operator === "gte"
+        ? observed >= gate.threshold
+        : observed <= gate.threshold);
+      return { metric: gate.metric, severity: gate.severity, passed, observed, threshold: gate.threshold, ...(gate.slice ? { slice: gate.slice } : {}) };
+    });
+    return {
+      baselineId: baseline.id,
+      status: outcomes.some((outcome) => !outcome.passed && outcome.severity === "fail")
+        ? "failed"
+        : outcomes.some((outcome) => !outcome.passed)
+          ? "warned"
+          : "passed",
+      outcomes,
+      evaluatedAt: new Date(),
+    };
+  }
+
+  private redactResults(
+    results: EvaluationResultDocument[],
+    policy: EvaluationDataPolicy | undefined,
+  ): EvaluationResultDocument[] {
+    if (!policy?.redactRawOutputs && policy?.exportRawOutputs !== false) return results;
+    return results.map((result) => ({
+      ...result,
+      input: "[REDACTED]",
+      expectedOutput: "[REDACTED]",
+      actualOutput: "[REDACTED]",
+      evaluatorEvidence: {},
+    }));
+  }
+
   // ── Mock evaluation engine (used when persisting locally without backend rows) ──
 
   private generateMockResults(
@@ -1846,6 +2016,9 @@ export class EvaluationService {
     samples: Array<{ input: string; expectedOutput: string }>,
     models: ModelDocument[],
   ): Omit<EvaluationResultDocument, "_id">[] {
+    if (!evaluation.config) {
+      throw new EvaluationInvalidStateError(evaluation.status, "generate results");
+    }
     const results: Omit<EvaluationResultDocument, "_id">[] = [];
     const now = new Date();
 
@@ -1863,8 +2036,15 @@ export class EvaluationService {
             evaluationId: evaluation._id,
             organizationId: this.orgId,
             modelId: model._id,
+            caseId: `legacy-${si}`,
+            caseKind: "legacy",
+            tags: [],
+            caseMetadata: {},
             sampleIndex: si,
             runIndex: ri,
+            attempt: ri + 1,
+            attemptState: "succeeded",
+            evaluatorEvidence: { scores },
             input: sample.input,
             expectedOutput: sample.expectedOutput,
             actualOutput: this.mockOutput(sample.expectedOutput, model.displayName),
@@ -1877,6 +2057,7 @@ export class EvaluationService {
               completionTokens: Math.round(sample.expectedOutput.length / 4),
             },
             createdAt: now,
+            updatedAt: now,
           });
         }
       }

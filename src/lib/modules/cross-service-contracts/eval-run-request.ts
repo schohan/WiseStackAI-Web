@@ -24,6 +24,14 @@ export const EvalRunRequestSchema = z
         matching_mode: z.enum(["ordered", "flexible", "dag"]).optional(),
         timeout_seconds: z.number().int().positive().optional(),
         max_retries: z.number().int().min(0).optional(),
+        seed: z.number().int().optional(),
+        concurrency: z.number().int().positive().optional(),
+        budget: z
+          .object({
+            max_cost_usd: z.number().positive().optional(),
+            max_tokens: z.number().int().positive().optional(),
+          })
+          .optional(),
         metrics: z.array(z.string()).optional(),
         metadata: z.record(z.unknown()).optional(),
       })

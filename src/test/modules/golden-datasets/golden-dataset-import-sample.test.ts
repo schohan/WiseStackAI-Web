@@ -9,6 +9,7 @@ import { GoldenDatasetService } from "../../../lib/features/golden-datasets/work
 import {
   DatasetLimitError,
   SampleAlreadyImportedError,
+  type GoldenDatasetSample,
 } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
 
 let db: Db;
@@ -19,6 +20,16 @@ let teamId: ObjectId;
 const ctx = {
   headers: new Headers(),
   actorId: new ObjectId(),
+};
+
+const uploadedSample: GoldenDatasetSample = {
+  id: "uploaded-case-01",
+  kind: "text_generation",
+  input: { prompt: "x" },
+  expected: { type: "equals", value: "y" },
+  environment: {},
+  metadata: { source: "import-sample-test" },
+  tags: ["fixture"],
 };
 
 beforeAll(async () => {
@@ -44,8 +55,8 @@ beforeEach(async () => {
     },
     {
       _id: orgIdTeam,
-      plan: "team",
-      name: "Team Org",
+      plan: "starter",
+      name: "Starter Org",
       createdAt: new Date(),
       updatedAt: new Date(),
     },
@@ -62,6 +73,16 @@ describe("GoldenDatasetService.importSample", () => {
     expect(doc.isSample).toBe(true);
     expect(doc.sampleId).toBe("CONTENT_MODERATION");
     expect(doc.name).toContain("Content Moderation");
+    const version = await db.collection("goldenDatasetVersions").findOne({
+      datasetId: doc._id,
+    });
+    expect(version?.samples[0]).toMatchObject({
+      id: "content_moderation-01",
+      kind: "structured_output",
+      expected: { type: "equals", value: "false" },
+      metadata: { scenarioId: "CONTENT_MODERATION", catalog: "curated" },
+      tags: expect.arrayContaining(["content_moderation", "safe"]),
+    });
   });
 
   it("free tier: second sample import hits dataset limit", async () => {
@@ -92,7 +113,7 @@ describe("GoldenDatasetService.importSample", () => {
     ).rejects.toThrow(SampleAlreadyImportedError);
   });
 
-  it("team tier: cannot exceed dataset cap including sample import", async () => {
+  it("starter tier: imports a catalog sample alongside canonical uploads", async () => {
     const svc = new GoldenDatasetService(db, orgIdTeam);
     for (let i = 0; i < 5; i++) {
       await svc.createDataset(
@@ -101,7 +122,7 @@ describe("GoldenDatasetService.importSample", () => {
           name: `Upload-${i}`,
           format: "json",
         },
-        [{ input: "x", expectedOutput: "y" }],
+        [uploadedSample],
         ctx,
       );
     }
@@ -110,7 +131,10 @@ describe("GoldenDatasetService.importSample", () => {
         { sampleId: "TOPIC_CLASSIFICATION", teamId: teamId.toString() },
         ctx,
       ),
-    ).rejects.toThrow(DatasetLimitError);
+    ).resolves.toMatchObject({
+      isSample: true,
+      sampleId: "TOPIC_CLASSIFICATION",
+    });
   });
 
   it("team tier: sample import allowed when under cap", async () => {
@@ -122,7 +146,7 @@ describe("GoldenDatasetService.importSample", () => {
           name: `Only-${i}`,
           format: "json",
         },
-        [{ input: "x", expectedOutput: "y" }],
+        [uploadedSample],
         ctx,
       );
     }

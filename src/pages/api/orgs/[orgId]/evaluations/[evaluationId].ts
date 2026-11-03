@@ -128,7 +128,7 @@ export async function PUT({
   if (typeof body.datasetVersion === "number") {
     input.datasetVersion = body.datasetVersion;
   }
-  const config = body.config as Record<string, unknown> | undefined;
+  const config = (body.defaultConfig ?? body.config) as Record<string, unknown> | undefined;
   if (config && Array.isArray(config.metrics)) {
     input.defaultConfig = {
       metrics: config.metrics.map(String),
@@ -136,6 +136,21 @@ export async function PUT({
         typeof config.runsPerSample === "number" ? config.runsPerSample : 1,
       temperature:
         typeof config.temperature === "number" ? config.temperature : undefined,
+      seed: typeof config.seed === "number" ? config.seed : undefined,
+      concurrency:
+        typeof config.concurrency === "number" ? config.concurrency : undefined,
+      budget:
+        config.budget && typeof config.budget === "object"
+          ? (config.budget as { maxCostUsd?: number; maxTokens?: number })
+          : undefined,
+      timeoutSeconds:
+        typeof config.timeoutSeconds === "number" ? config.timeoutSeconds : undefined,
+      maxRetries:
+        typeof config.maxRetries === "number" ? config.maxRetries : undefined,
+      parameters:
+        config.parameters && typeof config.parameters === "object"
+          ? (config.parameters as Record<string, unknown>)
+          : undefined,
     };
   }
 

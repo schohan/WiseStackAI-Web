@@ -81,6 +81,7 @@ export const AUDIT_ACTIONS = [
   "evaluation.archive",
   "evaluation.restore",
   "evaluation.delete",
+  "evaluation.governance.configure",
 
   // Model trials
   "modelMatcher.create",

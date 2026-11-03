@@ -91,7 +91,11 @@ export class WebhookService {
 		return result.deletedCount === 1;
 	}
 
-	async publish(eventType: WebhookEventType, data: Record<string, unknown>): Promise<void> {
+	async publish(
+		eventType: WebhookEventType,
+		data: Record<string, unknown>,
+		options: { idempotencyKey?: string } = {},
+	): Promise<void> {
 		if (!(await webhooksEnabled(this.db, this.orgId))) {
 			return;
 		}
@@ -99,7 +103,7 @@ export class WebhookService {
 			.collection<WebhookDocument>(WEBHOOKS_COLLECTION)
 			.find({ organizationId: this.orgId, active: true, events: eventType })
 			.toArray();
-		await Promise.all(endpoints.map((endpoint) => this.enqueue(endpoint, eventType, data)));
+		await Promise.all(endpoints.map((endpoint) => this.enqueue(endpoint, eventType, data, options.idempotencyKey)));
 	}
 
 	async test(id: ObjectId): Promise<void> {
@@ -113,24 +117,35 @@ export class WebhookService {
 		endpoint: WebhookDocument,
 		eventType: WebhookEventType,
 		data: Record<string, unknown>,
+		idempotencyKey?: string,
 	): Promise<void> {
 		const eventId = randomUUID();
 		const payload = endpoint.kind === "slack_incoming"
 			? JSON.stringify({ text: String(data.message ?? eventType), event: { id: eventId, type: eventType, data } })
 			: JSON.stringify({ id: eventId, type: eventType, createdAt: new Date().toISOString(), data });
 		const now = new Date();
-		await this.db.collection<WebhookDeliveryDocument>(WEBHOOK_DELIVERIES_COLLECTION).insertOne({
+		const delivery = {
 			organizationId: this.orgId,
 			webhookId: endpoint._id,
 			eventId,
 			eventType,
+			...(idempotencyKey ? { idempotencyKey } : {}),
 			payload,
 			attempt: 0,
 			status: "pending",
 			nextRetryAt: now,
 			createdAt: now,
 			updatedAt: now,
-		} as WebhookDeliveryDocument);
+		} as WebhookDeliveryDocument;
+		if (!idempotencyKey) {
+			await this.db.collection<WebhookDeliveryDocument>(WEBHOOK_DELIVERIES_COLLECTION).insertOne(delivery);
+			return;
+		}
+		await this.db.collection<WebhookDeliveryDocument>(WEBHOOK_DELIVERIES_COLLECTION).updateOne(
+			{ organizationId: this.orgId, webhookId: endpoint._id, idempotencyKey },
+			{ $setOnInsert: delivery },
+			{ upsert: true },
+		);
 	}
 }
 

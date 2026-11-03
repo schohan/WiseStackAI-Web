@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import asyncio
+import hashlib
+import json
 from dataclasses import dataclass, field
 from datetime import datetime
 from typing import Any
@@ -10,7 +12,7 @@ from typing import Any
 import structlog
 
 from app.core.control_plane_client import ControlPlaneClient
-from app.core.job_store import JobSnapshot, JobStore, StoredJob
+from app.core.job_store import CallbackOutboxItem, JobSnapshot, JobStore, StoredJob
 from app.core.schemas import EvalSubmitPayload, ExecutionStatus, StoredJobResults
 from app.core.trace_recorder import TraceEvent
 
@@ -44,14 +46,44 @@ class JobRegistry:
 
     def _notify(self, entry: JobEntry, *, result: bool = False, trace: bool = False) -> None:
         client = self.callbacks
-        if client is None or not client.enabled:
+        if client is None or not client.enabled or self.store is None:
             return
-        try:
-            loop = asyncio.get_running_loop()
-        except RuntimeError:
-            return
-        task = loop.create_task(client.notify_eval(entry, result=result, trace=trace))
-        task.add_done_callback(_consume_task_error)
+        events: list[tuple[str, str, dict[str, Any]]] = [
+            ("status", f"/api/internal/evaluations/{entry.run_id}/status", _status_body(entry))
+        ]
+        if trace and entry.trace_events:
+            # Trace payloads can include user inputs/tool arguments; callbacks receive
+            # metadata only. Full traces remain protected behind the execution-plane API.
+            events.append(
+                (
+                    "trace",
+                    f"/api/internal/evaluations/{entry.run_id}/trace",
+                    {
+                        "events": [
+                            event.model_dump(exclude={"payload"}, exclude_none=True)
+                            for event in entry.trace_events
+                        ]
+                    },
+                )
+            )
+        if result and entry.status == "completed" and entry.results is not None:
+            body = entry.results.model_dump(exclude_none=True)
+            body["job_id"] = entry.run_id
+            body["status"] = "completed"
+            events.append(("result", f"/api/internal/evaluations/{entry.run_id}/result", body))
+        for event_type, path, body in events:
+            digest = hashlib.sha256(
+                json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+            ).hexdigest()[:20]
+            self.store.enqueue_callback(
+                CallbackOutboxItem(
+                    job_id=entry.run_id,
+                    event_type=event_type,
+                    path=path,
+                    body=body,
+                    dedupe_key=f"{entry.run_id}:{event_type}:{digest}",
+                )
+            )
 
     def _publish(self, entry: JobEntry) -> None:
         if self.store is None:
@@ -180,9 +212,13 @@ class JobRegistry:
         return sorted(self._jobs.values(), key=lambda entry: entry.started_at, reverse=True)
 
 
-def _consume_task_error(task: asyncio.Task[Any]) -> None:
-    if task.cancelled():
-        return
-    error = task.exception()
-    if error is not None:
-        structlog.get_logger().warning("control plane notify task failed", err=str(error))
+def _status_body(entry: JobEntry) -> dict[str, Any]:
+    body: dict[str, Any] = {
+        "run_id": entry.run_id,
+        "status": entry.status,
+        "progress": entry.progress,
+    }
+    message = entry.error_message or entry.message
+    if message:
+        body["message"] = message
+    return body

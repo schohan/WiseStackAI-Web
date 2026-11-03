@@ -3,6 +3,7 @@
 	import EvaluationModelShortlistEditor from "./EvaluationModelShortlistEditor.svelte";
 	import EvaluationDatasetPicker from "./EvaluationDatasetPicker.svelte";
 	import EvaluationMetricsChecklist from "./EvaluationMetricsChecklist.svelte";
+	import EvaluationRunConfig from "./EvaluationRunConfig.svelte";
 	import { FIND_ROUTES, type PresetMatchResult } from "../../lib/find";
 	import {
 		createDraftEvaluation,
@@ -20,6 +21,7 @@
 	} from "../../lib/find/evaluation-creation-steps";
 	import { evaluationRecordToWorkspaceEvaluation } from "../../lib/find/evaluation-mapper";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
+	import type { GoldenDatasetCaseKind } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 	interface Team {
 		_id: string;
@@ -82,6 +84,17 @@
 	let selectedMetrics = $state<string[]>([]);
 	let metricsLoading = $state(false);
 	let metricsFetchedKey = $state<string | null>(null);
+	let taskKinds = $state<GoldenDatasetCaseKind[]>([]);
+	let runConfig = $state({
+		runsPerSample: 1,
+		temperature: undefined as number | undefined,
+		seed: undefined as number | undefined,
+		concurrency: undefined as number | undefined,
+		budget: undefined as { maxCostUsd?: number; maxTokens?: number } | undefined,
+		timeoutSeconds: undefined as number | undefined,
+		maxRetries: undefined as number | undefined,
+		parameters: undefined as Record<string, unknown> | undefined,
+	});
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -143,6 +156,18 @@
 		}
 		if (ev.defaultConfig?.metrics.length) {
 			selectedMetrics = [...ev.defaultConfig.metrics];
+		}
+		if (ev.defaultConfig) {
+			runConfig = {
+				runsPerSample: ev.defaultConfig.runsPerSample,
+				temperature: ev.defaultConfig.temperature,
+				seed: ev.defaultConfig.seed,
+				concurrency: ev.defaultConfig.concurrency,
+				budget: ev.defaultConfig.budget,
+				timeoutSeconds: ev.defaultConfig.timeoutSeconds,
+				maxRetries: ev.defaultConfig.maxRetries,
+				parameters: ev.defaultConfig.parameters,
+			};
 		}
 		if (ev.status === "active" || ev.status === "archived") {
 			window.location.href = FIND_ROUTES.workspaceEvaluationDetail(workspaceId, ev._id);
@@ -346,6 +371,23 @@
 		}
 	}
 
+	async function loadTaskKinds() {
+		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
+			taskKinds = [];
+			return;
+		}
+		try {
+			const res = await fetch(
+				`/api/orgs/${orgId}/datasets/${selectedDatasetId}/versions?version=${selectedDatasetVersion}&limit=100`,
+			);
+			if (!res.ok) return;
+			const data = (await res.json()) as { samples?: Array<{ kind?: GoldenDatasetCaseKind }> };
+			taskKinds = [...new Set((data.samples ?? []).map((sample) => sample.kind).filter((kind): kind is GoldenDatasetCaseKind => !!kind))];
+		} catch {
+			taskKinds = [];
+		}
+	}
+
 	async function startRun() {
 		if (!draftEvaluationId) return;
 		if (selectedMetrics.length === 0) {
@@ -358,14 +400,14 @@
 			await updateEvaluationDraft(orgId, draftEvaluationId, {
 				defaultConfig: {
 					metrics: selectedMetrics,
-					runsPerSample: 1,
+					...runConfig,
 				},
 			});
 			await createEvaluationRun(orgId, draftEvaluationId, {
 				trigger: "initial",
 				config: {
 					metrics: selectedMetrics,
-					runsPerSample: 1,
+					...runConfig,
 				},
 			});
 			window.location.href = FIND_ROUTES.workspaceEvaluationDetail(
@@ -403,6 +445,7 @@
 		const key = `${selectedDatasetId}:${selectedDatasetVersion}`;
 		if (metricsFetchedKey === key) return;
 		void loadSuggestedMetrics();
+		void loadTaskKinds();
 	});
 
 	$effect(() => {
@@ -534,9 +577,17 @@
 				{:else}
 					<EvaluationMetricsChecklist
 						{suggestedMetrics}
+						{taskKinds}
 						bind:selectedMetrics
 						disabled={submitting}
 					/>
+					<div class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-6">
+						<EvaluationRunConfig
+							config={runConfig}
+							disabled={submitting}
+							onchange={(config) => (runConfig = config)}
+						/>
+					</div>
 				{/if}
 			</div>
 

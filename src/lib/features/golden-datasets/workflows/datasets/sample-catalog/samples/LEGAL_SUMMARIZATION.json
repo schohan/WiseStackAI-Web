@@ -1,85 +1,265 @@
 [
   {
-    "input": "Contract clause 1: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-01",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 1: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 2: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-02",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 2: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 3: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-03",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 3: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 4: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-04",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 4: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 5: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-05",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 5: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 6: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-06",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 6: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 7: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-07",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 7: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 8: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-08",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 8: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 9: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-09",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 9: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 10: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-10",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 10: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 11: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-11",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 11: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   },
   {
-    "input": "Contract clause 12: Indemnity limited to fees paid in prior 12 months.",
-    "expectedOutput": "Summary: Indemnity cap equals fees paid in the last 12 months.",
-    "evaluationCriteria": [
+    "id": "legal_summarization-12",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Contract clause 12: Indemnity limited to fees paid in prior 12 months."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Summary: Indemnity cap equals fees paid in the last 12 months."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "LEGAL_SUMMARIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "legal_summarization",
       "risk_coverage"
     ]
   }

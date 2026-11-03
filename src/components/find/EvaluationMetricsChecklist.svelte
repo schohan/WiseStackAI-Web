@@ -1,10 +1,12 @@
 <script lang="ts">
-	import { AVAILABLE_METRICS } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
+	import { EVALUATION_METRIC_DEFINITIONS } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
+	import type { GoldenDatasetCaseKind } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 	interface Props {
 		suggestedMetrics?: string[];
 		selectedMetrics?: string[];
 		disabled?: boolean;
+		taskKinds?: GoldenDatasetCaseKind[];
 		onchange?: (metrics: string[]) => void;
 	}
 
@@ -12,10 +14,17 @@
 		suggestedMetrics = [],
 		selectedMetrics = $bindable<string[]>([]),
 		disabled = false,
+		taskKinds = [],
 		onchange,
 	}: Props = $props();
 
-	const knownMetrics = [...AVAILABLE_METRICS];
+	const knownMetrics = $derived(
+		EVALUATION_METRIC_DEFINITIONS.filter(
+			(metric) =>
+				taskKinds.length === 0 ||
+				taskKinds.some((kind) => metric.applicableKinds.includes(kind)),
+		).map((metric) => metric.id),
+	);
 	const extraSuggested = $derived(
 		suggestedMetrics.filter(
 			(m) => !knownMetrics.some((k) => k.toLowerCase() === m.toLowerCase()),

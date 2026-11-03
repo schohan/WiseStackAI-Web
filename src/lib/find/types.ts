@@ -128,6 +128,12 @@ export interface WorkspaceEvaluation {
 		metrics: string[];
 		runsPerSample: number;
 		temperature?: number;
+		seed?: number;
+		concurrency?: number;
+		budget?: { maxCostUsd?: number; maxTokens?: number };
+		timeoutSeconds?: number;
+		maxRetries?: number;
+		parameters?: Record<string, unknown>;
 	};
 	progress?: WorkspaceEvaluationProgress;
 	summary?: WorkspaceEvaluationSummary;

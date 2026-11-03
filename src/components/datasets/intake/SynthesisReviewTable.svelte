@@ -1,5 +1,5 @@
 <script lang="ts">
-	import type { Sample } from "./types";
+	import type { GoldenDatasetCaseKind, Sample } from "./types";
 
 	interface Props {
 		samples: Sample[];
@@ -8,9 +8,32 @@
 
 	let { samples, onsampleschange }: Props = $props();
 
-	function updateField(index: number, field: keyof Sample, value: string) {
+	const kinds: GoldenDatasetCaseKind[] = ["text_generation", "chat", "rag", "structured_output", "agent"];
+
+	function inputText(sample: Sample): string {
+		return typeof sample.input === "string" ? sample.input : JSON.stringify(sample.input);
+	}
+
+	function expectedText(sample: Sample): string {
+		const value = sample.expected.value;
+		return typeof value === "string" ? value : JSON.stringify(value);
+	}
+
+	function updateText(index: number, field: "input" | "expected", value: string) {
 		const next = [...samples];
-		next[index] = { ...next[index], [field]: value };
+		const sample = next[index];
+		if (!sample) return;
+		next[index] =
+			field === "input"
+				? { ...sample, input: value }
+				: { ...sample, expected: { ...sample.expected, value } };
+		onsampleschange(next);
+	}
+
+	function updateKind(index: number, kind: GoldenDatasetCaseKind) {
+		const next = [...samples];
+		if (!next[index]) return;
+		next[index] = { ...next[index], kind };
 		onsampleschange(next);
 	}
 
@@ -32,12 +55,22 @@
 					<button type="button" class="text-xs text-red-500" onclick={() => removeRow(i)}>Delete</button>
 				</div>
 				<div>
-					<label class="text-xs text-slate-500">Input</label>
-					<textarea
+					<label class="text-xs text-slate-500">Task kind</label>
+						<select
+							class="form-input text-sm"
+							value={sample.kind}
+							onchange={(e) => updateKind(i, (e.currentTarget as HTMLSelectElement).value as GoldenDatasetCaseKind)}
+						>
+							{#each kinds as kind}<option value={kind}>{kind}</option>{/each}
+						</select>
+					</div>
+					<div>
+						<label class="text-xs text-slate-500">Input</label>
+						<textarea
 						class="form-input w-full text-sm"
 						rows="2"
-						value={sample.input}
-						oninput={(e) => updateField(i, "input", (e.currentTarget as HTMLTextAreaElement).value)}
+							value={inputText(sample)}
+							oninput={(e) => updateText(i, "input", (e.currentTarget as HTMLTextAreaElement).value)}
 					></textarea>
 				</div>
 				<div>
@@ -45,15 +78,15 @@
 					<textarea
 						class="form-input w-full text-sm"
 						rows="2"
-						value={sample.expectedOutput}
+						value={expectedText(sample)}
 						oninput={(e) =>
-							updateField(i, "expectedOutput", (e.currentTarget as HTMLTextAreaElement).value)}
+							updateText(i, "expected", (e.currentTarget as HTMLTextAreaElement).value)}
 					></textarea>
 				</div>
-				{#if sample.context && sample.context.length > 0}
+				{#if sample.context}
 					<details class="text-xs text-slate-500">
-						<summary>Context ({sample.context.length} chunks)</summary>
-						<pre class="mt-1 whitespace-pre-wrap">{sample.context.join("\n\n")}</pre>
+						<summary>Context</summary>
+						<pre class="mt-1 whitespace-pre-wrap">{JSON.stringify(sample.context, null, 2)}</pre>
 					</details>
 				{/if}
 			</div>

@@ -12,6 +12,10 @@ from app.core.dataset_normalizer import ExpectedToolCall, NormalizedRecord
 MatchingMode = Literal["ordered", "flexible", "dag"]
 
 
+class MetricValidationError(ValueError):
+    """Raised when a requested metric has no deterministic evaluator."""
+
+
 @dataclass(frozen=True)
 class RecordScore:
     scores: dict[str, float]
@@ -40,6 +44,24 @@ def _text_similarity(actual: str, expected: str) -> float:
     return round(len(overlap) / len(expected_tokens), 4)
 
 
+def _is_json_output(value: str) -> bool:
+    try:
+        json.loads(value)
+    except (TypeError, json.JSONDecodeError):
+        return False
+    return True
+
+
+def _json_format_compliance(actual: str, expected: str) -> float:
+    """Check JSON validity plus the expected top-level JSON value type."""
+    try:
+        expected_value = json.loads(expected)
+        actual_value = json.loads(actual)
+    except (TypeError, json.JSONDecodeError):
+        return 0.0
+    return 1.0 if type(actual_value) is type(expected_value) else 0.0
+
+
 def _arguments_match(expected: dict, actual: dict) -> float:
     if not expected:
         return 1.0
@@ -60,7 +82,49 @@ def _tool_matches(expected: ExpectedToolCall, actual: ExpectedToolCall) -> tuple
 
 
 class EvaluationEngine:
-    STANDARD_METRICS = ("tool_accuracy", "completion_rate", "task_success_rate")
+    STANDARD_METRICS = ("accuracy", "completeness")
+    _TEXT_METRICS = frozenset({"accuracy", "completeness", "output_presence"})
+    _FORMAT_METRICS = frozenset({"formatCompliance"})
+    _TOOL_METRICS = frozenset({"tool_accuracy", "completion_rate", "task_success_rate"})
+    SUPPORTED_METRICS = frozenset(_TEXT_METRICS | _FORMAT_METRICS | _TOOL_METRICS)
+
+    @classmethod
+    def validate_metrics(cls, metrics: list[str], records: list[NormalizedRecord]) -> None:
+        """Ensure every requested metric has a defined evaluator for every record."""
+        unsupported = sorted({metric for metric in metrics if metric not in cls.SUPPORTED_METRICS})
+        if unsupported:
+            raise MetricValidationError(
+                f"unsupported evaluation metric(s): {', '.join(unsupported)}; "
+                f"supported metrics: {', '.join(sorted(cls.SUPPORTED_METRICS))}",
+            )
+
+        for record in records:
+            for metric in metrics:
+                if not cls._metric_is_applicable(metric, record):
+                    raise MetricValidationError(
+                        f"metric '{metric}' is inapplicable to record {record.index}: "
+                        f"{cls._metric_inapplicability_reason(metric, record)}",
+                    )
+
+    @classmethod
+    def _metric_is_applicable(cls, metric: str, record: NormalizedRecord) -> bool:
+        if metric in cls._TOOL_METRICS:
+            return bool(record.expected_tools)
+        if metric in cls._TEXT_METRICS:
+            return not record.expected_tools and bool(record.expected_output.strip())
+        if metric in cls._FORMAT_METRICS:
+            return not record.expected_tools and _is_json_output(record.expected_output)
+        return False
+
+    @staticmethod
+    def _metric_inapplicability_reason(metric: str, record: NormalizedRecord) -> str:
+        if metric in EvaluationEngine._TOOL_METRICS:
+            return "the record has no expected tool calls"
+        if metric in EvaluationEngine._FORMAT_METRICS:
+            return "the expected output is not JSON"
+        if record.expected_tools:
+            return "the record expects tool calls, not a text output"
+        return "the record has no expected text output"
 
     @staticmethod
     def score(
@@ -74,32 +138,31 @@ class EvaluationEngine:
         if matching_mode == "dag":
             matching_mode = "flexible"
 
+        EvaluationEngine.validate_metrics(metrics, [record])
         if record.expected_tools:
-            tool_scores = EvaluationEngine._score_tools(
+            available_scores = EvaluationEngine._score_tools(
                 expected=record.expected_tools,
                 actual=actual_tools,
                 mode=matching_mode,
             )
         else:
             similarity = _text_similarity(actual_output, record.expected_output)
-            tool_scores = {
-                "tool_accuracy": similarity,
-                "completion_rate": 1.0 if actual_output.strip() else 0.0,
-                "task_success_rate": 1.0 if similarity >= 0.8 else round(similarity, 4),
+            available_scores = {
+                "accuracy": similarity,
+                "completeness": similarity,
+                "output_presence": 1.0 if actual_output.strip() else 0.0,
             }
+            if "formatCompliance" in metrics:
+                available_scores["formatCompliance"] = _json_format_compliance(
+                    actual_output,
+                    record.expected_output,
+                )
 
-        scores: dict[str, float] = {}
-        for metric in metrics:
-            if metric in tool_scores:
-                scores[metric] = tool_scores[metric]
-            elif metric == "accuracy":
-                scores[metric] = _text_similarity(actual_output, record.expected_output)
-            else:
-                scores[metric] = tool_scores.get("tool_accuracy", 0.0)
+        scores = {metric: available_scores[metric] for metric in metrics}
 
         return RecordScore(
             scores=scores,
-            matched_tools=tool_scores.get("_matched", 0),
+            matched_tools=available_scores.get("_matched", 0),
             expected_tools=len(record.expected_tools),
         )
 
@@ -165,6 +228,12 @@ class EvaluationEngine:
 
     @staticmethod
     def aggregate(per_record: list[RecordScore], metrics: list[str]) -> RunMetrics:
+        unsupported = sorted({metric for metric in metrics if metric not in EvaluationEngine.SUPPORTED_METRICS})
+        if unsupported:
+            raise MetricValidationError(
+                f"unsupported evaluation metric(s): {', '.join(unsupported)}; "
+                f"supported metrics: {', '.join(sorted(EvaluationEngine.SUPPORTED_METRICS))}",
+            )
         if not per_record:
             return RunMetrics(scores={metric: 0.0 for metric in metrics})
 

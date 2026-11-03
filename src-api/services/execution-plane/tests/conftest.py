@@ -17,6 +17,7 @@ def settings(tmp_path) -> Settings:
         internal_service_token="test-token",
         default_scenario="success-fast",
         log_level="WARNING",
+        inference_mode="mock",
         job_database_url=f"sqlite+aiosqlite:///{tmp_path}/jobs.db",
     )
 
@@ -41,7 +42,17 @@ def eval_submit_body(job_id: str, **overrides: object) -> dict:
     body = {
         "run_id": job_id,
         "dataset": {
-            "samples": [{"input": "What is 2+2?", "expected_output": "4"}],
+            "samples": [
+                {
+                    "id": "math-2-plus-2",
+                    "kind": "text_generation",
+                    "input": "What is 2+2?",
+                    "expected": {"type": "equals", "value": "4"},
+                    "environment": {},
+                    "metadata": {},
+                    "tags": ["math"],
+                }
+            ],
         },
         "agent_config": {
             "organization_id": "org_fixture",
@@ -66,7 +77,25 @@ def runtime_submit_body(job_id: str, *, sample_count: int = 5, model_count: int 
         "run_id": job_id,
         "dataset": {
             "samples": [
-                {"input": f"Question {index}?", "expected_output": f"Answer {index}"}
+                {
+                    "id": f"question-{index}",
+                    "kind": "agent",
+                    "input": f"Question {index}?",
+                    "expected": {
+                        "type": "equals",
+                        "value": {
+                            "expected_tools": [
+                                {
+                                    "tool_name": "answer",
+                                    "arguments": {"value": f"Answer {index}"},
+                                }
+                            ]
+                        },
+                    },
+                    "environment": {},
+                    "metadata": {},
+                    "tags": ["runtime"],
+                }
                 for index in range(sample_count)
             ]
         },

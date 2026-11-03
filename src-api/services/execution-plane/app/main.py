@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from app import __version__
 from app.api import admin, evals, health, model_matcher, synthesis
 from app.config import Settings, get_settings, live_secrets_required
+from app.core.callback_outbox import CallbackOutboxWorker
 from app.core.control_plane_client import ControlPlaneClient
 from app.core.job_launch import resume_persisted_jobs
 from app.core.job_registry import JobRegistry
@@ -71,6 +72,14 @@ async def lifespan(app: FastAPI):
     app.state.model_matcher_registry = ModelMatcherJobRegistry(store)
     stop = asyncio.Event()
     heartbeat = asyncio.create_task(_heartbeat(store, stop))
+    callback_stop = asyncio.Event()
+    callback_worker = CallbackOutboxWorker(
+        store=store,
+        client=callbacks,
+        max_attempts=settings.callback_max_attempts,
+        poll_seconds=settings.callback_poll_seconds,
+    )
+    callback_task = asyncio.create_task(callback_worker.run(callback_stop))
     await resume_persisted_jobs(app)
     structlog.get_logger().info(
         "execution_plane_started",
@@ -82,7 +91,9 @@ async def lifespan(app: FastAPI):
     )
     yield
     stop.set()
+    callback_stop.set()
     await heartbeat
+    await callback_task
     await store.close()
     app.state.job_registry = None
     app.state.synthesis_registry = None

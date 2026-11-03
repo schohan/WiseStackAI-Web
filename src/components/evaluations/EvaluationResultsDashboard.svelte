@@ -35,6 +35,17 @@
 		runModelTitle,
 		type RunModelSnapshot,
 	} from "../../lib/modules/platform-models/run-model";
+	import {
+		filterResults,
+		modelMetricStats,
+		paginate,
+		regressionDelta,
+		resultStatus,
+		resultTags,
+		taskKindFor,
+		type CaseFilters,
+		type ProductionEvaluationResult,
+	} from "./production-evaluation-analysis";
 
 	interface ModelResult {
 		modelId: string;
@@ -101,7 +112,7 @@
 		createdAt: string;
 	}
 
-	interface EvaluationResult {
+	interface EvaluationResult extends ProductionEvaluationResult {
 		_id: string;
 		modelId: string;
 		sampleIndex: number;
@@ -124,7 +135,19 @@
 			generationId?: string;
 			servedModel?: string;
 			provider?: string;
+			tags?: string[];
+			status?: string;
+			taskKind?: string;
+			contexts?: unknown[];
+			citations?: unknown[];
+			trajectory?: unknown[];
+			steps?: unknown[];
+			evaluatorEvidence?: unknown;
 		};
+		tags?: string[];
+		status?: string;
+		taskKind?: string;
+		evaluatorEvidence?: unknown;
 	}
 
 	interface Model {
@@ -157,7 +180,13 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let activeTab = $state<"overview" | "errors" | "records">("overview");
-	let expandedSample = $state<number | null>(null);
+	let expandedCaseId = $state<string | null>(null);
+	let baselineModelId = $state("");
+	let caseFilters = $state<CaseFilters>({ modelId: "all", tag: "all", status: "all", minScore: null });
+	let casePage = $state(0);
+	let traceByResultId = $state<Record<string, unknown[] | null>>({});
+	let loadingTraceId = $state<string | null>(null);
+	let traceEndpointAvailable = $state(true);
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
 	let canonicalLinkHint = $state<{
 		datasetId: string;
@@ -233,9 +262,22 @@
 			.slice(0, 8),
 	);
 
-	const uniqueSamples = $derived(
-		[...new Set(results.map((result) => result.sampleIndex))].sort((a, b) => a - b),
+	const availableTags = $derived(
+		[...new Set(results.flatMap((result) => resultTags(result)))].sort(),
 	);
+	const resultStatuses = $derived(
+		[...new Set(results.map((result) => resultStatus(result)))].sort(),
+	);
+	const filteredCases = $derived(filterResults(results, caseFilters));
+	const casePageSize = 20;
+	const totalCasePages = $derived(Math.max(1, Math.ceil(filteredCases.length / casePageSize)));
+	const visibleCases = $derived(paginate(filteredCases, Math.min(casePage, totalCasePages - 1), casePageSize));
+
+	$effect(() => {
+		if (!baselineModelId && sortedModelResults[0]?.modelId) {
+			baselineModelId = sortedModelResults[0].modelId;
+		}
+	});
 
 	/** Pre-aggregate per model so the table does not filter 500 rows on every render. */
 	const modelRollups = $derived.by((): Record<string, { totalCost: number; avgLatency: number }> => {
@@ -259,19 +301,6 @@
 			};
 		}
 		return rollups;
-	});
-
-	const resultsBySample = $derived.by((): Map<number, EvaluationResult[]> => {
-		const map = new Map<number, EvaluationResult[]>();
-		for (const result of results) {
-			const list = map.get(result.sampleIndex);
-			if (list) {
-				list.push(result);
-			} else {
-				map.set(result.sampleIndex, [result]);
-			}
-		}
-		return map;
 	});
 
 	async function rerunEvaluation() {
@@ -302,7 +331,7 @@
 		loading = true;
 		error = null;
 		try {
-			const [evalRes, resultsRes, modelsRes] = await Promise.all([
+			const [evalRes, firstResultsRes, modelsRes] = await Promise.all([
 				fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`),
 				fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}/results?limit=500`),
 				fetch("/api/models?status=active&limit=200"),
@@ -315,9 +344,25 @@
 
 			evaluation = (await evalRes.json()) as Evaluation;
 
-			if (resultsRes.ok) {
-				const data = (await resultsRes.json()) as { results: EvaluationResult[] };
-				results = data.results;
+			if (firstResultsRes.ok) {
+				const firstPage = (await firstResultsRes.json()) as {
+					results: EvaluationResult[];
+					total?: number;
+					limit?: number;
+				};
+				const pageSize = firstPage.limit ?? 500;
+				const pages = [firstPage.results];
+				const total = firstPage.total ?? firstPage.results.length;
+				for (let skip = firstPage.results.length; skip < total; skip += pageSize) {
+					const response = await fetch(
+						`/api/orgs/${orgId}/evaluations/${evaluationId}/results?skip=${skip}&limit=${pageSize}`,
+					);
+					if (!response.ok) break;
+					const page = (await response.json()) as { results?: EvaluationResult[] };
+					pages.push(page.results ?? []);
+					if (!page.results?.length) break;
+				}
+				results = pages.flat();
 			}
 
 			if (modelsRes.ok) {
@@ -423,6 +468,34 @@
 
 	function rollupFor(modelId: string): { totalCost: number; avgLatency: number } {
 		return modelRollups[modelId] ?? { totalCost: 0, avgLatency: 0 };
+	}
+
+	function updateCaseFilters(update: Partial<CaseFilters>) {
+		caseFilters = { ...caseFilters, ...update };
+		casePage = 0;
+	}
+
+	async function loadTrace(result: EvaluationResult) {
+		const resultId = result._id;
+		if (!traceEndpointAvailable || traceByResultId[resultId] !== undefined) return;
+		loadingTraceId = resultId;
+		try {
+			const response = await fetch(
+				`/api/orgs/${orgId}/evaluations/${evaluationId}/traces?modelId=${encodeURIComponent(result.modelId)}&metadataKey=resultId&metadataValue=${encodeURIComponent(resultId)}`,
+			);
+			if (response.status === 404 || response.status === 405) {
+				traceEndpointAvailable = false;
+				traceByResultId = { ...traceByResultId, [resultId]: null };
+				return;
+			}
+			if (!response.ok) throw new Error("Trace unavailable");
+			const data = (await response.json()) as { traces?: unknown[]; events?: unknown[]; trace?: unknown[] };
+			traceByResultId = { ...traceByResultId, [resultId]: data.traces ?? data.events ?? data.trace ?? [] };
+		} catch {
+			traceByResultId = { ...traceByResultId, [resultId]: null };
+		} finally {
+			loadingTraceId = null;
+		}
 	}
 
 	const linkedPresetId = $derived(evaluation?.presetId ?? workspaceId ?? "");
@@ -729,7 +802,26 @@
 			<div class="space-y-6">
 				<div class="card overflow-hidden">
 					<div class="card-header">
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Model Comparison</h2>
+						<div class="flex flex-wrap items-center justify-between gap-3">
+							<div>
+								<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Model Comparison</h2>
+								<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+									Regression deltas compare mean scores to the selected production baseline.
+								</p>
+							</div>
+							<label class="text-xs text-slate-600 dark:text-slate-300">
+								Baseline
+								<select
+									class="form-input ml-2 w-auto text-xs"
+									value={baselineModelId}
+									onchange={(event) => (baselineModelId = event.currentTarget.value)}
+								>
+									{#each sortedModelResults as result (result.modelId)}
+										<option value={result.modelId}>{modelName(result.modelId)}</option>
+									{/each}
+								</select>
+							</label>
+						</div>
 						{#if pendingModelIds.length > 0}
 							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
 								Scores are from models that completed a run on this dataset.
@@ -745,6 +837,7 @@
 									{#each evaluation.config.metrics as metric (metric)}
 										<th class="text-right px-4 py-3">{metric}</th>
 									{/each}
+									<th class="text-right px-4 py-3">Variance (95% CI)</th>
 									<th class="text-right px-4 py-3">Cost</th>
 									<th class="text-right px-4 py-3">Latency</th>
 								</tr>
@@ -760,10 +853,20 @@
 											<p class="text-xs text-slate-500 dark:text-slate-400">{providerName(result.modelId)}</p>
 										</td>
 										{#each evaluation.config.metrics as metric (metric)}
+											{@const delta = regressionDelta(results, result.modelId, baselineModelId, metric)}
 											<td class="px-4 py-3 text-right font-mono {scoreClass(result.scores[metric] ?? 0, metric)}">
 												{formatScore(result.scores[metric] ?? 0, metric)}
+												{#if delta != null}
+													<span class={delta < 0 ? "ml-1 text-red-600" : "ml-1 text-green-600"}>
+														({delta >= 0 ? "+" : ""}{(delta * 100).toFixed(1)}pp)
+													</span>
+												{/if}
 											</td>
 										{/each}
+										{@const primaryStats = modelMetricStats(results, result.modelId, evaluation.config.metrics[0] ?? "")}
+										<td class="px-4 py-3 text-right text-xs text-slate-500">
+											{primaryStats ? `±${(primaryStats.confidence95 * 100).toFixed(1)}pp · n=${primaryStats.count}` : "—"}
+										</td>
 										<td class="px-4 py-3 text-right">${rollup.totalCost.toFixed(4)}</td>
 										<td class="px-4 py-3 text-right">{rollup.avgLatency}ms</td>
 									</tr>
@@ -937,54 +1040,107 @@
 			</div>
 		{:else if activeTab === "records"}
 			<div class="space-y-3">
-				{#each uniqueSamples as sampleIndex (sampleIndex)}
-					{@const items = resultsBySample.get(sampleIndex) ?? []}
-					{@const first = items[0]}
+				<div class="card p-4">
+					<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+						<label class="text-xs text-slate-600 dark:text-slate-300">Model
+							<select class="form-input mt-1 w-full text-sm" value={caseFilters.modelId} onchange={(event) => updateCaseFilters({ modelId: event.currentTarget.value })}>
+								<option value="all">All models</option>
+								{#each sortedModelResults as model (model.modelId)}
+									<option value={model.modelId}>{modelName(model.modelId)}</option>
+								{/each}
+							</select>
+						</label>
+						<label class="text-xs text-slate-600 dark:text-slate-300">Tag
+							<select class="form-input mt-1 w-full text-sm" value={caseFilters.tag} onchange={(event) => updateCaseFilters({ tag: event.currentTarget.value })}>
+								<option value="all">All tags</option>
+								{#each availableTags as tag (tag)}<option value={tag}>{tag}</option>{/each}
+							</select>
+						</label>
+						<label class="text-xs text-slate-600 dark:text-slate-300">Status
+							<select class="form-input mt-1 w-full text-sm" value={caseFilters.status} onchange={(event) => updateCaseFilters({ status: event.currentTarget.value })}>
+								<option value="all">All statuses</option>
+								{#each resultStatuses as status (status)}<option value={status}>{status}</option>{/each}
+							</select>
+						</label>
+						<label class="text-xs text-slate-600 dark:text-slate-300">Minimum average score
+							<input class="form-input mt-1 w-full text-sm" type="number" min="0" max="1" step="0.05" value={caseFilters.minScore ?? ""} oninput={(event) => updateCaseFilters({ minScore: event.currentTarget.value === "" ? null : Number(event.currentTarget.value) })} />
+						</label>
+					</div>
+					<p class="mt-3 text-xs text-slate-500">{filteredCases.length} matching executions · optional tags and statuses appear when supplied by the evaluator.</p>
+				</div>
+				{#each visibleCases as item (item._id)}
 					<div class="card">
-						<button class="w-full p-4 text-left flex items-center justify-between" onclick={() => (expandedSample = expandedSample === sampleIndex ? null : sampleIndex)}>
+						<button class="w-full p-4 text-left flex items-center justify-between" onclick={() => (expandedCaseId = expandedCaseId === item._id ? null : item._id)}>
 							<div>
-								<p class="text-xs font-medium text-slate-500 dark:text-slate-400">Record {sampleIndex + 1}</p>
-								<p class="text-sm text-slate-900 dark:text-white line-clamp-1">{first?.input}</p>
+								<p class="text-xs font-medium text-slate-500 dark:text-slate-400">Record {item.sampleIndex + 1} · {modelName(item.modelId)} · Run {item.runIndex + 1}</p>
+								<p class="text-sm text-slate-900 dark:text-white line-clamp-1">{item.input}</p>
 							</div>
-							<span class="text-slate-400">{expandedSample === sampleIndex ? "Hide" : "Show"}</span>
+							<span class="text-slate-400">{expandedCaseId === item._id ? "Hide" : "Show"}</span>
 						</button>
-						{#if expandedSample === sampleIndex && first}
+						{#if expandedCaseId === item._id}
 							<div class="border-t border-slate-200 dark:border-gray-700 p-4 space-y-4">
 								<div class="grid gap-3 lg:grid-cols-2">
 									<div>
 										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Input</p>
-										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{first.input}</p>
+										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{item.input}</p>
 									</div>
 									<div>
 										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Expected</p>
-										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{first.expectedOutput}</p>
+										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{item.expectedOutput}</p>
 									</div>
 								</div>
-								{#each items as item (item._id)}
-									<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-3">
-										<div class="flex justify-between gap-3 mb-2 text-xs">
-											<span class="font-medium text-slate-700 dark:text-slate-300">{modelName(item.modelId)} - Run {item.runIndex + 1}</span>
-											<span class="text-slate-500">{item.metadata.latencyMs}ms - ${item.metadata.cost.toFixed(4)}</span>
-										</div>
-										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap mb-2">{item.actualOutput}</p>
-										<div class="mb-2">
-											<ResponseUsage
-												latencyMs={item.metadata.latencyMs}
-												usage={usageFromStoredMetrics(item.metadata)}
-												estimatedCostUsd={item.metadata.cost}
-											/>
-										</div>
-										<div class="flex flex-wrap gap-2">
-											{#each Object.entries(item.scores) as [metric, score] (metric)}
-												<span class="text-xs font-mono {scoreClass(score, metric)}">{metric}: {formatScore(score, metric)}</span>
-											{/each}
-										</div>
+								<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-3">
+									<div class="flex justify-between gap-3 mb-2 text-xs">
+										<span class="font-medium text-slate-700 dark:text-slate-300">{taskKindFor(item)} case · {resultStatus(item)}</span>
+										<span class="text-slate-500">{item.metadata.latencyMs}ms - ${item.metadata.cost.toFixed(4)}</span>
 									</div>
-								{/each}
+									<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap mb-2">{item.actualOutput}</p>
+									<ResponseUsage latencyMs={item.metadata.latencyMs} usage={usageFromStoredMetrics(item.metadata)} estimatedCostUsd={item.metadata.cost} />
+									<div class="flex flex-wrap gap-2 mt-2">
+										{#each Object.entries(item.scores) as [metric, score] (metric)}
+											<span class="text-xs font-mono {scoreClass(score, metric)}">{metric}: {formatScore(score, metric)}</span>
+										{/each}
+									</div>
+								</div>
+								{#if taskKindFor(item) === "rag"}
+									<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
+										<p class="font-medium">RAG evidence</p>
+										<p class="mt-1 text-slate-600 dark:text-slate-300">Contexts and citations are shown when the evaluator provides them.</p>
+										<pre class="mt-2 overflow-auto text-xs">{JSON.stringify({ contexts: item.metadata.contexts, citations: item.metadata.citations }, null, 2)}</pre>
+									</div>
+								{:else if taskKindFor(item) === "structured"}
+									<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
+										<p class="font-medium">Structured output comparison</p>
+										<div class="mt-2 grid gap-2 lg:grid-cols-2"><pre class="overflow-auto text-xs">Expected: {item.expectedOutput}</pre><pre class="overflow-auto text-xs">Actual: {item.actualOutput}</pre></div>
+									</div>
+								{:else if taskKindFor(item) === "agent"}
+									<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
+										<p class="font-medium">Agent trajectory</p>
+										<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
+									</div>
+								{/if}
+								{#if item.evaluatorEvidence ?? item.metadata.evaluatorEvidence}
+									<div class="rounded-lg border border-primary/30 p-3 text-sm">
+										<p class="font-medium">Evaluator evidence</p>
+										<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.evaluatorEvidence ?? item.metadata.evaluatorEvidence, null, 2)}</pre>
+									</div>
+								{/if}
+								{#if traceEndpointAvailable}
+									<div>
+										<button class="btn btn--secondary text-xs" onclick={() => loadTrace(item)} disabled={loadingTraceId === item._id}>{loadingTraceId === item._id ? "Loading trace…" : "Load trace timeline"}</button>
+										{#if traceByResultId[item._id]}
+											<ol class="mt-3 space-y-2 border-l border-slate-200 pl-4 text-xs">{#each traceByResultId[item._id] ?? [] as event, index (index)}<li>{JSON.stringify(event)}</li>{/each}</ol>
+										{/if}
+									</div>
+								{/if}
 							</div>
 						{/if}
 					</div>
 				{/each}
+				{#if filteredCases.length === 0}<div class="card p-8 text-center text-sm text-slate-500">No executions match these filters.</div>{/if}
+				{#if filteredCases.length > casePageSize}
+					<div class="flex items-center justify-between text-sm"><button class="btn btn--secondary" disabled={casePage === 0} onclick={() => (casePage -= 1)}>Previous</button><span>Page {Math.min(casePage + 1, totalCasePages)} of {totalCasePages}</span><button class="btn btn--secondary" disabled={casePage >= totalCasePages - 1} onclick={() => (casePage += 1)}>Next</button></div>
+				{/if}
 			</div>
 		{/if}
 	{/if}

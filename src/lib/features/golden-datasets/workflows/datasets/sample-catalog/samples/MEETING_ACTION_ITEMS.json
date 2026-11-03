@@ -1,85 +1,409 @@
 [
   {
-    "input": "Meeting snippet 1: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-01",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 1: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 2: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-02",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 2: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 3: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-03",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 3: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 4: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-04",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 4: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 5: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-05",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 5: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 6: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-06",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 6: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 7: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-07",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 7: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 8: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-08",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 8: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 9: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-09",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 9: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 10: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-10",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 10: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 11: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-11",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 11: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   },
   {
-    "input": "Meeting snippet 12: Alice will send the deck by Friday. Bob owns the API migration.",
-    "expectedOutput": "{\"actions\":[{\"owner\":\"Alice\",\"task\":\"send deck\",\"due\":\"Friday\"},{\"owner\":\"Bob\",\"task\":\"API migration\"}]}",
-    "evaluationCriteria": [
+    "id": "meeting_action_items-12",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meeting snippet 12: Alice will send the deck by Friday. Bob owns the API migration."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "actions": [
+          {
+            "owner": "Alice",
+            "task": "send deck",
+            "due": "Friday"
+          },
+          {
+            "owner": "Bob",
+            "task": "API migration"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MEETING_ACTION_ITEMS",
+      "catalog": "curated"
+    },
+    "tags": [
+      "meeting_action_items",
       "extraction"
     ]
   }

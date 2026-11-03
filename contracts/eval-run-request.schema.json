@@ -53,6 +53,21 @@
           "type": "integer",
           "minimum": 0
         },
+        "seed": {
+          "type": "integer"
+        },
+        "concurrency": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "budget": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "max_cost_usd": { "type": "number", "exclusiveMinimum": 0 },
+            "max_tokens": { "type": "integer", "minimum": 1 }
+          }
+        },
         "metrics": {
           "type": "array",
           "items": { "type": "string" }

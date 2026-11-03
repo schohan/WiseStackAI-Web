@@ -13,7 +13,7 @@ export interface DatasetMetricsInput {
 	sampleId?: string;
 }
 
-/** Normalize metric id for comparison; keep unknown scenario metrics as-is. */
+/** Normalize metric id for comparison. */
 export function normalizeMetricId(value: string): string {
 	return value.trim();
 }
@@ -22,7 +22,7 @@ export function normalizeMetricId(value: string): string {
 function mapToKnownMetric(metric: string): string {
 	const normalized = normalizeMetricId(metric).toLowerCase();
 	const aliases: Record<string, string> = {
-		groundedness: "relevance",
+		groundedness: "accuracy",
 		factual_accuracy: "accuracy",
 		numerical_accuracy: "accuracy",
 		task_accuracy: "accuracy",
@@ -33,8 +33,6 @@ function mapToKnownMetric(metric: string): string {
 		recall: "accuracy",
 		f1: "accuracy",
 		falsepositiverate: "accuracy",
-		hallucination_rate: "hallucinationRate",
-		hallucinationrate: "hallucinationRate",
 		format_compliance: "formatCompliance",
 		formatcompliance: "formatCompliance",
 	};
@@ -53,7 +51,9 @@ function uniqueMetrics(metrics: string[]): string[] {
 		const key = mapped.toLowerCase();
 		if (seen.has(key)) continue;
 		seen.add(key);
-		out.push(AVAILABLE_METRICS_SET.has(mapped as (typeof AVAILABLE_METRICS)[number]) ? mapped : m);
+		if (AVAILABLE_METRICS_SET.has(mapped as (typeof AVAILABLE_METRICS)[number])) {
+			out.push(mapped);
+		}
 	}
 	return out;
 }
@@ -66,11 +66,11 @@ function metricsFromSampleCatalog(sampleId: string): string[] {
 	return uniqueMetrics([...fromCatalog, ...fromScenario]);
 }
 
-function metricsFromRowCriteria(samples: GoldenDatasetSample[]): string[] {
+function metricsFromRowTags(samples: GoldenDatasetSample[]): string[] {
 	const collected: string[] = [];
 	for (const row of samples) {
-		for (const criterion of row.evaluationCriteria ?? []) {
-			collected.push(criterion);
+		for (const tag of row.tags) {
+			collected.push(tag);
 			if (collected.length >= MAX_ROW_CRITERIA_METRICS * 2) break;
 		}
 	}
@@ -78,8 +78,8 @@ function metricsFromRowCriteria(samples: GoldenDatasetSample[]): string[] {
 }
 
 /**
- * Suggest evaluation metrics from dataset metadata and optional version samples.
- * Custom datasets without criteria return [] — user must pick metrics manually.
+ * Suggest evaluation metrics from catalog metadata and optional test-case tags.
+ * Custom datasets without metric-like tags return [] — user must pick metrics manually.
  */
 export function inferSuggestedMetrics(
 	dataset: DatasetMetricsInput,
@@ -89,7 +89,7 @@ export function inferSuggestedMetrics(
 		return metricsFromSampleCatalog(dataset.sampleId);
 	}
 	if (versionSamples?.length) {
-		const fromRows = metricsFromRowCriteria(versionSamples);
+		const fromRows = metricsFromRowTags(versionSamples);
 		if (fromRows.length > 0) return fromRows;
 	}
 	return [];

@@ -1,85 +1,301 @@
 [
   {
-    "input": "Workload prompt 1: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-01",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 1: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 2: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-02",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 2: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 3: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-03",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 3: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 4: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-04",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 4: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 5: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-05",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 5: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 6: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-06",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 6: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 7: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-07",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 7: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 8: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-08",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 8: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 9: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-09",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 9: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 10: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-10",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 10: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 11: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-11",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 11: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   },
   {
-    "input": "Workload prompt 12: Summarize this 200-token changelog in one sentence.",
-    "expectedOutput": "{\"recommended_tier\":\"small\",\"reason\":\"Low complexity summary\"}",
-    "evaluationCriteria": [
+    "id": "model_cost_optimization-12",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Workload prompt 12: Summarize this 200-token changelog in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "recommended_tier": "small",
+        "reason": "Low complexity summary"
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "MODEL_COST_OPTIMIZATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "model_cost_optimization",
       "cost_vs_quality"
     ]
   }

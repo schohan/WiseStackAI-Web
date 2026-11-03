@@ -1,85 +1,265 @@
 [
   {
-    "input": "Policy Q1: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-01",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q1: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q2: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-02",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q2: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q3: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-03",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q3: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q4: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-04",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q4: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q5: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-05",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q5: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q6: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-06",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q6: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q7: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-07",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q7: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q8: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-08",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q8: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q9: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-09",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q9: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q10: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-10",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q10: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q11: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-11",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q11: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   },
   {
-    "input": "Policy Q12: Can I carry over more than 5 PTO days?",
-    "expectedOutput": "Carryover is capped at 5 days unless manager-approved exception applies.",
-    "evaluationCriteria": [
+    "id": "policy_qa-12",
+    "kind": "rag",
+    "input": {
+      "query": "Policy Q12: Can I carry over more than 5 PTO days?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Carryover is capped at 5 days unless manager-approved exception applies."
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "POLICY_QA",
+      "catalog": "curated"
+    },
+    "tags": [
+      "policy_qa",
       "policy_accuracy"
     ]
   }

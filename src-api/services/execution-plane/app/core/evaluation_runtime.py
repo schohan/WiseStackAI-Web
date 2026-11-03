@@ -7,6 +7,7 @@ are checkpointed so a restarted worker skips them.
 from __future__ import annotations
 
 import asyncio
+import json
 import re
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
@@ -15,7 +16,13 @@ import structlog
 
 from app.core.dataset_normalizer import DatasetNormalizer, NormalizedRecord
 from app.core.evaluation_engine import EvaluationEngine, RecordScore
-from app.core.inference_client import InferenceError, InferenceResponse, MockInferenceClient
+from app.core.inference_client import (
+    InferenceError,
+    InferenceResponse,
+    RuntimeMessage,
+    RuntimeTool,
+    validate_structured_output,
+)
 from app.core.job_registry import JobRegistry
 from app.core.job_store import JobStore, StoredCheckpoint
 from app.core.result_aggregator import RecordEvaluationResult, ResultAggregator
@@ -54,6 +61,32 @@ class InferenceClient(Protocol):
         model: ModelMeta,
         run_index: int,
     ) -> InferenceResponse: ...
+
+
+class AgentInferenceClient(InferenceClient, Protocol):
+    async def infer_turn(
+        self,
+        *,
+        record: NormalizedRecord,
+        model: ModelMeta,
+        run_index: int,
+        messages: list[RuntimeMessage],
+        tools: list[RuntimeTool],
+    ) -> InferenceResponse: ...
+
+
+class UnavailableInferenceClient:
+    """Fail closed when a runtime is constructed without an explicit adapter."""
+
+    async def infer(
+        self,
+        *,
+        record: NormalizedRecord,
+        model: ModelMeta,
+        run_index: int,
+    ) -> InferenceResponse:
+        del record, model, run_index
+        raise InferenceError("inference adapter is not configured", permanent=True)
 
 
 def eval_unit_key(sample_index: int, model_id: str, run_index: int) -> str:
@@ -107,6 +140,52 @@ def _checkpoint_payload(
     }
 
 
+def _runtime_messages(record: NormalizedRecord) -> list[RuntimeMessage]:
+    messages: list[RuntimeMessage] = []
+    if record.context:
+        messages.append(RuntimeMessage(role="system", content="\n".join(record.context)))
+    raw = record.raw_input
+    if isinstance(raw, list) and all(isinstance(item, dict) for item in raw):
+        for item in raw:
+            role = item.get("role")
+            content = item.get("content")
+            if role in {"system", "user", "assistant"} and isinstance(content, str):
+                messages.append(RuntimeMessage(role=role, content=content))
+    if not messages or not any(message.role == "user" for message in messages):
+        messages.append(RuntimeMessage(role="user", content=record.input))
+    return messages
+
+
+def _runtime_tools(record: NormalizedRecord) -> list[RuntimeTool]:
+    raw_tools = record.environment.get("tools")
+    tools: list[RuntimeTool] = []
+    if isinstance(raw_tools, list):
+        for item in raw_tools:
+            if not isinstance(item, dict) or not isinstance(item.get("name"), str):
+                continue
+            parameters = item.get("parameters")
+            tools.append(
+                RuntimeTool(
+                    name=item["name"],
+                    description=item.get("description") if isinstance(item.get("description"), str) else "",
+                    parameters=parameters if isinstance(parameters, dict) else {"type": "object"},
+                )
+            )
+    if not tools:
+        tools = [
+            RuntimeTool(name=tool.tool_name, parameters={"type": "object"})
+            for tool in record.expected_tools
+        ]
+    return tools
+
+
+def _fixture_tool_result(record: NormalizedRecord, tool_name: str, arguments: dict[str, Any]) -> Any:
+    fixtures = record.environment.get("tool_fixtures")
+    if isinstance(fixtures, dict) and tool_name in fixtures:
+        return fixtures[tool_name]
+    return {"ok": True, "tool_name": tool_name, "arguments": arguments}
+
+
 class EvaluationRuntime:
     def __init__(
         self,
@@ -118,6 +197,7 @@ class EvaluationRuntime:
         inference: InferenceClient | None = None,
         store: JobStore | None = None,
         max_attempts: int = 3,
+        max_agent_steps: int = 8,
     ) -> None:
         self._payload = payload
         self._registry = registry
@@ -125,9 +205,10 @@ class EvaluationRuntime:
         self._run_id = payload.run_id
         self._semaphore = asyncio.Semaphore(max_concurrent_records)
         self._recorder = TraceRecorder(payload.run_id)
-        self._inference = inference or MockInferenceClient(run_id=payload.run_id)
+        self._inference = inference or UnavailableInferenceClient()
         self._store = store
         self._max_attempts = max(1, max_attempts)
+        self._max_agent_steps = max(1, max_agent_steps)
         self._cancelled = False
         self._prior_events: list[TraceEvent] = []
         self._unit_errors: list[str] = []
@@ -154,6 +235,20 @@ class EvaluationRuntime:
             if self._payload.eval_config and self._payload.eval_config.metrics
             else list(EvaluationEngine.STANDARD_METRICS)
         )
+        try:
+            EvaluationEngine.validate_metrics(metrics, normalized.records)
+        except ValueError as err:
+            detail = str(err)[:1000]
+            logger.error("evaluation metric validation failed", run_id=run_id, error_message=detail)
+            self._registry.set_status(
+                run_id,
+                "failed",
+                progress=1.0,
+                message="evaluation metric validation failed",
+                completed_at=datetime.now(UTC),
+                error_message=detail,
+            )
+            return None
         matching_mode: MatchingMode = (
             self._payload.eval_config.matching_mode
             if self._payload.eval_config and self._payload.eval_config.matching_mode
@@ -365,13 +460,16 @@ class EvaluationRuntime:
                         )
                         return self._note_unit_failure("attempt_budget_exceeded")
                 try:
-                    inference = await self._inference.infer(
-                        record=record,
-                        model=meta,
-                        run_index=run_index,
+                    inference = await self._execute_inference(
+                        record=record, model=meta, run_index=run_index, step_base=unit_key
                     )
                     break
                 except InferenceError as err:
+                    await self._recorder.record(
+                        event_type="retry",
+                        step_id=f"{unit_key}:retry:{attempt}",
+                        payload={"attempt": attempt, "permanent": err.permanent, "error": str(err)[:300]},
+                    )
                     if self._store is None or err.permanent or attempt >= self._max_attempts:
                         if self._store is not None:
                             await self._store.commit_checkpoint(
@@ -385,26 +483,11 @@ class EvaluationRuntime:
                         return self._note_unit_failure(str(err))
                     continue
 
-            step_base = f"{record.index}:{model_id}:{run_index}"
             await self._recorder.record(
                 event_type="agent_message",
-                step_id=f"{step_base}:message",
+                step_id=f"{unit_key}:message",
                 payload={"text": inference.text},
             )
-            for tool_index, tool in enumerate(inference.tool_calls):
-                await self._recorder.record(
-                    event_type="tool_call",
-                    step_id=f"{step_base}:tool:{tool_index}",
-                    payload={
-                        "tool_name": tool.tool_name,
-                        "arguments": tool.arguments,
-                    },
-                )
-                await self._recorder.record(
-                    event_type="tool_result",
-                    step_id=f"{step_base}:tool:{tool_index}:result",
-                    payload={"tool_name": tool.tool_name, "success": True},
-                )
 
             score = EvaluationEngine.score(
                 record=record,
@@ -429,7 +512,7 @@ class EvaluationRuntime:
                 completion_tokens=inference.completion_tokens,
             )
             if self._store is not None:
-                prefix = f"{step_base}:"
+                prefix = f"{unit_key}:"
                 unit_events = [
                     event
                     for event in self._recorder.events
@@ -442,6 +525,144 @@ class EvaluationRuntime:
                     _checkpoint_payload(result, unit_events),
                 )
             return result, score
+
+    async def _execute_inference(
+        self,
+        *,
+        record: NormalizedRecord,
+        model: ModelMeta,
+        run_index: int,
+        step_base: str,
+    ) -> InferenceResponse:
+        """Run typed turns, deterministic fixtures, and bounded tool execution."""
+        infer_turn = getattr(self._inference, "infer_turn", None)
+        if not callable(infer_turn):
+            return await self._inference.infer(record=record, model=model, run_index=run_index)
+        messages = _runtime_messages(record)
+        tools = _runtime_tools(record)
+        allowed_tools = {tool.name for tool in tools}
+        config = self._payload.eval_config
+        raw_budget = config.budget if config else None
+        raw_budget = raw_budget if isinstance(raw_budget, dict) else {}
+        max_steps = config.max_agent_steps if config and config.max_agent_steps else self._max_agent_steps
+        max_tokens = (
+            config.max_tokens
+            if config and config.max_tokens
+            else raw_budget.get("max_tokens", raw_budget.get("maxTokens"))
+        )
+        max_cost = (
+            config.max_cost_usd
+            if config and config.max_cost_usd
+            else raw_budget.get("max_cost_usd", raw_budget.get("maxCostUsd"))
+        )
+        max_tokens = max_tokens if isinstance(max_tokens, int) and max_tokens > 0 else None
+        max_cost = float(max_cost) if isinstance(max_cost, (int, float)) and max_cost > 0 else None
+        actual_tools = []
+        total_tokens = 0
+        total_cost = 0.0
+        await self._recorder.record(
+            event_type="state_update",
+            step_id=f"{step_base}:state:started",
+            payload={"state": "agent_started", "max_steps": max_steps},
+        )
+        for step in range(max_steps):
+            await self._recorder.record(
+                event_type="inference_request",
+                step_id=f"{step_base}:request:{step}",
+                payload={"step": step, "message_count": len(messages), "tool_count": len(tools)},
+            )
+            response = await infer_turn(
+                record=record,
+                model=model,
+                run_index=run_index,
+                messages=messages,
+                tools=tools,
+            )
+            total_tokens += response.token_count
+            total_cost += response.cost
+            if max_tokens is not None and total_tokens > max_tokens:
+                raise InferenceError("agent token budget exceeded", permanent=True)
+            if max_cost is not None and total_cost > max_cost:
+                raise InferenceError("agent cost budget exceeded", permanent=True)
+            await self._recorder.record(
+                event_type="inference_response",
+                step_id=f"{step_base}:response:{step}",
+                parent_step_id=f"{step_base}:request:{step}",
+                payload={
+                    "step": step,
+                    "tool_call_count": len(response.tool_calls),
+                    "is_final": response.is_final,
+                    "token_count": response.token_count,
+                },
+            )
+            if response.tool_calls:
+                provider_calls = [
+                    {
+                        "id": response.tool_call_ids[index]
+                        if index < len(response.tool_call_ids) and response.tool_call_ids[index]
+                        else f"{step_base}:tool:{step}:{index}",
+                        "type": "function",
+                        "function": {
+                            "name": tool_call.tool_name,
+                            "arguments": json.dumps(
+                                tool_call.arguments, separators=(",", ":"), sort_keys=True
+                            ),
+                        },
+                    }
+                    for index, tool_call in enumerate(response.tool_calls)
+                ]
+                messages.append(
+                    RuntimeMessage(role="assistant", content=response.text, tool_calls=provider_calls)
+                )
+                for tool_index, tool_call in enumerate(response.tool_calls):
+                    if tool_call.tool_name not in allowed_tools:
+                        raise InferenceError(
+                            f"model requested unavailable tool: {tool_call.tool_name}", permanent=True
+                        )
+                    call_id = str(provider_calls[tool_index]["id"])
+                    actual_tools.append(tool_call)
+                    await self._recorder.record(
+                        event_type="tool_call",
+                        step_id=call_id,
+                        parent_step_id=f"{step_base}:request:{step}",
+                        payload={"tool_name": tool_call.tool_name, "arguments": tool_call.arguments},
+                    )
+                    result = _fixture_tool_result(record, tool_call.tool_name, tool_call.arguments)
+                    messages.append(
+                        RuntimeMessage(
+                            role="tool",
+                            content=json.dumps(result, separators=(",", ":"), sort_keys=True),
+                            tool_call_id=call_id,
+                        )
+                    )
+                    await self._recorder.record(
+                        event_type="tool_result",
+                        step_id=f"{call_id}:result",
+                        parent_step_id=call_id,
+                        payload={"tool_name": tool_call.tool_name, "success": True},
+                    )
+                continue
+            if not response.is_final:
+                raise InferenceError("agent response ended without a final answer", permanent=True)
+            schema = record.raw_expected.get("schema")
+            if record.kind == "structured_output" and isinstance(schema, dict):
+                validate_structured_output(response.text, schema)
+            await self._recorder.record(
+                event_type="state_update",
+                step_id=f"{step_base}:state:completed",
+                payload={"state": "agent_completed", "steps": step + 1},
+            )
+            return InferenceResponse(
+                text=response.text,
+                tool_calls=actual_tools,
+                latency_ms=response.latency_ms,
+                token_count=total_tokens,
+                cost=total_cost,
+                prompt_tokens=response.prompt_tokens,
+                completion_tokens=response.completion_tokens,
+                cost_from_provider=response.cost_from_provider,
+            )
+        raise InferenceError("agent step budget exceeded", permanent=True)
 
     def _note_unit_failure(self, message: str) -> tuple[None, None]:
         text = " ".join(message.split()).strip() or "unit failed"

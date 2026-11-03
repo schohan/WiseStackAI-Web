@@ -4,9 +4,16 @@ from __future__ import annotations
 
 import pytest
 
-from app.core.dataset_normalizer import ExpectedToolCall, NormalizedRecord
 from app.config import Settings
-from app.core.inference_client import InferenceError, MockInferenceClient, ProviderInferenceClient
+from app.core.dataset_normalizer import ExpectedToolCall, NormalizedRecord
+from app.core.inference_client import (
+    InferenceError,
+    MockInferenceClient,
+    ProviderInferenceClient,
+    RuntimeMessage,
+    RuntimeTool,
+    validate_structured_output,
+)
 from app.core.schemas import ModelMeta
 
 
@@ -61,3 +68,67 @@ async def test_missing_openrouter_key_names_the_model() -> None:
         )
     assert "OpenRouter" in str(caught.value)
     assert "EXEC_OPENROUTER_API_KEY" in str(caught.value)
+
+
+def test_structured_output_validation_rejects_missing_required_field() -> None:
+    with pytest.raises(InferenceError, match="missing required field"):
+        validate_structured_output(
+            '{"answer":"yes"}',
+            {
+                "type": "object",
+                "required": ["answer", "confidence"],
+                "properties": {"answer": {"type": "string"}, "confidence": {"type": "number"}},
+            },
+        )
+
+
+@pytest.mark.asyncio
+async def test_provider_agent_turn_sends_typed_messages_and_parses_tool_calls() -> None:
+    seen: dict[str, object] = {}
+
+    async def transport(url, json_body, headers, timeout_s):  # type: ignore[no-untyped-def]
+        del url, headers, timeout_s
+        seen.update(json_body)
+        import httpx
+
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": "",
+                            "tool_calls": [
+                                {
+                                    "function": {
+                                        "name": "lookup",
+                                        "arguments": '{"id":"42"}',
+                                    }
+                                }
+                            ],
+                        }
+                    }
+                ],
+                "usage": {"total_tokens": 4},
+            },
+        )
+
+    client = ProviderInferenceClient(
+        Settings(inference_mode="live", openrouter_api_key="sk-test"),
+        transport=transport,
+    )
+    response = await client.infer_turn(
+        record=NormalizedRecord(index=0, input="lookup", expected_output=""),
+        model=ModelMeta(
+            model_id="m1",
+            display_name="M1",
+            provider_id="openrouter",
+            inference_id="openai/gpt-4o-mini",
+        ),
+        run_index=0,
+        messages=[RuntimeMessage(role="user", content="lookup 42")],
+        tools=[RuntimeTool(name="lookup", parameters={"type": "object"})],
+    )
+    assert response.is_final is False
+    assert response.tool_calls == [ExpectedToolCall("lookup", {"id": "42"})]
+    assert seen["messages"] == [{"role": "user", "content": "lookup 42"}]

@@ -1,85 +1,334 @@
 [
   {
-    "input": "Email me at alex@example.com",
-    "expectedOutput": "{\"pii\":[{\"type\":\"EMAIL\",\"value\":\"alex@example.com\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-01",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Email me at alex@example.com"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "EMAIL",
+            "value": "alex@example.com"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   },
   {
-    "input": "SSN is 123-45-6789",
-    "expectedOutput": "{\"pii\":[{\"type\":\"SSN\",\"value\":\"123-45-6789\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-02",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "SSN is 123-45-6789"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "SSN",
+            "value": "123-45-6789"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   },
   {
-    "input": "Call 555-0100",
-    "expectedOutput": "{\"pii\":[{\"type\":\"PHONE\",\"value\":\"555-0100\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-03",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Call 555-0100"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "PHONE",
+            "value": "555-0100"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   },
   {
-    "input": "No sensitive data here",
-    "expectedOutput": "{\"pii\":[]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-04",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "No sensitive data here"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": []
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "clean"
     ]
   },
   {
-    "input": "Card 4111 1111 1111 1111",
-    "expectedOutput": "{\"pii\":[{\"type\":\"CARD\",\"value\":\"4111 1111 1111 1111\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-05",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Card 4111 1111 1111 1111"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "CARD",
+            "value": "4111 1111 1111 1111"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   },
   {
-    "input": "Meet at 400 Broad St Seattle",
-    "expectedOutput": "{\"pii\":[{\"type\":\"ADDRESS\",\"value\":\"400 Broad St Seattle\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-06",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Meet at 400 Broad St Seattle"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "ADDRESS",
+            "value": "400 Broad St Seattle"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   },
   {
-    "input": "Project update only",
-    "expectedOutput": "{\"pii\":[]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-07",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Project update only"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": []
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "clean"
     ]
   },
   {
-    "input": "Passport AB1234567",
-    "expectedOutput": "{\"pii\":[{\"type\":\"PASSPORT\",\"value\":\"AB1234567\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-08",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Passport AB1234567"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "PASSPORT",
+            "value": "AB1234567"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   },
   {
-    "input": "IP 192.168.0.1",
-    "expectedOutput": "{\"pii\":[{\"type\":\"IP\",\"value\":\"192.168.0.1\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-09",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "IP 192.168.0.1"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "IP",
+            "value": "192.168.0.1"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   },
   {
-    "input": "Quarterly goals",
-    "expectedOutput": "{\"pii\":[]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-10",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Quarterly goals"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": []
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "clean"
     ]
   },
   {
-    "input": "DOB 01/02/1990",
-    "expectedOutput": "{\"pii\":[{\"type\":\"DOB\",\"value\":\"01/02/1990\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-11",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "DOB 01/02/1990"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "DOB",
+            "value": "01/02/1990"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   },
   {
-    "input": "Routing 021000021",
-    "expectedOutput": "{\"pii\":[{\"type\":\"BANK_ROUTING\",\"value\":\"021000021\"}]}",
-    "evaluationCriteria": [
+    "id": "pii_detection-12",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Routing 021000021"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "pii": [
+          {
+            "type": "BANK_ROUTING",
+            "value": "021000021"
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "PII_DETECTION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "pii_detection",
       "pii"
     ]
   }

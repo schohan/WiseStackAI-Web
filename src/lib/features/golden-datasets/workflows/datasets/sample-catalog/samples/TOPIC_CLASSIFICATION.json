@@ -1,85 +1,265 @@
 [
   {
-    "input": "How do I change my billing plan?",
-    "expectedOutput": "billing",
-    "evaluationCriteria": [
+    "id": "topic_classification-01",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "How do I change my billing plan?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "billing"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "App crashes on launch",
-    "expectedOutput": "technical_bug",
-    "evaluationCriteria": [
+    "id": "topic_classification-02",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "App crashes on launch"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "technical_bug"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Request GDPR data export",
-    "expectedOutput": "privacy",
-    "evaluationCriteria": [
+    "id": "topic_classification-03",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Request GDPR data export"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "privacy"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Feature idea: dark mode",
-    "expectedOutput": "product_feedback",
-    "evaluationCriteria": [
+    "id": "topic_classification-04",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Feature idea: dark mode"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "product_feedback"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Cannot log in after password reset",
-    "expectedOutput": "account_access",
-    "evaluationCriteria": [
+    "id": "topic_classification-05",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Cannot log in after password reset"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "account_access"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Refund for duplicate charge",
-    "expectedOutput": "billing",
-    "evaluationCriteria": [
+    "id": "topic_classification-06",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Refund for duplicate charge"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "billing"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Slow performance on reports page",
-    "expectedOutput": "performance",
-    "evaluationCriteria": [
+    "id": "topic_classification-07",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Slow performance on reports page"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "performance"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Partnership inquiry for enterprise",
-    "expectedOutput": "sales",
-    "evaluationCriteria": [
+    "id": "topic_classification-08",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Partnership inquiry for enterprise"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "sales"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Where is order #7781?",
-    "expectedOutput": "order_status",
-    "evaluationCriteria": [
+    "id": "topic_classification-09",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Where is order #7781?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "order_status"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Harassment in community forum",
-    "expectedOutput": "trust_safety",
-    "evaluationCriteria": [
+    "id": "topic_classification-10",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Harassment in community forum"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "trust_safety"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "API rate limit question",
-    "expectedOutput": "developer",
-    "evaluationCriteria": [
+    "id": "topic_classification-11",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "API rate limit question"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "developer"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   },
   {
-    "input": "Office wifi guest password?",
-    "expectedOutput": "internal_it",
-    "evaluationCriteria": [
+    "id": "topic_classification-12",
+    "kind": "structured_output",
+    "input": {
+      "prompt": "Office wifi guest password?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "internal_it"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOPIC_CLASSIFICATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "topic_classification",
       "routing"
     ]
   }

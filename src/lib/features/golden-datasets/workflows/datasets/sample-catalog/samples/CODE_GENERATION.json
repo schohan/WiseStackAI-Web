@@ -1,85 +1,265 @@
 [
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 1.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-01",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 1."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 2.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-02",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 2."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 3.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-03",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 3."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 4.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-04",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 4."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 5.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-05",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 5."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 6.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-06",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 6."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 7.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-07",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 7."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 8.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-08",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 8."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 9.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-09",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 9."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 10.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-10",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 10."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 11.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-11",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 11."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   },
   {
-    "input": "Write a TypeScript function sum(a:number,b:number):number for task 12.",
-    "expectedOutput": "export const sum = (a: number, b: number): number => a + b;",
-    "evaluationCriteria": [
+    "id": "code_generation-12",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a TypeScript function sum(a:number,b:number):number for task 12."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "export const sum = (a: number, b: number): number => a + b;"
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "CODE_GENERATION",
+      "catalog": "curated"
+    },
+    "tags": [
+      "code_generation",
       "correctness"
     ]
   }

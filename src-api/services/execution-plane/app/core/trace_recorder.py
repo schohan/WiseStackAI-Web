@@ -7,8 +7,16 @@ from typing import Any, Literal
 
 from pydantic import BaseModel, ConfigDict, Field
 
-
-TraceEventType = Literal["tool_call", "tool_result", "agent_message", "error", "state_update"]
+TraceEventType = Literal[
+    "inference_request",
+    "inference_response",
+    "tool_call",
+    "tool_result",
+    "agent_message",
+    "retry",
+    "error",
+    "state_update",
+]
 
 
 class TraceEvent(BaseModel):

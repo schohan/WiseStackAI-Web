@@ -10,7 +10,7 @@ from fastapi import FastAPI
 
 from app.config import Settings
 from app.core.evaluation_runtime import EvaluationRuntime
-from app.core.inference_client import ProviderInferenceClient
+from app.core.inference_client import MockInferenceClient, ProviderInferenceClient
 from app.core.job_registry import JobEntry, JobRegistry
 from app.core.job_store import TERMINAL_STATUSES, JobStore, StoredJob
 from app.core.model_matcher_job_registry import ModelMatcherJobEntry, ModelMatcherJobRegistry
@@ -99,12 +99,15 @@ def schedule_eval(app: FastAPI, entry: JobEntry) -> None:
                     }
                 )
             else:
-                inference = None
                 if settings.inference_mode == "live":
                     inference = ProviderInferenceClient(
                         settings,
                         inference_settings=payload.agent_config.inference_settings,
                     )
+                elif settings.inference_mode == "mock":
+                    inference = MockInferenceClient(run_id=payload.run_id)
+                else:
+                    raise RuntimeError(f"unsupported inference adapter: {settings.inference_mode}")
                 runtime = EvaluationRuntime(
                     payload=payload,
                     registry=registry,
@@ -113,6 +116,7 @@ def schedule_eval(app: FastAPI, entry: JobEntry) -> None:
                     inference=inference,
                     store=store,
                     max_attempts=settings.unit_max_attempts,
+                    max_agent_steps=settings.agent_max_steps,
                 )
                 await runtime.run()
         except Exception as err:  # noqa: BLE001
@@ -208,11 +212,22 @@ async def resume_persisted_jobs(app: FastAPI) -> None:
     store: JobStore | None = getattr(app.state, "job_store", None)
     if store is None:
         return
+    stuck = await store.report_stuck_jobs()
+    for job in stuck:
+        logger.warning(
+            "stuck_job_reconciled",
+            job_id=job.job_id,
+            kind=job.kind,
+            status=job.status,
+            lease_expires_at=job.lease_expires_at.isoformat() if job.lease_expires_at else None,
+        )
     claimed = await store.claim_resumable()
     for stored in claimed:
         _resume_one(app, stored)
     if claimed:
         logger.info("resumed persisted jobs", count=len(claimed))
+    if stuck:
+        logger.warning("stuck_job_report", count=len(stuck))
 
 
 def _resume_one(app: FastAPI, stored: StoredJob) -> None:

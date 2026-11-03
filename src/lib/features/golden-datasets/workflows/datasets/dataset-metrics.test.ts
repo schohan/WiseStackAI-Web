@@ -10,21 +10,18 @@ describe("inferSuggestedMetrics", () => {
 		expect(entry).not.toBeNull();
 		expect(metrics.length).toBeGreaterThan(0);
 		expect(metrics).toContain("accuracy");
-		expect(metrics).toContain("relevance");
-		expect(metrics).toContain("latency");
 	});
 
-	it("returns row-level criteria for custom datasets with evaluationCriteria", () => {
+	it("returns row-level tags for custom datasets", () => {
 		const metrics = inferSuggestedMetrics(
 			{ isSample: false },
 			[
-				{ evaluationCriteria: ["accuracy", "latency"] },
-				{ evaluationCriteria: ["formatCompliance"] },
+				{ tags: ["accuracy", "relevance"] },
+				{ tags: ["formatCompliance"] },
 			] as Parameters<typeof inferSuggestedMetrics>[1],
 		);
 
 		expect(metrics).toContain("accuracy");
-		expect(metrics).toContain("latency");
 		expect(metrics).toContain("formatCompliance");
 	});
 

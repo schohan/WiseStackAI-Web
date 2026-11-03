@@ -25,13 +25,18 @@ class Settings(BaseSettings):
     openrouter_http_referer: str = "https://wisestackai.com"
     openrouter_app_title: str = "WiseStackAI Model Matcher"
     openrouter_timeout_ms: int = 60_000
-    inference_mode: Literal["mock", "live"] = "mock"
+    # Runtime jobs must select an adapter explicitly.  Production defaults to
+    # live; tests and local fixtures opt into the deterministic test adapter.
+    inference_mode: Literal["mock", "live"] = "live"
+    agent_max_steps: int = 8
     synthesis_mode: Literal["mock", "live"] = "mock"
     job_database_url: str = "sqlite+aiosqlite:///./data/jobs.db"
     job_seal_key: str | None = None
     job_lease_seconds: int = 60
     unit_max_attempts: int = 3
     control_plane_url: str = ""
+    callback_max_attempts: int = 8
+    callback_poll_seconds: float = 1.0
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -88,6 +93,12 @@ class Settings(BaseSettings):
         control_plane = os.getenv("EXEC_CONTROL_PLANE_URL") or os.getenv("CONTROL_PLANE_URL")
         if control_plane:
             data["control_plane_url"] = control_plane
+        inference_mode = os.getenv("EXEC_INFERENCE_MODE")
+        if inference_mode:
+            data["inference_mode"] = inference_mode
+        agent_max_steps = os.getenv("EXEC_AGENT_MAX_STEPS")
+        if agent_max_steps:
+            data["agent_max_steps"] = int(agent_max_steps)
         return cls(**data)
 
 

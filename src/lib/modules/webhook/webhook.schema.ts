@@ -9,7 +9,12 @@ export const WEBHOOK_EVENT_TYPES = [
 	"drift.alert.dismissed",
 	"drift.alert.challenger_added",
 	"drift.alert.re_evaluation_started",
+	"evaluation.queued",
+	"evaluation.running",
 	"evaluation.completed",
+	"evaluation.failed",
+	"evaluation.cancelled",
+	"evaluation.gate_failed",
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];
@@ -33,6 +38,8 @@ export interface WebhookDeliveryDocument {
 	organizationId: ObjectId;
 	webhookId: ObjectId;
 	eventId: string;
+	/** Stable producer event identity; prevents duplicate outbox rows. */
+	idempotencyKey?: string;
 	eventType: WebhookEventType;
 	attempt: number;
 	status: "pending" | "delivered" | "failed";

@@ -7,10 +7,23 @@ from datetime import UTC, datetime
 
 import pytest
 
+from app.core.dataset_normalizer import ExpectedToolCall
 from app.core.evaluation_runtime import EvaluationRuntime, status_error_message
-from app.core.inference_client import InferenceError
+from app.core.inference_client import InferenceError, InferenceResponse, MockInferenceClient
 from app.core.job_registry import JobRegistry
 from app.core.submit_payload import parse_eval_submit_payload
+
+
+def _case(case_id: str, input_value: str, expected_value: str) -> dict:
+    return {
+        "id": case_id,
+        "kind": "text_generation",
+        "input": input_value,
+        "expected": {"type": "equals", "value": expected_value},
+        "environment": {},
+        "metadata": {},
+        "tags": ["runtime"],
+    }
 
 
 def _runtime_payload(**overrides: object):
@@ -18,8 +31,8 @@ def _runtime_payload(**overrides: object):
         "run_id": "run_runtime_unit",
         "dataset": {
             "samples": [
-                {"input": "Q1", "expected_output": "answer one"},
-                {"input": "Q2", "expected_output": "answer two"},
+                _case("case-1", "Q1", "answer one"),
+                _case("case-2", "Q2", "answer two"),
             ]
         },
         "agent_config": {
@@ -30,7 +43,7 @@ def _runtime_payload(**overrides: object):
         "model_ids": ["model_a", "model_b"],
         "runs_per_sample": 1,
         "eval_config": {
-            "metrics": ["tool_accuracy", "completion_rate", "task_success_rate"],
+            "metrics": ["accuracy", "completeness"],
             "matching_mode": "flexible",
         },
         "models": [
@@ -58,6 +71,7 @@ async def test_runtime_completes_multi_model_job() -> None:
         registry=registry,
         abort_event=entry.abort_event,
         max_concurrent_records=4,
+        inference=MockInferenceClient(run_id=payload.run_id),
     )
     stored = await runtime.run()
 
@@ -68,13 +82,55 @@ async def test_runtime_completes_multi_model_job() -> None:
     assert registry.get(payload.run_id).trace_events
 
 
+class _CountingInference:
+    def __init__(self) -> None:
+        self.calls = 0
+
+    async def infer(self, *, record, model, run_index):
+        del record, model, run_index
+        self.calls += 1
+        raise AssertionError("inference must not run for invalid metrics")
+
+
+@pytest.mark.asyncio
+async def test_runtime_rejects_invalid_metric_before_inference() -> None:
+    registry = JobRegistry()
+    payload = _runtime_payload(
+        run_id="run_runtime_invalid_metric",
+        eval_config={"metrics": ["not_a_metric"]},
+    )
+    entry = registry.register(
+        run_id=payload.run_id,
+        status="queued",
+        started_at=datetime.now(UTC),
+        scenario_name="runtime",
+    )
+    inference = _CountingInference()
+    runtime = EvaluationRuntime(
+        payload=payload,
+        registry=registry,
+        abort_event=entry.abort_event,
+        inference=inference,
+    )
+
+    stored = await runtime.run()
+
+    assert stored is None
+    assert inference.calls == 0
+    final = registry.get(payload.run_id)
+    assert final.status == "failed"
+    assert final.error_message is not None
+    assert "unsupported evaluation metric" in final.error_message
+    assert "not_a_metric" in final.error_message
+
+
 @pytest.mark.asyncio
 async def test_runtime_cancel_stops_before_completion() -> None:
     registry = JobRegistry()
     payload = _runtime_payload(
         run_id="run_runtime_cancel",
         dataset={
-            "samples": [{"input": f"Q{i}", "expected_output": f"A{i}"} for i in range(20)]
+            "samples": [_case(f"case-{i}", f"Q{i}", f"A{i}") for i in range(20)]
         },
     )
     entry = registry.register(
@@ -89,6 +145,7 @@ async def test_runtime_cancel_stops_before_completion() -> None:
         registry=registry,
         abort_event=entry.abort_event,
         max_concurrent_records=2,
+        inference=MockInferenceClient(run_id=payload.run_id),
     )
 
     task = asyncio.create_task(runtime.run())
@@ -107,7 +164,7 @@ class _FailingInference:
     def __init__(self, message: str) -> None:
         self._message = message
 
-    async def infer(self, *, record, model, run_index):  # noqa: ANN001
+    async def infer(self, *, record, model, run_index):
         del record, model, run_index
         raise InferenceError(self._message, permanent=True)
 
@@ -158,3 +215,96 @@ def test_status_error_message_prefers_a_credit_failure() -> None:
         ]
     )
     assert "insufficient credits" in message.lower()
+
+
+class _BranchingToolInference:
+    def __init__(self) -> None:
+        self.turn = 0
+
+    async def infer(self, **_kwargs):  # type: ignore[no-untyped-def]
+        raise AssertionError("agent runtime must use typed turns")
+
+    async def infer_turn(self, **_kwargs):  # type: ignore[no-untyped-def]
+        self.turn += 1
+        if self.turn == 1:
+            return InferenceResponse(
+                text="",
+                tool_calls=[ExpectedToolCall("second", {"id": 2})],
+                latency_ms=1,
+                token_count=2,
+                cost=0,
+                is_final=False,
+            )
+        if self.turn == 2:
+            return InferenceResponse(
+                text="",
+                tool_calls=[ExpectedToolCall("first", {"id": 1})],
+                latency_ms=1,
+                token_count=2,
+                cost=0,
+                is_final=False,
+            )
+        return InferenceResponse(
+            text="done",
+            tool_calls=[],
+            latency_ms=1,
+            token_count=1,
+            cost=0,
+        )
+
+
+@pytest.mark.asyncio
+async def test_agent_tool_loop_accepts_flexible_trajectory_and_emits_trace_events() -> None:
+    registry = JobRegistry()
+    payload = _runtime_payload(
+        run_id="run_agent_trace",
+        dataset={
+            "samples": [
+                {
+                    "id": "agent-1",
+                    "kind": "agent",
+                    "input": [{"role": "user", "content": "run tools"}],
+                    "expected": {
+                        "type": "equals",
+                        "value": {
+                            "expected_tools": [
+                                {"tool_name": "first", "arguments": {"id": 1}},
+                                {"tool_name": "second", "arguments": {"id": 2}},
+                            ]
+                        },
+                    },
+                    "environment": {
+                        "tools": [
+                            {"name": "first", "parameters": {"type": "object"}},
+                            {"name": "second", "parameters": {"type": "object"}},
+                        ],
+                        "tool_fixtures": {"first": {"value": "one"}, "second": {"value": "two"}},
+                    },
+                    "metadata": {},
+                    "tags": ["agent"],
+                }
+            ]
+        },
+        model_ids=["model_a"],
+        eval_config={"metrics": ["task_success_rate"], "matching_mode": "flexible"},
+    )
+    entry = registry.register(
+        run_id=payload.run_id,
+        status="queued",
+        started_at=datetime.now(UTC),
+        scenario_name="runtime",
+    )
+    runtime = EvaluationRuntime(
+        payload=payload,
+        registry=registry,
+        abort_event=entry.abort_event,
+        inference=_BranchingToolInference(),
+        max_agent_steps=3,
+    )
+    stored = await runtime.run()
+    assert stored is not None
+    assert stored.results[0].scores["task_success_rate"] == 1.0
+    event_types = [event.event_type for event in registry.get(payload.run_id).trace_events]
+    assert {"inference_request", "inference_response", "tool_call", "tool_result", "state_update"} <= set(
+        event_types
+    )

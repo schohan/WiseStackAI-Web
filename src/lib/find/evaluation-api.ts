@@ -78,7 +78,17 @@ export async function createEvaluationRun(
 	definitionId: string,
 	input?: {
 		trigger?: "initial" | "manual_rerun" | "drift";
-		config?: { metrics: string[]; runsPerSample?: number; temperature?: number };
+		config?: {
+			metrics: string[];
+			runsPerSample?: number;
+			temperature?: number;
+			seed?: number;
+			concurrency?: number;
+			budget?: { maxCostUsd?: number; maxTokens?: number };
+			timeoutSeconds?: number;
+			maxRetries?: number;
+			parameters?: Record<string, unknown>;
+		};
 	},
 ): Promise<WorkspaceEvaluationRun> {
 	const res = await fetch(
@@ -182,6 +192,12 @@ export async function updateEvaluationDraft(
 			metrics: string[];
 			runsPerSample?: number;
 			temperature?: number;
+			seed?: number;
+			concurrency?: number;
+			budget?: { maxCostUsd?: number; maxTokens?: number };
+			timeoutSeconds?: number;
+			maxRetries?: number;
+			parameters?: Record<string, unknown>;
 		};
 	},
 ): Promise<WorkspaceEvaluation> {

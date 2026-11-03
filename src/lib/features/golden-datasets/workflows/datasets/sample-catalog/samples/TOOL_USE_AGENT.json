@@ -1,85 +1,385 @@
 [
   {
-    "input": "Task 1: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-01",
+    "kind": "agent",
+    "input": {
+      "task": "Task 1: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 2: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-02",
+    "kind": "agent",
+    "input": {
+      "task": "Task 2: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 3: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-03",
+    "kind": "agent",
+    "input": {
+      "task": "Task 3: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 4: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-04",
+    "kind": "agent",
+    "input": {
+      "task": "Task 4: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 5: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-05",
+    "kind": "agent",
+    "input": {
+      "task": "Task 5: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 6: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-06",
+    "kind": "agent",
+    "input": {
+      "task": "Task 6: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 7: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-07",
+    "kind": "agent",
+    "input": {
+      "task": "Task 7: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 8: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-08",
+    "kind": "agent",
+    "input": {
+      "task": "Task 8: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 9: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-09",
+    "kind": "agent",
+    "input": {
+      "task": "Task 9: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 10: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-10",
+    "kind": "agent",
+    "input": {
+      "task": "Task 10: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 11: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-11",
+    "kind": "agent",
+    "input": {
+      "task": "Task 11: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   },
   {
-    "input": "Task 12: Create ticket titled \"VPN outage\" and assign to Network team.",
-    "expectedOutput": "{\"tools\":[{\"name\":\"create_ticket\",\"args\":{\"title\":\"VPN outage\",\"team\":\"Network\"}}]}",
-    "evaluationCriteria": [
+    "id": "tool_use_agent-12",
+    "kind": "agent",
+    "input": {
+      "task": "Task 12: Create ticket titled \"VPN outage\" and assign to Network team."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "tools": [
+          {
+            "name": "create_ticket",
+            "args": {
+              "title": "VPN outage",
+              "team": "Network"
+            }
+          }
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated"
+    },
+    "metadata": {
+      "scenarioId": "TOOL_USE_AGENT",
+      "catalog": "curated"
+    },
+    "tags": [
+      "tool_use_agent",
       "tool_accuracy"
     ]
   }

@@ -137,7 +137,11 @@
 
 	const canCommitSynthesis = $derived(
 		jobStatus === "ready_for_review" &&
-			draftSamples.some((s) => s.input.trim() && s.expectedOutput.trim()) &&
+			draftSamples.some(
+				(s) =>
+					(typeof s.input !== "string" || s.input.trim().length > 0) &&
+					s.expected.value !== null,
+			) &&
 			!uploading,
 	);
 

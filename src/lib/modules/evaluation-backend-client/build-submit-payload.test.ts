@@ -3,7 +3,22 @@ import { ObjectId } from "mongodb";
 import { buildEvalSubmitPayload, wireInferenceSettings } from "./build-submit-payload";
 import { parseEvalSubmitPayload } from "../../../../mocks/execution-plane/src/submit-payload";
 import type { EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
+import type { GoldenDatasetSample } from "../../features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { ModelDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
+
+function testCase(overrides: Partial<GoldenDatasetSample> = {}): GoldenDatasetSample {
+  return {
+    id: "case-1",
+    kind: "text_generation",
+    input: "hi",
+    expected: { type: "equals", value: "bye" },
+    environment: { locale: "en" },
+    metadata: { owner: "test" },
+    tags: ["smoke"],
+    sourceFile: "fixture.json",
+    ...overrides,
+  };
+}
 
 describe("buildEvalSubmitPayload", () => {
   it("handles models without pricing", () => {
@@ -22,7 +37,7 @@ describe("buildEvalSubmitPayload", () => {
     const payload = buildEvalSubmitPayload({
       evaluation,
       organizationId: new ObjectId(),
-      samples: [{ input: "hi", expectedOutput: "bye" }],
+      samples: [testCase()],
       models: [model],
     });
 
@@ -49,7 +64,7 @@ describe("buildEvalSubmitPayload", () => {
     const payload = buildEvalSubmitPayload({
       evaluation,
       organizationId: new ObjectId(),
-      samples: [{ input: "hi", expectedOutput: "bye" }],
+      samples: [testCase()],
       models: [model],
     });
 
@@ -73,7 +88,7 @@ describe("buildEvalSubmitPayload", () => {
     const payload = buildEvalSubmitPayload({
       evaluation,
       organizationId: new ObjectId(),
-      samples: [{ input: "hi", expectedOutput: "bye" }],
+      samples: [testCase()],
       models: [model],
       credentialsByProviderId: new Map([
         [
@@ -111,7 +126,7 @@ describe("buildEvalSubmitPayload", () => {
     const payload = buildEvalSubmitPayload({
       evaluation,
       organizationId: new ObjectId(),
-      samples: [{ input: "hi", expectedOutput: "bye" }],
+      samples: [testCase()],
       models: [model],
       providersById: new Map([
         [providerId.toString(), { slug: "openai" } as never],
@@ -120,5 +135,70 @@ describe("buildEvalSubmitPayload", () => {
 
     expect(payload.models[0].inference_id).toBe("openai/gpt-4o-mini");
     expect(payload.agent_config.inference_id).toBe("openai/gpt-4o-mini");
+  });
+
+  it("forwards every typed test-case field without legacy aliases", () => {
+    const evaluation = {
+      _id: new ObjectId(),
+      config: { metrics: ["accuracy"], runsPerSample: 1 },
+      modelIds: [new ObjectId()],
+    } as unknown as EvaluationDocument;
+    const sample = testCase({
+      kind: "chat",
+      input: [{ role: "user", content: "hello" }],
+      context: { tenant: "acme" },
+      expected: { type: "contains", value: ["hello", "world"] },
+    });
+    const payload = buildEvalSubmitPayload({
+      evaluation,
+      organizationId: new ObjectId(),
+      samples: [sample],
+      models: [
+        { _id: evaluation.modelIds[0], displayName: "Test Model", providerId: new ObjectId() },
+      ] as ModelDocument[],
+    });
+
+    expect(payload.dataset.samples).toEqual([sample]);
+    expect(payload.dataset.samples[0]).not.toHaveProperty("expected_output");
+  });
+
+  it("forwards persisted run controls to the execution payload", () => {
+    const evaluation = {
+      _id: new ObjectId(),
+      config: {
+        metrics: ["accuracy"],
+        runsPerSample: 3,
+        temperature: 0.2,
+        seed: 42,
+        concurrency: 4,
+        budget: { maxCostUsd: 2.5, maxTokens: 800 },
+        timeoutSeconds: 30,
+        maxRetries: 2,
+        parameters: { top_p: 0.9 },
+      },
+      modelIds: [new ObjectId()],
+    } as unknown as EvaluationDocument;
+    const payload = buildEvalSubmitPayload({
+      evaluation,
+      organizationId: new ObjectId(),
+      samples: [testCase()],
+      models: [
+        { _id: evaluation.modelIds[0], displayName: "Test Model", providerId: new ObjectId() },
+      ] as ModelDocument[],
+    });
+
+    expect(payload.runs_per_sample).toBe(3);
+    expect(payload.eval_config).toMatchObject({
+      seed: 42,
+      concurrency: 4,
+      budget: { max_cost_usd: 2.5, max_tokens: 800 },
+      timeout_seconds: 30,
+      max_retries: 2,
+    });
+    expect(payload.agent_config.inference_settings).toMatchObject({
+      temperature: 0.2,
+      seed: 42,
+      top_p: 0.9,
+    });
   });
 });

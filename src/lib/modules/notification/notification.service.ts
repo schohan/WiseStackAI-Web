@@ -32,6 +32,7 @@ export class NotificationService {
 		severity: NotificationDocument["severity"];
 		data: Record<string, unknown>;
 		inApp?: boolean;
+		webhookIdempotencyKey?: string;
 	}): Promise<void> {
 		if (input.inApp !== false) {
 			const memberships = await this.db.collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
@@ -59,7 +60,7 @@ export class NotificationService {
 			href: input.href,
 			severity: input.severity,
 			...input.data,
-		});
+		}, { idempotencyKey: input.webhookIdempotencyKey });
 	}
 
 	async list(userId: ObjectId, limit = 50): Promise<NotificationDocument[]> {

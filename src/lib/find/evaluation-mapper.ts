@@ -88,6 +88,21 @@ export function evaluationRecordToWorkspaceEvaluation(
 							typeof defaultConfig.temperature === "number"
 								? defaultConfig.temperature
 								: undefined,
+						seed: typeof defaultConfig.seed === "number" ? defaultConfig.seed : undefined,
+						concurrency: typeof defaultConfig.concurrency === "number" ? defaultConfig.concurrency : undefined,
+						budget:
+							defaultConfig.budget && typeof defaultConfig.budget === "object"
+								? {
+										maxCostUsd: typeof (defaultConfig.budget as Record<string, unknown>).maxCostUsd === "number" ? (defaultConfig.budget as Record<string, number>).maxCostUsd : undefined,
+										maxTokens: typeof (defaultConfig.budget as Record<string, unknown>).maxTokens === "number" ? (defaultConfig.budget as Record<string, number>).maxTokens : undefined,
+									}
+								: undefined,
+						timeoutSeconds: typeof defaultConfig.timeoutSeconds === "number" ? defaultConfig.timeoutSeconds : undefined,
+						maxRetries: typeof defaultConfig.maxRetries === "number" ? defaultConfig.maxRetries : undefined,
+						parameters:
+							defaultConfig.parameters && typeof defaultConfig.parameters === "object"
+								? defaultConfig.parameters as Record<string, unknown>
+								: undefined,
 					}
 				: undefined,
 		progress: mapProgress(raw.progress as Record<string, unknown> | undefined),

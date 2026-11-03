@@ -1,9 +1,10 @@
-"""Normalize inbound dataset shapes into canonical evaluation records."""
+"""Normalize typed GoldenDatasetSample values into evaluation records."""
 
 from __future__ import annotations
 
 import json
 from dataclasses import dataclass, field
+from math import isfinite
 from typing import Any
 
 
@@ -19,8 +20,16 @@ class NormalizedRecord:
     input: str
     expected_output: str
     expected_tools: list[ExpectedToolCall] = field(default_factory=list)
+    id: str = ""
+    kind: str = ""
     context: list[str] | None = None
-    evaluation_criteria: list[str] | None = None
+    raw_input: Any = None
+    raw_expected: dict[str, Any] = field(default_factory=dict)
+    raw_context: Any = None
+    environment: dict[str, Any] = field(default_factory=dict)
+    metadata: dict[str, Any] = field(default_factory=dict)
+    tags: list[str] = field(default_factory=list)
+    source_file: str | None = None
 
 
 @dataclass(frozen=True)
@@ -36,68 +45,122 @@ class ValidationIssue:
     message: str
 
 
-def _parse_expected_tools(raw: str) -> list[ExpectedToolCall]:
-    stripped = raw.strip()
-    if not stripped:
-        return []
-
-    if stripped.startswith("{"):
-        try:
-            parsed = json.loads(stripped)
-        except json.JSONDecodeError:
-            return []
-        if not isinstance(parsed, dict):
-            return []
-        tool_rows = parsed.get("expected_tools") or parsed.get("tools")
-        if not isinstance(tool_rows, list):
-            return []
-        tools: list[ExpectedToolCall] = []
-        for row in tool_rows:
-            if not isinstance(row, dict):
-                continue
-            name = row.get("tool_name") or row.get("name")
-            if not isinstance(name, str) or not name:
-                continue
-            args = row.get("arguments") or row.get("args") or {}
-            tools.append(
-                ExpectedToolCall(
-                    tool_name=name,
-                    arguments=args if isinstance(args, dict) else {},
-                )
-            )
-        return tools
-
-    return []
+_CASE_KINDS = {"text_generation", "chat", "rag", "structured_output", "agent"}
 
 
-def _record_from_row(index: int, row: dict[str, Any]) -> NormalizedRecord | None:
-    input_text = row.get("input")
-    if not isinstance(input_text, str):
+def _is_json_value(value: Any) -> bool:
+    if value is None or isinstance(value, (str, bool, int)):
+        return True
+    if isinstance(value, float):
+        return isfinite(value)
+    if isinstance(value, list):
+        return all(_is_json_value(item) for item in value)
+    if isinstance(value, dict):
+        return all(isinstance(key, str) and _is_json_value(item) for key, item in value.items())
+    return False
+
+
+def _json_text(value: Any) -> str:
+    return value if isinstance(value, str) else json.dumps(value, separators=(",", ":"), sort_keys=True)
+
+
+def _normalize_context(value: Any) -> list[str] | None:
+    if value is None:
         return None
+    if isinstance(value, list):
+        return [_json_text(item) for item in value]
+    return [_json_text(value)]
 
-    expected = row.get("expected_output") or row.get("expectedOutput") or ""
-    if not isinstance(expected, str):
-        expected = str(expected)
 
-    context = row.get("context")
-    if context is not None and not isinstance(context, list):
-        context = None
-    elif isinstance(context, list):
-        context = [str(item) for item in context]
+def _expected_text(expected: dict[str, Any]) -> str | None:
+    assertion_type = expected.get("type")
+    if assertion_type == "equals":
+        return _json_text(expected["value"])
+    if assertion_type == "contains":
+        value = expected["value"]
+        return "\n".join(value) if isinstance(value, list) else value
+    if assertion_type == "matches":
+        return expected["pattern"]
+    if assertion_type == "json_schema":
+        return _json_text(expected["schema"])
+    return None
 
-    criteria = row.get("evaluation_criteria") or row.get("evaluationCriteria")
-    if criteria is not None and not isinstance(criteria, list):
-        criteria = None
-    elif isinstance(criteria, list):
-        criteria = [str(item) for item in criteria]
 
-    return NormalizedRecord(
-        index=index,
-        input=input_text,
-        expected_output=expected,
-        expected_tools=_parse_expected_tools(expected),
-        context=context,
-        evaluation_criteria=criteria,
+def _expected_tools(expected: dict[str, Any]) -> list[ExpectedToolCall] | None:
+    if expected.get("type") != "equals" or not isinstance(expected.get("value"), dict):
+        return None
+    rows = expected["value"].get("expected_tools")
+    if not isinstance(rows, list) or not rows:
+        return None
+    tools: list[ExpectedToolCall] = []
+    for row in rows:
+        if not isinstance(row, dict):
+            return None
+        name = row.get("tool_name")
+        arguments = row.get("arguments")
+        if not isinstance(name, str) or not name or not isinstance(arguments, dict) or not _is_json_value(arguments):
+            return None
+        tools.append(ExpectedToolCall(tool_name=name, arguments=arguments))
+    return tools
+
+
+def _record_from_case(index: int, row: dict[str, Any]) -> tuple[NormalizedRecord | None, str | None]:
+    required = ("id", "kind", "input", "expected", "environment", "metadata", "tags")
+    missing = [key for key in required if key not in row]
+    if missing:
+        return None, f"missing required field(s): {', '.join(missing)}"
+    case_id = row["id"]
+    kind = row["kind"]
+    expected = row["expected"]
+    if not isinstance(case_id, str) or not case_id:
+        return None, "id must be a non-empty string"
+    if kind not in _CASE_KINDS:
+        return None, "kind is invalid"
+    if not _is_json_value(row["input"]):
+        return None, "input must be JSON-safe"
+    if not isinstance(expected, dict) or not isinstance(expected.get("type"), str):
+        return None, "expected must be an assertion object"
+    if not isinstance(row["environment"], dict) or not _is_json_value(row["environment"]):
+        return None, "environment must be a JSON object"
+    if not isinstance(row["metadata"], dict) or not _is_json_value(row["metadata"]):
+        return None, "metadata must be a JSON object"
+    if not isinstance(row["tags"], list) or not all(isinstance(tag, str) and tag.strip() for tag in row["tags"]):
+        return None, "tags must be non-empty strings"
+    if "context" in row and not _is_json_value(row["context"]):
+        return None, "context must be JSON-safe"
+    source_file = row.get("sourceFile")
+    if source_file is not None and (not isinstance(source_file, str) or not source_file.strip()):
+        return None, "sourceFile must be a non-empty string"
+
+    if kind == "agent":
+        tools = _expected_tools(expected)
+        if tools is None:
+            return None, "agent expected must be an equals assertion with non-empty expected_tools"
+        expected_output = ""
+    else:
+        tools = []
+        expected_output = _expected_text(expected)
+        if expected_output is None:
+            return None, "expected assertion is invalid"
+
+    return (
+        NormalizedRecord(
+            index=index,
+            id=case_id,
+            kind=kind,
+            input=_json_text(row["input"]),
+            expected_output=expected_output,
+            expected_tools=tools,
+            context=_normalize_context(row.get("context")),
+            raw_input=row["input"],
+            raw_expected=expected,
+            raw_context=row.get("context"),
+            environment=row["environment"],
+            metadata=row["metadata"],
+            tags=row["tags"],
+            source_file=source_file,
+        ),
+        None,
     )
 
 
@@ -108,40 +171,25 @@ class DatasetNormalizer:
         records: list[NormalizedRecord] = []
 
         samples = raw.get("samples")
-        if isinstance(samples, list):
-            for index, row in enumerate(samples):
-                if not isinstance(row, dict):
-                    warnings.append(f"sample at index {index} is not an object")
-                    continue
-                record = _record_from_row(index, row)
-                if record is None:
-                    warnings.append(f"sample at index {index} missing input")
-                    continue
-                records.append(record)
-            return NormalizedDataset(records=records, warnings=warnings)
+        if not isinstance(samples, list):
+            return NormalizedDataset(records=[], warnings=["dataset missing samples"])
 
-        rows = raw.get("rows")
-        if isinstance(rows, list):
-            for index, row in enumerate(rows):
-                if not isinstance(row, dict):
-                    warnings.append(f"row at index {index} is not an object")
-                    continue
-                mapped = {
-                    "input": row.get("input") or row.get("prompt") or row.get("question"),
-                    "expected_output": row.get("expected_output")
-                    or row.get("expectedOutput")
-                    or row.get("answer"),
-                    "context": row.get("context"),
-                    "evaluation_criteria": row.get("evaluation_criteria"),
-                }
-                record = _record_from_row(index, mapped)
-                if record is None:
-                    warnings.append(f"row at index {index} missing input")
-                    continue
-                records.append(record)
-            return NormalizedDataset(records=records, warnings=warnings)
-
-        return NormalizedDataset(records=[], warnings=["dataset missing samples or rows"])
+        ids: set[str] = set()
+        for index, row in enumerate(samples):
+            if not isinstance(row, dict):
+                warnings.append(f"sample at index {index} is not an object")
+                continue
+            record, error = _record_from_case(index, row)
+            if error:
+                warnings.append(f"sample at index {index} {error}")
+                continue
+            assert record is not None
+            if record.id in ids:
+                warnings.append(f"sample at index {index} has duplicate id")
+                continue
+            ids.add(record.id)
+            records.append(record)
+        return NormalizedDataset(records=records, warnings=warnings)
 
     @staticmethod
     def validate(records: list[NormalizedRecord]) -> list[ValidationIssue]:

@@ -18,6 +18,11 @@ import {
   type UpdateDatasetInput,
   type DatasetFormat,
   type DatasetVersionRef,
+  type ExpectedAssertion,
+  type GoldenDatasetCaseKind,
+  type JsonObject,
+  type JsonValue,
+  GOLDEN_DATASET_CASE_KINDS,
   DatasetNotFoundError,
   DatasetNameConflictError,
   DatasetLimitError,
@@ -453,133 +458,32 @@ export class GoldenDatasetService {
     throw new DatasetFormatError(`Unsupported format: ${format}`);
   }
 
-  private static parseOptionalSampleFields(
-    item: Record<string, unknown>,
-    index: number,
-    sample: GoldenDatasetSample,
-  ): void {
-    if (item.evaluationCriteria !== undefined) {
-      if (
-        !Array.isArray(item.evaluationCriteria) ||
-        !item.evaluationCriteria.every((c: unknown) => typeof c === "string")
-      ) {
-        throw new DatasetFormatError(
-          `Sample at index ${index}: "evaluationCriteria" must be an array of strings`,
-        );
-      }
-      sample.evaluationCriteria = item.evaluationCriteria as string[];
-    }
-
-    if (item.context !== undefined) {
-      if (!Array.isArray(item.context) || !item.context.every((c) => typeof c === "string")) {
-        throw new DatasetFormatError(
-          `Sample at index ${index}: "context" must be an array of strings`,
-        );
-      }
-      sample.context = item.context as string[];
-    }
-
-    if (item.sourceFile !== undefined) {
-      if (typeof item.sourceFile !== "string") {
-        throw new DatasetFormatError(
-          `Sample at index ${index}: "sourceFile" must be a string`,
-        );
-      }
-      sample.sourceFile = item.sourceFile;
-    }
-  }
-
   private static parseJsonSamples(data: unknown): GoldenDatasetSample[] {
     if (!Array.isArray(data)) {
       throw new DatasetFormatError(
-        "JSON data must be an array of sample objects",
+        "JSON data must be an array of canonical test-case objects",
       );
     }
-
-    const samples: GoldenDatasetSample[] = [];
-    for (let i = 0; i < data.length; i++) {
-      const item = data[i] as Record<string, unknown>;
-      if (!item || typeof item !== "object") {
-        throw new DatasetFormatError(`Sample at index ${i} is not an object`);
-      }
-      if (typeof item.input !== "string" || item.input.trim().length === 0) {
-        throw new DatasetFormatError(
-          `Sample at index ${i} must have a non-empty "input" string`,
-        );
-      }
-      if (
-        typeof item.expectedOutput !== "string" ||
-        item.expectedOutput.trim().length === 0
-      ) {
-        throw new DatasetFormatError(
-          `Sample at index ${i} must have a non-empty "expectedOutput" string`,
-        );
-      }
-
-      const sample: GoldenDatasetSample = {
-        input: item.input,
-        expectedOutput: item.expectedOutput,
-      };
-
-      GoldenDatasetService.parseOptionalSampleFields(item, i, sample);
-
-      samples.push(sample);
-    }
-
-    if (samples.length === 0) {
-      throw new DatasetFormatError("Dataset must contain at least one sample");
-    }
-
-    return samples;
+    return GoldenDatasetService.validateRows(data, (index) => `JSON row ${index + 1}`);
   }
 
   private static parseJsonlSamples(data: unknown): GoldenDatasetSample[] {
-    const text =
-      typeof data === "string"
-        ? data
-        : Array.isArray(data)
-          ? null
-          : null;
-    if (text === null) {
+    if (typeof data !== "string") {
       throw new DatasetFormatError("JSONL data must be a string");
     }
 
-    const lines = text.split("\n").filter((line) => line.trim().length > 0);
-    const samples: GoldenDatasetSample[] = [];
-
-    for (let i = 0; i < lines.length; i++) {
-      let item: Record<string, unknown>;
+    const rows: unknown[] = [];
+    const lineNumbers: number[] = [];
+    for (const [index, line] of data.split(/\r?\n/).entries()) {
+      if (line.trim() === "") continue;
       try {
-        item = JSON.parse(lines[i]) as Record<string, unknown>;
+        rows.push(JSON.parse(line));
+        lineNumbers.push(index + 1);
       } catch {
-        throw new DatasetFormatError(`JSONL line ${i + 1} is not valid JSON`);
+        throw new DatasetFormatError(`JSONL line ${index + 1}: invalid JSON`);
       }
-      if (typeof item.input !== "string" || item.input.trim().length === 0) {
-        throw new DatasetFormatError(
-          `JSONL line ${i + 1} must have a non-empty "input" string`,
-        );
-      }
-      if (
-        typeof item.expectedOutput !== "string" ||
-        item.expectedOutput.trim().length === 0
-      ) {
-        throw new DatasetFormatError(
-          `JSONL line ${i + 1} must have a non-empty "expectedOutput" string`,
-        );
-      }
-      const sample: GoldenDatasetSample = {
-        input: item.input,
-        expectedOutput: item.expectedOutput,
-      };
-      GoldenDatasetService.parseOptionalSampleFields(item, i, sample);
-      samples.push(sample);
     }
-
-    if (samples.length === 0) {
-      throw new DatasetFormatError("Dataset must contain at least one sample");
-    }
-
-    return samples;
+    return GoldenDatasetService.validateRows(rows, (index) => `JSONL line ${lineNumbers[index]}`);
   }
 
   private static parseCsvSamples(data: unknown): GoldenDatasetSample[] {
@@ -587,78 +491,158 @@ export class GoldenDatasetService {
       throw new DatasetFormatError("CSV data must be a string");
     }
 
-    const lines = data.split("\n").filter((line) => line.trim().length > 0);
-    if (lines.length < 2) {
+    const rows = GoldenDatasetService.parseCsv(data);
+    if (rows.length < 2) {
       throw new DatasetFormatError(
         "CSV must have a header row and at least one data row",
       );
     }
 
-    const header = lines[0].split(",").map((h) => h.trim().toLowerCase());
-    const inputIdx = header.indexOf("input");
-    const outputIdx = header.indexOf("expectedoutput");
-
-    if (inputIdx === -1 || outputIdx === -1) {
-      throw new DatasetFormatError(
-        'CSV header must contain "input" and "expectedOutput" columns',
-      );
+    const header = rows[0].map((value) => value.trim());
+    const allowedColumns = new Set([
+      "id", "kind", "input", "context", "expected", "environment",
+      "metadata", "tags", "sourceFile",
+    ]);
+    if (new Set(header).size !== header.length || header.some((column) => !allowedColumns.has(column))) {
+      throw new DatasetFormatError("CSV header must contain unique canonical test-case columns only");
     }
-
-    const criteriaIdx = header.indexOf("evaluationcriteria");
-
-    const samples: GoldenDatasetSample[] = [];
-    for (let i = 1; i < lines.length; i++) {
-      const cols = GoldenDatasetService.parseCsvLine(lines[i]);
-      const input = cols[inputIdx]?.trim() ?? "";
-      const expectedOutput = cols[outputIdx]?.trim() ?? "";
-
-      if (!input || !expectedOutput) {
-        throw new DatasetFormatError(
-          `Row ${i + 1}: "input" and "expectedOutput" must not be empty`,
-        );
+    const requiredColumns = ["id", "kind", "input", "expected", "environment", "metadata", "tags"];
+    for (const column of requiredColumns) {
+      if (!header.includes(column)) {
+        throw new DatasetFormatError(`CSV header is missing required "${column}" column`);
       }
+    }
 
-      const sample: GoldenDatasetSample = { input, expectedOutput };
-      if (criteriaIdx !== -1 && cols[criteriaIdx]?.trim()) {
-        sample.evaluationCriteria = cols[criteriaIdx]
-          .split(";")
-          .map((c) => c.trim())
-          .filter(Boolean);
+    const objects = rows.slice(1).map((row, index) => {
+      if (row.length !== header.length) {
+        throw new DatasetFormatError(`CSV row ${index + 2}: expected ${header.length} columns, found ${row.length}`);
       }
-
-      samples.push(sample);
-    }
-
-    if (samples.length === 0) {
-      throw new DatasetFormatError("Dataset must contain at least one sample");
-    }
-
-    return samples;
+      const item: Record<string, unknown> = {};
+      for (const [columnIndex, column] of header.entries()) {
+        const value = row[columnIndex];
+        if (column === "id" || column === "kind" || column === "sourceFile") {
+          item[column] = value;
+        } else if (column === "context" && value.trim() === "") {
+          continue;
+        } else {
+          try {
+            item[column] = JSON.parse(value);
+          } catch {
+            throw new DatasetFormatError(`CSV row ${index + 2}: "${column}" must contain valid JSON`);
+          }
+        }
+      }
+      return item;
+    });
+    return GoldenDatasetService.validateRows(objects, (index) => `CSV row ${index + 2}`);
   }
 
-  private static parseCsvLine(line: string): string[] {
-    const result: string[] = [];
-    let current = "";
-    let inQuotes = false;
-
-    for (let i = 0; i < line.length; i++) {
-      const char = line[i];
-      if (char === '"') {
-        if (inQuotes && line[i + 1] === '"') {
-          current += '"';
-          i++;
-        } else {
-          inQuotes = !inQuotes;
-        }
-      } else if (char === "," && !inQuotes) {
-        result.push(current);
-        current = "";
-      } else {
-        current += char;
+  private static validateRows(rows: unknown[], label: (index: number) => string): GoldenDatasetSample[] {
+    if (rows.length === 0) throw new DatasetFormatError("Dataset must contain at least one test case");
+    const ids = new Set<string>();
+    return rows.map((row, index) => {
+      try {
+        const sample = GoldenDatasetService.validateSample(row);
+        if (ids.has(sample.id)) throw new Error(`duplicate id "${sample.id}"`);
+        ids.add(sample.id);
+        return sample;
+      } catch (error) {
+        const detail = error instanceof Error ? error.message : "invalid test case";
+        throw new DatasetFormatError(`${label(index)}: ${detail}`);
       }
+    });
+  }
+
+  private static validateSample(value: unknown): GoldenDatasetSample {
+    if (!GoldenDatasetService.isPlainObject(value)) throw new Error("must be an object");
+    const allowed = new Set(["id", "kind", "input", "context", "expected", "environment", "metadata", "tags", "sourceFile"]);
+    for (const key of Object.keys(value)) if (!allowed.has(key)) throw new Error(`unknown field "${key}"`);
+    const required = ["id", "kind", "input", "expected", "environment", "metadata", "tags"];
+    for (const key of required) if (!(key in value)) throw new Error(`missing required field "${key}"`);
+    if (typeof value.id !== "string" || !/^[A-Za-z0-9][A-Za-z0-9._:-]*$/.test(value.id)) {
+      throw new Error('"id" must be a stable identifier using letters, numbers, ".", "_", ":", or "-"');
     }
-    result.push(current);
-    return result;
+    if (!GOLDEN_DATASET_CASE_KINDS.includes(value.kind as GoldenDatasetCaseKind)) {
+      throw new Error(`"kind" must be one of ${GOLDEN_DATASET_CASE_KINDS.join(", ")}`);
+    }
+    if (!GoldenDatasetService.isJsonValue(value.input)) throw new Error('"input" must be JSON-safe');
+    if (value.context !== undefined && !GoldenDatasetService.isJsonValue(value.context)) throw new Error('"context" must be JSON-safe');
+    if (!GoldenDatasetService.isPlainObject(value.environment) || !GoldenDatasetService.isJsonValue(value.environment)) throw new Error('"environment" must be a JSON object');
+    if (!GoldenDatasetService.isPlainObject(value.metadata) || !GoldenDatasetService.isJsonValue(value.metadata)) throw new Error('"metadata" must be a JSON object');
+    if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === "string" && tag.trim() !== "")) throw new Error('"tags" must be an array of non-empty strings');
+    if (value.sourceFile !== undefined && (typeof value.sourceFile !== "string" || value.sourceFile.trim() === "")) throw new Error('"sourceFile" must be a non-empty string');
+    return {
+      id: value.id,
+      kind: value.kind as GoldenDatasetCaseKind,
+      input: value.input as JsonValue,
+      ...(value.context !== undefined ? { context: value.context as JsonValue } : {}),
+      expected: GoldenDatasetService.validateExpected(value.expected),
+      environment: value.environment as JsonObject,
+      metadata: value.metadata as JsonObject,
+      tags: value.tags,
+      ...(value.sourceFile !== undefined ? { sourceFile: value.sourceFile } : {}),
+    };
+  }
+
+  private static validateExpected(value: unknown): ExpectedAssertion {
+    if (!GoldenDatasetService.isPlainObject(value) || typeof value.type !== "string") throw new Error('"expected" must be an assertion object with a type');
+    if (value.type === "equals" && GoldenDatasetService.isJsonValue(value.value) && Object.keys(value).length === 2) return { type: "equals", value: value.value };
+    if (value.type === "contains" && (typeof value.value === "string" || (Array.isArray(value.value) && value.value.every((item) => typeof item === "string"))) && Object.keys(value).length === 2) return { type: "contains", value: value.value };
+    if (value.type === "matches" && typeof value.pattern === "string" && value.pattern !== "" && (value.flags === undefined || typeof value.flags === "string") && Object.keys(value).every((key) => ["type", "pattern", "flags"].includes(key))) {
+      try { new RegExp(value.pattern, value.flags); } catch { throw new Error('"expected" matches assertion has an invalid regular expression'); }
+      return value.flags === undefined ? { type: "matches", pattern: value.pattern } : { type: "matches", pattern: value.pattern, flags: value.flags };
+    }
+    if (value.type === "json_schema" && GoldenDatasetService.isPlainObject(value.schema) && GoldenDatasetService.isJsonValue(value.schema) && Object.keys(value).length === 2) return { type: "json_schema", schema: value.schema };
+    throw new Error('"expected" must be a valid equals, contains, matches, or json_schema assertion');
+  }
+
+  private static isPlainObject(value: unknown): value is Record<string, unknown> {
+    return typeof value === "object" && value !== null && !Array.isArray(value) && Object.getPrototypeOf(value) === Object.prototype;
+  }
+
+  private static isJsonValue(value: unknown, ancestors = new Set<object>()): value is JsonValue {
+    if (value === null || typeof value === "string" || typeof value === "boolean") return true;
+    if (typeof value === "number") return Number.isFinite(value);
+    if (typeof value !== "object" || value === null) return false;
+    if (ancestors.has(value)) return false;
+    ancestors.add(value);
+    const values = Array.isArray(value)
+      ? value
+      : GoldenDatasetService.isPlainObject(value)
+        ? Object.values(value)
+        : null;
+    const valid = values !== null && values.every((item) => GoldenDatasetService.isJsonValue(item, ancestors));
+    ancestors.delete(value);
+    return valid;
+  }
+
+  private static parseCsv(data: string): string[][] {
+    const rows: string[][] = [];
+    let row: string[] = [];
+    let value = "";
+    let quoted = false;
+    let quoteClosed = false;
+    for (let index = 0; index < data.length; index++) {
+      const char = data[index];
+      if (char === '"') {
+        if (quoted && data[index + 1] === '"') { value += '"'; index++; }
+        else if (quoted) { quoted = false; quoteClosed = true; }
+        else if (value === "") quoted = true;
+        else throw new DatasetFormatError("CSV contains an unexpected quote");
+      } else if (char === "," && !quoted) { row.push(value); value = ""; quoteClosed = false; }
+      else if ((char === "\n" || char === "\r") && !quoted) {
+        if (char === "\r" && data[index + 1] === "\n") index++;
+        row.push(value);
+        if (row.some((cell) => cell !== "")) rows.push(row);
+        row = []; value = ""; quoteClosed = false;
+      } else if (quoteClosed) {
+        throw new DatasetFormatError("CSV contains characters after a quoted field");
+      } else value += char;
+    }
+    if (quoted) throw new DatasetFormatError("CSV contains an unclosed quoted field");
+    row.push(value);
+    if (row.some((cell) => cell !== "")) rows.push(row);
+    return rows;
   }
 
   // ── Private helpers ───────────────────────────────────────────────
@@ -667,9 +651,12 @@ export class GoldenDatasetService {
     samples: GoldenDatasetSample[],
   ): GoldenDatasetVersionDocument["metadata"] {
     const sampleCount = samples.length;
-    const totalInputLen = samples.reduce((s, r) => s + r.input.length, 0);
+    const totalInputLen = samples.reduce(
+      (total, sample) => total + JSON.stringify(sample.input).length,
+      0,
+    );
     const totalOutputLen = samples.reduce(
-      (s, r) => s + r.expectedOutput.length,
+      (total, sample) => total + JSON.stringify(sample.expected).length,
       0,
     );
 
@@ -681,19 +668,10 @@ export class GoldenDatasetService {
   }
 
   private estimateStorageMb(samples: GoldenDatasetSample[]): number {
-    const bytes = samples.reduce((total, s) => {
-      let size = s.input.length + s.expectedOutput.length;
-      if (s.evaluationCriteria) {
-        size += s.evaluationCriteria.join("").length;
-      }
-      if (s.context) {
-        size += s.context.join("").length;
-      }
-      if (s.sourceFile) {
-        size += s.sourceFile.length;
-      }
-      return total + size;
-    }, 0);
+    const bytes = samples.reduce(
+      (total, sample) => total + Buffer.byteLength(JSON.stringify(sample), "utf8"),
+      0,
+    );
 
     // Add ~30% overhead for MongoDB BSON encoding + document structure
     return parseFloat(((bytes * 1.3) / (1024 * 1024)).toFixed(3));

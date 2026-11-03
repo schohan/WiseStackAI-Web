@@ -58,6 +58,23 @@ class CheckpointRow(Base):
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
 
 
+class CallbackOutboxRow(Base):
+    __tablename__ = "callback_outbox"
+
+    callback_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    dedupe_key: Mapped[str] = mapped_column(String, unique=True, index=True)
+    job_id: Mapped[str] = mapped_column(String, index=True)
+    event_type: Mapped[str] = mapped_column(String)
+    path: Mapped[str] = mapped_column(String)
+    body_json: Mapped[str] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(String, index=True, default="pending")
+    attempt_count: Mapped[int] = mapped_column(Integer, default=0)
+    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    last_error: Mapped[str | None] = mapped_column(String, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
 @dataclass
 class JobSnapshot:
     job_id: str
@@ -99,6 +116,28 @@ class StoredCheckpoint:
     state: str
     attempt_count: int
     payload: dict[str, Any]
+
+
+@dataclass
+class CallbackOutboxItem:
+    job_id: str
+    event_type: str
+    path: str
+    body: dict[str, Any]
+    dedupe_key: str
+
+
+@dataclass
+class StoredCallback:
+    callback_id: int
+    job_id: str
+    event_type: str
+    path: str
+    body: dict[str, Any]
+    state: str
+    attempt_count: int
+    available_at: datetime
+    last_error: str | None
 
 
 def _aware(value: datetime | None) -> datetime | None:
@@ -148,7 +187,7 @@ class JobStore:
         self._fernet = fernet_for(seal_key)
         self._engine = create_async_engine(database_url)
         self._sessions = async_sessionmaker(self._engine, expire_on_commit=False)
-        self._queue: asyncio.Queue[JobSnapshot | None] = asyncio.Queue()
+        self._queue: asyncio.Queue[JobSnapshot | CallbackOutboxItem | None] = asyncio.Queue()
         self._writer: asyncio.Task[None] | None = None
 
     async def setup(self) -> None:
@@ -182,6 +221,11 @@ class JobStore:
             return
         self._queue.put_nowait(snapshot)
 
+    def enqueue_callback(self, item: CallbackOutboxItem) -> None:
+        """Queue a callback for transactional persistence before it is delivered."""
+        if self._writer is not None:
+            self._queue.put_nowait(item)
+
     async def drain(self) -> None:
         if self._writer is None:
             return
@@ -193,7 +237,10 @@ class JobStore:
             try:
                 if snapshot is None:
                     return
-                await self._save_snapshot(snapshot)
+                if isinstance(snapshot, CallbackOutboxItem):
+                    await self._save_callback(snapshot)
+                else:
+                    await self._save_snapshot(snapshot)
             except Exception as err:  # noqa: BLE001
                 logger.error("job persist failed", err=str(err))
             finally:
@@ -258,6 +305,35 @@ class JobStore:
                 started_at=_aware(snapshot.started_at),
                 completed_at=_aware(snapshot.completed_at),
             )
+
+    async def _save_callback(self, item: CallbackOutboxItem) -> None:
+        now = datetime.now(UTC)
+        async with self._sessions() as session:
+            existing = (
+                await session.execute(
+                    select(CallbackOutboxRow).where(CallbackOutboxRow.dedupe_key == item.dedupe_key)
+                )
+            ).scalar_one_or_none()
+            if existing is None:
+                session.add(
+                    CallbackOutboxRow(
+                        dedupe_key=item.dedupe_key,
+                        job_id=item.job_id,
+                        event_type=item.event_type,
+                        path=item.path,
+                        body_json=_dumps(item.body) or "{}",
+                        state="pending",
+                        attempt_count=0,
+                        available_at=now,
+                        created_at=now,
+                        updated_at=now,
+                    )
+                )
+                if self._metrics is not None:
+                    self._metrics.increment(
+                        "execution_plane_callback_enqueued_total", labels={"event": item.event_type}
+                    )
+            await session.commit()
 
     def _to_job(self, row: JobRow) -> StoredJob:
         payload = _loads(row.payload_json)
@@ -330,9 +406,40 @@ class JobStore:
                 row.updated_at = now
                 if row.status == "queued":
                     row.status = "running"
+                    if self._metrics is not None:
+                        self._metrics.observe(
+                            "execution_plane_queue_age_seconds",
+                            max(0.0, (now - (_aware(row.started_at) or now)).total_seconds()),
+                            labels={"kind": row.kind},
+                        )
                 claimed.append(row)
             await session.commit()
             return [self._to_job(row) for row in claimed]
+
+    @property
+    def metrics(self) -> RunMetrics | None:
+        return self._metrics
+
+    async def report_stuck_jobs(self) -> list[StoredJob]:
+        """Return active jobs whose lease has expired for operational reporting."""
+        now = datetime.now(UTC)
+        async with self._sessions() as session:
+            rows = (
+                await session.execute(
+                    select(JobRow).where(
+                        JobRow.status.in_(tuple(ACTIVE_STATUSES)),
+                        JobRow.lease_expires_at.is_not(None),
+                        JobRow.lease_expires_at < now,
+                    )
+                )
+            ).scalars().all()
+        jobs = [self._to_job(row) for row in rows]
+        if self._metrics is not None:
+            for job in jobs:
+                self._metrics.increment(
+                    "execution_plane_stuck_jobs_total", labels={"kind": job.kind, "status": job.status}
+                )
+        return jobs
 
     async def heartbeat(self) -> None:
         now = datetime.now(UTC)
@@ -360,6 +467,101 @@ class JobStore:
                 .values(lease_expires_at=now, updated_at=now)
             )
             await session.commit()
+
+    @staticmethod
+    def _to_callback(row: CallbackOutboxRow) -> StoredCallback:
+        body = _loads(row.body_json)
+        return StoredCallback(
+            callback_id=row.callback_id,
+            job_id=row.job_id,
+            event_type=row.event_type,
+            path=row.path,
+            body=body if isinstance(body, dict) else {},
+            state=row.state,
+            attempt_count=row.attempt_count,
+            available_at=_aware(row.available_at) or datetime.now(UTC),
+            last_error=row.last_error,
+        )
+
+    async def claim_callbacks(self, *, limit: int = 20) -> list[StoredCallback]:
+        now = datetime.now(UTC)
+        async with self._sessions() as session:
+            rows = (
+                await session.execute(
+                    select(CallbackOutboxRow)
+                    .where(
+                        CallbackOutboxRow.state == "pending",
+                        CallbackOutboxRow.available_at <= now,
+                    )
+                    .order_by(CallbackOutboxRow.callback_id)
+                    .limit(limit)
+                )
+            ).scalars().all()
+            for row in rows:
+                row.state = "delivering"
+                row.updated_at = now
+            await session.commit()
+            return [self._to_callback(row) for row in rows]
+
+    async def complete_callback(self, callback_id: int) -> None:
+        async with self._sessions() as session:
+            row = await session.get(CallbackOutboxRow, callback_id)
+            if row is not None:
+                row.state = "delivered"
+                row.updated_at = datetime.now(UTC)
+            await session.commit()
+
+    async def fail_callback(
+        self, callback_id: int, *, error: str, retry_delay_seconds: float, max_attempts: int
+    ) -> None:
+        now = datetime.now(UTC)
+        safe_error = " ".join(error.split())[:300]
+        async with self._sessions() as session:
+            row = await session.get(CallbackOutboxRow, callback_id)
+            if row is None:
+                return
+            row.attempt_count += 1
+            row.last_error = safe_error
+            row.updated_at = now
+            if row.attempt_count >= max_attempts:
+                row.state = "dead_letter"
+                if self._metrics is not None:
+                    self._metrics.increment(
+                        "execution_plane_callback_dead_letter_total",
+                        labels={"event": row.event_type},
+                    )
+            else:
+                row.state = "pending"
+                row.available_at = now + timedelta(seconds=retry_delay_seconds)
+                if self._metrics is not None:
+                    self._metrics.increment(
+                        "execution_plane_callback_retries_total", labels={"event": row.event_type}
+                    )
+            await session.commit()
+
+    async def replay_dead_letters(self, *, job_id: str | None = None) -> int:
+        now = datetime.now(UTC)
+        async with self._sessions() as session:
+            stmt = update(CallbackOutboxRow).where(CallbackOutboxRow.state == "dead_letter")
+            if job_id is not None:
+                stmt = stmt.where(CallbackOutboxRow.job_id == job_id)
+            result = await session.execute(
+                stmt.values(state="pending", attempt_count=0, last_error=None, available_at=now, updated_at=now)
+            )
+            await session.commit()
+            return int(result.rowcount or 0)
+
+    async def reset_stuck_callbacks(self) -> int:
+        """Recover delivery claims left by a process that crashed mid-request."""
+        now = datetime.now(UTC)
+        async with self._sessions() as session:
+            result = await session.execute(
+                update(CallbackOutboxRow)
+                .where(CallbackOutboxRow.state == "delivering")
+                .values(state="pending", available_at=now, updated_at=now)
+            )
+            await session.commit()
+            return int(result.rowcount or 0)
 
     def _to_checkpoint(self, row: CheckpointRow) -> StoredCheckpoint:
         payload = _loads(row.payload_json)

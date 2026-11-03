@@ -1,6 +1,52 @@
 import type { ObjectId } from "mongodb";
 import type { RecommendationTier } from "../../../../modules/recommendation-engine/recommendation.schema";
 
+export type EvaluationGateSeverity = "warn" | "fail";
+
+/** A quality threshold optionally limited to a dataset slice. */
+export interface EvaluationMetricGate {
+  metric: string;
+  operator: "gte" | "lte";
+  threshold: number;
+  severity: EvaluationGateSeverity;
+  slice?: { tags?: string[]; metadata?: Record<string, string> };
+}
+
+/** An approved benchmark used to evaluate a completed run. */
+export interface EvaluationBaseline {
+  id: string;
+  name: string;
+  gates: EvaluationMetricGate[];
+  approvedAt: Date;
+  approvedBy: ObjectId;
+  approvalReason: string;
+}
+
+export interface EvaluationGateOutcome {
+  metric: string;
+  severity: EvaluationGateSeverity;
+  passed: boolean;
+  observed: number | null;
+  threshold: number;
+  slice?: EvaluationMetricGate["slice"];
+}
+
+export interface EvaluationGovernanceDecision {
+  baselineId: string;
+  status: "passed" | "warned" | "failed";
+  outcomes: EvaluationGateOutcome[];
+  evaluatedAt: Date;
+}
+
+/** Controls access to raw evaluation artifacts and their lifecycle. */
+export interface EvaluationDataPolicy {
+  retentionDays: number;
+  redactRawOutputs: boolean;
+  exportRawOutputs: boolean;
+  updatedAt: Date;
+  updatedBy: ObjectId;
+}
+
 /** Golden dataset linked as the canonical validation suite for an evaluation. */
 export interface EvaluationCanonicalDatasetLink {
   datasetId: ObjectId;
