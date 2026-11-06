@@ -1,3 +1,14 @@
+/* ─── Links ─── */
+
+/* Text that navigates or opens a detail. Use this instead of a one-off cursor. */
+.link {
+  @apply cursor-pointer text-left text-brand-600 underline-offset-2 hover:underline dark:text-brand-400;
+}
+
+.link:disabled {
+  @apply cursor-not-allowed opacity-60 hover:no-underline;
+}
+
 /* ─── Buttons ─── */
 
 .btn {

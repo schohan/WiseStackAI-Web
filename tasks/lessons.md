@@ -1,5 +1,15 @@
 # Lessons Learned
 
+## 2026-11-06: Link-styled buttons need the shared link class
+
+**Bug:** The Logs message column opened the detail row, but the cursor stayed an arrow.
+
+**Root cause:** The control was a `<button>`. Browsers keep the arrow on buttons. Anchors get the hand. A one-off `cursor-pointer` on each page drifts.
+
+**Pattern to watch for:** Text that navigates or opens a detail uses `.link`. That class sets the hand cursor, brand color, and hover underline. Do not add `cursor-pointer` to a new text link.
+
+**Fix:** `.link` lives in `components.css`. `base.css` also gives the hand cursor to anchors and to buttons that already use a hover underline.
+
 ## 2026-11-05: A selected canary must not lose to a stale force-off, and Home must not die when a sibling feature is off
 
 **Bug:** Organization 2 was added to the Model Matcher selected list, but the workspace sidebar still showed only Home and Prompts. Workspace Home showed “Evaluations are not enabled for this organization”.

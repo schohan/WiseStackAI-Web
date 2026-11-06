@@ -275,7 +275,7 @@
 							<td class="max-w-lg truncate px-3 py-2">
 								<button
 									type="button"
-									class="block w-full min-w-0 max-w-full cursor-pointer truncate text-left text-brand-600 hover:underline dark:text-brand-400"
+									class="link block w-full min-w-0 max-w-full truncate"
 									aria-expanded={selected?._id === e._id}
 									aria-controls="audit-detail"
 									aria-label={`View full summary for ${e.action}`}

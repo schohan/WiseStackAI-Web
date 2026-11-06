@@ -2,6 +2,14 @@
 	import DatasetUploader from "./DatasetUploader.svelte";
 	import { formatRunModel } from "../../lib/modules/platform-models/run-model";
 	import DatasetGuideButton from "./DatasetGuideButton.svelte";
+	import type {
+		ExpectedAssertion,
+		JsonValue,
+	} from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+	import {
+		expectedPreviewText,
+		jsonPreviewText,
+	} from "../../lib/features/golden-datasets/workflows/datasets/sample-catalog/preview-text";
 
 	interface DatasetVersionRef {
 		version: number;
@@ -30,9 +38,11 @@
 	}
 
 	interface Sample {
-		input: string;
-		expectedOutput: string;
+		input: JsonValue | string;
+		expected?: ExpectedAssertion;
+		expectedOutput?: string;
 		evaluationCriteria?: string[];
+		tags?: string[];
 		synthesisMetadata?: {
 			inferenceId?: string;
 			displayName?: string;
@@ -182,7 +192,29 @@
 		return `${mb.toFixed(1)} MB`;
 	}
 
-	function truncate(str: string, maxLen: number): string {
+	function sampleInputText(sample: Sample): string {
+		return jsonPreviewText(sample.input);
+	}
+
+	function sampleExpectedText(sample: Sample): string {
+		if (typeof sample.expectedOutput === "string" && sample.expectedOutput.length > 0) {
+			return sample.expectedOutput;
+		}
+		return expectedPreviewText(sample.expected);
+	}
+
+	function sampleCriteriaText(sample: Sample): string {
+		if (sample.evaluationCriteria && sample.evaluationCriteria.length > 0) {
+			return sample.evaluationCriteria.join(", ");
+		}
+		if (sample.tags && sample.tags.length > 0) {
+			return sample.tags.join(", ");
+		}
+		return "—";
+	}
+
+	function truncate(value: unknown, maxLen: number): string {
+		const str = typeof value === "string" ? value : jsonPreviewText(value);
 		if (str.length <= maxLen) return str;
 		return str.slice(0, maxLen) + "...";
 	}
@@ -406,16 +438,18 @@
 						</thead>
 						<tbody>
 							{#each samples as sample, i}
+								{@const inputText = sampleInputText(sample)}
+								{@const expectedText = sampleExpectedText(sample)}
 								<tr class="border-b border-slate-100 dark:border-gray-800">
 									<td class="py-2 px-3 text-slate-400 text-xs">{page * PAGE_SIZE + i + 1}</td>
 									<td class="py-2 px-3 text-slate-700 dark:text-slate-300 max-w-xs">
-										<span class="block" title={sample.input}>{truncate(sample.input, 120)}</span>
+										<span class="block" title={inputText}>{truncate(inputText, 120)}</span>
 									</td>
 									<td class="py-2 px-3 text-slate-700 dark:text-slate-300 max-w-xs">
-										<span class="block" title={sample.expectedOutput}>{truncate(sample.expectedOutput, 120)}</span>
+										<span class="block" title={expectedText}>{truncate(expectedText, 120)}</span>
 									</td>
 									<td class="py-2 px-3 text-slate-500 dark:text-slate-400 text-xs">
-										{sample.evaluationCriteria?.join(", ") ?? "—"}
+										{sampleCriteriaText(sample)}
 									</td>
 								</tr>
 							{/each}

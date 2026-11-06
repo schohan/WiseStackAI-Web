@@ -6,6 +6,19 @@ body {
   @apply bg-white text-slate-900 dark:bg-gray-950 dark:text-slate-100 font-sans;
 }
 
+/*
+  Hyperlinks use the hand cursor. Anchors do. A button does not, unless it is
+  a text link: the .link class, or a hover underline. Disabled controls keep
+  the arrow so a utility can still set cursor-not-allowed.
+*/
+@layer base {
+  a[href]:not([aria-disabled="true"]),
+  :is(a, button, summary).link:not(:disabled),
+  :is(a, button, summary)[class*="hover:underline"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
 ::selection {
   @apply bg-brand-100 text-brand-700;
 }

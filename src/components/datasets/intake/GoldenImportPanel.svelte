@@ -148,7 +148,8 @@
 		}
 	}
 
-	function truncate(str: string, maxLen: number): string {
+	function truncate(value: unknown, maxLen: number): string {
+		const str = typeof value === "string" ? value : value == null ? "" : JSON.stringify(value);
 		return str.length <= maxLen ? str : str.slice(0, maxLen) + "...";
 	}
 

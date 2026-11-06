@@ -1,3 +1,23 @@
+# Superadmin log file viewer
+
+Read `control-plane.log` and `execution-plane.log` (and their rotations) on a superadmin page so a failed workflow can be filtered without opening the server.
+
+## Plan
+- [x] Read only regular files inside the configured log directories. Skip symlinks and path-like file names.
+- [x] Normalize pino and structlog lines: time, level, tenant, user, action, workflow.
+- [x] Filter by tenant, user, action, level, service, workflow, and time. Sort by time, tenant, user, action, and level.
+- [x] Superadmin page at `/app/admin/logs` with the same filters and a line detail drawer.
+- [x] Redact secret fields again when the line is shown.
+
+## Review
+- `GET /api/admin/logs` is superadmin-only. A team member who opens `/app/admin/logs` is sent back to the app, and the Logs nav item is not shown.
+- The reader was checked against `logs/control-plane.log`: tenant filter kept a single organization, and action sort was alphabetical.
+- Route logs store the tenant on `params.orgId`. The viewer lifts that onto the tenant column.
+- File mode is off unless `LOG_SINK=file` (and `EXEC_LOG_SINK=file` for the execution plane). Existing files are still shown. The page says so when the directory has no log files.
+- The signed-in browser session for this check was a team member, so the filter controls were not clicked as a superadmin.
+
+---
+
 # Platform model defaults and run provenance
 
 Superadmin chooses the platform model for a use case. Every run records the model that actually ran, and that snapshot is what the UI shows.
