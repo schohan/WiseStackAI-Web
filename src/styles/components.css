@@ -242,6 +242,27 @@
          hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200;
 }
 
+/* ─── Tabs ─── */
+
+.tab-list {
+  @apply flex flex-wrap border-b border-slate-200 dark:border-gray-700;
+}
+
+.tab {
+  @apply inline-flex min-h-11 items-center gap-2 border-b-2 border-transparent px-4
+         text-sm font-medium text-slate-600 transition-colors
+         hover:text-slate-900 dark:text-slate-300 dark:hover:text-white;
+
+  &:focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: -2px;
+  }
+}
+
+.tab[aria-selected="true"] {
+  @apply border-brand-600 text-brand-700 dark:border-brand-400 dark:text-brand-300;
+}
+
 /* ─── Record lists ─── */
 
 .data-list-head {
@@ -253,7 +274,7 @@
 }
 
 .data-row {
-  @apply flex min-h-11 flex-col justify-center gap-0.5 px-4 py-2.5 no-underline
+  @apply flex min-h-11 w-full cursor-pointer flex-col justify-center gap-0.5 px-4 py-2.5 text-left no-underline
          transition-colors hover:bg-slate-50 dark:hover:bg-gray-700/40
          lg:grid lg:grid-cols-[minmax(10rem,16rem)_minmax(0,1fr)_minmax(6.5rem,10rem)_5.5rem]
          lg:items-center lg:gap-x-4;
@@ -266,10 +287,26 @@
     outline: 2px solid var(--color-brand-600);
     outline-offset: -2px;
   }
+
+  &[aria-pressed="true"] {
+    @apply bg-brand-50 hover:bg-brand-50 dark:bg-brand-950/40 dark:hover:bg-brand-950/40;
+  }
+
+  &:disabled {
+    @apply cursor-not-allowed opacity-60;
+  }
+}
+
+.data-row--3 {
+  @apply lg:grid-cols-[minmax(8rem,14rem)_minmax(0,1fr)_minmax(5.5rem,9rem)];
 }
 
 .data-row-title {
   @apply truncate text-sm font-medium text-slate-900 dark:text-white;
+}
+
+.data-row-link {
+  @apply truncate text-sm font-medium text-primary underline decoration-primary/50 underline-offset-2;
 }
 
 .data-row-meta {
@@ -286,6 +323,10 @@
 
 .data-row-end {
   @apply hidden text-xs text-slate-500 lg:block lg:text-right;
+}
+
+.data-row-note {
+  @apply shrink-0 truncate text-xs text-slate-500;
 }
 
 .card-subhead {

@@ -37,9 +37,12 @@
 
 	let canRead = $state(false);
 	let canCreate = $state(false);
+	type PromptTab = "search" | "in" | "shared";
+
 	let query = $state("");
 	let appliedQuery = $state("");
-	let phase = $state<"idle" | "loading" | "searching" | "ready">("idle");
+	let tab = $state<PromptTab>("in");
+	let phase = $state<"loading" | "ready">("loading");
 	let error = $state<string | null>(null);
 	let selectError = $state<string | null>(null);
 	let teamDirectoryError = $state(false);
@@ -47,16 +50,21 @@
 	let inTotal = $state(0);
 	let sharedItems = $state<PromptTemplateRecord[]>([]);
 	let sharedTotal = $state(0);
+	let searchItems = $state<PromptTemplateRecord[]>([]);
+	let searchTotal = $state(0);
+	let searchPhase = $state<"idle" | "loading" | "ready">("idle");
+	let searchError = $state<string | null>(null);
 	let inMoreState = $state<"idle" | "loading" | "error">("idle");
 	let sharedMoreState = $state<"idle" | "loading" | "error">("idle");
+	let searchMoreState = $state<"idle" | "loading" | "error">("idle");
+	let searchInput = $state<HTMLInputElement | null>(null);
 	let pending = $state<PromptTemplateRecord | null>(null);
-	let started = false;
-	let loadSeq = 0;
+	let groupSeq = 0;
+	let searchSeq = 0;
 	let hydrated = false;
 
 	const edited = $derived(Boolean(templateId) && text.trim() !== (baseline ?? "").trim());
-	const filtering = $derived(appliedQuery.trim().length > 0);
-	const empty = $derived(phase === "ready" && !error && inTotal === 0 && sharedTotal === 0);
+	const searchQuery = $derived(appliedQuery.trim());
 	const createHref = $derived(
 		`${FIND_ROUTES.workspacePromptNew(workspaceId)}?returnTo=${encodeURIComponent(FIND_ROUTES.workspaceModelMatcherNew(workspaceId))}`,
 	);
@@ -87,8 +95,20 @@
 
 	$effect(() => {
 		if (!canRead) return;
-		appliedQuery;
-		void reload();
+		void loadGroups();
+	});
+
+	$effect(() => {
+		if (!canRead) return;
+		const q = searchQuery;
+		if (!q) {
+			searchItems = [];
+			searchTotal = 0;
+			searchPhase = "idle";
+			searchError = null;
+			return;
+		}
+		void loadSearch(q);
 	});
 
 	$effect(() => {
@@ -120,62 +140,102 @@
 		}
 	});
 
-	async function reload() {
-		const seq = ++loadSeq;
-		phase = started ? "searching" : "loading";
+	async function loadGroups() {
+		const seq = ++groupSeq;
+		phase = "loading";
 		error = null;
 		inMoreState = "idle";
 		sharedMoreState = "idle";
 		try {
-			const q = appliedQuery.trim();
-			const base = { q: q || undefined, limit: 20, offset: 0 };
+			const base = { limit: 20, offset: 0 };
 			const [local, shared] = await Promise.all([
 				listPromptTemplates(orgId, { ...base, presetId: workspaceId }),
 				listPromptTemplates(orgId, { ...base, excludePresetId: workspaceId }),
 			]);
-			if (seq !== loadSeq) return;
+			if (seq !== groupSeq) return;
 			inItems = local.items;
 			inTotal = local.total;
 			sharedItems = shared.items;
 			sharedTotal = shared.total;
 			teamDirectoryError = local.teamDirectoryError || shared.teamDirectoryError;
-			started = true;
 			phase = "ready";
 		} catch {
-			if (seq !== loadSeq) return;
+			if (seq !== groupSeq) return;
 			error = "Couldn't load prompts.";
 			phase = "ready";
-			started = true;
 		}
 	}
 
-	async function showMore(group: "in" | "shared") {
-		const seq = loadSeq;
-		if (group === "in") inMoreState = "loading";
-		else sharedMoreState = "loading";
+	async function loadSearch(q: string) {
+		const seq = ++searchSeq;
+		searchPhase = "loading";
+		searchError = null;
+		searchMoreState = "idle";
 		try {
-			const q = appliedQuery.trim();
+			const page = await listPromptTemplates(orgId, { q, limit: 20, offset: 0 });
+			if (seq !== searchSeq) return;
+			searchItems = page.items;
+			searchTotal = page.total;
+			if (page.teamDirectoryError) teamDirectoryError = true;
+			searchPhase = "ready";
+		} catch {
+			if (seq !== searchSeq) return;
+			searchError = "Couldn't load prompts.";
+			searchPhase = "ready";
+		}
+	}
+
+	async function showMore(group: "in" | "shared" | "search") {
+		const seq = group === "search" ? searchSeq : groupSeq;
+		if (group === "in") inMoreState = "loading";
+		else if (group === "shared") sharedMoreState = "loading";
+		else searchMoreState = "loading";
+		try {
 			const page = await listPromptTemplates(orgId, {
-				q: q || undefined,
 				limit: 20,
-				offset: group === "in" ? inItems.length : sharedItems.length,
-				...(group === "in" ? { presetId: workspaceId } : { excludePresetId: workspaceId }),
+				offset: group === "in" ? inItems.length : group === "shared" ? sharedItems.length : searchItems.length,
+				...(group === "search"
+					? { q: searchQuery }
+					: group === "in"
+						? { presetId: workspaceId }
+						: { excludePresetId: workspaceId }),
 			});
-			if (seq !== loadSeq) return;
+			if ((group === "search" ? searchSeq : groupSeq) !== seq) return;
 			if (group === "in") {
 				inItems = [...inItems, ...page.items];
 				inTotal = page.total;
 				inMoreState = "idle";
-			} else {
+			} else if (group === "shared") {
 				sharedItems = [...sharedItems, ...page.items];
 				sharedTotal = page.total;
 				sharedMoreState = "idle";
+			} else {
+				searchItems = [...searchItems, ...page.items];
+				searchTotal = page.total;
+				searchMoreState = "idle";
 			}
 		} catch {
-			if (seq !== loadSeq) return;
+			if ((group === "search" ? searchSeq : groupSeq) !== seq) return;
 			if (group === "in") inMoreState = "error";
-			else sharedMoreState = "error";
+			else if (group === "shared") sharedMoreState = "error";
+			else searchMoreState = "error";
 		}
+	}
+
+	function selectTab(next: PromptTab) {
+		tab = next;
+		if (next === "search") queueMicrotask(() => searchInput?.focus());
+	}
+
+	function onTabKeydown(event: KeyboardEvent) {
+		const order: PromptTab[] = ["search", "in", "shared"];
+		const index = order.indexOf(tab);
+		if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+		event.preventDefault();
+		const delta = event.key === "ArrowRight" ? 1 : -1;
+		const next = order[(index + delta + order.length) % order.length];
+		tab = next;
+		queueMicrotask(() => document.getElementById(`matcher-prompt-tab-${next}`)?.focus());
 	}
 
 	function choose(item: PromptTemplateRecord) {
@@ -218,138 +278,225 @@
 	}
 </script>
 
-{#snippet promptRow(item: PromptTemplateRecord)}
-	<li>
-		<button
-			type="button"
-			class="flex min-h-11 w-full flex-col items-start justify-center gap-0.5 border-b border-slate-100 py-2 text-left hover:bg-slate-50 disabled:opacity-60 dark:border-gray-800 dark:hover:bg-gray-800/60 lg:flex-row lg:items-center lg:gap-4 {templateId ===
-			item.id
-				? 'bg-brand-50 dark:bg-brand-950/40'
-				: ''}"
-			disabled={disabled}
-			aria-pressed={templateId === item.id}
-			onclick={() => choose(item)}
-		>
-			<span class="truncate text-sm font-medium text-slate-900 dark:text-white" title={item.name}>
-				{item.name}
-			</span>
-			<span class="truncate text-xs text-slate-500 lg:min-w-0 lg:flex-1">{promptPreview(item)}</span>
-			<span class="shrink-0 text-xs text-slate-500">{promptSharingWord(item)}</span>
-		</button>
-	</li>
+{#snippet promptRow(item: PromptTemplateRecord, linkName: boolean)}
+	<button
+		type="button"
+		class="data-row data-row--3"
+		disabled={disabled}
+		aria-pressed={templateId === item.id}
+		onclick={() => choose(item)}
+	>
+		<span class={linkName ? "data-row-link" : "data-row-title"} title={item.name}>{item.name}</span>
+		<span class="data-row-preview">{promptPreview(item)}</span>
+		<span class="data-row-note">{promptSharingWord(item)}</span>
+	</button>
 {/snippet}
 
-{#snippet moreButton(group: "in" | "shared", shown: number, total: number, state: "idle" | "loading" | "error")}
+{#snippet moreButton(group: "in" | "shared" | "search", shown: number, total: number, state: "idle" | "loading" | "error")}
 	{#if shown < total || state === "error"}
-		<button
-			type="button"
-			class="btn btn--ghost mt-1 min-h-11 px-0"
-			disabled={state === "loading" || disabled}
-			onclick={() => showMore(group)}
-		>
-			{moreLabel(shown, total, state)}
-		</button>
+		<div class="card-footer">
+			<button
+				type="button"
+				class="btn btn--secondary min-h-11"
+				disabled={state === "loading" || disabled}
+				onclick={() => showMore(group)}
+			>
+				{moreLabel(shown, total, state)}
+			</button>
+		</div>
+	{/if}
+{/snippet}
+
+{#snippet promptList(
+	items: PromptTemplateRecord[],
+	group: "in" | "shared" | "search",
+	total: number,
+	state: "idle" | "loading" | "error",
+	emptyText: string,
+	linkNames: boolean,
+)}
+	{#if items.length === 0}
+		<div class="card-body">
+			<p class="text-sm text-slate-500">{emptyText}</p>
+		</div>
+	{:else}
+		<div class="max-h-64 overflow-y-auto">
+			{#each items as item (item.id)}
+				{@render promptRow(item, linkNames || item.presetId === workspaceId)}
+			{/each}
+		</div>
+		{@render moreButton(group, items.length, total, state)}
 	{/if}
 {/snippet}
 
 {#if canRead}
-	<div class="mb-3">
+	<div class="page-stack">
 		<div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
 			<p class="text-sm text-slate-600 dark:text-slate-300">Choose a saved prompt, or write one below.</p>
 			{#if canCreate}
-				<a class="min-h-11 text-sm font-medium text-primary hover:underline" href={createHref} onclick={stashDraft}>
+				<a class="text-sm font-medium text-primary hover:underline" href={createHref} onclick={stashDraft}>
 					Create a new prompt
 				</a>
 			{/if}
 		</div>
 
-		{#if phase === "loading" || phase === "idle"}
-			<p class="mt-2 text-sm text-slate-500">Loading prompts…</p>
-		{:else if error}
-			<p class="mt-2 text-sm text-slate-700 dark:text-slate-200" role="alert">
-				{error}
-				<button type="button" class="btn btn--ghost min-h-11" onclick={() => reload()}>Retry</button>
-			</p>
-		{:else}
-			{#if phase === "searching"}
-				<p class="mt-2 text-sm text-slate-500">Searching…</p>
-			{/if}
-			{#if !empty || filtering}
-				<div class="mt-2 max-w-xl">
-					<label class="form-label" for="matcher-prompt-search">Search prompts</label>
-					<input
-						id="matcher-prompt-search"
-						class="form-input"
-						placeholder="Search by name or text"
-						bind:value={query}
-						disabled={disabled}
-						onkeydown={(event) => {
-							if (event.key === "Enter") event.preventDefault();
-						}}
-					/>
+		{#if teamDirectoryError}
+			<div class="card card-body" role="alert">
+				<p class="text-sm text-slate-700 dark:text-slate-200">Couldn't load team prompts.</p>
+			</div>
+		{/if}
+		{#if selectError}
+			<div class="card card-body" role="alert">
+				<p class="text-sm text-slate-700 dark:text-slate-200">{selectError}</p>
+			</div>
+		{/if}
+		{#if pending}
+			<div class="card card-body">
+				<p class="text-sm text-slate-900 dark:text-white">
+					Replace the prompt you typed with "{pending.name}"?
+				</p>
+				<div class="mt-3 flex flex-wrap gap-2">
+					<button type="button" class="btn btn--secondary min-h-11" onclick={() => (pending = null)}>Cancel</button>
+					<button type="button" class="btn btn--primary min-h-11" onclick={() => pending && apply(pending)}>
+						Replace
+					</button>
 				</div>
-			{/if}
-			{#if teamDirectoryError}
-				<p class="mt-2 text-sm text-slate-700 dark:text-slate-200" role="alert">Couldn't load team prompts.</p>
-			{/if}
-			{#if selectError}
-				<p class="mt-2 text-sm text-slate-700 dark:text-slate-200" role="alert">{selectError}</p>
-			{/if}
-			{#if pending}
-				<div class="mt-3">
-					<p class="text-sm text-slate-900 dark:text-white">
-						Replace the prompt you typed with "{pending.name}"?
-					</p>
-					<div class="mt-2 flex gap-2">
-						<button type="button" class="btn btn--secondary min-h-11" onclick={() => (pending = null)}>Cancel</button>
-						<button type="button" class="btn btn--primary min-h-11" onclick={() => pending && apply(pending)}>
-							Replace
-						</button>
-					</div>
-				</div>
-			{/if}
-			{#if empty && !filtering}
-				<p class="mt-2 text-sm text-slate-500">You don't have any prompts yet.</p>
-			{:else if filtering && empty}
-				<p class="mt-3 text-sm text-slate-700 dark:text-slate-200">No prompts match.</p>
-			{:else}
-				<div class="mt-3 max-h-80 overflow-y-auto">
-					<section>
-						<h3 class="text-sm font-medium text-slate-700 dark:text-slate-200">In this workspace</h3>
-						{#if inItems.length === 0}
-							<p class="mt-2 text-sm text-slate-500">Nothing saved in this workspace yet.</p>
-						{:else}
-							<ul class="mt-1">
-								{#each inItems as item (item.id)}
-									{@render promptRow(item)}
-								{/each}
-							</ul>
-							{@render moreButton("in", inItems.length, inTotal, inMoreState)}
-						{/if}
-					</section>
-					<section class="mt-4">
-						<h3 class="text-sm font-medium text-slate-700 dark:text-slate-200">Shared with you</h3>
-						{#if sharedItems.length === 0}
-							<p class="mt-2 text-sm text-slate-500">Nothing shared with you yet.</p>
-						{:else}
-							<ul class="mt-1">
-								{#each sharedItems as item (item.id)}
-									{@render promptRow(item)}
-								{/each}
-							</ul>
-							{@render moreButton("shared", sharedItems.length, sharedTotal, sharedMoreState)}
-						{/if}
-					</section>
-				</div>
-			{/if}
+			</div>
 		{/if}
 
-		{#if templateId && templateName}
-			<p class="mt-2 text-xs text-slate-500">
-				{edited ? `Edited from ${templateName}` : `From ${templateName}`}
+		<section class="card overflow-hidden">
+			<div class="tab-list" role="tablist" aria-label="Prompts" onkeydown={onTabKeydown}>
 				<button
 					type="button"
-					class="ml-2 min-h-11 text-xs font-medium text-slate-600 underline dark:text-slate-300"
+					class="tab"
+					role="tab"
+					id="matcher-prompt-tab-search"
+					aria-selected={tab === "search"}
+					aria-controls="matcher-prompt-panel-search"
+					tabindex={tab === "search" ? 0 : -1}
+					onclick={() => selectTab("search")}
+				>
+					Search
+				</button>
+				<button
+					type="button"
+					class="tab"
+					role="tab"
+					id="matcher-prompt-tab-in"
+					aria-selected={tab === "in"}
+					aria-controls="matcher-prompt-panel-in"
+					tabindex={tab === "in" ? 0 : -1}
+					onclick={() => selectTab("in")}
+				>
+					In this workspace
+					{#if phase === "ready"}
+						<span class="badge badge--neutral">{inTotal}</span>
+					{/if}
+				</button>
+				<button
+					type="button"
+					class="tab"
+					role="tab"
+					id="matcher-prompt-tab-shared"
+					aria-selected={tab === "shared"}
+					aria-controls="matcher-prompt-panel-shared"
+					tabindex={tab === "shared" ? 0 : -1}
+					onclick={() => selectTab("shared")}
+				>
+					Shared with you
+					{#if phase === "ready"}
+						<span class="badge badge--neutral">{sharedTotal}</span>
+					{/if}
+				</button>
+			</div>
+
+			{#if tab === "search"}
+				<div id="matcher-prompt-panel-search" role="tabpanel" aria-labelledby="matcher-prompt-tab-search">
+					<div class="card-body">
+						<label class="form-label" for="matcher-prompt-search">Search prompts</label>
+						<input
+							id="matcher-prompt-search"
+							class="form-input mt-1.5"
+							placeholder="Search by name or text"
+							bind:value={query}
+							bind:this={searchInput}
+							disabled={disabled}
+							onkeydown={(event) => {
+								if (event.key === "Enter") event.preventDefault();
+							}}
+						/>
+						{#if !searchQuery}
+							<p class="mt-3 text-sm text-slate-500">Search by name or text.</p>
+						{:else if searchPhase === "loading"}
+							<p class="mt-3 text-sm text-slate-500">Searching…</p>
+						{:else if searchError}
+							<p class="mt-3 text-sm text-slate-700 dark:text-slate-200" role="alert">{searchError}</p>
+						{:else if searchItems.length === 0}
+							<p class="mt-3 text-sm text-slate-700 dark:text-slate-200">No prompts match.</p>
+						{/if}
+					</div>
+					{#if searchQuery && searchPhase === "ready" && !searchError && searchItems.length > 0}
+						<div class="max-h-64 overflow-y-auto border-t border-slate-200 dark:border-gray-700">
+							{#each searchItems as item (item.id)}
+								{@render promptRow(item, item.presetId === workspaceId)}
+							{/each}
+						</div>
+						{@render moreButton("search", searchItems.length, searchTotal, searchMoreState)}
+					{/if}
+				</div>
+			{:else if tab === "in"}
+				<div id="matcher-prompt-panel-in" role="tabpanel" aria-labelledby="matcher-prompt-tab-in">
+					{#if phase === "loading"}
+						<div class="card-body">
+							<p class="text-sm text-slate-500">Loading prompts…</p>
+						</div>
+					{:else if error}
+						<div class="card-body flex flex-wrap items-center gap-3" role="alert">
+							<p class="text-sm text-slate-700 dark:text-slate-200">{error}</p>
+							<button type="button" class="btn btn--secondary min-h-11" onclick={() => loadGroups()}>Retry</button>
+						</div>
+					{:else}
+						{@render promptList(
+							inItems,
+							"in",
+							inTotal,
+							inMoreState,
+							"Nothing saved in this workspace yet.",
+							true,
+						)}
+					{/if}
+				</div>
+			{:else}
+				<div id="matcher-prompt-panel-shared" role="tabpanel" aria-labelledby="matcher-prompt-tab-shared">
+					{#if phase === "loading"}
+						<div class="card-body">
+							<p class="text-sm text-slate-500">Loading prompts…</p>
+						</div>
+					{:else if error}
+						<div class="card-body flex flex-wrap items-center gap-3" role="alert">
+							<p class="text-sm text-slate-700 dark:text-slate-200">{error}</p>
+							<button type="button" class="btn btn--secondary min-h-11" onclick={() => loadGroups()}>Retry</button>
+						</div>
+					{:else}
+						{@render promptList(
+							sharedItems,
+							"shared",
+							sharedTotal,
+							sharedMoreState,
+							"Nothing shared with you yet.",
+							false,
+						)}
+					{/if}
+				</div>
+			{/if}
+		</section>
+
+		{#if templateId && templateName}
+			<p class="text-sm text-slate-600 dark:text-slate-300">
+				{edited ? `Edited from ${templateName}` : `Using ${templateName}`}
+				<button
+					type="button"
+					class="ml-2 font-medium text-slate-700 underline dark:text-slate-200"
 					onclick={onclear}
 				>
 					Clear

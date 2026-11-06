@@ -94,7 +94,15 @@ async def post_synthesis_run(
     schedule_synthesis(request.app, entry)
     await request.app.state.job_store.drain()
 
-    logger.info("synthesis starting", job_id=payload.job_id, mode=scenario_name)
+    logger.info(
+        "synthesis starting",
+        workflow="synthesis",
+        phase="accept",
+        job_id=payload.job_id,
+        org_id=payload.organization_id,
+        mode=payload.mode,
+        scenario=scenario_name,
+    )
     return {"job_id": payload.job_id, "status": "queued", "scenario": scenario_name}
 
 

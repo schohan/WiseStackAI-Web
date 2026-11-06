@@ -3,7 +3,6 @@ import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
   requirePermission,
-  requireSuperadmin,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
 import { modelMatcherOpenForViewer } from "../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-access";
@@ -45,11 +44,7 @@ export async function GET({
 
   const flags = new SystemConfigService(db);
   const flagEnabled = await flags.isFeatureEnabled(orgId, "enableModelMatcher");
-  const superadminCheck = await requireSuperadmin(db, session.user.id);
-  const enabled = modelMatcherOpenForViewer(
-    flagEnabled,
-    !(superadminCheck instanceof Response),
-  );
+  const enabled = modelMatcherOpenForViewer(flagEnabled);
   if (!enabled) {
     return jsonResponse(
       { error: "Model Matcher is not enabled for this organization", code: "FEATURE_DISABLED" },

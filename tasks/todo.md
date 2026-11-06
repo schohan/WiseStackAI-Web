@@ -200,3 +200,40 @@ Live plan: `src-api/IMPLEMENTATION-PLAN.md`. Poll stays the web contract. Callba
 - `GET /metrics` is Prometheus text. Production env template is `.env.production.example`. Operator steps are in `services/execution-plane/docs/runbook.md`.
 - Pytest: 69 passed. Ruff passed. Callback decision tests passed.
 - Still an operator step, not code: fill the production secrets and run one live-provider eval, synthesis, and trial against Postgres. Stay on one replica until the lease test has been run against that database.
+
+---
+
+# Workflow debug logs
+
+System admins choose one sink per process: rotating local files or Splunk HEC. Stdout stays the default so containers keep their current collector.
+
+## Plan
+- [x] Execution plane: `EXEC_LOG_SINK=stdout|file|splunk`, rotate at `EXEC_LOG_MAX_BYTES`, keep `EXEC_LOG_BACKUP_COUNT` files
+- [x] Control plane: `LOG_SINK` with the same rotation and Splunk settings, default file `control-plane.log`
+- [x] Bind `workflow`, `org_id`, `run_id` / `job_id` on eval, synthesis, and model matcher runs
+- [x] Redact secret field names. Do not log prompts or dataset text
+- [x] Document the admin knobs in the execution-plane env example and runbook
+
+## Review
+- Support follows one run by `org_id` plus `run_id` or `job_id` from accept (`phase=accept`) through `workflow_finished`.
+- File rotation deletes the oldest file past the configured count. A single log line larger than the cap can still land in a new file.
+- Splunk failures are reported on stderr and do not fail the workflow. The HEC token is not written to the event.
+
+---
+
+# Tenant feature canaries
+
+Superadmin releases a feature to nobody, selected tenants, or everyone. Billing plans stay as they are.
+
+## Plan
+- [x] Release flags resolve off until a global row says selected or all. An org force on/off wins.
+- [x] `/app/admin/features` edits Model Matcher, Evaluations, and Evaluation Drift Monitoring first, then the plan flags.
+- [x] Tenant page still force on/off, and labels the platform setting for release flags.
+- [x] Model Matcher, evaluation pages and APIs, and drift access follow those flags.
+- [x] Tests cover resolution, drift access, evaluation gating, and saving a selected-tenant list.
+
+## Review
+- Unset release flags are off for every plan, including paid. Set All on Features after deploy if current customers should keep Model Matcher, Evaluations, and drift monitoring.
+- Plan flags (API access, SSO, webhooks, and the rest) still follow the subscription until a global row overrides them.
+- Stored runs stay in the database. A hidden feature returns 403 before a new run is charged.
+- Saving a selected list clears an older force-off for those tenants. Workspace Home treats a disabled Evaluations flag as hidden, not as a page error.

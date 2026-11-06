@@ -264,7 +264,9 @@ export class EvaluationService {
   ): Promise<EvaluationDocument> {
     const log = evaluationTrace("service.runEvaluation", {
       orgId: this.orgId.toString(),
+      userId: ctx.actorId.toString(),
       evaluationId: evaluationId.toString(),
+      jobId: evaluationId.toString(),
     });
     log.info("run evaluation started");
 
@@ -1095,7 +1097,7 @@ export class EvaluationService {
       const access = await getDriftAccess(this.db, this.orgId);
       if (!access.featureEnabled) {
         throw new EvaluationDriftWatchError(
-          "Drift monitoring is available on paid plans. Upgrade from the Free plan to enable it.",
+          "Drift monitoring is not enabled for this organization.",
         );
       }
       if (!access.creditsSufficient) {

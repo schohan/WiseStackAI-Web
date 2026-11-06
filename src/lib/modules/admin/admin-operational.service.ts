@@ -9,16 +9,23 @@ import {
 } from "../organization/organization.schema";
 import { SystemConfigService } from "../system-config/system-config.service";
 import {
-  DEFAULT_FEATURE_FLAGS,
   FEATURE_FLAG_KEYS,
   PLATFORM_DEFAULTS,
   type FeatureFlagKey,
+  type FeatureFlagKind,
+  type FeatureReleaseMode,
   ConfigValidationError,
 } from "../system-config/system-config.schema";
 
 export interface OperationalFlagState {
   key: FeatureFlagKey;
+  label: string;
+  kind: FeatureFlagKind;
   planDefault: boolean;
+  /** Null when no global release row is stored. */
+  platformMode: FeatureReleaseMode | null;
+  /** Value of "use platform setting" before a per-tenant force on/off. */
+  platformEnabled: boolean;
   override: boolean | null;
   effective: boolean;
 }
@@ -81,31 +88,17 @@ export async function buildOrganizationOperationalView(
       ? Math.floor(retentionOverride)
       : null;
 
-  const effectiveFlags = await config.getFeatureFlagsForOrg(org._id);
-  const planDefaultFlags = DEFAULT_FEATURE_FLAGS[plan];
-
-  const orgScopeId = org._id.toString();
-  const orgFlagRows = await db
-    .collection("systemConfig")
-    .find({
-      scope: "org",
-      scopeId: orgScopeId,
-      key: { $in: [...FEATURE_FLAG_KEYS] },
-    })
-    .toArray();
-  const flagOverrides: Partial<Record<FeatureFlagKey, boolean>> = {};
-  for (const entry of orgFlagRows) {
-    const key = entry.key as FeatureFlagKey;
-    if (FEATURE_FLAG_KEYS.includes(key) && typeof entry.value === "boolean") {
-      flagOverrides[key] = entry.value;
-    }
-  }
-
-  const featureFlags: OperationalFlagState[] = FEATURE_FLAG_KEYS.map((key) => ({
-    key,
-    planDefault: planDefaultFlags[key] === true,
-    override: key in flagOverrides ? (flagOverrides[key] as boolean) : null,
-    effective: effectiveFlags[key] === true,
+  const featureFlags: OperationalFlagState[] = (
+    await config.resolveFeatureFlagsForOrg(org._id)
+  ).map((flag) => ({
+    key: flag.key,
+    label: flag.label,
+    kind: flag.kind,
+    planDefault: flag.planDefault,
+    platformMode: flag.platformMode,
+    platformEnabled: flag.platformEnabled,
+    override: flag.override,
+    effective: flag.effective,
   }));
 
   const rate = await resolveNumberConfig(

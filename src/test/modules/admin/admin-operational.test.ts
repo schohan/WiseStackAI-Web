@@ -109,7 +109,12 @@ describe("organization operational settings", () => {
     });
     expect(view.apiRateLimitPerMinute.effective).toBe(60);
     expect(view.maintenanceWindowCron.effective).toBe("");
-    expect(view.featureFlags.some((f) => f.key === "enableModelMatcher" && f.effective)).toBe(
+    const matcher = view.featureFlags.find((f) => f.key === "enableModelMatcher");
+    expect(matcher?.kind).toBe("release");
+    expect(matcher?.platformMode).toBeNull();
+    expect(matcher?.platformEnabled).toBe(false);
+    expect(matcher?.effective).toBe(false);
+    expect(view.featureFlags.some((f) => f.key === "enableApiAccess" && f.effective)).toBe(
       true,
     );
   });

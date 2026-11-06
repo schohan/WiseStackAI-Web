@@ -1,19 +1,8 @@
-import { logger } from "../../../../shared/logger";
+import { workflowLog, type WorkflowFields } from "../../../../shared/workflow-log";
 
-export type EvaluationTraceContext = {
-  orgId?: string;
-  evaluationId?: string;
-  jobId?: string;
-};
+export type EvaluationTraceContext = Omit<WorkflowFields, "step">;
 
 /** Structured child logger for evaluation run / sync call chains. */
-export function evaluationTrace(
-  step: string,
-  ctx: EvaluationTraceContext = {},
-) {
-  return logger.child({
-    module: "evaluation",
-    step,
-    ...ctx,
-  });
+export function evaluationTrace(step: string, ctx: EvaluationTraceContext = {}) {
+  return workflowLog("evaluation", { step, ...ctx });
 }

@@ -26,6 +26,18 @@ export async function loadEvaluationsByWorkspace(
 	return grouped;
 }
 
+export interface EvaluationsAccess {
+	enabled: boolean;
+	canRead: boolean;
+	canRun: boolean;
+}
+
+export async function fetchEvaluationsAccess(orgId: string): Promise<EvaluationsAccess> {
+	const res = await fetch(`/api/orgs/${orgId}/evaluations/access`);
+	if (!res.ok) return { enabled: false, canRead: false, canRun: false };
+	return (await res.json()) as EvaluationsAccess;
+}
+
 export async function listWorkspaceEvaluations(
 	orgId: string,
 	workspaceId: string,
@@ -39,6 +51,7 @@ export async function listWorkspaceEvaluations(
 	const res = await fetch(`/api/orgs/${orgId}/evaluations?${params}`);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		if (res.status === 403 && data.code === "FEATURE_DISABLED") return [];
 		throw new Error(data.error ?? "Failed to load evaluations");
 	}
 	const data = (await res.json()) as { evaluations: Record<string, unknown>[] };

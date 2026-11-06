@@ -7,6 +7,7 @@ import {
   ModelMatcherNotFoundError,
 } from "../../../lib/features/model-matcher/workflows/matcher/model-matcher.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
+import { SYSTEM_CONFIG_COLLECTION } from "../../../lib/modules/system-config/system-config.schema.js";
 
 let db: Db;
 let orgId: ObjectId;
@@ -25,6 +26,12 @@ beforeEach(async () => {
   await clearTestDb();
   orgId = new ObjectId();
   presetId = new ObjectId();
+  await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
+    key: "enableModelMatcher",
+    value: { mode: "all", tenantIds: [] },
+    valueType: "json",
+    scope: "global",
+  });
   await db.collection(ORGANIZATIONS_COLLECTION).insertOne({
     _id: orgId,
     name: "Matcher Org",

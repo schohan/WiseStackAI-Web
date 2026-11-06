@@ -7,6 +7,7 @@ import { setupTestDb, teardownTestDb } from "../helpers/mongodb.js";
 import { listCapabilities } from "../../lib/agent-access/catalog.js";
 import { API_KEYS_COLLECTION } from "../../lib/modules/api-key/api-key.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../lib/modules/organization/organization.schema.js";
+import { SYSTEM_CONFIG_COLLECTION } from "../../lib/modules/system-config/system-config.schema.js";
 import { BILLING_ACCOUNTS_COLLECTION } from "../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { InsufficientCreditsError } from "../../lib/features/billing/workflows/accounts/billing.schema.js";
 import {
@@ -149,6 +150,18 @@ beforeEach(async () => {
     roleId: (await db.collection("roles").findOne({ name: "org_admin" }))!._id,
     createdAt: new Date(),
   });
+  await db.collection(SYSTEM_CONFIG_COLLECTION).updateOne(
+    { key: "enableCustomEvaluation", scope: "global" },
+    {
+      $set: {
+        key: "enableCustomEvaluation",
+        value: { mode: "all", tenantIds: [] },
+        valueType: "json",
+        scope: "global",
+      },
+    },
+    { upsert: true },
+  );
   await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
     organizationId: orgId,
     plan: "starter",

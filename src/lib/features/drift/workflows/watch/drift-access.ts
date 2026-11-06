@@ -1,7 +1,7 @@
 import type { Db, ObjectId } from "mongodb";
 import { BILLING_ACCOUNTS_COLLECTION } from "../../../billing/workflows/accounts/billing.schema";
 import { estimateDriftMonitorCredits } from "../../../billing/workflows/accounts/credit-costs";
-import { isDriftEnabledForPlan } from "../../../billing/workflows/accounts/plan-config";
+import { SystemConfigService } from "../../../../modules/system-config/system-config.service";
 import {
 	ORGANIZATIONS_COLLECTION,
 	normalizeOrganizationPlan,
@@ -12,9 +12,9 @@ import {
 export const DRIFT_MONITOR_MIN_CREDITS = estimateDriftMonitorCredits(1);
 
 export interface DriftAccessStatus {
-	/** True on every plan except Free. */
+	/** True when the enableDriftMonitoring release flag is on for this org. */
 	featureEnabled: boolean;
-	/** True when the plan includes drift. Legacy add-on flag is not required. */
+	/** Matches featureEnabled. Credit balance is checked separately. */
 	billingEnabled: boolean;
 	creditBalance: number;
 	creditsSufficient: boolean;
@@ -34,19 +34,18 @@ export async function getDriftAccess(
 		.findOne({ _id: orgId });
 
 	const plan = normalizeOrganizationPlan(org?.plan ?? "free");
-	// Plan is the source of truth. A stored enableDriftMonitoring: false from
-	// org creation must not keep paid plans on the old Platform-only gate.
-	const featureEnabled = isDriftEnabledForPlan(plan);
+	const featureEnabled = await new SystemConfigService(db).isFeatureEnabled(
+		orgId,
+		"enableDriftMonitoring",
+	);
 
 	const billing = await db
-		.collection<{ driftTrackingEnabled?: boolean; creditBalance?: number }>(
-			BILLING_ACCOUNTS_COLLECTION,
-		)
+		.collection<{ creditBalance?: number }>(BILLING_ACCOUNTS_COLLECTION)
 		.findOne({ organizationId: orgId });
 
 	const creditBalance = billing?.creditBalance ?? 0;
 	const creditsSufficient = creditBalance >= DRIFT_MONITOR_MIN_CREDITS;
-	const billingEnabled = featureEnabled || Boolean(billing?.driftTrackingEnabled);
+	const billingEnabled = featureEnabled;
 
 	const permissionKeys = new Set(options?.permissionKeys ?? []);
 	const canViewBilling =

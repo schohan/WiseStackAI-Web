@@ -38,6 +38,7 @@ import {
 import { PromptNotFoundError } from "../../../../modules/prompts/prompt.schema";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../../../../modules/model-matcher-backend-client";
+import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
 import { ModelMatcherRepository } from "./model-matcher.repository";
 import {
   isLiveRunCategory,
@@ -168,7 +169,7 @@ export class ModelMatcherService {
     private orgId: ObjectId,
     private deps?: {
       backendClient?: ModelMatcherBackendClient;
-      /** Superadmins use Model Matcher even when the org plan keeps the flag off. */
+      /** Platform jobs bypass the tenant flag. Tenant HTTP does not set this. */
       viewerIsSuperadmin?: boolean;
     },
   ) {
@@ -1061,14 +1062,29 @@ export class ModelMatcherService {
     const runner = mockScenario ? "mock" : "live";
     trial.runner = runner;
     await this.repo.update(trial._id, { billingRoutes, runner });
-    await this.backend.submitJob({
-      job_id: trial._id.toString(),
-      organization_id: this.orgId.toString(),
-      prompt,
-      ...(trial.context ? { context: trial.context } : {}),
-      models: modelsWithCredentials,
-      ...(mockScenario ? { metadata: { mock_scenario: mockScenario } } : {}),
+    const log = workflowLog("model_matcher", {
+      step: "service.submitTrialJob",
+      orgId: this.orgId.toString(),
+      jobId: trial._id.toString(),
     });
+    log.info(
+      { modelCount: trial.models.length, runner, promptChars: prompt.length },
+      "submitting model matcher job",
+    );
+    try {
+      await this.backend.submitJob({
+        job_id: trial._id.toString(),
+        organization_id: this.orgId.toString(),
+        prompt,
+        ...(trial.context ? { context: trial.context } : {}),
+        models: modelsWithCredentials,
+        ...(mockScenario ? { metadata: { mock_scenario: mockScenario } } : {}),
+      });
+    } catch (err) {
+      log.error(workflowErrorFields(err), "model matcher submit failed");
+      throw err;
+    }
+    log.info("model matcher job submitted");
   }
 
   private async refundCreditsIfNeeded(

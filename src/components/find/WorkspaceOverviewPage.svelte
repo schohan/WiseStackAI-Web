@@ -6,7 +6,11 @@
 		datasetsHref,
 		startEvaluationHref,
 	} from "../../lib/find";
-	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
+	import {
+		fetchEvaluationsAccess,
+		listWorkspaceEvaluations,
+		type EvaluationsAccess,
+	} from "../../lib/find/evaluation-api";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
 		fetchModelMatcherAccess,
@@ -43,14 +47,22 @@
 		canRead: false,
 		canRun: false,
 	});
+	let evaluationAccess = $state<EvaluationsAccess>({
+		enabled: false,
+		canRead: false,
+		canRun: false,
+	});
 	let promptAccess = $state<PromptAccess>({ canRead: false, canCreate: false });
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
 	const showMatcher = $derived(matcherAccess.enabled && matcherAccess.canRead);
 	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
+	const showEvaluations = $derived(evaluationAccess.enabled && evaluationAccess.canRead);
 	const canReadPrompts = $derived(promptAccess.canRead);
-	const startCardCount = $derived(1 + (canStartMatch ? 1 : 0) + (canReadPrompts ? 1 : 0));
+	const startCardCount = $derived(
+		(showEvaluations ? 1 : 0) + (canStartMatch ? 1 : 0) + (canReadPrompts ? 1 : 0),
+	);
 	const startGridClass = $derived(
 		startCardCount >= 3 ? "sm:grid-cols-2 lg:grid-cols-3" : startCardCount === 2 ? "sm:grid-cols-2" : "",
 	);
@@ -79,14 +91,19 @@
 		loading = true;
 		error = null;
 		try {
-			const [{ workspace: ws }, evals, access, prompts] = await Promise.all([
+			const [{ workspace: ws }, evalAccess, access, prompts] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
-				listWorkspaceEvaluations(orgId, workspaceId),
+				fetchEvaluationsAccess(orgId),
 				fetchModelMatcherAccess(orgId),
 				fetchPromptAccess(orgId).catch(() => ({ canRead: false, canCreate: false })),
 			]);
+			const evals =
+				evalAccess.enabled && evalAccess.canRead
+					? await listWorkspaceEvaluations(orgId, workspaceId)
+					: [];
 			workspace = ws;
 			evaluations = evals;
+			evaluationAccess = evalAccess;
 			matcherAccess = access;
 			promptAccess = prompts;
 			const [matchList, datasetList] = await Promise.all([
@@ -143,12 +160,14 @@
 						New match
 					</a>
 				{/if}
-				<a
-					href={startEvaluationHref(workspaceId)}
-					class="btn btn--primary text-sm whitespace-nowrap"
-				>
-					New evaluation
-				</a>
+				{#if showEvaluations}
+					<a
+						href={startEvaluationHref(workspaceId)}
+						class="btn btn--primary text-sm whitespace-nowrap"
+					>
+						New evaluation
+					</a>
+				{/if}
 			</div>
 		{/if}
 	{/snippet}
@@ -163,6 +182,7 @@
 		<WorkspaceTabPanel>
 			<div class="page-stack">
 				{#if !hasWork}
+					{#if startCardCount > 0}
 					<section class="grid gap-4 {startGridClass}" aria-label="Start here">
 						{#if canStartMatch}
 							{@render startCard(
@@ -171,11 +191,13 @@
 								"Run one prompt on the models you pick and keep the winner.",
 							)}
 						{/if}
-						{@render startCard(
-							startEvaluationHref(workspaceId),
-							"Evaluate on a dataset",
-							"Compare models against labeled examples for this scenario. Evaluations need a dataset.",
-						)}
+						{#if showEvaluations}
+							{@render startCard(
+								startEvaluationHref(workspaceId),
+								"Evaluate on a dataset",
+								"Compare models against labeled examples for this scenario. Evaluations need a dataset.",
+							)}
+						{/if}
 						{#if canReadPrompts}
 							{@render startCard(
 								FIND_ROUTES.workspacePrompts(workspaceId),
@@ -184,6 +206,7 @@
 							)}
 						{/if}
 					</section>
+					{/if}
 				{:else}
 					<section class="card overflow-hidden" aria-label="Recent activity">
 						<div class="card-header flex flex-wrap items-center justify-between gap-3">
@@ -241,12 +264,14 @@
 				Model Matcher
 			</a>
 		{/if}
-		<a
-			href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
-			class="text-sm font-medium text-primary hover:underline"
-		>
-			Evaluations
-		</a>
+		{#if showEvaluations}
+			<a
+				href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
+				class="text-sm font-medium text-primary hover:underline"
+			>
+				Evaluations
+			</a>
+		{/if}
 		{#if canReadPrompts}
 			<a
 				href={FIND_ROUTES.workspacePrompts(workspaceId)}

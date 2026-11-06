@@ -38,7 +38,11 @@
 
 	interface OperationalFlagState {
 		key: string;
+		label?: string;
+		kind?: "plan" | "release";
 		planDefault: boolean;
+		platformMode?: "off" | "selected" | "all" | null;
+		platformEnabled?: boolean;
 		override: boolean | null;
 		effective: boolean;
 	}
@@ -89,8 +93,23 @@
 		}
 	}
 
-	function flagLabel(key: string): string {
-		return key.replace(/^enable/, "").replace(/([A-Z])/g, " $1").trim();
+	function flagLabel(flag: { key: string; label?: string }): string {
+		if (flag.label) return flag.label;
+		return flag.key.replace(/^enable/, "").replace(/([A-Z])/g, " $1").trim();
+	}
+
+	function platformSettingLabel(flag: OperationalFlagState): string {
+		if (flag.kind === "release" || flag.platformMode) {
+			if (flag.platformMode === "all") return "Platform: All tenants";
+			if (flag.platformMode === "selected") return "Platform: Selected tenants";
+			return "Platform: Off";
+		}
+		return `Plan default: ${flag.planDefault ? "on" : "off"}`;
+	}
+
+	function platformChoiceLabel(flag: OperationalFlagState): string {
+		if (flag.kind === "release" || flag.platformMode) return "Use platform setting";
+		return "Plan default";
 	}
 
 	let org = $state<OrgDetail | null>(null);
@@ -512,7 +531,7 @@
 			if (flagView === "off" && flagShownOn(flag)) return false;
 			if (flagView === "override" && !flagShownOverride(flag)) return false;
 			if (!query) return true;
-			const label = flagLabel(flag.key).toLowerCase();
+			const label = flagLabel(flag).toLowerCase();
 			return label.includes(query) || flag.key.toLowerCase().includes(query);
 		});
 	});
@@ -935,7 +954,7 @@
 							<div>
 								<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Operational controls</h2>
 								<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-									Plan defaults apply until you set an override. These settings are superadmin only.
+									A force on or off applies until Features saves a selected list that includes this tenant. Saving that list clears a force-off. These settings are superadmin only.
 								</p>
 							</div>
 							{#if !opsEditOpen}
@@ -1092,15 +1111,12 @@
 									<div class="max-h-96 overflow-y-auto divide-y divide-slate-200 rounded-md border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
 										{#each visibleFlags as flag (flag.key)}
 											{@const mode = flagMode(flag.key)}
-											{@const previewOn = mode === "on" || (mode === "default" && flag.planDefault)}
+											{@const previewOn = mode === "on" || (mode === "default" && (flag.platformEnabled ?? flag.planDefault))}
 											<div class="flex flex-wrap items-center gap-3 px-3 py-2.5">
 												<div class="min-w-0 flex-1">
-													<p class="text-sm font-medium text-slate-900 dark:text-white">{flagLabel(flag.key)}</p>
+													<p class="text-sm font-medium text-slate-900 dark:text-white">{flagLabel(flag)}</p>
 													<p class="text-xs text-slate-500 dark:text-slate-400">
-														Plan default:
-														<span class={flag.planDefault ? "text-emerald-700 dark:text-emerald-400" : "text-slate-500"}>
-															{flag.planDefault ? "on" : "off"}
-														</span>
+														{platformSettingLabel(flag)}
 													</p>
 												</div>
 												<span
@@ -1112,7 +1128,7 @@
 												</span>
 												<select
 													value={mode}
-													aria-label="{flagLabel(flag.key)} override"
+													aria-label="{flagLabel(flag)} override"
 													onchange={(e) =>
 														setFlagOverride(
 															flag.key,
@@ -1124,7 +1140,7 @@
 															? 'border-emerald-400 bg-emerald-50 text-emerald-800 dark:border-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-200'
 															: 'border-rose-300 bg-rose-50 text-rose-800 dark:border-rose-700 dark:bg-rose-950/40 dark:text-rose-200'}"
 												>
-													<option value="default">Plan default</option>
+													<option value="default">{platformChoiceLabel(flag)}</option>
 													<option value="on">Force on</option>
 													<option value="off">Force off</option>
 												</select>
@@ -1160,14 +1176,14 @@
 											>
 												<div class="min-w-0">
 													<p class="truncate text-sm font-medium {flag.effective ? 'text-emerald-900 dark:text-emerald-100' : 'text-slate-600 dark:text-slate-300'}">
-														{flagLabel(flag.key)}
+														{flagLabel(flag)}
 													</p>
 													{#if flag.override != null}
 														<p class="text-[11px] font-medium text-amber-700 dark:text-amber-300">
-															Override · plan was {flag.planDefault ? "on" : "off"}
+															Override · platform was {(flag.platformEnabled ?? flag.planDefault) ? "on" : "off"}
 														</p>
 													{:else}
-														<p class="text-[11px] text-slate-500 dark:text-slate-400">Plan default</p>
+														<p class="text-[11px] text-slate-500 dark:text-slate-400">{platformSettingLabel(flag)}</p>
 													{/if}
 												</div>
 												<span

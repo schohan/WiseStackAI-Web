@@ -929,8 +929,7 @@
 						</p>
 						<p class="text-sm text-slate-600 dark:text-slate-400">
 							This evaluation is linked to your workspace. Pick a tier below to save your production
-							model — that choice becomes the “Saved model” step in your journey. Then enable drift
-							watch to get alerts when better options appear.
+							model — that choice becomes the “Saved model” step in your journey.
 							{#if pendingModelIds.length > 0}
 								Scenario choices use only models scored on the dataset.
 							{/if}

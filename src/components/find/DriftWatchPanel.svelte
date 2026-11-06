@@ -84,10 +84,8 @@
 	let alertBusy = $state(false);
 	let dismissReason = $state("");
 
+	const showPanel = $derived(!accessLoading && Boolean(access?.featureEnabled));
 	const canShowToggle = $derived(hasSavedModel && access?.canConfigureWatch);
-	const needsPaidPlan = $derived(
-		hasSavedModel && access && !access.featureEnabled && !accessLoading,
-	);
 	const needsCredits = $derived(
 		hasSavedModel &&
 			access &&
@@ -95,10 +93,8 @@
 			!access.creditsSufficient &&
 			!accessLoading,
 	);
-	const showUpgrade = $derived(needsPaidPlan || needsCredits);
-	const billingHref = $derived(
-		needsCredits ? "/app/settings/billing#buy-credits" : "/app/settings/billing#plan-tiers",
-	);
+	const showUpgrade = $derived(needsCredits);
+	const billingHref = "/app/settings/billing#buy-credits";
 
 	$effect(() => {
 		if (saving) return;
@@ -239,6 +235,7 @@
 	});
 </script>
 
+{#if showPanel}
 <div
 	class="rounded-xl border border-slate-200 dark:border-gray-700 {compact
 		? 'p-4'
@@ -254,12 +251,8 @@
 					Checking drift monitoring availability…
 				{:else if canShowToggle}
 					Alerts fire when registry, pricing, or workload signals affect your saved model.
-				{:else if needsPaidPlan}
-					Drift monitoring is available on every paid plan. Upgrade from the Free plan
-					to watch your saved model for registry, pricing, and workload changes.
 				{:else if needsCredits}
-					Your plan includes drift monitoring. Add credits to watch your saved model
-					for registry, pricing, and workload changes.
+					Add credits to watch your saved model for registry, pricing, and workload changes.
 				{:else}
 					Configure alerts for your saved model.
 				{/if}
@@ -329,7 +322,7 @@
 		<div class="mt-3 space-y-2">
 			{#if access?.canManageBilling}
 				<a href={billingHref} class="btn btn--secondary text-sm inline-flex">
-					{needsPaidPlan ? "Upgrade plan" : "Add credits"}
+					Add credits
 				</a>
 			{:else if access?.canViewBilling}
 				<p class="text-xs text-slate-500 dark:text-slate-400">
@@ -341,7 +334,7 @@
 			{:else}
 				<p class="text-xs text-slate-500 dark:text-slate-400">
 					Ask your org admin to
-					{needsPaidPlan ? "upgrade from the Free plan" : "add credits in billing"}.
+					add credits in billing.
 				</p>
 			{/if}
 		</div>
@@ -440,3 +433,4 @@
 		<p class="text-sm text-danger mt-2" role="alert">{error}</p>
 	{/if}
 </div>
+{/if}

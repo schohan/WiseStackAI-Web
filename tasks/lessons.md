@@ -1,5 +1,25 @@
 # Lessons Learned
 
+## 2026-11-05: A selected canary must not lose to a stale force-off, and Home must not die when a sibling feature is off
+
+**Bug:** Organization 2 was added to the Model Matcher selected list, but the workspace sidebar still showed only Home and Prompts. Workspace Home showed “Evaluations are not enabled for this organization”.
+
+**Root cause:** An older org-scope `enableModelMatcher: false` still won over the newer global selected list, so access returned enabled false and the tab stayed hidden. Evaluations stayed off (no global row). Workspace Home loaded evaluations in the same `Promise.all` as the rest of the page, and `listWorkspaceEvaluations` threw the 403 message, so the whole page became that error.
+
+**Pattern to watch for:** Saving Selected tenants is an explicit allow. Clear a stored force-off for those tenants at save time, and repair any row already blocking a saved list. A disabled feature must return empty data on a shared page. Do not let one feature’s 403 replace Home, and hide that feature’s buttons and links.
+
+**Fix:** `updateFeatureRelease` deletes org-scope `false` overrides for tenants on a selected list. Workspace Home loads evaluations access first and skips the list when the feature is off. A 403 `FEATURE_DISABLED` from the evaluations list returns an empty array.
+
+## 2026-11-05: Canary flags must match the tenant, including for a superadmin
+
+**Bug:** A superadmin (including an assumed-org session) still saw Model Matcher when `enableModelMatcher` was off for that tenant.
+
+**Root cause:** `modelMatcherOpenForViewer` and tenant HTTP treated `isSuperadmin` as enough to open the feature. That hid the canary: the person checking the tenant did not see what the tenant sees.
+
+**Pattern to watch for:** Do not bypass a release flag for superadmin on tenant pages or `/api/orgs/...` routes. Platform jobs that must keep running (ops reconcile) opt in on the service. A new product feature is a `release` catalog entry and stays off until `/app/admin/features` sets Selected or All.
+
+**Fix:** Tenant Model Matcher follows the flag only. Evaluations and drift monitoring use the same release resolution.
+
 ## 2026-10-15: OpenRouter model refresh ignores a bad stored API key
 
 **Bug:** Replacing the OpenRouter provider source key with a bad value still completed a model refresh (465 models, 0 errors).
@@ -72,4 +92,4 @@
 
 **Pattern to watch for:** Do not enable the flag on the Default org or the free tier to unblock a superadmin. Other members of a free org should still not see Model Matcher. Bypass the flag only for `isSuperadmin`, in the access response, the page gate, and the service.
 
-**Fix:** `modelMatcherOpenForViewer` treats a superadmin as enabled. API handlers pass `viewerIsSuperadmin` into the service.
+**Fix:** Superseded on 2026-11-05. Tenant pages follow the release flag, including for a superadmin. See the canary lesson above. Platform jobs still opt in with `viewerIsSuperadmin`.

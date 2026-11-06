@@ -27,7 +27,7 @@ if (!trialId) return Astro.redirect(`/app/workspaces/${workspaceId}/model-matche
 const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
 const flags = new SystemConfigService(db);
 const flagEnabled = await flags.isFeatureEnabled(ctx.membership.organizationId, "enableModelMatcher");
-const enabled = modelMatcherOpenForViewer(flagEnabled, ctx.isSuperadmin);
+const enabled = modelMatcherOpenForViewer(flagEnabled);
 if (!enabled || !canReadModelMatcher(permCtx)) return Astro.redirect(`/app/workspaces/${workspaceId}`);
 ---
 <AppLayout title="Match results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}

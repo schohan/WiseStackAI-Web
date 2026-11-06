@@ -298,6 +298,15 @@ class EvaluationRuntime:
             progress=min(0.99, completed_units / total_units) if total_units else 0.0,
             message=f"evaluating {completed_units}/{total_units} units",
         )
+        logger.info(
+            "evaluation running",
+            run_id=run_id,
+            samples=len(normalized.records),
+            models=len(model_ids),
+            units=total_units,
+            resumed_units=len(settled),
+            matching_mode=matching_mode,
+        )
         if normalized.warnings:
             logger.warning("dataset normalization warnings", run_id=run_id, warnings=normalized.warnings)
         if issues:
@@ -354,6 +363,12 @@ class EvaluationRuntime:
                     )
 
             if self._cancelled or self._abort_event.is_set():
+                logger.info(
+                    "evaluation cancelled",
+                    run_id=run_id,
+                    completed_units=completed_units,
+                    units=total_units,
+                )
                 self._registry.set_status(
                     run_id,
                     "cancelled",
@@ -408,6 +423,7 @@ class EvaluationRuntime:
             )
             return stored
         except asyncio.CancelledError:
+            logger.info("evaluation cancelled", run_id=run_id, completed_units=completed_units)
             self._registry.set_status(
                 run_id,
                 "cancelled",

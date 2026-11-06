@@ -169,6 +169,13 @@ Inference ids must look like `provider/model`. Ids that start with `__id/` are r
 | `internal_service_token` | `EXEC_INTERNAL_SERVICE_TOKEN`, `INTERNAL_SERVICE_TOKEN` | `dev-token` |
 | `default_scenario` | `EXEC_DEFAULT_SCENARIO`, `MOCK_DEFAULT_SCENARIO` | `success-realistic` |
 | `log_level` | `EXEC_LOG_LEVEL`, `MOCK_LOG_LEVEL` | `INFO` |
+| `log_sink` | `EXEC_LOG_SINK`, `LOG_SINK` | `stdout` (`file` or `splunk`) |
+| `log_dir` | `EXEC_LOG_DIR`, `LOG_DIR` | `./logs` |
+| `log_file_name` | `EXEC_LOG_FILE_NAME`, `LOG_FILE_NAME` | `execution-plane.log` |
+| `log_max_bytes` | `EXEC_LOG_MAX_BYTES`, `LOG_FILE_MAX_BYTES` | `10MB` (`10mb`, `1GB`; a bare number is bytes) |
+| `log_backup_count` | `EXEC_LOG_BACKUP_COUNT`, `LOG_FILE_BACKUP_COUNT` | `10` |
+| `splunk_hec_url` | `EXEC_SPLUNK_HEC_URL`, `SPLUNK_HEC_URL` | empty; required for `splunk` |
+| `splunk_hec_token` | `EXEC_SPLUNK_HEC_TOKEN`, `SPLUNK_HEC_TOKEN` | empty; required for `splunk` |
 | `host` | `EXEC_HOST`, `MOCK_EXECUTION_PLANE_HOST` | `0.0.0.0` |
 | `port` | `EXEC_PORT`, `MOCK_EXECUTION_PLANE_PORT` | `8001` |
 | `max_concurrent_records_per_run` | `EXEC_MAX_CONCURRENT_RECORDS_PER_RUN` | `8` |
@@ -185,7 +192,7 @@ Inference ids must look like `provider/model`. Ids that start with `__id/` are r
 
 `host` and `port` are stored on settings. The `pnpm bg:py` script ignores them and binds `8001` itself. A non-default port has to be passed to uvicorn and to `EXECUTION_PLANE_URL` together.
 
-Logs are JSON via structlog (`execution_plane_started`, `eval job starting`, `evaluation complete`, runner failures). Level comes from `log_level`.
+Logs are JSON via structlog. `log_sink` chooses one destination. `stdout` is the process console. `file` writes `log_dir/log_file_name` and rotates at `log_max_bytes` (`10MB`, `10mb`, or `1GB`), keeping `log_backup_count` completed files. `splunk` posts to a Splunk HTTP Event Collector; the token stays in the request header. A workflow line carries `workflow`, `org_id`, and `run_id` or `job_id` (`workflow_started`, `evaluation running`, `evaluation complete`, `workflow_finished`, plus `eval job starting`). `api_key` and other secret field names are redacted. The web process uses the same choice with `LOG_SINK`, `LOG_DIR`, `LOG_FILE_NAME`, `LOG_FILE_MAX_BYTES`, `LOG_FILE_BACKUP_COUNT`, and `SPLUNK_HEC_*`, and writes `control-plane.log` by default.
 
 ## Troubleshooting
 

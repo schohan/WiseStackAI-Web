@@ -22,6 +22,7 @@ import {
 import { ScoringProfileValidationError } from "../features/model-scoring/workflows/scoring/model-scoring.schema";
 import { ModelScoringService } from "../features/model-scoring/workflows/scoring/model-scoring.service";
 import { getCapability } from "../agent-access/catalog";
+import { isEvaluationsEnabled } from "../features/evaluations/workflows/runs/evaluation-access";
 
 export interface ToolActor {
   orgId: ObjectId;
@@ -152,6 +153,12 @@ export async function executeTool(
 ): Promise<ToolResult> {
   const capability = getCapability(toolName);
   if (!capability) return fail("UNKNOWN_TOOL", `Unknown tool "${toolName}"`);
+
+  if (capability.mcpTool.includes("evaluation")) {
+    if (!(await isEvaluationsEnabled(db, actor.orgId))) {
+      return fail("FEATURE_DISABLED", "Evaluations are not enabled for this organization");
+    }
+  }
 
   const ctx = { headers: actor.headers, actorId: actor.userId };
 

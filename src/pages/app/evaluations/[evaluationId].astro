@@ -5,6 +5,7 @@ import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
 import { getMongoDb } from "../../../lib/db-config";
+import { isEvaluationsEnabled } from "../../../lib/features/evaluations/workflows/runs/evaluation-access";
 
 export const prerender = false;
 
@@ -27,6 +28,9 @@ if (!session) return Astro.redirect("/login");
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+if (!(await isEvaluationsEnabled(db, ctx.membership.organizationId))) {
+	return Astro.redirect("/app/workspaces");
+}
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---
 <AppLayout title="Evaluation Results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}

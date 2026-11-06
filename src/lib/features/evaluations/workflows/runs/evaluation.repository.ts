@@ -749,22 +749,25 @@ export class EvaluationRepository {
     const res = await this.db
       .collection<EvaluationResultDocument>(EVALUATION_RESULTS_COLLECTION)
       .bulkWrite(
-        results.map((result) => ({
-          updateOne: {
-            filter: {
-              organizationId: this.orgId,
-              evaluationId: result.evaluationId,
-              modelId: result.modelId,
-              caseId: result.caseId,
-              attempt: result.attempt,
+        results.map((result) => {
+          const { createdAt, ...fields } = result;
+          return {
+            updateOne: {
+              filter: {
+                organizationId: this.orgId,
+                evaluationId: result.evaluationId,
+                modelId: result.modelId,
+                caseId: result.caseId,
+                attempt: result.attempt,
+              },
+              update: {
+                $set: { ...fields, updatedAt: new Date() },
+                $setOnInsert: { createdAt },
+              },
+              upsert: true,
             },
-            update: {
-              $set: { ...result, updatedAt: new Date() },
-              $setOnInsert: { createdAt: result.createdAt },
-            },
-            upsert: true,
-          },
-        })),
+          };
+        }),
         { ordered: false },
       );
 

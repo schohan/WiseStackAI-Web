@@ -92,9 +92,13 @@ async def post_model_matcher_run(
     await request.app.state.job_store.drain()
     logger.info(
         "model matcher starting",
+        workflow="model_matcher",
+        phase="accept",
         job_id=payload.job_id,
+        org_id=payload.organization_id,
         scenario=scenario_name,
         live=use_live,
+        model_count=len(payload.models),
     )
     return {"job_id": payload.job_id, "status": "queued", "scenario": scenario_name}
 

@@ -1,41 +1,70 @@
-import pino from 'pino';
-import { context, trace } from '@opentelemetry/api';
-import { getRequestId } from '../request-context';
+import pino, { type Logger, type LoggerOptions } from "pino";
+import { context, trace } from "@opentelemetry/api";
+import { getRequestId } from "../request-context";
+import { readLogConfig, type LogConfig } from "./log-config";
+import { RotatingLogFile } from "./rotating-log-file";
+import { SplunkLogStream } from "./splunk-log-stream";
 
 const isProd = import.meta.env.PROD;
 
-export const logger = pino({
-  level: process.env.LOG_LEVEL || (isProd ? 'info' : 'debug'),
+const REDACT_PATHS = [
+  "api_key",
+  "apiKey",
+  "authorization",
+  "password",
+  "secret",
+  "token",
+  "*.api_key",
+  "*.apiKey",
+  "*.authorization",
+  "*.password",
+  "*.secret",
+  "*.token",
+];
 
-  formatters: {
-    log(object) {
-      const span = trace.getSpan(context.active());
-      const requestId = getRequestId();
-  
-      const base = {
-        ...object,
-        requestId,
-      };
-  
-      if (!span) return base;
-  
-      const spanContext = span.spanContext();
-  
-      return {
-        ...base,
-        traceId: spanContext.traceId,
-        spanId: spanContext.spanId,
-      };
+function loggerOptions(level: string): LoggerOptions {
+  return {
+    level,
+    base: { service: "control-plane" },
+    redact: { paths: REDACT_PATHS, censor: "[redacted]" },
+    formatters: {
+      log(object) {
+        const span = trace.getSpan(context.active());
+        const requestId = getRequestId();
+        const base = { ...object, requestId };
+        if (!span) return base;
+        const spanContext = span.spanContext();
+        return {
+          ...base,
+          traceId: spanContext.traceId,
+          spanId: spanContext.spanId,
+        };
+      },
     },
-  },
+  };
+}
 
-  transport: !isProd
-    ? {
-        target: 'pino-pretty',
-        options: {
-          colorize: true,
-          translateTime: 'SYS:standard',
-        },
-      }
-    : undefined,
-});
+/** Process logger. The sink is chosen by LOG_SINK: stdout, file, or splunk. */
+export function createAppLogger(config: LogConfig = readLogConfig(process.env, isProd)): Logger {
+  const options = loggerOptions(config.level);
+  if (config.sink === "file") {
+    return pino(options, new RotatingLogFile(config.file));
+  }
+  if (config.sink === "splunk") {
+    return pino(options, new SplunkLogStream(config.splunk));
+  }
+  return pino({
+    ...options,
+    transport: !isProd
+      ? {
+          target: "pino-pretty",
+          options: {
+            colorize: true,
+            translateTime: "SYS:standard",
+          },
+        }
+      : undefined,
+  });
+}
+
+export const logger = createAppLogger();

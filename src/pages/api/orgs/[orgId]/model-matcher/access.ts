@@ -23,10 +23,10 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 
   const flags = new SystemConfigService(db);
   const flagEnabled = await flags.isFeatureEnabled(orgId, "enableModelMatcher");
+  const enabled = modelMatcherOpenForViewer(flagEnabled);
 
   const superadminCheck = await requireSuperadmin(db, session.user.id);
   const isSuperadmin = !(superadminCheck instanceof Response);
-  const enabled = modelMatcherOpenForViewer(flagEnabled, isSuperadmin);
 
   const permissionKeys = await getPermissionsForUserInOrg(
     db,

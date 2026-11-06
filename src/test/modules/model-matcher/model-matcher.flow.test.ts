@@ -27,6 +27,7 @@ import { BILLING_ACCOUNTS_COLLECTION } from "../../../lib/features/billing/workf
 import { TIER_LIMITS } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { CREDIT_USAGE_RECORDS_COLLECTION } from "../../../lib/features/billing/workflows/accounts/billing.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/organization.schema.js";
+import { SYSTEM_CONFIG_COLLECTION } from "../../../lib/modules/system-config/system-config.schema.js";
 import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
 import { EVALUATIONS_COLLECTION } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
@@ -53,6 +54,12 @@ beforeEach(async () => {
   orgId = new ObjectId();
   teamId = new ObjectId();
   presetId = new ObjectId();
+  await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
+    key: "enableModelMatcher",
+    value: { mode: "all", tenantIds: [] },
+    valueType: "json",
+    scope: "global",
+  });
 });
 
 function inferenceDoc(partial: Record<string, unknown>) {

@@ -18,6 +18,7 @@ import {
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
 import { SynthesisBackendClient } from "../../../../modules/synthesis-backend-client/synthesis-backend.client";
+import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
 import { SynthesisBackendError } from "../../../../modules/synthesis-backend-client/synthesis-backend.schema";
 import { DatasetSourceDocumentRepository } from "./dataset-source-document.repository";
 import { GoldenSynthesisJobRepository } from "./golden-synthesis-job.repository";
@@ -222,7 +223,24 @@ export class GoldenSynthesisService {
 
     const executionJobId = job._id.toString();
     const payload = await this.buildBackendPayload(job, documentIds);
-    const submitted = await this.backend.submitJob(payload);
+    const log = workflowLog("synthesis", {
+      step: "service.createJob",
+      orgId: this.orgId.toString(),
+      userId: ctx.actorId.toString(),
+      jobId: executionJobId,
+    });
+    log.info(
+      { mode: job.mode, creditsEstimated, documentCount: documentIds.length },
+      "submitting synthesis job",
+    );
+    let submitted;
+    try {
+      submitted = await this.backend.submitJob(payload);
+    } catch (err) {
+      log.error(workflowErrorFields(err), "synthesis submit failed");
+      throw err;
+    }
+    log.info({ scenario: submitted.scenario }, "synthesis job submitted");
     const runner = submitted.scenario === "mock" || submitted.scenario === "live"
       ? submitted.scenario
       : modelSnapshot.runner;

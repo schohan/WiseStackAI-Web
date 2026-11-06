@@ -195,13 +195,15 @@
 	workspaceDescription={workspace?.description}
 >
 	<WorkspaceTabPanel>
-		<div class="mb-4">
-			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">New match</h2>
-			<p class="text-sm text-slate-500 mt-1">
-				Write a prompt, choose models, then run them together. Cost projections use this workspace's base workload.
-				<a class="text-primary hover:underline" href={FIND_ROUTES.workspaceSettings(workspaceId)}>Edit workload</a>.
-			</p>
-		</div>
+		<header class="page-header mb-6">
+			<div class="min-w-0">
+				<h2 class="page-title">New match</h2>
+				<p class="page-lede">
+					Write a prompt, choose models, then run them together. Cost projections use this workspace's base workload.
+					<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.workspaceSettings(workspaceId)}>Edit workload</a>.
+				</p>
+			</div>
+		</header>
 
 		<form {onsubmit}>
 			<EvaluationModelShortlistEditor
@@ -228,50 +230,54 @@
 				selectionHint="Click a model to add or remove it from this match."
 			>
 				{#snippet leading()}
-					<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 space-y-4">
-						<div>
-							<label class="block text-sm font-medium mb-1" for="trial-prompt">Prompt</label>
-							<MatcherPromptSelect
-								{orgId}
-								{workspaceId}
-								disabled={submitting}
-								text={prompt}
-								{templateId}
-								{templateName}
-								{baseline}
-								onapply={(item) => {
-									prompt = item.body;
-									templateId = item.id;
-									templateName = item.name;
-									baseline = item.body;
-								}}
-								onclear={() => {
-									templateId = null;
-									templateName = null;
-									baseline = null;
-								}}
-								ondraft={(body) => {
-									prompt = body;
-								}}
-							/>
-							<textarea
-								id="trial-prompt"
-								bind:value={prompt}
-								rows="5"
-								class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
-								placeholder="Ask the models something representative of your scenario."
-							></textarea>
-						</div>
-						<div>
-							<label class="block text-sm font-medium mb-1" for="trial-context">Context (optional)</label>
-							<textarea
-								id="trial-context"
-								bind:value={context}
-								rows="3"
-								class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
-								placeholder="System or retrieved context to include with the prompt."
-							></textarea>
-						</div>
+					<div class="page-stack">
+						<MatcherPromptSelect
+							{orgId}
+							{workspaceId}
+							disabled={submitting}
+							text={prompt}
+							{templateId}
+							{templateName}
+							{baseline}
+							onapply={(item) => {
+								prompt = item.body;
+								templateId = item.id;
+								templateName = item.name;
+								baseline = item.body;
+							}}
+							onclear={() => {
+								templateId = null;
+								templateName = null;
+								baseline = null;
+							}}
+							ondraft={(body) => {
+								prompt = body;
+							}}
+						/>
+						<section class="card" aria-label="Prompt text">
+							<div class="card-body">
+								<label class="form-label" for="trial-prompt">Prompt</label>
+								<textarea
+									id="trial-prompt"
+									bind:value={prompt}
+									rows="5"
+									class="form-input mt-1.5 resize-y"
+									placeholder="Ask the models something representative of your scenario."
+								></textarea>
+							</div>
+						</section>
+						<section class="card" aria-label="Context">
+							<div class="card-body">
+								<label class="form-label" for="trial-context">Context (optional)</label>
+								<textarea
+									id="trial-context"
+									bind:value={context}
+									rows="3"
+									class="form-input mt-1.5 resize-y"
+									placeholder="System or retrieved context to include with the prompt."
+								></textarea>
+							</div>
+						</section>
 					</div>
 				{/snippet}
 
@@ -312,7 +318,7 @@
 					</button>
 					<a
 						href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
-						class="btn text-sm w-full"
+						class="btn btn--secondary text-sm w-full"
 					>
 						Cancel
 					</a>

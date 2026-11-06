@@ -54,12 +54,25 @@ describe("evaluation production result persistence", () => {
       updatedAt: now,
     };
 
-    await repo.saveResults([result]);
-    await repo.saveResults([{ ...result, actualOutput: "Your order ships tomorrow." }]);
+    const createdAt = new Date("2026-11-03T18:00:00.000Z");
+    await repo.saveResults([{ ...result, createdAt, updatedAt: createdAt }]);
+    await repo.saveResults([
+      {
+        ...result,
+        createdAt: new Date("2026-11-04T18:00:00.000Z"),
+        updatedAt: createdAt,
+        actualOutput: "Your order ships tomorrow.",
+      },
+    ]);
 
     expect(
       await db.collection(EVALUATION_RESULTS_COLLECTION).countDocuments({ organizationId }),
     ).toBe(1);
+    const stored = await db
+      .collection<{ createdAt: Date; updatedAt: Date }>(EVALUATION_RESULTS_COLLECTION)
+      .findOne({ organizationId });
+    expect(stored?.createdAt).toEqual(createdAt);
+    expect(stored?.updatedAt.getTime()).toBeGreaterThan(createdAt.getTime());
     const page = await repo.getResults(evaluationId, 0, 10, {
       modelId,
       tags: ["support"],

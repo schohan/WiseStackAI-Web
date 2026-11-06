@@ -1,8 +1,39 @@
 """Application settings loaded from environment variables."""
 
-from typing import Literal
+import re
+from typing import Annotated, Literal
 
+from pydantic import BeforeValidator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_MB = 1024 * 1024
+_GB = 1024 * 1024 * 1024
+_LOG_SIZE = re.compile(r"^(\d+)\s*(mb|gb)$", re.IGNORECASE)
+
+
+def parse_log_max_bytes(value: object) -> int:
+    """Accept 10MB, 10mb, 1GB, or a positive byte count."""
+    if isinstance(value, bool):
+        raise TypeError("log max size must look like 10MB or 1GB")
+    if isinstance(value, int):
+        if value < 1:
+            raise ValueError("log max size must be at least 1 byte")
+        return value
+    if isinstance(value, str):
+        text = value.strip()
+        sized = _LOG_SIZE.fullmatch(text)
+        if sized:
+            amount = int(sized.group(1))
+            if amount < 1:
+                raise ValueError("log max size must be at least 1MB or 1GB")
+            unit = sized.group(2).lower()
+            return amount * (_MB if unit == "mb" else _GB)
+        if text.isdigit():
+            amount = int(text)
+            if amount < 1:
+                raise ValueError("log max size must be at least 1 byte")
+            return amount
+    raise ValueError("log max size must look like 10MB or 1GB")
 
 
 class Settings(BaseSettings):
@@ -16,6 +47,18 @@ class Settings(BaseSettings):
     internal_service_token: str = "dev-token"
     default_scenario: str = "success-realistic"
     log_level: str = "INFO"
+    # stdout | file | splunk. file rotates; splunk is HTTP Event Collector.
+    log_sink: Literal["stdout", "file", "splunk"] = "stdout"
+    log_dir: str = "./logs"
+    log_file_name: str = "execution-plane.log"
+    log_max_bytes: Annotated[int, BeforeValidator(parse_log_max_bytes)] = 10_485_760
+    log_backup_count: int = 10
+    splunk_hec_url: str = ""
+    splunk_hec_token: str = ""
+    splunk_hec_index: str = "main"
+    splunk_hec_source: str = "execution-plane"
+    splunk_hec_sourcetype: str = "wisestack:workflow"
+    splunk_hec_verify_tls: bool = True
     host: str = "0.0.0.0"
     port: int = 8001
     max_concurrent_records_per_run: int = 8
@@ -54,6 +97,48 @@ class Settings(BaseSettings):
         log_level = os.getenv("EXEC_LOG_LEVEL") or os.getenv("MOCK_LOG_LEVEL")
         if log_level:
             data["log_level"] = log_level
+        log_sink = os.getenv("EXEC_LOG_SINK") or os.getenv("LOG_SINK")
+        if log_sink:
+            data["log_sink"] = log_sink
+        log_dir = os.getenv("EXEC_LOG_DIR") or os.getenv("LOG_DIR")
+        if log_dir:
+            data["log_dir"] = log_dir
+        log_file_name = os.getenv("EXEC_LOG_FILE_NAME") or os.getenv("LOG_FILE_NAME")
+        if log_file_name:
+            data["log_file_name"] = log_file_name
+        log_max_bytes = os.getenv("EXEC_LOG_MAX_BYTES") or os.getenv("LOG_FILE_MAX_BYTES")
+        if log_max_bytes:
+            data["log_max_bytes"] = log_max_bytes
+        log_backup_count = os.getenv("EXEC_LOG_BACKUP_COUNT") or os.getenv("LOG_FILE_BACKUP_COUNT")
+        if log_backup_count:
+            data["log_backup_count"] = int(log_backup_count)
+        splunk_url = os.getenv("EXEC_SPLUNK_HEC_URL") or os.getenv("SPLUNK_HEC_URL")
+        if splunk_url:
+            data["splunk_hec_url"] = splunk_url
+        splunk_token = os.getenv("EXEC_SPLUNK_HEC_TOKEN") or os.getenv("SPLUNK_HEC_TOKEN")
+        if splunk_token:
+            data["splunk_hec_token"] = splunk_token
+        splunk_index = os.getenv("EXEC_SPLUNK_HEC_INDEX") or os.getenv("SPLUNK_HEC_INDEX")
+        if splunk_index:
+            data["splunk_hec_index"] = splunk_index
+        splunk_source = os.getenv("EXEC_SPLUNK_HEC_SOURCE") or os.getenv("SPLUNK_HEC_SOURCE")
+        if splunk_source:
+            data["splunk_hec_source"] = splunk_source
+        splunk_sourcetype = os.getenv("EXEC_SPLUNK_HEC_SOURCETYPE") or os.getenv(
+            "SPLUNK_HEC_SOURCETYPE"
+        )
+        if splunk_sourcetype:
+            data["splunk_hec_sourcetype"] = splunk_sourcetype
+        splunk_verify = os.getenv("EXEC_SPLUNK_HEC_VERIFY_TLS")
+        if splunk_verify is None:
+            splunk_verify = os.getenv("SPLUNK_HEC_VERIFY_TLS")
+        if splunk_verify is not None:
+            data["splunk_hec_verify_tls"] = splunk_verify.strip().lower() in {
+                "1",
+                "true",
+                "yes",
+                "on",
+            }
         host = os.getenv("EXEC_HOST") or os.getenv("MOCK_EXECUTION_PLANE_HOST")
         if host:
             data["host"] = host

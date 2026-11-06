@@ -10,9 +10,15 @@ import { SystemConfigRepository } from "./system-config.repository";
 import {
   DEFAULT_FEATURE_FLAGS,
   FEATURE_FLAG_KEYS,
+  SYSTEM_CONFIG_COLLECTION,
+  featureFlagCatalog,
+  parseFeatureReleaseConfig,
+  resolveFeatureFlag,
   type ConfigScope,
   type ConfigValueType,
   type FeatureFlagKey,
+  type FeatureFlagKind,
+  type FeatureReleaseMode,
   type SystemConfigDocument,
   type UpsertConfigInput,
   ConfigNotFoundError,
@@ -24,6 +30,18 @@ import {
 interface ConfigContext {
   headers: Headers;
   actorId: ObjectId;
+}
+
+export interface ResolvedFeatureFlag {
+  key: FeatureFlagKey;
+  label: string;
+  kind: FeatureFlagKind;
+  planDefault: boolean;
+  platformMode: FeatureReleaseMode | null;
+  /** Effective value when the org has no force on/off. */
+  platformEnabled: boolean;
+  override: boolean | null;
+  effective: boolean;
 }
 
 // ── Service ──────────────────────────────────────────────────────────
@@ -118,13 +136,23 @@ export class SystemConfigService {
   }
 
   /**
-   * Returns the merged feature flags for an org:
-   * current-plan defaults, then tier systemConfig, then org systemConfig.
+   * Merged flags for one org.
+   * Org force on/off wins. Otherwise a global release row (off, selected
+   * tenants, or all tenants) applies. With no global row, release flags are
+   * off and plan flags keep the current-plan default, then any tier row.
    * Legacy stored plan ids (team, platform) normalize before the default lookup.
    */
   async getFeatureFlagsForOrg(
     orgId: ObjectId,
   ): Promise<Record<FeatureFlagKey, boolean>> {
+    const resolved = await this.resolveFeatureFlagsForOrg(orgId);
+    return Object.fromEntries(resolved.map((flag) => [flag.key, flag.effective])) as Record<
+      FeatureFlagKey,
+      boolean
+    >;
+  }
+
+  async resolveFeatureFlagsForOrg(orgId: ObjectId): Promise<ResolvedFeatureFlag[]> {
     const org = await this.db
       .collection<OrganizationDocument>(ORGANIZATIONS_COLLECTION)
       .findOne({ _id: orgId });
@@ -135,38 +163,81 @@ export class SystemConfigService {
 
     const storedPlan = typeof org.plan === "string" ? org.plan : "free";
     const plan = normalizeOrganizationPlan(storedPlan);
-    const tierFlags: Record<FeatureFlagKey, boolean> = {
-      ...DEFAULT_FEATURE_FLAGS[plan],
-    };
+    const planDefaults = DEFAULT_FEATURE_FLAGS[plan];
+    const orgIdString = orgId.toString();
 
     const scopeIds = storedPlan === plan ? [plan] : [plan, storedPlan];
+    const tierOverrides: Partial<Record<FeatureFlagKey, boolean>> = {};
     for (const scopeId of scopeIds) {
-      const tierOverrides = await this.repo.getFeatureFlags(scopeId);
-      for (const entry of tierOverrides) {
+      const tierRows = await this.repo.getFeatureFlags(scopeId);
+      for (const entry of tierRows) {
         const key = entry.key as FeatureFlagKey;
-        if (FEATURE_FLAG_KEYS.includes(key)) {
-          tierFlags[key] = entry.value as boolean;
+        if (FEATURE_FLAG_KEYS.includes(key) && typeof entry.value === "boolean") {
+          tierOverrides[key] = entry.value;
         }
       }
     }
 
-    const orgOverrides = await this.db
-      .collection("systemConfig")
+    const orgRows = await this.db
+      .collection<SystemConfigDocument>(SYSTEM_CONFIG_COLLECTION)
       .find({
         scope: "org",
-        scopeId: orgId.toString(),
-        key: { $regex: /^enable/ },
+        scopeId: orgIdString,
+        key: { $in: [...FEATURE_FLAG_KEYS] },
       })
       .toArray();
-
-    for (const entry of orgOverrides) {
+    const orgOverrides: Partial<Record<FeatureFlagKey, boolean>> = {};
+    for (const entry of orgRows) {
       const key = entry.key as FeatureFlagKey;
-      if (FEATURE_FLAG_KEYS.includes(key)) {
-        tierFlags[key] = entry.value as boolean;
+      if (FEATURE_FLAG_KEYS.includes(key) && typeof entry.value === "boolean") {
+        orgOverrides[key] = entry.value;
       }
     }
 
-    return tierFlags;
+    const globalRows = await this.db
+      .collection<SystemConfigDocument>(SYSTEM_CONFIG_COLLECTION)
+      .find({
+        scope: "global",
+        key: { $in: [...FEATURE_FLAG_KEYS] },
+      })
+      .toArray();
+    const releases = new Map<FeatureFlagKey, ReturnType<typeof parseFeatureReleaseConfig>>();
+    for (const entry of globalRows) {
+      const key = entry.key as FeatureFlagKey;
+      if (!FEATURE_FLAG_KEYS.includes(key)) continue;
+      releases.set(key, parseFeatureReleaseConfig(entry.value));
+    }
+
+    return featureFlagCatalog().map((definition) => {
+      const release = releases.get(definition.key) ?? null;
+      const orgOverride = orgOverrides[definition.key];
+      const planDefault = planDefaults[definition.key] === true;
+      const platformEnabled = resolveFeatureFlag({
+        key: definition.key,
+        planDefault,
+        tierOverride: tierOverrides[definition.key],
+        release,
+        orgId: orgIdString,
+      });
+      const effective = resolveFeatureFlag({
+        key: definition.key,
+        planDefault,
+        tierOverride: tierOverrides[definition.key],
+        release,
+        orgOverride,
+        orgId: orgIdString,
+      });
+      return {
+        key: definition.key,
+        label: definition.label,
+        kind: definition.kind,
+        planDefault,
+        platformMode: release?.mode ?? null,
+        platformEnabled,
+        override: typeof orgOverride === "boolean" ? orgOverride : null,
+        effective,
+      };
+    });
   }
 
   async isFeatureEnabled(

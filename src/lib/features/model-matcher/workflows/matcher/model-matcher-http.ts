@@ -106,12 +106,11 @@ export function parseObjectId(raw: string | undefined, label: string): ObjectId 
   return new ObjectId(raw);
 }
 
+/** Tenant HTTP always follows the org flag. Platform jobs opt in separately. */
 export function trialService(
   db: ReturnType<typeof getMongoDb>,
   orgId: ObjectId,
-  viewer?: { isSuperadmin?: boolean },
+  _viewer?: { isSuperadmin?: boolean },
 ): ModelMatcherService {
-  return new ModelMatcherService(db, orgId, {
-    viewerIsSuperadmin: Boolean(viewer?.isSuperadmin),
-  });
+  return new ModelMatcherService(db, orgId);
 }

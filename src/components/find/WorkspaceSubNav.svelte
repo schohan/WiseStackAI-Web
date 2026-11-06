@@ -13,6 +13,7 @@
 	let { workspaceId, orgId, activeTeamId, workspaceName, showModelMatcher = false }: Props = $props();
 
 	let modelMatcherVisible = $state(false);
+	let evaluationsVisible = $state(false);
 	let promptsVisible = $state(false);
 	let pathname = $state("");
 
@@ -54,6 +55,26 @@
 
 	$effect(() => {
 		if (!orgId) {
+			evaluationsVisible = false;
+			return;
+		}
+		let cancelled = false;
+		void fetch(`/api/orgs/${orgId}/evaluations/access`)
+			.then((res) => (res.ok ? res.json() : null))
+			.then((data: { enabled?: boolean; canRead?: boolean } | null) => {
+				if (cancelled || !data) return;
+				evaluationsVisible = Boolean(data.enabled && data.canRead);
+			})
+			.catch(() => {
+				evaluationsVisible = false;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	$effect(() => {
+		if (!orgId) {
 			promptsVisible = false;
 			return;
 		}
@@ -79,7 +100,9 @@
 		if (modelMatcherVisible) {
 			items.push({ id: "model-matcher", label: "Model Matcher" });
 		}
-		items.push({ id: "evaluations", label: "Evaluations" });
+		if (evaluationsVisible) {
+			items.push({ id: "evaluations", label: "Evaluations" });
+		}
 		if (promptsVisible) {
 			items.push({ id: "prompts", label: "Prompts" });
 		}

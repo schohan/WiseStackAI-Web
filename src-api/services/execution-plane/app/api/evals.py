@@ -101,7 +101,11 @@ async def post_eval_run(
 
     logger.info(
         "eval job starting",
+        workflow="evaluation",
+        phase="accept",
         run_id=payload.run_id,
+        job_id=payload.run_id,
+        org_id=payload.agent_config.organization_id,
         mode=mode_label,
         mock=mode_label != "runtime",
     )

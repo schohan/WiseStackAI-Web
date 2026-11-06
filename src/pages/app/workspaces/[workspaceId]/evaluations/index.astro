@@ -5,6 +5,7 @@ import { getAppUserContext } from "../../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../lib/auth";
 import { getMongoDb } from "../../../../../lib/db-config";
+import { isEvaluationsEnabled } from "../../../../../lib/features/evaluations/workflows/runs/evaluation-access";
 import { loadWorkspaceLibraryPageProps } from "../../../../../lib/workspace-page-props";
 
 export const prerender = false;
@@ -19,6 +20,9 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const workspaceId = Astro.params.workspaceId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
+if (!(await isEvaluationsEnabled(db, ctx.membership.organizationId))) {
+	return Astro.redirect(`/app/workspaces/${workspaceId}`);
+}
 
 const libProps = await loadWorkspaceLibraryPageProps(
 	db,

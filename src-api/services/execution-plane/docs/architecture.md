@@ -131,6 +131,8 @@ Settings load from environment with `EXEC_` prefix, plus unprefixed aliases for 
 | `MOCK_DEFAULT_SCENARIO` / `EXEC_DEFAULT_SCENARIO` | `success-realistic` | Default eval mock scenario |
 | `MOCK_EXECUTION_PLANE_PORT` / `EXEC_PORT` | `8001` | Listen port |
 | `EXEC_LOG_LEVEL` | `INFO` | structlog level |
+| `EXEC_LOG_SINK` | `stdout` | `stdout`, rotating `file`, or `splunk` HEC |
+| `EXEC_LOG_MAX_BYTES` / `EXEC_LOG_BACKUP_COUNT` | `10MB` / 10 | File cap (`10mb`, `1GB`, or a byte count) and how many completed files to keep |
 | `FEATURE_OPENROUTER_MODEL_MATCHER` / `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER` | off | Enable live Model Matcher chat. `FEATURE_OPENROUTER_TRIALS` and `EXEC_FEATURE_OPENROUTER_TRIALS` are fallbacks. |
 | `OPENROUTER_API_KEY` / `EXEC_OPENROUTER_API_KEY` | — | Required for live Model Matcher runs |
 | `OPENROUTER_CHAT_URL` / `EXEC_OPENROUTER_CHAT_URL` | OpenRouter chat/completions | Chat endpoint |

@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import asyncio
-import logging
 import os
 import socket
 from contextlib import asynccontextmanager
@@ -19,21 +18,10 @@ from app.core.control_plane_client import ControlPlaneClient
 from app.core.job_launch import resume_persisted_jobs
 from app.core.job_registry import JobRegistry
 from app.core.job_store import JobStore
+from app.core.logging_setup import active_log_fields, configure_logging, shutdown_logging
 from app.core.metrics import RunMetrics
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.synthesis_job_registry import SynthesisJobRegistry
-
-
-def configure_logging(level: str) -> None:
-    numeric_level = getattr(logging, level.upper(), logging.INFO)
-    structlog.configure(
-        processors=[
-            structlog.processors.add_log_level,
-            structlog.processors.TimeStamper(fmt="iso"),
-            structlog.processors.JSONRenderer(),
-        ],
-        wrapper_class=structlog.make_filtering_bound_logger(numeric_level),
-    )
 
 
 async def _heartbeat(store: JobStore, stop: asyncio.Event) -> None:
@@ -50,7 +38,7 @@ async def _heartbeat(store: JobStore, stop: asyncio.Event) -> None:
 async def lifespan(app: FastAPI):
     settings: Settings = getattr(app.state, "settings", None) or get_settings()
     app.state.settings = settings
-    configure_logging(settings.log_level)
+    configure_logging(settings)
     if live_secrets_required(settings) and not (settings.job_seal_key and settings.job_seal_key.strip()):
         raise RuntimeError("EXEC_JOB_SEAL_KEY is required when live model calls are enabled")
     owner = f"{socket.gethostname()}:{os.getpid()}"
@@ -88,6 +76,7 @@ async def lifespan(app: FastAPI):
         inference_mode=settings.inference_mode,
         synthesis_mode=settings.synthesis_mode,
         callbacks_enabled=callbacks.enabled,
+        **active_log_fields(settings),
     )
     yield
     stop.set()
@@ -95,6 +84,7 @@ async def lifespan(app: FastAPI):
     await heartbeat
     await callback_task
     await store.close()
+    shutdown_logging()
     app.state.job_registry = None
     app.state.synthesis_registry = None
     app.state.model_matcher_registry = None

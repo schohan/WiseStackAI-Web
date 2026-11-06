@@ -10,6 +10,12 @@ Production variables are listed in `.env.production.example`. Leave `MOCK_DEFAUL
 2. Watch `GET /admin/overview` (bearer `INTERNAL_SERVICE_TOKEN`) until `eval_jobs_active`, `synthesis_jobs_active`, and `model_matcher_jobs_active` are zero.
 3. Deploy. In-flight work that was still running resumes from the last checkpoint when the new process starts. Do not delete the job database as part of the deploy.
 
+## Workflow logs
+
+An admin sets `EXEC_LOG_SINK` to `file` or `splunk` (the web process uses `LOG_SINK`). Restart the process after a change. File mode writes `./logs/execution-plane.log` unless `EXEC_LOG_DIR` and `EXEC_LOG_FILE_NAME` say otherwise. The active file rotates at `EXEC_LOG_MAX_BYTES` (default `10MB`, also `10mb` or `1GB`). MB is 1024² and GB is 1024³. A number with no unit is a byte count. A single event longer than that cap is written whole, and the next event starts a new file. `EXEC_LOG_BACKUP_COUNT` (default 10) is how many completed files to keep; the oldest past that count is deleted. The web process writes `control-plane.log` with `LOG_FILE_MAX_BYTES` and `LOG_FILE_BACKUP_COUNT`.
+
+Splunk mode posts to `EXEC_SPLUNK_HEC_URL` with sourcetype `wisestack:workflow`. Search one customer's run with `workflow` plus `org_id` and `run_id` or `job_id`. The same ids are on the control-plane lines (`userId` is there too). Expect `phase=accept` when the job is submitted, then `workflow_started`, `evaluation running` or the matcher/synthesis equivalent, then `evaluation complete` or a failure line, then `workflow_finished`. Prompts, dataset text, and API keys are not logged. A Splunk outage is reported on stderr and does not fail the job.
+
 ## Stuck run
 
 1. `GET /healthz` is process liveness. `GET /readyz` is the job database. A 503 on `/readyz` means the database is down. Fix that before looking at scoring.
