@@ -10,7 +10,7 @@ import pytest
 import structlog
 
 from app.config import Settings, parse_log_max_bytes
-from app.core.logging_setup import configure_logging
+from app.core.logging_setup import configure_logging, resolve_log_dir
 from app.core.workflow_log import workflow_scope
 
 
@@ -156,6 +156,32 @@ def test_log_max_bytes_rejects_unknown_units() -> None:
         parse_log_max_bytes("10tb")
     with pytest.raises(ValueError, match="1MB or 1GB"):
         parse_log_max_bytes("0MB")
+
+
+def test_relative_log_dir_resolves_from_the_service_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    service = tmp_path / "src-api" / "services" / "execution-plane"
+    service.mkdir(parents=True)
+    shared = tmp_path / "logs"
+    monkeypatch.setattr("app.core.logging_setup.log_dir_base", lambda: service)
+    assert resolve_log_dir("../../../logs") == shared.resolve()
+
+    configure_logging(
+        Settings(
+            log_level="INFO",
+            log_sink="file",
+            log_dir="../../../logs",
+            log_file_name="execution-plane.log",
+            log_max_bytes=1_000_000,
+            log_backup_count=2,
+        )
+    )
+    structlog.get_logger().info("workflow_started", phase="run")
+    logging.getLogger().handlers[-1].flush()
+    assert (shared / "execution-plane.log").is_file()
+
+
+def test_absolute_log_dir_stays_put(tmp_path: Path) -> None:
+    assert resolve_log_dir(str(tmp_path)) == tmp_path
 
 
 def test_log_file_name_cannot_be_a_path(tmp_path: Path) -> None:

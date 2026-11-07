@@ -170,7 +170,7 @@ Inference ids must look like `provider/model`. Ids that start with `__id/` are r
 | `default_scenario` | `EXEC_DEFAULT_SCENARIO`, `MOCK_DEFAULT_SCENARIO` | `success-realistic` |
 | `log_level` | `EXEC_LOG_LEVEL`, `MOCK_LOG_LEVEL` | `INFO` |
 | `log_sink` | `EXEC_LOG_SINK`, `LOG_SINK` | `stdout` (`file` or `splunk`) |
-| `log_dir` | `EXEC_LOG_DIR`, `LOG_DIR` | `./logs` |
+| `log_dir` | `EXEC_LOG_DIR`, `LOG_DIR` | `./logs` (relative to the service directory; local file mode uses `../../../logs`) |
 | `log_file_name` | `EXEC_LOG_FILE_NAME`, `LOG_FILE_NAME` | `execution-plane.log` |
 | `log_max_bytes` | `EXEC_LOG_MAX_BYTES`, `LOG_FILE_MAX_BYTES` | `10MB` (`10mb`, `1GB`; a bare number is bytes) |
 | `log_backup_count` | `EXEC_LOG_BACKUP_COUNT`, `LOG_FILE_BACKUP_COUNT` | `10` |
@@ -192,7 +192,7 @@ Inference ids must look like `provider/model`. Ids that start with `__id/` are r
 
 `host` and `port` are stored on settings. The `pnpm bg:py` script ignores them and binds `8001` itself. A non-default port has to be passed to uvicorn and to `EXECUTION_PLANE_URL` together.
 
-Logs are JSON via structlog. `log_sink` chooses one destination. `stdout` is the process console. `file` writes `log_dir/log_file_name` and rotates at `log_max_bytes` (`10MB`, `10mb`, or `1GB`), keeping `log_backup_count` completed files. `splunk` posts to a Splunk HTTP Event Collector; the token stays in the request header. A workflow line carries `workflow`, `org_id`, and `run_id` or `job_id` (`workflow_started`, `evaluation running`, `evaluation complete`, `workflow_finished`, plus `eval job starting`). `api_key` and other secret field names are redacted. The web process uses the same choice with `LOG_SINK`, `LOG_DIR`, `LOG_FILE_NAME`, `LOG_FILE_MAX_BYTES`, `LOG_FILE_BACKUP_COUNT`, and `SPLUNK_HEC_*`, and writes `control-plane.log` by default.
+Logs are JSON via structlog. `log_sink` chooses one destination. `stdout` is the process console. `file` writes `log_dir/log_file_name` and rotates at `log_max_bytes` (`10MB`, `10mb`, or `1GB`), keeping `log_backup_count` completed files. A relative `log_dir` is resolved from the service directory when that directory contains `pyproject.toml`, and from the working directory in the installed image. Local file mode uses `../../../logs`, the repo folder that also holds `control-plane.log`. Production file mode sets both `EXEC_LOG_DIR` and the web `LOG_DIR` to one absolute mount, such as `/var/log/wisestack`. `splunk` posts to a Splunk HTTP Event Collector; the token stays in the request header. A workflow line carries `workflow`, `org_id`, and `run_id` or `job_id` (`workflow_started`, `evaluation running`, `evaluation complete`, `workflow_finished`, plus `eval job starting`). `api_key` and other secret field names are redacted. The web process uses the same choice with `LOG_SINK`, `LOG_DIR`, `LOG_FILE_NAME`, `LOG_FILE_MAX_BYTES`, `LOG_FILE_BACKUP_COUNT`, and `SPLUNK_HEC_*`, and writes `control-plane.log` by default.
 
 ## Troubleshooting
 

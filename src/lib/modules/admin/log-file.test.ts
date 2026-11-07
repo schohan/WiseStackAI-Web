@@ -2,7 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
-import { logSourcesFromEnv, queryLogFiles, type LogSource } from "./log-file";
+import { logDirectoryNotice, logSourcesFromEnv, queryLogFiles, type LogSource } from "./log-file";
 
 const directories: string[] = [];
 
@@ -311,5 +311,60 @@ describe("logSourcesFromEnv", () => {
       { label: "execution-plane", directory: "/var/log/wisestack/exec", fileName: "execution-plane.log" },
       { label: "execution-plane", directory: "/var/log/wisestack/exec", fileName: "web.log" },
     ]);
+  });
+
+  it("reads both service files once when they share a directory", () => {
+    const sources = logSourcesFromEnv({
+      LOG_DIR: "/var/log/wisestack",
+      LOG_FILE_NAME: "control-plane.log",
+      LOG_SINK: "file",
+      EXEC_LOG_SINK: "file",
+    });
+    expect(sources).toEqual([
+      { label: "control-plane", directory: "/var/log/wisestack", fileName: "control-plane.log" },
+      { label: "execution-plane", directory: "/var/log/wisestack", fileName: "execution-plane.log" },
+    ]);
+  });
+});
+
+describe("a shared log directory", () => {
+  it("returns lines from both files", () => {
+    const directory = tempDir();
+    writeLines(directory, "control-plane.log", [
+      { level: "info", time: "2026-11-06T12:00:00.000Z", service: "control-plane", event: "execution plane request" },
+    ]);
+    writeLines(directory, "execution-plane.log", [
+      { level: "info", time: "2026-11-06T12:00:01.000Z", service: "execution-plane", event: "workflow_started" },
+    ]);
+    const result = queryLogFiles({
+      sources: [
+        { label: "control-plane", directory, fileName: "control-plane.log" },
+        { label: "execution-plane", directory, fileName: "execution-plane.log" },
+      ],
+      sort: "time",
+      order: "asc",
+    });
+    expect(result.entries.map((entry) => entry.service)).toEqual(["control-plane", "execution-plane"]);
+    expect(result.files.sort()).toEqual(["control-plane.log", "execution-plane.log"]);
+    expect(result.directories).toEqual([fs.realpathSync(directory)]);
+  });
+});
+
+describe("logDirectoryNotice", () => {
+  it("stays quiet when a file was read", () => {
+    expect(logDirectoryNotice({ files: ["control-plane.log"], directories: ["/logs"] }, {})).toBeNull();
+  });
+
+  it("says file logging is off when neither sink writes files", () => {
+    const notice = logDirectoryNotice({ files: [], directories: [] }, { LOG_SINK: "stdout" });
+    expect(notice).toMatch(/File logging is off/);
+  });
+
+  it("says the directory is empty when file logging is on", () => {
+    const notice = logDirectoryNotice(
+      { files: [], directories: ["/logs"] },
+      { LOG_SINK: "file", EXEC_LOG_SINK: "file" },
+    );
+    expect(notice).toMatch(/No log lines/);
   });
 });

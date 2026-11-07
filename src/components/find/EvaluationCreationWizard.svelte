@@ -567,7 +567,11 @@
 				<div class="flex justify-between gap-4">
 					<dt class="text-slate-500 dark:text-slate-400">Est. credits</dt>
 					<dd class="font-medium text-slate-900 dark:text-white text-right">
-						~{(selectedModelIds.size * sampleCount).toLocaleString()}
+						~{(
+							selectedModelIds.size *
+							sampleCount *
+							Math.max(1, runConfig.runsPerSample || 1)
+						).toLocaleString()}
 					</dd>
 				</div>
 			</dl>

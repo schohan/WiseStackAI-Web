@@ -130,6 +130,7 @@ export function logSourcesFromEnv(env: NodeJS.ProcessEnv = process.env): LogSour
   const control = readLogConfig(env, false);
   const execDirectory = (env.EXEC_LOG_DIR ?? "").trim() || control.file.directory;
   const explicitExecName = (env.EXEC_LOG_FILE_NAME ?? "").trim();
+  const execFileName = explicitExecName || "execution-plane.log";
   const sources: LogSource[] = [
     {
       label: "control-plane",
@@ -139,12 +140,15 @@ export function logSourcesFromEnv(env: NodeJS.ProcessEnv = process.env): LogSour
     {
       label: "execution-plane",
       directory: execDirectory,
-      fileName: explicitExecName || "execution-plane.log",
+      fileName: execFileName,
     },
   ];
   // The execution plane uses LOG_FILE_NAME when its own file name is unset.
+  // Skip that extra name when both processes share one directory: it is the
+  // control-plane file, and reading it twice would repeat every line.
   const sharedName = (env.LOG_FILE_NAME ?? "").trim();
-  if (!explicitExecName && sharedName && sharedName !== "execution-plane.log") {
+  const sameDirectory = path.resolve(execDirectory) === path.resolve(control.file.directory);
+  if (!explicitExecName && sharedName && sharedName !== execFileName && !sameDirectory) {
     sources.push({
       label: "execution-plane",
       directory: execDirectory,
@@ -152,6 +156,23 @@ export function logSourcesFromEnv(env: NodeJS.ProcessEnv = process.env): LogSour
     });
   }
   return dedupeSources(sources);
+}
+
+/** Shown when the logs page has no lines to list. */
+export function logDirectoryNotice(
+  read: Pick<LogFileRead, "files" | "directories">,
+  env: NodeJS.ProcessEnv = process.env,
+): string | null {
+  if (read.files.length > 0) return null;
+  const controlSink = (env.LOG_SINK ?? "stdout").trim().toLowerCase();
+  const execSink = (env.EXEC_LOG_SINK ?? env.LOG_SINK ?? "stdout").trim().toLowerCase();
+  if (controlSink !== "file" && execSink !== "file") {
+    return "File logging is off. Set LOG_SINK=file on the web process and EXEC_LOG_SINK=file on the execution plane, then restart both. Lines already in the log directory still show up.";
+  }
+  if (read.directories.length === 0) {
+    return "The log directory is not there yet. It is created when a process writes its first file line.";
+  }
+  return "No log lines in the shared log directory yet.";
 }
 
 export function queryLogFiles(query: LogFileQuery): LogFileRead {

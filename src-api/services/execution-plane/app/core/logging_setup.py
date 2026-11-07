@@ -260,8 +260,28 @@ class ByteRotatingFileHandler(RotatingFileHandler):
         return size + incoming > self.maxBytes
 
 
+def log_dir_base() -> Path:
+    """Source checkouts resolve a relative log dir from this service.
+
+    An installed image has no project file beside the package, so a relative
+    dir follows the process working directory. Absolute dirs are unchanged.
+    """
+    service_dir = Path(__file__).resolve().parents[2]
+    if (service_dir / "pyproject.toml").is_file():
+        return service_dir
+    return Path.cwd()
+
+
+def resolve_log_dir(log_dir: str, *, base: Path | None = None) -> Path:
+    raw = log_dir.strip() or "./logs"
+    path = Path(raw)
+    if path.is_absolute():
+        return path
+    return ((base or log_dir_base()) / path).resolve()
+
+
 def _file_handler(settings: Settings) -> logging.Handler:
-    directory = Path(settings.log_dir)
+    directory = resolve_log_dir(settings.log_dir)
     directory.mkdir(parents=True, exist_ok=True)
     return ByteRotatingFileHandler(
         directory / settings.log_file_name.strip(),
@@ -331,7 +351,7 @@ def active_log_fields(settings: Settings) -> dict[str, object]:
     """Startup fields. The Splunk token is never included."""
     fields: dict[str, object] = {"log_sink": settings.log_sink}
     if settings.log_sink == "file":
-        fields["log_dir"] = settings.log_dir
+        fields["log_dir"] = str(resolve_log_dir(settings.log_dir))
         fields["log_file_name"] = settings.log_file_name
         fields["log_max_bytes"] = settings.log_max_bytes
         fields["log_backup_count"] = settings.log_backup_count

@@ -1,3 +1,14 @@
+# Shared workflow log directory
+
+The execution plane writes `execution-plane.log` into the same directory as `control-plane.log`. Locally that is the repo `logs/` folder (`EXEC_LOG_DIR=../../../logs`, resolved from the service directory). In production both containers mount one absolute path and set `LOG_DIR` and `EXEC_LOG_DIR` to it. The admin logs page reads both files from the web process.
+
+## Review
+- [x] A relative `EXEC_LOG_DIR` resolves from the execution-plane service directory, so uvicorn's working directory does not create a second `logs/` folder.
+- [x] An absolute `EXEC_LOG_DIR` is used as given, which is the production shared disk.
+- [x] `GET /api/admin/logs` lists both files. A shared directory is not read twice under the control-plane file name.
+
+---
+
 # Execution-plane request trace
 
 A call from the web process to the execution plane writes the request id that was sent and the request params.
