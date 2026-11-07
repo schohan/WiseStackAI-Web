@@ -14,6 +14,7 @@ import {
   type ExecutionPlaneOverview,
 } from "./execution-plane-admin.client";
 import { EvaluationBackendClient } from "../evaluation-backend-client/evaluation-backend.client";
+import { executionPlaneFetch } from "../execution-plane-client/outbound";
 import { SynthesisBackendClient } from "../synthesis-backend-client/synthesis-backend.client";
 import { ModelMatcherBackendClient } from "../model-matcher-backend-client";
 import {
@@ -555,8 +556,9 @@ export async function getEvalRunDetailForAdmin(
 
     try {
       const traceUrl = `${evaluationBackend.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(runId)}/trace`;
-      const traceRes = await fetch(traceUrl, {
-        headers: { authorization: `Bearer ${evaluationBackend.token}` },
+      const traceRes = await executionPlaneFetch(traceUrl, {
+        method: "GET",
+        token: evaluationBackend.token,
       });
       if (traceRes.ok) {
         backendTrace = await traceRes.json();

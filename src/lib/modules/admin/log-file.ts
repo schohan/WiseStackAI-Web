@@ -28,6 +28,8 @@ export type LogFileQuery = {
   level?: string;
   service?: string;
   workflow?: string;
+  /** Exact request id. Also keeps lines that share its job id and have none. */
+  requestId?: string;
   q?: string;
   from?: Date;
   to?: Date;
@@ -52,6 +54,8 @@ export type LogEntry = {
   phase: string | null;
   message: string;
   requestId: string | null;
+  /** Parameters sent on an outbound call. Null when the line has none. */
+  params: unknown;
   jobId: string | null;
   sourceFile: string;
   fields: Record<string, unknown>;
@@ -187,7 +191,11 @@ export function queryLogFiles(query: LogFileQuery): LogFileRead {
     }
   }
 
-  const filtered = parsed.filter((entry) => matches(entry, query));
+  const filtered = withRelatedJobLines(
+    parsed.filter((entry) => matches(entry, query)),
+    parsed,
+    query,
+  );
   filtered.sort((a, b) => compareEntries(a, b, sort, order));
   const page = filtered.slice(offset, offset + limit).map(toPublic);
 
@@ -349,6 +357,7 @@ function parseLine(line: string, file: FileRef, seq: number): ParsedLine {
       phase: null,
       message,
       requestId: null,
+      params: null,
       jobId: null,
       sourceFile,
       fields: { line: message },
@@ -375,8 +384,9 @@ function parseLine(line: string, file: FileRef, seq: number): ParsedLine {
     step: textField(obj, ["step"]),
     phase: textField(obj, ["phase"]),
     message: messageOf(obj, action),
-    requestId: textField(obj, ["requestId", "request_id", "traceId", "trace_id"]),
-    jobId: textField(obj, ["jobId", "job_id", "runId", "run_id"]),
+    requestId: requestIdOf(obj),
+    params: "params" in obj ? (obj.params ?? null) : null,
+    jobId: textFieldNested(obj, ["jobId", "job_id", "runId", "run_id"]),
     sourceFile,
     fields: obj,
     seq,
@@ -404,6 +414,7 @@ function matches(entry: ParsedLine, query: LogFileQuery): boolean {
     return false;
   }
   if (query.workflow?.trim() && !includes(entry.workflow, query.workflow)) return false;
+  if (!matchesRequestId(entry, query)) return false;
   if (query.from && (entry.timeMs === null || entry.timeMs < query.from.getTime())) return false;
   if (query.to && (entry.timeMs === null || entry.timeMs > query.to.getTime())) return false;
   if (query.q?.trim()) {
@@ -417,6 +428,7 @@ function matches(entry: ParsedLine, query: LogFileQuery): boolean {
       entry.phase,
       entry.requestId,
       entry.jobId,
+      paramsText(entry.params),
       entry.level,
       entry.service,
       entry.sourceFile,
@@ -424,6 +436,31 @@ function matches(entry: ParsedLine, query: LogFileQuery): boolean {
     if (!found) return false;
   }
   return true;
+}
+
+function matchesRequestId(entry: ParsedLine, query: LogFileQuery): boolean {
+  const needle = query.requestId?.trim().toLowerCase() ?? "";
+  if (!needle) return true;
+  return (entry.requestId ?? "").toLowerCase() === needle;
+}
+
+/**
+ * Execution-plane lines do not copy x-request-id yet.
+ * A request filter also keeps lines that share a matched job id and name no request of their own.
+ * A line that already names a different request stays out.
+ */
+function withRelatedJobLines(matched: ParsedLine[], parsed: ParsedLine[], query: LogFileQuery): ParsedLine[] {
+  const needle = query.requestId?.trim().toLowerCase() ?? "";
+  if (!needle) return matched;
+  const jobIds = new Set(matched.map((entry) => entry.jobId).filter((id): id is string => Boolean(id)));
+  if (jobIds.size === 0) return matched;
+  const seen = new Set(matched.map((entry) => entry.id));
+  const related = parsed.filter((entry) => {
+    if (seen.has(entry.id) || !entry.jobId || !jobIds.has(entry.jobId)) return false;
+    if (entry.requestId) return false;
+    return matches(entry, { ...query, requestId: undefined });
+  });
+  return matched.concat(related);
 }
 
 function matchesTenant(entry: ParsedLine, query: LogFileQuery): boolean {
@@ -502,6 +539,17 @@ export function normalizeLevel(value: unknown): string {
   return "info";
 }
 
+function requestIdOf(obj: Record<string, unknown>): string | null {
+  const direct = textField(obj, ["requestId", "request_id"]);
+  if (direct) return direct;
+  const params = obj.params;
+  if (params && typeof params === "object" && !Array.isArray(params)) {
+    const nested = textField(params as Record<string, unknown>, ["requestId", "request_id"]);
+    if (nested) return nested;
+  }
+  return textField(obj, ["traceId", "trace_id"]);
+}
+
 function textField(obj: Record<string, unknown>, keys: string[]): string | null {
   for (const key of keys) {
     const value = obj[key];
@@ -518,6 +566,15 @@ function textFieldNested(obj: Record<string, unknown>, keys: string[]): string |
   const params = obj.params;
   if (!params || typeof params !== "object" || Array.isArray(params)) return null;
   return textField(params as Record<string, unknown>, keys);
+}
+
+function paramsText(value: unknown): string {
+  if (value == null) return "";
+  try {
+    return JSON.stringify(value);
+  } catch {
+    return "";
+  }
 }
 
 function includes(value: string | null | undefined, needle: string): boolean {

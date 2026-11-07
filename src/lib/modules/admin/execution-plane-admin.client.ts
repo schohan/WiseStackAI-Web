@@ -1,4 +1,5 @@
 import { evaluationBackend } from "../../config";
+import { executionPlaneFetch } from "../execution-plane-client/outbound";
 
 export class ExecutionPlaneAdminError extends Error {
   constructor(
@@ -46,8 +47,8 @@ export class ExecutionPlaneAdminClient {
     const base = this.url;
     try {
       const [healthRes, readyRes] = await Promise.all([
-        fetch(`${base}/healthz`, { signal: AbortSignal.timeout(3000) }),
-        fetch(`${base}/readyz`, { signal: AbortSignal.timeout(3000) }),
+        executionPlaneFetch(`${base}/healthz`, { method: "GET", signal: AbortSignal.timeout(3000) }),
+        executionPlaneFetch(`${base}/readyz`, { method: "GET", signal: AbortSignal.timeout(3000) }),
       ]);
       const healthz = healthRes.ok ? ((await healthRes.json()) as ExecutionPlaneHealth) : null;
       const readyz = readyRes.ok ? ((await readyRes.json()) as ExecutionPlaneHealth) : null;
@@ -121,14 +122,14 @@ export class ExecutionPlaneAdminClient {
     const started = Date.now();
     let res: Response;
     try {
-      res = await fetch(url, {
+      res = await executionPlaneFetch(url, {
         method,
+        token: this.token,
         headers: {
-          authorization: `Bearer ${this.token}`,
           accept: "application/json",
           ...(body !== undefined ? { "content-type": "application/json" } : {}),
         },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        ...(body !== undefined ? { body } : {}),
         signal: AbortSignal.timeout(timeoutMs),
       });
     } catch (err) {

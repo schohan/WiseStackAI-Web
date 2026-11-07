@@ -1,3 +1,15 @@
+# Execution-plane request trace
+
+A call from the web process to the execution plane writes the request id that was sent and the request params.
+
+## Review
+- [x] Every execution-plane `fetch` goes through `executionPlaneFetch`. The id is the browser request id when one exists, and it is sent on `x-request-id`.
+- [x] The control-plane line is `execution plane request` with `requestId`, method, path, and `params`. Secret fields in the body are stored as `[redacted]`. The response line repeats the same id and the status.
+- [x] The browser response echoes `x-request-id`. The logs page shows that id on the line and the params in the detail drawer. Search matches the id and values inside params.
+- The execution plane does not yet copy `x-request-id` into its own log lines. Join those files on job id until it does.
+
+---
+
 # Superadmin log file viewer
 
 Read `control-plane.log` and `execution-plane.log` (and their rotations) on a superadmin page so a failed workflow can be filtered without opening the server.
@@ -15,6 +27,7 @@ Read `control-plane.log` and `execution-plane.log` (and their rotations) on a su
 - Route logs store the tenant on `params.orgId`. The viewer lifts that onto the tenant column.
 - File mode is off unless `LOG_SINK=file` (and `EXEC_LOG_SINK=file` for the execution plane). Existing files are still shown. The page says so when the directory has no log files.
 - The signed-in browser session for this check was a team member, so the filter controls were not clicked as a superadmin.
+- Request id is an exact filter and its own column. Clicking an id opens that trace in time order and writes `?requestId=` on the page URL. Lines that share the job id and have no request id are included, because the execution plane does not copy `x-request-id` yet.
 
 ---
 

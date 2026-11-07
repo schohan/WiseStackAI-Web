@@ -103,6 +103,89 @@ describe("queryLogFiles", () => {
 
     const nested = queryLogFiles({ sources: [source(directory)], tenant: "org-nested", user: "user-nested" });
     expect(nested.entries.map((entry) => entry.action)).toEqual(["GET /api/orgs/[orgId]/dashboard"]);
+    expect(nested.entries[0]?.params).toEqual({ orgId: "org-nested", userId: "user-nested" });
+  });
+
+  it("finds an execution-plane call by the request id and shows its params", () => {
+    const directory = tempDir();
+    writeLines(directory, "control-plane.log", [
+      {
+        level: 30,
+        time: 1,
+        service: "control-plane",
+        action: "execution plane request",
+        msg: "POST /evals/run requestId=trace-1",
+        requestId: "trace-1",
+        method: "POST",
+        path: "/evals/run",
+        params: { run_id: "run-1", agent_config: { api_key: "sk-live" } },
+      },
+    ]);
+    const result = queryLogFiles({ sources: [source(directory)], q: "trace-1" });
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0]?.requestId).toBe("trace-1");
+    expect(result.entries[0]?.message).toBe("POST /evals/run requestId=trace-1");
+    expect(result.entries[0]?.params).toEqual({
+      run_id: "run-1",
+      agent_config: { api_key: "[redacted]" },
+    });
+    const byParam = queryLogFiles({ sources: [source(directory)], q: "run-1" });
+    expect(byParam.entries).toHaveLength(1);
+    expect(result.entries[0]?.jobId).toBe("run-1");
+  });
+
+  it("filters to one request id and keeps job lines that have no request id", () => {
+    const directory = tempDir();
+    writeLines(directory, "control-plane.log", [
+      {
+        level: 30,
+        time: 1,
+        action: "execution plane request",
+        msg: "POST /evals/run requestId=trace-1",
+        requestId: "trace-1",
+        params: { run_id: "run-1" },
+      },
+      {
+        level: 30,
+        time: 2,
+        requestId: "trace-2",
+        msg: "other request on the same job",
+        job_id: "run-1",
+      },
+      {
+        level: 30,
+        time: 3,
+        action: "workflow_step",
+        msg: "worker step",
+        run_id: "run-1",
+      },
+      {
+        level: 30,
+        time: 4,
+        requestId: "trace-1",
+        msg: "POST /evals/run 200 requestId=trace-1",
+        action: "execution plane response",
+      },
+      {
+        level: 30,
+        time: 5,
+        msg: "mentions requestId=trace-1 but is another call",
+        requestId: "trace-9",
+      },
+    ]);
+
+    const result = queryLogFiles({
+      sources: [source(directory)],
+      requestId: "TRACE-1",
+      sort: "time",
+      order: "asc",
+    });
+    expect(result.entries.map((entry) => entry.message)).toEqual([
+      "POST /evals/run requestId=trace-1",
+      "worker step",
+      "POST /evals/run 200 requestId=trace-1",
+    ]);
+    expect(result.entries[0]?.jobId).toBe("run-1");
   });
 
   it("sorts by tenant, user, action, and level, keeping blanks last", () => {

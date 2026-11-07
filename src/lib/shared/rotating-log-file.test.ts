@@ -2,6 +2,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { afterEach, describe, expect, it } from "vitest";
+import { withRequestContext } from "../request-context";
 import { createAppLogger } from "./logger";
 import type { LogConfig } from "./log-config";
 import { RotatingLogFile } from "./rotating-log-file";
@@ -96,6 +97,51 @@ describe("workflow file logs", () => {
     expect(row.service).toBe("control-plane");
     expect(row.api_key).toBe("[redacted]");
     expect(text).not.toContain("sk-live");
+  });
+
+  it("writes the request id from the call and from the browser request", async () => {
+    const directory = tempDir();
+    const config: LogConfig = {
+      sink: "file",
+      level: "info",
+      file: {
+        directory,
+        fileName: "control-plane.log",
+        maxBytes: 1_000_000,
+        backupCount: 2,
+      },
+      splunk: {
+        url: "https://splunk.example/services/collector/event",
+        token: "unused",
+        index: "main",
+        source: "control-plane",
+        sourcetype: "wisestack:workflow",
+      },
+    };
+    const log = createAppLogger(config);
+    log.info(
+      {
+        action: "execution plane request",
+        requestId: "sent-id",
+        method: "POST",
+        path: "/evals/run",
+        params: { run_id: "run-1" },
+      },
+      "POST /evals/run requestId=sent-id",
+    );
+    await withRequestContext(async () => {
+      log.info({ action: "browser request", path: "/api/orgs/1/evaluations" }, "GET /api/orgs/1/evaluations");
+    }, "browser-id");
+    await new Promise((resolve) => setTimeout(resolve, 30));
+    const lines = fs
+      .readFileSync(path.join(directory, "control-plane.log"), "utf8")
+      .trim()
+      .split("\n")
+      .map((line) => JSON.parse(line) as { requestId?: string; params?: { run_id?: string }; msg: string });
+    expect(lines[0]?.requestId).toBe("sent-id");
+    expect(lines[0]?.params).toEqual({ run_id: "run-1" });
+    expect(lines[0]?.msg).toBe("POST /evals/run requestId=sent-id");
+    expect(lines[1]?.requestId).toBe("browser-id");
   });
 });
 

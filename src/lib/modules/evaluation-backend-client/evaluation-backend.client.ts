@@ -1,5 +1,6 @@
 import { evaluationBackend } from "../../config";
 import { executionPlaneError } from "../execution-plane-client/error-body";
+import { executionPlaneFetch } from "../execution-plane-client/outbound";
 import { evaluationTrace } from "../../features/evaluations/workflows/runs/evaluation-trace";
 import type { EvalSubmitPayload } from "./build-submit-payload";
 import {
@@ -86,12 +87,10 @@ export class EvaluationBackendClient {
     const url = `${this.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(jobId)}/cancel`;
     log.info({ url }, "POST /evals/:jobId/cancel");
     try {
-      const res = await fetch(url, {
+      const res = await executionPlaneFetch(url, {
         method: "POST",
-        headers: {
-          authorization: `Bearer ${this.token}`,
-          "content-type": "application/json",
-        },
+        token: this.token,
+        headers: { "content-type": "application/json" },
       });
       if (!res.ok) {
         const text = await res.text().catch(() => "");
@@ -120,13 +119,10 @@ export class EvaluationBackendClient {
     const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;
     let res: Response;
     try {
-      res = await fetch(url, {
+      res = await executionPlaneFetch(url, {
         method,
-        headers: {
-          authorization: `Bearer ${this.token}`,
-          ...(body !== undefined ? { "content-type": "application/json" } : {}),
-        },
-        body: body !== undefined ? JSON.stringify(body) : undefined,
+        token: this.token,
+        ...(body !== undefined ? { body } : {}),
       });
     } catch (err) {
       throw this.wrapTransportError(method, url, err, log);

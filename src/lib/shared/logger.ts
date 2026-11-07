@@ -30,8 +30,12 @@ function loggerOptions(level: string): LoggerOptions {
     formatters: {
       log(object) {
         const span = trace.getSpan(context.active());
-        const requestId = getRequestId();
-        const base = { ...object, requestId };
+        const explicit =
+          typeof object.requestId === "string" && object.requestId.trim()
+            ? object.requestId
+            : undefined;
+        const requestId = explicit ?? getRequestId();
+        const base = requestId ? { ...object, requestId } : { ...object };
         if (!span) return base;
         const spanContext = span.spanContext();
         return {

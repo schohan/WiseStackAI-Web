@@ -1,5 +1,6 @@
 import { evaluationBackend } from "../../config";
 import { executionPlaneError } from "../execution-plane-client/error-body";
+import { executionPlaneFetch } from "../execution-plane-client/outbound";
 import {
   GoldenSynthesisResultSchema,
   GoldenSynthesisStatusSchema,
@@ -46,12 +47,10 @@ export class SynthesisBackendClient {
 
   async cancelJob(jobId: string): Promise<{ job_id: string; cancelled: boolean }> {
     const url = `${this.baseUrl.replace(/\/$/, "")}/synthesis/${encodeURIComponent(jobId)}/cancel`;
-    const res = await fetch(url, {
+    const res = await executionPlaneFetch(url, {
       method: "POST",
-      headers: {
-        authorization: `Bearer ${this.token}`,
-        "content-type": "application/json",
-      },
+      token: this.token,
+      headers: { "content-type": "application/json" },
     });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
@@ -67,13 +66,11 @@ export class SynthesisBackendClient {
     schema: { safeParse: (input: unknown) => { success: boolean; data?: T; error?: unknown } },
   ): Promise<T> {
     const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;
-    const res = await fetch(url, {
+    const res = await executionPlaneFetch(url, {
       method,
-      headers: {
-        authorization: `Bearer ${this.token}`,
-        "content-type": "application/json",
-      },
-      ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+      token: this.token,
+      headers: { "content-type": "application/json" },
+      ...(body !== undefined ? { body } : {}),
     });
 
     const text = await res.text().catch(() => "");

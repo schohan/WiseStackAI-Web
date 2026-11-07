@@ -1,6 +1,7 @@
 import type { ZodType, ZodTypeDef } from "zod";
 import { evaluationBackend } from "../../config";
 import { executionPlaneError } from "../execution-plane-client/error-body";
+import { executionPlaneFetch } from "../execution-plane-client/outbound";
 import type { ModelMatcherRunResult } from "../cross-service-contracts/model-matcher-run-result";
 import type { ModelMatcherRunStatus } from "../cross-service-contracts/model-matcher-run-status";
 import {
@@ -44,12 +45,10 @@ export class ModelMatcherBackendClient {
 
   async cancelJob(jobId: string): Promise<{ job_id: string; cancelled: boolean }> {
     const url = `${this.baseUrl.replace(/\/$/, "")}/model-matcher/${encodeURIComponent(jobId)}/cancel`;
-    const res = await fetch(url, {
+    const res = await executionPlaneFetch(url, {
       method: "POST",
-      headers: {
-        authorization: `Bearer ${this.token}`,
-        "content-type": "application/json",
-      },
+      token: this.token,
+      headers: { "content-type": "application/json" },
     });
     if (!res.ok) {
       const text = await res.text().catch(() => "");
@@ -67,13 +66,11 @@ export class ModelMatcherBackendClient {
     const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;
     let res: Response;
     try {
-      res = await fetch(url, {
+      res = await executionPlaneFetch(url, {
         method,
-        headers: {
-          authorization: `Bearer ${this.token}`,
-          "content-type": "application/json",
-        },
-        ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+        token: this.token,
+        headers: { "content-type": "application/json" },
+        ...(body !== undefined ? { body } : {}),
       });
     } catch (err) {
       const cause = err instanceof Error ? err : new Error(String(err));

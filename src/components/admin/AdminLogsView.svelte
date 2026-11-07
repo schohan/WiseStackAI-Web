@@ -22,6 +22,7 @@
 		phase: string | null;
 		message: string;
 		requestId: string | null;
+		params: unknown;
 		jobId: string | null;
 		sourceFile: string;
 		fields: Record<string, unknown>;
@@ -37,6 +38,7 @@
 		level: string;
 		service: string;
 		workflow: string;
+		requestId: string;
 		q: string;
 		from: string;
 		to: string;
@@ -50,6 +52,7 @@
 		level: "",
 		service: "",
 		workflow: "",
+		requestId: "",
 		q: "",
 		from: "",
 		to: "",
@@ -72,7 +75,9 @@
 	let refreshToken = $state(0);
 	let selected = $state<LogEntry | null>(null);
 	let closeButton = $state<HTMLButtonElement | null>(null);
+	let copiedRequestId = $state(false);
 	let requestSerial = 0;
+	let requestFromUrl = $state(false);
 
 	const levels = ["trace", "debug", "info", "warn", "error", "fatal"];
 	const services = ["control-plane", "execution-plane"];
@@ -111,6 +116,7 @@
 			if (applied.level) params.set("level", applied.level);
 			if (applied.service) params.set("service", applied.service);
 			if (applied.workflow) params.set("workflow", applied.workflow);
+			if (applied.requestId) params.set("requestId", applied.requestId);
 			if (applied.q) params.set("q", applied.q);
 			if (applied.from) params.set("from", new Date(applied.from).toISOString());
 			if (applied.to) params.set("to", new Date(applied.to).toISOString());
@@ -146,8 +152,11 @@
 
 	function applyFilters(event?: Event) {
 		event?.preventDefault();
-		applied = { ...draft };
+		const next = { ...draft, requestId: draft.requestId.trim() };
+		draft = next;
+		applied = next;
 		offset = 0;
+		syncRequestParam(next.requestId);
 		refreshToken += 1;
 	}
 
@@ -157,7 +166,42 @@
 		offset = 0;
 		sort = "time";
 		order = "desc";
+		syncRequestParam("");
 		refreshToken += 1;
+	}
+
+	function traceRequest(requestId: string) {
+		const next = requestId.trim();
+		if (!next) return;
+		draft = { ...draft, requestId: next };
+		applied = { ...applied, requestId: next };
+		sort = "time";
+		order = "asc";
+		offset = 0;
+		selected = null;
+		syncRequestParam(next);
+		refreshToken += 1;
+	}
+
+	function syncRequestParam(requestId: string) {
+		if (typeof window === "undefined") return;
+		const url = new URL(window.location.href);
+		if (requestId) url.searchParams.set("requestId", requestId);
+		else url.searchParams.delete("requestId");
+		const next = `${url.pathname}${url.search}${url.hash}`;
+		if (next !== `${window.location.pathname}${window.location.search}${window.location.hash}`) {
+			window.history.replaceState(null, "", next);
+		}
+	}
+
+	async function copyRequestId(value: string) {
+		try {
+			await navigator.clipboard.writeText(value);
+			copiedRequestId = true;
+			setTimeout(() => (copiedRequestId = false), 1500);
+		} catch {
+			copiedRequestId = false;
+		}
 	}
 
 	function setSort(next: SortKey) {
@@ -196,6 +240,7 @@
 
 	function closeDetail() {
 		selected = null;
+		copiedRequestId = false;
 	}
 
 	function onKeydown(event: KeyboardEvent) {
@@ -207,6 +252,19 @@
 	});
 
 	$effect(() => {
+		if (requestFromUrl || typeof window === "undefined") return;
+		requestFromUrl = true;
+		const requestId = new URL(window.location.href).searchParams.get("requestId")?.trim().slice(0, 200) ?? "";
+		if (!requestId) return;
+		const next = { ...emptyFilters(), requestId };
+		draft = next;
+		applied = next;
+		order = "asc";
+		offset = 0;
+	});
+
+	$effect(() => {
+		if (!requestFromUrl) return;
 		const _ = [
 			offset,
 			sort,
@@ -218,6 +276,7 @@
 			applied.level,
 			applied.service,
 			applied.workflow,
+			applied.requestId,
 			applied.q,
 			applied.from,
 			applied.to,
@@ -310,6 +369,16 @@
 			/>
 		</div>
 		<div>
+			<label for="logs-request" class="block text-xs font-medium text-slate-500 dark:text-slate-400">Request id</label>
+			<input
+				id="logs-request"
+				bind:value={draft.requestId}
+				placeholder="Exact id"
+				spellcheck="false"
+				class="mt-1 block w-64 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 font-mono text-sm text-slate-900 dark:text-white"
+			/>
+		</div>
+		<div>
 			<label for="logs-from" class="block text-xs font-medium text-slate-500 dark:text-slate-400">From</label>
 			<input
 				id="logs-from"
@@ -332,7 +401,7 @@
 			<input
 				id="logs-q"
 				bind:value={draft.q}
-				placeholder="Message, job, request id"
+				placeholder="Message, job, request id, params"
 				class="mt-1 block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
 			/>
 		</div>
@@ -398,6 +467,7 @@
 								</button>
 							</th>
 						{/each}
+						<th class="px-3 py-2 text-left text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Request id</th>
 						<th class="px-3 py-2 text-left text-xs font-medium uppercase text-slate-500 dark:text-slate-400">Message</th>
 					</tr>
 				</thead>
@@ -431,6 +501,20 @@
 								>
 									{entry.action}
 								</button>
+							</td>
+							<td class="max-w-44 px-3 py-2 font-mono text-[11px] text-slate-600 dark:text-slate-300">
+								{#if entry.requestId}
+									<button
+										type="button"
+										class="link block max-w-44 truncate text-left"
+										title="Show every line for this request"
+										onclick={() => traceRequest(entry.requestId ?? "")}
+									>
+										{entry.requestId}
+									</button>
+								{:else}
+									—
+								{/if}
 							</td>
 							<td class="max-w-md px-3 py-2 text-slate-600 dark:text-slate-300">
 								<button
@@ -549,13 +633,33 @@
 					</div>
 					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
 						<dt class="text-slate-500 dark:text-slate-400">Request</dt>
-						<dd class="break-all font-mono text-xs text-slate-800 dark:text-slate-200">{entry.requestId ?? "—"}</dd>
+						<dd class="break-all font-mono text-xs text-slate-800 dark:text-slate-200">
+							{entry.requestId ?? "—"}
+							{#if entry.requestId}
+								<span class="mt-1 flex flex-wrap gap-3 font-sans text-xs">
+									<button type="button" class="link" onclick={() => traceRequest(entry.requestId ?? "")}>
+										Show this request
+									</button>
+									<button type="button" class="link" onclick={() => copyRequestId(entry.requestId ?? "")}>
+										{copiedRequestId ? "Copied" : "Copy"}
+									</button>
+								</span>
+							{/if}
+							{#if entry.action === "execution plane request" && entry.requestId}
+								<span class="mt-0.5 block font-sans text-[11px] text-slate-500 dark:text-slate-400">
+									Sent to the execution plane on x-request-id.
+								</span>
+							{/if}
+						</dd>
 					</div>
 					<div class="grid grid-cols-[6.5rem_1fr] gap-x-3">
 						<dt class="text-slate-500 dark:text-slate-400">File</dt>
 						<dd class="text-slate-800 dark:text-slate-200">{entry.sourceFile}</dd>
 					</div>
 				</dl>
+				{#if entry.params !== null && entry.params !== undefined}
+					<JsonBlock title="Request params" data={entry.params} maxHeight="none" />
+				{/if}
 				<JsonBlock title="Fields" data={entry.fields} maxHeight="none" />
 			</div>
 		</aside>
