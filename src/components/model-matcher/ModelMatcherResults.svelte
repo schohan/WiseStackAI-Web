@@ -1,10 +1,12 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
+	import EvaluationModelShortlistEditor from "../find/EvaluationModelShortlistEditor.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
-	import ModelMatcherRerunModels from "./ModelMatcherRerunModels.svelte";
-	import { FIND_ROUTES } from "../../lib/find";
+	import { FIND_ROUTES, type PresetMatchResult } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
+	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
+	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
 		addModelMatcherJudgment,
 		cancelModelMatcher,
@@ -65,9 +67,18 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let winnerKey = $state("");
-	let nextModels = $state<Array<{ inferenceId: string; displayName: string }>>([]);
+	let allModels = $state<RegistryModelForMatch[]>([]);
+	let modelsLoading = $state(false);
+	let selectedModelIds = $state<Set<string>>(new Set());
+	let extraInferenceByCatalogId = $state<Map<string, string>>(new Map());
+	let retainedInferenceIds = $state<string[]>([]);
 	let modelsDirty = $state(false);
-	let rerunCredits = $state<number | null>(null);
+	let rerunStep = $state<"prompt" | "models">("models");
+	let rerunEstimate = $state<{
+		creditsEstimated: number;
+		balance: number;
+		sufficient: boolean;
+	} | null>(null);
 	let evaluationId = $state("");
 	let evaluations = $state<Array<{ _id: string; name: string; status: string }>>([]);
 	let shortlistNote = $state<string | null>(null);
@@ -108,16 +119,33 @@
 		),
 	);
 
-	const promptChanged = $derived(
-		trial ? promptDraft.trim() !== trial.prompt.trim() : false,
-	);
+	const runModelIds = $derived.by(() => {
+		if (!trial) return [];
+		if (!modelsDirty && allModels.length === 0) {
+			return trial.models.map((model) => model.inferenceId);
+		}
+		const ids: string[] = [];
+		const seen = new Set<string>();
+		for (const catalogId of selectedModelIds) {
+			const fromCatalog = allModels.find((model) => model._id === catalogId)?.identifier;
+			const inferenceId = fromCatalog ?? extraInferenceByCatalogId.get(catalogId);
+			if (!inferenceId || seen.has(inferenceId)) continue;
+			seen.add(inferenceId);
+			ids.push(inferenceId);
+		}
+		for (const inferenceId of retainedInferenceIds) {
+			if (seen.has(inferenceId)) continue;
+			seen.add(inferenceId);
+			ids.push(inferenceId);
+		}
+		return ids;
+	});
 
 	const modelsChanged = $derived.by(() => {
 		if (!trial) return false;
 		const current = trial.models.map((model) => model.inferenceId);
-		const next = nextModels.map((model) => model.inferenceId);
-		if (current.length !== next.length) return true;
-		return current.some((id, index) => id !== next[index]);
+		if (current.length !== runModelIds.length) return true;
+		return current.some((id, index) => id !== runModelIds[index]);
 	});
 
 	const runViews = $derived(trial ? listMatcherRuns(trial) : []);
@@ -251,7 +279,6 @@
 			if (promptDraft === promptSynced) promptDraft = t.prompt;
 			promptSynced = t.prompt;
 			winnerKey = winnerKeyFrom(t);
-			if (!modelsDirty) syncNextModels(t);
 			evaluations = evals;
 			syncPanes(t);
 		} catch (err) {
@@ -261,11 +288,58 @@
 		}
 	}
 
-	function syncNextModels(record: ModelMatcherRecord) {
-		nextModels = record.models.map((model) => ({
-			inferenceId: model.inferenceId,
-			displayName: model.displayName,
-		}));
+	function seedModelSelection(record: ModelMatcherRecord, models: RegistryModelForMatch[]) {
+		const ids = new Set<string>();
+		const retained: string[] = [];
+		for (const model of record.models) {
+			const catalog = models.find((item) => item.identifier === model.inferenceId);
+			if (catalog) ids.add(catalog._id);
+			else retained.push(model.inferenceId);
+		}
+		selectedModelIds = ids;
+		retainedInferenceIds = retained;
+		extraInferenceByCatalogId = new Map();
+	}
+
+	function addModel(modelId: string) {
+		modelsDirty = true;
+		const next = new Set(selectedModelIds);
+		next.add(modelId);
+		selectedModelIds = next;
+	}
+
+	function removeModel(modelId: string) {
+		modelsDirty = true;
+		const next = new Set(selectedModelIds);
+		next.delete(modelId);
+		selectedModelIds = next;
+		if (extraInferenceByCatalogId.has(modelId)) {
+			const extras = new Map(extraInferenceByCatalogId);
+			extras.delete(modelId);
+			extraInferenceByCatalogId = extras;
+		}
+	}
+
+	function clearModelSelection() {
+		modelsDirty = true;
+		selectedModelIds = new Set();
+		retainedInferenceIds = [];
+		extraInferenceByCatalogId = new Map();
+	}
+
+	function mergeModelSelection(modelIds: string[]) {
+		modelsDirty = true;
+		const next = new Set(selectedModelIds);
+		for (const id of modelIds) next.add(id);
+		selectedModelIds = next;
+	}
+
+	function handleCollectionRowsChange(rows: PresetMatchResult[]) {
+		const next = new Map(extraInferenceByCatalogId);
+		for (const row of rows) {
+			if (row.inferenceId) next.set(row.modelId, row.inferenceId);
+		}
+		extraInferenceByCatalogId = next;
 	}
 
 	$effect(() => {
@@ -273,18 +347,48 @@
 	});
 
 	$effect(() => {
-		const count = nextModels.length;
+		if (!canRunModelMatcher) return;
+		let cancelled = false;
+		modelsLoading = true;
+		void fetchActiveInferenceModelsForSelection()
+			.then((models) => {
+				if (!cancelled) allModels = models;
+			})
+			.catch(() => {
+				if (!cancelled) allModels = [];
+			})
+			.finally(() => {
+				if (!cancelled) modelsLoading = false;
+			});
+		return () => {
+			cancelled = true;
+		};
+	});
+
+	$effect(() => {
+		if (!trial || modelsDirty || allModels.length === 0) return;
+		seedModelSelection(trial, allModels);
+	});
+
+	$effect(() => {
+		const count = runModelIds.length;
 		if (!canEditPrompt || count === 0) {
-			rerunCredits = null;
+			rerunEstimate = null;
 			return;
 		}
 		let cancelled = false;
 		void fetchModelMatcherEstimateByCount(orgId, count)
 			.then((estimate) => {
-				if (!cancelled && count === nextModels.length) rerunCredits = estimate.creditsEstimated;
+				if (!cancelled && count === runModelIds.length) {
+					rerunEstimate = {
+						creditsEstimated: estimate.creditsEstimated,
+						balance: estimate.balance,
+						sufficient: estimate.sufficient,
+					};
+				}
 			})
 			.catch(() => {
-				if (!cancelled && count === nextModels.length) rerunCredits = null;
+				if (!cancelled && count === runModelIds.length) rerunEstimate = null;
 			});
 		return () => {
 			cancelled = true;
@@ -347,24 +451,13 @@
 	async function onRerun() {
 		if (!canRunModelMatcher || !trial) return;
 		const prompt = promptDraft.trim();
-		if (!prompt) return;
-		if (nextModels.length === 0) return;
-		if (trial.status === "completed") {
-			const confirmed = confirm(
-				modelsChanged
-					? "Start a new run with the models you selected? Earlier runs stay on this match, and you can choose a winner from any of them."
-					: "Start a new run? Earlier runs stay on this match, and you can choose a winner from any of them.",
-			);
-			if (!confirmed) return;
-		}
+		if (!prompt || runModelIds.length === 0) return;
 		busy = true;
 		error = null;
 		try {
 			const next = await rerunModelMatcher(orgId, trialId, {
 				prompt,
-				...(modelsChanged
-					? { inferenceIds: nextModels.map((model) => model.inferenceId) }
-					: {}),
+				...(modelsChanged ? { inferenceIds: runModelIds } : {}),
 			});
 			promptDraft = next.prompt;
 			promptSynced = next.prompt;
@@ -374,8 +467,8 @@
 			leftStars = 0;
 			rightStars = 0;
 			focusPane = "none";
+			rerunStep = "models";
 			modelsDirty = false;
-			syncNextModels(next);
 			winnerKey = winnerKeyFrom(next);
 			trial = next;
 		} catch (err) {
@@ -716,15 +809,6 @@
 							<button type="button" class="btn btn--secondary text-sm" onclick={onCancel} disabled={busy}>
 								Cancel
 							</button>
-						{:else if trial.status === "failed" || trial.status === "cancelled" || trial.status === "completed"}
-							<button
-								type="button"
-								class="btn btn--primary text-sm"
-								onclick={onRerun}
-								disabled={busy || !promptDraft.trim() || nextModels.length === 0}
-							>
-								{busy ? "Starting…" : trial.status === "completed" ? "Rerun" : "Run again"}
-							</button>
 						{/if}
 						<button type="button" class="btn btn--secondary text-sm" onclick={onArchive} disabled={busy}>
 							{trial.archivedAt ? "Restore" : "Archive"}
@@ -742,73 +826,102 @@
 				</div>
 			{/if}
 
+			{#if canEditPrompt}
+				<div class="mb-6">
+					<EvaluationModelShortlistEditor
+						{orgId}
+						activeTeamId={activeTeamId ?? ""}
+						{allModels}
+						loading={modelsLoading}
+						shortlistedIds={selectedModelIds}
+						showRangeFilters
+						layout="workflow"
+						step={rerunStep}
+						onStepChange={(next) => (rerunStep = next)}
+						onAdd={addModel}
+						onRemove={removeModel}
+						onClear={clearModelSelection}
+						onMergeSelection={mergeModelSelection}
+						onExtraRowsChange={handleCollectionRowsChange}
+						selectionHint="Click a model to add or remove it from the next run."
+					>
+						{#snippet leading()}
+							<section class="card" aria-label="Prompt text">
+								<div class="card-body">
+									<div class="flex items-center justify-between gap-2">
+										<label class="form-label" for="match-prompt-draft">Prompt</label>
+										<button
+											type="button"
+											class="btn text-xs"
+											onclick={() => copyText(promptDraft)}
+										>
+											Copy
+										</button>
+									</div>
+									<textarea
+										id="match-prompt-draft"
+										bind:value={promptDraft}
+										rows="5"
+										class="form-input mt-1.5 resize-y"
+									></textarea>
+									{#if trial.context}
+										<p class="form-label mt-4">Context</p>
+										<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
+											{trial.context}
+										</p>
+									{/if}
+									{#if trial.promptProvenance}
+										<p class="mt-2 text-xs text-slate-500">{trial.promptProvenance}</p>
+									{/if}
+								</div>
+							</section>
+						{/snippet}
+						{#snippet asideFooter()}
+							{#if !promptDraft.trim()}
+								<p class="text-xs text-slate-500">Enter a prompt to run again.</p>
+							{:else if runModelIds.length === 0}
+								<p class="text-xs text-slate-500">Select at least one model.</p>
+							{:else if rerunEstimate}
+								<p class="text-xs text-slate-500">
+									{rerunEstimate.creditsEstimated} credits · balance {rerunEstimate.balance}
+									{#if !rerunEstimate.sufficient}
+										<span class="text-red-600"> · not enough credits</span>
+									{/if}
+								</p>
+							{/if}
+							<button
+								type="button"
+								class="btn btn--primary text-sm w-full"
+								onclick={onRerun}
+								disabled={busy || !promptDraft.trim() || runModelIds.length === 0}
+							>
+								{busy ? "Starting…" : "Run again"}
+							</button>
+						{/snippet}
+					</EvaluationModelShortlistEditor>
+				</div>
+			{:else}
 			<div class="mb-4 rounded-xl border border-slate-200 bg-white p-4 text-sm shadow-card dark:border-gray-700 dark:bg-gray-900">
 				<div class="flex flex-wrap items-center justify-between gap-2">
 					<p class="font-medium text-slate-900 dark:text-white">Prompt</p>
 					<div class="flex gap-2">
-						{#if !canEditPrompt}
-							<button
-								type="button"
-								class="btn text-xs"
-								onclick={() => (promptExpanded = !promptExpanded)}
-							>
-								{promptExpanded ? "Collapse" : "Expand"}
-							</button>
-						{/if}
 						<button
 							type="button"
 							class="btn text-xs"
-							onclick={() => copyText(canEditPrompt ? promptDraft : trial.prompt)}
+							onclick={() => (promptExpanded = !promptExpanded)}
+						>
+							{promptExpanded ? "Collapse" : "Expand"}
+						</button>
+						<button
+							type="button"
+							class="btn text-xs"
+							onclick={() => copyText(trial.prompt)}
 						>
 							Copy
 						</button>
 					</div>
 				</div>
-				{#if canEditPrompt}
-					<label class="sr-only" for="match-prompt-draft">Prompt</label>
-					<textarea
-						id="match-prompt-draft"
-						bind:value={promptDraft}
-						rows="4"
-						class="mt-2 block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-gray-600 dark:bg-gray-900 dark:text-slate-100"
-					></textarea>
-					{#if trial.context}
-						<p class="mt-3 font-medium text-slate-900 dark:text-white">Context</p>
-						<p class="mt-1 whitespace-pre-wrap text-slate-700 dark:text-slate-200">{trial.context}</p>
-					{/if}
-					<ModelMatcherRerunModels
-						selected={nextModels}
-						disabled={busy}
-						onchange={(next) => {
-							modelsDirty = true;
-							nextModels = next;
-						}}
-					/>
-					<div class="mt-3 flex flex-wrap items-center gap-3">
-						<button
-							type="button"
-							class="btn btn--primary text-sm"
-							onclick={onRerun}
-							disabled={busy || !promptDraft.trim() || nextModels.length === 0}
-						>
-							{busy ? "Starting…" : trial.status === "completed" ? "Rerun" : "Run again"}
-						</button>
-						<p class="text-xs text-slate-600 dark:text-slate-300">
-							{#if !promptDraft.trim()}
-								Enter a prompt to run this match again.
-							{:else if nextModels.length === 0}
-								Select at least one model.
-							{:else}
-								Starts a new run{promptChanged ? " with the updated prompt" : ""}{modelsChanged
-									? " using the models selected above"
-									: ""}. Earlier runs stay available.
-								{#if rerunCredits != null && rerunCredits > 0}
-									· {rerunCredits} credit{rerunCredits === 1 ? "" : "s"}
-								{/if}
-							{/if}
-						</p>
-					</div>
-				{:else if promptExpanded}
+				{#if promptExpanded}
 					<p class="mt-1 whitespace-pre-wrap text-slate-700 dark:text-slate-200">{trial.prompt}</p>
 					{#if trial.context}
 						<p class="mt-3 font-medium text-slate-900 dark:text-white">Context</p>
@@ -828,6 +941,7 @@
 					</p>
 				{/if}
 			</div>
+			{/if}
 
 			{#if error}
 				<p class="mb-3 text-sm text-red-600" role="alert">

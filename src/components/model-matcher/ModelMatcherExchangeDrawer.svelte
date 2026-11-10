@@ -14,7 +14,6 @@
 		usage?: ProviderUsage;
 		matchHref: string;
 		canEdit?: boolean;
-		onedit?: () => void;
 		onclose: () => void;
 	}
 
@@ -30,7 +29,6 @@
 		usage,
 		matchHref,
 		canEdit = false,
-		onedit,
 		onclose,
 	}: Props = $props();
 
@@ -116,13 +114,7 @@
 
 			<div class="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 dark:border-gray-800">
 				{#if canEdit}
-					<button
-						type="button"
-						class="text-sm font-medium text-primary hover:underline"
-						onclick={() => onedit?.()}
-					>
-						Edit
-					</button>
+					<a href={matchHref} class="text-sm font-medium text-primary hover:underline">Edit</a>
 				{/if}
 				<a href={matchHref} class="ml-auto text-sm font-medium text-primary hover:underline">Open match</a>
 			</div>

@@ -7,7 +7,6 @@
 	import {
 		deleteModelMatcher,
 		listWorkspaceModelMatchers,
-		rerunModelMatcher,
 		setModelMatcherArchived,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
@@ -52,8 +51,6 @@
 	let openMenuId = $state<string | null>(null);
 	let exchangeTrialId = $state<string | null>(null);
 	let exchangeOpener = $state<HTMLElement | null>(null);
-	let editingId = $state<string | null>(null);
-	let promptDraft = $state("");
 	let view = $state<"active" | "archived">(
 		typeof window !== "undefined" &&
 			new URLSearchParams(window.location.search).get("view") === "archived"
@@ -94,8 +91,6 @@
 	function setView(next: "active" | "archived") {
 		view = next;
 		openMenuId = null;
-		editingId = null;
-		promptDraft = "";
 		const url = new URL(window.location.href);
 		if (next === "archived") url.searchParams.set("view", "archived");
 		else url.searchParams.delete("view");
@@ -195,45 +190,6 @@
 			canRunModelMatcher &&
 			(trial.status === "completed" || trial.status === "failed" || trial.status === "cancelled")
 		);
-	}
-
-	function startEdit(trial: ModelMatcherRecord) {
-		if (!canEditMatch(trial)) return;
-		openMenuId = null;
-		if (exchangeTrialId === trial._id) closeExchange();
-		editingId = trial._id;
-		promptDraft = trial.prompt;
-	}
-
-	function cancelEdit() {
-		editingId = null;
-		promptDraft = "";
-	}
-
-	async function rerunMatch(trial: ModelMatcherRecord) {
-		if (!canRunModelMatcher || actingId) return;
-		const prompt = promptDraft.trim();
-		if (!prompt) return;
-		if (trial.status === "completed") {
-			const confirmed = confirm(
-				"Start a new run with the same models? Earlier runs stay on this match, and you can choose a winner from any of them.",
-			);
-			if (!confirmed) return;
-		}
-		actingId = trial._id;
-		actionError = null;
-		openMenuId = null;
-		try {
-			const next = await rerunModelMatcher(orgId, trial._id, { prompt });
-			if (exchangeTrialId === trial._id) closeExchange();
-			editingId = null;
-			promptDraft = "";
-			trials = trials.map((item) => (item._id === trial._id ? next : item));
-		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not run this match";
-		} finally {
-			actingId = null;
-		}
 	}
 
 	function matchHref(trialId: string): string {
@@ -447,15 +403,13 @@
 													class="absolute right-0 z-20 mt-1 w-36 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
 												>
 													{#if canEditMatch(trial)}
-														<button
-															type="button"
+														<a
 															role="menuitem"
-															class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
-															disabled={actingId === trial._id}
-															onclick={() => startEdit(trial)}
+															href={matchHref(trial._id)}
+															class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
 														>
 															Edit
-														</button>
+														</a>
 													{/if}
 													<button
 														type="button"
@@ -482,56 +436,13 @@
 								</div>
 							</div>
 
-							{#if editingId === trial._id}
-								<form
-									class="mt-2"
-									onsubmit={(event) => {
-										event.preventDefault();
-										void rerunMatch(trial);
-									}}
-								>
-									<label class="sr-only" for="match-prompt-{trial._id}">Prompt</label>
-									<textarea
-										id="match-prompt-{trial._id}"
-										bind:value={promptDraft}
-										rows="4"
-										autofocus
-										class="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm text-slate-900 dark:border-gray-600 dark:bg-gray-900 dark:text-slate-100"
-									></textarea>
-									<div class="mt-2 flex flex-wrap items-center gap-2">
-										<button
-											type="submit"
-											class="btn btn--primary text-sm"
-											disabled={actingId === trial._id || !promptDraft.trim()}
-										>
-											{actingId === trial._id ? "Starting…" : "Run again"}
-										</button>
-										<button
-											type="button"
-											class="btn btn--secondary text-sm"
-											disabled={actingId === trial._id}
-											onclick={cancelEdit}
-										>
-											Cancel
-										</button>
-										<p class="text-xs text-slate-600 dark:text-slate-300">
-											Starts a new run with the same models. Change models from the match page.
-											Earlier runs stay available.
-											{#if trial.creditsEstimated > 0}
-												· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
-											{/if}
-										</p>
-									</div>
-								</form>
-							{:else}
-								<a
-									href={matchHref(trial._id)}
-									class="mt-3 block text-base font-semibold leading-snug text-slate-900 line-clamp-2 hover:text-primary dark:text-white"
-									title={prompt}
-								>
-									{prompt}
-								</a>
-							{/if}
+							<a
+								href={matchHref(trial._id)}
+								class="mt-3 block text-base font-semibold leading-snug text-slate-900 line-clamp-2 hover:text-primary dark:text-white"
+								title={prompt}
+							>
+								{prompt}
+							</a>
 
 							<div class="mt-3">
 								{#if trial.status === "running" || trial.status === "queued"}
@@ -607,14 +518,10 @@
 									{/if}
 								</p>
 								<div class="flex shrink-0 items-center gap-3">
-									{#if canEditMatch(trial) && editingId !== trial._id}
-										<button
-											type="button"
-											class="font-medium text-primary hover:underline"
-											onclick={() => startEdit(trial)}
-										>
+									{#if canEditMatch(trial)}
+										<a href={matchHref(trial._id)} class="font-medium text-primary hover:underline">
 											Edit
-										</button>
+										</a>
 									{/if}
 									<a href={matchHref(trial._id)} class="font-medium text-primary hover:underline">
 										Open match
@@ -641,8 +548,5 @@
 	usage={exchange?.winner.usage}
 	matchHref={exchange ? matchHref(exchange.trial._id) : ""}
 	canEdit={exchange != null && canEditMatch(exchange.trial)}
-	onedit={() => {
-		if (exchange) startEdit(exchange.trial);
-	}}
 	onclose={closeExchange}
 />

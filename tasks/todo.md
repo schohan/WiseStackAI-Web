@@ -9,7 +9,8 @@ A finished match can be run again with a different model set. Each finished run 
 
 ## Review
 - Flow tests cover a same-model rerun, a rerun that drops a model, and choosing a winner from an earlier run while the latest run is still queued.
-- On a completed match, search adds a model, the credit estimate follows the new count, removing every model disables Rerun, and the winner list includes the current run's model.
+- A finished match opens on the same model picker used for a new match. Current models are already selected. Clicking a catalog row adds or removes it, and the credit line follows the selection. Run again does not ask for a browser confirmation. The prompt is on the Prompt tab of that same picker.
+- Edit on the match list and in the winner drawer opens that match page. The list no longer replaces the prompt with an inline editor.
 
 ---
 
