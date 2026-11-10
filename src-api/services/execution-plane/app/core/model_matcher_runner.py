@@ -9,7 +9,7 @@ import structlog
 
 from app.core.job_store import JobStore
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
-from app.core.model_matcher_live_runner import failed_models_message
+from app.core.model_matcher_live_runner import failed_models_message, model_failure_details
 from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest, ProviderUsage
 
 logger = structlog.get_logger()
@@ -134,7 +134,12 @@ async def run_mock_model_matcher(
             error_message=failed_models_message(failed, len(models)),
             message="Model matcher failed",
         )
-        logger.info("mock model matcher failed", job_id=job_id, models=len(models))
+        logger.error(
+            "mock model matcher failed",
+            job_id=job_id,
+            models=len(models),
+            errors=model_failure_details(outputs),
+        )
         return
 
     registry.set_status(
@@ -146,4 +151,8 @@ async def run_mock_model_matcher(
         error_message=failed_models_message(failed, len(models)) if failed else None,
         message="Model matcher complete",
     )
-    logger.info("mock model matcher complete", job_id=job_id, models=len(models))
+    complete_fields: dict[str, object] = {"job_id": job_id, "models": len(models)}
+    if failed:
+        complete_fields["failed"] = failed
+        complete_fields["errors"] = model_failure_details(outputs)
+    logger.info("mock model matcher complete", **complete_fields)

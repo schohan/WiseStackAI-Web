@@ -73,6 +73,20 @@ export interface ModelMatcherJudgment {
   createdBy?: ObjectId;
 }
 
+/** One finished attempt. The document's own models and outputs are the latest run. */
+export interface ModelMatcherRun {
+  id: string;
+  prompt: string;
+  models: ModelMatcherSnapshotModel[];
+  outputs: ModelMatcherOutput[];
+  status: "completed" | "failed" | "cancelled";
+  runner?: RunModelRunner;
+  errorMessage?: string;
+  startedAt?: Date;
+  completedAt?: Date;
+  createdAt: Date;
+}
+
 export interface ModelMatcherDocument {
   _id: ObjectId;
   organizationId: ObjectId;
@@ -86,18 +100,24 @@ export interface ModelMatcherDocument {
   context?: string;
   promptTemplateId?: ObjectId;
   promptTemplateEdited?: boolean;
+  /** Id of the latest run. Finished runs keep their own id in `runs`. */
+  currentRunId?: string;
+  /** Finished runs, oldest first. The latest run lives on the document itself. */
+  runs?: ModelMatcherRun[];
   models: ModelMatcherSnapshotModel[];
   /** mock when a mock scenario was sent. Otherwise the request was sent as live. */
   runner?: RunModelRunner;
   outputs: ModelMatcherOutput[];
   planningScenario?: NamedPlanningScenario;
-  /** Pairwise preference votes for ranking during review. */
+  /** Pairwise preference votes for the latest run. */
   judgments?: ModelMatcherJudgment[];
   status: ModelMatcherStatus;
   /** Set while the match is hidden from the active workspace list. */
   archivedAt?: Date;
   progress: ModelMatcherProgress;
   winnerInferenceId?: string;
+  /** Run that produced the winner. Omitted on older matches means the latest run. */
+  winnerRunId?: string;
   winnerModelId?: string;
   creditsEstimated: number;
   creditsCharged: number;
@@ -119,6 +139,8 @@ export interface ModelMatcherDocument {
 
 export interface RerunModelMatcherInput {
   prompt: string;
+  /** When set, the next run uses these models. Omitted reruns keep the current models. */
+  inferenceIds?: string[];
   /** Test-only execution-plane scenario. Omitted runs use the live or default path. */
   mockScenario?: string;
 }
@@ -144,6 +166,8 @@ export type ModelMatcherShortlistStatus = "appended" | "winner_recorded" | "unre
 
 export interface SetModelMatcherWinnerInput {
   inferenceId: string;
+  /** Finished run to take the winner from. Omitted means the latest run. */
+  runId?: string;
   evaluationId?: string;
 }
 

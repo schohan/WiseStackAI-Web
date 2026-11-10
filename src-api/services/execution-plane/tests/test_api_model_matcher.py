@@ -8,12 +8,17 @@ import time
 from datetime import UTC, datetime
 
 import pytest
+import structlog
 from httpx import ASGITransport, AsyncClient
 
 from app.api.model_matcher import model_matcher_status_body
 from app.config import Settings
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
-from app.core.model_matcher_live_runner import failed_models_message, run_live_model_matcher
+from app.core.model_matcher_live_runner import (
+    failed_models_message,
+    model_failure_details,
+    run_live_model_matcher,
+)
 from app.core.openrouter_chat import OpenRouterChatError
 from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
 from app.main import create_app
@@ -34,6 +39,23 @@ async def wait_for_model_matcher_status(
             return
         await asyncio.sleep(0.04)
     raise AssertionError(f"timeout waiting for model matcher status {target}")
+
+
+def test_model_failure_details_redacts_long_tokens() -> None:
+    details = model_failure_details(
+        [
+            ModelMatcherRunOutput(
+                inference_id="openrouter/auto",
+                error="afford 2405. Visit https://openrouter.ai/keys/" + ("a" * 64),
+            )
+        ]
+    )
+    assert details == [
+        {
+            "inference_id": "openrouter/auto",
+            "error": "afford 2405. Visit https://openrouter.ai/keys/[redacted]",
+        }
+    ]
 
 
 def test_model_matcher_status_omits_unset_fields() -> None:
@@ -241,16 +263,19 @@ async def test_live_runner_partial_and_all_fail() -> None:
             raise OpenRouterChatError("Rate limited", 429)
         return ModelMatcherRunOutput(inference_id=inference_id, text="ok")
 
-    await run_live_model_matcher(
-        payload=payload,
-        registry=registry,
-        abort_event=asyncio.Event(),
-        chat=mixed,
-    )
+    with structlog.testing.capture_logs() as partial_logs:
+        await run_live_model_matcher(
+            payload=payload,
+            registry=registry,
+            abort_event=asyncio.Event(),
+            chat=mixed,
+        )
     entry = registry.get("job_live")
     assert entry is not None
     assert entry.status == "completed"
     assert entry.error_message == failed_models_message(1, 2)
+    partial = [row for row in partial_logs if row["event"] == "live model matcher complete"]
+    assert partial[-1]["errors"] == [{"inference_id": "acme/beta", "error": "Rate limited"}]
 
     registry.register(
         job_id="job_all",
@@ -263,12 +288,85 @@ async def test_live_runner_partial_and_all_fail() -> None:
         raise OpenRouterChatError("down", 503)
 
     payload_all = payload.model_copy(update={"job_id": "job_all"})
-    await run_live_model_matcher(
-        payload=payload_all,
-        registry=registry,
-        abort_event=asyncio.Event(),
-        chat=boom,
-    )
+    with structlog.testing.capture_logs() as failed_logs:
+        await run_live_model_matcher(
+            payload=payload_all,
+            registry=registry,
+            abort_event=asyncio.Event(),
+            chat=boom,
+        )
     failed = registry.get("job_all")
     assert failed is not None
     assert failed.status == "failed"
+    events = [row for row in failed_logs if row["event"] == "live model matcher failed"]
+    assert events[-1]["errors"] == [
+        {"inference_id": "acme/alpha", "error": "down"},
+        {"inference_id": "acme/beta", "error": "down"},
+    ]
+
+
+@pytest.mark.asyncio
+async def test_live_runner_hides_provider_token_limit_from_the_customer() -> None:
+    registry = ModelMatcherJobRegistry()
+    payload = ModelMatcherRunRequest.model_validate(model_matcher_body("job_tokens"))
+    raw = (
+        "This request requires more credits, or fewer max_tokens. "
+        "You requested up to 65536 tokens, but can only afford 2405. "
+        "To increase, visit https://openrouter.ai/workspaces/default/keys/abc "
+        "and adjust the key's monthly limit"
+    )
+
+    async def limited(
+        inference_id: str, prompt: str, context: str | None
+    ) -> ModelMatcherRunOutput:
+        del prompt, context
+        if inference_id.endswith("beta"):
+            return ModelMatcherRunOutput(inference_id=inference_id, text="ok")
+        raise OpenRouterChatError(raw, 402)
+
+    registry.register(
+        job_id="job_tokens",
+        status="queued",
+        started_at=datetime.now(UTC),
+        request=payload,
+    )
+    with structlog.testing.capture_logs() as logs:
+        await run_live_model_matcher(
+            payload=payload,
+            registry=registry,
+            abort_event=asyncio.Event(),
+            chat=limited,
+        )
+    entry = registry.get("job_tokens")
+    assert entry is not None
+    assert entry.status == "completed"
+    assert entry.error_message == failed_models_message(1, 2)
+    shown = entry.outputs[0].error if entry.outputs else None
+    assert shown is not None
+    assert "openrouter.ai" not in shown
+    assert "not a problem with your billing" in shown
+    assert "customer service" in shown
+    recorded = [row for row in logs if row["event"] == "live model matcher complete"]
+    assert "65536" in recorded[-1]["errors"][0]["error"]
+
+    registry.register(job_id="job_tokens_all", status="queued", started_at=datetime.now(UTC))
+
+    async def all_limited(
+        inference_id: str, prompt: str, context: str | None
+    ) -> ModelMatcherRunOutput:
+        del inference_id, prompt, context
+        raise OpenRouterChatError(raw, 402)
+
+    await run_live_model_matcher(
+        payload=payload.model_copy(update={"job_id": "job_tokens_all"}),
+        registry=registry,
+        abort_event=asyncio.Event(),
+        chat=all_limited,
+    )
+    failed = registry.get("job_tokens_all")
+    assert failed is not None
+    assert failed.status == "failed"
+    assert failed.error_message is not None
+    assert "not a problem with your billing" in failed.error_message
+    assert failed.outputs is not None
+    assert all(row.error == failed.error_message for row in failed.outputs)

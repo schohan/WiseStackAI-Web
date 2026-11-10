@@ -38,12 +38,14 @@ export async function POST(context: APIContext): Promise<Response> {
     typeof body.evaluationId === "string" && body.evaluationId.trim()
       ? body.evaluationId.trim()
       : undefined;
+  const runId =
+    typeof body.runId === "string" && body.runId.trim() ? body.runId.trim() : undefined;
 
   try {
     const service = trialService(auth.db, auth.orgId, auth);
     const result = await service.setWinner(
       trialId,
-      { inferenceId, evaluationId },
+      { inferenceId, evaluationId, runId },
       {
         headers: context.request.headers,
         actorId: new ObjectId(auth.session.user.id),

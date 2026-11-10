@@ -728,9 +728,19 @@ describe("model trial async flow", () => {
     expect(refreshed.prompt).toBe("Explain gravity in one sentence.");
     expect(refreshed.outputs).toEqual([]);
     expect(refreshed.judgments ?? []).toEqual([]);
+    expect(refreshed.runs).toHaveLength(1);
+    expect(refreshed.runs?.[0]?.models.map((model) => model.displayName)).toEqual([
+      "Alpha",
+      "Beta",
+    ]);
     expect(refreshed.winnerInferenceId).toBe("acme/alpha");
+    expect(refreshed.winnerRunId).toBe(refreshed.runs?.[0]?.id);
     const samePrompt = await waitForStatus(svc, created._id, "completed");
     expect(samePrompt?.winnerInferenceId).toBe("acme/alpha");
+    expect(samePrompt?.winnerRunId).toBe(samePrompt?.runs?.[0]?.id);
+    expect(samePrompt?.runs?.[0]?.outputs.find((row) => row.inferenceId === "acme/alpha")?.text).toContain(
+      "Explain gravity in one sentence.",
+    );
     expect(samePrompt?.outputs.find((row) => row.inferenceId === "acme/alpha")?.text).toContain(
       "Explain gravity in one sentence.",
     );
@@ -744,10 +754,16 @@ describe("model trial async flow", () => {
     expect(queued.prompt).toBe("Explain gravity in two sentences.");
     expect(queued.outputs).toEqual([]);
     expect(queued.judgments ?? []).toEqual([]);
+    expect(queued.runs).toHaveLength(2);
+    expect(queued.winnerRunId).toBe(queued.runs?.[0]?.id);
 
     const again = await waitForStatus(svc, created._id, "completed");
     expect(again?.prompt).toBe("Explain gravity in two sentences.");
     expect(again?.winnerInferenceId).toBe("acme/alpha");
+    expect(again?.winnerRunId).toBe(again?.runs?.[0]?.id);
+    expect(again?.runs?.[0]?.outputs.find((row) => row.inferenceId === "acme/alpha")?.text).toContain(
+      "Explain gravity in one sentence.",
+    );
     expect(again?.outputs.find((row) => row.inferenceId === "acme/alpha")?.text).toContain(
       "Explain gravity in two sentences.",
     );
@@ -758,6 +774,88 @@ describe("model trial async flow", () => {
       .collection(BILLING_ACCOUNTS_COLLECTION)
       .findOne({ organizationId: orgId });
     expect(billingAfter?.creditBalance).toBe(4);
+
+    const fromLatest = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/beta", runId: again?.currentRunId },
+      ctx,
+    );
+    expect(fromLatest.trial.winnerInferenceId).toBe("acme/beta");
+    expect(fromLatest.trial.winnerRunId).toBe(again?.currentRunId);
+    const fromFirst = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/alpha", runId: again?.runs?.[0]?.id },
+      ctx,
+    );
+    expect(fromFirst.trial.winnerInferenceId).toBe("acme/alpha");
+    expect(fromFirst.trial.winnerRunId).toBe(again?.runs?.[0]?.id);
+  });
+
+  it("reruns with a different model set and keeps every run available as a winner", async () => {
+    await seedOrgAndBilling(10);
+    await seedChatModels();
+    const svc = service();
+    const created = await svc.createAndRun(
+      {
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "Explain gravity in one sentence.",
+        inferenceIds: ["acme/alpha", "acme/beta"],
+      },
+      ctx,
+    );
+    await waitForStatus(svc, created._id, "completed");
+    await svc.setWinner(created._id, { inferenceId: "acme/alpha" }, ctx);
+
+    const queued = await svc.rerun(
+      created._id,
+      { prompt: "Explain gravity in one sentence.", inferenceIds: ["acme/beta"] },
+      ctx,
+    );
+    expect(queued.models.map((model) => model.inferenceId)).toEqual(["acme/beta"]);
+    expect(queued.runs?.[0]?.models.map((model) => model.inferenceId)).toEqual([
+      "acme/alpha",
+      "acme/beta",
+    ]);
+    expect(queued.winnerRunId).toBe(queued.runs?.[0]?.id);
+
+    const completed = await waitForStatus(svc, created._id, "completed");
+    expect(completed?.outputs).toHaveLength(1);
+    expect(completed?.outputs[0]?.inferenceId).toBe("acme/beta");
+
+    const firstRunWinner = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/alpha", runId: completed?.runs?.[0]?.id },
+      ctx,
+    );
+    expect(firstRunWinner.trial.winnerInferenceId).toBe("acme/alpha");
+    expect(firstRunWinner.trial.winnerRunId).toBe(completed?.runs?.[0]?.id);
+
+    await expect(
+      svc.setWinner(created._id, { inferenceId: "acme/alpha", runId: completed?.currentRunId }, ctx),
+    ).rejects.toBeInstanceOf(ModelMatcherInvalidStateError);
+
+    const latestWinner = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/beta", runId: completed?.currentRunId },
+      ctx,
+    );
+    expect(latestWinner.trial.winnerRunId).toBe(completed?.currentRunId);
+
+    const again = await svc.rerun(
+      created._id,
+      { prompt: "Name one planet.", inferenceIds: ["acme/alpha"] },
+      ctx,
+    );
+    expect(again.status).toBe("queued");
+    const duringRun = await svc.setWinner(
+      created._id,
+      { inferenceId: "acme/beta", runId: again.runs?.[1]?.id },
+      ctx,
+    );
+    expect(duringRun.trial.winnerInferenceId).toBe("acme/beta");
+    expect(duringRun.trial.winnerRunId).toBe(again.runs?.[1]?.id);
+    expect(duringRun.trial.status).toBe("queued");
   });
 
   it("keeps a completed match when a rerun cannot be paid for", async () => {

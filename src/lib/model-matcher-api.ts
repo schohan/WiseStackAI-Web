@@ -37,6 +37,19 @@ export interface ModelMatcherJudgment {
   createdBy?: string;
 }
 
+export interface ModelMatcherRun {
+  id: string;
+  prompt: string;
+  models: ModelMatcherSnapshotModel[];
+  outputs: ModelMatcherOutput[];
+  status: string;
+  runner?: "mock" | "live";
+  errorMessage?: string;
+  startedAt?: string;
+  completedAt?: string;
+  createdAt: string;
+}
+
 export interface ModelMatcherRecord {
   _id: string;
   presetId: string;
@@ -44,6 +57,8 @@ export interface ModelMatcherRecord {
   prompt: string;
   context?: string;
   promptProvenance?: string | null;
+  currentRunId?: string;
+  runs?: ModelMatcherRun[];
   models: ModelMatcherSnapshotModel[];
   runner?: "mock" | "live";
   outputs: ModelMatcherOutput[];
@@ -56,6 +71,7 @@ export interface ModelMatcherRecord {
   archivedAt?: string;
   progress: { completed: number; total: number };
   winnerInferenceId?: string;
+  winnerRunId?: string;
   winnerModelId?: string;
   creditsEstimated: number;
   creditsCharged: number;
@@ -135,7 +151,7 @@ export async function createModelMatcher(
 export async function rerunModelMatcher(
   orgId: string,
   trialId: string,
-  input: { prompt: string },
+  input: { prompt: string; inferenceIds?: string[] },
 ): Promise<ModelMatcherRecord> {
   const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}/rerun`, {
     method: "POST",
@@ -220,6 +236,7 @@ export async function setModelMatcherWinner(
   trialId: string,
   inferenceId: string,
   evaluationId?: string,
+  runId?: string,
 ): Promise<{
   trial: ModelMatcherRecord;
   shortlistStatus: string;
@@ -229,7 +246,7 @@ export async function setModelMatcherWinner(
   const res = await fetch(`/api/orgs/${orgId}/model-matcher/${trialId}/winner`, {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ inferenceId, evaluationId }),
+    body: JSON.stringify({ inferenceId, evaluationId, runId }),
   });
   const data = (await res.json().catch(() => ({}))) as {
     trial?: ModelMatcherRecord;

@@ -15,7 +15,9 @@ A tenant member with `modelMatcher.run` starts a match. Readers with `modelMatch
 
 - One document is one job. `job_id` equals `_id`.
 - The workflow is org- and workspace-scoped.
-- Pairwise ranking (Elo and win-loss) is computed from stored judgments.
+- Pairwise ranking (Elo and win-loss) is computed from stored judgments on the latest run.
+- A rerun keeps each finished attempt, including that attempt's models and outputs.
+- The winner may be any successful model from any finished run.
 
 ## API
 

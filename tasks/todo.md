@@ -1,3 +1,18 @@
+# Model matcher reruns keep every run
+
+A finished match can be run again with a different model set. Each finished run keeps its models and outputs. The winner can be any successful model from any run.
+
+## Plan
+- [x] Archive the finished run, including model names, instead of replacing its outputs.
+- [x] Accept a new model list on rerun. The match page can add and remove models before the next run.
+- [x] Let the winner point at a model on any finished run, including while a newer run is in progress.
+
+## Review
+- Flow tests cover a same-model rerun, a rerun that drops a model, and choosing a winner from an earlier run while the latest run is still queued.
+- On a completed match, search adds a model, the credit estimate follows the new count, removing every model disables Rerun, and the winner list includes the current run's model.
+
+---
+
 # Shared workflow log directory
 
 The execution plane writes `execution-plane.log` into the same directory as `control-plane.log`. Locally that is the repo `logs/` folder (`EXEC_LOG_DIR=../../../logs`, resolved from the service directory). In production both containers mount one absolute path and set `LOG_DIR` and `EXEC_LOG_DIR` to it. The admin logs page reads both files from the web process.

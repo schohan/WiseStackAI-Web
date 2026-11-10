@@ -2,6 +2,7 @@
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
+	import ModelMatcherRerunModels from "./ModelMatcherRerunModels.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
@@ -12,11 +13,21 @@
 		rerunModelMatcher,
 		setModelMatcherArchived,
 		listWorkspaceEvaluationsForShortlist,
+		fetchModelMatcherEstimateByCount,
 		setModelMatcherWinner,
 		type ModelMatcherJudgment,
 		type ModelMatcherRecord,
 		type ModelMatcherSnapshotModel,
 	} from "../../lib/model-matcher-api";
+	import {
+		listMatcherRuns,
+		parseWinnerChoice,
+		recordedWinner,
+		successfulRunModels,
+		winnerChoiceKey,
+		winnerIsOnCurrentRun,
+		winnerKeyFrom,
+	} from "../../lib/model-matcher-runs";
 	import { startModelMatcherPolling } from "../../lib/model-matcher-poll";
 	import type { ScenarioWorkspace } from "../../lib/find";
 	import {
@@ -53,7 +64,10 @@
 	let trial = $state<ModelMatcherRecord | null>(null);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let winnerId = $state("");
+	let winnerKey = $state("");
+	let nextModels = $state<Array<{ inferenceId: string; displayName: string }>>([]);
+	let modelsDirty = $state(false);
+	let rerunCredits = $state<number | null>(null);
 	let evaluationId = $state("");
 	let evaluations = $state<Array<{ _id: string; name: string; status: string }>>([]);
 	let shortlistNote = $state<string | null>(null);
@@ -97,6 +111,20 @@
 	const promptChanged = $derived(
 		trial ? promptDraft.trim() !== trial.prompt.trim() : false,
 	);
+
+	const modelsChanged = $derived.by(() => {
+		if (!trial) return false;
+		const current = trial.models.map((model) => model.inferenceId);
+		const next = nextModels.map((model) => model.inferenceId);
+		if (current.length !== next.length) return true;
+		return current.some((id, index) => id !== next[index]);
+	});
+
+	const runViews = $derived(trial ? listMatcherRuns(trial) : []);
+	const earlierRuns = $derived(runViews.filter((run) => !run.isCurrent));
+	const winnerGroups = $derived(runViews.filter((run) => successfulRunModels(run).length > 0));
+	const currentRunId = $derived(trial?.currentRunId || "current");
+	const savedWinner = $derived(trial ? recordedWinner(trial) : null);
 
 	const judgments = $derived((trial?.judgments ?? []) as ModelMatcherJudgment[]);
 
@@ -222,7 +250,8 @@
 			trial = t;
 			if (promptDraft === promptSynced) promptDraft = t.prompt;
 			promptSynced = t.prompt;
-			winnerId = t.winnerInferenceId ?? "";
+			winnerKey = winnerKeyFrom(t);
+			if (!modelsDirty) syncNextModels(t);
 			evaluations = evals;
 			syncPanes(t);
 		} catch (err) {
@@ -232,8 +261,34 @@
 		}
 	}
 
+	function syncNextModels(record: ModelMatcherRecord) {
+		nextModels = record.models.map((model) => ({
+			inferenceId: model.inferenceId,
+			displayName: model.displayName,
+		}));
+	}
+
 	$effect(() => {
 		void load();
+	});
+
+	$effect(() => {
+		const count = nextModels.length;
+		if (!canEditPrompt || count === 0) {
+			rerunCredits = null;
+			return;
+		}
+		let cancelled = false;
+		void fetchModelMatcherEstimateByCount(orgId, count)
+			.then((estimate) => {
+				if (!cancelled && count === nextModels.length) rerunCredits = estimate.creditsEstimated;
+			})
+			.catch(() => {
+				if (!cancelled && count === nextModels.length) rerunCredits = null;
+			});
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	$effect(() => {
@@ -293,19 +348,24 @@
 		if (!canRunModelMatcher || !trial) return;
 		const prompt = promptDraft.trim();
 		if (!prompt) return;
+		if (nextModels.length === 0) return;
 		if (trial.status === "completed") {
-			const changed = prompt !== trial.prompt.trim();
 			const confirmed = confirm(
-				changed
-					? "Run this match again with the updated prompt? The current response will be replaced."
-					: "Run this match again? The current response will be replaced.",
+				modelsChanged
+					? "Start a new run with the models you selected? Earlier runs stay on this match, and you can choose a winner from any of them."
+					: "Start a new run? Earlier runs stay on this match, and you can choose a winner from any of them.",
 			);
 			if (!confirmed) return;
 		}
 		busy = true;
 		error = null;
 		try {
-			const next = await rerunModelMatcher(orgId, trialId, { prompt });
+			const next = await rerunModelMatcher(orgId, trialId, {
+				prompt,
+				...(modelsChanged
+					? { inferenceIds: nextModels.map((model) => model.inferenceId) }
+					: {}),
+			});
 			promptDraft = next.prompt;
 			promptSynced = next.prompt;
 			panesInitialized = false;
@@ -314,7 +374,9 @@
 			leftStars = 0;
 			rightStars = 0;
 			focusPane = "none";
-			winnerId = next.winnerInferenceId ?? "";
+			modelsDirty = false;
+			syncNextModels(next);
+			winnerKey = winnerKeyFrom(next);
 			trial = next;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not run this match";
@@ -363,8 +425,8 @@
 				trial.judgments ?? [],
 				"human",
 			)[0];
-			if (top && !winnerId) {
-				winnerId = top.inferenceId;
+			if (top && !winnerKey) {
+				winnerKey = winnerChoiceKey(trial.currentRunId || "current", top.inferenceId);
 			}
 			advanceToNextPair();
 		} catch (err) {
@@ -375,17 +437,20 @@
 	}
 
 	async function onWinner() {
-		if (!trial || !winnerId) return;
+		const choice = parseWinnerChoice(winnerKey);
+		if (!trial || !choice) return;
 		busy = true;
 		shortlistNote = null;
 		try {
 			const result = await setModelMatcherWinner(
 				orgId,
 				trialId,
-				winnerId,
+				choice.inferenceId,
 				evaluationId || undefined,
+				choice.runId === "current" ? undefined : choice.runId,
 			);
 			trial = result.trial;
+			winnerKey = winnerKeyFrom(result.trial);
 			if (result.shortlistStatus === "appended") {
 				shortlistNote = "Selected model added to the evaluation shortlist.";
 			} else if (result.shortlistStatus === "unresolved") {
@@ -448,7 +513,17 @@
 
 	function selectHighestScore() {
 		const top = rankRows[0];
-		if (top) winnerId = top.inferenceId;
+		if (top) winnerKey = winnerChoiceKey(currentRunId, top.inferenceId);
+	}
+
+	function formatRunWhen(iso?: string): string {
+		if (!iso) return "";
+		return new Date(iso).toLocaleString(undefined, {
+			month: "short",
+			day: "numeric",
+			hour: "numeric",
+			minute: "2-digit",
+		});
 	}
 
 	function preferenceSummary(row: {
@@ -520,6 +595,88 @@
 	</div>
 {/snippet}
 
+{#snippet winnerForm(standalone: boolean)}
+	<form
+		class={standalone
+			? "mt-4 space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900"
+			: "space-y-3 border-t border-slate-200 px-4 py-4 dark:border-gray-700"}
+		onsubmit={(e) => {
+			e.preventDefault();
+			void onWinner();
+		}}
+	>
+		<div>
+			<h4 class="text-sm font-semibold text-slate-900 dark:text-white">Record selected model</h4>
+			<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
+				{#if savedWinner}
+					Currently recorded: {savedWinner.model.displayName}{#if runViews.length > 1}
+						from run {savedWinner.run.number}{/if}. Saving replaces that selection and can add it to an
+					evaluation shortlist.
+				{:else}
+					Choose a model from any run. Saving can add it to an evaluation shortlist.
+				{/if}
+			</p>
+		</div>
+		<div class="grid gap-3 sm:grid-cols-2">
+			<div>
+				<label
+					for="selected-model"
+					class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
+				>
+					Model
+				</label>
+				<select
+					id="selected-model"
+					bind:value={winnerKey}
+					class="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+				>
+					<option value="">Select a model</option>
+					{#each winnerGroups as run (run.id)}
+						<optgroup label={runViews.length > 1 ? `Run ${run.number}${run.isCurrent ? " · latest" : ""}` : "Models"}>
+							{#each successfulRunModels(run) as model (run.id + model.inferenceId)}
+								<option value={winnerChoiceKey(run.id, model.inferenceId)}>
+									{model.displayName}{runViews.length > 1 ? ` · Run ${run.number}` : ""}
+								</option>
+							{/each}
+						</optgroup>
+					{/each}
+				</select>
+			</div>
+			<div>
+				<label
+					for="selected-evaluation"
+					class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
+				>
+					Evaluation
+				</label>
+				<select
+					id="selected-evaluation"
+					bind:value={evaluationId}
+					class="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+				>
+					<option value="">Latest draft evaluation, if one exists</option>
+					{#each evaluations as ev}
+						<option value={ev._id}>{ev.name} ({ev.status})</option>
+					{/each}
+				</select>
+			</div>
+		</div>
+		<div class="flex flex-wrap gap-2">
+			<button type="submit" class="btn btn--primary text-sm" disabled={!winnerKey || busy}>
+				Save selection
+			</button>
+			{#if winnerKey}
+				<a href={FIND_ROUTES.workspaceEvaluationNew(workspaceId)} class="btn btn--secondary text-sm">
+					Start evaluation
+				</a>
+			{/if}
+		</div>
+		{#if shortlistNote}
+			<p class="text-xs text-slate-600 dark:text-slate-300">{shortlistNote}</p>
+		{/if}
+	</form>
+{/snippet}
+
 <FindModelsWorkspaceLayout
 	{orgId}
 	{workspaceId}
@@ -550,7 +707,7 @@
 						{matchTitle}
 					</h2>
 					<p class="mt-0.5 text-sm text-slate-600 dark:text-slate-300">
-						{trial.status} · {trial.categoryId}
+						{trial.status} · {trial.categoryId}{#if runViews.length > 1} · Run {runViews.length}{/if}
 					</p>
 				</div>
 				{#if canRunModelMatcher}
@@ -564,7 +721,7 @@
 								type="button"
 								class="btn btn--primary text-sm"
 								onclick={onRerun}
-								disabled={busy || !promptDraft.trim()}
+								disabled={busy || !promptDraft.trim() || nextModels.length === 0}
 							>
 								{busy ? "Starting…" : trial.status === "completed" ? "Rerun" : "Run again"}
 							</button>
@@ -619,27 +776,34 @@
 						<p class="mt-3 font-medium text-slate-900 dark:text-white">Context</p>
 						<p class="mt-1 whitespace-pre-wrap text-slate-700 dark:text-slate-200">{trial.context}</p>
 					{/if}
+					<ModelMatcherRerunModels
+						selected={nextModels}
+						disabled={busy}
+						onchange={(next) => {
+							modelsDirty = true;
+							nextModels = next;
+						}}
+					/>
 					<div class="mt-3 flex flex-wrap items-center gap-3">
 						<button
 							type="button"
 							class="btn btn--primary text-sm"
 							onclick={onRerun}
-							disabled={busy || !promptDraft.trim()}
+							disabled={busy || !promptDraft.trim() || nextModels.length === 0}
 						>
 							{busy ? "Starting…" : trial.status === "completed" ? "Rerun" : "Run again"}
 						</button>
 						<p class="text-xs text-slate-600 dark:text-slate-300">
 							{#if !promptDraft.trim()}
 								Enter a prompt to run this match again.
-							{:else if promptChanged}
-								Updates the prompt and replaces the current response
-								{#if trial.creditsEstimated > 0}
-									· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
-								{/if}
+							{:else if nextModels.length === 0}
+								Select at least one model.
 							{:else}
-								Replaces the current response
-								{#if trial.creditsEstimated > 0}
-									· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
+								Starts a new run{promptChanged ? " with the updated prompt" : ""}{modelsChanged
+									? " using the models selected above"
+									: ""}. Earlier runs stay available.
+								{#if rerunCredits != null && rerunCredits > 0}
+									· {rerunCredits} credit{rerunCredits === 1 ? "" : "s"}
 								{/if}
 							{/if}
 						</p>
@@ -690,7 +854,7 @@
 			{:else}
 				<p class="mb-3 text-xs text-slate-600 dark:text-slate-300">
 					{#if trial.runner === "mock"}Mock runner. No provider was called. {/if}
-					Models:
+					{runViews.length > 1 ? `Run ${runViews.length} models:` : "Models:"}
 					{trial.models
 						.map((model) => {
 							const served = outputFor(model.inferenceId)?.usage?.model;
@@ -1045,9 +1209,6 @@
 				{/if}
 
 				{#if trial.status === "completed"}
-					{@const recordedModel = successfulModels.find(
-						(model) => model.inferenceId === trial.winnerInferenceId,
-					)}
 					{@const topRow = rankRows[0]}
 					{@const hasScores = rankRows.some((row) => row.games > 0)}
 					<section
@@ -1137,10 +1298,12 @@
 										<button
 											type="button"
 											class="btn btn--secondary text-sm disabled:cursor-not-allowed disabled:opacity-60"
-											disabled={winnerId === topRow.inferenceId}
+											disabled={winnerKey === winnerChoiceKey(currentRunId, topRow.inferenceId)}
 											onclick={selectHighestScore}
 										>
-											{winnerId === topRow.inferenceId ? "Highest score selected" : "Select highest score"}
+											{winnerKey === winnerChoiceKey(currentRunId, topRow.inferenceId)
+												? "Highest score selected"
+												: "Select highest score"}
 										</button>
 									{/if}
 								</div>
@@ -1161,7 +1324,8 @@
 									<tbody>
 										{#each rankRows as row, i}
 											{@const out = outputFor(row.inferenceId)}
-											{@const recorded = trial.winnerInferenceId === row.inferenceId}
+											{@const recorded =
+												winnerIsOnCurrentRun(trial) && trial.winnerInferenceId === row.inferenceId}
 											<tr
 												class="border-slate-200 dark:border-gray-700 {i < rankRows.length - 1
 													? 'border-b'
@@ -1173,7 +1337,7 @@
 														<span class="font-medium text-slate-900 dark:text-white">
 															{row.displayName}
 														</span>
-														{#if winnerId === row.inferenceId}
+														{#if winnerKey === winnerChoiceKey(currentRunId, row.inferenceId)}
 															<span class="text-xs font-medium text-slate-600 dark:text-slate-300">
 																Selected
 															</span>
@@ -1208,84 +1372,89 @@
 						{/if}
 
 						{#if canRunModelMatcher}
-							<form
-								class="space-y-3 border-t border-slate-200 px-4 py-4 dark:border-gray-700"
-								onsubmit={(e) => {
-									e.preventDefault();
-									void onWinner();
-								}}
-							>
-								<div>
-									<h4 class="text-sm font-semibold text-slate-900 dark:text-white">
-										Record selected model
-									</h4>
-									<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-300">
-										{#if recordedModel}
-											Currently recorded: {recordedModel.displayName}. Saving replaces that selection
-											and can add it to an evaluation shortlist.
-										{:else}
-											Save the model to carry forward, and optionally add it to an evaluation shortlist.
-										{/if}
-									</p>
-								</div>
-								<div class="grid gap-3 sm:grid-cols-2">
-									<div>
-										<label
-											for="selected-model"
-											class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
-										>
-											Model
-										</label>
-										<select
-											id="selected-model"
-											bind:value={winnerId}
-											class="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
-										>
-											<option value="">Select a model</option>
-											{#each successfulModels as model}
-												<option value={model.inferenceId}>{model.displayName}</option>
-											{/each}
-										</select>
-									</div>
-									<div>
-										<label
-											for="selected-evaluation"
-											class="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-300"
-										>
-											Evaluation
-										</label>
-										<select
-											id="selected-evaluation"
-											bind:value={evaluationId}
-											class="block w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
-										>
-											<option value="">Latest draft evaluation, if one exists</option>
-											{#each evaluations as ev}
-												<option value={ev._id}>{ev.name} ({ev.status})</option>
-											{/each}
-										</select>
-									</div>
-								</div>
-								<div class="flex flex-wrap gap-2">
-									<button type="submit" class="btn btn--primary text-sm" disabled={!winnerId || busy}>
-										Save selection
-									</button>
-									{#if winnerId}
-										<a
-											href={FIND_ROUTES.workspaceEvaluationNew(workspaceId)}
-											class="btn btn--secondary text-sm"
-										>
-											Start evaluation
-										</a>
-									{/if}
-								</div>
-								{#if shortlistNote}
-									<p class="text-xs text-slate-600 dark:text-slate-300">{shortlistNote}</p>
-								{/if}
-							</form>
+							{@render winnerForm(false)}
 						{/if}
 					</section>
 				{/if}
+			{/if}
+
+			{#if earlierRuns.length > 0}
+				<section class="mt-4 space-y-3">
+					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Earlier runs</h3>
+					{#each earlierRuns as run (run.id)}
+						<article
+							class="rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900"
+						>
+							<header class="flex flex-wrap items-baseline justify-between gap-2">
+								<h4 class="text-sm font-medium text-slate-900 dark:text-white">
+									Run {run.number}
+									<span class="font-normal text-slate-600 dark:text-slate-300">· {run.status}</span>
+								</h4>
+								{#if formatRunWhen(run.completedAt ?? run.createdAt)}
+									<p class="text-xs text-slate-600 dark:text-slate-300">
+										{formatRunWhen(run.completedAt ?? run.createdAt)}
+									</p>
+								{/if}
+							</header>
+							<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
+								Models: {run.models.map((model) => model.displayName).join(", ") || "None recorded"}
+							</p>
+							{#if run.prompt.trim() !== trial.prompt.trim()}
+								<p class="mt-2 line-clamp-3 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
+									{run.prompt}
+								</p>
+							{/if}
+							{#if run.errorMessage}
+								<p class="mt-2 text-sm text-amber-700 dark:text-amber-300">{run.errorMessage}</p>
+							{/if}
+							<div class="mt-3 space-y-2">
+								{#each run.models as model (model.inferenceId)}
+									{@const out = run.outputs.find((row) => row.inferenceId === model.inferenceId)}
+									{@const choice = winnerChoiceKey(run.id, model.inferenceId)}
+									{@const succeeded = Boolean(out?.text) && !out?.error}
+									<details class="rounded-lg border border-slate-200 dark:border-gray-700">
+										<summary class="px-3 py-2 text-sm font-medium text-slate-900 dark:text-white">
+											{model.displayName}
+											<span class="font-normal text-slate-500 dark:text-slate-400">
+												{model.inferenceId}
+											</span>
+											{#if savedWinner?.run.id === run.id && savedWinner.model.inferenceId === model.inferenceId}
+												<span class="ml-1 text-xs font-medium text-emerald-700 dark:text-emerald-400">
+													Recorded winner
+												</span>
+											{/if}
+										</summary>
+										<div class="space-y-2 px-3 pb-3">
+											{#if out?.error}
+												<p class="text-sm text-red-600">{out.error}</p>
+											{:else if out?.text}
+												<p class="whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">
+													{out.text}
+												</p>
+											{:else}
+												<p class="text-sm text-slate-600 dark:text-slate-300">No response recorded.</p>
+											{/if}
+											{#if succeeded && canRunModelMatcher}
+												<button
+													type="button"
+													class="btn text-xs"
+													disabled={busy}
+													onclick={() => (winnerKey = choice)}
+												>
+													{winnerKey === choice ? "Selected" : "Select as winner"}
+												</button>
+											{/if}
+										</div>
+									</details>
+								{/each}
+							</div>
+						</article>
+					{/each}
+				</section>
+			{/if}
+
+			{#if canRunModelMatcher && winnerGroups.length > 0 && !(trial.status === "completed" && successfulModels.length > 0)}
+				{@render winnerForm(true)}
 			{/if}
 		{/if}
 	</WorkspaceTabPanel>

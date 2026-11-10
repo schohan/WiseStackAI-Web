@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 
@@ -21,6 +22,67 @@ MODEL_MATCHER_LIVE_CONCURRENCY = 4
 
 def failed_models_message(failed: int, total: int) -> str:
     return f"{failed} of {total} models failed"
+
+
+# Keep this text identical to PROVIDER_ACCOUNT_LIMIT_MESSAGE in
+# src/lib/shared/provider-account-failure.ts.
+PROVIDER_ACCOUNT_LIMIT_MESSAGE = (
+    "WiseStackAI could not complete this request because of an internal account issue. "
+    "This is not a problem with your billing. Please contact customer service at support@wisestackai.com."
+)
+
+_PROVIDER_ACCOUNT_LIMIT = re.compile(
+    r"requires more credits|can only afford|fewer max_tokens|key limit exceeded|"
+    r"monthly limit|payment required|\b402\b|openrouter\.ai|provider account",
+    re.IGNORECASE,
+)
+
+
+def is_provider_account_limit(message: str | None) -> bool:
+    """WiseStackAI's provider key is out of credits or tokens, not the customer's balance."""
+    if not message:
+        return False
+    text = message.strip()
+    if text == PROVIDER_ACCOUNT_LIMIT_MESSAGE:
+        return True
+    return bool(_PROVIDER_ACCOUNT_LIMIT.search(text))
+
+
+def published_error_message(outputs: list[ModelMatcherRunOutput]) -> str | None:
+    failed = [row for row in outputs if row.error or not row.text]
+    if not failed:
+        return None
+    # A partial run still says how many models failed. The model card carries
+    # the customer-service text. When every model failed for this reason, that
+    # text replaces the count so the page does not look like a generic crash.
+    if len(failed) == len(outputs) and all(
+        row.error and is_provider_account_limit(row.error) for row in failed
+    ):
+        return PROVIDER_ACCOUNT_LIMIT_MESSAGE
+    return failed_models_message(len(failed), len(outputs))
+
+
+def published_outputs(outputs: list[ModelMatcherRunOutput]) -> list[ModelMatcherRunOutput]:
+    published: list[ModelMatcherRunOutput] = []
+    for row in outputs:
+        if row.error and is_provider_account_limit(row.error):
+            published.append(row.model_copy(update={"error": PROVIDER_ACCOUNT_LIMIT_MESSAGE}))
+        else:
+            published.append(row)
+    return published
+
+
+_LONG_SECRET = re.compile(r"[0-9a-fA-F]{32,}")
+
+
+def model_failure_details(outputs: list[ModelMatcherRunOutput]) -> list[dict[str, str]]:
+    """Provider errors for the log line. Long hex tokens are redacted."""
+    details: list[dict[str, str]] = []
+    for row in outputs:
+        if row.error or not row.text:
+            message = _LONG_SECRET.sub("[redacted]", row.error or "empty response")
+            details.append({"inference_id": row.inference_id, "error": message[:500]})
+    return details
 
 
 def _native_model_id(inference_id: str, adapter: str | None, provider_slug: str | None) -> str:
@@ -257,6 +319,8 @@ async def run_live_model_matcher(
     ]
     failed = sum(1 for row in resolved if row.error or not row.text)
     succeeded = total - failed
+    error_message = published_error_message(resolved)
+    customer_outputs = published_outputs(resolved)
 
     if succeeded == 0:
         registry.set_status(
@@ -264,11 +328,17 @@ async def run_live_model_matcher(
             "failed",
             progress=1.0,
             completed_at=datetime.now(UTC),
-            outputs=resolved,
-            error_message=failed_models_message(failed, total),
+            outputs=customer_outputs,
+            error_message=error_message,
             message="Model matcher failed",
         )
-        logger.info("live model matcher failed", job_id=job_id, failed=failed, total=total)
+        logger.error(
+            "live model matcher failed",
+            job_id=job_id,
+            failed=failed,
+            total=total,
+            errors=model_failure_details(resolved),
+        )
         return
 
     registry.set_status(
@@ -276,8 +346,11 @@ async def run_live_model_matcher(
         "completed",
         progress=1.0,
         completed_at=datetime.now(UTC),
-        outputs=resolved,
-        error_message=failed_models_message(failed, total) if failed else None,
+        outputs=customer_outputs,
+        error_message=error_message,
         message="Model matcher complete",
     )
-    logger.info("live model matcher complete", job_id=job_id, models=total, failed=failed)
+    complete_fields: dict[str, object] = {"job_id": job_id, "models": total, "failed": failed}
+    if failed:
+        complete_fields["errors"] = model_failure_details(resolved)
+    logger.info("live model matcher complete", **complete_fields)

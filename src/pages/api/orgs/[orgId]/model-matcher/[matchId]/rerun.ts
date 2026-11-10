@@ -30,6 +30,9 @@ export async function POST(context: APIContext): Promise<Response> {
   }
 
   const prompt = typeof body.prompt === "string" ? body.prompt : "";
+  const inferenceIds = Array.isArray(body.inferenceIds)
+    ? body.inferenceIds.map(String).map((id) => id.trim()).filter(Boolean)
+    : undefined;
 
   try {
     const actor = await loadPromptActor(
@@ -43,6 +46,7 @@ export async function POST(context: APIContext): Promise<Response> {
       trialId,
       {
         prompt,
+        ...(inferenceIds ? { inferenceIds } : {}),
         mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,
       },
       {

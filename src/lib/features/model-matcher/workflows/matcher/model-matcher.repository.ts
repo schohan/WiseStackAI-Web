@@ -2,6 +2,8 @@ import { type Db, ObjectId } from "mongodb";
 import {
   MODEL_MATCHERS_COLLECTION,
   type ModelMatcherDocument,
+  type ModelMatcherRun,
+  type ModelMatcherSnapshotModel,
   type ModelMatcherStatus,
 } from "./model-matcher.schema";
 
@@ -69,7 +71,7 @@ export class ModelMatcherRepository {
   }
 
   /**
-   * Replace a finished match with a new queued run.
+   * Archive the finished run and queue another on the same match.
    * Returns null when the match is no longer in a terminal status.
    */
   async resetForRerun(
@@ -80,7 +82,10 @@ export class ModelMatcherRepository {
       creditsEstimated: number;
       creditsCharged: number;
       executionJobId: string;
-      totalModels: number;
+      models: ModelMatcherSnapshotModel[];
+      currentRunId: string;
+      archivedRun: ModelMatcherRun;
+      winnerRunId?: string;
     },
   ): Promise<ModelMatcherDocument | null> {
     return this.col().findOneAndUpdate(
@@ -95,15 +100,19 @@ export class ModelMatcherRepository {
           ...(patch.promptTemplateEdited != null
             ? { promptTemplateEdited: patch.promptTemplateEdited }
             : {}),
+          models: patch.models,
+          currentRunId: patch.currentRunId,
+          ...(patch.winnerRunId ? { winnerRunId: patch.winnerRunId } : {}),
           status: "queued",
           outputs: [],
           judgments: [],
-          progress: { completed: 0, total: patch.totalModels },
+          progress: { completed: 0, total: patch.models.length },
           creditsEstimated: patch.creditsEstimated,
           creditsCharged: patch.creditsCharged,
           executionJobId: patch.executionJobId,
           updatedAt: new Date(),
         },
+        $push: { runs: patch.archivedRun },
         $unset: {
           errorMessage: "",
           completedAt: "",

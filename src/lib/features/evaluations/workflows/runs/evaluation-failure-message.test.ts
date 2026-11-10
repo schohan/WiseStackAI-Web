@@ -18,12 +18,15 @@ describe("userFacingEvaluationFailure", () => {
 		expect(failure.logDetail).toBe(raw);
 	});
 
-	it("replaces a provider credit error with a short credit message", () => {
+	it("treats a provider credit error as an application issue", () => {
 		const failure = userFacingEvaluationFailure(
 			"OpenRouter request failed (402): insufficient credits on the provider account",
 		);
-		expect(failure.code).toBe("insufficient_credits");
-		expect(failure.errorMessage).toBe(EVALUATION_INSUFFICIENT_CREDITS_MESSAGE);
+		expect(failure.code).toBe("internal");
+		expect(failure.errorMessage).toContain("not a problem with your billing");
+		expect(failure.errorMessage).toContain("customer service");
+		expect(failure.errorMessage).not.toContain("OpenRouter");
+		expect(isInsufficientCreditsFailure(failure.errorMessage)).toBe(false);
 		expect(failure.logDetail).toContain("provider account");
 	});
 

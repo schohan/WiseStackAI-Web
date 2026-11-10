@@ -38,6 +38,7 @@ import {
 import { PromptNotFoundError } from "../../../../modules/prompts/prompt.schema";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { ModelMatcherBackendClient, ModelMatcherBackendError } from "../../../../modules/model-matcher-backend-client";
+import { customerFacingProviderError } from "../../../../shared/provider-account-failure";
 import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
 import { ModelMatcherRepository } from "./model-matcher.repository";
 import {
@@ -57,6 +58,8 @@ import {
   type ModelMatcherJudgmentPreference,
   type ModelMatcherJudgmentStars,
   type ModelMatcherOutput,
+  type ModelMatcherRun,
+  type ModelMatcherSnapshotModel,
   type SetModelMatcherWinnerInput,
   type ModelMatcherShortlistStatus,
 } from "./model-matcher.schema";
@@ -144,13 +147,43 @@ function normalizeStar(
 }
 
 export function serializeModelMatcher(doc: ModelMatcherDocument): Record<string, unknown> {
-  return JSON.parse(
+  const body = JSON.parse(
     JSON.stringify(doc, (_key, value) => {
       if (value instanceof ObjectId) return value.toString();
       if (value instanceof Date) return value.toISOString();
       return value;
     }),
   ) as Record<string, unknown>;
+  if (typeof body.errorMessage === "string") {
+    body.errorMessage = customerFacingProviderError(body.errorMessage);
+  }
+  sanitizeMatcherErrors(body);
+  return body;
+}
+
+function sanitizeOutputError(output: unknown) {
+  if (!output || typeof output !== "object" || !("error" in output)) return;
+  const row = output as { error?: unknown };
+  if (typeof row.error === "string") {
+    row.error = customerFacingProviderError(row.error);
+  }
+}
+
+function sanitizeMatcherErrors(body: Record<string, unknown>) {
+  if (Array.isArray(body.outputs)) {
+    for (const output of body.outputs) sanitizeOutputError(output);
+  }
+  if (!Array.isArray(body.runs)) return;
+  for (const run of body.runs) {
+    if (!run || typeof run !== "object") continue;
+    const record = run as { errorMessage?: unknown; outputs?: unknown };
+    if (typeof record.errorMessage === "string") {
+      record.errorMessage = customerFacingProviderError(record.errorMessage);
+    }
+    if (Array.isArray(record.outputs)) {
+      for (const output of record.outputs) sanitizeOutputError(output);
+    }
+  }
 }
 
 export class ModelMatcherService {
@@ -290,65 +323,7 @@ export class ModelMatcherService {
       throw new ModelMatcherInvalidStateError("presetId is invalid");
     }
 
-    let resolvedModels;
-    try {
-      if (input.inferenceIds?.length) {
-        resolvedModels = await this.scoring.resolveSelectedModels({
-          categoryId: input.categoryId,
-          inferenceIds: input.inferenceIds,
-          maxModels: MODEL_MATCHER_MAX_MODELS,
-        });
-      } else {
-        const preview = await this.scoring.previewTopN({
-          categoryId: input.categoryId,
-          providerSlugs: input.providerSlugs,
-          topN: input.topN,
-        });
-        if (preview.models.length === 0) {
-          throw new ModelMatcherInvalidStateError(
-            preview.warning ?? "No active models match this category and provider filter.",
-          );
-        }
-        resolvedModels = preview.models;
-      }
-    } catch (err) {
-      if (err instanceof ScoringProfileValidationError || err instanceof ModelMatcherInvalidStateError) {
-        throw err instanceof ModelMatcherInvalidStateError
-          ? err
-          : new ModelMatcherInvalidStateError(err.message);
-      }
-      throw err;
-    }
-
-    const activePolicies = await new CompliancePolicyRepository(
-      this.db,
-      this.orgId,
-    ).list(true);
-    const hasActivePolicies = activePolicies.length > 0 &&
-      (await getComplianceAccess(this.db, this.orgId)).policiesEnabled;
-    if (hasActivePolicies) {
-      const resolvedCatalog = await this.registry.resolveCatalogModelIds(
-        resolvedModels.map((model) => model.inferenceId),
-      );
-      const catalogModels = await this.modelRepo.findModelsByIds(
-        resolvedCatalog.modelIds.map((id) => new ObjectId(id)),
-      );
-      const compliant = await new ComplianceService(
-        this.db,
-        this.orgId,
-      ).filterModels(catalogModels);
-      const allowedIds = new Set(compliant.allowed.map((model) => model._id.toString()));
-      resolvedModels = resolvedModels.filter((model) => {
-        const id = resolvedCatalog.byInferenceId[model.inferenceId];
-        return id != null && allowedIds.has(id);
-      });
-      if (resolvedModels.length === 0) {
-        throw new ModelMatcherInvalidStateError(
-          "No models satisfy the organization compliance policy",
-        );
-      }
-    }
-
+    const resolvedModels = await this.resolveSnapshotModels(input);
     const creditsEstimated = estimateModelMatcherCredits(resolvedModels.length);
     const now = new Date();
 
@@ -372,13 +347,8 @@ export class ModelMatcherService {
             promptTemplateEdited: binding.promptTemplateEdited === true,
           }
         : {}),
-      models: resolvedModels.map((m) => ({
-        inferenceId: m.inferenceId,
-        displayName: m.displayName,
-        providerSlug: m.providerSlug,
-        rank: m.rank,
-        finalScore: m.finalScore,
-      })),
+      currentRunId: new ObjectId().toString(),
+      models: resolvedModels,
       outputs: [],
       ...(planningScenario ? { planningScenario } : {}),
       judgments: [],
@@ -443,9 +413,9 @@ export class ModelMatcherService {
 
   /**
    * Run a finished match again on the same record.
-   * The new run replaces the previous outputs and votes.
-   * An edited prompt replaces the stored prompt. The selected winner is kept
-   * so the list can show that model's new response.
+   * The finished attempt is kept, including its models and outputs.
+   * Pass inferenceIds to run a different set of models. The winner stays on
+   * the run it was chosen from.
    */
   async rerun(
     trialId: ObjectId,
@@ -464,8 +434,28 @@ export class ModelMatcherService {
       throw new ModelMatcherInvalidStateError("prompt is required");
     }
 
+    const archivedRun = this.snapshotFinishedRun(trial);
+    if (input.inferenceIds && input.inferenceIds.length === 0) {
+      throw new ModelMatcherInvalidStateError("Select at least one model.");
+    }
+    const nextModels = input.inferenceIds
+      ? await this.resolveSnapshotModels({
+          categoryId: trial.categoryId,
+          inferenceIds: input.inferenceIds,
+        })
+      : trial.models;
+    const modelsChanged = nextModels !== trial.models;
+    const previousModels = trial.models;
+    const previousRoutes = trial.billingRoutes;
+    const previousRunner = trial.runner;
+    trial.models = nextModels;
+
+    const winnerPinnedToCurrent =
+      Boolean(trial.winnerInferenceId) &&
+      (!trial.winnerRunId || trial.winnerRunId === archivedRun.id);
+
     const promptTemplateEdited = await this.promptEditedFlag(trial, prompt, ctx);
-    const creditsEstimated = estimateModelMatcherCredits(trial.models.length);
+    const creditsEstimated = estimateModelMatcherCredits(nextModels.length);
     if (creditsEstimated > 0) {
       try {
         await this.billing.deductCredits(
@@ -475,6 +465,7 @@ export class ModelMatcherService {
           ctx,
         );
       } catch (err) {
+        trial.models = previousModels;
         if (trial.status !== "completed") {
           await this.markTrialFailed(trial._id, {
             errorMessage: err instanceof Error ? err.message : "Insufficient credits",
@@ -491,6 +482,15 @@ export class ModelMatcherService {
       await this.submitTrialJob(trial, prompt, input.mockScenario);
     } catch (err) {
       const message = modelMatcherSubmitErrorMessage(err);
+      trial.models = previousModels;
+      trial.billingRoutes = previousRoutes;
+      trial.runner = previousRunner;
+      if (modelsChanged) {
+        await this.repo.update(trial._id, {
+          ...(previousRoutes ? { billingRoutes: previousRoutes } : {}),
+          ...(previousRunner ? { runner: previousRunner } : {}),
+        });
+      }
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       if (trial.status !== "completed") {
         await this.markTrialFailed(trial._id, { errorMessage: message });
@@ -504,9 +504,13 @@ export class ModelMatcherService {
       creditsEstimated,
       creditsCharged: creditsEstimated,
       executionJobId: trial._id.toString(),
-      totalModels: trial.models.length,
+      models: nextModels,
+      currentRunId: new ObjectId().toString(),
+      archivedRun,
+      ...(winnerPinnedToCurrent ? { winnerRunId: archivedRun.id } : {}),
     });
     if (!queued) {
+      trial.models = previousModels;
       await this.refundCreditsIfNeeded(trial._id, creditsEstimated);
       throw new ModelMatcherInvalidStateError("This match is already running");
     }
@@ -520,7 +524,9 @@ export class ModelMatcherService {
         resourceId: trial._id,
         after: {
           previousStatus: trial.status,
-          promptChanged: prompt !== trial.prompt.trim(),
+          promptChanged: prompt !== archivedRun.prompt.trim(),
+          modelsChanged,
+          modelCount: nextModels.length,
           creditsEstimated,
         },
         headers: ctx.headers,
@@ -528,6 +534,98 @@ export class ModelMatcherService {
     );
 
     return queued;
+  }
+
+  private async resolveSnapshotModels(input: {
+    categoryId: string;
+    providerSlugs?: string[];
+    topN?: number;
+    inferenceIds?: string[];
+  }): Promise<ModelMatcherSnapshotModel[]> {
+    let resolvedModels;
+    try {
+      if (input.inferenceIds?.length) {
+        resolvedModels = await this.scoring.resolveSelectedModels({
+          categoryId: input.categoryId,
+          inferenceIds: input.inferenceIds,
+          maxModels: MODEL_MATCHER_MAX_MODELS,
+        });
+      } else {
+        const preview = await this.scoring.previewTopN({
+          categoryId: input.categoryId,
+          providerSlugs: input.providerSlugs,
+          topN: input.topN,
+        });
+        if (preview.models.length === 0) {
+          throw new ModelMatcherInvalidStateError(
+            preview.warning ?? "No active models match this category and provider filter.",
+          );
+        }
+        resolvedModels = preview.models;
+      }
+    } catch (err) {
+      if (err instanceof ScoringProfileValidationError || err instanceof ModelMatcherInvalidStateError) {
+        throw err instanceof ModelMatcherInvalidStateError
+          ? err
+          : new ModelMatcherInvalidStateError(err.message);
+      }
+      throw err;
+    }
+
+    const activePolicies = await new CompliancePolicyRepository(
+      this.db,
+      this.orgId,
+    ).list(true);
+    const hasActivePolicies = activePolicies.length > 0 &&
+      (await getComplianceAccess(this.db, this.orgId)).policiesEnabled;
+    if (hasActivePolicies) {
+      const resolvedCatalog = await this.registry.resolveCatalogModelIds(
+        resolvedModels.map((model) => model.inferenceId),
+      );
+      const catalogModels = await this.modelRepo.findModelsByIds(
+        resolvedCatalog.modelIds.map((id) => new ObjectId(id)),
+      );
+      const compliant = await new ComplianceService(
+        this.db,
+        this.orgId,
+      ).filterModels(catalogModels);
+      const allowedIds = new Set(compliant.allowed.map((model) => model._id.toString()));
+      resolvedModels = resolvedModels.filter((model) => {
+        const id = resolvedCatalog.byInferenceId[model.inferenceId];
+        return id != null && allowedIds.has(id);
+      });
+      if (resolvedModels.length === 0) {
+        throw new ModelMatcherInvalidStateError(
+          "No models satisfy the organization compliance policy",
+        );
+      }
+    }
+
+    return resolvedModels.map((model) => ({
+      inferenceId: model.inferenceId,
+      displayName: model.displayName,
+      providerSlug: model.providerSlug,
+      rank: model.rank,
+      finalScore: model.finalScore,
+    }));
+  }
+
+  private snapshotFinishedRun(trial: ModelMatcherDocument): ModelMatcherRun {
+    if (trial.status !== "completed" && trial.status !== "failed" && trial.status !== "cancelled") {
+      throw new ModelMatcherInvalidStateError("This match is already running");
+    }
+    return {
+      id: trial.currentRunId ?? new ObjectId().toString(),
+      prompt: trial.prompt,
+      models: trial.models.map((model) => ({ ...model })),
+      outputs: trial.outputs.map((output) => ({ ...output })),
+      status: trial.status,
+      ...(trial.runner ? { runner: trial.runner } : {}),
+      ...(trial.errorMessage ? { errorMessage: trial.errorMessage } : {}),
+      ...(trial.startedAt ? { startedAt: trial.startedAt } : {}),
+      ...(trial.completedAt ? { completedAt: trial.completedAt } : {}),
+      createdAt: trial.startedAt ?? trial.createdAt,
+    };
   }
 
   async syncFromBackend(
@@ -568,7 +666,7 @@ export class ModelMatcherService {
           progress,
           startedAt:
             remote.status === "running" && !trial.startedAt ? new Date() : trial.startedAt,
-          errorMessage: remote.error_message,
+          errorMessage: customerFacingProviderError(remote.error_message),
         })) ?? trial
       );
     }
@@ -578,11 +676,11 @@ export class ModelMatcherService {
         remote.status === "failed"
           ? await this.markTrialFailed(trialId, {
               progress,
-              errorMessage: remote.error_message,
+              errorMessage: customerFacingProviderError(remote.error_message),
             })
           : await this.repo.setStatus(trialId, remote.status, {
               progress,
-              errorMessage: remote.error_message,
+              errorMessage: customerFacingProviderError(remote.error_message),
             });
       await this.refundCreditsIfNeeded(trialId, trial.creditsCharged);
       return updated ?? trial;
@@ -600,13 +698,13 @@ export class ModelMatcherService {
           ...(usage?.promptTokens != null ? { inputTokenCount: usage.promptTokens } : {}),
           ...(usage?.completionTokens != null ? { outputTokenCount: usage.completionTokens } : {}),
           ...(usage ? { usage } : {}),
-          error: row.error,
+          error: customerFacingProviderError(row.error),
         };
       }));
       const updated = await this.repo.setStatus(trialId, "completed", {
         outputs,
         progress: { completed: total, total },
-        errorMessage: results.error_message,
+        errorMessage: customerFacingProviderError(results.error_message),
       });
       await this.recordMatcherProviderCosts(trial, outputs);
       void ctx;
@@ -901,12 +999,9 @@ export class ModelMatcherService {
     await this.assertEnabled();
     const trial = await this.repo.findById(trialId);
     if (!trial) throw new ModelMatcherNotFoundError(trialId.toString());
-    if (trial.status !== "completed") {
-      throw new ModelMatcherInvalidStateError("Winner can only be set on a completed trial");
-    }
 
     const inferenceId = input.inferenceId.trim();
-    this.assertSuccessfulOutput(trial, inferenceId);
+    const located = this.locateWinnerRun(trial, inferenceId, input.runId);
 
     const resolved = await this.registry.resolveCatalogModelIds([inferenceId]);
     const winnerModelId = resolved.byInferenceId[inferenceId] ?? null;
@@ -935,6 +1030,7 @@ export class ModelMatcherService {
     const updated = await this.repo.update(trialId, {
       winnerInferenceId: inferenceId,
       winnerModelId: winnerModelId ?? undefined,
+      ...(located.runId ? { winnerRunId: located.runId } : {}),
     });
 
     await this.auditRepo.log(
@@ -946,6 +1042,7 @@ export class ModelMatcherService {
         resourceId: trialId,
         after: {
           winnerInferenceId: inferenceId,
+          winnerRunId: located.runId,
           winnerModelId,
           shortlistStatus,
           evaluationId,
@@ -960,6 +1057,37 @@ export class ModelMatcherService {
       evaluationId,
       winnerModelId,
     };
+  }
+
+  private locateWinnerRun(
+    trial: ModelMatcherDocument,
+    inferenceId: string,
+    runId?: string,
+  ): { runId?: string } {
+    const requested = runId?.trim() || undefined;
+    const archived = requested ? trial.runs?.find((run) => run.id === requested) : undefined;
+    const useCurrent = !requested || requested === trial.currentRunId;
+    if (requested && !useCurrent && !archived) {
+      throw new ModelMatcherInvalidStateError(`Run "${requested}" was not part of this match`);
+    }
+    const models = useCurrent ? trial.models : archived!.models;
+    const outputs = useCurrent ? trial.outputs : archived!.outputs;
+    const status = useCurrent ? trial.status : archived!.status;
+    if (status !== "completed") {
+      throw new ModelMatcherInvalidStateError("Winner can only be set on a completed run");
+    }
+    if (!models.some((model) => model.inferenceId === inferenceId)) {
+      throw new ModelMatcherInvalidStateError(
+        `Model "${inferenceId}" was not part of this run`,
+      );
+    }
+    const output = outputs.find((row) => row.inferenceId === inferenceId);
+    if (!output?.text || output.error) {
+      throw new ModelMatcherInvalidStateError(
+        `Model "${inferenceId}" did not produce a successful output`,
+      );
+    }
+    return { runId: useCurrent ? trial.currentRunId : archived!.id };
   }
 
   private assertSuccessfulOutput(

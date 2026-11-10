@@ -1,3 +1,5 @@
+import { isProviderAccountLimitFailure, PROVIDER_ACCOUNT_LIMIT_MESSAGE } from "../../../../shared/provider-account-failure";
+
 /** Shown when a run fails for a reason the user can act on by adding credits. */
 export const EVALUATION_INSUFFICIENT_CREDITS_MESSAGE =
 	"You don't have enough credits to run this evaluation. Add credits and try again.";
@@ -52,6 +54,7 @@ export interface ClassifiedEvaluationFailure extends EvaluationFailureMessage {
 
 export function isInsufficientCreditsFailure(message: string | null | undefined): boolean {
 	if (!message) return false;
+	if (isProviderAccountLimitFailure(message)) return false;
 	if (message === EVALUATION_INSUFFICIENT_CREDITS_MESSAGE) return true;
 	return CREDIT_PATTERN.test(message);
 }
@@ -64,6 +67,13 @@ export function userFacingEvaluationFailure(
 	raw: string | null | undefined,
 ): EvaluationFailureMessage {
 	const detail = (raw ?? "").trim();
+	if (isProviderAccountLimitFailure(detail)) {
+		return {
+			code: "internal",
+			errorMessage: PROVIDER_ACCOUNT_LIMIT_MESSAGE,
+			logDetail: detail || "provider account limit",
+		};
+	}
 	if (isInsufficientCreditsFailure(detail)) {
 		return {
 			code: "insufficient_credits",

@@ -11,6 +11,7 @@
 		setModelMatcherArchived,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
+	import { listMatcherRuns } from "../../lib/model-matcher-runs";
 	import { startModelMatcherPolling } from "../../lib/model-matcher-poll";
 	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 	import type { ScenarioWorkspace } from "../../lib/find";
@@ -26,6 +27,7 @@
 	interface MatchWinner {
 		name: string;
 		provider: string;
+		prompt: string;
 		text?: string;
 		error?: string;
 		latencyMs?: number;
@@ -213,11 +215,8 @@
 		const prompt = promptDraft.trim();
 		if (!prompt) return;
 		if (trial.status === "completed") {
-			const changed = prompt !== trial.prompt.trim();
 			const confirmed = confirm(
-				changed
-					? "Run this match again with the updated prompt? The current response will be replaced."
-					: "Run this match again? The current response will be replaced.",
+				"Start a new run with the same models? Earlier runs stay on this match, and you can choose a winner from any of them.",
 			);
 			if (!confirmed) return;
 		}
@@ -293,12 +292,18 @@
 	function matchWinner(trial: ModelMatcherRecord): MatchWinner | null {
 		const inferenceId = trial.winnerInferenceId;
 		if (!inferenceId) return null;
-		const model = trial.models.find((item) => item.inferenceId === inferenceId);
-		const output = trial.outputs.find((item) => item.inferenceId === inferenceId);
+		const runs = listMatcherRuns(trial);
+		const run =
+			(trial.winnerRunId ? runs.find((item) => item.id === trial.winnerRunId) : undefined) ??
+			runs.find((item) => item.isCurrent);
+		if (!run) return null;
+		const model = run.models.find((item) => item.inferenceId === inferenceId);
+		const output = run.outputs.find((item) => item.inferenceId === inferenceId);
 		const text = output?.text?.trim();
 		return {
 			name: model?.displayName ?? "Selected model",
 			provider: model ? providerLabel(model.providerSlug) : "",
+			prompt: run.prompt,
 			text: text || undefined,
 			error: output?.error,
 			latencyMs: output?.latencyMs,
@@ -510,9 +515,8 @@
 											Cancel
 										</button>
 										<p class="text-xs text-slate-600 dark:text-slate-300">
-											{promptDraft.trim() !== trial.prompt.trim()
-												? "Updates the prompt and replaces the current response"
-												: "Replaces the current response"}
+											Starts a new run with the same models. Change models from the match page.
+											Earlier runs stay available.
 											{#if trial.creditsEstimated > 0}
 												· {trial.creditsEstimated} credit{trial.creditsEstimated === 1 ? "" : "s"}
 											{/if}
@@ -592,10 +596,15 @@
 							<div
 								class="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-3 text-xs text-slate-600 dark:border-gray-700 dark:text-slate-300"
 							>
-								<p>
+								<p class="min-w-0 truncate">
 									{categoryLabel(trial.categoryId)}
 									<span aria-hidden="true"> · </span>
-									{trial.models.length} model{trial.models.length === 1 ? "" : "s"}
+									{trial.models.map((model) => model.displayName).join(", ") ||
+										`${trial.models.length} models`}
+									{#if (trial.runs?.length ?? 0) > 0}
+										<span aria-hidden="true"> · </span>
+										{(trial.runs?.length ?? 0) + 1} runs
+									{/if}
 								</p>
 								<div class="flex shrink-0 items-center gap-3">
 									{#if canEditMatch(trial) && editingId !== trial._id}
@@ -624,7 +633,7 @@
 	open={exchange != null}
 	modelName={exchange?.winner.name ?? ""}
 	provider={exchange?.winner.provider ?? ""}
-	prompt={exchange?.trial.prompt ?? ""}
+	prompt={exchange?.winner.prompt ?? exchange?.trial.prompt ?? ""}
 	context={exchange?.trial.context ?? ""}
 	response={exchange?.winner.text ?? ""}
 	latencyMs={exchange?.winner.latencyMs}
