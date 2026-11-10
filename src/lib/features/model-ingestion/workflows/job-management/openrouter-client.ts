@@ -153,13 +153,22 @@ function openRouterHeaders(apiKey?: string | null): Record<string, string> {
   return headers;
 }
 
+/**
+ * OpenRouter defaults `GET /models` to text output. `all` includes embeddings,
+ * image, audio, speech, transcription, rerank, and decision models.
+ */
+export function openRouterModelsListUrl(root: string): string {
+  return `${root.replace(/\/$/, "")}/models?output_modalities=all`;
+}
+
 export async function fetchOpenRouterModels(
   signal?: AbortSignal,
   apiKey?: string | null,
   apiRoot?: string,
 ): Promise<OpenRouterModel[]> {
   const root = (apiRoot?.trim() || openRouterApiRoot()).replace(/\/$/, "");
-  const res = await fetch(`${root}/models`, {
+  const url = openRouterModelsListUrl(root);
+  const res = await fetch(url, {
     headers: openRouterHeaders(apiKey),
     signal,
   });
@@ -170,7 +179,7 @@ export async function fetchOpenRouterModels(
         status: res.status,
         body,
         during: "listing models",
-        url: `${root}/models`,
+        url,
       }),
       res.status,
     );

@@ -8,8 +8,8 @@ import type {
   OpenRouterReasoningMeta,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import {
+  capabilitiesFromInputOutputModalities,
   capabilitiesFromModalityString,
-  modalityToCapabilityLabel,
 } from "../../../model-registry/workflows/catalog/registry-capabilities";
 import { isOpenRouterLatestAlias } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import type { OpenRouterModel } from "./openrouter-client";
@@ -134,14 +134,11 @@ export function capabilitiesFromOpenRouterModel(model: OpenRouterModel): string[
     caps.add("Chat");
   }
 
-  for (const mod of arch?.input_modalities ?? []) {
-    const label = modalityToCapabilityLabel(mod, "input");
-    if (label) caps.add(label);
-  }
-
-  for (const mod of arch?.output_modalities ?? []) {
-    const label = modalityToCapabilityLabel(mod, "output");
-    if (label) caps.add(label);
+  for (const label of capabilitiesFromInputOutputModalities(
+    arch?.input_modalities ?? [],
+    arch?.output_modalities ?? [],
+  )) {
+    caps.add(label);
   }
 
   for (const label of capabilitiesFromModalityString(arch?.modality ?? "")) {

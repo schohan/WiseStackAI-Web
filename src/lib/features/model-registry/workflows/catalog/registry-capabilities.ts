@@ -300,6 +300,74 @@ export const MODALITY_LABELS: Record<string, string> = {
   decisions: "Structured outputs",
 };
 
+function pushUniqueCapability(caps: string[], label: string | null | undefined): void {
+  if (!label || caps.includes(label)) return;
+  caps.push(label);
+}
+
+function modalityTokens(values: readonly string[]): string[] {
+  return values.map((value) => value.trim().toLowerCase()).filter(Boolean);
+}
+
+/**
+ * Pair input and output modalities.
+ * Video output with a text prompt is Text-to-video. Video output with an image
+ * prompt is Image-to-video. Image, audio, and video inputs count as understanding
+ * only when the model also emits text; otherwise they are generator inputs.
+ * A video output with no known inputs stays Text-to-video.
+ */
+export function capabilitiesFromInputOutputModalities(
+  inputs: readonly string[],
+  outputs: readonly string[],
+): string[] {
+  const inTokens = modalityTokens(inputs);
+  const outTokens = modalityTokens(outputs);
+  const textOut = outTokens.includes("text");
+  const caps: string[] = [];
+
+  for (const token of outTokens) {
+    if (token === "video") continue;
+    pushUniqueCapability(caps, modalityToCapabilityLabel(token, "output"));
+  }
+
+  for (const token of inTokens) {
+    if (!textOut && (token === "image" || token === "audio" || token === "video")) continue;
+    pushUniqueCapability(caps, modalityToCapabilityLabel(token, "input"));
+  }
+
+  if (outTokens.includes("video")) {
+    if (inTokens.length === 0 || inTokens.includes("text")) {
+      pushUniqueCapability(caps, "Text-to-video");
+    }
+    if (inTokens.includes("image")) {
+      pushUniqueCapability(caps, "Image-to-video");
+    }
+  }
+
+  return caps;
+}
+
+/** Text models need a token window. Video, image, speech, and embedding models often report none. */
+const CONTEXT_WINDOW_OPTIONAL_LABELS = new Set<string>([
+  "Text-to-image",
+  "Image editing",
+  "Text-to-speech",
+  "Text-to-video",
+  "Image-to-video",
+  "Audio-to-audio",
+  "Text-to-3D",
+  "Image-to-3D",
+  "Embedding",
+  "Reranking",
+]);
+
+export function modelRequiresContextWindow(capabilities: readonly string[]): boolean {
+  const labels = capabilities.map((cap) => canonicalizeCapabilityLabel(cap));
+  if (labels.some((label) => label === "Text-to-text" || label === "Chat")) return true;
+  if (labels.some((label) => CONTEXT_WINDOW_OPTIONAL_LABELS.has(label))) return false;
+  return true;
+}
+
 /** Map an OpenRouter modality token to a use-case capability label. */
 export function modalityToCapabilityLabel(
   modality: string,
@@ -334,20 +402,10 @@ export function capabilitiesFromModalityString(modality: string): string[] {
   const arrow = modality.toLowerCase().indexOf("->");
   if (arrow < 0) return [];
 
-  const caps: string[] = [];
-  const inputPart = modality.slice(0, arrow);
-  const outputPart = modality.slice(arrow + 2);
-
-  for (const token of inputPart.split("+")) {
-    const label = modalityToCapabilityLabel(token, "input");
-    if (label && !caps.includes(label)) caps.push(label);
-  }
-  for (const token of outputPart.split("+")) {
-    const label = modalityToCapabilityLabel(token, "output");
-    if (label && !caps.includes(label)) caps.push(label);
-  }
-
-  return caps;
+  return capabilitiesFromInputOutputModalities(
+    modality.slice(0, arrow).split("+"),
+    modality.slice(arrow + 2).split("+"),
+  );
 }
 
 export function normalizeCapabilityLabel(label: string): string {

@@ -68,6 +68,31 @@ describe("validateStagedForPromotion", () => {
     if (!result.ok) expect(result.code).toBe("INVALID_CONTEXT_WINDOW");
   });
 
+  it("accepts a video model that has no token context window", () => {
+    const result = validateStagedForPromotion(
+      {
+        ...validStaged,
+        identifier: "veo-3.1",
+        displayName: "Veo 3.1",
+        capabilities: ["Text-to-video", "Image-to-video"],
+        contextWindow: 0,
+        pricing: { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
+        artificialAnalysis: {
+          modelSlug: "google/veo-3.1",
+          modelId: "google/veo-3.1",
+          name: "Veo 3.1",
+          inputModalities: ["text", "image"],
+          outputModalities: ["video"],
+          pricing: {},
+          evaluations: {},
+        },
+      },
+      provider,
+    );
+    expect(result.ok).toBe(true);
+    if (result.ok) expect(result.inferenceId).toBe("google/veo-3.1");
+  });
+
   it("rejects invalid pricing", () => {
     const result = validateStagedForPromotion(
       {

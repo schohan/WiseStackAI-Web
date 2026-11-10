@@ -1,4 +1,6 @@
 import type { ModelDocument, ProviderDocument } from "./model-registry.schema";
+import { resolveStagedModelCapabilities } from "./inference-registry.service";
+import { modelRequiresContextWindow } from "./registry-capabilities";
 import {
   buildInferencePayloadFromStaged,
   resolveInferenceId,
@@ -32,11 +34,21 @@ export function validateStagedForPromotion(
     };
   }
 
-  if (!Number.isFinite(staged.contextWindow) || staged.contextWindow <= 0) {
+  const contextWindow = staged.contextWindow;
+  const requiresContextWindow = modelRequiresContextWindow(
+    resolveStagedModelCapabilities(staged),
+  );
+  if (
+    !Number.isFinite(contextWindow) ||
+    contextWindow < 0 ||
+    (contextWindow === 0 && requiresContextWindow)
+  ) {
     return {
       ok: false,
       code: "INVALID_CONTEXT_WINDOW",
-      message: "Context window must be a positive number",
+      message: requiresContextWindow
+        ? "Context window must be a positive number"
+        : "Context window must be zero or a positive number",
     };
   }
 

@@ -29,9 +29,9 @@ import {
 import { resolveRegistryEnrichment, maxEndpointUptimePercent } from "./registry-enrichment";
 import {
   canonicalizeCapabilityLabel,
+  capabilitiesFromInputOutputModalities,
   capabilitiesFromModalityString,
   INFERENCE_SUPPORT_FLAGS,
-  modalityToCapabilityLabel,
   registryCapabilityMatchesFilter,
 } from "./registry-capabilities";
 
@@ -176,30 +176,24 @@ export function outputModalitiesFromInferenceDoc(
   doc: InferenceModelDocument,
 ): string[] {
   const d = doc as Record<string, unknown>;
-  const out: string[] = [];
-
-  for (const m of modalityStringsFromUnknown(d.output_modalities ?? d.outputModalities)) {
-    pushCapability(out, modalityToCapabilityLabel(m, "output"));
-  }
-  for (const m of modalityStringsFromUnknown(d.input_modalities ?? d.inputModalities)) {
-    pushCapability(out, modalityToCapabilityLabel(m, "input"));
-  }
+  const inputs = modalityStringsFromUnknown(d.input_modalities ?? d.inputModalities);
+  const outputs = modalityStringsFromUnknown(d.output_modalities ?? d.outputModalities);
+  let modality = "";
 
   const arch = d.architecture;
   if (arch && typeof arch === "object" && !Array.isArray(arch)) {
     const a = arch as Record<string, unknown>;
-    for (const m of modalityStringsFromUnknown(a.output_modalities ?? a.outputModalities)) {
-      pushCapability(out, modalityToCapabilityLabel(m, "output"));
-    }
-    for (const m of modalityStringsFromUnknown(a.input_modalities ?? a.inputModalities)) {
-      pushCapability(out, modalityToCapabilityLabel(m, "input"));
-    }
-    const modality = str(a.modality);
-    if (modality) {
-      for (const label of capabilitiesFromModalityString(modality)) {
-        pushCapability(out, label);
-      }
-    }
+    inputs.push(...modalityStringsFromUnknown(a.input_modalities ?? a.inputModalities));
+    outputs.push(...modalityStringsFromUnknown(a.output_modalities ?? a.outputModalities));
+    modality = str(a.modality) ?? "";
+  }
+
+  const out: string[] = [];
+  for (const label of capabilitiesFromInputOutputModalities(inputs, outputs)) {
+    pushCapability(out, label);
+  }
+  for (const label of capabilitiesFromModalityString(modality)) {
+    pushCapability(out, label);
   }
 
   if (out.includes("Text-to-text")) pushCapability(out, "Chat");
@@ -242,16 +236,14 @@ export function capabilitiesFromCatalogModel(
   }
 
   const aa = m.artificialAnalysis;
-  for (const mod of aa?.inputModalities ?? []) {
-    pushCapability(caps, modalityToCapabilityLabel(mod, "input"));
-  }
-  let textOutput = false;
-  for (const mod of aa?.outputModalities ?? []) {
-    const label = modalityToCapabilityLabel(mod, "output");
-    if (label === "Text-to-text") textOutput = true;
+  const derived = capabilitiesFromInputOutputModalities(
+    aa?.inputModalities ?? [],
+    aa?.outputModalities ?? [],
+  );
+  for (const label of derived) {
     pushCapability(caps, label);
   }
-  if (textOutput) pushCapability(caps, "Chat");
+  if (derived.includes("Text-to-text")) pushCapability(caps, "Chat");
 
   if (aa?.reasoning === true) pushCapability(caps, "Reasoning");
 

@@ -239,6 +239,23 @@ describe("registry capabilities and benchmarks", () => {
     ).toBe(true);
   });
 
+  it("derives text-to-video and image-to-video from staged modalities", () => {
+    const model = {
+      capabilities: [],
+      artificialAnalysis: {
+        inputModalities: ["text", "image"],
+        outputModalities: ["video"],
+      },
+    } as unknown as ModelDocument;
+
+    const caps = resolveStagedModelCapabilities(model);
+    expect(caps).toEqual(["Text-to-video", "Image-to-video"]);
+    expect(registryCapabilityMatchesFilter(caps, ["Text-to-video"])).toBe(true);
+    expect(registryCapabilityMatchesFilter(caps, ["Image-to-video"])).toBe(true);
+    expect(caps).not.toContain("Vision");
+    expect(caps).not.toContain("Chat");
+  });
+
   it("preserves canonical Text-to-image label from stored capabilities", () => {
     const model = {
       capabilities: ["Text-to-image"],
@@ -254,14 +271,27 @@ describe("registry capabilities and benchmarks", () => {
     expect(modalityToCapabilityLabel("image", "input")).toBe("Vision");
     expect(modalityToCapabilityLabel("image", "output")).toBe("Text-to-image");
     expect(capabilitiesFromModalityString("text+image->text+image")).toEqual([
-      "Vision",
       "Text-to-text",
       "Text-to-image",
+      "Vision",
     ]);
     expect(capabilitiesFromModalityString("text->image")).toEqual([
       "Text-to-image",
     ]);
     expect(capabilitiesFromModalityString("text->text")).toEqual(["Text-to-text"]);
+    expect(capabilitiesFromModalityString("text->video")).toEqual(["Text-to-video"]);
+    expect(capabilitiesFromModalityString("text+image->video")).toEqual([
+      "Text-to-video",
+      "Image-to-video",
+    ]);
+    expect(capabilitiesFromModalityString("image->video")).toEqual(["Image-to-video"]);
+    expect(capabilitiesFromModalityString("text+image+video->text+video")).toEqual([
+      "Text-to-text",
+      "Vision",
+      "Video understanding",
+      "Text-to-video",
+      "Image-to-video",
+    ]);
     expect(modalityToCapabilityLabel("file", "input")).toBe("Document");
     expect(modalityToCapabilityLabel("video", "input")).toBe("Video understanding");
     expect(modalityToCapabilityLabel("video", "output")).toBe("Text-to-video");

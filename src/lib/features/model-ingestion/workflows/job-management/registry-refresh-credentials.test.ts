@@ -49,6 +49,11 @@ const created = {
 
 type FetchCall = { url: string; headers: Headers };
 
+function isOpenRouterModelsList(url: string): boolean {
+  const parsed = new URL(url);
+  return parsed.pathname.endsWith("/models") && parsed.searchParams.get("output_modalities") === "all";
+}
+
 beforeAll(async () => {
   const connected = await connectTestConfigDatabase();
   db = connected.db;
@@ -197,7 +202,7 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
       if (call.url.endsWith("/key")) {
         return json(401, { error: { message: "Missing Authentication header", code: 401 } });
       }
-      if (call.url.endsWith("/models")) {
+      if (isOpenRouterModelsList(call.url)) {
         return json(200, {
           data: [{ id: "zzshouldnot/ingest", name: "Should not ingest" }],
         });
@@ -244,7 +249,7 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
           data: { endpoints: [{ provider_name: "Example Host", tag: "default" }] },
         });
       }
-      if (call.url.endsWith("/models")) {
+      if (isOpenRouterModelsList(call.url)) {
         return json(200, {
           data: [
             {
@@ -267,7 +272,7 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
     expect(finished.stats.endpointsErrors).toBe(0);
     expect(calls.map((call) => call.url)).toEqual([
       "https://catalog.example.test/api/v1/key",
-      "https://catalog.example.test/api/v1/models",
+      "https://catalog.example.test/api/v1/models?output_modalities=all",
       `https://catalog.example.test/api/v1/models/${prefix}/tiny-model/endpoints`,
     ]);
     for (const call of calls) {
@@ -321,7 +326,7 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
       if (call.url.endsWith("/endpoints")) {
         return json(200, { data: { endpoints: [{ provider_name: "Example Host", tag: "default" }] } });
       }
-      if (call.url.endsWith("/models")) {
+      if (isOpenRouterModelsList(call.url)) {
         return json(200, {
           data: [
             {

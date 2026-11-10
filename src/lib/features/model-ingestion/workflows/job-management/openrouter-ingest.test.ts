@@ -140,6 +140,29 @@ describe("openrouter-ingest", () => {
     expect(embedCaps).not.toContain("Text-to-text");
   });
 
+  it("maps text and image video generators without a chat label", () => {
+    const video: OpenRouterModel = {
+      id: "google/veo-3.1",
+      name: "Veo 3.1",
+      context_length: 0,
+      architecture: {
+        modality: "text+image->video",
+        input_modalities: ["text", "image"],
+        output_modalities: ["video"],
+      },
+    };
+    const caps = capabilitiesFromOpenRouterModel(video);
+    expect(caps).toContain("Text-to-video");
+    expect(caps).toContain("Image-to-video");
+    expect(caps).not.toContain("Vision");
+    expect(caps).not.toContain("Chat");
+    expect(caps).not.toContain("Text-to-text");
+
+    const payload = buildStagedModelUpsertFromOpenRouter(video);
+    expect(payload?.contextWindow).toBe(0);
+    expect(payload?.capabilities).toEqual(expect.arrayContaining(["Text-to-video", "Image-to-video"]));
+  });
+
   it("maps OpenRouter benchmarks to staged benchmarks", () => {
     const benchmarks = benchmarksFromOpenRouterModel(JAMBA_MODEL);
     expect(benchmarks.artificialAnalysisIntelligenceIndex).toBe(42.5);
