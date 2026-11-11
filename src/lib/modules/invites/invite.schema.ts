@@ -5,6 +5,13 @@ import type { RoleName } from "../rbac/rbac.schema";
 
 export const INVITES_COLLECTION = "invites";
 
+/** Sent on signup when the visitor opened the invite link. */
+export const INVITE_TOKEN_HEADER = "x-invite-token";
+
+/** Shown when signup would ignore a pending invite and start a new organization. */
+export const PENDING_INVITE_SIGNUP_MESSAGE =
+  "You have a pending invite for this email. Open the invite link your admin shared to join that organization.";
+
 // ── Role types ───────────────────────────────────────────────────────
 
 export type InviteRole = Exclude<RoleName, "superadmin">;

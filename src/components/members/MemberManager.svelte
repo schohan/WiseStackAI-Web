@@ -31,6 +31,7 @@
 		_id: string;
 		email: string;
 		role: string;
+		token?: string;
 		teamId: string | null;
 		expiresAt: string;
 		createdAt: string;
@@ -76,6 +77,12 @@
 	let actionError = $state<string | null>(null);
 	let passwordNotice = $state<string | null>(null);
 	let actionLoading = $state(false);
+	let copiedInviteId = $state<string | null>(null);
+	let pageOrigin = $state("");
+
+	$effect(() => {
+		pageOrigin = window.location.origin;
+	});
 
 	let orgRoles = $derived(roles.filter((r) => r.scope === "organization"));
 	let teamRoles = $derived(roles.filter((r) => r.name === "team_admin" || r.name === "team_member"));
@@ -195,6 +202,23 @@
 		showInviteModal = false;
 		fetchInvites();
 		fetchMembers();
+	}
+
+	function inviteUrl(token: string): string {
+		return pageOrigin ? `${pageOrigin}/invites/${token}` : `/invites/${token}`;
+	}
+
+	async function copyInviteUrl(invite: Invite) {
+		if (!invite.token) return;
+		try {
+			await navigator.clipboard.writeText(inviteUrl(invite.token));
+			copiedInviteId = invite._id;
+			window.setTimeout(() => {
+				if (copiedInviteId === invite._id) copiedInviteId = null;
+			}, 2000);
+		} catch {
+			copiedInviteId = null;
+		}
 	}
 
 	function formatDate(dateStr: string): string {
@@ -553,6 +577,20 @@
 							<tr class="table-row">
 								<td class="table-cell">
 									<p class="text-sm font-medium text-slate-900 dark:text-white">{invite.email}</p>
+									{#if invite.token}
+										<div class="mt-1.5 flex items-start gap-2">
+											<p class="min-w-0 flex-1 break-all font-mono text-xs leading-5 text-slate-500 dark:text-slate-400">
+												{inviteUrl(invite.token)}
+											</p>
+											<button
+												type="button"
+												class="btn btn--ghost shrink-0 px-2 py-1 text-xs"
+												onclick={() => copyInviteUrl(invite)}
+											>
+												{copiedInviteId === invite._id ? "Copied" : "Copy"}
+											</button>
+										</div>
+									{/if}
 								</td>
 								<td class="table-cell">
 									<span class="badge {getRoleBadgeClass(invite.role)}">

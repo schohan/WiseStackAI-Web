@@ -1,8 +1,15 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach } from "vitest";
 import { type Db, ObjectId } from "mongodb";
+import { betterAuth } from "better-auth";
+import { mongodbAdapter } from "better-auth/adapters/mongodb";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
 import { InviteService } from "../../../lib/modules/invites/invite.service.js";
-import { INVITES_COLLECTION } from "../../../lib/modules/invites/invite.schema.js";
+import {
+  INVITES_COLLECTION,
+  INVITE_TOKEN_HEADER,
+  PENDING_INVITE_SIGNUP_MESSAGE,
+} from "../../../lib/modules/invites/invite.schema.js";
+import { enforcePendingInviteOnSignup } from "../../../lib/modules/invites/signup-guard.js";
 import {
   InviteNotFoundError,
   InviteExpiredError,
@@ -254,5 +261,115 @@ describe("InviteService.acceptInvite()", () => {
     });
     expect(auditEntry).not.toBeNull();
     expect(auditEntry!.organizationId).toEqual(ORG_ID);
+  });
+});
+
+describe("enforcePendingInviteOnSignup()", () => {
+  function guardedAuth() {
+    return betterAuth({
+      baseURL: "http://localhost:4321",
+      secret: "test-secret-for-vitest-only",
+      database: mongodbAdapter(db, { usePlural: true }),
+      emailAndPassword: { enabled: true },
+      databaseHooks: {
+        user: {
+          create: {
+            before: async (user, context) => {
+              await enforcePendingInviteOnSignup(
+                db,
+                typeof user.email === "string" ? user.email : "",
+                context,
+              );
+            },
+          },
+        },
+      },
+    });
+  }
+
+  it("allows signup when the email has no pending invite", async () => {
+    const result = await guardedAuth().api.signUpEmail({
+      body: {
+        email: "new@example.com",
+        password: "TestPass!123",
+        name: "New User",
+      },
+    });
+    expect(result.user.email).toBe("new@example.com");
+  });
+
+  it("rejects signup when a pending invite exists and no invite link was used", async () => {
+    await db.collection(INVITES_COLLECTION).insertOne(
+      makeInvite({
+        email: "pending.invite@example.com",
+        token: "pending-token",
+      }),
+    );
+
+    await expect(
+      guardedAuth().api.signUpEmail({
+        body: {
+          email: "Pending.Invite@example.com",
+          password: "TestPass!123",
+          name: "Invitee",
+        },
+      }),
+    ).rejects.toThrow(PENDING_INVITE_SIGNUP_MESSAGE);
+
+    const user = await db.collection("users").findOne({
+      email: "pending.invite@example.com",
+    });
+    expect(user).toBeNull();
+  });
+
+  it("allows signup when the request carries the matching invite token", async () => {
+    await db.collection(INVITES_COLLECTION).insertOne(
+      makeInvite({
+        email: "linked@example.com",
+        token: "matching-token",
+      }),
+    );
+
+    const result = await guardedAuth().api.signUpEmail({
+      body: {
+        email: "linked@example.com",
+        password: "TestPass!123",
+        name: "Linked User",
+      },
+      headers: new Headers({ [INVITE_TOKEN_HEADER]: "matching-token" }),
+    });
+    expect(result.user.email).toBe("linked@example.com");
+  });
+
+  it("allows signup when the invite is expired or already accepted", async () => {
+    const expired = makeInvite({
+      email: "expired@example.com",
+      token: "expired-token",
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+    const accepted = makeInvite({
+      email: "accepted@example.com",
+      token: "accepted-token",
+      acceptedAt: new Date(),
+    });
+    await db.collection(INVITES_COLLECTION).insertMany([expired, accepted]);
+
+    const auth = guardedAuth();
+    const expiredUser = await auth.api.signUpEmail({
+      body: {
+        email: "expired@example.com",
+        password: "TestPass!123",
+        name: "Expired",
+      },
+    });
+    const acceptedUser = await auth.api.signUpEmail({
+      body: {
+        email: "accepted@example.com",
+        password: "TestPass!123",
+        name: "Accepted",
+      },
+    });
+    expect(expiredUser.user.email).toBe("expired@example.com");
+    expect(acceptedUser.user.email).toBe("accepted@example.com");
   });
 });

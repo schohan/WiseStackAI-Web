@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { authClient } from "../../lib/auth-client";
+	import { INVITE_TOKEN_HEADER } from "../../lib/modules/invites/invite.schema";
 
 	interface Props {
 		/** Pre-fill email (e.g. from invite link). */
@@ -58,6 +59,9 @@
 			password,
 			name: name.trim(),
 			callbackURL: "/app",
+			fetchOptions: inviteToken
+				? { headers: { [INVITE_TOKEN_HEADER]: inviteToken } }
+				: undefined,
 		})
 			.then(async (res) => {
 				if (res.error) {

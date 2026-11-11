@@ -107,3 +107,21 @@ export class InviteRepository {
     return result.deletedCount === 1;
   }
 }
+
+/** Pending, unexpired invites for an email in any organization. */
+export async function findActiveInvitesByEmail(
+  db: Db,
+  email: string,
+): Promise<InviteDocument[]> {
+  const normalized = email.trim().toLowerCase();
+  if (!normalized) return [];
+
+  return db
+    .collection<InviteDocument>(INVITES_COLLECTION)
+    .find({
+      email: normalized,
+      acceptedAt: null,
+      expiresAt: { $gt: new Date() },
+    })
+    .toArray();
+}

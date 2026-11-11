@@ -1,3 +1,14 @@
+# Pending invite link and signup guard
+
+Admins can copy an invite URL from Pending Invites. Signup for that email is rejected unless the request carries the matching invite token, so a new organization is not created beside the invite.
+
+## Review
+- [x] Pending Invites shows the accept URL and a Copy button.
+- [x] Email signup without that token returns the pending-invite message and does not create a user. Signup with the token still creates the account so the invite page can accept it.
+- [x] Expired and already accepted invites do not block signup.
+
+---
+
 # Model matcher reruns keep every run
 
 A finished match can be run again with a different model set. Each finished run keeps its models and outputs. The winner can be any successful model from any run.
