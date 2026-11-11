@@ -370,3 +370,35 @@ async def test_live_runner_hides_provider_token_limit_from_the_customer() -> Non
     assert "not a problem with your billing" in failed.error_message
     assert failed.outputs is not None
     assert all(row.error == failed.error_message for row in failed.outputs)
+
+
+@pytest.mark.asyncio
+async def test_model_matcher_mock_returns_media_assets(client: AsyncClient) -> None:
+    job_id = f"match_media_{int(time.time() * 1000)}"
+    body = model_matcher_body(job_id)
+    body["prompt"] = "A fox crossing a frozen lake"
+    body["models"] = [
+        {
+            "inference_id": "bytedance/seedance-2.0-fast",
+            "display_name": "Seedance",
+            "provider_slug": "bytedance",
+            "output_modalities": ["image", "audio", "video"],
+        }
+    ]
+    submit = await client.post("/model-matcher/run", headers=AUTH_HEADERS, json=body)
+    assert submit.status_code == 202
+    await wait_for_model_matcher_status(client, job_id, "completed")
+    results = await client.get(f"/model-matcher/{job_id}/results", headers=AUTH_HEADERS)
+    assert results.status_code == 200
+    output = results.json()["outputs"][0]
+    assert "Mock image, audio, and video" in output["text"]
+    assert "A fox crossing a frozen lake" in output["text"]
+    assets = output["assets"]
+    assert [asset["kind"] for asset in assets] == ["image", "audio", "video"]
+    assert assets[0]["url"].startswith("data:image/svg+xml")
+    assert "fox" in assets[0]["url"]
+    assert assets[1]["mime_type"] == "audio/wav"
+    assert assets[1]["url"].startswith("data:audio/wav;base64,")
+    assert assets[2]["mime_type"] == "video/mp4"
+    assert assets[2]["url"].startswith("data:video/mp4;base64,")
+    assert assets[2]["poster_url"].startswith("data:image/svg+xml")

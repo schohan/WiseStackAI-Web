@@ -29,6 +29,13 @@ class FakeBackend {
   submitError: Error | null = null;
   status: "queued" | "running" | "completed" | "failed" | "cancelled" = "queued";
   text = "Laguna says hello";
+  assets?: Array<{
+    kind: "image" | "audio" | "video";
+    url: string;
+    mime_type?: string;
+    alt?: string;
+    poster_url?: string;
+  }>;
   submitted: ModelMatcherSubmitPayload[] = [];
 
   async submitJob(payload: ModelMatcherSubmitPayload) {
@@ -54,6 +61,7 @@ class FakeBackend {
         {
           inference_id: "poolside/laguna-s-2.1:free",
           text: this.text,
+          ...(this.assets ? { assets: this.assets } : {}),
           latency_ms: 42,
           token_count: 14,
           usage: {
@@ -357,5 +365,47 @@ describe("QuickPromptService", () => {
     expect(await prompts.provenanceLine(new ObjectId(saved.id), false, { userId: new ObjectId(), canManageOrg: false })).toBe(
       "From a prompt you can't access",
     );
+  });
+
+  it("sends video output kinds and stores the generated clip", async () => {
+    await seedOrg(4);
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertOne({
+      _id: new ObjectId(),
+      id: "bytedance/seedance-2.0-fast",
+      name: "Seedance 2.0 Fast",
+      status: "active",
+      architecture: {
+        input_modalities: ["text", "image"],
+        output_modalities: ["video"],
+      },
+    });
+    const backend = new FakeBackend();
+    backend.assets = [
+      {
+        kind: "video",
+        url: "data:video/mp4;base64,AAAA",
+        mime_type: "video/mp4",
+        alt: "A fox in the snow",
+        poster_url: "data:image/svg+xml,abc",
+      },
+    ];
+    const svc = service(backend);
+    const created = await svc.createAndRun(
+      { inferenceId: "bytedance/seedance-2.0-fast", prompt: "A fox in the snow" },
+      ctx,
+    );
+    expect(backend.submitted[0]?.models[0]?.output_modalities).toEqual(["video"]);
+
+    backend.status = "completed";
+    const done = await svc.get(created._id);
+    expect(done.output?.assets).toEqual([
+      {
+        kind: "video",
+        url: "data:video/mp4;base64,AAAA",
+        mimeType: "video/mp4",
+        alt: "A fox in the snow",
+        posterUrl: "data:image/svg+xml,abc",
+      },
+    ]);
   });
 });

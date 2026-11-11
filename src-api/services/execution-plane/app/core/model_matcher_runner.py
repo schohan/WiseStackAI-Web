@@ -8,11 +8,50 @@ from datetime import UTC, datetime
 import structlog
 
 from app.core.job_store import JobStore
+from app.core.mock_media import media_kinds, mock_assets
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
 from app.core.model_matcher_live_runner import failed_models_message, model_failure_details
-from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest, ProviderUsage
+from app.core.schemas import (
+    GeneratedAsset,
+    ModelMatcherRunModel,
+    ModelMatcherRunOutput,
+    ModelMatcherRunRequest,
+    ProviderUsage,
+)
 
 logger = structlog.get_logger()
+
+
+def _media_phrase(kinds: list[str]) -> str:
+    if len(kinds) == 1:
+        return kinds[0]
+    if len(kinds) == 2:
+        return f"{kinds[0]} and {kinds[1]}"
+    return ", ".join(kinds[:-1]) + f", and {kinds[-1]}"
+
+
+def _mock_success_output(
+    model: ModelMatcherRunModel,
+    prompt: str,
+    prompt_excerpt: str,
+    index: int,
+) -> ModelMatcherRunOutput:
+    kinds = media_kinds(model.output_modalities)
+    assets: list[GeneratedAsset] = mock_assets(kinds, prompt)
+    wants_text = not model.output_modalities or "text" in model.output_modalities or not kinds
+    if wants_text:
+        text = f"Mock output from {model.inference_id}: {prompt_excerpt}"
+    else:
+        text = f"Mock {_media_phrase(kinds)} from {model.inference_id}: {prompt_excerpt}"
+    token_count, usage = _mock_usage(prompt, text)
+    return ModelMatcherRunOutput(
+        inference_id=model.inference_id,
+        text=text,
+        assets=assets or None,
+        latency_ms=40 + index * 5,
+        token_count=token_count,
+        usage=usage,
+    )
 
 
 def _mock_usage(prompt: str, text: str) -> tuple[int, ProviderUsage]:
@@ -94,15 +133,7 @@ async def run_mock_model_matcher(
                     )
                     state = "failed_permanent"
                 else:
-                    text = f"Mock output from {model.inference_id}: {prompt_excerpt}"
-                    token_count, usage = _mock_usage(payload.prompt, text)
-                    output = ModelMatcherRunOutput(
-                        inference_id=model.inference_id,
-                        text=text,
-                        latency_ms=40 + index * 5,
-                        token_count=token_count,
-                        usage=usage,
-                    )
+                    output = _mock_success_output(model, payload.prompt, prompt_excerpt, index)
                     state = "succeeded"
                 if registry.store is not None:
                     await registry.store.commit_checkpoint(

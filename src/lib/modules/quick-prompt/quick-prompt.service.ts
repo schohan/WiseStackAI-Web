@@ -10,6 +10,11 @@ import {
   refundLedgerOptions,
   selectChargeToReverse,
 } from "../../features/spend/workflows/reporting/credit-spend-lines";
+import {
+  promptHasMedia,
+  promptOutputKindsFromModel,
+  type GeneratedAsset,
+} from "../../generated-output";
 import { providerUsageFromWire } from "../../provider-usage";
 import { recordProviderCosts } from "../../features/spend/workflows/provider-cost/provider-cost.service";
 import { resolveInferenceCredentials } from "../../features/model-ingestion/workflows/source-management/resolve-credentials";
@@ -75,6 +80,64 @@ function optionalObjectId(value: string | undefined, label: string): ObjectId | 
 
 function isTerminal(status: QuickPromptDocument["status"]): boolean {
   return (QUICK_PROMPT_TERMINAL_STATUSES as readonly string[]).includes(status);
+}
+
+function listedStrings(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return value.filter((item): item is string => typeof item === "string");
+}
+
+function outputModalityTokens(detail: {
+  inferenceRaw: Record<string, unknown>;
+  catalogRaw?: Record<string, unknown>;
+}): string[] {
+  const inference = detail.inferenceRaw;
+  const catalog = detail.catalogRaw;
+  const analysis =
+    catalog?.artificialAnalysis &&
+    typeof catalog.artificialAnalysis === "object" &&
+    !Array.isArray(catalog.artificialAnalysis)
+      ? (catalog.artificialAnalysis as Record<string, unknown>)
+      : undefined;
+  const architecture =
+    inference.architecture &&
+    typeof inference.architecture === "object" &&
+    !Array.isArray(inference.architecture)
+      ? (inference.architecture as Record<string, unknown>)
+      : undefined;
+  return [
+    ...listedStrings(analysis?.outputModalities),
+    ...listedStrings(inference.output_modalities),
+    ...listedStrings(inference.outputModalities),
+    ...listedStrings(architecture?.output_modalities),
+    ...listedStrings(architecture?.outputModalities),
+  ];
+}
+
+function generatedAssetsFromWire(
+  assets: Array<{
+    kind: "image" | "audio" | "video";
+    url: string;
+    mime_type?: string;
+    alt?: string;
+    poster_url?: string;
+  }> | undefined,
+): GeneratedAsset[] | undefined {
+  if (!assets?.length) return undefined;
+  const mapped = assets.flatMap((asset) => {
+    if (asset.kind !== "image" && asset.kind !== "audio" && asset.kind !== "video") return [];
+    if (!asset.url.trim()) return [];
+    return [
+      {
+        kind: asset.kind,
+        url: asset.url,
+        ...(asset.mime_type ? { mimeType: asset.mime_type } : {}),
+        ...(asset.alt ? { alt: asset.alt } : {}),
+        ...(asset.poster_url ? { posterUrl: asset.poster_url } : {}),
+      },
+    ];
+  });
+  return mapped.length > 0 ? mapped : undefined;
 }
 
 function isActive(status: QuickPromptDocument["status"]): boolean {
@@ -214,6 +277,10 @@ export class QuickPromptService {
     }
 
     const executionJobId = run._id.toString();
+    const outputKinds = promptOutputKindsFromModel({
+      capabilities: detail.outputModalities,
+      outputModalities: outputModalityTokens(detail),
+    });
     const resolved = await resolveInferenceCredentials(
       this.db,
       providerSlugFromInferenceId(detail.inferenceId),
@@ -234,6 +301,7 @@ export class QuickPromptService {
             inference_id: detail.inferenceId,
             display_name: detail.name,
             provider_slug: providerSlugFromInferenceId(detail.inferenceId),
+            ...(promptHasMedia(outputKinds) ? { output_modalities: outputKinds } : {}),
           },
         ],
         metadata: { source: "quick_prompt" },
@@ -335,9 +403,11 @@ export class QuickPromptService {
       const row = results.outputs.find((output) => output.inference_id === run.inferenceId)
         ?? results.outputs[0];
       const usage = row ? providerUsageFromWire(row.usage) : undefined;
+      const assets = row ? generatedAssetsFromWire(row.assets) : undefined;
       const output: QuickPromptOutput | undefined = row
         ? {
             text: row.text,
+            ...(assets ? { assets } : {}),
             error: row.error,
             latencyMs: row.latency_ms,
             tokenCount: row.token_count ?? usage?.totalTokens,
@@ -443,6 +513,7 @@ export function serializeQuickPrompt(doc: QuickPromptDocument) {
     output: doc.output
       ? {
           text: doc.output.text,
+          assets: doc.output.assets,
           error: doc.output.error,
           latencyMs: doc.output.latencyMs,
           tokenCount: doc.output.tokenCount,

@@ -1,7 +1,9 @@
+import type { GeneratedAsset } from "./generated-output";
 import type { ProviderUsage } from "./provider-usage";
 
 export interface QuickPromptOutput {
   text?: string;
+  assets?: GeneratedAsset[];
   error?: string;
   latencyMs?: number;
   tokenCount?: number;

@@ -154,6 +154,9 @@ class ModelMatcherRunModel(BaseModel):
     api_base_url: str | None = None
     api_key: str | None = None
     adapter: str | None = None
+    output_modalities: list[Literal["text", "image", "audio", "video"]] | None = Field(
+        default=None, min_length=1
+    )
 
 
 class ModelMatcherRunRequest(BaseModel):
@@ -183,11 +186,22 @@ class ProviderUsage(BaseModel):
     provider: str | None = None
 
 
+class GeneratedAsset(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    kind: Literal["image", "audio", "video"]
+    url: str = Field(min_length=1)
+    mime_type: str | None = None
+    alt: str | None = None
+    poster_url: str | None = None
+
+
 class ModelMatcherRunOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     inference_id: str = Field(min_length=1)
     text: str | None = None
+    assets: list[GeneratedAsset] | None = None
     latency_ms: float | None = None
     token_count: int | None = Field(default=None, ge=0)
     usage: ProviderUsage | None = None

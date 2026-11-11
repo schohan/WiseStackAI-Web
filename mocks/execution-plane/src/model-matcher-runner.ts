@@ -1,6 +1,7 @@
 import type { ModelMatcherRunRequest } from "@contracts";
 import type { ModelMatcherRunOutput } from "@contracts";
 import type { Logger } from "./logger";
+import { mediaKinds, mockAssets } from "./mock-media";
 import { failedModelsMessage } from "./model-matcher-live-runner";
 import type { TrialJobRegistry } from "./model-matcher-job-registry";
 
@@ -8,6 +9,33 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 function estimateTokens(text: string): number {
   return Math.max(1, Math.round(text.length / 4));
+}
+
+function mediaPhrase(kinds: string[]): string {
+  if (kinds.length === 1) return kinds[0] ?? "media";
+  if (kinds.length === 2) return `${kinds[0]} and ${kinds[1]}`;
+  return `${kinds.slice(0, -1).join(", ")}, and ${kinds[kinds.length - 1]}`;
+}
+
+function mockSuccessOutput(
+  model: ModelMatcherRunRequest["models"][number],
+  prompt: string,
+  promptExcerpt: string,
+  index: number,
+): ModelMatcherRunOutput {
+  const kinds = mediaKinds(model.output_modalities);
+  const assets = mockAssets(kinds, prompt);
+  const wantsText = !model.output_modalities?.length || model.output_modalities.includes("text") || kinds.length === 0;
+  const text = wantsText
+    ? `Mock output from ${model.inference_id}: ${promptExcerpt}`
+    : `Mock ${mediaPhrase(kinds)} from ${model.inference_id}: ${promptExcerpt}`;
+  return {
+    inference_id: model.inference_id,
+    text,
+    ...(assets.length > 0 ? { assets } : {}),
+    latency_ms: 40 + index * 5,
+    ...mockUsage(prompt, text),
+  };
 }
 
 function mockUsage(prompt: string, text: string) {
@@ -67,13 +95,7 @@ export async function runMockTrial(input: {
         error: "Mock model failure",
       });
     } else {
-      const text = `Mock output from ${model.inference_id}: ${promptExcerpt}`;
-      outputs.push({
-        inference_id: model.inference_id,
-        text,
-        latency_ms: 40 + i * 5,
-        ...mockUsage(payload.prompt, text),
-      });
+      outputs.push(mockSuccessOutput(model, payload.prompt, promptExcerpt, i));
     }
     registry.setStatus(jobId, "running", {
       progress: Math.min(1, (i + 1) * step),

@@ -24,6 +24,22 @@
         "properties": {
           "inference_id": { "type": "string", "minLength": 1 },
           "text": { "type": "string" },
+          "assets": {
+            "type": "array",
+            "description": "Generated image, audio, or video. Text stays on the text field.",
+            "items": {
+              "type": "object",
+              "required": ["kind", "url"],
+              "additionalProperties": false,
+              "properties": {
+                "kind": { "type": "string", "enum": ["image", "audio", "video"] },
+                "url": { "type": "string", "minLength": 1 },
+                "mime_type": { "type": "string" },
+                "alt": { "type": "string" },
+                "poster_url": { "type": "string" }
+              }
+            }
+          },
           "latency_ms": { "type": "number" },
           "token_count": { "type": "integer", "minimum": 0 },
           "usage": {

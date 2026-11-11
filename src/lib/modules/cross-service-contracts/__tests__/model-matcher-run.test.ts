@@ -55,4 +55,36 @@ describe("trial run contracts", () => {
     expect(result.outputs[0]?.usage?.prompt_tokens).toBe(6);
     expect(result.outputs[0]?.usage?.finish_reason).toBe("stop");
   });
+
+  it("accepts output modalities and generated media", () => {
+    const req = parseModelMatcherRunRequest({
+      job_id: "job_1",
+      organization_id: "org_1",
+      prompt: "A fox in the snow",
+      models: [{ inference_id: "bytedance/seedance-2.0-fast", output_modalities: ["video"] }],
+    });
+    expect(req.models[0]?.output_modalities).toEqual(["video"]);
+
+    const result = parseModelMatcherRunResult({
+      job_id: "job_1",
+      status: "completed",
+      outputs: [
+        {
+          inference_id: "bytedance/seedance-2.0-fast",
+          text: "Mock video",
+          assets: [
+            {
+              kind: "video",
+              url: "data:video/mp4;base64,AAAA",
+              mime_type: "video/mp4",
+              alt: "A fox in the snow",
+              poster_url: "data:image/svg+xml,abc",
+            },
+          ],
+        },
+      ],
+    });
+    expect(result.outputs[0]?.assets?.[0]?.kind).toBe("video");
+    expect(result.outputs[0]?.assets?.[0]?.poster_url).toBe("data:image/svg+xml,abc");
+  });
 });

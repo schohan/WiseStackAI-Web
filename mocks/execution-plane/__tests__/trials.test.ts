@@ -62,6 +62,46 @@ describe("mock execution plane — trials API", () => {
     expect(body.status).toBe("completed");
     expect(body.outputs).toHaveLength(2);
     expect(body.outputs[0]?.text).toContain("acme/alpha");
+    expect(body.outputs[0]).not.toHaveProperty("assets");
+  });
+
+  it("returns image, audio, and video assets when the model declares those outputs", async () => {
+    const jobId = `trial_media_${Date.now()}`;
+    const body = trialBody(jobId);
+    body.prompt = "A fox crossing a frozen lake";
+    body.models = [
+      {
+        inference_id: "bytedance/seedance-2.0-fast",
+        display_name: "Seedance",
+        provider_slug: "bytedance",
+        output_modalities: ["image", "audio", "video"],
+      },
+    ];
+    const submit = await fetch(`${mock.url}/model-matcher/run`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify(body),
+    });
+    expect(submit.status).toBe(202);
+    await waitForTrialStatus(mock, jobId, "completed");
+    const results = await fetch(`${mock.url}/model-matcher/${jobId}/results`, { headers: AUTH });
+    const result = (await results.json()) as {
+      outputs: Array<{
+        text?: string;
+        assets?: Array<{ kind: string; url: string; mime_type?: string; poster_url?: string }>;
+      }>;
+    };
+    const output = result.outputs[0];
+    expect(output?.text).toContain("Mock image, audio, and video");
+    expect(output?.text).toContain("A fox crossing a frozen lake");
+    expect(output?.assets?.map((asset) => asset.kind)).toEqual(["image", "audio", "video"]);
+    expect(output?.assets?.[0]?.url).toMatch(/^data:image\/svg\+xml/);
+    expect(output?.assets?.[0]?.url).toContain("fox");
+    expect(output?.assets?.[1]?.mime_type).toBe("audio/wav");
+    expect(output?.assets?.[1]?.url).toMatch(/^data:audio\/wav;base64,/);
+    expect(output?.assets?.[2]?.mime_type).toBe("video/mp4");
+    expect(output?.assets?.[2]?.url).toMatch(/^data:video\/mp4;base64,/);
+    expect(output?.assets?.[2]?.poster_url).toMatch(/^data:image\/svg\+xml/);
   });
 
   it("serves legacy /trials/* aliases for status, results, and cancel", async () => {

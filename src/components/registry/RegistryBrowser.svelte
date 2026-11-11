@@ -1,7 +1,6 @@
 <script lang="ts">
 	import FilterSidebar from "./FilterSidebar.svelte";
 	import ModelCard from "./ModelCard.svelte";
-	import ModelCollectionsPanel from "./ModelCollectionsPanel.svelte";
 	import SaveToCollectionModal from "./SaveToCollectionModal.svelte";
 	import {
 		REGISTRY_PRICE_INPUT_MAX,
@@ -45,12 +44,10 @@
 	let loading = $state(false);
 	let error = $state<string | null>(null);
 	let viewMode = $state<"grid" | "list">("grid");
-	let sidebarOpen = $state(false);
 	let selectionMode = $state(false);
 	let selectedIds = $state<Set<string>>(new Set());
 	let catalogIdByInference = $state<Map<string, string>>(new Map());
 	let saveModalOpen = $state(false);
-	let collectionsRefreshKey = $state(0);
 	let saveMessage = $state<string | null>(null);
 
 	let filters = $state<RegistryFilters>(defaultRegistryFilters());
@@ -212,7 +209,6 @@
 
 	function handleSaved(message: string) {
 		saveMessage = message;
-		collectionsRefreshKey += 1;
 		clearSelection();
 	}
 
@@ -342,39 +338,15 @@
 		>
 			{selectionMode ? "Cancel selection" : "Select models"}
 		</button>
-
-		<!-- Mobile filter toggle -->
-		<button
-			class="btn btn--secondary lg:hidden"
-			onclick={() => (sidebarOpen = true)}
-		>
-			<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 4a1 1 0 011-1h16a1 1 0 011 1v2.586a1 1 0 01-.293.707l-6.414 6.414a1 1 0 00-.293.707V17l-4 4v-6.586a1 1 0 00-.293-.707L3.293 7.293A1 1 0 013 6.586V4z" />
-			</svg>
-			Filters
-		</button>
 	</div>
 
 	<!-- Main content area -->
-	<div class="flex gap-8 lg:gap-10">
-		<!-- Sidebar -->
-		<div class="hidden lg:block w-72 shrink-0 space-y-4">
-			<ModelCollectionsPanel {orgId} {activeTeamId} refreshKey={collectionsRefreshKey} />
+	<div class="flex flex-col gap-8 lg:flex-row lg:gap-10">
+		<div class="w-full lg:w-72 shrink-0">
 			<FilterSidebar
 				{providers}
 				bind:filters
 				onchange={debouncedFetch}
-				bind:open={sidebarOpen}
-			/>
-		</div>
-
-		<!-- Mobile sidebar -->
-		<div class="lg:hidden">
-			<FilterSidebar
-				{providers}
-				bind:filters
-				onchange={debouncedFetch}
-				bind:open={sidebarOpen}
 			/>
 		</div>
 

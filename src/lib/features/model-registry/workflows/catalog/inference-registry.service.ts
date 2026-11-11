@@ -1,4 +1,4 @@
-import type { Db, ObjectId } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
 import { ModelRegistryRepository } from "./model-registry.repository";
 import { InferenceModelRepository } from "./inference-model.repository";
 import type {

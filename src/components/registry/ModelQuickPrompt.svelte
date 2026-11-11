@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onDestroy } from "svelte";
+	import { promptPlaceholder, promptWaitingLabel } from "../../lib/generated-output";
+	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import PromptPicker from "../prompts/PromptPicker.svelte";
 	import {
@@ -21,6 +23,7 @@
 		inferenceId: string;
 		modelName: string;
 		status?: string;
+		outputModalities?: string[];
 		teams?: TeamOption[];
 		activeTeamId?: string;
 		teamId?: string;
@@ -33,6 +36,7 @@
 		inferenceId,
 		modelName,
 		status,
+		outputModalities = [],
 		teams = [],
 		activeTeamId,
 		teamId,
@@ -54,6 +58,8 @@
 	let result = $state<QuickPromptRecord | null>(null);
 	let pollGeneration = 0;
 
+	const placeholder = $derived(promptPlaceholder(outputModalities));
+	const waitingLabel = $derived(promptWaitingLabel(outputModalities));
 	const insufficient = $derived(balance != null && balance < creditCost);
 	const canSubmit = $derived(
 		canPrompt && !running && prompt.trim().length > 0 && !insufficient,
@@ -163,7 +169,7 @@
 				rows="4"
 				disabled={running}
 				class="block w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
-				placeholder="Ask this model something short and representative."
+				placeholder={placeholder}
 			></textarea>
 			<div class="flex flex-wrap items-center justify-between gap-3">
 				<p class="text-xs text-slate-500 dark:text-slate-400">
@@ -195,16 +201,14 @@
 					<p class="text-xs text-slate-500">{result.promptProvenance}</p>
 				{/if}
 				<p class="text-xs font-medium uppercase tracking-wide text-slate-500">
-					{result.status === "queued" || result.status === "running"
-						? "Waiting for the model…"
-						: result.status}
+					{result.status === "queued" || result.status === "running" ? waitingLabel : result.status}
 				</p>
 				<p class="text-sm text-slate-700 dark:text-slate-200">
 					{result.displayName}
 					<span class="font-mono text-xs text-slate-500">({result.inferenceId})</span>
 				</p>
-				{#if result.output?.text}
-					<p class="text-sm text-slate-800 dark:text-slate-100 whitespace-pre-wrap">{result.output.text}</p>
+				{#if result.output?.text || result.output?.assets?.length}
+					<GeneratedOutput text={result.output?.text} assets={result.output?.assets} />
 				{/if}
 				{#if result.output?.error}
 					<p class="text-sm text-danger whitespace-pre-wrap">{result.output.error}</p>

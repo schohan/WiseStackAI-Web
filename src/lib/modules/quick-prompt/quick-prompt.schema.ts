@@ -1,5 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { ExecutionStatus } from "../cross-service-contracts/execution-status-update";
+import type { GeneratedAsset } from "../../generated-output";
 import type { ProviderUsage } from "../../provider-usage";
 
 export const QUICK_PROMPTS_COLLECTION = "quickPrompts";
@@ -11,6 +12,7 @@ export const QUICK_PROMPT_TERMINAL_STATUSES = ["completed", "failed", "cancelled
 
 export interface QuickPromptOutput {
   text?: string;
+  assets?: GeneratedAsset[];
   error?: string;
   latencyMs?: number;
   tokenCount?: number;

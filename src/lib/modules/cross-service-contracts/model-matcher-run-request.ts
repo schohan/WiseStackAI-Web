@@ -13,6 +13,10 @@ export const ModelMatcherRunModelSchema = z
     api_base_url: z.string().optional(),
     api_key: z.string().optional(),
     adapter: z.string().optional(),
+    output_modalities: z
+      .array(z.enum(["text", "image", "audio", "video"]))
+      .min(1)
+      .optional(),
   })
   .strict();
 

@@ -35,12 +35,10 @@
 		providers = [],
 		filters = $bindable<RegistryFilters>(defaultRegistryFilters()),
 		onchange,
-		open = $bindable(false),
 	}: {
 		providers: Provider[];
 		filters: RegistryFilters;
 		onchange?: () => void;
-		open: boolean;
 	} = $props();
 
 	function toggleCapability(cap: string) {
@@ -65,26 +63,7 @@
 	let activeCount = $derived(countActiveRegistryFilters(filters));
 </script>
 
-<!-- Mobile overlay -->
-{#if open}
-	<div
-		class="fixed inset-0 z-40 bg-black/40 backdrop-blur-sm lg:hidden"
-		role="button"
-		tabindex="-1"
-		onclick={() => (open = false)}
-		onkeydown={(e) => e.key === "Escape" && (open = false)}
-	></div>
-{/if}
-
-<aside
-	class="
-		fixed inset-y-0 left-0 z-50 w-80 max-w-[85vw] bg-white dark:bg-gray-900
-		border-r border-slate-200 dark:border-gray-800 overflow-y-auto
-		transform transition-transform duration-200 ease-in-out
-		lg:static lg:z-auto lg:translate-x-0 lg:border-r-0 lg:w-full lg:max-w-none
-		{open ? 'translate-x-0' : '-translate-x-full'}
-	"
->
+<aside class="w-full">
 	<div class="p-4 space-y-6">
 		<!-- Header -->
 		<div class="flex items-center justify-between gap-2">
@@ -104,16 +83,6 @@
 						Clear all
 					</button>
 				{/if}
-				<button
-					type="button"
-					class="lg:hidden p-1 text-slate-400 hover:text-slate-600"
-					onclick={() => (open = false)}
-					aria-label="Close filters"
-				>
-					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
-					</svg>
-				</button>
 			</div>
 		</div>
 

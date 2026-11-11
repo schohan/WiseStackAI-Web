@@ -315,6 +315,7 @@
 		inferenceId={model.inferenceId}
 		modelName={model.name}
 		status={model.status}
+		outputModalities={model.outputModalities}
 		{teams}
 		{activeTeamId}
 		teamId={activeTeamId}

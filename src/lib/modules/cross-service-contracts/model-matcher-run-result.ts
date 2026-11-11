@@ -21,10 +21,21 @@ export const ProviderUsageWireSchema = z
   })
   .strict();
 
+export const GeneratedAssetWireSchema = z
+  .object({
+    kind: z.enum(["image", "audio", "video"]),
+    url: z.string().min(1),
+    mime_type: z.string().optional(),
+    alt: z.string().optional(),
+    poster_url: z.string().optional(),
+  })
+  .strict();
+
 export const ModelMatcherRunOutputSchema = z
   .object({
     inference_id: z.string().min(1),
     text: z.string().optional(),
+    assets: z.array(GeneratedAssetWireSchema).optional(),
     latency_ms: z.number().optional(),
     token_count: z.number().int().min(0).optional(),
     usage: ProviderUsageWireSchema.optional(),
