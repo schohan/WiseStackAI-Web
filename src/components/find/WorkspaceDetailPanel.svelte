@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
-	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
+	import { listWorkspaceEvaluations, fetchEvaluationsAccess, type EvaluationsAccess } from "../../lib/find/evaluation-api";
 	import {
 		FIND_ROUTES,
 		isArchivedWorkspace,
@@ -15,6 +15,7 @@
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
 	import { fetchPromptAccess, type PromptAccess } from "../../lib/prompt-template-api";
+	import { workspaceOpenHref } from "../../lib/find/workspace-nav";
 	import {
 		buildWorkspaceHomeActivity,
 		formatWorkspaceRelativeTime,
@@ -39,14 +40,32 @@
 		canRun: false,
 	});
 	let promptAccess = $state<PromptAccess>({ canRead: false, canCreate: false });
+	let evaluationAccess = $state<EvaluationsAccess>({
+		enabled: false,
+		canRead: false,
+		canRun: false,
+	});
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
 	const showMatcher = $derived(matcherAccess.enabled && matcherAccess.canRead);
+	const showEvaluations = $derived(evaluationAccess.enabled && evaluationAccess.canRead);
 	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
+	const canRunEvaluations = $derived(evaluationAccess.enabled && evaluationAccess.canRun);
 	const canReadPrompts = $derived(promptAccess.canRead);
-	const startCardCount = $derived(1 + (canStartMatch ? 1 : 0) + (canReadPrompts ? 1 : 0));
-	const startGridClass = $derived(startCardCount >= 2 ? "sm:grid-cols-2" : "");
+	const canCreatePrompt = $derived(promptAccess.canCreate);
+	const sectionAccess = $derived({
+		modelMatcher: showMatcher,
+		evaluations: showEvaluations,
+		prompts: canReadPrompts,
+	});
+	const openHref = $derived(workspaceOpenHref(workspaceId, sectionAccess));
+	const startCardCount = $derived(
+		(showMatcher ? 1 : 0) + (showEvaluations ? 1 : 0) + (canReadPrompts ? 1 : 0),
+	);
+	const startGridClass = $derived(
+		startCardCount >= 3 ? "sm:grid-cols-2 lg:grid-cols-3" : startCardCount === 2 ? "sm:grid-cols-2" : "",
+	);
 	const activity = $derived(
 		buildWorkspaceHomeActivity(workspaceId, evaluations, showMatcher ? matches : []),
 	);
@@ -66,16 +85,22 @@
 		loading = true;
 		error = null;
 		try {
-			const [{ workspace: ws }, evals, access, prompts] = await Promise.all([
+			const [{ workspace: ws }, evals, access, prompts, evaluationsAccess] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
 				listWorkspaceEvaluations(orgId, workspaceId),
 				fetchModelMatcherAccess(orgId),
 				fetchPromptAccess(orgId).catch(() => ({ canRead: false, canCreate: false })),
+				fetchEvaluationsAccess(orgId).catch(() => ({
+					enabled: false,
+					canRead: false,
+					canRun: false,
+				})),
 			]);
 			workspace = ws;
 			evaluations = evals;
 			matcherAccess = access;
 			promptAccess = prompts;
+			evaluationAccess = evaluationsAccess;
 			matches =
 				access.enabled && access.canRead
 					? await listWorkspaceModelMatchers(orgId, workspaceId).catch(() => [])
@@ -86,6 +111,7 @@
 			evaluations = [];
 			matches = [];
 			promptAccess = { canRead: false, canCreate: false };
+			evaluationAccess = { enabled: false, canRead: false, canRun: false };
 		} finally {
 			loading = false;
 		}
@@ -96,6 +122,23 @@
 		void load();
 	});
 </script>
+
+{#snippet sectionCard(href: string, title: string, body: string)}
+	<a
+		{href}
+		class="group flex items-start justify-between gap-3 rounded-xl border border-slate-200 bg-white p-4 no-underline hover:border-brand-300 dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-brand-700"
+	>
+		<span class="min-w-0">
+			<span class="block text-sm font-semibold text-slate-900 group-hover:text-brand-700 dark:text-white dark:group-hover:text-brand-300">
+				{title}
+			</span>
+			<span class="mt-1 block text-sm text-slate-600 dark:text-slate-300">{body}</span>
+		</span>
+		<svg class="mt-0.5 h-4 w-4 shrink-0 text-slate-400 group-hover:text-brand-600" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" aria-hidden="true">
+			<path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
+		</svg>
+	</a>
+{/snippet}
 
 {#snippet activityRow(item: WorkspaceHomeActivity)}
 	{@const when = formatWorkspaceRelativeTime(item.at)}
@@ -130,51 +173,23 @@
 		</div>
 	{:else if workspace}
 		<div class="p-5 sm:p-6">
-			<div class="flex flex-wrap items-start justify-between gap-4">
-				<div class="min-w-0 flex-1">
-					{#if updatedLabel}
-						<p class="text-xs text-slate-500 dark:text-slate-400">Updated {updatedLabel}</p>
-					{/if}
-					<h2 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
+			<div class="min-w-0">
+				{#if updatedLabel}
+					<p class="text-xs text-slate-500 dark:text-slate-400">Updated {updatedLabel}</p>
+				{/if}
+				<h2 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
+					<a href={openHref} class="hover:text-brand-700 hover:underline dark:hover:text-brand-300">
 						{workspace.name}
-					</h2>
-					{#if workspace.description}
-						<p class="mt-2 text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
-							{workspace.description}
-						</p>
-					{:else}
-						<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-							Match a prompt across models, or evaluate them on a labeled dataset.
-						</p>
-					{/if}
-				</div>
-				{#if !archived || canReadPrompts}
-					<div class="flex flex-wrap items-center gap-2 shrink-0">
-						{#if canReadPrompts}
-							<a
-								href={FIND_ROUTES.workspacePrompts(workspaceId)}
-								class="btn btn--secondary text-sm whitespace-nowrap"
-							>
-								Manage prompts
-							</a>
-						{/if}
-						{#if !archived && canStartMatch}
-							<a
-								href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
-								class="btn btn--secondary text-sm whitespace-nowrap"
-							>
-								New match
-							</a>
-						{/if}
-						{#if !archived}
-							<a
-								href={startEvaluationHref(workspaceId)}
-								class="btn btn--primary text-sm whitespace-nowrap"
-							>
-								New evaluation
-							</a>
-						{/if}
-					</div>
+					</a>
+				</h2>
+				{#if workspace.description}
+					<p class="mt-2 text-sm text-slate-600 dark:text-slate-400 line-clamp-2">
+						{workspace.description}
+					</p>
+				{:else}
+					<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+						Match a prompt across models, or evaluate them on a labeled dataset.
+					</p>
 				{/if}
 			</div>
 
@@ -195,74 +210,41 @@
 						</li>
 					</ul>
 				</section>
-			{:else if !hasWork && !archived}
-				<section
-					class="mt-6 grid gap-4 {startGridClass}"
-					aria-label="Start here"
-				>
-					{#if canStartMatch}
-						<a
-							href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
-							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
-						>
-							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Find Best Model</h3>
-							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-								Run one prompt on the models you pick and keep the winner.
-							</p>
-						</a>
+			{:else if !hasWork && !archived && startCardCount > 0}
+				<section class="mt-6 grid gap-3 {startGridClass}" aria-label="Start here">
+					{#if showMatcher}
+						{@render sectionCard(
+							canStartMatch
+								? FIND_ROUTES.workspaceModelMatcherNew(workspaceId)
+								: FIND_ROUTES.workspaceModelMatcher(workspaceId),
+							"Model Matcher",
+							"Run one prompt on the models you pick and keep the winner.",
+						)}
 					{/if}
-					<a
-						href={startEvaluationHref(workspaceId)}
-						class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
-					>
-						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Evaluate on a dataset</h3>
-						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-							Compare models against labeled examples for this scenario. Evaluations need a dataset.
-						</p>
-					</a>
+					{#if showEvaluations}
+						{@render sectionCard(
+							canRunEvaluations
+								? startEvaluationHref(workspaceId)
+								: FIND_ROUTES.workspaceEvaluations(workspaceId),
+							"Evaluations",
+							"Compare models against labeled examples for this scenario.",
+						)}
+					{/if}
 					{#if canReadPrompts}
-						<a
-							href={FIND_ROUTES.workspacePrompts(workspaceId)}
-							class="block rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-4 hover:border-brand-300 dark:hover:border-brand-700"
-						>
-							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Prompts</h3>
-							<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-								Create and manage reusable prompts for this workspace.
-							</p>
-						</a>
+						{@render sectionCard(
+							canCreatePrompt
+								? FIND_ROUTES.workspacePromptNew(workspaceId)
+								: FIND_ROUTES.workspacePrompts(workspaceId),
+							"Prompts",
+							"Create and manage reusable prompts for this workspace.",
+						)}
 					{/if}
 				</section>
 			{/if}
 
 			{#if recentItems.length > 0}
 				<section class="mt-6" aria-label="Recent activity">
-					<div class="flex items-start justify-between gap-3">
-						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h3>
-						<div class="flex items-center gap-3 shrink-0">
-							{#if showMatcher}
-								<a
-									href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
-									class="text-xs font-medium text-primary hover:underline"
-								>
-									Model Matcher
-								</a>
-							{/if}
-							<a
-								href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
-								class="text-xs font-medium text-primary hover:underline"
-							>
-								Evaluations
-							</a>
-							{#if canReadPrompts}
-								<a
-									href={FIND_ROUTES.workspacePrompts(workspaceId)}
-									class="text-xs font-medium text-primary hover:underline"
-								>
-									Prompts
-								</a>
-							{/if}
-						</div>
-					</div>
+					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h3>
 					<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
 						{#each recentItems as item (item.id)}
 							<li>
@@ -273,20 +255,6 @@
 				</section>
 			{/if}
 
-			<div class="mt-6 flex flex-wrap items-center gap-4">
-				<a
-					href={FIND_ROUTES.workspace(workspaceId)}
-					class="text-sm font-medium text-primary hover:underline"
-				>
-					Open workspace
-				</a>
-				<a
-					href={FIND_ROUTES.workspaceSettings(workspaceId)}
-					class="text-sm font-medium text-primary hover:underline"
-				>
-					Settings
-				</a>
-			</div>
 		</div>
 	{/if}
 </div>

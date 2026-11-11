@@ -2,7 +2,7 @@
 	import FindModelsShell from "./FindModelsShell.svelte";
 	import WorkspaceListPanel from "./WorkspaceListPanel.svelte";
 	import WorkspaceDetailPanel from "./WorkspaceDetailPanel.svelte";
-	import { FIND_ROUTES, type ScenarioWorkspace, type WorkspaceListFilter } from "../../lib/find";
+	import { type ScenarioWorkspace, type WorkspaceListFilter } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
@@ -39,15 +39,7 @@
 		window.history.replaceState({}, "", url.pathname + url.search);
 	}
 
-	function isNarrowViewport(): boolean {
-		return typeof window !== "undefined" && window.innerWidth < 1024;
-	}
-
 	function selectWorkspace(id: string) {
-		if (isNarrowViewport()) {
-			window.location.href = FIND_ROUTES.workspace(id);
-			return;
-		}
 		selectedId = id;
 		syncSelectionToUrl(id);
 	}

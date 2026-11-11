@@ -6,6 +6,7 @@ import {
 	formatWorkspaceStatsSubtitle,
 	isArchivedWorkspace,
 	normalizeWorkspaceListFilter,
+	sortWorkspacesForList,
 	workspaceHasDriftMonitoring,
 	workspaceMatchesFilter,
 } from "./workspace-stats";
@@ -96,6 +97,28 @@ describe("drift monitoring helpers", () => {
 		expect(workspaceHasDriftMonitoring([monitoredEval])).toBe(true);
 		expect(workspaceHasDriftMonitoring([])).toBe(false);
 		expect(countDriftMonitoredEvaluations([monitoredEval, { _id: "e2" } as WorkspaceEvaluation])).toBe(1);
+	});
+});
+
+describe("sortWorkspacesForList", () => {
+	const zeta = { ...base, _id: "zeta", name: "Zeta", updatedAt: "2026-03-01T00:00:00.000Z" };
+	const alpha = { ...base, _id: "alpha", name: "alpha", updatedAt: "2026-01-01T00:00:00.000Z" };
+	const mid = { ...base, _id: "mid", name: "Middle", updatedAt: "2026-02-01T00:00:00.000Z" };
+
+	it("sorts alphabetically by default", () => {
+		expect(sortWorkspacesForList([zeta, mid, alpha]).map((workspace) => workspace._id)).toEqual([
+			"alpha",
+			"mid",
+			"zeta",
+		]);
+	});
+
+	it("sorts by most recently updated when asked", () => {
+		expect(sortWorkspacesForList([alpha, mid, zeta], "recent").map((workspace) => workspace._id)).toEqual([
+			"zeta",
+			"mid",
+			"alpha",
+		]);
 	});
 });
 

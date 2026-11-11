@@ -93,10 +93,46 @@ export function workspaceMatchesFilter(
 	return !isArchivedWorkspace(workspace);
 }
 
-export function sortWorkspacesForList(workspaces: ScenarioWorkspace[]): ScenarioWorkspace[] {
-	return [...workspaces].sort(
-		(a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime(),
+export type WorkspaceSortMode = "name" | "recent";
+
+export const WORKSPACE_SORT_STORAGE_KEY = "ws-workspace-sort";
+
+/** Alphabetical by name. Recent is the explicit alternate. */
+export function sortWorkspacesForList(
+	workspaces: ScenarioWorkspace[],
+	mode: WorkspaceSortMode = "name",
+): ScenarioWorkspace[] {
+	const copy = [...workspaces];
+	if (mode === "recent") {
+		return copy.sort(
+			(a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime() || a._id.localeCompare(b._id),
+		);
+	}
+	return copy.sort(
+		(a, b) =>
+			a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) ||
+			a._id.localeCompare(b._id),
 	);
+}
+
+export function readWorkspaceSortMode(): WorkspaceSortMode {
+	if (typeof localStorage === "undefined") return "name";
+	try {
+		return localStorage.getItem(WORKSPACE_SORT_STORAGE_KEY) === "recent" ? "recent" : "name";
+	} catch {
+		return "name";
+	}
+}
+
+export function writeWorkspaceSortMode(mode: WorkspaceSortMode): void {
+	try {
+		localStorage.setItem(WORKSPACE_SORT_STORAGE_KEY, mode);
+	} catch {
+		/* private browsing */
+	}
+	if (typeof window !== "undefined") {
+		window.dispatchEvent(new CustomEvent("ws-workspace-sort", { detail: mode }));
+	}
 }
 
 export function formatWorkspaceStatsSubtitle(stats: WorkspaceStats): string | null {

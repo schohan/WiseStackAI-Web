@@ -31,7 +31,10 @@
 	let loading = $state(true);
 
 	const recentlyUpdated = $derived(
-		sortWorkspacesForList(workspaces.filter((w) => !isArchivedWorkspace(w))).slice(0, limit),
+		sortWorkspacesForList(
+			workspaces.filter((w) => !isArchivedWorkspace(w)),
+			"recent",
+		).slice(0, limit),
 	);
 
 	async function load() {

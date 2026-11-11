@@ -6,6 +6,7 @@ export * from "./evaluation-creation-steps";
 export * from "./workspace-progress";
 export * from "./workspace-evaluation-summary";
 export * from "./workspace-stats";
+export * from "./workspace-nav";
 export * from "./workspace-api";
 export * from "./evaluation-api";
 export * from "./workspace-requirements";
