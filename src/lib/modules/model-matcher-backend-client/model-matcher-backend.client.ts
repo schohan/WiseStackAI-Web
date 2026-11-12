@@ -1,4 +1,4 @@
-import type { ZodType, ZodTypeDef } from "zod";
+import type { ZodType } from "zod";
 import { evaluationBackend } from "../../config";
 import { executionPlaneError } from "../execution-plane-client/error-body";
 import { executionPlaneFetch } from "../execution-plane-client/outbound";
@@ -61,7 +61,7 @@ export class ModelMatcherBackendClient {
     method: string,
     path: string,
     body: unknown | undefined,
-    schema: ZodType<T, ZodTypeDef, unknown>,
+    schema: ZodType<T, unknown>,
   ): Promise<T> {
     const url = `${this.baseUrl.replace(/\/$/, "")}${path}`;
     let res: Response;

@@ -27,7 +27,7 @@ export const ModelMatcherRunRequestSchema = z
     prompt: z.string().min(1),
     context: z.string().optional(),
     models: z.array(ModelMatcherRunModelSchema).min(1),
-    metadata: z.record(z.unknown()).optional(),
+    metadata: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 

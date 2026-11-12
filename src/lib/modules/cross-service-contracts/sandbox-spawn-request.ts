@@ -12,7 +12,7 @@ export const SandboxToolEntrySchema = z
   .object({
     name: z.string().min(1),
     type: z.enum(["mock", "real", "hybrid"]),
-    spec: z.record(z.unknown()).optional(),
+    spec: z.record(z.string(), z.unknown()).optional(),
   })
   .passthrough();
 
@@ -27,8 +27,8 @@ export const SandboxLimitsSchema = z
 export const SandboxSpawnRequestSchema = z
   .object({
     sandbox_id: z.string().min(1),
-    agent_config: z.record(z.unknown()),
-    task: z.record(z.unknown()),
+    agent_config: z.record(z.string(), z.unknown()),
+    task: z.record(z.string(), z.unknown()),
     tool_registry: z.array(SandboxToolEntrySchema).optional(),
     limits: SandboxLimitsSchema.optional(),
   })

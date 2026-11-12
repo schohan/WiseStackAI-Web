@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { publishCreditBalance } from "../../lib/billing/credit-balance-events";
+	import { publishCreditBalance } from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 	import {
 		getMockPlanTierOptions,
 		isMockSelfServePlan,

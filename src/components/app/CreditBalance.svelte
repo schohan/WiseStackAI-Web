@@ -7,7 +7,7 @@
 	import {
 		CREDIT_BALANCE_EVENT,
 		readCreditBalanceEvent,
-	} from "../../lib/billing/credit-balance-events";
+	} from "../../lib/features/billing/workflows/accounts/credit-balance-events";
 
 	interface Props {
 		orgId: string | undefined;

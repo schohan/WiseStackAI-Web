@@ -8,13 +8,13 @@ import { ContractValidationError } from "./errors";
 export const EvalRunRequestSchema = z
   .object({
     run_id: z.string().min(1),
-    dataset: z.record(z.unknown()),
+    dataset: z.record(z.string(), z.unknown()),
     agent_config: z
       .object({
         organization_id: z.string().min(1),
         model_id: z.string().min(1),
         provider_id: z.string().min(1),
-        inference_settings: z.record(z.unknown()).optional(),
+        inference_settings: z.record(z.string(), z.unknown()).optional(),
         inference_id: z.string().min(1).optional(),
         provider_slug: z.string().optional(),
       })
@@ -33,7 +33,7 @@ export const EvalRunRequestSchema = z
           })
           .optional(),
         metrics: z.array(z.string()).optional(),
-        metadata: z.record(z.unknown()).optional(),
+        metadata: z.record(z.string(), z.unknown()).optional(),
       })
       .passthrough()
       .optional(),

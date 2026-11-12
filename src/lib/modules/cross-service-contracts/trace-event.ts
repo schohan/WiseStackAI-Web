@@ -25,7 +25,7 @@ export const TraceEventSchema = z
     timestamp: z.string().datetime({ offset: true }),
     step_id: z.string().optional(),
     parent_step_id: z.string().optional(),
-    payload: z.record(z.unknown()).optional(),
+    payload: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 

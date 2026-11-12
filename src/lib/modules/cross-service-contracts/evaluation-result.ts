@@ -35,10 +35,10 @@ export const EvaluationResultSchema = z
     run_id: z.string().min(1),
     status: EvaluationResultStatusSchema,
     metrics: KnownMetricsSchema,
-    summary: z.record(z.unknown()).optional(),
-    recommendations: z.record(z.unknown()).optional(),
+    summary: z.record(z.string(), z.unknown()).optional(),
+    recommendations: z.record(z.string(), z.unknown()).optional(),
     trace_id: z.string().optional(),
-    error_details: z.record(ErrorDetailSchema).optional(),
+    error_details: z.record(z.string(), ErrorDetailSchema).optional(),
   })
   .strict();
 

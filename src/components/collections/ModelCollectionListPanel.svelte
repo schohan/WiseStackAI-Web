@@ -38,6 +38,7 @@
 	let query = $state("");
 	let ownerId = $state(ALL_OWNERS);
 	let teamId = $state(ALL_TEAMS);
+	let filtersOpen = $state(false);
 
 	const owners = $derived.by(() => {
 		const labels = new Map<string, string>();
@@ -56,9 +57,12 @@
 		filterModelCollections(collections, { query, ownerId, teamId }),
 	);
 
-	const filtersActive = $derived(
-		query.trim().length > 0 || ownerId !== ALL_OWNERS || teamId !== ALL_TEAMS,
+	const activeFilterCount = $derived(
+		(query.trim().length > 0 ? 1 : 0) +
+			(ownerId !== ALL_OWNERS ? 1 : 0) +
+			(teamId !== ALL_TEAMS ? 1 : 0),
 	);
+	const filtersActive = $derived(activeFilterCount > 0);
 
 	$effect(() => {
 		if (!loading) onloaded?.(filtered);
@@ -79,20 +83,65 @@
 		</p>
 	</div>
 
-	<div class="mb-4 space-y-3">
-		<div>
-			<label for="collection-query" class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-				Name or description
-			</label>
-			<input
-				id="collection-query"
-				type="search"
-				class="form-input w-full text-sm"
-				placeholder="Search names or keywords"
-				bind:value={query}
-			/>
+	<div class="mb-4 overflow-hidden rounded-lg border border-slate-200 dark:border-gray-700">
+		<div class="flex items-stretch">
+			<button
+				type="button"
+				class="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left"
+				aria-expanded={filtersOpen}
+				aria-controls="collection-filters"
+				onclick={() => (filtersOpen = !filtersOpen)}
+			>
+				<span class="text-sm font-semibold text-slate-900 dark:text-white">Filters</span>
+				{#if activeFilterCount > 0}
+					<span class="badge badge--info">{activeFilterCount}</span>
+				{/if}
+			</button>
+			{#if filtersActive}
+				<button
+					type="button"
+					class="shrink-0 px-2 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
+					onclick={clearFilters}
+				>
+					Clear
+				</button>
+			{/if}
+			<button
+				type="button"
+				class="shrink-0 px-3"
+				aria-expanded={filtersOpen}
+				aria-controls="collection-filters"
+				aria-label={filtersOpen ? "Collapse filters" : "Expand filters"}
+				onclick={() => (filtersOpen = !filtersOpen)}
+			>
+				<svg
+					class="h-5 w-5 text-slate-400 transition-transform {filtersOpen ? 'rotate-180' : ''}"
+					fill="none"
+					stroke="currentColor"
+					viewBox="0 0 24 24"
+					aria-hidden="true"
+				>
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
+				</svg>
+			</button>
 		</div>
-		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-1">
+		<div
+			id="collection-filters"
+			class="space-y-3 border-t border-slate-200 px-3 py-3 dark:border-gray-700"
+			hidden={!filtersOpen}
+		>
+			<div>
+				<label for="collection-query" class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+					Name or description
+				</label>
+				<input
+					id="collection-query"
+					type="search"
+					class="form-input w-full text-sm"
+					placeholder="Search names or keywords"
+					bind:value={query}
+				/>
+			</div>
 			<div>
 				<label for="collection-owner" class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
 					Owner

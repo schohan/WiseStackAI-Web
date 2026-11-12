@@ -33,7 +33,7 @@ const wireText = z
     z.boolean(),
     z.null(),
     z.array(z.unknown()),
-    z.record(z.unknown()),
+    z.record(z.string(), z.unknown()),
   ])
   .transform((value) => textFromWire(value));
 
@@ -61,19 +61,19 @@ const BackendResultRowSchema = z.object({
   case_id: z.string().min(1).optional(),
   case_kind: z.string().min(1).optional(),
   tags: z.array(z.string()).optional(),
-  case_metadata: z.record(z.unknown()).optional(),
+  case_metadata: z.record(z.string(), z.unknown()).optional(),
   attempt: z.number().int().min(1).optional(),
   attempt_state: z.enum(["succeeded", "failed", "cancelled"]).optional(),
   attempt_error: z.object({
     code: z.string().optional(),
     message: z.string(),
   }).optional(),
-  evaluator_evidence: z.record(z.unknown()).optional(),
+  evaluator_evidence: z.record(z.string(), z.unknown()).optional(),
   input: wireText,
   expected_output: wireText,
   actual_output: wireText,
   scores: z
-    .record(z.number().nullable())
+    .record(z.string(), z.number().nullable())
     .transform((scores) =>
       Object.fromEntries(
         Object.entries(scores).filter(
@@ -136,7 +136,7 @@ export const EvalJobResultsResponseSchema = z.object({
     model_results: z.array(
       z.object({
         model_id: z.string(),
-        scores: z.record(z.number()),
+        scores: z.record(z.string(), z.number()),
         rank: z.number(),
       }),
     ),

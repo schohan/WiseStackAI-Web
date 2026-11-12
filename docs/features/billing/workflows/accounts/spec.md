@@ -38,5 +38,7 @@ A member with `billing.view` reads the account. A member with `billing.manage` c
 | `src/lib/features/billing/workflows/accounts/stripe.ts` | Stripe client and webhook handling |
 | `src/lib/features/billing/workflows/accounts/credit-costs.ts` | Credit prices for eval and synthesis |
 | `src/lib/features/billing/workflows/accounts/commerce-event.schema.ts` | `billingCommerceEvents` |
+| `src/lib/features/billing/workflows/accounts/api-errors.ts` | User-facing copy for billing API error codes |
+| `src/lib/features/billing/workflows/accounts/credit-balance-events.ts` | Browser event that updates the header credit balance |
 | `src/pages/api/orgs/[orgId]/billing/` | Tenant routes |
 | `src/pages/api/webhooks/stripe.ts` | Webhook route |

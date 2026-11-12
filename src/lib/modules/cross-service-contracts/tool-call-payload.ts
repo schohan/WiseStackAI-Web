@@ -8,7 +8,7 @@ import { ContractValidationError } from "./errors";
 export const ToolCallPayloadSchema = z
   .object({
     tool_name: z.string().min(1),
-    arguments: z.record(z.unknown()),
+    arguments: z.record(z.string(), z.unknown()),
     call_id: z.string().optional(),
   })
   .strict();

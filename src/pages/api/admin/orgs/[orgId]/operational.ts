@@ -1,1 +1,3 @@
-export { PUT, prerender } from "../../organizations/[orgId]/operational";
+export const prerender = false;
+
+export { PUT } from "../../organizations/[orgId]/operational";
