@@ -228,7 +228,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - System use case: SYS-4, application use cases: UC-1.2, UC-0.2
 - Read by all authenticated users. Write by superadmin only.
 - **Staging vs live:** `stagedModels` ingest from OpenRouter / Artificial Analysis; superadmin **promotes** into live `inferenceModels`. Tenant browse uses the inference catalog.
-- Tenant UI: `/app/registry` **Browse** + **Collections** tabs. Admin: `/app/admin/registry?tab=staged|inference|scoring`
+- Tenant UI: `/app/registry` catalog browse. Named lists live at `/app/collections` (**Model Collections**). Admin: `/app/admin/registry?tab=staged|inference|scoring`
 - **Registry refresh:** scheduled from `/app/admin/jobs` (`platformJobs`). Runs stay in `registryRefreshJobs` and execute in-process (`src/lib/features/model-ingestion/workflows/job-management/`). After ingest, scoring is recomputed (failure is recorded on the run and does not fail ingest). Spec: [`docs/features/model-ingestion/README.md`](../features/model-ingestion/README.md).
 
 **Provider key fields:** `_id`, `name`, `slug`, `regions`, `complianceCertifications`, `status`
@@ -292,7 +292,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 **Responsibility:** Org/team **named lists** of inference catalog models (`inferenceIds`), resolved to catalog `modelIds` for evaluations.
 
-- Tenant UI: `/app/registry?tab=collections` (`ModelCollectionsManager`). Legacy `/app/collections` redirects there.
+- Tenant UI: `/app/collections` (`ModelCollectionsHubPage`), in the main nav next to Datasets. Legacy `/app/registry?tab=collections` redirects there.
 - APIs: `GET/POST /api/orgs/:orgId/model-collections`; per-collection get/update/delete, share, export, eval-models
 - Permissions: `collection.create|read|update|delete`
 - Deep links: `/app/collections/[id]/evaluate`, `/app/collections/shared/[token]`

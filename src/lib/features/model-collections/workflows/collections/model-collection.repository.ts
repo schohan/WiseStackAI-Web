@@ -52,6 +52,44 @@ export class ModelCollectionRepository {
       .toArray();
   }
 
+  /**
+   * Collections the user can see across their teams: org-wide lists, team lists
+   * on those teams, and anything they created.
+   */
+  async findVisibleToUser(
+    userId: ObjectId,
+    teamIds: ObjectId[],
+    options?: {
+      excludeCreatedByUserIds?: ObjectId[];
+    },
+  ): Promise<ModelCollectionDocument[]> {
+    const orConditions: Record<string, unknown>[] = [
+      { visibility: "org" },
+      { createdBy: userId },
+    ];
+    if (teamIds.length > 0) {
+      orConditions.push({
+        visibility: "team" as ModelCollectionVisibility,
+        teamId: { $in: teamIds },
+      });
+    }
+
+    const filter: Record<string, unknown> = {
+      organizationId: this.orgId,
+      $or: orConditions,
+    };
+
+    if (options?.excludeCreatedByUserIds?.length) {
+      filter.createdBy = { $nin: options.excludeCreatedByUserIds };
+    }
+
+    return this.db
+      .collection<ModelCollectionDocument>(MODEL_COLLECTIONS_COLLECTION)
+      .find(filter)
+      .sort({ name: 1 })
+      .toArray();
+  }
+
   async findById(id: ObjectId): Promise<ModelCollectionDocument | null> {
     return this.db
       .collection<ModelCollectionDocument>(MODEL_COLLECTIONS_COLLECTION)

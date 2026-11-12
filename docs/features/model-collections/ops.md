@@ -2,7 +2,7 @@
 
 ## Trigger
 
-A member opens `/app/registry?tab=collections`. Legacy `/app/collections` redirects there.
+A member opens **Model Collections** at `/app/collections`. Legacy `/app/registry?tab=collections` redirects there.
 
 ## Schedule
 

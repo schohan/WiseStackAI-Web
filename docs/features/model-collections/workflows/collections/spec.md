@@ -26,7 +26,7 @@ A team member with a collection or preset permission manages a named model list.
 | PUT | `/api/orgs/:orgId/model-collections/:collectionId` | Update a collection |
 | DELETE | `/api/orgs/:orgId/model-collections/:collectionId` | Delete a collection |
 
-Deep links: `/app/registry?tab=collections&collectionId=`, `/app/collections/:id/evaluate`, `/app/collections/shared/:token`.
+Deep links: `/app/collections?collection=`, `/app/collections/:id/evaluate`, `/app/collections/shared/:token`. Legacy `/app/registry?tab=collections` redirects to Model Collections.
 
 ## Code map
 

@@ -1,6 +1,8 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
+import { AUTH_COLLECTIONS } from "../../../../../lib/modules/auth/auth.schema";
+import { getAccessibleTeams } from "../../../../../lib/team-context";
 import {
   requireAuth,
   requireAnyPermission,
@@ -20,6 +22,7 @@ import {
 import {
   ModelCollectionNameConflictError,
   type CreateModelCollectionInput,
+  type ModelCollectionDocument,
 } from "../../../../../lib/features/model-collections/workflows/collections/model-collection.schema";
 
 export const prerender = false;
@@ -28,6 +31,68 @@ function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
     status,
     headers: { "Content-Type": "application/json" },
+  });
+}
+
+async function withListContext(
+  db: ReturnType<typeof getMongoDb>,
+  docs: ModelCollectionDocument[],
+  teams: { id: string; name: string }[],
+) {
+  const teamNames = new Map(teams.map((team) => [team.id, team.name]));
+  const missingTeamIds = [
+    ...new Set(
+      docs
+        .map((doc) => doc.teamId?.toString() ?? "")
+        .filter((id) => id.length > 0 && !teamNames.has(id) && ObjectId.isValid(id)),
+    ),
+  ];
+  if (missingTeamIds.length > 0) {
+    const extraTeams = await db
+      .collection<{ _id: ObjectId; name?: string }>("teams")
+      .find(
+        { _id: { $in: missingTeamIds.map((id) => new ObjectId(id)) } },
+        { projection: { name: 1 } },
+      )
+      .toArray();
+    for (const team of extraTeams) {
+      teamNames.set(
+        team._id.toString(),
+        typeof team.name === "string" && team.name.trim() ? team.name : "Team",
+      );
+    }
+  }
+
+  const creatorIds = [...new Set(docs.map((doc) => doc.createdBy.toString()))].filter((id) =>
+    ObjectId.isValid(id),
+  );
+  const users =
+    creatorIds.length > 0
+      ? await db
+          .collection<{ _id: ObjectId; email?: string; name?: string }>(AUTH_COLLECTIONS.users)
+          .find(
+            { _id: { $in: creatorIds.map((id) => new ObjectId(id)) } },
+            { projection: { email: 1, name: 1 } },
+          )
+          .toArray()
+      : [];
+  const creators = new Map(
+    users.map((user) => [
+      user._id.toString(),
+      {
+        name: typeof user.name === "string" && user.name.trim() ? user.name.trim() : null,
+        email: typeof user.email === "string" && user.email.trim() ? user.email.trim() : null,
+      },
+    ]),
+  );
+
+  return docs.map((doc) => {
+    const serialized = serializeModelCollection(doc);
+    return {
+      ...serialized,
+      teamName: serialized.teamId ? (teamNames.get(serialized.teamId) ?? null) : null,
+      creator: creators.get(serialized.createdBy) ?? null,
+    };
   });
 }
 
@@ -47,6 +112,36 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   );
   if (permCheck instanceof Response) return permCheck;
 
+  const superadminUserIds = await getSuperadminUserIds(db);
+  const currentUserOid = new ObjectId(session.user.id);
+  const excludeCreatedByUserIds = superadminUserIds.some((id) => id.equals(currentUserOid))
+    ? undefined
+    : superadminUserIds;
+
+  if (url.searchParams.get("scope") === "accessible") {
+    try {
+      const teams = await getAccessibleTeams(db, orgId, currentUserOid, request);
+      const service = new ModelCollectionService(db, orgId);
+      const collections = await service.listVisibleCollections(
+        currentUserOid,
+        teams.flatMap((team) => (ObjectId.isValid(team.id) ? [new ObjectId(team.id)] : [])),
+        { excludeCreatedByUserIds },
+      );
+      const visible = collections.filter((collection) =>
+        canAccessModelCollection(collection, currentUserOid),
+      );
+      return jsonResponse({
+        collections: await withListContext(db, visible, teams),
+        teams: teams.map((team) => ({ id: team.id, name: team.name })),
+      });
+    } catch {
+      return jsonResponse(
+        { error: "Internal server error", code: "INTERNAL_ERROR" },
+        500,
+      );
+    }
+  }
+
   const teamIdResult = await resolveTeamIdForRequest(
     db,
     request,
@@ -56,15 +151,10 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   );
   if (teamIdResult instanceof Response) return teamIdResult;
 
-  const superadminUserIds = await getSuperadminUserIds(db);
-  const currentUserOid = new ObjectId(session.user.id);
-
   try {
     const service = new ModelCollectionService(db, orgId);
     const collections = await service.listCollections(teamIdResult, {
-      excludeCreatedByUserIds: superadminUserIds.some((id) => id.equals(currentUserOid))
-        ? undefined
-        : superadminUserIds,
+      excludeCreatedByUserIds,
       userId: currentUserOid,
     });
 

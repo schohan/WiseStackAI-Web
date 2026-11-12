@@ -73,7 +73,7 @@
 				<strong class="text-slate-900 dark:text-white">{collectionName}</strong>
 			{/if}
 		</p>
-		<a href={REGISTRY_ROUTES.collections()} class="text-sm text-primary hover:underline">← Collections</a>
+		<a href={REGISTRY_ROUTES.collections()} class="text-sm text-primary hover:underline">← Model Collections</a>
 	</div>
 </div>
 
@@ -81,7 +81,7 @@
 	<div class="max-w-5xl mx-auto px-4 py-8">
 		<div class="card p-6 text-center">
 			<p class="text-sm text-danger mb-4">{loadError}</p>
-			<a href={REGISTRY_ROUTES.collections()} class="btn btn--secondary text-sm">Back to collections</a>
+			<a href={REGISTRY_ROUTES.collections()} class="btn btn--secondary text-sm">Back to Model Collections</a>
 		</div>
 	</div>
 {:else if ready}

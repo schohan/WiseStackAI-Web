@@ -70,7 +70,7 @@ A **prompt template** is named text stored in `promptTemplates`, reused when som
 
 ## Model collection
 
-Org/team named list of inference catalog models (`modelCollections`, permissions `collection.*`). UI: `/app/registry?tab=collections`. Legacy `/app/collections` redirects there.
+Org/team named list of inference catalog models (`modelCollections`, permissions `collection.*`). UI: **Model Collections** at `/app/collections`, next to Datasets. Legacy `/app/registry?tab=collections` redirects there.
 
 ## Scoring tab
 

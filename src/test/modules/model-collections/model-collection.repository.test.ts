@@ -54,4 +54,42 @@ describe("ModelCollectionRepository", () => {
 
     await db.collection(MODEL_COLLECTIONS_COLLECTION).deleteMany({});
   });
+
+  it("lists org, own, and teammate collections without other teams", async () => {
+    await clearTestDb();
+    const db = (await import("../../helpers/mongodb.js")).getTestDb();
+    const repo = new ModelCollectionRepository(db, orgId);
+    const otherTeamId = new ObjectId();
+    const otherUserId = new ObjectId();
+
+    await repo.create(
+      { teamId: teamId.toString(), name: "Team list", inferenceIds: ["openai/gpt-4o"], visibility: "team" },
+      otherUserId,
+    );
+    await repo.create(
+      { teamId: otherTeamId.toString(), name: "Other team", inferenceIds: ["openai/gpt-4o"], visibility: "team" },
+      otherUserId,
+    );
+    await repo.create(
+      { teamId: teamId.toString(), name: "Secret", inferenceIds: ["openai/gpt-4o"], visibility: "private" },
+      otherUserId,
+    );
+    await repo.create(
+      { teamId: teamId.toString(), name: "Mine", inferenceIds: ["openai/gpt-4o"], visibility: "private" },
+      userId,
+    );
+    await repo.create(
+      { teamId: null, name: "Org list", inferenceIds: ["openai/gpt-4o"], visibility: "org" },
+      otherUserId,
+    );
+
+    const visible = await repo.findVisibleToUser(userId, [teamId]);
+    expect(visible.map((collection) => collection.name).sort()).toEqual([
+      "Mine",
+      "Org list",
+      "Team list",
+    ]);
+
+    await db.collection(MODEL_COLLECTIONS_COLLECTION).deleteMany({});
+  });
 });

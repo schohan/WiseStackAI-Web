@@ -235,12 +235,15 @@
 				{total} models in the inference catalog — capabilities and pricing from OpenRouter-style records; benchmarks from the registry when the slug matches.
 			</p>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-				Select models and save them to named collections for your team — use later in evaluations or share for application work without a golden dataset.
+				Select models and save them to a
+				<a href="/app/collections" class="font-medium text-brand-600 hover:text-brand-500">model collection</a>.
+				Manage those lists from Model Collections.
 			</p>
 		</div>
 	{:else}
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-			{total} models — filter, compare, and save to collections.
+			{total} models — filter and compare, then save a selection to a
+			<a href="/app/collections" class="font-medium text-brand-600 hover:text-brand-500">model collection</a>.
 		</p>
 	{/if}
 

@@ -1,33 +1,19 @@
-/** Route builders for Model Registry (browse + collections). */
-
-export type RegistryTab = "browse" | "collections";
+/** Route builders for Model Registry and Model Collections. */
 
 export const REGISTRY_ROUTES = {
 	hub: "/app/registry",
-	tab: (tab: RegistryTab, query?: Record<string, string>) => {
-		const params = new URLSearchParams({ tab });
-		if (query) {
-			for (const [key, value] of Object.entries(query)) {
-				if (value) params.set(key, value);
-			}
-		}
-		return `/app/registry?${params.toString()}`;
-	},
-	collections: (collectionId?: string) =>
-		REGISTRY_ROUTES.tab("collections", collectionId ? { collectionId } : undefined),
 	modelDetail: (modelRef: string) => `/app/registry/${encodeURIComponent(modelRef)}`,
+	collections: (collectionId?: string) => {
+		if (!collectionId) return "/app/collections";
+		const params = new URLSearchParams({ collection: collectionId });
+		return `/app/collections?${params.toString()}`;
+	},
 } as const;
 
 export function isRegistryPath(pathname: string): boolean {
-	return (
-		pathname === "/app/registry" ||
-		pathname.startsWith("/app/registry/") ||
-		pathname === "/app/collections" ||
-		pathname.startsWith("/app/collections/")
-	);
+	return pathname === "/app/registry" || pathname.startsWith("/app/registry/");
 }
 
-export function parseRegistryTab(search: string): RegistryTab {
-	const tab = new URLSearchParams(search).get("tab");
-	return tab === "collections" ? "collections" : "browse";
+export function isModelCollectionsPath(pathname: string): boolean {
+	return pathname === "/app/collections" || pathname.startsWith("/app/collections/");
 }

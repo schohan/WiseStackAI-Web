@@ -21,14 +21,14 @@ Manages the global catalog of 100+ AI models across 20+ providers, including pri
 | GET | `/api/models/search` | Full-text search across model names, capabilities, providers |
 | GET | `/api/models/scenario-match` | Target: return models matching a scenario preset with optional refinement filters |
 
-## App UI (browse + collections)
+## App UI
 
-| Tab | Route | Purpose |
+| Surface | Route | Purpose |
 | --- | --- | --- |
-| Browse | `/app/registry` | Inference catalog grid (`RegistryBrowser`) |
-| Collections | `/app/registry?tab=collections` | Team model lists (`ModelCollectionsManager`) |
+| Model Registry | `/app/registry` | Inference catalog grid (`RegistryBrowser`). Save a selection into a collection. |
+| Model Collections | `/app/collections` | Named model lists. See [model-collections/module-context.md](../model-collections/module-context.md). |
 
-Legacy `/app/collections` redirects to the Collections tab. See [model-collections/module-context.md](../model-collections/module-context.md).
+Legacy `/app/registry?tab=collections` redirects to `/app/collections`.
 
 ## Mongo collections
 
@@ -37,7 +37,7 @@ Legacy `/app/collections` redirects to the Collections tab. See [model-collectio
 | `stagedModels` | Read/Write | Staging area for models loaded from external sources (OpenRouter, AA, etc.) |
 | `providers` | Read/Write | AI provider metadata |
 | `inferenceModels` | Read/Write | Live catalog. `scoring` is written by the [model-scoring](../model-scoring/module-context.md) module |
-| `modelCollections` | Org-scoped | Named inference model lists (Collections tab) |
+| `modelCollections` | Org-scoped | Named inference model lists (Model Collections) |
 
 ## Dependencies
 

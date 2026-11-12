@@ -4,10 +4,10 @@ Org-scoped **named lists** of inference catalog models (`inferenceIds`), resolve
 
 ## Relationship to Model Registry
 
-Collections are managed in the app under **Model Registry → Collections** (`/app/registry?tab=collections`). Legacy `/app/collections` redirects there.
+Collections are managed in the app under **Model Collections** (`/app/collections`), next to Datasets. The Model Registry browses the catalog and can save a selection into a collection. Legacy `/app/registry?tab=collections` redirects to `/app/collections`.
 
-- **Browse** tab: global inference catalog (`/api/registry/inference-models`)
-- **Collections** tab: `GET/POST /api/orgs/:orgId/model-collections` (requires active team)
+- **Model Registry:** global inference catalog (`/api/registry/inference-models`)
+- **Model Collections:** `GET /api/orgs/:orgId/model-collections?scope=accessible` lists the collections a member can see across their teams
 
 ## Data
 
@@ -22,6 +22,6 @@ Collections are managed in the app under **Model Registry → Collections** (`/a
 
 | Route | Purpose |
 | --- | --- |
-| `/app/registry?tab=collections&collectionId=` | Open collection in manager |
+| `/app/collections?collection=` | Open a collection in Model Collections |
 | `/app/collections/[id]/evaluate` | Start evaluation from collection (unchanged path) |
 | `/app/collections/shared/[token]` | Shared read-only view |

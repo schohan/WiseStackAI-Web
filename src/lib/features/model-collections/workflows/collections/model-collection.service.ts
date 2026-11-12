@@ -77,6 +77,16 @@ export class ModelCollectionService {
     return this.repo.findAccessible(teamId, options);
   }
 
+  async listVisibleCollections(
+    userId: ObjectId,
+    teamIds: ObjectId[],
+    options?: {
+      excludeCreatedByUserIds?: ObjectId[];
+    },
+  ): Promise<ModelCollectionDocument[]> {
+    return this.repo.findVisibleToUser(userId, teamIds, options);
+  }
+
   async getCollection(id: ObjectId): Promise<ModelCollectionDocument | null> {
     return this.repo.findById(id);
   }

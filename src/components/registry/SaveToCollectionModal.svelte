@@ -134,7 +134,8 @@
 			<div class="modal-body space-y-4">
 				<p class="text-sm text-slate-600 dark:text-slate-400">
 					Collections are named lists your team can reuse in evaluations or share for application
-					work — no golden dataset required.
+					work — no golden dataset required. Edit and filter them in
+					<a href="/app/collections" class="font-medium text-brand-600 hover:text-brand-500">Model Collections</a>.
 				</p>
 
 				{#if !activeTeamId}

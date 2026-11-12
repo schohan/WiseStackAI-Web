@@ -46,3 +46,11 @@ export function canEditDataset(ctx: PermissionContext): boolean {
 export function canDeleteDataset(ctx: PermissionContext): boolean {
 	return hasPermission(ctx, "dataset.delete");
 }
+
+export function canUpdateModelCollection(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "collection.update") || hasPermission(ctx, "preset.update");
+}
+
+export function canDeleteModelCollection(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "collection.delete") || hasPermission(ctx, "preset.delete");
+}

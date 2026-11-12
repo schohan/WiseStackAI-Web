@@ -5,21 +5,26 @@ import { getAppUserContext } from "../../lib/app-user-context";
 import { teamPropsFromContext } from "../../lib/app-layout-props";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
-import type { RegistryTab } from "../../lib/registry/routes";
 
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
 if (!session) return Astro.redirect("/login");
 
+const tab = Astro.url.searchParams.get("tab");
+if (tab === "collections") {
+	const params = new URLSearchParams();
+	const collectionId =
+		Astro.url.searchParams.get("collection") ?? Astro.url.searchParams.get("collectionId");
+	if (collectionId) params.set("collection", collectionId);
+	const qs = params.toString();
+	return Astro.redirect(qs ? `/app/collections?${qs}` : "/app/collections");
+}
+
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
-
-const tabParam = Astro.url.searchParams.get("tab");
-const initialTab: RegistryTab = tabParam === "collections" ? "collections" : "browse";
-const initialCollectionId = Astro.url.searchParams.get("collectionId") ?? "";
 ---
 <AppLayout title="Model Registry — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -27,7 +32,5 @@ const initialCollectionId = Astro.url.searchParams.get("collectionId") ?? "";
 		client:load
 		orgId={ctx.orgId}
 		activeTeamId={ctx.activeTeamId}
-		{initialTab}
-		{initialCollectionId}
 	/>
 </AppLayout>

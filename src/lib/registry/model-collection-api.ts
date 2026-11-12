@@ -9,8 +9,19 @@ export interface ModelCollectionSummary {
 	shareToken?: string;
 	visibility: ModelCollectionVisibility;
 	teamId: string | null;
+	teamName?: string | null;
+	createdBy: string;
+	creator?: {
+		name?: string | null;
+		email?: string | null;
+	};
 	createdAt: string;
 	updatedAt: string;
+}
+
+export interface CollectionTeamOption {
+	id: string;
+	name: string;
 }
 
 export interface CollectionModelEntry {
@@ -47,6 +58,17 @@ function formatApiError(data: Record<string, string>, fallback: string): string 
 	return data.error ?? fallback;
 }
 
+function parseCreator(
+	raw: unknown,
+): ModelCollectionSummary["creator"] {
+	if (!raw || typeof raw !== "object") return undefined;
+	const record = raw as Record<string, unknown>;
+	const name = typeof record.name === "string" ? record.name.trim() : "";
+	const email = typeof record.email === "string" ? record.email.trim() : "";
+	if (!name && !email) return undefined;
+	return { name: name || null, email: email || null };
+}
+
 function parseCollection(raw: Record<string, unknown>): ModelCollectionSummary {
 	return {
 		_id: String(raw._id),
@@ -59,6 +81,9 @@ function parseCollection(raw: Record<string, unknown>): ModelCollectionSummary {
 		shareToken: raw.shareToken ? String(raw.shareToken) : undefined,
 		visibility: raw.visibility as ModelCollectionVisibility,
 		teamId: raw.teamId != null ? String(raw.teamId) : null,
+		teamName: raw.teamName ? String(raw.teamName) : undefined,
+		createdBy: raw.createdBy ? String(raw.createdBy) : "",
+		creator: parseCreator(raw.creator),
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
 	};
@@ -76,6 +101,27 @@ export async function listModelCollections(
 	}
 	const data = (await res.json()) as { collections: Record<string, unknown>[] };
 	return (data.collections ?? []).map(parseCollection);
+}
+
+export async function listAccessibleModelCollections(orgId: string): Promise<{
+	collections: ModelCollectionSummary[];
+	teams: CollectionTeamOption[];
+}> {
+	const res = await fetch(`/api/orgs/${orgId}/model-collections?scope=accessible`);
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(formatApiError(data, "Failed to load collections"));
+	}
+	const data = (await res.json()) as {
+		collections: Record<string, unknown>[];
+		teams?: { id?: string; name?: string }[];
+	};
+	return {
+		collections: (data.collections ?? []).map(parseCollection),
+		teams: (data.teams ?? [])
+			.filter((team) => team.id)
+			.map((team) => ({ id: String(team.id), name: team.name?.trim() || "Team" })),
+	};
 }
 
 export async function getModelCollection(

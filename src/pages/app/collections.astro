@@ -1,10 +1,37 @@
 ---
+import AppLayout from "../../layouts/AppLayout.astro";
+import ModelCollectionsHubPage from "../../components/collections/ModelCollectionsHubPage.svelte";
+import { getAppUserContext } from "../../lib/app-user-context";
+import { teamPropsFromContext } from "../../lib/app-layout-props";
+import { getAuth } from "../../lib/auth";
+import { getMongoDb } from "../../lib/db-config";
+import { canDeleteModelCollection, canUpdateModelCollection } from "../../lib/permissions";
+
 export const prerender = false;
 
-const params = new URLSearchParams(Astro.url.search);
-params.set("tab", "collections");
-const collectionId = Astro.url.searchParams.get("collectionId");
-if (collectionId) params.set("collectionId", collectionId);
-const qs = params.toString();
-return Astro.redirect(`/app/registry?${qs}`);
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const permissionCtx = {
+	permissionKeys: ctx.permissionKeys,
+	isSuperadmin: ctx.isSuperadmin,
+};
+
+const initialCollectionId =
+	Astro.url.searchParams.get("collection") ?? Astro.url.searchParams.get("collectionId");
 ---
+<AppLayout title="Model Collections — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<ModelCollectionsHubPage
+		client:load
+		orgId={ctx.orgId}
+		{initialCollectionId}
+		canUpdate={canUpdateModelCollection(permissionCtx)}
+		canDelete={canDeleteModelCollection(permissionCtx)}
+	/>
+</AppLayout>
