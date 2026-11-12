@@ -11,6 +11,7 @@
 	import type { PresetMatchResult } from "../../lib/find";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "../registry/FilterSlider.svelte";
+	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
 	import {
 		REGISTRY_CONTEXT_MAX,
 		REGISTRY_CONTEXT_STEP,
@@ -49,6 +50,12 @@
 		asideFooter?: Snippet;
 		step?: "prompt" | "models";
 		onStepChange?: (step: "prompt" | "models") => void;
+		/** Numbered Prompt / Models navigator. Turn off when the parent draws the flow. */
+		showStepNav?: boolean;
+		promptDetail?: string;
+		modelsDetail?: string;
+		/** Shown on the models step so the prompt stays in view while choosing models. */
+		promptPreview?: string;
 	}
 
 	let {
@@ -70,11 +77,16 @@
 		asideFooter,
 		step,
 		onStepChange,
+		showStepNav = true,
+		promptDetail,
+		modelsDetail,
+		promptPreview = "",
 	}: Props = $props();
 
 	let searchQuery = $state("");
 	let internalStep = $state<"prompt" | "models">("prompt");
-	let modelSource = $state<"catalog" | "collections">("catalog");
+	let browseCatalog = $state(false);
+	let showCollections = $state(false);
 	let collectionCount = $state<number | null>(null);
 	let providerFilter = $state("");
 	let capabilityFilters = $state<string[]>([]);
@@ -180,6 +192,23 @@
 	});
 
 	const activeStep = $derived(step ?? internalStep);
+
+	const flowSteps = $derived([
+		{
+			id: "prompt",
+			label: "Prompt",
+			detail: promptDetail ?? "Write what each model will answer",
+		},
+		{
+			id: "models",
+			label: "Models",
+			detail:
+				modelsDetail ??
+				(shortlistedIds.size > 0
+					? `${shortlistedIds.size} selected`
+					: "Choose models to compare"),
+		},
+	]);
 
 	function setStep(next: "prompt" | "models") {
 		internalStep = next;
@@ -656,42 +685,20 @@
 {/snippet}
 
 {#if layout === "workflow"}
-	<div class="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_18rem] gap-4 lg:gap-6 items-start">
+	<div class="space-y-4">
+		{#if showStepNav}
+			<MatchFlowNav
+				steps={flowSteps}
+				current={activeStep}
+				onselect={(id) => setStep(id === "models" ? "models" : "prompt")}
+			/>
+		{/if}
+		<div
+			class="grid grid-cols-1 items-start gap-4 {activeStep === 'models'
+				? ''
+				: 'lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6'}"
+		>
 		<div class="min-w-0 lg:col-start-1 lg:row-start-1 space-y-4">
-			<div
-				class="inline-flex rounded-lg border border-slate-200 dark:border-gray-700 p-1 bg-slate-50 dark:bg-gray-900/40"
-				role="tablist"
-				aria-label="Match steps"
-			>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={activeStep === "prompt"}
-					class="px-3 py-2 text-sm font-medium rounded-md transition-colors
-						{activeStep === 'prompt'
-						? 'bg-white dark:bg-gray-800 text-slate-900 dark:text-white shadow-sm'
-						: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-					onclick={() => setStep("prompt")}
-				>
-					Prompt
-				</button>
-				<button
-					type="button"
-					role="tab"
-					aria-selected={activeStep === "models"}
-					class="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium rounded-md transition-colors
-						{activeStep === 'models'
-						? 'bg-white dark:bg-gray-800 text-slate-900 dark:text-white shadow-sm'
-						: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-					onclick={() => setStep("models")}
-				>
-					Models
-					{#if shortlistedIds.size > 0}
-						<span class="badge badge--info">{shortlistedIds.size}</span>
-					{/if}
-				</button>
-			</div>
-
 			<div class={activeStep === "prompt" ? "space-y-4" : "hidden"}>
 				{#if leading}
 					{@render leading()}
@@ -703,51 +710,136 @@
 				</div>
 			</div>
 
-			<div class={activeStep === "models" ? "space-y-3" : "hidden"}>
-				<div
-					class="inline-flex rounded-lg border border-slate-200 dark:border-gray-700 p-1 bg-slate-50 dark:bg-gray-900/40"
-					role="tablist"
-					aria-label="Model source"
-				>
+			<div class={activeStep === "models" ? "space-y-4" : "hidden"}>
+				{#if promptPreview.trim()}
+					<p class="flex items-baseline gap-2 text-sm text-slate-500 dark:text-slate-400">
+						<span class="min-w-0 truncate">{promptPreview}</span>
+						<button
+							type="button"
+							class="shrink-0 font-medium text-primary hover:underline"
+							onclick={() => setStep("prompt")}
+						>
+							Edit
+						</button>
+					</p>
+				{/if}
+
+				<section aria-label="Models in this run">
+					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">In this run</h3>
+					{#if shortlistedRows.length === 0}
+						<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
+							None yet. Search below to add a model.
+						</p>
+					{:else}
+						<ul
+							class="mt-2 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-gray-800 dark:border-gray-700 dark:bg-gray-900"
+						>
+							{#each shortlistedRows as match (match.modelId)}
+								<li class="flex items-center justify-between gap-3 px-4 py-3">
+									<div class="min-w-0">
+										<p class="truncate text-sm font-medium text-slate-900 dark:text-white">
+											{match.modelName}
+										</p>
+										<p class="truncate text-xs text-slate-500 dark:text-slate-400">
+											{match.providerName}
+										</p>
+									</div>
+									<button
+										type="button"
+										class="shrink-0 text-xs font-medium text-slate-500 hover:text-red-600 dark:text-slate-400"
+										onclick={() => onRemove(match.modelId)}
+									>
+										Remove
+									</button>
+								</li>
+							{/each}
+						</ul>
+					{/if}
+				</section>
+
+				<div>
+					<label class="sr-only" for="workflow-model-search">Search models</label>
+					<input
+						id="workflow-model-search"
+						type="search"
+						bind:value={searchQuery}
+						placeholder="Search to add a model"
+						class="form-input w-full"
+					/>
+					{#if searchQuery.trim()}
+						<ul
+							class="mt-2 max-h-64 divide-y divide-slate-100 overflow-y-auto rounded-xl border border-slate-200 bg-white dark:divide-gray-800 dark:border-gray-700 dark:bg-gray-900"
+						>
+							{#each displayCatalogRows.slice(0, 8) as match (`${match.inferenceId ?? match.modelId}:${match.providerName}`)}
+								{@const selected = shortlistedIds.has(match.modelId)}
+								<li>
+									<button
+										type="button"
+										class="flex w-full items-center justify-between gap-3 px-4 py-2.5 text-left hover:bg-slate-50 dark:hover:bg-gray-800/60"
+										aria-pressed={selected}
+										onclick={() => toggleModel(match.modelId)}
+									>
+										<span class="min-w-0">
+											<span class="block truncate text-sm font-medium text-slate-900 dark:text-white">
+												{match.modelName}
+											</span>
+											<span class="block truncate text-xs text-slate-500">{match.providerName}</span>
+										</span>
+										<span class="shrink-0 text-xs font-medium {selected ? 'text-primary' : 'text-slate-400'}">
+											{selected ? "Added" : "Add"}
+										</span>
+									</button>
+								</li>
+							{:else}
+								<li class="px-4 py-3 text-sm text-slate-500">No models match that search.</li>
+							{/each}
+							{#if displayCatalogRows.length > 8}
+								<li class="px-4 py-2 text-xs text-slate-500">
+									{displayCatalogRows.length - 8} more. Keep typing, or browse the catalog.
+								</li>
+							{/if}
+						</ul>
+					{/if}
+				</div>
+
+				<div class="flex flex-wrap gap-4 text-sm">
 					<button
 						type="button"
-						role="tab"
-						aria-selected={modelSource === "catalog"}
-						class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors
-							{modelSource === 'catalog'
-							? 'bg-white dark:bg-gray-800 text-slate-900 dark:text-white shadow-sm'
-							: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-						onclick={() => (modelSource = "catalog")}
+						class="font-medium text-primary hover:underline"
+						aria-expanded={browseCatalog}
+						onclick={() => (browseCatalog = !browseCatalog)}
 					>
-						All models
+						{browseCatalog ? "Hide catalog" : "Browse all models"}
 					</button>
 					<button
 						type="button"
-						role="tab"
-						aria-selected={modelSource === "collections"}
-						class="px-3 py-1.5 text-sm font-medium rounded-md transition-colors
-							{modelSource === 'collections'
-							? 'bg-white dark:bg-gray-800 text-slate-900 dark:text-white shadow-sm'
-							: 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
-						onclick={() => (modelSource = "collections")}
+						class="font-medium text-slate-600 hover:underline dark:text-slate-300"
+						aria-expanded={showCollections}
+						onclick={() => (showCollections = !showCollections)}
 					>
-						Collections
-						{#if collectionCount != null}
-							<span class="ml-1 text-xs text-slate-400">({collectionCount})</span>
-						{/if}
+						Collections{collectionCount != null ? ` (${collectionCount})` : ""}
 					</button>
 				</div>
 
-				<div class={modelSource === "catalog" ? "" : "hidden"}>
+				{#if browseCatalog}
 					{@render catalogBody()}
-				</div>
-				<div class={modelSource === "collections" ? "" : "hidden"}>
+				{/if}
+				{#if showCollections}
 					{@render collectionsBody()}
-				</div>
+				{/if}
+
+				{#if asideFooter}
+					<div class="flex flex-wrap items-center gap-3 [&_.btn]:!w-auto">
+						{@render asideFooter()}
+					</div>
+				{/if}
 			</div>
 		</div>
 
-		{@render selectionAside()}
+		{#if activeStep !== "models"}
+			{@render selectionAside()}
+		{/if}
+		</div>
 	</div>
 {:else}
 	<div class="flex flex-col lg:flex-row gap-4 lg:gap-6 items-start">

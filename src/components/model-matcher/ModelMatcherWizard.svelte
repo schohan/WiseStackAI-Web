@@ -228,6 +228,11 @@
 					capabilityFilters = filters;
 				}}
 				selectionHint="Click a model to add or remove it from this match."
+				promptDetail={prompt.trim() ? "Prompt ready" : "Write what each model will answer"}
+				modelsDetail={selectedModelIds.size === 0
+					? "Choose models, then run"
+					: `${selectedModelIds.size} selected · run from Selected`}
+				promptPreview={prompt}
 			>
 				{#snippet leading()}
 					<div class="page-stack">
