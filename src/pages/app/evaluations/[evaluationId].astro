@@ -35,5 +35,5 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---
 <AppLayout title="Evaluation Results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<EvaluationDetailPage client:load orgId={ctx.orgId} evaluationId={evaluationId} />
+	<EvaluationDetailPage client:load orgId={ctx.orgId} evaluationId={evaluationId} activeTeamId={ctx.activeTeamId} />
 </AppLayout>

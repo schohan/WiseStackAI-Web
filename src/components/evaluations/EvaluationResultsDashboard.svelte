@@ -12,6 +12,13 @@
 	} from "../../lib/find/evaluation-api";
 	import { unevaluatedModelIds } from "../../lib/find/unevaluated-evaluation-models";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
+	import {
+		addModelsToCollection,
+		createModelCollection,
+		listModelCollections,
+		updateModelCollection,
+		type ModelCollectionSummary,
+	} from "../../lib/registry/model-collection-api";
 	import type {
 		WorkspaceDriftWatch,
 		WorkspaceEvaluation,
@@ -153,6 +160,7 @@
 	interface Model {
 		_id: string;
 		displayName: string;
+		identifier?: string;
 		provider: { name: string };
 	}
 
@@ -160,12 +168,20 @@
 		orgId: string;
 		evaluationId: string;
 		workspaceId?: string;
+		activeTeamId?: string;
 		/** When true, omit shell-level chrome (breadcrumb, padding) — parent layout provides it. */
 		embedded?: boolean;
 		onback: () => void;
 	}
 
-	let { orgId, evaluationId, workspaceId = "", embedded = false, onback }: Props = $props();
+	let {
+		orgId,
+		evaluationId,
+		workspaceId = "",
+		activeTeamId = "",
+		embedded = false,
+		onback,
+	}: Props = $props();
 
 	let workspaceName = $state<string | undefined>(undefined);
 	let workspaceDriftWatch = $state<WorkspaceDriftWatch | undefined>(undefined);
@@ -175,6 +191,14 @@
 	let results = $state<EvaluationResult[]>([]);
 	let modelNames = $state<Record<string, string>>({});
 	let modelProviders = $state<Record<string, string>>({});
+	let modelIdentifiers = $state<Record<string, string>>({});
+	let collections = $state<ModelCollectionSummary[]>([]);
+	let collectionModelId = $state("");
+	let collectionId = $state("");
+	let newCollectionName = $state("");
+	let collectionNote = $state<string | null>(null);
+	let collectionError = $state<string | null>(null);
+	let collectionBusy = $state(false);
 	let parentDefinition = $state<WorkspaceEvaluation | null>(null);
 	let siblingRuns = $state<WorkspaceEvaluationRun[]>([]);
 	let loading = $state(true);
@@ -235,6 +259,11 @@
 					.sort((a, b) => a.rank - b.rank)
 			: [],
 	);
+
+	const collectionModelIds = $derived([
+		...sortedModelResults.map((row) => row.modelId),
+		...pendingModelIds,
+	]);
 
 	const recommendations = $derived(
 		(evaluation?.recommendations?.recommendations ?? []).filter(
@@ -373,6 +402,11 @@
 				modelProviders = Object.fromEntries(
 					data.models.map((model) => [model._id, model.provider.name]),
 				);
+				modelIdentifiers = Object.fromEntries(
+					data.models
+						.filter((model) => model.identifier)
+						.map((model) => [model._id, model.identifier as string]),
+				);
 			}
 
 			const definitionId = evaluation.definitionId;
@@ -442,28 +476,112 @@
 	}
 
 	async function ensureModelNames(ids: string[]) {
-		const missing = ids.filter((id) => id && !modelNames[id]);
+		const missing = ids.filter((id) => {
+			if (!id) return false;
+			if (!modelNames[id]) return true;
+			if (snapshotFor(id)?.requestedInferenceId?.trim()) return false;
+			return !modelIdentifiers[id];
+		});
 		if (missing.length === 0) return;
 		const loaded = await Promise.all(
 			missing.map(async (id) => {
 				const res = await fetch(`/api/models/${id}`);
 				if (!res.ok) return null;
 				const data = (await res.json()) as {
-					model?: { _id?: string; displayName?: string; provider?: { name?: string } };
+					model?: {
+						_id?: string;
+						displayName?: string;
+						identifier?: string;
+						provider?: { name?: string };
+					};
 				};
 				return data.model ?? null;
 			}),
 		);
 		const names = { ...modelNames };
 		const providers = { ...modelProviders };
+		const identifiers = { ...modelIdentifiers };
 		for (const model of loaded) {
 			if (!model?._id || !model.displayName) continue;
 			const id = String(model._id);
 			names[id] = model.displayName;
 			if (model.provider?.name) providers[id] = model.provider.name;
+			if (model.identifier) identifiers[id] = model.identifier;
 		}
 		modelNames = names;
 		modelProviders = providers;
+		modelIdentifiers = identifiers;
+	}
+
+	function inferenceIdFor(modelId: string): string {
+		const fromSnapshot = snapshotFor(modelId)?.requestedInferenceId?.trim();
+		if (fromSnapshot) return fromSnapshot;
+		return modelIdentifiers[modelId]?.trim() ?? "";
+	}
+
+	function collectionHasModel(
+		collection: ModelCollectionSummary,
+		inferenceId: string,
+		modelId: string,
+	): boolean {
+		if (inferenceId && collection.inferenceIds.includes(inferenceId)) return true;
+		return collection.modelIds.includes(modelId);
+	}
+
+	async function addModelToCollection() {
+		const modelId =
+			collectionModelId && collectionModelIds.includes(collectionModelId)
+				? collectionModelId
+				: (collectionModelIds[0] ?? "");
+		if (!modelId || collectionBusy) return;
+		const name = newCollectionName.trim();
+		const named = name
+			? collections.find((item) => item.name.trim().toLowerCase() === name.toLowerCase())
+			: undefined;
+		const targetId = named?._id ?? (name ? "" : collectionId);
+		if (!name && !targetId) return;
+		const inferenceId = inferenceIdFor(modelId);
+		collectionBusy = true;
+		collectionNote = null;
+		collectionError = null;
+		try {
+			if (name && !named) {
+				const created = await createModelCollection(orgId, {
+					name,
+					inferenceIds: inferenceId ? [inferenceId] : [],
+					modelIds: [modelId],
+					visibility: "team",
+				});
+				collections = [...collections.filter((item) => item._id !== created._id), created].sort(
+					(a, b) => a.name.localeCompare(b.name),
+				);
+				collectionId = created._id;
+				collectionModelId = modelId;
+				newCollectionName = "";
+				collectionNote = `Added ${modelName(modelId)} to ${created.name}.`;
+			} else if (targetId) {
+				const existing = collections.find((item) => item._id === targetId);
+				if (existing && collectionHasModel(existing, inferenceId, modelId)) {
+					collectionNote = `${modelName(modelId)} is already in ${existing.name}.`;
+					collectionId = targetId;
+					collectionModelId = modelId;
+					newCollectionName = "";
+				} else {
+					const updated = inferenceId
+						? await addModelsToCollection(orgId, targetId, [inferenceId], [modelId])
+						: await updateModelCollection(orgId, targetId, { addModelIds: [modelId] });
+					collections = collections.map((item) => (item._id === updated._id ? updated : item));
+					collectionId = updated._id;
+					collectionModelId = modelId;
+					newCollectionName = "";
+					collectionNote = `Added ${modelName(modelId)} to ${updated.name}.`;
+				}
+			}
+		} catch (err) {
+			collectionError = err instanceof Error ? err.message : "Could not add this model to a collection";
+		} finally {
+			collectionBusy = false;
+		}
 	}
 
 	function rollupFor(modelId: string): { totalCost: number; avgLatency: number } {
@@ -627,6 +745,24 @@
 		orgId;
 		evaluationId;
 		fetchDashboard();
+	});
+
+	$effect(() => {
+		if (!activeTeamId) {
+			collections = [];
+			return;
+		}
+		let cancelled = false;
+		void listModelCollections(orgId, activeTeamId)
+			.then((list) => {
+				if (!cancelled) collections = list;
+			})
+			.catch(() => {
+				if (!cancelled) collections = [];
+			});
+		return () => {
+			cancelled = true;
+		};
 	});
 
 	const shouldPollRun = $derived(
@@ -885,7 +1021,7 @@
 							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
 								These models were added to the evaluation and have not been run against the
 								dataset. A completed run is required before they receive scores or can be
-								saved to a scenario.
+								selected for this evaluation.
 							</p>
 						</div>
 						<ul class="divide-y divide-slate-100 dark:divide-gray-800">
@@ -922,61 +1058,137 @@
 					</div>
 				{/if}
 
+				{#snippet recommendationCards()}
+					<div class="grid gap-4 lg:grid-cols-3">
+						{#each recommendations as rec (rec.tier)}
+							<div class="card p-5">
+								<div class="flex items-center justify-between mb-3">
+									<span class="badge {rec.tier === 'performance' ? 'badge--info' : rec.tier === 'budget' ? 'badge--success' : 'badge--warning'}">{tierLabels[rec.tier]}</span>
+									{#if evaluation.recommendations?.selectedTier === rec.tier}
+										<span class="text-xs font-medium text-green-600 dark:text-green-400">Selected</span>
+									{/if}
+								</div>
+								<h3 class="text-base font-semibold text-slate-900 dark:text-white">{rec.modelName}</h3>
+								<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">{rec.providerName}</p>
+								<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{rec.rationale}</p>
+								<div class="text-sm space-y-1 mb-4">
+									<div class="flex justify-between"><span>Observed test run</span><span>{rec.observedTestRunCostUsd == null ? "—" : `$${rec.observedTestRunCostUsd.toFixed(6)}`}</span></div>
+									<div class="flex justify-between"><span>Projected monthly</span><span>{rec.projectedMonthlyCostUsd == null ? "Workload required" : `$${rec.projectedMonthlyCostUsd.toFixed(2)}`}</span></div>
+									<div class="flex justify-between"><span>Projected / request</span><span>{rec.projectedCostPerRequestUsd == null ? "—" : `$${rec.projectedCostPerRequestUsd.toFixed(6)}`}</span></div>
+									<div class="flex justify-between"><span>Projected annual</span><span>{rec.projectedAnnualCostUsd == null ? "—" : `$${rec.projectedAnnualCostUsd.toFixed(2)}`}</span></div>
+									<div class="flex justify-between"><span>p50 latency</span><span>{rec.latencyEstimates.p50 ?? "-"}ms</span></div>
+								</div>
+								<button
+									class="btn {linkedPresetId ? 'btn--primary' : 'btn--secondary'} w-full text-sm"
+									onclick={() => (selectingTier = rec.tier)}
+								>
+									{evaluation.recommendations?.selectedTier === rec.tier
+										? "Update reason"
+										: "Select this model"}
+								</button>
+							</div>
+						{/each}
+					</div>
+				{/snippet}
+
 				{#if workspaceId}
-					<div class="card p-4 mb-2 border-primary/30 bg-primary/5 dark:bg-primary/10">
-						<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
-							Complete your scenario workspace
-						</p>
-						<p class="text-sm text-slate-600 dark:text-slate-400">
-							This evaluation is linked to your workspace. Pick a tier below to save your production
-							model — that choice becomes the “Saved model” step in your journey.
-							{#if pendingModelIds.length > 0}
-								Scenario choices use only models scored on the dataset.
-							{/if}
-						</p>
-						{#if linkedPresetId}
-							<a
-								href={FIND_ROUTES.candidates(linkedPresetId)}
-								class="text-xs text-primary mt-2 inline-block hover:underline"
-							>
-								← Back to candidates
-							</a>
+					<div class="card space-y-4 border-primary/30 bg-primary/5 p-4 dark:bg-primary/10">
+						<div>
+							<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
+								Select a model for this evaluation
+							</p>
+							<p class="text-sm text-slate-600 dark:text-slate-400">
+								Pick a tier below. That model is what drift monitoring watches, and the choice is
+								kept in decision history.
+								{#if pendingModelIds.length > 0}
+									Only models scored on the dataset can be selected.
+								{/if}
+							</p>
+						</div>
+						{#if recommendations.length > 0}
+							{@render recommendationCards()}
 						{/if}
 					</div>
+				{:else if recommendations.length > 0}
+					{@render recommendationCards()}
 				{/if}
 
-				<div class="grid gap-4 lg:grid-cols-3">
-					{#each recommendations as rec (rec.tier)}
-						<div class="card p-5">
-							<div class="flex items-center justify-between mb-3">
-								<span class="badge {rec.tier === 'performance' ? 'badge--info' : rec.tier === 'budget' ? 'badge--success' : 'badge--warning'}">{tierLabels[rec.tier]}</span>
-								{#if evaluation.recommendations?.selectedTier === rec.tier}
-									<span class="text-xs font-medium text-green-600 dark:text-green-400">Selected</span>
-								{/if}
-							</div>
-							<h3 class="text-base font-semibold text-slate-900 dark:text-white">{rec.modelName}</h3>
-							<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">{rec.providerName}</p>
-							<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{rec.rationale}</p>
-							<div class="text-sm space-y-1 mb-4">
-								<div class="flex justify-between"><span>Observed test run</span><span>{rec.observedTestRunCostUsd == null ? "—" : `$${rec.observedTestRunCostUsd.toFixed(6)}`}</span></div>
-								<div class="flex justify-between"><span>Projected monthly</span><span>{rec.projectedMonthlyCostUsd == null ? "Workload required" : `$${rec.projectedMonthlyCostUsd.toFixed(2)}`}</span></div>
-								<div class="flex justify-between"><span>Projected / request</span><span>{rec.projectedCostPerRequestUsd == null ? "—" : `$${rec.projectedCostPerRequestUsd.toFixed(6)}`}</span></div>
-								<div class="flex justify-between"><span>Projected annual</span><span>{rec.projectedAnnualCostUsd == null ? "—" : `$${rec.projectedAnnualCostUsd.toFixed(2)}`}</span></div>
-								<div class="flex justify-between"><span>p50 latency</span><span>{rec.latencyEstimates.p50 ?? "-"}ms</span></div>
-							</div>
-							<button
-								class="btn {linkedPresetId ? 'btn--primary' : 'btn--secondary'} w-full text-sm"
-								onclick={() => (selectingTier = rec.tier)}
+				{#if collectionModelIds.length > 0}
+					{@const chosenModelId = collectionModelIds.includes(collectionModelId)
+						? collectionModelId
+						: collectionModelIds[0]}
+					<form
+						class="card flex flex-wrap items-center gap-2 p-4"
+						onsubmit={(event) => {
+							event.preventDefault();
+							void addModelToCollection();
+						}}
+					>
+						<p class="text-sm text-slate-600 dark:text-slate-300">
+							Add to a collection
+						</p>
+						<label class="sr-only" for="collection-model">Model</label>
+						<select
+							id="collection-model"
+							class="max-w-64 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+							value={chosenModelId}
+							onchange={(event) => {
+								collectionModelId = event.currentTarget.value;
+								collectionNote = null;
+								collectionError = null;
+							}}
+						>
+							{#each collectionModelIds as modelId (modelId)}
+								<option value={modelId}>{modelName(modelId)}</option>
+							{/each}
+						</select>
+						{#if activeTeamId}
+							<label class="sr-only" for="eval-collection">Collection</label>
+							<select
+								id="eval-collection"
+								bind:value={collectionId}
+								class="max-w-56 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+								onchange={() => {
+									collectionNote = null;
+									collectionError = null;
+								}}
 							>
-								{evaluation.recommendations?.selectedTier === rec.tier
-									? "Update reason"
-									: linkedPresetId
-										? "Save to scenario"
-										: "Select this recommendation"}
+								<option value="">Choose a collection</option>
+								{#each collections as collection (collection._id)}
+									<option value={collection._id}>{collection.name}</option>
+								{/each}
+							</select>
+							<label class="sr-only" for="eval-new-collection-name">New collection</label>
+							<input
+								id="eval-new-collection-name"
+								bind:value={newCollectionName}
+								placeholder="New collection"
+								class="w-40 rounded-md border border-slate-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-900"
+								oninput={() => {
+									collectionNote = null;
+									collectionError = null;
+								}}
+							/>
+							<button
+								type="submit"
+								class="btn text-sm"
+								disabled={collectionBusy || (!collectionId && !newCollectionName.trim())}
+							>
+								{collectionBusy ? "Adding…" : "Add"}
 							</button>
-						</div>
-					{/each}
-				</div>
+						{:else}
+							<p class="text-sm text-slate-500 dark:text-slate-400">
+								Select a team in the header to add models to a collection.
+							</p>
+						{/if}
+						{#if collectionNote}
+							<p class="text-xs text-slate-500 dark:text-slate-400">{collectionNote}</p>
+						{/if}
+						{#if collectionError}
+							<p class="text-sm text-danger">{collectionError}</p>
+						{/if}
+					</form>
+				{/if}
 
 				<DriftWatchPanel
 					{orgId}
@@ -984,7 +1196,7 @@
 					hasSavedModel={workspaceHasSavedModel ||
 						Boolean(evaluation.recommendations?.selectedTier)}
 					driftWatch={workspaceDriftWatch}
-					emptyMessage="Save a recommendation above. That model becomes the baseline for drift alerts."
+					emptyMessage="Select a model above. That model becomes the baseline for drift alerts."
 					savedModel={driftSavedModel}
 					onupdated={(watch) => {
 						workspaceDriftWatch = watch;

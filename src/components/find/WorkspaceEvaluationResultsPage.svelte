@@ -52,6 +52,7 @@
 		{orgId}
 		{evaluationId}
 		{workspaceId}
+		{activeTeamId}
 		onback={goBack}
 	/>
 </FindModelsWorkspaceLayout>

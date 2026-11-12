@@ -41,10 +41,10 @@
 		<div class="modal-body space-y-4">
 			<p class="text-sm text-slate-600 dark:text-slate-400">
 				{#if linkedPresetId}
-					Confirm the {tierLabel} tier as the <strong>saved model</strong> for this scenario. This is
-					recorded on your workspace and in decision history.
+					Select the {tierLabel} model for this evaluation. Drift monitoring uses this model, and
+					the choice is kept in decision history.
 				{:else}
-					Select the {tierLabel} recommendation. This will appear in Decision History.
+					Select the {tierLabel} model. This will appear in decision history.
 				{/if}
 			</p>
 			<textarea

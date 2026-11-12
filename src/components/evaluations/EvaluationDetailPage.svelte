@@ -6,9 +6,10 @@
 		orgId: string;
 		evaluationId: string;
 		workspaceId?: string;
+		activeTeamId?: string;
 	}
 
-	let { orgId, evaluationId, workspaceId: workspaceIdProp }: Props = $props();
+	let { orgId, evaluationId, workspaceId: workspaceIdProp, activeTeamId }: Props = $props();
 
 	let workspaceId = $state(workspaceIdProp ?? "");
 
@@ -26,4 +27,4 @@
 	}
 </script>
 
-<EvaluationResultsDashboard {orgId} {evaluationId} {workspaceId} onback={goToList} />
+<EvaluationResultsDashboard {orgId} {evaluationId} {workspaceId} {activeTeamId} onback={goToList} />

@@ -78,6 +78,7 @@
 		{orgId}
 		evaluationId={runId}
 		{workspaceId}
+		{activeTeamId}
 		embedded
 		onback={goBack}
 	/>
