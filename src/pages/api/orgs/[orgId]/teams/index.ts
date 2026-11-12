@@ -6,10 +6,12 @@ import {
   requirePermission,
   requireAnyPermission,
   resolveTenantContext,
+  parseUserId,
 } from "../../../../../lib/middleware";
 import {
   TeamService,
 } from "../../../../../lib/modules/teams/team.service";
+import { teamsUserCanAddMembers } from "../../../../../lib/modules/teams/team-member-access";
 import {
   TeamNameConflictError,
   TeamLimitError,
@@ -44,7 +46,17 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   try {
     const service = new TeamService(db, orgId);
     const teams = await service.listTeams();
-    return jsonResponse({ teams });
+    const userOid = parseUserId(session.user.id);
+    const access =
+      userOid instanceof Response
+        ? new Map<string, boolean>()
+        : await teamsUserCanAddMembers(db, userOid, orgId, teams);
+    return jsonResponse({
+      teams: teams.map((team) => ({
+        ...team,
+        canAddMembers: access.get(team._id.toString()) ?? false,
+      })),
+    });
   } catch {
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },

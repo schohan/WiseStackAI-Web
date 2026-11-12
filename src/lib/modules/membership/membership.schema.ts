@@ -138,6 +138,13 @@ export class UserNotFoundError extends Error {
   }
 }
 
+export class NotOrganizationMemberError extends Error {
+  constructor() {
+    super("Only people who already belong to this organization can join a team");
+    this.name = "NotOrganizationMemberError";
+  }
+}
+
 export class RoleNotFoundError extends Error {
   constructor(id: string) {
     super(`Role "${id}" not found`);

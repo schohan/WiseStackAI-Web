@@ -21,6 +21,7 @@ import {
   SeatLimitError,
   UserNotFoundError,
   RoleNotFoundError,
+  NotOrganizationMemberError,
 } from "./membership.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -55,6 +56,13 @@ export class MembershipService {
     ctx: MembershipContext,
   ): Promise<MembershipDocument> {
     await this.validateUserExists(input.userId);
+
+    if (input.teamId) {
+      const orgMembership = await this.repo.findOne(input.userId, null);
+      if (!orgMembership) {
+        throw new NotOrganizationMemberError();
+      }
+    }
 
     const role = await this.validateRole(input.roleId, input.teamId ?? null);
 
@@ -376,6 +384,48 @@ export class MembershipService {
     teamId: ObjectId,
   ): Promise<MembershipWithDetails[]> {
     return this.repo.findByTeam(teamId);
+  }
+
+  /**
+   * Org members who are not already on the team, plus the team roles
+   * a team creator can assign.
+   */
+  async listAddableOrgMembers(teamId: ObjectId): Promise<{
+    candidates: { userId: string; name: string; email: string }[];
+    roles: { _id: string; name: string }[];
+  }> {
+    const [{ members }, teamMembers, roles] = await Promise.all([
+      this.repo.findByOrg({ limit: 1000, offset: 0 }),
+      this.repo.findByTeam(teamId),
+      this.db
+        .collection<RoleDocument>("roles")
+        .find({ name: { $in: [...TEAM_LEVEL_ROLES] } })
+        .toArray(),
+    ]);
+
+    const onTeam = new Set(teamMembers.map((member) => member.user.id));
+    const candidates = members
+      .filter((member) => member.user?.id && !onTeam.has(member.user.id))
+      .map((member) => ({
+        userId: member.user.id,
+        name: member.user.name ?? "",
+        email: member.user.email ?? "",
+      }))
+      .sort((a, b) =>
+        (a.name || a.email).localeCompare(b.name || b.email, undefined, {
+          sensitivity: "base",
+        }),
+      );
+
+    const roleOrder = ["team_member", "team_admin"];
+    const assignableRoles = roles
+      .slice()
+      .sort(
+        (a, b) => roleOrder.indexOf(a.name) - roleOrder.indexOf(b.name),
+      )
+      .map((role) => ({ _id: role._id.toString(), name: role.name }));
+
+    return { candidates, roles: assignableRoles };
   }
 
   async getMember(

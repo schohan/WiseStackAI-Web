@@ -5,6 +5,18 @@
 		slug: string;
 		description?: string;
 		memberCount: number;
+		canAddMembers?: boolean;
+	}
+
+	interface AddableMember {
+		userId: string;
+		name: string;
+		email: string;
+	}
+
+	interface AssignableRole {
+		_id: string;
+		name: string;
 	}
 
 	interface TeamMember {
@@ -32,6 +44,15 @@
 	let teamMembers = $state<Record<string, TeamMember[]>>({});
 	let membersLoading = $state<Record<string, boolean>>({});
 	let actionError = $state<string | null>(null);
+	let candidates = $state<AddableMember[]>([]);
+	let assignableRoles = $state<AssignableRole[]>([]);
+	let candidatesTeamId = $state<string | null>(null);
+	let candidatesLoading = $state(false);
+	let addUserId = $state("");
+	let addRoleId = $state("");
+	let addSubmitting = $state(false);
+	let addError = $state<string | null>(null);
+	let candidateRequest = 0;
 
 	let canCreate = $derived(permissionKeys.includes("team.create"));
 	let canManage = $derived(permissionKeys.includes("team.manage"));
@@ -69,6 +90,45 @@
 		}
 	}
 
+	function preferredRoleId(roles: AssignableRole[]): string {
+		return roles.find((role) => role.name === "team_member")?._id ?? roles[0]?._id ?? "";
+	}
+
+	async function fetchCandidates(teamId: string) {
+		const requestId = ++candidateRequest;
+		candidatesLoading = true;
+		addError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/teams/${teamId}/members?available=1`);
+			if (requestId !== candidateRequest) return;
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to load organization members");
+			}
+			const data = (await res.json()) as {
+				candidates: AddableMember[];
+				roles: AssignableRole[];
+			};
+			candidates = data.candidates;
+			assignableRoles = data.roles;
+			candidatesTeamId = teamId;
+			if (!addRoleId || !data.roles.some((role) => role._id === addRoleId)) {
+				addRoleId = preferredRoleId(data.roles);
+			}
+			if (addUserId && !data.candidates.some((member) => member.userId === addUserId)) {
+				addUserId = "";
+			}
+		} catch (err) {
+			if (requestId !== candidateRequest) return;
+			candidates = [];
+			assignableRoles = [];
+			candidatesTeamId = teamId;
+			addError = err instanceof Error ? err.message : "Failed to load organization members";
+		} finally {
+			if (requestId === candidateRequest) candidatesLoading = false;
+		}
+	}
+
 	function toggleExpand(teamId: string) {
 		if (expandedTeamId === teamId) {
 			expandedTeamId = null;
@@ -77,6 +137,43 @@
 		expandedTeamId = teamId;
 		if (!teamMembers[teamId]) {
 			fetchTeamMembers(teamId);
+		}
+		const team = teams.find((item) => item._id === teamId);
+		if (team?.canAddMembers && candidatesTeamId !== teamId) {
+			fetchCandidates(teamId);
+		}
+	}
+
+	function openAddMember(teamId: string) {
+		addError = null;
+		if (expandedTeamId !== teamId) {
+			expandedTeamId = teamId;
+			if (!teamMembers[teamId]) fetchTeamMembers(teamId);
+		}
+		if (candidatesTeamId !== teamId) fetchCandidates(teamId);
+	}
+
+	async function handleAddMember(e: SubmitEvent, teamId: string) {
+		e.preventDefault();
+		if (!addUserId || !addRoleId) return;
+		addSubmitting = true;
+		addError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/teams/${teamId}/members`, {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ userId: addUserId, roleId: addRoleId }),
+			});
+			if (!res.ok) {
+				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+				throw new Error(data.error ?? "Failed to add member");
+			}
+			addUserId = "";
+			await Promise.all([fetchTeamMembers(teamId), fetchTeams(), fetchCandidates(teamId)]);
+		} catch (err) {
+			addError = err instanceof Error ? err.message : "Failed to add member";
+		} finally {
+			addSubmitting = false;
 		}
 	}
 
@@ -211,13 +308,87 @@
 								</div>
 							</td>
 							<td class="table-cell text-right text-sm text-slate-600 dark:text-slate-300">
-								{team.memberCount} member{team.memberCount !== 1 ? "s" : ""}
+								<div class="flex items-center justify-end gap-3">
+									<span>{team.memberCount} member{team.memberCount !== 1 ? "s" : ""}</span>
+									{#if team.canAddMembers}
+										<button
+											type="button"
+											class="btn btn--secondary text-sm"
+											onclick={() => openAddMember(team._id)}
+										>
+											Add member
+										</button>
+									{/if}
+								</div>
 							</td>
 						</tr>
 						{#if expandedTeamId === team._id}
 							<tr class="table-row bg-slate-50/50 dark:bg-gray-800/30">
 								<td class="table-cell" colspan="3">
 									<div class="py-3 pl-6 pr-4">
+										{#if team.canAddMembers}
+											<form class="mb-4" onsubmit={(e) => handleAddMember(e, team._id)}>
+												<p class="text-sm font-medium text-slate-900 dark:text-white">Add an organization member</p>
+												<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-3">
+													People who already belong to your organization can join this team.
+												</p>
+												{#if addError && candidatesTeamId === team._id}
+													<div class="mb-3 rounded-md bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 p-2">
+														<p class="text-sm text-red-800 dark:text-red-200">{addError}</p>
+													</div>
+												{/if}
+												{#if candidatesTeamId !== team._id || (candidatesLoading && candidates.length === 0)}
+													<p class="text-sm text-slate-500 dark:text-slate-400">Loading organization members…</p>
+												{:else if candidates.length === 0 && !addError}
+													<p class="text-sm text-slate-500 dark:text-slate-400">
+														Everyone in the organization is already on this team.
+													</p>
+												{:else if candidates.length > 0}
+													<div class="flex flex-wrap items-end gap-2">
+														<div class="min-w-[16rem] flex-1">
+															<label for={"add-member-" + team._id} class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+																Member
+															</label>
+															<select
+																id={"add-member-" + team._id}
+																class="form-select w-full pr-8"
+																bind:value={addUserId}
+																disabled={candidatesLoading || addSubmitting}
+															>
+																<option value="">Select a member</option>
+																{#each candidates as candidate (candidate.userId)}
+																	<option value={candidate.userId}>
+																		{candidate.name || candidate.email} ({candidate.email})
+																	</option>
+																{/each}
+															</select>
+														</div>
+														<div class="min-w-[10rem]">
+															<label for={"add-role-" + team._id} class="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
+																Role
+															</label>
+															<select
+																id={"add-role-" + team._id}
+																class="form-select w-full pr-8"
+																bind:value={addRoleId}
+																disabled={addSubmitting || assignableRoles.length === 0}
+															>
+																{#each assignableRoles as role (role._id)}
+																	<option value={role._id}>{formatRoleName(role.name)}</option>
+																{/each}
+															</select>
+														</div>
+														<button
+															type="submit"
+															class="btn btn--primary text-sm"
+															disabled={addSubmitting || !addUserId || !addRoleId || candidatesLoading}
+														>
+															{addSubmitting ? "Adding..." : "Add to team"}
+														</button>
+													</div>
+												{/if}
+											</form>
+										{/if}
 										{#if membersLoading[team._id]}
 											<p class="text-sm text-slate-500 dark:text-slate-400">Loading members…</p>
 										{:else if teamMembers[team._id]?.length}
