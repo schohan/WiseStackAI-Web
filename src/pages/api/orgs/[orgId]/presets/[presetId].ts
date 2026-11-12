@@ -1,12 +1,14 @@
 import type { APIContext } from "astro";
-import { ObjectId } from "mongodb";
+import { ObjectId, type Db } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
+import { AUTH_COLLECTIONS } from "../../../../../lib/modules/auth/auth.schema";
 import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
   getSuperadminUserIds,
 } from "../../../../../lib/middleware";
+import { userIsOrgAdmin } from "../../../../../lib/team-context";
 import { PresetService } from "../../../../../lib/modules/presets/preset.service";
 import {
   PresetNameConflictError,
@@ -15,6 +17,44 @@ import {
 } from "../../../../../lib/modules/presets/preset.schema";
 
 export const prerender = false;
+
+async function loadCreator(
+  db: Db,
+  userId: ObjectId,
+): Promise<{ name: string | null; email: string | null } | undefined> {
+  const user = await db.collection(AUTH_COLLECTIONS.users).findOne(
+    { _id: userId },
+    { projection: { name: 1, email: 1 } },
+  );
+  if (!user) return undefined;
+  const name = typeof user.name === "string" ? user.name.trim() : "";
+  const email = typeof user.email === "string" ? user.email.trim() : "";
+  if (!name && !email) return undefined;
+  return { name: name || null, email: email || null };
+}
+
+/** Owner, organization admin, or superadmin may rename, archive, or delete a workspace. */
+async function canGovernWorkspace(
+  db: Db,
+  orgId: ObjectId,
+  userId: ObjectId,
+  createdBy: ObjectId,
+): Promise<boolean> {
+  if (createdBy.equals(userId)) return true;
+  if (await userIsOrgAdmin(db, userId, orgId)) return true;
+  const superadminIds = await getSuperadminUserIds(db);
+  return superadminIds.some((id) => id.equals(userId));
+}
+
+function governanceDenied(): Response {
+  return jsonResponse(
+    {
+      error: "Only the workspace owner or an organization admin can change this workspace.",
+      code: "FORBIDDEN",
+    },
+    403,
+  );
+}
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {
@@ -92,8 +132,12 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
     }
 
     const matches = await service.matchPresetToModels(presetOid);
+    const creator = await loadCreator(db, createdByOid);
 
-    return jsonResponse({ preset, matches });
+    return jsonResponse({
+      preset: creator ? { ...preset, creator } : preset,
+      matches,
+    });
   } catch (err) {
     console.error("[presets/get]", err);
     return jsonResponse(
@@ -218,6 +262,17 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
           404,
         );
       }
+      const changesLifecycle =
+        body.name !== undefined ||
+        body.description !== undefined ||
+        body.status !== undefined;
+      if (
+        existing.presetKind === "workspace" &&
+        changesLifecycle &&
+        !(await canGovernWorkspace(db, orgId, currentUserOid, existing.createdBy))
+      ) {
+        return governanceDenied();
+      }
     }
 
     const updated = await service.updatePreset(
@@ -269,14 +324,6 @@ export async function DELETE({
   const orgId = await resolveTenantContext(db, params, session);
   if (orgId instanceof Response) return orgId;
 
-  const permCheck = await requirePermission(
-    db,
-    session.user.id,
-    orgId,
-    "preset.delete",
-  );
-  if (permCheck instanceof Response) return permCheck;
-
   const presetOid = validatePresetId(params.presetId);
   if (presetOid instanceof Response) return presetOid;
 
@@ -305,6 +352,31 @@ export async function DELETE({
           404,
         );
       }
+      if (existing.presetKind === "workspace") {
+        const allowed = await canGovernWorkspace(
+          db,
+          orgId,
+          currentUserOid,
+          existing.createdBy,
+        );
+        if (!allowed) return governanceDenied();
+      } else {
+        const permCheck = await requirePermission(
+          db,
+          session.user.id,
+          orgId,
+          "preset.delete",
+        );
+        if (permCheck instanceof Response) return permCheck;
+      }
+    } else {
+      const permCheck = await requirePermission(
+        db,
+        session.user.id,
+        orgId,
+        "preset.delete",
+      );
+      if (permCheck instanceof Response) return permCheck;
     }
 
     await service.deletePreset(presetOid, {

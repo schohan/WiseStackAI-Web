@@ -326,7 +326,7 @@
 	});
 </script>
 
-<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-6">
+<div class="mx-auto min-w-0 max-w-5xl px-4 sm:px-6 lg:px-8 py-6">
 	<!-- Header -->
 	<div class="flex items-center justify-between mb-6">
 		<div>
@@ -425,23 +425,23 @@
 					<p class="text-sm text-slate-500 dark:text-slate-400">No members yet.</p>
 				</div>
 			{:else}
-				<table class="table">
+				<table class="table w-full table-fixed">
 					<thead>
 						<tr class="table-header">
-							<th class="table-cell">Member</th>
-							<th class="table-cell">Role</th>
-							<th class="table-cell hidden md:table-cell max-w-[200px]">Teams</th>
-							<th class="table-cell hidden sm:table-cell">Joined</th>
-							<th class="table-cell w-0"></th>
+							<th class="table-cell w-[22%]">Member</th>
+							<th class="table-cell w-[18%]">Role</th>
+							<th class="table-cell hidden w-[16%] md:table-cell">Teams</th>
+							<th class="table-cell hidden w-[12%] sm:table-cell">Joined</th>
+							<th class="table-cell w-[12%]"></th>
 							{#if isAdmin}
-								<th class="table-cell text-right">Actions</th>
+								<th class="table-cell w-[20%] text-right">Actions</th>
 							{/if}
 						</tr>
 					</thead>
 					<tbody>
 						{#each members as member (member._id)}
 							<tr class="table-row">
-								<td class="table-cell">
+								<td class="table-cell overflow-hidden">
 									<div class="flex items-center gap-3">
 										<div class="w-8 h-8 rounded-full bg-brand-100 dark:bg-brand-900/40 text-brand-700 dark:text-brand-300 flex items-center justify-center text-sm font-medium shrink-0">
 											{(member.user.name?.[0] ?? member.user.email[0]).toUpperCase()}
@@ -457,9 +457,9 @@
 										</div>
 									</div>
 								</td>
-								<td class="table-cell">
+								<td class="table-cell overflow-hidden">
 									{#if isAdmin && !isSelf(member)}
-										<div class="max-w-[160px]">
+										<div class="min-w-0">
 											<RoleSelector
 												roles={orgRoles}
 												value={getMemberRoleId(member)}
@@ -474,16 +474,16 @@
 										</span>
 									{/if}
 								</td>
-								<td class="table-cell hidden md:table-cell text-sm text-slate-600 dark:text-slate-300 max-w-[200px] truncate" title={getTeamsSummary(member)}>
+								<td class="table-cell hidden truncate text-sm text-slate-600 md:table-cell dark:text-slate-300" title={getTeamsSummary(member)}>
 									{getTeamsSummary(member)}
 								</td>
-								<td class="table-cell hidden sm:table-cell text-sm text-slate-500 dark:text-slate-400">
+								<td class="table-cell hidden text-sm text-slate-500 sm:table-cell dark:text-slate-400">
 									{formatDate(member.createdAt)}
 								</td>
-								<td class="table-cell w-0">
+								<td class="table-cell">
 									<button
 										type="button"
-										class="btn btn--ghost text-sm text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 px-2 py-1"
+										class="btn btn--ghost whitespace-nowrap px-2 py-1 text-sm text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400"
 										onclick={() => (detailMember = member)}
 										aria-label="Show more details"
 									>
@@ -493,11 +493,11 @@
 								{#if isAdmin}
 									<td class="table-cell text-right">
 										{#if !isSelf(member)}
-											<div class="flex items-center justify-end gap-1">
+											<div class="flex flex-wrap items-center justify-end gap-1">
 												{#if member.hasCredential}
 													<button
 														type="button"
-														class="btn btn--ghost text-sm text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 px-2 py-1"
+														class="btn btn--ghost whitespace-nowrap px-2 py-1 text-sm text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400"
 														onclick={() => (resetMember = member)}
 														disabled={actionLoading}
 													>
@@ -506,14 +506,14 @@
 												{/if}
 												<button
 													type="button"
-													class="btn btn--ghost text-sm text-slate-600 dark:text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 px-2 py-1"
+													class="btn btn--ghost whitespace-nowrap px-2 py-1 text-sm text-slate-600 hover:text-brand-600 dark:text-slate-400 dark:hover:text-brand-400"
 													onclick={() => openAddToTeam(member)}
 													disabled={actionLoading}
 												>
 													Add to team
 												</button>
 												<button
-													class="btn btn--ghost text-sm text-danger px-2 py-1"
+													class="btn btn--ghost whitespace-nowrap px-2 py-1 text-sm text-danger"
 													onclick={() => (confirmRemove = member)}
 													disabled={actionLoading}
 												>

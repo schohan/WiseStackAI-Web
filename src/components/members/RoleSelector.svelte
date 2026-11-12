@@ -45,7 +45,7 @@
 </script>
 
 <select
-	class="form-select"
+	class="form-select min-w-0 max-w-full"
 	value={currentValue}
 	onchange={handleChange}
 	{disabled}

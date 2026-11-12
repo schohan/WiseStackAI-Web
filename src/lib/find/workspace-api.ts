@@ -14,6 +14,17 @@ export async function fetchScenarios(orgId: string): Promise<EvaluationScenarioS
 	return data.scenarios;
 }
 
+function parseCreator(
+	raw: unknown,
+): ScenarioWorkspace["creator"] {
+	if (!raw || typeof raw !== "object") return undefined;
+	const record = raw as Record<string, unknown>;
+	const name = typeof record.name === "string" ? record.name.trim() : "";
+	const email = typeof record.email === "string" ? record.email.trim() : "";
+	if (!name && !email) return undefined;
+	return { name: name || null, email: email || null };
+}
+
 function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 	return {
 		_id: String(raw._id),
@@ -27,6 +38,7 @@ function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 				? raw.visibility
 				: "team",
 		createdBy: String(raw.createdBy),
+		creator: parseCreator(raw.creator),
 		status: raw.status === "archived" ? "archived" : "active",
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),

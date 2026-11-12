@@ -17,10 +17,22 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		canUpdate?: boolean;
+		/** Organization admin or superadmin. The workspace owner is allowed as well. */
+		canAdminister?: boolean;
+		currentUserId?: string;
 		planningEnabled?: boolean;
 	}
 
-	let { orgId, workspaceId, activeTeamId, activeTeamName, canUpdate = false, planningEnabled = false }: Props = $props();
+	let {
+		orgId,
+		workspaceId,
+		activeTeamId,
+		activeTeamName,
+		canUpdate = false,
+		canAdminister = false,
+		currentUserId = "",
+		planningEnabled = false,
+	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let loading = $state(true);
@@ -48,9 +60,18 @@
 			(name.trim() !== workspace.name ||
 				description.trim() !== (workspace.description ?? "")),
 	);
-	const canDelete = $derived(
-		workspace !== null && deleteConfirm.trim() === workspace.name,
+	const canManage = $derived(
+		canAdminister ||
+			(workspace !== null && currentUserId !== "" && workspace.createdBy === currentUserId),
 	);
+	const canDelete = $derived(
+		canManage && workspace !== null && deleteConfirm.trim() === workspace.name,
+	);
+
+	function keepCreator(next: ScenarioWorkspace): ScenarioWorkspace {
+		if (next.creator || !workspace?.creator) return next;
+		return { ...next, creator: workspace.creator };
+	}
 
 	async function load() {
 		loading = true;
@@ -77,7 +98,7 @@
 
 	async function saveDetails(event: Event) {
 		event.preventDefault();
-		if (!workspace || !detailsDirty) return;
+		if (!workspace || !canManage || !detailsDirty) return;
 		const trimmed = name.trim();
 		if (!trimmed) {
 			detailsError = "Name is required";
@@ -91,7 +112,7 @@
 				name: trimmed,
 				description: description.trim(),
 			});
-			workspace = updated;
+			workspace = keepCreator(updated);
 			name = updated.name;
 			description = updated.description ?? "";
 			detailsSaved = true;
@@ -104,13 +125,13 @@
 	}
 
 	async function toggleArchive() {
-		if (!workspace) return;
+		if (!workspace || !canManage) return;
 		savingStatus = true;
 		statusError = null;
 		try {
 			const next = isArchived ? "active" : "archived";
 			const updated = await setWorkspaceStatus(orgId, workspaceId, next);
-			workspace = updated;
+			workspace = keepCreator(updated);
 		} catch (err) {
 			statusError = err instanceof Error ? err.message : "Failed to update status";
 		} finally {
@@ -119,7 +140,7 @@
 	}
 
 	async function confirmDelete() {
-		if (!workspace || !canDelete) return;
+		if (!workspace || !canManage || !canDelete) return;
 		deleting = true;
 		deleteError = null;
 		try {
@@ -151,9 +172,16 @@
 			<!-- Details -->
 			<section class="card p-5">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Workspace details</h2>
-				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-					Update the name and description for this workspace.
-				</p>
+				{#if canManage}
+					<p class="text-sm text-slate-500 dark:text-slate-400 {workspace.creator?.email ? 'mb-1' : 'mb-4'}">
+						Update the name and description for this workspace.
+					</p>
+				{/if}
+				{#if workspace.creator?.email}
+					<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">
+						Created by {workspace.creator.email}.
+					</p>
+				{/if}
 				<form class="space-y-4" onsubmit={saveDetails}>
 					<div>
 						<label for="ws-name" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
@@ -165,7 +193,7 @@
 							class="form-input w-full text-sm"
 							bind:value={name}
 							maxlength={120}
-							disabled={savingDetails}
+							disabled={savingDetails || !canManage}
 						/>
 					</div>
 					<div>
@@ -178,7 +206,7 @@
 							bind:value={description}
 							maxlength={500}
 							placeholder="Add a short description"
-							disabled={savingDetails}
+							disabled={savingDetails || !canManage}
 						></textarea>
 					</div>
 					{#if detailsError}
@@ -186,15 +214,17 @@
 					{:else if detailsSaved}
 						<p class="text-sm text-emerald-600 dark:text-emerald-400">Changes saved.</p>
 					{/if}
-					<div class="flex justify-end">
-						<button
-							type="submit"
-							class="btn btn--primary text-sm"
-							disabled={savingDetails || !detailsDirty || !name.trim()}
-						>
-							{savingDetails ? "Saving…" : "Save changes"}
-						</button>
-					</div>
+					{#if canManage}
+						<div class="flex justify-end">
+							<button
+								type="submit"
+								class="btn btn--primary text-sm"
+								disabled={savingDetails || !detailsDirty || !name.trim()}
+							>
+								{savingDetails ? "Saving…" : "Save changes"}
+							</button>
+						</div>
+					{/if}
 				</form>
 			</section>
 
@@ -209,6 +239,7 @@
 				<a href="/app/teams" class="btn btn--secondary text-sm">Manage team &amp; members</a>
 			</section>
 
+			{#if canManage}
 			<!-- Archive -->
 			<section class="card p-5">
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">
@@ -270,6 +301,7 @@
 					{deleting ? "Deleting…" : "Delete workspace"}
 				</button>
 			</section>
+			{/if}
 		</div>
 		</WorkspaceTabPanel>
 	{/if}

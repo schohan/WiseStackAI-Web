@@ -89,6 +89,11 @@ export interface ScenarioWorkspace {
 	teamId: string | null;
 	visibility: "private" | "team" | "org";
 	createdBy: string;
+	/** Person who created the workspace. Present when their profile can be resolved. */
+	creator?: {
+		name: string | null;
+		email: string | null;
+	};
 	/** Lifecycle status; absent is treated as "active". */
 	status?: "active" | "archived";
 	createdAt: string;
