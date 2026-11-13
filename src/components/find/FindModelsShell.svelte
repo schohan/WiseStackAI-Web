@@ -87,9 +87,6 @@
 			return "Model Matcher";
 		}
 		if (pathname.endsWith("/saved")) return "Saved model";
-		if (pathname.endsWith("/prompts/new")) return "New prompt";
-		if (pathname.endsWith("/prompts")) return "Prompts";
-		if (pathname.includes("/prompts/")) return "Prompt";
 		return null;
 	});
 

@@ -6,7 +6,7 @@ import { isEvaluationsEnabled } from "../../../../lib/features/evaluations/workf
 import { modelMatcherOpenForViewer } from "../../../../lib/features/model-matcher/workflows/matcher/model-matcher-access";
 import { FIND_ROUTES } from "../../../../lib/find/routes";
 import { SystemConfigService } from "../../../../lib/modules/system-config/system-config.service";
-import { canReadModelMatcher, canReadPrompt } from "../../../../lib/permissions";
+import { canReadModelMatcher } from "../../../../lib/permissions";
 
 export const prerender = false;
 
@@ -31,9 +31,6 @@ if (matcherEnabled && canReadModelMatcher(permCtx)) {
 }
 if (await isEvaluationsEnabled(db, orgId)) {
 	return Astro.redirect(FIND_ROUTES.workspaceEvaluations(workspaceId));
-}
-if (canReadPrompt(permCtx)) {
-	return Astro.redirect(FIND_ROUTES.workspacePrompts(workspaceId));
 }
 return Astro.redirect(FIND_ROUTES.workspaceSettings(workspaceId));
 ---

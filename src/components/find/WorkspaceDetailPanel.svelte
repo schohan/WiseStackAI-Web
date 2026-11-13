@@ -14,7 +14,14 @@
 		type ModelMatcherAccess,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
-	import { fetchPromptAccess, type PromptAccess } from "../../lib/prompt-template-api";
+	import {
+		fetchPromptAccess,
+		getPromptTemplate,
+		listPromptTemplates,
+		promptSharingWord,
+		type PromptAccess,
+		type PromptTemplateRecord,
+	} from "../../lib/prompt-template-api";
 	import { workspaceOpenHref } from "../../lib/find/workspace-nav";
 	import {
 		buildWorkspaceHomeActivity,
@@ -40,6 +47,7 @@
 		canRun: false,
 	});
 	let promptAccess = $state<PromptAccess>({ canRead: false, canCreate: false });
+	let workspacePrompts = $state<PromptTemplateRecord[]>([]);
 	let evaluationAccess = $state<EvaluationsAccess>({
 		enabled: false,
 		canRead: false,
@@ -53,16 +61,12 @@
 	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
 	const canRunEvaluations = $derived(evaluationAccess.enabled && evaluationAccess.canRun);
 	const canReadPrompts = $derived(promptAccess.canRead);
-	const canCreatePrompt = $derived(promptAccess.canCreate);
 	const sectionAccess = $derived({
 		modelMatcher: showMatcher,
 		evaluations: showEvaluations,
-		prompts: canReadPrompts,
 	});
 	const openHref = $derived(workspaceOpenHref(workspaceId, sectionAccess));
-	const startCardCount = $derived(
-		(showMatcher ? 1 : 0) + (showEvaluations ? 1 : 0) + (canReadPrompts ? 1 : 0),
-	);
+	const startCardCount = $derived((showMatcher ? 1 : 0) + (showEvaluations ? 1 : 0));
 	const startGridClass = $derived(
 		startCardCount >= 3 ? "sm:grid-cols-2 lg:grid-cols-3" : startCardCount === 2 ? "sm:grid-cols-2" : "",
 	);
@@ -80,6 +84,35 @@
 	const updatedLabel = $derived(
 		workspace ? formatWorkspaceRelativeTime(workspace.updatedAt) : "",
 	);
+
+	async function promptsSavedOrUsedHere(
+		orgId: string,
+		workspaceId: string,
+		matches: ModelMatcherRecord[],
+	): Promise<PromptTemplateRecord[]> {
+		const saved = await listPromptTemplates(orgId, { presetId: workspaceId, limit: 5 }).catch(() => null);
+		const items = [...(saved?.items ?? [])];
+		const seen = new Set(items.map((item) => item.id));
+		const usedIds: string[] = [];
+		for (const match of matches) {
+			const id = match.promptTemplateId;
+			if (!id || seen.has(id) || usedIds.includes(id)) continue;
+			usedIds.push(id);
+			if (items.length + usedIds.length >= 5) break;
+		}
+		for (const id of usedIds) {
+			if (items.length >= 5) break;
+			try {
+				const prompt = await getPromptTemplate(orgId, id);
+				if (seen.has(prompt.id)) continue;
+				seen.add(prompt.id);
+				items.push(prompt);
+			} catch {
+				/* Deleted or no longer readable. The match keeps its own text. */
+			}
+		}
+		return items.slice(0, 5);
+	}
 
 	async function load() {
 		loading = true;
@@ -105,12 +138,16 @@
 				access.enabled && access.canRead
 					? await listWorkspaceModelMatchers(orgId, workspaceId).catch(() => [])
 					: [];
+			workspacePrompts = prompts.canRead
+				? await promptsSavedOrUsedHere(orgId, workspaceId, matches)
+				: [];
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspace";
 			workspace = null;
 			evaluations = [];
 			matches = [];
 			promptAccess = { canRead: false, canCreate: false };
+			workspacePrompts = [];
 			evaluationAccess = { enabled: false, canRead: false, canRun: false };
 		} finally {
 			loading = false;
@@ -230,15 +267,6 @@
 							"Compare models against labeled examples for this scenario.",
 						)}
 					{/if}
-					{#if canReadPrompts}
-						{@render sectionCard(
-							canCreatePrompt
-								? FIND_ROUTES.workspacePromptNew(workspaceId)
-								: FIND_ROUTES.workspacePrompts(workspaceId),
-							"Prompts",
-							"Create and manage reusable prompts for this workspace.",
-						)}
-					{/if}
 				</section>
 			{/if}
 
@@ -252,6 +280,48 @@
 							</li>
 						{/each}
 					</ul>
+				</section>
+			{/if}
+
+			{#if canReadPrompts}
+				<section class="mt-6" aria-label="Prompts">
+					<div class="flex items-center justify-between gap-3">
+						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Prompts</h3>
+						<a
+							href={FIND_ROUTES.prompts}
+							class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
+						>
+							Open the prompt library
+						</a>
+					</div>
+					<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+						Reusable text for Model Matcher and Try this model. Saved from this workspace, or used in a match here.
+					</p>
+					{#if workspacePrompts.length === 0}
+						<p class="mt-3 text-sm text-slate-500">Nothing saved from this workspace yet.</p>
+					{:else}
+						<ul class="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-gray-800 dark:border-gray-700">
+							{#each workspacePrompts as prompt (prompt.id)}
+								<li>
+									<a
+										href={FIND_ROUTES.prompt(prompt.id)}
+										class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50"
+									>
+										<span class="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 dark:text-white">
+											{prompt.name}
+										</span>
+										<span class="shrink-0 text-xs text-slate-500">{promptSharingWord(prompt)}</span>
+									</a>
+								</li>
+							{/each}
+						</ul>
+						<a
+							href={FIND_ROUTES.promptsForWorkspace(workspaceId)}
+							class="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
+						>
+							Saved from this workspace
+						</a>
+					{/if}
 				</section>
 			{/if}
 

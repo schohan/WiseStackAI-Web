@@ -39,7 +39,6 @@
 
 	let modelMatcherVisible = $state(false);
 	let evaluationsVisible = $state(false);
-	let promptsVisible = $state(false);
 	let accessReady = $state(false);
 	let openIds = $state<string[]>([]);
 	let lastActive = $state("");
@@ -51,7 +50,6 @@
 		return {
 			modelMatcher: modelMatcherVisible || (here && activeSection === "model-matcher"),
 			evaluations: evaluationsVisible || (here && activeSection === "evaluations"),
-			prompts: promptsVisible || (here && activeSection === "prompts"),
 		};
 	}
 
@@ -95,14 +93,10 @@
 			fetch(`/api/orgs/${orgId}/evaluations/access`)
 				.then((res) => (res.ok ? res.json() : null))
 				.catch(() => null),
-			fetch(`/api/orgs/${orgId}/prompt-templates/access`)
-				.then((res) => (res.ok ? res.json() : null))
-				.catch(() => null),
-		]).then(([matcher, evaluations, prompts]) => {
+		]).then(([matcher, evaluations]) => {
 			if (cancelled) return;
 			modelMatcherVisible = Boolean(matcher?.enabled && matcher?.canRead);
 			evaluationsVisible = Boolean(evaluations?.enabled && evaluations?.canRead);
-			promptsVisible = Boolean(prompts?.canRead);
 			accessReady = true;
 		});
 		return () => {

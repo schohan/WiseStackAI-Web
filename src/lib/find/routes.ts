@@ -8,12 +8,11 @@ import {
 
 export type FindHubTab = "workspaces" | "catalog";
 
-/** Sections inside a single workspace. Datasets stay at `/app/datasets`. */
+/** Sections inside a single workspace. Datasets and prompts stay at the top level. */
 export type WorkspaceDetailTab =
 	| "overview"
 	| "evaluations"
 	| "model-matcher"
-	| "prompts"
 	| "settings";
 
 export const FIND_ROUTES = {
@@ -21,6 +20,8 @@ export const FIND_ROUTES = {
 	new: "/app/workspaces/new",
 	/** Top-level reusable datasets. */
 	datasets: "/app/datasets",
+	/** Organization prompt library. */
+	prompts: "/app/prompts",
 	hubWithFilter: (filter?: LegacyWorkspaceListFilter) => {
 		const normalized = normalizeWorkspaceListFilter(filter);
 		if (normalized === "archived") {
@@ -73,10 +74,15 @@ export const FIND_ROUTES = {
 	},
 	workspaceModelMatcherDetail: (workspaceId: string, trialId: string) =>
 		`/app/workspaces/${workspaceId}/model-matcher/${trialId}`,
-	workspacePrompts: (workspaceId: string) => `/app/workspaces/${workspaceId}/prompts`,
-	workspacePromptNew: (workspaceId: string) => `/app/workspaces/${workspaceId}/prompts/new`,
-	workspacePrompt: (workspaceId: string, promptId: string) =>
-		`/app/workspaces/${workspaceId}/prompts/${promptId}`,
+	promptNew: (query?: Record<string, string>) => {
+		const base = "/app/prompts/new";
+		if (!query || Object.keys(query).length === 0) return base;
+		return `${base}?${new URLSearchParams(query).toString()}`;
+	},
+	prompt: (promptId: string) => `/app/prompts/${promptId}`,
+	/** Library filtered to prompts saved from this workspace. */
+	promptsForWorkspace: (workspaceId: string) =>
+		`/app/prompts?workspace=${encodeURIComponent(workspaceId)}`,
 	workspaceEvaluationNew: (workspaceId: string, query?: Record<string, string>) => {
 		const base = `/app/workspaces/${workspaceId}/evaluations/new`;
 		if (!query || Object.keys(query).length === 0) return base;
@@ -145,7 +151,6 @@ export function workspaceSectionFromPath(pathname: string): WorkspaceDetailTab {
 	if (/\/model-matcher(\/|$)/.test(path) || /\/trials(\/|$)/.test(path)) {
 		return "model-matcher";
 	}
-	if (/\/prompts(\/|$)/.test(path)) return "prompts";
 	if (/\/settings(\/|$)/.test(path)) return "settings";
 	return "overview";
 }
@@ -157,6 +162,11 @@ export function workspaceSectionFromPath(pathname: string): WorkspaceDetailTab {
 export function evaluationsHref(workspaceId?: string): string {
 	if (workspaceId) return FIND_ROUTES.workspaceEvaluations(workspaceId);
 	return FIND_ROUTES.hub;
+}
+
+/** Saved prompts live at the top level, beside datasets and model collections. */
+export function isPromptsPath(pathname: string): boolean {
+	return pathname === "/app/prompts" || pathname.startsWith("/app/prompts/");
 }
 
 /** Datasets live at the top level. `returnTo` brings the user back to a workspace flow. */

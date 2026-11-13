@@ -1,9 +1,6 @@
 <script lang="ts">
-	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
-	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { matcherPromptDraftKey, matcherPromptReturnPath } from "../../lib/find/matcher-prompt-return";
-	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
 		createPromptTemplate,
 		deletePromptTemplate,
@@ -23,7 +20,8 @@
 
 	interface Props {
 		orgId: string;
-		workspaceId: string;
+		/** Workspace this prompt was saved from, when the editor was opened from one. */
+		originWorkspaceId?: string | null;
 		activeTeamId?: string;
 		activeTeamName?: string;
 		teams?: TeamOption[];
@@ -42,7 +40,7 @@
 
 	let {
 		orgId,
-		workspaceId,
+		originWorkspaceId = null,
 		activeTeamId,
 		activeTeamName,
 		teams = [],
@@ -53,11 +51,12 @@
 	}: Props = $props();
 
 	const bodyMax = 8000;
-	const listHref = FIND_ROUTES.workspacePrompts(workspaceId);
+	const listHref = $derived(
+		originWorkspaceId ? FIND_ROUTES.promptsForWorkspace(originWorkspaceId) : FIND_ROUTES.prompts,
+	);
 	let returnPath = $state<string | null>(null);
 	const leaveHref = $derived(returnPath ?? listHref);
 
-	let workspaceName = $state<string | undefined>(undefined);
 	let loading = $state(mode === "edit");
 	let loadError = $state<string | null>(null);
 	let missing = $state(false);
@@ -104,7 +103,6 @@
 			? `Team — visible to everyone on ${selectedTeamName}`
 			: "Team — visible to everyone on this team",
 	);
-	const breadcrumbLabel = $derived(mode === "edit" ? loadedName || "Prompt" : undefined);
 	const dirty = $derived(!leaving && !readOnly && !loading && snapshot() !== savedSnapshot);
 
 	function snapshot(): string {
@@ -123,11 +121,14 @@
 		if (mode !== "new" || formReady) return;
 		formReady = true;
 		teamId = teams.find((team) => team.id === activeTeamId)?.id ?? teams[0]?.id ?? "";
-		if (typeof window !== "undefined") {
-			returnPath = matcherPromptReturnPath(workspaceId, new URLSearchParams(window.location.search).get("returnTo"));
+		if (typeof window !== "undefined" && originWorkspaceId) {
+			returnPath = matcherPromptReturnPath(
+				originWorkspaceId,
+				new URLSearchParams(window.location.search).get("returnTo"),
+			);
 			if (returnPath) {
 				try {
-					const draft = sessionStorage.getItem(matcherPromptDraftKey(workspaceId));
+					const draft = sessionStorage.getItem(matcherPromptDraftKey(originWorkspaceId));
 					if (draft) body = draft;
 				} catch {
 					/* storage unavailable */
@@ -135,11 +136,6 @@
 			}
 		}
 		savedSnapshot = snapshot();
-		void fetchWorkspace(orgId, workspaceId)
-			.then((result) => {
-				workspaceName = result.workspace.name;
-			})
-			.catch(() => undefined);
 	});
 
 	$effect(() => {
@@ -160,13 +156,9 @@
 		missing = false;
 		void (async () => {
 			try {
-				const [prompt, workspace] = await Promise.all([
-					getPromptTemplate(orgId, promptId),
-					fetchWorkspace(orgId, workspaceId).catch(() => null),
-				]);
+				const prompt = await getPromptTemplate(orgId, promptId);
 				if (cancelled) return;
 				applyPrompt(prompt);
-				if (workspace?.workspace?.name) workspaceName = workspace.workspace.name;
 				loading = false;
 			} catch (err) {
 				if (cancelled) return;
@@ -245,9 +237,9 @@
 
 	function goToList(focusId?: string) {
 		leaving = true;
-		if (focusId && returnPath && mode === "new") {
+		if (focusId && returnPath && mode === "new" && originWorkspaceId) {
 			try {
-				sessionStorage.removeItem(matcherPromptDraftKey(workspaceId));
+				sessionStorage.removeItem(matcherPromptDraftKey(originWorkspaceId));
 			} catch {
 				/* storage unavailable */
 			}
@@ -269,7 +261,7 @@
 			description,
 			visibility,
 			teamId: visibility === "team" ? teamId : null,
-			presetId: mode === "new" ? workspaceId : undefined,
+			presetId: mode === "new" ? originWorkspaceId : undefined,
 		};
 		try {
 			const saved =
@@ -334,10 +326,11 @@
 		duplicating = true;
 		duplicateError = null;
 		try {
-			const copy = await duplicatePromptTemplate(orgId, promptId, workspaceId);
+			const copy = await duplicatePromptTemplate(orgId, promptId, originWorkspaceId);
 			leaving = true;
 			const params = new URLSearchParams({ duplicatedFrom: loadedName || name });
-			window.location.href = `${FIND_ROUTES.workspacePrompt(workspaceId, copy.id)}?${params.toString()}`;
+			if (originWorkspaceId) params.set("workspace", originWorkspaceId);
+			window.location.href = `${FIND_ROUTES.prompt(copy.id)}?${params.toString()}`;
 		} catch {
 			duplicating = false;
 			duplicateError = "Couldn't duplicate this prompt.";
@@ -351,17 +344,11 @@
 	}
 </script>
 
-<FindModelsWorkspaceLayout
-	{orgId}
-	{workspaceId}
-	{activeTeamId}
-	{activeTeamName}
-	{workspaceName}
-	breadcrumbLabel={breadcrumbLabel}
-	hidePageHeader
->
-	<WorkspaceTabPanel>
-		{#if !canRead}
+<div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
+	<p class="mb-4 text-sm">
+		<a class="font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300" href={listHref}>Prompts</a>
+	</p>
+	{#if !canRead}
 			<p class="text-sm text-slate-700 dark:text-slate-200">You don't have access to prompts.</p>
 		{:else if mode === "new" && !canCreate}
 			<p class="text-sm text-slate-700 dark:text-slate-200">You can view prompts, not create them.</p>
@@ -516,8 +503,7 @@
 				{/if}
 			</div>
 		{/if}
-	</WorkspaceTabPanel>
-</FindModelsWorkspaceLayout>
+</div>
 
 {#if confirm}
 	<div

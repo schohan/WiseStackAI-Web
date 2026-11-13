@@ -2,27 +2,28 @@
 
 ## Responsibility
 
-Give a workspace a **Prompts** section beside **Model Matcher** and **Evaluations**, and let people reuse those prompts when they try one registry model or start a match.
+Give the organization a **Prompts** library beside **Datasets** and **Model Collections**, and let people reuse those prompts when they try one registry model or start a match.
 
-A prompt here is a **named piece of text** the org keeps. It is not a run. Quick prompt runs stay in `quickPrompts`. Match jobs stay in `modelMatchers`. This module stores the text people insert into those flows.
+A prompt here is a **named piece of text** the org keeps. It is not a run, and it does not belong to one workspace. Quick prompt runs stay in `quickPrompts`. Match jobs stay in `modelMatchers`. This module stores the text people insert into those flows. `presetId` records the workspace a prompt was saved from, or null when it was saved from the registry.
 
-**UC-1.14.** Design only. No `src/lib/modules/prompts/` yet.
+**UC-1.14.** Shipped. Code lives in `src/lib/modules/prompts/`.
 
 ## What the user sees first
 
-Workspace column (`WorkspaceSubNav`), top to bottom:
+App sidebar, with Datasets and Model Collections:
 
-1. Home
-2. Model Matcher, only when `enableModelMatcher` and `modelMatcher.read` (unchanged)
-3. Evaluations
-4. **Prompts**
-5. Settings, pinned to the bottom of the column on `lg` and up
+- **Prompts**, for anyone with `prompt.read`. It is not behind the Model Matcher flag. The workspace column does not list Prompts.
 
-Prompts is always in the column for anyone with `prompt.read`. It is not behind the Model Matcher flag. Someone who can match models but cannot read prompts still sees Model Matcher. Someone who can read prompts but not match models still sees Prompts and Evaluations.
+Routes:
 
-Route: `/app/workspaces/:workspaceId/prompts`. Editor: `/app/workspaces/:workspaceId/prompts/:promptId`. Create: `/app/workspaces/:workspaceId/prompts/new`.
+- Library: `/app/prompts`
+- Create: `/app/prompts/new`
+- Editor: `/app/prompts/:promptId`
+- Saved from one workspace: `/app/prompts?workspace=:workspaceId`
 
-Shell breadcrumb (`FindModelsShell`): list → "Prompts". Create → "New prompt". Editor → the prompt name, truncated.
+A prompt created from Model Matcher keeps that workspace as `presetId` and returns to the new-match form. A prompt created from Try this model has no workspace. Old `/app/workspaces/:workspaceId/prompts` URLs redirect into the library.
+
+The workspace hub detail panel lists up to five prompts saved from that workspace or used in a match there, and links to the library. Create, edit, duplicate, and share happen in the library.
 
 ## Prompt document
 
@@ -81,42 +82,33 @@ No link that works outside the org. No email invite. No public token.
 ## Screen map
 
 ```
-Workspace column          Prompts page (default, no chip selected)
+App sidebar               Prompts page (default, no chip selected)
 -----------------         ------------------------------------------
-[ workspace switcher ]    Prompts
-Home                      Reusable text for Try this model and Model Matcher.
-Model Matcher             [ New prompt ]
-Evaluations               [ Search prompts                    ]
-Prompts   <-- current
-Settings                  In this workspace
+Workspaces                Prompts
+Datasets                  Reusable text for Try this model and Model Matcher.
+Prompts   <-- current     [ New prompt ]
+Model Collections         [ Search prompts                    ]
+Model Registry            All prompts
                           ------------------------------------------
                           Refund policy          Private    2h ago
                           Support greeting       Team       yesterday
-
-                          Shared with you
-                          ------------------------------------------
                           Incident summary       Organization  3d ago
-                          Code review checklist  Team          1w ago
 ```
 
-Column order is the first, second, third scan: where you are (switcher), which section (Prompts), then the list. On the page, the first three things are the title, **New prompt**, and the **In this workspace** group. **Shared with you** is directly under that group. Nothing you can use is behind a filter.
+`/app/prompts?workspace=:id` replaces **All prompts** with **Saved from this workspace** and adds **Show all prompts**.
 
-## Workspace list
+## Library list
 
-`/app/workspaces/:id/prompts` inside the existing workspace shell (`FindModelsWorkspaceLayout` + `WorkspaceTabPanel`).
+`/app/prompts` in the app shell, the same kind of page as Datasets and Model Collections.
 
 Hierarchy, in order:
 
 1. Title `Prompts` (`text-lg font-semibold`, same weight as the Model Matcher list title).
-2. One sentence: `Reusable text for Try this model and Model Matcher.`
+2. One sentence: `Reusable text for Try this model and Model Matcher.` When `workspace` is set: `Saved from {workspace name}. These prompts live in the organization library.` plus `Show all prompts`.
 3. Primary button `New prompt` (`btn btn--primary`). Hidden without `prompt.create`.
 4. Search field, label `Search prompts`, placeholder `Search by name or text`.
 5. Optional chips, none selected by default: **Mine**, **Team**, **Organization**. Choosing a chip replaces the two groups with one flat list. **Clear filter** returns to the two groups.
-6. Two groups, in this order.
-
-**In this workspace** is prompts with `presetId` equal to this workspace that the user can read, including private prompts the creator saved here.
-
-**Shared with you** is every prompt the user can read that is not already in **In this workspace**. That includes their private prompts from other workspaces and from the registry, team prompts from every team they belong to, and organization prompts. A private prompt created in this workspace stays in the first group only. It is not repeated below. Switching the active team does not hide another team's prompts, and it does not hide your private prompts.
+6. One list, **All prompts**: every prompt the user can read, ordered by `updatedAt` descending. With `?workspace=`, the list is **Saved from this workspace** (`presetId` equals that workspace). Switching the active team does not hide another team's prompts, and it does not hide private prompts.
 
 **Mine** is `createdBy` = current user. **Team** is team-visible prompts from every team they belong to. **Organization** is org-visible prompts. Those chips are narrowers. They are not how you discover that shared prompts exist.
 
@@ -143,9 +135,7 @@ Both groups empty, no search, no chip:
 
 Primary: `New prompt`. No secondary link. There is nothing else to browse. Hide both group headings. This is the only time the page uses the full empty state.
 
-**In this workspace** empty, **Shared with you** has rows: keep the heading. Under it, one line, `text-sm text-slate-500`: `Nothing saved in this workspace yet.` No second button. **New prompt** stays at the top of the page. **Shared with you** follows immediately.
-
-**Shared with you** empty, **In this workspace** has rows: same pattern. Heading stays. One line: `Nothing shared with you yet.` No second button.
+A workspace filter with zero rows, and no search or chip: `Nothing saved from this workspace yet.` **New prompt** and **Show all prompts** stay.
 
 A chip or a search with zero rows: `No prompts match.` and `Clear`. The two group headings are hidden while that message shows.
 
@@ -167,7 +157,7 @@ A chip or a search with zero rows: `No prompts match.` and `Clear`. The two grou
 
 - Loading: the title and filters stay. The list region says `Loading prompts…`.
 - Load failure: `Couldn't load prompts.` and a `Retry` button. `role="alert"`.
-- `prompt.read` missing: the nav item is omitted. Direct URL shows the workspace shell and `You don't have access to prompts.` No list, no create.
+- `prompt.read` missing: the sidebar item is omitted. Direct URL shows `You don't have access to prompts.` No list, no create.
 - Create without `prompt.create`: `New prompt` is absent. Direct `/new` shows `You can view prompts, not create them.`
 
 ## Editor
@@ -330,9 +320,9 @@ List responses include `canEdit` so the UI can hide Delete and disable fields wi
 | --- | --- |
 | Schema, repository, service | `src/lib/modules/prompts/` |
 | Routes | `src/pages/api/orgs/[orgId]/prompt-templates/` |
-| Workspace pages | `src/components/prompts/` |
+| Library pages | `src/pages/app/prompts/`, `src/components/prompts/PromptsLibraryPage.svelte` |
 | Picker | `src/components/prompts/PromptPicker.svelte` |
-| Nav | `WorkspaceDetailTab` gains `"prompts"` in `src/lib/find/routes.ts` and `WorkspaceSubNav.svelte` |
+| Nav | Sidebar item in `src/layouts/AppLayout.astro`. Workspace column does not include Prompts. |
 | Insert | `ModelQuickPrompt.svelte`, `ModelMatcherWizard.svelte`, quick-prompt create handler and schema, model-matcher create handler and schema |
 
 Svelte 5 runes only. Tailwind. Reuse `btn`, `btn--primary`, `form-input`, `form-label`, slate/brand colors already on the workspace column.
@@ -410,7 +400,7 @@ Service tests only, in `src/test/modules/prompts/`, using vitest and the in-memo
 
 No `DESIGN.md`. Calibrate to the live workspace:
 
-- Column: `WorkspaceSubNav.svelte`. Home, Model Matcher (gated), Evaluations, Settings. Prompts is a new item before Settings.
+- Sidebar: `AppLayout.astro`. Prompts sits with Datasets and Model Collections. The workspace column is Model Matcher (gated), Evaluations, and Settings.
 - Sharing select labels: `SaveToCollectionModal.svelte` (`private` / `team` / `org`).
 - Prompt textarea: `ModelMatcherWizard.svelte` and `ModelQuickPrompt.svelte`. Both are plain strings today.
 - Run records stay in `quickPrompts` and `modelMatchers`. They gain optional `promptTemplateId` and `promptTemplateEdited`. An omitted id leaves today's create path unchanged.
@@ -434,10 +424,10 @@ No path fails silently. Each one either keeps the current run behavior or return
 
 Synthesized from this review. Each task is a piece of the spec above. Checkbox as you ship.
 
-- [ ] **T1 (P1, human: ~3h / CC: ~20min)** — Workspace column — Add Prompts after Evaluations
-  - Surfaced by: Information architecture — Prompts is a sibling of Model Matcher and Evaluations
-  - Files: `src/lib/find/routes.ts`, `src/components/find/WorkspaceSubNav.svelte`, `src/components/find/FindModelsShell.svelte`
-  - Verify: column shows Home, Model Matcher (when enabled), Evaluations, Prompts, Settings. `/prompts` is current. Direct URL without `prompt.read` shows the access sentence.
+- [x] **T1 (P1, human: ~3h / CC: ~20min)** — Organization library — Prompts beside Datasets and Model Collections
+  - Surfaced by: Information architecture — a prompt is an org asset used by Model Matcher and the registry
+  - Files: `src/layouts/AppLayout.astro`, `src/pages/app/prompts/`, `src/lib/find/routes.ts`
+  - Verify: sidebar shows Prompts for `prompt.read`. Workspace column shows Model Matcher (when enabled), Evaluations, and Settings. `/app/prompts` is the library. Old workspace prompt URLs redirect. Direct URL without `prompt.read` shows the access sentence.
 - [ ] **T2 (P1, human: ~4h / CC: ~25min)** — Prompt templates API — Store, share, and duplicate
   - Surfaced by: Sharing and read-only — private / team / org, duplicate for non-owners
   - Files: `src/lib/modules/prompts/`, `src/pages/api/orgs/[orgId]/prompt-templates/`, `src/lib/modules/rbac/rbac.schema.ts`, `src/lib/db/migrations/025-prompt-templates.ts`, `src/lib/db/run-migrations.ts`, `src/test/modules/rbac/rbac.schema.test.ts`

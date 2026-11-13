@@ -4,6 +4,7 @@ import {
 	datasetsHref,
 	evaluationsHref,
 	isDatasetsPath,
+	isPromptsPath,
 	isWorkspacesPath,
 	workspaceSectionFromPath,
 } from "./routes";
@@ -11,6 +12,15 @@ import {
 describe("FIND_ROUTES", () => {
 	it("exposes a top-level datasets route", () => {
 		expect(FIND_ROUTES.datasets).toBe("/app/datasets");
+	});
+
+	it("exposes the organization prompt library", () => {
+		expect(FIND_ROUTES.prompts).toBe("/app/prompts");
+		expect(FIND_ROUTES.prompt("p1")).toBe("/app/prompts/p1");
+		expect(FIND_ROUTES.promptNew({ presetId: "ws1", returnTo: "/app/workspaces/ws1/model-matcher/new" })).toBe(
+			"/app/prompts/new?presetId=ws1&returnTo=%2Fapp%2Fworkspaces%2Fws1%2Fmodel-matcher%2Fnew",
+		);
+		expect(FIND_ROUTES.promptsForWorkspace("ws1")).toBe("/app/prompts?workspace=ws1");
 	});
 
 	it("builds the hub filter URL", () => {
@@ -61,6 +71,14 @@ describe("path matchers", () => {
 		expect(isDatasetsPath("/app/datasets/ds1")).toBe(true);
 		expect(isDatasetsPath("/app/workspaces")).toBe(false);
 	});
+
+	it("treats prompts as their own top-level section", () => {
+		expect(isPromptsPath("/app/prompts")).toBe(true);
+		expect(isPromptsPath("/app/prompts/new")).toBe(true);
+		expect(isPromptsPath("/app/prompts/p1")).toBe(true);
+		expect(isPromptsPath("/app/workspaces/ws1/prompts")).toBe(false);
+		expect(isWorkspacesPath("/app/prompts")).toBe(false);
+	});
 });
 
 describe("workspaceSectionFromPath", () => {
@@ -82,9 +100,6 @@ describe("workspaceSectionFromPath", () => {
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("overview");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("overview");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/prompts")).toBe("prompts");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/prompts/new")).toBe("prompts");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/prompts/p1")).toBe("prompts");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/saved")).toBe("overview");
 	});
 });

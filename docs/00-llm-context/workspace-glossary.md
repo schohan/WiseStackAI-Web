@@ -32,7 +32,7 @@ Datasets are **not** a hub tab — they live at top level under `/app/datasets` 
 
 ## Workspace detail tabs
 
-Inside a workspace (`/app/workspaces/[id]/*`): **Home**, **Model Matcher** (gated by `enableModelMatcher` + `modelMatcher.read`), **Evaluations**, **Prompts** (gated by `prompt.read`), **Settings**. Datasets stay a top-level sidebar item at `/app/datasets`. Decisions are reached from the workspace hub detail panel, not from this column.
+Inside a workspace (`/app/workspaces/[id]/*`): **Home**, **Model Matcher** (gated by `enableModelMatcher` + `modelMatcher.read`), **Evaluations**, **Settings**. Datasets stay a top-level sidebar item at `/app/datasets`. Prompts stay a top-level sidebar item at `/app/prompts`. The workspace hub detail panel lists prompts saved from or used in that workspace and links into the library. Decisions are reached from the workspace hub detail panel, not from this column.
 
 ## Scenario
 
@@ -52,7 +52,7 @@ A **prompt-and-context bake-off** against the top N scored models in a category 
 
 **Shipped:** catalog ranking (`inferenceModels.scoring`), tenant preview, workspace Model Matcher tab (wizard/results/poll), Execution Plane jobs (mock + OpenRouter chat), credits, winner → eval shortlist, Platform Ops Model Matcher tab. Flag `enableModelMatcher`; permissions `modelMatcher.read` / `modelMatcher.run`. Live chat: `FEATURE_OPENROUTER_MODEL_MATCHER` (+ legacy `FEATURE_OPENROUTER_TRIALS` alias) + `OPENROUTER_API_KEY` on the EP. Superadmin weights/boosts: `/app/admin/registry?tab=scoring`.
 
-**Not shipped:** TTS/image live run; PRD UC-1.13 / UC-0.7 (Phase D). The new-match prompt field will take a saved prompt once [prompts](../03-modules/prompts/module-context.md) ships (UC-1.14). Until then the field is a plain textarea.
+**Not shipped:** TTS/image live run; PRD UC-1.13 / UC-0.7 (Phase D). The new-match prompt field can insert a saved prompt from the organization library.
 
 See [model-matcher/module-context.md](../03-modules/model-matcher/module-context.md) and [model-scoring/module-context.md](../03-modules/model-scoring/module-context.md).
 
@@ -66,7 +66,7 @@ Superadmin additive 0–100 on an inference model’s score (`scoring.manualBoos
 
 ## Prompts (saved text)
 
-A **prompt template** is named text stored in `promptTemplates`, reused when someone tries one registry model or starts a Model Matcher run. It is not a quick-prompt run and not a match job. Workspace column item **Prompts** at `/app/workspaces/[id]/prompts`, after Evaluations and before Settings. Sharing is `private` | `team` | `org`, same labels as model collections. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md). **Not shipped.**
+A **prompt template** is named text stored in `promptTemplates`, reused when someone tries one registry model or starts a Model Matcher run. It is not a quick-prompt run and not a match job. The library is an organization sidebar item **Prompts** at `/app/prompts`, beside Datasets and Model Collections. Sharing is `private` | `team` | `org`, same labels as model collections. A prompt saved from a workspace keeps that workspace on `presetId`; `/app/prompts?workspace=<id>` shows those. Old `/app/workspaces/[id]/prompts` URLs redirect into the library. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md).
 
 ## Model collection
 

@@ -66,7 +66,10 @@
 	const edited = $derived(Boolean(templateId) && text.trim() !== (baseline ?? "").trim());
 	const searchQuery = $derived(appliedQuery.trim());
 	const createHref = $derived(
-		`${FIND_ROUTES.workspacePromptNew(workspaceId)}?returnTo=${encodeURIComponent(FIND_ROUTES.workspaceModelMatcherNew(workspaceId))}`,
+		FIND_ROUTES.promptNew({
+			presetId: workspaceId,
+			returnTo: FIND_ROUTES.workspaceModelMatcherNew(workspaceId),
+		}),
 	);
 
 	$effect(() => {

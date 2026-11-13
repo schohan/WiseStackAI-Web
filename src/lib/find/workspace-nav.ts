@@ -6,7 +6,6 @@ export type WorkspaceSectionId = Exclude<WorkspaceDetailTab, "overview">;
 export interface WorkspaceSectionAccess {
 	modelMatcher: boolean;
 	evaluations: boolean;
-	prompts: boolean;
 }
 
 export interface WorkspaceNavLink {
@@ -16,8 +15,8 @@ export interface WorkspaceNavLink {
 }
 
 /**
- * Sections under a workspace: Model Matcher, Evaluations, and Prompts.
- * Order follows how often people start work. Settings opens from the workspace pencil.
+ * Sections under a workspace: Model Matcher and Evaluations.
+ * Prompts are an organization library. Settings opens from the workspace pencil.
  */
 export function workspaceNavLinks(
 	workspaceId: string,
@@ -36,13 +35,6 @@ export function workspaceNavLinks(
 			id: "evaluations",
 			label: "Evaluations",
 			href: FIND_ROUTES.workspaceEvaluations(workspaceId),
-		});
-	}
-	if (access.prompts) {
-		links.push({
-			id: "prompts",
-			label: "Prompts",
-			href: FIND_ROUTES.workspacePrompts(workspaceId),
 		});
 	}
 	return links;

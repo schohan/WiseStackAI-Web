@@ -56,6 +56,7 @@ export interface ModelMatcherRecord {
   categoryId: string;
   prompt: string;
   context?: string;
+  promptTemplateId?: string;
   promptProvenance?: string | null;
   currentRunId?: string;
   runs?: ModelMatcherRun[];
