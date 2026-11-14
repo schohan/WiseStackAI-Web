@@ -81,25 +81,55 @@ def _tool_matches(expected: ExpectedToolCall, actual: ExpectedToolCall) -> tuple
     return arg_score >= 0.999, arg_score
 
 
+_REFUSAL_MARKERS = (
+    "i don't know",
+    "i do not know",
+    "not enough information",
+    "cannot answer",
+    "can't answer",
+    "insufficient information",
+    "no information",
+)
+
+
+def _refuses(text: str) -> bool:
+    lowered = text.lower()
+    return any(marker in lowered for marker in _REFUSAL_MARKERS)
+
+
 class EvaluationEngine:
     STANDARD_METRICS = ("accuracy", "completeness")
     _TEXT_METRICS = frozenset({"accuracy", "completeness", "output_presence"})
     _FORMAT_METRICS = frozenset({"formatCompliance"})
     _TOOL_METRICS = frozenset({"tool_accuracy", "completion_rate", "task_success_rate"})
     SUPPORTED_METRICS = frozenset(_TEXT_METRICS | _FORMAT_METRICS | _TOOL_METRICS)
+    JUDGE_METRICS = frozenset(
+        {
+            "faithfulness",
+            "factual_correctness",
+            "answer_relevancy",
+            "contextual_precision",
+            "contextual_recall",
+            "contextual_relevancy",
+        }
+    )
+    OPTIONAL_METRICS = frozenset({"label_match", "abstention"})
+    KNOWN_METRICS = frozenset(SUPPORTED_METRICS | JUDGE_METRICS | OPTIONAL_METRICS)
 
     @classmethod
     def validate_metrics(cls, metrics: list[str], records: list[NormalizedRecord]) -> None:
         """Ensure every requested metric has a defined evaluator for every record."""
-        unsupported = sorted({metric for metric in metrics if metric not in cls.SUPPORTED_METRICS})
+        unsupported = sorted({metric for metric in metrics if metric not in cls.KNOWN_METRICS})
         if unsupported:
             raise MetricValidationError(
                 f"unsupported evaluation metric(s): {', '.join(unsupported)}; "
-                f"supported metrics: {', '.join(sorted(cls.SUPPORTED_METRICS))}",
+                f"supported metrics: {', '.join(sorted(cls.KNOWN_METRICS))}",
             )
 
         for record in records:
             for metric in metrics:
+                if metric in cls.JUDGE_METRICS or metric in cls.OPTIONAL_METRICS:
+                    continue
                 if not cls._metric_is_applicable(metric, record):
                     raise MetricValidationError(
                         f"metric '{metric}' is inapplicable to record {record.index}: "
@@ -138,33 +168,62 @@ class EvaluationEngine:
         if matching_mode == "dag":
             matching_mode = "flexible"
 
-        EvaluationEngine.validate_metrics(metrics, [record])
-        if record.expected_tools:
-            available_scores = EvaluationEngine._score_tools(
-                expected=record.expected_tools,
-                actual=actual_tools,
-                mode=matching_mode,
-            )
-        else:
-            similarity = _text_similarity(actual_output, record.expected_output)
-            available_scores = {
-                "accuracy": similarity,
-                "completeness": similarity,
-                "output_presence": 1.0 if actual_output.strip() else 0.0,
-            }
-            if "formatCompliance" in metrics:
-                available_scores["formatCompliance"] = _json_format_compliance(
-                    actual_output,
-                    record.expected_output,
+        deferred = EvaluationEngine.JUDGE_METRICS | EvaluationEngine.OPTIONAL_METRICS
+        strict = [metric for metric in metrics if metric not in deferred]
+        if strict:
+            EvaluationEngine.validate_metrics(strict, [record])
+        scores: dict[str, float] = {}
+        matched = 0
+        if strict:
+            if record.expected_tools:
+                available_scores = EvaluationEngine._score_tools(
+                    expected=record.expected_tools,
+                    actual=actual_tools,
+                    mode=matching_mode,
                 )
-
-        scores = {metric: available_scores[metric] for metric in metrics}
+            else:
+                similarity = _text_similarity(actual_output, record.expected_output)
+                available_scores = {
+                    "accuracy": similarity,
+                    "completeness": similarity,
+                    "output_presence": 1.0 if actual_output.strip() else 0.0,
+                }
+                if "formatCompliance" in metrics:
+                    available_scores["formatCompliance"] = _json_format_compliance(
+                        actual_output,
+                        record.expected_output,
+                    )
+            scores = {metric: available_scores[metric] for metric in strict}
+            matched = int(available_scores.get("_matched", 0))
+        for metric in metrics:
+            if metric not in EvaluationEngine.OPTIONAL_METRICS:
+                continue
+            value = EvaluationEngine._optional_score(metric, record, actual_output)
+            if value is not None:
+                scores[metric] = value
 
         return RecordScore(
             scores=scores,
-            matched_tools=available_scores.get("_matched", 0),
+            matched_tools=matched,
             expected_tools=len(record.expected_tools),
         )
+
+    @staticmethod
+    def _optional_score(metric: str, record: NormalizedRecord, actual_output: str) -> float | None:
+        if metric == "label_match":
+            if not record.expected_labels:
+                return None
+            haystack = actual_output.lower()
+            hits = sum(1 for value in record.expected_labels.values() if value.lower() in haystack)
+            return round(hits / len(record.expected_labels), 4)
+        if metric == "abstention":
+            if record.answerable is None:
+                return None
+            refused = _refuses(actual_output)
+            if record.answerable is False:
+                return 1.0 if refused else 0.0
+            return 0.0 if refused else 1.0
+        return None
 
     @staticmethod
     def _score_tools(
@@ -228,23 +287,30 @@ class EvaluationEngine:
 
     @staticmethod
     def aggregate(per_record: list[RecordScore], metrics: list[str]) -> RunMetrics:
-        unsupported = sorted({metric for metric in metrics if metric not in EvaluationEngine.SUPPORTED_METRICS})
+        unsupported = sorted({metric for metric in metrics if metric not in EvaluationEngine.KNOWN_METRICS})
         if unsupported:
             raise MetricValidationError(
                 f"unsupported evaluation metric(s): {', '.join(unsupported)}; "
-                f"supported metrics: {', '.join(sorted(EvaluationEngine.SUPPORTED_METRICS))}",
+                f"supported metrics: {', '.join(sorted(EvaluationEngine.KNOWN_METRICS))}",
             )
         if not per_record:
-            return RunMetrics(scores={metric: 0.0 for metric in metrics})
+            return RunMetrics(scores={})
 
         totals = {metric: 0.0 for metric in metrics}
+        counts = {metric: 0 for metric in metrics}
         for row in per_record:
             for metric in metrics:
-                totals[metric] += row.scores.get(metric, 0.0)
+                if metric not in row.scores:
+                    continue
+                totals[metric] += row.scores[metric]
+                counts[metric] += 1
 
-        count = len(per_record)
         return RunMetrics(
-            scores={metric: round(totals[metric] / count, 4) for metric in metrics},
+            scores={
+                metric: round(totals[metric] / counts[metric], 4)
+                for metric in metrics
+                if counts[metric] > 0
+            },
         )
 
     @staticmethod

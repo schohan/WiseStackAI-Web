@@ -11,7 +11,7 @@ import {
   capabilitiesFromInputOutputModalities,
   capabilitiesFromModalityString,
 } from "../../../model-registry/workflows/catalog/registry-capabilities";
-import { isOpenRouterLatestAlias } from "../../../model-registry/workflows/catalog/inference-model.schema";
+import { isOpenRouterNonProviderId } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import type { OpenRouterModel } from "./openrouter-client";
 import type { OpenRouterPublicEndpoint } from "./openrouter-endpoints-client";
 
@@ -216,7 +216,7 @@ export interface StagedModelUpsertFromOpenRouter {
 export function buildStagedModelUpsertFromOpenRouter(
   model: OpenRouterModel,
 ): StagedModelUpsertFromOpenRouter | null {
-  if (isOpenRouterLatestAlias(model.id)) return null;
+  if (isOpenRouterNonProviderId(model.id)) return null;
   const parts = splitOpenRouterId(model.id);
   if (!parts) return null;
 

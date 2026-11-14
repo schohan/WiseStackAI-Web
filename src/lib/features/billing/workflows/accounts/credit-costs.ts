@@ -114,11 +114,20 @@ export function estimateQuickPromptCredits(): number {
   return CREDIT_COSTS.quickPrompt;
 }
 
+const JUDGE_METRIC_IDS = new Set([
+  "faithfulness",
+  "factual_correctness",
+  "answer_relevancy",
+  "contextual_precision",
+  "contextual_recall",
+  "contextual_relevancy",
+]);
+
 /** Infer optional eval check costs from configured metrics. */
 export function evalChecksFromMetrics(metrics: string[]): EvalCheckFlags {
   const lower = metrics.map((m) => m.toLowerCase());
   return {
-    judgeScoring: lower.some((m) => m.includes("judge")),
+    judgeScoring: lower.some((metric) => metric.includes("judge") || JUDGE_METRIC_IDS.has(metric)),
     toxicityCheck: lower.some((m) => m.includes("toxicity")),
     hallucinationCheck: lower.some(
       (m) => m.includes("hallucination") || m === "hallucinationrate",

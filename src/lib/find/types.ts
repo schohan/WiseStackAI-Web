@@ -59,6 +59,7 @@ export interface WorkspaceEvaluationModelResult {
 	modelId: string;
 	scores: Record<string, number>;
 	rank: number;
+	selfJudged?: boolean;
 }
 
 export interface WorkspaceEvaluationSummary {
@@ -139,6 +140,7 @@ export interface WorkspaceEvaluation {
 		timeoutSeconds?: number;
 		maxRetries?: number;
 		parameters?: Record<string, unknown>;
+		judge?: { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string };
 	};
 	progress?: WorkspaceEvaluationProgress;
 	summary?: WorkspaceEvaluationSummary;

@@ -30,6 +30,11 @@ class NormalizedRecord:
     metadata: dict[str, Any] = field(default_factory=dict)
     tags: list[str] = field(default_factory=list)
     source_file: str | None = None
+    reference: str = ""
+    reference_contexts: list[str] = field(default_factory=list)
+    observed_contexts: list[str] = field(default_factory=list)
+    expected_labels: dict[str, str] = field(default_factory=dict)
+    answerable: bool | None = None
 
 
 @dataclass(frozen=True)
@@ -126,6 +131,67 @@ def _expected_text(expected: dict[str, Any]) -> str | None:
     return None
 
 
+def _string_list(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    return [text for text in (_chunk_text(item) for item in value) if text]
+
+
+def _reference_contexts(row: dict[str, Any]) -> list[str]:
+    raw_contexts = row.get("referenceContexts")
+    if raw_contexts is None:
+        raw_contexts = row.get("reference_contexts")
+    direct = _string_list(raw_contexts)
+    if direct:
+        return direct
+    context = row.get("context")
+    if isinstance(context, dict):
+        nested = context.get("reference_contexts")
+        if nested is None:
+            nested = context.get("referenceContexts")
+        return _string_list(nested)
+    if isinstance(context, list):
+        return _string_list(context)
+    return []
+
+
+def _reference_answer(row: dict[str, Any], expected: dict[str, Any]) -> str:
+    direct = row.get("reference")
+    if isinstance(direct, str) and direct.strip():
+        return direct
+    if expected.get("type") != "equals":
+        return ""
+    value = expected.get("value")
+    if isinstance(value, str):
+        return value
+    if isinstance(value, dict) and isinstance(value.get("text"), str):
+        return value["text"]
+    return ""
+
+
+def _expected_labels(row: dict[str, Any]) -> dict[str, str]:
+    raw = row.get("expectedLabels")
+    if raw is None:
+        raw = row.get("expected_labels")
+    if not isinstance(raw, dict):
+        return {}
+    labels: dict[str, str] = {}
+    for key, value in raw.items():
+        if isinstance(key, str) and isinstance(value, (str, int, float, bool)):
+            labels[key] = str(value)
+    return labels
+
+
+def _observed_contexts(row: dict[str, Any]) -> list[str]:
+    observation = row.get("observation")
+    if not isinstance(observation, dict):
+        return []
+    raw = observation.get("retrievedContexts")
+    if raw is None:
+        raw = observation.get("retrieved_contexts")
+    return _string_list(raw)
+
+
 def _expected_tools(expected: dict[str, Any]) -> list[ExpectedToolCall] | None:
     if expected.get("type") != "equals" or not isinstance(expected.get("value"), dict):
         return None
@@ -199,6 +265,11 @@ def _record_from_case(index: int, row: dict[str, Any]) -> tuple[NormalizedRecord
             metadata=row["metadata"],
             tags=row["tags"],
             source_file=source_file,
+            reference=_reference_answer(row, expected),
+            reference_contexts=_reference_contexts(row),
+            observed_contexts=_observed_contexts(row),
+            expected_labels=_expected_labels(row),
+            answerable=row.get("answerable") if isinstance(row.get("answerable"), bool) else None,
         ),
         None,
     )

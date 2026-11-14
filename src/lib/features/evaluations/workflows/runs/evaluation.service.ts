@@ -30,7 +30,10 @@ import {
   type ProviderDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { EvaluationScenarioService } from "../../../../modules/evaluation-scenarios/evaluation-scenario.service";
-import { inferSuggestedMetrics } from "../../../golden-datasets/workflows/datasets/dataset-metrics";
+import { inferSuggestedMetrics, metricsForDispatch } from "../../../golden-datasets/workflows/datasets/dataset-metrics";
+import { presentSample } from "../../../golden-datasets/workflows/datasets/dataset-profile";
+import { assignModelRanks, rankingQuality } from "./model-ranking";
+import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge } from "./evaluation.schema";
 import type {
   Recommendation,
   RecommendationTier,
@@ -290,7 +293,15 @@ export class EvaluationService {
       evaluation.datasetId,
       evaluation.datasetVersion,
     );
-    const samples = versionDoc?.samples ?? [];
+    const samples = (versionDoc?.samples ?? []).map(presentSample);
+    const dispatchedMetrics = metricsForDispatch(evaluation.config.metrics, samples);
+    if (dispatchedMetrics.some(metricUsesJudge) && !evaluation.config.judge?.modelId) {
+      throw new EvaluationInvalidStateError(
+        evaluation.status,
+        "run",
+        "Select a judge model before running metrics that use an LLM judge.",
+      );
+    }
     const modelCount = evaluation.modelIds.length;
     const sampleCount = samples.length;
     const creditCost = await this.estimateCreditCostForEvaluation(evaluation);
@@ -346,14 +357,40 @@ export class EvaluationService {
       evaluation.billingRoutes = billingRoutes;
       evaluation.spendActorId = ctx.actorId;
       evaluation.modelSnapshots = [...modelSnapshots];
+      const judgeModelId = evaluation.config.judge?.modelId;
+      const judgeModel = judgeModelId ? await this.loadJudgeModel(judgeModelId) : null;
+      if (dispatchedMetrics.some(metricUsesJudge) && !judgeModel) {
+        throw new Error("Judge model was not found in the registry.");
+      }
+      if (judgeModel) {
+        const judgeProvider = (await this.loadProviders([judgeModel])).get(judgeModel.providerId.toString());
+        evaluation.judgeSnapshot = {
+          modelId: judgeModel._id.toString(),
+          displayName: judgeModel.displayName,
+          promptTemplateId: evaluation.config.judge?.promptTemplateId ?? JUDGE_PROMPT_TEMPLATE_ID,
+          temperature: evaluation.config.judge?.temperature ?? 0,
+        };
+        await this.repo.setJudgeSnapshot(evaluation._id, evaluation.judgeSnapshot);
+        if (!credentialsByProviderId.has(judgeModel.providerId.toString())) {
+          const judgeCredentials = await credentialsByCatalogProviderId(this.db, [judgeModel.providerId]);
+          for (const [providerId, creds] of judgeCredentials) {
+            credentialsByProviderId.set(providerId, creds);
+          }
+        }
+        if (judgeProvider) providersById.set(judgeModel.providerId.toString(), judgeProvider);
+      }
       const payload = buildEvalSubmitPayload({
-        evaluation,
+        evaluation: {
+          ...evaluation,
+          config: { ...evaluation.config, metrics: dispatchedMetrics },
+        },
         organizationId: this.orgId,
         samples,
         models,
         mockScenario: evaluationBackend.defaultMockScenario,
         credentialsByProviderId,
         providersById,
+        judgeModel,
       });
 
       log.info(
@@ -1709,6 +1746,9 @@ export class EvaluationService {
           ...(row.metadata.provider_cost_usd != null
             ? { providerCostUsd: row.metadata.provider_cost_usd }
             : {}),
+          ...(row.metadata.judge_tokens != null
+            ? { judgeTokens: row.metadata.judge_tokens }
+            : {}),
           ...(row.metadata.finish_reason ? { finishReason: row.metadata.finish_reason } : {}),
           ...(row.metadata.native_finish_reason
             ? { nativeFinishReason: row.metadata.native_finish_reason }
@@ -1726,13 +1766,12 @@ export class EvaluationService {
     await this.repo.saveResults(resultDocs);
     await this.recordEvaluationProviderCosts(evaluation, remote);
 
-    const summary: EvaluationSummary = {
-      modelResults: remote.summary.model_results.map((mr) => ({
-        modelId: new ObjectId(mr.model_id),
-        scores: mr.scores,
-        rank: mr.rank,
-      })),
-    };
+    const summary = this.computeSummary(
+      resultDocs,
+      evaluation.modelIds,
+      evaluation.config?.metrics ?? [],
+      evaluation.judgeSnapshot?.modelId,
+    );
 
     await this.repo.saveSummary(evaluationId, summary);
 
@@ -2162,77 +2201,72 @@ export class EvaluationService {
     results: Omit<EvaluationResultDocument, "_id">[],
     modelIds: ObjectId[],
     metrics: string[],
+    judgeModelId?: string,
   ): EvaluationSummary {
     const modelScores = new Map<
       string,
-      { totals: Record<string, number>; count: number }
+      { totals: Record<string, number>; counts: Record<string, number>; cost: number; latency: number; rows: number }
     >();
 
     for (const modelId of modelIds) {
-      const key = modelId.toString();
-      modelScores.set(key, {
-        totals: Object.fromEntries(metrics.map((m) => [m, 0])),
-        count: 0,
+      modelScores.set(modelId.toString(), {
+        totals: Object.fromEntries(metrics.map((metric) => [metric, 0])),
+        counts: Object.fromEntries(metrics.map((metric) => [metric, 0])),
+        cost: 0,
+        latency: 0,
+        rows: 0,
       });
     }
 
     for (const result of results) {
-      const key = result.modelId.toString();
-      const entry = modelScores.get(key);
+      const entry = modelScores.get(result.modelId.toString());
       if (!entry) continue;
-
+      entry.rows += 1;
+      entry.cost += result.metadata.cost;
+      entry.latency += result.metadata.latencyMs;
       for (const metric of metrics) {
         if (result.scores[metric] !== undefined) {
           entry.totals[metric] += result.scores[metric];
+          entry.counts[metric] += 1;
         }
       }
-      entry.count++;
     }
 
-    const modelResults: ModelResult[] = [];
-    for (const modelId of modelIds) {
-      const key = modelId.toString();
-      const entry = modelScores.get(key);
-      if (!entry || entry.count === 0) continue;
-
-      const avgScores: Record<string, number> = {};
+    const rankedInput = [...modelScores.entries()].flatMap(([modelId, entry]) => {
+      if (entry.rows === 0) return [];
+      const scores: Record<string, number> = {};
       for (const metric of metrics) {
-        avgScores[metric] = parseFloat(
-          (entry.totals[metric] / entry.count).toFixed(4),
-        );
+        if (entry.counts[metric] > 0) {
+          scores[metric] = parseFloat((entry.totals[metric] / entry.counts[metric]).toFixed(4));
+        }
       }
-
-      modelResults.push({
+      return [{
         modelId,
-        scores: avgScores,
-        rank: 0,
-      });
-    }
+        scores,
+        cost: entry.cost / entry.rows,
+        latencyMs: entry.latency / entry.rows,
+      }];
+    });
+    const ranks = new Map(
+      assignModelRanks(rankedInput, judgeModelId).map((row) => [row.modelId, row]),
+    );
 
-    // Rank by average of all metric scores (higher is better, except hallucinationRate)
-    modelResults.sort((a, b) => {
-      const avgA = this.compositeScore(a.scores);
-      const avgB = this.compositeScore(b.scores);
-      return avgB - avgA;
+    const modelResults: ModelResult[] = rankedInput.map((row) => {
+      const assigned = ranks.get(row.modelId);
+      return {
+        modelId: new ObjectId(row.modelId),
+        scores: row.scores,
+        rank: assigned?.rank ?? 0,
+        ...(assigned?.selfJudged ? { selfJudged: true } : {}),
+      };
+    });
+    modelResults.sort((left, right) => {
+      if (left.selfJudged && !right.selfJudged) return 1;
+      if (!left.selfJudged && right.selfJudged) return -1;
+      return left.rank - right.rank;
     });
 
-    for (let i = 0; i < modelResults.length; i++) {
-      modelResults[i].rank = i + 1;
-    }
-
     return { modelResults };
-  }
-
-  private compositeScore(scores: Record<string, number>): number {
-    const entries = Object.entries(scores);
-    if (entries.length === 0) return 0;
-
-    let sum = 0;
-    for (const [metric, value] of entries) {
-      // Lower hallucinationRate is better, invert it
-      sum += metric === "hallucinationRate" ? 1 - value : value;
-    }
-    return sum / entries.length;
   }
 
   // ── Evaluation-scoped recommendations ─────────────────────────────
@@ -2280,12 +2314,13 @@ export class EvaluationService {
         return {
           model,
           modelResult,
-          quality: this.compositeScore(modelResult.scores),
+          quality: rankingQuality(modelResult.scores),
           totalCost,
           avgLatency,
         };
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
+      .filter((entry) => !entry.modelResult.selfJudged)
       .filter((entry) => {
         const budget = evaluation.requirements?.maxBudget;
         if (!budget) return true;
@@ -2315,7 +2350,7 @@ export class EvaluationService {
           "performance",
           performance,
           providers,
-          "Highest aggregate score across the selected evaluation metrics.",
+          "Highest factual correctness when a reference exists, otherwise the deterministic scores. Faithfulness and retriever scores are reported separately.",
           workloadProfile,
         ),
       );
@@ -2559,6 +2594,12 @@ export class EvaluationService {
       );
     }
     await new ComplianceService(this.db, this.orgId).assertModelsAllowed(modelIds);
+  }
+
+  private async loadJudgeModel(modelId: string): Promise<ModelDocument | null> {
+    if (!ObjectId.isValid(modelId)) return null;
+    const [model] = await this.loadModels([new ObjectId(modelId)]);
+    return model ?? null;
   }
 
   private async loadModels(modelIds: ObjectId[]): Promise<ModelDocument[]> {

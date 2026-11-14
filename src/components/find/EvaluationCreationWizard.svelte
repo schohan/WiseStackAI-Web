@@ -21,7 +21,9 @@
 	} from "../../lib/find/evaluation-creation-steps";
 	import { evaluationRecordToWorkspaceEvaluation } from "../../lib/find/evaluation-mapper";
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
-	import type { GoldenDatasetCaseKind } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+	import type { GoldenDatasetCaseKind, GoldenDatasetSample } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+	import { retrieverMetricsAvailable } from "../../lib/features/golden-datasets/workflows/datasets/dataset-profile";
+	import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 	interface Team {
 		_id: string;
@@ -70,6 +72,7 @@
 	let collectionLabel = $state<string | null>(null);
 	let modelsLoading = $state(false);
 	let modelsLoaded = $state(false);
+	let modelLoadAttempted = $state(false);
 
 	let datasets = $state<Dataset[]>([]);
 	let datasetsLoading = $state(false);
@@ -85,6 +88,10 @@
 	let metricsLoading = $state(false);
 	let metricsFetchedKey = $state<string | null>(null);
 	let taskKinds = $state<GoldenDatasetCaseKind[]>([]);
+	let datasetWarnings = $state<string[]>([]);
+	let datasetReviewed = $state(true);
+	let includeRetrieverMetrics = $state(false);
+	let judgeModelId = $state("");
 	let runConfig = $state({
 		runsPerSample: 1,
 		temperature: undefined as number | undefined,
@@ -98,6 +105,15 @@
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
+	);
+
+	const needsJudge = $derived(selectedMetrics.some((metric) => metricUsesJudge(metric)));
+	const judgeChoices = $derived(
+		[...allModels].sort((left, right) => {
+			const leftCandidate = selectedModelIds.has(left._id) ? 1 : 0;
+			const rightCandidate = selectedModelIds.has(right._id) ? 1 : 0;
+			return leftCandidate - rightCandidate || left.displayName.localeCompare(right.displayName);
+		}),
 	);
 
 	const sampleCount = $derived.by(() => {
@@ -156,6 +172,9 @@
 		}
 		if (ev.defaultConfig?.metrics.length) {
 			selectedMetrics = [...ev.defaultConfig.metrics];
+		}
+		if (ev.defaultConfig?.judge?.modelId) {
+			judgeModelId = ev.defaultConfig.judge.modelId;
 		}
 		if (ev.defaultConfig) {
 			runConfig = {
@@ -371,6 +390,21 @@
 		}
 	}
 
+	async function markDatasetReviewed() {
+		if (!selectedDatasetId) return;
+		const res = await fetch(`/api/orgs/${orgId}/datasets/${selectedDatasetId}`, {
+			method: "PUT",
+			headers: { "Content-Type": "application/json" },
+			body: JSON.stringify({ reviewStatus: "reviewed" }),
+		});
+		if (!res.ok) {
+			error = "Could not mark the dataset reviewed.";
+			return;
+		}
+		datasetReviewed = true;
+		datasetWarnings = datasetWarnings.filter((warning) => !warning.toLowerCase().includes("not been reviewed"));
+	}
+
 	async function loadTaskKinds() {
 		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
 			taskKinds = [];
@@ -381,8 +415,15 @@
 				`/api/orgs/${orgId}/datasets/${selectedDatasetId}/versions?version=${selectedDatasetVersion}&limit=100`,
 			);
 			if (!res.ok) return;
-			const data = (await res.json()) as { samples?: Array<{ kind?: GoldenDatasetCaseKind }> };
-			taskKinds = [...new Set((data.samples ?? []).map((sample) => sample.kind).filter((kind): kind is GoldenDatasetCaseKind => !!kind))];
+			const data = (await res.json()) as {
+				samples?: GoldenDatasetSample[];
+				metadata?: { warnings?: string[]; reviewStatus?: string };
+			};
+			const samples = data.samples ?? [];
+			taskKinds = [...new Set(samples.map((sample) => sample.kind).filter((kind): kind is GoldenDatasetCaseKind => !!kind))];
+			datasetWarnings = data.metadata?.warnings ?? [];
+			datasetReviewed = data.metadata?.reviewStatus !== "unreviewed";
+			includeRetrieverMetrics = retrieverMetricsAvailable(samples);
 		} catch {
 			taskKinds = [];
 		}
@@ -394,13 +435,25 @@
 			error = "Select at least one evaluation metric.";
 			return;
 		}
+		if (needsJudge && !judgeModelId) {
+			error = "Select a judge model for the metrics that use an LLM judge.";
+			return;
+		}
 		submitting = true;
 		error = null;
 		try {
+			const judge = needsJudge
+				? {
+						modelId: judgeModelId,
+						temperature: 0,
+						promptTemplateId: JUDGE_PROMPT_TEMPLATE_ID,
+					}
+				: undefined;
 			await updateEvaluationDraft(orgId, draftEvaluationId, {
 				defaultConfig: {
 					metrics: selectedMetrics,
 					...runConfig,
+					...(judge ? { judge } : {}),
 				},
 			});
 			await createEvaluationRun(orgId, draftEvaluationId, {
@@ -408,6 +461,7 @@
 				config: {
 					metrics: selectedMetrics,
 					...runConfig,
+					...(judge ? { judge } : {}),
 				},
 			});
 			window.location.href = FIND_ROUTES.workspaceEvaluationDetail(
@@ -441,7 +495,18 @@
 	});
 
 	$effect(() => {
+		if (!needsJudge || judgeChoices.length === 0) return;
+		if (judgeModelId && judgeChoices.some((model) => model._id === judgeModelId)) return;
+		const preferred = judgeChoices.find((model) => !selectedModelIds.has(model._id)) ?? judgeChoices[0];
+		judgeModelId = preferred?._id ?? "";
+	});
+
+	$effect(() => {
 		if (currentStep !== "run" || !selectedDatasetId || selectedDatasetVersion <= 0) return;
+		if (needsJudge && !modelsLoaded && !modelsLoading && !modelLoadAttempted) {
+			modelLoadAttempted = true;
+			void loadModels();
+		}
 		const key = `${selectedDatasetId}:${selectedDatasetVersion}`;
 		if (metricsFetchedKey === key) return;
 		void loadSuggestedMetrics();
@@ -580,12 +645,51 @@
 				{#if metricsLoading}
 					<p class="text-sm text-slate-500 dark:text-slate-400">Loading suggested metrics…</p>
 				{:else}
+					{#if datasetWarnings.length}
+						<ul class="mb-4 space-y-1 text-xs text-amber-800 dark:text-amber-200">
+							{#each datasetWarnings as warning (warning)}
+								<li>{warning}</li>
+							{/each}
+						</ul>
+					{/if}
+					{#if !datasetReviewed}
+						<button
+							type="button"
+							class="btn btn--secondary mb-4"
+							disabled={submitting}
+							onclick={() => void markDatasetReviewed()}
+						>
+							Mark dataset reviewed
+						</button>
+					{/if}
 					<EvaluationMetricsChecklist
 						{suggestedMetrics}
 						{taskKinds}
+						{includeRetrieverMetrics}
 						bind:selectedMetrics
 						disabled={submitting}
 					/>
+					{#if needsJudge}
+						<label class="mt-4 block text-sm font-medium text-slate-900 dark:text-white" for="judge-model">
+							Judge model
+						</label>
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-2">
+							Scores faithfulness and factual correctness. A candidate used as the judge is left out of the automatic rank.
+						</p>
+						<select
+							id="judge-model"
+							class="form-input"
+							bind:value={judgeModelId}
+							disabled={submitting}
+						>
+							<option value="">Select a judge</option>
+							{#each judgeChoices as model (model._id)}
+								<option value={model._id}>
+									{model.displayName}{selectedModelIds.has(model._id) ? " (also a candidate)" : ""}
+								</option>
+							{/each}
+						</select>
+					{/if}
 					<div class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-6">
 						<EvaluationRunConfig
 							config={runConfig}

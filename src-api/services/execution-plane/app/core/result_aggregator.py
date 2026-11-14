@@ -5,6 +5,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 
 from app.core.evaluation_engine import RecordScore, RunMetrics
+from app.core.model_ranking import assign_model_ranks
 from app.core.schemas import BackendModelSummary, BackendResultRow, StoredJobResults
 
 
@@ -30,6 +31,8 @@ class RecordEvaluationResult:
     generation_id: str | None = None
     served_model: str | None = None
     provider: str | None = None
+    evaluator_evidence: dict | None = None
+    judge_tokens: int | None = None
 
 
 def _result_metadata(row: RecordEvaluationResult) -> dict[str, float | str]:
@@ -58,16 +61,15 @@ def _result_metadata(row: RecordEvaluationResult) -> dict[str, float | str]:
     for key, value in text.items():
         if value:
             metadata[key] = value
+    if row.judge_tokens is not None:
+        metadata["judge_tokens"] = float(row.judge_tokens)
     return metadata
 
 
-def _composite_score(scores: dict[str, float]) -> float:
-    if not scores:
+def _mean(values: list[float]) -> float:
+    if not values:
         return 0.0
-    total = 0.0
-    for metric, value in scores.items():
-        total += 1 - value if metric == "hallucinationRate" else value
-    return total / len(scores)
+    return sum(values) / len(values)
 
 
 class ResultAggregator:
@@ -78,6 +80,7 @@ class ResultAggregator:
         model_ids: list[str],
         metrics: list[str],
         run_metrics: RunMetrics | None = None,
+        judge_model_id: str | None = None,
     ) -> StoredJobResults:
         results: list[BackendResultRow] = []
         for row in per_record:
@@ -91,31 +94,43 @@ class ResultAggregator:
                     actual_output=row.actual_output,
                     scores=dict(row.scores.scores),
                     metadata=_result_metadata(row),
+                    evaluator_evidence=row.evaluator_evidence,
                 )
             )
 
-        model_totals: dict[str, dict[str, float | int]] = {}
-        for model_id in model_ids:
-            model_totals[model_id] = {"count": 0, **{metric: 0.0 for metric in metrics}}
+        totals: dict[str, dict[str, float]] = {model_id: {} for model_id in model_ids}
+        counts: dict[str, dict[str, int]] = {model_id: {} for model_id in model_ids}
+        costs: dict[str, list[float]] = {model_id: [] for model_id in model_ids}
+        latencies: dict[str, list[float]] = {model_id: [] for model_id in model_ids}
 
         for row in results:
-            entry = model_totals[row.model_id]
-            entry["count"] = int(entry["count"]) + 1
+            if row.model_id not in totals:
+                continue
             for metric in metrics:
-                entry[metric] = float(entry.get(metric, 0.0)) + row.scores.get(metric, 0.0)
+                if metric not in row.scores:
+                    continue
+                totals[row.model_id][metric] = totals[row.model_id].get(metric, 0.0) + row.scores[metric]
+                counts[row.model_id][metric] = counts[row.model_id].get(metric, 0) + 1
+            costs[row.model_id].append(float(row.metadata.get("cost", 0.0)))
+            latencies[row.model_id].append(float(row.metadata.get("latency_ms", 0.0)))
 
         model_results: list[BackendModelSummary] = []
         for model_id in model_ids:
-            entry = model_totals[model_id]
-            count = int(entry["count"])
-            if count == 0:
+            if not counts[model_id] and not costs[model_id]:
                 continue
-            scores = {metric: round(float(entry[metric]) / count, 4) for metric in metrics}
+            scores = {
+                metric: round(totals[model_id][metric] / counts[model_id][metric], 4)
+                for metric in metrics
+                if counts[model_id].get(metric, 0) > 0
+            }
             model_results.append(BackendModelSummary(model_id=model_id, scores=scores, rank=0))
 
-        model_results.sort(key=lambda item: _composite_score(item.scores), reverse=True)
-        for index, item in enumerate(model_results):
-            item.rank = index + 1
+        assign_model_ranks(
+            model_results,
+            costs={model_id: _mean(values) for model_id, values in costs.items()},
+            latencies={model_id: _mean(values) for model_id, values in latencies.items()},
+            judge_model_id=judge_model_id,
+        )
 
         _ = run_metrics  # reserved for future summary.metrics on callback payload
         return StoredJobResults(summary={"model_results": model_results}, results=results)

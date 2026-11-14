@@ -125,6 +125,37 @@ async def test_runtime_rejects_invalid_metric_before_inference() -> None:
 
 
 @pytest.mark.asyncio
+async def test_runtime_requires_a_judge_before_inference() -> None:
+    registry = JobRegistry()
+    payload = _runtime_payload(
+        run_id="run_runtime_missing_judge",
+        eval_config={"metrics": ["faithfulness"]},
+    )
+    entry = registry.register(
+        run_id=payload.run_id,
+        status="queued",
+        started_at=datetime.now(UTC),
+        scenario_name="runtime",
+    )
+    inference = _CountingInference()
+    runtime = EvaluationRuntime(
+        payload=payload,
+        registry=registry,
+        abort_event=entry.abort_event,
+        inference=inference,
+    )
+
+    stored = await runtime.run()
+
+    assert stored is None
+    assert inference.calls == 0
+    final = registry.get(payload.run_id)
+    assert final.status == "failed"
+    assert final.error_message is not None
+    assert "judge model is required" in final.error_message
+
+
+@pytest.mark.asyncio
 async def test_runtime_cancel_stops_before_completion() -> None:
     registry = JobRegistry()
     payload = _runtime_payload(

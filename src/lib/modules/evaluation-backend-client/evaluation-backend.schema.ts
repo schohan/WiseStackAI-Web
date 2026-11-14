@@ -92,6 +92,7 @@ const BackendResultRowSchema = z.object({
       cached_tokens: optionalFinite,
       reasoning_tokens: optionalFinite,
       provider_cost_usd: optionalFinite,
+      judge_tokens: optionalFinite,
       finish_reason: optionalText,
       native_finish_reason: optionalText,
       generation_id: optionalText,
@@ -118,6 +119,7 @@ const BackendResultRowSchema = z.object({
         ...(meta.provider_cost_usd != null
           ? { provider_cost_usd: meta.provider_cost_usd }
           : {}),
+        ...(meta.judge_tokens != null ? { judge_tokens: meta.judge_tokens } : {}),
         ...(meta.finish_reason ? { finish_reason: meta.finish_reason } : {}),
         ...(meta.native_finish_reason
           ? { native_finish_reason: meta.native_finish_reason }

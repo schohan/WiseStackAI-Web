@@ -2,7 +2,7 @@ import type { Db, ObjectId } from "mongodb";
 import { openRouter, synthesisRuntime } from "../../config";
 import {
   INFERENCE_MODELS_COLLECTION,
-  isOpenRouterLatestAlias,
+  isOpenRouterNonProviderId,
   type InferenceModelDocument,
 } from "../../features/model-registry/workflows/catalog/inference-model.schema";
 import {
@@ -94,7 +94,7 @@ async function eligibility(db: Db): Promise<ModelEligibility> {
 }
 
 export function modelIsEligible(inferenceId: string, access: ModelEligibility): boolean {
-  if (!inferenceId || isOpenRouterLatestAlias(inferenceId) || inferenceId.startsWith("__id/")) {
+  if (!inferenceId || isOpenRouterNonProviderId(inferenceId) || inferenceId.startsWith("__id/")) {
     return false;
   }
   const slug = providerSlugOf(inferenceId);
@@ -119,7 +119,7 @@ async function findInferenceDocument(
 
 function toEligible(doc: InferenceModelDocument): EligibleInferenceModel | null {
   const inferenceId = openRouterIdOf(doc);
-  if (!inferenceId || isOpenRouterLatestAlias(inferenceId) || inferenceId.startsWith("__id/")) {
+  if (!inferenceId || isOpenRouterNonProviderId(inferenceId) || inferenceId.startsWith("__id/")) {
     return null;
   }
   const name = nameFromInferenceDoc(doc).trim();

@@ -1,0 +1,7 @@
+[
+  {
+    "input": "What if these shoes don't fit?",
+    "expected_output": "You're eligible for a 30 day refund at no extra cost.",
+    "context": ["All customers are eligible for a 30 day full refund at no extra cost."]
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "user_input": "What is the capital of France?",
+    "reference_contexts": ["Paris is the capital of France."],
+    "reference": "Paris",
+    "rubric": { "correctness": "The answer names Paris." },
+    "response": "Paris",
+    "retrieved_contexts": ["Paris is the capital of France."]
+  }
+]

@@ -1,0 +1,10 @@
+[
+  {
+    "user_input": [
+      { "role": "user", "content": "Book a flight to Paris." },
+      { "role": "assistant", "content": "I can do that.", "tool_calls": [{ "name": "search_flights" }] }
+    ],
+    "reference": "A flight to Paris is booked.",
+    "reference_tool_calls": [{ "name": "search_flights", "arguments": {} }]
+  }
+]

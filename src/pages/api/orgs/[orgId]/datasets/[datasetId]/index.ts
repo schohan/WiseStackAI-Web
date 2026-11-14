@@ -116,6 +116,15 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   const input: Record<string, unknown> = {};
   if (body.name !== undefined) input.name = (body.name as string).trim();
   if (body.description !== undefined) input.description = body.description;
+  if (body.reviewStatus !== undefined) {
+    if (body.reviewStatus !== "reviewed") {
+      return jsonResponse(
+        { error: "reviewStatus can only be set to reviewed", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+    input.reviewStatus = "reviewed";
+  }
 
   if (Object.keys(input).length === 0) {
     return jsonResponse(
@@ -128,7 +137,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     const service = new GoldenDatasetService(db, orgId);
     const updated = await service.updateDataset(
       datasetOid,
-      input as { name?: string; description?: string },
+      input as { name?: string; description?: string; reviewStatus?: "reviewed" },
       {
         headers: request.headers,
         actorId: new ObjectId(session.user.id),

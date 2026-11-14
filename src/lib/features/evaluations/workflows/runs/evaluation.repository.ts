@@ -592,6 +592,16 @@ export class EvaluationRepository {
       .toArray();
   }
 
+  async setJudgeSnapshot(
+    id: ObjectId,
+    judgeSnapshot: NonNullable<EvaluationDocument["judgeSnapshot"]>,
+  ): Promise<void> {
+    await this.db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).updateOne(
+      { _id: id, organizationId: this.orgId },
+      { $set: { judgeSnapshot, updatedAt: new Date() } },
+    );
+  }
+
   async setRunBilling(
     id: ObjectId,
     billingRoutes: NonNullable<EvaluationDocument["billingRoutes"]>,

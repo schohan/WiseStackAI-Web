@@ -1,3 +1,26 @@
+# Hide @preset from provider lists
+
+OpenRouter `@preset/...` ids are routing configs. The registry refresh skips them, retires an existing `@preset` provider, and provider lists ignore that prefix.
+
+## Review
+- [x] A refresh does not ingest `@preset/...` and does not count it as a fetched model.
+- [x] An existing `@preset` provider, its staged model, and its inference model are marked inactive.
+- [x] A real provider in the same refresh stays active.
+- [x] Provider queries and inference browse skip `@preset` the same way they skip `~` aliases.
+
+---
+
+# Registry host duplicates
+
+OpenRouter routing tags were counted as separate hosts. A model is one host per provider when provider, quantization, and price match.
+
+## Review
+- [x] AssemblyAI TTS 1 resolves to one AssemblyAI row and a host count of 1.
+- [x] Different prices or quantizations stay as separate quotes, and the host count is still distinct providers.
+- [x] A regional route with the same quote merges into one row and keeps the better uptime and completion limit.
+
+---
+
 # Pending invite link and signup guard
 
 Admins can copy an invite URL from Pending Invites. Signup for that email is rejected unless the request carries the matching invite token, so a new organization is not created beside the invite.

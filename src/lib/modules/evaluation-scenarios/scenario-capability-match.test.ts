@@ -2,6 +2,8 @@ import { describe, expect, it } from "vitest";
 import {
 	capabilitiesMatchScenario,
 	capabilityFitScoreForScenario,
+	datasetFamilyForScenarioCategory,
+	metricPackForScenarioCategory,
 	requiredCapabilitiesForScenario,
 	taskTypeForScenarioCategory,
 	type ScenarioForMatch,
@@ -33,6 +35,16 @@ describe("scenario-capability-match", () => {
 		expect(taskTypeForScenarioCategory("RAG")).toBe("chat");
 		expect(taskTypeForScenarioCategory("Developer")).toBe("code");
 		expect(taskTypeForScenarioCategory("UnknownCategory")).toBe("chat");
+	});
+
+	it("maps scenario categories onto dataset families and metric packs", () => {
+		expect(datasetFamilyForScenarioCategory("RAG")).toBe("rag");
+		expect(datasetFamilyForScenarioCategory("Agents")).toBe("agent");
+		expect(datasetFamilyForScenarioCategory("Conversational")).toBe("conversation");
+		expect(datasetFamilyForScenarioCategory("Safety")).toBe("safety");
+		expect(datasetFamilyForScenarioCategory("Text")).toBe("generation");
+		expect(metricPackForScenarioCategory("RAG")).toEqual(["faithfulness", "factual_correctness"]);
+		expect(metricPackForScenarioCategory("Safety")).toEqual(["label_match"]);
 	});
 
 	it("requires chat capabilities for RAG scenarios", () => {

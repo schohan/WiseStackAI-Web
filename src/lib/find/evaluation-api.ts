@@ -101,6 +101,7 @@ export async function createEvaluationRun(
 			timeoutSeconds?: number;
 			maxRetries?: number;
 			parameters?: Record<string, unknown>;
+			judge?: { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string };
 		};
 	},
 ): Promise<WorkspaceEvaluationRun> {
@@ -211,6 +212,7 @@ export async function updateEvaluationDraft(
 			timeoutSeconds?: number;
 			maxRetries?: number;
 			parameters?: Record<string, unknown>;
+			judge?: { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string };
 		};
 	},
 ): Promise<WorkspaceEvaluation> {

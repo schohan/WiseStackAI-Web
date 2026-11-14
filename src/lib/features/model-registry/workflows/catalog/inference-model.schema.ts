@@ -40,6 +40,23 @@ export function isOpenRouterLatestAlias(id: string): boolean {
   return id.trim().startsWith("~");
 }
 
+/**
+ * OpenRouter presets (`@preset/name`) are saved routing configs. The `@preset`
+ * prefix is not a provider.
+ */
+export function isOpenRouterPreset(id: string): boolean {
+  const trimmed = id.trim();
+  if (!trimmed) return false;
+  const slash = trimmed.indexOf("/");
+  const prefix = (slash === -1 ? trimmed : trimmed.slice(0, slash)).toLowerCase();
+  return prefix === "@preset";
+}
+
+/** Ids that must not become a catalog provider or a concrete model. */
+export function isOpenRouterNonProviderId(id: string): boolean {
+  return isOpenRouterLatestAlias(id) || isOpenRouterPreset(id);
+}
+
 /** Portion after the first `/`, for matching `artificialAnalysis.modelSlug` (e.g. `kwaivgi/kling-v3.0-pro` → `kling-v3.0-pro`). */
 export function openRouterSlugTail(openRouterId: string): string {
   const idx = openRouterId.indexOf("/");

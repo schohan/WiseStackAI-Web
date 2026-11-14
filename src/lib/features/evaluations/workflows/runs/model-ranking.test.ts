@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { assignModelRanks } from "./model-ranking";
+
+describe("assignModelRanks", () => {
+  it("ranks on factual correctness, then cost, and leaves the judge unranked", () => {
+    const ranked = assignModelRanks(
+      [
+        { modelId: "cheap-wrong", scores: { factual_correctness: 0.4, faithfulness: 1 }, cost: 0.1, latencyMs: 10 },
+        { modelId: "costly-right", scores: { factual_correctness: 0.9, faithfulness: 0 }, cost: 5, latencyMs: 10 },
+        { modelId: "judge", scores: { factual_correctness: 1 }, cost: 0, latencyMs: 1 },
+      ],
+      "judge",
+    );
+    expect(ranked.map((row) => [row.modelId, row.rank, row.selfJudged])).toEqual([
+      ["costly-right", 1, false],
+      ["cheap-wrong", 2, false],
+      ["judge", 0, true],
+    ]);
+  });
+
+  it("breaks a quality tie on lower cost, then lower latency", () => {
+    const ranked = assignModelRanks([
+      { modelId: "slow", scores: { accuracy: 0.8 }, cost: 1, latencyMs: 400 },
+      { modelId: "fast", scores: { accuracy: 0.8 }, cost: 1, latencyMs: 50 },
+      { modelId: "cheaper", scores: { accuracy: 0.8 }, cost: 0.2, latencyMs: 900 },
+    ]);
+    expect(ranked.map((row) => row.modelId)).toEqual(["cheaper", "fast", "slow"]);
+  });
+});

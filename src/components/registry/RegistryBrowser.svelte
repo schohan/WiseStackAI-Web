@@ -242,8 +242,7 @@
 		</div>
 	{:else}
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-			{total} models — filter and compare, then save a selection to a
-			<a href="/app/collections" class="font-medium text-brand-600 hover:text-brand-500">model collection</a>.
+			{total} total models.
 		</p>
 	{/if}
 

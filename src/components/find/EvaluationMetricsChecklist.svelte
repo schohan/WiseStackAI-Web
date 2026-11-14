@@ -7,6 +7,7 @@
 		selectedMetrics?: string[];
 		disabled?: boolean;
 		taskKinds?: GoldenDatasetCaseKind[];
+		includeRetrieverMetrics?: boolean;
 		onchange?: (metrics: string[]) => void;
 	}
 
@@ -15,14 +16,16 @@
 		selectedMetrics = $bindable<string[]>([]),
 		disabled = false,
 		taskKinds = [],
+		includeRetrieverMetrics = false,
 		onchange,
 	}: Props = $props();
 
 	const knownMetrics = $derived(
 		EVALUATION_METRIC_DEFINITIONS.filter(
 			(metric) =>
-				taskKinds.length === 0 ||
-				taskKinds.some((kind) => metric.applicableKinds.includes(kind)),
+				(includeRetrieverMetrics || metric.scope !== "retriever") &&
+				(taskKinds.length === 0 ||
+					taskKinds.some((kind) => metric.applicableKinds.includes(kind))),
 		).map((metric) => metric.id),
 	);
 	const extraSuggested = $derived(
@@ -50,11 +53,12 @@
 	}
 
 	function formatLabel(metric: string): string {
-		return metric
-			.replace(/([A-Z])/g, " $1")
-			.replace(/_/g, " ")
-			.replace(/^\w/, (c) => c.toUpperCase())
-			.trim();
+		return EVALUATION_METRIC_DEFINITIONS.find((item) => item.id === metric)?.label
+			?? metric
+				.replace(/([A-Z])/g, " $1")
+				.replace(/_/g, " ")
+				.replace(/^\w/, (c) => c.toUpperCase())
+				.trim();
 	}
 </script>
 

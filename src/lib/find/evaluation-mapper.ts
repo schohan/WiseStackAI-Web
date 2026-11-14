@@ -5,6 +5,18 @@ function stringifyArray(value: unknown): string[] | undefined {
 	return value.map(String);
 }
 
+function judgeFromConfig(value: unknown): { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string } | undefined {
+	if (!value || typeof value !== "object") return undefined;
+	const judge = value as Record<string, unknown>;
+	if (typeof judge.modelId !== "string" || !judge.modelId) return undefined;
+	return {
+		modelId: judge.modelId,
+		...(typeof judge.temperature === "number" ? { temperature: judge.temperature } : {}),
+		...(typeof judge.seed === "number" ? { seed: judge.seed } : {}),
+		...(typeof judge.promptTemplateId === "string" ? { promptTemplateId: judge.promptTemplateId } : {}),
+	};
+}
+
 function mapProgress(raw: Record<string, unknown> | undefined) {
 	if (
 		raw &&
@@ -28,6 +40,7 @@ function mapSummary(raw: Record<string, unknown> | undefined) {
 						? (row.scores as Record<string, number>)
 						: {},
 				rank: Number(row.rank ?? 0),
+				...(row.selfJudged === true ? { selfJudged: true } : {}),
 			};
 		}),
 	};
@@ -103,6 +116,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 							defaultConfig.parameters && typeof defaultConfig.parameters === "object"
 								? defaultConfig.parameters as Record<string, unknown>
 								: undefined,
+						judge: judgeFromConfig(defaultConfig.judge),
 					}
 				: undefined,
 		progress: mapProgress(raw.progress as Record<string, unknown> | undefined),

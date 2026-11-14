@@ -8,7 +8,7 @@ import {
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import {
   INFERENCE_MODELS_COLLECTION,
-  isOpenRouterLatestAlias,
+  isOpenRouterNonProviderId,
 } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import { syncArtificialAnalysisToStagedModels } from "./artificial-analysis-ingest";
 import { fetchOpenRouterModels, openRouterApiRoot, verifyOpenRouterApiKey } from "./openrouter-client";
@@ -455,7 +455,7 @@ async function refreshOpenRouterConnection(
     stats,
   );
   const models = (await fetchOpenRouterModels(signal, openRouterKey, apiRoot)).filter(
-    (model) => !isOpenRouterLatestAlias(model.id),
+    (model) => !isOpenRouterNonProviderId(model.id),
   );
   stats.totalFetched += models.length;
 
@@ -632,17 +632,20 @@ async function refreshConnection(
   }
 }
 
-/** Drop providers and models created from OpenRouter `~author/...` aliases. */
-async function retireOpenRouterLatestAliases(db: Db): Promise<void> {
+const NON_PROVIDER_SLUG = /^(?:~|@preset$)/i;
+const PRESET_MODEL_ID = /^@preset(\/|$)/i;
+
+/** Drop providers and models that are not an explicit provider (`~` aliases and `@preset`). */
+async function retireOpenRouterNonProviders(db: Db): Promise<void> {
   const now = new Date();
   const providers = db.collection<ProviderDocument>(PROVIDERS_COLLECTION);
   const aliasProviders = await providers
     .find(
       {
         $or: [
-          { slug: { $regex: /^~/ } },
-          { name: { $regex: /^~/ } },
-          { "sourceKeys.openrouter": { $regex: /^~/ } },
+          { slug: { $regex: NON_PROVIDER_SLUG } },
+          { name: { $regex: NON_PROVIDER_SLUG } },
+          { "sourceKeys.openrouter": { $regex: NON_PROVIDER_SLUG } },
         ],
       },
       { projection: { _id: 1 } },
@@ -670,6 +673,11 @@ async function retireOpenRouterLatestAliases(db: Db): Promise<void> {
         { providerSlug: { $regex: /^~/ } },
         { canonical_slug: { $regex: /^~/ } },
         { canonicalSlug: { $regex: /^~/ } },
+        { id: { $regex: PRESET_MODEL_ID } },
+        { slug: { $regex: PRESET_MODEL_ID } },
+        { providerSlug: { $regex: /^@preset$/i } },
+        { canonical_slug: { $regex: PRESET_MODEL_ID } },
+        { canonicalSlug: { $regex: PRESET_MODEL_ID } },
       ],
     },
     { $set: { status: "inactive", updatedAt: now } },
@@ -694,7 +702,7 @@ export async function executeRegistryRefreshJob(
 
   try {
     const targets = await connectionsForJob(db, job);
-    await retireOpenRouterLatestAliases(db);
+    await retireOpenRouterNonProviders(db);
     if (targets.length === 0) {
       await jobRepo.markFailed(jobId, "No provider sources to refresh", stats);
       return;

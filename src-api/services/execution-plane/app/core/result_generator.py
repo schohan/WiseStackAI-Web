@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import random
 
+from app.core.model_ranking import assign_model_ranks
 from app.core.schemas import (
     BackendModelSummary,
     BackendResultRow,
@@ -11,6 +12,23 @@ from app.core.schemas import (
     ModelMeta,
     StoredJobResults,
 )
+
+
+def _expected_text(item: dict) -> str:
+    direct = item.get("expected_output") or item.get("expectedOutput") or item.get("reference")
+    if isinstance(direct, str) and direct.strip():
+        return direct
+    expected = item.get("expected")
+    if not isinstance(expected, dict):
+        return ""
+    if expected.get("type") == "equals":
+        value = expected.get("value")
+        if isinstance(value, str):
+            return value
+        if isinstance(value, dict) and isinstance(value.get("text"), str):
+            return value["text"]
+    pattern = expected.get("pattern")
+    return pattern if isinstance(pattern, str) else ""
 
 
 def _samples_from_dataset(dataset: dict) -> list[dict[str, str]]:
@@ -21,14 +39,20 @@ def _samples_from_dataset(dataset: dict) -> list[dict[str, str]]:
     for item in raw:
         if not isinstance(item, dict):
             continue
-        rows.append(
-            {
-                "input": str(item.get("input") or ""),
-                "expected_output": str(
-                    item.get("expected_output") or item.get("expectedOutput") or ""
+        raw_input = item.get("input")
+        if isinstance(raw_input, dict):
+            text = next(
+                (
+                    raw_input[key]
+                    for key in ("query", "user_query", "user_input", "question")
+                    if isinstance(raw_input.get(key), str) and raw_input[key].strip()
                 ),
-            }
-        )
+                "",
+            )
+            rendered_input = text or str(raw_input)
+        else:
+            rendered_input = str(raw_input or "")
+        rows.append({"input": rendered_input, "expected_output": _expected_text(item)})
     return rows
 
 
@@ -82,15 +106,6 @@ def _mock_metadata(sample: dict[str, str], meta: ModelMeta) -> dict[str, float |
     }
 
 
-def _composite_score(scores: dict[str, float]) -> float:
-    if not scores:
-        return 0.0
-    total = 0.0
-    for metric, value in scores.items():
-        total += 1 - value if metric == "hallucinationRate" else value
-    return total / len(scores)
-
-
 def generate_job_results(payload: EvalSubmitPayload) -> StoredJobResults:
     samples = _samples_from_dataset(payload.dataset)
     metrics = (payload.eval_config.metrics if payload.eval_config else None) or [
@@ -125,27 +140,39 @@ def generate_job_results(payload: EvalSubmitPayload) -> StoredJobResults:
                     )
                 )
 
-    model_totals: dict[str, dict[str, float | int]] = {}
-    for model_id in model_ids:
-        model_totals[model_id] = {"count": 0, **{metric: 0.0 for metric in metrics}}
-
+    totals: dict[str, dict[str, float]] = {model_id: {} for model_id in model_ids}
+    counts: dict[str, dict[str, int]] = {model_id: {} for model_id in model_ids}
+    costs: dict[str, list[float]] = {model_id: [] for model_id in model_ids}
+    latencies: dict[str, list[float]] = {model_id: [] for model_id in model_ids}
     for row in results:
-        entry = model_totals[row.model_id]
-        entry["count"] = int(entry["count"]) + 1
-        for metric in metrics:
-            entry[metric] = float(entry.get(metric, 0.0)) + row.scores.get(metric, 0.0)
+        for metric, value in row.scores.items():
+            totals[row.model_id][metric] = totals[row.model_id].get(metric, 0.0) + value
+            counts[row.model_id][metric] = counts[row.model_id].get(metric, 0) + 1
+        costs[row.model_id].append(float(row.metadata.get("cost", 0.0)))
+        latencies[row.model_id].append(float(row.metadata.get("latency_ms", 0.0)))
 
     model_results: list[BackendModelSummary] = []
     for model_id in model_ids:
-        entry = model_totals[model_id]
-        count = int(entry["count"])
-        if count == 0:
+        if not counts[model_id]:
             continue
-        scores = {metric: round(float(entry[metric]) / count, 4) for metric in metrics}
+        scores = {
+            metric: round(totals[model_id][metric] / counts[model_id][metric], 4)
+            for metric in counts[model_id]
+        }
         model_results.append(BackendModelSummary(model_id=model_id, scores=scores, rank=0))
 
-    model_results.sort(key=lambda item: _composite_score(item.scores), reverse=True)
-    for index, item in enumerate(model_results):
-        item.rank = index + 1
+    judge_model_id = None
+    judge = payload.eval_config.judge if payload.eval_config else None
+    if isinstance(judge, dict) and isinstance(judge.get("model_id"), str):
+        judge_model_id = judge["model_id"]
+    def _average(values: list[float]) -> float:
+        return sum(values) / len(values) if values else 0.0
+
+    assign_model_ranks(
+        model_results,
+        costs={model_id: _average(values) for model_id, values in costs.items()},
+        latencies={model_id: _average(values) for model_id, values in latencies.items()},
+        judge_model_id=judge_model_id,
+    )
 
     return StoredJobResults(summary={"model_results": model_results}, results=results)

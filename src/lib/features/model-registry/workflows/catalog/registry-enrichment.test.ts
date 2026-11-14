@@ -41,6 +41,143 @@ describe("resolveRegistryEnrichment", () => {
     expect(enrichment.hostingEndpoints?.[0]?.providerName).toBe("DeepInfra");
   });
 
+  it("collapses routing variants of the same provider when price and quantization match", () => {
+    const doc = {
+      _id: new ObjectId(),
+      id: "assemblyai/assemblyai-tts-1",
+    } as InferenceModelDocument;
+
+    const catalog = {
+      _id: new ObjectId(),
+      openRouter: {
+        endpoints: [
+          {
+            providerName: "AssemblyAI",
+            tag: "assemblyai/eu-north-1",
+            pricing: { prompt: "0.000015", completion: "0", discount: 0 },
+            quantization: "unknown",
+            uptimeLast30m: 100,
+            maxCompletionTokens: 0,
+            contextLength: 0,
+          },
+          {
+            providerName: "AssemblyAI",
+            tag: "assemblyai",
+            pricing: { prompt: "0.000015", completion: "0" },
+            quantization: "unknown",
+            uptimeLast30m: null,
+            maxCompletionTokens: 0,
+            contextLength: 0,
+          },
+        ],
+      },
+    } as ModelDocument;
+
+    const enrichment = resolveRegistryEnrichment(doc, catalog);
+    expect(enrichment.hostingProviderCount).toBe(1);
+    expect(enrichment.hostingEndpoints).toHaveLength(1);
+    expect(enrichment.hostingEndpoints?.[0]?.providerName).toBe("AssemblyAI");
+    expect(enrichment.hostingEndpoints?.[0]?.uptimeLast30m).toBe(100);
+  });
+
+  it("keeps a provider's distinct quotes and counts that provider once", () => {
+    const doc = { _id: new ObjectId(), id: "openai/gpt-4o-mini" } as InferenceModelDocument;
+    const catalog = {
+      _id: new ObjectId(),
+      openRouter: {
+        endpoints: [
+          {
+            providerName: "Azure",
+            tag: "azure",
+            pricing: { prompt: "0.00000015", completion: "0.0000006" },
+            quantization: "unknown",
+          },
+          {
+            providerName: "OpenAI",
+            tag: "openai",
+            pricing: { prompt: "0.00000015", completion: "0.0000006" },
+            quantization: "unknown",
+          },
+          {
+            providerName: "Azure",
+            tag: "azure/swedencentral",
+            pricing: { prompt: "0.000000165", completion: "0.00000066" },
+            quantization: "unknown",
+          },
+          {
+            providerName: "DeepInfra",
+            tag: "deepinfra/fp8",
+            pricing: { prompt: "0.0000001", completion: "0.00000032" },
+            quantization: "fp8",
+            maxCompletionTokens: 8192,
+          },
+          {
+            providerName: "DeepInfra",
+            tag: "deepinfra/fp16",
+            pricing: { prompt: "0.00000012", completion: "0.0000004" },
+            quantization: "fp16",
+            maxCompletionTokens: 16384,
+          },
+        ],
+      },
+    } as ModelDocument;
+
+    const enrichment = resolveRegistryEnrichment(doc, catalog);
+    expect(enrichment.hostingProviderCount).toBe(3);
+    expect(enrichment.hostingEndpoints?.map((endpoint) => endpoint.providerName)).toEqual([
+      "Azure",
+      "OpenAI",
+      "Azure",
+      "DeepInfra",
+      "DeepInfra",
+    ]);
+    expect(enrichment.hostingEndpoints?.map((endpoint) => endpoint.quantization)).toEqual([
+      "unknown",
+      "unknown",
+      "unknown",
+      "fp8",
+      "fp16",
+    ]);
+  });
+
+  it("merges a regional route into the same provider quote", () => {
+    const doc = {
+      _id: new ObjectId(),
+      id: "meta-llama/llama-3.3-70b-instruct",
+    } as InferenceModelDocument;
+    const catalog = {
+      _id: new ObjectId(),
+      openRouter: {
+        endpoints: [
+          {
+            providerName: "Google",
+            tag: "google-vertex/us-central1",
+            pricing: { prompt: "0.00000072", completion: "0.00000072" },
+            quantization: "unknown",
+            maxCompletionTokens: 8192,
+            contextLength: 128000,
+            uptimeLast30m: null,
+          },
+          {
+            providerName: "Google",
+            tag: "google-vertex",
+            pricing: { prompt: "0.00000072", completion: "0.00000072" },
+            quantization: "unknown",
+            maxCompletionTokens: 115200,
+            contextLength: 128000,
+            uptimeLast30m: 99.2,
+          },
+        ],
+      },
+    } as ModelDocument;
+
+    const enrichment = resolveRegistryEnrichment(doc, catalog);
+    expect(enrichment.hostingProviderCount).toBe(1);
+    expect(enrichment.hostingEndpoints).toHaveLength(1);
+    expect(enrichment.hostingEndpoints?.[0]?.uptimeLast30m).toBe(99.2);
+    expect(enrichment.hostingEndpoints?.[0]?.maxCompletionTokens).toBe(115200);
+  });
+
   it("derives compliance hints from provider certifications", () => {
     const doc = { _id: new ObjectId(), id: "openai/gpt-4o" } as InferenceModelDocument;
     const provider = {

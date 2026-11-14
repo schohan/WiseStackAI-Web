@@ -33,6 +33,50 @@ export const GOLDEN_DATASET_CASE_KINDS = [
 ] as const;
 export type GoldenDatasetCaseKind = (typeof GOLDEN_DATASET_CASE_KINDS)[number];
 
+export const DATASET_FAMILIES = [
+  "generation",
+  "rag",
+  "agent",
+  "conversation",
+  "safety",
+] as const;
+export type DatasetFamily = (typeof DATASET_FAMILIES)[number];
+
+export const DATASET_TURN_MODES = ["single", "multi"] as const;
+export type DatasetTurnMode = (typeof DATASET_TURN_MODES)[number];
+
+export const DATASET_SOURCE_DIALECTS = ["wisestack", "deepeval", "ragas"] as const;
+export type DatasetSourceDialect = (typeof DATASET_SOURCE_DIALECTS)[number];
+
+export const DATASET_QUESTION_TYPES = [
+  "lookup",
+  "multi_hop",
+  "numeric",
+  "conflict",
+  "unanswerable",
+] as const;
+export type DatasetQuestionType = (typeof DATASET_QUESTION_TYPES)[number];
+
+export type DatasetReviewStatus = "reviewed" | "unreviewed";
+
+export interface DatasetToolRef {
+  name: string;
+  arguments?: JsonObject;
+}
+
+export interface DatasetTurn {
+  role: string;
+  content: string;
+}
+
+/** Outputs captured with an imported test case. Ranking runs ignore these and regenerate. */
+export interface FrozenObservation {
+  response?: string;
+  retrievedContexts?: string[];
+  toolsCalled?: DatasetToolRef[];
+  turns?: DatasetTurn[];
+}
+
 export type ExpectedAssertion =
   | { type: "equals"; value: JsonValue }
   | { type: "contains"; value: string | string[] }
@@ -65,6 +109,24 @@ export interface GoldenDatasetSample {
   tags: string[];
   /** Originating document name when the test case was synthesized from a file. */
   sourceFile?: string;
+  /** Conversation goal. Present only on multi-turn rows. */
+  scenario?: string;
+  /** Short reference answer. Ranking uses this when factual correctness is scored. */
+  reference?: string;
+  /** Gold passages. Ragas reference_contexts and DeepEval context. */
+  referenceContexts?: string[];
+  expectedTools?: DatasetToolRef[];
+  expectedOutcome?: string;
+  /** Classifier name to expected label. */
+  expectedLabels?: Record<string, string>;
+  /** One rubric criterion. Not a stack of custom judge metrics. */
+  rubric?: string;
+  /** False marks a question the corpus should not answer. */
+  answerable?: boolean;
+  questionType?: DatasetQuestionType;
+  /** Set by a non-canonical importer and removed before the version is stored. */
+  sourceDialect?: DatasetSourceDialect;
+  observation?: FrozenObservation;
 }
 
 // ── Version reference (lightweight, stored in dataset's versions[]) ─
@@ -91,6 +153,11 @@ export interface GoldenDatasetVersionDocument {
     sampleCount: number;
     avgInputLength: number;
     avgOutputLength: number;
+    family?: DatasetFamily;
+    turnMode?: DatasetTurnMode;
+    sourceDialect?: DatasetSourceDialect;
+    reviewStatus?: DatasetReviewStatus;
+    warnings?: string[];
   };
   storageSizeMb: number;
   status: DatasetVersionStatus;
@@ -148,6 +215,7 @@ export interface CreateDatasetInput {
 export interface UpdateDatasetInput {
   name?: string;
   description?: string;
+  reviewStatus?: DatasetReviewStatus;
 }
 
 // ── Tier limits (datasets per org) ──────────────────────────────────

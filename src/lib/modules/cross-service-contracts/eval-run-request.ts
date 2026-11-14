@@ -34,6 +34,21 @@ export const EvalRunRequestSchema = z
           .optional(),
         metrics: z.array(z.string()).optional(),
         metadata: z.record(z.string(), z.unknown()).optional(),
+        judge: z
+          .object({
+            model_id: z.string().min(1),
+            provider_id: z.string().min(1).optional(),
+            inference_id: z.string().optional(),
+            provider_slug: z.string().optional(),
+            adapter: z.string().optional(),
+            api_base_url: z.string().optional(),
+            api_key: z.string().optional(),
+            temperature: z.number().optional(),
+            seed: z.number().int().optional(),
+            prompt_template_id: z.string().optional(),
+          })
+          .passthrough()
+          .optional(),
       })
       .passthrough()
       .optional(),

@@ -30,6 +30,12 @@ from app.core.inference_client import (
 )
 from app.core.job_registry import JobRegistry
 from app.core.job_store import JobStore, StoredCheckpoint
+from app.core.judge_metrics import (
+    JUDGE_METRIC_IDS,
+    InferenceJudge,
+    passages_for,
+    score_judge_metrics,
+)
 from app.core.result_aggregator import RecordEvaluationResult, ResultAggregator
 from app.core.schemas import EvalSubmitPayload, ModelMeta, StoredJobResults
 from app.core.trace_recorder import TraceEvent, TraceRecorder
@@ -101,7 +107,7 @@ def eval_unit_key(sample_index: int, model_id: str, run_index: int) -> str:
 def _result_from_checkpoint(payload: dict[str, Any]) -> tuple[RecordEvaluationResult, RecordScore, list[TraceEvent]]:
     raw = payload.get("result")
     if not isinstance(raw, dict):
-        raise ValueError("checkpoint result missing")
+        raise TypeError("checkpoint result missing")
     scores = raw.get("scores")
     score_map = scores if isinstance(scores, dict) else {}
     result = RecordEvaluationResult(
@@ -117,6 +123,12 @@ def _result_from_checkpoint(payload: dict[str, Any]) -> tuple[RecordEvaluationRe
         cost=float(raw.get("cost") or 0),
         prompt_tokens=raw.get("prompt_tokens"),
         completion_tokens=raw.get("completion_tokens"),
+        evaluator_evidence=(
+            raw.get("evaluator_evidence") if isinstance(raw.get("evaluator_evidence"), dict) else None
+        ),
+        judge_tokens=(
+            int(raw["judge_tokens"]) if isinstance(raw.get("judge_tokens"), (int, float)) else None
+        ),
     )
     events = [TraceEvent.model_validate(event) for event in payload.get("trace") or []]
     return result, result.scores, events
@@ -140,6 +152,8 @@ def _checkpoint_payload(
             "cost": result.cost,
             "prompt_tokens": result.prompt_tokens,
             "completion_tokens": result.completion_tokens,
+            "evaluator_evidence": result.evaluator_evidence,
+            "judge_tokens": result.judge_tokens,
         },
         "trace": [event.model_dump(mode="json") for event in events],
     }
@@ -227,6 +241,8 @@ class EvaluationRuntime:
         self._cancelled = False
         self._prior_events: list[TraceEvent] = []
         self._unit_errors: list[str] = []
+        self._judge_config: dict[str, Any] | None = None
+        self._shared_passages = True
 
     async def run(self) -> StoredJobResults | None:
         run_id = self._run_id
@@ -264,6 +280,32 @@ class EvaluationRuntime:
                 error_message=detail,
             )
             return None
+        judge_config = self._payload.eval_config.judge if self._payload.eval_config else None
+        needs_judge = any(metric in JUDGE_METRIC_IDS for metric in metrics)
+        if needs_judge:
+            raw_model_id = judge_config.get("model_id") if isinstance(judge_config, dict) else None
+            if not isinstance(raw_model_id, str) or not raw_model_id.strip():
+                self._registry.set_status(
+                    run_id,
+                    "failed",
+                    progress=1.0,
+                    message="evaluation metric validation failed",
+                    completed_at=datetime.now(UTC),
+                    error_message="judge model is required for llm_judge metrics",
+                )
+                return None
+            if not callable(getattr(self._inference, "complete", None)):
+                self._registry.set_status(
+                    run_id,
+                    "failed",
+                    progress=1.0,
+                    message="evaluation metric validation failed",
+                    completed_at=datetime.now(UTC),
+                    error_message="judge client cannot complete a prompt",
+                )
+                return None
+        self._judge_config = judge_config if isinstance(judge_config, dict) else None
+        self._shared_passages = len({passages_for(record) for record in normalized.records}) <= 1
         matching_mode: MatchingMode = (
             self._payload.eval_config.matching_mode
             if self._payload.eval_config and self._payload.eval_config.matching_mode
@@ -322,6 +364,7 @@ class EvaluationRuntime:
                         meta_by_id=meta_by_id,
                         metrics=metrics,
                         matching_mode=matching_mode,
+                        shared_passages=self._shared_passages,
                     )
                 )
                 for record in normalized.records
@@ -397,11 +440,16 @@ class EvaluationRuntime:
                 return None
 
             run_metrics = EvaluationEngine.aggregate(per_record_scores, metrics)
+            judge_model_id = None
+            raw_judge_id = self._judge_config.get("model_id") if isinstance(self._judge_config, dict) else None
+            if isinstance(raw_judge_id, str):
+                judge_model_id = raw_judge_id
             stored = ResultAggregator.build_job_results(
                 per_record=record_results,
                 model_ids=model_ids,
                 metrics=metrics,
                 run_metrics=run_metrics,
+                judge_model_id=judge_model_id,
             )
             self._registry.set_trace_events(run_id, self._prior_events + self._recorder.events)
             message = "evaluation finished"
@@ -454,6 +502,7 @@ class EvaluationRuntime:
         meta_by_id: dict[str, ModelMeta],
         metrics: list[str],
         matching_mode: MatchingMode,
+        shared_passages: bool = True,
     ) -> tuple[RecordEvaluationResult, RecordScore] | tuple[None, None] | None:
         if self._abort_event.is_set():
             return None
@@ -497,6 +546,14 @@ class EvaluationRuntime:
                     inference = await self._execute_inference(
                         record=record, model=meta, run_index=run_index, step_base=unit_key
                     )
+                    score, evidence, judge_tokens = await self._score_unit(
+                        record=record,
+                        actual_output=inference.text,
+                        actual_tools=inference.tool_calls,
+                        metrics=metrics,
+                        matching_mode=matching_mode,
+                        shared_passages=shared_passages,
+                    )
                     break
                 except InferenceError as err:
                     await self._recorder.record(
@@ -523,14 +580,6 @@ class EvaluationRuntime:
                 payload={"text": inference.text},
             )
 
-            score = EvaluationEngine.score(
-                record=record,
-                actual_output=inference.text,
-                actual_tools=inference.tool_calls,
-                metrics=metrics,
-                matching_mode=matching_mode,
-            )
-
             result = RecordEvaluationResult(
                 model_id=model_id,
                 sample_index=record.index,
@@ -544,6 +593,8 @@ class EvaluationRuntime:
                 cost=inference.cost,
                 prompt_tokens=inference.prompt_tokens,
                 completion_tokens=inference.completion_tokens,
+                evaluator_evidence=evidence,
+                judge_tokens=judge_tokens,
             )
             if self._store is not None:
                 prefix = f"{unit_key}:"
@@ -559,6 +610,44 @@ class EvaluationRuntime:
                     _checkpoint_payload(result, unit_events),
                 )
             return result, score
+
+    async def _score_unit(
+        self,
+        *,
+        record: NormalizedRecord,
+        actual_output: str,
+        actual_tools: list,
+        metrics: list[str],
+        matching_mode: MatchingMode,
+        shared_passages: bool,
+    ) -> tuple[RecordScore, dict[str, Any] | None, int | None]:
+        score = EvaluationEngine.score(
+            record=record,
+            actual_output=actual_output,
+            actual_tools=actual_tools,
+            metrics=metrics,
+            matching_mode=matching_mode,
+        )
+        if not self._judge_config or not any(metric in JUDGE_METRIC_IDS for metric in metrics):
+            return score, None, None
+        caller = InferenceJudge(self._inference, self._judge_config)
+        try:
+            judge_scores, evidence, judge_tokens = await score_judge_metrics(
+                record=record,
+                actual_output=actual_output,
+                metrics=metrics,
+                caller=caller,
+                shared_passages=shared_passages,
+                template_id=caller.template_id,
+            )
+        except (ValueError, TypeError) as err:
+            raise InferenceError(str(err), permanent=False) from err
+        scored = RecordScore(
+            scores={**score.scores, **judge_scores},
+            matched_tools=score.matched_tools,
+            expected_tools=score.expected_tools,
+        )
+        return scored, evidence, judge_tokens
 
     async def _execute_inference(
         self,

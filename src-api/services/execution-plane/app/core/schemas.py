@@ -37,6 +37,7 @@ class EvalConfig(BaseModel):
     budget: dict[str, Any] | None = None
     metrics: list[str] | None = None
     metadata: dict[str, Any] | None = None
+    judge: dict[str, Any] | None = None
 
 
 class EvalRunRequest(BaseModel):
@@ -132,6 +133,7 @@ class BackendResultRow(BaseModel):
     actual_output: str
     scores: dict[str, float]
     metadata: dict[str, float | str]
+    evaluator_evidence: dict[str, Any] | None = None
 
 
 class BackendModelSummary(BaseModel):

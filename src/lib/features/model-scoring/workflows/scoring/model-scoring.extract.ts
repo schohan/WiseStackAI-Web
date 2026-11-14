@@ -1,5 +1,5 @@
 import {
-  isOpenRouterLatestAlias,
+  isOpenRouterNonProviderId,
   type InferenceModelDocument,
 } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import {
@@ -103,7 +103,7 @@ export function scoringSubjectFromInferenceDoc(
   doc: InferenceModelDocument,
 ): ScoringSubject | null {
   const inferenceId = openRouterIdOf(doc);
-  if (!inferenceId || isOpenRouterLatestAlias(inferenceId)) return null;
+  if (!inferenceId || isOpenRouterNonProviderId(inferenceId)) return null;
 
   const pricing = pricingPer1kFromInferenceDoc(doc);
   const costSum = pricing.input1kTokens + pricing.output1kTokens;

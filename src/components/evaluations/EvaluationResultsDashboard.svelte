@@ -58,6 +58,7 @@
 		modelId: string;
 		scores: Record<string, number>;
 		rank: number;
+		selfJudged?: boolean;
 	}
 
 	interface Recommendation {
@@ -256,7 +257,13 @@
 		evaluation?.summary?.modelResults
 			? [...evaluation.summary.modelResults]
 					.filter((row) => !pendingModelIds.includes(row.modelId))
-					.sort((a, b) => a.rank - b.rank)
+					.sort((a, b) => {
+						if (a.selfJudged && !b.selfJudged) return 1;
+						if (!a.selfJudged && b.selfJudged) return -1;
+						if (a.rank === 0) return 1;
+						if (b.rank === 0) return -1;
+						return a.rank - b.rank;
+					})
 			: [],
 	);
 
@@ -983,7 +990,7 @@
 									{@const rollup = rollupFor(result.modelId)}
 									{@const primaryStats = modelMetricStats(results, result.modelId, evaluation.config.metrics[0] ?? "")}
 									<tr class="border-b border-slate-100 dark:border-gray-800">
-										<td class="px-4 py-3">#{result.rank}</td>
+										<td class="px-4 py-3">{result.selfJudged || result.rank === 0 ? "self-judged" : `#${result.rank}`}</td>
 										<td class="px-4 py-3">
 											<p class="font-medium text-slate-900 dark:text-white">{modelName(result.modelId)}</p>
 											<p class="text-xs text-slate-500 dark:text-slate-400">{modelDetail(result.modelId)}</p>

@@ -26,6 +26,40 @@ export function taskTypeForScenarioCategory(category: string): string {
 	return CATEGORY_TASK_TYPE[category] ?? DEFAULT_TASK_TYPE;
 }
 
+export type DatasetFamily = "generation" | "rag" | "agent" | "conversation" | "safety";
+
+/** Catalog category to the dataset family and metric pack a workspace template should use. */
+export function datasetFamilyForScenarioCategory(category: string): DatasetFamily {
+	switch (category) {
+		case "Safety":
+		case "Security":
+			return "safety";
+		case "RAG":
+			return "rag";
+		case "Agents":
+			return "agent";
+		case "Conversational":
+			return "conversation";
+		default:
+			return "generation";
+	}
+}
+
+export function metricPackForScenarioCategory(category: string): string[] {
+	switch (datasetFamilyForScenarioCategory(category)) {
+		case "rag":
+			return ["faithfulness", "factual_correctness"];
+		case "agent":
+			return ["task_success_rate", "tool_accuracy"];
+		case "conversation":
+			return ["accuracy"];
+		case "safety":
+			return ["label_match"];
+		default:
+			return ["accuracy", "completeness"];
+	}
+}
+
 /** Mirrors preset matching — capabilities required per task type. */
 const TASK_CAPABILITY_MAP: Record<string, string[]> = {
 	chat: ["chat", "conversation", "text-to-text", "text-generation"],

@@ -106,6 +106,17 @@ export type EvaluationRunTrigger = "initial" | "manual_rerun" | "drift";
 
 // ── Config ──────────────────────────────────────────────────────────
 
+export interface EvaluationJudgeConfig {
+  modelId: string;
+  /** Defaults to 0 so judge scores move as little as the provider allows. */
+  temperature?: number;
+  seed?: number;
+  /** Identifies the prompt text. Scores from a different id are not comparable. */
+  promptTemplateId?: string;
+}
+
+export const JUDGE_PROMPT_TEMPLATE_ID = "rag-claim-v1";
+
 export interface EvaluationConfig {
   metrics: string[];
   runsPerSample: number;
@@ -113,6 +124,8 @@ export interface EvaluationConfig {
   inferenceSettings?: Record<string, unknown>;
   /** Stable sampling seed forwarded to the execution request. */
   seed?: number;
+  /** Judge model for llm_judge metrics. Omitted when every metric is deterministic. */
+  judge?: EvaluationJudgeConfig;
   /** Requested parallel work limit for the execution orchestrator. */
   concurrency?: number;
   /** Per-run limits, enforced by capable execution adapters. */
@@ -170,6 +183,8 @@ export interface ModelResult {
   modelId: ObjectId;
   scores: Record<string, number>;
   rank: number;
+  /** The judge model is shown, and left out of the automatic rank. */
+  selfJudged?: boolean;
 }
 
 export interface EvaluationSummary {
@@ -244,6 +259,13 @@ export interface EvaluationDocument {
   triggeredByDriftAlertId?: ObjectId;
   /** Models dispatched on this run. Display uses this snapshot, not a later catalog lookup. */
   modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
+  /** Judge copied onto the run. Historical scores keep this identity. */
+  judgeSnapshot?: {
+    modelId: string;
+    displayName: string;
+    promptTemplateId: string;
+    temperature: number;
+  };
   /** Upstream connection used for each catalog provider when this run was dispatched. */
   billingRoutes?: Array<{
     providerId: string;
@@ -292,6 +314,7 @@ export interface EvaluationResultDocument {
     cachedTokens?: number;
     reasoningTokens?: number;
     providerCostUsd?: number;
+    judgeTokens?: number;
     finishReason?: string;
     nativeFinishReason?: string;
     generationId?: string;
@@ -351,6 +374,7 @@ export interface CreateEvaluationInput {
     timeoutSeconds?: number;
     maxRetries?: number;
     parameters?: Record<string, unknown>;
+    judge?: EvaluationJudgeConfig;
   };
   runTrigger?: EvaluationRunTrigger;
   /** Watched evaluation this drift run belongs to. */
@@ -400,46 +424,178 @@ export const TIER_EVALUATION_LIMITS: Record<OrganizationPlan, number> = {
 export const EVALUATION_METRIC_DEFINITIONS = [
   {
     id: "accuracy",
-    label: "Reference accuracy",
+    label: "Reference overlap",
     description: "Deterministic token coverage against the expected text.",
     applicableKinds: ["text_generation", "chat", "rag", "structured_output"],
+    family: "generation",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "deterministic",
   },
   {
     id: "completeness",
     label: "Reference completeness",
     description: "Coverage of required content in the expected text.",
     applicableKinds: ["text_generation", "chat", "rag", "structured_output"],
+    family: "generation",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "deterministic",
   },
   {
     id: "output_presence",
     label: "Output presence",
     description: "Whether the application produced a non-empty output.",
     applicableKinds: ["text_generation", "chat", "rag", "structured_output"],
+    family: "generation",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "deterministic",
   },
   {
     id: "formatCompliance",
     label: "JSON format compliance",
     description: "Whether output is valid JSON with the expected top-level type.",
     applicableKinds: ["structured_output"],
+    family: "generation",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "deterministic",
   },
   {
     id: "tool_accuracy",
     label: "Tool-call accuracy",
     description: "Tool names and arguments match the expected calls.",
     applicableKinds: ["agent"],
+    family: "agent",
+    scope: "tool",
+    output: "numeric",
+    scorer: "deterministic",
   },
   {
     id: "completion_rate",
     label: "Tool trajectory completion",
     description: "Expected tool calls completed by the agent.",
     applicableKinds: ["agent"],
+    family: "agent",
+    scope: "trajectory",
+    output: "numeric",
+    scorer: "deterministic",
   },
   {
     id: "task_success_rate",
     label: "Agent task success",
     description: "Expected agent tool trajectory completed successfully.",
     applicableKinds: ["agent"],
+    family: "agent",
+    scope: "trajectory",
+    output: "numeric",
+    scorer: "deterministic",
   },
+  {
+    id: "faithfulness",
+    label: "Faithfulness",
+    description: "Share of answer claims supported by the retrieved passages.",
+    applicableKinds: ["rag"],
+    family: "rag",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "llm_judge",
+  },
+  {
+    id: "factual_correctness",
+    label: "Factual correctness",
+    description: "Claim F1 between the answer and the reference answer.",
+    applicableKinds: ["rag", "text_generation", "chat"],
+    family: "rag",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "llm_judge",
+  },
+  {
+    id: "answer_relevancy",
+    label: "Answer relevancy",
+    description: "Whether the answer addresses the question. Used when no reference answer exists.",
+    applicableKinds: ["rag", "text_generation", "chat"],
+    family: "rag",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "llm_judge",
+  },
+  {
+    id: "contextual_precision",
+    label: "Contextual precision",
+    description: "Whether relevant passages are ranked ahead of irrelevant ones. Skipped when every model sees the same passages.",
+    applicableKinds: ["rag"],
+    family: "rag",
+    scope: "retriever",
+    output: "numeric",
+    scorer: "llm_judge",
+  },
+  {
+    id: "contextual_recall",
+    label: "Contextual recall",
+    description: "Share of reference claims attributable to a retrieved passage.",
+    applicableKinds: ["rag"],
+    family: "rag",
+    scope: "retriever",
+    output: "numeric",
+    scorer: "llm_judge",
+  },
+  {
+    id: "contextual_relevancy",
+    label: "Contextual relevancy",
+    description: "Share of retrieved passages relevant to the question.",
+    applicableKinds: ["rag"],
+    family: "rag",
+    scope: "retriever",
+    output: "numeric",
+    scorer: "llm_judge",
+  },
+  {
+    id: "label_match",
+    label: "Expected label",
+    description: "Whether the output contains the expected closed-set label.",
+    applicableKinds: ["text_generation", "structured_output", "chat"],
+    family: "safety",
+    scope: "end_to_end",
+    output: "discrete",
+    scorer: "deterministic",
+  },
+  {
+    id: "abstention",
+    label: "Abstention",
+    description: "Correct refusal on unanswerable rows, and no refusal on answerable rows.",
+    applicableKinds: ["rag", "text_generation", "chat"],
+    family: "rag",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "deterministic",
+  },
+] as const;
+
+export const RETRIEVER_METRIC_IDS = [
+  "contextual_precision",
+  "contextual_recall",
+  "contextual_relevancy",
+] as const;
+
+export const LLM_JUDGE_METRIC_IDS = EVALUATION_METRIC_DEFINITIONS.filter(
+  (metric) => metric.scorer === "llm_judge",
+).map((metric) => metric.id);
+
+export function metricUsesJudge(metricId: string): boolean {
+  return (LLM_JUDGE_METRIC_IDS as readonly string[]).includes(metricId);
+}
+
+/** Metrics that must not be averaged into the model rank. */
+export const RANK_EXCLUDED_METRIC_IDS = [
+  "faithfulness",
+  "answer_relevancy",
+  "contextual_precision",
+  "contextual_recall",
+  "contextual_relevancy",
+  "label_match",
 ] as const;
 
 export const AVAILABLE_METRICS = EVALUATION_METRIC_DEFINITIONS.map(

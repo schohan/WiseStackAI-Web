@@ -1,4 +1,4 @@
-import { isOpenRouterLatestAlias } from "../features/model-registry/workflows/catalog/inference-model.schema";
+import { isOpenRouterNonProviderId } from "../features/model-registry/workflows/catalog/inference-model.schema";
 import type { RegistryModelForMatch } from "./scenario-model-match";
 
 /** Row shape from `GET /api/registry/inference-models`. */
@@ -21,7 +21,7 @@ const SELECTION_PAGE_SIZE = 15_000;
 export function inferenceRowToRegistryModel(
 	row: InferenceSelectionApiRow,
 ): RegistryModelForMatch | null {
-	if (isOpenRouterLatestAlias(row.inferenceId)) return null;
+	if (isOpenRouterNonProviderId(row.inferenceId)) return null;
 	const selectionId = row.catalogModelId?.trim();
 	if (!selectionId) return null;
 

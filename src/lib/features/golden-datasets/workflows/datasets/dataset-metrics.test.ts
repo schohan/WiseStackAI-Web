@@ -8,8 +8,9 @@ describe("inferSuggestedMetrics", () => {
 		const entry = getCatalogEntry("DOC_QA");
 
 		expect(entry).not.toBeNull();
-		expect(metrics.length).toBeGreaterThan(0);
-		expect(metrics).toContain("accuracy");
+		expect(metrics).toContain("faithfulness");
+		expect(metrics).toContain("factual_correctness");
+		expect(metrics).not.toContain("accuracy");
 	});
 
 	it("returns row-level tags for custom datasets", () => {

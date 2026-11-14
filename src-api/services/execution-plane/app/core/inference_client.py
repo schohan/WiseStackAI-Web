@@ -470,6 +470,7 @@ class ProviderInferenceClient:
         context: str | None,
         display_name: str | None = None,
         run_index: int = 0,
+        temperature: float | None = None,
     ) -> InferenceResponse:
         del run_index
         if not inference_id or not inference_id.strip():
@@ -494,7 +495,7 @@ class ProviderInferenceClient:
                 chat_url=_chat_url(chosen, api_base_url, self._settings.openrouter_chat_url),
                 allow_plain_model_id=chosen == "openai-compatible",
                 anthropic=chosen == "anthropic",
-                temperature=self._temperature,
+                temperature=self._temperature if temperature is None else temperature,
                 max_tokens=self._max_tokens,
             )
         except OpenRouterChatError as err:

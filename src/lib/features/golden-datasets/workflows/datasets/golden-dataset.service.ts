@@ -30,7 +30,20 @@ import {
   DatasetInUseError,
   DatasetFormatError,
   SampleAlreadyImportedError,
+  DATASET_QUESTION_TYPES,
+  type DatasetQuestionType,
+  type DatasetToolRef,
+  type DatasetTurn,
+  type FrozenObservation,
 } from "./golden-dataset.schema";
+import { detectDialect, dialectCell, importDialectRows } from "./dialect-import";
+import {
+  datasetQualityWarnings,
+  DatasetProfileError,
+  presentSample,
+  profileSamples,
+  type DatasetProfile,
+} from "./dataset-profile";
 import {
   getCatalogEntry,
   loadSampleRows,
@@ -95,12 +108,13 @@ export class GoldenDatasetService {
 
     const dataset = await this.repo.create(input, input.format, ctx.actorId);
 
-    const metadata = this.computeMetadata(samples);
+    const prepared = GoldenDatasetService.prepareStoredSamples(samples);
+    const metadata = this.computeMetadata(prepared.samples, prepared.profile);
     const versionDoc = await this.repo.createVersion({
       datasetId: dataset._id,
       organizationId: this.orgId,
       version: 1,
-      samples,
+      samples: prepared.samples,
       metadata,
       storageSizeMb,
       status: "ready",
@@ -291,11 +305,30 @@ export class GoldenDatasetService {
       limit,
     );
 
+    const presented = samples.map(presentSample);
+    let profile: DatasetProfile | null = null;
+    try {
+      profile = profileSamples(versionDoc.samples.map(presentSample));
+    } catch {
+      profile = null;
+    }
+    const reviewStatus = versionDoc.metadata.reviewStatus ?? profile?.reviewStatus ?? "reviewed";
     return {
-      samples,
+      samples: presented,
       total,
       version: versionDoc.version,
-      metadata: versionDoc.metadata,
+      metadata: {
+        ...versionDoc.metadata,
+        ...(profile
+          ? {
+              family: versionDoc.metadata.family ?? profile.family,
+              turnMode: versionDoc.metadata.turnMode ?? profile.turnMode,
+              sourceDialect: versionDoc.metadata.sourceDialect ?? profile.sourceDialect,
+            }
+          : {}),
+        reviewStatus,
+        warnings: datasetQualityWarnings(versionDoc.samples, reviewStatus),
+      },
     };
   }
 
@@ -316,13 +349,14 @@ export class GoldenDatasetService {
     });
 
     const nextVersion = dataset.currentVersion + 1;
-    const metadata = this.computeMetadata(samples);
+    const prepared = GoldenDatasetService.prepareStoredSamples(samples);
+    const metadata = this.computeMetadata(prepared.samples, prepared.profile);
 
     const versionDoc = await this.repo.createVersion({
       datasetId: dataset._id,
       organizationId: this.orgId,
       version: nextVersion,
-      samples,
+      samples: prepared.samples,
       metadata,
       storageSizeMb,
       status: "ready",
@@ -381,6 +415,9 @@ export class GoldenDatasetService {
       }
     }
 
+    if (input.reviewStatus === "reviewed") {
+      await this.repo.markCurrentVersionReviewed(before);
+    }
     const updated = await this.repo.update(datasetId, input);
     if (!updated) {
       throw new DatasetNotFoundError(datasetId.toString());
@@ -464,7 +501,7 @@ export class GoldenDatasetService {
         "JSON data must be an array of canonical test-case objects",
       );
     }
-    return GoldenDatasetService.validateRows(data, (index) => `JSON row ${index + 1}`);
+    return GoldenDatasetService.parseRowObjects(data, (index) => `JSON row ${index + 1}`);
   }
 
   private static parseJsonlSamples(data: unknown): GoldenDatasetSample[] {
@@ -483,7 +520,27 @@ export class GoldenDatasetService {
         throw new DatasetFormatError(`JSONL line ${index + 1}: invalid JSON`);
       }
     }
-    return GoldenDatasetService.validateRows(rows, (index) => `JSONL line ${lineNumbers[index]}`);
+    return GoldenDatasetService.parseRowObjects(rows, (index) => `JSONL line ${lineNumbers[index]}`);
+  }
+
+  private static parseRowObjects(rows: unknown[], label: (index: number) => string): GoldenDatasetSample[] {
+    const dialect = detectDialect(rows);
+    if (dialect === "deepeval" || dialect === "ragas") {
+      try {
+        return importDialectRows(rows, dialect);
+      } catch (error) {
+        if (error instanceof DatasetFormatError) throw error;
+        throw new DatasetFormatError(error instanceof Error ? error.message : "invalid dataset");
+      }
+    }
+    const samples = GoldenDatasetService.validateRows(rows, label);
+    try {
+      profileSamples(samples);
+    } catch (error) {
+      const detail = error instanceof DatasetProfileError ? error.message : "invalid dataset";
+      throw new DatasetFormatError(detail);
+    }
+    return samples;
   }
 
   private static parseCsvSamples(data: unknown): GoldenDatasetSample[] {
@@ -503,8 +560,10 @@ export class GoldenDatasetService {
       "id", "kind", "input", "context", "expected", "environment",
       "metadata", "tags", "sourceFile",
     ]);
-    if (new Set(header).size !== header.length || header.some((column) => !allowedColumns.has(column))) {
-      throw new DatasetFormatError("CSV header must contain unique canonical test-case columns only");
+    const canonicalHeader =
+      new Set(header).size === header.length && header.every((column) => allowedColumns.has(column));
+    if (!canonicalHeader) {
+      return GoldenDatasetService.parseDialectCsv(header, rows.slice(1));
     }
     const requiredColumns = ["id", "kind", "input", "expected", "environment", "metadata", "tags"];
     for (const column of requiredColumns) {
@@ -534,7 +593,21 @@ export class GoldenDatasetService {
       }
       return item;
     });
-    return GoldenDatasetService.validateRows(objects, (index) => `CSV row ${index + 2}`);
+    return GoldenDatasetService.parseRowObjects(objects, (index) => `CSV row ${index + 2}`);
+  }
+
+  private static parseDialectCsv(header: string[], dataRows: string[][]): GoldenDatasetSample[] {
+    const objects = dataRows.map((row, index) => {
+      if (row.length !== header.length) {
+        throw new DatasetFormatError(`CSV row ${index + 2}: expected ${header.length} columns, found ${row.length}`);
+      }
+      const item: Record<string, unknown> = {};
+      for (const [columnIndex, column] of header.entries()) {
+        item[column] = dialectCell(column, row[columnIndex] ?? "");
+      }
+      return item;
+    });
+    return GoldenDatasetService.parseRowObjects(objects, (index) => `CSV row ${index + 2}`);
   }
 
   private static validateRows(rows: unknown[], label: (index: number) => string): GoldenDatasetSample[] {
@@ -555,7 +628,11 @@ export class GoldenDatasetService {
 
   private static validateSample(value: unknown): GoldenDatasetSample {
     if (!GoldenDatasetService.isPlainObject(value)) throw new Error("must be an object");
-    const allowed = new Set(["id", "kind", "input", "context", "expected", "environment", "metadata", "tags", "sourceFile"]);
+    const allowed = new Set([
+      "id", "kind", "input", "context", "expected", "environment", "metadata", "tags", "sourceFile",
+      "scenario", "reference", "referenceContexts", "expectedTools", "expectedOutcome", "expectedLabels",
+      "rubric", "answerable", "questionType", "sourceDialect", "observation",
+    ]);
     for (const key of Object.keys(value)) if (!allowed.has(key)) throw new Error(`unknown field "${key}"`);
     const required = ["id", "kind", "input", "expected", "environment", "metadata", "tags"];
     for (const key of required) if (!(key in value)) throw new Error(`missing required field "${key}"`);
@@ -571,6 +648,7 @@ export class GoldenDatasetService {
     if (!GoldenDatasetService.isPlainObject(value.metadata) || !GoldenDatasetService.isJsonValue(value.metadata)) throw new Error('"metadata" must be a JSON object');
     if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === "string" && tag.trim() !== "")) throw new Error('"tags" must be an array of non-empty strings');
     if (value.sourceFile !== undefined && (typeof value.sourceFile !== "string" || value.sourceFile.trim() === "")) throw new Error('"sourceFile" must be a non-empty string');
+    const optional = GoldenDatasetService.optionalSampleFields(value);
     return {
       id: value.id,
       kind: value.kind as GoldenDatasetCaseKind,
@@ -581,7 +659,109 @@ export class GoldenDatasetService {
       metadata: value.metadata as JsonObject,
       tags: value.tags,
       ...(value.sourceFile !== undefined ? { sourceFile: value.sourceFile } : {}),
+      ...optional,
     };
+  }
+
+  private static optionalSampleFields(value: Record<string, unknown>): Partial<GoldenDatasetSample> {
+    const extra: Partial<GoldenDatasetSample> = {};
+    if (value.scenario !== undefined) {
+      if (typeof value.scenario !== "string" || !value.scenario.trim()) throw new Error('"scenario" must be a non-empty string');
+      extra.scenario = value.scenario;
+    }
+    if (value.reference !== undefined) {
+      if (typeof value.reference !== "string" || !value.reference.trim()) throw new Error('"reference" must be a non-empty string');
+      extra.reference = value.reference;
+    }
+    if (value.referenceContexts !== undefined) {
+      if (!Array.isArray(value.referenceContexts) || !value.referenceContexts.every((item) => typeof item === "string")) {
+        throw new Error('"referenceContexts" must be an array of strings');
+      }
+      extra.referenceContexts = value.referenceContexts;
+    }
+    if (value.expectedTools !== undefined) extra.expectedTools = GoldenDatasetService.validateTools(value.expectedTools);
+    if (value.expectedOutcome !== undefined) {
+      if (typeof value.expectedOutcome !== "string" || !value.expectedOutcome.trim()) throw new Error('"expectedOutcome" must be a non-empty string');
+      extra.expectedOutcome = value.expectedOutcome;
+    }
+    if (value.expectedLabels !== undefined) {
+      if (!GoldenDatasetService.isPlainObject(value.expectedLabels) || !Object.values(value.expectedLabels).every((item) => typeof item === "string")) {
+        throw new Error('"expectedLabels" must be an object of strings');
+      }
+      extra.expectedLabels = value.expectedLabels as Record<string, string>;
+    }
+    if (value.rubric !== undefined) {
+      if (typeof value.rubric !== "string" || !value.rubric.trim()) throw new Error('"rubric" must be a non-empty string');
+      extra.rubric = value.rubric;
+    }
+    if (value.answerable !== undefined) {
+      if (typeof value.answerable !== "boolean") throw new Error('"answerable" must be a boolean');
+      extra.answerable = value.answerable;
+    }
+    if (value.questionType !== undefined) {
+      if (!DATASET_QUESTION_TYPES.includes(value.questionType as DatasetQuestionType)) {
+        throw new Error(`"questionType" must be one of ${DATASET_QUESTION_TYPES.join(", ")}`);
+      }
+      extra.questionType = value.questionType as DatasetQuestionType;
+    }
+    if (value.sourceDialect !== undefined) {
+      if (value.sourceDialect !== "wisestack" && value.sourceDialect !== "deepeval" && value.sourceDialect !== "ragas") {
+        throw new Error('"sourceDialect" must be wisestack, deepeval, or ragas');
+      }
+      extra.sourceDialect = value.sourceDialect;
+    }
+    if (value.observation !== undefined) extra.observation = GoldenDatasetService.validateObservation(value.observation);
+    return extra;
+  }
+
+  private static validateTools(value: unknown): DatasetToolRef[] {
+    if (!Array.isArray(value) || value.length === 0) throw new Error('"expectedTools" must be a non-empty array');
+    return value.map((item) => {
+      if (!GoldenDatasetService.isPlainObject(item) || typeof item.name !== "string" || !item.name.trim()) {
+        throw new Error('"expectedTools" entries need a name');
+      }
+      return {
+        name: item.name,
+        ...(item.arguments !== undefined && GoldenDatasetService.isPlainObject(item.arguments)
+          ? { arguments: item.arguments as JsonObject }
+          : {}),
+      };
+    });
+  }
+
+  private static validateObservation(value: unknown): FrozenObservation {
+    if (!GoldenDatasetService.isPlainObject(value)) throw new Error('"observation" must be an object');
+    const observation: FrozenObservation = {};
+    if (value.response !== undefined) {
+      if (typeof value.response !== "string") throw new Error('"observation.response" must be a string');
+      observation.response = value.response;
+    }
+    if (value.retrievedContexts !== undefined) {
+      if (!Array.isArray(value.retrievedContexts) || !value.retrievedContexts.every((item) => typeof item === "string")) {
+        throw new Error('"observation.retrievedContexts" must be an array of strings');
+      }
+      observation.retrievedContexts = value.retrievedContexts;
+    }
+    if (value.toolsCalled !== undefined) observation.toolsCalled = GoldenDatasetService.validateTools(value.toolsCalled);
+    if (value.turns !== undefined) {
+      if (!Array.isArray(value.turns)) throw new Error('"observation.turns" must be an array');
+      observation.turns = value.turns.map((turn) => {
+        if (!GoldenDatasetService.isPlainObject(turn) || typeof turn.role !== "string" || typeof turn.content !== "string") {
+          throw new Error('"observation.turns" entries need role and content');
+        }
+        return { role: turn.role, content: turn.content } satisfies DatasetTurn;
+      });
+    }
+    return observation;
+  }
+
+  static prepareStoredSamples(samples: GoldenDatasetSample[]): { samples: GoldenDatasetSample[]; profile: DatasetProfile } {
+    const profile = profileSamples(samples);
+    const stored = samples.map((sample) => {
+      const { sourceDialect: _dialect, ...rest } = sample;
+      return rest;
+    });
+    return { samples: stored, profile };
   }
 
   private static validateExpected(value: unknown): ExpectedAssertion {
@@ -649,6 +829,7 @@ export class GoldenDatasetService {
 
   private computeMetadata(
     samples: GoldenDatasetSample[],
+    profile?: DatasetProfile,
   ): GoldenDatasetVersionDocument["metadata"] {
     const sampleCount = samples.length;
     const totalInputLen = samples.reduce(
@@ -659,11 +840,17 @@ export class GoldenDatasetService {
       (total, sample) => total + JSON.stringify(sample.expected).length,
       0,
     );
+    const resolved = profile ?? profileSamples(samples);
 
     return {
       sampleCount,
       avgInputLength: sampleCount > 0 ? Math.round(totalInputLen / sampleCount) : 0,
       avgOutputLength: sampleCount > 0 ? Math.round(totalOutputLen / sampleCount) : 0,
+      family: resolved.family,
+      turnMode: resolved.turnMode,
+      sourceDialect: resolved.sourceDialect,
+      reviewStatus: resolved.reviewStatus,
+      warnings: resolved.warnings,
     };
   }
 

@@ -200,6 +200,9 @@ export class GoldenDatasetRepository {
     if (input.description !== undefined) {
       setFields.description = input.description;
     }
+    if (input.reviewStatus !== undefined) {
+      setFields.reviewStatus = input.reviewStatus;
+    }
 
     return this.db
       .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
@@ -280,6 +283,15 @@ export class GoldenDatasetRepository {
         GOLDEN_DATASET_VERSIONS_COLLECTION,
       )
       .findOne({ _id: versionId, organizationId: this.orgId });
+  }
+
+  async markCurrentVersionReviewed(dataset: GoldenDatasetDocument): Promise<void> {
+    const current = dataset.versions.find((version) => version.version === dataset.currentVersion);
+    if (!current) return;
+    await this.db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).updateOne(
+      { _id: current.versionId, organizationId: this.orgId },
+      { $set: { "metadata.reviewStatus": "reviewed" } },
+    );
   }
 
   async getVersionByNumber(

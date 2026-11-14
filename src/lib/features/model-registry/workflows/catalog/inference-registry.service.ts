@@ -11,7 +11,7 @@ import type {
 } from "./model-registry.schema";
 import {
   INFERENCE_SYNTHETIC_ID_PREFIX,
-  isOpenRouterLatestAlias,
+  isOpenRouterNonProviderId,
   normalizeRegistrySlug,
   openRouterSlugTail,
   type InferenceModelDocument,
@@ -798,7 +798,7 @@ export class InferenceRegistryService {
     let rows: RegistryInferenceListRow[] = [];
     for (const doc of docs) {
       const inferenceId = openRouterIdOf(doc);
-      if (!inferenceId || isOpenRouterLatestAlias(inferenceId)) continue;
+      if (!inferenceId || isOpenRouterNonProviderId(inferenceId)) continue;
 
       const tail = openRouterSlugTail(inferenceId);
       const catalog = lookupCatalogModel(bySlug, tail);
@@ -979,7 +979,7 @@ export class InferenceRegistryService {
 
     const doc = unwrapInferenceDocument(raw);
     const inferenceId = openRouterIdOf(doc);
-    if (!inferenceId || isOpenRouterLatestAlias(inferenceId)) return null;
+    if (!inferenceId || isOpenRouterNonProviderId(inferenceId)) return null;
 
     const tail = openRouterSlugTail(inferenceId);
     const catalogMatches =
@@ -1064,7 +1064,7 @@ export class InferenceRegistryService {
 
     for (const doc of docs) {
       const inferenceId = openRouterIdOf(doc);
-      if (!inferenceId || isOpenRouterLatestAlias(inferenceId)) continue;
+      if (!inferenceId || isOpenRouterNonProviderId(inferenceId)) continue;
       const catalog = lookupCatalogModel(bySlug, openRouterSlugTail(inferenceId));
       const catalogId = catalogModelIdFromInferenceDoc(doc, catalog);
       if (!catalogId) continue;

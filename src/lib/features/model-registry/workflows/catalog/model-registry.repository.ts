@@ -180,8 +180,8 @@ export class ModelRegistryRepository {
       .collection<ProviderDocument>(PROVIDERS_COLLECTION)
       .find({
         status: { $ne: "inactive" },
-        slug: { $not: /^~/ },
-        name: { $not: /^~/ },
+        slug: { $not: /^(?:~|@preset$)/i },
+        name: { $not: /^(?:~|@preset$)/i },
       })
       .sort({ name: 1 })
       .toArray();

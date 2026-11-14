@@ -76,6 +76,24 @@
           "type": "object",
           "additionalProperties": true,
           "description": "Pass-through bag for orchestrator-only hints (e.g. mock_scenario). Real Execution Plane ignores unknown keys."
+        },
+        "judge": {
+          "type": "object",
+          "additionalProperties": true,
+          "required": ["model_id"],
+          "properties": {
+            "model_id": { "type": "string", "minLength": 1 },
+            "provider_id": { "type": "string", "minLength": 1 },
+            "inference_id": { "type": "string" },
+            "provider_slug": { "type": "string" },
+            "adapter": { "type": "string" },
+            "api_base_url": { "type": "string" },
+            "api_key": { "type": "string" },
+            "temperature": { "type": "number" },
+            "seed": { "type": "integer" },
+            "prompt_template_id": { "type": "string" }
+          },
+          "description": "Catalog model used only for llm_judge metrics. Not added to the candidate list."
         }
       }
     }

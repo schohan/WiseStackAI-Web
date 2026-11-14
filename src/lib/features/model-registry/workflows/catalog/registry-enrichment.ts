@@ -43,6 +43,135 @@ function mapEndpoint(e: OpenRouterEndpoint): RegistryHostingEndpoint {
   };
 }
 
+/**
+ * OpenRouter lists one provider more than once when only the routing tag
+ * changes (a region pin versus the default route). Those rows share a
+ * provider, quantization, and price, so they are one host.
+ */
+export function dedupeOpenRouterEndpoints(
+  endpoints: readonly OpenRouterEndpoint[],
+): OpenRouterEndpoint[] {
+  const order: string[] = [];
+  const byKey = new Map<string, OpenRouterEndpoint>();
+
+  for (const endpoint of endpoints) {
+    const key = hostingCodeKey(endpoint);
+    const existing = byKey.get(key);
+    if (!existing) {
+      order.push(key);
+      byKey.set(key, endpoint);
+      continue;
+    }
+    byKey.set(key, preferHostingEndpoint(existing, endpoint));
+  }
+
+  return order.map((key) => byKey.get(key)!);
+}
+
+function hostingCodeKey(endpoint: OpenRouterEndpoint): string {
+  return [
+    endpoint.providerName.trim().toLowerCase(),
+    normalizeQuantization(endpoint.quantization),
+    pricingSignature(endpoint.pricing),
+  ].join("\u0000");
+}
+
+function normalizeQuantization(value: string | undefined): string {
+  const quantization = value?.trim().toLowerCase() ?? "";
+  if (!quantization || quantization === "unknown" || quantization === "none") return "";
+  return quantization;
+}
+
+function pricingSignature(pricing: OpenRouterEndpoint["pricing"] | undefined): string {
+  if (!pricing) return "";
+  const parts: string[] = [];
+  for (const key of Object.keys(pricing).sort()) {
+    const normalized = normalizePricingValue(pricing[key]);
+    if (!normalized) continue;
+    if (key === "discount" && normalized === "0") continue;
+    parts.push(`${key}=${normalized}`);
+  }
+  return parts.join("&");
+}
+
+function normalizePricingValue(value: unknown): string {
+  if (typeof value === "number" && Number.isFinite(value)) return String(value);
+  if (typeof value === "string") {
+    const trimmed = value.trim();
+    if (!trimmed) return "";
+    const numeric = Number(trimmed);
+    return Number.isFinite(numeric) ? String(numeric) : trimmed;
+  }
+  return "";
+}
+
+function preferHostingEndpoint(
+  current: OpenRouterEndpoint,
+  incoming: OpenRouterEndpoint,
+): OpenRouterEndpoint {
+  const primary = hostingEndpointRank(incoming) > hostingEndpointRank(current) ? incoming : current;
+  const secondary = primary === current ? incoming : current;
+  const contextLength = maxFinite(primary.contextLength, secondary.contextLength);
+  const maxCompletionTokens = maxFiniteNullable(
+    primary.maxCompletionTokens,
+    secondary.maxCompletionTokens,
+  );
+  return {
+    ...primary,
+    contextLength,
+    maxCompletionTokens,
+    uptimeLast30m: bestUptime(primary.uptimeLast30m, secondary.uptimeLast30m),
+  };
+}
+
+function hostingEndpointRank(endpoint: OpenRouterEndpoint): number {
+  const uptime = finiteNumber(endpoint.uptimeLast30m);
+  return (uptime ?? -1) * 1_000_000 + (finiteNumber(endpoint.maxCompletionTokens) ?? 0);
+}
+
+function bestUptime(
+  primary: number | null | undefined,
+  secondary: number | null | undefined,
+): number | null | undefined {
+  const a = finiteNumber(primary);
+  const b = finiteNumber(secondary);
+  if (a == null) return b == null ? primary : secondary;
+  if (b == null) return primary;
+  return a >= b ? primary : secondary;
+}
+
+function maxFinite(a: number | undefined, b: number | undefined): number | undefined {
+  const left = finiteNumber(a);
+  const right = finiteNumber(b);
+  if (left == null) return right == null ? a : b;
+  if (right == null) return a;
+  return left >= right ? a : b;
+}
+
+function maxFiniteNullable(
+  a: number | null | undefined,
+  b: number | null | undefined,
+): number | null | undefined {
+  const left = finiteNumber(a);
+  const right = finiteNumber(b);
+  if (left == null) return right == null ? a : b;
+  if (right == null) return a;
+  return left >= right ? a : b;
+}
+
+function finiteNumber(value: number | null | undefined): number | null {
+  return typeof value === "number" && Number.isFinite(value) ? value : null;
+}
+
+function distinctProviderCount(endpoints: readonly OpenRouterEndpoint[]): number | undefined {
+  const names = new Set<string>();
+  for (const endpoint of endpoints) {
+    const name = endpoint.providerName.trim().toLowerCase();
+    if (name) names.add(name);
+  }
+  return names.size > 0 ? names.size : undefined;
+}
+
 function priceRange(values: number[]): RegistryPriceRange | undefined {
   const positive = values.filter((v) => v > 0);
   if (positive.length === 0) return undefined;
@@ -102,7 +231,7 @@ export function resolveRegistryEnrichment(
     openRouterFromInferenceDoc(doc) ??
     undefined;
 
-  const endpoints = or?.endpoints ?? [];
+  const endpoints = dedupeOpenRouterEndpoints(or?.endpoints ?? []);
   const mappedEndpoints = endpoints.map(mapEndpoint);
 
   const inputPrices = mappedEndpoints.map((e) => e.inputPer1mTokens);
@@ -155,7 +284,7 @@ export function resolveRegistryEnrichment(
       ),
     isModerated: or?.topProvider?.isModerated,
     hostingEndpoints: mappedEndpoints.length > 0 ? mappedEndpoints : undefined,
-    hostingProviderCount: mappedEndpoints.length || undefined,
+    hostingProviderCount: distinctProviderCount(endpoints),
     priceRangeInputPer1m: priceRange(inputPrices),
     priceRangeOutputPer1m: priceRange(outputPrices),
     extendedPricing: extendedPricingFromRecord(

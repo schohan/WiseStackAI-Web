@@ -369,6 +369,93 @@ describe("registry refresh uses keys and URLs stored on the provider source", ()
     }
   });
 
+  it("skips OpenRouter @preset models and retires that provider", async () => {
+    const slug = `zz-or-preset-${suffix()}`;
+    const prefix = `zzpreset${suffix()}`;
+    const doc = await createSource(
+      {
+        name: "OpenRouter",
+        slug,
+        adapter: "openrouter",
+        modelsUrl: "https://catalog.example.test/api/v1/models",
+        apiKey: "sk-db-openrouter-preset",
+      },
+      [prefix, "@preset"],
+    );
+    const presetProvider = await db.collection(PROVIDERS_COLLECTION).insertOne({
+      name: "@preset",
+      slug: "@preset",
+      status: "active",
+      sourceKeys: { openrouter: "@preset" },
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const inferenceId = "@preset/basic-preset-with-web-search";
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertOne({
+      id: inferenceId,
+      providerSlug: "@preset",
+      status: "active",
+      name: "Preset: Web Analyst",
+    });
+    await db.collection(STAGED_MODELS_COLLECTION).insertOne({
+      providerId: presetProvider.insertedId,
+      identifier: "basic-preset-with-web-search",
+      displayName: "Preset: Web Analyst",
+      status: "active",
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    installFetch((call) => {
+      if (call.url.endsWith("/key")) return json(200, { data: { label: "ok" } });
+      if (call.url.endsWith("/endpoints")) {
+        return json(200, { data: { endpoints: [{ provider_name: "Example Host", tag: "default" }] } });
+      }
+      if (isOpenRouterModelsList(call.url)) {
+        return json(200, {
+          data: [
+            {
+              id: `${prefix}/tiny-model`,
+              name: "Tiny Model",
+              architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+            },
+            {
+              id: inferenceId,
+              name: "Preset: Web Analyst",
+              architecture: { input_modalities: ["text"], output_modalities: ["text"] },
+            },
+          ],
+        });
+      }
+      return json(500, { error: call.url });
+    });
+
+    try {
+      const finished = await runRefresh(doc._id, ["openrouter"]);
+      expect(finished.status).toBe("completed");
+      expect(finished.stats.totalFetched).toBe(1);
+      expect(
+        await db.collection(PROVIDERS_COLLECTION).findOne({ _id: presetProvider.insertedId }),
+      ).toMatchObject({ status: "inactive" });
+      expect(
+        await db.collection(STAGED_MODELS_COLLECTION).findOne({
+          providerId: presetProvider.insertedId,
+          identifier: "basic-preset-with-web-search",
+        }),
+      ).toMatchObject({ status: "inactive" });
+      expect(
+        await db.collection(INFERENCE_MODELS_COLLECTION).findOne({ id: inferenceId }),
+      ).toMatchObject({ status: "inactive" });
+      expect(
+        await db.collection(STAGED_MODELS_COLLECTION).findOne({ identifier: "tiny-model" }),
+      ).toMatchObject({ displayName: "Tiny Model", status: "active" });
+      expect(
+        await db.collection(PROVIDERS_COLLECTION).findOne({ slug: "@preset", status: "active" }),
+      ).toBeNull();
+    } finally {
+      await db.collection(INFERENCE_MODELS_COLLECTION).deleteMany({ id: inferenceId });
+    }
+  });
+
   it("refreshes an OpenAI-compatible source with the stored key and models URL", async () => {
     const id = suffix();
     const slug = `zz-direct-${id}`;

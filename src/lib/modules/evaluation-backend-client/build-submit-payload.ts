@@ -2,6 +2,7 @@ import type { ObjectId } from "mongodb";
 import { resolveModelPricing } from "../../features/model-registry/workflows/catalog/model-pricing";
 import type { ModelDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import type { EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
+import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge } from "../../features/evaluations/workflows/runs/evaluation.schema";
 import type { GoldenDatasetSample } from "../../features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import {
   toInferenceCredentialWire,
@@ -50,6 +51,18 @@ export interface EvalSubmitPayload {
     timeout_seconds?: number;
     max_retries?: number;
     metadata?: Record<string, unknown>;
+    judge?: {
+      model_id: string;
+      provider_id: string;
+      inference_id?: string;
+      provider_slug?: string;
+      api_base_url?: string;
+      api_key?: string;
+      adapter?: string;
+      temperature: number;
+      seed?: number;
+      prompt_template_id: string;
+    };
   };
   model_ids: string[];
   runs_per_sample: number;
@@ -75,6 +88,7 @@ export function buildEvalSubmitPayload(input: {
   mockScenario?: string;
   credentialsByProviderId?: Map<string, ResolvedInferenceCredentials | null>;
   providersById?: Map<string, ProviderDocument>;
+  judgeModel?: ModelDocument | null;
 }): EvalSubmitPayload {
   const { evaluation, organizationId, samples, models } = input;
   const config = evaluation.config;
@@ -159,6 +173,19 @@ export function buildEvalSubmitPayload(input: {
       ...(timeoutSeconds !== undefined ? { timeout_seconds: timeoutSeconds } : {}),
       max_retries: maxRetries,
       ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
+      ...(input.judgeModel && config.metrics.some(metricUsesJudge)
+        ? {
+            judge: {
+              model_id: input.judgeModel._id.toString(),
+              provider_id: input.judgeModel.providerId.toString(),
+              ...credentialsFor(input.judgeModel.providerId),
+              ...inferenceFor(input.judgeModel),
+              temperature: config.judge?.temperature ?? 0,
+              ...(typeof config.judge?.seed === "number" ? { seed: config.judge.seed } : {}),
+              prompt_template_id: config.judge?.promptTemplateId ?? JUDGE_PROMPT_TEMPLATE_ID,
+            },
+          }
+        : {}),
     },
     model_ids: evaluation.modelIds.map((id) => id.toString()),
     runs_per_sample: runs,

@@ -1,0 +1,6 @@
+[
+  {
+    "scenario": "User wants to cancel their subscription.",
+    "expected_outcome": "The plan is cancelled and the user receives a confirmation."
+  }
+]

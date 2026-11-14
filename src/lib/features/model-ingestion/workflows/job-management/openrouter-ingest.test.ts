@@ -9,7 +9,10 @@ import {
   providerNameFromPrefix,
   splitOpenRouterId,
 } from "./openrouter-ingest";
-import { isOpenRouterLatestAlias } from "../../../model-registry/workflows/catalog/inference-model.schema";
+import {
+  isOpenRouterLatestAlias,
+  isOpenRouterPreset,
+} from "../../../model-registry/workflows/catalog/inference-model.schema";
 import type { OpenRouterModel } from "./openrouter-client";
 import type { OpenRouterPublicEndpoint } from "./openrouter-endpoints-client";
 
@@ -82,6 +85,19 @@ describe("openrouter-ingest", () => {
         ...SAMPLE_MODEL,
         id: "~openai/gpt-latest",
         name: "OpenAI: GPT Latest",
+      }),
+    ).toBeNull();
+  });
+
+  it("rejects OpenRouter presets so @preset is not a provider", () => {
+    expect(isOpenRouterPreset("@preset/basic-preset-with-web-search")).toBe(true);
+    expect(isOpenRouterPreset("@Preset")).toBe(true);
+    expect(isOpenRouterPreset("openai/gpt-4o")).toBe(false);
+    expect(
+      buildStagedModelUpsertFromOpenRouter({
+        ...SAMPLE_MODEL,
+        id: "@preset/basic-preset-with-web-search",
+        name: "Preset: Web Analyst",
       }),
     ).toBeNull();
   });
