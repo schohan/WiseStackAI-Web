@@ -1,4 +1,5 @@
 <script lang="ts">
+	import DatasetRecordSlideOver from "./DatasetRecordSlideOver.svelte";
 	import type { ExpectedAssertion, JsonValue } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 	import {
 		expectedPreviewText,
@@ -78,6 +79,25 @@
 	let importError = $state<string | null>(null);
 
 	let expandedSampleId = $state<string | null>(null);
+	let recordOpen = $state(false);
+	let recordTitle = $state("Row");
+	let record = $state<Record<string, unknown> | null>(null);
+
+	function openRow(row: GoldenSampleRow, index: number) {
+		record = row as unknown as Record<string, unknown>;
+		recordTitle = `Row ${index + 1}`;
+		recordOpen = true;
+	}
+
+	function closeRecord() {
+		recordOpen = false;
+	}
+
+	function onRowKey(event: KeyboardEvent, row: GoldenSampleRow, index: number) {
+		if (event.key !== "Enter" && event.key !== " ") return;
+		event.preventDefault();
+		openRow(row, index);
+	}
 
 	let effectiveTeamId = $derived(
 		importTeamId && importTeamId.length > 0 ? importTeamId : selectedTeamId,
@@ -418,7 +438,14 @@
 												</thead>
 												<tbody>
 													{#each previewRows as row, i (i)}
-														<tr class="border-t border-slate-100 dark:border-gray-800">
+														<tr
+															class="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-gray-800 dark:hover:bg-gray-800/60"
+															tabindex="0"
+															role="button"
+															aria-label="View full row {i + 1}"
+															onclick={() => openRow(row, i)}
+															onkeydown={(event) => onRowKey(event, row, i)}
+														>
 															<td class="p-2 text-slate-400 align-top">{i + 1}</td>
 															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowInput(row), 120)}</td>
 															<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowExpected(row), 120)}</td>
@@ -522,7 +549,14 @@
 								</thead>
 								<tbody>
 									{#each previewRows as row, i (i)}
-										<tr class="border-t border-slate-100 dark:border-gray-800">
+										<tr
+											class="cursor-pointer border-t border-slate-100 hover:bg-slate-50 dark:border-gray-800 dark:hover:bg-gray-800/60"
+											tabindex="0"
+											role="button"
+											aria-label="View full row {i + 1}"
+											onclick={() => openRow(row, i)}
+											onkeydown={(event) => onRowKey(event, row, i)}
+										>
 											<td class="p-2 text-slate-400 align-top">{i + 1}</td>
 											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowInput(row), 120)}</td>
 											<td class="p-2 text-slate-700 dark:text-slate-300 align-top max-w-[14rem]">{truncate(rowExpected(row), 120)}</td>
@@ -559,4 +593,12 @@
 	{#if !canCreate}
 		<p class="text-xs text-slate-500 dark:text-slate-400">You don’t have permission to import datasets. Ask an admin for dataset.create access.</p>
 	{/if}
+
+	<DatasetRecordSlideOver
+		open={recordOpen}
+		title={recordTitle}
+		subtitle={previewEntry?.title}
+		{record}
+		onclose={closeRecord}
+	/>
 </div>

@@ -1,3 +1,14 @@
+# Dataset row opens the full record
+
+Sample tables on Datasets truncate input and expected text. A row click opens the shared slide-over with the full record.
+
+## Review
+- [x] Dataset sample rows and sample-catalog preview rows open `GuideSlideOver`.
+- [x] The panel shows the full input, expected output, and any other fields on the record.
+- [ ] Click-through on `/app/datasets` still needs a signed-in session. The local browser login was rejected.
+
+---
+
 # Hide @preset from provider lists
 
 OpenRouter `@preset/...` ids are routing configs. The registry refresh skips them, retires an existing `@preset` provider, and provider lists ignore that prefix.

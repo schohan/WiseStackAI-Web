@@ -1,5 +1,6 @@
 <script lang="ts">
 	import DatasetUploader from "./DatasetUploader.svelte";
+	import DatasetRecordSlideOver from "./DatasetRecordSlideOver.svelte";
 	import { formatRunModel } from "../../lib/modules/platform-models/run-model";
 	import DatasetGuideButton from "./DatasetGuideButton.svelte";
 	import type {
@@ -73,6 +74,25 @@
 	let totalPages = $derived(Math.max(1, Math.ceil(totalSamples / PAGE_SIZE)));
 
 	let addingVersion = $state(false);
+	let recordOpen = $state(false);
+	let recordTitle = $state("Sample");
+	let record = $state<Record<string, unknown> | null>(null);
+
+	function openRecord(sample: Sample, index: number) {
+		record = sample as unknown as Record<string, unknown>;
+		recordTitle = `Sample ${page * PAGE_SIZE + index + 1}`;
+		recordOpen = true;
+	}
+
+	function closeRecord() {
+		recordOpen = false;
+	}
+
+	function onRecordKey(event: KeyboardEvent, sample: Sample, index: number) {
+		if (event.key !== "Enter" && event.key !== " ") return;
+		event.preventDefault();
+		openRecord(sample, index);
+	}
 
 	// Editing metadata
 	let editing = $state(false);
@@ -440,13 +460,20 @@
 							{#each samples as sample, i}
 								{@const inputText = sampleInputText(sample)}
 								{@const expectedText = sampleExpectedText(sample)}
-								<tr class="border-b border-slate-100 dark:border-gray-800">
+								<tr
+									class="cursor-pointer border-b border-slate-100 hover:bg-slate-50 dark:border-gray-800 dark:hover:bg-gray-800/60"
+									tabindex="0"
+									role="button"
+									aria-label="View full sample {page * PAGE_SIZE + i + 1}"
+									onclick={() => openRecord(sample, i)}
+									onkeydown={(event) => onRecordKey(event, sample, i)}
+								>
 									<td class="py-2 px-3 text-slate-400 text-xs">{page * PAGE_SIZE + i + 1}</td>
 									<td class="py-2 px-3 text-slate-700 dark:text-slate-300 max-w-xs">
-										<span class="block" title={inputText}>{truncate(inputText, 120)}</span>
+										<span class="block">{truncate(inputText, 120)}</span>
 									</td>
 									<td class="py-2 px-3 text-slate-700 dark:text-slate-300 max-w-xs">
-										<span class="block" title={expectedText}>{truncate(expectedText, 120)}</span>
+										<span class="block">{truncate(expectedText, 120)}</span>
 									</td>
 									<td class="py-2 px-3 text-slate-500 dark:text-slate-400 text-xs">
 										{sampleCriteriaText(sample)}
@@ -481,4 +508,12 @@
 				{/if}
 			{/if}
 		</div>
+
+	<DatasetRecordSlideOver
+		open={recordOpen}
+		title={recordTitle}
+		subtitle="{dataset.name} · v{selectedVersion}"
+		{record}
+		onclose={closeRecord}
+	/>
 {/if}
