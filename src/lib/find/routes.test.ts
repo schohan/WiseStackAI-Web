@@ -7,6 +7,7 @@ import {
 	isPromptsPath,
 	isWorkspacesPath,
 	workspaceSectionFromPath,
+	workspaceTargetFromPath,
 } from "./routes";
 
 describe("FIND_ROUTES", () => {
@@ -101,5 +102,24 @@ describe("workspaceSectionFromPath", () => {
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("overview");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/saved")).toBe("overview");
+	});
+});
+
+describe("workspaceTargetFromPath", () => {
+	it("identifies the open item and the library index", () => {
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/evaluations")).toEqual({
+			library: "evaluations",
+		});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/evaluations/ev1/runs/run1")).toEqual({
+			evaluationId: "ev1",
+		});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/evaluations/new")).toEqual({});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/model-matcher")).toEqual({
+			library: "model-matcher",
+		});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/trials/tr1")).toEqual({
+			matchId: "tr1",
+		});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/model-matcher/new")).toEqual({});
 	});
 });

@@ -8,6 +8,10 @@ import {
   EvaluationInvalidStateError,
 } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
 import { DRIFT_ALERTS_COLLECTION } from "../../../lib/features/drift/workflows/watch/drift.schema.js";
+import {
+  GOLDEN_DATASETS_COLLECTION,
+  GOLDEN_DATASET_VERSIONS_COLLECTION,
+} from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
 
 let db: Db;
 let orgId: ObjectId;
@@ -118,6 +122,71 @@ describe("evaluation archive and delete", () => {
       await db.collection(EVALUATION_RESULTS_COLLECTION).countDocuments({ organizationId: orgId }),
     ).toBe(0);
     expect(await db.collection(DRIFT_ALERTS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
+  });
+
+  it("discards a draft that has never been run, including its private dataset", async () => {
+    const doc = definition("draft");
+    const datasetId = new ObjectId();
+    await db.collection(EVALUATIONS_COLLECTION).insertOne(doc);
+    await db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
+      _id: datasetId,
+      organizationId: orgId,
+      scope: "evaluation",
+      evaluationId: doc._id,
+      status: "active",
+      name: "Private sample",
+    });
+    await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).insertOne({
+      _id: new ObjectId(),
+      organizationId: orgId,
+      datasetId,
+    });
+
+    const service = new EvaluationService(db, orgId);
+    await service.discardDraftEvaluation(doc._id, ctx);
+
+    expect(await db.collection(EVALUATIONS_COLLECTION).countDocuments({ _id: doc._id })).toBe(0);
+    expect(await db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({ _id: datasetId })).toBe(0);
+    expect(
+      await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).countDocuments({ datasetId }),
+    ).toBe(0);
+  });
+
+  it("refuses to discard an evaluation that is no longer a draft", async () => {
+    const doc = definition("active");
+    await db.collection(EVALUATIONS_COLLECTION).insertOne(doc);
+    const service = new EvaluationService(db, orgId);
+    await expect(service.discardDraftEvaluation(doc._id, ctx)).rejects.toBeInstanceOf(
+      EvaluationInvalidStateError,
+    );
+    expect(await db.collection(EVALUATIONS_COLLECTION).countDocuments({ _id: doc._id })).toBe(1);
+  });
+
+  it("refuses to discard a draft that already has a run", async () => {
+    const doc = definition("draft");
+    const now = new Date();
+    await db.collection(EVALUATIONS_COLLECTION).insertMany([
+      doc,
+      {
+        _id: new ObjectId(),
+        organizationId: orgId,
+        teamId,
+        presetId,
+        kind: "run",
+        definitionId: doc._id,
+        name: doc.name,
+        status: "queued",
+        modelIds: [],
+        createdBy: ctx.actorId,
+        createdAt: now,
+        updatedAt: now,
+      },
+    ]);
+    const service = new EvaluationService(db, orgId);
+    await expect(service.discardDraftEvaluation(doc._id, ctx)).rejects.toBeInstanceOf(
+      EvaluationInvalidStateError,
+    );
+    expect(await db.collection(EVALUATIONS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(2);
   });
 
   it("refuses to archive a run", async () => {

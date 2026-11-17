@@ -155,6 +155,29 @@ export function workspaceSectionFromPath(pathname: string): WorkspaceDetailTab {
 	return "overview";
 }
 
+/** Open evaluation, open match, or the library index inside a workspace path. */
+export function workspaceTargetFromPath(pathname: string): {
+	evaluationId?: string;
+	matchId?: string;
+	library?: "evaluations" | "model-matcher";
+} {
+	const path = pathname.split("?")[0].replace(/\/+$/, "") || "/";
+	const evaluation = path.match(/\/evaluations\/([^/]+)/);
+	if (evaluation) {
+		if (evaluation[1] === "new") return {};
+		return { evaluationId: evaluation[1] };
+	}
+	if (/\/evaluations$/.test(path)) return { library: "evaluations" };
+
+	const match = path.match(/\/(?:model-matcher|trials)\/([^/]+)/);
+	if (match) {
+		if (match[1] === "new") return {};
+		return { matchId: match[1] };
+	}
+	if (/\/(?:model-matcher|trials)$/.test(path)) return { library: "model-matcher" };
+	return {};
+}
+
 /**
  * Evaluations always live inside a workspace. With a workspace id this points at
  * the workspace's evaluations tab; without one it falls back to the workspace hub.

@@ -8,6 +8,7 @@
 	} from "../../lib/find";
 	import {
 		deleteEvaluationDefinition,
+		discardEvaluationDraft,
 		setEvaluationArchived,
 	} from "../../lib/find/evaluation-api";
 	import type { WorkspaceEvaluation, WorkspaceEvaluationViewModel } from "../../lib/find";
@@ -94,21 +95,30 @@
 
 	async function removeEvaluation(evaluation: WorkspaceEvaluation) {
 		if (!canRun || actingId) return;
+		const isDraft = evaluation.status === "draft";
 		const activeRun = (evaluation.runs ?? []).some(
 			(run) => run.status === "queued" || run.status === "running",
 		);
-		const message = activeRun
-			? `Delete “${evaluation.name}”? In-progress runs will be cancelled, and the evaluation will be permanently removed.`
-			: `Delete “${evaluation.name}”? This permanently removes the evaluation and its runs.`;
+		const message = isDraft
+			? `Discard “${evaluation.name}”? This draft has not been run and will be permanently removed.`
+			: activeRun
+				? `Delete “${evaluation.name}”? In-progress runs will be cancelled, and the evaluation will be permanently removed.`
+				: `Delete “${evaluation.name}”? This permanently removes the evaluation and its runs.`;
 		if (!confirm(message)) return;
 		actingId = evaluation._id;
 		actionError = null;
 		openMenuId = null;
 		try {
-			await deleteEvaluationDefinition(orgId, evaluation._id);
+			if (isDraft) await discardEvaluationDraft(orgId, evaluation._id);
+			else await deleteEvaluationDefinition(orgId, evaluation._id);
 			onChanged?.();
 		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not delete this evaluation";
+			actionError =
+				err instanceof Error
+					? err.message
+					: isDraft
+						? "Could not discard this evaluation"
+						: "Could not delete this evaluation";
 		} finally {
 			actingId = null;
 		}
@@ -318,7 +328,7 @@
 										disabled={actingId === view.evaluation._id}
 										onclick={() => removeEvaluation(view.evaluation)}
 									>
-										Delete
+										{view.evaluation.status === "draft" ? "Discard" : "Delete"}
 									</button>
 								{/if}
 							</div>

@@ -19,10 +19,10 @@ describe("workspaceNavLinks", () => {
 });
 
 describe("workspaceOpenHref", () => {
-	it("opens the first available section", () => {
-		expect(workspaceOpenHref("ws1", all)).toBe("/app/workspaces/ws1/model-matcher");
+	it("opens the combined item list when either workflow is available", () => {
+		expect(workspaceOpenHref("ws1", all)).toBe("/app/workspaces/ws1");
 		expect(workspaceOpenHref("ws1", { modelMatcher: false, evaluations: true })).toBe(
-			"/app/workspaces/ws1/evaluations",
+			"/app/workspaces/ws1",
 		);
 	});
 

@@ -8,6 +8,7 @@
 	import {
 		createDraftEvaluation,
 		createEvaluationRun,
+		discardEvaluationDraft,
 		updateEvaluationDraft,
 		updateEvaluationModelSelection,
 	} from "../../lib/find/evaluation-api";
@@ -65,6 +66,7 @@
 
 	let evaluationDescription = $state("");
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
+	let draftStatus = $state<string | null>(null);
 
 	let allModels = $state<RegistryModelForMatch[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
@@ -81,6 +83,7 @@
 	let selectedDatasetVersion = $state(0);
 
 	let submitting = $state(false);
+	let discarding = $state(false);
 	let error = $state<string | null>(null);
 
 	let suggestedMetrics = $state<string[]>([]);
@@ -141,6 +144,9 @@
 		})),
 	);
 
+	const canDiscardDraft = $derived(Boolean(draftEvaluationId) && draftStatus === "draft");
+	const wizardBusy = $derived(submitting || discarding);
+
 	const datasetContinueHint = $derived(
 		currentStep === "dataset" && !selectedDatasetId
 			? "Choose a dataset or a sample template to continue."
@@ -192,6 +198,7 @@
 			window.location.href = FIND_ROUTES.workspaceEvaluationDetail(workspaceId, ev._id);
 			return;
 		}
+		draftStatus = ev.status === "draft" ? "draft" : null;
 		if (ev.datasetId && ev.shortlistedModelIds?.length) {
 			currentStep = "run";
 		} else if (ev.shortlistedModelIds?.length) {
@@ -250,6 +257,7 @@
 				description: evaluationDescription.trim() || undefined,
 			});
 			draftEvaluationId = ev._id;
+			draftStatus = ev.status || "draft";
 			datasetsFetchedForEvalId = null;
 		} else {
 			await updateEvaluationDraft(orgId, draftEvaluationId, {
@@ -277,7 +285,7 @@
 	}
 
 	async function goToStep(target: EvaluationCreationStepId) {
-		if (target === currentStep || submitting) return;
+		if (target === currentStep || wizardBusy) return;
 		if (!canSelectEvaluationStep(target, stepGate)) return;
 
 		error = null;
@@ -430,7 +438,7 @@
 	}
 
 	async function startRun() {
-		if (!draftEvaluationId) return;
+		if (!draftEvaluationId || wizardBusy) return;
 		if (selectedMetrics.length === 0) {
 			error = "Select at least one evaluation metric.";
 			return;
@@ -478,8 +486,26 @@
 	function goBack() {
 		error = null;
 		const idx = stepIndex(currentStep);
-		if (idx <= 0 || submitting) return;
+		if (idx <= 0 || wizardBusy) return;
 		currentStep = EVALUATION_CREATION_STEPS[idx - 1].id;
+	}
+
+	async function discardDraft() {
+		if (!draftEvaluationId || !canDiscardDraft || wizardBusy) return;
+		const name = evaluationName.trim();
+		const message = name
+			? `Discard “${name}”? This draft has not been run and will be permanently removed.`
+			: "Discard this draft? It has not been run and will be permanently removed.";
+		if (!confirm(message)) return;
+		discarding = true;
+		error = null;
+		try {
+			await discardEvaluationDraft(orgId, draftEvaluationId);
+			window.location.href = FIND_ROUTES.workspaceEvaluations(workspaceId);
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Could not discard this evaluation";
+			discarding = false;
+		}
 	}
 
 	$effect(() => {
@@ -521,15 +547,27 @@
 </script>
 
 <div>
-	<EvaluationCreationStepper {currentStep} access={stepAccess} busy={submitting} onselect={(step) => void goToStep(step)} />
+	<EvaluationCreationStepper {currentStep} access={stepAccess} busy={wizardBusy} onselect={(step) => void goToStep(step)} />
 
-	<div class="mb-6">
-		<h1 class="text-xl font-semibold text-slate-900 dark:text-white">
-			Step {stepIndex(currentStep) + 1} · {currentStepMeta.label}
-		</h1>
-		<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-			{currentStepMeta.description}
-		</p>
+	<div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+		<div>
+			<h1 class="text-xl font-semibold text-slate-900 dark:text-white">
+				Step {stepIndex(currentStep) + 1} · {currentStepMeta.label}
+			</h1>
+			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
+				{currentStepMeta.description}
+			</p>
+		</div>
+		{#if canDiscardDraft}
+			<button
+				type="button"
+				class="btn btn--danger shrink-0 text-sm"
+				disabled={wizardBusy}
+				onclick={discardDraft}
+			>
+				{discarding ? "Discarding…" : "Discard draft"}
+			</button>
+		{/if}
 	</div>
 
 	{#if error}
@@ -656,7 +694,7 @@
 						<button
 							type="button"
 							class="btn btn--secondary mb-4"
-							disabled={submitting}
+							disabled={wizardBusy}
 							onclick={() => void markDatasetReviewed()}
 						>
 							Mark dataset reviewed
@@ -667,7 +705,7 @@
 						{taskKinds}
 						{includeRetrieverMetrics}
 						bind:selectedMetrics
-						disabled={submitting}
+						disabled={wizardBusy}
 					/>
 					{#if needsJudge}
 						<label class="mt-4 block text-sm font-medium text-slate-900 dark:text-white" for="judge-model">
@@ -680,7 +718,7 @@
 							id="judge-model"
 							class="form-input"
 							bind:value={judgeModelId}
-							disabled={submitting}
+							disabled={wizardBusy}
 						>
 							<option value="">Select a judge</option>
 							{#each judgeChoices as model (model._id)}
@@ -693,7 +731,7 @@
 					<div class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-6">
 						<EvaluationRunConfig
 							config={runConfig}
-							disabled={submitting}
+							disabled={wizardBusy}
 							onchange={(config) => (runConfig = config)}
 						/>
 					</div>
@@ -715,7 +753,7 @@
 		<button
 			type="button"
 			class="btn btn--secondary"
-			disabled={currentStep === "details" || submitting}
+			disabled={currentStep === "details" || wizardBusy}
 			onclick={goBack}
 		>
 			Back
@@ -735,7 +773,7 @@
 				<button
 					type="button"
 					class="btn btn--primary"
-					disabled={selectedModelIds.size === 0 || submitting}
+					disabled={selectedModelIds.size === 0 || wizardBusy}
 					onclick={continueFromModels}
 				>
 					Continue to dataset
@@ -745,7 +783,7 @@
 					<button
 						type="button"
 						class="btn btn--primary"
-						disabled={submitting || !selectedDatasetId || selectedDatasetVersion <= 0}
+						disabled={wizardBusy || !selectedDatasetId || selectedDatasetVersion <= 0}
 						onclick={continueFromDataset}
 					>
 						Continue to run
@@ -760,7 +798,7 @@
 				<button
 					type="button"
 					class="btn btn--primary"
-					disabled={submitting || selectedMetrics.length === 0}
+					disabled={wizardBusy || selectedMetrics.length === 0}
 					onclick={startRun}
 				>
 					{submitting ? "Submitting…" : "Submit evaluation"}

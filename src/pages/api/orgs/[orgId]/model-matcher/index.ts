@@ -9,6 +9,7 @@ import {
   withModelMatcherAuth,
 } from "../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-http";
 import { serializeModelMatcher } from "../../../../../lib/features/model-matcher/workflows/matcher/model-matcher.service";
+import { attachCreators } from "../../../../../lib/modules/auth/creator-profiles";
 import {
   loadPromptActor,
   withPromptProvenance,
@@ -31,7 +32,9 @@ export async function GET(context: APIContext): Promise<Response> {
   try {
     const service = trialService(auth.db, auth.orgId, auth);
     const trials = await service.listByPreset(presetId, { archived });
-    return jsonResponse({ trials: trials.map(serializeModelMatcher) });
+    return jsonResponse({
+      trials: await attachCreators(auth.db, trials.map(serializeModelMatcher)),
+    });
   } catch (err) {
     return trialErrorResponse(err);
   }

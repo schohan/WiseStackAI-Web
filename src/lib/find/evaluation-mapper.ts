@@ -17,6 +17,17 @@ function judgeFromConfig(value: unknown): { modelId: string; temperature?: numbe
 	};
 }
 
+function parseCreator(
+	raw: unknown,
+): WorkspaceEvaluation["creator"] {
+	if (!raw || typeof raw !== "object") return undefined;
+	const record = raw as Record<string, unknown>;
+	const name = typeof record.name === "string" ? record.name.trim() : "";
+	const email = typeof record.email === "string" ? record.email.trim() : "";
+	if (!name && !email) return undefined;
+	return { name: name || null, email: email || null };
+}
+
 function mapProgress(raw: Record<string, unknown> | undefined) {
 	if (
 		raw &&
@@ -158,6 +169,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 			? String(raw.triggeredByDriftAlertId)
 			: undefined,
 		runs: runsRaw?.map(evaluationRunRecordToWorkspaceRun),
+		creator: parseCreator(raw.creator),
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
 	};

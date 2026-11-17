@@ -4,8 +4,13 @@ import {
 	buildWorkspaceHomeActivity,
 	championModelLabel,
 	championTierLabel,
+	creatorLabel,
 	datasetsUsedByWorkspace,
 	formatWorkspaceRelativeTime,
+	filterWorkspaceWorkItems,
+	jumpItemsForTarget,
+	listWorkspaceWorkItems,
+	matchDisplayTitle,
 	type WorkspaceHomeActivity,
 } from "./workspace-home";
 import type { ModelMatcherRecord } from "../model-matcher-api";
@@ -173,6 +178,94 @@ describe("buildWorkspaceHomeActivity", () => {
 		expect(lists.recent).toHaveLength(8);
 		expect(lists.recent[0]?.name).toBe("Eval 8");
 		expect(lists.recent.some((item) => item.name === "Eval 0")).toBe(false);
+	});
+
+	it("uses the match's first line, creator, and updated time", () => {
+		const lists = buildWorkspaceHomeActivity(
+			"ws1",
+			[
+				evaluation({
+					_id: "ev1",
+					name: "Claims",
+					status: "archived",
+					creator: { name: "Grace", email: "grace@example.com" },
+				}),
+			],
+			[
+				match({
+					_id: "m1",
+					prompt: "  Summarize the claim.\nIgnore the rest.",
+					status: "completed",
+					createdAt: "2026-03-01T00:00:00.000Z",
+					updatedAt: "2026-03-08T00:00:00.000Z",
+					creator: { name: "", email: "ada@example.com" },
+				}),
+				match({
+					_id: "m-archived",
+					prompt: "Hidden",
+					status: "completed",
+					createdAt: "2026-03-09T00:00:00.000Z",
+					archivedAt: "2026-03-09T00:00:00.000Z",
+				}),
+			],
+		);
+		expect(lists.recent.map((item) => item.name)).toEqual(["Summarize the claim."]);
+		expect(lists.recent[0]?.creatorLabel).toBe("ada@example.com");
+		expect(lists.recent[0]?.at).toBe("2026-03-08T00:00:00.000Z");
+		expect(lists.recent[0]?.createdAt).toBe("2026-03-01T00:00:00.000Z");
+	});
+});
+
+describe("match titles and jump list", () => {
+	it("shortens a long first line and names the creator", () => {
+		const prompt = `${"a".repeat(90)}\nsecond line`;
+		expect(matchDisplayTitle(prompt)).toBe(`${"a".repeat(79)}…`);
+		expect(matchDisplayTitle(" \n ")).toBe("Untitled match");
+		expect(creatorLabel({ name: "Ada", email: "ada@example.com" })).toBe("Ada");
+		expect(creatorLabel({ name: " ", email: "ada@example.com" })).toBe("ada@example.com");
+	});
+
+	it("keeps the open item when it is outside the newest five", () => {
+		const evaluations = Array.from({ length: 6 }, (_, index) =>
+			evaluation({
+				_id: `ev-${index}`,
+				name: `Eval ${index}`,
+				updatedAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
+			}),
+		);
+		const items = listWorkspaceWorkItems("ws1", evaluations, []);
+		const jumped = jumpItemsForTarget(items, { evaluationId: "ev-0" });
+		expect(jumped.map((item) => item.name)).toEqual([
+			"Eval 0",
+			"Eval 5",
+			"Eval 4",
+			"Eval 3",
+			"Eval 2",
+			"Eval 1",
+		]);
+		expect(jumpItemsForTarget(items, {}).map((item) => item.name)).toEqual([
+			"Eval 5",
+			"Eval 4",
+			"Eval 3",
+			"Eval 2",
+			"Eval 1",
+		]);
+	});
+
+	it("filters the combined list by kind", () => {
+		const items = listWorkspaceWorkItems(
+			"ws1",
+			[evaluation({ _id: "ev1", name: "Claims" })],
+			[match({ _id: "m1", prompt: "Summarize", status: "completed", createdAt: "2026-03-02T00:00:00.000Z" })],
+		);
+		expect(filterWorkspaceWorkItems(items, "all").map((item) => item.kind)).toEqual([
+			"match",
+			"evaluation",
+		]);
+		expect(filterWorkspaceWorkItems(items, "matches").map((item) => item.kind)).toEqual(["match"]);
+		expect(filterWorkspaceWorkItems(items, "evaluations").map((item) => item.kind)).toEqual([
+			"evaluation",
+		]);
 	});
 });
 

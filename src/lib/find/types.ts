@@ -154,6 +154,11 @@ export interface WorkspaceEvaluation {
 	canonicalDataset?: WorkspaceCanonicalDataset;
 	triggeredByDriftAlertId?: string;
 	runs?: WorkspaceEvaluationRun[];
+	/** Person who created the evaluation, when their profile can be resolved. */
+	creator?: {
+		name: string | null;
+		email: string | null;
+	} | null;
 	createdAt: string;
 	updatedAt: string;
 }

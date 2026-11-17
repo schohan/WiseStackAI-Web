@@ -75,8 +75,37 @@ export interface WorkspaceHomeActivity {
 	href: string;
 	statusLabel: string;
 	statusClass: string;
+	/** When the work last changed. */
 	at: string;
+	createdAt: string;
+	creatorLabel: string | null;
 	inProgress: boolean;
+}
+
+/** Sidebar jump list length. The open item is kept even when it is older than this window. */
+export const WORKSPACE_JUMP_LIMIT = 5;
+
+const MATCH_TITLE_LIMIT = 80;
+
+/** First line of a match prompt, shortened so a card can use it as a title. */
+export function matchDisplayTitle(prompt: string): string {
+	const line = prompt
+		.split(/\r?\n/)
+		.map((part) => part.trim())
+		.find((part) => part.length > 0);
+	if (!line) return "Untitled match";
+	const compact = line.replace(/\s+/g, " ");
+	if (compact.length <= MATCH_TITLE_LIMIT) return compact;
+	return `${compact.slice(0, MATCH_TITLE_LIMIT - 1).trimEnd()}…`;
+}
+
+export function creatorLabel(
+	creator?: { name: string | null; email: string | null } | null,
+): string | null {
+	const name = creator?.name?.trim();
+	if (name) return name;
+	const email = creator?.email?.trim();
+	return email || null;
 }
 
 export interface WorkspaceHomeActivityLists {
@@ -115,11 +144,13 @@ function matchActivity(workspaceId: string, match: ModelMatcherRecord): Workspac
 		id: `match:${match._id}`,
 		kind: "match",
 		kindLabel: "Match",
-		name: match.prompt.trim() || "Untitled match",
+		name: matchDisplayTitle(match.prompt),
 		href: FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, match._id),
 		statusLabel: matchStatusLabel(match.status),
 		statusClass: evaluationStatusClass(match.status),
-		at: match.completedAt ?? match.createdAt,
+		at: match.updatedAt ?? match.completedAt ?? match.createdAt,
+		createdAt: match.createdAt,
+		creatorLabel: creatorLabel(match.creator),
 		inProgress,
 	};
 }
@@ -142,8 +173,60 @@ function evaluationActivity(
 		statusLabel: view.statusLabel,
 		statusClass: view.statusClass,
 		at: evaluation.updatedAt,
+		createdAt: evaluation.createdAt,
+		creatorLabel: creatorLabel(evaluation.creator),
 		inProgress,
 	};
+}
+
+/** Active matches and evaluations, newest activity first. Archived rows stay in the libraries. */
+export function listWorkspaceWorkItems(
+	workspaceId: string,
+	evaluations: WorkspaceEvaluation[],
+	matches: ModelMatcherRecord[],
+): WorkspaceHomeActivity[] {
+	const items = [
+		...matches
+			.filter((match) => !match.archivedAt)
+			.map((match) => matchActivity(workspaceId, match)),
+		...evaluations
+			.filter((evaluation) => evaluation.status !== "archived")
+			.map((evaluation) => evaluationActivity(workspaceId, evaluation)),
+	];
+	return items.sort(compareActivity);
+}
+
+/**
+ * Newest items for the sidebar. The open evaluation or match stays in the list
+ * when it is older than the window.
+ */
+export function jumpItemsForTarget(
+	items: WorkspaceHomeActivity[],
+	target: { evaluationId?: string; matchId?: string },
+	limit = WORKSPACE_JUMP_LIMIT,
+): WorkspaceHomeActivity[] {
+	const top = items.slice(0, limit);
+	const activeId = target.evaluationId
+		? `evaluation:${target.evaluationId}`
+		: target.matchId
+			? `match:${target.matchId}`
+			: "";
+	if (!activeId || top.some((item) => item.id === activeId)) return top;
+	const current = items.find((item) => item.id === activeId);
+	if (!current) return top;
+	return [current, ...top];
+}
+
+export type WorkspaceWorkFilter = "all" | "matches" | "evaluations";
+
+/** Keep the selected kinds. All leaves the list unchanged. */
+export function filterWorkspaceWorkItems(
+	items: WorkspaceHomeActivity[],
+	filter: WorkspaceWorkFilter,
+): WorkspaceHomeActivity[] {
+	if (filter === "matches") return items.filter((item) => item.kind === "match");
+	if (filter === "evaluations") return items.filter((item) => item.kind === "evaluation");
+	return items;
 }
 
 /** In-progress work, then the latest settled matches and evaluations. */
@@ -152,16 +235,10 @@ export function buildWorkspaceHomeActivity(
 	evaluations: WorkspaceEvaluation[],
 	matches: ModelMatcherRecord[],
 ): WorkspaceHomeActivityLists {
-	const items = [
-		...matches.map((match) => matchActivity(workspaceId, match)),
-		...evaluations.map((evaluation) => evaluationActivity(workspaceId, evaluation)),
-	];
+	const items = listWorkspaceWorkItems(workspaceId, evaluations, matches);
 	return {
-		inProgress: items.filter((item) => item.inProgress).sort(compareActivity),
-		recent: items
-			.filter((item) => !item.inProgress)
-			.sort(compareActivity)
-			.slice(0, RECENT_SETTLED_LIMIT),
+		inProgress: items.filter((item) => item.inProgress),
+		recent: items.filter((item) => !item.inProgress).slice(0, RECENT_SETTLED_LIMIT),
 	};
 }
 

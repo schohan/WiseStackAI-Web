@@ -891,6 +891,53 @@ export class EvaluationService {
     return updated;
   }
 
+  /**
+   * Permanently remove an evaluation that has never been run.
+   * A draft that already has a run must be deleted, not discarded.
+   */
+  async discardDraftEvaluation(
+    evaluationId: ObjectId,
+    ctx: EvaluationContext,
+  ): Promise<void> {
+    const definition = await this.requireDefinition(evaluationId);
+    if (definition.status !== "draft") {
+      throw new EvaluationInvalidStateError(definition.status, "discard");
+    }
+    const runs = await this.repo.findRunsForDefinition(evaluationId);
+    if (runs.some((run) => !run._id.equals(evaluationId))) {
+      throw new EvaluationInvalidStateError(
+        definition.status,
+        "discard",
+        "This evaluation has already been run.",
+      );
+    }
+
+    const datasets = await this.datasetRepo.findByEvaluation(evaluationId);
+    for (const dataset of datasets) {
+      await this.datasetRepo.deleteVersionsByDataset(dataset._id);
+      await this.datasetRepo.delete(dataset._id);
+    }
+
+    const deleted = await this.repo.deleteDefinitionCascade(evaluationId);
+    if (!deleted) throw new EvaluationNotFoundError(evaluationId.toString());
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.discard",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        before: {
+          name: definition.name,
+          status: definition.status,
+        },
+        after: null,
+        headers: ctx.headers,
+      }),
+    );
+  }
+
   async deleteEvaluation(
     evaluationId: ObjectId,
     ctx: EvaluationContext,

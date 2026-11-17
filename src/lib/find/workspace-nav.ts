@@ -40,10 +40,11 @@ export function workspaceNavLinks(
 	return links;
 }
 
-/** Where the workspace title goes: the first available section, or settings when none are available. */
+/** Where the workspace title goes: every item in the workspace, or settings when none can be opened. */
 export function workspaceOpenHref(
 	workspaceId: string,
 	access: WorkspaceSectionAccess,
 ): string {
-	return workspaceNavLinks(workspaceId, access)[0]?.href ?? FIND_ROUTES.workspaceSettings(workspaceId);
+	if (access.modelMatcher || access.evaluations) return FIND_ROUTES.workspace(workspaceId);
+	return FIND_ROUTES.workspaceSettings(workspaceId);
 }

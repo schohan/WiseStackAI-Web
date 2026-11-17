@@ -77,7 +77,13 @@ export interface ModelMatcherRecord {
   creditsEstimated: number;
   creditsCharged: number;
   errorMessage?: string;
+  /** Person who created the match, when their profile can be resolved. */
+  creator?: {
+    name: string | null;
+    email: string | null;
+  } | null;
   createdAt: string;
+  updatedAt?: string;
   completedAt?: string;
 }
 

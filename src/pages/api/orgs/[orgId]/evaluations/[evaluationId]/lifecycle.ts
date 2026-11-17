@@ -54,9 +54,17 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   const action = body.action;
-  if (action !== "archive" && action !== "restore" && action !== "delete") {
+  if (
+    action !== "archive" &&
+    action !== "restore" &&
+    action !== "delete" &&
+    action !== "discard"
+  ) {
     return jsonResponse(
-      { error: "action must be archive, restore, or delete", code: "VALIDATION_ERROR" },
+      {
+        error: "action must be archive, restore, delete, or discard",
+        code: "VALIDATION_ERROR",
+      },
       400,
     );
   }
@@ -69,8 +77,12 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new EvaluationService(db, orgId);
-    if (action === "delete") {
-      await service.deleteEvaluation(evaluationId, ctx);
+    if (action === "delete" || action === "discard") {
+      if (action === "discard") {
+        await service.discardDraftEvaluation(evaluationId, ctx);
+      } else {
+        await service.deleteEvaluation(evaluationId, ctx);
+      }
       return jsonResponse({ deleted: true });
     }
     const evaluation =

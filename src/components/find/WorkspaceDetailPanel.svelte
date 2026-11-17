@@ -14,17 +14,10 @@
 		type ModelMatcherAccess,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
-	import {
-		fetchPromptAccess,
-		getPromptTemplate,
-		listPromptTemplates,
-		promptSharingWord,
-		type PromptAccess,
-		type PromptTemplateRecord,
-	} from "../../lib/prompt-template-api";
 	import { workspaceOpenHref } from "../../lib/find/workspace-nav";
 	import {
 		buildWorkspaceHomeActivity,
+		formatWorkspaceHomeDate,
 		formatWorkspaceRelativeTime,
 		type WorkspaceHomeActivity,
 	} from "../../lib/find/workspace-home";
@@ -36,8 +29,6 @@
 
 	let { orgId, workspaceId }: Props = $props();
 
-	const RECENT_LIMIT = 5;
-
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let evaluations = $state<WorkspaceEvaluation[]>([]);
 	let matches = $state<ModelMatcherRecord[]>([]);
@@ -46,8 +37,6 @@
 		canRead: false,
 		canRun: false,
 	});
-	let promptAccess = $state<PromptAccess>({ canRead: false, canCreate: false });
-	let workspacePrompts = $state<PromptTemplateRecord[]>([]);
 	let evaluationAccess = $state<EvaluationsAccess>({
 		enabled: false,
 		canRead: false,
@@ -60,7 +49,6 @@
 	const showEvaluations = $derived(evaluationAccess.enabled && evaluationAccess.canRead);
 	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
 	const canRunEvaluations = $derived(evaluationAccess.enabled && evaluationAccess.canRun);
-	const canReadPrompts = $derived(promptAccess.canRead);
 	const sectionAccess = $derived({
 		modelMatcher: showMatcher,
 		evaluations: showEvaluations,
@@ -77,52 +65,20 @@
 	const archived = $derived(workspace ? isArchivedWorkspace(workspace) : false);
 	const continueItem = $derived(activity.inProgress[0] ?? null);
 	const recentItems = $derived(
-		[...activity.inProgress, ...activity.recent]
-			.filter((item) => item.id !== continueItem?.id)
-			.slice(0, RECENT_LIMIT),
+		[...activity.inProgress, ...activity.recent].filter((item) => item.id !== continueItem?.id),
 	);
 	const updatedLabel = $derived(
 		workspace ? formatWorkspaceRelativeTime(workspace.updatedAt) : "",
 	);
 
-	async function promptsSavedOrUsedHere(
-		orgId: string,
-		workspaceId: string,
-		matches: ModelMatcherRecord[],
-	): Promise<PromptTemplateRecord[]> {
-		const saved = await listPromptTemplates(orgId, { presetId: workspaceId, limit: 5 }).catch(() => null);
-		const items = [...(saved?.items ?? [])];
-		const seen = new Set(items.map((item) => item.id));
-		const usedIds: string[] = [];
-		for (const match of matches) {
-			const id = match.promptTemplateId;
-			if (!id || seen.has(id) || usedIds.includes(id)) continue;
-			usedIds.push(id);
-			if (items.length + usedIds.length >= 5) break;
-		}
-		for (const id of usedIds) {
-			if (items.length >= 5) break;
-			try {
-				const prompt = await getPromptTemplate(orgId, id);
-				if (seen.has(prompt.id)) continue;
-				seen.add(prompt.id);
-				items.push(prompt);
-			} catch {
-				/* Deleted or no longer readable. The match keeps its own text. */
-			}
-		}
-		return items.slice(0, 5);
-	}
-
 	async function load() {
 		loading = true;
 		error = null;
 		try {
-			const [{ workspace: ws }, evals, access, prompts, evaluationsAccess] = await Promise.all([
+			const [{ workspace: ws }, evals, access, evaluationsAccess] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
 				listWorkspaceEvaluations(orgId, workspaceId),
 				fetchModelMatcherAccess(orgId),
-				fetchPromptAccess(orgId).catch(() => ({ canRead: false, canCreate: false })),
 				fetchEvaluationsAccess(orgId).catch(() => ({
 					enabled: false,
 					canRead: false,
@@ -132,22 +88,16 @@
 			workspace = ws;
 			evaluations = evals;
 			matcherAccess = access;
-			promptAccess = prompts;
 			evaluationAccess = evaluationsAccess;
 			matches =
 				access.enabled && access.canRead
 					? await listWorkspaceModelMatchers(orgId, workspaceId).catch(() => [])
 					: [];
-			workspacePrompts = prompts.canRead
-				? await promptsSavedOrUsedHere(orgId, workspaceId, matches)
-				: [];
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspace";
 			workspace = null;
 			evaluations = [];
 			matches = [];
-			promptAccess = { canRead: false, canCreate: false };
-			workspacePrompts = [];
 			evaluationAccess = { enabled: false, canRead: false, canRun: false };
 		} finally {
 			loading = false;
@@ -177,21 +127,35 @@
 	</a>
 {/snippet}
 
-{#snippet activityRow(item: WorkspaceHomeActivity)}
-	{@const when = formatWorkspaceRelativeTime(item.at)}
+{#snippet activityCard(item: WorkspaceHomeActivity, highlight = false)}
+	{@const updated = formatWorkspaceRelativeTime(item.at)}
+	{@const created = formatWorkspaceHomeDate(item.createdAt)}
 	<a
 		href={item.href}
-		class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50"
-		aria-label="{item.kindLabel}: {item.name}"
+		class="block rounded-xl border p-4 {highlight
+			? 'border-brand-300 bg-brand-50/40 dark:border-brand-800 dark:bg-brand-950/20'
+			: 'border-slate-200 bg-white hover:border-slate-300 dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-gray-600'}"
+		aria-label="{item.kindLabel}: {item.name}, {item.statusLabel}"
 	>
-		<span class="badge {item.statusClass} text-xs shrink-0">{item.statusLabel}</span>
-		<span class="min-w-0 flex-1">
-			<span class="block truncate text-sm font-medium text-slate-900 dark:text-white">{item.name}</span>
-			<span class="block text-xs text-slate-500 dark:text-slate-400">{item.kindLabel}</span>
+		<span class="flex flex-wrap items-center gap-2">
+			<span class="badge text-xs">{item.kindLabel}</span>
+			<span class="badge {item.statusClass} text-xs">{item.statusLabel}</span>
 		</span>
-		{#if when}
-			<time class="shrink-0 text-xs text-slate-400 dark:text-slate-500" datetime={item.at}>{when}</time>
+		<span class="mt-2 block truncate text-sm font-semibold text-slate-900 dark:text-white">
+			{item.name}
+		</span>
+		{#if item.creatorLabel}
+			<span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">
+				Created by {item.creatorLabel}
+			</span>
 		{/if}
+		<span class="mt-1 block text-xs text-slate-400 dark:text-slate-500">
+			{#if updated}Updated {updated}{/if}
+			{#if created}
+				{#if updated}<span aria-hidden="true"> · </span>{/if}
+				Created {created}
+			{/if}
+		</span>
 	</a>
 {/snippet}
 
@@ -241,11 +205,9 @@
 			{#if continueItem}
 				<section class="mt-6" aria-label="Continue">
 					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Continue</h3>
-					<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
-						<li>
-							{@render activityRow(continueItem)}
-						</li>
-					</ul>
+					<div class="mt-3">
+						{@render activityCard(continueItem, true)}
+					</div>
 				</section>
 			{:else if !hasWork && !archived && startCardCount > 0}
 				<section class="mt-6 grid gap-3 {startGridClass}" aria-label="Start here">
@@ -273,56 +235,51 @@
 			{#if recentItems.length > 0}
 				<section class="mt-6" aria-label="Recent activity">
 					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h3>
-					<ul class="mt-3 divide-y divide-slate-100 dark:divide-gray-800 rounded-xl border border-slate-200 dark:border-gray-700 overflow-hidden">
+					<ul class="mt-3 space-y-3">
 						{#each recentItems as item (item.id)}
 							<li>
-								{@render activityRow(item)}
+								{@render activityCard(item)}
 							</li>
 						{/each}
 					</ul>
 				</section>
 			{/if}
 
-			{#if canReadPrompts}
-				<section class="mt-6" aria-label="Prompts">
-					<div class="flex items-center justify-between gap-3">
-						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Prompts</h3>
+			{#if hasWork && (showMatcher || showEvaluations)}
+				<div class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
+					{#if showEvaluations}
 						<a
-							href={FIND_ROUTES.prompts}
+							href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
 							class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
 						>
-							Open the prompt library
+							All evaluations
 						</a>
-					</div>
-					<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-						Reusable text for Model Matcher and Try this model. Saved from this workspace, or used in a match here.
-					</p>
-					{#if workspacePrompts.length === 0}
-						<p class="mt-3 text-sm text-slate-500">Nothing saved from this workspace yet.</p>
-					{:else}
-						<ul class="mt-3 divide-y divide-slate-100 overflow-hidden rounded-xl border border-slate-200 dark:divide-gray-800 dark:border-gray-700">
-							{#each workspacePrompts as prompt (prompt.id)}
-								<li>
-									<a
-										href={FIND_ROUTES.prompt(prompt.id)}
-										class="flex items-center gap-3 px-4 py-3 hover:bg-slate-50 dark:hover:bg-gray-800/50"
-									>
-										<span class="min-w-0 flex-1 truncate text-sm font-medium text-slate-900 dark:text-white">
-											{prompt.name}
-										</span>
-										<span class="shrink-0 text-xs text-slate-500">{promptSharingWord(prompt)}</span>
-									</a>
-								</li>
-							{/each}
-						</ul>
-						<a
-							href={FIND_ROUTES.promptsForWorkspace(workspaceId)}
-							class="mt-3 inline-flex min-h-11 items-center text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
-						>
-							Saved from this workspace
-						</a>
+						{#if canRunEvaluations && !archived}
+							<a
+								href={startEvaluationHref(workspaceId)}
+								class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
+							>
+								New evaluation
+							</a>
+						{/if}
 					{/if}
-				</section>
+					{#if showMatcher}
+						<a
+							href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
+							class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
+						>
+							All matches
+						</a>
+						{#if canStartMatch && !archived}
+							<a
+								href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
+								class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
+							>
+								New match
+							</a>
+						{/if}
+					{/if}
+				</div>
 			{/if}
 
 		</div>

@@ -16,6 +16,7 @@
 		cancelEvaluationRun,
 		createEvaluationRun,
 		deleteEvaluationDefinition,
+		discardEvaluationDraft,
 		fetchEvaluationDefinition,
 		listEvaluationRuns,
 		setEvaluationArchived,
@@ -237,18 +238,27 @@
 
 	async function handleDelete() {
 		if (!definition || !canRun) return;
+		const isDraft = definition.status === "draft";
 		const activeRun = runs.some((run) => run.status === "queued" || run.status === "running");
-		const message = activeRun
-			? `Delete “${definition.name}”? In-progress runs will be cancelled, and the evaluation will be permanently removed.`
-			: `Delete “${definition.name}”? This permanently removes the evaluation and its runs.`;
+		const message = isDraft
+			? `Discard “${definition.name}”? This draft has not been run and will be permanently removed.`
+			: activeRun
+				? `Delete “${definition.name}”? In-progress runs will be cancelled, and the evaluation will be permanently removed.`
+				: `Delete “${definition.name}”? This permanently removes the evaluation and its runs.`;
 		if (!confirm(message)) return;
 		actionLoading = true;
 		actionError = null;
 		try {
-			await deleteEvaluationDefinition(orgId, definitionId);
+			if (isDraft) await discardEvaluationDraft(orgId, definitionId);
+			else await deleteEvaluationDefinition(orgId, definitionId);
 			window.location.href = evaluationsHref(workspaceId);
 		} catch (err) {
-			actionError = err instanceof Error ? err.message : "Could not delete this evaluation";
+			actionError =
+				err instanceof Error
+					? err.message
+					: isDraft
+						? "Could not discard this evaluation"
+						: "Could not delete this evaluation";
 			actionLoading = false;
 		}
 	}
@@ -395,7 +405,7 @@
 						disabled={actionLoading}
 						onclick={handleDelete}
 					>
-						Delete
+						{definition.status === "draft" ? "Discard" : "Delete"}
 					</button>
 				{/if}
 			</div>

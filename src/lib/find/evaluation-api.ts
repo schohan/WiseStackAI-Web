@@ -153,7 +153,7 @@ export async function createDraftEvaluation(
 async function postEvaluationLifecycle(
 	orgId: string,
 	evaluationId: string,
-	action: "archive" | "restore" | "delete",
+	action: "archive" | "restore" | "delete" | "discard",
 ): Promise<WorkspaceEvaluation | null> {
 	const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}/lifecycle`, {
 		method: "POST",
@@ -166,7 +166,7 @@ async function postEvaluationLifecycle(
 			typeof data.error === "string" ? data.error : "Failed to update evaluation",
 		);
 	}
-	if (action === "delete") return null;
+	if (action === "delete" || action === "discard") return null;
 	return evaluationRecordToWorkspaceEvaluation(data);
 }
 
@@ -189,6 +189,14 @@ export async function deleteEvaluationDefinition(
 	evaluationId: string,
 ): Promise<void> {
 	await postEvaluationLifecycle(orgId, evaluationId, "delete");
+}
+
+/** Remove an evaluation that is still a draft and has never been run. */
+export async function discardEvaluationDraft(
+	orgId: string,
+	evaluationId: string,
+): Promise<void> {
+	await postEvaluationLifecycle(orgId, evaluationId, "discard");
 }
 
 export async function updateEvaluationDraft(

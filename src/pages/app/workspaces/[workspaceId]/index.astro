@@ -1,12 +1,15 @@
 ---
+import AppLayout from "../../../../layouts/AppLayout.astro";
+import WorkspaceAllItemsPage from "../../../../components/find/WorkspaceAllItemsPage.svelte";
 import { getAppUserContext } from "../../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../../lib/app-layout-props";
 import { getAuth } from "../../../../lib/auth";
 import { getMongoDb } from "../../../../lib/db-config";
 import { isEvaluationsEnabled } from "../../../../lib/features/evaluations/workflows/runs/evaluation-access";
 import { modelMatcherOpenForViewer } from "../../../../lib/features/model-matcher/workflows/matcher/model-matcher-access";
 import { FIND_ROUTES } from "../../../../lib/find/routes";
 import { SystemConfigService } from "../../../../lib/modules/system-config/system-config.service";
-import { canReadModelMatcher } from "../../../../lib/permissions";
+import { canReadModelMatcher, canRunEvaluations, canRunModelMatcher, hasPermission } from "../../../../lib/permissions";
 
 export const prerender = false;
 
@@ -16,6 +19,7 @@ if (!session) return Astro.redirect("/login");
 const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const workspaceId = Astro.params.workspaceId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
@@ -25,12 +29,24 @@ const orgId = ctx.membership.organizationId;
 const matcherEnabled = modelMatcherOpenForViewer(
 	await new SystemConfigService(db).isFeatureEnabled(orgId, "enableModelMatcher"),
 );
-
-if (matcherEnabled && canReadModelMatcher(permCtx)) {
-	return Astro.redirect(FIND_ROUTES.workspaceModelMatcher(workspaceId));
+const showMatcher = matcherEnabled && canReadModelMatcher(permCtx);
+const showEvaluations =
+	(await isEvaluationsEnabled(db, orgId)) && hasPermission(permCtx, "evaluation.read");
+if (!showMatcher && !showEvaluations) {
+	return Astro.redirect(FIND_ROUTES.workspaceSettings(workspaceId));
 }
-if (await isEvaluationsEnabled(db, orgId)) {
-	return Astro.redirect(FIND_ROUTES.workspaceEvaluations(workspaceId));
-}
-return Astro.redirect(FIND_ROUTES.workspaceSettings(workspaceId));
 ---
+<AppLayout title="Workspace — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<WorkspaceAllItemsPage
+		client:load
+		orgId={ctx.orgId}
+		{workspaceId}
+		activeTeamId={ctx.activeTeamId}
+		activeTeamName={ctx.activeTeamName}
+		{showEvaluations}
+		{showMatcher}
+		canRunEvaluations={showEvaluations && canRunEvaluations(permCtx)}
+		canRunModelMatcher={showMatcher && canRunModelMatcher(permCtx)}
+	/>
+</AppLayout>

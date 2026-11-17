@@ -121,6 +121,7 @@
 				workspaces={listed}
 				activeWorkspaceId={workspaceId}
 				{activeSection}
+				activePath={pathname}
 				variant="compact"
 			/>
 		{/if}

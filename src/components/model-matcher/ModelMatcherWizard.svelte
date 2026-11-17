@@ -55,6 +55,9 @@
 
 	const matcherCategory = $derived(deriveMatcherCategory(capabilityFilters));
 	const liveAllowed = $derived(matcherCategory.liveAllowed);
+	const matchDrafted = $derived(
+		prompt.trim().length > 0 || context.trim().length > 0 || selectedModelIds.size > 0,
+	);
 
 	async function loadWorkspace() {
 		const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
@@ -140,6 +143,22 @@
 			else ids.push(inferenceId);
 		}
 		return { ids, unresolved };
+	}
+
+	function discardMatchDraft() {
+		if (submitting) return;
+		if (
+			matchDrafted &&
+			!confirm("Discard this match? The prompt and selected models will be removed.")
+		) {
+			return;
+		}
+		try {
+			sessionStorage.removeItem(matcherPromptDraftKey(workspaceId));
+		} catch {
+			/* storage unavailable */
+		}
+		window.location.href = FIND_ROUTES.workspaceModelMatcher(workspaceId);
 	}
 
 	async function onsubmit(event: SubmitEvent) {
@@ -321,6 +340,16 @@
 					>
 						{submitting ? "Starting…" : "Run match"}
 					</button>
+					{#if matchDrafted}
+						<button
+							type="button"
+							class="btn btn--danger text-sm w-full"
+							disabled={submitting}
+							onclick={discardMatchDraft}
+						>
+							Discard draft
+						</button>
+					{/if}
 					<a
 						href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
 						class="btn btn--secondary text-sm w-full"

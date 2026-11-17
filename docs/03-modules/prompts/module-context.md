@@ -23,7 +23,7 @@ Routes:
 
 A prompt created from Model Matcher keeps that workspace as `presetId` and returns to the new-match form. A prompt created from Try this model has no workspace. Old `/app/workspaces/:workspaceId/prompts` URLs redirect into the library.
 
-The workspace hub detail panel lists up to five prompts saved from that workspace or used in a match there, and links to the library. Create, edit, duplicate, and share happen in the library.
+The workspace hub detail panel does not list prompts. Create, edit, duplicate, and share happen in the library.
 
 ## Prompt document
 

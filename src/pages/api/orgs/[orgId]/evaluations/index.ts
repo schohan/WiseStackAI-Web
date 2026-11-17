@@ -8,6 +8,7 @@ import {
   resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
 import { toCustomerEvaluation } from "../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
+import { attachCreators } from "../../../../../lib/modules/auth/creator-profiles";
 import { EvaluationService } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
@@ -96,11 +97,12 @@ export async function GET({
       const grouped = await service.listDefinitionsWithRuns(presetId, {
         archived: archivedOnly,
       });
+      const evaluations = grouped.map(({ definition, runs }) => ({
+        ...toCustomerEvaluation(definition),
+        runs: runs.map((run) => toCustomerEvaluation(run)),
+      }));
       return jsonResponse({
-        evaluations: grouped.map(({ definition, runs }) => ({
-          ...toCustomerEvaluation(definition),
-          runs: runs.map((run) => toCustomerEvaluation(run)),
-        })),
+        evaluations: await attachCreators(db, evaluations as Record<string, unknown>[]),
       });
     }
     const evaluations = await service.listEvaluations(
@@ -110,7 +112,12 @@ export async function GET({
       presetId,
       { definitionsOnly: presetId ? definitionsOnly : false },
     );
-    return jsonResponse({ evaluations: evaluations.map((row) => toCustomerEvaluation(row)) });
+    return jsonResponse({
+      evaluations: await attachCreators(
+        db,
+        evaluations.map((row) => toCustomerEvaluation(row) as Record<string, unknown>),
+      ),
+    });
   } catch {
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
