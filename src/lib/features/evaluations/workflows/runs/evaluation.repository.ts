@@ -180,6 +180,7 @@ export class EvaluationRepository {
         timeoutSeconds: input.config!.timeoutSeconds,
         maxRetries: input.config!.maxRetries,
         parameters: input.config!.parameters,
+        ...(input.config?.judge ? { judge: input.config.judge } : {}),
       };
       doc.runMode = input.runMode ?? "full";
       doc.evaluationPreset = input.evaluationPreset ?? "balanced";
@@ -273,6 +274,7 @@ export class EvaluationRepository {
         timeoutSeconds: config.timeoutSeconds,
         maxRetries: config.maxRetries,
         parameters: config.parameters,
+        ...(config.judge ? { judge: config.judge } : {}),
       },
       runMode: definition.runMode ?? "full",
       evaluationPreset: definition.evaluationPreset ?? "balanced",

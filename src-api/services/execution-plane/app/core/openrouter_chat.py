@@ -26,6 +26,7 @@ class ChatCompletionResult:
     latency_ms: int
     token_count: int
     usage: ProviderUsage | None = None
+    images: tuple[str, ...] = ()
 
 
 def is_openrouter_model_id(model_id: str) -> bool:
@@ -54,7 +55,7 @@ def _error_message_from_body(body: str, status: int) -> str:
     return f"OpenRouter request failed ({status}): {trimmed[:200]}"
 
 
-def _content_from_payload(payload: Any) -> str | None:
+def _message_from_payload(payload: Any) -> dict[str, Any] | None:
     if not isinstance(payload, dict):
         return None
     choices = payload.get("choices")
@@ -64,10 +65,61 @@ def _content_from_payload(payload: Any) -> str | None:
     if not isinstance(first, dict):
         return None
     message = first.get("message")
-    if not isinstance(message, dict):
+    return message if isinstance(message, dict) else None
+
+
+def _content_from_payload(payload: Any) -> str | None:
+    message = _message_from_payload(payload)
+    if message is None:
         return None
     content = message.get("content")
-    return content if isinstance(content, str) else None
+    if isinstance(content, str):
+        return content
+    if isinstance(content, list):
+        parts: list[str] = []
+        for part in content:
+            if isinstance(part, dict) and isinstance(part.get("text"), str):
+                parts.append(part["text"])
+        joined = "\n".join(part for part in parts if part).strip()
+        return joined or None
+    return None
+
+
+def _image_urls(value: Any) -> list[str]:
+    if not isinstance(value, list):
+        return []
+    urls: list[str] = []
+    for item in value:
+        if not isinstance(item, dict):
+            continue
+        image_url = item.get("image_url")
+        if isinstance(image_url, dict) and isinstance(image_url.get("url"), str):
+            urls.append(image_url["url"])
+        elif isinstance(item.get("url"), str) and item.get("type") in {"image_url", "image"}:
+            urls.append(item["url"])
+    return urls
+
+
+def images_from_payload(payload: Any) -> list[str]:
+    message = _message_from_payload(payload)
+    if message is None:
+        return []
+    urls = _image_urls(message.get("images"))
+    content = message.get("content")
+    if isinstance(content, list):
+        for part in content:
+            if isinstance(part, dict) and part.get("type") in {"image_url", "image"}:
+                urls.extend(_image_urls([part]))
+    return urls
+
+
+def mime_from_image_url(url: str) -> str | None:
+    if not url.startswith("data:image/"):
+        return None
+    header = url.split(",", 1)[0]
+    if ";" not in header:
+        return None
+    return header[5 : header.index(";")] or None
 
 
 def _optional_int(value: Any) -> int | None:
@@ -172,6 +224,7 @@ async def chat_completion(
     anthropic: bool = False,
     temperature: float | None = None,
     max_tokens: int | None = None,
+    modalities: list[str] | None = None,
 ) -> ChatCompletionResult:
     if not allow_plain_model_id and not anthropic and not is_openrouter_model_id(model):
         raise OpenRouterChatError("Model id is not an OpenRouter id")
@@ -217,6 +270,8 @@ async def chat_completion(
             body["temperature"] = temperature
         if max_tokens is not None:
             body["max_tokens"] = max_tokens
+        if modalities:
+            body["modalities"] = modalities
     timeout_s = max(1.0, settings.openrouter_timeout_ms / 1000)
     send = transport or _default_transport
     started = asyncio.get_running_loop().time()
@@ -276,7 +331,8 @@ async def chat_completion(
         text = "\n".join(part for part in parts if part).strip()
     else:
         text = (_content_from_payload(payload) or "").strip()
-    if not text:
+    images = tuple(images_from_payload(payload))
+    if not text and not images:
         raise OpenRouterChatError("Empty response from model")
 
     parsed_usage = usage_from_payload(payload)
@@ -285,4 +341,5 @@ async def chat_completion(
         latency_ms=latency_ms,
         token_count=_token_count_from_payload(payload),
         usage=parsed_usage,
+        images=images,
     )

@@ -37,6 +37,13 @@ export interface ModelMatcherSnapshotModel {
 export interface ModelMatcherOutput {
   inferenceId: string;
   text?: string;
+  assets?: Array<{
+    kind: "image" | "audio" | "video";
+    url: string;
+    mimeType?: string;
+    alt?: string;
+    posterUrl?: string;
+  }>;
   latencyMs?: number;
   tokenCount?: number;
   inputTokenCount?: number;

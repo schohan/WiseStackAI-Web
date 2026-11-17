@@ -40,6 +40,7 @@ import { migration029CreditSpendIndexes } from "./migrations/029-credit-spend-in
 import { migration030SpendMemberAndProviderCost } from "./migrations/030-spend-member-and-provider-cost.js";
 import { migration031EvaluationResultTraces } from "./migrations/031-evaluation-result-traces.js";
 import { migration032EvaluationGovernance } from "./migrations/032-evaluation-governance.js";
+import { migration033ExampleShowcases } from "./migrations/033-example-showcases.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -74,6 +75,7 @@ const ALL_MIGRATIONS = [
   migration030SpendMemberAndProviderCost,
   migration031EvaluationResultTraces,
   migration032EvaluationGovernance,
+  migration033ExampleShowcases,
 ];
 
 async function main(): Promise<void> {

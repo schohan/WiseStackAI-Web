@@ -2,7 +2,9 @@
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import EvaluationModelShortlistEditor from "../find/EvaluationModelShortlistEditor.svelte";
+	import ExampleDrawer from "../examples/ExampleDrawer.svelte";
 	import MatcherPromptSelect from "./MatcherPromptSelect.svelte";
+	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 	import { matcherPromptDraftKey } from "../../lib/find/matcher-prompt-return";
 	import { FIND_ROUTES, type PresetMatchResult, type ScenarioWorkspace } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
@@ -50,6 +52,9 @@
 	} | null>(null);
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
+	let examplesOpen = $state(false);
+	let capabilitySeed = $state<{ token: number; filters: string[] } | null>(null);
+	let capabilitySeedToken = 0;
 
 	let modelsPromise: Promise<void> | null = null;
 
@@ -161,6 +166,48 @@
 		window.location.href = FIND_ROUTES.workspaceModelMatcher(workspaceId);
 	}
 
+	async function applyExample(example: {
+		prompt: string;
+		context?: string;
+		categoryId: string;
+		inferenceIds: string[];
+	}) {
+		if (
+			matchDrafted &&
+			!confirm("Replace this match with the example? The prompt and selected models will change.")
+		) {
+			return;
+		}
+		prompt = example.prompt;
+		context = example.context ?? "";
+		templateId = null;
+		templateName = null;
+		baseline = null;
+		const category = SCORING_CATEGORIES.find((item) => item.id === example.categoryId);
+		capabilitySeed = {
+			token: ++capabilitySeedToken,
+			filters: category ? [...category.capabilities] : [],
+		};
+		error = null;
+		try {
+			await ensureModels();
+		} catch {
+			return;
+		}
+		const ids = new Set<string>();
+		let missing = 0;
+		for (const inferenceId of example.inferenceIds) {
+			const model = allModels.find((item) => item.identifier === inferenceId);
+			if (model) ids.add(model._id);
+			else missing += 1;
+		}
+		selectedModelIds = ids;
+		step = "prompt";
+		if (missing > 0) {
+			error = "Some models from this example are no longer in the registry. Review the selection before running.";
+		}
+	}
+
 	async function onsubmit(event: SubmitEvent) {
 		event.preventDefault();
 		if (!canRunModelMatcher || !liveAllowed) return;
@@ -215,14 +262,29 @@
 >
 	<WorkspaceTabPanel>
 		<header class="page-header mb-6">
-			<div class="min-w-0">
+			<div class="min-w-0 flex-1">
 				<h2 class="page-title">New match</h2>
 				<p class="page-lede">
 					Write a prompt, choose models, then run them together. Cost projections use this workspace's base workload.
 					<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.workspaceSettings(workspaceId)}>Edit workload</a>.
 				</p>
 			</div>
+			<button type="button" class="btn text-sm shrink-0" onclick={() => (examplesOpen = true)}>
+				Examples
+			</button>
 		</header>
+		<ExampleDrawer
+			kind="model-match"
+			{orgId}
+			{workspaceId}
+			teamId={activeTeamId}
+			canRun={canRunModelMatcher}
+			open={examplesOpen}
+			onclose={() => (examplesOpen = false)}
+			onapply={(example) => {
+				void applyExample(example);
+			}}
+		/>
 
 		<form {onsubmit}>
 			<EvaluationModelShortlistEditor
@@ -243,6 +305,7 @@
 				onClear={clearModelSelection}
 				onMergeSelection={mergeModelSelection}
 				onExtraRowsChange={handleCollectionRowsChange}
+				{capabilitySeed}
 				onCapabilityFiltersChange={(filters) => {
 					capabilityFilters = filters;
 				}}

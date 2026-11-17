@@ -690,9 +690,17 @@ export class ModelMatcherService {
       const results = await this.backend.getResults(jobId);
       const outputs = await this.addOutputEconomics(trial, results.outputs.map((row) => {
         const usage = providerUsageFromWire(row.usage);
+        const assets = row.assets?.map((asset) => ({
+          kind: asset.kind,
+          url: asset.url,
+          ...(asset.mime_type ? { mimeType: asset.mime_type } : {}),
+          ...(asset.alt ? { alt: asset.alt } : {}),
+          ...(asset.poster_url ? { posterUrl: asset.poster_url } : {}),
+        }));
         return {
           inferenceId: row.inference_id,
           text: row.text,
+          ...(assets && assets.length > 0 ? { assets } : {}),
           latencyMs: row.latency_ms,
           tokenCount: row.token_count ?? usage?.totalTokens,
           ...(usage?.promptTokens != null ? { inputTokenCount: usage.promptTokens } : {}),
@@ -1184,6 +1192,9 @@ export class ModelMatcherService {
         display_name: model.displayName,
         provider_slug: model.providerSlug,
         ...toInferenceCredentialWire(resolved),
+        ...(trial.categoryId === "text-to-image"
+          ? { output_modalities: ["image"] as const }
+          : {}),
       });
     }
     trial.billingRoutes = billingRoutes;

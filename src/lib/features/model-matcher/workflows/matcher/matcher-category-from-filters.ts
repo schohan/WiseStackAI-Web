@@ -11,6 +11,7 @@ const LIVE_CATEGORY_PRIORITY = [
   "code",
   "reasoning",
   "text-generation",
+  "text-to-image",
 ] as const satisfies readonly LiveRunCategoryId[];
 
 export interface DerivedMatcherCategory {

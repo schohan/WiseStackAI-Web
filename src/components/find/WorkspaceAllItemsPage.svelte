@@ -161,6 +161,16 @@
 				</p>
 			</div>
 			<div class="flex flex-wrap gap-2">
+				{#if showEvaluations}
+					<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn text-sm">
+						Evaluations
+					</a>
+				{/if}
+				{#if showMatcher}
+					<a href={FIND_ROUTES.workspaceModelMatcher(workspaceId)} class="btn text-sm">
+						Model Matcher
+					</a>
+				{/if}
 				{#if showEvaluations && canRunEvaluations}
 					<a href={startEvaluationHref(workspaceId)} class="btn btn--secondary text-sm">
 						New evaluation
@@ -220,10 +230,10 @@
 				</p>
 				<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
 					{filter === "matches"
-						? "Run a prompt across models and keep the winner."
+						? "Start a new match. Examples are on that page."
 						: filter === "evaluations"
-							? "Compare models against labeled examples."
-							: "Match a prompt across models, or evaluate them on a labeled dataset."}
+							? "Start a new evaluation. Examples are on that page."
+							: "Start a new match or evaluation. Examples are on those pages."}
 				</p>
 			</div>
 		{:else}

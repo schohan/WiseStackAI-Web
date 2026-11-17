@@ -218,13 +218,6 @@
 		return false;
 	}
 
-	function libraryIsCurrent(
-		workspaceId: string,
-		library: "evaluations" | "model-matcher",
-	): boolean {
-		return workspaceId === activeWorkspaceId && pathTarget.library === library;
-	}
-
 	function sectionClass(current: boolean): string {
 		return `flex min-h-11 items-center rounded-md px-2 text-sm ${
 			current
@@ -360,27 +353,20 @@
 								</button>
 							</li>
 						{:else if items.length === 0}
-							{#if access.evaluations}
+							{#if access.evaluations && evaluationAccess.canRun}
 								<li>
-									<a
-										href={evaluationAccess.canRun
-											? startEvaluationHref(workspace._id)
-											: FIND_ROUTES.workspaceEvaluations(workspace._id)}
-										class={sectionClass(libraryIsCurrent(workspace._id, "evaluations"))}
-									>
-										{evaluationAccess.canRun ? "New evaluation" : "Evaluations"}
+									<a href={startEvaluationHref(workspace._id)} class={sectionClass(false)}>
+										New evaluation
 									</a>
 								</li>
 							{/if}
-							{#if access.modelMatcher}
+							{#if access.modelMatcher && matcherAccess.canRun}
 								<li>
 									<a
-										href={matcherAccess.canRun
-											? FIND_ROUTES.workspaceModelMatcherNew(workspace._id)
-											: FIND_ROUTES.workspaceModelMatcher(workspace._id)}
-										class={sectionClass(libraryIsCurrent(workspace._id, "model-matcher"))}
+										href={FIND_ROUTES.workspaceModelMatcherNew(workspace._id)}
+										class={sectionClass(false)}
 									>
-										{matcherAccess.canRun ? "New match" : "Model Matcher"}
+										New match
 									</a>
 								</li>
 							{/if}

@@ -329,7 +329,7 @@ describe("model trial async flow", () => {
     expect(billing?.creditBalance).toBe(30);
   });
 
-  it("rejects live runs for TTS and image categories", async () => {
+  it("rejects live runs for TTS and accepts text-to-image", async () => {
     await seedOrgAndBilling(20);
     const svc = service();
     await expect(
@@ -351,7 +351,7 @@ describe("model trial async flow", () => {
         },
         ctx,
       ),
-    ).rejects.toBeInstanceOf(ModelMatcherLiveCategoryUnsupportedError);
+    ).rejects.not.toBeInstanceOf(ModelMatcherLiveCategoryUnsupportedError);
   });
 
   it("returns 402-equivalent InsufficientCreditsError when broke", async () => {

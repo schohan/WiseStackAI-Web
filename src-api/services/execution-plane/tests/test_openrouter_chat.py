@@ -110,3 +110,38 @@ async def test_empty_content() -> None:
 
     with pytest.raises(OpenRouterChatError, match="Empty response"):
         await chat_completion(settings=_settings(), model="acme/alpha", prompt="hi", transport=transport)
+
+
+@pytest.mark.asyncio
+async def test_image_modality_is_requested_and_parsed() -> None:
+    seen: dict = {}
+
+    async def transport(url: str, json_body: dict, headers: dict[str, str], timeout_s: float):
+        del url, headers, timeout_s
+        seen["body"] = json_body
+        return httpx.Response(
+            200,
+            json={
+                "choices": [
+                    {
+                        "message": {
+                            "content": "",
+                            "images": [
+                                {"image_url": {"url": "data:image/png;base64,aaaa"}},
+                            ],
+                        }
+                    }
+                ]
+            },
+        )
+
+    result = await chat_completion(
+        settings=_settings(),
+        model="black-forest-labs/flux",
+        prompt="a mug",
+        modalities=["image"],
+        transport=transport,
+    )
+    assert seen["body"]["modalities"] == ["image"]
+    assert result.images == ("data:image/png;base64,aaaa",)
+    assert result.text == ""

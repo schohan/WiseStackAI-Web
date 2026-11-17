@@ -245,6 +245,20 @@ export const TIER_SAMPLE_DATASET_CARVEOUT: Record<OrganizationPlan, number> = {
   enterprise: 0,
 };
 
+/** Three-row datasets created by "Run this example". They do not use the free sample slot. */
+export const EXAMPLE_SLICE_SAMPLE_IDS = [
+  "example:TOPIC_CLASSIFICATION",
+  "example:LEGAL_SUMMARIZATION",
+  "example:DOC_QA",
+] as const;
+
+export function isExampleSliceSampleId(sampleId: string | undefined): boolean {
+  return (
+    !!sampleId &&
+    (EXAMPLE_SLICE_SAMPLE_IDS as readonly string[]).includes(sampleId)
+  );
+}
+
 // ── Error classes ───────────────────────────────────────────────────
 
 export class DatasetNotFoundError extends Error {

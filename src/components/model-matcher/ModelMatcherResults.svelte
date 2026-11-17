@@ -3,6 +3,7 @@
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
 	import EvaluationModelShortlistEditor from "../find/EvaluationModelShortlistEditor.svelte";
+	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import { FIND_ROUTES, type PresetMatchResult } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
@@ -1116,6 +1117,11 @@
 										{/if}
 									</span>
 								</header>
+								{#if out?.assets?.length}
+									<div class="mb-3">
+										<GeneratedOutput assets={out.assets} />
+									</div>
+								{/if}
 								<p
 									class="line-clamp-6 flex-1 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100"
 								>
@@ -1207,7 +1213,10 @@
 										: 'max-h-[min(32vh,20rem)]'} min-h-24 overflow-y-auto whitespace-pre-wrap p-3 text-sm text-slate-800 dark:text-slate-100"
 									onscroll={() => onPaneScroll("left")}
 								>
-									{leftOut?.text ?? "No output"}
+									{#if leftOut?.assets?.length}
+										<GeneratedOutput assets={leftOut.assets} />
+									{/if}
+									{leftOut?.text || (leftOut?.assets?.length ? "" : "No output")}
 								</div>
 								<footer class="flex justify-end border-t border-slate-200 px-4 py-2 dark:border-gray-700">
 									{@render compareActions("left", leftOut?.text)}
@@ -1255,7 +1264,10 @@
 									class="h-[min(32vh,20rem)] min-h-24 overflow-y-auto whitespace-pre-wrap p-3 text-sm text-slate-800 dark:text-slate-100"
 									onscroll={() => onPaneScroll("right")}
 								>
-									{rightOut?.text ?? "No output"}
+									{#if rightOut?.assets?.length}
+										<GeneratedOutput assets={rightOut.assets} />
+									{/if}
+									{rightOut?.text || (rightOut?.assets?.length ? "" : "No output")}
 								</div>
 								<footer class="flex justify-end border-t border-slate-200 px-4 py-2 dark:border-gray-700">
 									{@render compareActions("right", rightOut?.text)}

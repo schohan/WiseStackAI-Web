@@ -6,7 +6,7 @@ import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../lib/auth";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { isEvaluationsEnabled } from "../../../../../lib/features/evaluations/workflows/runs/evaluation-access";
-import { canCreateDataset } from "../../../../../lib/permissions";
+import { canCreateDataset, canRunEvaluations } from "../../../../../lib/permissions";
 
 export const prerender = false;
 
@@ -61,6 +61,7 @@ const canCreateDatasetFlag = canCreateDataset(permissionCtx);
 		activeTeamName={ctx.activeTeamName}
 		teams={teamList}
 		canCreateDataset={canCreateDatasetFlag}
+		canRunEvaluations={canRunEvaluations(permissionCtx)}
 		{initialEvaluationId}
 	/>
 </AppLayout>

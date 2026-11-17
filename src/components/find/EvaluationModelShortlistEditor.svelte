@@ -36,6 +36,8 @@
 		onMergeSelection: (modelIds: string[]) => void;
 		onExtraRowsChange: (rows: PresetMatchResult[], collectionName: string | null) => void;
 		onCapabilityFiltersChange?: (filters: string[]) => void;
+		/** Replaces the capability chips when `token` changes. */
+		capabilitySeed?: { token: number; filters: string[] } | null;
 		/** Context-window and price sliders, plus sort. */
 		showRangeFilters?: boolean;
 		selectionHint?: string;
@@ -70,6 +72,7 @@
 		onMergeSelection,
 		onExtraRowsChange,
 		onCapabilityFiltersChange,
+		capabilitySeed = null,
 		showRangeFilters = false,
 		selectionHint = "Click a model to add or remove it from your evaluation.",
 		layout = "split",
@@ -90,6 +93,15 @@
 	let collectionCount = $state<number | null>(null);
 	let providerFilter = $state("");
 	let capabilityFilters = $state<string[]>([]);
+	let appliedCapabilitySeed = $state(0);
+
+	$effect(() => {
+		const seed = capabilitySeed;
+		if (!seed || seed.token === appliedCapabilitySeed) return;
+		appliedCapabilitySeed = seed.token;
+		capabilityFilters = [...seed.filters];
+		onCapabilityFiltersChange?.(capabilityFilters);
+	});
 	let capabilitiesOpen = $state(false);
 	let rangeOpen = $state(false);
 	let minContextTokens = $state(0);

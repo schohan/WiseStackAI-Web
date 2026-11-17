@@ -108,7 +108,9 @@ export async function listOrganizations(
   db: Db,
   options: ListOrganizationsOptions,
 ): Promise<{ organizations: OrganizationSummary[]; total: number }> {
-  const filter: Record<string, unknown> = {};
+  const filter: Record<string, unknown> = {
+    kind: { $ne: "platform-examples" },
+  };
 
   if (options.search) {
     filter.$or = [

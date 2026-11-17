@@ -183,6 +183,10 @@ export const AUDIT_ACTIONS = [
   // System configuration
   "system.config_update",
 
+  // Shared example cache (superadmin)
+  "example.generate",
+  "example.clear",
+
   // Roles & permissions
   "role.create",
   "role.update",

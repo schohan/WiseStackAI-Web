@@ -4,6 +4,7 @@ export const LIVE_RUN_CATEGORY_IDS = [
   "code",
   "structured-outputs",
   "tools",
+  "text-to-image",
 ] as const;
 
 export type LiveRunCategoryId = (typeof LIVE_RUN_CATEGORY_IDS)[number];

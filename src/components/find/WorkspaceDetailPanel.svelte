@@ -213,20 +213,16 @@
 				<section class="mt-6 grid gap-3 {startGridClass}" aria-label="Start here">
 					{#if showMatcher}
 						{@render sectionCard(
-							canStartMatch
-								? FIND_ROUTES.workspaceModelMatcherNew(workspaceId)
-								: FIND_ROUTES.workspaceModelMatcher(workspaceId),
+							FIND_ROUTES.workspaceModelMatcher(workspaceId),
 							"Model Matcher",
-							"Run one prompt on the models you pick and keep the winner.",
+							"Matches saved in this workspace.",
 						)}
 					{/if}
 					{#if showEvaluations}
 						{@render sectionCard(
-							canRunEvaluations
-								? startEvaluationHref(workspaceId)
-								: FIND_ROUTES.workspaceEvaluations(workspaceId),
+							FIND_ROUTES.workspaceEvaluations(workspaceId),
 							"Evaluations",
-							"Compare models against labeled examples for this scenario.",
+							"Evaluations saved in this workspace.",
 						)}
 					{/if}
 				</section>

@@ -11,6 +11,8 @@ import {
   TIER_DATASET_LIMITS,
   TIER_DATASET_STORAGE_LIMITS,
   TIER_SAMPLE_DATASET_CARVEOUT,
+  EXAMPLE_SLICE_SAMPLE_IDS,
+  isExampleSliceSampleId,
   type GoldenDatasetDocument,
   type GoldenDatasetVersionDocument,
   type GoldenDatasetSample,
@@ -99,7 +101,7 @@ export class GoldenDatasetService {
       throw new DatasetNameConflictError(input.name);
     }
 
-    await this.checkDatasetLimitForCreate(Boolean(input.isSample));
+    await this.checkDatasetLimitForCreate(Boolean(input.isSample), input.sampleId);
 
     const storageSizeMb = this.estimateStorageMb(samples);
     await this.checkStorageLimit(storageSizeMb, {
@@ -181,6 +183,40 @@ export class GoldenDatasetService {
     };
 
     return this.createDataset(createInput, parsed, ctx);
+  }
+
+  /** Three-row copy of a sample dataset used by example evaluations. Idempotent per sample id. */
+  async ensureExampleSlice(
+    input: {
+      sampleId: string;
+      teamId: string;
+      name: string;
+      description: string;
+      rows: GoldenDatasetSample[];
+    },
+    ctx: DatasetContext,
+  ): Promise<GoldenDatasetDocument> {
+    if (!isExampleSliceSampleId(input.sampleId)) {
+      throw new DatasetFormatError(`Not an example dataset id: ${input.sampleId}`);
+    }
+    const existing = await this.repo.findBySampleId(input.sampleId);
+    if (existing) return existing;
+    if (input.rows.length === 0) {
+      throw new DatasetFormatError(`Example ${input.sampleId} has no rows`);
+    }
+    return this.createDataset(
+      {
+        scope: "team",
+        teamId: input.teamId,
+        name: input.name,
+        description: input.description,
+        format: "json",
+        isSample: true,
+        sampleId: input.sampleId,
+      },
+      input.rows,
+      ctx,
+    );
   }
 
   async getDataset(
@@ -865,10 +901,23 @@ export class GoldenDatasetService {
   }
 
   /**
-   * Free tier: dataset limit 0 for uploads, plus TIER_SAMPLE_DATASET_CARVEOUT
-   * sample imports. Paid tiers: total datasets (including samples) capped by plan.
+   * Example slices have their own allowance and do not use the free sample slot
+   * or the plan dataset cap. Free tier: dataset limit 0 for uploads, plus
+   * TIER_SAMPLE_DATASET_CARVEOUT gallery imports. Paid tiers: other datasets
+   * are capped by plan.
    */
-  private async checkDatasetLimitForCreate(isSample: boolean): Promise<void> {
+  private async checkDatasetLimitForCreate(
+    isSample: boolean,
+    sampleId?: string,
+  ): Promise<void> {
+    if (isExampleSliceSampleId(sampleId)) {
+      const existing = await this.repo.countExampleSlices();
+      if (existing >= EXAMPLE_SLICE_SAMPLE_IDS.length) {
+        throw new DatasetLimitError(EXAMPLE_SLICE_SAMPLE_IDS.length);
+      }
+      return;
+    }
+
     const org = await this.db
       .collection("organizations")
       .findOne({ _id: this.orgId });

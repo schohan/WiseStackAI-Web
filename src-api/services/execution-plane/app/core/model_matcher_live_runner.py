@@ -12,8 +12,8 @@ import structlog
 from app.config import Settings
 from app.core.job_store import JobStore
 from app.core.model_matcher_job_registry import ModelMatcherJobRegistry
-from app.core.openrouter_chat import OpenRouterChatError, chat_completion
-from app.core.schemas import ModelMatcherRunOutput, ModelMatcherRunRequest
+from app.core.openrouter_chat import OpenRouterChatError, chat_completion, mime_from_image_url
+from app.core.schemas import GeneratedAsset, ModelMatcherRunOutput, ModelMatcherRunRequest
 
 logger = structlog.get_logger()
 
@@ -48,8 +48,12 @@ def is_provider_account_limit(message: str | None) -> bool:
     return bool(_PROVIDER_ACCOUNT_LIMIT.search(text))
 
 
+def _produced_output(row: ModelMatcherRunOutput) -> bool:
+    return bool((row.text or "").strip()) or bool(row.assets)
+
+
 def published_error_message(outputs: list[ModelMatcherRunOutput]) -> str | None:
-    failed = [row for row in outputs if row.error or not row.text]
+    failed = [row for row in outputs if row.error or not _produced_output(row)]
     if not failed:
         return None
     # A partial run still says how many models failed. The model card carries
@@ -126,6 +130,7 @@ def create_openrouter_chat_fn(
             api_key = settings.openrouter_api_key
         else:
             api_key = ""
+        wants_image = bool(model and model.output_modalities == ["image"])
         result = await chat_completion(
             settings=settings,
             model=_native_model_id(inference_id, adapter, getattr(model, "provider_slug", None)),
@@ -136,10 +141,21 @@ def create_openrouter_chat_fn(
             chat_url=_chat_url(adapter, getattr(model, "api_base_url", None), settings.openrouter_chat_url),
             allow_plain_model_id=adapter == "openai-compatible",
             anthropic=adapter == "anthropic",
+            modalities=["image"] if wants_image else None,
         )
+        assets = [
+            GeneratedAsset(
+                kind="image",
+                url=url,
+                mime_type=mime_from_image_url(url),
+                alt=prompt[:120] or None,
+            )
+            for url in result.images
+        ] or None
         return ModelMatcherRunOutput(
             inference_id=inference_id,
-            text=result.text,
+            text=result.text or None,
+            assets=assets,
             latency_ms=result.latency_ms,
             token_count=result.token_count,
             usage=result.usage,

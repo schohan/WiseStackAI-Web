@@ -60,9 +60,13 @@ describe("deriveMatcherCategory", () => {
       categoryId: "embedding",
       liveAllowed: false,
     });
-    expect(deriveMatcherCategory(["Text-to-image", "Speech-to-text"])).toEqual({
+    expect(deriveMatcherCategory(["Image editing", "Speech-to-text"])).toEqual({
       categoryId: "speech-to-text",
       liveAllowed: false,
+    });
+    expect(deriveMatcherCategory(["Text-to-image"])).toEqual({
+      categoryId: "text-to-image",
+      liveAllowed: true,
     });
     expect(deriveMatcherCategory(["Document", "Text-to-3D"])).toEqual({
       categoryId: "text-generation",

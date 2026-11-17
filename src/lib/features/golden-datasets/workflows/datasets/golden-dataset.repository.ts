@@ -9,6 +9,7 @@ import {
   type UpdateDatasetInput,
   type DatasetVersionRef,
   type DatasetFormat,
+  EXAMPLE_SLICE_SAMPLE_IDS,
 } from "./golden-dataset.schema";
 
 export class GoldenDatasetRepository {
@@ -131,6 +132,15 @@ export class GoldenDatasetRepository {
       organizationId: this.orgId,
       status: "active",
       isSample: true,
+      sampleId: { $nin: [...EXAMPLE_SLICE_SAMPLE_IDS] },
+    });
+  }
+
+  async countExampleSlices(): Promise<number> {
+    return this.db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({
+      organizationId: this.orgId,
+      status: "active",
+      sampleId: { $in: [...EXAMPLE_SLICE_SAMPLE_IDS] },
     });
   }
 
