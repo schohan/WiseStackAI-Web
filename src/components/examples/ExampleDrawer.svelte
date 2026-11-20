@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { FIND_ROUTES, resumeEvaluationCandidatesHref } from "../../lib/find";
+	import { FIND_ROUTES } from "../../lib/find";
 
 	interface ExampleCard {
 		key: string;
@@ -43,8 +43,6 @@
 	let examples = $state<ExampleCard[]>([]);
 	let loading = $state(false);
 	let loaded = $state(false);
-	let quoting = $state<string | null>(null);
-	let quote = $state<{ key: string; credits: number } | null>(null);
 	let busy = $state<string | null>(null);
 	let runError = $state<string | null>(null);
 
@@ -83,7 +81,6 @@
 			}),
 		});
 		const payload = (await res.json()) as {
-			credits?: number;
 			error?: string;
 			evaluationId?: string;
 			matchId?: string;
@@ -103,45 +100,9 @@
 	async function useSetup(item: ExampleCard) {
 		busy = item.key;
 		runError = null;
-		quote = null;
 		try {
 			const payload = await post(item, { copy: true });
 			if (!payload?.copied) return;
-			if (payload.evaluationId) {
-				window.location.href = resumeEvaluationCandidatesHref(workspaceId, payload.evaluationId);
-				return;
-			}
-			onapply?.({
-				prompt: payload.prompt ?? "",
-				context: payload.context,
-				categoryId: payload.categoryId ?? "text-generation",
-				inferenceIds: payload.inferenceIds ?? [],
-			});
-			onclose();
-		} finally {
-			busy = null;
-		}
-	}
-
-	async function askRun(item: ExampleCard) {
-		quoting = item.key;
-		runError = null;
-		quote = null;
-		try {
-			const payload = await post(item, { confirm: false });
-			if (!payload) return;
-			quote = { key: item.key, credits: payload.credits ?? 0 };
-		} finally {
-			quoting = null;
-		}
-	}
-
-	async function confirmRun(item: ExampleCard) {
-		busy = item.key;
-		runError = null;
-		try {
-			const payload = await post(item, { confirm: true });
-			if (!payload) return;
 			if (payload.evaluationId) {
 				window.location.href = FIND_ROUTES.workspaceEvaluationDetail(
 					workspaceId,
@@ -154,7 +115,15 @@
 					workspaceId,
 					payload.matchId,
 				);
+				return;
 			}
+			onapply?.({
+				prompt: payload.prompt ?? "",
+				context: payload.context,
+				categoryId: payload.categoryId ?? "text-generation",
+				inferenceIds: payload.inferenceIds ?? [],
+			});
+			onclose();
 		} finally {
 			busy = null;
 		}
@@ -171,7 +140,9 @@
 			<div>
 				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Examples</h2>
 				<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-					Copy one into this form, or run it as it is.
+					{kind === "evaluation"
+						? "Copy an example into this workspace. View its saved results, or change the data and run it."
+						: "Copy an example into this workspace. View its saved results, or change the prompt and run it."}
 				</p>
 			</div>
 			<button type="button" class="btn text-xs" onclick={onclose}>Close</button>
@@ -195,39 +166,18 @@
 						</div>
 						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.description}</p>
 						{#if item.status === "completed" && canRun}
-							<div class="mt-3 flex flex-wrap gap-2">
+							<div class="mt-3">
 								<button
 									type="button"
 									class="btn text-xs"
 									disabled={busy === item.key}
 									onclick={() => useSetup(item)}
 								>
-									Use this setup
-								</button>
-								<button
-									type="button"
-									class="btn btn--primary text-xs"
-									disabled={quoting === item.key || busy === item.key}
-									onclick={() => askRun(item)}
-								>
-									Run as is
+									{busy === item.key ? "Copying…" : "Use this setup"}
 								</button>
 							</div>
 						{:else if item.status !== "completed"}
 							<p class="mt-3 text-xs text-slate-500">Not ready yet</p>
-						{/if}
-						{#if quote?.key === item.key}
-							<div class="mt-3 rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800">
-								<p>This run uses {quote.credits} credits.</p>
-								<button
-									type="button"
-									class="btn btn--primary mt-2 text-xs"
-									disabled={busy === item.key}
-									onclick={() => confirmRun(item)}
-								>
-									{busy === item.key ? "Starting…" : "Start run"}
-								</button>
-							</div>
 						{/if}
 					</article>
 				{/each}

@@ -2,9 +2,9 @@
 
 ## Responsibility
 
-Orchestrates **custom evaluation runs** against golden datasets in the **Control Plane** (this repo): create evaluation records from a scenario preset model selection or all matching scenario models, **enqueue** work to BullMQ, accept **internal callbacks** from the **Execution Plane** (Python, separate repo), store per-sample results and three-tier recommendations, support final model promotion for the scenario, and expose progress to the UI (polling and, when implemented, SSE).
+The Control Plane creates and stores dataset-backed evaluations, submits them over HTTP to the in-repo Python Execution Plane, and reconciles progress and results through polling and optional callbacks. It stores per-sample results and supports recommendation selection and workspace champion promotion.
 
-**Execution** (inference, sandbox/tool loops, trace emission) does **not** run inside the Astro API process. See [`docs/02-architecture/05-eval-pipeline.md`](../../02-architecture/05-eval-pipeline.md) and [`tasks/eval-implementation-plan.md`](../../../tasks/eval-implementation-plan.md).
+See the [job lifecycle](../../02-architecture/05-eval-pipeline.md) and [workflow spec](../../features/evaluations/workflows/runs/spec.md).
 
 ## Public API (user-facing)
 
@@ -13,12 +13,12 @@ Orchestrates **custom evaluation runs** against golden datasets in the **Control
 | GET | `/api/orgs/:orgId/evaluations` | List evaluations (filterable by team/project/status) |
 | POST | `/api/orgs/:orgId/evaluations` | Create evaluation configuration (draft / ready to run per product rules) |
 | GET | `/api/orgs/:orgId/evaluations/:evalId` | Get evaluation details, status, and summary |
-| DELETE | `/api/orgs/:orgId/evaluations/:evalId` | Cancel queued/running evaluation or delete completed |
-| POST | `/api/orgs/:orgId/evaluations/:evalId/run` | **Enqueue** a run; returns **202 Accepted** with **`runId`** (not inline results) |
+| DELETE | `/api/orgs/:orgId/evaluations/:evalId` | Cancel evaluation |
+| POST | `/api/orgs/:orgId/evaluations/:evalId/run` | Submit a run and return **202 Accepted** with **`runId`** |
 | GET | `/api/orgs/:orgId/evaluations/:evalId/results` | Per-sample results |
 | GET | `/api/orgs/:orgId/evaluations/:evalId/recommendations` | Three-tier recommendations when completed |
 | GET | `/api/orgs/:orgId/evaluations/:runId/stream` | **(Planned)** SSE for live status/trace — see realtime module plan |
-| POST | `/api/orgs/:orgId/evaluations/:evalId/export` | Export evaluation report |
+| GET | `/api/orgs/:orgId/evaluations/:evalId/export` | Export evaluation report |
 | POST | `/api/orgs/:orgId/evaluations/:evalId/share` | Share results with users/teams |
 
 ## Internal API (Execution Plane → Control Plane)
@@ -48,8 +48,7 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 | --- | --- |
 | Preset / Golden Dataset / Model Registry | Scenario preset, model-selection/all-matching candidate source, and inputs for `EvalRunRequest` |
 | **cross-service-contracts** | Zod parsers for wire payloads (`EvalRunRequest`, callbacks) |
-| **eval-orchestrator** | BullMQ enqueue, `ExecutionPlaneClient`, status monitor **(per implementation plan)** |
-| Execution Plane (HTTP) | `POST /internal/eval/run` — URL from **`EXECUTION_PLANE_URL`** |
+| **evaluation-backend-client** | HTTP submit, poll, and cancel. Base URL resolves `EVALUATION_BACKEND_URL` before `EXECUTION_PLANE_URL`. |
 | Billing | Credits / tier limits |
 | Audit | Creation, completion, sharing |
 | **Preset module** | Writes `acceptedForPresetId` back to evaluation on accept; clears previous evaluation's `acceptedForPresetId` when a new one is accepted |

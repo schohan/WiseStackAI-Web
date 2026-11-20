@@ -1,6 +1,10 @@
 # WiseStackAI — Documentation
 
-**Start here** when you're the single engineer building and managing this product. Use this page to re-orient quickly after a context switch or time away.
+- **Onboarding** — [product workflow and runtime diagrams](02-architecture/arch-diagram.md).
+- **Maintenance** — [code navigation diagram](02-architecture/arch-diagram.md#where-to-make-a-change), [runtime containers](02-architecture/02-containers.md), and [job lifecycle](02-architecture/05-eval-pipeline.md).
+- **Operations** — [local setup, deployment boundaries, and stuck-job triage](02-architecture/04-infrastructure.md), plus [Platform Ops](00-product/platform-ops.md).
+
+Requirements, plans, research, and historical discussions provide design context. Use the architecture walkthrough and feature guides for the runtime behavior described here.
 
 ---
 

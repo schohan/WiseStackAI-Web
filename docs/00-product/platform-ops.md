@@ -35,7 +35,7 @@ Control-plane counts plus execution-plane reachability:
 | Synthesis jobs | Total, active (`queued` / `parsing` / `generating`), counts by status |
 | Model Matcher jobs | Total, active (`queued` / `running`), counts by status |
 | Registry refresh jobs | Total, active, counts by status; recent jobs |
-| In-memory queue | Live eval + synthesis + trial jobs in the execution-plane process (lost on restart) |
+| Execution Plane jobs | Backend counts and recent jobs from the configured service |
 
 ### 2. Eval runs
 
@@ -63,13 +63,13 @@ Paginated **persisted** model matcher jobs (`modelMatchers`). Engineers start th
 
 ### 5. Execution plane
 
-**Live in-memory** jobs on the execution-plane process (not MongoDB):
+Jobs reported by the configured Execution Plane:
 
 - Eval jobs (job id, status, org, progress, scenario).
 - Synthesis jobs (job id, status, mode, started at).
 - Model Matcher jobs (job id, status, scenario).
 
-These disappear on process restart. Use this tab to see what the worker currently holds; use **Eval runs** / **Synthesis** / **Trials** for durable history.
+Python reads durable job state from its job database. The local TypeScript mock keeps jobs in memory. Use **Eval runs**, **Synthesis**, and **Trials** for MongoDB records and customer-facing status.
 
 Clicking a live synthesis row loads `/api/admin/ops/execution-plane/synthesis/:jobId` (execution-plane admin detail, not the control-plane record).
 
@@ -85,7 +85,7 @@ Split into two tables:
 
 **Control plane** (MongoDB): job id, status, tenant, mode, provider, progress, draft sample count, credits estimated/charged, execution job id, dataset name, error, created/completed, plus JSON drill-down for options, contexts, document IDs, and a preview of the first five draft samples.
 
-**Execution plane** (live sidecar, may be gone for aged jobs): backend status, job detail, results, error.
+**Execution Plane** (backend job record, subject to retention): backend status, job detail, results, error.
 
 ---
 
@@ -94,7 +94,7 @@ Split into two tables:
 | List | Source | Survives restart | Tenant-aware billing / dataset |
 | --- | --- | --- | --- |
 | `#synthesis` | `goldenSynthesisJobs` | Yes | Yes |
-| `#execution-plane` synthesis table | In-memory `SynthesisJobRegistry` | No | No (worker view only) |
+| `#execution-plane` synthesis table | Execution Plane job store | Yes with Python and persistent storage | Backend job data |
 
 The same split exists for evals (`#evals` vs live eval jobs).
 

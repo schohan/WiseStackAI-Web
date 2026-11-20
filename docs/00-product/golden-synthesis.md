@@ -132,7 +132,7 @@ Internal currency (see billing credit-cost table):
 | Layer | Role |
 | --- | --- |
 | **Control plane** (this web app) | Auth, tenancy, credits, MongoDB job record, document storage, review/commit, audit |
-| **Execution plane** (Python FastAPI or local mock) | Parse / generate drafts; in-memory job registry |
+| **Execution plane** (Python FastAPI or local mock) | Parse and generate drafts. Python persists jobs in its job database. The local mock keeps them in memory. |
 
 The browser never calls the execution plane. Astro APIs submit `POST /synthesis/run` and poll `/synthesis/{job_id}/status` and `/results`. Wire formats: `contracts/golden-synthesis-*.schema.json`.
 

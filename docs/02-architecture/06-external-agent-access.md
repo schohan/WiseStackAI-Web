@@ -267,50 +267,7 @@ Resolve the four names. Check SVCB `alpn`, `port`, and `cap`. Fetch the capabili
 
 ## 8. Public documentation site
 
-The marketing site already links to docs. [`src/pages/docs/index.astro`](../../src/pages/docs/index.astro) is three cards. [`src/pages/docs/api.astro`](../../src/pages/docs/api.astro) is four paragraphs and tells the reader to sign in for the real reference. There is no MCP page. Footer links are in [`src/marketing/components/Footer.astro`](../../src/marketing/components/Footer.astro).
-
-Replace that with a public docs site on the marketing origin. No login. The pattern is the one Stripe, Twilio, and similar API products use: a docs home, task guides, then a reference with a persistent sidebar and a copy-paste example for every operation.
-
-### Information architecture
-
-| URL | Page |
-| --- | --- |
-| `/docs` | Docs home. Short intro, then cards into Quickstart, Authentication, MCP reference, and REST reference. The front door, not the whole doc set. |
-| `/docs/quickstart` | Create a `wsk_` key, then one `find_cheap_models` call in MCP and the same call in curl. |
-| `/docs/authentication` | Bearer key, one org per key, permissions, `enableApiAccess`, 401 and 403 bodies. |
-| `/docs/errors` | Shared errors (`INSUFFICIENT_CREDITS`, validation, `FEATURE_DISABLED`) with a sample body. |
-| `/docs/mcp` | Endpoint, stateless Streamable HTTP, Cursor and Claude client config, polling. |
-| `/docs/mcp/[tool]` | One page per catalog tool. |
-| `/docs/api` | REST reference home, grouped by Models, Model matcher, Evaluations, and Billing. Replaces the stub. |
-| `/docs/api/[operation]` | One page per catalog operation. Same facts as the MCP page. |
-
-Add a Docs item to [`src/marketing/components/Navbar.astro`](../../src/marketing/components/Navbar.astro). Add an MCP reference link in the footer next to API reference.
-
-### Content
-
-Guides are prose. Add an Astro content collection beside `blog` in [`src/content.config.ts`](../../src/content.config.ts), with markdown in `src/marketing/content/docs/`.
-
-Reference pages are generated from the catalog with one dynamic route for MCP and one for REST. A new capability cannot ship on the server and stay off the site.
-
-### Layout
-
-`src/marketing/layouts/DocsLayout.astro` keeps the marketing header, footer, and dark mode.
-
-- Left sidebar grouped into Guides, MCP, and REST. Current page highlighted. On small screens the sidebar is a disclosure at the top of the article.
-- Article column with an "On this page" list of headings.
-- Reference pages have a sticky example column. MCP pages show a `tools/call` body. REST pages show curl. A tab switches the sample. The sample can be copied.
-- Previous and next links at the bottom of each page.
-- A filter box on the sidebar matches titles on the page. Full-text search can wait.
-
-Each reference page contains: one-paragraph summary, permission, inputs table, result fields (including the id to poll), error codes, and a complete example. The docs home and `/docs/api` link to those pages. A reader who opens `/docs/api` lands in the reference.
-
-### Test gate
-
-- Every catalog entry has a reachable `/docs/mcp/[tool]` page and a `/docs/api/[operation]` page.
-- Guides render from the content collection.
-- Signed-out check of `/docs`, `/docs/quickstart`, `/docs/authentication`, `/docs/mcp`, one tool page, `/docs/api`, and one operation page. The example is visible, sidebar links work, and the sentence about signing in for the real docs is gone.
-- Docs home and one reference page at a narrow viewport. The sidebar still reaches every section.
-- A unit test fails if a catalog entry has no permission, no example, or no REST path.
+Public guides live under [src/pages/docs](../../src/pages/docs/). The site serves a quickstart, authentication and error guides, and [REST](../../src/pages/docs/api/index.astro) and [MCP](../../src/pages/docs/mcp/index.astro) reference indexes. Dynamic routes under each index render the operation or tool reference.
 
 ---
 

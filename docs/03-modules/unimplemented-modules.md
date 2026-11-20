@@ -2,16 +2,16 @@
 
 Modules that have design specifications in `docs/03-modules/` but no code implementation in `src/lib/modules/` or `src/pages/api/`.
 
+Implemented capabilities are documented in [Drift](../features/drift/README.md) and [Prompts](prompts/implementation-status.md).
+
 ## Summary
 
 | Module | Design Spec | Tier | Blocked Workflows | Priority |
 | --- | --- | --- | --- | --- |
 | **Compliance** | `docs/03-modules/compliance/module-context.md` | Tier 3 (Enterprise) | UC-3.1, UC-3.2, UC-3.5; Platform Lead 1.1, 1.2, 4.1 | High (enterprise gate) |
-| **Drift** | `docs/03-modules/drift/module-context.md` | Tier 2 (Platform) | UC-2.4, UC-2.5; Platform Lead 3.1, 3.2; Finance 4.1, 4.2 | High (retention driver) |
 | **Notification** | `docs/03-modules/notification/module-context.md` | Tier 2/3 | UC-2.5 (delivery), UC-3.8; Platform Lead 7.1 | Medium (enables Drift/Report) |
 | **Report** | `docs/03-modules/report/module-context.md` | Tier 2/3 | UC-1.8, UC-2.6, UC-3.3; Platform Lead 4.3; Finance 5.1, 5.2 | Medium (CFO-ready) |
 | **Webhook** | `docs/03-modules/webhook/module-context.md` | Tier 2/3 | UC-3.8; Platform Lead 7.1 | Medium (integration channel) |
-| **Prompts** | `docs/03-modules/prompts/module-context.md` | Tier 1 | UC-1.14 | High (reuse across Try this model and Model Matcher) |
 
 ---
 
@@ -56,46 +56,6 @@ Modules that have design specifications in `docs/03-modules/` but no code implem
 
 ---
 
-## Drift
-
-### Design Reference
-`docs/03-modules/drift/module-context.md`
-
-### Planned Capabilities
-- Monitor **selected evaluations and final model selections** on **scenario presets** (unwatched presets do not consume scheduled budget)
-- Drift types: `economic`, `pricing`, `capability`, `deprecation`, `terms`, `workload` (validated model scores decline on canonical golden dataset), `new_model` (newly released active model that matches the same scenario)
-- Configurable thresholds per type (e.g., alert if 20%+ cheaper alternative appears; alert if accuracy drops >5%)
-- Alert lifecycle: new → acknowledged | dismissed | re_evaluating | resolved
-- **Evaluation-aware re-evaluate** from drift/new-model alerts (auto-builds champion-vs-challenger evaluation when preset has canonical dataset + validated selection)
-- Escalation paths per drift type (e.g., economic → Finance User; workload → AI/ML Engineer)
-- Notification channels: in-app, email, Slack, webhook
-
-### Planned Routes
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/orgs/:orgId/drift/config` | Get drift monitoring configuration |
-| PUT | `/api/orgs/:orgId/drift/config` | Update drift configuration |
-| GET | `/api/orgs/:orgId/drift/alerts` | List drift alerts |
-| GET | `/api/orgs/:orgId/drift/alerts/:alertId` | Get alert details |
-| PUT | `/api/orgs/:orgId/drift/alerts/:alertId` | Update alert status |
-| POST | `/api/orgs/:orgId/drift/alerts/:alertId/re-evaluate` | Trigger re-evaluation |
-
-### Blocked User Flows
-- **UC-2.4:** Configure Drift / New-Model Watch and Alerts (thresholds, schedule, channels, escalation)
-- **UC-2.5:** Receive and Act on Drift / New-Model Alert (evaluation-aware re-evaluate)
-- **Platform Lead Flow 3.1:** Configure Drift / New-Model Watch and Alerts
-- **Platform Lead Flow 3.2:** Receive and Act on Drift / New-Model Alert
-- **Finance User Flow 4.1:** Receive and Act on Economic Drift Alert
-- **Finance User Flow 4.2:** Review Drift Digest (Cost-Related)
-
-### Dependencies on Existing Modules
-- **Billing module** — Has drift add-on (subscription feature: `driftTrackingEnabled`, `driftAddOnCancelAtPeriodEnd`). Users can enable/cancel the add-on via `/api/orgs/:orgId/billing/add-ons/drift/*`, but the actual Drift module (alerts, config, scanner) is not implemented.
-- **Preset module** — Design spec: active presets are baseline for drift comparison.
-- **Model Registry module** — Source of model/provider data changes.
-- **RBAC module** — Defines `drift.configure`, `drift.view` permissions.
-- **DB migrations** — `driftAlerts` collection and index exist in `001-init-schema.ts`.
-
----
 
 ## Notification
 
@@ -211,46 +171,12 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 
 ---
 
-## Prompts
-
-### Design Reference
-`docs/03-modules/prompts/module-context.md`
-
-### Planned Capabilities
-- Workspace column item **Prompts** after Evaluations (`/app/workspaces/:id/prompts`)
-- Named prompt text (`promptTemplates`) shared `private` | `team` | `org`
-- Insert and save from registry **Try this model** and from the Model Matcher new-match prompt field
-- Runs store a snapshot plus optional `promptTemplateId`. Later edits to the template do not rewrite the run
-
-### Planned Routes
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/orgs/:orgId/prompt-templates` | List visible prompts |
-| POST | `/api/orgs/:orgId/prompt-templates` | Create |
-| GET | `/api/orgs/:orgId/prompt-templates/:promptId` | Get one |
-| PUT | `/api/orgs/:orgId/prompt-templates/:promptId` | Update |
-| DELETE | `/api/orgs/:orgId/prompt-templates/:promptId` | Delete |
-| POST | `/api/orgs/:orgId/prompt-templates/:promptId/duplicate` | Private copy |
-
-### Blocked User Flows
-- **UC-1.14:** Save, share, and reuse prompt templates across Try this model and Model Matcher
-
-### Dependencies on Existing Modules
-- **Model Matcher** — new-match form gains Use a saved prompt / Save prompt. Context field stays per run.
-- **Quick prompt** — `ModelQuickPrompt` gains the same controls. Execution stays in `quickPrompts`.
-- **Model collections** — sharing labels to copy (`private` / `team` / `org`).
-- **RBAC** — seed `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete`. Not in `rbac.schema.ts` yet.
-- **Workspace nav** — `WorkspaceDetailTab` and `WorkspaceSubNav` do not include `prompts` yet.
-
----
 
 ## Implementation Readiness
 
 | Module | DB Schema | RBAC | Audit | Billing |
 | --- | --- | --- | --- | --- |
 | Compliance | `compliancePolicies` exists | `compliance.configure`, `compliance.view` | `compliance.policy_*` actions | — |
-| Drift | `driftAlerts` exists | `drift.configure`, `drift.view` | — | Add-on enabled, no module |
 | Notification | — | — | — | — |
 | Report | — | `report.generate`, `report.export` | — | — |
 | Webhook | — | TBD (`webhook.manage`) | — | — |
-| Prompts | — (`promptTemplates` planned) | `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete` | `prompt.create`, `prompt.update`, `prompt.delete` | — |

@@ -23,7 +23,7 @@ Turns source text (uploaded documents or pasted context groups) into draft golde
 | GET | `/api/admin/ops/synthesis-jobs` | Cross-tenant list (`organizationId`, `status`, `limit`, `offset`) |
 | GET | `/api/admin/ops/synthesis-jobs/:jobId` | Control-plane record + execution-plane sidecar |
 | POST | `/api/admin/ops/synthesis-jobs/:jobId?action=cancel` | Cancel on execution plane |
-| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Live in-memory job only |
+| GET | `/api/admin/ops/execution-plane/synthesis/:jobId` | Execution Plane job detail |
 
 ## Execution Plane contract
 
@@ -75,7 +75,7 @@ Schemas: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-sta
 - Status sequence: `queued` → `parsing` → `generating` → `ready_for_review` → `committed`. Terminal also: `failed`, `cancelled`.
 - Commit requires `ready_for_review` and at least one sample. Credits deducted only on commit.
 - Feature off: `SynthesisJobInvalidStateError` / HTTP 403 `FEATURE_DISABLED`.
-- Execution-plane in-memory jobs are not the source of truth; MongoDB is.
+- MongoDB owns drafts and committed datasets. Python persists execution state in its job database.
 
 ## Document structure (`goldenSynthesisJobs`)
 

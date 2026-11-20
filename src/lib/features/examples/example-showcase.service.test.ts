@@ -13,7 +13,11 @@ import {
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
 } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
-import { EVALUATIONS_COLLECTION } from "../evaluations/workflows/runs/evaluation.schema";
+import {
+  EVALUATIONS_COLLECTION,
+  EVALUATION_RESULTS_COLLECTION,
+} from "../evaluations/workflows/runs/evaluation.schema";
+import { MODEL_MATCHERS_COLLECTION } from "../model-matcher/workflows/matcher/model-matcher.schema";
 import { STAGED_MODELS_COLLECTION } from "../model-registry/workflows/catalog/model-registry.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../modules/organization/organization.schema";
 import { SYSTEM_CONFIG_COLLECTION } from "../../modules/system-config/system-config.schema";
@@ -232,7 +236,18 @@ describe("example showcase cache", () => {
         ...completedSetup(modelId.toString()),
         categoryId: "structured-outputs",
       },
-      snapshot: { results: [] },
+      snapshot: {
+        results: [
+          {
+            sampleIndex: 0,
+            modelId: modelId.toString(),
+            input: "Where is my invoice?",
+            expectedOutput: "billing",
+            actualOutput: "billing",
+            scores: { accuracy: 1 },
+          },
+        ],
+      },
       organizationId: new ObjectId(),
       createdBy: new ObjectId(),
       createdAt: now,
@@ -298,10 +313,154 @@ describe("example showcase cache", () => {
         _id: new ObjectId(copied.evaluationId),
       });
       expect(draft?.kind).toBe("definition");
+      expect(draft?.status).toBe("draft");
       expect(draft?.shortlistedModelIds).toEqual([modelId.toString()]);
-      expect(String(draft?.datasetId)).toBe(String(dataset?._id));
+      expect(String(draft?.datasetId)).not.toBe(String(dataset?._id));
+      const copyDataset = await db.collection(GOLDEN_DATASETS_COLLECTION).findOne({
+        _id: draft?.datasetId,
+      });
+      expect(copyDataset?.sampleId).toBeUndefined();
+      const run = await db.collection(EVALUATIONS_COLLECTION).findOne({
+        organizationId: orgId,
+        kind: "run",
+        definitionId: draft?._id,
+      });
+      expect(run?.status).toBe("completed");
+      const storedResults = await db.collection(EVALUATION_RESULTS_COLLECTION).find({
+        evaluationId: run?._id,
+      }).toArray();
+      expect(storedResults).toHaveLength(1);
+      expect(storedResults[0]?.actualOutput).toBe("billing");
     }
+    const showcase = await db.collection(EXAMPLE_SHOWCASES_COLLECTION).findOne({
+      key: "evaluation:TOPIC_CLASSIFICATION",
+    });
+    expect(showcase?.status).toBe("completed");
+    expect(showcase?.snapshot).toMatchObject({
+      results: [expect.objectContaining({ actualOutput: "billing" })],
+    });
     const afterCopy = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
     expect(afterCopy?.creditBalance).toBe(account?.creditBalance);
+
+    const again = await service.startWorkspaceRun({
+      orgId,
+      workspaceId,
+      teamId: teamId.toString(),
+      kind: "evaluation",
+      scenarioId: "TOPIC_CLASSIFICATION",
+      confirm: false,
+      copy: true,
+      actor: actor(),
+    });
+    expect(again).toMatchObject({ copied: true });
+    if ("copied" in copied && "copied" in again) {
+      expect(again.evaluationId).toBeTruthy();
+      expect(again.evaluationId).not.toBe(copied.evaluationId);
+    }
+    expect(
+      await db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({
+        organizationId: orgId,
+        sampleId: { $exists: false },
+      }),
+    ).toBe(2);
   }, 20_000);
+
+  it("copies a model match into a new completed entry and leaves the example alone", async () => {
+    const orgId = new ObjectId();
+    const teamId = new ObjectId();
+    const workspaceId = new ObjectId();
+    const now = new Date();
+    await db.collection(ORGANIZATIONS_COLLECTION).insertOne({
+      _id: orgId,
+      name: "Acme",
+      slug: `acme-${orgId.toString()}`,
+      plan: "enterprise",
+      status: "active",
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
+      key: "enableModelMatcher",
+      value: { mode: "all", tenantIds: [] },
+      valueType: "json",
+      scope: "global",
+    });
+    await db.collection(EXAMPLE_SHOWCASES_COLLECTION).insertOne({
+      key: "model-match:TOPIC_CLASSIFICATION",
+      kind: "model-match",
+      scenarioId: "TOPIC_CLASSIFICATION",
+      title: "Topic Classification",
+      description: "Classify a support request into a topic and a queue.",
+      status: "completed",
+      setup: {
+        categoryId: "structured-outputs",
+        prompt: "Classify this support request.",
+        inferenceIds: ["gpt-test"],
+        modelIds: [],
+        modelNames: ["GPT Test"],
+        rowCount: 1,
+        runner: "mock",
+      },
+      snapshot: {
+        models: [
+          {
+            inferenceId: "gpt-test",
+            displayName: "GPT Test",
+            providerSlug: "openai",
+            rank: 1,
+            finalScore: 0.9,
+          },
+        ],
+        outputs: [{ inferenceId: "gpt-test", text: "{\"topic\":\"billing\"}" }],
+        runner: "mock",
+      },
+      organizationId: new ObjectId(),
+      createdBy: new ObjectId(),
+      createdAt: now,
+      updatedAt: now,
+      completedAt: now,
+    });
+
+    const service = new ExampleShowcaseService(db);
+    const first = await service.startWorkspaceRun({
+      orgId,
+      workspaceId,
+      teamId: teamId.toString(),
+      kind: "model-match",
+      scenarioId: "TOPIC_CLASSIFICATION",
+      confirm: false,
+      copy: true,
+      actor: actor(),
+    });
+    const second = await service.startWorkspaceRun({
+      orgId,
+      workspaceId,
+      teamId: teamId.toString(),
+      kind: "model-match",
+      scenarioId: "TOPIC_CLASSIFICATION",
+      confirm: false,
+      copy: true,
+      actor: actor(),
+    });
+    expect(first).toMatchObject({ copied: true });
+    expect(second).toMatchObject({ copied: true });
+    if (!("copied" in first) || !("copied" in second)) return;
+    expect(first.matchId).toBeTruthy();
+    expect(second.matchId).not.toBe(first.matchId);
+    const match = await db.collection(MODEL_MATCHERS_COLLECTION).findOne({
+      _id: new ObjectId(first.matchId),
+    });
+    expect(match?.status).toBe("completed");
+    expect(match?.creditsCharged).toBe(0);
+    expect(match?.prompt).toBe("Classify this support request.");
+    expect(match?.outputs?.[0]?.text).toBe("{\"topic\":\"billing\"}");
+    expect(match?.runner).toBe("mock");
+    const example = await db.collection(EXAMPLE_SHOWCASES_COLLECTION).findOne({
+      key: "model-match:TOPIC_CLASSIFICATION",
+    });
+    expect(example?.status).toBe("completed");
+    expect(example?.snapshot).toMatchObject({
+      outputs: [{ inferenceId: "gpt-test", text: "{\"topic\":\"billing\"}" }],
+    });
+  });
 });

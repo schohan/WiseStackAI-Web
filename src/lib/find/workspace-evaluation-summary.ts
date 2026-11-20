@@ -144,16 +144,31 @@ function getPrimaryAction(
 		};
 	}
 	if (evaluation.status === "draft") {
-		const resumeQuery: Record<string, string> = { evaluationId: evaluation._id };
-		if (modelIdsFor(evaluation).length > 0) {
+		const activeRun = (evaluation.runs ?? []).find(
+			(run) => run.status === "running" || run.status === "queued",
+		);
+		if (activeRun) {
 			return {
-				label: "Continue setup",
-				href: FIND_ROUTES.workspaceEvaluationNew(workspaceId, resumeQuery),
+				label: "View progress",
+				href: FIND_ROUTES.workspaceEvaluationDetail(workspaceId, evaluation._id),
+			};
+		}
+		const completed = latestCompletedRun(evaluation.runs);
+		if (completed) {
+			return {
+				label: "View results",
+				href: FIND_ROUTES.workspaceEvaluationRunResults(
+					workspaceId,
+					evaluation._id,
+					completed._id,
+				),
 			};
 		}
 		return {
 			label: "Continue setup",
-			href: FIND_ROUTES.workspaceEvaluationNew(workspaceId, resumeQuery),
+			href: FIND_ROUTES.workspaceEvaluationNew(workspaceId, {
+				evaluationId: evaluation._id,
+			}),
 		};
 	}
 
@@ -189,7 +204,19 @@ function getSecondaryAction(
 	workspaceId: string,
 	evaluation: WorkspaceEvaluation,
 ): { label: string; href: string } | null {
-	if (evaluation.status === "draft" || evaluation.status === "archived") return null;
+	if (evaluation.status === "archived") return null;
+	if (evaluation.status === "draft") {
+		const activeRun = (evaluation.runs ?? []).some(
+			(run) => run.status === "running" || run.status === "queued",
+		);
+		if (activeRun || !latestCompletedRun(evaluation.runs)) return null;
+		return {
+			label: "Edit setup",
+			href: FIND_ROUTES.workspaceEvaluationNew(workspaceId, {
+				evaluationId: evaluation._id,
+			}),
+		};
+	}
 	const activeRun = (evaluation.runs ?? []).some(
 		(run) => run.status === "running" || run.status === "queued",
 	);
@@ -215,7 +242,7 @@ function getAttentionLabel(evaluation: WorkspaceEvaluation): string | null {
 	);
 	if (activeRun) return "Run in progress";
 	if (evaluation.status === "draft" && modelIds.length === 0) return "Needs model shortlist";
-	if (evaluation.status === "draft" && modelIds.length > 0) return "Ready for dataset";
+	if (evaluation.status === "draft" && !evaluation.datasetId) return "Ready for dataset";
 	const completed = latestCompletedRun(evaluation.runs);
 	if (completed && !evaluation.championSelection) {
 		return "Review recommendation";

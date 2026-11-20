@@ -10,24 +10,15 @@ WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 
 **Core workflow:** Define scenario workspace → Browse/compare the live catalog (and optional **collections**) → Get ranked matches from **model scoring** → Select models → Add golden dataset (upload, sample catalog, or **synthesis**) → Run evaluation → Get three-tier recommendation (Performance / Budget / Balanced) → Promote final model(s) → Watch for drift and newly released matching models.
 
-**Catalog vs evaluation vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Evaluations** are dataset-backed, metric-scored workspace runs. **Model Matcher** are a prompt-and-context bake-off against the top N scored models in a category (workspace **Model Matcher** tab). Phase C ships OpenRouter chat on the Execution Plane (`POST /model-matcher/run`); mock remains the default and the test path. Gated by `enableModelMatcher` + `modelMatcher.read` / `modelMatcher.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_MODEL_MATCHER` + `OPENROUTER_API_KEY` on the EP process. **Prompts** (UC-1.14, not built) are saved text in the workspace column, shared private/team/org, and inserted into Try this model and Model Matcher. Spec: `docs/03-modules/prompts/module-context.md`.
+**Catalog vs evaluation vs trials:** Catalog **Compare** (`/app/compare`) is a spreadsheet of published registry scores. **Evaluations** are dataset-backed, metric-scored workspace runs. **Model Matcher** are a prompt-and-context bake-off against the top N scored models in a category (workspace **Model Matcher** tab). Phase C ships OpenRouter chat on the Execution Plane (`POST /model-matcher/run`); mock remains the default and the test path. Gated by `enableModelMatcher` + `modelMatcher.read` / `modelMatcher.run`. Live OpenRouter also needs `FEATURE_OPENROUTER_MODEL_MATCHER` + `OPENROUTER_API_KEY` on the EP process. **Prompts** (UC-1.14) are saved in the organization library at `/app/prompts`. They can be shared privately, with a team, or with the organization, and reused in Try this model and Model Matcher. Spec: `docs/03-modules/prompts/module-context.md`.
 
 ---
 
 ## Architecture
 
-Modular monolith. Single Astro process serves SSR pages + REST API routes (**Control Plane**): auth, RBAC, persistence, admin/ops APIs, and HTTP clients to backends. **Custom evaluations** (and golden synthesis) are dispatched over HTTP via `evaluation-backend-client` to the **Execution Plane** (Python FastAPI + Docker Sandbox, **separate repo** `wisestackai-api`, or `mocks/execution-plane/` in local dev). Base URL: `EVALUATION_BACKEND_URL` (falls back to `EXECUTION_PLANE_URL`). The Execution Plane does **not** write MongoDB; persistence stays on the Control Plane. **Registry refresh** (OpenRouter / Artificial Analysis ingest) runs as an **in-process worker** and recomputes model scores after ingest. Wire formats are JSON Schemas in repo **`contracts/`**.
+The Astro Control Plane serves SSR pages and API routes and owns auth, RBAC, MongoDB persistence, and admin operations. Registry refresh runs in process. The FastAPI Execution Plane lives at `src-api/services/execution-plane/` and runs evaluations, golden synthesis, and Model Matcher jobs over HTTP. It stores jobs independently. The web app polls, and Python can send evaluation callbacks when configured. The web app resolves `EVALUATION_BACKEND_URL` before `EXECUTION_PLANE_URL`. Local development can use `mocks/execution-plane/`.
 
-**Current vs target:** There is **no BullMQ/Redis** in this repo today. Queue-based orchestration, push callbacks, SSE, and trace metadata remain the **target** design (`docs/02-architecture/05-eval-pipeline.md`, `src/lib/modules/eval-orchestrator/design.md`).
-
-```
-Browser → Astro SSR + API (Control Plane) → MongoDB
-                │
-                ├── Better Auth
-                ├── RBAC
-                ├── HTTP evaluation-backend-client ──► Execution Plane (Python / mock)
-                └── In-process registry-refresh worker ──► staged/inference catalog + scoring
-```
+See the [runtime diagram](../02-architecture/arch-diagram.md#runtime), [job lifecycle](../02-architecture/05-eval-pipeline.md), and [shared contracts](../../contracts/README.md).
 
 **Multi-tenancy:** Shared MongoDB database. Every tenant-scoped query includes `organizationId`. No exceptions.
 
@@ -66,7 +57,7 @@ Lower layers cannot import from higher layers. No circular dependencies.
 
 **Global collections:** `users`, `permissions`, `roles`, `rolePermissions`, `systemConfig`, `providers`, `stagedModels`, `inferenceModels` (includes persisted `scoring`), `evaluationScenarios`, `registryRefreshJobs`
 
-**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `evaluations`, `evaluationResults`, `modelMatchers`, `promptTemplates` (planned, UC-1.14), `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
+**Tenant-scoped collections (require `organizationId`):** `organizations`, `teams`, `memberships`, `invites`, `projects`, `presets`, `modelCollections`, `goldenDatasets`, `goldenDatasetVersions`, `goldenSynthesisJobs`, `datasetSourceDocuments`, `evaluations`, `evaluationResults`, `modelMatchers`, `promptTemplates`, `recommendationSets`, `billingAccounts`, `creditUsageRecords`, `compliancePolicies`, `driftAlerts`, `auditLogs`, `apiKeys`
 
 ---
 
@@ -83,7 +74,7 @@ Users are global. Access is granted through `memberships` linking a user to an o
 | `team_member` | Team | Create/run evaluations and trial previews within team |
 | `viewer` | Organization | Read-only dashboards, reports, audit |
 
-**Permissions of note:** `modelMatcher.read` / `modelMatcher.run` (Model Matcher preview + mock runs), `collection.create|read|update|delete` (model collections), `prompt.read|create|update|delete` (saved prompts, planned), plus the existing org/team/preset/dataset/evaluation/model/billing/audit set. Full list: [`main-modules-summary.md`](./main-modules-summary.md) §2.
+**Permissions of note:** `modelMatcher.read` / `modelMatcher.run` (Model Matcher preview + mock runs), `collection.create|read|update|delete` (model collections), `prompt.read|create|update|delete` (saved prompts), plus the existing org/team/preset/dataset/evaluation/model/billing/audit set. Full list: [`main-modules-summary.md`](./main-modules-summary.md) §2.
 
 **Every API route must:** authenticate → resolve org → check permission → scope all queries to orgId.
 

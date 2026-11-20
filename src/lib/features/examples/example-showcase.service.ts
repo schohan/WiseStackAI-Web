@@ -17,17 +17,27 @@ import {
   EVALUATIONS_COLLECTION,
   EVALUATION_RESULTS_COLLECTION,
   type EvaluationDocument,
+  type EvaluationResultDocument,
+  type EvaluationSummary,
 } from "../evaluations/workflows/runs/evaluation.schema";
+import { assignModelRanks } from "../evaluations/workflows/runs/model-ranking";
 import { isEvaluationsEnabled } from "../evaluations/workflows/runs/evaluation-access";
 import { GoldenDatasetService } from "../golden-datasets/workflows/datasets/golden-dataset.service";
 import {
+  DatasetNameConflictError,
   EXAMPLE_SLICE_SAMPLE_IDS,
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
+  type GoldenDatasetDocument,
+  type GoldenDatasetSample,
 } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { ModelMatcherBackendClient } from "../../modules/model-matcher-backend-client/model-matcher-backend.client";
 import { ModelMatcherService } from "../model-matcher/workflows/matcher/model-matcher.service";
-import { MODEL_MATCHERS_COLLECTION } from "../model-matcher/workflows/matcher/model-matcher.schema";
+import {
+  MODEL_MATCHERS_COLLECTION,
+  type ModelMatcherOutput,
+  type ModelMatcherSnapshotModel,
+} from "../model-matcher/workflows/matcher/model-matcher.schema";
 import { InferenceRegistryService } from "../model-registry/workflows/catalog/inference-registry.service";
 import { STAGED_MODELS_COLLECTION } from "../model-registry/workflows/catalog/model-registry.schema";
 import { ModelScoringService } from "../model-scoring/workflows/scoring/model-scoring.service";
@@ -93,6 +103,7 @@ export type ExampleRunResult =
   | {
       copied: true;
       evaluationId?: string;
+      matchId?: string;
       prompt?: string;
       context?: string;
       categoryId?: string;
@@ -109,6 +120,171 @@ const ACTIVE: ShowcaseStatus[] = ["queued", "running"];
 
 function messageOf(err: unknown): string {
   return err instanceof Error ? err.message : "Example run failed";
+}
+
+function recordOf(value: unknown): Record<string, unknown> | null {
+  if (!value || typeof value !== "object" || Array.isArray(value)) return null;
+  return value as Record<string, unknown>;
+}
+
+function runnerOf(value: unknown): "mock" | "live" | undefined {
+  return value === "mock" || value === "live" ? value : undefined;
+}
+
+function snapshotModels(value: unknown): ModelMatcherSnapshotModel[] {
+  if (!Array.isArray(value)) return [];
+  const models: ModelMatcherSnapshotModel[] = [];
+  for (const item of value) {
+    const row = recordOf(item);
+    const inferenceId = typeof row?.inferenceId === "string" ? row.inferenceId : "";
+    if (!inferenceId) continue;
+    models.push({
+      inferenceId,
+      displayName: typeof row?.displayName === "string" ? row.displayName : inferenceId,
+      providerSlug: typeof row?.providerSlug === "string" ? row.providerSlug : "",
+      rank: typeof row?.rank === "number" ? row.rank : models.length + 1,
+      finalScore: typeof row?.finalScore === "number" ? row.finalScore : 0,
+    });
+  }
+  return models;
+}
+
+function snapshotOutputs(value: unknown): ModelMatcherOutput[] {
+  if (!Array.isArray(value)) return [];
+  const outputs: ModelMatcherOutput[] = [];
+  for (const item of value) {
+    const row = recordOf(item);
+    const inferenceId = typeof row?.inferenceId === "string" ? row.inferenceId : "";
+    if (!inferenceId) continue;
+    const output: ModelMatcherOutput = { inferenceId };
+    if (typeof row?.text === "string") output.text = row.text;
+    if (typeof row?.error === "string") output.error = row.error;
+    if (typeof row?.latencyMs === "number") output.latencyMs = row.latencyMs;
+    if (typeof row?.tokenCount === "number") output.tokenCount = row.tokenCount;
+    if (Array.isArray(row?.assets)) {
+      const assets = row.assets.flatMap((asset) => {
+        const record = recordOf(asset);
+        const kind = record?.kind;
+        const url = record?.url;
+        if ((kind !== "image" && kind !== "audio" && kind !== "video") || typeof url !== "string") {
+          return [];
+        }
+        return [
+          {
+            kind,
+            url,
+            ...(typeof record?.mimeType === "string" ? { mimeType: record.mimeType } : {}),
+            ...(typeof record?.alt === "string" ? { alt: record.alt } : {}),
+            ...(typeof record?.posterUrl === "string" ? { posterUrl: record.posterUrl } : {}),
+          },
+        ];
+      });
+      if (assets.length > 0) output.assets = assets;
+    }
+    outputs.push(output);
+  }
+  return outputs;
+}
+
+function cannedEvalResults(snapshot: Record<string, unknown> | undefined): Array<{
+  sampleIndex: number;
+  modelId: string;
+  input: string;
+  expectedOutput: string;
+  actualOutput: string;
+  scores: Record<string, number>;
+}> {
+  const rows = snapshot?.results;
+  if (!Array.isArray(rows)) return [];
+  const parsed = [];
+  for (const item of rows) {
+    const row = recordOf(item);
+    const modelId = typeof row?.modelId === "string" ? row.modelId : "";
+    if (!ObjectId.isValid(modelId)) continue;
+    const scores: Record<string, number> = {};
+    const rawScores = recordOf(row?.scores);
+    if (rawScores) {
+      for (const [key, value] of Object.entries(rawScores)) {
+        if (typeof value === "number") scores[key] = value;
+      }
+    }
+    parsed.push({
+      sampleIndex: typeof row?.sampleIndex === "number" ? row.sampleIndex : parsed.length,
+      modelId,
+      input: typeof row?.input === "string" ? row.input : "",
+      expectedOutput: typeof row?.expectedOutput === "string" ? row.expectedOutput : "",
+      actualOutput: typeof row?.actualOutput === "string" ? row.actualOutput : "",
+      scores,
+    });
+  }
+  return parsed;
+}
+
+function cannedSummary(
+  results: Omit<EvaluationResultDocument, "_id">[],
+  metrics: string[],
+  judgeModelId?: string,
+): EvaluationSummary {
+  const byModel = new Map<
+    string,
+    {
+      totals: Record<string, number>;
+      counts: Record<string, number>;
+      cost: number;
+      latency: number;
+      rows: number;
+    }
+  >();
+  for (const result of results) {
+    const id = result.modelId.toString();
+    const entry = byModel.get(id) ?? {
+      totals: {},
+      counts: {},
+      cost: 0,
+      latency: 0,
+      rows: 0,
+    };
+    entry.rows += 1;
+    entry.cost += result.metadata.cost;
+    entry.latency += result.metadata.latencyMs;
+    for (const [metric, score] of Object.entries(result.scores)) {
+      entry.totals[metric] = (entry.totals[metric] ?? 0) + score;
+      entry.counts[metric] = (entry.counts[metric] ?? 0) + 1;
+    }
+    byModel.set(id, entry);
+  }
+  const rankedInput = [...byModel.entries()].map(([modelId, entry]) => {
+    const scores: Record<string, number> = {};
+    const names = metrics.length > 0 ? metrics : Object.keys(entry.totals);
+    for (const metric of names) {
+      const count = entry.counts[metric] ?? 0;
+      if (count > 0) {
+        scores[metric] = parseFloat(((entry.totals[metric] ?? 0) / count).toFixed(4));
+      }
+    }
+    return {
+      modelId,
+      scores,
+      cost: entry.rows ? entry.cost / entry.rows : 0,
+      latencyMs: entry.rows ? entry.latency / entry.rows : 0,
+    };
+  });
+  const ranks = new Map(
+    assignModelRanks(rankedInput, judgeModelId).map((row) => [row.modelId, row]),
+  );
+  return {
+    modelResults: rankedInput
+      .map((row) => {
+        const assigned = ranks.get(row.modelId);
+        return {
+          modelId: new ObjectId(row.modelId),
+          scores: row.scores,
+          rank: assigned?.rank ?? 0,
+          ...(assigned?.selfJudged ? { selfJudged: true as const } : {}),
+        };
+      })
+      .sort((left, right) => left.rank - right.rank),
+  };
 }
 
 function cardOf(doc: ExampleShowcaseDocument, includeSnapshot: boolean): ExampleCard {
@@ -320,24 +496,46 @@ export class ExampleShowcaseService {
     const setup = doc.setup;
     if (!setup) throw new ExampleNotReadyError();
     if (spec.kind === "model-match") {
-      return {
-        copied: true,
-        prompt: setup.prompt ?? "",
-        ...(setup.context ? { context: setup.context } : {}),
-        categoryId: setup.categoryId,
-        inferenceIds: setup.inferenceIds,
-      };
+      const prompt = setup.prompt?.trim() ?? "";
+      if (!prompt) throw new ExampleNotReadyError();
+      const models = snapshotModels(doc.snapshot?.models);
+      const allowed = new Set(
+        (models.length > 0 ? models : setup.inferenceIds.map((inferenceId) => ({ inferenceId }))).map(
+          (model) => model.inferenceId,
+        ),
+      );
+      const matcher = new ModelMatcherService(this.db, input.orgId, {
+        backendClient: this.deps?.matcherBackend,
+      });
+      const created = await matcher.recordExampleCopy(
+        {
+          presetId: input.workspaceId.toString(),
+          teamId: input.teamId,
+          categoryId: spec.categoryId,
+          prompt,
+          ...(setup.context ? { context: setup.context } : {}),
+          models,
+          outputs: snapshotOutputs(doc.snapshot?.outputs).filter((output) =>
+            allowed.has(output.inferenceId),
+          ),
+          inferenceIds: setup.inferenceIds,
+          runner: setup.runner ?? runnerOf(doc.snapshot?.runner),
+        },
+        input.actor,
+      );
+      return { copied: true, matchId: created._id.toString() };
     }
     if (!(await isEvaluationsEnabled(this.db, input.orgId))) {
       throw new ExampleNotReadyError();
     }
     await this.assertStagedModels(setup.modelIds);
     const rows = await rowsForJob(spec);
-    const dataset = await new GoldenDatasetService(this.db, input.orgId).ensureExampleSlice(
+    if (rows.length === 0) throw new ExampleNotReadyError();
+    const dataset = await this.createOwnedExampleDataset(
+      input.orgId,
       {
-        sampleId: spec.sliceSampleId!,
         teamId: input.teamId,
-        name: `${spec.title} — example`,
+        title: spec.title,
         description: spec.description,
         rows,
       },
@@ -348,7 +546,7 @@ export class ExampleShowcaseService {
       teamId: input.teamId,
       workspaceId: input.workspaceId.toString(),
       name: spec.title,
-      description: spec.description,
+      description: `${spec.description} This copy keeps the example results. Change the dataset or models, then run it when you want a new result.`,
       scenarioId: spec.scenarioId,
       datasetId: dataset._id.toString(),
       datasetVersion: dataset.currentVersion || 1,
@@ -358,7 +556,114 @@ export class ExampleShowcaseService {
       actor: input.actor,
       startRun: false,
     });
+    await this.attachCannedEvaluation(
+      input.orgId,
+      created.definitionId,
+      setup,
+      doc.snapshot,
+      input.actor,
+    );
     return { copied: true, evaluationId: created.definitionId };
+  }
+
+  /** A dataset that belongs only to this copy. Editing it does not change the example. */
+  private async createOwnedExampleDataset(
+    orgId: ObjectId,
+    input: {
+      teamId: string;
+      title: string;
+      description: string;
+      rows: GoldenDatasetSample[];
+    },
+    actor: ExampleActor,
+  ): Promise<GoldenDatasetDocument> {
+    const datasets = new GoldenDatasetService(this.db, orgId);
+    const base = `${input.title} example`;
+    for (let n = 1; n <= 20; n += 1) {
+      const name = n === 1 ? base : `${base} ${n}`;
+      try {
+        return await datasets.createDataset(
+          {
+            scope: "team",
+            teamId: input.teamId,
+            name,
+            description: input.description,
+            format: "json",
+          },
+          input.rows,
+          actor,
+        );
+      } catch (err) {
+        if (err instanceof DatasetNameConflictError) continue;
+        throw err;
+      }
+    }
+    throw new DatasetNameConflictError(base);
+  }
+
+  /** Store the example's saved scores on a new run. Does not dispatch or bill. */
+  private async attachCannedEvaluation(
+    orgId: ObjectId,
+    definitionId: string,
+    setup: ExampleSetup,
+    snapshot: Record<string, unknown> | undefined,
+    actor: ExampleActor,
+  ): Promise<void> {
+    const canned = cannedEvalResults(snapshot);
+    if (canned.length === 0 || !ObjectId.isValid(definitionId)) return;
+    const repo = new EvaluationRepository(this.db, orgId);
+    const definition = await repo.findById(new ObjectId(definitionId));
+    if (!definition) return;
+    const run = await repo.createRunFromDefinition(
+      definition,
+      { trigger: "initial" },
+      actor.actorId,
+    );
+    const now = new Date();
+    const results: Omit<EvaluationResultDocument, "_id">[] = canned.map((row) => ({
+      evaluationId: run._id,
+      organizationId: orgId,
+      modelId: new ObjectId(row.modelId),
+      caseId: `example-${row.sampleIndex}`,
+      caseKind: "legacy",
+      tags: [],
+      caseMetadata: {},
+      sampleIndex: row.sampleIndex,
+      runIndex: 0,
+      attempt: 1,
+      attemptState: "succeeded",
+      evaluatorEvidence: { scores: row.scores },
+      input: row.input,
+      expectedOutput: row.expectedOutput,
+      actualOutput: row.actualOutput,
+      scores: row.scores,
+      metadata: { latencyMs: 0, tokenCount: 0, cost: 0 },
+      createdAt: now,
+      updatedAt: now,
+    }));
+    await repo.saveResults(results);
+    await repo.saveSummary(
+      run._id,
+      cannedSummary(results, setup.metrics ?? [], setup.judgeModelId),
+    );
+    const runner = setup.runner === "mock" ? "mock" : "live";
+    if (setup.modelIds.length > 0) {
+      await repo.setModelSnapshots(
+        run._id,
+        setup.modelIds.map((modelId, index) => ({
+          modelId,
+          requestedInferenceId: setup.inferenceIds[index] ?? null,
+          displayName: setup.modelNames[index] ?? null,
+          providerSlug: null,
+          runner,
+        })),
+      );
+    }
+    await repo.updateStatus(run._id, "completed", {
+      startedAt: now,
+      completedAt: now,
+      progress: { completed: results.length, total: results.length },
+    });
   }
 
   private quote(spec: ExampleJob, setup: ExampleSetup): number {

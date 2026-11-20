@@ -24,7 +24,7 @@ Decision history is the same folder (`decision-history.service.ts`). It reads fi
 | --- | --- |
 | Golden datasets | Supplies samples. |
 | Model collections | Can supply the model list. |
-| Billing | Credit guard before enqueue. |
+| Billing | Credit guard before submitting the run. |
 | Drift | May start a re-evaluation from an alert. |
 
 ## Status

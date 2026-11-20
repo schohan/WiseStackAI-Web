@@ -59,6 +59,32 @@ describe("toWorkspaceEvaluationViewModel", () => {
 		expect(view.primaryActionLabel).toBe("View progress");
 	});
 
+	it("opens a copied draft on its saved results and keeps setup editable", () => {
+		const view = toWorkspaceEvaluationViewModel("ws-1", {
+			...definition,
+			status: "draft",
+			runs: [definition.runs![1]!],
+		});
+		expect(view.primaryActionLabel).toBe("View results");
+		expect(view.primaryActionHref).toBe(
+			"/app/workspaces/ws-1/evaluations/def-1/runs/run-1",
+		);
+		expect(view.secondaryActionLabel).toBe("Edit setup");
+		expect(view.attentionLabel).toBe("Review recommendation");
+	});
+
+	it("keeps an unfinished draft on setup", () => {
+		const view = toWorkspaceEvaluationViewModel("ws-1", {
+			...definition,
+			status: "draft",
+			datasetId: undefined,
+			runs: [],
+		});
+		expect(view.primaryActionLabel).toBe("Continue setup");
+		expect(view.secondaryActionLabel).toBeNull();
+		expect(view.attentionLabel).toBe("Ready for dataset");
+	});
+
 	it("hides re-run for archived evaluations", () => {
 		const view = toWorkspaceEvaluationViewModel("ws-1", {
 			...definition,

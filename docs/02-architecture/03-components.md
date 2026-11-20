@@ -1,8 +1,8 @@
 # WiseStackAI — C4 Level 3: Component Diagram
 
-The component diagram zooms into the API Layer and Background Worker containers to show the internal modules, their responsibilities, and how they collaborate. This is the level where system use cases map directly to code modules.
+The component diagram zooms into the Control Plane to show the internal modules, their responsibilities, and how they collaborate. This is the level where system use cases map directly to code modules.
 
-**Source documents:** [system-use-cases.md](../00-product/system-use-cases.md), [user-stories-by-module.md](../00-product/user-stories-by-module.md), [auth-context.md](../03-modules/auth/auth-context.md), [05-eval-pipeline.md](./05-eval-pipeline.md)
+**Source documents:** [system-use-cases.md](../00-product/system-use-cases.md), [user-stories-by-module.md](../00-product/user-stories-by-module.md), [auth module context](../03-modules/auth/module-context.md), [05-eval-pipeline.md](./05-eval-pipeline.md)
 
 ---
 
@@ -242,50 +242,9 @@ graph TB
 
 ---
 
-## Background Worker — Component Overview
+## Background execution
 
-```mermaid
-graph TB
-    subgraph "Background Worker"
-        DISPATCHER[Job Dispatcher]
-
-        EVAL_ORCH[Eval orchestration job]
-        DRIFT_SCAN[Drift Scanner]
-        REG_REFRESH[Registry Refresher]
-        ALERT_SEND[Alert Sender]
-        REPORT_GEN[Report Generator]
-        CLEANUP[Cleanup Jobs]
-    end
-
-    QUEUE[(BullMQ / Redis)] --> DISPATCHER
-    DISPATCHER --> EVAL_ORCH
-    DISPATCHER --> DRIFT_SCAN
-    DISPATCHER --> REG_REFRESH
-    DISPATCHER --> ALERT_SEND
-    DISPATCHER --> REPORT_GEN
-    DISPATCHER --> CLEANUP
-
-    EVAL_ORCH --> EXEC_PLANE[Execution Plane HTTP]
-    EXEC_PLANE --> AI_API[AI Provider APIs]
-    EVAL_ORCH --> DB[(MongoDB)]
-    DRIFT_SCAN --> DB
-    REG_REFRESH --> DB
-    ALERT_SEND --> EMAIL[Email Service]
-    ALERT_SEND --> SLACK[Slack / Webhooks]
-    REPORT_GEN --> FILES[(File Storage)]
-    CLEANUP --> DB
-```
-
-| Worker Job | Trigger | What It Does |
-| --- | --- | --- |
-| **Eval orchestration** | API enqueues after `POST .../evaluations/:id/run` | Builds **`EvalRunRequest`**, POSTs to Execution Plane **`/internal/eval/run`**. Does **not** call provider APIs directly; final scoring/recommendations arrive via **`/api/internal/.../result`** callback. |
-| **Drift / new-model Scanner** | Scheduled (cron) or triggered by registry update | Compares current registry state, newly released scenario-matching models, and recent re-evaluation scores against **watched evaluations and final model selections** on scenario presets. Creates alerts when thresholds are breached (economic, pricing, capability, deprecation, terms, workload, new_model). |
-| **Registry Refresher** | Scheduled (daily/weekly) | Scrapes provider pricing pages and benchmark sources. Flags changes for Superadmin review. |
-| **Alert Sender** | Triggered by drift/new-model alerts, evaluation completion, billing events | Delivers notifications to configured channels (email, Slack, Jira, webhooks). |
-| **Report Generator** | API enqueues after report request | Generates PDF/CSV reports asynchronously. Stores in file storage. Notifies requester when ready. |
-| **Cleanup Jobs** | Scheduled | Expires invites (TTL), archives old audit logs, prunes orphaned files. |
-
----
+The Control Plane submits evaluations, synthesis jobs, and Model Matcher jobs over HTTP. FastAPI runs the jobs and persists execution state in its job database. The registry refresh worker runs within the Astro process. See the [job lifecycle](05-eval-pipeline.md) and [code navigation diagram](arch-diagram.md#where-to-make-a-change).
 
 ## Module Dependency Rules
 
@@ -294,5 +253,5 @@ graph TB
 3. **Core Domain modules** depend on Tenant Lifecycle (they require orgId/teamId context) and on the Registry module.
 4. **Governance modules** depend on Core Domain (compliance filters scenario presets; drift/new-model watches selected evaluations and final model selections on scenario presets).
 5. **Integration modules** are leaf nodes — they are called by other modules but don't call back.
-6. **Background Worker jobs** read from and write to the same database as the API layer. They share repository code but not route handlers.
+6. **Registry refresh** uses Control Plane repositories. Execution Plane jobs use the Python job database.
 7. **No circular dependencies.** If Module A depends on Module B, Module B must not depend on Module A.

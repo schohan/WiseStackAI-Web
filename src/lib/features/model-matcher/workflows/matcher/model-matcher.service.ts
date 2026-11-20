@@ -412,6 +412,92 @@ export class ModelMatcherService {
   }
 
   /**
+   * Save a workspace copy of an example match, including its saved outputs.
+   * Does not call a model or charge credits. A later rerun is a new attempt.
+   */
+  async recordExampleCopy(
+    input: {
+      presetId: string;
+      teamId?: string | null;
+      categoryId: string;
+      prompt: string;
+      context?: string;
+      models: ModelMatcherSnapshotModel[];
+      outputs: ModelMatcherOutput[];
+      inferenceIds?: string[];
+      runner?: "mock" | "live";
+    },
+    ctx: ModelMatcherContext,
+  ): Promise<ModelMatcherDocument> {
+    await this.assertEnabled();
+    if (!isLiveRunCategory(input.categoryId)) {
+      throw new ModelMatcherLiveCategoryUnsupportedError(input.categoryId);
+    }
+    const prompt = input.prompt.trim();
+    if (!prompt) {
+      throw new ModelMatcherInvalidStateError("prompt is required");
+    }
+    if (!ObjectId.isValid(input.presetId)) {
+      throw new ModelMatcherInvalidStateError("presetId is invalid");
+    }
+
+    const models = input.models.length
+      ? input.models.slice(0, MODEL_MATCHER_MAX_MODELS)
+      : await this.resolveSnapshotModels({
+          categoryId: input.categoryId,
+          inferenceIds: input.inferenceIds,
+        });
+    if (models.length === 0) {
+      throw new ModelMatcherInvalidStateError("This example has no models.");
+    }
+    const allowed = new Set(models.map((model) => model.inferenceId));
+    const outputs = input.outputs.filter((output) => allowed.has(output.inferenceId));
+    const now = new Date();
+    const trial = await this.repo.create({
+      organizationId: this.orgId,
+      teamId:
+        input.teamId && input.teamId.trim() !== ""
+          ? new ObjectId(input.teamId)
+          : null,
+      presetId: new ObjectId(input.presetId),
+      createdBy: ctx.actorId,
+      categoryId: input.categoryId,
+      prompt,
+      context: input.context?.trim() || undefined,
+      currentRunId: new ObjectId().toString(),
+      models,
+      outputs,
+      ...(input.runner ? { runner: input.runner } : {}),
+      judgments: [],
+      status: "completed",
+      progress: { completed: models.length, total: models.length },
+      creditsEstimated: estimateModelMatcherCredits(models.length),
+      creditsCharged: 0,
+      startedAt: now,
+      completedAt: now,
+      createdAt: now,
+      updatedAt: now,
+    });
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "modelmatcher.create",
+        resourceType: "modelMatcher",
+        resourceId: trial._id,
+        after: {
+          categoryId: input.categoryId,
+          modelCount: models.length,
+          copiedExample: true,
+        },
+        headers: ctx.headers,
+      }),
+    );
+    return trial;
+  }
+
+  /**
    * Run a finished match again on the same record.
    * The finished attempt is kept, including its models and outputs.
    * Pass inferenceIds to run a different set of models. The winner stays on

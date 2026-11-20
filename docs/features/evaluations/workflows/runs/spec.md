@@ -7,14 +7,14 @@ A member with `evaluation.run` starts a run. Readers use `evaluation.read`.
 ## Steps
 
 1. Validate dataset version, models, and credit balance.
-2. Insert an `evaluations` row and enqueue the Execution Plane job.
-3. Callbacks write progress and `evaluationResults`.
+2. Create the evaluation, then start it through the separate run endpoint. The Control Plane submits to the Execution Plane over HTTP.
+3. Polling and optional evaluation callbacks reconcile progress and `evaluationResults`.
 4. Decision history reads the finished recommendation.
 
 ## Invariants
 
 - A run is org-scoped.
-- The control plane stores the durable record. The Execution Plane holds the live worker job.
+- The Control Plane stores the tenant record in MongoDB. The Python Execution Plane stores its job in a separate durable database.
 - Cancelling a finished run does not delete results.
 
 ## API
@@ -22,7 +22,9 @@ A member with `evaluation.run` starts a run. Readers use `evaluation.read`.
 | Method | Path | Purpose |
 | --- | --- | --- |
 | GET | `/api/orgs/:orgId/evaluations` | List runs |
-| POST | `/api/orgs/:orgId/evaluations` | Create and enqueue |
+| POST | `/api/orgs/:orgId/evaluations` | Create evaluation |
+| POST | `/api/orgs/:orgId/evaluations/:evaluationId/run` | Submit run and return 202 |
+| DELETE | `/api/orgs/:orgId/evaluations/:evaluationId` | Cancel run |
 | GET | `/api/orgs/:orgId/evaluations/:evaluationId` | Detail |
 | GET | `/api/admin/ops/eval-runs` | Superadmin list |
 | POST | `/api/admin/ops/eval-runs/:runId?action=cancel` | Superadmin cancel |
@@ -33,7 +35,7 @@ Internal callbacks stay under `/api/internal/evaluations/:runId/`.
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Validate, credit guard, enqueue, cancel |
+| `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Validate, credit guard, submit, reconcile, cancel |
 | `src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | `evaluations` and `evaluationResults` |
 | `src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | Persistence |
 | `src/lib/features/evaluations/workflows/runs/decision-history.service.ts` | Decision history reads |

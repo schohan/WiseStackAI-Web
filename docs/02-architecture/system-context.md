@@ -32,27 +32,9 @@ Core capabilities: model registry, scenario presets, progressive scenario-based 
 
 ## 3. Architecture Overview
 
-**Pattern:** Modular monolith **for the Control Plane**. One Astro process serves SSR pages and API routes (including **internal callback** routes for evaluations). A separate **Node worker** consumes **BullMQ** jobs from **Redis** and calls the **Execution Plane** (Python + Sandbox, **separate repository**) over HTTP for **custom evaluations**. Execution Plane POSTs **`ExecutionStatusUpdate`**, **`TraceEvent`** batches, and **`EvaluationResult`** back to the web app; it does not write MongoDB. Shared JSON Schemas live in **`contracts/`** (see [`05-eval-pipeline.md`](./05-eval-pipeline.md), [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md)).
+**Pattern** — The Astro Control Plane serves SSR pages and API routes, owns MongoDB state, and runs registry refresh in process. It submits jobs directly over HTTP to the FastAPI Execution Plane in this repository. The Execution Plane persists jobs independently, and the Control Plane reconciles job status through polling and optional evaluation callbacks.
 
-```
-Browser
-  │
-  ▼
-Astro (SSR + API Routes)  ──►  MongoDB
-  │                               ▲
-  ├── Better Auth (embedded)      │
-  ├── RBAC Middleware              │
-  └── Enqueue eval jobs ──►  Redis / BullMQ ──►  Worker
-          ▲                                        │
-          │         callbacks                     HTTP
-          └──────── (status / trace / result) ◄───┘
-                                                   ▼
-                                        Execution Plane (Python)
-                                                   │
-                                        AI Provider APIs, Sandbox
-```
-
-Other worker jobs (drift/new-model watches, reports, registry refresh) follow the same queue pattern where applicable; only the **evaluation executor** path is split across repos as above.
+See the [runtime diagram](arch-diagram.md#runtime) and [job lifecycle](05-eval-pipeline.md).
 
 **Multi-tenancy:** Shared database, strict tenant isolation. Every query on tenant-scoped data **must** include `organizationId`. No exceptions.
 

@@ -4,7 +4,7 @@
 
 **Purpose:** E2E scenarios labeled **F-n** with **UC-x.y** / **UC-P.x** IDs. For Playwright-oriented steps (selectors, assertions, URLs).
 
-**Evaluation runs (F-14):** The product target is **asynchronous** — after **Run**, the UI shows **queued** then **running** with progress (not a single blocking HTTP response). Full stack requires **Redis/BullMQ**, **worker**, and **Execution Plane** (or **mock**). See [05-eval-pipeline.md](../../02-architecture/05-eval-pipeline.md). Tests against a **legacy synchronous** mock may assert immediate completion until orchestration ships.
+**Evaluation runs (F-14):** The product target is **asynchronous** — after **Run**, the UI shows **queued** then **running** with progress (not a single blocking HTTP response). Full stack requires **Redis/BullMQ**, **worker**, and **Execution Plane** (or **mock**). See [05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md). Tests against a **legacy synchronous** mock may assert immediate completion until orchestration ships.
 
 **Conventions:**
 - **Flow label:** `[F-n]` — maps to Flow F-n in the traceability document.
