@@ -244,7 +244,7 @@ graph TB
 
 ## Background execution
 
-The Control Plane submits evaluations, synthesis jobs, and Model Matcher jobs over HTTP. FastAPI runs the jobs and persists execution state in its job database. The registry refresh worker runs within the Astro process. See the [job lifecycle](05-eval-pipeline.md) and [code navigation diagram](arch-diagram.md#where-to-make-a-change).
+The Control Plane submits evaluations, synthesis jobs, and Model Matcher jobs over HTTP. FastAPI runs the jobs and persists execution state in its job database. The registry refresh worker runs within the Astro process. See the [job lifecycle](05-eval-pipeline.md) and [code navigation diagram](code-navigation.md).
 
 ## Module Dependency Rules
 
