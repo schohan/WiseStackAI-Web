@@ -4,6 +4,13 @@ WiseStackAI helps teams compare AI models for an application scenario, evaluate 
 
 Browse the Model Registry, create a Workspace for a scenario, then start a prompt-based Model Matcher run or a dataset-backed Evaluation. Review the results in the workspace and save the model decision. Drift monitoring and cost planning are available where enabled.
 
+## Contents
+
+- [Get started](#get-started)
+- [Initialize a database](#initialize-a-database)
+- [Documentation](#documentation)
+- [All documentation files](docs/file-index.md)
+
 ## Get started
 
 1. Install Node.js (at least 20.19.0 for the MongoDB driver), pnpm, and a local MongoDB instance.
@@ -14,15 +21,13 @@ The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It s
 
 ## Initialize a database
 
-Run `pnpm initdb` for development, `pnpm initdb:staging` for staging, or `pnpm initdb:prod` for production. Each command runs migrations followed by seeds. Test accounts are loaded separately.
-
 1. Run `pnpm install` from the repository root and make sure MongoDB is reachable.
 2. Configure the environment file for your target using the development example below. Use a database URL with the intended database name in its path, or set `DATABASE_NAME` separately if the URL has no database name. Set a unique bootstrap password for each environment and keep real credentials out of version control.
 3. Run the matching command from the repository root.
 
-- Development uses `.env`.
-- Staging uses `.env.staging`.
-- Production uses `.env.production`.
+- Development uses `.env` with `pnpm initdb`.
+- Staging uses `.env.staging` with `pnpm initdb:staging`.
+- Production uses `.env.production` with `pnpm initdb:prod`.
 - End-to-end tests use `.env.e2e` with `pnpm initdb:e2e`.
 
 ```bash
@@ -32,7 +37,7 @@ SUPERADMIN_NAME='Platform Admin' # Optional
 SUPERADMIN_PASSWORD='replace-with-a-unique-password'
 ```
 
-The seeds create the bootstrap superadmin, roles, billing defaults, and model registry. Each database records completed migrations and seeds, so you can rerun the command to apply pending steps. Changing seed files or bootstrap values does not update records from a completed seed.
+The command runs migrations, then seeds the bootstrap superadmin, roles, billing defaults, and model registry. Each database records completed migrations and seeds, so you can rerun the command to apply pending steps. Changing seed files or bootstrap values does not update records from a completed seed.
 
 - Edit [providers.json](scripts/seed-data/providers.json) before initializing a fresh database to customize the provider catalog. Keep provider slugs used by the bundled starter models if you want those models seeded.
 - Edit [test-users.json](scripts/seed-data/test-users.json) to customize the optional fixture organizations and accounts. After initialization, run `pnpm db:seed-test-users:dev` or `pnpm db:seed-test-users:test` to load them into development or the end-to-end database. The fixture password is public and intended for disposable databases.
@@ -40,6 +45,7 @@ The seeds create the bootstrap superadmin, roles, billing defaults, and model re
 ## Documentation
 
 - [Application features](docs/application-features.md) maps workflows to current entry points and feature docs.
-- [Documentation index](docs/README.md) links architecture, feature dossiers, and module references.
+- [Documentation overview](docs/README.md) links architecture, feature dossiers, and module references.
+- [All documentation files](docs/file-index.md) lists individual documents by topic.
 - [Production readiness](docs/production-readiness.md) records recommended release work and verification results.
 - [Code navigation](docs/02-architecture/code-navigation.md) maps routes, components, and domain code.

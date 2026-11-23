@@ -1,5 +1,14 @@
 # WiseStackAI — Documentation
 
+## Contents
+
+- [What to read first](#1-what-to-read-first)
+- [Docs map](#2-docs-map)
+- [How to pick the next task](#3-how-to-pick-the-next-task)
+- [What to attach for that task](#4-what-to-attach-for-that-task)
+- [Where code lives](#5-where-code-lives)
+- [All documentation files](file-index.md)
+
 - **Current application** — [feature inventory](application-features.md) and [production readiness](production-readiness.md).
 - **Onboarding** — [product workflow and runtime diagrams](02-architecture/arch-diagram.md).
 - **Maintenance** — [code navigation diagram](02-architecture/code-navigation.md), [runtime containers](02-architecture/02-containers.md), and [job lifecycle](02-architecture/05-eval-pipeline.md).
