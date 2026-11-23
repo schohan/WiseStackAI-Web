@@ -59,17 +59,6 @@ export {
 } from "./evaluation-result";
 
 export {
-  SandboxSpawnRequestSchema,
-  SandboxLimitsSchema,
-  SandboxToolEntrySchema,
-  parseSandboxSpawnRequest,
-  safeParseSandboxSpawnRequest,
-  type SandboxSpawnRequest,
-  type SandboxLimits,
-  type SandboxToolEntry,
-} from "./sandbox-spawn-request";
-
-export {
   GoldenSynthesisRequestSchema,
   GoldenSynthesisOptionsSchema,
   GoldenSynthesisDocumentRefSchema,

@@ -20,7 +20,6 @@ Browse repository documentation by topic. For a guided starting point, see the [
 - [Infrastructure](#infrastructure)
 - [Local mocks](#local-mocks)
 - [Testing](#testing)
-- [Python service plans](#python-service-plans)
 - [Implementation plans](#implementation-plans)
 - [Research](#research)
 - [Archive](#archive)
@@ -300,15 +299,6 @@ Browse repository documentation by topic. For a guided starting point, see the [
 ## Testing
 
 - [e2e/README.md](../test/e2e/README.md)
-
-## Python service plans
-
-- [contracts/design.md](../python-service-plan/contracts/design.md)
-- [contracts/README.md](../python-service-plan/contracts/README.md)
-- [IMPLEMENTATION-PLAN.md](../python-service-plan/IMPLEMENTATION-PLAN.md)
-- [README.md](../python-service-plan/README.md)
-- [services/execution-plane/design.md](../python-service-plan/services/execution-plane/design.md)
-- [services/sandbox-runtime/design.md](../python-service-plan/services/sandbox-runtime/design.md)
 
 ## Implementation plans
 

@@ -4,7 +4,7 @@
 **Service docs:** [`services/execution-plane/docs/`](services/execution-plane/docs/README.md) and [`docs/`](docs/README.md).  
 **Contracts:** repo-root `contracts/`.
 
-`python-service-plan/IMPLEMENTATION-PLAN.md` is a withdrawn handoff. This file is the plan.
+The Python Execution Plane is maintained in this repository under `src-api/services/execution-plane/`.
 
 ---
 

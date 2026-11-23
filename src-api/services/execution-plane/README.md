@@ -36,7 +36,7 @@ uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload
 From the repo root:
 
 ```bash
-pnpm execution-plane:py
+pnpm bg:py
 ```
 
 Point the web app at the Python service:

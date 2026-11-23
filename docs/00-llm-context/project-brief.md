@@ -92,7 +92,7 @@ Custom evaluations cross the HTTP boundary between the Astro Control Plane and t
 
 - **Canonical wire formats:** JSON Schemas in repo root [`contracts/`](../../contracts/) (mirrored into the Python project). TypeScript validators: `src/lib/modules/cross-service-contracts/`. Eval **and** golden-synthesis payloads share this folder.
 - **Implementation plans:** [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md) (web master plan), [`tasks/eval-phased-implementation-plan.md`](../../tasks/eval-phased-implementation-plan.md) (mock-first phased delivery; `mocks/execution-plane/`).
-- **Python handoff:** [`python-service-plan/`](../../python-service-plan/) (copied into the API repo as scaffold).
+- **Python Execution Plane:** [backend build and deployment](../../src-api/README.md).
 - **Architecture detail:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/02-architecture/02-containers.md`](../02-architecture/02-containers.md). Current vs target: [`src/lib/modules/eval-orchestrator/design.md`](../../src/lib/modules/eval-orchestrator/design.md).
 
 **Hard boundaries (from spec):** Control Plane does not execute evaluations or run tools inside the Astro process. Execution Plane does not serve user-facing APIs or own product auth. Sandbox does not persist app state or expose public APIs. Python services are **stateless** with respect to WiseStackAI MongoDB. Persistence stays on the Control Plane.

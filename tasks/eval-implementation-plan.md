@@ -10,7 +10,7 @@
 
 **Scope of this plan:** the **web/Astro project only** (this repo, `wisestackai-web`).
 
-The full architecture has 4 buckets. The Python services (Execution Plane + Sandbox Runtime) are managed in a **separate project repository** (`wisestackai-api`). Their build plan + design docs live in [`python-service-plan/`](../python-service-plan/) — a self-contained handoff package designed to be copied into the Python project as its initial scaffold.
+The Astro app and the Python Execution Plane live in this repository and deploy separately.
 
 | Bucket | Project | Plan |
 |---|---|---|
@@ -18,7 +18,7 @@ The full architecture has 4 buckets. The Python services (Execution Plane + Sand
 | **Control Plane** (TypeScript, Astro API, poll) | this repo | [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md) |
 | **Execution Plane** (Python / FastAPI) | this repo, `src-api/services/execution-plane/` | [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md) |
 
-**Cross-cutting:** the seven JSON Schemas under [`contracts/`](../contracts/) are the **canonical source** for every wire format that crosses a service boundary. They are mirrored into the Python project; both sides validate inbound and outbound payloads against them. See [`contracts/README.md`](../contracts/README.md) for the sync workflow.
+**Cross-cutting:** the JSON Schemas under [`contracts/`](../contracts/) are the **canonical source** for every wire format that crosses a service boundary. Both applications use these contracts for their shared payloads. See [`contracts/README.md`](../contracts/README.md) for the sync workflow.
 
 This document is the master plan **for the web side only**. Each newly-created module owns a `design.md` with class/method names and integration contracts. Existing modules that change are listed at the end with the diff scope.
 
@@ -97,15 +97,9 @@ Astro SSR + API   ◄────────  Realtime Gateway (SSE)        ◄
 | `docs/02-architecture/02-containers.md` | Replace single-process mention with 4-container diagram; note that Python services live in a separate repo. |
 | `docs/03-modules/evaluation/module-context.md` | Update to reflect orchestration-only role; link out to new modules + Python service plan. |
 
-### 2.5 Out of scope for this repo
+### 2.5 Backend scope
 
-The following are tracked in the Python project's plan ([`python-service-plan/IMPLEMENTATION-PLAN.md`](../python-service-plan/IMPLEMENTATION-PLAN.md)):
-
-- Anything under `services/execution-plane/` (FastAPI app, dataset normalizer, runtime, engine, adapters).
-- Sandbox containers. `python-service-plan/services/sandbox-runtime/` is withdrawn.
-- Pydantic model generation from `contracts/`.
-
-This repo does **not** contain a `services/` directory; the Python project owns it.
+The [Execution Plane implementation plan](../src-api/IMPLEMENTATION-PLAN.md) covers FastAPI, dataset normalization, execution, and Pydantic bindings for the shared contracts.
 
 ---
 
@@ -117,12 +111,12 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
 
 **Outcomes:** JSON schemas frozen and committed. Redis, BullMQ, and a separate Python repo are withdrawn. The execution plane is `src-api/services/execution-plane/`.
 
-- [ ] **A1** `contracts/` — write 7 JSON Schemas from §5 of `eval-requirements.md` (`EvalRunRequest`, `ExecutionStatusUpdate`, `TraceEvent`, `ToolCallPayload`, `ToolResultPayload`, `EvaluationResult`, `SandboxSpawnRequest`).
+- [ ] **A1** `contracts/` — write the evaluation JSON Schemas from §5 of `eval-requirements.md` (`EvalRunRequest`, `ExecutionStatusUpdate`, `TraceEvent`, `ToolCallPayload`, `ToolResultPayload`, `EvaluationResult`).
 - [ ] **A2** `contracts/.checksums.txt` — sha256 manifest committed; CI step verifies.
 - [ ] **A3** `src/lib/modules/cross-service-contracts/` — TS types + zod validators derived from JSON schemas (commit generated output, regenerate via script).
 - [ ] **A4** Withdrawn. Do not add a BullMQ `eval-worker` or Redis for evaluations.
 - [ ] **A5** Add `bullmq` + `ioredis` to `package.json`; add Redis URL to `src/lib/config.ts` (`REDIS_URL`).
-- [ ] **A6** Document the 4-bucket architecture in `docs/02-architecture/05-eval-pipeline.md` (with link to `python-service-plan/`).
+- [ ] **A6** Document the 4-bucket architecture in `docs/02-architecture/05-eval-pipeline.md` (with a link to `src-api/`).
 - [ ] **A7** Sync the schemas into the Python project (manual copy on first round; see `contracts/README.md`).
 
 **Verification:** `docker compose up` brings up mongo + redis + web; `pnpm test` passes on the cross-service-contracts module. Synced Python copy passes its checksum check.
@@ -273,10 +267,8 @@ Start in this order — each `design.md` is the authoritative spec for that modu
 9. [`src/lib/modules/metrics-aggregation/design.md`](../src/lib/modules/metrics-aggregation/design.md)
 10. [`src/components/evaluations/metrics/design.md`](../src/components/evaluations/metrics/design.md)
 
-**Python (separate project handoff package):**
+**Python Execution Plane**
 
-1. [`python-service-plan/README.md`](../python-service-plan/README.md) — handoff overview.
-2. [`python-service-plan/IMPLEMENTATION-PLAN.md`](../python-service-plan/IMPLEMENTATION-PLAN.md) — phased build plan for the Python project.
-3. [`python-service-plan/contracts/README.md`](../python-service-plan/contracts/README.md) — mirror of the schemas, with sync rules.
-4. [`python-service-plan/services/execution-plane/design.md`](../python-service-plan/services/execution-plane/design.md)
-5. Sandbox design is withdrawn. Do not implement `python-service-plan/services/sandbox-runtime/design.md`.
+1. [Build and deployment](../src-api/README.md)
+2. [Implementation plan](../src-api/IMPLEMENTATION-PLAN.md)
+3. [Shared contracts](../contracts/README.md)

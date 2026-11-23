@@ -3,8 +3,7 @@
  * Verifies that contracts/*.schema.json have not drifted from the committed
  * checksum manifest in contracts/.checksums.txt.
  *
- * Output format mirrors `shasum -a 256` so the same manifest can be consumed
- * by Python CI on the wisestackai-api side.
+ * The manifest uses the same output format as `shasum -a 256`.
  *
  * Exit codes:
  *   0 — all schemas match

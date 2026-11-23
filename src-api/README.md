@@ -1,6 +1,6 @@
 # WiseStackAI Python API (`src-api`)
 
-Python services for the WiseStackAI platform, living in the web monorepo for atomic contract sync.
+The Python Execution Plane runs evaluations, golden synthesis, and Model Matcher jobs. Its build and runtime files live in `services/execution-plane/`, which can be packaged and deployed independently of the Astro application.
 
 ## Layout
 
@@ -14,7 +14,18 @@ src-api/
         └── pyproject.toml
 ```
 
-Shared JSON Schemas live at the repo root in `contracts/` (canonical source).
+The canonical shared JSON Schemas live in [`contracts/`](../contracts/). The schema generation script uses them when updating Python bindings. The service build and runtime use the checked-in Python models.
+
+## Build and deploy
+
+Use `src-api/services/execution-plane/` as the Docker build context. From that directory:
+
+```bash
+docker build -t wisestack-execution-plane .
+docker run --rm --env-file .env.production -p 8001:8001 wisestack-execution-plane
+```
+
+Create `.env.production` from [the production example](services/execution-plane/.env.production.example) and set the Postgres URL, job seal key, and service token for your environment. Use the same service token in the Astro app and set its `EXECUTION_PLANE_URL` to the deployed service URL. Check `/readyz` before routing traffic. See the [runbook](services/execution-plane/docs/runbook.md) for deployment checks and recovery.
 
 ## Getting started
 
