@@ -1,6 +1,6 @@
 <script lang="ts">
-	import SampleDatasetGallery from "../datasets/SampleDatasetGallery.svelte";
-	import DatasetImportSlideOver from "../datasets/DatasetImportSlideOver.svelte";
+	import EvaluationDatasetPicker from "../find/EvaluationDatasetPicker.svelte";
+	import { selectReadyDatasetVersion, type DatasetDisplay } from "../datasets/dataset-display";
 	import JourneySelectionsSummary from "../find/JourneySelectionsSummary.svelte";
 	import type { JourneySelectionRow } from "../find/JourneySelectionsSummary.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
@@ -46,15 +46,7 @@
 		compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
 	}
 
-	interface Dataset {
-		_id: string;
-		name: string;
-		currentVersion: number;
-		versions: Array<{ version: number; sampleCount: number }>;
-		teamId: string;
-		isSample?: boolean;
-		sampleId?: string;
-	}
+
 
 	interface Props {
 		orgId: string;
@@ -111,7 +103,7 @@
 	let name = $state("");
 	let description = $state("");
 
-	let datasets = $state<Dataset[]>([]);
+	let datasets = $state<DatasetDisplay[]>([]);
 	let datasetsLoading = $state(false);
 	let selectedDatasetId = $state("");
 	let selectedDatasetVersion = $state(0);
@@ -136,7 +128,7 @@
 	let journeyModelIds = $state<string[]>([]);
 	let pendingDatasetId = $state("");
 	let journeyContextReady = $state(false);
-	let showDatasetImport = $state(false);
+	let pendingDatasetVersion: number | undefined;
 	let linkedCollectionId = $state("");
 	let collectionPrefillName = $state("");
 	let collectionsForPicker = $state<ModelCollectionSummary[]>([]);
@@ -280,6 +272,10 @@
 		const params = new URLSearchParams(window.location.search);
 		linkedPresetId = params.get("presetId") ?? "";
 		pendingDatasetId = params.get("datasetId") ?? initialDatasetId;
+		const version = params.get("datasetVersion");
+		pendingDatasetVersion = version === null
+			? (!params.has("datasetId") && initialDatasetVersion > 0 ? initialDatasetVersion : undefined)
+			: Number(version);
 		const requestedScenario = params.get("scenarioId");
 		const modelIdsParam = params.get("modelIds");
 		const fromUrl = modelIdsParam
@@ -329,10 +325,9 @@
 		return requestedScenario;
 	}
 
-	function datasetsFlowHref(view?: "upload" | "samples") {
+	function datasetsFlowHref() {
 		return buildDatasetsHref({
 			returnTo: currentReturnPath(),
-			view,
 			teamId: selectedTeamId || undefined,
 		});
 	}
@@ -341,12 +336,7 @@
 		if (!pendingDatasetId) return;
 		const match = datasets.find((dataset) => dataset._id === pendingDatasetId);
 		if (match) {
-			const version =
-				initialDatasetVersion > 0 &&
-				match.versions.some((v) => v.version === initialDatasetVersion)
-					? initialDatasetVersion
-					: undefined;
-			selectDataset(match, version);
+			selectDataset(match, pendingDatasetVersion);
 			pendingDatasetId = "";
 		}
 	}
@@ -359,7 +349,7 @@
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/datasets/${pendingDatasetId}`);
 			if (!res.ok) return;
-			const data = (await res.json()) as { dataset: Dataset };
+			const data = (await res.json()) as { dataset: DatasetDisplay };
 			const dataset = data.dataset;
 			if (!dataset?._id) return;
 
@@ -369,12 +359,7 @@
 			if (!datasets.some((d) => d._id === dataset._id)) {
 				datasets = [...datasets, dataset];
 			}
-			const version =
-				initialDatasetVersion > 0 &&
-				dataset.versions.some((v) => v.version === initialDatasetVersion)
-					? initialDatasetVersion
-					: undefined;
-			selectDataset(dataset, version);
+			selectDataset(dataset, pendingDatasetVersion);
 			pendingDatasetId = "";
 		} catch {
 			// Leave pending; user can pick manually on step 2
@@ -446,7 +431,7 @@
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/datasets?teamId=${selectedTeamId}`);
 			if (res.ok) {
-				const data = (await res.json()) as { datasets: Dataset[] };
+				const data = (await res.json()) as { datasets: DatasetDisplay[] };
 				datasets = data.datasets;
 				applyPendingDatasetSelection();
 				if (pendingDatasetId) {
@@ -472,13 +457,15 @@
 		applyScenarioSelection(id);
 	}
 
-	function selectDataset(dataset: Dataset, version?: number) {
-		selectedDatasetId = dataset._id;
-		selectedDatasetVersion = version ?? dataset.currentVersion;
+	function selectDataset(dataset: DatasetDisplay, version?: number) {
+		const selection = selectReadyDatasetVersion(dataset, version);
+		selectedDatasetId = selection ? dataset._id : "";
+		selectedDatasetVersion = selection?.version ?? 0;
 	}
 
-	async function handleSampleImported(imported: Dataset) {
+	async function handleSampleImported(imported: DatasetDisplay) {
 		await fetchDatasets();
+		if (!datasets.some((dataset) => dataset._id === imported._id)) datasets = [...datasets, imported];
 		selectDataset(imported);
 	}
 
@@ -818,71 +805,24 @@
 			</aside>
 		</div>
 	{:else if step === 2}
-		<div class="space-y-4">
-			<div class="flex flex-wrap items-center justify-between gap-2">
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Attach Golden Dataset</h2>
-				<div class="flex flex-wrap gap-2">
-					<button
-						type="button"
-						class="btn btn--primary text-sm"
-						disabled={!selectedTeamId}
-						onclick={() => (showDatasetImport = true)}
-					>
-						Upload or import
-					</button>
-					<a href={datasetsFlowHref()} class="btn btn--ghost text-sm">Open dataset library</a>
-				</div>
-			</div>
-			{#if !selectedTeamId}
-				<p class="text-sm text-amber-700 dark:text-amber-300" role="status">
-					Select a team on step 1 before uploading a dataset.
-				</p>
-			{/if}
-			{#if datasetsLoading}
-				<div class="card p-6 text-sm text-slate-500">Loading datasets...</div>
-			{:else if datasets.length === 0}
-				<div class="space-y-6">
-					<div class="card p-6 text-center">
-						<p class="text-sm text-slate-500 dark:text-slate-400 mb-3">
-							No datasets for this team yet. Import a curated sample for <strong class="text-slate-800 dark:text-slate-200">{selectedScenario?.title ?? "this scenario"}</strong> or upload your own.
-						</p>
-						<div class="flex flex-wrap gap-2 justify-center">
-							<button
-								type="button"
-								class="btn btn--primary text-sm"
-								disabled={!selectedTeamId}
-								onclick={() => (showDatasetImport = true)}
-							>
-								Upload or import dataset
-							</button>
-							<a href={datasetsFlowHref()} class="btn btn--secondary text-sm">Open dataset library</a>
-						</div>
-					</div>
-					<SampleDatasetGallery
-						{orgId}
-						{teams}
-						canCreate={canCreateDataset}
-						scenarioIdFilter={selectedScenarioId}
-						importTeamId={selectedTeamId}
-						onimported={handleSampleImported}
-					/>
-				</div>
-			{:else}
-				<div class="space-y-3">
-					{#each datasets as dataset (dataset._id)}
-						<button
-							class="card p-4 w-full text-left transition-all {selectedDatasetId === dataset._id ? 'ring-2 ring-primary bg-primary/5' : 'hover:shadow-sm'}"
-							onclick={() => selectDataset(dataset)}
-						>
-							<p class="text-sm font-semibold text-slate-900 dark:text-white">{dataset.name}</p>
-							<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">
-								v{dataset.currentVersion} - {dataset.versions.find((v) => v.version === dataset.currentVersion)?.sampleCount ?? 0} records
-							</p>
-						</button>
-					{/each}
-				</div>
-			{/if}
-		</div>
+		{#if selectedTeamId}
+			<EvaluationDatasetPicker
+				{orgId}
+				{teams}
+				activeTeamId={selectedTeamId}
+				canCreate={canCreateDataset}
+				scenarioId={selectedScenarioId}
+				libraryHref={datasetsFlowHref()}
+				{datasets}
+				loading={datasetsLoading}
+				{selectedDatasetId}
+				{selectedDatasetVersion}
+				onselect={selectDataset}
+				onimported={handleSampleImported}
+			/>
+		{:else}
+			<p class="text-sm text-amber-700 dark:text-amber-300">Select a team before choosing a dataset.</p>
+		{/if}
 	{:else if step === 3}
 		<div class="space-y-4">
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Select Models / Providers</h2>
@@ -1077,15 +1017,4 @@
 		</div>
 	{/if}
 
-	{#if showDatasetImport}
-		<DatasetImportSlideOver
-			{orgId}
-			{teams}
-			canCreate={canCreateDataset}
-			importTeamId={selectedTeamId}
-			scenarioId={selectedScenarioId}
-			onimported={handleSampleImported}
-			onclose={() => (showDatasetImport = false)}
-		/>
-	{/if}
 </div>

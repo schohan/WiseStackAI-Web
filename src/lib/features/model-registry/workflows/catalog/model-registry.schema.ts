@@ -227,6 +227,7 @@ export interface ModelDocument {
   deprecatedAt?: Date;
   /** Latest registry refresh that touched this staged model. */
   lastRefresh?: ModelLastRefresh;
+  catalogImport?: { sourceId: ObjectId; sourceName: string; runId: ObjectId };
   /** OpenRouter is canonical once it lists the model. Direct-only until then. */
   primarySource?: ModelPrimarySource;
   /** Direct-host native id for a model whose canonical row came from OpenRouter. */
@@ -249,6 +250,9 @@ export interface ModelWithProvider extends ModelDocument {
 // ── Filter / pagination types ───────────────────────────────────────
 
 export interface ModelFilters {
+  sourceId?: string;
+  runId?: string;
+  review?: string;
   provider?: string;
   activeProviderIds?: string[];
   capabilities?: string[];

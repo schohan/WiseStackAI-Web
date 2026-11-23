@@ -32,9 +32,11 @@
     "db:seed-test-users:test": "./scripts/seed-test-users test",
     "db:reset-password": "tsx src/lib/db/reset-superadmin-password.ts",
     "db:clear-workspaces": "tsx src/lib/db/delete-all-workspaces-evaluations.ts",
-    "initdb": "./scripts/initdb dev",
+    "initdb": "./scripts/initdb",
     "initdb:dev": "./scripts/initdb dev",
-    "initdb:e2e": "./scripts/initdb e2e"
+    "initdb:e2e": "./scripts/initdb e2e",
+    "initdb:staging": "./scripts/initdb staging",
+    "initdb:prod": "./scripts/initdb prod"
   },
   "dependencies": {
     "@astrojs/check": "^0.9.6",

@@ -27,9 +27,9 @@
       "minimum": 0,
       "maximum": 1
     },
-    "message": { "type": "string" },
+    "message": { "type": ["string", "null"] },
     "started_at": { "type": "string", "format": "date-time" },
-    "completed_at": { "type": "string", "format": "date-time" },
-    "error_message": { "type": "string" }
+    "completed_at": { "type": ["string", "null"], "format": "date-time" },
+    "error_message": { "type": ["string", "null"] }
   }
 }

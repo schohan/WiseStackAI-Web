@@ -26,6 +26,28 @@ describe("golden synthesis contracts", () => {
     expect(status.status).toBe("generating");
   });
 
+  it("parses the execution plane's queued and completed status payloads", () => {
+    const base = {
+      job_id: "job_1",
+      started_at: "2026-11-23T00:10:38Z",
+      error_message: null,
+    };
+    expect(parseGoldenSynthesisStatus({
+      ...base,
+      status: "queued",
+      progress: 0,
+      message: null,
+      completed_at: null,
+    })).toMatchObject({ status: "queued", completed_at: undefined });
+    expect(parseGoldenSynthesisStatus({
+      ...base,
+      status: "ready_for_review",
+      progress: 1,
+      message: "Done",
+      completed_at: "2026-11-23T00:10:39Z",
+    })).toMatchObject({ status: "ready_for_review", error_message: undefined });
+  });
+
   it("parses synthesis result", () => {
     const result = parseGoldenSynthesisResult({
       job_id: "job_1",
@@ -35,9 +57,12 @@ describe("golden synthesis contracts", () => {
           input: "Q?",
           expected_output: "A.",
           context: ["ctx"],
+          source_file: null,
         },
+        { input: "Q2?", expected_output: "A2.", context: null, source_file: null },
       ],
     });
-    expect(result.draft_samples).toHaveLength(1);
+    expect(result.draft_samples).toHaveLength(2);
+    expect(result.draft_samples[1]).toMatchObject({ context: undefined, source_file: undefined });
   });
 });

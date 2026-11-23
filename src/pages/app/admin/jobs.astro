@@ -33,6 +33,12 @@ const initialJobId = Astro.url.searchParams.get("jobId") ?? "";
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
 			Scheduled work for the application. Every job has a schedule and can also be run now.
 		</p>
-		<AdminJobsShell client:load {initialRunId} {initialJobId} />
+		<AdminJobsShell
+			client:load
+			{initialRunId}
+			{initialJobId}
+			sourceId={Astro.url.searchParams.get("sourceId") ?? ""}
+			createSchedule={Astro.url.searchParams.get("schedule") === "1"}
+		/>
 	</div>
 </AppLayout>

@@ -41,6 +41,7 @@ import { migration030SpendMemberAndProviderCost } from "./migrations/030-spend-m
 import { migration031EvaluationResultTraces } from "./migrations/031-evaluation-result-traces.js";
 import { migration032EvaluationGovernance } from "./migrations/032-evaluation-governance.js";
 import { migration033ExampleShowcases } from "./migrations/033-example-showcases.js";
+import { migration034AmazonBedrockLabel } from "./migrations/034-amazon-bedrock-label.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -76,6 +77,7 @@ const ALL_MIGRATIONS = [
   migration031EvaluationResultTraces,
   migration032EvaluationGovernance,
   migration033ExampleShowcases,
+  migration034AmazonBedrockLabel,
 ];
 
 async function main(): Promise<void> {

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
+	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import { listWorkspaceEvaluations } from "../../lib/find/evaluation-api";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
@@ -13,12 +15,9 @@
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
 	import {
-		filterWorkspaceWorkItems,
-		formatWorkspaceHomeDate,
 		formatWorkspaceRelativeTime,
 		listWorkspaceWorkItems,
 		type WorkspaceHomeActivity,
-		type WorkspaceWorkFilter,
 	} from "../../lib/find/workspace-home";
 
 	interface Props {
@@ -48,30 +47,23 @@
 	let matches = $state<ModelMatcherRecord[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	let filter = $state<WorkspaceWorkFilter>("all");
-
-	const canFilter = $derived(showEvaluations && showMatcher);
 	const items = $derived(listWorkspaceWorkItems(workspaceId, evaluations, matches));
-	const visible = $derived(
-		filterWorkspaceWorkItems(items, canFilter ? filter : "all"),
-	);
-
-	function readFilter(): WorkspaceWorkFilter {
-		if (typeof window === "undefined") return "all";
-		const value = new URLSearchParams(window.location.search).get("show");
-		if (value === "matches" && showMatcher) return "matches";
-		if (value === "evaluations" && showEvaluations) return "evaluations";
-		return "all";
-	}
-
-	function setFilter(next: WorkspaceWorkFilter) {
-		filter = next;
-		if (typeof window === "undefined") return;
-		const url = new URL(window.location.href);
-		if (next === "all") url.searchParams.delete("show");
-		else url.searchParams.set("show", next);
-		window.history.replaceState({}, "", url);
-	}
+	const archived = $derived(workspace ? isArchivedWorkspace(workspace) : false);
+	const canCreate = $derived(Boolean(workspace) && !loading && !error && !archived);
+	const options = $derived([
+		{
+			label: "New evaluation",
+			description: "Compare models on a labeled dataset.",
+			href: startEvaluationHref(workspaceId),
+			available: showEvaluations && canRunEvaluations,
+		},
+		{
+			label: "New match",
+			description: "Compare model responses to a prompt.",
+			href: FIND_ROUTES.workspaceModelMatcherNew(workspaceId),
+			available: showMatcher && canRunModelMatcher,
+		},
+	].filter((option) => option.available));
 
 	async function load() {
 		loading = true;
@@ -98,7 +90,6 @@
 	$effect(() => {
 		orgId;
 		workspaceId;
-		filter = readFilter();
 		void load();
 	});
 
@@ -107,34 +98,27 @@
 	}
 </script>
 
-{#snippet itemCard(item: WorkspaceHomeActivity)}
-	{@const updated = formatWorkspaceRelativeTime(item.at)}
-	{@const created = formatWorkspaceHomeDate(item.createdAt)}
-	<a
-		href={item.href}
-		class="block rounded-xl border border-slate-200 bg-white p-4 hover:border-slate-300 dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-gray-600"
-		aria-label="{item.kindLabel}: {item.name}, {item.statusLabel}"
-	>
-		<span class="flex flex-wrap items-center gap-2">
-			<span class="badge text-xs">{item.kindLabel}</span>
-			<span class="badge {item.statusClass} text-xs">{item.statusLabel}</span>
-		</span>
-		<span class="mt-2 block truncate text-sm font-semibold text-slate-900 dark:text-white">
-			{item.name}
-		</span>
-		{#if item.creatorLabel}
-			<span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-				Created by {item.creatorLabel}
-			</span>
-		{/if}
-		<span class="mt-1 block text-xs text-slate-400 dark:text-slate-500">
-			{#if updated}Updated {updated}{/if}
-			{#if created}
-				{#if updated}<span aria-hidden="true"> · </span>{/if}
-				Created {created}
-			{/if}
-		</span>
-	</a>
+{#snippet createActions()}
+	{#if canCreate && options.length === 2}
+		<button type="button" class="btn btn--primary text-sm" popovertarget="workspace-create-options">
+			+ Create
+		</button>
+		<div
+			id="workspace-create-options"
+			popover
+			class="create-options fixed m-0 w-80 max-w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+			aria-label="Creation options"
+		>
+			{#each options as option (option.href)}
+				<a href={option.href} class="block rounded-md px-3 py-2 hover:bg-slate-100 dark:hover:bg-gray-800">
+					<span class="block text-sm font-semibold text-slate-900 dark:text-white">{option.label}</span>
+					<span class="block text-sm text-slate-600 dark:text-slate-300">{option.description}</span>
+				</a>
+			{/each}
+		</div>
+	{:else if canCreate && options.length === 1}
+		<a href={options[0].href} class="btn btn--primary text-sm">{options[0].label}</a>
+	{/if}
 {/snippet}
 
 <FindModelsWorkspaceLayout
@@ -144,106 +128,64 @@
 	{activeTeamName}
 	workspaceName={workspace?.name}
 	workspaceDescription={workspace?.description}
+	chrome="overview"
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
+	<WorkspaceWorkNav {workspaceId} current="all" {showEvaluations} {showMatcher} actions={createActions} />
 	{#if loading}
 		<p class="text-sm text-slate-500">Loading…</p>
 	{:else if error}
-		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
-	{:else}
-		<div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-			<div>
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">All items</h2>
-				<p class="mt-0.5 text-sm text-slate-500 dark:text-slate-400">
-					{visible.length === 0
-						? "Evaluations and model matches in this workspace."
-						: `${visible.length} item${visible.length === 1 ? "" : "s"}, newest first.`}
-				</p>
-			</div>
-			<div class="flex flex-wrap gap-2">
-				{#if showEvaluations}
-					<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn text-sm">
-						Evaluations
-					</a>
-				{/if}
-				{#if showMatcher}
-					<a href={FIND_ROUTES.workspaceModelMatcher(workspaceId)} class="btn text-sm">
-						Model Matcher
-					</a>
-				{/if}
-				{#if showEvaluations && canRunEvaluations}
-					<a href={startEvaluationHref(workspaceId)} class="btn btn--secondary text-sm">
-						New evaluation
-					</a>
-				{/if}
-				{#if showMatcher && canRunModelMatcher}
-					<a href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)} class="btn btn--secondary text-sm">
-						New match
-					</a>
-				{/if}
-			</div>
+		<div class="card p-4 text-sm text-red-600 dark:text-red-400">
+			<p>{error}</p>
+			<button type="button" class="btn btn--secondary mt-3 text-sm" onclick={load}>Retry</button>
 		</div>
-
-		{#if canFilter}
-			<fieldset class="mb-4">
-				<legend class="sr-only">Filter items</legend>
-				<div class="flex flex-wrap gap-x-5 gap-y-2">
-					<label class="inline-flex min-h-11 items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-						<input
-							type="checkbox"
-							class="h-4 w-4 rounded border-slate-300 text-brand-600"
-							checked={filter === "all"}
-							onchange={() => setFilter("all")}
-						/>
-						All
-					</label>
-					<label class="inline-flex min-h-11 items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-						<input
-							type="checkbox"
-							class="h-4 w-4 rounded border-slate-300 text-brand-600"
-							checked={filter === "matches"}
-							onchange={() => setFilter("matches")}
-						/>
-						Model matches
-					</label>
-					<label class="inline-flex min-h-11 items-center gap-2 text-sm text-slate-700 dark:text-slate-200">
-						<input
-							type="checkbox"
-							class="h-4 w-4 rounded border-slate-300 text-brand-600"
-							checked={filter === "evaluations"}
-							onchange={() => setFilter("evaluations")}
-						/>
-						Evaluations
-					</label>
+	{:else if items.length === 0}
+		<div class="rounded-lg border border-dashed border-slate-200 p-8 text-center dark:border-gray-700">
+			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">No work yet</h2>
+			{#if canCreate && options.length > 0}
+				<div class="mt-4 flex flex-wrap justify-center gap-3">
+					{#each options as option (option.href)}
+						<a href={option.href} class="rounded-lg border border-slate-200 px-4 py-3 text-left hover:border-brand-500 dark:border-gray-700">
+							<span class="block text-sm font-semibold text-brand-700 dark:text-brand-300">{option.label}</span>
+							<span class="block text-sm text-slate-600 dark:text-slate-300">{option.description}</span>
+						</a>
+					{/each}
 				</div>
-			</fieldset>
-		{/if}
-
-		{#if visible.length === 0}
-			<div class="rounded-lg border border-dashed border-slate-200 p-8 text-center dark:border-gray-700">
-				<p class="text-sm font-medium text-slate-900 dark:text-white">
-					{filter === "matches"
-						? "No model matches yet"
-						: filter === "evaluations"
-							? "No evaluations yet"
-							: "Nothing in this workspace yet"}
-				</p>
-				<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-					{filter === "matches"
-						? "Start a new match. Examples are on that page."
-						: filter === "evaluations"
-							? "Start a new evaluation. Examples are on that page."
-							: "Start a new match or evaluation. Examples are on those pages."}
-				</p>
-			</div>
-		{:else}
-			<ul class="space-y-3">
-				{#each visible as item (item.id)}
-					<li>
-						{@render itemCard(item)}
-					</li>
-				{/each}
-			</ul>
-		{/if}
+			{/if}
+		</div>
+	{:else}
+		<ul aria-label="Work, most recently updated first" class="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900/40">
+			{#each items as item (item.id)}
+				{@const updated = formatWorkspaceRelativeTime(item.at)}
+				<li>
+					<a href={item.href} class="grid min-h-11 grid-cols-3 items-center gap-x-3 gap-y-1 px-4 py-2 hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 dark:hover:bg-gray-800 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem]">
+						<span class="col-span-3 truncate text-sm font-semibold text-slate-900 dark:text-white sm:col-span-1">{item.name}</span>
+						<span class="text-xs text-slate-600 dark:text-slate-300">{item.kindLabel}</span>
+						<span class="badge w-fit text-xs {item.statusClass}">{item.statusLabel}</span>
+						{#if updated}
+							<time datetime={item.at} class="text-xs text-slate-600 dark:text-slate-300">Updated {updated}</time>
+						{/if}
+					</a>
+				</li>
+			{/each}
+		</ul>
 	{/if}
 </FindModelsWorkspaceLayout>
+
+<style>
+	.create-options {
+		inset: 50% auto auto 50%;
+		translate: -50% -50%;
+	}
+
+	@supports (position-area: bottom span-left) {
+		.create-options {
+			inset: auto;
+			position-area: bottom span-left;
+			position-try-fallbacks: flip-block, flip-inline;
+			justify-self: end;
+			margin-block-start: 0.25rem;
+			translate: none;
+		}
+	}
+</style>

@@ -182,7 +182,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Intake: file upload, sample-catalog copy, or golden synthesis (documents/contexts)
 - Stores metadata in MongoDB (`goldenDatasets` + `goldenDatasetVersions` with embedded samples)
 - Versioned (immutable versions, new upload = new version)
-- Contains: input prompts, expected outputs (ground truth), evaluation criteria; synthesized rows may include `context`, `sourceFile`, `synthesisMetadata`
+- Contains: input prompts, expected outputs (ground truth), evaluation criteria; synthesized rows may include `context`, `sourceFile`, `metadata.synthesis`
 
 **Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `name`, `currentVersion`, `format`, `status`
 

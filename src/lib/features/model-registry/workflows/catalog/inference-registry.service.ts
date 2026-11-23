@@ -1,3 +1,5 @@
+import { modelCreatorLabel } from "./model-creator-label";
+import { resolveOpenRouterProviderSlug } from "./staged-to-inference";
 import { ObjectId, type Db } from "mongodb";
 import { ModelRegistryRepository } from "./model-registry.repository";
 import { InferenceModelRepository } from "./inference-model.repository";
@@ -565,13 +567,13 @@ export function resolveRegistryBenchmarks(
   });
 }
 
-function providerLabelFromId(openRouterId: string): string {
+function providerLabelFromId(openRouterId: string, configuredName?: string): string {
   if (openRouterId.startsWith(INFERENCE_SYNTHETIC_ID_PREFIX)) {
     return "Inference";
   }
   const parts = openRouterId.split("/").filter(Boolean);
   if (parts.length >= 2) {
-    return parts[0]!.replace(/[-_]/g, " ");
+    return modelCreatorLabel(parts[0]!, configuredName);
   }
   return parts[0] ?? "—";
 }
@@ -773,6 +775,7 @@ export class InferenceRegistryService {
 
   async matchInferenceRegistry(filters: InferenceRegistryFilters): Promise<{
     rows: RegistryInferenceListRow[];
+    creators: Array<{ slug: string; name: string }>;
     inferenceSourceCount: number;
     inferenceRecognizedCount: number;
   }> {
@@ -789,17 +792,24 @@ export class InferenceRegistryService {
           .filter(Boolean),
       ),
     ];
-    const catalogMatches =
-      await this.catalogRepo.findModelsByArtificialAnalysisSlugs(
-        catalogSlugQueryKeys(tails),
-      );
+    const [catalogMatches, configuredProviders] = await Promise.all([
+      this.catalogRepo.findModelsByArtificialAnalysisSlugs(catalogSlugQueryKeys(tails)),
+      this.catalogRepo.findProviders(),
+    ]);
+    const configuredNames = new Map(
+      configuredProviders.map((provider) => [resolveOpenRouterProviderSlug(provider), provider.name]),
+    );
     const bySlug = buildCatalogLookup(catalogMatches);
 
+    const creators = new Map<string, string>();
     let rows: RegistryInferenceListRow[] = [];
     for (const doc of docs) {
       const inferenceId = openRouterIdOf(doc);
       if (!inferenceId || isOpenRouterNonProviderId(inferenceId)) continue;
 
+      const creator = providerPrefixFromInferenceId(inferenceId);
+      const creatorLabel = providerLabelFromId(inferenceId, configuredNames.get(creator));
+      creators.set(creator, creatorLabel);
       const tail = openRouterSlugTail(inferenceId);
       const catalog = lookupCatalogModel(bySlug, tail);
       const benchmarks = resolveRegistryBenchmarks(doc, catalog);
@@ -814,8 +824,8 @@ export class InferenceRegistryService {
         const prefix = filters.providerPrefix.toLowerCase();
         const idLow = inferenceId.toLowerCase();
         if (!idLow.startsWith(`${prefix}/`) && !idLow.startsWith(`${prefix}:`)) {
-          const prov = providerLabelFromId(inferenceId).toLowerCase();
-          if (prov !== prefix && !idLow.startsWith(prefix)) continue;
+          const prov = creatorLabel.toLowerCase();
+          if (prov !== prefix) continue;
         }
       }
 
@@ -856,7 +866,7 @@ export class InferenceRegistryService {
         catalogModelId: catalogModelIdFromInferenceDoc(doc, catalog),
         status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),
         dataQuality: dataQualityFromInferenceDoc(doc),
-        providerLabel: providerLabelFromId(inferenceId),
+        providerLabel: creatorLabel,
         ...listFieldsFromEnrichment(enrichment),
       };
 
@@ -870,6 +880,8 @@ export class InferenceRegistryService {
 
     return {
       rows,
+      creators: [...creators].map(([slug, name]) => ({ slug, name }))
+        .sort((a, b) => a.name.localeCompare(b.name)),
       inferenceSourceCount,
       inferenceRecognizedCount,
     };
@@ -880,6 +892,7 @@ export class InferenceRegistryService {
   ): Promise<{
     models: RegistryInferenceListRow[];
     total: number;
+    creators: Array<{ slug: string; name: string }>;
     inferenceSourceCount: number;
     inferenceRecognizedCount: number;
   }> {
@@ -907,6 +920,7 @@ export class InferenceRegistryService {
     return {
       models: rows,
       total,
+      creators: collected.creators,
       inferenceSourceCount: collected.inferenceSourceCount,
       inferenceRecognizedCount: collected.inferenceRecognizedCount,
     };
@@ -957,7 +971,7 @@ export class InferenceRegistryService {
     ) {
       providerOptions.push({
         providerPrefix,
-        providerLabel: providerPrefix,
+        providerLabel: modelCreatorLabel(providerPrefix),
         count: 0,
       });
     }
@@ -1021,7 +1035,12 @@ export class InferenceRegistryService {
       catalogModelId: catalogModelIdFromInferenceDoc(doc, catalog),
       status: normalizeRegistryStatus(statusFromInferenceDoc(doc)),
       dataQuality: dataQualityFromInferenceDoc(doc),
-      providerLabel: providerLabelFromId(inferenceId),
+      providerLabel: providerLabelFromId(
+        inferenceId,
+        catalogProvider && resolveOpenRouterProviderSlug(catalogProvider) === providerPrefixFromInferenceId(inferenceId)
+          ? catalogProvider.name
+          : undefined,
+      ),
       ...listFieldsFromEnrichment(enrichment),
       enrichment,
       inferenceRaw: jsonPlain(doc) as Record<string, unknown>,

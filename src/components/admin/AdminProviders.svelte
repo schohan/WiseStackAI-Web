@@ -20,6 +20,7 @@
 		secretKeyConfigured: boolean;
 		credentialSource: "database" | "environment" | "missing";
 		lastRefreshAt: string | null;
+		modelCreatorKeys?: string[];
 	}
 
 	interface ImportResult {
@@ -40,6 +41,26 @@
 	let error = $state<string | null>(null);
 	let notice = $state<string | null>(null);
 	let saving = $state(false);
+	let syncing = $state<string | null>(null);
+
+	async function syncNow(row: Connection) {
+		syncing = row.id;
+		error = null;
+		try {
+			const response = await fetch("/api/admin/ops/registry-refresh-jobs", {
+				method: "POST",
+				headers: { "Content-Type": "application/json" },
+				body: JSON.stringify({ sourceId: row.id }),
+			});
+			const result = await response.json();
+			if (!response.ok) throw new Error(result.error ?? "Sync could not start");
+			window.location.assign(`/app/admin/jobs?runId=${encodeURIComponent(result.runId)}`);
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Sync could not start";
+		} finally {
+			syncing = null;
+		}
+	}
 	let importing = $state(false);
 	let importResult = $state<ImportResult | null>(null);
 	let formOpen = $state(false);
@@ -50,6 +71,8 @@
 	let description = $state("");
 	let adapter = $state<Adapter>("openai-compatible");
 	let catalogProviderSlug = $state("");
+	let modelCreatorKeys = $state("");
+	let pendingBySource = $state<Record<string, number> | null>(null);
 	let website = $state("");
 	let apiBaseUrl = $state("");
 	let modelsUrl = $state("");
@@ -78,6 +101,7 @@
 		description = "";
 		adapter = "openai-compatible";
 		catalogProviderSlug = "";
+		modelCreatorKeys = "";
 		website = "";
 		apiBaseUrl = "";
 		modelsUrl = "";
@@ -101,6 +125,7 @@
 		description = row.description;
 		adapter = row.adapter;
 		catalogProviderSlug = row.catalogProviderSlug ?? "";
+		modelCreatorKeys = row.modelCreatorKeys?.join(", ") ?? "";
 		website = row.website ?? "";
 		apiBaseUrl = row.apiBaseUrl ?? "";
 		modelsUrl = row.modelsUrl ?? "";
@@ -121,6 +146,11 @@
 	async function load() {
 		loading = true;
 		error = null;
+		void fetch("/api/admin/registry/staged-models?review=pending&limit=1")
+			.then(async (response) => {
+				pendingBySource = response.ok ? (await response.json()).sourceCounts ?? null : null;
+			})
+			.catch(() => { pendingBySource = null; });
 		try {
 			const res = await fetch("/api/admin/provider-connections", { credentials: "include" });
 			const body = await res.json();
@@ -145,6 +175,7 @@
 			docsUrl: docsUrl || null,
 			termsUrl: termsUrl || null,
 			catalogProviderSlug: aggregate ? null : catalogProviderSlug,
+			modelCreatorKeys: adapter === "openrouter" ? modelCreatorKeys.split(/[,\s]+/).filter(Boolean) : [],
 			status,
 		};
 		if (apiKey) body.apiKey = apiKey;
@@ -329,17 +360,24 @@
 						{/each}
 					</select>
 					<span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-						{#if adapter === "openrouter"}
-							One source. A refresh loads every provider and model OpenRouter lists.
-						{:else if adapter === "artificial-analysis"}
-							Enriches staged models. This adapter does not add a model host.
-						{:else if adapter === "anthropic"}
-							Direct Anthropic host that the OpenRouter catalog does not cover.
-						{:else}
-							Direct OpenAI-compatible host that the OpenRouter catalog does not cover.
-						{/if}
-					</span>
-				</label>
+							{#if adapter === "openrouter"}
+								One source for the OpenRouter catalog.
+							{:else if adapter === "artificial-analysis"}
+								Enriches staged models. This adapter does not add a model host.
+							{:else if adapter === "anthropic"}
+								Direct Anthropic host that the OpenRouter catalog does not cover.
+							{:else}
+								Direct OpenAI-compatible host that the OpenRouter catalog does not cover.
+							{/if}
+						</span>
+					</label>
+				{#if adapter === "openrouter"}
+					<label class="block text-sm">
+						<span class="text-slate-700 dark:text-slate-300">Include model creators</span>
+						<input class="form-input mt-1 w-full" bind:value={modelCreatorKeys} placeholder="amazon, anthropic, openai" />
+						<span class="mt-1 block text-xs text-slate-500">Enter OpenRouter creator keys separated by commas. Leave blank to import all creators.</span>
+					</label>
+				{/if}
 				<label class="block text-sm">
 					<span class="text-slate-700 dark:text-slate-300">Catalog provider slug</span>
 					<input class="mt-1 w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-950 px-3 py-2 disabled:opacity-50" bind:value={catalogProviderSlug} disabled={aggregate} placeholder={aggregate ? "Not used for this adapter" : "openai"} />
@@ -416,6 +454,12 @@
 							<td class="px-4 py-3 text-slate-700 dark:text-slate-300">{formatWhen(row.lastRefreshAt)}</td>
 							<td class="px-4 py-3">
 								<div class="flex flex-wrap gap-2">
+									{#if row.status === "active"}
+										<button type="button" disabled={syncing !== null} class="font-medium text-brand-600 hover:underline disabled:opacity-50" onclick={() => void syncNow(row)}>{syncing === row.id ? "Starting…" : "Sync now"}</button>
+									{/if}
+									<a class="text-brand-600 hover:underline" href={`/app/admin/registry?tab=staged&sourceId=${encodeURIComponent(row.id)}`}>Review models{pendingBySource ? ` (${pendingBySource[row.id] ?? 0})` : ""}</a>
+									<a class="text-brand-600 hover:underline" href={`/app/admin/jobs?sourceId=${encodeURIComponent(row.id)}`}>View runs</a>
+									<a class="text-brand-600 hover:underline" href={`/app/admin/jobs?sourceId=${encodeURIComponent(row.id)}&schedule=1`}>Schedule</a>
 									<button type="button" class="text-brand-600 dark:text-brand-400 hover:underline" onclick={() => openEdit(row)}>Edit</button>
 									{#if row.status === "active"}
 										<button type="button" class="text-slate-600 dark:text-slate-300 hover:underline" onclick={() => setStatus(row, "inactive")}>Deactivate</button>

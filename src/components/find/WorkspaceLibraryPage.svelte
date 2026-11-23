@@ -1,4 +1,7 @@
 <script lang="ts">
+	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
+	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
+	import { startEvaluationHref } from "../../lib/find";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import EvaluationDefinitionList from "./EvaluationDefinitionList.svelte";
@@ -11,6 +14,7 @@
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
+		showMatcher: boolean;
 		canRunEvaluations: boolean;
 	}
 
@@ -19,6 +23,7 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
+		showMatcher,
 		canRunEvaluations,
 	}: Props = $props();
 
@@ -33,6 +38,10 @@
 			: "active",
 	);
 	let loadSeq = 0;
+	const canCreate = $derived(
+		!loading && !error && workspace && !isArchivedWorkspace(workspace) &&
+		canRunEvaluations && view === "active",
+	);
 
 	async function load(archived: boolean, quiet = false) {
 		const seq = ++loadSeq;
@@ -74,6 +83,12 @@
 	}
 </script>
 
+{#snippet createAction()}
+	{#if canCreate}
+		<a href={startEvaluationHref(workspaceId)} class="btn btn--primary text-sm">New evaluation</a>
+	{/if}
+{/snippet}
+
 <FindModelsWorkspaceLayout
 	{orgId}
 	{workspaceId}
@@ -81,8 +96,10 @@
 	{activeTeamName}
 	workspaceName={workspace?.name}
 	workspaceDescription={workspace?.description}
+	chrome="overview"
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
+	<WorkspaceWorkNav {workspaceId} current="evaluations" showEvaluations={true} {showMatcher} actions={createAction} />
 	{#if loading}
 		<p class="text-sm text-slate-500">Loading…</p>
 	{:else if error}
@@ -94,6 +111,7 @@
 				{workspaceId}
 				{evaluations}
 				canRun={canRunEvaluations}
+				canCreate={Boolean(canCreate)}
 				{view}
 				onViewChange={setView}
 				onChanged={() => load(view === "archived", true)}

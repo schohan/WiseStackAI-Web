@@ -1,3 +1,4 @@
+import { modelCreatorLabel } from "../../../model-registry/workflows/catalog/model-creator-label";
 import type {
   ModelBenchmarks,
   ModelCompliance,
@@ -166,13 +167,7 @@ export function splitOpenRouterId(id: string): { providerPrefix: string; modelTa
   };
 }
 
-export function providerNameFromPrefix(prefix: string): string {
-  return prefix
-    .split(/[-_]/g)
-    .filter(Boolean)
-    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
-    .join(" ");
-}
+export const providerNameFromPrefix = modelCreatorLabel;
 
 function releasedAtFromOpenRouterCreated(created?: number): Date | undefined {
   if (created == null || !Number.isFinite(created)) return undefined;

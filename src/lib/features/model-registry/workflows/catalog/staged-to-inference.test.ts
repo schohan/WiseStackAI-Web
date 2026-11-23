@@ -64,6 +64,16 @@ describe("staged-to-inference", () => {
     expect(payload.stagedModelId).toBe(staged._id.toString());
   });
 
+  it("requires review for endpoint changes but ignores refresh timestamps", () => {
+    const endpoints = [{ providerName: "Amazon Bedrock", tag: "amazon-bedrock" }];
+    const live = { openRouter: { endpoints, endpointsFetchedAt: new Date(0) } };
+    const refreshed = { openRouter: { endpoints, endpointsFetchedAt: new Date(1000) } };
+
+    expect(diffInferenceDocuments(live, refreshed)).toEqual([]);
+    expect(diffInferenceDocuments(live, { openRouter: { ...refreshed.openRouter, endpoints: [] } }))
+      .toMatchObject([{ path: "openRouter" }]);
+  });
+
   it("diffs inference documents and builds a partial update patch", () => {
     const existing = {
       id: "openai/gpt-4o",

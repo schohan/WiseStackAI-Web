@@ -2,7 +2,7 @@
 
 ## Overview
 
-Golden synthesis generates draft evaluation rows (`input` / `expectedOutput`) from pasted context groups or uploaded documents, using the Execution Plane (DeepEval adapter or mock). Engineers review drafts and commit them as a golden dataset. Superadmins monitor jobs on Platform Ops (`/app/admin/ops#synthesis`). Gated by `FEATURE_GOLDEN_SYNTHESIS` (on by default outside production).
+Golden synthesis generates draft evaluation rows (with `input` and a typed `expected` result) from pasted context groups or uploaded documents, using the Execution Plane (DeepEval adapter or mock). Engineers review drafts and commit them as a golden dataset. Superadmins monitor jobs on Platform Ops (`/app/admin/ops#synthesis`). Gated by `FEATURE_GOLDEN_SYNTHESIS` (on by default outside production).
 
 ## Implementation Status: Implemented
 
@@ -10,7 +10,7 @@ Golden synthesis generates draft evaluation rows (`input` / `expectedOutput`) fr
 
 - **Document upload** — `POST /api/orgs/:orgId/datasets/documents` stores files via file-storage provider; records `datasetSourceDocuments`; audits `dataset.document.uploaded`
 - **Start job** — `POST .../synthesis-jobs` validates mode/contexts/documents, estimates credits, inserts `goldenSynthesisJobs` (`queued`), dispatches `POST /synthesis/run`, stores `executionJobId`
-- **Poll / sync** — `GET .../synthesis-jobs/:jobId` pulls Execution Plane status; on `ready_for_review` fetches results, maps drafts (including `synthesisMetadata`), sets `creditsCharged`
+- **Poll / sync** — `GET .../synthesis-jobs/:jobId` pulls Execution Plane status; on `ready_for_review` fetches results, maps drafts (including `metadata.synthesis`), sets `creditsCharged`
 - **Commit** — `POST .../commit` requires `ready_for_review` and ≥1 sample; deducts credits (`golden_synthesis`); creates dataset; status `committed`
 - **Cancel** — `DELETE .../:jobId` cancels backend + sets `cancelled`; audits
 - **Options** — `maxGoldensPerContext` (default 2), `includeExpectedOutput` (default true), `singleTurn` true

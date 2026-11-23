@@ -7,9 +7,11 @@
 	interface Props {
 		initialRunId?: string;
 		initialJobId?: string;
+		sourceId?: string;
+		createSchedule?: boolean;
 	}
 
-	let { initialRunId = "", initialJobId = "" }: Props = $props();
+	let { initialRunId = "", initialJobId = "", sourceId = "", createSchedule = false }: Props = $props();
 
 	type Cadence = "hourly" | "daily" | "weekly";
 	type Adapter = "openrouter" | "openai-compatible" | "anthropic" | "artificial-analysis";
@@ -210,10 +212,13 @@
 		selectedJobId = jobId;
 		runsLoading = true;
 		try {
-			const res = await fetch(`/api/admin/jobs/${jobId}/runs`, { credentials: "include" });
-			const body = (await res.json().catch(() => ({}))) as { runs?: RunRow[]; error?: string };
+			const path = jobId
+				? `/api/admin/jobs/${jobId}/runs`
+				: `/api/admin/ops/registry-refresh-jobs?sourceId=${encodeURIComponent(sourceId)}`;
+			const res = await fetch(path, { credentials: "include" });
+			const body = (await res.json().catch(() => ({}))) as { runs?: RunRow[]; jobs?: RunRow[]; error?: string };
 			if (!res.ok) throw new Error(body.error ?? `HTTP ${res.status}`);
-			runs = body.runs ?? [];
+			runs = body.runs ?? body.jobs ?? [];
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load runs";
 			runs = [];
@@ -317,18 +322,33 @@
 		detailLoading = true;
 		detailData = null;
 		setRunInUrl(runId);
+		await refreshRunDetail(runId);
+	}
+
+	async function refreshRunDetail(runId: string) {
 		try {
 			const res = await fetch(`/api/admin/ops/registry-refresh-jobs/${runId}`, {
 				credentials: "include",
 			});
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
-			detailData = (await res.json()) as Record<string, unknown>;
+			const data = (await res.json()) as Record<string, unknown>;
+			if (detailId === runId && detailOpen) detailData = data;
 		} catch (err) {
-			detailData = { error: err instanceof Error ? err.message : "Failed to load run" };
+			if (detailId === runId && detailOpen) {
+				detailData = { error: err instanceof Error ? err.message : "Failed to load run" };
+			}
 		} finally {
-			detailLoading = false;
+			if (detailId === runId) detailLoading = false;
 		}
 	}
+
+	$effect(() => {
+		const status = (detailData?.controlPlane as { status?: string } | undefined)?.status;
+		if (!detailOpen || (status !== "queued" && status !== "running")) return;
+		const runId = detailId;
+		const timer = window.setTimeout(() => void refreshRunDetail(runId), 2500);
+		return () => window.clearTimeout(timer);
+	});
 
 	function closeDetail() {
 		detailOpen = false;
@@ -368,6 +388,11 @@
 		void loadJobs().then(() => {
 			if (initialJobId) void loadRuns(initialJobId);
 		});
+		if (sourceId && !initialJobId) void loadRuns("");
+		if (sourceId && createSchedule) {
+			openCreate();
+			selectedIds = [sourceId];
+		}
 		if (initialRunId) void openDetail(initialRunId);
 	});
 </script>
@@ -586,9 +611,9 @@
 		</div>
 	{/if}
 
-	{#if selectedJob}
+	{#if selectedJob || sourceId}
 		<section class="space-y-3">
-			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Runs for {selectedJob.name}</h2>
+			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Runs for {selectedJob?.name ?? sources.find((source) => source.id === sourceId)?.name ?? "selected source"}</h2>
 			{#if runsLoading && runs.length === 0}
 				<p class="text-sm text-slate-500">Loading runs…</p>
 			{:else}

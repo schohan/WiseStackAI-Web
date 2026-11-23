@@ -20,10 +20,10 @@ export const GoldenSynthesisStatusSchema = z
     job_id: z.string().min(1),
     status: SynthesisStatusSchema,
     progress: z.number().min(0).max(1).optional(),
-    message: z.string().optional(),
+    message: z.string().nullish().transform((value) => value ?? undefined),
     started_at: z.string().optional(),
-    completed_at: z.string().optional(),
-    error_message: z.string().optional(),
+    completed_at: z.string().nullish().transform((value) => value ?? undefined),
+    error_message: z.string().nullish().transform((value) => value ?? undefined),
   })
   .strict();
 

@@ -398,14 +398,14 @@
 			{#if hostingEndpoints.length > 0}
 				<div class="card">
 					<div class="card-header">
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Hosting providers</h2>
+						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Available inference providers</h2>
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">Per-provider pricing and uptime from OpenRouter</p>
 					</div>
 					<div class="card-body overflow-x-auto">
 						<table class="w-full text-xs">
 							<thead>
 								<tr class="text-left text-slate-500 dark:text-slate-400 border-b border-slate-100 dark:border-gray-800">
-									<th class="pb-2 pr-3 font-medium">Provider</th>
+									<th class="pb-2 pr-3 font-medium">Inference provider</th>
 									<th class="pb-2 pr-3 font-medium">Input / 1M</th>
 									<th class="pb-2 pr-3 font-medium">Output / 1M</th>
 									<th class="pb-2 pr-3 font-medium">Uptime 30d</th>

@@ -10,9 +10,8 @@
 #   or: pnpm run initdb [env]
 #   or: pnpm run initdb:dev   (dev)
 #   or: pnpm run initdb:e2e  (e2e/test)
-#
-# [env]  One of: dev (default), e2e, test. Chooses which env file to load for
-#        database (and related) configuration.
+#   or: pnpm run initdb:staging
+#   or: pnpm run initdb:prod
 #
 # Database configuration per environment (env file is loaded and exported before
 # running migrations and seeds; db-config reads DATABASE_* from process.env):
@@ -20,6 +19,8 @@
 #   dev   → .env           (default app / local dev database)
 #   e2e   → .env.e2e       (e2e/test database, e.g. wisestackai-test)
 #   test  → .env.e2e       (same as e2e)
+#   staging → .env.staging
+#   prod    → .env.production
 #
 set -e
 
@@ -36,8 +37,14 @@ case "$ENV_NAME" in
   e2e|test)
     ENV_FILE=".env.e2e"
     ;;
+  staging)
+    ENV_FILE=".env.staging"
+    ;;
+  prod)
+    ENV_FILE=".env.production"
+    ;;
   *)
-    echo "[initdb] Unknown environment: $ENV_NAME. Use: dev, e2e, or test." >&2
+    echo "[initdb] Unknown environment: $ENV_NAME. Use: dev, e2e, test, staging, or prod." >&2
     exit 1
     ;;
 esac
@@ -48,10 +55,19 @@ if [ ! -f "$ENV_FILE" ]; then
 fi
 
 echo "[initdb] Environment: $ENV_NAME (loading $ENV_FILE)"
+if [[ "$ENV_NAME" == staging || "$ENV_NAME" == prod ]]; then
+  unset DATABASE_URL DATABASE_NAME
+fi
 set -a
 # shellcheck source=/dev/null
 . "./$ENV_FILE"
 set +a
+export DOTENV_CONFIG_PATH="$REPO_ROOT/$ENV_FILE"
+
+if [[ "$ENV_NAME" == staging || "$ENV_NAME" == prod ]] && [[ -z "${DATABASE_URL:-}" ]]; then
+  echo "[initdb] Set DATABASE_URL in $ENV_FILE." >&2
+  exit 1
+fi
 
 echo "[initdb] Initializing MongoDB (migrations + seeds) …"
 pnpm db:migrate

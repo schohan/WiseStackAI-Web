@@ -1,4 +1,6 @@
 import type { Db } from "mongodb";
+import { z } from "zod";
+import providerData from "../../../../scripts/seed-data/providers.json";
 import type { Seed } from "./001-rbac.js";
 import {
   PROVIDERS_COLLECTION,
@@ -8,17 +10,17 @@ import {
   type ModelBenchmarks,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
 
-interface ProviderSeed {
-  name: string;
-  slug: string;
-  apiBaseUrl: string;
-  authMethod: string;
-  regions: string[];
-  dataProcessingLocations: string[];
-  complianceCertifications: string[];
-  termsUrl: string;
-  status: "active" | "inactive";
-}
+const providerSeedSchema = z.strictObject({
+  name: z.string().min(1),
+  slug: z.string().min(1),
+  apiBaseUrl: z.url(),
+  authMethod: z.string().min(1),
+  regions: z.array(z.string()),
+  dataProcessingLocations: z.array(z.string()),
+  complianceCertifications: z.array(z.string()),
+  termsUrl: z.url(),
+  status: z.enum(["active", "inactive"]),
+});
 
 interface ModelSeed {
   providerSlug: string;
@@ -34,121 +36,6 @@ interface ModelSeed {
   dataQuality: "complete" | "partial" | "unverified";
   releasedAt?: Date;
 }
-
-const PROVIDERS: ProviderSeed[] = [
-  {
-    name: "OpenAI",
-    slug: "openai",
-    apiBaseUrl: "https://api.openai.com/v1",
-    authMethod: "bearer",
-    regions: ["us-east", "us-west", "eu-west"],
-    dataProcessingLocations: ["US", "EU"],
-    complianceCertifications: ["SOC2", "GDPR", "CCPA"],
-    termsUrl: "https://openai.com/policies/terms-of-use",
-    status: "active",
-  },
-  {
-    name: "Anthropic",
-    slug: "anthropic",
-    apiBaseUrl: "https://api.anthropic.com/v1",
-    authMethod: "api-key",
-    regions: ["us-east", "eu-west"],
-    dataProcessingLocations: ["US"],
-    complianceCertifications: ["SOC2", "GDPR"],
-    termsUrl: "https://www.anthropic.com/policies/terms-of-service",
-    status: "active",
-  },
-  {
-    name: "Google (Gemini)",
-    slug: "google-gemini",
-    apiBaseUrl: "https://generativelanguage.googleapis.com/v1",
-    authMethod: "api-key",
-    regions: ["us-central", "us-east", "eu-west", "asia-east"],
-    dataProcessingLocations: ["US", "EU", "Asia"],
-    complianceCertifications: ["SOC2", "GDPR", "HIPAA", "ISO27001"],
-    termsUrl: "https://ai.google.dev/gemini-api/terms",
-    status: "active",
-  },
-  {
-    name: "Meta (Llama)",
-    slug: "meta-llama",
-    apiBaseUrl: "https://llama-api.meta.com/v1",
-    authMethod: "bearer",
-    regions: ["us-east", "us-west"],
-    dataProcessingLocations: ["US"],
-    complianceCertifications: ["SOC2"],
-    termsUrl: "https://ai.meta.com/llama/license/",
-    status: "active",
-  },
-  {
-    name: "Mistral AI",
-    slug: "mistral",
-    apiBaseUrl: "https://api.mistral.ai/v1",
-    authMethod: "bearer",
-    regions: ["eu-west", "us-east"],
-    dataProcessingLocations: ["EU", "US"],
-    complianceCertifications: ["SOC2", "GDPR"],
-    termsUrl: "https://mistral.ai/terms-of-service",
-    status: "active",
-  },
-  {
-    name: "Cohere",
-    slug: "cohere",
-    apiBaseUrl: "https://api.cohere.com/v1",
-    authMethod: "bearer",
-    regions: ["us-east", "us-west", "eu-west"],
-    dataProcessingLocations: ["US", "EU", "Canada"],
-    complianceCertifications: ["SOC2", "GDPR"],
-    termsUrl: "https://cohere.com/terms-of-use",
-    status: "active",
-  },
-  {
-    name: "AWS Bedrock",
-    slug: "aws-bedrock",
-    apiBaseUrl: "https://bedrock-runtime.us-east-1.amazonaws.com",
-    authMethod: "aws-sigv4",
-    regions: [
-      "us-east-1",
-      "us-west-2",
-      "eu-west-1",
-      "ap-southeast-1",
-      "ap-northeast-1",
-    ],
-    dataProcessingLocations: ["US", "EU", "Asia"],
-    complianceCertifications: [
-      "SOC2",
-      "GDPR",
-      "HIPAA",
-      "ISO27001",
-      "FedRAMP",
-    ],
-    termsUrl: "https://aws.amazon.com/service-terms/",
-    status: "active",
-  },
-  {
-    name: "Azure OpenAI",
-    slug: "azure-openai",
-    apiBaseUrl: "https://{deployment}.openai.azure.com/openai",
-    authMethod: "api-key",
-    regions: [
-      "eastus",
-      "westus",
-      "westeurope",
-      "southeastasia",
-      "japaneast",
-    ],
-    dataProcessingLocations: ["US", "EU", "Asia"],
-    complianceCertifications: [
-      "SOC2",
-      "GDPR",
-      "HIPAA",
-      "ISO27001",
-      "FedRAMP",
-    ],
-    termsUrl: "https://www.microsoft.com/licensing/terms",
-    status: "active",
-  },
-];
 
 const MODELS: ModelSeed[] = [
   // ── OpenAI ──────────────────────────────────────────────
@@ -497,11 +384,12 @@ const MODELS: ModelSeed[] = [
 ];
 
 async function seedProviders(db: Db): Promise<Map<string, unknown>> {
+  const providers = z.array(providerSeedSchema).parse(providerData);
   const collection = db.collection(PROVIDERS_COLLECTION);
   const slugToId = new Map<string, unknown>();
   const now = new Date();
 
-  for (const provider of PROVIDERS) {
+  for (const provider of providers) {
     const existing = await collection.findOne({ slug: provider.slug });
 
     if (existing) {

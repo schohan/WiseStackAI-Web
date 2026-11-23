@@ -8,7 +8,7 @@ A member with `dataset.create` uploads documents and starts a job. `dataset.read
 
 1. Store source documents.
 2. Create a `goldenSynthesisJobs` row and submit the Execution Plane request.
-3. Sync draft samples and progress onto the job.
+3. Sync draft samples and progress onto the job. The Control Plane maps the Execution Plane's `expected_output` into the typed dataset sample's `expected` value, preserves available source and context fields, and records provenance in `metadata.synthesis`. Older saved drafts are normalized on read.
 4. Commit writes a golden dataset version. Cancel stops the backend job.
 
 ## Invariants

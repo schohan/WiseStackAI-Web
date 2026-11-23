@@ -1,4 +1,5 @@
 <script lang="ts">
+	import FilterPanel from "../shared/FilterPanel.svelte";
 	import FindModelsShell from "./FindModelsShell.svelte";
 	import WorkspaceListPanel from "./WorkspaceListPanel.svelte";
 	import WorkspaceDetailPanel from "./WorkspaceDetailPanel.svelte";
@@ -21,6 +22,7 @@
 	}: Props = $props();
 
 	let selectedId = $state<string | null>(initialWorkspaceId);
+	let sidebarOpen = $state(!initialWorkspaceId);
 
 	function readWorkspaceFromUrl(): string | null {
 		if (typeof window === "undefined") return null;
@@ -42,6 +44,7 @@
 	function selectWorkspace(id: string) {
 		selectedId = id;
 		syncSelectionToUrl(id);
+		if (!window.matchMedia("(min-width: 64rem)").matches) sidebarOpen = false;
 	}
 
 	function onWorkspacesLoaded(workspaces: ScenarioWorkspace[]) {
@@ -64,28 +67,29 @@
 </script>
 
 <FindModelsShell {orgId} mode="hub" {activeTeamId} {activeTeamName}>
-	<div class="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] lg:items-start">
-		<div class="lg:sticky lg:top-20">
+	<div class="flex items-start gap-2 sm:gap-4 lg:gap-6">
+		<FilterPanel label="Workspaces" landmarkLabel="Workspace list" expandedWidth="lg:w-[22rem]" bind:open={sidebarOpen}>
 			<WorkspaceListPanel
 				{orgId}
 				{activeTeamId}
 				initialFilter={initialFilter}
 				selectable
+				embedded
 				selectedId={selectedId}
 				onselect={selectWorkspace}
 				onloaded={onWorkspacesLoaded}
 			/>
-		</div>
+		</FilterPanel>
 
 		{#if selectedId}
-			<div class="hidden lg:block">
+			<div class="min-w-0 flex-1">
 				{#key selectedId}
 					<WorkspaceDetailPanel {orgId} workspaceId={selectedId} />
 				{/key}
 			</div>
 		{:else}
 			<div
-				class="card hidden min-h-64 flex-col items-center justify-center p-8 text-center lg:flex"
+				class="card flex min-h-64 min-w-0 flex-1 flex-col items-center justify-center p-8 text-center"
 			>
 				<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
 					Select a workspace

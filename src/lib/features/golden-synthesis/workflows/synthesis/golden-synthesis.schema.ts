@@ -2,6 +2,7 @@ import type { ObjectId } from "mongodb";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type { DatasetScope } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
+import type { LegacySynthesisDraft } from "./synthesis-draft";
 import type { SynthesisStatus } from "../../../../modules/cross-service-contracts/golden-synthesis-status";
 
 export const DATASET_SOURCE_DOCUMENTS_COLLECTION = "datasetSourceDocuments";
@@ -51,7 +52,7 @@ export interface GoldenSynthesisJobDocument {
   options: GoldenSynthesisOptions;
   contexts?: string[][];
   documentIds?: ObjectId[];
-  draftSamples: GoldenDatasetSample[];
+  draftSamples: Array<GoldenDatasetSample | LegacySynthesisDraft>;
   progress: number;
   errorMessage?: string;
   creditsEstimated: number;
@@ -61,7 +62,7 @@ export interface GoldenSynthesisJobDocument {
   datasetDescription?: string;
   datasetScope?: DatasetScope;
   presetId?: ObjectId;
-  evaluationId?: ObjectId;
+  evaluationId?: ObjectId | null;
   projectId?: ObjectId;
   resultDatasetId?: ObjectId;
   executionJobId?: string;

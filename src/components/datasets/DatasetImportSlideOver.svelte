@@ -1,6 +1,7 @@
 <script lang="ts">
 	import DatasetUploader from "./DatasetUploader.svelte";
 	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
+	import type { DatasetAddIntent, DatasetDisplay } from "./dataset-display";
 	import type { IntakeMode } from "./intake/types";
 
 	interface Team {
@@ -8,68 +9,50 @@
 		name: string;
 	}
 
-	interface ImportedDataset {
-		_id: string;
-		name: string;
-		currentVersion: number;
-		versions: Array<{ version: number; sampleCount: number }>;
-		teamId: string;
-	}
-
 	interface Props {
 		orgId: string;
 		teams: Team[];
-		canCreate?: boolean;
 		importTeamId?: string;
 		presetId?: string;
+		scenarioId?: string;
 		evaluationId?: string;
+		resumeSynthesisJobId?: string;
 		allowEvaluationScope?: boolean;
-		/** `upload` and `generate` open that flow only. `browse` keeps every option. */
-		intent?: "upload" | "generate" | "browse";
-		onimported: (dataset: ImportedDataset) => void;
+		allowOrgScope?: boolean;
+		intent: DatasetAddIntent;
+		onimported: (dataset: DatasetDisplay) => void | Promise<void>;
 		onclose: () => void;
 	}
 
 	let {
 		orgId,
 		teams,
-		canCreate = false,
 		importTeamId = "",
 		presetId,
+		scenarioId,
 		evaluationId,
-		allowEvaluationScope = false,
-		intent = "browse",
+		resumeSynthesisJobId,
+		allowEvaluationScope = !!evaluationId,
+		allowOrgScope = false,
+		intent,
 		onimported,
 		onclose,
 	}: Props = $props();
 
-	let browseTab = $state<"upload" | "samples" | "generate">("upload");
-	const panelTab = $derived(intent === "browse" ? browseTab : intent);
-
-	const focused = $derived(intent === "upload" || intent === "generate");
-
-	const panelTitle = $derived(
-		intent === "generate"
-			? "Generate a dataset"
-			: intent === "upload"
-				? "Upload a file"
-				: "Add golden dataset",
-	);
-
-	const panelSubtitle = $derived(
-		intent === "generate"
-			? "Create goldens from documents or pasted context, then review the rows."
-			: intent === "upload"
-				? "CSV, JSON, or JSONL with an input and an expected output on each row."
-				: "Import a file, generate goldens, or start from a sample.",
-	);
+	const panelCopy = {
+		upload: { title: "Upload a file", subtitle: "CSV, JSON, or JSONL with an input and an expected output on each row." },
+		generate: { title: "Generate a dataset", subtitle: "Generate records from documents or pasted context, then review them." },
+		templates: { title: "Start from a template", subtitle: "Import a ready-made dataset." },
+	};
+	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : panelCopy[intent].title);
+	const panelSubtitle = $derived(panelCopy[intent].subtitle);
 
 	const uploaderMode = $derived<IntakeMode>(
-		intent === "generate" || panelTab === "generate" ? "documents" : "import",
+		intent === "generate" ? "documents" : "import",
 	);
 
 	const uploaderModes = $derived<IntakeMode[]>(
-		intent === "generate" || panelTab === "generate"
+		intent === "generate"
 			? ["documents", "contexts"]
 			: ["import"],
 	);
@@ -78,24 +61,29 @@
 		if (e.key === "Escape") onclose();
 	}
 
+	let savedDatasetId = $state("");
+	let saveLookupError = $state(false);
+
+	async function handleImported(dataset: DatasetDisplay) {
+		await onimported(dataset);
+		onclose();
+	}
+
 	async function handleUploaded(datasetId?: string) {
 		if (!datasetId) {
 			onclose();
 			return;
 		}
-		const res = await fetch(
-			`/api/orgs/${orgId}/datasets?teamId=${encodeURIComponent(importTeamId || teams[0]?._id || "")}`,
-		);
-		if (res.ok) {
-			const data = (await res.json()) as { datasets: ImportedDataset[] };
-			const match = data.datasets.find((d) => d._id === datasetId);
-			if (match) {
-				onimported(match);
-				onclose();
-				return;
-			}
+		savedDatasetId = datasetId;
+		saveLookupError = false;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/datasets/${datasetId}`);
+			if (!res.ok) throw new Error("Could not open saved dataset");
+			const { dataset } = await res.json() as { dataset: DatasetDisplay };
+			await handleImported(dataset);
+		} catch {
+			saveLookupError = true;
 		}
-		onclose();
 	}
 </script>
 
@@ -114,9 +102,9 @@
 		>
 			<div class="min-w-0">
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">{panelTitle}</h2>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{panelSubtitle}
-				</p>
+				{#if !resumeSynthesisJobId}
+					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">{panelSubtitle}</p>
+				{/if}
 			</div>
 			<button
 				type="button"
@@ -130,59 +118,41 @@
 			</button>
 		</div>
 
-		{#if !focused}
-		<div class="flex border-b border-slate-200 dark:border-gray-800 px-5 gap-4 overflow-x-auto">
-			{#each [
-				{ id: "upload" as const, label: "Upload / import" },
-				{ id: "generate" as const, label: "Generate" },
-				{ id: "samples" as const, label: "Samples" },
-			] as tab (tab.id)}
-				<button
-					type="button"
-					class="py-2.5 text-sm font-medium border-b-2 -mb-px whitespace-nowrap {panelTab === tab.id
-						? 'border-primary text-primary'
-						: 'border-transparent text-slate-500'}"
-					onclick={() => (browseTab = tab.id)}
-				>
-					{tab.label}
-				</button>
-			{/each}
-		</div>
-		{/if}
-
 		<div class="flex-1 overflow-y-auto px-5 py-4">
-			{#if !focused && panelTab === "samples"}
+			{#if savedDatasetId}
+				<p class="text-sm" role="status">
+					{saveLookupError ? "Dataset saved. Could not open it." : "Opening saved dataset…"}
+					{#if saveLookupError}
+						<button type="button" class="text-primary underline" onclick={() => handleUploaded(savedDatasetId)}>Retry</button>
+					{/if}
+				</p>
+			{:else if intent === "templates"}
 				<SampleDatasetGallery
 					{orgId}
 					{teams}
-					{canCreate}
+					canCreate
 					importTeamId={importTeamId}
-					onimported={(dataset) => {
-						onimported(dataset as ImportedDataset);
-						onclose();
-					}}
+					scenarioIdFilter={scenarioId}
+					variant="accordion"
+					onimported={handleImported}
 				/>
-			{:else if canCreate}
-				{#key `${intent}:${focused ? intent : panelTab}`}
-					<DatasetUploader
-						{orgId}
-						{teams}
-						defaultTeamId={importTeamId}
-						{presetId}
-						{evaluationId}
-						allowEvaluationScope={allowEvaluationScope || !!evaluationId}
-						initialMode={uploaderMode}
-						enabledModes={uploaderModes}
-						showPageHeader={false}
-						embedded
-						onsave={handleUploaded}
-						oncancel={onclose}
-					/>
-				{/key}
 			{:else}
-				<p class="text-sm text-slate-500 dark:text-slate-400">
-					You do not have permission to create datasets. Ask an admin or use sample datasets.
-				</p>
+				<DatasetUploader
+					{orgId}
+					{teams}
+					defaultTeamId={importTeamId}
+					{presetId}
+					{evaluationId}
+					{resumeSynthesisJobId}
+					{allowOrgScope}
+					{allowEvaluationScope}
+					initialMode={uploaderMode}
+					enabledModes={uploaderModes}
+					showPageHeader={false}
+					embedded
+					onsave={handleUploaded}
+					oncancel={onclose}
+				/>
 			{/if}
 		</div>
 	</div>

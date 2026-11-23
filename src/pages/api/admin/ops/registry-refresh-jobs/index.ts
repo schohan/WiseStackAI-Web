@@ -1,4 +1,7 @@
 import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
+import { RegistryRefreshService } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.service";
+import { RegistryRefreshJobConflictError, RegistryRefreshValidationError } from "../../../../../lib/features/model-ingestion/workflows/job-management/registry-refresh.schema";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { parseAdminDateBound } from "../../../../../lib/admin/admin-date-range";
@@ -41,6 +44,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
       status,
       createdFrom,
       createdTo,
+      sourceId: url.searchParams.get("sourceId") ?? undefined,
     });
     return jsonResponse({ jobs, total });
   } catch {
@@ -56,11 +60,25 @@ export async function POST({ request }: APIContext): Promise<Response> {
   const superadminCheck = await requireSuperadmin(db, session.user.id);
   if (superadminCheck instanceof Response) return superadminCheck;
 
-  return jsonResponse(
-    {
-      error: "Create a scheduled job under Jobs and use Run now.",
-      code: "GONE",
-    },
-    410,
-  );
+  const body = await request.json().catch(() => null);
+  const sourceId = body?.sourceId;
+  if (typeof sourceId !== "string" || !ObjectId.isValid(sourceId)) {
+    return jsonResponse({ error: "Choose a valid catalog source", code: "VALIDATION_ERROR" }, 400);
+  }
+
+  try {
+    const job = await new RegistryRefreshService(db).triggerJob(
+      { providerConnectionId: new ObjectId(sourceId), trigger: "manual" },
+      { actorId: new ObjectId(session.user.id), headers: request.headers },
+    );
+    return jsonResponse({ runId: job._id.toString() }, 201);
+  } catch (err) {
+    if (err instanceof RegistryRefreshValidationError) {
+      return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
+    }
+    if (err instanceof RegistryRefreshJobConflictError) {
+      return jsonResponse({ error: err.message, code: "CONFLICT" }, 409);
+    }
+    return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);
+  }
 }

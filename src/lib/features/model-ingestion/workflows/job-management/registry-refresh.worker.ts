@@ -138,7 +138,7 @@ export async function upsertStagedModel(
   provider: ProviderDocument,
   payload: ReturnType<typeof buildStagedModelUpsertFromOpenRouter>,
   stats: RegistryRefreshStats,
-  audit: { jobId: ObjectId; openRouterId: string; providerSlug: string },
+  audit: { jobId: ObjectId; openRouterId: string; providerSlug: string; connection?: ProviderConnectionDocument },
 ): Promise<void> {
   if (!payload) return;
 
@@ -149,6 +149,9 @@ export async function upsertStagedModel(
   });
 
   const now = new Date();
+  const provenance = audit.connection
+    ? { catalogImport: { sourceId: audit.connection._id, sourceName: audit.connection.name, runId: audit.jobId } }
+    : {};
 
   if (!existing) {
     const providerRows = await col.find({ providerId: provider._id }).toArray();
@@ -187,6 +190,7 @@ export async function upsertStagedModel(
             releasedAt: payload.releasedAt,
             deprecatedAt: payload.deprecatedAt,
             primarySource: "openrouter",
+            ...provenance,
             sourceAliases: {
               ...directRow.sourceAliases,
               direct: directAlias,
@@ -224,6 +228,7 @@ export async function upsertStagedModel(
       providerId: provider._id,
       ...payload,
       primarySource: "openrouter",
+      ...provenance,
       createdAt: now,
       updatedAt: now,
     } as ModelDocument);
@@ -268,10 +273,15 @@ export async function upsertStagedModel(
         pricing: payload.pricing,
         benchmarks: payload.benchmarks,
         artificialAnalysis: payload.artificialAnalysis,
-        openRouter: payload.openRouter,
+        openRouter: {
+          ...payload.openRouter,
+          endpoints: existing?.openRouter?.endpoints,
+          endpointsFetchedAt: existing?.openRouter?.endpointsFetchedAt,
+        },
         releasedAt: payload.releasedAt,
         deprecatedAt: payload.deprecatedAt,
         primarySource: "openrouter",
+        ...provenance,
         updatedAt: now,
       },
     },
@@ -454,9 +464,12 @@ async function refreshOpenRouterConnection(
     `fetching_openrouter_models (${connection.name})`,
     stats,
   );
-  const models = (await fetchOpenRouterModels(signal, openRouterKey, apiRoot)).filter(
-    (model) => !isOpenRouterNonProviderId(model.id),
-  );
+  const creatorKeys = new Set(connection.modelCreatorKeys ?? []);
+  const models = (await fetchOpenRouterModels(signal, openRouterKey, apiRoot)).filter((model) => {
+    if (isOpenRouterNonProviderId(model.id)) return false;
+    const creator = splitOpenRouterId(model.id)?.providerPrefix;
+    return creatorKeys.size === 0 || (creator !== undefined && creatorKeys.has(creator));
+  });
   stats.totalFetched += models.length;
 
       const byProvider = new Map<string, typeof models>();
@@ -498,6 +511,7 @@ async function refreshOpenRouterConnection(
                 jobId,
                 openRouterId: model.id,
                 providerSlug: prefix,
+                connection,
               });
             }
           } catch (err) {

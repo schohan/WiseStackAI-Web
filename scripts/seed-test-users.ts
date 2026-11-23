@@ -2,13 +2,7 @@
 /**
  * Seeds test organizations and users for local dev and test databases.
  *
- * Creates:
- *   - 2 organizations (org1, org2)
- *   - 1 org_admin per org
- *   - 2 org_member users per org
- *
- * All users share password: testuser123
- * Email pattern: org1-admin1@org1.com, org1-user1@org1.com, etc.
+ * Fixture data lives in scripts/seed-data/test-users.json.
  *
  * Run via: ./scripts/seed-test-users [dev|test|all]
  *   or: pnpm db:seed-test-users [dev|test|all]
@@ -18,53 +12,41 @@
 
 import "dotenv/config";
 import { hashPassword } from "better-auth/crypto";
+import { z } from "zod";
+import testUserData from "./seed-data/test-users.json";
 import { MongoClient, ObjectId, type Db } from "mongodb";
 import { getDatabaseConfig } from "../src/lib/db-config.js";
 import { AUTH_COLLECTIONS } from "../src/lib/modules/auth/auth.schema.js";
 import {
   DEFAULT_BILLING_LIMITS,
-  DEFAULT_FEATURE_FLAGS,
-  DEFAULT_SETTINGS,
   ORGANIZATIONS_COLLECTION,
   type OrganizationDocument,
 } from "../src/lib/modules/organization/organization.schema.js";
 import { ensureDefaultTeamMembership } from "../src/lib/db/backfill-team-scoped-data.js";
 import { OrganizationRepository } from "../src/lib/modules/organization/organization.repository.js";
 
-const TEST_PASSWORD = "testuser123";
+const testUserSchema = z.strictObject({
+  email: z.email(),
+  name: z.string().min(1),
+  role: z.enum(["org_admin", "org_member"]),
+});
 
-interface TestUserSpec {
-  email: string;
-  name: string;
-  role: "org_admin" | "org_member";
-}
+const testOrgSchema = z.strictObject({
+  slug: z.string().min(1),
+  name: z.string().min(1),
+  users: z.array(testUserSchema).refine(
+    (users) => users.filter((user) => user.role === "org_admin").length === 1,
+    { message: "Each test organization must have exactly one org_admin" },
+  ),
+});
 
-interface TestOrgSpec {
-  slug: string;
-  name: string;
-  users: TestUserSpec[];
-}
+const testUserSeedSchema = z.strictObject({
+  password: z.string().min(8),
+  organizations: z.array(testOrgSchema),
+});
 
-const TEST_ORGS: TestOrgSpec[] = [
-  {
-    slug: "org1",
-    name: "Organization 1",
-    users: [
-      { email: "org1-admin1@org1.com", name: "Org1 Admin 1", role: "org_admin" },
-      { email: "org1-user1@org1.com", name: "Org1 User 1", role: "org_member" },
-      { email: "org1-user2@org1.com", name: "Org1 User 2", role: "org_member" },
-    ],
-  },
-  {
-    slug: "org2",
-    name: "Organization 2",
-    users: [
-      { email: "org2-admin1@org2.com", name: "Org2 Admin 1", role: "org_admin" },
-      { email: "org2-user1@org2.com", name: "Org2 User 1", role: "org_member" },
-      { email: "org2-user2@org2.com", name: "Org2 User 2", role: "org_member" },
-    ],
-  },
-];
+type TestUserSpec = z.infer<typeof testUserSchema>;
+type TestOrgSpec = z.infer<typeof testOrgSchema>;
 
 async function ensureBillingAccount(
   db: Db,
@@ -258,11 +240,12 @@ async function ensureOrganization(
 }
 
 export async function seedTestUsers(db: Db): Promise<void> {
-  const hashedPassword = await hashPassword(TEST_PASSWORD);
+  const { password, organizations } = testUserSeedSchema.parse(testUserData);
+  const hashedPassword = await hashPassword(password);
 
   console.log("[seed-test-users] Seeding test organizations and users …");
 
-  for (const orgSpec of TEST_ORGS) {
+  for (const orgSpec of organizations) {
     console.log(`\n[seed-test-users] ${orgSpec.slug}`);
 
     const adminSpec = orgSpec.users.find((u) => u.role === "org_admin");
@@ -281,7 +264,6 @@ export async function seedTestUsers(db: Db): Promise<void> {
   }
 
   console.log("\n[seed-test-users] Done.");
-  console.log(`[seed-test-users] Password for all users: ${TEST_PASSWORD}`);
 }
 
 async function main(): Promise<void> {

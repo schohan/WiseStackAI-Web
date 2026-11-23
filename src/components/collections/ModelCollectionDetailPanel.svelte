@@ -35,6 +35,7 @@
 	let description = $state("");
 	let visibility = $state<ModelCollectionVisibility>("team");
 	let boundId = $state("");
+	let settingsDialog: HTMLDialogElement;
 
 	let savingDetails = $state(false);
 	let detailsError = $state<string | null>(null);
@@ -192,215 +193,227 @@
 	}
 </script>
 
-<div class="space-y-6">
-	<div class="card p-5 sm:p-6">
-		{#if updatedLabel}
-			<p class="text-xs text-slate-500 dark:text-slate-400">Updated {updatedLabel}</p>
-		{/if}
-		<h2 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">{collection.name}</h2>
-		{#if collection.description}
-			<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">{collection.description}</p>
-		{:else}
-			<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-				A named list of registry models for evaluations or application work.
-			</p>
-		{/if}
-		<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
-			{collection.inferenceIds.length}
-			{collection.inferenceIds.length === 1 ? "model" : "models"}
-			· {collectionTeamLabel(collection)}
-			· {collectionOwnerLabel(collection)}
-		</p>
-	</div>
-
-	<div class="grid gap-6 lg:grid-cols-2">
-		<section class="card p-5">
-			<h3 class="mb-1 text-base font-semibold text-slate-900 dark:text-white">Collection details</h3>
-			{#if canUpdate}
-				<p class="mb-1 text-sm text-slate-500 dark:text-slate-400">
-					Update the name, description, and who can see this collection.
-				</p>
+<div class="space-y-4">
+	<header class="card flex flex-wrap items-start justify-between gap-x-5 gap-y-3 p-4 sm:p-5">
+		<div class="min-w-0">
+			<h2 id="selected-collection-heading" tabindex="-1" class="break-words text-xl font-semibold text-slate-900 dark:text-white">
+				{collection.name}
+			</h2>
+			{#if collection.description}
+				<p class="mt-1 break-words text-sm text-slate-600 dark:text-slate-300">{collection.description}</p>
 			{/if}
-			<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">
-				Created by {collectionOwnerLabel(collection)}.
+			<p class="mt-2 text-xs text-slate-600 dark:text-slate-400">
+				{collectionTeamLabel(collection)} · {collectionOwnerLabel(collection)}
+				{#if updatedLabel} · Updated {updatedLabel}{/if}
 			</p>
-			<form class="space-y-4" onsubmit={saveDetails}>
-				<div>
-					<label for="col-name" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-						Name
-					</label>
-					<input
-						id="col-name"
-						type="text"
-						class="form-input w-full text-sm"
-						bind:value={name}
-						maxlength={120}
-						disabled={savingDetails || !canUpdate}
-					/>
-				</div>
-				<div>
-					<label for="col-description" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-						Description
-					</label>
-					<textarea
-						id="col-description"
-						class="form-input min-h-20 w-full resize-y text-sm"
-						bind:value={description}
-						maxlength={500}
-						placeholder="Add a short description"
-						disabled={savingDetails || !canUpdate}
-					></textarea>
-				</div>
-				<div>
-					<label for="col-visibility" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-						Sharing
-					</label>
-					<select
-						id="col-visibility"
-						class="form-input w-full text-sm"
-						bind:value={visibility}
-						disabled={savingDetails || !canUpdate}
-					>
-						<option value="team">Team</option>
-						<option value="org">Organization</option>
-						<option value="private">Private</option>
-					</select>
-				</div>
-				{#if detailsError}
-					<p class="text-sm text-danger" role="alert">{detailsError}</p>
-				{:else if detailsSaved}
-					<p class="text-sm text-emerald-600 dark:text-emerald-400">Changes saved.</p>
-				{/if}
-				{#if canUpdate}
-					<div class="flex justify-end">
-						<button
-							type="submit"
-							class="btn btn--primary text-sm"
-							disabled={savingDetails || !detailsDirty || !name.trim()}
-						>
-							{savingDetails ? "Saving…" : "Save changes"}
-						</button>
-					</div>
-				{/if}
-			</form>
-		</section>
-
-		<section class="card p-5">
-			<h3 class="mb-1 text-base font-semibold text-slate-900 dark:text-white">Share and use</h3>
-			<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">
-				Add models from the registry, start an evaluation, or share this list.
-			</p>
-			<div class="flex flex-wrap gap-2">
-				<a href={REGISTRY_ROUTES.hub} class="btn btn--secondary text-sm">Add models from registry</a>
-				<a href={`/app/collections/${collection._id}/evaluate`} class="btn btn--secondary text-sm">
-					Evaluate
-				</a>
-				<button type="button" class="btn btn--secondary text-sm" disabled={sharing} onclick={copyShareLink}>
+		</div>
+		<div class="flex flex-wrap items-center gap-2">
+			{#if canUpdate}
+				<a href={REGISTRY_ROUTES.hub} class="btn btn--secondary whitespace-nowrap text-sm">Add models</a>
+			{/if}
+			<a href={`/app/collections/${collection._id}/evaluate`} class="btn btn--primary text-sm">Evaluate</a>
+			<button type="button" class="btn btn--secondary text-sm" popovertarget="collection-actions">
+				More actions
+			</button>
+			<div
+				id="collection-actions"
+				popover
+				class="collection-actions fixed m-0 w-52 max-w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white p-1.5 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+				aria-label="Collection actions"
+			>
+				<button type="button" class="btn btn--ghost w-full justify-start text-sm" popovertarget="collection-actions" popovertargetaction="hide" disabled={sharing} onclick={copyShareLink}>
 					{sharing ? "Copying…" : "Copy share link"}
 				</button>
-				<button
-					type="button"
-					class="btn btn--ghost text-sm"
-					onclick={() => {
-						window.location.href = collectionExportUrl(orgId, collection._id);
-					}}
-				>
-					Export JSON
+				<a class="btn btn--ghost w-full justify-start text-sm" href={collectionExportUrl(orgId, collection._id)}>Export JSON</a>
+				{#if shareUrl}
+					<a class="btn btn--ghost w-full justify-start text-sm" href={shareUrl}>Open shared view</a>
+				{/if}
+				<button type="button" class="btn btn--ghost w-full justify-start text-sm" onclick={(event) => {
+					event.currentTarget.closest("[popover]")?.hidePopover();
+					settingsDialog.showModal();
+				}}>
+					Collection settings
 				</button>
 			</div>
-			{#if shareError}
-				<p class="mt-3 text-sm text-danger" role="alert">{shareError}</p>
-			{:else if shareMessage}
-				<p class="mt-3 text-sm text-emerald-600 dark:text-emerald-400">{shareMessage}</p>
-			{/if}
-			{#if shareUrl}
-				<p class="mt-3 break-all text-xs text-slate-500 dark:text-slate-400">
-					Share link: <a href={shareUrl} class="text-primary hover:underline">{shareUrl}</a>
-				</p>
-			{/if}
-		</section>
-
-		<section class="card p-5 lg:col-span-2">
-			<h3 class="mb-3 text-base font-semibold text-slate-900 dark:text-white">
-				Models ({collection.inferenceIds.length})
-			</h3>
-			{#if modelsError}
-				<p class="mb-3 text-sm text-danger" role="alert">{modelsError}</p>
-			{/if}
-			{#if modelsLoading && entries.length === 0}
-				<p class="text-sm text-slate-500">Loading models…</p>
-			{:else if collection.inferenceIds.length === 0}
-				<p class="text-sm text-slate-500 dark:text-slate-400">
-					No models in this collection.
-					<a href={REGISTRY_ROUTES.hub} class="text-primary hover:underline">Browse the registry</a>
-					to add some.
-				</p>
-			{:else}
-				<ul class="space-y-2">
-					{#each entries as entry (entry.inferenceId)}
-						<li class="flex items-center justify-between gap-3 rounded-md bg-slate-50 px-3 py-2 text-sm dark:bg-gray-900">
-							<div class="min-w-0">
-								<a
-									href={`/app/registry/${entry.inferenceId.split("/").map(encodeURIComponent).join("/")}`}
-									class="block truncate font-medium text-slate-800 hover:text-brand-700 dark:text-slate-200 dark:hover:text-brand-300"
-								>
-									{entry.displayName ?? entry.inferenceId}
-								</a>
-								<p class="truncate text-xs text-slate-500">
-									{entry.providerName ?? "Inference catalog"} · {entry.inferenceId}
-								</p>
-							</div>
-							{#if canUpdate}
-								<button
-									type="button"
-									class="btn btn--ghost shrink-0 text-xs"
-									disabled={removingId !== null}
-									onclick={() => removeModel(entry)}
-								>
-									{removingId === entry.inferenceId ? "Removing…" : "Remove"}
-								</button>
-							{/if}
-						</li>
-					{/each}
-				</ul>
-			{/if}
-			{#if unresolved.length > 0}
-				<p class="mt-3 text-xs text-amber-700 dark:text-amber-400">
-					{unresolved.length} model(s) are not linked to the evaluation catalog yet and cannot be used in
-					evaluations until matched.
-				</p>
-			{/if}
-		</section>
-
-		{#if canDelete}
-			<section class="card border border-red-200 p-5 lg:col-span-2 dark:border-red-900/50">
-				<h3 class="mb-1 text-base font-semibold text-red-700 dark:text-red-400">Delete collection</h3>
-				<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">
-					Permanently delete this collection. Models stay in the registry. This cannot be undone.
-				</p>
-				<label for="col-delete-confirm" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
-					Type <span class="font-semibold">{collection.name}</span> to confirm
-				</label>
-				<input
-					id="col-delete-confirm"
-					type="text"
-					class="form-input mb-3 w-full text-sm"
-					bind:value={deleteConfirm}
-					autocomplete="off"
-					disabled={deleting}
-				/>
-				{#if deleteError}
-					<p class="mb-3 text-sm text-danger" role="alert">{deleteError}</p>
-				{/if}
-				<button
-					type="button"
-					class="btn btn--danger text-sm"
-					disabled={!canConfirmDelete || deleting}
-					onclick={confirmDelete}
-				>
-					{deleting ? "Deleting…" : "Delete collection"}
-				</button>
-			</section>
+		</div>
+		{#if shareError}
+			<p class="w-full text-sm text-danger" role="alert">{shareError}</p>
+		{:else if shareMessage}
+			<p class="w-full text-sm text-emerald-600 dark:text-emerald-400" role="status">{shareMessage}</p>
 		{/if}
-	</div>
+	</header>
+
+	<section class="card p-4 sm:p-5">
+		<h3 class="mb-3 text-base font-semibold text-slate-900 dark:text-white">
+			Models ({collection.inferenceIds.length})
+		</h3>
+		{#if modelsError}
+			<p class="mb-3 text-sm text-danger" role="alert">{modelsError}</p>
+		{/if}
+		{#if modelsLoading && entries.length === 0}
+			<p class="text-sm text-slate-500">Loading models…</p>
+		{:else if collection.inferenceIds.length === 0}
+			<p class="text-sm text-slate-500 dark:text-slate-400">
+				No models in this collection.
+				<a href={REGISTRY_ROUTES.hub} class="text-primary hover:underline">Browse the registry</a>
+				to add some.
+			</p>
+		{:else}
+			<ul class="divide-y divide-slate-200 dark:divide-gray-700">
+				{#each entries as entry (entry.inferenceId)}
+					<li class="flex items-center justify-between gap-3 py-2.5 text-sm">
+						<div class="min-w-0">
+							<a
+								href={`/app/registry/${entry.inferenceId.split("/").map(encodeURIComponent).join("/")}`}
+								class="block break-words font-medium text-slate-800 hover:text-brand-700 dark:text-slate-200 dark:hover:text-brand-300"
+							>
+								{entry.displayName ?? entry.inferenceId}
+							</a>
+							<p class="break-all text-xs text-slate-600 dark:text-slate-400">
+								{entry.providerName ?? "Inference catalog"} · {entry.inferenceId}
+							</p>
+						</div>
+						{#if canUpdate}
+							<button
+								type="button"
+								class="btn btn--ghost shrink-0 text-xs"
+								disabled={removingId !== null}
+								onclick={() => removeModel(entry)}
+							>
+								{removingId === entry.inferenceId ? "Removing…" : "Remove"}
+							</button>
+						{/if}
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if unresolved.length > 0}
+			<p class="mt-3 text-xs text-amber-700 dark:text-amber-400">
+				{unresolved.length} model(s) are not linked to the evaluation catalog yet and cannot be used in
+				evaluations until matched.
+			</p>
+		{/if}
+	</section>
 </div>
+
+<dialog
+	bind:this={settingsDialog}
+	aria-labelledby="collection-settings-title"
+	class="fixed inset-0 m-auto max-h-[calc(100dvh-2rem)] w-[calc(100%-2rem)] max-w-lg overflow-y-auto rounded-xl border border-slate-200 bg-white p-5 text-slate-900 shadow-xl backdrop:bg-black/60 sm:p-6 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+	onclose={() => { deleteConfirm = ""; }}
+>
+	<div class="mb-4 flex items-center justify-between gap-3">
+		<h3 id="collection-settings-title" class="text-lg font-semibold">Collection settings</h3>
+		<form method="dialog">
+			<button type="submit" class="btn btn--ghost text-sm">Close</button>
+		</form>
+	</div>
+	<form class="space-y-4" onsubmit={saveDetails}>
+		<div>
+			<label for="col-name" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+				Name
+			</label>
+			<input
+				id="col-name"
+				type="text"
+				class="form-input w-full text-sm"
+				bind:value={name}
+				maxlength={120}
+				disabled={savingDetails || !canUpdate}
+			/>
+		</div>
+		<div>
+			<label for="col-description" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+				Description
+			</label>
+			<textarea
+				id="col-description"
+				class="form-input min-h-20 w-full resize-y text-sm"
+				bind:value={description}
+				maxlength={500}
+				placeholder="Add a short description"
+				disabled={savingDetails || !canUpdate}
+			></textarea>
+		</div>
+		<div>
+			<label for="col-visibility" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+				Sharing
+			</label>
+			<select
+				id="col-visibility"
+				class="form-input w-full text-sm"
+				bind:value={visibility}
+				disabled={savingDetails || !canUpdate}
+			>
+				<option value="team">Team</option>
+				<option value="org">Organization</option>
+				<option value="private">Private</option>
+			</select>
+		</div>
+		{#if detailsError}
+			<p class="text-sm text-danger" role="alert">{detailsError}</p>
+		{:else if detailsSaved}
+			<p class="text-sm text-emerald-600 dark:text-emerald-400">Changes saved.</p>
+		{/if}
+		{#if canUpdate}
+			<div class="flex justify-end">
+				<button
+					type="submit"
+					class="btn btn--primary text-sm"
+					disabled={savingDetails || !detailsDirty || !name.trim()}
+				>
+					{savingDetails ? "Saving…" : "Save changes"}
+				</button>
+			</div>
+		{/if}
+	</form>
+
+	{#if canDelete}
+		<section class="mt-6 border-t border-red-200 pt-5 dark:border-red-900/50">
+			<h3 class="mb-1 text-base font-semibold text-red-700 dark:text-red-400">Delete collection</h3>
+			<p class="mb-4 text-sm text-slate-500 dark:text-slate-400">
+				Permanently delete this collection. Models stay in the registry. This cannot be undone.
+			</p>
+			<label for="col-delete-confirm" class="mb-1 block text-sm font-medium text-slate-700 dark:text-slate-300">
+				Type <span class="font-semibold">{collection.name}</span> to confirm
+			</label>
+			<input
+				id="col-delete-confirm"
+				type="text"
+				class="form-input mb-3 w-full text-sm"
+				bind:value={deleteConfirm}
+				autocomplete="off"
+				disabled={deleting}
+			/>
+			{#if deleteError}
+				<p class="mb-3 text-sm text-danger" role="alert">{deleteError}</p>
+			{/if}
+			<button
+				type="button"
+				class="btn btn--danger text-sm"
+				disabled={!canConfirmDelete || deleting}
+				onclick={confirmDelete}
+			>
+				{deleting ? "Deleting…" : "Delete collection"}
+			</button>
+		</section>
+	{/if}
+</dialog>
+
+<style>
+	.collection-actions {
+		inset: 50% auto auto 50%;
+		translate: -50% -50%;
+	}
+
+	@supports (position-area: bottom span-left) {
+		.collection-actions {
+			inset: auto;
+			translate: none;
+			position-area: bottom span-left;
+			position-try-fallbacks: flip-block, flip-inline;
+			justify-self: end;
+			margin-block-start: 0.25rem;
+		}
+	}
+</style>

@@ -7,20 +7,9 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../../lib/middleware";
-import type { GoldenDatasetSample } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
-import {
-  DatasetFormatError,
-  DatasetLimitError,
-  DatasetNameConflictError,
-  DatasetStorageLimitError,
-} from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
-import { GoldenDatasetService } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
-import { InsufficientCreditsError } from "../../../../../../lib/features/billing/workflows/accounts/billing.schema";
-import {
-  SynthesisJobInvalidStateError,
-  SynthesisJobNotFoundError,
-} from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
+import { SynthesisJobInvalidStateError } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { GoldenSynthesisService } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
+import { GoldenSynthesisJobRepository } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository";
 
 export const prerender = false;
 
@@ -29,6 +18,45 @@ function jsonResponse(data: unknown, status = 200): Response {
     status,
     headers: { "Content-Type": "application/json" },
   });
+}
+
+export async function GET({ params, request, url }: APIContext): Promise<Response> {
+  const session = await requireAuth(request);
+  if (session instanceof Response) return session;
+
+  const db = getMongoDb();
+  const orgId = await resolveTenantContext(db, params, session);
+  if (orgId instanceof Response) return orgId;
+  const permCheck = await requirePermission(db, session.user.id, orgId, "dataset.read");
+  if (permCheck instanceof Response) return permCheck;
+
+  const evaluationId = url.searchParams.get("evaluationId");
+  if (evaluationId !== null && !ObjectId.isValid(evaluationId)) {
+    return jsonResponse({ error: "A valid evaluation ID is required" }, 400);
+  }
+
+  const teamId = await resolveTeamIdForRequest(
+    db, request, orgId, session.user.id, url.searchParams.get("teamId"),
+  );
+  if (teamId instanceof Response) return teamId;
+
+  try {
+    const jobs = await new GoldenSynthesisJobRepository(db, orgId).listDrafts(
+      evaluationId ? new ObjectId(evaluationId) : null,
+      new ObjectId(session.user.id),
+      teamId,
+    );
+    return jsonResponse({
+      jobs: jobs.map((job) => ({
+        jobId: job._id.toString(),
+        datasetName: job.datasetName,
+        datasetScope: job.datasetScope,
+        status: job.status,
+      })),
+    });
+  } catch {
+    return jsonResponse({ error: "Could not load dataset generation jobs" }, 500);
+  }
 }
 
 export async function POST({ params, request }: APIContext): Promise<Response> {

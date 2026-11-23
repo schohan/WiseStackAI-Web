@@ -76,6 +76,7 @@ export interface RegistryPriceRange {
 
 export interface RegistryHostingEndpoint {
   providerName: string;
+  providerSlug?: string;
   tag: string;
   inputPer1mTokens: number;
   outputPer1mTokens: number;

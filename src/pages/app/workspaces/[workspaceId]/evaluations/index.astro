@@ -6,7 +6,9 @@ import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../lib/auth";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { isEvaluationsEnabled } from "../../../../../lib/features/evaluations/workflows/runs/evaluation-access";
-import { loadWorkspaceLibraryPageProps } from "../../../../../lib/workspace-page-props";
+import { modelMatcherOpenForViewer } from "../../../../../lib/features/model-matcher/workflows/matcher/model-matcher-access";
+import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+import { canReadModelMatcher, canRunEvaluations, hasPermission } from "../../../../../lib/permissions";
 
 export const prerender = false;
 
@@ -20,17 +22,13 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const workspaceId = Astro.params.workspaceId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
-if (!(await isEvaluationsEnabled(db, ctx.membership.organizationId))) {
+const orgId = ctx.membership.organizationId;
+const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
+if (!(await isEvaluationsEnabled(db, orgId)) || !hasPermission(permCtx, "evaluation.read")) {
 	return Astro.redirect(`/app/workspaces/${workspaceId}`);
 }
-
-const libProps = await loadWorkspaceLibraryPageProps(
-	db,
-	ctx.membership.organizationId,
-	{
-		permissionKeys: ctx.permissionKeys,
-		isSuperadmin: ctx.isSuperadmin,
-	},
+const showMatcher = canReadModelMatcher(permCtx) && modelMatcherOpenForViewer(
+	await new SystemConfigService(db).isFeatureEnabled(orgId, "enableModelMatcher"),
 );
 ---
 <AppLayout title="Workspace evaluations — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
@@ -41,6 +39,7 @@ const libProps = await loadWorkspaceLibraryPageProps(
 		{workspaceId}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
-		canRunEvaluations={libProps.canRunEvaluations}
+		{showMatcher}
+		canRunEvaluations={canRunEvaluations(permCtx)}
 	/>
 </AppLayout>

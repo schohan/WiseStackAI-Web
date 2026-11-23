@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { parseBulkPromoteFiltersFromBody } from "../../../../../lib/admin/registry-staged-filters";
 import { requireAuth, requireSuperadminOrNotFound } from "../../../../../lib/middleware";
-import { AdminRegistryService } from "../../../../../lib/features/model-registry/workflows/catalog/admin-registry.service";
+import { AdminRegistryService, PromotionReviewConflictError } from "../../../../../lib/features/model-registry/workflows/catalog/admin-registry.service";
 
 export const prerender = false;
 
@@ -39,6 +39,16 @@ export async function POST({ request }: APIContext): Promise<Response> {
     );
   }
 
+  let revisions: Record<string, string> | undefined;
+  if (body.revisions !== undefined) {
+    if (!body.revisions || typeof body.revisions !== "object" || Array.isArray(body.revisions) ||
+        !Object.entries(body.revisions).every(([id, revision]) =>
+          ObjectId.isValid(id) && typeof revision === "string" && /^[a-f0-9]{64}$/.test(revision),
+        )) {
+      return jsonResponse({ error: "Invalid promotion preview", code: "VALIDATION_ERROR" }, 400);
+    }
+    revisions = body.revisions as Record<string, string>;
+  }
   const filters = parseBulkPromoteFiltersFromBody(body);
 
   try {
@@ -46,9 +56,12 @@ export async function POST({ request }: APIContext): Promise<Response> {
     const result = await service.promoteStagedModelsBulk(filters, {
       headers: request.headers,
       actorId: new ObjectId(session.user.id),
-    });
+    }, revisions);
     return jsonResponse({ result });
-  } catch {
+  } catch (err) {
+    if (err instanceof PromotionReviewConflictError) {
+      return jsonResponse({ error: err.message, code: "CONFLICT" }, 409);
+    }
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },
       500,

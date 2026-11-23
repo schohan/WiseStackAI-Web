@@ -87,6 +87,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
     return jsonResponse({
       models: result.models,
       total: result.total,
+      creators: result.creators,
       inferenceSourceCount: result.inferenceSourceCount,
       inferenceRecognizedCount: result.inferenceRecognizedCount,
     });

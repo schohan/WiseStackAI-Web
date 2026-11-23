@@ -96,6 +96,14 @@ export function diffInferenceDocuments(
     const existingVal = existing[key];
     const proposedVal = proposed[key];
     if (proposedVal === undefined) continue;
+    if (key === "openRouter" && existingVal && proposedVal &&
+        typeof existingVal === "object" && typeof proposedVal === "object") {
+      const comparable = (value: object) => {
+        const { endpointsFetchedAt, ...fields } = value as Record<string, unknown>;
+        return fields;
+      };
+      if (deepEqual(comparable(existingVal), comparable(proposedVal))) continue;
+    }
     if (!deepEqual(existingVal, proposedVal)) {
       changes.push({ path: key, existing: existingVal, proposed: proposedVal });
     }

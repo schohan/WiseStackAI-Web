@@ -18,6 +18,7 @@
 		workspaceId: string;
 		evaluations: WorkspaceEvaluation[];
 		canRun?: boolean;
+		canCreate: boolean;
 		compact?: boolean;
 		showHeader?: boolean;
 		view?: "active" | "archived";
@@ -30,6 +31,7 @@
 		workspaceId,
 		evaluations,
 		canRun = true,
+		canCreate,
 		compact = false,
 		showHeader = true,
 		view = "active",
@@ -150,15 +152,6 @@
 	<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-4">
 		<div>
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Evaluations</h2>
-			<p class="text-sm text-slate-500 dark:text-slate-400 mt-0.5">
-				{view === "archived"
-					? views.length === 0
-						? "Archived evaluations stay out of the active list until you restore them."
-						: `${views.length} archived evaluation${views.length === 1 ? "" : "s"}.`
-					: views.length === 0
-						? "Create your first evaluation to compare models on a golden dataset."
-						: `${views.length} evaluation${views.length === 1 ? "" : "s"} with run history and re-run controls.`}
-			</p>
 			{#if onViewChange}
 				<div class="mt-3 flex gap-2" role="group" aria-label="Evaluation list">
 					<button
@@ -184,11 +177,6 @@
 				</div>
 			{/if}
 		</div>
-		{#if canRun && view !== "archived"}
-			<a href={startEvaluationHref(workspaceId)} class="btn btn--primary text-sm shrink-0">
-				New evaluation
-			</a>
-		{/if}
 	</div>
 {/if}
 
@@ -219,8 +207,12 @@
 		<p class="text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
 			{view === "archived"
 				? "No archived evaluations."
-				: "Shortlist models, attach a dataset, and submit jobs you can track and re-run from here."}
+				: "No evaluations yet."}
 		</p>
+		{#if canCreate}
+			<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Compare models on a labeled dataset.</p>
+			<a href={startEvaluationHref(workspaceId)} class="btn btn--secondary mt-4 text-sm">New evaluation</a>
+		{/if}
 	</div>
 {:else}
 	<div class="space-y-2">

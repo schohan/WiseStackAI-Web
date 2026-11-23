@@ -68,6 +68,28 @@ describe("validateStagedForPromotion", () => {
     if (!result.ok) expect(result.code).toBe("INVALID_CONTEXT_WINDOW");
   });
 
+  it("accepts a transcription model without a token context window", () => {
+    const result = validateStagedForPromotion(
+      {
+        ...validStaged,
+        identifier: "whisper-large-v3",
+        displayName: "Whisper Large V3",
+        capabilities: ["Speech-to-text", "Structured outputs"],
+        contextWindow: 0,
+      },
+      provider,
+    );
+    expect(result).toEqual({ ok: true, inferenceId: "openai/whisper-large-v3" });
+  });
+
+  it("still requires a token context window when the model supports chat", () => {
+    const result = validateStagedForPromotion(
+      { ...validStaged, capabilities: ["Speech-to-text", "Chat"], contextWindow: 0 },
+      provider,
+    );
+    expect(result).toMatchObject({ ok: false, code: "INVALID_CONTEXT_WINDOW" });
+  });
+
   it("accepts a video model that has no token context window", () => {
     const result = validateStagedForPromotion(
       {

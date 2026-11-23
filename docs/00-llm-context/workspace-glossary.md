@@ -32,7 +32,7 @@ Datasets are **not** a hub tab — they live at top level under `/app/datasets` 
 
 ## Workspace detail tabs
 
-Inside a workspace (`/app/workspaces/[id]/*`): **Home**, **Model Matcher** (gated by `enableModelMatcher` + `modelMatcher.read`), **Evaluations**, **Settings**. Datasets stay a top-level sidebar item at `/app/datasets`. Prompts stay a top-level sidebar item at `/app/prompts`. The workspace hub detail panel does not list them. Decisions are reached from the workspace hub detail panel, not from this column.
+Inside a workspace (`/app/workspaces/[id]/*`): **All work**, **Evaluations**, and **Matches** (Model Matcher, gated by `enableModelMatcher` and `modelMatcher.read`). Settings remain available at the workspace settings route. Datasets stay a top-level sidebar item at `/app/datasets`. Prompts stay a top-level sidebar item at `/app/prompts`. The workspace hub detail panel does not list them. Decisions are reached from the workspace hub detail panel, not from this column.
 
 ## Scenario
 

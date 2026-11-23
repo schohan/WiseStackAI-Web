@@ -9,8 +9,8 @@ export const GoldenDraftSampleSchema = z
   .object({
     input: z.string(),
     expected_output: z.string(),
-    context: z.array(z.string()).optional(),
-    source_file: z.string().optional(),
+    context: z.array(z.string()).nullish().transform((value) => value ?? undefined),
+    source_file: z.string().nullish().transform((value) => value ?? undefined),
     evaluation_criteria: z.array(z.string()).optional(),
   })
   .strict();

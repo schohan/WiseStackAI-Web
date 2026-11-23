@@ -1,5 +1,7 @@
 # Feature folders
 
+For a workflow-level overview, see the [application feature inventory](../application-features.md).
+
 Start here when the work is a product capability (model ingestion, evaluations, billing) rather than a platform module (auth, RBAC, audit).
 
 A feature is one capability you can explain in one sentence. A workflow is one operator task inside that feature. A feature is **moved** only when its domain code lives under `src/lib/features/<feature>/` and this dossier matches that tree. Until then the dossier, if it exists, is a map onto the current `src/lib/modules/` folders.

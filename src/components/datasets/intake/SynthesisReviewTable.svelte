@@ -15,7 +15,7 @@
 	}
 
 	function expectedText(sample: Sample): string {
-		const value = sample.expected.value;
+		const value = "value" in sample.expected ? sample.expected.value : sample.expected;
 		return typeof value === "string" ? value : JSON.stringify(value);
 	}
 
@@ -26,7 +26,7 @@
 		next[index] =
 			field === "input"
 				? { ...sample, input: value }
-				: { ...sample, expected: { ...sample.expected, value } };
+				: { ...sample, expected: { type: "equals", value } };
 		onsampleschange(next);
 	}
 

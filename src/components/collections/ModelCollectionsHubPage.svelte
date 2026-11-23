@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { untrack } from "svelte";
+	import { tick, untrack } from "svelte";
 	import ModelCollectionDetailPanel from "./ModelCollectionDetailPanel.svelte";
 	import ModelCollectionListPanel from "./ModelCollectionListPanel.svelte";
 	import {
@@ -28,6 +28,11 @@
 	let error = $state<string | null>(null);
 	let selectedId = $state<string | null>(untrack(() => initialCollectionId));
 
+	let showingDetails = $state(untrack(() => Boolean(initialCollectionId)));
+	let listPane = $state<HTMLDivElement>();
+	let detailPane = $state<HTMLDivElement>();
+	let listScrollTop = 0;
+
 	const selected = $derived(collections.find((collection) => collection._id === selectedId) ?? null);
 
 	function readCollectionFromUrl(): string | null {
@@ -43,12 +48,31 @@
 		url.searchParams.delete("tab");
 		if (id) url.searchParams.set("collection", id);
 		else url.searchParams.delete("collection");
-		window.history.replaceState({}, "", url.pathname + url.search);
+		window.history.replaceState(window.history.state, "", url);
 	}
 
-	function selectCollection(id: string) {
+	async function selectCollection(id: string) {
+		const singlePane = !window.matchMedia("(min-width: 64rem)").matches;
+		if (singlePane) listScrollTop = window.scrollY;
 		selectedId = id;
+		showingDetails = true;
 		syncSelectionToUrl(id);
+		if (singlePane) {
+			await tick();
+			window.scrollTo(0, 0);
+			detailPane?.querySelector<HTMLElement>("h2")?.focus({ preventScroll: true });
+		}
+	}
+
+	async function backToCollections() {
+		showingDetails = false;
+		syncSelectionToUrl(null);
+		await tick();
+		const selectedRow = listPane?.querySelector<HTMLElement>('[aria-current="true"]');
+		(selectedRow ?? listPane?.querySelector<HTMLElement>("#collection-query"))?.focus({ preventScroll: true });
+		if (!window.matchMedia("(min-width: 64rem)").matches) {
+			window.scrollTo(0, listScrollTop);
+		}
 	}
 
 	function onCollectionsLoaded(rows: ModelCollectionSummary[]) {
@@ -59,7 +83,10 @@
 		const next = rows[0]?._id ?? null;
 		if (next === selectedId) return;
 		selectedId = next;
-		syncSelectionToUrl(next);
+		if (showingDetails) {
+			syncSelectionToUrl(next);
+			if (!next) showingDetails = false;
+		}
 	}
 
 	async function load() {
@@ -95,7 +122,7 @@
 		collections = collections.filter((collection) => collection._id !== collectionId);
 		if (selectedId === collectionId) {
 			selectedId = null;
-			syncSelectionToUrl(null);
+			void backToCollections();
 		}
 	}
 
@@ -106,9 +133,13 @@
 	$effect(() => {
 		if (typeof window === "undefined") return;
 		const fromUrl = readCollectionFromUrl();
-		if (fromUrl) selectedId = fromUrl;
+		if (fromUrl) {
+			selectedId = fromUrl;
+			showingDetails = true;
+		}
 		const onPop = () => {
 			selectedId = readCollectionFromUrl();
+			showingDetails = Boolean(selectedId);
 		};
 		window.addEventListener("popstate", onPop);
 		return () => window.removeEventListener("popstate", onPop);
@@ -119,15 +150,12 @@
 	<header class="page-header mb-6">
 		<div class="min-w-0 flex-1">
 			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Collections</h1>
-			<p class="page-lede">
-				Named lists of registry models. Filter by owner, team, name, or keywords in the description, then edit the list you need.
-			</p>
 		</div>
 		<a href="/app/registry" class="btn btn--secondary text-sm whitespace-nowrap">Browse registry</a>
 	</header>
 
-	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)]">
-		<div class="lg:sticky lg:top-20">
+	<div class="grid grid-cols-1 items-start gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] xl:grid-cols-[19rem_minmax(0,1fr)]">
+		<div bind:this={listPane} class="{showingDetails && selected ? 'hidden lg:block' : ''} lg:sticky lg:top-20">
 			<ModelCollectionListPanel
 				{collections}
 				{teams}
@@ -141,7 +169,12 @@
 		</div>
 
 		{#if selected}
-			<div>
+			<div bind:this={detailPane} class="min-w-0 {showingDetails ? '' : 'hidden lg:block'}">
+				<div class="mb-3 lg:hidden">
+					<button type="button" class="btn btn--ghost gap-2 text-sm" onclick={backToCollections}>
+						<span aria-hidden="true">←</span> Back to collections
+					</button>
+				</div>
 				{#key selected._id}
 					<ModelCollectionDetailPanel
 						{orgId}
@@ -153,19 +186,9 @@
 					/>
 				{/key}
 			</div>
-		{:else if !loading}
-			<div class="card flex min-h-64 flex-col items-center justify-center p-8 text-center">
-				{#if collections.length === 0}
-					<p class="mb-1 text-sm font-medium text-slate-900 dark:text-white">No model collections yet</p>
-					<p class="max-w-sm text-sm text-slate-600 dark:text-slate-400">
-						Save a selection from the Model Registry to start a collection.
-					</p>
-				{:else}
-					<p class="mb-1 text-sm font-medium text-slate-900 dark:text-white">No collection in these filters</p>
-					<p class="max-w-sm text-sm text-slate-600 dark:text-slate-400">
-						Choose another owner, team, or keyword to edit a collection.
-					</p>
-				{/if}
+		{:else if !loading && collections.length > 0}
+			<div class="card hidden p-6 text-sm text-slate-600 lg:block dark:text-slate-400">
+				No collection matches the current filters.
 			</div>
 		{/if}
 	</div>

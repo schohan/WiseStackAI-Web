@@ -43,10 +43,11 @@
 		orgId: string;
 		teams: Team[];
 		canCreate: boolean;
+		scenarioIdFilter?: string;
 		/** When set, imports use this team (e.g. evaluation wizard’s selected team). */
 		importTeamId?: string | null;
 		/** After successful import; parent should refetch datasets. */
-		onimported?: (dataset: OrgDataset) => void;
+		onimported?: (dataset: OrgDataset) => void | Promise<void>;
 		/** `gallery` = list + preview panel; `accordion` = collapsible rows for wizards. */
 		variant?: "gallery" | "accordion";
 		/** Auto-open first sample preview on load (gallery default). */
@@ -57,6 +58,7 @@
 		orgId,
 		teams,
 		canCreate,
+		scenarioIdFilter,
 		importTeamId = null,
 		onimported,
 		variant = "gallery",
@@ -156,10 +158,11 @@
 			]);
 			if (!cRes.ok) {
 				const data = (await cRes.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? "Failed to load sample catalog");
+				throw new Error(data.error ?? "Failed to load dataset templates");
 			}
 			const cData = (await cRes.json()) as { catalog: CatalogEntry[] };
-			catalog = cData.catalog;
+			const matching = cData.catalog.filter((entry) => entry.scenarioId === scenarioIdFilter);
+			catalog = matching.length ? matching : cData.catalog;
 
 			if (dRes.ok) {
 				const dData = (await dRes.json()) as { datasets: OrgDataset[] };
@@ -170,10 +173,10 @@
 
 			const visible =
 				filter === "all"
-					? cData.catalog
-					: cData.catalog.filter((c) => c.category === filter);
+					? catalog
+					: catalog.filter((c) => c.category === filter);
 			if (autoSelectFirst) {
-				const pick = visible[0] ?? cData.catalog[0];
+				const pick = visible[0] ?? catalog[0];
 				if (pick) await selectSample(pick.id);
 			}
 			catalogLoadedForOrgId = id;
@@ -228,10 +231,10 @@
 		}
 	}
 
-	function useExistingImport() {
+	async function useExistingImport() {
 		if (!selectedSampleId) return;
 		const existing = findImportedDataset(selectedSampleId);
-		if (existing) onimported?.(existing);
+		if (existing) await onimported?.(existing);
 	}
 
 	function useTemplateLabel(sampleId: string): string {
@@ -244,7 +247,7 @@
 		selectedSampleId = entryId;
 		importError = null;
 		if (importedSampleIds.has(entryId)) {
-			useExistingImport();
+			await useExistingImport();
 			return;
 		}
 		await importSelected();
@@ -267,7 +270,7 @@
 			const dataset = data as unknown as OrgDataset;
 			if (dataset._id) {
 				await loadAll(true);
-				onimported?.(dataset);
+				await onimported?.(dataset);
 			}
 		} catch (e) {
 			importError = e instanceof Error ? e.message : "Import failed";
@@ -288,7 +291,7 @@
 		<div class="space-y-4">
 			<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
 			<div>
-				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Sample datasets</h2>
+				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Dataset templates</h2>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mt-0.5">
 					Curated starters by use case — import to explore the product without uploading your own files.
 				</p>
@@ -372,7 +375,7 @@
 					{/each}
 				</div>
 			{:else if visibleCatalog.length === 0}
-				<p class="text-sm text-slate-500 dark:text-slate-400 p-4">No samples match this filter.</p>
+				<p class="text-sm text-slate-500 dark:text-slate-400 p-4">No templates match this filter.</p>
 			{:else}
 				<div class="divide-y divide-slate-200 dark:divide-gray-700 max-h-[min(52vh,32rem)] overflow-y-auto">
 					{#each visibleCatalog as entry (entry.id)}
@@ -412,7 +415,7 @@
 											{entry.description}
 										</p>
 									</div>
-									<span class="text-xs text-slate-400 shrink-0 hidden sm:inline">{entry.sampleCount} rows</span>
+									<span class="text-xs text-slate-400 shrink-0 hidden sm:inline">{entry.sampleCount} records</span>
 								</button>
 							</div>
 
@@ -498,7 +501,7 @@
 				{/each}
 			</div>
 		{:else if visibleCatalog.length === 0}
-			<p class="text-sm text-slate-500 dark:text-slate-400">No samples match this filter.</p>
+			<p class="text-sm text-slate-500 dark:text-slate-400">No templates match this filter.</p>
 		{:else}
 			<div class="grid gap-5 lg:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]">
 				<div class="space-y-2 max-h-[min(36rem,58vh)] overflow-y-auto p-2">
@@ -520,7 +523,7 @@
 								{/if}
 							</div>
 							<p class="text-xs text-slate-500 dark:text-slate-400 mt-2 line-clamp-2">{entry.description}</p>
-							<span class="text-[10px] uppercase tracking-wide text-slate-400 mt-2 inline-block">{entry.sampleCount} rows</span>
+							<span class="text-[10px] uppercase tracking-wide text-slate-400 mt-2 inline-block">{entry.sampleCount} records</span>
 						</button>
 					{/each}
 				</div>
@@ -578,7 +581,7 @@
 							</div>
 						{/if}
 					{:else}
-						<p class="text-sm text-slate-500">Select a sample to preview.</p>
+						<p class="text-sm text-slate-500">Select a template to preview.</p>
 					{/if}
 				</div>
 			</div>

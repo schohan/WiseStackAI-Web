@@ -5,6 +5,11 @@ export interface BulkPromoteFilters {
   capabilities?: string[];
   /** Provider slug, or a provider document id. */
   provider?: string;
+  sourceId?: string;
+  runId?: string;
+  review?: string;
+  fetchedFrom?: string;
+  fetchedTo?: string;
   status?: ModelFilters["status"];
 }
 
@@ -95,6 +100,11 @@ export function parseStagedModelFiltersFromSearchParams(
   const provider = url.searchParams.get("provider");
   if (provider) filters.provider = provider;
 
+  for (const key of ["sourceId", "runId", "review"] as const) {
+    const value = url.searchParams.get(key)?.trim();
+    if (value) filters[key] = value;
+  }
+
   const limit = url.searchParams.get("limit");
   if (limit) filters.limit = Number(limit);
 
@@ -123,6 +133,11 @@ export function parseBulkPromoteFiltersFromBody(
   body: Record<string, unknown>,
 ): BulkPromoteFilters {
   const filters: BulkPromoteFilters = {};
+
+  for (const key of ["sourceId", "runId", "review", "fetchedFrom", "fetchedTo"] as const) {
+    const value = body[key];
+    if (typeof value === "string" && value.trim()) filters[key] = value.trim();
+  }
 
   if (typeof body.search === "string" && body.search.trim()) {
     filters.search = body.search.trim();

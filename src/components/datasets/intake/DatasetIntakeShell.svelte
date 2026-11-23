@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onDestroy } from "svelte";
 	import GoldenDatasetHelp from "../GoldenDatasetHelp.svelte";
 	import { workspaceTabNarrowPageClass } from "../../../lib/find/workspace-tab-layout";
 	import DatasetMetadataForm from "./DatasetMetadataForm.svelte";
@@ -20,6 +21,7 @@
 		defaultScope?: DatasetScope;
 		presetId?: string;
 		evaluationId?: string;
+		resumeSynthesisJobId?: string;
 		allowOrgScope?: boolean;
 		allowEvaluationScope?: boolean;
 		embedded?: boolean;
@@ -38,6 +40,7 @@
 		defaultScope = "team",
 		presetId,
 		evaluationId,
+		resumeSynthesisJobId,
 		allowOrgScope = false,
 		allowEvaluationScope = false,
 		embedded = false,
@@ -95,11 +98,14 @@
 	let synthesisJobId = $state<string | null>(null);
 	let jobStatus = $state("idle");
 	let jobProgress = $state(0);
-	let jobMessage = $state<string | undefined>();
 	let jobError = $state<string | undefined>();
 	let draftSamples = $state<Sample[]>([]);
 	let synthesisModelLabel = $state<string | null>(null);
-	let pollTimer: ReturnType<typeof setInterval> | null = null;
+	let pollTimer: ReturnType<typeof setTimeout> | null = null;
+	let pollRequest: AbortController | undefined;
+	let pollError = $state(false);
+	let destroyed = false;
+	const showingResumedJob = $derived(!!resumeSynthesisJobId);
 
 	let uploading = $state(false);
 	let uploadError = $state<string | null>(null);
@@ -137,10 +143,11 @@
 
 	const canCommitSynthesis = $derived(
 		jobStatus === "ready_for_review" &&
-			draftSamples.some(
+			draftSamples.length > 0 &&
+			draftSamples.every(
 				(s) =>
 					(typeof s.input !== "string" || s.input.trim().length > 0) &&
-					s.expected.value !== null,
+					(!("value" in s.expected) || s.expected.value !== null),
 			) &&
 			!uploading,
 	);
@@ -154,43 +161,63 @@
 	});
 
 	function stopPolling() {
+		pollRequest?.abort();
+		pollRequest = undefined;
 		if (pollTimer) {
-			clearInterval(pollTimer);
+			clearTimeout(pollTimer);
 			pollTimer = null;
 		}
 	}
 
-	async function pollJob(jobId: string) {
-		const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${jobId}`);
-		if (!res.ok) return;
-		const data = (await res.json()) as {
-			status: string;
-			progress: number;
-			message?: string;
-			errorMessage?: string;
-			draftSamples?: Sample[];
-			modelLabel?: string;
-		};
-		jobStatus = data.status;
-		jobProgress = data.progress ?? 0;
-		jobMessage = data.message;
-		jobError = data.errorMessage;
-		synthesisModelLabel = data.modelLabel ?? synthesisModelLabel;
-		if (data.draftSamples) draftSamples = data.draftSamples;
-		if (
-			data.status === "ready_for_review" ||
-			data.status === "failed" ||
-			data.status === "cancelled"
-		) {
-			stopPolling();
+	async function pollJob(jobId: string, request: AbortController) {
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${jobId}`, {
+				signal: request.signal,
+			});
+			if (!res.ok) throw new Error("Could not load generation progress");
+			const data = (await res.json()) as {
+				status: string;
+				progress: number;
+				datasetName?: string;
+				errorMessage?: string;
+				draftSamples?: Sample[];
+				modelLabel?: string;
+			};
+			if (request.signal.aborted) return;
+			pollError = false;
+			if (showingResumedJob) name = data.datasetName ?? "";
+			jobStatus = data.status;
+			jobProgress = data.progress ?? 0;
+			jobError = data.errorMessage;
+			synthesisModelLabel = data.modelLabel ?? synthesisModelLabel;
+			if (data.draftSamples) draftSamples = data.draftSamples;
+			if (["ready_for_review", "failed", "cancelled", "committed"].includes(data.status)) return;
+			pollTimer = setTimeout(() => void pollJob(jobId, request), 2000);
+		} catch {
+			if (!request.signal.aborted) pollError = true;
 		}
 	}
 
 	function startPolling(jobId: string) {
 		stopPolling();
-		void pollJob(jobId);
-		pollTimer = setInterval(() => void pollJob(jobId), 2000);
+		if (destroyed) return;
+		pollError = false;
+		const request = new AbortController();
+		pollRequest = request;
+		void pollJob(jobId, request);
 	}
+
+	$effect(() => {
+		if (!resumeSynthesisJobId) return;
+		synthesisJobId = resumeSynthesisJobId;
+		startPolling(resumeSynthesisJobId);
+		return stopPolling;
+	});
+
+	onDestroy(() => {
+		destroyed = true;
+		stopPolling();
+	});
 
 	async function handleImportSubmit() {
 		if (!canSubmitImport || !importFormat) return;
@@ -242,10 +269,8 @@
 			};
 			if (description.trim()) body.description = description.trim();
 			if (scope !== "org") body.teamId = selectedTeamId;
-			if (scope === "evaluation" && evaluationId) {
-				body.evaluationId = evaluationId;
-				if (presetId) body.presetId = presetId;
-			}
+			if (evaluationId) body.evaluationId = evaluationId;
+			if (scope === "evaluation" && presetId) body.presetId = presetId;
 			if (mode === "contexts") {
 				body.contexts = contexts.filter((g) => g.some((c) => c.trim()));
 			} else {
@@ -258,10 +283,11 @@
 			});
 			const data = (await res.json()) as { jobId?: string; error?: string };
 			if (!res.ok) throw new Error(data.error ?? "Failed to start synthesis");
-			synthesisJobId = data.jobId ?? null;
+			if (!data.jobId) throw new Error("The server did not return a generation job ID");
+			synthesisJobId = data.jobId;
 			jobStatus = "queued";
 			jobProgress = 0;
-			if (synthesisJobId) startPolling(synthesisJobId);
+			startPolling(data.jobId);
 		} catch (err) {
 			uploadError = err instanceof Error ? err.message : "Synthesis failed";
 		} finally {
@@ -300,12 +326,21 @@
 	});
 
 	async function handleCancelJob() {
-		if (!synthesisJobId) return;
-		await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${synthesisJobId}`, {
-			method: "DELETE",
-		});
-		stopPolling();
-		jobStatus = "cancelled";
+		if (!synthesisJobId || uploading) return;
+		uploading = true;
+		uploadError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs/${synthesisJobId}`, {
+				method: "DELETE",
+			});
+			if (!res.ok) throw new Error("Could not cancel generation");
+			stopPolling();
+			jobStatus = "cancelled";
+		} catch (err) {
+			uploadError = err instanceof Error ? err.message : "Could not cancel generation";
+		} finally {
+			uploading = false;
+		}
 	}
 </script>
 
@@ -327,7 +362,7 @@
 		</div>
 	</div>
 
-	{#if visibleModes.length > 1}
+	{#if visibleModes.length > 1 && !synthesisJobId}
 		<div class="flex gap-1 mb-4 border-b border-slate-200 dark:border-gray-700" role="tablist">
 			{#each visibleModes as tab (tab)}
 				<button
@@ -337,12 +372,8 @@
 					class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {mode === tab
 						? 'border-blue-500 text-blue-600'
 						: 'border-transparent text-slate-500 hover:text-slate-700'}"
-					onclick={() => {
-						mode = tab;
-						stopPolling();
-						synthesisJobId = null;
-						jobStatus = "idle";
-					}}
+					disabled={uploading}
+					onclick={() => (mode = tab)}
 				>
 					{modeLabels[tab]}
 				</button>
@@ -351,54 +382,69 @@
 	{/if}
 
 	<div class="space-y-6">
-		<GoldenDatasetHelp variant={mode === "import" && showPageHeader ? "full" : "compact"} />
+		{#if synthesisJobId}
+			{#if name}<h2 class="text-base font-semibold text-slate-900 dark:text-white">{name}</h2>{/if}
+			{#if showingResumedJob && jobStatus === "idle" && !pollError}
+				<p role="status" class="text-sm text-slate-500">Loading generation progress…</p>
+			{/if}
+		{:else}
+			<GoldenDatasetHelp variant={mode === "import" && showPageHeader ? "full" : "compact"} />
 
-		{#if !isNewVersion}
-			<DatasetMetadataForm
-				{name}
-				{description}
-				{scope}
-				{selectedTeamId}
-				{teams}
-				{allowOrgScope}
-				{allowEvaluationScope}
-				{evaluationId}
-				onNameChange={(v) => (name = v)}
-				onDescriptionChange={(v) => (description = v)}
-				onScopeChange={(v) => (scope = v)}
-				onTeamChange={(v) => (selectedTeamId = v)}
-			/>
+			{#if !isNewVersion}
+				<DatasetMetadataForm
+					{name}
+					{description}
+					{scope}
+					{selectedTeamId}
+					{teams}
+					{allowOrgScope}
+					{allowEvaluationScope}
+					{evaluationId}
+					onNameChange={(v) => (name = v)}
+					onDescriptionChange={(v) => (description = v)}
+					onScopeChange={(v) => (scope = v)}
+					onTeamChange={(v) => (selectedTeamId = v)}
+				/>
+			{/if}
+
+			{#if mode === "import"}
+				<GoldenImportPanel
+					samples={importSamples}
+					onsampleschange={(s) => (importSamples = s)}
+					onformatchange={(f) => (importFormat = f)}
+				/>
+			{:else if mode === "documents"}
+				<DocumentUploadPanel
+					{orgId}
+					teamId={selectedTeamId}
+					{documents}
+					ondocumentschange={(d) => (documents = d)}
+				/>
+				<SynthesisOptionsForm
+					{maxGoldensPerContext}
+					{includeExpectedOutput}
+					{creditsEstimated}
+					onmaxchange={(v) => (maxGoldensPerContext = v)}
+					onincludechange={(v) => (includeExpectedOutput = v)}
+				/>
+			{:else}
+				<ContextBuilderPanel {contexts} oncontextschange={(c) => (contexts = c)} />
+				<SynthesisOptionsForm
+					{maxGoldensPerContext}
+					{includeExpectedOutput}
+					{creditsEstimated}
+					onmaxchange={(v) => (maxGoldensPerContext = v)}
+					onincludechange={(v) => (includeExpectedOutput = v)}
+				/>
+			{/if}
 		{/if}
 
-		{#if mode === "import"}
-			<GoldenImportPanel
-				samples={importSamples}
-				onsampleschange={(s) => (importSamples = s)}
-				onformatchange={(f) => (importFormat = f)}
-			/>
-		{:else if mode === "documents"}
-			<DocumentUploadPanel
-				{orgId}
-				teamId={selectedTeamId}
-				{documents}
-				ondocumentschange={(d) => (documents = d)}
-			/>
-			<SynthesisOptionsForm
-				{maxGoldensPerContext}
-				{includeExpectedOutput}
-				{creditsEstimated}
-				onmaxchange={(v) => (maxGoldensPerContext = v)}
-				onincludechange={(v) => (includeExpectedOutput = v)}
-			/>
-		{:else}
-			<ContextBuilderPanel {contexts} oncontextschange={(c) => (contexts = c)} />
-			<SynthesisOptionsForm
-				{maxGoldensPerContext}
-				{includeExpectedOutput}
-				{creditsEstimated}
-				onmaxchange={(v) => (maxGoldensPerContext = v)}
-				onincludechange={(v) => (includeExpectedOutput = v)}
-			/>
+		{#if pollError}
+			<p role="alert" class="text-sm text-red-600">Could not load generation progress.
+				<button type="button" class="text-primary underline" onclick={() => {
+					if (synthesisJobId) startPolling(synthesisJobId);
+				}}>Retry</button>
+			</p>
 		{/if}
 
 		{#if synthesisModelLabel}
@@ -409,10 +455,13 @@
 			<SynthesisJobProgress
 				status={jobStatus}
 				progress={jobProgress}
-				message={jobMessage}
 				errorMessage={jobError}
-				oncancel={handleCancelJob}
+				oncancel={jobStatus === "committed" ? undefined : handleCancelJob}
 			/>
+		{/if}
+
+		{#if jobStatus === "queued" || jobStatus === "parsing" || jobStatus === "generating"}
+			<p class="text-sm text-slate-600 dark:text-slate-300">You can close this panel and resume from Dataset generation.</p>
 		{/if}
 
 		{#if jobStatus === "ready_for_review"}
@@ -426,8 +475,10 @@
 		{/if}
 
 		<div class="flex justify-end gap-3">
-			<button class="btn btn--secondary" onclick={oncancel} disabled={uploading}>Cancel</button>
-			{#if mode === "import"}
+			<button class="btn btn--secondary" onclick={oncancel} disabled={uploading}>
+				{synthesisJobId ? "Close" : "Cancel"}
+			</button>
+			{#if mode === "import" && !synthesisJobId}
 				<button class="btn btn--primary" disabled={!canSubmitImport || uploading} onclick={handleImportSubmit}>
 					{uploading ? "Saving…" : isNewVersion ? "Upload Version" : "Save Dataset"}
 				</button>
@@ -435,6 +486,13 @@
 				<button class="btn btn--primary" disabled={!canCommitSynthesis || uploading} onclick={handleCommitSynthesis}>
 					{uploading ? "Saving…" : "Save Dataset"}
 				</button>
+			{:else if !showingResumedJob && (jobStatus === "failed" || jobStatus === "cancelled")}
+				<button type="button" class="btn btn--primary" onclick={() => {
+					synthesisJobId = null;
+					jobStatus = "idle";
+					synthesisModelLabel = null;
+					if (mode === "documents") documents = [];
+				}}>New generation</button>
 			{:else if !synthesisJobId}
 				<button
 					class="btn btn--primary"

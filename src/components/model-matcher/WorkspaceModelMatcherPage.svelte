@@ -1,4 +1,6 @@
 <script lang="ts">
+	import WorkspaceWorkNav from "../find/WorkspaceWorkNav.svelte";
+	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import ModelMatcherExchangeDrawer from "./ModelMatcherExchangeDrawer.svelte";
@@ -20,6 +22,7 @@
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
+		showEvaluations: boolean;
 		canRunModelMatcher?: boolean;
 	}
 
@@ -39,6 +42,7 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
+		showEvaluations,
 		canRunModelMatcher = false,
 	}: Props = $props();
 
@@ -284,9 +288,19 @@
 		exchangeOpener?.focus();
 		exchangeOpener = null;
 	}
+	const canCreate = $derived(
+		!loading && !error && workspace && !isArchivedWorkspace(workspace) &&
+		canRunModelMatcher && view === "active",
+	);
 </script>
 
 <svelte:window onclick={closeMenuFromWindow} onkeydown={closeMenuOnEscape} />
+
+{#snippet createAction()}
+	{#if canCreate}
+		<a href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)} class="btn btn--primary text-sm">New match</a>
+	{/if}
+{/snippet}
 
 <FindModelsWorkspaceLayout
 	{orgId}
@@ -295,7 +309,9 @@
 	{activeTeamName}
 	workspaceName={workspace?.name}
 	workspaceDescription={workspace?.description}
+	chrome="overview"
 >
+	<WorkspaceWorkNav {workspaceId} current="matches" {showEvaluations} showMatcher={true} actions={createAction} />
 	<WorkspaceTabPanel>
 		{#if loading}
 			<p class="text-sm text-slate-500">Loading…</p>
@@ -304,12 +320,7 @@
 		{:else}
 			<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-4">
 				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Model Matcher</h2>
-					<p class="text-sm text-slate-600 dark:text-slate-300 mt-0.5">
-						{view === "archived"
-							? "Archived matches stay out of the active list until you restore them."
-							: "Find the best model for a prompt by running it against the models you select."}
-					</p>
+					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Matches</h2>
 					<div class="mt-3 flex gap-2" role="group" aria-label="Match list">
 						<button
 							type="button"
@@ -333,14 +344,6 @@
 						</button>
 					</div>
 				</div>
-				{#if canRunModelMatcher && view !== "archived"}
-					<a
-						href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
-						class="btn btn--primary text-sm shrink-0"
-					>
-						New match
-					</a>
-				{/if}
 			</div>
 
 			{#if actionError}
@@ -356,8 +359,12 @@
 					<p class="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
 						{view === "archived"
 							? "No archived matches."
-							: "Pick models the same way you do for an evaluation, run one prompt, then add the winner to an evaluation shortlist. A new match starts from the top-ranked models in the category."}
+							: "No matches yet."}
 					</p>
+					{#if canCreate}
+						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Compare model responses to a prompt.</p>
+						<a href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)} class="btn btn--secondary mt-4 text-sm">New match</a>
+					{/if}
 				</div>
 			{:else}
 				<ul class="space-y-3">

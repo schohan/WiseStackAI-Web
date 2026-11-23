@@ -38,7 +38,6 @@
 	let query = $state("");
 	let ownerId = $state(ALL_OWNERS);
 	let teamId = $state(ALL_TEAMS);
-	let filtersOpen = $state(false);
 
 	const owners = $derived.by(() => {
 		const labels = new Map<string, string>();
@@ -57,15 +56,11 @@
 		filterModelCollections(collections, { query, ownerId, teamId }),
 	);
 
-	const activeFilterCount = $derived(
-		(query.trim().length > 0 ? 1 : 0) +
-			(ownerId !== ALL_OWNERS ? 1 : 0) +
-			(teamId !== ALL_TEAMS ? 1 : 0),
-	);
-	const filtersActive = $derived(activeFilterCount > 0);
+	const facetCount = $derived(Number(ownerId !== ALL_OWNERS) + Number(teamId !== ALL_TEAMS));
+	const filtersActive = $derived(Boolean(query.trim()) || facetCount > 0);
 
 	$effect(() => {
-		if (!loading) onloaded?.(filtered);
+		if (!loading && !error) onloaded?.(filtered);
 	});
 
 	function clearFilters() {
@@ -75,106 +70,66 @@
 	}
 </script>
 
-<div class="card p-5">
-	<div class="mb-4">
-		<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Model collections</h2>
-		<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-			Named lists of models. Filter by owner, team, or words in the name and description.
-		</p>
+<section class="card min-w-0 p-4" aria-labelledby="collections-list-heading">
+	<div class="mb-3 flex items-center justify-between gap-2">
+		<h2 id="collections-list-heading" class="text-sm font-semibold text-slate-900 dark:text-white">Collections</h2>
+		{#if !loading && collections.length > 0}
+			<span class="text-xs text-slate-600 dark:text-slate-300" aria-live="polite">
+				{filtersActive ? `${filtered.length} of ${collections.length}` : collections.length}
+			</span>
+		{/if}
 	</div>
-
-	<div class="mb-4 overflow-hidden rounded-lg border border-slate-200 dark:border-gray-700">
-		<div class="flex items-stretch">
-			<button
-				type="button"
-				class="flex min-w-0 flex-1 items-center gap-2 px-3 py-2.5 text-left"
-				aria-expanded={filtersOpen}
-				aria-controls="collection-filters"
-				onclick={() => (filtersOpen = !filtersOpen)}
-			>
-				<span class="text-sm font-semibold text-slate-900 dark:text-white">Filters</span>
-				{#if activeFilterCount > 0}
-					<span class="badge badge--info">{activeFilterCount}</span>
+	<div class="mb-3 flex gap-2">
+		<label class="sr-only" for="collection-query">Search collections</label>
+		<input
+			id="collection-query"
+			type="search"
+			class="form-input min-w-0 flex-1 text-sm"
+			placeholder="Search collections"
+			bind:value={query}
+		/>
+		<button type="button" class="btn btn--secondary shrink-0 text-sm" popovertarget="collection-filters">
+			Filters{facetCount ? ` (${facetCount})` : ""}
+		</button>
+	</div>
+	<div
+		id="collection-filters"
+		popover
+		class="collection-filters fixed m-0 w-64 max-w-[calc(100%-2rem)] space-y-3 rounded-xl border border-slate-200 bg-white p-4 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+		aria-label="Collection filters"
+	>
+		<div>
+			<label for="collection-owner" class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+				Owner
+			</label>
+			<select id="collection-owner" class="form-select w-full text-sm" bind:value={ownerId}>
+				<option value={ALL_OWNERS}>All owners</option>
+				{#each owners as owner (owner.id)}
+					<option value={owner.id}>{owner.label}</option>
+				{/each}
+			</select>
+		</div>
+		<div>
+			<label for="collection-team" class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+				Team
+			</label>
+			<select id="collection-team" class="form-select w-full text-sm" bind:value={teamId}>
+				<option value={ALL_TEAMS}>All teams</option>
+				{#if hasOrgWide}
+					<option value={ORG_WIDE_TEAM}>Organization</option>
 				{/if}
-			</button>
-			{#if filtersActive}
-				<button
-					type="button"
-					class="shrink-0 px-2 text-xs font-medium text-brand-600 hover:underline dark:text-brand-400"
-					onclick={clearFilters}
-				>
-					Clear
-				</button>
-			{/if}
-			<button
-				type="button"
-				class="shrink-0 px-3"
-				aria-expanded={filtersOpen}
-				aria-controls="collection-filters"
-				aria-label={filtersOpen ? "Collapse filters" : "Expand filters"}
-				onclick={() => (filtersOpen = !filtersOpen)}
-			>
-				<svg
-					class="h-5 w-5 text-slate-400 transition-transform {filtersOpen ? 'rotate-180' : ''}"
-					fill="none"
-					stroke="currentColor"
-					viewBox="0 0 24 24"
-					aria-hidden="true"
-				>
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-				</svg>
-			</button>
+				{#each teams as team (team.id)}
+					<option value={team.id}>{team.name}</option>
+				{/each}
+			</select>
 		</div>
-		<div
-			id="collection-filters"
-			class="space-y-3 border-t border-slate-200 px-3 py-3 dark:border-gray-700"
-			hidden={!filtersOpen}
-		>
-			<div>
-				<label for="collection-query" class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-					Name or description
-				</label>
-				<input
-					id="collection-query"
-					type="search"
-					class="form-input w-full text-sm"
-					placeholder="Search names or keywords"
-					bind:value={query}
-				/>
-			</div>
-			<div>
-				<label for="collection-owner" class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-					Owner
-				</label>
-				<select id="collection-owner" class="form-input w-full text-sm" bind:value={ownerId}>
-					<option value={ALL_OWNERS}>All owners</option>
-					{#each owners as owner (owner.id)}
-						<option value={owner.id}>{owner.label}</option>
-					{/each}
-				</select>
-			</div>
-			<div>
-				<label for="collection-team" class="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
-					Team
-				</label>
-				<select id="collection-team" class="form-input w-full text-sm" bind:value={teamId}>
-					<option value={ALL_TEAMS}>All teams</option>
-					{#if hasOrgWide}
-						<option value={ORG_WIDE_TEAM}>Organization</option>
-					{/if}
-					{#each teams as team (team.id)}
-						<option value={team.id}>{team.name}</option>
-					{/each}
-				</select>
-			</div>
-		</div>
+		{#if facetCount}
+			<button type="button" class="btn btn--ghost text-sm" onclick={() => {
+				ownerId = ALL_OWNERS;
+				teamId = ALL_TEAMS;
+			}}>Reset owner and team</button>
+		{/if}
 	</div>
-
-	{#if !loading && collections.length > 0}
-		<p class="mb-3 text-xs text-slate-500 dark:text-slate-400">
-			{filtered.length} of {collections.length}
-		</p>
-	{/if}
 
 	{#if error}
 		<p class="mb-3 text-sm text-danger">{error}</p>
@@ -210,30 +165,31 @@
 			{/if}
 		</div>
 	{:else}
-		<ul class="-mx-1 divide-y divide-slate-100 dark:divide-gray-800">
+		<ul class="-mx-1 divide-y divide-slate-100 lg:max-h-[max(12rem,calc(100dvh-13rem))] lg:overflow-y-auto dark:divide-gray-800">
 			{#each filtered as collection (collection._id)}
 				{@const selected = selectedId === collection._id}
 				<li>
 					<button
 						type="button"
-						class="w-full rounded-lg px-3 py-2.5 text-left {selected
-							? 'bg-brand-50 dark:bg-brand-950/30'
+						class="w-full rounded-md border-l-2 border-transparent px-2.5 py-2.5 text-left {selected
+							? '!border-brand-500 bg-brand-50 dark:bg-brand-950/40'
 							: 'hover:bg-slate-50 dark:hover:bg-gray-800/60'}"
 						aria-current={selected ? "true" : undefined}
 						onclick={() => onselect?.(collection._id)}
 					>
-						<span class="block truncate text-sm font-medium text-slate-900 dark:text-white">
-							{collection.name}
+						<span class="flex items-baseline justify-between gap-2">
+							<span class="truncate text-sm font-semibold text-slate-900 dark:text-white">{collection.name}</span>
+							<span class="shrink-0 text-xs text-slate-600 dark:text-slate-300">
+								{collection.inferenceIds.length} {collection.inferenceIds.length === 1 ? "model" : "models"}
+							</span>
 						</span>
 						{#if collection.description}
 							<span class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
 								{collection.description}
 							</span>
 						{/if}
-						<span class="mt-0.5 block truncate text-xs text-slate-400 dark:text-slate-500">
-							{collection.inferenceIds.length}
-							{collection.inferenceIds.length === 1 ? "model" : "models"}
-							· {collectionTeamLabel(collection)}
+						<span class="mt-0.5 block truncate text-xs text-slate-500 dark:text-slate-400">
+							{collectionTeamLabel(collection)}
 							· {collectionOwnerLabel(collection)}
 							· {formatWorkspaceRelativeTime(collection.updatedAt)}
 						</span>
@@ -242,4 +198,22 @@
 			{/each}
 		</ul>
 	{/if}
-</div>
+</section>
+
+<style>
+	.collection-filters {
+		inset: 50% auto auto 50%;
+		translate: -50% -50%;
+	}
+
+	@supports (position-area: bottom span-left) {
+		.collection-filters {
+			inset: auto;
+			translate: none;
+			position-area: bottom span-left;
+			position-try-fallbacks: flip-block, flip-inline;
+			justify-self: end;
+			margin-block-start: 0.25rem;
+		}
+	}
+</style>

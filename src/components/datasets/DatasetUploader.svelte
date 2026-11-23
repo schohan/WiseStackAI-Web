@@ -17,6 +17,7 @@
 		defaultScope?: DatasetScope;
 		presetId?: string;
 		evaluationId?: string;
+		resumeSynthesisJobId?: string;
 		allowOrgScope?: boolean;
 		allowEvaluationScope?: boolean;
 		embedded?: boolean;

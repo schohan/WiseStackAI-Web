@@ -1,6 +1,8 @@
 <script lang="ts">
 	import EvaluationCreationStepper from "./EvaluationCreationStepper.svelte";
 	import EvaluationModelShortlistEditor from "./EvaluationModelShortlistEditor.svelte";
+	import { selectReadyDatasetVersion, type DatasetDisplay } from "../datasets/dataset-display";
+	import { buildDatasetsHref, currentReturnPath } from "../../lib/navigation/return-to";
 	import EvaluationDatasetPicker from "./EvaluationDatasetPicker.svelte";
 	import EvaluationMetricsChecklist from "./EvaluationMetricsChecklist.svelte";
 	import EvaluationRunConfig from "./EvaluationRunConfig.svelte";
@@ -29,17 +31,6 @@
 	interface Team {
 		_id: string;
 		name: string;
-	}
-
-	interface Dataset {
-		_id: string;
-		name: string;
-		scope?: "org" | "team" | "evaluation";
-		teamId: string | null;
-		currentVersion: number;
-		versions: Array<{ version: number; sampleCount: number }>;
-		sampleId?: string;
-		isSample?: boolean;
 	}
 
 	interface Props {
@@ -76,7 +67,7 @@
 	let modelsLoaded = $state(false);
 	let modelLoadAttempted = $state(false);
 
-	let datasets = $state<Dataset[]>([]);
+	let datasets = $state<DatasetDisplay[]>([]);
 	let datasetsLoading = $state(false);
 	let datasetsFetchedForEvalId = $state<string | null>(null);
 	let selectedDatasetId = $state("");
@@ -119,12 +110,11 @@
 		}),
 	);
 
-	const sampleCount = $derived.by(() => {
-		const version = selectedDataset?.versions.find(
-			(v) => v.version === selectedDatasetVersion,
-		);
-		return version?.sampleCount ?? 0;
-	});
+	const selectedVersion = $derived(selectedDataset
+		? selectReadyDatasetVersion(selectedDataset, selectedDatasetVersion)
+		: undefined);
+	const sampleCount = $derived(selectedVersion?.sampleCount ?? 0);
+	const hasReadyDataset = $derived(!!selectedVersion);
 
 	const currentStepMeta = $derived(
 		EVALUATION_CREATION_STEPS.find((s) => s.id === currentStep) ?? EVALUATION_CREATION_STEPS[0],
@@ -133,7 +123,7 @@
 	const stepGate = $derived({
 		name: evaluationName,
 		modelCount: selectedModelIds.size,
-		hasDataset: !!selectedDatasetId && selectedDatasetVersion > 0,
+		hasDataset: hasReadyDataset,
 	});
 
 	const stepAccess = $derived(
@@ -148,8 +138,8 @@
 	const wizardBusy = $derived(submitting || discarding);
 
 	const datasetContinueHint = $derived(
-		currentStep === "dataset" && !selectedDatasetId
-			? "Choose a dataset or a sample template to continue."
+		currentStep === "dataset" && !hasReadyDataset
+			? "Choose a ready dataset version to continue."
 			: null,
 	);
 
@@ -199,7 +189,7 @@
 			return;
 		}
 		draftStatus = ev.status === "draft" ? "draft" : null;
-		if (ev.datasetId && ev.shortlistedModelIds?.length) {
+		if (ev.datasetId && ev.shortlistedModelIds?.length && !new URLSearchParams(window.location.search).has("datasetId")) {
 			currentStep = "run";
 		} else if (ev.shortlistedModelIds?.length) {
 			currentStep = "dataset";
@@ -234,9 +224,14 @@
 			});
 			const res = await fetch(`/api/orgs/${orgId}/datasets?${params.toString()}`);
 			if (!res.ok) throw new Error("Failed to load datasets");
-			const data = (await res.json()) as { datasets: Dataset[] };
+			const data = (await res.json()) as { datasets: DatasetDisplay[] };
 			datasets = data.datasets;
 			datasetsFetchedForEvalId = evalId;
+			applyLibrarySelection();
+			if (currentStep === "run" && !hasReadyDataset) {
+				currentStep = "dataset";
+				error = "The saved dataset version is unavailable. Choose another version.";
+			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load datasets";
 		} finally {
@@ -274,8 +269,8 @@
 	}
 
 	async function persistDataset() {
-		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
-			throw new Error("Choose a dataset or a sample template.");
+		if (!hasReadyDataset) {
+			throw new Error("Choose a ready dataset version.");
 		}
 		if (!draftEvaluationId) throw new Error("Save models before attaching a dataset.");
 		await updateEvaluationDraft(orgId, draftEvaluationId, {
@@ -340,27 +335,36 @@
 		void goToStep("dataset");
 	}
 
-	function clearDatasetSelection() {
-		selectedDatasetId = "";
-		selectedDatasetVersion = 0;
+	function selectDataset(dataset: DatasetDisplay, version?: number) {
+		const selection = selectReadyDatasetVersion(dataset, version);
+		selectedDatasetId = selection ? dataset._id : "";
+		selectedDatasetVersion = selection?.version ?? 0;
 	}
 
-	function selectDataset(dataset: Dataset, version?: number) {
-		if (!dataset._id) {
-			clearDatasetSelection();
-			return;
+	function applyLibrarySelection() {
+		const query = new URLSearchParams(window.location.search);
+		const datasetId = query.get("datasetId");
+		if (!datasetId) return;
+		const dataset = datasets.find((item) => item._id === datasetId);
+		const version = query.get("datasetVersion");
+		if (dataset) selectDataset(dataset, version === null ? undefined : Number(version));
+		if (!dataset || !selectedDatasetId) {
+			selectedDatasetId = "";
+			selectedDatasetVersion = 0;
+			error = "That dataset version is unavailable. Choose another version.";
 		}
-		selectedDatasetId = dataset._id;
-		selectedDatasetVersion = version ?? dataset.currentVersion;
+		query.delete("datasetId");
+		query.delete("datasetVersion");
+		history.replaceState(null, "", `${window.location.pathname}?${query}`);
 	}
 
-	async function handleSampleImported(imported: Dataset) {
+	async function handleSampleImported(imported: DatasetDisplay) {
 		datasetsFetchedForEvalId = null;
 		await fetchDatasets(true);
 		if (!datasets.some((d) => d._id === imported._id)) {
 			datasets = [...datasets, imported];
 		}
-		selectDataset(imported);
+		selectDataset(datasets.find((dataset) => dataset._id === imported._id) ?? imported);
 	}
 
 	function continueFromDataset() {
@@ -438,7 +442,7 @@
 	}
 
 	async function startRun() {
-		if (!draftEvaluationId || wizardBusy) return;
+		if (!draftEvaluationId || wizardBusy || !hasReadyDataset) return;
 		if (selectedMetrics.length === 0) {
 			error = "Select at least one evaluation metric.";
 			return;
@@ -528,7 +532,7 @@
 	});
 
 	$effect(() => {
-		if (currentStep !== "run" || !selectedDatasetId || selectedDatasetVersion <= 0) return;
+		if (currentStep !== "run" || !hasReadyDataset) return;
 		if (needsJudge && !modelsLoaded && !modelsLoading && !modelLoadAttempted) {
 			modelLoadAttempted = true;
 			void loadModels();
@@ -540,7 +544,7 @@
 	});
 
 	$effect(() => {
-		if (currentStep !== "dataset" || !draftEvaluationId) return;
+		if ((currentStep !== "dataset" && currentStep !== "run") || !draftEvaluationId) return;
 		if (datasetsFetchedForEvalId === draftEvaluationId) return;
 		void fetchDatasets();
 	});
@@ -646,6 +650,9 @@
 			{selectedDatasetVersion}
 			onselect={selectDataset}
 			onimported={handleSampleImported}
+			libraryHref={draftEvaluationId && typeof window !== "undefined"
+				? buildDatasetsHref({ returnTo: currentReturnPath(), teamId: activeTeamId })
+				: undefined}
 		/>
 	{:else if currentStep === "run"}
 		<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-6 max-w-2xl">
@@ -664,7 +671,7 @@
 				<div class="flex justify-between gap-4">
 					<dt class="text-slate-500 dark:text-slate-400">Dataset</dt>
 					<dd class="font-medium text-slate-900 dark:text-white text-right">
-						{selectedDataset?.name ?? "—"} (v{selectedDatasetVersion}, {sampleCount} samples)
+						{selectedDataset?.name ?? "—"} (v{selectedDatasetVersion}, {sampleCount} records)
 					</dd>
 				</div>
 				<div class="flex justify-between gap-4">
@@ -780,10 +787,15 @@
 				</button>
 			{:else if currentStep === "dataset"}
 				<div class="flex flex-col items-end gap-1.5">
+					{#if selectedDataset && hasReadyDataset}
+						<p class="text-right text-sm text-slate-600 dark:text-slate-300">
+							{selectedDataset.name} · v{selectedDatasetVersion} · {sampleCount} records
+						</p>
+					{/if}
 					<button
 						type="button"
 						class="btn btn--primary"
-						disabled={wizardBusy || !selectedDatasetId || selectedDatasetVersion <= 0}
+						disabled={wizardBusy || !hasReadyDataset}
 						onclick={continueFromDataset}
 					>
 						Continue to run
@@ -798,7 +810,7 @@
 				<button
 					type="button"
 					class="btn btn--primary"
-					disabled={wizardBusy || selectedMetrics.length === 0}
+					disabled={wizardBusy || !hasReadyDataset || selectedMetrics.length === 0}
 					onclick={startRun}
 				>
 					{submitting ? "Submitting…" : "Submit evaluation"}

@@ -25,10 +25,10 @@
           "input": { "type": "string" },
           "expected_output": { "type": "string" },
           "context": {
-            "type": "array",
+            "type": ["array", "null"],
             "items": { "type": "string" }
           },
-          "source_file": { "type": "string" },
+          "source_file": { "type": ["string", "null"] },
           "evaluation_criteria": {
             "type": "array",
             "items": { "type": "string" }

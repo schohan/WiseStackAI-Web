@@ -318,9 +318,9 @@
 				</div>
 				{#if uniqueProviders.length > 1}
 					<div class="sm:w-56 shrink-0">
-						<label for="model-provider-filter" class="form-label text-xs">Provider</label>
+						<label for="model-provider-filter" class="form-label text-xs">Model creator</label>
 						<select id="model-provider-filter" class="form-select text-sm" bind:value={providerFilter}>
-							<option value="">All providers ({uniqueProviders.length})</option>
+							<option value="">All creators ({uniqueProviders.length})</option>
 							{#each uniqueProviders as provider (provider)}
 								<option value={provider}>{provider}</option>
 							{/each}

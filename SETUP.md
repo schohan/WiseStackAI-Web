@@ -1,56 +1,9 @@
-# Intial Setup
+# Local setup
 
-## Setup schema and test cases
+1. Install Node.js (at least 20.19.0), pnpm, and MongoDB. Run `pnpm install` from the repository root.
+2. Set `DATABASE_URL`, `BETTER_AUTH_SECRET`, and `BETTER_AUTH_URL` in the local environment. See [auth setup](README-AUTH.md) and [database configuration](src/lib/db-config.ts). Set `INTERNAL_SERVICE_TOKEN` consistently across the web and execution services.
+3. Run `pnpm db:migrate` followed by `pnpm db:seed`. To bootstrap Platform Ops access, supply `SUPERADMIN_EMAIL` and `SUPERADMIN_PASSWORD` when seeding. For a subsequent password reset, supply the same variables to `pnpm db:reset-password`.
+4. Run `pnpm dev:full` for web plus the TypeScript mock. To run the Python Execution Plane, use the [operations guide](docs/02-architecture/04-infrastructure.md).
+5. Run `pnpm test:run` for the web test suite. See [Playwright configuration](playwright.config.ts) before running `pnpm test:e2e` against the isolated test environment.
 
-Execute steps in [Phase 1 Foundation](docs/06-project-plan/phase-1-foundation.md)
-
-Run these commands to intially setup schema and project scaffolding
-
-
-1. Create database 
-
-Create database manually and configure .env file
-
-```
-- Create database 'wisestackai'.
-- configure environment variables for connection
-```
-
-2. Create database collections by running inital migration
-
-```
-pnpm db:migrate
-```
-
-Test
-```
-pnpm test:run
-```
-
-
-3. Seed permissions
-
-```
-pnpm db:seed
-```
-
-4. Create superadmin account
-
-```
-SUPERADMIN_EMAIL=<admin@someemail.com> SUPERADMIN_PASSWORD=<password> pnpm db:seed
-```
-
-5. Reset superadmin password (if needed)
-
-```
-SUPERADMIN_EMAIL=<admin@someemail.com> SUPERADMIN_PASSWORD=<new-password> pnpm db:reset-password
-```
-
-Test to ensure that schema is all good. 
-NOTE: This does not test any application code as none has been generated yet.
-
-```
-pnpm test:run
-```
-
-
+`pnpm initdb:dev` loads `.env` and runs migrations and seeds. `pnpm initdb:e2e` uses `.env.e2e` for the separate test database.

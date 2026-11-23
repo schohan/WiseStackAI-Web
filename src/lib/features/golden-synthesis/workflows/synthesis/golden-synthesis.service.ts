@@ -21,6 +21,7 @@ import { SynthesisBackendClient } from "../../../../modules/synthesis-backend-cl
 import { workflowErrorFields, workflowLog } from "../../../../shared/workflow-log";
 import { SynthesisBackendError } from "../../../../modules/synthesis-backend-client/synthesis-backend.schema";
 import { DatasetSourceDocumentRepository } from "./dataset-source-document.repository";
+import { mapSynthesisDraft, normalizeSynthesisDraft, synthesisMetadataFor } from "./synthesis-draft";
 import { GoldenSynthesisJobRepository } from "./golden-synthesis-job.repository";
 import {
   isAllowedDocumentUpload,
@@ -36,44 +37,6 @@ import {
 interface SynthesisContext {
   headers: Headers;
   actorId: ObjectId;
-}
-
-function synthesisMetadataFor(
-  jobId: string,
-  provider: string,
-  model: RunModelSnapshot | undefined,
-  generatedAt = new Date().toISOString(),
-): NonNullable<GoldenDatasetSample["synthesisMetadata"]> {
-  return {
-    provider,
-    jobId,
-    generatedAt,
-    ...(model?.requestedInferenceId ? { inferenceId: model.requestedInferenceId } : {}),
-    ...(model?.displayName ? { displayName: model.displayName } : {}),
-    ...(model ? { runner: model.runner } : {}),
-  };
-}
-
-function mapDraftToSample(
-  draft: {
-    input: string;
-    expected_output: string;
-    context?: string[];
-    source_file?: string;
-    evaluation_criteria?: string[];
-  },
-  jobId: string,
-  provider: string,
-  model?: RunModelSnapshot,
-): GoldenDatasetSample {
-  return {
-    input: draft.input,
-    expectedOutput: draft.expected_output,
-    ...(draft.context ? { context: draft.context } : {}),
-    ...(draft.source_file ? { sourceFile: draft.source_file } : {}),
-    ...(draft.evaluation_criteria ? { evaluationCriteria: draft.evaluation_criteria } : {}),
-    synthesisMetadata: synthesisMetadataFor(jobId, provider, model),
-  };
 }
 
 export class GoldenSynthesisService {
@@ -294,8 +257,9 @@ export class GoldenSynthesisService {
 
     if (status.status === "ready_for_review") {
       const results = await this.backend.getResults(executionJobId);
-      const draftSamples = results.draft_samples.map((d) =>
-        mapDraftToSample(d, job._id.toString(), job.provider, job.model),
+      const metadata = synthesisMetadataFor(jobId.toString(), job.provider, job.model);
+      const draftSamples = results.draft_samples.map((draft, index) =>
+        mapSynthesisDraft(draft, `${jobId}:${index + 1}`, metadata),
       );
 
       const creditsCharged =
@@ -367,14 +331,12 @@ export class GoldenSynthesisService {
       );
     }
 
-    const stamped = samples.map((sample) => ({
+    const metadata = synthesisMetadataFor(
+      jobId.toString(), job.provider, job.model, job.completedAt?.toISOString(),
+    );
+    const stamped: GoldenDatasetSample[] = samples.map((sample) => ({
       ...sample,
-      synthesisMetadata: synthesisMetadataFor(
-        job._id.toString(),
-        job.provider,
-        job.model,
-        sample.synthesisMetadata?.generatedAt,
-      ),
+      metadata: { ...sample.metadata, synthesis: metadata },
     }));
 
     const datasetService = new GoldenDatasetService(this.db, this.orgId);
@@ -382,7 +344,7 @@ export class GoldenSynthesisService {
       {
         scope: job.datasetScope ?? "team",
         teamId: job.teamId?.toString() ?? null,
-        evaluationId: job.evaluationId?.toString(),
+        evaluationId: job.datasetScope === "evaluation" ? job.evaluationId?.toString() : undefined,
         presetId: job.presetId?.toString(),
         projectId: job.projectId?.toString(),
         name: job.datasetName ?? "Synthesized dataset",
@@ -439,8 +401,12 @@ export class GoldenSynthesisService {
 
   async getJob(jobId: ObjectId): Promise<GoldenSynthesisJobDocument> {
     const job = await this.syncJob(jobId);
-    if (!job) throw new SynthesisJobNotFoundError(jobId.toString());
-    return job;
+    return {
+      ...job,
+      draftSamples: job.draftSamples.map((draft, index) =>
+        normalizeSynthesisDraft(draft, `${jobId}:${index + 1}`),
+      ),
+    };
   }
 
   private async buildBackendPayload(

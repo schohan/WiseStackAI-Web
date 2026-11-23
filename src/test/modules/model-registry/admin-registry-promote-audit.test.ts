@@ -5,7 +5,7 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { AdminRegistryService } from "../../../lib/features/model-registry/workflows/catalog/admin-registry.service.js";
+import { AdminRegistryService, PromotionReviewConflictError } from "../../../lib/features/model-registry/workflows/catalog/admin-registry.service.js";
 import {
   InferenceModelNotPromotedError,
   PROVIDERS_COLLECTION,
@@ -113,6 +113,42 @@ describe("AdminRegistryService promote audit", () => {
     expect(entries[0].after?.summary).toBe(
       "2 created, 0 updated, 0 unchanged, 0 skipped, 0 failed",
     );
+  });
+
+  it("limits review and bulk promotion to the selected source and current run", async () => {
+    const provider = makeProvider();
+    const sourceId = new ObjectId();
+    const runId = new ObjectId();
+    const model = makeStaged(provider._id, {
+      catalogImport: { sourceId, sourceName: "OpenRouter", runId },
+    });
+    const otherModel = makeStaged(provider._id, {
+      identifier: "gpt-4.1",
+      catalogImport: { sourceId: new ObjectId(), sourceName: "Other source", runId },
+    });
+    await db.collection(PROVIDERS_COLLECTION).insertOne(provider);
+    await db.collection(STAGED_MODELS_COLLECTION).insertMany([model, otherModel]);
+
+    const filters = { sourceId: sourceId.toString(), runId: runId.toString(), review: "pending" };
+    const queue = await service.listStagedModels(filters);
+    expect(queue.models.map((row) => row.id)).toEqual([model._id.toString()]);
+
+    const preview = await service.previewBulkPromote(filters);
+    await db.collection(STAGED_MODELS_COLLECTION).updateOne(
+      { _id: model._id }, { $set: { displayName: "New revision" } },
+    );
+    await expect(service.promoteStagedModelsBulk(filters, ctx, preview.revisions))
+      .rejects.toBeInstanceOf(PromotionReviewConflictError);
+    expect(await db.collection(INFERENCE_MODELS_COLLECTION).countDocuments()).toBe(0);
+
+    const refreshed = await service.previewBulkPromote(filters);
+    await service.promoteStagedModelsBulk(filters, ctx, refreshed.revisions);
+    const published = await db.collection(INFERENCE_MODELS_COLLECTION).findOne();
+    expect(published?.publication).toMatchObject({
+      promotedBy: actorId,
+      source: { sourceId: sourceId.toString(), runId: runId.toString() },
+    });
+    expect((await service.listStagedModels(filters)).models).toEqual([]);
   });
 
   it("removes the inference catalog document and logs model.demote", async () => {

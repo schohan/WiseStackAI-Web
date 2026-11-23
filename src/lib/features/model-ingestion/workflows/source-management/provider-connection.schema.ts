@@ -54,6 +54,7 @@ export interface ProviderConnectionDocument {
   termsUrl?: string | null;
   /** Catalog provider slug for a direct source. Empty for aggregate sources. */
   catalogProviderSlug?: string | null;
+  modelCreatorKeys?: string[];
   status: ProviderConnectionStatus;
   credentials: ProviderConnectionCredentials;
   lastRefreshJobId?: ObjectId | null;
@@ -77,6 +78,7 @@ export interface ProviderConnectionView {
   docsUrl: string | null;
   termsUrl: string | null;
   catalogProviderSlug: string | null;
+  modelCreatorKeys?: string[];
   status: ProviderConnectionStatus;
   apiKeyConfigured: boolean;
   secretKeyConfigured: boolean;
@@ -98,6 +100,7 @@ export interface ProviderConnectionWrite {
   docsUrl?: string | null;
   termsUrl?: string | null;
   catalogProviderSlug?: string | null;
+  modelCreatorKeys?: string[];
   status?: ProviderConnectionStatus;
   /** Omit to leave the stored secret unchanged. Empty string clears it. */
   apiKey?: string | null;

@@ -7,6 +7,8 @@ import { getAuth } from "../../../../../../../lib/auth";
 import { getMongoDb } from "../../../../../../../lib/db-config";
 import { isEvaluationsEnabled } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation-access";
 
+import { SystemConfigService } from "../../../../../../../lib/modules/system-config/system-config.service";
+
 export const prerender = false;
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });
@@ -24,6 +26,7 @@ if (!workspaceId || !evaluationId || !runId) return Astro.redirect("/app/workspa
 if (!(await isEvaluationsEnabled(db, ctx.membership.organizationId))) {
 	return Astro.redirect(`/app/workspaces/${workspaceId}`);
 }
+const planningEnabled = await new SystemConfigService(db).isFeatureEnabled(ctx.membership.organizationId, "enableTcoDashboard");
 ---
 <AppLayout title="Run results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -33,6 +36,7 @@ if (!(await isEvaluationsEnabled(db, ctx.membership.organizationId))) {
 		{workspaceId}
 		definitionId={evaluationId}
 		{runId}
+		{planningEnabled}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
 	/>

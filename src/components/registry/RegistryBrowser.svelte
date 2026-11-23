@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { RegistryInferenceListRow } from "../../lib/features/model-registry/workflows/catalog/inference-model.schema";
 	import FilterSidebar from "./FilterSidebar.svelte";
 	import ModelCard from "./ModelCard.svelte";
 	import SaveToCollectionModal from "./SaveToCollectionModal.svelte";
@@ -18,32 +19,19 @@
 	let { orgId, activeTeamId, embedded = false }: Props = $props();
 
 	interface Provider {
-		_id: string;
 		name: string;
 		slug: string;
 	}
 
-	interface RegistryInferenceRow {
-		inferenceId: string;
-		name: string;
-		outputModalities: string[];
-		contextTokens: number;
-		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
-		benchmarks: Record<string, number | undefined>;
-		status?: string;
-		providerLabel: string;
-		catalogModelId?: string;
-	}
-
 	let providers = $state<Provider[]>([]);
-	let models = $state<RegistryInferenceRow[]>([]);
+	let models = $state<RegistryInferenceListRow[]>([]);
 	let total = $state(0);
 	/** Documents in `inferenceModels` before filters (from API). */
 	let inferenceSourceCount = $state<number | null>(null);
 	let inferenceRecognizedCount = $state<number | null>(null);
 	let loading = $state(false);
 	let error = $state<string | null>(null);
-	let viewMode = $state<"grid" | "list">("grid");
+	let viewMode = $state<"grid" | "table">("grid");
 	let selectionMode = $state(false);
 	let selectedIds = $state<Set<string>>(new Set());
 	let catalogIdByInference = $state<Map<string, string>>(new Map());
@@ -126,12 +114,14 @@
 				throw new Error((data as Record<string, string>).error ?? `HTTP ${res.status}`);
 			}
 			const data = await res.json() as {
-				models: RegistryInferenceRow[];
+				models: RegistryInferenceListRow[];
 				total: number;
+				creators?: Provider[];
 				inferenceSourceCount?: number;
 				inferenceRecognizedCount?: number;
 			};
 			models = data.models ?? [];
+			providers = data.creators ?? [];
 			total = data.total ?? 0;
 			inferenceSourceCount =
 				typeof data.inferenceSourceCount === "number" ? data.inferenceSourceCount : null;
@@ -146,17 +136,6 @@
 		}
 	}
 
-	async function fetchProviders() {
-		try {
-			const res = await fetch("/api/providers");
-			if (res.ok) {
-				const data = await res.json() as { providers: Provider[] };
-				providers = data.providers;
-			}
-		} catch {
-			// providers are non-critical; sidebar will work without them
-		}
-	}
 
 	function handleSort(field: string) {
 		if (sortField === field) {
@@ -213,7 +192,6 @@
 	}
 
 	$effect(() => {
-		fetchProviders();
 		fetchModels();
 	});
 
@@ -224,7 +202,39 @@
 		{ value: "contextWindow", label: "Context Window" },
 		{ value: "benchmarks.mmlu", label: "MMLU Score" },
 	];
+
+	function modelHref(inferenceId: string): string {
+		return `/app/registry/${inferenceId.split("/").map(encodeURIComponent).join("/")}`;
+	}
+
+	function formatTokenPrice(per1k?: number, currency = "USD"): string {
+		if (!per1k) return "—";
+		return new Intl.NumberFormat("en", {
+			style: "currency",
+			currency: /^[a-z]{3}$/i.test(currency) ? currency : "USD",
+			maximumFractionDigits: 8,
+			minimumFractionDigits: 2,
+		}).format(per1k * 1_000);
+	}
+
+	const contextFormat = new Intl.NumberFormat("en");
+	const scoreFormat = new Intl.NumberFormat("en", {
+		style: "percent",
+		maximumFractionDigits: 1,
+	});
 </script>
+
+{#snippet sortHeader(label: string, field: string, numeric = false)}
+	<th scope="col" class="whitespace-nowrap px-3 py-3 {numeric ? 'text-right' : 'text-left'}"
+		aria-sort={sortField === field ? (sortOrder === "asc" ? "ascending" : "descending") : undefined}>
+		<button type="button" class="font-semibold hover:underline" onclick={() => handleSort(field)}>
+			{label}
+			{#if sortField === field}
+				<span aria-hidden="true">{sortOrder === "asc" ? "↑" : "↓"}</span>
+			{/if}
+		</button>
+	</th>
+{/snippet}
 
 <main class="{embedded ? '' : 'max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-6'}">
 	<!-- Page header -->
@@ -314,15 +324,19 @@
 				class="p-1.5 rounded {viewMode === 'grid' ? 'bg-slate-100 dark:bg-gray-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}"
 				onclick={() => (viewMode = "grid")}
 				title="Grid view"
+				aria-label="Grid view"
+				aria-pressed={viewMode === "grid"}
 			>
 				<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
 					<path d="M5 3a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2V5a2 2 0 00-2-2H5zM5 11a2 2 0 00-2 2v2a2 2 0 002 2h2a2 2 0 002-2v-2a2 2 0 00-2-2H5zM11 5a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V5zM11 13a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z" />
 				</svg>
 			</button>
 			<button
-				class="p-1.5 rounded {viewMode === 'list' ? 'bg-slate-100 dark:bg-gray-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}"
-				onclick={() => (viewMode = "list")}
-				title="List view"
+				class="p-1.5 rounded {viewMode === 'table' ? 'bg-slate-100 dark:bg-gray-700 text-slate-900 dark:text-white' : 'text-slate-400 hover:text-slate-600'}"
+				onclick={() => (viewMode = "table")}
+				title="Table view"
+				aria-label="Table view"
+				aria-pressed={viewMode === "table"}
 			>
 				<svg class="w-4 h-4" fill="currentColor" viewBox="0 0 20 20">
 					<path fill-rule="evenodd" d="M3 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1zm0 4a1 1 0 011-1h12a1 1 0 110 2H4a1 1 0 01-1-1z" clip-rule="evenodd" />
@@ -343,14 +357,12 @@
 	</div>
 
 	<!-- Main content area -->
-	<div class="flex flex-col gap-8 lg:flex-row lg:gap-10">
-		<div class="w-full lg:w-72 shrink-0">
-			<FilterSidebar
-				{providers}
-				bind:filters
-				onchange={debouncedFetch}
-			/>
-		</div>
+	<div class="flex items-start gap-2 sm:gap-4 lg:gap-6">
+		<FilterSidebar
+			{providers}
+			bind:filters
+			onchange={debouncedFetch}
+		/>
 
 		<!-- Results -->
 		<div class="flex-1 min-w-0">
@@ -360,23 +372,27 @@
 					<button class="btn btn--secondary mt-3 text-sm" onclick={fetchModels}>Retry</button>
 				</div>
 			{:else if loading && models.length === 0}
-				<div class="grid {viewMode === 'grid' ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'} gap-4">
-					{#each Array(6) as _}
-						<div class="card p-4 animate-pulse">
-							<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/3 mb-3"></div>
-							<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-2/3 mb-4"></div>
-							<div class="grid grid-cols-2 gap-2 mb-3">
-								<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
-								<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
+				{#if viewMode === "table"}
+					<p role="status" class="card p-6 text-sm text-slate-500 dark:text-slate-400">Loading models…</p>
+				{:else}
+					<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+						{#each Array(6) as _}
+							<div class="card p-4 animate-pulse">
+								<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/3 mb-3"></div>
+								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-2/3 mb-4"></div>
+								<div class="grid grid-cols-2 gap-2 mb-3">
+									<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
+									<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
+								</div>
+								<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/2 mb-2"></div>
+								<div class="flex gap-1">
+									<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-12"></div>
+									<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-10"></div>
+								</div>
 							</div>
-							<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/2 mb-2"></div>
-							<div class="flex gap-1">
-								<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-12"></div>
-								<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-10"></div>
-							</div>
-						</div>
-					{/each}
-				</div>
+						{/each}
+					</div>
+				{/if}
 			{:else if models.length === 0}
 				<div class="card p-12 text-center">
 					<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -404,18 +420,66 @@
 					{/if}
 				</div>
 			{:else}
-				<!-- Model grid/list -->
-				<div class="grid {viewMode === 'grid' ? 'grid-cols-1 sm:grid-cols-2 xl:grid-cols-3' : 'grid-cols-1'} gap-4 {loading ? 'opacity-60' : ''}">
-					{#each models as model (model.inferenceId)}
-						<ModelCard
-							{model}
-							href={`/app/registry/${model.inferenceId.split("/").map(encodeURIComponent).join("/")}`}
-							selectable={selectionMode}
-							selected={selectedIds.has(model.inferenceId)}
-							onToggle={toggleSelection}
-						/>
-					{/each}
-				</div>
+				{#if viewMode === "grid"}
+					<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 {loading ? 'opacity-60' : ''}">
+						{#each models as model (model.inferenceId)}
+							<ModelCard
+								{model}
+								href={modelHref(model.inferenceId)}
+								selectable={selectionMode}
+								selected={selectedIds.has(model.inferenceId)}
+								onToggle={toggleSelection}
+							/>
+						{/each}
+					</div>
+				{:else}
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll the table.) -->
+					<div class="card overflow-x-auto {loading ? 'opacity-60' : ''}" role="region" aria-label="Model comparison" tabindex="0">
+						<table class="w-full text-left text-sm" aria-busy={loading}>
+							<caption class="sr-only">Registry models</caption>
+							<thead class="bg-slate-50 text-xs text-slate-600 dark:bg-gray-900 dark:text-slate-300">
+								<tr>
+									{#if selectionMode}
+										<th scope="col" class="px-3 py-3"><span class="sr-only">Select</span></th>
+									{/if}
+									{@render sortHeader("Model", "displayName")}
+									<th scope="col" class="px-3 py-3 font-semibold">Model creator</th>
+									<th scope="col" class="px-3 py-3 font-semibold">Capabilities</th>
+									{@render sortHeader("Context", "contextWindow", true)}
+									{@render sortHeader("Input / 1M", "pricing.input1kTokens", true)}
+									{@render sortHeader("Output / 1M", "pricing.output1kTokens", true)}
+									{@render sortHeader("MMLU", "benchmarks.mmlu", true)}
+									<th scope="col" class="px-3 py-3 font-semibold">Status</th>
+								</tr>
+							</thead>
+							<tbody class="divide-y divide-slate-200 border-t border-slate-200 text-slate-700 dark:divide-gray-800 dark:border-gray-800 dark:text-slate-300">
+								{#each models as model (model.inferenceId)}
+									{@const selected = selectedIds.has(model.inferenceId)}
+									{@const mmlu = model.benchmarks?.mmlu}
+									<tr class={selected ? "bg-brand-50 dark:bg-brand-950/30" : "hover:bg-slate-50 dark:hover:bg-gray-900"}>
+										{#if selectionMode}
+											<td class="px-3 py-3">
+												<input type="checkbox" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+													checked={selected} aria-label={`Select ${model.name}`}
+													onchange={(event) => toggleSelection(model.inferenceId, event.currentTarget.checked, model.catalogModelId)} />
+											</td>
+										{/if}
+										<th scope="row" class="min-w-36 px-3 py-3 font-medium">
+											<a class="text-brand-700 hover:underline dark:text-brand-300" href={modelHref(model.inferenceId)}>{model.name}</a>
+										</th>
+										<td class="px-3 py-3">{model.providerLabel || "—"}</td>
+										<td class="px-3 py-3 capitalize">{model.outputModalities?.join(", ") || "—"}</td>
+										<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{model.contextTokens ? contextFormat.format(model.contextTokens) : "—"}</td>
+										<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatTokenPrice(model.pricing?.input1kTokens, model.pricing?.currency)}</td>
+										<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatTokenPrice(model.pricing?.output1kTokens, model.pricing?.currency)}</td>
+										<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{mmlu == null ? "—" : scoreFormat.format(mmlu > 1 ? mmlu / 100 : mmlu)}</td>
+										<td class="px-3 py-3 capitalize">{model.status || "—"}</td>
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{/if}
 
 				<!-- Pagination -->
 				{#if totalPages > 1}

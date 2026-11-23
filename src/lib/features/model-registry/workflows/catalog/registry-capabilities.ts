@@ -351,6 +351,7 @@ export function capabilitiesFromInputOutputModalities(
 const CONTEXT_WINDOW_OPTIONAL_LABELS = new Set<string>([
   "Text-to-image",
   "Image editing",
+  "Speech-to-text",
   "Text-to-speech",
   "Text-to-video",
   "Image-to-video",

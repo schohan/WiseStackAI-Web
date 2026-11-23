@@ -1,7 +1,9 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import CapabilityBadges from "../shared/CapabilityBadges.svelte";
+	import FilterPanel from "../shared/FilterPanel.svelte";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
+	import AdminProviders from "./AdminProviders.svelte";
 	import AdminScoringPanel from "./AdminScoringPanel.svelte";
 	import AdminRegistryModelDetailPanel from "./AdminRegistryModelDetailPanel.svelte";
 	import JsonDetailModal from "./ops/JsonDetailModal.svelte";
@@ -15,12 +17,16 @@
 		initialTab?: AdminRegistryTab;
 		initialStagedModelId?: string;
 		initialInferenceRef?: string;
+		initialSourceId?: string;
+		initialRunId?: string;
 	}
 
 	let {
 		initialTab = "staged",
 		initialStagedModelId = "",
 		initialInferenceRef = "",
+		initialSourceId = "",
+		initialRunId = "",
 	}: Props = $props();
 
 	interface StagedRow {
@@ -35,6 +41,10 @@
 		hasInferenceModel: boolean;
 		capabilities: string[];
 		fetchedAt: string;
+		sourceName?: string;
+		importRunId?: string;
+		reviewState: "new" | "update" | "blocked" | "unchanged";
+		reviewBlocker?: string;
 		lastRefresh?: LastRefresh;
 	}
 
@@ -75,6 +85,7 @@
 	}
 
 	interface PromotePreview {
+		revision: string;
 		stagedModelId: string;
 		inferenceId: string;
 		mode: "create" | "update" | "unchanged";
@@ -90,6 +101,8 @@
 	}
 
 	interface BulkPromotePreview {
+		candidates: Array<{ stagedModelId: string; displayName: string; inferenceId: string; mode: "create" | "update" }>;
+		revisions: Record<string, string>;
 		totalMatching: number;
 		promotable: number;
 		unchanged: number;
@@ -109,11 +122,11 @@
 
 	const STAGED_TABLE_HEADERS: Array<{ field: StagedSortField; label: string }> = [
 		{ field: "displayName", label: "Model" },
-		{ field: "providerName", label: "Provider" },
+		{ field: "providerName", label: "Model creator" },
 		{ field: "inferenceId", label: "Inference ID" },
 		{ field: "status", label: "Status" },
 		{ field: "fetchedAt", label: "Fetched" },
-		{ field: "hasInferenceModel", label: "Promoted for Inference" },
+
 	];
 
 	const INFERENCE_SORT_HEADERS: Array<{ field: InferenceSortField; label: string }> = [
@@ -128,6 +141,8 @@
 
 	let stagedModels = $state<StagedRow[]>([]);
 	let stagedTotal = $state(0);
+	let stagedPromotableCount = $state(0);
+	let stagedRequest = 0;
 	let stagedOffset = $state(0);
 	let stagedSearch = $state("");
 	let stagedSearchInput = $state("");
@@ -136,8 +151,30 @@
 	let stagedCapabilityFilters = $state<string[]>([]);
 	let stagedCapabilityCounts = $state<Record<string, number>>({});
 	let stagedProviderFilter = $state("");
+	let stagedSourceId = $state(initialSourceId);
+	let stagedRunId = $state(initialRunId);
+	let stagedReview = $state("pending");
+	let sources = $state<Array<{ id: string; name: string }>>([]);
+
+	const reviewLabels = {
+		new: "New model",
+		update: "Update to live model",
+		blocked: "Blocked",
+		unchanged: "Up to date",
+	};
+
+	function updateReviewScope() {
+		stagedOffset = 0;
+		clearStagedSelection();
+		const url = new URL(window.location.href);
+		for (const [key, value] of [["sourceId", stagedSourceId], ["runId", stagedRunId]]) {
+			if (value) url.searchParams.set(key, value);
+			else url.searchParams.delete(key);
+		}
+		history.replaceState(null, "", url);
+	}
+
 	let stagedProviderOptions = $state<Array<{ slug: string; name: string; count: number }>>([]);
-	let stagedFiltersOpen = $state(true);
 	let stagedSortField = $state<StagedSortField>("displayName");
 	let stagedSortOrder = $state<"asc" | "desc">("asc");
 
@@ -160,7 +197,6 @@
 	let inferenceProviderOptions = $state<
 		Array<{ providerPrefix: string; providerLabel: string; count: number }>
 	>([]);
-	let inferenceFiltersOpen = $state(true);
 	let inferenceSortField = $state<InferenceSortField>("updatedAt");
 	let inferenceSortOrder = $state<"asc" | "desc">("desc");
 
@@ -172,17 +208,18 @@
 
 	let promoteOpen = $state(false);
 	let promotePreviews = $state<PromotePreview[]>([]);
-	let promoteTargets = $state<StagedRow[]>([]);
+	let promoteTargets = $state<Array<Pick<StagedRow, "id" | "displayName" | "inferenceId">>>([]);
 	let promoteLoading = $state(false);
 	let promoteSubmitting = $state(false);
 	let promoteError = $state<string | null>(null);
 	let promoteSuccess = $state<string | null>(null);
-	let demoteTarget = $state<StagedRow | null>(null);
+	let demoteTarget = $state<Pick<StagedRow, "id" | "displayName" | "inferenceId"> | null>(null);
 	let demoteSubmitting = $state(false);
 	let demoteError = $state<string | null>(null);
 
 	let bulkPromoteOpen = $state(false);
 	let bulkPromotePreview = $state<BulkPromotePreview | null>(null);
+	let bulkPromoteFilters: Record<string, unknown> = {};
 	let bulkPromoteLoading = $state(false);
 	let bulkPromoteSubmitting = $state(false);
 	let bulkPromoteError = $state<string | null>(null);
@@ -213,7 +250,7 @@
 	let inferenceTotalPages = $derived(Math.max(1, Math.ceil(inferenceTotal / LIMIT)));
 	let selectedStagedCount = $derived(selectedStagedIds.size);
 	let allStagedPageSelected = $derived(
-		stagedModels.length > 0 && stagedModels.every((row) => selectedStagedIds.has(row.id)),
+		stagedModels.some(canPromote) && stagedModels.filter(canPromote).every((row) => selectedStagedIds.has(row.id)),
 	);
 	let promoteCreateCount = $derived(
 		promotePreviews.filter((preview) => preview.mode === "create").length,
@@ -227,12 +264,12 @@
 	let promoteActionableCount = $derived(promoteCreateCount + promoteUpdateCount);
 	let hasActiveCapabilityFilters = $derived(stagedCapabilityFilters.length > 0);
 	let hasActiveInferenceCapabilityFilters = $derived(inferenceCapabilityFilters.length > 0);
-	let hasActiveStagedFilters = $derived(
-		hasActiveCapabilityFilters || stagedProviderFilter.length > 0,
-	);
 	let stagedFilterCount = $derived(
-		stagedCapabilityFilters.length + (stagedProviderFilter ? 1 : 0),
+		stagedCapabilityFilters.length +
+		[stagedProviderFilter, stagedSourceId, stagedRunId, stagedFetchedFrom, stagedFetchedTo].filter(Boolean).length +
+		Number(stagedReview !== "pending"),
 	);
+	let hasActiveStagedFilters = $derived(stagedFilterCount > 0);
 	let stagedProviderFilterLabel = $derived(
 		stagedProviderOptions.find((provider) => provider.slug === stagedProviderFilter)?.name ??
 			stagedProviderFilter,
@@ -278,7 +315,11 @@
 	}
 
 	function buildStagedFilterBody(): Record<string, unknown> {
-		const body: Record<string, unknown> = {};
+		const body: Record<string, unknown> = { review: stagedReview };
+		if (stagedSourceId) body.sourceId = stagedSourceId;
+		if (stagedRunId) body.runId = stagedRunId;
+		if (stagedFetchedFrom) body.fetchedFrom = stagedFetchedFrom;
+		if (stagedFetchedTo) body.fetchedTo = stagedFetchedTo;
 		if (stagedSearch.trim()) body.search = stagedSearch.trim();
 		if (stagedCapabilityFilters.length) body.capabilities = stagedCapabilityFilters;
 		if (stagedProviderFilter) body.provider = stagedProviderFilter;
@@ -405,6 +446,7 @@
 	}
 
 	async function fetchStaged() {
+		const request = ++stagedRequest;
 		stagedLoading = true;
 		stagedError = null;
 		try {
@@ -413,6 +455,9 @@
 				offset: String(stagedOffset),
 			});
 			if (stagedSearch.trim()) params.set("search", stagedSearch.trim());
+			params.set("review", stagedReview);
+			if (stagedSourceId) params.set("sourceId", stagedSourceId);
+			if (stagedRunId) params.set("runId", stagedRunId);
 			if (stagedFetchedFrom) params.set("fetchedFrom", stagedFetchedFrom);
 			if (stagedFetchedTo) params.set("fetchedTo", stagedFetchedTo);
 			appendCapabilityParams(params, stagedCapabilityFilters);
@@ -429,17 +474,22 @@
 			const data = (await res.json()) as {
 				models: StagedRow[];
 				total: number;
+				promotableCount?: number;
 				capabilityCounts?: Record<string, number>;
 				providerOptions?: Array<{ slug: string; name: string; count: number }>;
 			};
+			if (request !== stagedRequest) return;
 			stagedModels = data.models;
 			stagedTotal = data.total;
+			stagedPromotableCount = data.promotableCount ?? 0;
 			stagedCapabilityCounts = data.capabilityCounts ?? {};
 			stagedProviderOptions = data.providerOptions ?? [];
 		} catch (err) {
-			stagedError = err instanceof Error ? err.message : "Failed to load staged models";
+			if (request === stagedRequest) {
+				stagedError = err instanceof Error ? err.message : "Failed to load staged models";
+			}
 		} finally {
-			stagedLoading = false;
+			if (request === stagedRequest) stagedLoading = false;
 		}
 	}
 
@@ -609,10 +659,6 @@
 		inferenceOffset = 0;
 	}
 
-	function toggleInferenceFiltersOpen() {
-		inferenceFiltersOpen = !inferenceFiltersOpen;
-	}
-
 	function toggleInferenceSort(field: InferenceSortField) {
 		if (inferenceSortField === field) {
 			inferenceSortOrder = inferenceSortOrder === "asc" ? "desc" : "asc";
@@ -647,14 +693,20 @@
 	function clearStagedFilters() {
 		stagedCapabilityFilters = [];
 		stagedProviderFilter = "";
-		stagedOffset = 0;
+		stagedSourceId = "";
+		stagedRunId = "";
+		stagedFetchedFrom = "";
+		stagedFetchedTo = "";
+		stagedReview = "pending";
+		updateReviewScope();
 	}
 
-	function toggleStagedFiltersOpen() {
-		stagedFiltersOpen = !stagedFiltersOpen;
+	function canPromote(row: StagedRow): boolean {
+		return row.reviewState === "new" || row.reviewState === "update";
 	}
 
 	function toggleStagedSelection(row: StagedRow, checked: boolean) {
+		if (checked && !canPromote(row)) return;
 		const nextIds = new Set(selectedStagedIds);
 		const nextRows = new Map(selectedStagedRows);
 		if (checked) {
@@ -671,7 +723,7 @@
 	function toggleAllStagedPageSelected(checked: boolean) {
 		const nextIds = new Set(selectedStagedIds);
 		const nextRows = new Map(selectedStagedRows);
-		for (const row of stagedModels) {
+		for (const row of stagedModels.filter(canPromote)) {
 			if (checked) {
 				nextIds.add(row.id);
 				nextRows.set(row.id, row);
@@ -689,11 +741,11 @@
 		selectedStagedRows = new Map();
 	}
 
-	function stagedRowById(id: string): StagedRow | undefined {
+	function stagedRowById(id: string): (Pick<StagedRow, "displayName"> & { identifier?: string }) | undefined {
 		return (
-			promoteTargets.find((row) => row.id === id) ??
 			selectedStagedRows.get(id) ??
-			stagedModels.find((row) => row.id === id)
+			stagedModels.find((row) => row.id === id) ??
+			promoteTargets.find((row) => row.id === id)
 		);
 	}
 
@@ -710,7 +762,7 @@
 		return data.preview;
 	}
 
-	async function openPromote(rows: StagedRow | StagedRow[]) {
+	async function openPromote(rows: Pick<StagedRow, "id" | "displayName" | "inferenceId"> | StagedRow[]) {
 		const targets = Array.isArray(rows) ? rows : [rows];
 		if (targets.length === 0) return;
 
@@ -743,7 +795,7 @@
 		promoteError = null;
 	}
 
-	function openDemote(row: StagedRow) {
+	function openDemote(row: Pick<StagedRow, "id" | "displayName" | "inferenceId">) {
 		demoteTarget = row;
 		demoteError = null;
 		demoteSubmitting = false;
@@ -793,13 +845,15 @@
 		try {
 			const results: Array<{ mode: string; inferenceId: string }> = [];
 			for (const target of promoteTargets) {
+				const preview = promotePreviews.find((item) => item.stagedModelId === target.id);
+				if (!preview || preview.mode === "unchanged") continue;
 				const res = await fetch(
 					`/api/admin/registry/staged-models/${target.id}/promote`,
 					{
 						method: "POST",
 						credentials: "include",
 						headers: { "Content-Type": "application/json" },
-						body: JSON.stringify({ confirm: true }),
+						body: JSON.stringify({ confirm: true, revision: preview.revision }),
 					},
 				);
 				if (!res.ok) {
@@ -841,6 +895,7 @@
 	}
 
 	async function openBulkPromoteAll() {
+		bulkPromoteFilters = buildStagedFilterBody();
 		bulkPromoteOpen = true;
 		bulkPromotePreview = null;
 		bulkPromoteError = null;
@@ -852,7 +907,7 @@
 				method: "POST",
 				credentials: "include",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify(buildStagedFilterBody()),
+				body: JSON.stringify(bulkPromoteFilters),
 			});
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -884,7 +939,7 @@
 				method: "POST",
 				credentials: "include",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ confirm: true, ...buildStagedFilterBody() }),
+				body: JSON.stringify({ confirm: true, ...bulkPromoteFilters, revisions: bulkPromotePreview.revisions }),
 			});
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
@@ -955,6 +1010,10 @@
 	});
 
 	onMount(() => {
+		void fetch("/api/admin/provider-connections").then(async (response) => {
+			if (response.ok) sources = (await response.json()).connections ?? [];
+		}).catch(() => {});
+
 		syncTabFromUrl();
 		const onPop = () => syncTabFromUrl();
 		window.addEventListener("popstate", onPop);
@@ -975,14 +1034,14 @@
 		onChange: (value: string) => void,
 	)}
 		<div class="max-w-sm">
-			<label for={id} class="form-label">Provider</label>
+			<label for={id} class="form-label">Model creator</label>
 			<select
 				{id}
 				class="form-select"
 				value={selected}
 				onchange={(event) => onChange(event.currentTarget.value)}
 			>
-				<option value="">All providers</option>
+				<option value="">All creators</option>
 				{#each options as option (option.value)}
 					<option value={option.value}>{option.label} ({option.count})</option>
 				{/each}
@@ -996,7 +1055,12 @@
 		</div>
 	{/if}
 
-	<div class="flex gap-2 border-b border-slate-200 dark:border-gray-700">
+	<div class="flex flex-wrap gap-2 border-b border-slate-200 dark:border-gray-700">
+		<button type="button"
+			class="px-4 py-2 text-sm font-medium border-b-2 -mb-px {activeTab === 'sources' ? 'border-brand-600 text-brand-600' : 'border-transparent text-slate-600 dark:text-slate-400'}"
+			onclick={() => setTab("sources")}>
+			Sources
+		</button>
 		<button
 			type="button"
 			class="px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors {activeTab === 'staged'
@@ -1004,7 +1068,7 @@
 				: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 			onclick={() => setTab("staged")}
 		>
-			Staged models
+			Review queue
 		</button>
 		<button
 			type="button"
@@ -1013,7 +1077,7 @@
 				: 'border-transparent text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}"
 			onclick={() => setTab("inference")}
 		>
-			Inference models
+			Live catalog
 		</button>
 		<button
 			type="button"
@@ -1026,52 +1090,40 @@
 		</button>
 	</div>
 
-	{#if activeTab === "scoring"}
+	{#if activeTab === "sources"}
+		<AdminProviders />
+	{:else if activeTab === "scoring"}
 		<AdminScoringPanel />
 	{:else if activeTab === "staged"}
-
-	<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-		<button
-			type="button"
-			class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-			aria-expanded={stagedFiltersOpen}
-			onclick={toggleStagedFiltersOpen}
-		>
-			<div>
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Filters</h2>
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					Counts reflect staged models matching your search
-					{#if hasActiveStagedFilters}
-						· {stagedFilterCount} filter{stagedFilterCount === 1 ? "" : "s"} active
-					{/if}
-				</p>
-			</div>
-			<div class="flex items-center gap-2 shrink-0">
-				{#if hasActiveStagedFilters}
-					<button
-						type="button"
-						class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
-						onclick={(e) => {
-							e.stopPropagation();
-							clearStagedFilters();
-						}}
-					>
-						Clear filters
-					</button>
+		<div class="flex items-start gap-2 sm:gap-4 lg:gap-6">
+			<FilterPanel activeCount={stagedFilterCount} onClear={clearStagedFilters}>
+				<label class="block text-sm">
+					<span class="form-label">Review status</span>
+					<select class="form-select" bind:value={stagedReview} onchange={updateReviewScope}>
+						<option value="pending">Needs review</option>
+						<option value="new">New models</option>
+						<option value="update">Updates to live models</option>
+						<option value="blocked">Blocked</option>
+						<option value="all">All staged models</option>
+					</select>
+				</label>
+				<label class="block text-sm">
+					<span class="form-label">Catalog source</span>
+					<select class="form-select" bind:value={stagedSourceId} onchange={updateReviewScope}>
+						<option value="">All sources</option>
+						<option value="unknown">Source connection unknown</option>
+						{#if stagedSourceId && stagedSourceId !== "unknown" && !sources.some((source) => source.id === stagedSourceId)}
+							<option value={stagedSourceId}>{stagedModels.find((row) => row.sourceName)?.sourceName ?? "Linked source"}</option>
+						{/if}
+						{#each sources as source (source.id)}
+							<option value={source.id}>{source.name}</option>
+						{/each}
+					</select>
+				</label>
+				{#if stagedRunId}
+					<a class="text-sm text-brand-600 hover:underline" href={`/app/admin/jobs?runId=${encodeURIComponent(stagedRunId)}`}>Sync run {shortJobId(stagedRunId)}</a>
+					<button type="button" class="text-sm text-slate-600 hover:underline" onclick={() => { stagedRunId = ""; updateReviewScope(); }}>Clear run filter</button>
 				{/if}
-				<svg
-					class="w-5 h-5 text-slate-400 transition-transform {stagedFiltersOpen ? 'rotate-180' : ''}"
-					fill="none"
-					stroke="currentColor"
-					viewBox="0 0 24 24"
-					aria-hidden="true"
-				>
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-				</svg>
-			</div>
-		</button>
-		{#if stagedFiltersOpen}
-			<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4 space-y-4">
 				{@render providerSelect(
 					"staged-provider-filter",
 					stagedProviderFilter,
@@ -1084,9 +1136,26 @@
 					compact
 					onToggle={toggleStagedCapability}
 				/>
-			</div>
-		{/if}
-	</section>
+				<label class="block text-sm">
+					Fetched from
+					<input
+						type="date"
+						bind:value={stagedFetchedFrom}
+						onchange={() => (stagedOffset = 0)}
+						class="form-input mt-1 block"
+					/>
+				</label>
+				<label class="block text-sm">
+					Fetched to
+					<input
+						type="date"
+						bind:value={stagedFetchedTo}
+						onchange={() => (stagedOffset = 0)}
+						class="form-input mt-1 block"
+					/>
+				</label>
+			</FilterPanel>
+			<div class="min-w-0 flex-1 space-y-4">
 
 	{#if !stagedLoading && Object.keys(stagedCapabilityCounts).length > 0}
 		<p class="text-sm text-slate-600 dark:text-slate-400">
@@ -1118,31 +1187,13 @@
 					Search
 				</button>
 			</div>
-			<label class="text-xs text-slate-500 dark:text-slate-400">
-				Fetched from
-				<input
-					type="date"
-					bind:value={stagedFetchedFrom}
-					onchange={() => (stagedOffset = 0)}
-					class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-slate-900 dark:text-white px-2 py-2 text-sm"
-				/>
-			</label>
-			<label class="text-xs text-slate-500 dark:text-slate-400">
-				Fetched to
-				<input
-					type="date"
-					bind:value={stagedFetchedTo}
-					onchange={() => (stagedOffset = 0)}
-					class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-slate-900 dark:text-white px-2 py-2 text-sm"
-				/>
-			</label>
-			{#if !stagedLoading && stagedTotal > 0}
+			{#if !stagedLoading && stagedPromotableCount > 0}
 				<button
 					type="button"
 					onclick={openBulkPromoteAll}
 					class="shrink-0 px-4 py-2 rounded-md border border-brand-600 text-brand-700 dark:text-brand-300 text-sm font-medium hover:bg-brand-50 dark:hover:bg-brand-950/30"
 				>
-					Promote all matching ({stagedTotal})
+					Preview bulk promotion ({stagedPromotableCount})
 				</button>
 			{/if}
 		</div>
@@ -1155,7 +1206,7 @@
 			<p class="text-sm text-slate-500 dark:text-slate-400">
 				{hasActiveStagedFilters || stagedSearch
 					? "No staged models match your filters."
-					: "No staged models found."}
+					: "No models need review. Sync a source to check for changes."}
 			</p>
 		{:else}
 			{#if selectedStagedCount > 0}
@@ -1192,7 +1243,8 @@
 									checked={allStagedPageSelected}
 									indeterminate={!allStagedPageSelected && stagedModels.some((row) => selectedStagedIds.has(row.id))}
 									onchange={(e) => toggleAllStagedPageSelected(e.currentTarget.checked)}
-									aria-label="Select all staged models on this page"
+									aria-label="Select all promotable models on this page"
+									disabled={!stagedModels.some(canPromote)}
 									class="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500"
 								/>
 							</th>
@@ -1231,6 +1283,7 @@
 									</button>
 								</th>
 							{/each}
+							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Review status</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Last run</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Actions</th>
 						</tr>
@@ -1244,6 +1297,7 @@
 										checked={selectedStagedIds.has(row.id)}
 										onchange={(e) => toggleStagedSelection(row, e.currentTarget.checked)}
 										aria-label="Select {row.displayName}"
+										disabled={!canPromote(row)}
 										class="rounded border-slate-300 dark:border-gray-600 text-brand-600 focus:ring-brand-500"
 									/>
 								</td>
@@ -1257,7 +1311,7 @@
 										<div class="text-xs text-slate-500 dark:text-slate-400">{row.identifier}</div>
 									</button>
 								</td>
-								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.providerName}</td>
+								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.providerName}<div class="text-xs text-slate-500">{row.sourceName ?? "Source unknown"}</div></td>
 								<td class="px-4 py-3 text-sm">
 									<CapabilityBadges capabilities={row.capabilities} />
 								</td>
@@ -1265,10 +1319,9 @@
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.status}</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300 whitespace-nowrap">{formatDateTime(row.fetchedAt)}</td>
 								<td class="px-4 py-3 text-sm">
-									{#if row.hasInferenceModel}
-										<span class="inline-flex rounded-full bg-green-100 dark:bg-green-900/40 px-2 py-0.5 text-xs text-green-800 dark:text-green-200">Yes</span>
-									{:else}
-										<span class="inline-flex rounded-full bg-amber-100 dark:bg-amber-900/40 px-2 py-0.5 text-xs text-amber-800 dark:text-amber-200">No</span>
+									<span class="font-medium">{reviewLabels[row.reviewState]}</span>
+									{#if row.reviewBlocker}
+										<div class="text-xs text-slate-500">{row.reviewBlocker}</div>
 									{/if}
 								</td>
 								<td class="px-4 py-3 text-sm whitespace-nowrap">
@@ -1288,21 +1341,13 @@
 									{/if}
 								</td>
 								<td class="px-4 py-3 text-sm">
-									{#if row.hasInferenceModel}
-										<button
-											type="button"
-											onclick={() => openDemote(row)}
-											class="text-red-600 dark:text-red-400 hover:underline font-medium"
-										>
-											Demote
-										</button>
-									{:else}
+									{#if row.reviewState === "new" || row.reviewState === "update"}
 										<button
 											type="button"
 											onclick={() => openPromote(row)}
 											class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
 										>
-											Promote
+											{row.reviewState === "update" ? "Review update" : "Review and promote"}
 										</button>
 									{/if}
 								</td>
@@ -1338,64 +1383,25 @@
 				</div>
 			{/if}
 		{/if}
+			</div>
+		</div>
 	{:else}
-		<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900">
-			<button
-				type="button"
-				class="flex w-full items-center justify-between gap-3 px-4 py-3 text-left"
-				aria-expanded={inferenceFiltersOpen}
-				onclick={toggleInferenceFiltersOpen}
-			>
-				<div>
-					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Filters</h2>
-					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						Counts reflect inference models matching your search
-						{#if hasActiveInferenceFilters}
-							· {inferenceFilterCount} filter{inferenceFilterCount === 1 ? "" : "s"} active
-						{/if}
-					</p>
-				</div>
-				<div class="flex items-center gap-2 shrink-0">
-					{#if hasActiveInferenceFilters}
-						<button
-							type="button"
-							class="text-xs font-medium text-brand-600 dark:text-brand-400 hover:underline"
-							onclick={(e) => {
-								e.stopPropagation();
-								clearInferenceFilters();
-							}}
-						>
-							Clear filters
-						</button>
-					{/if}
-					<svg
-						class="w-5 h-5 text-slate-400 transition-transform {inferenceFiltersOpen ? 'rotate-180' : ''}"
-						fill="none"
-						stroke="currentColor"
-						viewBox="0 0 24 24"
-						aria-hidden="true"
-					>
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7" />
-					</svg>
-				</div>
-			</button>
-			{#if inferenceFiltersOpen}
-				<div class="border-t border-slate-200 dark:border-gray-700 px-4 py-4 space-y-4">
-					{@render providerSelect(
-						"inference-provider-filter",
-						inferenceProviderFilter,
-						inferenceProviderSelectOptions,
-						setInferenceProvider,
-					)}
-					<CapabilityFilterTiers
-						selected={inferenceCapabilityFilters}
-						counts={inferenceCapabilityCounts}
-						compact
-						onToggle={toggleInferenceCapability}
-					/>
-				</div>
-			{/if}
-		</section>
+		<div class="flex items-start gap-2 sm:gap-4 lg:gap-6">
+			<FilterPanel activeCount={inferenceFilterCount} onClear={clearInferenceFilters}>
+				{@render providerSelect(
+					"inference-provider-filter",
+					inferenceProviderFilter,
+					inferenceProviderSelectOptions,
+					setInferenceProvider,
+				)}
+				<CapabilityFilterTiers
+					selected={inferenceCapabilityFilters}
+					counts={inferenceCapabilityCounts}
+					compact
+					onToggle={toggleInferenceCapability}
+				/>
+			</FilterPanel>
+			<div class="min-w-0 flex-1 space-y-4">
 
 		<div class="flex gap-2">
 			<input
@@ -1566,6 +1572,8 @@
 				{/each}
 			</div>
 		{/if}
+			</div>
+		</div>
 	{/if}
 </div>
 
@@ -1805,6 +1813,23 @@
 						{/if}
 					</ul>
 
+					{#if bulkPromotePreview.candidates.length}
+						<details class="rounded-md border border-slate-200 p-3 dark:border-gray-700">
+							<summary class="cursor-pointer font-medium">Models to publish</summary>
+							<ul class="mt-2 max-h-48 divide-y divide-slate-200 overflow-y-auto dark:divide-gray-700">
+								{#each bulkPromotePreview.candidates as model (model.stagedModelId)}
+									<li class="flex items-start justify-between gap-3 py-2">
+										<div>
+											<p>{model.displayName}</p>
+											<p class="font-mono text-xs text-slate-500">{model.inferenceId}</p>
+										</div>
+										<span class="text-xs">{model.mode === "create" ? "New" : "Update"}</span>
+									</li>
+								{/each}
+							</ul>
+						</details>
+					{/if}
+
 					{#if bulkPromotePreview.skipped.length > 0}
 						<button
 							type="button"
@@ -1889,7 +1914,40 @@
 				{:else if detailData?.error}
 					<p class="text-sm text-red-600 dark:text-red-400">{String(detailData.error)}</p>
 				{:else if detailData}
-					<AdminRegistryModelDetailPanel
+					{#if detailData.kind === "inference" && typeof detailData.stagedModelId === "string"}
+					<div class="mb-4 flex flex-wrap gap-3">
+						<a class="text-sm text-brand-600 hover:underline" href={`/app/admin/registry?tab=staged&stagedModelId=${encodeURIComponent(detailData.stagedModelId)}`}>{detailData.hasPendingUpdate ? "Review update" : "View staged model"}</a>
+						<button type="button" class="text-sm text-red-600 hover:underline" onclick={() => {
+							if (detailData?.kind !== "inference") return;
+							const { stagedModelId, name, inferenceId } = detailData;
+							if (typeof stagedModelId !== "string" || typeof name !== "string" || typeof inferenceId !== "string") return;
+							closeDetail();
+							openDemote({ id: stagedModelId, displayName: name, inferenceId });
+						}}>Demote</button>
+					</div>
+				{/if}
+				{#if detailData.kind === "staged" && typeof detailData.id === "string"}
+					<div class="mb-4 flex flex-wrap gap-3">
+						{#if typeof detailData.importRunId === "string"}
+							<a class="text-sm text-brand-600 hover:underline" href={`/app/admin/jobs?runId=${encodeURIComponent(detailData.importRunId)}`}>View import run</a>
+						{/if}
+						{#if detailData.reviewState === "new" || detailData.reviewState === "update"}
+							<button type="button" class="text-sm font-medium text-brand-600 hover:underline" onclick={() => {
+								const id = detailData?.id;
+								const displayName = detailData?.displayName;
+								const inferenceId = detailData?.inferenceId;
+								if (typeof id !== "string" || typeof displayName !== "string" || typeof inferenceId !== "string") return;
+								closeDetail();
+								void openPromote({ id, displayName, inferenceId });
+							}}>
+								{detailData.reviewState === "update" ? "Review update" : "Review and promote"}
+							</button>
+						{:else if detailData.reviewBlocker}
+							<p class="text-sm text-amber-700 dark:text-amber-400">{detailData.reviewBlocker}</p>
+						{/if}
+					</div>
+				{/if}
+				<AdminRegistryModelDetailPanel
 						data={detailData}
 						onOpenJson={openJsonModal}
 						onComplianceSaved={() => {

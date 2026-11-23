@@ -16,6 +16,8 @@
 		displayName: string;
 		identifier: string;
 		providerName: string;
+		sourceName?: string;
+		importRunId?: string;
 		providerSlug: string;
 		status: string;
 		dataQuality: string;
@@ -54,6 +56,9 @@
 		status?: string;
 		dataQuality?: string;
 		providerLabel: string;
+		sourceName?: string;
+		importRunId?: string;
+		hostingProviders?: string[];
 		contextTokens: number;
 		capabilities: string[];
 		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
@@ -109,7 +114,9 @@
 				{ kind: "text", label: "Staged model ID", value: data.id, mono: true },
 				{ kind: "text", label: "Display name", value: data.displayName },
 				{ kind: "text", label: "Identifier", value: data.identifier, mono: true },
-				{ kind: "text", label: "Provider", value: `${data.providerName} (${data.providerSlug})` },
+				{ kind: "text", label: "Model creator", value: `${data.providerName} (${data.providerSlug})` },
+				{ kind: "text", label: "Catalog source", value: data.sourceName ?? "Source unknown" },
+				{ kind: "text", label: "Import run", value: data.importRunId, mono: true },
 				{ kind: "badge", label: "Status", value: data.status },
 				{ kind: "badge", label: "Data quality", value: data.dataQuality },
 				{ kind: "text", label: "Inference ID", value: data.inferenceId, mono: true },
@@ -156,7 +163,10 @@
 			{ kind: "text", label: "Mongo ID", value: data.mongoId || "—", mono: true },
 			{ kind: "text", label: "Name", value: data.name },
 			{ kind: "text", label: "Inference ID", value: data.inferenceId, mono: true },
-			{ kind: "text", label: "Provider", value: data.providerLabel },
+			{ kind: "text", label: "Model creator", value: data.providerLabel },
+			{ kind: "text", label: "Catalog source", value: data.sourceName ?? "Source unknown" },
+			{ kind: "text", label: "Import run", value: data.importRunId, mono: true },
+			{ kind: "text", label: "Available inference providers", value: data.hostingProviders?.join(", ") },
 		];
 		if (data.status) fields.push({ kind: "badge", label: "Status", value: data.status });
 		if (data.dataQuality) {

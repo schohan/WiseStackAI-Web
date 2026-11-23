@@ -170,6 +170,7 @@
 		evaluationId: string;
 		workspaceId?: string;
 		activeTeamId?: string;
+		planningEnabled?: boolean;
 		/** When true, omit shell-level chrome (breadcrumb, padding) — parent layout provides it. */
 		embedded?: boolean;
 		onback: () => void;
@@ -180,6 +181,7 @@
 		evaluationId,
 		workspaceId = "",
 		activeTeamId = "",
+		planningEnabled = false,
 		embedded = false,
 		onback,
 	}: Props = $props();
@@ -209,9 +211,6 @@
 	let baselineModelId = $state("");
 	let caseFilters = $state<CaseFilters>({ modelId: "all", tag: "all", status: "all", minScore: null });
 	let casePage = $state(0);
-	let traceByResultId = $state<Record<string, unknown[] | null>>({});
-	let loadingTraceId = $state<string | null>(null);
-	let traceEndpointAvailable = $state(true);
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
 	let canonicalLinkHint = $state<{
 		datasetId: string;
@@ -598,29 +597,6 @@
 	function updateCaseFilters(update: Partial<CaseFilters>) {
 		caseFilters = { ...caseFilters, ...update };
 		casePage = 0;
-	}
-
-	async function loadTrace(result: EvaluationResult) {
-		const resultId = result._id;
-		if (!traceEndpointAvailable || traceByResultId[resultId] !== undefined) return;
-		loadingTraceId = resultId;
-		try {
-			const response = await fetch(
-				`/api/orgs/${orgId}/evaluations/${evaluationId}/traces?modelId=${encodeURIComponent(result.modelId)}&metadataKey=resultId&metadataValue=${encodeURIComponent(resultId)}`,
-			);
-			if (response.status === 404 || response.status === 405) {
-				traceEndpointAvailable = false;
-				traceByResultId = { ...traceByResultId, [resultId]: null };
-				return;
-			}
-			if (!response.ok) throw new Error("Trace unavailable");
-			const data = (await response.json()) as { traces?: unknown[]; events?: unknown[]; trace?: unknown[] };
-			traceByResultId = { ...traceByResultId, [resultId]: data.traces ?? data.events ?? data.trace ?? [] };
-		} catch {
-			traceByResultId = { ...traceByResultId, [resultId]: null };
-		} finally {
-			loadingTraceId = null;
-		}
 	}
 
 	const linkedPresetId = $derived(evaluation?.presetId ?? workspaceId ?? "");
@@ -1112,6 +1088,11 @@
 								{/if}
 							</p>
 						</div>
+						{#if planningEnabled}
+							<a class="inline-block text-sm text-primary underline" href={`${FIND_ROUTES.workspaceSettings(workspaceId)}#workload-planning`}>
+								Configure workload
+							</a>
+						{/if}
 						{#if recommendations.length > 0}
 							{@render recommendationCards()}
 						{/if}
@@ -1341,14 +1322,6 @@
 									<div class="rounded-lg border border-primary/30 p-3 text-sm">
 										<p class="font-medium">Evaluator evidence</p>
 										<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.evaluatorEvidence ?? item.metadata.evaluatorEvidence, null, 2)}</pre>
-									</div>
-								{/if}
-								{#if traceEndpointAvailable}
-									<div>
-										<button class="btn btn--secondary text-xs" onclick={() => loadTrace(item)} disabled={loadingTraceId === item._id}>{loadingTraceId === item._id ? "Loading trace…" : "Load trace timeline"}</button>
-										{#if traceByResultId[item._id]}
-											<ol class="mt-3 space-y-2 border-l border-slate-200 pl-4 text-xs">{#each traceByResultId[item._id] ?? [] as event, index (index)}<li>{JSON.stringify(event)}</li>{/each}</ol>
-										{/if}
 									</div>
 								{/if}
 							</div>

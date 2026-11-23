@@ -29,6 +29,22 @@ export class GoldenSynthesisJobRepository {
     return await this.col().findOne({ _id: id, organizationId: this.orgId });
   }
 
+  async listDrafts(evaluationId: ObjectId | null, createdBy: ObjectId, teamId: ObjectId | null) {
+    return await this.col().find(
+      {
+        organizationId: this.orgId,
+        createdBy,
+        status: { $nin: ["committed", "cancelled"] },
+        $or: [
+          ...(evaluationId && teamId ? [{ evaluationId, teamId, datasetScope: "evaluation" as const }] : []),
+          { datasetScope: "org" },
+          ...(teamId ? [{ teamId, datasetScope: "team" as const }] : []),
+        ],
+      },
+      { projection: { _id: 1, datasetName: 1, datasetScope: 1, status: 1 } },
+    ).sort({ _id: -1 }).toArray();
+  }
+
   async update(
     id: ObjectId,
     patch: Partial<GoldenSynthesisJobDocument>,

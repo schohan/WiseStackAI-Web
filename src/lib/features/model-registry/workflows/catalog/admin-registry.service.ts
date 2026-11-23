@@ -1,3 +1,9 @@
+import {
+  REGISTRY_REFRESH_JOBS_COLLECTION,
+  type RegistryRefreshJobDocument,
+} from "../../../model-ingestion/workflows/job-management/registry-refresh.schema";
+import { modelCreatorLabel } from "./model-creator-label";
+import { createHash } from "node:crypto";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
@@ -15,6 +21,7 @@ import {
   buildInferenceUpdatePatch,
   diffInferenceDocuments,
   resolveInferenceId,
+  resolveOpenRouterProviderSlug,
 } from "./staged-to-inference";
 import {
   computeRegistryCapabilityCounts,
@@ -67,8 +74,14 @@ function jsonPlain(value: unknown): unknown {
   }
 }
 
+export class PromotionReviewConflictError extends Error {}
+
 export interface AdminStagedModelDetail {
   kind: "staged";
+  sourceName?: string;
+  importRunId?: string;
+  reviewState: AdminStagedModelRow["reviewState"];
+  reviewBlocker?: string;
   id: string;
   providerId: string;
   displayName: string;
@@ -100,6 +113,10 @@ export interface AdminStagedModelDetail {
 }
 
 export interface AdminInferenceModelDetail {
+  sourceName?: string;
+  importRunId?: string;
+  hasPendingUpdate?: boolean;
+  hostingProviders: string[];
   kind: "inference";
   mongoId: string;
   inferenceId: string;
@@ -132,6 +149,11 @@ export interface AdminStagedModelRow {
   hasInferenceModel: boolean;
   capabilities: string[];
   fetchedAt: string;
+  sourceId?: string;
+  sourceName?: string;
+  importRunId?: string;
+  reviewState: "new" | "update" | "blocked" | "unchanged";
+  reviewBlocker?: string;
   lastRefresh?: {
     jobId: string;
     at: string;
@@ -157,11 +179,15 @@ export interface AdminRegistryListResult<T> {
   capabilityCounts: Record<string, number>;
   /** Providers present after search, date, and capability filters (provider filter excluded). */
   providerOptions?: StagedProviderOption[];
+  sourceCounts?: Record<string, number>;
+  promotableCount?: number;
   limit: number;
   offset: number;
 }
 
 export interface PromotePreviewResult {
+  revision: string;
+  source?: { sourceId: string; sourceName: string; runId: string };
   stagedModelId: string;
   inferenceId: string;
   mode: "create" | "update" | "unchanged";
@@ -183,6 +209,8 @@ export interface BulkPromotePreviewResult {
   promotable: number;
   unchanged: number;
   promotableIds: string[];
+  candidates: Array<{ stagedModelId: string; displayName: string; inferenceId: string; mode: "create" | "update" }>;
+  revisions: Record<string, string>;
   skipped: BulkPromoteSkippedRow[];
   summary: { create: number; update: number; unchanged: number };
 }
@@ -209,7 +237,7 @@ export class AdminRegistryService {
   private auditRepo: AuditLogRepository;
   private refreshOutcomes: RegistryRefreshOutcomeRepository;
 
-  constructor(db: Db) {
+  constructor(private db: Db) {
     this.catalogRepo = new ModelRegistryRepository(db);
     this.inferenceRepo = new InferenceModelRepository(db);
     this.inferenceRegistry = new InferenceRegistryService(db);
@@ -238,6 +266,9 @@ export class AdminRegistryService {
       fetchedFrom,
       fetchedTo,
       provider: providerFilter,
+      sourceId,
+      runId,
+      review,
       ...baseFilters
     } = filters;
 
@@ -246,11 +277,28 @@ export class AdminRegistryService {
       this.inferenceRepo.loadAllInferenceModels(),
     ]);
 
-    const existingInference = new Set<string>();
+    const existingInference = new Map<string, Record<string, unknown>>();
     for (const raw of rawInferenceDocs) {
-      const inferenceId = openRouterIdOf(unwrapInferenceDocument(raw));
-      if (inferenceId) existingInference.add(inferenceId);
+      const inference = unwrapInferenceDocument(raw);
+      const inferenceId = openRouterIdOf(inference);
+      if (inferenceId) existingInference.set(inferenceId, inference);
     }
+
+    const legacyRunIds = new Map<string, ObjectId>();
+    for (const model of allModels) {
+      const jobId = model.lastRefresh?.jobId;
+      if (!model.catalogImport && jobId && model.primarySource) {
+        legacyRunIds.set(jobId.toString(), jobId);
+      }
+    }
+    const legacyRuns = legacyRunIds.size
+      ? await this.db.collection<RegistryRefreshJobDocument>(REGISTRY_REFRESH_JOBS_COLLECTION)
+        .find({ _id: { $in: [...legacyRunIds.values()] } })
+        .project<Pick<RegistryRefreshJobDocument, "_id" | "sources" | "sourceNames" | "providerConnectionId" | "providerConnectionIds">>({
+          sources: 1, sourceNames: 1, providerConnectionId: 1, providerConnectionIds: 1,
+        }).toArray()
+      : [];
+    const legacyRunById = new Map(legacyRuns.map((run) => [run._id.toString(), run]));
 
     const modelById = new Map<string, ModelDocument>();
     const allRows: AdminStagedModelRow[] = allModels.flatMap((model) => {
@@ -258,18 +306,54 @@ export class AdminRegistryService {
       if (!provider) return [];
       const inferenceId = resolveInferenceId(model, provider);
       const id = model._id.toString();
+      const imported = model.catalogImport;
+      const importRunId = imported?.runId.toString() ?? model.lastRefresh?.jobId.toString();
+      const legacyRun = !imported && importRunId ? legacyRunById.get(importRunId) : undefined;
+      const legacySource = legacyRun?.sources.length === 1 ? legacyRun.sources[0] : undefined;
+      const legacyConnectionId = legacyRun?.providerConnectionIds?.length === 1
+        ? legacyRun.providerConnectionIds[0]
+        : !legacyRun?.providerConnectionIds?.length ? legacyRun?.providerConnectionId : undefined;
+      const sourceMatches = model.primarySource === "openrouter"
+        ? legacySource === "openrouter"
+        : model.primarySource === "direct" && (legacySource === "openai-compatible" || legacySource === "anthropic");
+      const inferredSourceId = sourceMatches ? legacyConnectionId?.toString() : undefined;
+      const modelSourceId = imported?.sourceId.toString() ?? inferredSourceId;
+      if (sourceId && (modelSourceId ?? "unknown") !== sourceId) return [];
+      const latestRefresh = model.lastRefresh;
+      const updatedInRun = latestRefresh?.jobId.toString() === runId &&
+        (latestRefresh?.outcome === "created" || latestRefresh?.outcome === "updated");
+      if (runId && importRunId !== runId && !updatedInRun) return [];
+
+      const live = existingInference.get(inferenceId);
+      const validation = validateStagedForPromotion(model, provider);
+      let reviewState: AdminStagedModelRow["reviewState"] = "blocked";
+      if (validation.ok) {
+        reviewState = live
+          ? (diffInferenceDocuments(live, buildInferencePayloadFromStaged(model, provider, inferenceId)).length
+            ? "update"
+            : "unchanged")
+          : "new";
+      }
+      if (review === "pending" && reviewState === "unchanged") return [];
+      if (review && review !== "all" && review !== "pending" && reviewState !== review) return [];
+
       modelById.set(id, model);
       return [
         {
           id,
           displayName: model.displayName,
           identifier: model.identifier,
-          providerName: provider.name,
+          providerName: modelCreatorLabel(resolveOpenRouterProviderSlug(provider), provider.name),
           providerSlug: provider.slug,
           status: model.status,
           dataQuality: model.dataQuality,
           inferenceId,
-          hasInferenceModel: existingInference.has(inferenceId),
+          hasInferenceModel: Boolean(live),
+          sourceId: modelSourceId,
+          sourceName: imported?.sourceName ?? (inferredSourceId ? legacyRun?.sourceNames?.[0] : undefined) ?? (model.primarySource === "openrouter" ? "OpenRouter" : undefined),
+          importRunId,
+          reviewState,
+          reviewBlocker: validation.ok ? undefined : validation.message,
           capabilities: resolveStagedModelCapabilities(model),
           fetchedAt:
             toIsoString(model.updatedAt) ??
@@ -342,6 +426,12 @@ export class AdminRegistryService {
       total: rows.length,
       capabilityCounts,
       providerOptions,
+      promotableCount: rows.filter((row) => row.reviewState === "new" || row.reviewState === "update").length,
+      sourceCounts: rows.reduce<Record<string, number>>((counts, row) => {
+        const source = row.sourceId ?? "unknown";
+        counts[source] = (counts[source] ?? 0) + 1;
+        return counts;
+      }, {}),
       limit: pageLimit,
       offset: pageOffset,
     };
@@ -355,14 +445,23 @@ export class AdminRegistryService {
     const inferenceId = resolveInferenceId(staged, provider);
     const existingDoc = await this.inferenceRepo.findOneByOpenRouterId(inferenceId);
     const refreshHistory = await this.refreshOutcomes.listRecentRuns(inferenceId);
+    const validation = validateStagedForPromotion(staged, provider);
+    const changes = existingDoc && diffInferenceDocuments(
+      unwrapInferenceDocument(existingDoc),
+      buildInferencePayloadFromStaged(staged, provider, inferenceId),
+    );
 
     return {
       kind: "staged",
+      reviewState: !validation.ok ? "blocked" : !changes ? "new" : changes.length ? "update" : "unchanged",
+      reviewBlocker: validation.ok ? undefined : validation.message,
       id: staged._id.toString(),
       providerId: provider._id.toString(),
       displayName: staged.displayName,
       identifier: staged.identifier,
-      providerName: staged.provider.name,
+      providerName: modelCreatorLabel(resolveOpenRouterProviderSlug(provider), provider.name),
+      sourceName: staged.catalogImport?.sourceName ?? (staged.primarySource === "openrouter" ? "OpenRouter" : undefined),
+      importRunId: staged.catalogImport?.runId.toString(),
       providerSlug: staged.provider.slug,
       status: staged.status,
       dataQuality: staged.dataQuality,
@@ -406,8 +505,24 @@ export class AdminRegistryService {
     const rawDoc =
       (await this.inferenceRepo.findOneByOpenRouterId(detail.inferenceId)) ?? null;
     const root = rawDoc as Record<string, unknown> | null;
+    const catalog = detail.catalogRaw;
+    const publication = root?.publication as { source?: { sourceName: string; runId: string } } | undefined;
+    const catalogModel = detail.catalogModelId && ObjectId.isValid(detail.catalogModelId)
+      ? await this.catalogRepo.findModelById(new ObjectId(detail.catalogModelId))
+      : null;
+    const provider = catalogModel && await this.catalogRepo.findProviderById(catalogModel.providerId);
+    const hasPendingUpdate = Boolean(rawDoc && catalogModel && provider &&
+      resolveInferenceId(catalogModel, provider) === detail.inferenceId &&
+      diffInferenceDocuments(
+        unwrapInferenceDocument(rawDoc),
+        buildInferencePayloadFromStaged(catalogModel, provider, detail.inferenceId),
+      ).length);
 
     return {
+      sourceName: publication?.source?.sourceName ?? (!publication && catalog?.primarySource === "openrouter" ? "OpenRouter" : undefined),
+      importRunId: publication?.source?.runId,
+      hasPendingUpdate,
+      hostingProviders: [...new Set(detail.enrichment.hostingEndpoints?.map((endpoint) => endpoint.providerName))],
       kind: "inference",
       mongoId: rawDoc?._id?.toString() ?? "",
       inferenceId: detail.inferenceId,
@@ -528,19 +643,34 @@ export class AdminRegistryService {
     };
   }
 
-  async previewPromote(stagedModelId: string): Promise<PromotePreviewResult> {
+  async previewPromote(stagedModelId: string, verify = false): Promise<PromotePreviewResult> {
     const staged = await this.loadStagedWithProvider(stagedModelId);
     const provider = await this.catalogRepo.findProviderById(staged.providerId);
     if (!provider) throw new ModelNotFoundError(stagedModelId);
 
     const inferenceId = resolveInferenceId(staged, provider);
+    if (verify) {
+      const validation = validateStagedForPromotion(staged, provider);
+      if (!validation.ok) throw new PromotionReviewConflictError(validation.message);
+    }
     const proposed = buildInferencePayloadFromStaged(staged, provider, inferenceId);
     const existingDoc = await this.inferenceRepo.findOneByOpenRouterId(inferenceId);
+    const imported = staged.catalogImport;
+    const source = imported && {
+      sourceId: imported.sourceId.toString(),
+      sourceName: imported.sourceName,
+      runId: imported.runId.toString(),
+    };
+    const revision = createHash("sha256")
+      .update(JSON.stringify([staged.updatedAt, proposed, existingDoc, source]))
+      .digest("hex");
 
     if (!existingDoc) {
       return {
         stagedModelId,
         inferenceId,
+        revision,
+        source,
         mode: "create",
         changes: Object.entries(proposed).map(([path, proposedValue]) => ({
           path,
@@ -556,6 +686,8 @@ export class AdminRegistryService {
     return {
       stagedModelId,
       inferenceId,
+      revision,
+      source,
       mode: changes.length === 0 ? "unchanged" : "update",
       changes,
       proposed,
@@ -566,14 +698,18 @@ export class AdminRegistryService {
   async promoteStagedModel(
     stagedModelId: string,
     ctx: AdminContext,
-    options?: { recordAudit?: boolean },
+    options?: { recordAudit?: boolean; expectedRevision?: string },
   ): Promise<{
     inferenceId: string;
     mode: "create" | "update" | "unchanged";
     inferenceModelId: string;
   }> {
-    const preview = await this.previewPromote(stagedModelId);
+    const preview = await this.previewPromote(stagedModelId, Boolean(options?.expectedRevision));
+    if (options?.expectedRevision && options.expectedRevision !== preview.revision) {
+      throw new PromotionReviewConflictError("This model changed after preview. Review it again before promoting.");
+    }
     const recordAudit = options?.recordAudit !== false;
+    const publication = { revision: preview.revision, source: preview.source, promotedBy: ctx.actorId, at: new Date() };
 
     if (preview.mode === "unchanged") {
       const existingDoc = await this.inferenceRepo.findOneByOpenRouterId(preview.inferenceId);
@@ -589,6 +725,7 @@ export class AdminRegistryService {
       const insertedId = await this.inferenceRepo.insertInferenceModel({
         ...preview.proposed,
         promotedAt: now,
+        publication,
       });
       if (recordAudit) {
         await this.auditRepo.log(
@@ -607,6 +744,7 @@ export class AdminRegistryService {
               inferenceId: preview.inferenceId,
               mode: "create",
               name: preview.proposed.name,
+              publication,
             },
             headers: ctx.headers,
           }),
@@ -628,6 +766,7 @@ export class AdminRegistryService {
       patch.promotedAt = new Date();
     }
     patch.stagedModelId = preview.stagedModelId;
+    patch.publication = publication;
 
     const updated = await this.inferenceRepo.updateInferenceModelById(
       existingDoc._id,
@@ -654,6 +793,7 @@ export class AdminRegistryService {
             stagedModelId,
             inferenceId: preview.inferenceId,
             mode: "update",
+            publication,
             changedFields,
           },
           headers: ctx.headers,
@@ -720,6 +860,8 @@ export class AdminRegistryService {
     const skipped: BulkPromoteSkippedRow[] = [];
     const seenInferenceIds = new Set<string>();
     const promotableIds: string[] = [];
+    const revisions: Record<string, string> = {};
+    const candidates: BulkPromotePreviewResult["candidates"] = [];
     let create = 0;
     let update = 0;
     let unchanged = 0;
@@ -766,6 +908,15 @@ export class AdminRegistryService {
 
       try {
         const preview = await this.previewPromote(row.id);
+        if (preview.mode !== "unchanged") {
+          revisions[row.id] = preview.revision;
+          candidates.push({
+            stagedModelId: row.id,
+            displayName: row.displayName,
+            inferenceId: preview.inferenceId,
+            mode: preview.mode,
+          });
+        }
         if (preview.mode === "create") {
           create += 1;
           promotableIds.push(row.id);
@@ -789,6 +940,8 @@ export class AdminRegistryService {
       promotable: create + update,
       unchanged,
       promotableIds,
+      candidates,
+      revisions,
       skipped,
       summary: { create, update, unchanged },
     };
@@ -797,10 +950,17 @@ export class AdminRegistryService {
   async promoteStagedModelsBulk(
     filters: BulkPromoteFilters,
     ctx: AdminContext,
+    expectedRevisions?: Record<string, string>,
   ): Promise<BulkPromoteCommitResult> {
     const preview = await this.previewBulkPromote(filters);
     const { rows, modelById, providerById } =
       await this.resolveStagedCandidates(filters);
+
+    if (expectedRevisions && Object.entries(expectedRevisions).some(
+      ([id, revision]) => preview.revisions[id] !== revision,
+    )) {
+      throw new PromotionReviewConflictError("Models changed after preview. Open a new preview before promoting.");
+    }
 
     const skippedIds = new Set(preview.skipped.map((s) => s.stagedModelId));
     const skipped = [...preview.skipped];
@@ -813,6 +973,7 @@ export class AdminRegistryService {
     );
 
     for (const row of promotableRows) {
+      if (expectedRevisions && !Object.hasOwn(expectedRevisions, row.id)) continue;
       const model = modelById.get(row.id);
       const provider = model
         ? (providerById.get(model.providerId.toString()) ?? null)
@@ -846,6 +1007,7 @@ export class AdminRegistryService {
       try {
         const result = await this.promoteStagedModel(row.id, ctx, {
           recordAudit: false,
+          expectedRevision: expectedRevisions?.[row.id] ?? preview.revisions[row.id],
         });
         if (result.mode === "create") succeeded.created += 1;
         else if (result.mode === "update") succeeded.updated += 1;

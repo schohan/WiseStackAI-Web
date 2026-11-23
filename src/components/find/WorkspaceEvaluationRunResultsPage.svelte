@@ -12,6 +12,7 @@
 		runId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
+		planningEnabled: boolean;
 	}
 
 	let {
@@ -21,6 +22,7 @@
 		runId,
 		activeTeamId,
 		activeTeamName,
+		planningEnabled,
 	}: Props = $props();
 
 	let workspaceName = $state<string | undefined>(undefined);
@@ -79,6 +81,7 @@
 		evaluationId={runId}
 		{workspaceId}
 		{activeTeamId}
+		{planningEnabled}
 		embedded
 		onback={goBack}
 	/>

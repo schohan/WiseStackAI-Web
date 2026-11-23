@@ -24,6 +24,7 @@
 		activeTeamId: string;
 		/** When true, expanding a workspace previews it in the detail panel. The title still opens the workspace. */
 		selectable?: boolean;
+		embedded?: boolean;
 		/** Currently selected workspace id (controlled, only used when `selectable`). */
 		selectedId?: string | null;
 		/** Called with a workspace id when a row is selected. */
@@ -37,6 +38,7 @@
 		initialFilter = "active",
 		activeTeamId,
 		selectable = false,
+		embedded = false,
 		selectedId = null,
 		onselect,
 		onloaded,
@@ -132,15 +134,17 @@
 	}
 </script>
 
-<div class="card p-5">
-	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
-		<div>
-			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Workspaces</h2>
-			<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-				Active projects and archived workspaces for historical reporting.
-			</p>
+<div class={embedded ? "" : "card p-5"}>
+	{#if !embedded}
+		<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
+			<div>
+				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Workspaces</h2>
+				<p class="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+					Active projects and archived workspaces for historical reporting.
+				</p>
+			</div>
 		</div>
-	</div>
+	{/if}
 
 	<div class="flex flex-wrap items-center justify-between gap-3 mb-4">
 		<div class="flex flex-wrap items-center gap-2">

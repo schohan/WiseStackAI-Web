@@ -11,6 +11,10 @@ Holds the global provider and model catalog: the live inference list tenants bro
 - Named team lists of models are model collections.
 - Compare-for-a-workspace analysis stays in the analysis module.
 
+## Admin navigation
+
+Open Model Registry at `/app/admin/registry` to review staged models, manage published inference models, adjust scoring, or manage Sources. The legacy `/app/admin/providers` page redirects to `/app/admin/registry?tab=sources`. Registry refresh schedules are managed under Jobs at `/app/admin/jobs`.
+
 ## Workflows
 
 | Workflow | Trigger | Outcome | Code | Spec |

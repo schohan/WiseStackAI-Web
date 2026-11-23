@@ -1,0 +1,47 @@
+{
+  "password": "testuser123",
+  "organizations": [
+    {
+      "slug": "org1",
+      "name": "Organization 1",
+      "users": [
+        {
+          "email": "org1-admin1@org1.com",
+          "name": "Org1 Admin 1",
+          "role": "org_admin"
+        },
+        {
+          "email": "org1-user1@org1.com",
+          "name": "Org1 User 1",
+          "role": "org_member"
+        },
+        {
+          "email": "org1-user2@org1.com",
+          "name": "Org1 User 2",
+          "role": "org_member"
+        }
+      ]
+    },
+    {
+      "slug": "org2",
+      "name": "Organization 2",
+      "users": [
+        {
+          "email": "org2-admin1@org2.com",
+          "name": "Org2 Admin 1",
+          "role": "org_admin"
+        },
+        {
+          "email": "org2-user1@org2.com",
+          "name": "Org2 User 1",
+          "role": "org_member"
+        },
+        {
+          "email": "org2-user2@org2.com",
+          "name": "Org2 User 2",
+          "role": "org_member"
+        }
+      ]
+    }
+  ]
+}

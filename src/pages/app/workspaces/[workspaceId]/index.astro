@@ -35,6 +35,14 @@ const showEvaluations =
 if (!showMatcher && !showEvaluations) {
 	return Astro.redirect(FIND_ROUTES.workspaceSettings(workspaceId));
 }
+const legacyFilter = Astro.url.searchParams.get("show");
+if (legacyFilter === "matches" && showMatcher) {
+	return Astro.redirect(FIND_ROUTES.workspaceModelMatcher(workspaceId));
+}
+if (legacyFilter === "evaluations" && showEvaluations) {
+	return Astro.redirect(FIND_ROUTES.workspaceEvaluations(workspaceId));
+}
+
 ---
 <AppLayout title="Workspace — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>

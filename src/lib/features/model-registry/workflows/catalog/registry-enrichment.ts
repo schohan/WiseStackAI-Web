@@ -29,11 +29,19 @@ function perTokenToPer1m(perToken: number | null): number {
   return perToken == null ? 0 : perToken * 1_000_000;
 }
 
+const openRouterHostAliases = new Map([
+  ["amazon-bedrock", { slug: "aws-bedrock", name: "Amazon Bedrock" }],
+  ["amazon bedrock", { slug: "aws-bedrock", name: "Amazon Bedrock" }],
+]);
+
 function mapEndpoint(e: OpenRouterEndpoint): RegistryHostingEndpoint {
   const prompt = numFromUnknown(e.pricing?.prompt);
   const completion = numFromUnknown(e.pricing?.completion);
+  const host = openRouterHostAliases.get(e.tag?.split("/")[0]?.toLowerCase())
+    ?? openRouterHostAliases.get(e.providerName?.trim().toLowerCase());
   return {
-    providerName: e.providerName,
+    providerName: host?.name ?? e.providerName,
+    providerSlug: host?.slug,
     tag: e.tag,
     inputPer1mTokens: perTokenToPer1m(prompt),
     outputPer1mTokens: perTokenToPer1m(completion),

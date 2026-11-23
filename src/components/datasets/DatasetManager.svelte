@@ -1,12 +1,14 @@
 <script lang="ts">
-	import DatasetUploader from "./DatasetUploader.svelte";
+	import DatasetAddButton from "./DatasetAddButton.svelte";
+	import DatasetGenerationDrafts from "./DatasetGenerationDrafts.svelte";
+	import DatasetImportSlideOver from "./DatasetImportSlideOver.svelte";
+	import DatasetListRow from "./DatasetListRow.svelte";
+	import { selectReadyDatasetVersion, type DatasetAddIntent, type DatasetDisplay } from "./dataset-display";
 	import DatasetViewer from "./DatasetViewer.svelte";
-	import GoldenDatasetHelp from "./GoldenDatasetHelp.svelte";
-	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
 	import FlowReturnBanner from "../shared/FlowReturnBanner.svelte";
 	import DatasetGuideButton from "./DatasetGuideButton.svelte";
 	import { appendQueryParam } from "../../lib/navigation/return-to";
-	import { workspaceTabNarrowPageClass, workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
+	import { workspaceTabPageClass } from "../../lib/find/workspace-tab-layout";
 
 	interface Team {
 		_id: string;
@@ -77,22 +79,34 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	let view = $state<"list" | "upload" | "samples" | "detail">(
-		initialView === "upload" || initialView === "samples" ? initialView : "list",
+	let view = $state<"list" | "detail">("list");
+	// svelte-ignore state_referenced_locally
+	let createIntent = $state<DatasetAddIntent | null>(
+		initialView === "samples" ? "templates" : initialView,
 	);
+	let resumeJobId = $state<string>();
+	let jobsRefresh = $state(0);
+	let searchQuery = $state("");
+	const filteredDatasets = $derived(datasets.filter((dataset) =>
+		dataset.name.toLowerCase().includes(searchQuery.trim().toLowerCase()),
+	));
 	let selectedDataset = $state<Dataset | null>(null);
 	let evaluationIdFromUrl = $state("");
 
 	function readEvaluationIdFromUrl() {
 		if (typeof window === "undefined") return;
-		evaluationIdFromUrl =
-			new URLSearchParams(window.location.search).get("evaluationId") ?? "";
+		const params = new URLSearchParams(window.location.search);
+		evaluationIdFromUrl = params.get("evaluationId")
+			?? (returnTo ? new URL(returnTo, window.location.origin).searchParams.get("evaluationId") : null)
+			?? "";
 	}
 
-	function continueToFlow(datasetId?: string) {
-		if (!returnTo) return;
-		const href = datasetId ? appendQueryParam(returnTo, "datasetId", datasetId) : returnTo;
-		window.location.href = href;
+	function evaluationDatasetHref(returnHref: string, datasetId: string, version: number) {
+		return appendQueryParam(
+			appendQueryParam(returnHref, "datasetId", datasetId),
+			"datasetVersion",
+			String(version),
+		);
 	}
 
 	let openedDatasetFromUrl = false;
@@ -104,10 +118,11 @@
 		loading = true;
 		error = null;
 		try {
-			const qs = workspaceFilterId
-				? `?presetId=${encodeURIComponent(workspaceFilterId)}`
-				: "";
-			const res = await fetch(`/api/orgs/${orgId}/datasets${qs}`);
+			const params = new URLSearchParams();
+			if (workspaceFilterId) params.set("presetId", workspaceFilterId);
+			if (evaluationIdFromUrl) params.set("evaluationId", evaluationIdFromUrl);
+			if (activeTeamId) params.set("teamId", activeTeamId);
+			const res = await fetch(`/api/orgs/${orgId}/datasets?${params}`);
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 				throw new Error(data.error ?? `HTTP ${res.status}`);
@@ -129,12 +144,15 @@
 		}
 	}
 
-	function openUploader() {
-		view = "upload";
+	function openCreate(intent: DatasetAddIntent, jobId?: string) {
+		resumeJobId = jobId;
+		createIntent = intent;
 	}
 
-	function openSamples() {
-		view = "samples";
+	function closeCreate() {
+		if (createIntent === "generate") jobsRefresh++;
+		createIntent = null;
+		resumeJobId = undefined;
 	}
 
 	function viewDataset(dataset: Dataset) {
@@ -142,27 +160,31 @@
 		view = "detail";
 	}
 
-	function handleUploadSave(datasetId?: string) {
-		if (returnTo) {
-			continueToFlow(datasetId);
-			return;
+	async function refreshDetail(datasetId: string) {
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/datasets/${datasetId}`);
+			if (!res.ok) throw new Error("Could not open dataset");
+			const { dataset } = await res.json() as { dataset: Dataset };
+			viewDataset(dataset);
+		} catch {
+			actionError = "Dataset saved. Could not open its details.";
+			handleViewerBack();
 		}
-		view = "list";
-		fetchDatasets();
 	}
 
-	function handleUploadCancel() {
-		if (returnTo) {
-			continueToFlow();
+	async function handleImported(dataset: DatasetDisplay) {
+		const version = selectReadyDatasetVersion(dataset);
+		if (returnTo && version) {
+			window.location.href = evaluationDatasetHref(returnTo, dataset._id, version.version);
 			return;
 		}
-		view = "list";
+		await refreshDetail(dataset._id);
 	}
 
 	function handleViewerBack() {
 		view = "list";
 		selectedDataset = null;
-		fetchDatasets();
+		void fetchDatasets();
 	}
 
 	async function handleDeleteDataset() {
@@ -195,119 +217,31 @@
 		actionError = null;
 	}
 
-	function formatDate(dateStr: string): string {
-		return new Date(dateStr).toLocaleDateString("en-US", {
-			month: "short",
-			day: "numeric",
-			year: "numeric",
-		});
-	}
-
-	function formatSize(mb: number): string {
-		if (mb < 1) return `${Math.round(mb * 1024)} KB`;
-		return `${mb.toFixed(1)} MB`;
-	}
-
-	function getTeamName(teamIdVal: string | null): string {
-		if (!teamIdVal) return "Organization";
-		return teams.find((t) => t._id === teamIdVal)?.name ?? "Unknown Team";
-	}
-
-	function scopeBadgeLabel(dataset: Dataset): string {
-		if (dataset.scope === "org" || !dataset.teamId) return "Org-wide";
-		if (dataset.scope === "evaluation") return "Evaluation";
-		return getTeamName(dataset.teamId);
-	}
-
-	function getLatestVersion(dataset: Dataset): DatasetVersionRef | undefined {
-		return dataset.versions.find((v) => v.version === dataset.currentVersion);
-	}
-
-	function getTotalSamples(dataset: Dataset): number {
-		const latest = getLatestVersion(dataset);
-		return latest?.sampleCount ?? 0;
-	}
-
-	function getTotalSize(dataset: Dataset): number {
-		return dataset.versions.reduce((sum, v) => sum + v.storageSizeMb, 0);
-	}
-
 	$effect(() => {
 		readEvaluationIdFromUrl();
 		fetchDatasets();
 	});
 </script>
 
-{#if view === "upload"}
-	<div class={workspaceTabNarrowPageClass(embedded)}>
-		{#if returnTo}
-			<FlowReturnBanner returnHref={returnTo} />
-		{/if}
-		<DatasetUploader
-			{orgId}
-			{teams}
-			defaultTeamId={activeTeamId}
-			presetId={workspaceFilterId || undefined}
-			evaluationId={evaluationIdFromUrl || undefined}
-			defaultScope={workspaceFilterId ? "team" : "team"}
-			allowOrgScope={!workspaceFilterId}
-			allowEvaluationScope={!!workspaceFilterId && !!evaluationIdFromUrl}
-			embedded
-			onsave={handleUploadSave}
-			oncancel={handleUploadCancel}
-		/>
-	</div>
-{:else if view === "samples"}
+{#if view === "detail" && selectedDataset}
+	{@const datasetId = selectedDataset._id}
+	{@const returnHref = returnTo}
 	<div class={workspaceTabPageClass(embedded)}>
 		{#if returnTo}
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
-		<div class="flex items-center justify-between gap-3 mb-6">
-			<button
-				type="button"
-				class="flex items-center gap-1.5 text-sm text-slate-500 dark:text-slate-400 hover:text-slate-700 dark:hover:text-slate-200"
-				onclick={() => (returnTo ? continueToFlow() : (view = "list"))}
-			>
-				<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 19l-7-7 7-7" />
-				</svg>
-				{returnTo ? "Back to evaluation" : "Back"}
-			</button>
-			<DatasetGuideButton guideId="samples" />
-		</div>
-		<SampleDatasetGallery
-			{orgId}
-			{teams}
-			{canCreate}
-			importTeamId={activeTeamId}
-			onimported={(dataset) => {
-				if (returnTo) {
-					continueToFlow(dataset._id);
-					return;
-				}
-				view = "list";
-				fetchDatasets();
-			}}
-		/>
-	</div>
-{:else if view === "detail" && selectedDataset}
-	<div class={workspaceTabPageClass(embedded)}>
-		{#if returnTo}
-			<FlowReturnBanner returnHref={returnTo} />
-			<div class="mb-4">
-				<button type="button" class="btn btn--primary text-sm" onclick={() => continueToFlow(selectedDataset!._id)}>
-					Use this dataset in evaluation
-				</button>
-			</div>
-		{/if}
-		<DatasetViewer
-			{orgId}
-			dataset={selectedDataset}
-			{canEdit}
-			{canDelete}
-			onback={handleViewerBack}
-			ondelete={(d) => (confirmDelete = d)}
-		/>
+		{#key `${selectedDataset._id}:${selectedDataset.currentVersion}`}
+			<DatasetViewer
+				{orgId}
+				dataset={selectedDataset}
+				{canEdit}
+				{canDelete}
+				onback={handleViewerBack}
+				useHref={returnHref ? (version) => evaluationDatasetHref(returnHref, datasetId, version) : undefined}
+				onversionuploaded={() => refreshDetail(datasetId)}
+				ondelete={(d) => (confirmDelete = d)}
+			/>
+		{/key}
 	</div>
 {:else}
 	<div class={workspaceTabPageClass(embedded)}>
@@ -315,7 +249,7 @@
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
 		<!-- Header -->
-		<div class="flex items-center justify-between mb-6">
+		<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
 			{#if !embedded}
 				<div>
 					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Datasets</h1>
@@ -336,18 +270,18 @@
 			<div class="flex flex-wrap items-center gap-2 justify-end">
 				<DatasetGuideButton guideId="list" />
 				{#if canCreate}
-					<button type="button" class="btn btn--secondary" onclick={openSamples}>
-						Browse samples
-					</button>
-					<button type="button" class="btn btn--primary" onclick={openUploader}>
-						<svg class="w-4 h-4 mr-1.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5m-13.5-9L12 3m0 0l4.5 4.5M12 3v13.5" />
-						</svg>
-						Create Dataset
-					</button>
+					<DatasetAddButton onadd={openCreate} />
 				{/if}
 			</div>
 		</div>
+
+		{#if canCreate}
+			<div class="mb-4">
+				<DatasetGenerationDrafts {orgId} {activeTeamId}
+					evaluationId={evaluationIdFromUrl || undefined} refresh={jobsRefresh}
+					onresume={(jobId) => openCreate("generate", jobId)} />
+			</div>
+		{/if}
 
 		<!-- Action error banner -->
 		{#if actionError}
@@ -382,68 +316,47 @@
 				{/each}
 			</div>
 		{:else if datasets.length === 0}
-			<div class="card p-12 text-center">
-				<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125" />
-				</svg>
-				<h3 class="text-base font-medium text-slate-900 dark:text-white mb-1">No datasets yet</h3>
-				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-					Upload a golden dataset to evaluate model performance against your domain-specific test data.
-				</p>
-				<div class="max-w-md mx-auto mb-6">
-					<GoldenDatasetHelp variant="compact" />
-				</div>
+			<div class="card p-8 text-center">
+				<p class="text-sm font-medium text-slate-900 dark:text-white">No datasets yet.</p>
 				{#if canCreate}
-					<div class="flex flex-col sm:flex-row gap-2 justify-center">
-						<button type="button" class="btn btn--secondary text-sm" onclick={openSamples}>
-							Import a sample dataset
-						</button>
-						<button type="button" class="btn btn--primary text-sm" onclick={openUploader}>
-							Upload your first dataset
-						</button>
-					</div>
+					<p class="mt-1 text-sm text-slate-500 dark:text-slate-400">Use Add dataset to get started.</p>
 				{/if}
 			</div>
 		{:else}
-			<div class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-				{#each datasets as dataset (dataset._id)}
-					<button
-						class="card p-5 text-left hover:shadow-md transition-shadow cursor-pointer"
-						onclick={() => (returnTo ? continueToFlow(dataset._id) : viewDataset(dataset))}
-					>
-						<div class="flex items-start justify-between mb-2 gap-2">
-							<h3 class="text-sm font-semibold text-slate-900 dark:text-white line-clamp-1">{dataset.name}</h3>
-							<div class="flex items-center gap-1 shrink-0">
-								{#if dataset.isSample}
-									<span class="badge text-xs bg-violet-100 text-violet-800 dark:bg-violet-900/40 dark:text-violet-200">Sample</span>
-								{/if}
-								<span class="badge badge--info text-xs uppercase">{dataset.format}</span>
-							</div>
-						</div>
-						{#if dataset.description}
-							<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 mb-3">{dataset.description}</p>
-						{/if}
-						<div class="flex items-center gap-2 flex-wrap mb-3">
-							<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">
-								{scopeBadgeLabel(dataset)}
-							</span>
-							<span class="badge badge--success text-xs">v{dataset.currentVersion}</span>
-							<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">
-								{getTotalSamples(dataset)} samples
-							</span>
-							<span class="badge text-xs bg-slate-100 text-slate-700 dark:bg-gray-700 dark:text-slate-300">
-								{formatSize(getTotalSize(dataset))}
-							</span>
-						</div>
-						<div class="flex items-center justify-between text-xs text-slate-400 dark:text-slate-500">
-							<span>{scopeBadgeLabel(dataset)}</span>
-							<span>{formatDate(dataset.createdAt)}</span>
-						</div>
-					</button>
-				{/each}
+			<div class="card overflow-hidden">
+				<div class="border-b border-slate-200 bg-slate-50/80 px-4 py-3 dark:border-gray-700 dark:bg-gray-900/40">
+					<label for="library-dataset-search" class="form-label text-xs">Search</label>
+					<input id="library-dataset-search" type="search" class="form-input max-w-sm text-sm"
+						placeholder="Filter by name…" bind:value={searchQuery} />
+				</div>
+				<div class="divide-y divide-slate-100 dark:divide-gray-800">
+					{#each filteredDatasets as dataset (dataset._id)}
+						<DatasetListRow {dataset} {teams}
+							version={selectReadyDatasetVersion(dataset)?.version ?? dataset.currentVersion}
+							onclick={() => viewDataset(dataset)} />
+					{:else}
+						<p class="p-8 text-center text-sm text-slate-500 dark:text-slate-400">No datasets match your search.</p>
+					{/each}
+				</div>
 			</div>
 		{/if}
 	</div>
+{/if}
+
+{#if createIntent && canCreate}
+	<DatasetImportSlideOver
+		{orgId}
+		{teams}
+		importTeamId={activeTeamId}
+		presetId={workspaceFilterId || undefined}
+		evaluationId={evaluationIdFromUrl || undefined}
+		allowOrgScope={!workspaceFilterId}
+		allowEvaluationScope={!!evaluationIdFromUrl}
+		intent={createIntent}
+		resumeSynthesisJobId={resumeJobId}
+		onimported={handleImported}
+		onclose={closeCreate}
+	/>
 {/if}
 
 <!-- Delete Confirmation Modal -->

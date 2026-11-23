@@ -180,7 +180,8 @@
 		const _ = jobId;
 		const __ = outcomeTab;
 		const ___ = outcomeOffset;
-		void loadOutcomes();
+		const status = cp?.status;
+		if (status !== "queued" && status !== "running") void loadOutcomes();
 	});
 </script>
 
@@ -191,7 +192,12 @@
 	</section>
 
 	<section class="space-y-3">
-		<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Models in this run</h3>
+		<div class="flex flex-wrap items-center justify-between gap-2">
+			<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Models in this run</h3>
+			{#if jobId && cp.status === "completed"}
+				<a class="text-sm font-medium text-brand-600 hover:underline" href={`/app/admin/registry?tab=staged&runId=${encodeURIComponent(jobId)}`}>Review changes</a>
+			{/if}
+		</div>
 		<div class="flex flex-wrap gap-2">
 			{#each OUTCOME_TABS as tab (tab.id)}
 				<button

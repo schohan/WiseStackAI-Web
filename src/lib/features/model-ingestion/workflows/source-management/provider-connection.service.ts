@@ -87,6 +87,9 @@ function normalizeWrite(input: ProviderConnectionWrite): ProviderConnectionWrite
     docsUrl: optionalUrl(input.docsUrl, "docsUrl"),
     termsUrl: optionalUrl(input.termsUrl, "termsUrl"),
     catalogProviderSlug,
+    modelCreatorKeys: input.adapter === "openrouter"
+      ? [...new Set((input.modelCreatorKeys ?? []).map((key) => requireSlug(key, "modelCreatorKeys")))]
+      : [],
     status,
     apiKey: input.apiKey,
     secretKey: input.secretKey,
@@ -141,6 +144,12 @@ export function patchFromRequestBody(
   }
   if (body.catalogProviderSlug === null || typeof body.catalogProviderSlug === "string") {
     patch.catalogProviderSlug = body.catalogProviderSlug;
+  }
+  if (body.modelCreatorKeys !== undefined) {
+    if (!Array.isArray(body.modelCreatorKeys) || !body.modelCreatorKeys.every((key) => typeof key === "string")) {
+      throw new ProviderConnectionValidationError("modelCreatorKeys must be a list of creator keys");
+    }
+    patch.modelCreatorKeys = body.modelCreatorKeys;
   }
   if (body.status === "active" || body.status === "inactive") patch.status = body.status;
   if (Object.prototype.hasOwnProperty.call(body, "apiKey")) {
@@ -236,6 +245,7 @@ export class ProviderConnectionService {
       docsUrl: write.docsUrl,
       termsUrl: write.termsUrl,
       catalogProviderSlug: write.catalogProviderSlug,
+      modelCreatorKeys: write.modelCreatorKeys,
       status: write.status ?? "active",
       credentials,
       createdAt: now,
@@ -275,6 +285,7 @@ export class ProviderConnectionService {
         input.catalogProviderSlug === undefined
           ? existing.catalogProviderSlug
           : input.catalogProviderSlug,
+      modelCreatorKeys: input.modelCreatorKeys ?? existing.modelCreatorKeys,
       status: input.status ?? existing.status,
     });
 
@@ -309,6 +320,7 @@ export class ProviderConnectionService {
       docsUrl: merged.docsUrl,
       termsUrl: merged.termsUrl,
       catalogProviderSlug: merged.catalogProviderSlug,
+      modelCreatorKeys: merged.modelCreatorKeys,
       status: merged.status ?? existing.status,
       credentials: {
         ...(apiKey ? { apiKey } : {}),
