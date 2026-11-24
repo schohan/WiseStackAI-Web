@@ -169,7 +169,19 @@ class JobRegistry:
         existing = self._jobs.get(stored.job_id)
         if existing:
             return existing
-        payload = EvalSubmitPayload.model_validate(stored.payload) if stored.payload else None
+        stored_payload = stored.payload
+        if stored_payload:
+            eval_config = stored_payload.get("eval_config")
+            if (
+                isinstance(eval_config, dict)
+                and "max_retries" in eval_config
+                and eval_config["max_retries"] is None
+            ):
+                # Older jobs persisted null for an unset retry limit.
+                eval_config = eval_config.copy()
+                del eval_config["max_retries"]
+                stored_payload = {**stored_payload, "eval_config": eval_config}
+        payload = EvalSubmitPayload.model_validate(stored_payload) if stored_payload else None
         results = StoredJobResults.model_validate(stored.result) if stored.result else None
         trace = [TraceEvent.model_validate(event) for event in (stored.trace or [])]
         entry = JobEntry(

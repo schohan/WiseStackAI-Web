@@ -1,3 +1,4 @@
+import type { DiscoveryTask } from "./discovery-categories";
 import type { ObjectId } from "mongodb";
 import type { ModelBenchmarks, ModelCompliance } from "./model-registry.schema";
 
@@ -17,6 +18,7 @@ export interface InferenceRegistryFilters {
   /** Matches `id` prefix like `openai/gpt-4` — provider slug from providers collection or org prefix. */
   providerPrefix?: string;
   capabilities?: string[];
+  discoveryTasks?: DiscoveryTask[];
   minContextWindow?: number;
   maxPriceInput?: number;
   maxPriceOutput?: number;
@@ -130,6 +132,7 @@ export interface RegistryInferenceListRow {
   inferenceId: string;
   name: string;
   outputModalities: string[];
+  discoveryCapabilities?: string[];
   contextTokens: number;
   pricing: { input1kTokens: number; output1kTokens: number; currency: string };
   benchmarks: ModelBenchmarks;

@@ -1,3 +1,4 @@
+import { loadPublishedDiscoveryCategories } from "../../../../lib/features/model-registry/workflows/catalog/discovery-config";
 import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth } from "../../../../lib/middleware";
@@ -82,10 +83,21 @@ export async function GET({ request }: APIContext): Promise<Response> {
   if (offset) filters.offset = Number(offset);
 
   try {
+    const categories = await loadPublishedDiscoveryCategories(db);
+    const categoryId = url.searchParams.get("category");
+    const taskId = url.searchParams.get("task");
+    if (categoryId !== null || taskId !== null) {
+      const category = categories.find((entry) => entry.id === categoryId);
+      const tasks = category?.tasks.filter((entry) => taskId === null || entry.id === taskId);
+      if (!tasks?.length) return jsonResponse({ error: "Discovery category or task is unavailable." }, 400);
+      filters.discoveryTasks = tasks;
+    }
+
     const service = new InferenceRegistryService(db);
     const result = await service.browseInferenceRegistry(filters);
     return jsonResponse({
       models: result.models,
+      discoveryCategories: categories,
       total: result.total,
       creators: result.creators,
       inferenceSourceCount: result.inferenceSourceCount,

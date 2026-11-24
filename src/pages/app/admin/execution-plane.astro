@@ -1,6 +1,7 @@
 ---
 import AppLayout from "../../../layouts/AppLayout.astro";
-import ExecutionPlaneConsole from "../../../components/admin/execution-plane/ExecutionPlaneConsole.svelte";
+import ApiConsole from "../../../components/admin/execution-plane/ApiConsole.svelte";
+import { discoverControlPlaneOperations } from "../../../lib/modules/admin/control-plane-console";
 import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
 import { getAuth } from "../../../lib/auth";
@@ -15,9 +16,29 @@ const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.isSuperadmin) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+const routeSources = import.meta.glob<string>(
+  ["/src/pages/api/**/*.{ts,js}", "/src/pages/.well-known/*.{ts,js}"],
+  { eager: true, query: "?raw", import: "default" },
+);
+const operations = discoverControlPlaneOperations(routeSources);
+
+// Better Auth mounts all its HTTP operations through one Astro catch-all.
+for (const endpoint of Object.values(getAuth().api)) {
+  const { options } = endpoint;
+  const metadata = "metadata" in options ? options.metadata : undefined;
+  if (!endpoint.path || (metadata && "SERVER_ONLY" in metadata && metadata.SERVER_ONLY)) continue;
+  const methods = Array.isArray(options.method) ? options.method : [options.method];
+  for (const method of methods) {
+    if (!method) continue;
+    const path = "/api/auth" + endpoint.path.replace(/:(\w+)/g, "{$1}");
+    if (operations.some((operation) => operation.method === method && operation.path === path)) continue;
+    operations.push({ method, path, audience: "Dashboard" });
+  }
+}
+operations.sort((a, b) => a.path.localeCompare(b.path) || a.method.localeCompare(b.method));
 ---
 <AppLayout
-	title="Execution plane — WiseStackAI"
+	title="API Console — WiseStackAI"
 	userEmail={session.user?.email}
 	orgName={ctx.orgName}
 	orgId={ctx.orgId}
@@ -26,10 +47,10 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<div class="p-4 sm:p-6 lg:p-8">
-		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-1">Execution plane console</h1>
+		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-1">API Console</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-4 max-w-3xl">
-			Call every execution-plane route by hand. Use it to learn the API, reproduce a stuck job, or compare a request with the JSON the service returned. Ops still shows customer jobs stored in the app database.
+			Browse and send requests to either plane. The Control plane tab identifies operations published in the customer API reference or exposed for external agents.
 		</p>
-		<ExecutionPlaneConsole client:load />
+		<ApiConsole client:load {operations} />
 	</div>
 </AppLayout>

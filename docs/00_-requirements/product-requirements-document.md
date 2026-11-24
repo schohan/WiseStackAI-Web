@@ -96,6 +96,25 @@ These themes cut across tiers; implementation is gated by tier and feature flags
 
 Non-functional expectations called out in platform specs include **multi-tenant isolation**, **immutable audit logging** for governed actions, and **idempotent** bootstrap/migrations.
 
+### 6.1 Browse models by task
+
+The Model Registry and evaluation model picker let users filter models by the work they need to do. A category click immediately shows offerings that match any task in that category. Selecting a task narrows the results further. Task discovery works alongside search and existing filters, and models can appear in multiple categories.
+
+1. **Search & RAG** — semantic search with embeddings, reranking, and answers grounded in retrieved sources.
+2. **Chat & Text Generation** — chat, writing, summarization, and translation.
+3. **Classification & Extraction** — text classification, entity extraction, and structured data extraction.
+4. **Document Processing** — OCR, PDF parsing, table extraction, and field extraction from documents.
+5. **Coding & Agents** — code generation, SQL generation, and tool calling.
+6. **Image & Video** — image and video analysis, generation, and editing.
+7. **Speech & Audio** — transcription, speech generation, and spoken translation.
+8. **Safety & Privacy** — moderation, prompt screening, and personal information detection or redaction.
+
+Classification & Extraction includes a Structured text output filter for general-purpose models that can produce structured responses. Document Processing includes a Read documents filter for offerings that accept document input and return text. Dedicated task filters such as OCR and entity extraction require explicit capability evidence.
+
+Search & RAG exposes Embeddings, Reranking, and Grounded Q&A as distinct task filters. Grounded Q&A requires an explicit capability indicating that the offering supports answering from supplied sources. The catalog uses a match to indicate compatibility; users can evaluate quality on their own examples.
+
+Superadmins manage discovery categories globally. They can edit labels, descriptions, display order, publication status, and task mappings. Each task has one or more alternative rules. Every capability in a rule must be present on the same provider offering, and any matching rule qualifies the offering. Admins can preview matching offerings, the matching capabilities, and additions or removals before saving. Changes are audited. Published mappings apply to new offerings as their registry capabilities become available.
+
 ---
 
 ## 7. Success measures (directional)

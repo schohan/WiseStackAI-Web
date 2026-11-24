@@ -1,3 +1,4 @@
+import type { DiscoveryCategory } from "../features/model-registry/workflows/catalog/discovery-categories";
 import { isOpenRouterNonProviderId } from "../features/model-registry/workflows/catalog/inference-model.schema";
 import type { RegistryModelForMatch } from "./scenario-model-match";
 
@@ -6,6 +7,7 @@ export interface InferenceSelectionApiRow {
 	inferenceId: string;
 	name: string;
 	outputModalities: string[];
+	discoveryCapabilities?: string[];
 	contextTokens: number;
 	pricing: { input1kTokens: number; output1kTokens: number; currency: string };
 	catalogModelId?: string;
@@ -31,6 +33,7 @@ export function inferenceRowToRegistryModel(
 		identifier: row.inferenceId,
 		provider: { name: row.providerLabel },
 		capabilities: row.outputModalities,
+		...(row.discoveryCapabilities && { discoveryCapabilities: row.discoveryCapabilities }),
 		contextWindow: row.contextTokens,
 		pricing: {
 			input1kTokens: row.pricing.input1kTokens,
@@ -76,4 +79,11 @@ export async function fetchActiveInferenceModelsForSelection(): Promise<
 	}
 
 	return models;
+}
+
+export async function fetchPublishedDiscoveryCategories(signal?: AbortSignal): Promise<DiscoveryCategory[]> {
+	const response = await fetch("/api/registry/discovery-categories", { signal });
+	if (!response.ok) throw new Error("Unable to load discovery categories");
+	const data = await response.json() as { categories: DiscoveryCategory[] };
+	return data.categories;
 }

@@ -1,4 +1,6 @@
 <script lang="ts">
+	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
+	import { matchesDiscoveryTasks, type DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
 	import EvaluationDatasetPicker from "../find/EvaluationDatasetPicker.svelte";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../datasets/dataset-display";
 	import JourneySelectionsSummary from "../find/JourneySelectionsSummary.svelte";
@@ -14,6 +16,7 @@
 	} from "../../lib/registry/model-collection-api";
 	import {
 		fetchActiveInferenceModelsForSelection,
+		fetchPublishedDiscoveryCategories,
 	} from "../../lib/find/inference-model-selection";
 	import {
 		pollEvaluationUntilDone,
@@ -40,6 +43,7 @@
 		_id: string;
 		displayName: string;
 		identifier: string;
+		discoveryCapabilities?: string[];
 		provider: { name: string };
 		pricing?: { input1kTokens: number; output1kTokens: number };
 		latency?: { p50?: number | null };
@@ -109,6 +113,16 @@
 	let selectedDatasetVersion = $state(0);
 
 	let models = $state<Model[]>([]);
+	let discoveryCategories = $state<DiscoveryCategory[]>([]);
+	let categoryId = $state("");
+	let taskId = $state("");
+	let discoveryError = $state(false);
+	const visibleModels = $derived.by(() => {
+		const category = discoveryCategories.find((entry) => entry.id === categoryId);
+		if (!category) return models;
+		const tasks = category.tasks.filter((entry) => !taskId || entry.id === taskId);
+		return models.filter((model) => matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? []));
+	});
 	let modelsLoading = $state(false);
 	let selectedModelIds = $state<Set<string>>(new Set());
 
@@ -405,12 +419,16 @@
 
 	async function fetchModels() {
 		modelsLoading = true;
+		void fetchPublishedDiscoveryCategories()
+			.then((categories) => { discoveryCategories = categories; })
+			.catch(() => { discoveryError = true; });
 		try {
 			const registryModels = await fetchActiveInferenceModelsForSelection();
 			models = registryModels.map((model) => ({
 				_id: model._id,
 				displayName: model.displayName,
 				identifier: model.identifier,
+				discoveryCapabilities: model.discoveryCapabilities,
 				provider: model.provider,
 				pricing: model.pricing
 					? {
@@ -869,11 +887,18 @@
 					Using {selectedModelIds.size} model{selectedModelIds.size === 1 ? "" : "s"} from your workspace selection. Adjust below if needed.
 				</p>
 			{/if}
+			<DiscoveryFilters categories={discoveryCategories} {categoryId} {taskId}
+				onChange={(category, task) => { categoryId = category; taskId = task; }} />
+			{#if discoveryError}
+				<p class="text-sm text-slate-600 dark:text-slate-400">Task categories are unavailable.</p>
+			{/if}
 			{#if modelsLoading}
 				<div class="card p-6 text-sm text-slate-500">Loading models...</div>
+			{:else if categoryId && visibleModels.length === 0}
+				<p class="card p-6 text-sm text-slate-500">No models match this category or task.</p>
 			{:else}
 				<div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-					{#each models as model (model._id)}
+					{#each visibleModels as model (model._id)}
 						{@const selected = selectedModelIds.has(model._id)}
 						<button
 							class="card p-4 text-left transition-all {selected ? 'ring-2 ring-primary bg-primary/5' : 'hover:shadow-sm'}"

@@ -1,5 +1,8 @@
 <script lang="ts">
-	import type { Snippet } from "svelte";
+	import { onMount, type Snippet } from "svelte";
+	import { fetchPublishedDiscoveryCategories } from "../../lib/find/inference-model-selection";
+	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
+	import { matchesDiscoveryTasks, type DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
 	import ModelCollectionAccordion from "./ModelCollectionAccordion.svelte";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
@@ -86,6 +89,19 @@
 		promptPreview = "",
 	}: Props = $props();
 
+	let discoveryCategories = $state<DiscoveryCategory[]>([]);
+	let categoryId = $state("");
+	let taskId = $state("");
+	let discoveryError = $state(false);
+
+	onMount(() => {
+		const controller = new AbortController();
+		void fetchPublishedDiscoveryCategories(controller.signal)
+			.then((categories) => { discoveryCategories = categories; })
+			.catch(() => { if (!controller.signal.aborted) discoveryError = true; });
+		return () => controller.abort();
+	});
+
 	let searchQuery = $state("");
 	let internalStep = $state<"prompt" | "models">("prompt");
 	let browseCatalog = $state(false);
@@ -126,7 +142,10 @@
 	);
 
 	const filteredModels = $derived.by(() => {
+		const category = discoveryCategories.find((entry) => entry.id === categoryId);
+		const tasks = category?.tasks.filter((entry) => !taskId || entry.id === taskId);
 		return allModels.filter((model) => {
+			if (tasks && !matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? [])) return false;
 			if (!catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters)) {
 				return false;
 			}
@@ -299,6 +318,11 @@
 
 {#snippet catalogBody()}
 	<div class="space-y-4">
+		<DiscoveryFilters categories={discoveryCategories} {categoryId} {taskId}
+			onChange={(category, task) => { categoryId = category; taskId = task; }} />
+		{#if discoveryError}
+			<p class="text-sm text-slate-600 dark:text-slate-400">Task categories are unavailable.</p>
+		{/if}
 		<div
 			class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/30 px-4 py-3 space-y-3"
 		>

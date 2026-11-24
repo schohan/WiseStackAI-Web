@@ -12,6 +12,7 @@ export interface RegistryModelForMatch {
 	identifier: string;
 	provider: { name: string };
 	capabilities?: string[];
+	discoveryCapabilities?: string[];
 	contextWindow?: number;
 	pricing?: { input1kTokens: number; output1kTokens: number; currency?: string };
 }

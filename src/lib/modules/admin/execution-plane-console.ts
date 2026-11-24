@@ -1,7 +1,6 @@
 /**
  * Catalog and request builder for the execution-plane admin console.
- * Operation templates must match the FastAPI routers. The console test
- * fails when a route is added or removed without updating this list.
+ * The route coverage test compares the catalog with FastAPI’s generated OpenAPI schema.
  */
 
 export class ExecutionPlaneConsoleError extends Error {
@@ -14,7 +13,7 @@ export class ExecutionPlaneConsoleError extends Error {
   }
 }
 
-export type ConsoleMethod = "GET" | "POST";
+export type ConsoleMethod = "GET" | "HEAD" | "POST";
 
 export type ConsoleGroup = "Health" | "Evals" | "Synthesis" | "Model Matcher" | "Admin";
 
@@ -41,6 +40,7 @@ export interface ConsoleStatusNote {
 export interface ConsoleOperation {
   id: string;
   group: ConsoleGroup;
+  target?: "Python" | "Node mock";
   method: ConsoleMethod;
   pathTemplate: string;
   summary: string;
@@ -158,7 +158,7 @@ const EVAL_FOLLOW = ["evals-status", "evals-results", "evals-trace", "evals-canc
 const SYNTH_FOLLOW = ["synthesis-status", "synthesis-results", "synthesis-cancel", "admin-synthesis"];
 const MATCHER_FOLLOW = ["matcher-status", "matcher-results", "matcher-cancel", "admin-matcher"];
 
-export const OPERATIONS: ConsoleOperation[] = [
+const PRIMARY_OPERATIONS: ConsoleOperation[] = [
   {
     id: "healthz",
     group: "Health",
@@ -192,6 +192,96 @@ export const OPERATIONS: ConsoleOperation[] = [
     jobStatuses: [],
     terminalStatuses: [],
     followUpIds: ["healthz"],
+  },
+  {
+    id: "metrics",
+    target: "Python",
+    group: "Health",
+    method: "GET",
+    pathTemplate: "/metrics",
+    summary: "Prometheus metrics",
+    detail: "Read runtime metrics as text. Available on the Python execution plane.",
+    auth: "none",
+    pathParams: [],
+    bodyKind: "none",
+    presets: [],
+    successStatuses: [200],
+    responses: [],
+    jobStatuses: [],
+    terminalStatuses: [],
+    followUpIds: [],
+  },
+  {
+    id: "openapi",
+    target: "Python",
+    group: "Health",
+    method: "GET",
+    pathTemplate: "/openapi.json",
+    summary: "OpenAPI schema",
+    detail: "Read the FastAPI route and schema document. Available on the Python execution plane.",
+    auth: "none",
+    pathParams: [],
+    bodyKind: "none",
+    presets: [],
+    successStatuses: [200],
+    responses: [],
+    jobStatuses: [],
+    terminalStatuses: [],
+    followUpIds: [],
+  },
+  {
+    id: "swagger",
+    target: "Python",
+    group: "Health",
+    method: "GET",
+    pathTemplate: "/docs",
+    summary: "Swagger UI",
+    detail: "Read the Swagger UI document. Available on the Python execution plane.",
+    auth: "none",
+    pathParams: [],
+    bodyKind: "none",
+    presets: [],
+    successStatuses: [200],
+    responses: [],
+    jobStatuses: [],
+    terminalStatuses: [],
+    followUpIds: [],
+  },
+  {
+    id: "swagger-redirect",
+    target: "Python",
+    group: "Health",
+    method: "GET",
+    pathTemplate: "/docs/oauth2-redirect",
+    summary: "Swagger OAuth redirect",
+    detail: "Read the Swagger OAuth callback document. Available on the Python execution plane.",
+    auth: "none",
+    pathParams: [],
+    bodyKind: "none",
+    presets: [],
+    successStatuses: [200],
+    responses: [],
+    jobStatuses: [],
+    terminalStatuses: [],
+    followUpIds: [],
+  },
+  {
+    id: "redoc",
+    target: "Python",
+    group: "Health",
+    method: "GET",
+    pathTemplate: "/redoc",
+    summary: "ReDoc",
+    detail: "Read the ReDoc reference document. Available on the Python execution plane.",
+    auth: "none",
+    pathParams: [],
+    bodyKind: "none",
+    presets: [],
+    successStatuses: [200],
+    responses: [],
+    jobStatuses: [],
+    terminalStatuses: [],
+    followUpIds: [],
   },
   {
     id: "evals-run",
@@ -611,6 +701,33 @@ export const OPERATIONS: ConsoleOperation[] = [
     terminalStatuses: [],
     followUpIds: ["matcher-status", "matcher-results"],
   },
+];
+
+const MOCK_ALIASES: Record<string, string> = {
+  "matcher-run": "/trials/run",
+  "matcher-status": "/trials/{job_id}/status",
+  "matcher-results": "/trials/{job_id}/results",
+  "matcher-cancel": "/trials/{job_id}/cancel",
+  "admin-matcher-list": "/admin/jobs/trials",
+  "admin-matcher": "/admin/jobs/trials/{job_id}",
+};
+
+export const OPERATIONS: ConsoleOperation[] = [
+  ...PRIMARY_OPERATIONS,
+  ...PRIMARY_OPERATIONS.filter(({ id }) => ["openapi", "swagger", "swagger-redirect", "redoc"].includes(id))
+    .map((operation): ConsoleOperation => ({
+      ...operation,
+      id: operation.id + "-head",
+      method: "HEAD",
+    })),
+  ...PRIMARY_OPERATIONS.filter(({ id }) => id in MOCK_ALIASES)
+    .map((operation): ConsoleOperation => ({
+      ...operation,
+      id: operation.id + "-mock-alias",
+      pathTemplate: MOCK_ALIASES[operation.id],
+      detail: "Legacy alias on the Node mock. " + operation.detail,
+      target: "Node mock",
+    })),
 ];
 
 export const CONSOLE_FLOWS: ConsoleFlow[] = [

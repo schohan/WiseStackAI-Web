@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import { authClient } from "../../lib/auth-client";
 
 	interface Props {
@@ -13,7 +14,12 @@
 	let password = $state("");
 	let error = $state<string | null>(null);
 	let loading = $state(false);
+	let hydrated = $state(false);
 	let showPassword = $state(false);
+
+	onMount(() => {
+		hydrated = true;
+	});
 
 	const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -155,7 +161,7 @@
 			</div>
 		{/if}
 
-		<button type="submit" class="btn btn--primary w-full" disabled={loading} aria-busy={loading}>
+		<button type="submit" class="btn btn--primary w-full" disabled={!hydrated || loading} aria-busy={loading}>
 			{loading ? "Signing in..." : "Sign in"}
 		</button>
 	</form>

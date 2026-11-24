@@ -12,6 +12,13 @@
 		type ConsoleOperation,
 	} from "../../../lib/modules/admin/execution-plane-console";
 
+	import type { ControlPlaneOperation } from "../../../lib/modules/admin/control-plane-console";
+
+	let { counterparts, onCompare }: {
+		counterparts: Record<string, ControlPlaneOperation | undefined>;
+		onCompare: (operation: ControlPlaneOperation) => void;
+	} = $props();
+
 	interface ExchangeView {
 		method: string;
 		path: string;
@@ -55,6 +62,7 @@
 	let exchange = $state<ExchangeView | null>(null);
 	let history = $state<HistoryEntry[]>([]);
 	let search = $state("");
+	let audience = $state("");
 	let pollLog = $state<PollSample[]>([]);
 	let activeJobId = $state("");
 	let hydrated = $state(false);
@@ -72,12 +80,18 @@
 
 	const operation = $derived(getOperation(operationId) ?? OPERATIONS[0]);
 
+	const counterpart = $derived(counterparts[operation.id.replace(/-mock-alias$/, "")]);
+
 	const visibleGroups = $derived.by(() => {
 		const query = search.trim().toLowerCase();
 		return CONSOLE_GROUPS.map((name) => ({
 			name,
 			ops: OPERATIONS.filter((item) => {
 				if (item.group !== name) return false;
+				const related = counterparts[item.id.replace(/-mock-alias$/, "")];
+				if (audience === "execution" && related) return false;
+				if (audience === "control" && !related) return false;
+				if (audience === "customer" && related?.audience !== "Customer API") return false;
 				if (!query) return true;
 				return (
 					item.summary.toLowerCase().includes(query) ||
@@ -526,6 +540,12 @@
 						bind:value={search}
 					/>
 				</label>
+				<select class="mt-2 w-full rounded-md border border-slate-300 bg-white px-2 py-1.5 text-sm dark:border-gray-600 dark:bg-gray-950" aria-label="Filter by control plane coverage" bind:value={audience}>
+					<option value="">All operations</option>
+					<option value="execution">Execution plane only</option>
+					<option value="control">Has a control plane counterpart</option>
+					<option value="customer">Has a customer API counterpart</option>
+				</select>
 			</div>
 			{#if visibleGroups.length === 0}
 				<p class="p-3 text-sm text-slate-500">No methods match.</p>
@@ -567,9 +587,20 @@
 					<code class="font-mono text-sm text-slate-900 dark:text-slate-100">{operation.pathTemplate}</code>
 					<span class="text-xs text-slate-500">
 						{operation.auth === "none" ? "No auth" : "Bearer attached by the server"}
+						{operation.target ? " · " + operation.target : ""}
 					</span>
 				</div>
 				<p class="mt-2 text-sm text-slate-700 dark:text-slate-200">{operation.detail}</p>
+				{#if counterpart}
+					<p class="mt-2 text-xs text-slate-500">
+						Control plane counterpart · {counterpart.audience}
+						<button type="button" class="block break-all text-left font-mono text-brand-600 hover:underline" onclick={() => { if (counterpart) onCompare(counterpart); }}>
+							{counterpart.method} {counterpart.path}
+						</button>
+					</p>
+				{:else}
+					<p class="mt-2 text-xs text-slate-500">Execution plane only</p>
+				{/if}
 				{#if operation.jobStatuses.length}
 					<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
 						Job statuses:

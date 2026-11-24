@@ -81,6 +81,12 @@ export type RegistryCapabilityFilterLabel =
  * Keys are `normalizeCapabilityLabel` values (lowercase, trimmed).
  */
 export const CANONICAL_CAPABILITY_SYNONYMS: Record<string, string> = {
+  "grounded-qa": "Grounded Q&A",
+  "grounded-q&a": "Grounded Q&A",
+  "grounded qa": "Grounded Q&A",
+  "grounded question answering": "Grounded Q&A",
+  "grounded-question-answering": "Grounded Q&A",
+  "grounded q&a": "Grounded Q&A",
   "text-to-text": "Text-to-text",
   "text-generation": "Text-to-text",
   "text generation": "Text-to-text",

@@ -1,3 +1,4 @@
+import { matchesDiscoveryTasks } from "./discovery-categories";
 import { modelCreatorLabel } from "./model-creator-label";
 import { resolveOpenRouterProviderSlug } from "./staged-to-inference";
 import { ObjectId, type Db } from "mongodb";
@@ -225,6 +226,29 @@ export function capabilitiesFromInferenceDoc(
   }
 
   return caps;
+}
+
+/** Offering-level evidence for discovery. Family enrichment can vary by host. */
+export function discoveryCapabilitiesFromInferenceDoc(doc: InferenceModelDocument): string[] {
+  const capabilities = capabilitiesFromInferenceDoc(doc);
+  const architecture = doc.architecture as Record<string, unknown> | undefined;
+  const inputModalities = [
+    ...modalityStringsFromUnknown(doc.input_modalities ?? doc.inputModalities),
+    ...modalityStringsFromUnknown(architecture?.input_modalities ?? architecture?.inputModalities),
+    ...(str(architecture?.modality)?.split("->")[0]?.split("+") ?? []),
+  ];
+  const hasDocumentInput = inputModalities.some((modality) =>
+    ["file", "document", "pdf"].includes(modality.trim().toLowerCase()),
+  );
+  // Promoted legacy offerings can store a Document tag without the source modalities.
+  const hasLegacyDocumentTag = inputModalities.length === 0 &&
+    modalityStringsFromUnknown(doc.capabilities).some((label) => label.trim().toLowerCase() === "document");
+  if (hasDocumentInput || hasLegacyDocumentTag) pushCapability(capabilities, "Document input");
+  const parameters = modalityStringsFromUnknown(doc.supported_parameters ?? doc.supportedParameters);
+  if (parameters.includes("tools")) pushCapability(capabilities, "Function calling / Tools");
+  const pipelineTag = str(doc.pipeline_tag ?? doc.pipelineTag);
+  if (pipelineTag) pushCapability(capabilities, formatCapabilityLabel(pipelineTag));
+  return capabilities;
 }
 
 export function capabilitiesFromCatalogModel(
@@ -858,6 +882,7 @@ export class InferenceRegistryService {
         inferenceId,
         name: nameFromInferenceDoc(doc),
         outputModalities: resolveRegistryCapabilities(doc, catalog),
+        discoveryCapabilities: discoveryCapabilitiesFromInferenceDoc(doc),
         contextTokens,
         pricing,
         benchmarks,
@@ -870,6 +895,7 @@ export class InferenceRegistryService {
         ...listFieldsFromEnrichment(enrichment),
       };
 
+      if (filters.discoveryTasks && !matchesDiscoveryTasks(filters.discoveryTasks, row.discoveryCapabilities ?? [])) continue;
       if (!rowPassesCapabilityFilters(row, filters.capabilities)) continue;
       if (!rowPassesCompliance(row, filters.compliance)) continue;
       if (!rowPassesBenchmarkThresholds(row, filters.benchmarks)) continue;

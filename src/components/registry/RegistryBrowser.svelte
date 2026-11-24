@@ -1,5 +1,7 @@
 <script lang="ts">
 	import type { RegistryInferenceListRow } from "../../lib/features/model-registry/workflows/catalog/inference-model.schema";
+	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
+	import type { DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
 	import FilterSidebar from "./FilterSidebar.svelte";
 	import ModelCard from "./ModelCard.svelte";
 	import SaveToCollectionModal from "./SaveToCollectionModal.svelte";
@@ -40,6 +42,16 @@
 
 	let filters = $state<RegistryFilters>(defaultRegistryFilters());
 
+	let categories = $state<DiscoveryCategory[]>([]);
+	let categoryId = $state("");
+	let taskId = $state("");
+
+	function changeDiscovery(category: string, task: string) {
+		categoryId = category;
+		taskId = task;
+		currentOffset = 0;
+	}
+
 	let search = $state("");
 	let sortField = $state("displayName");
 	let sortOrder = $state<"asc" | "desc">("asc");
@@ -61,6 +73,8 @@
 
 	function buildQueryParams(): URLSearchParams {
 		const params = new URLSearchParams();
+		if (categoryId) params.set("category", categoryId);
+		if (taskId) params.set("task", taskId);
 
 		if (filters.provider) params.set("provider", filters.provider);
 		for (const cap of filters.capabilities) params.append("capability", cap);
@@ -102,7 +116,10 @@
 		return params;
 	}
 
+	let requestNumber = 0;
+
 	async function fetchModels() {
+		const request = ++requestNumber;
 		loading = true;
 		error = null;
 
@@ -115,11 +132,14 @@
 			}
 			const data = await res.json() as {
 				models: RegistryInferenceListRow[];
+				discoveryCategories?: DiscoveryCategory[];
 				total: number;
 				creators?: Provider[];
 				inferenceSourceCount?: number;
 				inferenceRecognizedCount?: number;
 			};
+			if (request !== requestNumber) return;
+			categories = data.discoveryCategories ?? [];
 			models = data.models ?? [];
 			providers = data.creators ?? [];
 			total = data.total ?? 0;
@@ -130,9 +150,9 @@
 					? data.inferenceRecognizedCount
 					: null;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to load models";
+			if (request === requestNumber) error = err instanceof Error ? err.message : "Failed to load models";
 		} finally {
-			loading = false;
+			if (request === requestNumber) loading = false;
 		}
 	}
 
@@ -271,6 +291,10 @@
 			</button>
 		</div>
 	{/if}
+
+	<div class="mb-4">
+		<DiscoveryFilters {categories} {categoryId} {taskId} onChange={changeDiscovery} />
+	</div>
 
 	<!-- Toolbar -->
 	<div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
