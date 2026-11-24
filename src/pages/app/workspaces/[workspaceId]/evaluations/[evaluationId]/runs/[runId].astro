@@ -29,7 +29,7 @@ if (!(await isEvaluationsEnabled(db, ctx.membership.organizationId))) {
 }
 const planningEnabled = await new SystemConfigService(db).isFeatureEnabled(ctx.membership.organizationId, "enableTcoDashboard");
 ---
-<AppLayout title="Run results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout workspaceShell title="Run results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<WorkspaceEvaluationRunResultsPage
 		client:load

@@ -803,7 +803,7 @@
 	);
 </script>
 
-<div class={embedded ? undefined : "max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"}>
+<div class={embedded ? undefined : "max-w-7xl"}>
 	{#if !embedded}
 		<FindModelsJourneyBanner workspaceId={workspaceId || undefined} workspaceName={workspaceName} />
 	{/if}

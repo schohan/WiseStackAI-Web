@@ -155,7 +155,7 @@
 	</a>
 {/snippet}
 
-<div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+<div class="min-w-0">
 	{#if !canRead}
 		<div class="card card-body">
 			<p class="text-sm text-slate-700 dark:text-slate-200">You don't have access to prompts.</p>

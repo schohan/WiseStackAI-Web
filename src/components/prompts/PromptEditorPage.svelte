@@ -344,7 +344,7 @@
 	}
 </script>
 
-<div class="mx-auto max-w-3xl px-4 py-6 sm:px-6 lg:px-8">
+<div class="max-w-3xl">
 	<p class="mb-4 text-sm">
 		<a class="font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300" href={listHref}>Prompts</a>
 	</p>

@@ -44,7 +44,7 @@ if (legacyFilter === "evaluations" && showEvaluations) {
 }
 
 ---
-<AppLayout title="Workspace — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout workspaceShell title="Workspace — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<WorkspaceAllItemsPage
 		client:load

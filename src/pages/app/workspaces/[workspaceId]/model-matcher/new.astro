@@ -28,7 +28,7 @@ const flagEnabled = await flags.isFeatureEnabled(ctx.membership.organizationId, 
 const enabled = modelMatcherOpenForViewer(flagEnabled);
 if (!enabled || !canReadModelMatcher(permCtx)) return Astro.redirect(`/app/workspaces/${workspaceId}`);
 ---
-<AppLayout title="New match — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout workspaceShell title="New match — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<ModelMatcherWizard
 		client:load

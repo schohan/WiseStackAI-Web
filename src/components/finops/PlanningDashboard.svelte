@@ -151,7 +151,7 @@
 	}
 </script>
 
-<div class="space-y-6 p-6 lg:p-8">
+<div class="space-y-6">
 	<div>
 		<p class="text-xs font-semibold uppercase tracking-wide text-brand-600 dark:text-brand-400">FinOps</p>
 		<h1 class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">Portfolio planning</h1>

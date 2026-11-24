@@ -326,9 +326,9 @@
 	});
 </script>
 
-<div class="mx-auto min-w-0 max-w-5xl px-4 sm:px-6 lg:px-8 py-6">
+<div class="min-w-0 max-w-5xl">
 	<!-- Header -->
-	<div class="flex items-center justify-between mb-6">
+	<div class="flex items-start justify-between mb-6">
 		<div>
 			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Members</h1>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">

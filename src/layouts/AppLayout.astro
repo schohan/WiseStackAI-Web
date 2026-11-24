@@ -29,6 +29,8 @@ interface Props {
 	/** When true, block workflow content until user picks a team. */
 	teamContextRequired?: boolean;
 	currentRoleName?: string;
+	/** The workspace shell applies content padding beside its own navigation. */
+	workspaceShell?: boolean;
 }
 
 const {
@@ -46,6 +48,7 @@ const {
 	needsTeamSelection = false,
 	teamContextRequired = false,
 	currentRoleName,
+	workspaceShell = false,
 } = Astro.props;
 const currentPath = Astro.url.pathname;
 const showTeamSwitcher = !hideAppNav && orgId && accessibleTeams.length > 0;
@@ -476,7 +479,7 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 			)}
 
 			<!-- Main content -->
-			<main class="flex-1 min-w-0">
+			<main class:list={["flex-1 min-w-0", (!workspaceShell || blockForTeamSelection) && "app-page-padding"]}>
 				{blockForTeamSelection ? (
 					<TeamRequiredGate client:load teams={accessibleTeams} orgName={orgName} />
 				) : (

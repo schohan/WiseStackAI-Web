@@ -31,7 +31,7 @@ const showMatcher = canReadModelMatcher(permCtx) && modelMatcherOpenForViewer(
 	await new SystemConfigService(db).isFeatureEnabled(orgId, "enableModelMatcher"),
 );
 ---
-<AppLayout title="Workspace evaluations — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout workspaceShell title="Workspace evaluations — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<WorkspaceLibraryPage
 		client:load

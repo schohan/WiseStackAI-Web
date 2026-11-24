@@ -19,7 +19,7 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 const workspaceId = Astro.params.workspaceId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
 ---
-<AppLayout title="Saved Model — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout workspaceShell title="Saved Model — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<WorkspaceSavedPage client:load orgId={ctx.orgId} {workspaceId} activeTeamId={ctx.activeTeamId} activeTeamName={ctx.activeTeamName} />
 </AppLayout>

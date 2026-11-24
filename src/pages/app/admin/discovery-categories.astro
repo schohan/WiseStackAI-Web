@@ -26,11 +26,9 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}
 >
-	<div class="p-4 sm:p-6 lg:p-8">
-		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Discovery categories</h1>
-		<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
-			Manage the task filters shown in the Model Registry and evaluation model picker.
-		</p>
-		<DiscoveryCategoriesPage client:load />
-	</div>
+	<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Discovery categories</h1>
+	<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
+		Manage the task filters shown in the Model Registry and evaluation model picker.
+	</p>
+	<DiscoveryCategoriesPage client:load />
 </AppLayout>

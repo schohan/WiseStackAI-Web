@@ -28,7 +28,5 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}
 >
-	<div class="p-4 sm:p-6 lg:p-8">
-		<SpendPage client:load orgId={ctx.orgId} {canViewOrg} />
-	</div>
+	<SpendPage client:load orgId={ctx.orgId} {canViewOrg} />
 </AppLayout>

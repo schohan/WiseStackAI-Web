@@ -25,11 +25,9 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 	assumedOrg={ctx.assumedOrg}
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<div class="p-4 sm:p-6 lg:p-8">
-		<h1 class="mb-2 text-xl font-semibold text-slate-900 dark:text-white">Examples</h1>
-		<p class="mb-4 text-sm text-slate-600 dark:text-slate-400">
-			Shared evaluation and model-match examples. Generate fills whatever is missing. With the mock backend it stores sample output and does not call a model. Clear deletes the cache.
-		</p>
-		<AdminExamples client:load />
-	</div>
+	<h1 class="mb-2 text-xl font-semibold text-slate-900 dark:text-white">Examples</h1>
+	<p class="mb-4 text-sm text-slate-600 dark:text-slate-400">
+		Shared evaluation and model-match examples. Generate fills whatever is missing. With the mock backend it stores sample output and does not call a model. Clear deletes the cache.
+	</p>
+	<AdminExamples client:load />
 </AppLayout>

@@ -48,7 +48,7 @@
 	});
 </script>
 
-<div class="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 py-8">
+<div class="max-w-3xl">
 	{#if loading}
 		<p class="text-sm text-slate-500">Loading shared collection…</p>
 	{:else if error || !data}

@@ -31,7 +31,7 @@ if (!enabled || !canReadModelMatcher(permCtx)) return Astro.redirect(`/app/works
 const showEvaluations = hasPermission(permCtx, "evaluation.read") &&
 	(await isEvaluationsEnabled(db, ctx.membership.organizationId));
 ---
-<AppLayout title="Model Matcher — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout workspaceShell title="Model Matcher — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<WorkspaceModelMatcherPage
 		client:load

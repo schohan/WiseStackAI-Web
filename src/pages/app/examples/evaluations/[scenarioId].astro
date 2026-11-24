@@ -26,7 +26,5 @@ const scenarioId = Astro.params.scenarioId ?? "";
 	assumedOrg={ctx.assumedOrg}
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<div class="p-4 sm:p-6 lg:p-8">
-		<ExampleShowcaseDetail client:load kind="evaluation" {scenarioId} />
-	</div>
+	<ExampleShowcaseDetail client:load kind="evaluation" {scenarioId} />
 </AppLayout>

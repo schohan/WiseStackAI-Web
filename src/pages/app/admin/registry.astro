@@ -37,18 +37,16 @@ const initialInferenceRef = parseAdminRegistryInferenceRef(Astro.url.search);
 	assumedOrg={ctx.assumedOrg}
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<div class="p-4 sm:p-6 lg:p-8">
-		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Model Registry</h1>
-		<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
-			Sync model sources, review catalog changes, and promote models to production.
-		</p>
-		<AdminModelRegistry
-			client:load
-			{initialTab}
-			{initialStagedModelId}
-			{initialInferenceRef}
-			initialSourceId={Astro.url.searchParams.get("sourceId") ?? ""}
-			initialRunId={Astro.url.searchParams.get("runId") ?? ""}
-		/>
-	</div>
+	<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Model Registry</h1>
+	<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
+		Sync model sources, review catalog changes, and promote models to production.
+	</p>
+	<AdminModelRegistry
+		client:load
+		{initialTab}
+		{initialStagedModelId}
+		{initialInferenceRef}
+		initialSourceId={Astro.url.searchParams.get("sourceId") ?? ""}
+		initialRunId={Astro.url.searchParams.get("runId") ?? ""}
+	/>
 </AppLayout>

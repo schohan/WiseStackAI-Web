@@ -249,7 +249,7 @@
 			<FlowReturnBanner returnHref={returnTo} />
 		{/if}
 		<!-- Header -->
-		<div class="mb-6 flex flex-wrap items-center justify-between gap-3">
+		<div class="mb-6 flex flex-wrap items-start justify-between gap-3">
 			{#if !embedded}
 				<div>
 					<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Datasets</h1>

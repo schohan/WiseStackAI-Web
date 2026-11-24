@@ -65,8 +65,8 @@
 	});
 </script>
 
-<div class="border-b border-slate-200 dark:border-gray-800 bg-slate-50/80 dark:bg-gray-900/40">
-	<div class="max-w-5xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center justify-between gap-3">
+<div class="mb-6 border-b border-slate-200 dark:border-gray-800 bg-slate-50/80 dark:bg-gray-900/40">
+	<div class="max-w-5xl pb-3 flex items-center justify-between gap-3">
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			Evaluating models from collection
 			{#if collectionName}
@@ -78,7 +78,7 @@
 </div>
 
 {#if loadError}
-	<div class="max-w-5xl mx-auto px-4 py-8">
+	<div class="max-w-5xl">
 		<div class="card p-6 text-center">
 			<p class="text-sm text-danger mb-4">{loadError}</p>
 			<a href={REGISTRY_ROUTES.collections()} class="btn btn--secondary text-sm">Back to Model Collections</a>

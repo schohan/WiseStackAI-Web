@@ -126,7 +126,7 @@
 	);
 </script>
 
-<div class={isWorkspace ? "flex min-h-[calc(100vh-3.5rem)] flex-col lg:flex-row lg:items-stretch" : "mx-auto max-w-7xl px-4 sm:px-6 lg:px-8 py-6"}>
+<div class={isWorkspace ? "flex min-h-[calc(100vh-3.5rem)] flex-col lg:flex-row lg:items-stretch" : "min-w-0"}>
 	{#if isWorkspace && workspaceId}
 		<WorkspaceSubNav
 			{orgId}
@@ -135,7 +135,7 @@
 			workspaceName={displayName}
 		/>
 	{/if}
-	<div class={isWorkspace ? "workspace-canvas" : "min-w-0"}>
+	<div class={isWorkspace ? "workspace-canvas app-page-padding" : "min-w-0"}>
 	{#if !isHub}
 		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400" aria-label="Breadcrumb">
 			<ol class="flex flex-wrap items-center gap-1.5">

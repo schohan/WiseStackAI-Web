@@ -25,11 +25,9 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 	assumedOrg={ctx.assumedOrg}
 	permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
-	<div class="p-4 sm:p-6 lg:p-8">
-		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Logs</h1>
-		<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-			Lines from the control-plane and execution-plane log files. Filter by request id, or click an id in the table, to see that call in time order. Lines that share its job id and have no request id of their own are included.
-		</p>
-		<AdminLogsView client:load />
-	</div>
+	<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Logs</h1>
+	<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
+		Lines from the control-plane and execution-plane log files. Filter by request id, or click an id in the table, to see that call in time order. Lines that share its job id and have no request id of their own are included.
+	</p>
+	<AdminLogsView client:load />
 </AppLayout>
