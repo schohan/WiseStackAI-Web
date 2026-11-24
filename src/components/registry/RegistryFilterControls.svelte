@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { RegistryFacetCounts } from "../../lib/features/model-registry/workflows/catalog/inference-registry.service";
-	import FilterPanel from "../shared/FilterPanel.svelte";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "./FilterSlider.svelte";
 	import {
@@ -24,7 +23,7 @@
 	}
 
 	const STATUS_OPTIONS: { value: string; label: string }[] = [
-		{ value: "", label: "All" },
+		{ value: "", label: "All statuses" },
 		{ value: "active", label: "Active" },
 		{ value: "preview", label: "Preview" },
 		{ value: "deprecated", label: "Deprecated" },
@@ -34,16 +33,13 @@
 	let {
 		providers = [],
 		filters = $bindable<RegistryFilters>(defaultRegistryFilters()),
-		onchange, facets, loading, activeCount, onClear, onClearRefinements,
+		onchange, facets, loading,
 	}: {
 		providers: Provider[];
 		filters: RegistryFilters;
 		onchange?: () => void;
 		facets?: RegistryFacetCounts;
 		loading: boolean;
-		activeCount: number;
-		onClear: () => void;
-		onClearRefinements?: () => void;
 	} = $props();
 
 	function toggleCapability(cap: string) {
@@ -55,74 +51,63 @@
 		onchange?.();
 	}
 
-	function setStatus(value: string) {
-		filters.status = value;
-		onchange?.();
-	}
-
 </script>
 
-<FilterPanel {activeCount} {onClear}>
-	{#if onClearRefinements}
-		<button type="button" class="text-xs font-medium text-primary hover:underline" onclick={onClearRefinements}>Clear refinements</button>
-	{/if}
+<div class="grid gap-3 sm:grid-cols-2">
 	<!-- Provider -->
 	<section class="space-y-2">
-		<label for="filter-provider" class="form-label">Model creator</label>
+		<label for="filter-provider" class="form-label text-xs">Model creator</label>
 		<select
 			id="filter-provider"
-			class="form-select"
+			class="form-select text-sm"
 			bind:value={filters.provider}
 			onchange={() => onchange?.()}
 		>
-			<option value="">All creators{#if facets} ({facets.allCreators}){/if}</option>
-			{#each providers as p}
+			<option value="">All creators{facets ? ` (${facets.allCreators})` : ""}</option>
+			{#each providers as p (p.slug)}
 				{@const count = facets && (facets.creators[p.slug.toLowerCase()] ?? 0)}
-				<option value={p.slug} disabled={p.slug !== filters.provider && (loading || count === 0)}>
-					{p.name}{#if count != null} ({count}){/if}
-				</option>
+				{#if p.slug === filters.provider || count !== 0}
+					<option value={p.slug}>
+						{p.name}{count != null ? ` (${count})` : ""}
+					</option>
+				{/if}
 			{/each}
 		</select>
 	</section>
 
-	<!-- Status -->
-	<section class="space-y-2">
-		<p class="form-label mb-0">Status</p>
-		<div class="flex flex-wrap gap-1.5">
-			{#each STATUS_OPTIONS as opt}
+	<section>
+		<label for="filter-status" class="form-label text-xs">Status</label>
+		<select id="filter-status" class="form-select text-sm" bind:value={filters.status} onchange={onchange}>
+			{#each STATUS_OPTIONS as opt (opt.value)}
 				{@const count = facets && (opt.value ? (facets.statuses[opt.value] ?? 0) : facets.allStatuses)}
-				<button
-					type="button"
-					class="badge cursor-pointer select-none transition-colors disabled:cursor-default disabled:opacity-50 {filters.status === opt.value ? 'badge--info' : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
-					aria-pressed={filters.status === opt.value}
-					disabled={Boolean(opt.value) && filters.status !== opt.value && (loading || count === 0)}
-					onclick={() => setStatus(opt.value)}
-				>
-					{opt.label}{#if count != null} ({count}){/if}
-				</button>
+				<option value={opt.value} disabled={Boolean(opt.value) && filters.status !== opt.value && (loading || count === 0)}>
+					{opt.label}{count != null ? ` (${count})` : ""}
+				</option>
 			{/each}
-		</div>
+		</select>
 	</section>
+</div>
+<!-- Capabilities -->
+<section class="space-y-2">
+	<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Capabilities</h3>
+	<CapabilityFilterTiers
+		selected={filters.capabilities}
+		onToggle={toggleCapability}
+		counts={facets?.capabilities}
+		compact
+		{loading}
+	/>
+</section>
 
-	<!-- Capabilities -->
-	<section class="space-y-2">
-		<p class="form-label mb-0">Capabilities</p>
-		<CapabilityFilterTiers
-			selected={filters.capabilities}
-			onToggle={toggleCapability}
-			counts={facets?.capabilities}
-			{loading}
-		/>
-	</section>
-
+<div class="grid gap-4 border-t border-slate-200 pt-4 sm:grid-cols-2 dark:border-gray-700">
 	<!-- Context -->
-	<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-3 bg-slate-50/50 dark:bg-gray-900/40">
-		<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+	<section class="space-y-3">
+		<p class="text-sm font-semibold text-slate-900 dark:text-white">
 			Context window
 		</p>
 		<FilterSlider
 			id="filter-context-min"
-			label="Minimum tokens"
+			label="Minimum context tokens"
 			min={0}
 			max={REGISTRY_CONTEXT_MAX}
 			step={REGISTRY_CONTEXT_STEP}
@@ -133,18 +118,18 @@
 	</section>
 
 	<!-- Price -->
-	<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-4 bg-slate-50/50 dark:bg-gray-900/40">
+	<section class="space-y-3">
 		<div>
-			<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<p class="text-sm font-semibold text-slate-900 dark:text-white">
 				Price per 1K tokens
 			</p>
 			<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-				Drag left to set a maximum — right end means no limit
+				The right end of each slider means no limit.
 			</p>
 		</div>
 		<FilterSlider
 			id="filter-price-input-max"
-			label="Input"
+			label="Maximum input price"
 			min={0}
 			max={REGISTRY_PRICE_INPUT_MAX}
 			step={REGISTRY_PRICE_STEP}
@@ -154,7 +139,7 @@
 		/>
 		<FilterSlider
 			id="filter-price-output-max"
-			label="Output"
+			label="Maximum output price"
 			min={0}
 			max={REGISTRY_PRICE_OUTPUT_MAX}
 			step={REGISTRY_PRICE_STEP}
@@ -163,7 +148,8 @@
 			{onchange}
 		/>
 	</section>
-
+</div>
+<div class="grid gap-5 border-t border-slate-200 pt-4 sm:grid-cols-2 xl:grid-cols-3 dark:border-gray-700">
 	<!-- Compliance -->
 	<section class="space-y-2">
 		<p class="form-label mb-0">Compliance</p>
@@ -199,8 +185,8 @@
 	</section>
 
 	<!-- Hosting -->
-	<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-3 bg-slate-50/50 dark:bg-gray-900/40">
-		<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+	<section class="space-y-3">
+		<p class="text-sm font-semibold text-slate-900 dark:text-white">
 			OpenRouter hosting
 		</p>
 		<label class="flex items-center gap-2 text-sm cursor-pointer">
@@ -225,9 +211,9 @@
 	</section>
 
 	<!-- Benchmarks -->
-	<section class="rounded-lg border border-slate-200 dark:border-gray-800 p-3 space-y-4 bg-slate-50/50 dark:bg-gray-900/40">
+	<section class="space-y-3">
 		<div>
-			<p class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+			<p class="text-sm font-semibold text-slate-900 dark:text-white">
 				Benchmarks
 			</p>
 			<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
@@ -255,4 +241,4 @@
 			{onchange}
 		/>
 	</section>
-</FilterPanel>
+</div>

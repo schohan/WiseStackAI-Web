@@ -4,14 +4,17 @@
 	import type { RegistryInferenceListRow } from "../../lib/features/model-registry/workflows/catalog/inference-model.schema";
 	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
 	import type { DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
-	import FilterSidebar from "./FilterSidebar.svelte";
+	import MoreFilters from "../shared/MoreFilters.svelte";
+	import RegistryFilterControls from "./RegistryFilterControls.svelte";
 	import ModelCard from "./ModelCard.svelte";
 	import SaveToCollectionModal from "./SaveToCollectionModal.svelte";
 	import {
 		REGISTRY_PRICE_INPUT_MAX,
 		REGISTRY_PRICE_OUTPUT_MAX,
 		defaultRegistryFilters,
-		countActiveRegistryFilters,
+		formatContextFilterValue,
+		formatPriceFilterMax,
+		formatBenchmarkFilterMin,
 		type RegistryFilters,
 	} from "./registry-filter-config";
 
@@ -36,7 +39,7 @@
 	let inferenceRecognizedCount = $state<number | null>(null);
 	let loading = $state(false);
 	let error = $state<string | null>(null);
-	let viewMode = $state<"grid" | "table">("grid");
+	let viewMode = $state<"grid" | "table">("table");
 	let selectionMode = $state(false);
 	let selectedIds = $state<Set<string>>(new Set());
 	let catalogIdByInference = $state<Map<string, string>>(new Map());
@@ -51,22 +54,48 @@
 
 	let facets = $state<RegistryFacetCounts>();
 	let search = $state("");
+	const filterChips = $derived.by(() => {
+		const defaults = defaultRegistryFilters();
+		const chips = filters.capabilities.map((capability) => ({
+			id: `capability-${capability}`,
+			label: capability,
+			remove: () => {
+				filters.capabilities = filters.capabilities.filter((value) => value !== capability);
+				currentOffset = 0;
+			},
+		}));
+
+		function add<K extends keyof RegistryFilters>(key: K, label: string) {
+			if (filters[key] === defaults[key]) return;
+			chips.push({
+				id: key,
+				label,
+				remove: () => {
+					filters[key] = defaults[key];
+					currentOffset = 0;
+				},
+			});
+		}
+
+		add("provider", providers.find((provider) => provider.slug === filters.provider)?.name ?? filters.provider);
+		add("status", filters.status.charAt(0).toUpperCase() + filters.status.slice(1));
+		add("minContextTokens", `Context ${formatContextFilterValue(filters.minContextTokens)}`);
+		add("maxPriceInput", `Input ${formatPriceFilterMax(filters.maxPriceInput, REGISTRY_PRICE_INPUT_MAX)}`);
+		add("maxPriceOutput", `Output ${formatPriceFilterMax(filters.maxPriceOutput, REGISTRY_PRICE_OUTPUT_MAX)}`);
+		add("hipaa", "HIPAA");
+		add("gdpr", "GDPR");
+		add("soc2", "SOC 2");
+		add("multiHostOnly", "Multi-host only");
+		add("minUptimePercent", `Uptime ≥ ${filters.minUptimePercent}%`);
+		add("minMmluPercent", `MMLU ${formatBenchmarkFilterMin(filters.minMmluPercent)}`);
+		add("minHumanEvalPercent", `HumanEval ${formatBenchmarkFilterMin(filters.minHumanEvalPercent)}`);
+		return chips;
+	});
 	const refinementNames = $derived([
 		...(search.trim() ? ["search"] : []),
-		...(filters.provider ? ["model creator"] : []),
-		...filters.capabilities,
-		...(filters.status ? ["status"] : []),
-		...(filters.minContextTokens ? ["minimum context"] : []),
-		...(filters.maxPriceInput < REGISTRY_PRICE_INPUT_MAX ? ["input price"] : []),
-		...(filters.maxPriceOutput < REGISTRY_PRICE_OUTPUT_MAX ? ["output price"] : []),
-		...(filters.hipaa ? ["HIPAA"] : []),
-		...(filters.gdpr ? ["GDPR"] : []),
-		...(filters.soc2 ? ["SOC 2"] : []),
-		...(filters.multiHostOnly ? ["multi-host only"] : []),
-		...(filters.minUptimePercent ? ["minimum uptime"] : []),
-		...(filters.minMmluPercent ? ["minimum MMLU"] : []),
-		...(filters.minHumanEvalPercent ? ["minimum HumanEval"] : []),
+		...filterChips.map((chip) => chip.label),
 	]);
+	const filtersActive = $derived(Boolean(categoryId || taskId || refinementNames.length));
 
 	function clearRefinements() {
 		filters = defaultRegistryFilters();
@@ -302,7 +331,7 @@
 		<div class="mb-6">
 			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Registry</h1>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-				{total} models in the inference catalog — capabilities and pricing from OpenRouter-style records; benchmarks from the registry when the slug matches.
+				Browse model capabilities, pricing, and benchmarks.
 			</p>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
 				Select models and save them to a
@@ -310,10 +339,6 @@
 				Manage those lists from Model Collections.
 			</p>
 		</div>
-	{:else}
-		<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-			{total} total models.
-		</p>
 	{/if}
 
 	{#if saveMessage}
@@ -332,27 +357,35 @@
 		</div>
 	{/if}
 
-	<div class="mb-4">
-		<DiscoveryFilters {categories} {categoryId} {taskId} counts={loading ? undefined : facets?.discovery} {loading}
-			availableCounts={facets?.availableDiscovery} refinements={refinementNames} onChange={changeDiscovery} />
-	</div>
-
-	<!-- Toolbar -->
-	<div class="flex flex-col sm:flex-row items-start sm:items-center gap-3 mb-5">
-		<!-- Search -->
-		<div class="relative flex-1 w-full sm:max-w-md">
-			<svg class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-			</svg>
+	<div class="mb-4 space-y-3">
+		<div>
+			<label for="registry-model-search" class="form-label text-xs">Search models</label>
 			<input
-				type="text"
-				placeholder="Search models..."
-				class="form-input pl-10"
+				id="registry-model-search"
+				type="search"
+				placeholder="Search models…"
+				class="form-input text-sm"
 				bind:value={search}
 				oninput={() => (currentOffset = 0)}
 			/>
 		</div>
 
+		<DiscoveryFilters {categories} {categoryId} {taskId} counts={facets?.discovery} {loading}
+			availableCounts={facets?.availableDiscovery} refinements={refinementNames} compact onChange={changeDiscovery} />
+
+		<MoreFilters chips={filterChips} onReset={filtersActive ? clearFilters : undefined}>
+			<RegistryFilterControls {providers} bind:filters {facets} {loading} onchange={() => (currentOffset = 0)} />
+		</MoreFilters>
+	</div>
+
+	<div class="mb-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+		<div role="status" class="mr-auto">
+			{#if !error}
+				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">
+					{loading ? "Loading models…" : `${total.toLocaleString()} matching model${total === 1 ? "" : "s"}`}
+				</h2>
+			{/if}
+		</div>
 		<!-- Sort -->
 		<div class="flex items-center gap-2">
 			<label for="sort-select" class="text-xs text-slate-500 dark:text-slate-400 whitespace-nowrap">Sort by</label>
@@ -421,178 +454,163 @@
 		</button>
 	</div>
 
-	<!-- Main content area -->
-	<div class="flex items-start gap-2 sm:gap-4 lg:gap-6">
-		<FilterSidebar
-			{providers}
-			bind:filters
-			facets={loading ? undefined : facets}
-			{loading}
-			activeCount={countActiveRegistryFilters(filters) + Number(Boolean(categoryId)) + Number(Boolean(taskId)) + Number(Boolean(search.trim()))}
-			onClear={clearFilters}
-			onClearRefinements={categoryId && refinementNames.length ? clearRefinements : undefined}
-			onchange={() => (currentOffset = 0)}
-		/>
-
-		<!-- Results -->
-		<div class="flex-1 min-w-0">
-			{#if error}
-				<div class="card p-6 text-center">
-					<p class="text-sm text-danger">{error}</p>
-					<button class="btn btn--secondary mt-3 text-sm" onclick={fetchModels}>Retry</button>
-				</div>
-			{:else if loading && models.length === 0}
-				{#if viewMode === "table"}
-					<p role="status" class="card p-6 text-sm text-slate-500 dark:text-slate-400">Loading models…</p>
-				{:else}
-					<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
-						{#each Array(6) as _}
-							<div class="card p-4 animate-pulse">
-								<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/3 mb-3"></div>
-								<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-2/3 mb-4"></div>
-								<div class="grid grid-cols-2 gap-2 mb-3">
-									<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
-									<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
-								</div>
-								<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/2 mb-2"></div>
-								<div class="flex gap-1">
-									<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-12"></div>
-									<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-10"></div>
-								</div>
+	<div class="min-w-0">
+		{#if error}
+			<div class="card p-6 text-center">
+				<p class="text-sm text-danger">{error}</p>
+				<button class="btn btn--secondary mt-3 text-sm" onclick={fetchModels}>Retry</button>
+			</div>
+		{:else if loading && models.length === 0}
+			{#if viewMode === "table"}
+				<p role="status" class="card p-6 text-sm text-slate-500 dark:text-slate-400">Loading models…</p>
+			{:else}
+				<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
+					{#each Array(6) as _}
+						<div class="card p-4 animate-pulse">
+							<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/3 mb-3"></div>
+							<div class="h-4 bg-slate-200 dark:bg-gray-700 rounded w-2/3 mb-4"></div>
+							<div class="grid grid-cols-2 gap-2 mb-3">
+								<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
+								<div class="h-10 bg-slate-100 dark:bg-gray-800 rounded"></div>
 							</div>
-						{/each}
-					</div>
-				{/if}
-			{:else if models.length === 0}
-				<div class="card p-12 text-center">
-					<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
-					</svg>
-					{#if inferenceSourceCount === 0}
-						<p class="text-sm text-slate-500 dark:text-slate-400">No documents found in the <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModels</code> collection.</p>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Load or sync inference catalog data into MongoDB, then refresh this page.</p>
-					{:else if inferenceSourceCount != null && inferenceSourceCount > 0 && inferenceRecognizedCount === 0}
-						<p class="text-sm text-slate-500 dark:text-slate-400">
-							Found {inferenceSourceCount} document(s) in <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModels</code>, but none have a recognizable model id.
-						</p>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">
-							Ensure each document exposes <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">id</code> or <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">slug</code> (OpenRouter style), or nest fields under <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModel</code> / <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">data</code>.
-						</p>
-					{:else if inferenceSourceCount != null && inferenceSourceCount > 0}
-						<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters ({inferenceRecognizedCount ?? inferenceSourceCount} with ids in catalog).</p>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try clearing filters or search.</p>
-						{#if canUndoRefinement}
-							<button type="button" class="mt-2 text-xs font-medium text-primary hover:underline" onclick={undoRefinement}>Restore last matching filters</button>
-						{/if}
-					{:else}
-						<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters.</p>
-						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
-							Try adjusting your search or filter criteria, or start from an application scenario.
-						</p>
-						<a href="/app/workspaces/new" class="btn btn--secondary text-sm inline-flex">Create a workspace</a>
+							<div class="h-3 bg-slate-200 dark:bg-gray-700 rounded w-1/2 mb-2"></div>
+							<div class="flex gap-1">
+								<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-12"></div>
+								<div class="h-5 bg-slate-100 dark:bg-gray-800 rounded w-10"></div>
+							</div>
+						</div>
+					{/each}
+				</div>
+			{/if}
+		{:else if models.length === 0}
+			<div class="card p-12 text-center">
+				<svg class="mx-auto w-12 h-12 text-slate-300 dark:text-gray-600 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+				</svg>
+				{#if inferenceSourceCount === 0}
+					<p class="text-sm text-slate-500 dark:text-slate-400">No documents found in the <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModels</code> collection.</p>
+					<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Load or sync inference catalog data into MongoDB, then refresh this page.</p>
+				{:else if inferenceSourceCount != null && inferenceSourceCount > 0 && inferenceRecognizedCount === 0}
+					<p class="text-sm text-slate-500 dark:text-slate-400">
+						Found {inferenceSourceCount} document(s) in <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModels</code>, but none have a recognizable model id.
+					</p>
+					<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">
+						Ensure each document exposes <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">id</code> or <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">slug</code> (OpenRouter style), or nest fields under <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">inferenceModel</code> / <code class="text-xs bg-slate-100 dark:bg-gray-800 px-1 rounded">data</code>.
+					</p>
+				{:else if inferenceSourceCount != null && inferenceSourceCount > 0}
+					<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters ({inferenceRecognizedCount ?? inferenceSourceCount} with ids in catalog).</p>
+					<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try clearing filters or search.</p>
+					{#if canUndoRefinement}
+						<button type="button" class="mt-2 text-xs font-medium text-primary hover:underline" onclick={undoRefinement}>Restore last matching filters</button>
 					{/if}
+				{:else}
+					<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters.</p>
+					<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">
+						Try adjusting your search or filter criteria, or start from an application scenario.
+					</p>
+					<a href="/app/workspaces/new" class="btn btn--secondary text-sm inline-flex">Create a workspace</a>
+				{/if}
+			</div>
+		{:else}
+			{#if viewMode === "grid"}
+				<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 {loading ? 'opacity-60' : ''}">
+					{#each models as model (model.inferenceId)}
+						<ModelCard
+							{model}
+							href={modelHref(model.inferenceId)}
+							selectable={selectionMode}
+							selected={selectedIds.has(model.inferenceId)}
+							onToggle={toggleSelection}
+						/>
+					{/each}
 				</div>
 			{:else}
-				{#if viewMode === "grid"}
-					<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4 {loading ? 'opacity-60' : ''}">
-						{#each models as model (model.inferenceId)}
-							<ModelCard
-								{model}
-								href={modelHref(model.inferenceId)}
-								selectable={selectionMode}
-								selected={selectedIds.has(model.inferenceId)}
-								onToggle={toggleSelection}
-							/>
-						{/each}
-					</div>
-				{:else}
-					<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll the table.) -->
-					<div class="card overflow-x-auto {loading ? 'opacity-60' : ''}" role="region" aria-label="Model comparison" tabindex="0">
-						<table class="w-full text-left text-sm" aria-busy={loading}>
-							<caption class="sr-only">Registry models</caption>
-							<thead class="bg-slate-50 text-xs text-slate-600 dark:bg-gray-900 dark:text-slate-300">
-								<tr>
+				<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users can scroll the table.) -->
+				<div class="card overflow-x-auto {loading ? 'opacity-60' : ''}" role="region" aria-label="Model comparison" tabindex="0">
+					<table class="w-full text-left text-sm" aria-busy={loading}>
+						<caption class="sr-only">Registry models</caption>
+						<thead class="bg-slate-50 text-xs text-slate-600 dark:bg-gray-900 dark:text-slate-300">
+							<tr>
+								{#if selectionMode}
+									<th scope="col" class="px-3 py-3"><span class="sr-only">Select</span></th>
+								{/if}
+								{@render sortHeader("Model", "displayName")}
+								<th scope="col" class="px-3 py-3 font-semibold">Model creator</th>
+								<th scope="col" class="px-3 py-3 font-semibold">Capabilities</th>
+								{@render sortHeader("Context", "contextWindow", true)}
+								{@render sortHeader("Input / 1M", "pricing.input1kTokens", true)}
+								{@render sortHeader("Output / 1M", "pricing.output1kTokens", true)}
+								{@render sortHeader("MMLU", "benchmarks.mmlu", true)}
+								<th scope="col" class="px-3 py-3 font-semibold">Status</th>
+							</tr>
+						</thead>
+						<tbody class="divide-y divide-slate-200 border-t border-slate-200 text-slate-700 dark:divide-gray-800 dark:border-gray-800 dark:text-slate-300">
+							{#each models as model (model.inferenceId)}
+								{@const selected = selectedIds.has(model.inferenceId)}
+								{@const mmlu = model.benchmarks?.mmlu}
+								<tr class={selected ? "bg-brand-50 dark:bg-brand-950/30" : "hover:bg-slate-50 dark:hover:bg-gray-900"}>
 									{#if selectionMode}
-										<th scope="col" class="px-3 py-3"><span class="sr-only">Select</span></th>
+										<td class="px-3 py-3">
+											<input type="checkbox" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
+												checked={selected} aria-label={`Select ${model.name}`}
+												onchange={(event) => toggleSelection(model.inferenceId, event.currentTarget.checked, model.catalogModelId)} />
+										</td>
 									{/if}
-									{@render sortHeader("Model", "displayName")}
-									<th scope="col" class="px-3 py-3 font-semibold">Model creator</th>
-									<th scope="col" class="px-3 py-3 font-semibold">Capabilities</th>
-									{@render sortHeader("Context", "contextWindow", true)}
-									{@render sortHeader("Input / 1M", "pricing.input1kTokens", true)}
-									{@render sortHeader("Output / 1M", "pricing.output1kTokens", true)}
-									{@render sortHeader("MMLU", "benchmarks.mmlu", true)}
-									<th scope="col" class="px-3 py-3 font-semibold">Status</th>
+									<th scope="row" class="min-w-36 px-3 py-3 font-medium">
+										<a class="text-brand-700 hover:underline dark:text-brand-300" href={modelHref(model.inferenceId)}>{model.name}</a>
+									</th>
+									<td class="px-3 py-3">{model.providerLabel || "—"}</td>
+									<td class="px-3 py-3 capitalize">{model.outputModalities?.join(", ") || "—"}</td>
+									<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{model.contextTokens ? contextFormat.format(model.contextTokens) : "—"}</td>
+									<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatTokenPrice(model.pricing?.input1kTokens, model.pricing?.currency)}</td>
+									<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatTokenPrice(model.pricing?.output1kTokens, model.pricing?.currency)}</td>
+									<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{mmlu == null ? "—" : scoreFormat.format(mmlu > 1 ? mmlu / 100 : mmlu)}</td>
+									<td class="px-3 py-3 capitalize">{model.status || "—"}</td>
 								</tr>
-							</thead>
-							<tbody class="divide-y divide-slate-200 border-t border-slate-200 text-slate-700 dark:divide-gray-800 dark:border-gray-800 dark:text-slate-300">
-								{#each models as model (model.inferenceId)}
-									{@const selected = selectedIds.has(model.inferenceId)}
-									{@const mmlu = model.benchmarks?.mmlu}
-									<tr class={selected ? "bg-brand-50 dark:bg-brand-950/30" : "hover:bg-slate-50 dark:hover:bg-gray-900"}>
-										{#if selectionMode}
-											<td class="px-3 py-3">
-												<input type="checkbox" class="rounded border-slate-300 text-brand-600 focus:ring-brand-500"
-													checked={selected} aria-label={`Select ${model.name}`}
-													onchange={(event) => toggleSelection(model.inferenceId, event.currentTarget.checked, model.catalogModelId)} />
-											</td>
-										{/if}
-										<th scope="row" class="min-w-36 px-3 py-3 font-medium">
-											<a class="text-brand-700 hover:underline dark:text-brand-300" href={modelHref(model.inferenceId)}>{model.name}</a>
-										</th>
-										<td class="px-3 py-3">{model.providerLabel || "—"}</td>
-										<td class="px-3 py-3 capitalize">{model.outputModalities?.join(", ") || "—"}</td>
-										<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{model.contextTokens ? contextFormat.format(model.contextTokens) : "—"}</td>
-										<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatTokenPrice(model.pricing?.input1kTokens, model.pricing?.currency)}</td>
-										<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{formatTokenPrice(model.pricing?.output1kTokens, model.pricing?.currency)}</td>
-										<td class="whitespace-nowrap px-3 py-3 text-right tabular-nums">{mmlu == null ? "—" : scoreFormat.format(mmlu > 1 ? mmlu / 100 : mmlu)}</td>
-										<td class="px-3 py-3 capitalize">{model.status || "—"}</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				{/if}
-
-				<!-- Pagination -->
-				{#if totalPages > 1}
-					<div class="flex items-center justify-between mt-6 pt-4 border-t border-slate-200 dark:border-gray-800">
-						<p class="text-sm text-slate-600 dark:text-slate-400">
-							Showing {currentOffset + 1}–{Math.min(currentOffset + pageSize, total)} of {total}
-						</p>
-						<div class="flex items-center gap-1">
-							<button
-								class="btn btn--ghost text-sm px-2 py-1"
-								disabled={currentPage <= 1}
-								onclick={() => goToPage(currentPage - 1)}
-							>
-								Previous
-							</button>
-							{#each Array(Math.min(totalPages, 7)) as _, i}
-								{@const page = totalPages <= 7 ? i + 1 : (
-									currentPage <= 4 ? i + 1 :
-									currentPage >= totalPages - 3 ? totalPages - 6 + i :
-									currentPage - 3 + i
-								)}
-								<button
-									class="text-sm px-2.5 py-1 rounded-md transition-colors {currentPage === page ? 'bg-brand-600 text-white font-medium' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800'}"
-									onclick={() => goToPage(page)}
-								>
-									{page}
-								</button>
 							{/each}
-							<button
-								class="btn btn--ghost text-sm px-2 py-1"
-								disabled={currentPage >= totalPages}
-								onclick={() => goToPage(currentPage + 1)}
-							>
-								Next
-							</button>
-						</div>
-					</div>
-				{/if}
+						</tbody>
+					</table>
+				</div>
 			{/if}
-		</div>
+
+			<!-- Pagination -->
+			{#if totalPages > 1}
+				<div class="flex items-center justify-between mt-6 pt-4 border-t border-slate-200 dark:border-gray-800">
+					<p class="text-sm text-slate-600 dark:text-slate-400">
+						Showing {currentOffset + 1}–{Math.min(currentOffset + pageSize, total)} of {total}
+					</p>
+					<div class="flex items-center gap-1">
+						<button
+							class="btn btn--ghost text-sm px-2 py-1"
+							disabled={currentPage <= 1}
+							onclick={() => goToPage(currentPage - 1)}
+						>
+							Previous
+						</button>
+						{#each Array(Math.min(totalPages, 7)) as _, i}
+							{@const page = totalPages <= 7 ? i + 1 : (
+								currentPage <= 4 ? i + 1 :
+								currentPage >= totalPages - 3 ? totalPages - 6 + i :
+								currentPage - 3 + i
+							)}
+							<button
+								class="text-sm px-2.5 py-1 rounded-md transition-colors {currentPage === page ? 'bg-brand-600 text-white font-medium' : 'text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-gray-800'}"
+								onclick={() => goToPage(page)}
+							>
+								{page}
+							</button>
+						{/each}
+						<button
+							class="btn btn--ghost text-sm px-2 py-1"
+							disabled={currentPage >= totalPages}
+							onclick={() => goToPage(currentPage + 1)}
+						>
+							Next
+						</button>
+					</div>
+				</div>
+			{/if}
+		{/if}
 	</div>
 
 	{#if selectionMode && selectedCount > 0}

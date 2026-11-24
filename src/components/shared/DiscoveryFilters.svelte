@@ -2,7 +2,7 @@
 	import type { DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
 	import type { DiscoveryCounts } from "../../lib/features/model-registry/workflows/catalog/discovery-facets";
 
-	let { categories, categoryId, taskId, counts, availableCounts, refinements = [], loading = false, onChange }: {
+	let { categories, categoryId, taskId, counts, availableCounts, refinements = [], loading = false, compact = false, onChange }: {
 		categories: DiscoveryCategory[];
 		categoryId: string;
 		taskId: string;
@@ -10,9 +10,11 @@
 		availableCounts?: DiscoveryCounts;
 		refinements?: string[];
 		loading?: boolean;
+		compact?: boolean;
 		onChange: (categoryId: string, taskId: string, clearRefinements?: boolean) => void;
 	} = $props();
 
+	const controlId = $props.id();
 	const selected = $derived(categories.find((category) => category.id === categoryId));
 	let pending = $state<{ category: string; task: string; label: string } | null>(null);
 
@@ -38,22 +40,65 @@
 
 {#if categories.length}
 	<section class="space-y-2" aria-label="Browse models by task">
-		<p class="text-xs font-medium text-slate-600 dark:text-slate-400">Category</p>
-		<div class="flex flex-wrap gap-1.5" role="group" aria-label="Model categories">
-			{@render chip("All models", "", "", !selected, counts?.all, availableCounts?.all)}
-			{#each categories as category (category.id)}
-				{@render chip(category.label, category.id, "", category.id === categoryId, counts?.categories[category.id], availableCounts?.categories[category.id])}
-			{/each}
-		</div>
-		{#if selected}
-			<p class="text-xs font-medium text-slate-600 dark:text-slate-400">Task</p>
-			{#if selected.description}<p class="text-sm text-slate-600 dark:text-slate-400">{selected.description}</p>{/if}
-			<div class="flex flex-wrap gap-1.5" role="group" aria-label="Tasks in {selected.label}">
-				{@render chip("All tasks", categoryId, "", !taskId, counts?.categories[categoryId], availableCounts?.categories[categoryId])}
-				{#each selected.tasks as task (task.id)}
-					{@render chip(task.label, categoryId, task.id, task.id === taskId, counts?.tasks[categoryId]?.[task.id], availableCounts?.tasks[categoryId]?.[task.id] ?? counts?.tasks[categoryId]?.[task.id])}
+		{#if compact}
+			<div class="grid gap-2 sm:grid-cols-2 sm:gap-3">
+				<div class="min-w-0">
+					<label for="{controlId}-category" class="form-label text-xs">Category</label>
+					<select id="{controlId}-category" class="form-select text-sm" value={categoryId} disabled={loading}
+						onchange={(event) => {
+							const next = categories.find((category) => category.id === event.currentTarget.value);
+							event.currentTarget.value = categoryId;
+							change(next?.id ?? "", "", next?.label ?? "All categories",
+								next ? counts?.categories[next.id] : counts?.all,
+								next ? availableCounts?.categories[next.id] : availableCounts?.all);
+						}}>
+						<option value="">All categories</option>
+						{#each categories as category (category.id)}
+							<option value={category.id} title={category.description}>
+								{category.label}{counts ? ` (${counts.categories[category.id] ?? 0})` : ""}
+							</option>
+						{/each}
+					</select>
+				</div>
+				<div class="min-w-0">
+					<label for="{controlId}-task" class="form-label text-xs">Task</label>
+					<select id="{controlId}-task" class="form-select text-sm" value={taskId} disabled={loading || !selected}
+						onchange={(event) => {
+							const next = selected?.tasks.find((task) => task.id === event.currentTarget.value);
+							event.currentTarget.value = taskId;
+							change(categoryId, next?.id ?? "", next?.label ?? "All tasks",
+								next ? counts?.tasks[categoryId]?.[next.id] : counts?.categories[categoryId],
+								next ? availableCounts?.tasks[categoryId]?.[next.id] : availableCounts?.categories[categoryId]);
+						}}>
+						<option value="">{selected ? "All tasks" : "Choose a category first"}</option>
+						{#each selected?.tasks ?? [] as task (task.id)}
+							{@const count = counts?.tasks[categoryId]?.[task.id]}
+							{@const available = availableCounts?.tasks[categoryId]?.[task.id] ?? count}
+							<option value={task.id} disabled={task.id !== taskId && count === 0 && !available}>
+								{task.label}{count != null ? ` (${count})` : ""}
+							</option>
+						{/each}
+					</select>
+				</div>
+			</div>
+		{:else}
+			<p class="text-xs font-medium text-slate-600 dark:text-slate-400">Category</p>
+			<div class="flex flex-wrap gap-1.5" role="group" aria-label="Model categories">
+				{@render chip("All models", "", "", !selected, counts?.all, availableCounts?.all)}
+				{#each categories as category (category.id)}
+					{@render chip(category.label, category.id, "", category.id === categoryId, counts?.categories[category.id], availableCounts?.categories[category.id])}
 				{/each}
 			</div>
+			{#if selected}
+				<p class="text-xs font-medium text-slate-600 dark:text-slate-400">Task</p>
+				{#if selected.description}<p class="text-sm text-slate-600 dark:text-slate-400">{selected.description}</p>{/if}
+				<div class="flex flex-wrap gap-1.5" role="group" aria-label="Tasks in {selected.label}">
+					{@render chip("All tasks", categoryId, "", !taskId, counts?.categories[categoryId], availableCounts?.categories[categoryId])}
+					{#each selected.tasks as task (task.id)}
+						{@render chip(task.label, categoryId, task.id, task.id === taskId, counts?.tasks[categoryId]?.[task.id], availableCounts?.tasks[categoryId]?.[task.id] ?? counts?.tasks[categoryId]?.[task.id])}
+					{/each}
+				</div>
+			{/if}
 		{/if}
 		{#if pending && refinements.length}
 			<div class="flex flex-wrap items-center gap-2 text-xs" role="status">
