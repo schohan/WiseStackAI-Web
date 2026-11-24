@@ -431,7 +431,7 @@
 				</label>
 				<button
 					type="submit"
-					class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
+					class="btn btn--primary btn--sm"
 				>
 					Apply
 				</button>
@@ -528,7 +528,7 @@
 			<div class="flex items-center justify-end gap-2">
 				<button
 					type="button"
-					class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40 dark:border-gray-600"
+					class="btn btn--secondary btn--sm"
 					disabled={offset <= 0 || loading}
 					onclick={() => pageBy(-limit)}
 				>
@@ -536,7 +536,7 @@
 				</button>
 				<button
 					type="button"
-					class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-40 dark:border-gray-600"
+					class="btn btn--secondary btn--sm"
 					disabled={!page || offset + page.models.length >= page.total || loading}
 					onclick={() => pageBy(limit)}
 				>

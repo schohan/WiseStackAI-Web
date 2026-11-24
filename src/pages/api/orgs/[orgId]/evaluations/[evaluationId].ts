@@ -1,3 +1,4 @@
+import { readEvaluationJudgeConfig } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
@@ -134,6 +135,11 @@ export async function PUT({
       metrics: config.metrics.map(String),
       runsPerSample:
         typeof config.runsPerSample === "number" ? config.runsPerSample : 1,
+      inferenceSettings: config.inferenceSettings && typeof config.inferenceSettings === "object" &&
+        !Array.isArray(config.inferenceSettings)
+        ? config.inferenceSettings as Record<string, unknown>
+        : undefined,
+      judge: readEvaluationJudgeConfig(config.judge),
       temperature:
         typeof config.temperature === "number" ? config.temperature : undefined,
       seed: typeof config.seed === "number" ? config.seed : undefined,

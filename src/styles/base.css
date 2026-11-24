@@ -6,16 +6,17 @@ body {
   @apply bg-white text-slate-900 dark:bg-gray-950 dark:text-slate-100 font-sans;
 }
 
-/*
-  Hyperlinks use the hand cursor. Anchors do. A button does not, unless it is
-  a text link: the .link class, or a hover underline. Disabled controls keep
-  the arrow so a utility can still set cursor-not-allowed.
-*/
 @layer base {
   a[href]:not([aria-disabled="true"]),
-  :is(a, button, summary).link:not(:disabled),
-  :is(a, button, summary)[class*="hover:underline"]:not(:disabled) {
+  button:not(:disabled, [aria-disabled="true"]),
+  summary:not([aria-disabled="true"]),
+  input:is([type="button"], [type="submit"], [type="reset"]):not(:disabled, [aria-disabled="true"]) {
     cursor: pointer;
+  }
+
+  :where(button, summary, input:is([type="button"], [type="submit"], [type="reset"])):focus-visible {
+    @apply outline-2 outline-offset-2 outline-brand-600 dark:outline-brand-300;
+    outline-style: solid;
   }
 }
 
@@ -35,11 +36,6 @@ body {
 @media (min-width: 1024px) {
   html.rail-icons #sidebar {
     width: 4rem;
-  }
-
-  /* overflow-y: auto on the nav clips tooltips that sit to the right of the rail */
-  html.rail-icons #sidebar nav {
-    overflow: visible;
   }
 
   html.rail-icons .sidebar-label {

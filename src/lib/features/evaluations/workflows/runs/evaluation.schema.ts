@@ -115,6 +115,18 @@ export interface EvaluationJudgeConfig {
   promptTemplateId?: string;
 }
 
+export function readEvaluationJudgeConfig(value: unknown): EvaluationJudgeConfig | undefined {
+	if (!value || typeof value !== "object") return undefined;
+	const judge = value as Record<string, unknown>;
+	if (typeof judge.modelId !== "string" || !judge.modelId) return undefined;
+	return {
+		modelId: judge.modelId,
+		...(typeof judge.temperature === "number" ? { temperature: judge.temperature } : {}),
+		...(typeof judge.seed === "number" ? { seed: judge.seed } : {}),
+		...(typeof judge.promptTemplateId === "string" ? { promptTemplateId: judge.promptTemplateId } : {}),
+	};
+}
+
 export const JUDGE_PROMPT_TEMPLATE_ID = "rag-claim-v1";
 
 export interface EvaluationConfig {
@@ -202,6 +214,14 @@ export interface EvaluationDocument {
   kind?: EvaluationKind;
   /** Parent definition for kind=run. */
   definitionId?: ObjectId;
+  /** Source shown when editing a copied draft. */
+  copiedFrom?: {
+    evaluationId: string;
+    name: string;
+    runId?: string;
+    runNumber?: number;
+    evaluationDatasetId?: string;
+  };
   /** Last-used metrics config on kind=definition (for re-runs). */
   defaultConfig?: EvaluationConfig;
   /** How this run was triggered (kind=run). */

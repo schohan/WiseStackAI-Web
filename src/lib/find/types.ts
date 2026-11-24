@@ -130,9 +130,11 @@ export interface WorkspaceEvaluation {
 	modelIds?: string[];
 	datasetId?: string;
 	datasetVersion?: number;
+	copiedFrom?: { evaluationId: string; name: string; runId?: string; runNumber?: number };
 	defaultConfig?: {
 		metrics: string[];
 		runsPerSample: number;
+		inferenceSettings?: Record<string, unknown>;
 		temperature?: number;
 		seed?: number;
 		concurrency?: number;

@@ -1,3 +1,4 @@
+import { readEvaluationJudgeConfig } from "../features/evaluations/workflows/runs/evaluation.schema";
 import type { WorkspaceEvaluation, WorkspaceEvaluationRun } from "./types";
 
 function stringifyArray(value: unknown): string[] | undefined {
@@ -5,17 +6,6 @@ function stringifyArray(value: unknown): string[] | undefined {
 	return value.map(String);
 }
 
-function judgeFromConfig(value: unknown): { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string } | undefined {
-	if (!value || typeof value !== "object") return undefined;
-	const judge = value as Record<string, unknown>;
-	if (typeof judge.modelId !== "string" || !judge.modelId) return undefined;
-	return {
-		modelId: judge.modelId,
-		...(typeof judge.temperature === "number" ? { temperature: judge.temperature } : {}),
-		...(typeof judge.seed === "number" ? { seed: judge.seed } : {}),
-		...(typeof judge.promptTemplateId === "string" ? { promptTemplateId: judge.promptTemplateId } : {}),
-	};
-}
 
 function parseCreator(
 	raw: unknown,
@@ -85,6 +75,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 	const canonical = raw.canonicalDataset as Record<string, unknown> | undefined;
 	const recommendations = raw.recommendations as Record<string, unknown> | undefined;
 	const defaultConfig = raw.defaultConfig as Record<string, unknown> | undefined;
+	const copiedFrom = raw.copiedFrom as WorkspaceEvaluation["copiedFrom"];
 	const runsRaw = raw.runs as Record<string, unknown>[] | undefined;
 
 	return {
@@ -100,6 +91,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 		datasetId: raw.datasetId ? String(raw.datasetId) : undefined,
 		datasetVersion:
 			typeof raw.datasetVersion === "number" ? raw.datasetVersion : undefined,
+		...(copiedFrom?.evaluationId && copiedFrom.name ? { copiedFrom } : {}),
 		defaultConfig:
 			defaultConfig && Array.isArray(defaultConfig.metrics)
 				? {
@@ -113,6 +105,9 @@ export function evaluationRecordToWorkspaceEvaluation(
 								? defaultConfig.temperature
 								: undefined,
 						seed: typeof defaultConfig.seed === "number" ? defaultConfig.seed : undefined,
+						inferenceSettings: defaultConfig.inferenceSettings && typeof defaultConfig.inferenceSettings === "object"
+							? defaultConfig.inferenceSettings as Record<string, unknown>
+							: undefined,
 						concurrency: typeof defaultConfig.concurrency === "number" ? defaultConfig.concurrency : undefined,
 						budget:
 							defaultConfig.budget && typeof defaultConfig.budget === "object"
@@ -127,7 +122,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 							defaultConfig.parameters && typeof defaultConfig.parameters === "object"
 								? defaultConfig.parameters as Record<string, unknown>
 								: undefined,
-						judge: judgeFromConfig(defaultConfig.judge),
+						judge: readEvaluationJudgeConfig(defaultConfig.judge),
 					}
 				: undefined,
 		progress: mapProgress(raw.progress as Record<string, unknown> | undefined),

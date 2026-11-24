@@ -34,7 +34,7 @@
 	<div class="modal-panel max-w-md">
 		<div class="modal-header">
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Record decision</h2>
-			<button class="btn btn--ghost p-1" type="button" onclick={onclose} disabled={submitting}>
+			<button class="btn btn--ghost btn--icon" type="button" onclick={onclose} disabled={submitting}>
 				Close
 			</button>
 		</div>

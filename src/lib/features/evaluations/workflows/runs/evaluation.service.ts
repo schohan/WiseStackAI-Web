@@ -831,6 +831,59 @@ export class EvaluationService {
     return updated;
   }
 
+  async copyEvaluation(
+    evaluationId: ObjectId,
+    workspaceId: ObjectId,
+    teamId: ObjectId,
+    runId: ObjectId | undefined,
+    ctx: EvaluationContext,
+  ): Promise<EvaluationDocument> {
+    const definition = await this.requireDefinition(evaluationId);
+    if (!definition.presetId?.equals(workspaceId) || !definition.teamId?.equals(teamId)) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    let source = definition;
+    const copiedFrom: NonNullable<EvaluationDocument["copiedFrom"]> = {
+      evaluationId: evaluationId.toString(),
+      name: definition.name,
+    };
+    if (runId) {
+      const runs = await this.repo.findRunsForDefinition(evaluationId);
+      const index = runs.findIndex((run) => run.kind === "run" && run._id.equals(runId));
+      const run = runs[index];
+      if (!run || !run.teamId?.equals(teamId)) {
+        throw new EvaluationNotFoundError(runId.toString());
+      }
+      source = run;
+      copiedFrom.runId = runId.toString();
+      copiedFrom.runNumber = runs.length - index;
+    }
+
+    if (source.datasetId) {
+      const dataset = await this.datasetRepo.findById(source.datasetId);
+      if (dataset?.scope === "evaluation" && dataset.teamId?.equals(teamId) &&
+          (dataset.evaluationId?.equals(evaluationId) || dataset.evaluationId?.equals(source._id) ||
+            definition.copiedFrom?.evaluationDatasetId === source.datasetId.toString())) {
+        copiedFrom.evaluationDatasetId = source.datasetId.toString();
+      }
+    }
+
+    const draft = await this.repo.createCopyDraft(definition, source, copiedFrom, ctx.actorId);
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "evaluation.create",
+        resourceType: "evaluation",
+        resourceId: draft._id,
+        after: { name: draft.name, status: draft.status, copiedFrom },
+        headers: ctx.headers,
+      }),
+    );
+    return draft;
+  }
+
   async archiveEvaluation(
     evaluationId: ObjectId,
     ctx: EvaluationContext,

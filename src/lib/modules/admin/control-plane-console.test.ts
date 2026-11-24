@@ -2,7 +2,9 @@ import { describe, expect, it } from "vitest";
 import { listCapabilities } from "../../agent-access/catalog";
 import {
   CONTROL_PLANE_COUNTERPARTS,
+  controlPlaneOperationLabel,
   discoverControlPlaneOperations,
+  groupControlPlaneOperations,
   resolveControlPlanePath,
 } from "./control-plane-console";
 import { getOperation } from "./execution-plane-console";
@@ -46,5 +48,24 @@ describe("control plane console catalog", () => {
     expect(resolveControlPlanePath("/api/auth/{...all}", { all: "sign-in/email" })).toBe("/api/auth/sign-in/email");
     expect(() => resolveControlPlanePath("/api/auth/{...all}", { all: "../admin" })).toThrow();
     expect(() => resolveControlPlanePath("/api/orgs/{orgId}", {})).toThrow();
+  });
+
+  it("keeps evaluation steps together and assigns every operation to one workflow", () => {
+    const groups = groupControlPlaneOperations(operations);
+    expect(groups.flatMap(({ entries }) => entries)).toHaveLength(operations.length);
+
+    const evaluations = groups.find(({ name }) => name === "Evaluations")?.entries ?? [];
+    expect(evaluations.slice(0, 4).map(controlPlaneOperationLabel)).toEqual([
+      "Create evaluation",
+      "Run evaluation",
+      "Check evaluation status",
+      "Get evaluation results",
+    ]);
+    expect(evaluations.map(({ path }) => path)).toContain("/api/admin/ops/eval-runs");
+
+    const synthesis = groups.find(({ name }) => name === "Dataset synthesis")?.entries ?? [];
+    expect(synthesis.map(({ path }) => path)).toContain("/api/orgs/{orgId}/datasets/synthesis-jobs");
+    const matcher = groups.find(({ name }) => name === "Model Matcher")?.entries ?? [];
+    expect(matcher.map(({ path }) => path)).toContain("/api/orgs/{orgId}/trials");
   });
 });

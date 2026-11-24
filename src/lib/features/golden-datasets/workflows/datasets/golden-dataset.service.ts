@@ -239,6 +239,18 @@ export class GoldenDatasetService {
       for (const d of [...evalScoped, ...team, ...org]) {
         byId.set(d._id.toString(), d);
       }
+      // A copied draft can retain the source evaluation's pinned version.
+      if (teamId) {
+        const evaluation = await new EvaluationRepository(this.db, this.orgId).findById(evaluationId);
+        if (evaluation?.teamId?.equals(teamId) && evaluation.datasetId &&
+            evaluation.copiedFrom?.evaluationDatasetId === evaluation.datasetId.toString() &&
+            !byId.has(evaluation.datasetId.toString())) {
+          const attached = await this.repo.findById(evaluation.datasetId);
+          if (attached?.scope === "evaluation" && attached.status === "active" && attached.teamId?.equals(teamId)) {
+            byId.set(attached._id.toString(), attached);
+          }
+        }
+      }
       return [...byId.values()].sort(
         (a, b) => b.updatedAt.getTime() - a.updatedAt.getTime(),
       );

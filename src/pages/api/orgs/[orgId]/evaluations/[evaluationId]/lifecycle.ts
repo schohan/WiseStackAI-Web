@@ -5,6 +5,7 @@ import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
+  resolveTeamIdForRequest,
 } from "../../../../../../lib/middleware";
 import { toCustomerEvaluation } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
@@ -58,11 +59,12 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     action !== "archive" &&
     action !== "restore" &&
     action !== "delete" &&
-    action !== "discard"
+    action !== "discard" &&
+    action !== "copy"
   ) {
     return jsonResponse(
       {
-        error: "action must be archive, restore, delete, or discard",
+        error: "action must be archive, restore, delete, discard, or copy",
         code: "VALIDATION_ERROR",
       },
       400,
@@ -77,6 +79,27 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   try {
     const service = new EvaluationService(db, orgId);
+    if (action === "copy") {
+      const { workspaceId, runId } = body;
+      if (
+        typeof workspaceId !== "string" || !ObjectId.isValid(workspaceId) ||
+        (runId !== undefined && (typeof runId !== "string" || !ObjectId.isValid(runId)))
+      ) {
+        return jsonResponse({ error: "Invalid workspace or run ID", code: "VALIDATION_ERROR" }, 400);
+      }
+      const readCheck = await requirePermission(db, session.user.id, orgId, "evaluation.read");
+      if (readCheck instanceof Response) return readCheck;
+      const teamId = await resolveTeamIdForRequest(db, request, orgId, session.user.id);
+      if (teamId instanceof Response) return teamId;
+      const draft = await service.copyEvaluation(
+        evaluationId,
+        new ObjectId(workspaceId),
+        teamId,
+        typeof runId === "string" ? new ObjectId(runId) : undefined,
+        ctx,
+      );
+      return jsonResponse(toCustomerEvaluation(draft), 201);
+    }
     if (action === "delete" || action === "discard") {
       if (action === "discard") {
         await service.discardDraftEvaluation(evaluationId, ctx);

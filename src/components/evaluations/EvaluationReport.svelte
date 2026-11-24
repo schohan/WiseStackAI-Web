@@ -284,7 +284,7 @@
 	<!-- Header -->
 	<div class="flex items-center justify-between mb-6">
 		<div class="flex items-center gap-3">
-			<button class="btn btn--ghost p-1.5" onclick={onback} aria-label="Back to evaluations">
+			<button class="btn btn--ghost btn--icon" onclick={onback} aria-label="Back to evaluations">
 				<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 					<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
 				</svg>

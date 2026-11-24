@@ -5,6 +5,7 @@ import { getAppUserContext } from "../../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../lib/auth";
 import { getMongoDb } from "../../../../../lib/db-config";
+import { canRunEvaluations } from "../../../../../lib/permissions";
 import { isEvaluationsEnabled } from "../../../../../lib/features/evaluations/workflows/runs/evaluation-access";
 
 export const prerender = false;
@@ -33,6 +34,6 @@ if (!(await isEvaluationsEnabled(db, ctx.membership.organizationId))) {
 		definitionId={evaluationId}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
-		canRun={ctx.permissionKeys.includes("evaluation.run")}
+		canRun={canRunEvaluations({ permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin })}
 	/>
 </AppLayout>

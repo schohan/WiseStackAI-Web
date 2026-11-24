@@ -124,7 +124,7 @@
 				<h2 class="text-lg font-semibold text-slate-900 dark:text-white">
 					Save {selectedCount} model{selectedCount === 1 ? "" : "s"} to collection
 				</h2>
-				<button type="button" class="btn btn--ghost p-1" onclick={onclose} aria-label="Close">
+				<button type="button" class="btn btn--ghost btn--icon" onclick={onclose} aria-label="Close">
 					<svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
 						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />
 					</svg>

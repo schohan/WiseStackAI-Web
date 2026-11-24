@@ -14,6 +14,8 @@
 		updateEvaluationDraft,
 		updateEvaluationModelSelection,
 	} from "../../lib/find/evaluation-api";
+	import { estimateEvaluationCredits, evalChecksFromMetrics } from "../../lib/features/billing/workflows/accounts/credit-costs";
+	import type { WorkspaceEvaluation } from "../../lib/find/types";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
 	import {
 		EVALUATION_CREATION_STEPS,
@@ -26,7 +28,7 @@
 	import { fetchActiveInferenceModelsForSelection } from "../../lib/find/inference-model-selection";
 	import type { GoldenDatasetCaseKind, GoldenDatasetSample } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 	import { retrieverMetricsAvailable } from "../../lib/features/golden-datasets/workflows/datasets/dataset-profile";
-	import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
+	import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge, type EvaluationConfig, type EvaluationJudgeConfig } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 	interface Team {
 		_id: string;
@@ -58,6 +60,9 @@
 	let evaluationDescription = $state("");
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
 	let draftStatus = $state<string | null>(null);
+	let copiedFrom = $state<WorkspaceEvaluation["copiedFrom"]>(undefined);
+	let unavailableModelIds = $state<string[]>([]);
+	let copiedJudge = $state<EvaluationJudgeConfig | undefined>(undefined);
 
 	let allModels = $state<RegistryModelForMatch[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
@@ -86,16 +91,7 @@
 	let datasetReviewed = $state(true);
 	let includeRetrieverMetrics = $state(false);
 	let judgeModelId = $state("");
-	let runConfig = $state({
-		runsPerSample: 1,
-		temperature: undefined as number | undefined,
-		seed: undefined as number | undefined,
-		concurrency: undefined as number | undefined,
-		budget: undefined as { maxCostUsd?: number; maxTokens?: number } | undefined,
-		timeoutSeconds: undefined as number | undefined,
-		maxRetries: undefined as number | undefined,
-		parameters: undefined as Record<string, unknown> | undefined,
-	});
+	let runConfig = $state<Omit<EvaluationConfig, "metrics" | "judge">>({ runsPerSample: 1 });
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -153,15 +149,14 @@
 
 	async function loadDraftEvaluation(evaluationId: string) {
 		const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`);
-		if (!res.ok) return;
+		if (!res.ok) throw new Error("Could not load the evaluation draft.");
 		const raw = (await res.json()) as Record<string, unknown>;
 		const ev = evaluationRecordToWorkspaceEvaluation(raw);
 		draftEvaluationId = ev._id;
 		evaluationName = ev.name;
 		evaluationDescription = ev.description ?? "";
-		if (ev.shortlistedModelIds?.length) {
-			selectedModelIds = new Set(ev.shortlistedModelIds);
-		}
+		copiedFrom = ev.copiedFrom;
+		selectedModelIds = new Set(ev.shortlistedModelIds?.length ? ev.shortlistedModelIds : ev.modelIds ?? []);
 		if (ev.datasetId) {
 			selectedDatasetId = ev.datasetId;
 			selectedDatasetVersion = ev.datasetVersion ?? 1;
@@ -171,10 +166,12 @@
 		}
 		if (ev.defaultConfig?.judge?.modelId) {
 			judgeModelId = ev.defaultConfig.judge.modelId;
+			copiedJudge = ev.copiedFrom ? ev.defaultConfig.judge : undefined;
 		}
 		if (ev.defaultConfig) {
 			runConfig = {
 				runsPerSample: ev.defaultConfig.runsPerSample,
+				inferenceSettings: ev.defaultConfig.inferenceSettings,
 				temperature: ev.defaultConfig.temperature,
 				seed: ev.defaultConfig.seed,
 				concurrency: ev.defaultConfig.concurrency,
@@ -189,9 +186,11 @@
 			return;
 		}
 		draftStatus = ev.status === "draft" ? "draft" : null;
-		if (ev.datasetId && ev.shortlistedModelIds?.length && !new URLSearchParams(window.location.search).has("datasetId")) {
+		if (copiedFrom && !new URLSearchParams(window.location.search).has("datasetId")) {
+			currentStep = "details";
+		} else if (ev.datasetId && selectedModelIds.size && !new URLSearchParams(window.location.search).has("datasetId")) {
 			currentStep = "run";
-		} else if (ev.shortlistedModelIds?.length) {
+		} else if (selectedModelIds.size) {
 			currentStep = "dataset";
 		} else if (ev.name) {
 			currentStep = "models";
@@ -203,6 +202,13 @@
 		modelsLoading = true;
 		try {
 			allModels = await fetchActiveInferenceModelsForSelection();
+			if (copiedFrom) {
+				const available = new Set(allModels.map((model) => model._id));
+				unavailableModelIds = [...selectedModelIds].filter((id) => !available.has(id));
+				if (unavailableModelIds.length) {
+					selectedModelIds = new Set([...selectedModelIds].filter((id) => available.has(id)));
+				}
+			}
 			modelsLoaded = true;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load models";
@@ -242,6 +248,7 @@
 	async function persistDraftAndModels() {
 		const name = evaluationName.trim();
 		if (!name) throw new Error("Enter an evaluation title.");
+		if (copiedFrom && !modelsLoaded) throw new Error("Open the Models step and load the model catalog before continuing.");
 		if (selectedModelIds.size === 0) throw new Error("Select at least one model.");
 
 		if (!draftEvaluationId) {
@@ -447,7 +454,7 @@
 			error = "Select at least one evaluation metric.";
 			return;
 		}
-		if (needsJudge && !judgeModelId) {
+		if (needsJudge && (!judgeModelId || (copiedFrom && !judgeChoices.some((model) => model._id === judgeModelId)))) {
 			error = "Select a judge model for the metrics that use an LLM judge.";
 			return;
 		}
@@ -456,9 +463,10 @@
 		try {
 			const judge = needsJudge
 				? {
-						modelId: judgeModelId,
 						temperature: 0,
 						promptTemplateId: JUDGE_PROMPT_TEMPLATE_ID,
+						...(copiedJudge?.modelId === judgeModelId ? copiedJudge : {}),
+						modelId: judgeModelId,
 					}
 				: undefined;
 			await updateEvaluationDraft(orgId, draftEvaluationId, {
@@ -514,12 +522,15 @@
 
 	$effect(() => {
 		if (initialEvaluationId) {
-			void loadDraftEvaluation(initialEvaluationId);
+			void loadDraftEvaluation(initialEvaluationId).catch((err: unknown) => {
+				error = err instanceof Error ? err.message : "Could not load the evaluation draft.";
+			});
 		}
 	});
 
 	$effect(() => {
-		if (currentStep === "models" && !modelsLoaded) {
+		if (currentStep === "models" && !modelsLoaded && !modelLoadAttempted) {
+			modelLoadAttempted = true;
 			void loadModels();
 		}
 	});
@@ -527,6 +538,10 @@
 	$effect(() => {
 		if (!needsJudge || judgeChoices.length === 0) return;
 		if (judgeModelId && judgeChoices.some((model) => model._id === judgeModelId)) return;
+		if (copiedJudge && !judgeChoices.some((model) => model._id === copiedJudge?.modelId)) {
+			judgeModelId = "";
+			return;
+		}
 		const preferred = judgeChoices.find((model) => !selectedModelIds.has(model._id)) ?? judgeChoices[0];
 		judgeModelId = preferred?._id ?? "";
 	});
@@ -573,6 +588,27 @@
 			</button>
 		{/if}
 	</div>
+
+	{#if copiedFrom}
+		<p class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900">
+			Copied from <span class="font-semibold">{copiedFrom.name}</span>{#if copiedFrom.runNumber} · Run #{copiedFrom.runNumber}{/if}
+		</p>
+		{#if unavailableModelIds.length && currentStep === "models"}
+			<p role="status" class="mb-4 break-words rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+				These copied models are unavailable and were left out of the shortlist. Choose replacements if needed.
+				<span class="mt-1 block">{unavailableModelIds.join(", ")}</span>
+			</p>
+		{/if}
+		{#if currentStep === "dataset" && datasetsFetchedForEvalId && selectedDatasetId && !hasReadyDataset}
+			<p role="status" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+				The copied dataset{selectedDataset ? ` “${selectedDataset.name}”` : ""} version {selectedDatasetVersion} is unavailable. Choose another dataset or version.
+			</p>
+		{/if}
+	{/if}
+
+	{#if currentStep === "models" && modelLoadAttempted && !modelsLoaded && !modelsLoading}
+		<button type="button" class="btn btn--secondary mb-4 text-sm" onclick={loadModels}>Retry loading models</button>
+	{/if}
 
 	{#if error}
 		<div
@@ -678,9 +714,9 @@
 					<dt class="text-slate-500 dark:text-slate-400">Est. credits</dt>
 					<dd class="font-medium text-slate-900 dark:text-white text-right">
 						~{(
-							selectedModelIds.size *
-							sampleCount *
-							Math.max(1, runConfig.runsPerSample || 1)
+							estimateEvaluationCredits(selectedModelIds.size, sampleCount, evalChecksFromMetrics(selectedMetrics), {
+								runsPerSample: Math.max(1, runConfig.runsPerSample || 1),
+							})
 						).toLocaleString()}
 					</dd>
 				</div>
@@ -718,6 +754,9 @@
 						<label class="mt-4 block text-sm font-medium text-slate-900 dark:text-white" for="judge-model">
 							Judge model
 						</label>
+						{#if copiedJudge && modelsLoaded && !judgeChoices.some((model) => model._id === copiedJudge?.modelId)}
+							<p class="mt-1 text-sm text-amber-800 dark:text-amber-200">The copied judge model is unavailable. Select a replacement.</p>
+						{/if}
 						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 mb-2">
 							Scores faithfulness and factual correctness. A candidate used as the judge is left out of the automatic rank.
 						</p>
@@ -739,7 +778,7 @@
 						<EvaluationRunConfig
 							config={runConfig}
 							disabled={wizardBusy}
-							onchange={(config) => (runConfig = config)}
+							onchange={(config) => (runConfig = { ...config, inferenceSettings: runConfig.inferenceSettings })}
 						/>
 					</div>
 				{/if}
@@ -780,7 +819,7 @@
 				<button
 					type="button"
 					class="btn btn--primary"
-					disabled={selectedModelIds.size === 0 || wizardBusy}
+					disabled={selectedModelIds.size === 0 || wizardBusy || (Boolean(copiedFrom) && !modelsLoaded)}
 					onclick={continueFromModels}
 				>
 					Continue to dataset

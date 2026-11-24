@@ -5,6 +5,7 @@ import { getAppUserContext } from "../../../../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../../../../lib/app-layout-props";
 import { getAuth } from "../../../../../../../lib/auth";
 import { getMongoDb } from "../../../../../../../lib/db-config";
+import { canRunEvaluations } from "../../../../../../../lib/permissions";
 import { isEvaluationsEnabled } from "../../../../../../../lib/features/evaluations/workflows/runs/evaluation-access";
 
 import { SystemConfigService } from "../../../../../../../lib/modules/system-config/system-config.service";
@@ -37,6 +38,7 @@ const planningEnabled = await new SystemConfigService(db).isFeatureEnabled(ctx.m
 		definitionId={evaluationId}
 		{runId}
 		{planningEnabled}
+		canRun={canRunEvaluations({ permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin })}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
 	/>

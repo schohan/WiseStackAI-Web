@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { Snippet } from "svelte";
 	import FindModelsJourneyBanner from "../find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../find/DriftWatchPanel.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
@@ -174,6 +175,7 @@
 		/** When true, omit shell-level chrome (breadcrumb, padding) — parent layout provides it. */
 		embedded?: boolean;
 		onback: () => void;
+		headerActions?: Snippet;
 	}
 
 	let {
@@ -184,6 +186,7 @@
 		planningEnabled = false,
 		embedded = false,
 		onback,
+		headerActions,
 	}: Props = $props();
 
 	let workspaceName = $state<string | undefined>(undefined);
@@ -788,9 +791,9 @@
 		<FindModelsJourneyBanner workspaceId={workspaceId || undefined} workspaceName={workspaceName} />
 	{/if}
 
-	<div class="flex items-center gap-3 mb-6">
+	<div class="mb-6 flex flex-wrap items-start gap-3">
 		<button
-			class="btn btn--ghost p-1.5 {embedded ? '-ml-1.5' : ''}"
+			class="btn btn--ghost btn--icon {embedded ? '-ml-1.5' : ''}"
 			onclick={onback}
 			aria-label={embedded ? "Back to evaluation" : "Back to evaluations"}
 		>
@@ -798,7 +801,7 @@
 				<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.5 19.5L3 12m0 0l7.5-7.5M3 12h18" />
 			</svg>
 		</button>
-		<div class="min-w-0">
+		<div class="min-w-0 flex-1">
 			<h1 class="text-2xl font-bold text-slate-900 dark:text-white {embedded ? 'truncate' : ''}">
 				{evaluation?.name ?? (embedded ? "Run results" : "Evaluation Results")}
 			</h1>
@@ -808,6 +811,9 @@
 				</p>
 			{/if}
 		</div>
+		{#if evaluation && !loading && !error && headerActions}
+			{@render headerActions()}
+		{/if}
 	</div>
 
 	{#if error}

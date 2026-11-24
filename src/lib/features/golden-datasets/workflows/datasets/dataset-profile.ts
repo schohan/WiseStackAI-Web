@@ -134,8 +134,9 @@ export function datasetQualityWarnings(
 ): string[] {
   const warnings: string[] = [];
   if (samples.length > 0 && samples.length < SMOKE_ROW_LIMIT) {
+    const rowCount = samples.length === 1 ? "1 row" : `${samples.length} rows`;
     warnings.push(
-      `${samples.length} rows is a smoke test. About 100 stratified rows is a regression set, and a few hundred is a release comparison.`,
+      `This dataset has ${rowCount}. You can run the evaluation for a quick check. For a more reliable model comparison, aim for about 100 examples across the kinds of cases you expect, or a few hundred for a release decision.`,
     );
   }
   const tagged = samples.filter((sample) => sample.questionType);

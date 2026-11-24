@@ -307,7 +307,7 @@
 	<div class="flex flex-wrap items-center gap-3">
 		<button
 			type="button"
-			class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
+			class="btn btn--primary btn--sm"
 			onclick={openCreate}
 		>
 			Add provider source
@@ -418,7 +418,7 @@
 					<input type="password" autocomplete="new-password" class="mt-1 w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-950 px-3 py-2" bind:value={secretKey} placeholder={editingId ? "Leave blank to keep the current secret" : ""} />
 				</label>
 			</div>
-			<button type="submit" class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-60" disabled={saving}>
+			<button type="submit" class="btn btn--primary btn--sm" disabled={saving}>
 				{saving ? "Saving…" : "Save provider source"}
 			</button>
 		</form>

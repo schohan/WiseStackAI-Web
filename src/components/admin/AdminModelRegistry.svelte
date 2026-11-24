@@ -1182,7 +1182,7 @@
 				<button
 					type="button"
 					onclick={onStagedSearch}
-					class="shrink-0 px-4 py-2 rounded-md bg-brand-600 text-white text-sm font-medium hover:bg-brand-700"
+					class="btn btn--primary shrink-0"
 				>
 					Search
 				</button>
@@ -1218,14 +1218,14 @@
 						<button
 							type="button"
 							onclick={clearStagedSelection}
-							class="px-3 py-1.5 rounded-md border border-slate-300 dark:border-gray-600 text-sm font-medium text-slate-700 dark:text-slate-300"
+							class="btn btn--secondary btn--sm"
 						>
 							Clear selection
 						</button>
 						<button
 							type="button"
 							onclick={openPromoteSelected}
-							class="px-3 py-1.5 rounded-md bg-brand-600 text-white text-sm font-medium hover:bg-brand-700"
+							class="btn btn--primary btn--sm"
 						>
 							Promote selected
 						</button>
@@ -1375,7 +1375,7 @@
 							type="button"
 							disabled={stagedPage >= stagedTotalPages}
 							onclick={() => (stagedOffset = stagedOffset + LIMIT)}
-							class="px-3 py-1 rounded border border-slate-300 dark:border-gray-600 disabled:opacity-50"
+							class="btn btn--secondary btn--sm"
 						>
 							Next
 						</button>
@@ -1414,7 +1414,7 @@
 			<button
 				type="button"
 				onclick={onInferenceSearch}
-				class="shrink-0 px-4 py-2 rounded-md bg-brand-600 text-white text-sm font-medium hover:bg-brand-700"
+				class="btn btn--primary shrink-0"
 			>
 				Search
 			</button>
@@ -1558,7 +1558,7 @@
 													type="button"
 													disabled={inferencePage >= inferenceTotalPages}
 													onclick={() => (inferenceOffset = inferenceOffset + LIMIT)}
-													class="px-3 py-1 rounded border border-slate-300 dark:border-gray-600 disabled:opacity-50"
+													class="btn btn--secondary btn--sm"
 												>
 													Next
 												</button>
@@ -1694,7 +1694,7 @@
 				<button
 					type="button"
 					onclick={closePromote}
-					class="px-4 py-2 rounded-md border border-slate-300 dark:border-gray-600 text-sm font-medium text-slate-700 dark:text-slate-300"
+					class="btn btn--secondary"
 				>
 					Cancel
 				</button>
@@ -1703,7 +1703,7 @@
 						type="button"
 						disabled={promoteSubmitting}
 						onclick={confirmPromote}
-						class="px-4 py-2 rounded-md bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
+						class="btn btn--primary"
 					>
 						{#if promoteSubmitting}
 							Promoting...
@@ -1747,7 +1747,7 @@
 					type="button"
 					disabled={demoteSubmitting}
 					onclick={closeDemote}
-					class="px-4 py-2 rounded-md border border-slate-300 dark:border-gray-600 text-sm font-medium text-slate-700 dark:text-slate-300 disabled:opacity-50"
+					class="btn btn--secondary"
 				>
 					Cancel
 				</button>
@@ -1755,7 +1755,7 @@
 					type="button"
 					disabled={demoteSubmitting}
 					onclick={confirmDemote}
-					class="px-4 py-2 rounded-md bg-red-600 text-white text-sm font-medium hover:bg-red-700 disabled:opacity-50"
+					class="btn btn--danger"
 				>
 					{demoteSubmitting ? "Demoting..." : "Demote"}
 				</button>
@@ -1866,7 +1866,7 @@
 				<button
 					type="button"
 					onclick={closeBulkPromote}
-					class="px-4 py-2 rounded-md border border-slate-300 dark:border-gray-600 text-sm font-medium text-slate-700 dark:text-slate-300"
+					class="btn btn--secondary"
 				>
 					Cancel
 				</button>
@@ -1875,7 +1875,7 @@
 						type="button"
 						disabled={bulkPromoteSubmitting}
 						onclick={confirmBulkPromote}
-						class="px-4 py-2 rounded-md bg-brand-600 text-white text-sm font-medium hover:bg-brand-700 disabled:opacity-50"
+						class="btn btn--primary"
 					>
 						{#if bulkPromoteSubmitting}
 							Promoting...

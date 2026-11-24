@@ -1,4 +1,8 @@
 <script lang="ts">
+	import WorkspaceWorkCard from "../find/WorkspaceWorkCard.svelte";
+	import WorkspaceWorkList from "../find/WorkspaceWorkList.svelte";
+	import WorkspaceWorkOutcome from "../find/WorkspaceWorkOutcome.svelte";
+	import { evaluationStatusClass } from "../../lib/find/workspace-evaluation-summary";
 	import WorkspaceWorkNav from "../find/WorkspaceWorkNav.svelte";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
@@ -12,7 +16,7 @@
 		setModelMatcherArchived,
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
-	import { listMatcherRuns } from "../../lib/model-matcher-runs";
+	import { recordedWinner } from "../../lib/model-matcher-runs";
 	import { startModelMatcherPolling } from "../../lib/model-matcher-poll";
 	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 	import type { ScenarioWorkspace } from "../../lib/find";
@@ -27,11 +31,11 @@
 	}
 
 	interface MatchWinner {
+		runNumber: number;
 		name: string;
 		provider: string;
 		prompt: string;
 		text?: string;
-		error?: string;
 		latencyMs?: number;
 		tokenCount?: number;
 		usage?: ModelMatcherRecord["outputs"][number]["usage"];
@@ -88,12 +92,13 @@
 			if (seq !== loadSeq) return;
 			error = err instanceof Error ? err.message : "Failed to load matches";
 		} finally {
-			if (!quiet && seq === loadSeq) loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
 	function setView(next: "active" | "archived") {
 		view = next;
+		actionError = null;
 		openMenuId = null;
 		const url = new URL(window.location.href);
 		if (next === "archived") url.searchParams.set("view", "archived");
@@ -135,7 +140,7 @@
 		const running = trial.status === "queued" || trial.status === "running";
 		const message = running
 			? "Delete this match? The run will be cancelled and the match will be permanently removed."
-			: "Delete this match? This permanently removes the prompt, outputs, and winner.";
+			: "Delete this match? This permanently removes the prompt, outputs, and Best Match selection.";
 		if (!confirm(message)) return;
 		actingId = trial._id;
 		actionError = null;
@@ -189,13 +194,6 @@
 		};
 	});
 
-	function canEditMatch(trial: ModelMatcherRecord): boolean {
-		return (
-			canRunModelMatcher &&
-			(trial.status === "completed" || trial.status === "failed" || trial.status === "cancelled")
-		);
-	}
-
 	function matchHref(trialId: string): string {
 		return FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, trialId);
 	}
@@ -221,28 +219,6 @@
 		}
 	}
 
-	function statusClass(status: string): string {
-		switch (status) {
-			case "completed":
-				return "text-emerald-700 dark:text-emerald-400";
-			case "running":
-			case "queued":
-				return "text-sky-700 dark:text-sky-400";
-			case "failed":
-				return "text-red-700 dark:text-red-400";
-			default:
-				return "text-slate-600 dark:text-slate-300";
-		}
-	}
-
-	function formatDate(iso?: string): string {
-		if (!iso) return "";
-		return new Date(iso).toLocaleDateString("en-US", {
-			month: "short",
-			day: "numeric",
-		});
-	}
-
 	function providerLabel(slug: string): string {
 		return slug
 			.replace(/[-_]/g, " ")
@@ -250,22 +226,17 @@
 	}
 
 	function matchWinner(trial: ModelMatcherRecord): MatchWinner | null {
-		const inferenceId = trial.winnerInferenceId;
-		if (!inferenceId) return null;
-		const runs = listMatcherRuns(trial);
-		const run =
-			(trial.winnerRunId ? runs.find((item) => item.id === trial.winnerRunId) : undefined) ??
-			runs.find((item) => item.isCurrent);
-		if (!run) return null;
-		const model = run.models.find((item) => item.inferenceId === inferenceId);
-		const output = run.outputs.find((item) => item.inferenceId === inferenceId);
+		const selection = recordedWinner(trial);
+		if (!selection) return null;
+		const { run, model } = selection;
+		const output = run.outputs.find((item) => item.inferenceId === model.inferenceId);
 		const text = output?.text?.trim();
 		return {
-			name: model?.displayName ?? "Selected model",
-			provider: model ? providerLabel(model.providerSlug) : "",
+			runNumber: run.number,
+			name: model.displayName,
+			provider: providerLabel(model.providerSlug ?? ""),
 			prompt: run.prompt,
 			text: text || undefined,
-			error: output?.error,
 			latencyMs: output?.latencyMs,
 			tokenCount: output?.tokenCount,
 			usage: output?.usage,
@@ -313,233 +284,132 @@
 >
 	<WorkspaceWorkNav {workspaceId} current="matches" {showEvaluations} showMatcher={true} actions={createAction} />
 	<WorkspaceTabPanel>
-		{#if loading}
-			<p class="text-sm text-slate-500">Loading…</p>
-		{:else if error}
-			<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
-		{:else}
-			<div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between mb-4">
-				<div>
-					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Matches</h2>
-					<div class="mt-3 flex gap-2" role="group" aria-label="Match list">
-						<button
-							type="button"
-							class="rounded-full px-3 py-1 text-xs font-medium {view === 'active'
-								? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-								: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700'}"
-							aria-pressed={view === "active"}
-							onclick={() => setView("active")}
-						>
-							Active
-						</button>
-						<button
-							type="button"
-							class="rounded-full px-3 py-1 text-xs font-medium {view === 'archived'
-								? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-								: 'bg-slate-100 text-slate-600 hover:bg-slate-200 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700'}"
-							aria-pressed={view === "archived"}
-							onclick={() => setView("archived")}
-						>
-							Archived
-						</button>
-					</div>
-				</div>
-			</div>
+		<WorkspaceWorkList
+			title="Matches"
+			{view}
+			onViewChange={setView}
+			{loading}
+			{error}
+			onRetry={() => load(view === "archived")}
+			empty={trials.length === 0 && !actionError}
+			emptyTitle={view === "archived" ? "No archived matches" : "No matches yet"}
+			emptyDescription={view === "active" ? "Compare model responses to a prompt." : undefined}
+		>
+			{#snippet emptyAction()}
+				{#if canCreate}<a href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)} class="btn btn--secondary text-sm">New match</a>{/if}
+			{/snippet}
 
 			{#if actionError}
-				<div class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
-					{actionError}
-				</div>
+				<p role="alert" class="mb-3 rounded-lg border border-red-200 bg-red-50 px-3 py-2 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">{actionError}</p>
 			{/if}
 
-			{#if trials.length === 0}
-				<div
-					class="rounded-xl border-2 border-dashed border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-10 text-center"
-				>
-					<p class="text-sm text-slate-600 dark:text-slate-300 max-w-md mx-auto">
-						{view === "archived"
-							? "No archived matches."
-							: "No matches yet."}
-					</p>
-					{#if canCreate}
-						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Compare model responses to a prompt.</p>
-						<a href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)} class="btn btn--secondary mt-4 text-sm">New match</a>
-					{/if}
-				</div>
-			{:else}
-				<ul class="space-y-3">
-					{#each trials as trial (trial._id)}
-						{@const winner = matchWinner(trial)}
-						{@const prompt = trial.prompt.trim() || "Untitled match"}
-						{@const menuOpen = openMenuId === trial._id}
-						<li
-							class="relative rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900 sm:p-5 {menuOpen
-								? 'z-20'
-								: ''}"
-						>
-							<div class="flex items-center justify-between gap-3">
-								<span class="inline-flex items-center gap-1.5 text-xs font-medium {statusClass(trial.status)}">
-									<span class="size-1.5 rounded-full bg-current" aria-hidden="true"></span>
-									{statusLabel(trial.status)}
-								</span>
-								<div class="flex items-center gap-2">
-									{#if formatDate(trial.completedAt ?? trial.createdAt)}
-										<p class="text-xs text-slate-600 dark:text-slate-300">
-											{formatDate(trial.completedAt ?? trial.createdAt)}
-										</p>
-									{/if}
-									{#if canRunModelMatcher}
-										<div class="relative" data-match-menu>
-											<button
-												type="button"
-												class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
-												aria-label="Actions for this match"
-												aria-haspopup="menu"
-												aria-expanded={menuOpen}
-												onclick={() => toggleMenu(trial._id)}
-											>
-												<svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
-													<path
-														d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z"
-													/>
-												</svg>
-											</button>
-											{#if menuOpen}
-												<div
-													role="menu"
-													class="absolute right-0 z-20 mt-1 w-36 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
-												>
-													{#if canEditMatch(trial)}
-														<a
-															role="menuitem"
-															href={matchHref(trial._id)}
-															class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
-														>
-															Edit
-														</a>
-													{/if}
-													<button
-														type="button"
-														role="menuitem"
-														class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
-														disabled={actingId === trial._id}
-														onclick={() => archiveMatch(trial)}
-													>
-														{view === "archived" ? "Restore" : "Archive"}
-													</button>
-													<button
-														type="button"
-														role="menuitem"
-														class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-gray-700 dark:text-red-400 dark:hover:bg-red-950/40"
-														disabled={actingId === trial._id}
-														onclick={() => removeMatch(trial)}
-													>
-														Delete
-													</button>
-												</div>
-											{/if}
-										</div>
-									{/if}
-								</div>
-							</div>
-
-							<a
-								href={matchHref(trial._id)}
-								class="mt-3 block text-base font-semibold leading-snug text-slate-900 line-clamp-2 hover:text-primary dark:text-white"
-								title={prompt}
-							>
-								{prompt}
-							</a>
-
-							<div class="mt-3">
-								{#if trial.status === "running" || trial.status === "queued"}
-									<p class="text-sm text-slate-600 dark:text-slate-300">
-										{#if trial.progress?.total}
-											{trial.progress.completed} of {trial.progress.total} models
-										{:else if trial.status === "queued"}
-											Queued
-										{:else}
-											Running
-										{/if}
-									</p>
-									{#if trial.progress?.total}
-										<div
-											class="mt-2 h-1.5 max-w-xs overflow-hidden rounded-full bg-slate-200 dark:bg-gray-700"
-										>
-											<div class="h-full bg-primary" style="width: {progressWidth(trial)}%"></div>
-										</div>
-									{/if}
-								{:else if trial.status === "failed"}
-									<p class="text-sm text-red-600 dark:text-red-400">
-										{trial.errorMessage || "This match failed."}
-									</p>
-								{:else if trial.status === "cancelled"}
-									<p class="text-sm text-slate-600 dark:text-slate-300">This match was cancelled.</p>
-								{:else if winner}
-									<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Winner</p>
-									<p class="mt-1 text-sm font-semibold text-slate-900 dark:text-white">
-										{winner.name}{#if winner.provider}
-											<span class="font-normal text-slate-600 dark:text-slate-300">
-												· {winner.provider}</span
-											>
-										{/if}
-									</p>
-									{#if winner.text}
-										<p class="mt-1 line-clamp-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">
-											{winner.text}
-										</p>
+			<ul class="space-y-3">
+				{#each trials as trial (trial._id)}
+					{@const winner = matchWinner(trial)}
+					{@const prompt = trial.prompt.trim() || "Untitled match"}
+					{@const menuOpen = openMenuId === trial._id}
+					{@const inProgress = trial.status === "queued" || trial.status === "running"}
+					{@const runCount = (trial.runs?.length ?? 0) + 1}
+					<li>
+						<WorkspaceWorkCard
+							title={prompt}
+							href={matchHref(trial._id)}
+							actionLabel={trial.status === "completed" ? "View results" : inProgress ? "View progress" : "View match"}
+							statusLabel={statusLabel(trial.status)}
+							statusClass={evaluationStatusClass(trial.status)}
+							updatedAt={trial.updatedAt ?? trial.completedAt ?? trial.createdAt}
+							metadata={[categoryLabel(trial.categoryId), `${trial.models.length} ${trial.models.length === 1 ? "model" : "models"}`, `${runCount} ${runCount === 1 ? "run" : "runs"}`]}
+							{menuOpen}
+							menu={canRunModelMatcher ? matchMenu : undefined}
+							children={winner || !inProgress || trial.progress?.total ? matchBody : undefined}
+						/>
+						{#snippet matchMenu()}
+							<div class="relative shrink-0" data-match-menu>
+								<button
+									type="button"
+									class="inline-flex h-8 w-8 items-center justify-center rounded-md text-slate-500 hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
+									aria-label={`Actions for ${prompt}`}
+									aria-haspopup="menu"
+									aria-expanded={menuOpen}
+									aria-controls={menuOpen ? `match-menu-${trial._id}` : undefined}
+									onclick={() => toggleMenu(trial._id)}
+								>
+									<svg class="h-5 w-5" fill="currentColor" viewBox="0 0 20 20" aria-hidden="true">
+										<path
+											d="M10 3a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM10 8.5a1.5 1.5 0 110 3 1.5 1.5 0 010-3zM11.5 15.5a1.5 1.5 0 10-3 0 1.5 1.5 0 003 0z"
+										/>
+									</svg>
+								</button>
+								{#if menuOpen}
+									<div
+										role="menu"
+										id={`match-menu-${trial._id}`}
+										class="absolute right-0 z-20 mt-1 w-40 overflow-hidden rounded-lg border border-slate-200 bg-white py-1 shadow-lg dark:border-gray-700 dark:bg-gray-800"
+									>
 										<button
 											type="button"
-											class="mt-2 text-xs font-medium text-primary hover:underline"
-											onclick={(event) => openExchange(trial._id, event)}
+											role="menuitem"
+											class="block w-full px-3 py-2 text-left text-sm text-slate-700 hover:bg-slate-50 disabled:opacity-50 dark:text-slate-200 dark:hover:bg-gray-700/60"
+											disabled={actingId === trial._id}
+											onclick={() => archiveMatch(trial)}
 										>
-											View prompt and response
+											{view === "archived" ? "Restore" : "Archive"}
 										</button>
-									{:else if winner.error}
-										<p class="mt-1 text-sm text-red-600 dark:text-red-400">{winner.error}</p>
-									{:else}
-										<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">No response recorded</p>
-									{/if}
-								{:else if trial.status === "completed"}
-									<p class="text-sm font-medium text-slate-900 dark:text-white">No winner selected</p>
-									<a
-										href={matchHref(trial._id)}
-										class="mt-1 inline-block text-xs font-medium text-primary hover:underline"
-									>
-										Choose a winner
-									</a>
+										<button
+											type="button"
+											role="menuitem"
+											class="block w-full border-t border-slate-100 px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 disabled:opacity-50 dark:border-gray-700 dark:text-red-400 dark:hover:bg-red-950/40"
+											disabled={actingId === trial._id}
+											onclick={() => removeMatch(trial)}
+										>
+											Delete
+										</button>
+									</div>
 								{/if}
 							</div>
-
-							<div
-								class="mt-4 flex items-center justify-between gap-3 border-t border-slate-200 pt-3 text-xs text-slate-600 dark:border-gray-700 dark:text-slate-300"
-							>
-								<p class="min-w-0 truncate">
-									{categoryLabel(trial.categoryId)}
-									<span aria-hidden="true"> · </span>
-									{trial.models.map((model) => model.displayName).join(", ") ||
-										`${trial.models.length} models`}
-									{#if (trial.runs?.length ?? 0) > 0}
-										<span aria-hidden="true"> · </span>
-										{(trial.runs?.length ?? 0) + 1} runs
-									{/if}
-								</p>
-								<div class="flex shrink-0 items-center gap-3">
-									{#if canEditMatch(trial)}
-										<a href={matchHref(trial._id)} class="font-medium text-primary hover:underline">
-											Edit
-										</a>
-									{/if}
-									<a href={matchHref(trial._id)} class="font-medium text-primary hover:underline">
-										Open match
-									</a>
+						{/snippet}
+						{#snippet matchBody()}
+							{#if winner}
+								<WorkspaceWorkOutcome
+									label="Best Match"
+									text={winner.name}
+									detail={[winner.provider, `From run ${winner.runNumber}`].filter(Boolean).join(" · ")}
+									accent
+								>
+									{#snippet action()}
+										{#if winner.text}
+											<button type="button" class="btn btn--secondary text-xs" onclick={(event) => openExchange(trial._id, event)}>
+												View prompt and response
+											</button>
+										{/if}
+									{/snippet}
+								</WorkspaceWorkOutcome>
+							{:else if trial.status === "completed"}
+								<WorkspaceWorkOutcome label="Selection" text="No Best Match selected">
+									{#snippet action()}
+										{#if canRunModelMatcher}
+											<a href={`${matchHref(trial._id)}#best-match-title`} class="text-xs font-medium text-primary hover:underline">Choose Best Match</a>
+										{/if}
+									{/snippet}
+								</WorkspaceWorkOutcome>
+							{/if}
+							{#if inProgress && trial.progress?.total}
+								<div class="rounded-lg border border-slate-200 p-3 text-sm dark:border-gray-700">
+									<p>{trial.progress.completed} of {trial.progress.total} models processed</p>
+									<progress class="mt-2 block h-1.5 w-full max-w-xs accent-brand-600" value={progressWidth(trial)} max="100" aria-label="Latest run progress"></progress>
 								</div>
-							</div>
-						</li>
-					{/each}
-				</ul>
-			{/if}
-		{/if}
+							{:else if trial.status === "failed"}
+								<p class="break-words rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700 dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300">
+									{trial.errorMessage || "The latest run failed."}
+								</p>
+							{:else if trial.status === "cancelled"}
+								<p class="rounded-lg border border-slate-200 p-3 text-sm dark:border-gray-700">The latest run was cancelled.</p>
+							{/if}
+						{/snippet}
+					</li>
+				{/each}
+			</ul>
+		</WorkspaceWorkList>
 	</WorkspaceTabPanel>
 </FindModelsWorkspaceLayout>
 
@@ -554,6 +424,5 @@
 	tokenCount={exchange?.winner.tokenCount}
 	usage={exchange?.winner.usage}
 	matchHref={exchange ? matchHref(exchange.trial._id) : ""}
-	canEdit={exchange != null && canEditMatch(exchange.trial)}
 	onclose={closeExchange}
 />

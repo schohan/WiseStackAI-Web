@@ -1,5 +1,8 @@
 <script lang="ts">
   import {
+    controlPlaneOperationLabel,
+    controlPlaneWorkflow,
+    groupControlPlaneOperations,
     resolveControlPlanePath,
     type ControlPlaneOperation,
   } from "../../../lib/modules/admin/control-plane-console";
@@ -23,10 +26,14 @@
   let result = $state<{ status: string; body: string }>();
 
   const audiences = ["Customer API", "Dashboard", "Operator", "Service integration"];
+  const searchQuery = $derived(search.trim().toLowerCase());
   const matches = $derived(operations.filter((operation) =>
     (!audience || operation.audience === audience) &&
-    (operation.method + " " + operation.path).toLowerCase().includes(search.trim().toLowerCase()),
+    [operation.method + " " + operation.path, controlPlaneWorkflow(operation.path), controlPlaneOperationLabel(operation)]
+      .some((value) => value?.toLowerCase().includes(searchQuery)),
   ));
+  const groups = $derived(groupControlPlaneOperations(matches));
+  const selectedWorkflow = $derived(selected && controlPlaneWorkflow(selected.path));
   const paramNames = $derived([...((selected?.path ?? "").matchAll(/\{(?:\.\.\.)?([^}]+)\}/g))].map((match) => match[1]));
   const canSendBody = $derived(!["GET", "HEAD"].includes(method));
 
@@ -112,25 +119,41 @@
 <div class="grid gap-4 lg:grid-cols-[minmax(17rem,25rem)_minmax(0,1fr)]">
   <section aria-label="Control plane operations">
     <div class="mb-2 grid gap-2 sm:grid-cols-2">
-      <input class={input} aria-label="Filter control plane operations" placeholder="Method or path" bind:value={search} />
+      <input class={input} aria-label="Filter control plane operations" placeholder="Workflow, method, or path" bind:value={search} />
       <select class={input} aria-label="Filter by audience" bind:value={audience}>
         <option value="">All audiences</option>
         {#each audiences as name}<option value={name}>{name}</option>{/each}
       </select>
     </div>
     <p class="mb-2 text-xs text-slate-500">{matches.length} of {operations.length} route entries</p>
-    <ul class="max-h-[65vh] overflow-auto rounded-md border border-slate-200 dark:border-gray-700">
-      {#each matches as operation (operation.method + " " + operation.path)}
-        <li>
-          <button type="button" disabled={sending} aria-pressed={selected?.path === operation.path && selected?.method === operation.method}
-            class="block w-full break-all border-b border-slate-100 px-2 py-2 text-left text-xs hover:bg-slate-100 aria-pressed:bg-slate-100 dark:border-gray-800 dark:hover:bg-gray-800 dark:aria-pressed:bg-gray-800"
-            onclick={() => select(operation)}>
-            <span class="font-mono">{operation.method} {operation.path}</span>
-            <span class="block text-slate-500 dark:text-slate-400">{operation.audience}</span>
-          </button>
-        </li>
-      {/each}
-    </ul>
+    {#if groups.length}
+      <div class="max-h-[65vh] overflow-auto rounded-md border border-slate-200 dark:border-gray-700">
+        {#each groups as group (group.name)}
+          <details open={Boolean(searchQuery || audience || selectedWorkflow === group.name)}
+            class="border-b border-slate-200 last:border-b-0 dark:border-gray-700">
+            <summary class="cursor-pointer px-3 py-2 text-sm font-semibold hover:bg-slate-50 dark:hover:bg-gray-800">
+              {group.name} <span class="ml-1 text-xs font-normal text-slate-500">({group.entries.length})</span>
+            </summary>
+            <ul class="border-t border-slate-100 dark:border-gray-800">
+              {#each group.entries as operation (operation.method + " " + operation.path)}
+                {@const label = controlPlaneOperationLabel(operation)}
+                <li>
+                  <button type="button" disabled={sending} aria-pressed={selected?.path === operation.path && selected?.method === operation.method}
+                    class="block w-full break-all border-b border-slate-100 px-3 py-2 text-left text-xs hover:bg-slate-100 aria-pressed:bg-slate-100 dark:border-gray-800 dark:hover:bg-gray-800 dark:aria-pressed:bg-gray-800"
+                    onclick={() => select(operation)}>
+                    {#if label}<span class="block font-medium">{label}</span>{/if}
+                    <span class="font-mono">{operation.method} {operation.path}</span>
+                    <span class="block text-slate-500 dark:text-slate-400">{operation.audience}</span>
+                  </button>
+                </li>
+              {/each}
+            </ul>
+          </details>
+        {/each}
+      </div>
+    {:else}
+      <p class="text-sm text-slate-500">No operations match your filters.</p>
+    {/if}
   </section>
 
   {#if selected}

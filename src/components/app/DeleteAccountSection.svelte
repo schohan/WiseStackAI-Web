@@ -56,7 +56,7 @@
 				type="button"
 				onclick={handleDelete}
 				disabled={loading}
-				class="inline-flex items-center justify-center rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-900"
+				class="btn btn--danger"
 			>
 				{loading ? "Deleting…" : "Yes, delete my account"}
 			</button>
@@ -64,7 +64,7 @@
 				type="button"
 				onclick={cancelConfirm}
 				disabled={loading}
-				class="inline-flex items-center justify-center rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-4 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-700 focus:outline-none focus:ring-2 focus:ring-brand-500 focus:ring-offset-2 disabled:opacity-50 dark:focus:ring-offset-gray-900"
+				class="btn btn--secondary"
 			>
 				Cancel
 			</button>

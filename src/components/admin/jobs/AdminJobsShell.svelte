@@ -407,7 +407,7 @@
 		<button
 			type="button"
 			onclick={openCreate}
-			class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700"
+			class="btn btn--primary btn--sm"
 		>
 			New job
 		</button>
@@ -543,14 +543,14 @@
 				<button
 					type="submit"
 					disabled={saving || selectedIds.length === 0}
-					class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+					class="btn btn--primary btn--sm"
 				>
 					{saving ? "Saving…" : editingId ? "Save job" : "Create job"}
 				</button>
 				<button
 					type="button"
 					onclick={() => (formOpen = false)}
-					class="rounded-md border border-slate-300 dark:border-gray-600 px-3 py-2 text-sm"
+					class="btn btn--secondary btn--sm"
 				>
 					Cancel
 				</button>
@@ -671,7 +671,7 @@
 								type="button"
 								disabled={cancelBusy}
 								onclick={cancelRun}
-								class="rounded-md bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700 disabled:opacity-50"
+								class="btn btn--danger btn--sm"
 							>
 								Cancel run
 							</button>

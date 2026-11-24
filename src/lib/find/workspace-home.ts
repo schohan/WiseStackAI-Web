@@ -1,3 +1,4 @@
+import { recordedWinner } from "../model-matcher-runs";
 import type { ModelMatcherRecord } from "../model-matcher-api";
 import { FIND_ROUTES } from "./routes";
 import type { WorkspaceEvaluation } from "./types";
@@ -75,6 +76,8 @@ export interface WorkspaceHomeActivity {
 	href: string;
 	statusLabel: string;
 	statusClass: string;
+	bestMatchName?: string;
+	attentionLabel?: string | null;
 	/** When the work last changed. */
 	at: string;
 	createdAt: string;
@@ -148,6 +151,7 @@ function matchActivity(workspaceId: string, match: ModelMatcherRecord): Workspac
 		href: FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, match._id),
 		statusLabel: matchStatusLabel(match.status),
 		statusClass: evaluationStatusClass(match.status),
+		bestMatchName: recordedWinner(match)?.model.displayName,
 		at: match.updatedAt ?? match.completedAt ?? match.createdAt,
 		createdAt: match.createdAt,
 		creatorLabel: creatorLabel(match.creator),
@@ -172,6 +176,7 @@ function evaluationActivity(
 		href: view.primaryActionHref,
 		statusLabel: view.statusLabel,
 		statusClass: view.statusClass,
+		attentionLabel: view.attentionLabel,
 		at: evaluation.updatedAt,
 		createdAt: evaluation.createdAt,
 		creatorLabel: creatorLabel(evaluation.creator),

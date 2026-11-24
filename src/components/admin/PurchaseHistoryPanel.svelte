@@ -193,7 +193,7 @@
 		</div>
 		<button
 			type="button"
-			class="rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-700 disabled:opacity-50"
+			class="btn btn--secondary btn--sm"
 			disabled={loading}
 			onclick={() => load(0, false)}
 		>

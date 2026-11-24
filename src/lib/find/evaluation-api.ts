@@ -94,6 +94,7 @@ export async function createEvaluationRun(
 		config?: {
 			metrics: string[];
 			runsPerSample?: number;
+			inferenceSettings?: Record<string, unknown>;
 			temperature?: number;
 			seed?: number;
 			concurrency?: number;
@@ -148,6 +149,24 @@ export async function createDraftEvaluation(
 	}
 	const raw = (await res.json()) as Record<string, unknown>;
 	return evaluationRecordToWorkspaceEvaluation(raw);
+}
+
+export async function copyEvaluation(
+	orgId: string,
+	workspaceId: string,
+	evaluationId: string,
+	runId?: string,
+): Promise<WorkspaceEvaluation> {
+	const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}/lifecycle`, {
+		method: "POST",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify({ action: "copy", workspaceId, runId }),
+	});
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as { error?: string };
+		throw new Error(data.error ?? "Could not copy this evaluation");
+	}
+	return evaluationRecordToWorkspaceEvaluation(await res.json());
 }
 
 async function postEvaluationLifecycle(
@@ -213,6 +232,7 @@ export async function updateEvaluationDraft(
 		defaultConfig?: {
 			metrics: string[];
 			runsPerSample?: number;
+			inferenceSettings?: Record<string, unknown>;
 			temperature?: number;
 			seed?: number;
 			concurrency?: number;

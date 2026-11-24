@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CopyEvaluationButton from "./CopyEvaluationButton.svelte";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import EvaluationResultsDashboard from "../evaluations/EvaluationResultsDashboard.svelte";
 	import { evaluationsHref, FIND_ROUTES } from "../../lib/find";
@@ -13,6 +14,7 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		planningEnabled: boolean;
+		canRun: boolean;
 	}
 
 	let {
@@ -23,6 +25,7 @@
 		activeTeamId,
 		activeTeamName,
 		planningEnabled,
+		canRun,
 	}: Props = $props();
 
 	let workspaceName = $state<string | undefined>(undefined);
@@ -84,5 +87,11 @@
 		{planningEnabled}
 		embedded
 		onback={goBack}
-	/>
+	>
+		{#snippet headerActions()}
+			{#if canRun}
+				<CopyEvaluationButton {orgId} {workspaceId} evaluationId={definitionId} {runId} />
+			{/if}
+		{/snippet}
+	</EvaluationResultsDashboard>
 </FindModelsWorkspaceLayout>

@@ -326,7 +326,7 @@
 				{/each}
 			</select>
 			<button
-				class="btn btn--ghost p-1.5"
+				class="btn btn--ghost btn--icon"
 				onclick={() => handleSort(sortField)}
 				title="Toggle sort order"
 			>

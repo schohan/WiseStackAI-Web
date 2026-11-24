@@ -633,7 +633,7 @@
 			type="button"
 			onclick={refreshActiveTab}
 			disabled={loading}
-			class="shrink-0 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-800 disabled:opacity-50"
+			class="btn btn--secondary btn--sm shrink-0"
 		>
 			Refresh
 		</button>
@@ -1237,7 +1237,7 @@
 						{@const ep = detailData.executionPlane as Record<string, unknown> | undefined}
 						{@const status = String(cp?.status ?? ep?.status ?? "")}
 						{#if canCancel(status)}
-							<button type="button" disabled={cancelBusy} onclick={cancelDetailJob} class="rounded-md bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700 disabled:opacity-50">
+							<button type="button" disabled={cancelBusy} onclick={cancelDetailJob} class="btn btn--danger btn--sm">
 								Cancel job
 							</button>
 						{/if}
@@ -1248,11 +1248,11 @@
 									Open evaluation
 								</a>
 							{/if}
-							<button type="button" onclick={copySupportSummary} class="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 dark:border-gray-600 dark:hover:bg-gray-800">
+							<button type="button" onclick={copySupportSummary} class="btn btn--secondary btn--sm">
 								{summaryCopied ? "Copied" : "Copy summary"}
 							</button>
 							{#if detailKind === "eval"}
-								<button type="button" disabled={rerunBusy} onclick={rerunDetail} class="rounded-md bg-primary px-2 py-1 text-xs text-white disabled:opacity-50">
+								<button type="button" disabled={rerunBusy} onclick={rerunDetail} class="btn btn--primary btn--sm">
 									{rerunBusy ? "Starting…" : "Start new run"}
 								</button>
 							{/if}

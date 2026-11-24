@@ -1,4 +1,6 @@
 <script lang="ts">
+	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
+	import WorkspaceWorkList from "./WorkspaceWorkList.svelte";
 	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
@@ -132,44 +134,46 @@
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 	<WorkspaceWorkNav {workspaceId} current="all" {showEvaluations} {showMatcher} actions={createActions} />
-	{#if loading}
-		<p class="text-sm text-slate-500">Loading…</p>
-	{:else if error}
-		<div class="card p-4 text-sm text-red-600 dark:text-red-400">
-			<p>{error}</p>
-			<button type="button" class="btn btn--secondary mt-3 text-sm" onclick={load}>Retry</button>
-		</div>
-	{:else if items.length === 0}
-		<div class="rounded-lg border border-dashed border-slate-200 p-8 text-center dark:border-gray-700">
-			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">No work yet</h2>
-			{#if canCreate && options.length > 0}
-				<div class="mt-4 flex flex-wrap justify-center gap-3">
-					{#each options as option (option.href)}
-						<a href={option.href} class="rounded-lg border border-slate-200 px-4 py-3 text-left hover:border-brand-500 dark:border-gray-700">
-							<span class="block text-sm font-semibold text-brand-700 dark:text-brand-300">{option.label}</span>
-							<span class="block text-sm text-slate-600 dark:text-slate-300">{option.description}</span>
+	<WorkspaceTabPanel>
+		<WorkspaceWorkList title="All work" {loading} {error} onRetry={load} empty={items.length === 0} emptyTitle="No work yet">
+			{#snippet emptyAction()}
+				{#if canCreate && options.length > 0}
+					<div class="flex flex-wrap justify-center gap-3">
+						{#each options as option (option.href)}
+							<a href={option.href} class="rounded-lg border border-slate-200 px-4 py-3 text-left hover:border-brand-500 dark:border-gray-700">
+								<span class="block text-sm font-semibold text-brand-700 dark:text-brand-300">{option.label}</span>
+								<span class="block text-sm text-slate-600 dark:text-slate-300">{option.description}</span>
+							</a>
+						{/each}
+					</div>
+				{/if}
+			{/snippet}
+			<ul aria-label="Work, most recently updated first" class="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
+				{#each items as item (item.id)}
+					{@const updated = formatWorkspaceRelativeTime(item.at)}
+					<li>
+						<a href={item.href} class="grid min-h-11 grid-cols-[repeat(3,minmax(0,auto))] items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 dark:hover:bg-gray-800 sm:grid-cols-[minmax(0,1fr)_6rem_6rem_8rem]">
+							<div class="col-span-3 min-w-0 sm:col-span-1">
+								<span class="line-clamp-2 break-words text-sm font-semibold" title={item.name}>{item.name}</span>
+								{#if item.bestMatchName}
+									<span class="mt-0.5 block truncate text-xs text-emerald-700 dark:text-emerald-300" title={item.bestMatchName}>
+										<span class="font-semibold">Best Match</span> · {item.bestMatchName}
+									</span>
+								{:else if item.attentionLabel}
+									<span class="mt-0.5 block text-xs text-amber-700 dark:text-amber-300">{item.attentionLabel}</span>
+								{/if}
+							</div>
+							<span class="text-xs text-slate-600 dark:text-slate-300">{item.kindLabel}</span>
+							<span class="badge w-fit text-xs {item.statusClass}">{item.statusLabel}</span>
+							{#if updated}
+								<time datetime={item.at} class="text-xs text-slate-600 dark:text-slate-300">Updated {updated}</time>
+							{/if}
 						</a>
-					{/each}
-				</div>
-			{/if}
-		</div>
-	{:else}
-		<ul aria-label="Work, most recently updated first" class="divide-y divide-slate-200 overflow-hidden rounded-lg border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900/40">
-			{#each items as item (item.id)}
-				{@const updated = formatWorkspaceRelativeTime(item.at)}
-				<li>
-					<a href={item.href} class="grid min-h-11 grid-cols-3 items-center gap-x-3 gap-y-1 px-4 py-2 hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 dark:hover:bg-gray-800 sm:grid-cols-[minmax(0,1fr)_7rem_7rem_8rem]">
-						<span class="col-span-3 truncate text-sm font-semibold text-slate-900 dark:text-white sm:col-span-1">{item.name}</span>
-						<span class="text-xs text-slate-600 dark:text-slate-300">{item.kindLabel}</span>
-						<span class="badge w-fit text-xs {item.statusClass}">{item.statusLabel}</span>
-						{#if updated}
-							<time datetime={item.at} class="text-xs text-slate-600 dark:text-slate-300">Updated {updated}</time>
-						{/if}
-					</a>
-				</li>
-			{/each}
-		</ul>
-	{/if}
+					</li>
+				{/each}
+			</ul>
+		</WorkspaceWorkList>
+	</WorkspaceTabPanel>
 </FindModelsWorkspaceLayout>
 
 <style>

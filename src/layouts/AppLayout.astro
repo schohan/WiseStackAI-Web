@@ -393,12 +393,12 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 								]}
 								aria-current={active ? "page" : undefined}
 								aria-label={item.label}
+								title={item.label}
 							>
 								<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
 									<path stroke-linecap="round" stroke-linejoin="round" d={item.icon} />
 								</svg>
 								<span class="sidebar-label truncate">{item.label}</span>
-								<span class="rail-tooltip">{item.label}</span>
 							</a>
 						);
 					})}
@@ -418,12 +418,12 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 										]}
 										aria-current={active ? "page" : undefined}
 										aria-label={item.label}
+										title={item.label}
 									>
 										<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
 											<path stroke-linecap="round" stroke-linejoin="round" d={item.icon} />
 										</svg>
 										<span class="sidebar-label truncate">{item.label}</span>
-										<span class="rail-tooltip">{item.label}</span>
 									</a>
 								);
 							})}

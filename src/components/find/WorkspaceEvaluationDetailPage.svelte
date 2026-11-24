@@ -1,5 +1,6 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
+	import CopyEvaluationButton from "./CopyEvaluationButton.svelte";
 	import DriftWatchPanel from "./DriftWatchPanel.svelte";
 	import {
 		FIND_ROUTES,
@@ -21,9 +22,11 @@
 		listEvaluationRuns,
 		setEvaluationArchived,
 	} from "../../lib/find/evaluation-api";
+	import { evaluationRunRecordToWorkspaceRun } from "../../lib/find/evaluation-mapper";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import type { WorkspaceEvaluation, WorkspaceEvaluationRun } from "../../lib/find";
 	import {
+		isActiveRunStatus,
 		progressPercent,
 		startEvaluationRunPolling,
 	} from "../../lib/evaluation-poll";
@@ -61,7 +64,7 @@
 	);
 
 	const activeRuns = $derived(
-		runs.filter((r) => r.status === "queued" || r.status === "running"),
+		runs.filter((run) => isActiveRunStatus(run.status)),
 	);
 	const rerunBlocked = $derived(activeRuns.length > 0);
 
@@ -79,9 +82,8 @@
 		),
 	);
 
-	const newestRunFailure = $derived(
-		runViews[0]?.run.status === "failed" ? runViews[0] : null,
-	);
+	const liveRunViews = $derived(runViews.filter(({ run }) => isActiveRunStatus(run.status)));
+	const history = $derived(runViews.filter(({ run }) => !isActiveRunStatus(run.status)));
 
 	/** Newest completed run. Run lists are ordered newest first. */
 	const completedRun = $derived(runs.find((run) => run.status === "completed") ?? null);
@@ -193,7 +195,7 @@
 								: r.progress,
 						summary:
 							updated.summary && typeof updated.summary === "object"
-								? (r.summary ?? undefined)
+								? (evaluationRunRecordToWorkspaceRun(updated).summary ?? r.summary)
 								: r.summary,
 						updatedAt: String(updated.updatedAt ?? r.updatedAt),
 						startedAt: updated.startedAt
@@ -264,7 +266,7 @@
 	}
 
 	async function handleRerun() {
-		if (!definition?.defaultConfig?.metrics.length || rerunBlocked) return;
+		if (!canRun || actionLoading || rerunBlocked || !definition?.defaultConfig?.metrics.length || definition.status === "archived") return;
 		actionLoading = true;
 		actionError = null;
 		try {
@@ -280,6 +282,7 @@
 	}
 
 	async function handleCancelRun(runId: string) {
+		if (!canRun || actionLoading) return;
 		actionLoading = true;
 		actionError = null;
 		try {
@@ -298,16 +301,6 @@
 		} catch {
 			// ignore refresh errors
 		}
-	}
-
-	function goBack() {
-		window.location.href = evaluationsHref(workspaceId);
-	}
-
-	function editSetup() {
-		window.location.href = FIND_ROUTES.workspaceEvaluationNew(workspaceId, {
-			evaluationId: definitionId,
-		});
 	}
 
 	$effect(() => {
@@ -353,15 +346,18 @@
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 	<div class="mb-4">
-		<button type="button" class="text-sm text-primary hover:underline" onclick={goBack}>
+		<a href={evaluationsHref(workspaceId)} class="text-sm text-primary hover:underline">
 			← All evaluations
-		</button>
+		</a>
 	</div>
 
 	{#if loading}
-		<p class="text-sm text-slate-500">Loading evaluation…</p>
+		<p role="status" class="text-sm text-slate-500">Loading evaluation…</p>
 	{:else if error}
-		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
+		<div class="card p-4 text-sm text-red-600 dark:text-red-400">
+			<p role="alert">{error}</p>
+			<button type="button" class="btn btn--secondary mt-3 text-sm" onclick={load}>Retry</button>
+		</div>
 	{:else if definition && view}
 		<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between mb-6">
 			<div>
@@ -373,42 +369,38 @@
 					{view.modelsLabel} · {view.datasetLabel}
 				</p>
 			</div>
-			<div class="flex flex-wrap gap-2 shrink-0">
-				{#if canRun && definition.status !== "archived" && definition.defaultConfig?.metrics.length}
-					<button
-						type="button"
-						class="btn btn--primary text-sm disabled:cursor-not-allowed disabled:opacity-50"
-						disabled={actionLoading || rerunBlocked}
-						title={rerunBlocked ? "Wait for the current job to finish" : undefined}
-						onclick={handleRerun}
-					>
-						{actionLoading ? "Starting…" : "Re-run"}
-					</button>
-				{/if}
-				{#if definition.status === "draft" && canRun}
-					<button type="button" class="btn btn--secondary text-sm" onclick={editSetup}>
-						Continue setup
-					</button>
-				{/if}
-				{#if canRun}
-					<button
-						type="button"
-						class="btn btn--secondary text-sm"
-						disabled={actionLoading}
-						onclick={handleArchive}
-					>
-						{definition.status === "archived" ? "Restore" : "Archive"}
-					</button>
-					<button
-						type="button"
-						class="btn btn--danger text-sm"
-						disabled={actionLoading}
-						onclick={handleDelete}
-					>
-						{definition.status === "draft" ? "Discard" : "Delete"}
-					</button>
-				{/if}
-			</div>
+			{#if canRun}
+				<div class="flex shrink-0 flex-wrap items-start gap-2">
+					{#if !rerunBlocked && definition.status === "draft"}
+						<a href={FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId: definitionId })} class="btn btn--primary text-sm">
+							Continue setup
+						</a>
+					{:else if !rerunBlocked && definition.status !== "archived" && definition.defaultConfig?.metrics.length}
+						<button type="button" class="btn btn--primary text-sm" disabled={actionLoading} onclick={handleRerun}>
+							{actionLoading ? "Starting…" : runs.length ? "Run again" : "Run evaluation"}
+						</button>
+					{/if}
+					<CopyEvaluationButton {orgId} {workspaceId} evaluationId={definitionId} />
+					<details class="relative">
+						<summary class="btn btn--secondary cursor-pointer text-sm">More actions</summary>
+						<div class="absolute z-20 mt-1 grid min-w-36 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900 lg:right-0">
+							{#if rerunBlocked && definition.status === "draft"}
+								<a href={FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId: definitionId })} class="btn text-sm">Continue setup</a>
+							{:else if definition.status === "draft" && definition.defaultConfig?.metrics.length}
+								<button type="button" class="btn text-sm" disabled={actionLoading} onclick={handleRerun}>
+									{runs.length ? "Run again" : "Run evaluation"}
+								</button>
+							{/if}
+							<button type="button" class="btn text-sm" disabled={actionLoading} onclick={handleArchive}>
+								{definition.status === "archived" ? "Restore" : "Archive"}
+							</button>
+							<button type="button" class="btn btn--danger text-sm" disabled={actionLoading} onclick={handleDelete}>
+								{definition.status === "draft" ? "Discard" : "Delete"}
+							</button>
+						</div>
+					</details>
+				</div>
+			{/if}
 		</div>
 
 		{#if definition.status === "archived"}
@@ -418,7 +410,7 @@
 		{/if}
 
 		{#if actionError}
-			<div class="rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 mb-4 text-sm text-danger">
+			<div role="alert" class="mb-4 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger">
 				{actionError}
 				{#if actionError.toLowerCase().includes("credit")}
 					<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
@@ -428,116 +420,107 @@
 			</div>
 		{/if}
 
-		{#if newestRunFailure?.failureMessage}
-			<div class="mb-4 rounded-lg border border-danger/30 bg-danger/5 px-4 py-3 text-sm text-danger" role="alert">
-				<p class="font-medium text-slate-900 dark:text-white">Run failed</p>
-				<p class="mt-1">{newestRunFailure.failureMessage}</p>
-				{#if newestRunFailure.failureNeedsCredits}
-					<a href="/app/settings/billing" class="mt-2 inline-block font-medium text-primary hover:underline">
-						Add credits
-					</a>
-				{/if}
-			</div>
-		{/if}
-
-		{#if activeRuns.length > 0}
-			<section class="mb-6 rounded-xl border border-blue-200 dark:border-blue-900/50 bg-blue-50/50 dark:bg-blue-950/20 p-5">
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">Active jobs</h2>
-				<div class="space-y-3">
-					{#each activeRuns as run (run._id)}
-						{@const pct = progressPercent(run.progress)}
-						<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/60 p-4">
-							<div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-								<div>
-									<p class="text-sm font-medium text-slate-900 dark:text-white capitalize">
-										{run.status}
-									</p>
-									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-										Submitted {new Date(run.createdAt).toLocaleString()}
-										{#if run.progress && run.progress.total > 0}
-											· {run.progress.completed}/{run.progress.total} samples
-										{/if}
-										· Updated {new Date(run.updatedAt).toLocaleString()}
-									</p>
-									{#if run.errorMessage}
-										<p class="mt-2 text-xs text-amber-800 dark:text-amber-200">
-											{run.errorMessage}
-										</p>
-									{/if}
+		{#if liveRunViews.length > 0}
+			<section class="mb-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/20 sm:p-5" aria-labelledby="evaluation-progress-title">
+				<h2 id="evaluation-progress-title" class="mb-3 text-base font-semibold">
+					{liveRunViews.length === 1 ? "Current run" : "Current runs"}
+				</h2>
+				<ul class="space-y-3">
+					{#each liveRunViews as { run, runNumber, statusClass, statusLabel, triggerLabel, dateLabel } (run._id)}
+						{@const percent = progressPercent(run.progress)}
+						<li class="rounded-lg border border-slate-200 bg-white p-3 dark:border-gray-700 dark:bg-gray-900 sm:p-4">
+							<div class="flex flex-wrap items-start justify-between gap-3">
+								<div class="min-w-0">
+									<div class="flex flex-wrap items-center gap-2">
+										<h3 class="text-sm font-semibold">Run #{runNumber}</h3>
+										<span class="badge {statusClass} text-xs" role="status">{statusLabel}</span>
+									</div>
+									<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">{triggerLabel} · {dateLabel}</p>
 								</div>
 								{#if canRun}
 									<button
 										type="button"
-										class="btn btn--secondary btn--sm text-xs"
+										class="btn btn--secondary text-xs"
+										aria-label={`Cancel run #${runNumber}`}
 										disabled={actionLoading}
 										onclick={() => handleCancelRun(run._id)}
 									>
-										Cancel
+										Cancel run
 									</button>
 								{/if}
 							</div>
-							{#if pct != null}
-								<div class="mt-3 h-2 rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden">
-									<div class="h-full bg-primary transition-all" style="width: {pct}%"></div>
+
+							{#if run.status === "running" && percent != null && run.progress}
+								<div class="mt-3 flex flex-wrap justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
+									<p>{run.progress.completed} of {run.progress.total} samples processed</p>
+									<p class="font-medium tabular-nums">{percent}%</p>
 								</div>
-								<p class="text-xs text-slate-500 mt-1">{pct}% complete</p>
+								<progress
+									class="mt-1.5 block h-2 w-full accent-brand-600"
+									value={Math.max(percent, 0)}
+									max="100"
+									aria-label={`Run #${runNumber} progress`}
+								></progress>
+							{:else}
+								<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
+									{run.status === "queued" ? "Waiting to start" : "Waiting for the first progress update"}
+								</p>
 							{/if}
-						</div>
+							{#if run.errorMessage}
+								<div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+									<p role="status" class="min-w-0 break-words">{run.errorMessage}</p>
+									<button type="button" class="btn btn--secondary text-xs" disabled={actionLoading} onclick={load}>Refresh progress</button>
+								</div>
+							{/if}
+						</li>
 					{/each}
-				</div>
+				</ul>
 			</section>
 		{/if}
 
-		<section class="mb-6">
-			<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-3">Run history</h2>
-			{#if runViews.length === 0}
-				<div class="rounded-xl border border-dashed border-slate-200 dark:border-gray-700 p-6 text-sm text-slate-500 dark:text-slate-400">
-					No runs yet. Submit an evaluation from setup or use Re-run when configured.
-				</div>
+		<section class="mb-6" aria-labelledby="evaluation-history-title">
+			<h2 id="evaluation-history-title" class="mb-3 text-base font-semibold">Run history</h2>
+			{#if history.length === 0}
+				<p class="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
+					{liveRunViews.length ? "Runs appear here once they finish." : "No runs yet."}
+				</p>
 			{:else}
-				<div class="overflow-hidden rounded-xl border border-slate-200 dark:border-gray-700">
-					<table class="min-w-full text-sm">
-						<thead class="bg-slate-50 dark:bg-gray-900/60 text-left text-xs uppercase tracking-wide text-slate-500">
-							<tr>
-								<th class="px-4 py-3 font-medium">Run</th>
-								<th class="px-4 py-3 font-medium">Type</th>
-								<th class="px-4 py-3 font-medium">Status</th>
-								<th class="px-4 py-3 font-medium">Date</th>
-								<th class="px-4 py-3 font-medium">Results</th>
-								<th class="px-4 py-3 font-medium text-right">Actions</th>
-							</tr>
-						</thead>
-						<tbody class="divide-y divide-slate-100 dark:divide-gray-800">
-							{#each runViews as runView (runView.run._id)}
-								<tr class="bg-white dark:bg-gray-900/40">
-									<td class="px-4 py-3 font-medium text-slate-900 dark:text-white">
-										#{runView.runNumber}
-									</td>
-									<td class="px-4 py-3 text-slate-600 dark:text-slate-300">
-										{runView.triggerLabel}
-									</td>
-									<td class="px-4 py-3">
+				<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
+					{#each history as runView (runView.run._id)}
+						<li class="px-4 py-3 sm:px-5">
+							<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+								<div class="min-w-0">
+									<div class="flex flex-wrap items-center gap-2">
+										<h3 class="text-sm font-semibold">Run #{runView.runNumber}</h3>
 										<span class="badge {runView.statusClass} text-xs">{runView.statusLabel}</span>
-										{#if runView.failureMessage}
-											<p class="mt-1 max-w-xs text-xs text-danger">{runView.failureMessage}</p>
+									</div>
+									<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
+										{runView.triggerLabel} · {runView.dateLabel}
+										{#if runView.run.status === "completed" && runView.run.summary?.modelResults.length}
+											· {runView.resultsLabel}
 										{/if}
-									</td>
-									<td class="px-4 py-3 text-slate-600 dark:text-slate-300 whitespace-nowrap">
-										{runView.dateLabel}
-									</td>
-									<td class="px-4 py-3 text-slate-600 dark:text-slate-300">
-										{runView.resultsLabel}
-									</td>
-									<td class="px-4 py-3 text-right">
-										<a href={runView.primaryActionHref} class="text-xs font-medium text-primary hover:underline">
-											{runView.primaryActionLabel}
-										</a>
-									</td>
-								</tr>
-							{/each}
-						</tbody>
-					</table>
-				</div>
+									</p>
+								</div>
+								{#if runView.run.status === "completed"}
+									<a
+										href={runView.primaryActionHref}
+										class="btn btn--secondary text-xs"
+										aria-label={`View results for run #${runView.runNumber}`}
+									>View results</a>
+								{/if}
+							</div>
+							{#if runView.failureMessage}
+								<details open={runView.run._id === runViews[0]?.run._id} class="mt-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
+									<summary class="cursor-pointer font-medium">Failure details</summary>
+									<p class="mt-1 break-words">{runView.failureMessage}</p>
+									{#if runView.failureNeedsCredits}
+										<a href="/app/settings/billing" class="mt-1 inline-block font-medium text-primary hover:underline">Add credits</a>
+									{/if}
+								</details>
+							{/if}
+						</li>
+					{/each}
+				</ul>
 			{/if}
 		</section>
 

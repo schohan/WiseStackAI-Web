@@ -672,7 +672,7 @@
 			<div class="flex flex-wrap items-center gap-2">
 				<button
 					type="button"
-					class="rounded-md bg-brand-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+					class="btn btn--primary btn--sm"
 					disabled={sending || polling}
 					onclick={() => void send()}
 				>
@@ -682,7 +682,7 @@
 					{#if polling}
 						<button
 							type="button"
-							class="rounded-md border border-slate-300 px-3 py-1.5 text-sm dark:border-gray-600"
+							class="btn btn--secondary btn--sm"
 							onclick={stopPoll}
 						>
 							Stop polling
@@ -690,7 +690,7 @@
 					{:else}
 						<button
 							type="button"
-							class="rounded-md border border-slate-300 px-3 py-1.5 text-sm disabled:opacity-50 dark:border-gray-600"
+							class="btn btn--secondary btn--sm"
 							disabled={sending}
 							onclick={() => void pollUntilTerminal()}
 						>

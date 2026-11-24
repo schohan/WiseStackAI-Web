@@ -233,6 +233,52 @@ export class EvaluationRepository {
     return { _id: result.insertedId, ...doc } as EvaluationDocument;
   }
 
+  async createCopyDraft(
+    definition: EvaluationDocument,
+    source: EvaluationDocument,
+    copiedFrom: NonNullable<EvaluationDocument["copiedFrom"]>,
+    createdBy: ObjectId,
+  ): Promise<EvaluationDocument> {
+    const now = new Date();
+    const modelIds = source.kind === "run"
+      ? source.modelIds
+      : source.shortlistedModelIds?.length
+        ? source.shortlistedModelIds.map((id) => new ObjectId(id))
+        : source.modelIds;
+    const options = source.options;
+    const doc: Omit<EvaluationDocument, "_id"> = {
+      organizationId: this.orgId,
+      teamId: definition.teamId,
+      projectId: definition.projectId,
+      presetId: definition.presetId,
+      kind: "definition",
+      status: "draft",
+      name: `${source.name.slice(0, 113).trimEnd()} (copy)`,
+      description: source.description,
+      scenarioId: source.scenarioId,
+      requirements: source.requirements,
+      datasetId: source.datasetId,
+      datasetVersion: source.datasetVersion,
+      modelIds,
+      shortlistedModelIds: modelIds.map((id) => id.toString()),
+      defaultConfig: source.kind === "run" ? source.config : source.defaultConfig ?? source.config,
+      runMode: source.runMode,
+      evaluationPreset: source.evaluationPreset,
+      options: options ? {
+        enableConfidenceScoring: options.enableConfidenceScoring,
+        trackLatencyBreakdown: options.trackLatencyBreakdown,
+        storeRawOutputs: options.storeRawOutputs,
+      } : undefined,
+      dataPolicy: source.dataPolicy,
+      copiedFrom,
+      createdBy,
+      createdAt: now,
+      updatedAt: now,
+    };
+    const result = await this.db.collection(EVALUATIONS_COLLECTION).insertOne(doc);
+    return { _id: result.insertedId, ...doc };
+  }
+
   async createRunFromDefinition(
     definition: EvaluationDocument,
     input: CreateEvaluationRunInput,

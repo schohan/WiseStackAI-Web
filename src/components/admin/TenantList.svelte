@@ -163,7 +163,7 @@
 			<button
 				type="button"
 				onclick={onSearch}
-				class="shrink-0 px-4 py-2 rounded-md bg-brand-600 text-white text-sm font-medium hover:bg-brand-700"
+				class="btn btn--primary shrink-0"
 			>
 				Search
 			</button>
@@ -248,7 +248,7 @@
 						type="button"
 						disabled={page >= totalPages}
 						onclick={() => goToPage(page + 1)}
-						class="px-3 py-1 rounded border border-slate-300 dark:border-gray-600 disabled:opacity-50"
+						class="btn btn--secondary btn--sm"
 					>
 						Next
 					</button>
@@ -326,14 +326,14 @@
 							type="button"
 							disabled={createSubmitting}
 							onclick={() => (createOpen = false)}
-							class="rounded-md border border-slate-300 dark:border-gray-600 px-3 py-2 text-sm font-medium text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-gray-700 disabled:opacity-50"
+							class="btn btn--secondary btn--sm"
 						>
 							Cancel
 						</button>
 						<button
 							type="submit"
 							disabled={createSubmitting}
-							class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+							class="btn btn--primary btn--sm"
 						>
 							{createSubmitting ? "Creating…" : "Create tenant"}
 						</button>

@@ -13,7 +13,6 @@
 		tokenCount?: number;
 		usage?: ProviderUsage;
 		matchHref: string;
-		canEdit?: boolean;
 		onclose: () => void;
 	}
 
@@ -28,7 +27,6 @@
 		tokenCount,
 		usage,
 		matchHref,
-		canEdit = false,
 		onclose,
 	}: Props = $props();
 
@@ -66,7 +64,7 @@
 				class="flex items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 dark:border-gray-800"
 			>
 				<div class="min-w-0">
-					<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Winner</p>
+					<p class="text-xs font-medium text-slate-600 dark:text-slate-300">Best Match</p>
 					<h2 id="matcher-exchange-title" class="mt-1 text-lg font-semibold text-slate-900 dark:text-white">
 						{modelName}
 					</h2>
@@ -101,7 +99,7 @@
 				{/if}
 
 				<section>
-					<h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">Winning response</h3>
+					<h3 class="text-xs font-medium text-slate-600 dark:text-slate-300">Response</h3>
 					<p class="mt-2 whitespace-pre-wrap text-sm text-slate-700 dark:text-slate-200">{response}</p>
 					<div class="mt-3">
 						<ResponseUsage
@@ -113,10 +111,7 @@
 			</div>
 
 			<div class="flex items-center justify-between gap-3 border-t border-slate-200 px-5 py-4 dark:border-gray-800">
-				{#if canEdit}
-					<a href={matchHref} class="text-sm font-medium text-primary hover:underline">Edit</a>
-				{/if}
-				<a href={matchHref} class="ml-auto text-sm font-medium text-primary hover:underline">Open match</a>
+				<a href={matchHref} class="ml-auto text-sm font-medium text-primary hover:underline">View match</a>
 			</div>
 		</aside>
 	</div>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import WorkspaceWorkList from "./WorkspaceWorkList.svelte";
 	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import { startEvaluationHref } from "../../lib/find";
@@ -59,7 +60,7 @@
 			if (seq !== loadSeq) return;
 			error = err instanceof Error ? err.message : "Failed to load workspace";
 		} finally {
-			if (!quiet && seq === loadSeq) loading = false;
+			if (seq === loadSeq) loading = false;
 		}
 	}
 
@@ -100,22 +101,29 @@
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
 	<WorkspaceWorkNav {workspaceId} current="evaluations" showEvaluations={true} {showMatcher} actions={createAction} />
-	{#if loading}
-		<p class="text-sm text-slate-500">Loading…</p>
-	{:else if error}
-		<div class="card p-4 text-sm text-red-600 dark:text-red-400">{error}</div>
-	{:else}
-		<WorkspaceTabPanel>
+	<WorkspaceTabPanel>
+		<WorkspaceWorkList
+			title="Evaluations"
+			{view}
+			onViewChange={setView}
+			{loading}
+			{error}
+			onRetry={() => load(view === "archived")}
+			empty={evaluations.length === 0}
+			emptyTitle={view === "archived" ? "No archived evaluations" : "No evaluations yet"}
+			emptyDescription={view === "active" ? "Compare models on a labeled dataset." : undefined}
+		>
+			{#snippet emptyAction()}
+				{#if canCreate}<a href={startEvaluationHref(workspaceId)} class="btn btn--secondary text-sm">New evaluation</a>{/if}
+			{/snippet}
 			<EvaluationDefinitionList
 				{orgId}
 				{workspaceId}
 				{evaluations}
 				canRun={canRunEvaluations}
-				canCreate={Boolean(canCreate)}
 				{view}
-				onViewChange={setView}
 				onChanged={() => load(view === "archived", true)}
 			/>
-		</WorkspaceTabPanel>
-	{/if}
+		</WorkspaceWorkList>
+	</WorkspaceTabPanel>
 </FindModelsWorkspaceLayout>

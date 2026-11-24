@@ -270,7 +270,7 @@
 							Confirm Selection
 						</h3>
 						<button
-							class="btn btn--ghost p-1"
+							class="btn btn--ghost btn--icon"
 							onclick={cancelSelection}
 							aria-label="Close"
 						>

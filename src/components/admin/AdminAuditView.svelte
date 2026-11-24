@@ -222,7 +222,7 @@
 			type="button"
 			onclick={applyFilters}
 			disabled={loading}
-			class="rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:opacity-50"
+			class="btn btn--primary btn--sm"
 		>
 			Apply
 		</button>
@@ -298,7 +298,7 @@
 					type="button"
 					disabled={offset === 0 || loading}
 					onclick={() => (offset = Math.max(0, offset - LIMIT))}
-					class="rounded border border-slate-300 dark:border-gray-600 px-2 py-1 text-sm disabled:opacity-50 hover:bg-slate-100 dark:hover:bg-gray-800"
+					class="btn btn--secondary btn--sm"
 				>
 					Previous
 				</button>
@@ -306,7 +306,7 @@
 					type="button"
 					disabled={offset + LIMIT >= total || loading}
 					onclick={() => (offset += LIMIT)}
-					class="rounded border border-slate-300 dark:border-gray-600 px-2 py-1 text-sm disabled:opacity-50 hover:bg-slate-100 dark:hover:bg-gray-800"
+					class="btn btn--secondary btn--sm"
 				>
 					Next
 				</button>
