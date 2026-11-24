@@ -92,17 +92,43 @@
 
 /* ─── Cards ─── */
 
-.card {
-  @apply rounded-card border border-slate-200 dark:border-gray-700
-         bg-white dark:bg-gray-800 shadow-card transition-all duration-200;
-}
+@layer components {
+  .card {
+    --card-border: var(--color-slate-200);
+    --card-surface: var(--color-white);
+    --card-inline-padding: 1rem;
 
-.card-header {
-  @apply px-6 py-4 border-b border-slate-200 dark:border-gray-700;
-}
+    @apply rounded-card border;
+    border-color: var(--card-border);
+    background-color: var(--card-surface);
 
-.card-body {
-  @apply px-6 py-4;
+    @variant dark {
+      --card-border: var(--color-gray-700);
+      --card-surface: var(--color-gray-900);
+    }
+
+    @variant sm {
+      --card-inline-padding: 1.25rem;
+    }
+  }
+
+  .card-header,
+  .card-body,
+  .card-footer {
+    padding: 1rem var(--card-inline-padding, 1rem);
+  }
+
+  .card-header {
+    border-bottom: 1px solid var(--card-border);
+  }
+
+  .card-footer {
+    border-top: 1px solid var(--card-border);
+  }
+
+  .card-meta {
+    @apply text-xs text-slate-600 dark:text-slate-400;
+  }
 }
 
 /* ─── Badges ─── */

@@ -220,7 +220,7 @@
 								</span>
 								<button
 									type="button"
-									class="btn btn--ghost text-xs py-1 px-2"
+									class="btn btn--ghost btn--sm"
 									disabled={rows.length > 0 && selectedInCol === rows.length}
 									onclick={() => selectAllInCollection(rows)}
 								>

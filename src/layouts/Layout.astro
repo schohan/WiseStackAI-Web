@@ -1,5 +1,6 @@
 ---
 import "../styles/global.css";
+import FontLinks from "../components/shared/FontLinks.astro";
 import ThemeBoot from "../components/app/ThemeBoot.astro";
 import { getAuth } from "../lib/auth";
 import { parseTheme, THEME_STORAGE_KEY, themeDocumentState, type ThemeChoice } from "../lib/theme";
@@ -33,6 +34,7 @@ const themeDocument = themeDocumentState(theme);
 		<meta charset="UTF-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1.0" />
 		<title>{title}</title>
+		<FontLinks />
 	</head>
 	<body>
 		<slot />

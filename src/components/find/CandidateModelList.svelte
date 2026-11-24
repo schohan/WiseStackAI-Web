@@ -151,7 +151,7 @@
 			{#if onSelectTop && matches.length > 0}
 				<button
 					type="button"
-					class="btn btn--ghost text-xs py-1.5 px-2.5"
+					class="btn btn--ghost btn--sm"
 					disabled={loading}
 					onclick={() => onSelectTop(Math.min(5, matches.length))}
 				>
@@ -159,7 +159,7 @@
 				</button>
 				<button
 					type="button"
-					class="btn btn--ghost text-xs py-1.5 px-2.5"
+					class="btn btn--ghost btn--sm"
 					disabled={loading || selectedIds.size === 0}
 					onclick={() => onClearSelection?.()}
 				>

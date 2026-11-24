@@ -94,9 +94,10 @@ export async function GET({ request }: APIContext): Promise<Response> {
     }
 
     const service = new InferenceRegistryService(db);
-    const result = await service.browseInferenceRegistry(filters);
+    const result = await service.browseInferenceRegistry(filters, categories);
     return jsonResponse({
       models: result.models,
+      facets: result.facets,
       discoveryCategories: categories,
       total: result.total,
       creators: result.creators,

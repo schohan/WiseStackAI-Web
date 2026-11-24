@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { countDiscoveryMatches } from "../../lib/features/model-registry/workflows/catalog/discovery-facets";
 	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
 	import { matchesDiscoveryTasks, type DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
 	import EvaluationDatasetPicker from "../find/EvaluationDatasetPicker.svelte";
@@ -123,6 +124,7 @@
 		const tasks = category.tasks.filter((entry) => !taskId || entry.id === taskId);
 		return models.filter((model) => matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? []));
 	});
+	const discoveryCounts = $derived(countDiscoveryMatches(models, discoveryCategories, (model) => model.discoveryCapabilities ?? []));
 	let modelsLoading = $state(false);
 	let selectedModelIds = $state<Set<string>>(new Set());
 
@@ -887,8 +889,11 @@
 					Using {selectedModelIds.size} model{selectedModelIds.size === 1 ? "" : "s"} from your workspace selection. Adjust below if needed.
 				</p>
 			{/if}
-			<DiscoveryFilters categories={discoveryCategories} {categoryId} {taskId}
+			<DiscoveryFilters categories={discoveryCategories} {categoryId} {taskId} counts={modelsLoading ? undefined : discoveryCounts}
 				onChange={(category, task) => { categoryId = category; taskId = task; }} />
+			{#if categoryId}
+				<button type="button" class="text-xs font-medium text-primary hover:underline" onclick={() => { categoryId = ""; taskId = ""; }}>Clear all filters</button>
+			{/if}
 			{#if discoveryError}
 				<p class="text-sm text-slate-600 dark:text-slate-400">Task categories are unavailable.</p>
 			{/if}

@@ -141,13 +141,13 @@
 			</div>
 			<button
 				type="button"
-				class="btn btn--primary text-xs shrink-0"
+				class="btn btn--primary btn--sm shrink-0"
 				disabled={saving || !draft.trim()}
 				onclick={save}
 			>
 				{saving ? "Saving…" : "Save"}
 			</button>
-			<button type="button" class="btn btn--ghost text-xs shrink-0" disabled={saving} onclick={cancel}>
+			<button type="button" class="btn btn--ghost btn--sm shrink-0" disabled={saving} onclick={cancel}>
 				Cancel
 			</button>
 		</div>

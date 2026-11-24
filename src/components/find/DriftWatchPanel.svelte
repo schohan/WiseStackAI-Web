@@ -411,19 +411,19 @@
 			{/if}
 			<div class="mt-4 flex flex-wrap gap-2">
 				{#if alert.status === "new"}
-					<button class="btn btn--secondary text-xs" type="button" disabled={alertBusy} onclick={() => updateAlert({ status: "acknowledged" })}>Acknowledge</button>
+					<button class="btn btn--secondary btn--sm" type="button" disabled={alertBusy} onclick={() => updateAlert({ status: "acknowledged" })}>Acknowledge</button>
 				{/if}
 				{#if alert.alternativeModelId}
-					<button class="btn btn--secondary text-xs" type="button" disabled={alertBusy || alert.challengerAddedAt} onclick={() => updateAlert({ action: "add_challenger" })}>
+					<button class="btn btn--secondary btn--sm" type="button" disabled={alertBusy || alert.challengerAddedAt} onclick={() => updateAlert({ action: "add_challenger" })}>
 						{alert.challengerAddedAt ? "Challenger added" : "Add challenger"}
 					</button>
-					<button class="btn btn--primary text-xs" type="button" disabled={alertBusy} onclick={reEvaluate}>Re-evaluate</button>
+					<button class="btn btn--primary btn--sm" type="button" disabled={alertBusy} onclick={reEvaluate}>Re-evaluate</button>
 				{/if}
 			</div>
 			{#if alert.status !== "dismissed"}
 				<div class="mt-3 flex gap-2">
 					<input class="input flex-1 text-xs" placeholder="Reason for dismissal" bind:value={dismissReason} />
-					<button class="btn btn--secondary text-xs" type="button" disabled={alertBusy || !dismissReason.trim()} onclick={() => updateAlert({ status: "dismissed", reason: dismissReason })}>Dismiss</button>
+					<button class="btn btn--secondary btn--sm" type="button" disabled={alertBusy || !dismissReason.trim()} onclick={() => updateAlert({ status: "dismissed", reason: dismissReason })}>Dismiss</button>
 				</div>
 			{/if}
 		</div>

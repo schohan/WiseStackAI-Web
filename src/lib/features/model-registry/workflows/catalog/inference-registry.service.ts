@@ -1,3 +1,5 @@
+import { countDiscoveryMatches } from "./discovery-facets";
+import type { DiscoveryCategory } from "./discovery-categories";
 import { matchesDiscoveryTasks } from "./discovery-categories";
 import { modelCreatorLabel } from "./model-creator-label";
 import { resolveOpenRouterProviderSlug } from "./staged-to-inference";
@@ -36,6 +38,7 @@ import {
   capabilitiesFromModalityString,
   INFERENCE_SUPPORT_FLAGS,
   registryCapabilityMatchesFilter,
+  REGISTRY_CAPABILITY_FILTER_OPTIONS,
 } from "./registry-capabilities";
 
 function jsonPlain(v: unknown): unknown {
@@ -788,6 +791,16 @@ function sortValue(
   }
 }
 
+export interface RegistryFacetCounts {
+  capabilities: Record<string, number>;
+  creators: Record<string, number>;
+  statuses: Record<string, number>;
+  allCreators: number;
+  allStatuses: number;
+  discovery: ReturnType<typeof countDiscoveryMatches>;
+  availableDiscovery: ReturnType<typeof countDiscoveryMatches>;
+}
+
 export class InferenceRegistryService {
   private inferenceRepo: InferenceModelRepository;
   private catalogRepo: ModelRegistryRepository;
@@ -797,7 +810,11 @@ export class InferenceRegistryService {
     this.catalogRepo = new ModelRegistryRepository(db);
   }
 
-  async matchInferenceRegistry(filters: InferenceRegistryFilters): Promise<{
+  async matchInferenceRegistry(
+    filters: InferenceRegistryFilters,
+    categories?: DiscoveryCategory[],
+  ): Promise<{
+    facets?: RegistryFacetCounts;
     rows: RegistryInferenceListRow[];
     creators: Array<{ slug: string; name: string }>;
     inferenceSourceCount: number;
@@ -826,7 +843,14 @@ export class InferenceRegistryService {
     const bySlug = buildCatalogLookup(catalogMatches);
 
     const creators = new Map<string, string>();
-    let rows: RegistryInferenceListRow[] = [];
+    const rows: RegistryInferenceListRow[] = [];
+    const discoveryRows: string[][] = [];
+    const availableDiscoveryRows: string[][] = [];
+    const capabilityCounts = Object.fromEntries(REGISTRY_CAPABILITY_FILTER_OPTIONS.map((label) => [label, 0]));
+    const creatorCounts: Record<string, number> = Object.create(null);
+    const statusCounts: Record<string, number> = Object.create(null);
+    let allCreators = 0;
+    let allStatuses = 0;
     for (const doc of docs) {
       const inferenceId = openRouterIdOf(doc);
       if (!inferenceId || isOpenRouterNonProviderId(inferenceId)) continue;
@@ -834,6 +858,8 @@ export class InferenceRegistryService {
       const creator = providerPrefixFromInferenceId(inferenceId);
       const creatorLabel = providerLabelFromId(inferenceId, configuredNames.get(creator));
       creators.set(creator, creatorLabel);
+      const discoveryCapabilities = discoveryCapabilitiesFromInferenceDoc(doc);
+      if (categories) availableDiscoveryRows.push(discoveryCapabilities);
       const tail = openRouterSlugTail(inferenceId);
       const catalog = lookupCatalogModel(bySlug, tail);
       const benchmarks = resolveRegistryBenchmarks(doc, catalog);
@@ -844,14 +870,11 @@ export class InferenceRegistryService {
         if (!hay.includes(search)) continue;
       }
 
-      if (filters.providerPrefix) {
-        const prefix = filters.providerPrefix.toLowerCase();
-        const idLow = inferenceId.toLowerCase();
-        if (!idLow.startsWith(`${prefix}/`) && !idLow.startsWith(`${prefix}:`)) {
-          const prov = creatorLabel.toLowerCase();
-          if (prov !== prefix) continue;
-        }
-      }
+      const prefix = filters.providerPrefix?.toLowerCase();
+      const idLow = inferenceId.toLowerCase();
+      const matchesCreator = !prefix || idLow.startsWith(`${prefix}/`) ||
+        idLow.startsWith(`${prefix}:`) || creatorLabel.toLowerCase() === prefix;
+      if (!categories && !matchesCreator) continue;
 
       const contextTokens = contextTokensFromInferenceDoc(doc);
       if (
@@ -882,7 +905,7 @@ export class InferenceRegistryService {
         inferenceId,
         name: nameFromInferenceDoc(doc),
         outputModalities: resolveRegistryCapabilities(doc, catalog),
-        discoveryCapabilities: discoveryCapabilitiesFromInferenceDoc(doc),
+        discoveryCapabilities,
         contextTokens,
         pricing,
         benchmarks,
@@ -895,17 +918,54 @@ export class InferenceRegistryService {
         ...listFieldsFromEnrichment(enrichment),
       };
 
-      if (filters.discoveryTasks && !matchesDiscoveryTasks(filters.discoveryTasks, row.discoveryCapabilities ?? [])) continue;
-      if (!rowPassesCapabilityFilters(row, filters.capabilities)) continue;
       if (!rowPassesCompliance(row, filters.compliance)) continue;
       if (!rowPassesBenchmarkThresholds(row, filters.benchmarks)) continue;
-      if (!rowPassesStatus(row, filters.status)) continue;
+
+      const matchesDiscovery = !filters.discoveryTasks || matchesDiscoveryTasks(filters.discoveryTasks, discoveryCapabilities);
+      const matchesCapabilities = rowPassesCapabilityFilters(row, filters.capabilities);
+      const matchesStatus = rowPassesStatus(row, filters.status);
+      if (categories) {
+        if (matchesCreator && matchesCapabilities && matchesStatus) discoveryRows.push(discoveryCapabilities);
+        if (matchesDiscovery && matchesCapabilities && matchesStatus) {
+          allCreators++;
+          const creatorKeys = new Set([
+            idLow.split("/")[0],
+            idLow.split(":")[0],
+            creatorLabel.toLowerCase(),
+          ]);
+          for (const key of creatorKeys) {
+            if (idLow.startsWith(`${key}/`) || idLow.startsWith(`${key}:`) || creatorLabel.toLowerCase() === key) {
+              creatorCounts[key] = (creatorCounts[key] ?? 0) + 1;
+            }
+          }
+        }
+        if (matchesDiscovery && matchesCapabilities && matchesCreator) {
+          allStatuses++;
+          const status = row.status ?? "";
+          statusCounts[status] = (statusCounts[status] ?? 0) + 1;
+        }
+        if (matchesDiscovery && matchesCapabilities && matchesCreator && matchesStatus) {
+          for (const label of REGISTRY_CAPABILITY_FILTER_OPTIONS) {
+            if (rowPassesCapabilityFilters(row, [label])) capabilityCounts[label]++;
+          }
+        }
+      }
+      if (!matchesDiscovery || !matchesCapabilities || !matchesCreator || !matchesStatus) continue;
 
       rows.push(row);
     }
 
     return {
       rows,
+      facets: categories && {
+        capabilities: capabilityCounts,
+        creators: creatorCounts,
+        statuses: statusCounts,
+        allCreators,
+        allStatuses,
+        discovery: countDiscoveryMatches(discoveryRows, categories, (caps) => caps),
+        availableDiscovery: countDiscoveryMatches(availableDiscoveryRows, categories, (caps) => caps),
+      },
       creators: [...creators].map(([slug, name]) => ({ slug, name }))
         .sort((a, b) => a.name.localeCompare(b.name)),
       inferenceSourceCount,
@@ -915,14 +975,16 @@ export class InferenceRegistryService {
 
   async browseInferenceRegistry(
     filters: InferenceRegistryFilters,
+    categories?: DiscoveryCategory[],
   ): Promise<{
+    facets?: RegistryFacetCounts;
     models: RegistryInferenceListRow[];
     total: number;
     creators: Array<{ slug: string; name: string }>;
     inferenceSourceCount: number;
     inferenceRecognizedCount: number;
   }> {
-    const collected = await this.matchInferenceRegistry(filters);
+    const collected = await this.matchInferenceRegistry(filters, categories);
     let rows = collected.rows;
     const sortField = filters.sort ?? "displayName";
     const order = filters.order === "desc" ? -1 : 1;
@@ -945,6 +1007,7 @@ export class InferenceRegistryService {
 
     return {
       models: rows,
+      facets: collected.facets,
       total,
       creators: collected.creators,
       inferenceSourceCount: collected.inferenceSourceCount,

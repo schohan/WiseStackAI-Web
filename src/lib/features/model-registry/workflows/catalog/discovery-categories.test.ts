@@ -6,6 +6,7 @@ import {
   matchesDiscoveryTasks,
   matchingDiscoveryRules,
 } from "./discovery-categories";
+import { countDiscoveryMatches } from "./discovery-facets";
 import { discoveryCategoriesSchema } from "./discovery-config";
 
 const rag = DEFAULT_DISCOVERY_CATEGORIES[0];
@@ -20,6 +21,19 @@ describe("model discovery", () => {
     const grounded = rag.tasks.filter((task) => task.id === "grounded-qa");
     expect(matchesDiscoveryTasks(grounded, ["Embedding", "Chat"])).toBe(false);
     expect(matchesDiscoveryTasks(grounded, ["grounded-question-answering"])).toBe(true);
+  });
+
+  it("counts refined discovery matches without double-counting models that match multiple tasks", () => {
+    const models = [
+      { capabilities: ["Embedding", "Reranking"], vision: true },
+      { capabilities: ["Embedding"], vision: false },
+      { capabilities: ["Chat"], vision: true },
+    ];
+    const counts = countDiscoveryMatches(models, [rag], (model) => model.capabilities, (model) => model.vision);
+
+    expect(counts.all).toBe(2);
+    expect(counts.categories[rag.id]).toBe(1);
+    expect(counts.tasks[rag.id]).toEqual({ embeddings: 1, reranking: 1, "grounded-qa": 0 });
   });
 
   it("requires all capabilities in one rule and accepts alternative rules", () => {

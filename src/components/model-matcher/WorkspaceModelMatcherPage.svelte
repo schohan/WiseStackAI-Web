@@ -378,7 +378,7 @@
 								>
 									{#snippet action()}
 										{#if winner.text}
-											<button type="button" class="btn btn--secondary text-xs" onclick={(event) => openExchange(trial._id, event)}>
+											<button type="button" class="btn btn--secondary btn--sm" onclick={(event) => openExchange(trial._id, event)}>
 												View prompt and response
 											</button>
 										{/if}

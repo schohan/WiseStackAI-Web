@@ -440,7 +440,7 @@
 								{#if canRun}
 									<button
 										type="button"
-										class="btn btn--secondary text-xs"
+										class="btn btn--secondary btn--sm"
 										aria-label={`Cancel run #${runNumber}`}
 										disabled={actionLoading}
 										onclick={() => handleCancelRun(run._id)}
@@ -469,7 +469,7 @@
 							{#if run.errorMessage}
 								<div class="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-amber-200 bg-amber-50 p-2.5 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
 									<p role="status" class="min-w-0 break-words">{run.errorMessage}</p>
-									<button type="button" class="btn btn--secondary text-xs" disabled={actionLoading} onclick={load}>Refresh progress</button>
+									<button type="button" class="btn btn--secondary btn--sm" disabled={actionLoading} onclick={load}>Refresh progress</button>
 								</div>
 							{/if}
 						</li>
@@ -504,7 +504,7 @@
 								{#if runView.run.status === "completed"}
 									<a
 										href={runView.primaryActionHref}
-										class="btn btn--secondary text-xs"
+										class="btn btn--secondary btn--sm"
 										aria-label={`View results for run #${runView.runNumber}`}
 									>View results</a>
 								{/if}

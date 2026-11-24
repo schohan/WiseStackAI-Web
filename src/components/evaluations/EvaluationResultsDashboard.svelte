@@ -1,11 +1,12 @@
 <script lang="ts">
+	import "../../styles/features/evaluations.css";
 	import type { Snippet } from "svelte";
 	import FindModelsJourneyBanner from "../find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../find/DriftWatchPanel.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import { usageFromStoredMetrics } from "../../lib/provider-usage";
-	import { FIND_ROUTES, datasetsHref } from "../../lib/find";
+	import { FIND_ROUTES } from "../../lib/find";
 	import {
 		createEvaluationRun,
 		fetchEvaluationDefinition,
@@ -98,6 +99,7 @@
 		triggeredByDriftAlertId?: string;
 		datasetId: string;
 		datasetVersion: number;
+		canonicalDataset?: { datasetId: string; datasetVersion: number };
 		definitionId?: string;
 		modelIds: string[];
 		modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
@@ -215,10 +217,8 @@
 	let caseFilters = $state<CaseFilters>({ modelId: "all", tag: "all", status: "all", minScore: null });
 	let casePage = $state(0);
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
-	let canonicalLinkHint = $state<{
-		datasetId: string;
-		datasetVersion: number;
-	} | null>(null);
+	let canonicalLinkBusy = $state(false);
+	let canonicalLinkError = $state<string | null>(null);
 	let rerunBusy = $state(false);
 	let rerunError = $state<string | null>(null);
 
@@ -662,8 +662,6 @@
 			);
 			const data = (await res.json().catch(() => ({}))) as Record<string, unknown> & {
 				evaluation?: Evaluation;
-				suggestLinkCanonicalDataset?: boolean;
-				linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
 			};
 			if (!res.ok) {
 				throw new Error(
@@ -677,14 +675,6 @@
 			if (data.evaluation) {
 				const ev = data.evaluation as Record<string, unknown>;
 				workspaceDriftWatch = ev.driftWatch as typeof workspaceDriftWatch;
-			}
-			if (data.suggestLinkCanonicalDataset && data.linkCanonicalDatasetHint) {
-				canonicalLinkHint = {
-					datasetId: data.linkCanonicalDatasetHint.datasetId,
-					datasetVersion: data.linkCanonicalDatasetHint.datasetVersion,
-				};
-			} else {
-				canonicalLinkHint = null;
 			}
 			return;
 		}
@@ -708,7 +698,34 @@
 		if (evaluation) {
 			evaluation = { ...evaluation, recommendations: updated };
 		}
-		canonicalLinkHint = null;
+	}
+
+	async function linkRunDataset() {
+		if (!evaluation?.datasetId || canonicalLinkBusy) return;
+		canonicalLinkBusy = true;
+		canonicalLinkError = null;
+		const { _id, datasetId, datasetVersion } = evaluation;
+		try {
+			const res = await fetch(
+				`/api/orgs/${orgId}/evaluations/${_id}/canonical-dataset`,
+				{
+					method: "PUT",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ datasetId, datasetVersion }),
+				},
+			);
+			const data = await res.json().catch(() => ({}));
+			if (!res.ok || !data.evaluation?.canonicalDataset) {
+				throw new Error(selectionError(data, "Failed to link the run dataset"));
+			}
+			if (evaluation?._id === _id) {
+				evaluation = { ...evaluation, canonicalDataset: data.evaluation.canonicalDataset };
+			}
+		} catch (err) {
+			canonicalLinkError = err instanceof Error ? err.message : "Failed to link the run dataset";
+		} finally {
+			canonicalLinkBusy = false;
+		}
 	}
 
 	function selectionError(data: unknown, fallback: string): string {
@@ -873,44 +890,40 @@
 			{/if}
 		</div>
 	{:else if evaluation}
-		{#if canonicalLinkHint}
-			<div
-				class="card p-4 mb-6 border-amber-200 dark:border-amber-900/50 bg-amber-50/80 dark:bg-amber-900/20"
-			>
+		{#if linkedPresetId && evaluation.championSelection && evaluation.datasetId && evaluation.datasetVersion && !evaluation.canonicalDataset}
+			<div class="card p-4 mb-6">
 				<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
-					Link a canonical validation dataset
+					Reuse this run’s dataset for drift re-evaluation
 				</p>
 				<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
-					This workspace does not have a canonical golden dataset yet. Upload or link dataset version
-					{canonicalLinkHint.datasetVersion} in your dataset library so drift re-evaluation can use it
-					automatically.
+					This run used dataset version {evaluation.datasetVersion}. Link that version as the
+					canonical dataset so drift re-evaluation can use it automatically.
 				</p>
-				<a
-					class="btn btn--secondary text-sm inline-flex"
-					href={datasetsHref(
-						workspaceId
-							? FIND_ROUTES.workspaceEvaluationResults(workspaceId, evaluationId)
-							: undefined,
-					)}
+				<button
+					type="button"
+					class="btn btn--secondary text-sm"
+					disabled={canonicalLinkBusy}
+					onclick={linkRunDataset}
 				>
-					Manage datasets
-				</a>
+					{canonicalLinkBusy ? "Linking…" : "Link run dataset"}
+				</button>
+				{#if canonicalLinkError}
+					<p role="alert" class="mt-2 text-sm text-red-600 dark:text-red-400">{canonicalLinkError}</p>
+				{/if}
 			</div>
 		{/if}
-		<div class="grid gap-4 sm:grid-cols-3 mb-6">
-			<div class="card p-5">
-				<p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Best Overall</p>
-				<p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{bestOverall?.modelName ?? "-"}</p>
-			</div>
-			<div class="card p-5">
-				<p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Cheapest</p>
-				<p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{cheapest?.modelName ?? "-"}</p>
-			</div>
-			<div class="card p-5">
-				<p class="text-xs text-slate-500 dark:text-slate-400 uppercase tracking-wide">Balanced</p>
-				<p class="mt-2 text-lg font-semibold text-slate-900 dark:text-white">{balanced?.modelName ?? "-"}</p>
-			</div>
-		</div>
+		<dl class="card evaluation-summary mb-6">
+			{#each [
+				{ label: "Best overall", model: bestOverall },
+				{ label: "Cheapest", model: cheapest },
+				{ label: "Balanced", model: balanced },
+			] as summary (summary.label)}
+				<div class="card-body min-w-0">
+					<dt class="card-meta font-medium">{summary.label}</dt>
+					<dd class="mt-1 wrap-anywhere text-base font-semibold">{summary.model?.modelName ?? "—"}</dd>
+				</div>
+			{/each}
+		</dl>
 
 		<div class="flex border-b border-slate-200 dark:border-gray-700 mb-6">
 			{#each [{ id: "overview", label: "Overview" }, { id: "errors", label: "Errors" }, { id: "records", label: "Records" }] as tab (tab.id)}
@@ -953,47 +966,47 @@
 							</p>
 						{/if}
 					</div>
-					<div class="overflow-x-auto">
-						<table class="w-full text-sm">
+					<div class="overflow-x-auto" role="region" aria-label="Model comparison scores" tabindex="0">
+						<table class="evaluation-comparison">
 							<thead>
-								<tr class="border-b border-slate-200 dark:border-gray-700">
-									<th class="text-left px-4 py-3">Rank</th>
-									<th class="text-left px-4 py-3">Model</th>
+								<tr>
+									<th scope="col" class="text-left">Rank</th>
+									<th scope="col" class="text-left">Model</th>
 									{#each evaluation.config.metrics as metric (metric)}
-										<th class="text-right px-4 py-3">{metric}</th>
+										<th scope="col" class="text-right">{metric}</th>
 									{/each}
-									<th class="text-right px-4 py-3">Variance (95% CI)</th>
-									<th class="text-right px-4 py-3">Cost</th>
-									<th class="text-right px-4 py-3">Latency</th>
+									<th scope="col" class="text-right">Variance (95% CI)</th>
+									<th scope="col" class="text-right">Cost</th>
+									<th scope="col" class="text-right">Latency</th>
 								</tr>
 							</thead>
 							<tbody>
 								{#each sortedModelResults as result (result.modelId)}
 									{@const rollup = rollupFor(result.modelId)}
 									{@const primaryStats = modelMetricStats(results, result.modelId, evaluation.config.metrics[0] ?? "")}
-									<tr class="border-b border-slate-100 dark:border-gray-800">
-										<td class="px-4 py-3">{result.selfJudged || result.rank === 0 ? "self-judged" : `#${result.rank}`}</td>
-										<td class="px-4 py-3">
+									<tr>
+										<td>{result.selfJudged || result.rank === 0 ? "self-judged" : `#${result.rank}`}</td>
+										<th scope="row" class="text-left font-normal">
 											<p class="font-medium text-slate-900 dark:text-white">{modelName(result.modelId)}</p>
-											<p class="text-xs text-slate-500 dark:text-slate-400">{modelDetail(result.modelId)}</p>
-											<p class="text-xs text-slate-500 dark:text-slate-400">{providerName(result.modelId)}</p>
-										</td>
+											<p class="card-meta">{modelDetail(result.modelId)}</p>
+											<p class="card-meta">{providerName(result.modelId)}</p>
+										</th>
 										{#each evaluation.config.metrics as metric (metric)}
 											{@const delta = regressionDelta(results, result.modelId, baselineModelId, metric)}
-											<td class="px-4 py-3 text-right font-mono {scoreClass(result.scores[metric] ?? 0, metric)}">
+											<td class="text-right font-mono {scoreClass(result.scores[metric] ?? 0, metric)}">
 												{formatScore(result.scores[metric] ?? 0, metric)}
 												{#if delta != null}
-													<span class={delta < 0 ? "ml-1 text-red-600" : "ml-1 text-green-600"}>
+													<span class={delta < 0 ? "ml-1 text-red-700 dark:text-red-400" : "ml-1 text-green-700 dark:text-green-400"}>
 														({delta >= 0 ? "+" : ""}{(delta * 100).toFixed(1)}pp)
 													</span>
 												{/if}
 											</td>
 										{/each}
-										<td class="px-4 py-3 text-right text-xs text-slate-500">
+										<td class="text-right card-meta">
 											{primaryStats ? `±${(primaryStats.confidence95 * 100).toFixed(1)}pp · n=${primaryStats.count}` : "—"}
 										</td>
-										<td class="px-4 py-3 text-right">${rollup.totalCost.toFixed(4)}</td>
-										<td class="px-4 py-3 text-right">{rollup.avgLatency}ms</td>
+										<td class="text-right">${rollup.totalCost.toFixed(4)}</td>
+										<td class="text-right">{rollup.avgLatency}ms</td>
 									</tr>
 								{/each}
 							</tbody>
@@ -1273,67 +1286,71 @@
 					</div>
 					<p class="mt-3 text-xs text-slate-500">{filteredCases.length} matching executions · optional tags and statuses appear when supplied by the evaluator.</p>
 				</div>
-				{#each visibleCases as item (item._id)}
-					<div class="card">
-						<button class="w-full p-4 text-left flex items-center justify-between" onclick={() => (expandedCaseId = expandedCaseId === item._id ? null : item._id)}>
-							<div>
-								<p class="text-xs font-medium text-slate-500 dark:text-slate-400">Record {item.sampleIndex + 1} · {modelName(item.modelId)} · Run {item.runIndex + 1}</p>
-								<p class="text-sm text-slate-900 dark:text-white line-clamp-1">{item.input}</p>
-							</div>
-							<span class="text-slate-400">{expandedCaseId === item._id ? "Hide" : "Show"}</span>
-						</button>
-						{#if expandedCaseId === item._id}
-							<div class="border-t border-slate-200 dark:border-gray-700 p-4 space-y-4">
-								<div class="grid gap-3 lg:grid-cols-2">
-									<div>
-										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Input</p>
-										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{item.input}</p>
+				{#if visibleCases.length > 0}
+					<ul class="card divide-y divide-(--card-border)" aria-label="Evaluation records">
+						{#each visibleCases as item (item._id)}
+							<li>
+								<button type="button" class="card-body evaluation-record-toggle" aria-expanded={expandedCaseId === item._id} onclick={() => (expandedCaseId = expandedCaseId === item._id ? null : item._id)}>
+									<div class="min-w-0">
+										<p class="card-meta font-medium wrap-anywhere">Record {item.sampleIndex + 1} · {modelName(item.modelId)} · Run {item.runIndex + 1}</p>
+										<p class="text-sm text-slate-900 dark:text-white line-clamp-1">{item.input}</p>
 									</div>
-									<div>
-										<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Expected</p>
-										<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{item.expectedOutput}</p>
-									</div>
-								</div>
-								<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-3">
-									<div class="flex justify-between gap-3 mb-2 text-xs">
-										<span class="font-medium text-slate-700 dark:text-slate-300">{taskKindFor(item)} case · {resultStatus(item)}</span>
-										<span class="text-slate-500">{item.metadata.latencyMs}ms - ${item.metadata.cost.toFixed(4)}</span>
-									</div>
-									<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap mb-2">{item.actualOutput}</p>
-									<ResponseUsage latencyMs={item.metadata.latencyMs} usage={usageFromStoredMetrics(item.metadata)} estimatedCostUsd={item.metadata.cost} />
-									<div class="flex flex-wrap gap-2 mt-2">
-										{#each Object.entries(item.scores) as [metric, score] (metric)}
-											<span class="text-xs font-mono {scoreClass(score, metric)}">{metric}: {formatScore(score, metric)}</span>
-										{/each}
-									</div>
-								</div>
-								{#if taskKindFor(item) === "rag"}
-									<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
-										<p class="font-medium">RAG evidence</p>
-										<p class="mt-1 text-slate-600 dark:text-slate-300">Contexts and citations are shown when the evaluator provides them.</p>
-										<pre class="mt-2 overflow-auto text-xs">{JSON.stringify({ contexts: item.metadata.contexts, citations: item.metadata.citations }, null, 2)}</pre>
-									</div>
-								{:else if taskKindFor(item) === "structured"}
-									<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
-										<p class="font-medium">Structured output comparison</p>
-										<div class="mt-2 grid gap-2 lg:grid-cols-2"><pre class="overflow-auto text-xs">Expected: {item.expectedOutput}</pre><pre class="overflow-auto text-xs">Actual: {item.actualOutput}</pre></div>
-									</div>
-								{:else if taskKindFor(item) === "agent"}
-									<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
-										<p class="font-medium">Agent trajectory</p>
-										<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
+									<span class="font-semibold text-brand-700 dark:text-brand-300">{expandedCaseId === item._id ? "Hide" : "Show"}</span>
+								</button>
+								{#if expandedCaseId === item._id}
+									<div class="card-footer space-y-4">
+										<div class="grid gap-3 lg:grid-cols-2">
+											<div>
+												<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Input</p>
+												<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{item.input}</p>
+											</div>
+											<div>
+												<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Expected</p>
+												<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{item.expectedOutput}</p>
+											</div>
+										</div>
+										<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-3">
+											<div class="flex justify-between gap-3 mb-2 text-xs">
+												<span class="font-medium text-slate-700 dark:text-slate-300">{taskKindFor(item)} case · {resultStatus(item)}</span>
+												<span class="text-slate-500">{item.metadata.latencyMs}ms - ${item.metadata.cost.toFixed(4)}</span>
+											</div>
+											<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap mb-2">{item.actualOutput}</p>
+											<ResponseUsage latencyMs={item.metadata.latencyMs} usage={usageFromStoredMetrics(item.metadata)} estimatedCostUsd={item.metadata.cost} />
+											<div class="flex flex-wrap gap-2 mt-2">
+												{#each Object.entries(item.scores) as [metric, score] (metric)}
+													<span class="text-xs font-mono {scoreClass(score, metric)}">{metric}: {formatScore(score, metric)}</span>
+												{/each}
+											</div>
+										</div>
+										{#if taskKindFor(item) === "rag"}
+											<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
+												<p class="font-medium">RAG evidence</p>
+												<p class="mt-1 text-slate-600 dark:text-slate-300">Contexts and citations are shown when the evaluator provides them.</p>
+												<pre class="mt-2 overflow-auto text-xs">{JSON.stringify({ contexts: item.metadata.contexts, citations: item.metadata.citations }, null, 2)}</pre>
+											</div>
+										{:else if taskKindFor(item) === "structured"}
+											<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
+												<p class="font-medium">Structured output comparison</p>
+												<div class="mt-2 grid gap-2 lg:grid-cols-2"><pre class="overflow-auto text-xs">Expected: {item.expectedOutput}</pre><pre class="overflow-auto text-xs">Actual: {item.actualOutput}</pre></div>
+											</div>
+										{:else if taskKindFor(item) === "agent"}
+											<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
+												<p class="font-medium">Agent trajectory</p>
+												<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
+											</div>
+										{/if}
+										{#if item.evaluatorEvidence ?? item.metadata.evaluatorEvidence}
+											<div class="rounded-lg border border-primary/30 p-3 text-sm">
+												<p class="font-medium">Evaluator evidence</p>
+												<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.evaluatorEvidence ?? item.metadata.evaluatorEvidence, null, 2)}</pre>
+											</div>
+										{/if}
 									</div>
 								{/if}
-								{#if item.evaluatorEvidence ?? item.metadata.evaluatorEvidence}
-									<div class="rounded-lg border border-primary/30 p-3 text-sm">
-										<p class="font-medium">Evaluator evidence</p>
-										<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.evaluatorEvidence ?? item.metadata.evaluatorEvidence, null, 2)}</pre>
-									</div>
-								{/if}
-							</div>
-						{/if}
-					</div>
-				{/each}
+							</li>
+						{/each}
+					</ul>
+				{/if}
 				{#if filteredCases.length === 0}<div class="card p-8 text-center text-sm text-slate-500">No executions match these filters.</div>{/if}
 				{#if filteredCases.length > casePageSize}
 					<div class="flex items-center justify-between text-sm"><button class="btn btn--secondary" disabled={casePage === 0} onclick={() => (casePage -= 1)}>Previous</button><span>Page {Math.min(casePage + 1, totalCasePages)} of {totalCasePages}</span><button class="btn btn--secondary" disabled={casePage >= totalCasePages - 1} onclick={() => (casePage += 1)}>Next</button></div>

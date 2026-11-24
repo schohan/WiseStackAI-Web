@@ -1,0 +1,26 @@
+@reference "../global.css";
+
+.evaluation-summary {
+  @apply grid divide-y divide-(--card-border) sm:grid-cols-3 sm:divide-x sm:divide-y-0;
+}
+
+.evaluation-comparison {
+  @apply w-full text-sm tabular-nums;
+}
+
+.evaluation-comparison :is(th, td) {
+  @apply px-4 py-3;
+}
+
+.evaluation-comparison thead {
+  @apply bg-slate-50 text-slate-700 dark:bg-gray-800 dark:text-slate-200;
+}
+
+.evaluation-comparison tbody tr {
+  border-top: 1px solid var(--card-border);
+}
+
+.evaluation-record-toggle {
+  @apply grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3
+         rounded-card text-left text-sm hover:bg-slate-50 dark:hover:bg-gray-800;
+}

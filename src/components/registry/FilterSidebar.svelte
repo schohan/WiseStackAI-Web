@@ -1,4 +1,5 @@
 <script lang="ts">
+	import type { RegistryFacetCounts } from "../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 	import FilterPanel from "../shared/FilterPanel.svelte";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "./FilterSlider.svelte";
@@ -10,7 +11,6 @@
 		REGISTRY_PRICE_INPUT_MAX,
 		REGISTRY_PRICE_OUTPUT_MAX,
 		REGISTRY_PRICE_STEP,
-		countActiveRegistryFilters,
 		defaultRegistryFilters,
 		formatBenchmarkFilterMin,
 		formatContextFilterValue,
@@ -34,11 +34,16 @@
 	let {
 		providers = [],
 		filters = $bindable<RegistryFilters>(defaultRegistryFilters()),
-		onchange,
+		onchange, facets, loading, activeCount, onClear, onClearRefinements,
 	}: {
 		providers: Provider[];
 		filters: RegistryFilters;
 		onchange?: () => void;
+		facets?: RegistryFacetCounts;
+		loading: boolean;
+		activeCount: number;
+		onClear: () => void;
+		onClearRefinements?: () => void;
 	} = $props();
 
 	function toggleCapability(cap: string) {
@@ -55,15 +60,12 @@
 		onchange?.();
 	}
 
-	function clearAll() {
-		Object.assign(filters, defaultRegistryFilters());
-		onchange?.();
-	}
-
-	let activeCount = $derived(countActiveRegistryFilters(filters));
 </script>
 
-<FilterPanel {activeCount} onClear={clearAll}>
+<FilterPanel {activeCount} {onClear}>
+	{#if onClearRefinements}
+		<button type="button" class="text-xs font-medium text-primary hover:underline" onclick={onClearRefinements}>Clear refinements</button>
+	{/if}
 	<!-- Provider -->
 	<section class="space-y-2">
 		<label for="filter-provider" class="form-label">Model creator</label>
@@ -73,9 +75,12 @@
 			bind:value={filters.provider}
 			onchange={() => onchange?.()}
 		>
-			<option value="">All creators</option>
+			<option value="">All creators{#if facets} ({facets.allCreators}){/if}</option>
 			{#each providers as p}
-				<option value={p.slug}>{p.name}</option>
+				{@const count = facets && (facets.creators[p.slug.toLowerCase()] ?? 0)}
+				<option value={p.slug} disabled={p.slug !== filters.provider && (loading || count === 0)}>
+					{p.name}{#if count != null} ({count}){/if}
+				</option>
 			{/each}
 		</select>
 	</section>
@@ -85,12 +90,15 @@
 		<p class="form-label mb-0">Status</p>
 		<div class="flex flex-wrap gap-1.5">
 			{#each STATUS_OPTIONS as opt}
+				{@const count = facets && (opt.value ? (facets.statuses[opt.value] ?? 0) : facets.allStatuses)}
 				<button
 					type="button"
-					class="badge cursor-pointer select-none transition-colors {filters.status === opt.value ? 'badge--info' : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+					class="badge cursor-pointer select-none transition-colors disabled:cursor-default disabled:opacity-50 {filters.status === opt.value ? 'badge--info' : 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+					aria-pressed={filters.status === opt.value}
+					disabled={Boolean(opt.value) && filters.status !== opt.value && (loading || count === 0)}
 					onclick={() => setStatus(opt.value)}
 				>
-					{opt.label}
+					{opt.label}{#if count != null} ({count}){/if}
 				</button>
 			{/each}
 		</div>
@@ -102,6 +110,8 @@
 		<CapabilityFilterTiers
 			selected={filters.capabilities}
 			onToggle={toggleCapability}
+			counts={facets?.capabilities}
+			{loading}
 		/>
 	</section>
 

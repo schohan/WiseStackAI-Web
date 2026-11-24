@@ -1,6 +1,8 @@
 <script lang="ts">
-	import { onMount, type Snippet } from "svelte";
+	import { onMount, untrack, type Snippet } from "svelte";
 	import { fetchPublishedDiscoveryCategories } from "../../lib/find/inference-model-selection";
+	import { countDiscoveryMatches } from "../../lib/features/model-registry/workflows/catalog/discovery-facets";
+	import { REGISTRY_CAPABILITY_FILTER_OPTIONS } from "../../lib/features/model-registry/workflows/catalog/registry-capabilities";
 	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
 	import { matchesDiscoveryTasks, type DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
 	import ModelCollectionAccordion from "./ModelCollectionAccordion.svelte";
@@ -141,22 +143,56 @@
 		[...loadedCollectionRowsById.values()].flat(),
 	);
 
-	const filteredModels = $derived.by(() => {
-		const category = discoveryCategories.find((entry) => entry.id === categoryId);
-		const tasks = category?.tasks.filter((entry) => !taskId || entry.id === taskId);
-		return allModels.filter((model) => {
-			if (tasks && !matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? [])) return false;
-			if (!catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters)) {
-				return false;
-			}
-			if (!showRangeFilters) return true;
-			return catalogModelMatchesRange(model, {
-				minContextTokens,
-				maxPriceInput: maxPriceInputCap,
-				maxPriceOutput: maxPriceOutputCap,
-			});
-		});
+	const modelCreator = (model: RegistryModelForMatch) => model.provider?.name ?? "Unknown";
+
+	function matchesSearch(model: RegistryModelForMatch) {
+		const q = searchQuery.trim().toLowerCase();
+		if (!q) return true;
+		const name = model.displayName ?? model.identifier;
+		return name.toLowerCase().includes(q) || modelCreator(model).toLowerCase().includes(q);
+	}
+
+	const tasks = $derived(discoveryCategories.find((entry) => entry.id === categoryId)?.tasks
+		.filter((entry) => !taskId || entry.id === taskId));
+	function matchesDiscovery(model: RegistryModelForMatch) {
+		return !tasks || matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? []);
+	}
+	const rangeModels = $derived(allModels.filter((model) =>
+		!showRangeFilters || catalogModelMatchesRange(model, {
+			minContextTokens,
+			maxPriceInput: maxPriceInputCap,
+			maxPriceOutput: maxPriceOutputCap,
+		}),
+	));
+	const filteredModels = $derived(rangeModels.filter((model) =>
+		matchesDiscovery(model) && catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters),
+	));
+	const discoveryCapabilities = (model: RegistryModelForMatch) => model.discoveryCapabilities ?? [];
+	const availableDiscovery = $derived(countDiscoveryMatches(allModels, discoveryCategories, discoveryCapabilities));
+	const discoveryCounts = $derived(countDiscoveryMatches(
+		rangeModels, discoveryCategories, discoveryCapabilities,
+		(model) => {
+			return matchesSearch(model) && (!providerFilter || modelCreator(model) === providerFilter)
+				&& catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters);
+		},
+	));
+	const capabilityCounts = $derived.by(() => {
+		const rows = filteredModels.filter((model) =>
+			matchesSearch(model) && (!providerFilter || modelCreator(model) === providerFilter),
+		);
+		return Object.fromEntries(REGISTRY_CAPABILITY_FILTER_OPTIONS.map((label) => [
+			label, rows.filter((model) => catalogCapabilitiesMatchFilters(model.capabilities ?? [], [label])).length,
+		]));
 	});
+	const providerCounts = $derived.by(() => {
+		const counts = new Map<string, number>();
+		for (const model of filteredModels.filter(matchesSearch)) {
+			const name = modelCreator(model);
+			counts.set(name, (counts.get(name) ?? 0) + 1);
+		}
+		return counts;
+	});
+
 
 	const catalogRows = $derived.by(() => {
 		const rows = filteredModels.map(catalogModelToRow);
@@ -174,7 +210,10 @@
 
 	const matchById = $derived.by(() => {
 		const map = new Map<string, PresetMatchResult>();
-		for (const row of catalogRows) map.set(row.modelId, row);
+		for (const model of allModels) {
+			const row = catalogModelToRow(model);
+			map.set(row.modelId, row);
+		}
 		for (const row of loadedCollectionRows) map.set(row.modelId, row);
 		return map;
 	});
@@ -216,7 +255,7 @@
 	const uniqueProviders = $derived.by(() => {
 		const providers = new Set<string>();
 		for (const model of allModels) {
-			const name = model.provider?.name?.trim();
+			const name = modelCreator(model);
 			if (name) providers.add(name);
 		}
 		return [...providers].sort((a, b) => a.localeCompare(b));
@@ -247,7 +286,7 @@
 	}
 
 	const filtersActive = $derived(
-		Boolean(searchQuery.trim()) ||
+		Boolean(categoryId) || Boolean(searchQuery.trim()) ||
 			Boolean(providerFilter) ||
 			capabilityFilters.length > 0 ||
 			rangeFiltersActive,
@@ -303,7 +342,49 @@
 		onExtraRowsChange(loadedCollectionRows, null);
 	}
 
+	const refinementNames = $derived([
+		...(searchQuery.trim() ? ["search"] : []),
+		...(providerFilter ? ["model creator"] : []),
+		...capabilityFilters,
+		...(showRangeFilters && minContextTokens ? ["minimum context"] : []),
+		...(showRangeFilters && maxPriceInputCap != null ? ["input price"] : []),
+		...(showRangeFilters && maxPriceOutputCap != null ? ["output price"] : []),
+	]);
+
+	let lastMatchingRefinement = $state<ReturnType<typeof refinementSnapshot> | null>(null);
+
+	function refinementSnapshot() {
+		return {
+			categoryId, taskId, searchQuery, minContextTokens, maxPriceInput, maxPriceOutput,
+			providerFilter, capabilityFilters: [...capabilityFilters],
+		};
+	}
+
+	$effect(() => {
+		const refinement = refinementSnapshot();
+		if (displayCatalogRows.length) untrack(() => { lastMatchingRefinement = refinement; });
+	});
+
+	function restoreLastMatchingRefinement() {
+		if (!lastMatchingRefinement) return;
+		({ searchQuery, minContextTokens, maxPriceInput, maxPriceOutput, providerFilter } = lastMatchingRefinement);
+		capabilityFilters = [...lastMatchingRefinement.capabilityFilters];
+		onCapabilityFiltersChange?.(capabilityFilters);
+	}
+
 	function clearFilters() {
+		clearRefinements();
+		categoryId = "";
+		taskId = "";
+	}
+
+	function changeDiscovery(category: string, task: string, clear = false) {
+		if (clear) clearRefinements();
+		categoryId = category;
+		taskId = task;
+	}
+
+	function clearRefinements() {
 		searchQuery = "";
 		providerFilter = "";
 		if (capabilityFilters.length > 0) {
@@ -319,7 +400,8 @@
 {#snippet catalogBody()}
 	<div class="space-y-4">
 		<DiscoveryFilters categories={discoveryCategories} {categoryId} {taskId}
-			onChange={(category, task) => { categoryId = category; taskId = task; }} />
+			counts={discoveryCounts} availableCounts={availableDiscovery} refinements={refinementNames}
+			onChange={changeDiscovery} />
 		{#if discoveryError}
 			<p class="text-sm text-slate-600 dark:text-slate-400">Task categories are unavailable.</p>
 		{/if}
@@ -344,9 +426,10 @@
 					<div class="sm:w-56 shrink-0">
 						<label for="model-provider-filter" class="form-label text-xs">Model creator</label>
 						<select id="model-provider-filter" class="form-select text-sm" bind:value={providerFilter}>
-							<option value="">All creators ({uniqueProviders.length})</option>
+							<option value="">All creators ({[...providerCounts.values()].reduce((total, count) => total + count, 0)})</option>
 							{#each uniqueProviders as provider (provider)}
-								<option value={provider}>{provider}</option>
+								{@const count = providerCounts.get(provider) ?? 0}
+								<option value={provider} disabled={provider !== providerFilter && count === 0}>{provider} ({count})</option>
 							{/each}
 						</select>
 					</div>
@@ -421,13 +504,18 @@
 						? ""
 						: "s"}
 				</p>
+				{#if categoryId && refinementNames.length}
+					<button type="button" class="text-xs font-medium text-primary hover:underline" onclick={clearRefinements}>
+						Clear refinements
+					</button>
+				{/if}
 				{#if filtersActive}
 					<button
 						type="button"
 						class="text-xs font-medium text-primary hover:underline"
 						onclick={clearFilters}
 					>
-						Clear filters
+						Clear all filters
 					</button>
 				{/if}
 			</div>
@@ -452,6 +540,7 @@
 				<div id="shortlist-capability-filters">
 					<CapabilityFilterTiers
 						selected={capabilityFilters}
+						counts={capabilityCounts}
 						onToggle={toggleCapability}
 						compact
 					/>
@@ -554,6 +643,9 @@
 					<div class="p-8 text-center text-sm text-slate-500 dark:text-slate-400">
 						{#if filtersActive}
 							No models match your filters.
+							{#if lastMatchingRefinement?.categoryId === categoryId && lastMatchingRefinement?.taskId === taskId}
+								<button type="button" class="ml-2 text-xs font-medium text-primary hover:underline" onclick={restoreLastMatchingRefinement}>Restore last matching filters</button>
+							{/if}
 						{:else}
 							No models available.
 						{/if}
@@ -661,7 +753,7 @@
 			</div>
 			<button
 				type="button"
-				class="btn btn--ghost text-xs py-1 px-2 text-danger hover:bg-danger/10"
+				class="btn btn--ghost btn--sm text-danger hover:bg-danger/10"
 				disabled={loading || shortlistedIds.size === 0}
 				onclick={() => onClear?.()}
 			>

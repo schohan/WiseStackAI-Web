@@ -1096,16 +1096,16 @@
 				</div>
 			{:else}
 				{#if showModelNames}
-					<section class="mb-4 rounded-xl border border-slate-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-900" aria-labelledby="candidate-models-title">
-						<h3 id="candidate-models-title" class="px-4 py-3 text-sm font-semibold">Candidate models</h3>
-						<ul class="divide-y divide-slate-200 border-t border-slate-200 dark:divide-gray-700 dark:border-gray-700">
+					<section class="card matcher-candidate-panel mb-4" aria-labelledby="candidate-models-title">
+						<h3 id="candidate-models-title" class="card-header text-base font-semibold">Candidate models</h3>
+						<ul class="divide-y divide-(--card-border)">
 							{#each rankRows as row (row.inferenceId)}
 								{@const latency = outputFor(row.inferenceId)?.latencyMs}
 								{@const rank = decisiveVotes > 0 ? rankedCandidates.indexOf(row) + 1 : 0}
 								<li class="matcher-candidate-row">
 									<div class="min-w-0">
-										<p class="break-words text-sm font-medium">{row.displayName}</p>
-										<p class="text-xs text-slate-600 dark:text-slate-300">
+										<p class="wrap-anywhere text-sm font-semibold">{row.displayName}</p>
+										<p class="card-meta mt-0.5 tabular-nums">
 											{#if rank > 0}Rank {rank} · {/if}Latency {latency == null ? "unavailable" : `${latency} ms`}
 										</p>
 									</div>
@@ -1114,7 +1114,9 @@
 										{#if successfulModels.length > 1}
 											<button type="button" class="btn btn--sm" aria-label={`Compare ${row.displayName}`} onclick={() => showResponse(row.inferenceId, true)}>Compare</button>
 										{/if}
-										{@render bestMatchAction(row.inferenceId)}
+										{#if savedWinner || canRunModelMatcher}
+											<div class="matcher-candidate-outcome">{@render bestMatchAction(row.inferenceId)}</div>
+										{/if}
 									</div>
 								</li>
 							{/each}

@@ -62,7 +62,7 @@
 
 			<a
 				href={view.primaryActionHref}
-				class="btn btn--primary btn--sm text-xs shrink-0 justify-center"
+				class="btn btn--primary btn--sm shrink-0 justify-center"
 			>
 				{view.primaryActionLabel}
 			</a>

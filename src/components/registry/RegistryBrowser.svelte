@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { untrack } from "svelte";
+	import type { RegistryFacetCounts } from "../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 	import type { RegistryInferenceListRow } from "../../lib/features/model-registry/workflows/catalog/inference-model.schema";
 	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
 	import type { DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
@@ -9,6 +11,7 @@
 		REGISTRY_PRICE_INPUT_MAX,
 		REGISTRY_PRICE_OUTPUT_MAX,
 		defaultRegistryFilters,
+		countActiveRegistryFilters,
 		type RegistryFilters,
 	} from "./registry-filter-config";
 
@@ -46,13 +49,44 @@
 	let categoryId = $state("");
 	let taskId = $state("");
 
-	function changeDiscovery(category: string, task: string) {
+	let facets = $state<RegistryFacetCounts>();
+	let search = $state("");
+	const refinementNames = $derived([
+		...(search.trim() ? ["search"] : []),
+		...(filters.provider ? ["model creator"] : []),
+		...filters.capabilities,
+		...(filters.status ? ["status"] : []),
+		...(filters.minContextTokens ? ["minimum context"] : []),
+		...(filters.maxPriceInput < REGISTRY_PRICE_INPUT_MAX ? ["input price"] : []),
+		...(filters.maxPriceOutput < REGISTRY_PRICE_OUTPUT_MAX ? ["output price"] : []),
+		...(filters.hipaa ? ["HIPAA"] : []),
+		...(filters.gdpr ? ["GDPR"] : []),
+		...(filters.soc2 ? ["SOC 2"] : []),
+		...(filters.multiHostOnly ? ["multi-host only"] : []),
+		...(filters.minUptimePercent ? ["minimum uptime"] : []),
+		...(filters.minMmluPercent ? ["minimum MMLU"] : []),
+		...(filters.minHumanEvalPercent ? ["minimum HumanEval"] : []),
+	]);
+
+	function clearRefinements() {
+		filters = defaultRegistryFilters();
+		search = "";
+		currentOffset = 0;
+	}
+
+	function clearFilters() {
+		clearRefinements();
+		categoryId = "";
+		taskId = "";
+	}
+
+	function changeDiscovery(category: string, task: string, clear = false) {
+		if (clear) clearRefinements();
 		categoryId = category;
 		taskId = task;
 		currentOffset = 0;
 	}
 
-	let search = $state("");
 	let sortField = $state("displayName");
 	let sortOrder = $state<"asc" | "desc">("asc");
 	let currentOffset = $state(0);
@@ -61,14 +95,14 @@
 	let totalPages = $derived(Math.ceil(total / pageSize));
 	let currentPage = $derived(Math.floor(currentOffset / pageSize) + 1);
 
-	let debounceTimer: ReturnType<typeof setTimeout> | undefined;
+	let lastMatchingRefinement = $state<{ filters: RegistryFilters; search: string; categoryId: string; taskId: string } | null>(null);
+	const canUndoRefinement = $derived(lastMatchingRefinement?.categoryId === categoryId && lastMatchingRefinement?.taskId === taskId);
 
-	function debouncedFetch() {
-		clearTimeout(debounceTimer);
-		debounceTimer = setTimeout(() => {
-			currentOffset = 0;
-			fetchModels();
-		}, 300);
+	function undoRefinement() {
+		if (!lastMatchingRefinement) return;
+		filters = $state.snapshot(lastMatchingRefinement.filters);
+		search = lastMatchingRefinement.search;
+		currentOffset = 0;
 	}
 
 	function buildQueryParams(): URLSearchParams {
@@ -125,6 +159,7 @@
 
 		try {
 			const params = buildQueryParams();
+			const refinement = { filters: $state.snapshot(filters), search, categoryId, taskId };
 			const res = await fetch(`/api/registry/inference-models?${params.toString()}`);
 			if (!res.ok) {
 				const data = await res.json().catch(() => ({}));
@@ -132,6 +167,7 @@
 			}
 			const data = await res.json() as {
 				models: RegistryInferenceListRow[];
+				facets?: RegistryFacetCounts;
 				discoveryCategories?: DiscoveryCategory[];
 				total: number;
 				creators?: Provider[];
@@ -141,8 +177,10 @@
 			if (request !== requestNumber) return;
 			categories = data.discoveryCategories ?? [];
 			models = data.models ?? [];
+			facets = data.facets;
 			providers = data.creators ?? [];
 			total = data.total ?? 0;
+			if (total > 0) lastMatchingRefinement = refinement;
 			inferenceSourceCount =
 				typeof data.inferenceSourceCount === "number" ? data.inferenceSourceCount : null;
 			inferenceRecognizedCount =
@@ -165,12 +203,10 @@
 			sortOrder = "asc";
 		}
 		currentOffset = 0;
-		fetchModels();
 	}
 
 	function goToPage(page: number) {
 		currentOffset = (page - 1) * pageSize;
-		fetchModels();
 	}
 
 	const selectedCount = $derived(selectedIds.size);
@@ -212,7 +248,11 @@
 	}
 
 	$effect(() => {
-		fetchModels();
+		buildQueryParams();
+		requestNumber++;
+		loading = true;
+		const timer = setTimeout(() => untrack(fetchModels), 150);
+		return () => clearTimeout(timer);
 	});
 
 	const SORT_OPTIONS = [
@@ -293,7 +333,8 @@
 	{/if}
 
 	<div class="mb-4">
-		<DiscoveryFilters {categories} {categoryId} {taskId} onChange={changeDiscovery} />
+		<DiscoveryFilters {categories} {categoryId} {taskId} counts={loading ? undefined : facets?.discovery} {loading}
+			availableCounts={facets?.availableDiscovery} refinements={refinementNames} onChange={changeDiscovery} />
 	</div>
 
 	<!-- Toolbar -->
@@ -308,7 +349,7 @@
 				placeholder="Search models..."
 				class="form-input pl-10"
 				bind:value={search}
-				oninput={debouncedFetch}
+				oninput={() => (currentOffset = 0)}
 			/>
 		</div>
 
@@ -319,7 +360,7 @@
 				id="sort-select"
 				class="form-select text-sm py-1.5 pr-8"
 				bind:value={sortField}
-				onchange={() => { currentOffset = 0; fetchModels(); }}
+				onchange={() => (currentOffset = 0)}
 			>
 				{#each SORT_OPTIONS as opt}
 					<option value={opt.value}>{opt.label}</option>
@@ -385,7 +426,12 @@
 		<FilterSidebar
 			{providers}
 			bind:filters
-			onchange={debouncedFetch}
+			facets={loading ? undefined : facets}
+			{loading}
+			activeCount={countActiveRegistryFilters(filters) + Number(Boolean(categoryId)) + Number(Boolean(taskId)) + Number(Boolean(search.trim()))}
+			onClear={clearFilters}
+			onClearRefinements={categoryId && refinementNames.length ? clearRefinements : undefined}
+			onchange={() => (currentOffset = 0)}
 		/>
 
 		<!-- Results -->
@@ -435,6 +481,9 @@
 					{:else if inferenceSourceCount != null && inferenceSourceCount > 0}
 						<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters ({inferenceRecognizedCount ?? inferenceSourceCount} with ids in catalog).</p>
 						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">Try clearing filters or search.</p>
+						{#if canUndoRefinement}
+							<button type="button" class="mt-2 text-xs font-medium text-primary hover:underline" onclick={undoRefinement}>Restore last matching filters</button>
+						{/if}
 					{:else}
 						<p class="text-sm text-slate-500 dark:text-slate-400">No models match your filters.</p>
 						<p class="text-xs text-slate-400 dark:text-slate-500 mt-1 mb-3">

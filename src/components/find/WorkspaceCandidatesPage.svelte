@@ -213,7 +213,7 @@
 					</p>
 				</div>
 				<div class="flex flex-wrap gap-2 shrink-0">
-					<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn btn--ghost btn--sm text-xs">
+					<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn btn--ghost btn--sm">
 						All evaluations
 					</a>
 				</div>
