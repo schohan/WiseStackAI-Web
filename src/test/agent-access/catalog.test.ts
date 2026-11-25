@@ -35,6 +35,14 @@ describe("capability catalog", () => {
     }
   });
 
+  it("uses the scoring category and query parameter names accepted by each transport", () => {
+    for (const id of ["find-cheap-models", "estimate-model-matcher"]) {
+      const entry = listCapabilities().find((item) => item.id === id);
+      expect(entry?.example.mcpArguments.categoryId).toBe("text-generation");
+      expect(entry?.example.curl).toContain("?category=text-generation&topN=");
+    }
+  });
+
   it("does not expose admin credit or plan changes", () => {
     const blob = JSON.stringify(listCapabilities());
     expect(blob).not.toContain("addCredits");

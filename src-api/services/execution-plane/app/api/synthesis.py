@@ -75,8 +75,6 @@ async def post_synthesis_run(
             },
         )
     if existing:
-        schedule_synthesis(request.app, existing)
-        await request.app.state.job_store.drain()
         return {
             "job_id": payload.job_id,
             "status": "queued",

@@ -183,7 +183,7 @@ Inference ids must look like `provider/model`. Ids that start with `__id/` are r
 | `openrouter_api_key` | `EXEC_OPENROUTER_API_KEY`, `OPENROUTER_API_KEY` | unset |
 | `inference_mode` | `EXEC_INFERENCE_MODE` | `mock` |
 | `synthesis_mode` | `EXEC_SYNTHESIS_MODE` | `mock` |
-| `job_database_url` | `EXEC_JOB_DATABASE_URL` | `sqlite+aiosqlite:///./data/jobs.db` |
+| `job_database_url` | `EXEC_JOB_DATABASE_URL` | `mongodb://localhost:27017/execution_plane` |
 | `job_seal_key` | `EXEC_JOB_SEAL_KEY` | unset; required when any live mode is on |
 | `job_lease_seconds` | `EXEC_JOB_LEASE_SECONDS` | `60` |
 | `unit_max_attempts` | `EXEC_UNIT_MAX_ATTEMPTS` | `3` |
@@ -204,7 +204,7 @@ Logs are JSON via structlog. `log_sink` chooses one destination. `stdout` is the
 
 **Job vanished after reload.** Non-terminal jobs are in the job database and resume on startup. If the row is gone, the next web sync gets `404` and fails the Mongo document. See [User flows](./user-flows.md).
 
-**Two workers, duplicate runs.** SQLite claims are not safe across processes. Use one uvicorn process, or Postgres, before you raise the replica count.
+**Worker count.** Keep one Uvicorn process because active registries and cancellation are process-local.
 
 **Synthesis drafts ignore the PDF.** `EXEC_SYNTHESIS_MODE` is `mock`. Live mode fetches `download_url`. Mock mode uses placeholder sentences from `original_name`.
 

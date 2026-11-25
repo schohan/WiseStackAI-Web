@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { FREE_SEED_CREDITS } from "../../lib/features/billing/workflows/accounts/plan-config";
   interface FaqItem {
     question: string;
     answer: string;
@@ -8,32 +9,27 @@
     {
       question: "Can I try WiseStackAI for free?",
       answer:
-        "Yes. Sign up with no credit card — your organization gets 1,000 evaluation credits to start, plus access to the model registry and workspaces. Run real evaluations before you upgrade.",
+        `Yes. Sign up without a credit card to browse the registry and create a workspace. Your organization starts with ${FREE_SEED_CREDITS.toLocaleString("en-US")} one-time credits.`,
     },
     {
-      question: "What are credits and how do they work?",
+      question: "What are credits used for?",
       answer:
-        "Credits are a single usage unit for evaluations, drift monitoring, and storage overage. One test case (one model × one sample) typically costs 1 credit. Plans include monthly credits; you can buy more anytime. We show equivalents like “≈ 10 evaluation runs” so you never have to guess.",
+        "Credit-metered operations include live prompt comparisons, evaluation runs, dataset synthesis, and functional drift checks. Check the estimate before starting a run.",
     },
     {
       question: "Do you charge per seat?",
       answer:
-        "No. Starter, Growth, and Business plans include unlimited users. You pay a flat monthly price per organization plus credits for usage — not per team member.",
+        "Starter and Growth are billed monthly per organization, with included credits and the option to buy additional credits.",
     },
     {
       question: "What happens when I run out of credits?",
       answer:
-        "New evaluation runs pause until you buy a credit pack or upgrade your plan. Your data and results stay accessible. Credit packs start at $100 for 20,000 credits.",
+        "You need a sufficient balance to start a credit-metered run. Check Billing for your balance and available credit packs.",
     },
     {
-      question: "Can I switch plans at any time?",
+      question: "How do I change my plan?",
       answer:
-        "Yes. Upgrades take effect immediately with prorated billing. Downgrades take effect at the end of your billing period.",
-    },
-    {
-      question: "What's included in Enterprise?",
-      answer:
-        "Everything in Business, plus compliance policies, posture dashboards, governance and planning exports, scoped API keys, signed webhooks, dedicated support, and annual contracted credit pools.",
+        "Start with a free organization. Organization admins can manage plans and credits in Billing. Contact sales for Enterprise.",
     },
   ];
 

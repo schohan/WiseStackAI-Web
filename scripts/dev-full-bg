@@ -36,7 +36,7 @@ if [ -z "${EXEC_CONTROL_PLANE_URL:-}${CONTROL_PLANE_URL:-}" ]; then
 fi
 
 # Required when any live mode is on. A shell value wins; otherwise a stable
-# local key so restarts can still read sealed jobs in the sqlite file.
+# local key so restarts can still read sealed jobs in MongoDB.
 if [ -z "${EXEC_JOB_SEAL_KEY:-}" ]; then
   export EXEC_JOB_SEAL_KEY="dev-live-seal"
 fi

@@ -71,7 +71,7 @@ Patterns:
 
 **Purpose:** Persistence and retrieval
 
-* Relational DB (Postgres)
+* Relational DB
 * NoSQL DB (MongoDB)
 * Vector DB (for AI apps)
 * Object storage
@@ -453,7 +453,7 @@ Layered view:
                ↓
 ┌────────────────────────────────────────┐
 │ Data Layer                            │
-│ - Postgres (metadata)                 │
+│ - Relational DB (metadata)                 │
 │ - Object Storage (datasets)           │
 │ - Redis (cache)                       │
 │ - Time-series DB (cost metrics)       │
@@ -464,7 +464,7 @@ Layered view:
 
 # 3️⃣ Data Architecture
 
-### Primary Database (Postgres)
+### Primary Relational Database
 
 Schemas:
 
@@ -583,7 +583,7 @@ Cloud Run:
   - Model Gateway
 
 Cloud SQL:
-  - Postgres
+  - Relational DB
 
 Cloud Storage:
   - Datasets

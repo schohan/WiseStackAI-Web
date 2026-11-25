@@ -304,7 +304,7 @@ Live plan: `src-api/IMPLEMENTATION-PLAN.md`. Poll stays the web contract. Callba
 - Eval callbacks: `ControlPlaneClient` posts status, trace, and result to `/api/internal/evaluations/{runId}/...` when `EXEC_CONTROL_PLANE_URL` is set. Result posts are idempotent. A completed status does not mark Mongo completed before the rows exist. Poll still works with the URL empty.
 - `GET /metrics` is Prometheus text. Production env template is `.env.production.example`. Operator steps are in `services/execution-plane/docs/runbook.md`.
 - Pytest: 69 passed. Ruff passed. Callback decision tests passed.
-- Still an operator step, not code: fill the production secrets and run one live-provider eval, synthesis, and trial against Postgres. Stay on one replica until the lease test has been run against that database.
+- Still an operator step, not code: fill the production secrets and run one live-provider eval, synthesis, and trial against MongoDB. Stay on one replica until the lease test has been run against that database.
 
 ---
 

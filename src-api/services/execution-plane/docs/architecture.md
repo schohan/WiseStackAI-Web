@@ -33,7 +33,7 @@ The WiseStackAI platform splits **control plane** (web app in `src/`) from **exe
 
 These rules apply across all phases:
 
-1. **Durable jobs** — `JobStore` persists jobs and checkpoints. One uvicorn process at launch. Postgres is required before a second process.
+1. **Durable jobs** — `JobStore` persists jobs and checkpoints. One uvicorn process at launch. MongoDB uses atomic claims and leases for recovery.
 2. **No product MongoDB** — The execution plane never touches the application database. It has its own job database.
 3. **No user-facing routes** — Only internal job APIs plus health probes.
 4. **Bearer auth** — Protected routes require `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}` with constant-time comparison.
@@ -155,7 +155,7 @@ See [Phased Roadmap](./phases.md) for full detail. High-level additions:
 | Phase | Adds |
 |-------|------|
 | 1 | Eval runtime, job database, live chat (done) |
-| Launch | Postgres, live modes, readiness, lost-job handling |
+| Launch | MongoDB, live modes, readiness, lost-job handling |
 | Callbacks | `POST /api/internal/evaluations/{runId}/status`, `/trace`, `/result` |
 | After deploy | Metrics, runbook, then a second process |
 

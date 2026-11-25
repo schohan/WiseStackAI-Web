@@ -73,7 +73,7 @@ class Settings(BaseSettings):
     inference_mode: Literal["mock", "live"] = "live"
     agent_max_steps: int = 8
     synthesis_mode: Literal["mock", "live"] = "mock"
-    job_database_url: str = "sqlite+aiosqlite:///./data/jobs.db"
+    job_database_url: str = "mongodb://localhost:27017/execution_plane"
     job_seal_key: str | None = None
     job_lease_seconds: int = 60
     # First try plus DEFAULT retries (2). Matches src/lib/job-retries.ts.
@@ -163,17 +163,13 @@ class Settings(BaseSettings):
         chat_url = os.getenv("EXEC_OPENROUTER_CHAT_URL") or os.getenv("OPENROUTER_CHAT_URL")
         if chat_url:
             data["openrouter_chat_url"] = chat_url
-        referer = os.getenv("EXEC_OPENROUTER_HTTP_REFERER") or os.getenv(
-            "OPENROUTER_HTTP_REFERER"
-        )
+        referer = os.getenv("EXEC_OPENROUTER_HTTP_REFERER") or os.getenv("OPENROUTER_HTTP_REFERER")
         if referer:
             data["openrouter_http_referer"] = referer
         title = os.getenv("EXEC_OPENROUTER_APP_TITLE") or os.getenv("OPENROUTER_APP_TITLE")
         if title:
             data["openrouter_app_title"] = title
-        timeout_raw = os.getenv("EXEC_OPENROUTER_TIMEOUT_MS") or os.getenv(
-            "OPENROUTER_TIMEOUT_MS"
-        )
+        timeout_raw = os.getenv("EXEC_OPENROUTER_TIMEOUT_MS") or os.getenv("OPENROUTER_TIMEOUT_MS")
         if timeout_raw:
             data["openrouter_timeout_ms"] = int(timeout_raw)
         control_plane = os.getenv("EXEC_CONTROL_PLANE_URL") or os.getenv("CONTROL_PLANE_URL")

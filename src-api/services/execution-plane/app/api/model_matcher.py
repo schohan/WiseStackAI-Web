@@ -64,8 +64,6 @@ async def post_model_matcher_run(
     settings: Settings = request.app.state.settings
     existing = await load_model_matcher(request.app, payload.job_id)
     if existing and existing.status not in TERMINAL_STATUSES:
-        schedule_model_matcher(request.app, existing)
-        await request.app.state.job_store.drain()
         return {
             "job_id": payload.job_id,
             "status": "queued",
@@ -79,7 +77,11 @@ async def post_model_matcher_run(
     explicit_scenario = metadata.get("mock_scenario")
     explicit = explicit_scenario if isinstance(explicit_scenario, str) else None
     use_live = explicit is None and should_run_live_model_matcher(settings, payload.models)
-    scenario_name = explicit if explicit is not None else ("openrouter" if use_live else settings.default_scenario)
+    scenario_name = (
+        explicit
+        if explicit is not None
+        else ("openrouter" if use_live else settings.default_scenario)
+    )
 
     entry = registry.register(
         job_id=payload.job_id,

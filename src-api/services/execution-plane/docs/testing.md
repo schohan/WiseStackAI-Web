@@ -2,6 +2,9 @@
 
 ## Running tests
 
+Start a local MongoDB server. Tests create and drop a uniquely named database.
+Set `EXEC_TEST_MONGO_URL` to target a separate test server.
+
 From the service directory:
 
 ```bash
@@ -14,7 +17,7 @@ pytest -v
 From the repo root:
 
 ```bash
-pnpm test:execution-plane:py
+pnpm test:bg:py
 ```
 
 Lint/format (optional):
@@ -83,6 +86,6 @@ Additional Python-only coverage:
 | Phase | Planned tests |
 |-------|---------------|
 | Callbacks | `test_control_plane_client.py` for status, trace, and result posts |
-| After deploy | Smoke against the Docker image with Postgres |
+| After deploy | Smoke against the Docker image with MongoDB |
 
 `tests/test_durable_jobs.py` covers leases, sealed keys, and resume. Provider calls use an injected transport. There is no sandbox suite and no DeepEval suite.

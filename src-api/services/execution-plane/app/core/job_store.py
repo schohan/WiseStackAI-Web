@@ -1,18 +1,21 @@
-"""Durable job rows and unit checkpoints for the execution plane."""
+"""Durable MongoDB jobs and unit checkpoints for the execution plane."""
 
 from __future__ import annotations
 
 import asyncio
 import json
-import os
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
 import structlog
-from sqlalchemy import DateTime, Float, Integer, String, Text, delete, select, text, update
-from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
-from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
+from bson import BSON, ObjectId
+from gridfs import AsyncGridFSBucket
+from gridfs.errors import CorruptGridFile, NoFile
+from pymongo import AsyncMongoClient, IndexModel, ReturnDocument, timeout
+from pymongo.asynchronous.collection import AsyncCollection
+from pymongo.errors import ConfigurationError, DuplicateKeyError, PyMongoError
+from pymongo.write_concern import WriteConcern
 
 from app.core.metrics import RunMetrics
 from app.core.secrets import fernet_for, seal_secrets, strip_secrets, unseal_secrets
@@ -21,58 +24,8 @@ logger = structlog.get_logger()
 
 ACTIVE_STATUSES = frozenset({"queued", "running", "parsing", "generating"})
 TERMINAL_STATUSES = frozenset({"completed", "failed", "cancelled", "ready_for_review"})
-
-
-class Base(DeclarativeBase):
-    pass
-
-
-class JobRow(Base):
-    __tablename__ = "jobs"
-
-    job_id: Mapped[str] = mapped_column(String, primary_key=True)
-    kind: Mapped[str] = mapped_column(String, index=True)
-    status: Mapped[str] = mapped_column(String, index=True)
-    scenario_name: Mapped[str | None] = mapped_column(String, nullable=True)
-    progress: Mapped[float] = mapped_column(Float, default=0.0)
-    message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    error_message: Mapped[str | None] = mapped_column(Text, nullable=True)
-    payload_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    result_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    trace_json: Mapped[str | None] = mapped_column(Text, nullable=True)
-    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    lease_owner: Mapped[str | None] = mapped_column(String, nullable=True)
-    lease_expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
-class CheckpointRow(Base):
-    __tablename__ = "checkpoints"
-
-    job_id: Mapped[str] = mapped_column(String, primary_key=True)
-    unit_key: Mapped[str] = mapped_column(String, primary_key=True)
-    state: Mapped[str] = mapped_column(String)
-    attempt_count: Mapped[int] = mapped_column(Integer, default=0)
-    payload_json: Mapped[str] = mapped_column(Text, default="{}")
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-
-
-class CallbackOutboxRow(Base):
-    __tablename__ = "callback_outbox"
-
-    callback_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
-    dedupe_key: Mapped[str] = mapped_column(String, unique=True, index=True)
-    job_id: Mapped[str] = mapped_column(String, index=True)
-    event_type: Mapped[str] = mapped_column(String)
-    path: Mapped[str] = mapped_column(String)
-    body_json: Mapped[str] = mapped_column(Text)
-    state: Mapped[str] = mapped_column(String, index=True, default="pending")
-    attempt_count: Mapped[int] = mapped_column(Integer, default=0)
-    available_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    last_error: Mapped[str | None] = mapped_column(String, nullable=True)
-    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
-    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+# Keep indexed metadata and the update command safely below MongoDB's 16 MiB limit.
+INLINE_CONTENT_BYTES = 8 * 1024 * 1024
 
 
 @dataclass
@@ -129,7 +82,7 @@ class CallbackOutboxItem:
 
 @dataclass
 class StoredCallback:
-    callback_id: int
+    callback_id: ObjectId
     job_id: str
     event_type: str
     path: str
@@ -138,36 +91,6 @@ class StoredCallback:
     attempt_count: int
     available_at: datetime
     last_error: str | None
-
-
-def _aware(value: datetime | None) -> datetime | None:
-    if value is None:
-        return None
-    if value.tzinfo is None:
-        return value.replace(tzinfo=UTC)
-    return value
-
-
-def _sqlite_path(url: str) -> str | None:
-    marker = ":///"
-    if marker not in url:
-        return None
-    path = url.split(marker, 1)[1]
-    if path in {":memory:", ""} or path.startswith("file:"):
-        return None
-    return path
-
-
-def _dumps(value: Any) -> str | None:
-    if value is None:
-        return None
-    return json.dumps(value)
-
-
-def _loads(raw: str | None) -> Any:
-    if not raw:
-        return None
-    return json.loads(raw)
 
 
 class JobStore:
@@ -182,39 +105,69 @@ class JobStore:
     ) -> None:
         self.database_url = database_url
         self.owner = owner
+        if lease_seconds < 1:
+            raise ValueError("EXEC_JOB_LEASE_SECONDS must be positive")
         self.lease_seconds = lease_seconds
         self._metrics = metrics
         self._fernet = fernet_for(seal_key)
-        self._engine = create_async_engine(database_url)
-        self._sessions = async_sessionmaker(self._engine, expire_on_commit=False)
+        if not database_url.startswith(("mongodb://", "mongodb+srv://")):
+            raise ValueError("EXEC_JOB_DATABASE_URL must be a MongoDB URI")
+        self._client: AsyncMongoClient[dict[str, Any]] = AsyncMongoClient(
+            database_url,
+            tz_aware=True,
+            appname="wisestack-execution-plane",
+            serverSelectionTimeoutMS=5000,
+            timeoutMS=30000,
+        )
+        try:
+            database = self._client.get_default_database(write_concern=WriteConcern(w="majority"))
+        except ConfigurationError as err:
+            raise ValueError("EXEC_JOB_DATABASE_URL must include a database name") from err
+        self._database = database
+        self._content = AsyncGridFSBucket(database, bucket_name="job_content")
+        self._jobs = database["jobs"]
+        self._checkpoints = database["checkpoints"]
+        self._callbacks = database["callback_outbox"]
         self._queue: asyncio.Queue[JobSnapshot | CallbackOutboxItem | None] = asyncio.Queue()
         self._writer: asyncio.Task[None] | None = None
 
     async def setup(self) -> None:
-        path = _sqlite_path(self.database_url)
-        if path:
-            parent = os.path.dirname(path)
-            if parent:
-                os.makedirs(parent, exist_ok=True)
-        async with self._engine.begin() as conn:
-            if self.database_url.startswith("sqlite"):
-                await conn.exec_driver_sql("PRAGMA journal_mode=WAL")
-                await conn.exec_driver_sql("PRAGMA busy_timeout=5000")
-            await conn.run_sync(Base.metadata.create_all)
+        try:
+            await self.ping()
+            await self._jobs.create_indexes(
+                [
+                    IndexModel("kind"),
+                    IndexModel([("status", 1), ("lease_expires_at", 1)]),
+                    IndexModel([("lease_owner", 1), ("status", 1)]),
+                ]
+            )
+            await self._checkpoints.create_index([("job_id", 1), ("unit_key", 1)], unique=True)
+            await self._callbacks.create_indexes(
+                [
+                    IndexModel("dedupe_key", unique=True),
+                    IndexModel([("state", 1), ("available_at", 1), ("_id", 1)]),
+                    IndexModel([("state", 1), ("job_id", 1)]),
+                ]
+            )
+        except BaseException:
+            await self._client.close()
+            raise
         self._writer = asyncio.create_task(self._write_loop())
 
     async def ping(self) -> None:
-        async with self._engine.connect() as conn:
-            await conn.execute(text("SELECT 1"))
+        with timeout(2):
+            await self._database.command("ping")
 
     async def close(self) -> None:
-        await self.release_owner()
-        await self.drain()
-        if self._writer is not None:
-            await self._queue.put(None)
-            await self._writer
-            self._writer = None
-        await self._engine.dispose()
+        try:
+            await self.drain()
+            if self._writer is not None:
+                await self._queue.put(None)
+                await self._writer
+                self._writer = None
+            await self.release_owner()
+        finally:
+            await self._client.close()
 
     def enqueue(self, snapshot: JobSnapshot) -> None:
         if self._writer is None:
@@ -222,7 +175,7 @@ class JobStore:
         self._queue.put_nowait(snapshot)
 
     def enqueue_callback(self, item: CallbackOutboxItem) -> None:
-        """Queue a callback for transactional persistence before it is delivered."""
+        """Queue a callback for persistence before it is delivered."""
         if self._writer is not None:
             self._queue.put_nowait(item)
 
@@ -242,394 +195,388 @@ class JobStore:
                 else:
                     await self._save_snapshot(snapshot)
             except Exception as err:  # noqa: BLE001
-                logger.error("job persist failed", err=str(err))
+                logger.error("job persist failed", error_type=type(err).__name__)
             finally:
                 self._queue.task_done()
 
+    async def _pack_content(self, content: dict[str, Any]) -> dict[str, Any]:
+        encoded = BSON.encode(content)
+        if len(encoded) <= INLINE_CONTENT_BYTES:
+            return {"content": content, "content_file": None}
+        file_id = await self._content.upload_from_stream("job-content.bson", encoded)
+        return {"content": None, "content_file": file_id}
+
+    async def _read_content(
+        self, collection: AsyncCollection[dict[str, Any]], doc: dict[str, Any]
+    ) -> dict[str, Any]:
+        while doc["content_file"] is not None:
+            file_id = doc["content_file"]
+            try:
+                async with await self._content.open_download_stream(file_id) as stream:
+                    return BSON(await stream.read()).decode()
+            except (CorruptGridFile, NoFile):
+                # A writer may have replaced the document and removed its old file.
+                current = await collection.find_one({"_id": doc["_id"]})
+                if current is None or current["content_file"] == file_id:
+                    raise
+                doc.update(current)
+        return doc["content"]
+
+    async def _delete_content(self, doc: dict[str, Any] | None) -> None:
+        if doc is None or doc["content_file"] is None:
+            return
+        try:
+            await self._content.delete(doc["content_file"])
+        except PyMongoError as err:
+            logger.warning("job content cleanup failed", error_type=type(err).__name__)
+
     async def _save_snapshot(self, snapshot: JobSnapshot) -> None:
-        payload = snapshot.payload
         terminal = snapshot.status in TERMINAL_STATUSES
-        if terminal and payload is not None:
-            payload = strip_secrets(payload)
+        payload = snapshot.payload
         if payload is not None:
+            if terminal:
+                payload = strip_secrets(payload)
             payload = seal_secrets(payload, self._fernet)
+        content = await self._pack_content(
+            {"payload": payload, "result": snapshot.result, "trace": snapshot.trace}
+        )
         now = datetime.now(UTC)
-        expires = now + timedelta(seconds=self.lease_seconds)
-        async with self._sessions() as session:
-            row = await session.get(JobRow, snapshot.job_id)
-            previous_status = None if row is None else row.status
-            if row is None:
-                row = JobRow(
-                    job_id=snapshot.job_id,
-                    kind=snapshot.kind,
-                    status=snapshot.status,
-                    scenario_name=snapshot.scenario_name,
-                    progress=snapshot.progress,
-                    message=snapshot.message,
-                    error_message=snapshot.error_message,
-                    payload_json=_dumps(payload),
-                    result_json=_dumps(snapshot.result),
-                    trace_json=_dumps(snapshot.trace),
-                    started_at=_aware(snapshot.started_at) or now,
-                    completed_at=_aware(snapshot.completed_at),
-                    lease_owner=None if terminal else self.owner,
-                    lease_expires_at=None if terminal else expires,
-                    updated_at=now,
-                )
-                session.add(row)
-            else:
-                row.kind = snapshot.kind
-                row.status = snapshot.status
-                row.scenario_name = snapshot.scenario_name
-                row.progress = snapshot.progress
-                row.message = snapshot.message
-                row.error_message = snapshot.error_message
-                row.payload_json = _dumps(payload)
-                row.result_json = _dumps(snapshot.result)
-                row.trace_json = _dumps(snapshot.trace)
-                row.started_at = _aware(snapshot.started_at) or row.started_at
-                row.completed_at = _aware(snapshot.completed_at)
-                row.updated_at = now
-                if terminal:
-                    row.lease_owner = None
-                    row.lease_expires_at = None
-                else:
-                    row.lease_owner = self.owner
-                    row.lease_expires_at = expires
-            await session.commit()
+        try:
+            previous = await self._jobs.find_one_and_update(
+                {"_id": snapshot.job_id, "lease_owner": {"$in": [self.owner, None]}},
+                {
+                    "$set": {
+                        "kind": snapshot.kind,
+                        "status": snapshot.status,
+                        "scenario_name": snapshot.scenario_name,
+                        "progress": snapshot.progress,
+                        "message": snapshot.message,
+                        "error_message": snapshot.error_message,
+                        **content,
+                        "started_at": snapshot.started_at,
+                        "completed_at": snapshot.completed_at,
+                        "lease_owner": None if terminal else self.owner,
+                        "lease_expires_at": (
+                            None if terminal else now + timedelta(seconds=self.lease_seconds)
+                        ),
+                        "updated_at": now,
+                    }
+                },
+                upsert=True,
+                projection={"status": 1, "content_file": 1},
+            )
+        except DuplicateKeyError:
+            await self._delete_content(content)
+            logger.warning("job snapshot rejected by lease owner", job_id=snapshot.job_id)
+            return
+        await self._delete_content(previous)
         if self._metrics is not None:
             self._metrics.record(
                 kind=snapshot.kind,
-                previous=previous_status,
+                previous=previous["status"] if previous else None,
                 status=snapshot.status,
-                started_at=_aware(snapshot.started_at),
-                completed_at=_aware(snapshot.completed_at),
+                started_at=snapshot.started_at,
+                completed_at=snapshot.completed_at,
             )
 
     async def _save_callback(self, item: CallbackOutboxItem) -> None:
         now = datetime.now(UTC)
-        async with self._sessions() as session:
-            existing = (
-                await session.execute(
-                    select(CallbackOutboxRow).where(CallbackOutboxRow.dedupe_key == item.dedupe_key)
-                )
-            ).scalar_one_or_none()
-            if existing is None:
-                session.add(
-                    CallbackOutboxRow(
-                        dedupe_key=item.dedupe_key,
-                        job_id=item.job_id,
-                        event_type=item.event_type,
-                        path=item.path,
-                        body_json=_dumps(item.body) or "{}",
-                        state="pending",
-                        attempt_count=0,
-                        available_at=now,
-                        created_at=now,
-                        updated_at=now,
-                    )
-                )
-                if self._metrics is not None:
-                    self._metrics.increment(
-                        "execution_plane_callback_enqueued_total", labels={"event": item.event_type}
-                    )
-            await session.commit()
+        content = await self._pack_content({"body": item.body})
+        result = await self._callbacks.update_one(
+            {"dedupe_key": item.dedupe_key},
+            {
+                "$setOnInsert": {
+                    "job_id": item.job_id,
+                    "event_type": item.event_type,
+                    "path": item.path,
+                    **content,
+                    "state": "pending",
+                    "attempt_count": 0,
+                    "available_at": now,
+                    "last_error": None,
+                    "updated_at": now,
+                }
+            },
+            upsert=True,
+        )
+        if result.upserted_id is None:
+            await self._delete_content(content)
+        elif self._metrics is not None:
+            self._metrics.increment(
+                "execution_plane_callback_enqueued_total", labels={"event": item.event_type}
+            )
 
-    def _to_job(self, row: JobRow) -> StoredJob:
-        payload = _loads(row.payload_json)
-        if isinstance(payload, dict):
-            payload = unseal_secrets(payload, self._fernet)
-        elif payload is not None:
-            payload = None
-        result = _loads(row.result_json)
-        trace = _loads(row.trace_json)
+    async def _to_job(self, doc: dict[str, Any]) -> StoredJob:
+        content = await self._read_content(self._jobs, doc)
+        payload = content["payload"]
         return StoredJob(
-            job_id=row.job_id,
-            kind=row.kind,
-            status=row.status,
-            scenario_name=row.scenario_name,
-            progress=row.progress,
-            message=row.message,
-            error_message=row.error_message,
-            payload=payload if isinstance(payload, dict) else None,
-            result=result,
-            trace=trace if isinstance(trace, list) else None,
-            started_at=_aware(row.started_at) or datetime.now(UTC),
-            completed_at=_aware(row.completed_at),
-            lease_owner=row.lease_owner,
-            lease_expires_at=_aware(row.lease_expires_at),
+            job_id=doc["_id"],
+            kind=doc["kind"],
+            status=doc["status"],
+            scenario_name=doc["scenario_name"],
+            progress=doc["progress"],
+            message=doc["message"],
+            error_message=doc["error_message"],
+            payload=unseal_secrets(payload, self._fernet) if payload is not None else None,
+            result=content["result"],
+            trace=content["trace"],
+            started_at=doc["started_at"],
+            completed_at=doc["completed_at"],
+            lease_owner=doc["lease_owner"],
+            lease_expires_at=doc["lease_expires_at"],
         )
 
     async def get_job(self, job_id: str) -> StoredJob | None:
-        async with self._sessions() as session:
-            row = await session.get(JobRow, job_id)
-            if row is None:
-                return None
-            return self._to_job(row)
+        doc = await self._jobs.find_one({"_id": job_id})
+        return await self._to_job(doc) if doc is not None else None
 
     async def list_jobs(self, kind: str | None = None) -> list[StoredJob]:
-        async with self._sessions() as session:
-            stmt = select(JobRow)
-            if kind is not None:
-                stmt = stmt.where(JobRow.kind == kind)
-            rows = (await session.execute(stmt)).scalars().all()
-        return [self._to_job(row) for row in rows]
+        query = {"kind": kind} if kind is not None else {}
+        return [await self._to_job(doc) async for doc in self._jobs.find(query)]
 
     async def raw_payload_json(self, job_id: str) -> str | None:
-        async with self._sessions() as session:
-            row = await session.get(JobRow, job_id)
-            if row is None:
-                return None
-            return row.payload_json
+        doc = await self._jobs.find_one({"_id": job_id}, {"content": 1, "content_file": 1})
+        if doc is None:
+            return None
+        payload = (await self._read_content(self._jobs, doc))["payload"]
+        return json.dumps(payload) if payload is not None else None
 
     async def claim_resumable(self) -> list[StoredJob]:
         now = datetime.now(UTC)
-        expires = now + timedelta(seconds=self.lease_seconds)
-        async with self._sessions() as session:
-            stmt = select(JobRow).where(JobRow.status.in_(tuple(ACTIVE_STATUSES)))
-            if session.bind is not None and session.bind.dialect.name == "postgresql":
-                stmt = stmt.with_for_update(skip_locked=True)
-            rows = (await session.execute(stmt)).scalars().all()
-            claimed: list[JobRow] = []
-            for row in rows:
-                lease_expires = _aware(row.lease_expires_at)
-                held = (
-                    row.lease_owner
-                    and row.lease_owner != self.owner
-                    and lease_expires is not None
-                    and lease_expires > now
-                )
-                if held:
-                    continue
-                row.lease_owner = self.owner
-                row.lease_expires_at = expires
-                row.updated_at = now
-                if row.status == "queued":
-                    row.status = "running"
-                    if self._metrics is not None:
-                        self._metrics.observe(
-                            "execution_plane_queue_age_seconds",
-                            max(0.0, (now - (_aware(row.started_at) or now)).total_seconds()),
-                            labels={"kind": row.kind},
-                        )
-                claimed.append(row)
-            await session.commit()
-            return [self._to_job(row) for row in claimed]
+        eligible = {
+            "status": {"$in": list(ACTIVE_STATUSES)},
+            "lease_owner": {"$ne": self.owner},
+            "$or": [
+                {"lease_owner": None},
+                {"lease_expires_at": {"$lte": now}},
+            ],
+        }
+        claimed: list[StoredJob] = []
+        async for candidate in self._jobs.find(eligible, {"status": 1}):
+            queued = candidate["status"] == "queued"
+            doc = await self._jobs.find_one_and_update(
+                {**eligible, "_id": candidate["_id"], "status": candidate["status"]},
+                {
+                    "$set": {
+                        "lease_owner": self.owner,
+                        "lease_expires_at": datetime.now(UTC)
+                        + timedelta(seconds=self.lease_seconds),
+                        "updated_at": now,
+                        "status": "running" if queued else candidate["status"],
+                    }
+                },
+                return_document=ReturnDocument.AFTER,
+            )
+            if doc is not None:
+                job = await self._to_job(doc)
+                claimed.append(job)
+                if queued and self._metrics is not None:
+                    self._metrics.observe(
+                        "execution_plane_queue_age_seconds",
+                        max(0.0, (now - job.started_at).total_seconds()),
+                        labels={"kind": job.kind},
+                    )
+        return claimed
 
     @property
     def metrics(self) -> RunMetrics | None:
         return self._metrics
 
     async def report_stuck_jobs(self) -> list[StoredJob]:
-        """Return active jobs whose lease has expired for operational reporting."""
-        now = datetime.now(UTC)
-        async with self._sessions() as session:
-            rows = (
-                await session.execute(
-                    select(JobRow).where(
-                        JobRow.status.in_(tuple(ACTIVE_STATUSES)),
-                        JobRow.lease_expires_at.is_not(None),
-                        JobRow.lease_expires_at < now,
-                    )
-                )
-            ).scalars().all()
-        jobs = [self._to_job(row) for row in rows]
+        query = {
+            "status": {"$in": list(ACTIVE_STATUSES)},
+            "lease_owner": {"$ne": self.owner},
+            "lease_expires_at": {"$lt": datetime.now(UTC)},
+        }
+        jobs = [await self._to_job(doc) async for doc in self._jobs.find(query)]
         if self._metrics is not None:
             for job in jobs:
                 self._metrics.increment(
-                    "execution_plane_stuck_jobs_total", labels={"kind": job.kind, "status": job.status}
+                    "execution_plane_stuck_jobs_total",
+                    labels={"kind": job.kind, "status": job.status},
                 )
         return jobs
 
     async def heartbeat(self) -> None:
         now = datetime.now(UTC)
-        expires = now + timedelta(seconds=self.lease_seconds)
-        async with self._sessions() as session:
-            await session.execute(
-                update(JobRow)
-                .where(
-                    JobRow.lease_owner == self.owner,
-                    JobRow.status.in_(tuple(ACTIVE_STATUSES)),
-                )
-                .values(lease_expires_at=expires, updated_at=now)
-            )
-            await session.commit()
+        await self._jobs.update_many(
+            {"lease_owner": self.owner, "status": {"$in": list(ACTIVE_STATUSES)}},
+            {
+                "$set": {
+                    "lease_expires_at": now + timedelta(seconds=self.lease_seconds),
+                    "updated_at": now,
+                }
+            },
+        )
 
     async def release_owner(self) -> None:
         now = datetime.now(UTC)
-        async with self._sessions() as session:
-            await session.execute(
-                update(JobRow)
-                .where(
-                    JobRow.lease_owner == self.owner,
-                    JobRow.status.in_(tuple(ACTIVE_STATUSES)),
-                )
-                .values(lease_expires_at=now, updated_at=now)
-            )
-            await session.commit()
-
-    @staticmethod
-    def _to_callback(row: CallbackOutboxRow) -> StoredCallback:
-        body = _loads(row.body_json)
-        return StoredCallback(
-            callback_id=row.callback_id,
-            job_id=row.job_id,
-            event_type=row.event_type,
-            path=row.path,
-            body=body if isinstance(body, dict) else {},
-            state=row.state,
-            attempt_count=row.attempt_count,
-            available_at=_aware(row.available_at) or datetime.now(UTC),
-            last_error=row.last_error,
+        await self._jobs.update_many(
+            {"lease_owner": self.owner, "status": {"$in": list(ACTIVE_STATUSES)}},
+            {"$set": {"lease_expires_at": now, "updated_at": now}},
         )
 
     async def claim_callbacks(self, *, limit: int = 20) -> list[StoredCallback]:
-        now = datetime.now(UTC)
-        async with self._sessions() as session:
-            rows = (
-                await session.execute(
-                    select(CallbackOutboxRow)
-                    .where(
-                        CallbackOutboxRow.state == "pending",
-                        CallbackOutboxRow.available_at <= now,
-                    )
-                    .order_by(CallbackOutboxRow.callback_id)
-                    .limit(limit)
+        claimed = []
+        for _ in range(limit):
+            now = datetime.now(UTC)
+            doc = await self._callbacks.find_one_and_update(
+                {"state": {"$in": ["pending", "delivering"]}, "available_at": {"$lte": now}},
+                {
+                    "$set": {
+                        "state": "delivering",
+                        "lease_owner": self.owner,
+                        "available_at": now + timedelta(seconds=max(60, self.lease_seconds)),
+                        "updated_at": now,
+                    }
+                },
+                sort=[("available_at", 1), ("_id", 1)],
+                return_document=ReturnDocument.AFTER,
+            )
+            if doc is None:
+                break
+            claimed.append(
+                StoredCallback(
+                    callback_id=doc["_id"],
+                    job_id=doc["job_id"],
+                    event_type=doc["event_type"],
+                    path=doc["path"],
+                    body=(await self._read_content(self._callbacks, doc))["body"],
+                    state=doc["state"],
+                    attempt_count=doc["attempt_count"],
+                    available_at=doc["available_at"],
+                    last_error=doc["last_error"],
                 )
-            ).scalars().all()
-            for row in rows:
-                row.state = "delivering"
-                row.updated_at = now
-            await session.commit()
-            return [self._to_callback(row) for row in rows]
+            )
+        return claimed
 
-    async def complete_callback(self, callback_id: int) -> None:
-        async with self._sessions() as session:
-            row = await session.get(CallbackOutboxRow, callback_id)
-            if row is not None:
-                row.state = "delivered"
-                row.updated_at = datetime.now(UTC)
-            await session.commit()
+    async def complete_callback(self, callback_id: ObjectId) -> None:
+        await self._callbacks.update_one(
+            {"_id": callback_id, "state": "delivering", "lease_owner": self.owner},
+            {
+                "$set": {"state": "delivered", "updated_at": datetime.now(UTC)},
+                "$unset": {"lease_owner": ""},
+            },
+        )
 
     async def fail_callback(
-        self, callback_id: int, *, error: str, retry_delay_seconds: float, max_attempts: int
+        self, callback_id: ObjectId, *, error: str, retry_delay_seconds: float, max_attempts: int
     ) -> None:
         now = datetime.now(UTC)
-        safe_error = " ".join(error.split())[:300]
-        async with self._sessions() as session:
-            row = await session.get(CallbackOutboxRow, callback_id)
-            if row is None:
-                return
-            row.attempt_count += 1
-            row.last_error = safe_error
-            row.updated_at = now
-            if row.attempt_count >= max_attempts:
-                row.state = "dead_letter"
-                if self._metrics is not None:
-                    self._metrics.increment(
-                        "execution_plane_callback_dead_letter_total",
-                        labels={"event": row.event_type},
-                    )
-            else:
-                row.state = "pending"
-                row.available_at = now + timedelta(seconds=retry_delay_seconds)
-                if self._metrics is not None:
-                    self._metrics.increment(
-                        "execution_plane_callback_retries_total", labels={"event": row.event_type}
-                    )
-            await session.commit()
+        doc = await self._callbacks.find_one_and_update(
+            {"_id": callback_id, "state": "delivering", "lease_owner": self.owner},
+            [
+                {
+                    "$set": {
+                        "attempt_count": {"$add": ["$attempt_count", 1]},
+                        "last_error": {"$literal": " ".join(error.split())[:300]},
+                        "updated_at": now,
+                        "available_at": now + timedelta(seconds=retry_delay_seconds),
+                    }
+                },
+                {
+                    "$set": {
+                        "state": {
+                            "$cond": [
+                                {"$gte": ["$attempt_count", max_attempts]},
+                                "dead_letter",
+                                "pending",
+                            ]
+                        }
+                    }
+                },
+                {"$unset": "lease_owner"},
+            ],
+            return_document=ReturnDocument.AFTER,
+            projection={"state": 1, "event_type": 1},
+        )
+        if doc is not None and self._metrics is not None:
+            outcome = "dead_letter" if doc["state"] == "dead_letter" else "retries"
+            self._metrics.increment(
+                f"execution_plane_callback_{outcome}_total", labels={"event": doc["event_type"]}
+            )
 
     async def replay_dead_letters(self, *, job_id: str | None = None) -> int:
         now = datetime.now(UTC)
-        async with self._sessions() as session:
-            stmt = update(CallbackOutboxRow).where(CallbackOutboxRow.state == "dead_letter")
-            if job_id is not None:
-                stmt = stmt.where(CallbackOutboxRow.job_id == job_id)
-            result = await session.execute(
-                stmt.values(state="pending", attempt_count=0, last_error=None, available_at=now, updated_at=now)
-            )
-            await session.commit()
-            return int(result.rowcount or 0)
+        query = {"state": "dead_letter"}
+        if job_id is not None:
+            query["job_id"] = job_id
+        result = await self._callbacks.update_many(
+            query,
+            {
+                "$set": {
+                    "state": "pending",
+                    "attempt_count": 0,
+                    "last_error": None,
+                    "available_at": now,
+                    "updated_at": now,
+                }
+            },
+        )
+        return result.modified_count
 
-    async def reset_stuck_callbacks(self) -> int:
-        """Recover delivery claims left by a process that crashed mid-request."""
-        now = datetime.now(UTC)
-        async with self._sessions() as session:
-            result = await session.execute(
-                update(CallbackOutboxRow)
-                .where(CallbackOutboxRow.state == "delivering")
-                .values(state="pending", available_at=now, updated_at=now)
-            )
-            await session.commit()
-            return int(result.rowcount or 0)
-
-    def _to_checkpoint(self, row: CheckpointRow) -> StoredCheckpoint:
-        payload = _loads(row.payload_json)
+    async def _to_checkpoint(self, doc: dict[str, Any]) -> StoredCheckpoint:
+        content = await self._read_content(self._checkpoints, doc)
         return StoredCheckpoint(
-            job_id=row.job_id,
-            unit_key=row.unit_key,
-            state=row.state,
-            attempt_count=row.attempt_count,
-            payload=payload if isinstance(payload, dict) else {},
+            job_id=doc["job_id"],
+            unit_key=doc["unit_key"],
+            state=doc["state"],
+            attempt_count=doc["attempt_count"],
+            payload=(content or {}).get("payload", {}),
         )
 
     async def list_checkpoints(self, job_id: str) -> list[StoredCheckpoint]:
-        async with self._sessions() as session:
-            stmt = select(CheckpointRow).where(CheckpointRow.job_id == job_id)
-            rows = (await session.execute(stmt)).scalars().all()
-        return [self._to_checkpoint(row) for row in rows]
+        return [
+            await self._to_checkpoint(doc)
+            async for doc in self._checkpoints.find({"job_id": job_id})
+        ]
 
     async def clear_checkpoints(self, job_id: str) -> None:
         """Drop cached model outputs so a replacement run calls the models again."""
-        async with self._sessions() as session:
-            await session.execute(delete(CheckpointRow).where(CheckpointRow.job_id == job_id))
-            await session.commit()
+        async for doc in self._checkpoints.find({"job_id": job_id}, {"content_file": 1}):
+            previous = await self._checkpoints.find_one_and_delete(
+                {"_id": doc["_id"]}, projection={"content_file": 1}
+            )
+            await self._delete_content(previous)
 
     async def begin_attempt(self, job_id: str, unit_key: str) -> StoredCheckpoint:
-        now = datetime.now(UTC)
-        async with self._sessions() as session:
-            row = await session.get(CheckpointRow, (job_id, unit_key))
-            if row is not None and row.state in {"succeeded", "failed_permanent"}:
-                return self._to_checkpoint(row)
-            if row is None:
-                row = CheckpointRow(
-                    job_id=job_id,
-                    unit_key=unit_key,
-                    state="in_progress",
-                    attempt_count=1,
-                    payload_json="{}",
-                    updated_at=now,
-                )
-                session.add(row)
-            else:
-                row.attempt_count += 1
-                row.state = "in_progress"
-                row.updated_at = now
-            await session.commit()
-            return self._to_checkpoint(row)
+        finished = {"$in": ["$state", ["succeeded", "failed_permanent"]]}
+        doc = await self._checkpoints.find_one_and_update(
+            {"job_id": job_id, "unit_key": unit_key},
+            [
+                {
+                    "$set": {
+                        "state": {"$cond": [finished, "$state", "in_progress"]},
+                        "attempt_count": {
+                            "$cond": [
+                                finished,
+                                "$attempt_count",
+                                {"$add": [{"$ifNull": ["$attempt_count", 0]}, 1]},
+                            ]
+                        },
+                        "content": {"$ifNull": ["$content", {}]},
+                        "content_file": {"$ifNull": ["$content_file", None]},
+                        "updated_at": {"$cond": [finished, "$updated_at", "$$NOW"]},
+                    }
+                }
+            ],
+            upsert=True,
+            return_document=ReturnDocument.AFTER,
+        )
+        assert doc is not None
+        return await self._to_checkpoint(doc)
 
     async def commit_checkpoint(
-        self,
-        job_id: str,
-        unit_key: str,
-        state: str,
-        payload: dict[str, Any],
+        self, job_id: str, unit_key: str, state: str, payload: dict[str, Any]
     ) -> None:
-        now = datetime.now(UTC)
-        async with self._sessions() as session:
-            row = await session.get(CheckpointRow, (job_id, unit_key))
-            if row is None:
-                row = CheckpointRow(
-                    job_id=job_id,
-                    unit_key=unit_key,
-                    state=state,
-                    attempt_count=1,
-                    payload_json=_dumps(payload) or "{}",
-                    updated_at=now,
-                )
-                session.add(row)
-            else:
-                row.state = state
-                row.payload_json = _dumps(payload) or "{}"
-                row.updated_at = now
-            await session.commit()
+        content = await self._pack_content({"payload": payload})
+        previous = await self._checkpoints.find_one_and_update(
+            {"job_id": job_id, "unit_key": unit_key},
+            {
+                "$set": {"state": state, **content, "updated_at": datetime.now(UTC)},
+                "$setOnInsert": {"attempt_count": 1},
+            },
+            upsert=True,
+            projection={"content_file": 1},
+        )
+        await self._delete_content(previous)

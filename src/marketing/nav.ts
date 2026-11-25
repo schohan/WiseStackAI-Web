@@ -23,7 +23,7 @@ export type MarketingNavEntry = MarketingNavItem | MarketingNavGroup;
 
 /**
  * Header destinations. Blog and About stay in the footer:
- * the blog has no posts, and About is company background rather than a next step.
+ * they provide editorial and company background.
  */
 export const marketingNav: MarketingNavEntry[] = [
 	{ kind: "link", href: "/app", label: "Dashboard", signedInOnly: true },
@@ -51,7 +51,7 @@ export const marketingNav: MarketingNavEntry[] = [
 			{
 				href: "/docs/api",
 				label: "API reference",
-				description: "The same operations over HTTP",
+				description: "HTTP endpoints and examples",
 			},
 			{
 				href: "/docs/mcp",
@@ -61,7 +61,7 @@ export const marketingNav: MarketingNavEntry[] = [
 			{
 				href: "/changelog",
 				label: "Changelog",
-				description: "What shipped recently",
+				description: "Product updates and current capabilities",
 			},
 		],
 	},

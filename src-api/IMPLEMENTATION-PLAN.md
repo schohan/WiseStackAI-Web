@@ -48,7 +48,7 @@ Leave `MOCK_DEFAULT_SCENARIO` unset in production. When it is set, evaluation cl
 ```
 Web src/  ── POST */run, GET */status|results ──►  execution-plane
                                                          │
-                                                         ├── JobStore (Postgres in production)
+                                                         ├── JobStore (MongoDB)
                                                          ├── ProviderInferenceClient (live chat)
                                                          └── ControlPlaneClient (when EXEC_CONTROL_PLANE_URL is set)
                                                                     │
@@ -58,7 +58,7 @@ Web src/  ── POST */run, GET */status|results ──►  execution-plane
 
 Rules that are in force:
 
-1. **Durable jobs.** `JobStore` persists the job and per-unit checkpoints. A restart resumes non-terminal work. SQLite is the local default. Production uses Postgres (`postgresql+asyncpg://...`). One uvicorn process is the launch shape. More than one process requires Postgres, because claim uses `FOR UPDATE SKIP LOCKED` there.
+1. **Durable jobs.** MongoDB stores jobs, leases, per-unit checkpoints, and callbacks. An unfinished job can resume after its previous lease expires. Run one Uvicorn process.
 2. **No product MongoDB.** Organization id is an opaque string. Credits, audit, and the documents the UI reads stay in the web app.
 3. **No user-facing routes.** Job API, admin job inspection, `/healthz`, `/readyz`.
 4. **Bearer auth** with `hmac.compare_digest`.
@@ -101,10 +101,10 @@ Routes for evals, synthesis, model matcher, health, and admin. Pytest covers the
 - [x] `/readyz` returns 503 when the job store is missing or `ping()` fails.
 - [x] Web clients read `error` from a flat body or from FastAPI `detail`. A missing evaluation (`404` + `not_found`) fails the run and refunds credits. A missing synthesis job fails the Mongo job. Model Matcher already treats HTTP 404 as a failed trial.
 - [x] CI: `.github/workflows/python-api.yml` runs ruff, black, and pytest.
-- [x] Production config template: `.env.production.example` (`EXEC_JOB_DATABASE_URL=postgresql+asyncpg://...`, `EXEC_JOB_SEAL_KEY`, live modes, Model Matcher flag, `EXEC_CONTROL_PLANE_URL`). Leave `MOCK_DEFAULT_SCENARIO` unset on the web process. Real secret values stay out of git.
+- [x] Production config template: `.env.production.example` (`EXEC_JOB_DATABASE_URL=mongodb+srv://.../execution_plane`, `EXEC_JOB_SEAL_KEY`, live modes, Model Matcher flag, `EXEC_CONTROL_PLANE_URL`). Leave `MOCK_DEFAULT_SCENARIO` unset on the web process. Real secret values stay out of git.
 - [x] Automated smoke: `tests/test_launch_smoke.py` finishes an eval, a `from_documents` synthesis, and a Model Matcher trial, and `/metrics` counts each family. Resume after a committed unit is `tests/test_durable_jobs.py`. A live-provider smoke is the operator step in `docs/runbook.md`.
 
-The image is `src-api/services/execution-plane/Dockerfile` (non-root, one uvicorn process). It does not load a `.env` file. Pass the variables in as container env. Do not mount the SQLite file as the production database.
+The image is `src-api/services/execution-plane/Dockerfile` (non-root, one uvicorn process). It does not load a `.env` file. Pass the variables in as container env.
 
 ### Control-plane callbacks
 
@@ -120,7 +120,7 @@ Auth is `INTERNAL_SERVICE_TOKEN`. A repeated result post does not insert a secon
 
 - [x] Prometheus `GET /metrics` (runs started, runs finished by status, run duration). Unauthenticated. Do not expose it publicly.
 - [x] Runbook: `services/execution-plane/docs/runbook.md` (drain, stuck run, bad release).
-- [x] A second process does not take a live lease: `tests/test_durable_jobs.py::test_second_worker_does_not_take_a_live_lease`. Stay on one replica until that test has been run against the production Postgres URL. Postgres claims also use `FOR UPDATE SKIP LOCKED`. SQLite must not run more than one process.
+- [x] A second process cannot take a live lease. The MongoDB integration test also verifies that two competing workers yield a single claim after release.
 
 ---
 
@@ -148,7 +148,7 @@ Launch ✅ readyz, lost-job handling, CI, env template, mock smoke
     │
 Callbacks ✅ web routes + ControlPlaneClient (poll still on)
     │
-Metrics ✅  runbook ✅  second process only after the Postgres lease test
+Metrics ✅  runbook ✅  one Uvicorn process
 ```
 
 ---

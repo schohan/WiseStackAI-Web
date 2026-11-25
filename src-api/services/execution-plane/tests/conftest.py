@@ -3,22 +3,46 @@
 from __future__ import annotations
 
 from collections.abc import AsyncIterator
+from os import environ
+from urllib.parse import urlsplit, urlunsplit
+from uuid import uuid4
 
 import pytest
+import structlog
 from httpx import ASGITransport, AsyncClient
+from pymongo import AsyncMongoClient
 
 from app.config import Settings
 from app.main import create_app
 
 
+@pytest.fixture(autouse=True)
+def reset_structlog():
+    yield
+    structlog.reset_defaults()
+
+
 @pytest.fixture
-def settings(tmp_path) -> Settings:
+async def mongo_job_uri() -> AsyncIterator[str]:
+    base = urlsplit(environ.get("EXEC_TEST_MONGO_URL", "mongodb://127.0.0.1:27017"))
+    database = f"execution_plane_test_{uuid4().hex}"
+    uri = urlunsplit(base._replace(path=f"/{database}"))
+    async with AsyncMongoClient(uri, serverSelectionTimeoutMS=3000) as mongo:
+        await mongo.admin.command("ping")
+        try:
+            yield uri
+        finally:
+            await mongo.drop_database(database)
+
+
+@pytest.fixture
+def settings(mongo_job_uri: str) -> Settings:
     return Settings(
         internal_service_token="test-token",
         default_scenario="success-fast",
         log_level="WARNING",
         inference_mode="mock",
-        job_database_url=f"sqlite+aiosqlite:///{tmp_path}/jobs.db",
+        job_database_url=mongo_job_uri,
     )
 
 

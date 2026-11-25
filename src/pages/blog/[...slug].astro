@@ -1,19 +1,16 @@
 ---
 export const prerender = false;
 
-import { getCollection, render } from "astro:content";
+import { getEntry, render } from "astro:content";
 import MarketingLayout from "../../marketing/layouts/MarketingLayout.astro";
 import Container from "../../marketing/components/Container.astro";
 
-export async function getStaticPaths() {
-  const posts = await getCollection("blog");
-  return posts.map((post) => ({
-    params: { slug: post.id },
-    props: { post },
-  }));
+const slug = Astro.params.slug;
+const post = slug ? await getEntry("blog", slug) : undefined;
+if (!post || post.data.draft) {
+  return new Response("Not found", { status: 404 });
 }
 
-const { post } = Astro.props;
 const { Content } = await render(post);
 ---
 <MarketingLayout

@@ -7,7 +7,7 @@ Phase 0 ✅ Mock API parity
     │
 Phase 1 ✅ Eval runtime, durable jobs, live chat
     │
-Launch: Postgres, live modes, readiness, lost-job handling
+Launch: MongoDB, live modes, readiness, lost-job handling
     │
 Callbacks to the web control plane (poll stays)
     │
@@ -44,7 +44,7 @@ pnpm test:bg:py
 - [x] `/readyz` checks the job database.
 - [x] Web clients unwrap FastAPI `detail.error`. Missing evals refund. Missing synthesis jobs fail.
 - [x] CI workflow: ruff, black, pytest.
-- [ ] Production uses Postgres, `EXEC_JOB_SEAL_KEY`, and live modes. The web process does not set `MOCK_DEFAULT_SCENARIO`.
+- [ ] Production uses MongoDB, `EXEC_JOB_SEAL_KEY`, and live modes. The web process does not set `MOCK_DEFAULT_SCENARIO`.
 - [ ] Smoke: eval, document synthesis, and a model trial survive a process restart.
 
 ---
@@ -65,4 +65,4 @@ Bearer token matches `INTERNAL_SERVICE_TOKEN`. Result posts are idempotent on `r
 
 - `GET /metrics` renders Prometheus text.
 - Runbook: [`runbook.md`](./runbook.md).
-- A second process only after `test_second_worker_does_not_take_a_live_lease` passes against production Postgres.
+- Keep one process until multi-replica routing, cancellation, and failover have been validated.

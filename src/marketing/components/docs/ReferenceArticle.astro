@@ -11,7 +11,7 @@ interface Props {
 
 const { entry, currentPath, defaultSample } = Astro.props;
 const mcpSample = mcpCallSample(entry);
-const curlSample = entry.example.curl;
+const curlSample = entry.example.curl.replace("https://app.example.com/api/", `${Astro.url.origin}/api/`);
 ---
 <DocsLayout
   title={defaultSample === "mcp" ? entry.mcpTool : entry.id}
@@ -44,7 +44,7 @@ const curlSample = entry.example.curl;
         <tbody>
           {entry.inputs.map((input) => (
             <tr class="border-t border-slate-200 dark:border-slate-700">
-              <td class="py-2 pr-3"><code>{input.name}</code></td>
+            <td class="py-2 pr-3"><code>{defaultSample === "curl" ? (entry.restQueryAliases?.[input.name] ?? input.name) : input.name}</code></td>
               <td class="py-2 pr-3">{input.type}</td>
               <td class="py-2 pr-3">{input.required ? "yes" : "no"}</td>
               <td class="py-2">{input.description}</td>
@@ -54,6 +54,9 @@ const curlSample = entry.example.curl;
       </table>
     )}
   </section>
+  {defaultSample === "curl" && (
+    <p class="mt-4 text-sm">Replace the example organization and resource IDs with IDs from your organization.</p>
+  )}
   <section id="result" class="mt-8">
     <h2>Result</h2>
     <ul>

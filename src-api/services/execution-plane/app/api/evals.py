@@ -85,8 +85,6 @@ async def post_eval_run(
     if existing and existing.status in TERMINAL_STATUSES:
         return JSONResponse(status_code=200, content=eval_submit_view(existing, acknowledge=False))
     if existing:
-        schedule_eval(request.app, existing)
-        await request.app.state.job_store.drain()
         return eval_submit_view(existing, acknowledge=True)
 
     entry = registry.register(
@@ -143,7 +141,11 @@ async def get_eval_status(
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
     body = eval_status_body(job_id, entry)
-    if entry.status == "failed" and entry.error_message in {None, "all units failed", "evaluation failed"}:
+    if entry.status == "failed" and entry.error_message in {
+        None,
+        "all units failed",
+        "evaluation failed",
+    }:
         rows = await request.app.state.job_store.list_checkpoints(job_id)
         errors = [
             str(row.payload.get("error")).strip()

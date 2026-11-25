@@ -18,6 +18,8 @@ The canonical shared JSON Schemas live in [`contracts/`](../contracts/). The sch
 
 ## Build and deploy
 
+See the [Deployment Guide](../DeploymentGuide.md) for database provisioning, required production configuration, and optional control-plane bootstrap.
+
 Use `src-api/services/execution-plane/` as the Docker build context. From that directory:
 
 ```bash
@@ -25,7 +27,7 @@ docker build -t wisestack-execution-plane .
 docker run --rm --env-file .env.production -p 8001:8001 wisestack-execution-plane
 ```
 
-Create `.env.production` from [the production example](services/execution-plane/.env.production.example) and set the Postgres URL, job seal key, and service token for your environment. Use the same service token in the Astro app and set its `EXECUTION_PLANE_URL` to the deployed service URL. Check `/readyz` before routing traffic. See the [runbook](services/execution-plane/docs/runbook.md) for deployment checks and recovery.
+Create `.env.production` from [the production example](services/execution-plane/.env.production.example) and set the MongoDB URI including the execution database name, job seal key, and service token for your environment. Use the same service token in the Astro app and set its `EXECUTION_PLANE_URL` to the deployed service URL. Check `/readyz` before routing traffic. See the [runbook](services/execution-plane/docs/runbook.md) for deployment checks and recovery.
 
 ## Getting started
 

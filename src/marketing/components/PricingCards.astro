@@ -1,115 +1,42 @@
 ---
-interface Feature {
-  text: string;
-}
+import {
+  CUSTOMER_PLANS,
+  FREE_SEED_CREDITS,
+  getMonthlyCreditAllowance,
+  getPlanTierConfig,
+} from "../../lib/features/billing/workflows/accounts/plan-config";
+import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
 
-interface Tier {
-  name: string;
-  description: string;
-  price: string;
-  period?: string;
-  featured?: boolean;
-  ctaText: string;
-  ctaHref: string;
-  ctaOutline?: boolean;
-  creditLine?: string;
-  outcomeLine?: string;
-  features: Feature[];
-}
+const descriptions = {
+  free: "Explore the model registry and set up a workspace",
+  starter: "For teams comparing models across several use cases",
+  growth: "For teams with more workspaces and higher usage",
+  business: "For teams with more workspaces and higher usage",
+  enterprise: "For organizations that need planning and governance tools",
+};
 
-const tiers: Tier[] = [
-  {
-    name: "Free",
-    description: "Try the platform — no credit card required",
-    price: "$0",
-    period: "forever",
-    ctaText: "Get Started Free",
-    ctaHref: "/register",
-    creditLine: "1,000 credits included",
-    outcomeLine: "≈ 1,000 test cases or explore at your pace",
-    features: [
-      { text: "Browse model registry" },
-      { text: "Unlimited workspaces (up to 3)" },
-      { text: "1 GB storage" },
-      { text: "1,000 evaluation credits to start" },
-      { text: "Community support" },
-    ],
-  },
-  {
-    name: "Starter",
-    description: "For teams running regular evaluations",
-    price: "$99",
-    period: "/org/month",
-    featured: true,
-    ctaText: "Start Free",
-    ctaHref: "/register?plan=starter",
-    creditLine: "10,000 credits / month",
-    outcomeLine: "≈ 10 full eval runs or ≈ 100k monitored interactions",
-    features: [
-      { text: "Everything in Free, plus:" },
-      { text: "Unlimited users & workspaces" },
-      { text: "5 GB storage · 1 monitored evaluation" },
-      { text: "Buy more credits anytime from $100" },
-      { text: "Email support" },
-    ],
-  },
-  {
-    name: "Growth",
-    description: "For teams scaling evals and drift monitoring",
-    price: "$499",
-    period: "/org/month",
-    ctaText: "Start Free",
-    ctaHref: "/register?plan=growth",
-    creditLine: "100,000 credits / month",
-    outcomeLine: "≈ 100 full eval runs or ≈ 1M monitored interactions",
-    features: [
-      { text: "Everything in Starter, plus:" },
-      { text: "Drift monitoring (credit-metered)" },
-      { text: "50 GB storage · 5 monitored evaluations" },
-      { text: "Multi-dimensional analysis & exports" },
-      { text: "Priority support" },
-    ],
-  },
-  {
-    name: "Business",
-    description: "For platform teams with heavy usage",
-    price: "$1,999",
-    period: "/org/month",
-    ctaText: "Start Free",
-    ctaHref: "/register?plan=business",
-    creditLine: "500,000 credits / month",
-    outcomeLine: "≈ 500 full evaluation runs",
-    features: [
-      { text: "Everything in Growth, plus:" },
-      { text: "Cost planning portfolio & guardrails" },
-      { text: "250 GB storage · 25 monitored evaluations" },
-      { text: "Webhook integrations" },
-      { text: "Dedicated support" },
-    ],
-  },
-  {
-    name: "Enterprise",
-    description: "Governance, compliance, and contracted credit pools",
-    price: "Custom",
-    ctaText: "Contact Sales",
-    ctaHref: "/contact",
-    ctaOutline: true,
-    features: [
-      { text: "Everything in Business, plus:" },
-      { text: "Compliance policies & posture dashboard" },
-      { text: "Decision, conformity & planning exports" },
-      { text: "Scoped API keys & signed webhooks" },
-      { text: "Annual credit commit & invoicing" },
-    ],
-  },
-];
+const tiers = CUSTOMER_PLANS.map((plan) => {
+  const tier = getPlanTierConfig(plan);
+  const monthlyCredits = getMonthlyCreditAllowance(plan);
+  return {
+    ...tier,
+    description: descriptions[plan],
+    price: tier.priceUsdMonthly === null ? "Custom" : `$${tier.priceUsdMonthly}`,
+    period: tier.priceUsdMonthly ? "/org/month" : "",
+    creditLine: plan === "free"
+      ? `${FREE_SEED_CREDITS.toLocaleString("en-US")} one-time starting credits`
+      : monthlyCredits > 0
+        ? `${monthlyCredits.toLocaleString("en-US")} credits per month`
+        : "",
+    ctaText: tier.contactSales ? "Contact Sales" : "Get Started Free",
+    ctaHref: tier.contactSales ? "/contact" : "/register",
+  };
+});
 ---
 
-<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-5 gap-6 xl:gap-4 items-start">
+<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 xl:gap-4">
   {tiers.map((tier) => (
-    <div class:list={["mkt-pricing-card", tier.featured && "mkt-pricing-card--featured"]}>
-      {tier.featured && <span class="mkt-pricing-badge">Most Popular</span>}
-
+    <div class="mkt-pricing-card">
       <div class="mb-6">
         <h3 class="text-lg font-semibold text-slate-900 dark:text-white">{tier.name}</h3>
         <p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{tier.description}</p>
@@ -123,9 +50,6 @@ const tiers: Tier[] = [
       {tier.creditLine && (
         <div class="mb-6 text-sm">
           <p class="font-medium text-slate-800 dark:text-slate-200">{tier.creditLine}</p>
-          {tier.outcomeLine && (
-            <p class="text-slate-500 dark:text-slate-400 mt-1 text-xs leading-relaxed">{tier.outcomeLine}</p>
-          )}
         </div>
       )}
 
@@ -133,11 +57,9 @@ const tiers: Tier[] = [
         href={tier.ctaHref}
         class:list={[
           "w-full text-center font-semibold py-3 px-6 rounded-button transition-colors text-sm",
-          tier.ctaOutline
+          tier.contactSales
             ? "border-2 border-slate-300 dark:border-gray-600 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-gray-700"
-            : tier.featured
-              ? "bg-brand-600 text-white hover:bg-brand-500 shadow-sm"
-              : "bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900",
+            : "bg-brand-50 dark:bg-brand-950 text-brand-700 dark:text-brand-300 hover:bg-brand-100 dark:hover:bg-brand-900",
         ]}
       >
         {tier.ctaText}
@@ -145,25 +67,9 @@ const tiers: Tier[] = [
 
       <hr class="my-8 border-slate-200 dark:border-gray-700" />
 
-      <ul class="space-y-3 flex-1">
-        {tier.features.map((feature) => (
-          <li class="flex items-start gap-3 text-sm text-slate-700 dark:text-slate-300">
-            <svg
-              xmlns="http://www.w3.org/2000/svg"
-              class="w-5 h-5 text-brand-600 dark:text-brand-400 shrink-0 mt-0.5"
-              viewBox="0 0 20 20"
-              fill="currentColor"
-            >
-              <path
-                fill-rule="evenodd"
-                d="M16.704 4.153a.75.75 0 0 1 .143 1.052l-8 10.5a.75.75 0 0 1-1.127.075l-4.5-4.5a.75.75 0 0 1 1.06-1.06l3.894 3.893 7.48-9.817a.75.75 0 0 1 1.05-.143Z"
-                clip-rule="evenodd"
-              />
-            </svg>
-            <span>{feature.text}</span>
-          </li>
-        ))}
-      </ul>
+      <p class="text-sm text-slate-700 dark:text-slate-300">
+        {tier.maxWorkspaces === 1 ? "1 workspace" : `${formatTierLimit(tier.maxWorkspaces)} workspaces`}
+      </p>
     </div>
   ))}
 </div>

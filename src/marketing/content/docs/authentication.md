@@ -18,7 +18,7 @@ A call is allowed only when the permission is on the key and the person who crea
 
 ## Plan flag
 
-`enableApiAccess` is off on the free plan and on for paid plans. A key for an organization with the flag off receives `403` and `API_ACCESS_DISABLED`.
+By default, `enableApiAccess` is off on Free and on for paid plans. A key for an organization with the flag off receives `403` and `API_ACCESS_DISABLED`.
 
 ## 401 and 403
 

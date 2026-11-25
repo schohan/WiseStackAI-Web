@@ -234,7 +234,7 @@ graph LR
 | Idempotency | `run_id` is canonical; status callbacks are idempotent (status transitions are monotonic; web rejects regressions with 409). |
 | Observability | Each web service emits structured JSON logs with `run_id` correlation. |
 | Failure modes | Python failure → web Control Plane refunds credits, marks `failed`, stores `errorDetails`. Sandbox kill → run fails, no leaked containers (Python responsibility). |
-| Scaling | Web app scales as a stateless HTTP service. The execution plane uses one process until Postgres leases are the deploy gate. There is no BullMQ consumer. |
+| Scaling | Web app scales as a stateless HTTP service. The execution plane uses one process because active job registries are process-local. There is no BullMQ consumer. |
 
 ---
 

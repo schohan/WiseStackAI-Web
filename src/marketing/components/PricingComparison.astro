@@ -1,81 +1,55 @@
 ---
+import {
+  CUSTOMER_PLANS,
+  FREE_SEED_CREDITS,
+  getMonthlyCreditAllowance,
+  getPlanTierConfig,
+} from "../../lib/features/billing/workflows/accounts/plan-config";
+import { formatTierLimit } from "../../lib/features/billing/workflows/accounts/plan-tiers";
+import { DEFAULT_FEATURE_FLAGS, type FeatureFlagKey } from "../../lib/modules/system-config/system-config.schema";
+import type { OrganizationPlan } from "../../lib/modules/organization/organization.schema";
+
 type CellValue = boolean | string;
 
 interface FeatureRow {
   name: string;
-  free: CellValue;
-  team: CellValue;
-  platform: CellValue;
-  enterprise: CellValue;
+  value: (plan: OrganizationPlan) => CellValue;
 }
 
-interface FeatureCategory {
-  category: string;
-  rows: FeatureRow[];
-}
-
-const categories: FeatureCategory[] = [
+const categories: { category: string; rows: FeatureRow[] }[] = [
   {
-    category: "Core Features",
+    category: "Plan limits",
     rows: [
-      { name: "Model registry browsing", free: true, team: true, platform: true, enterprise: true },
-      { name: "Preset creation", free: "1", team: "Unlimited", platform: "Unlimited", enterprise: "Unlimited" },
-      { name: "Multi-dimensional analysis", free: false, team: true, platform: true, enterprise: true },
-      { name: "Three-tier recommendations", free: false, team: true, platform: true, enterprise: true },
+      { name: "Workspaces", value: (plan) => formatTierLimit(getPlanTierConfig(plan).maxWorkspaces) },
+      {
+        name: "Included credits",
+        value: (plan) => {
+          if (plan === "free") return `${FREE_SEED_CREDITS.toLocaleString("en-US")} one time`;
+          const monthlyCredits = getMonthlyCreditAllowance(plan);
+          return monthlyCredits > 0 ? `${monthlyCredits.toLocaleString("en-US")} / month` : "Contact sales";
+        },
+      },
     ],
   },
   {
-    category: "Evaluation",
+    category: "Default plan access",
     rows: [
-      { name: "Golden dataset uploads", free: "1", team: "Unlimited", platform: "Unlimited", enterprise: "Unlimited" },
-      { name: "Custom evaluations", free: "5/month", team: "Unlimited", platform: "Unlimited", enterprise: "Unlimited" },
-      { name: "Share & export results", free: false, team: true, platform: true, enterprise: true },
-      { name: "Decision history", free: false, team: true, platform: true, enterprise: true },
-    ],
-  },
-  {
-    category: "Cost Management",
-    rows: [
-      { name: "Cost planning portfolio", free: false, team: false, platform: true, enterprise: true },
-      { name: "Cost simulation & forecasting", free: false, team: false, platform: true, enterprise: true },
-      { name: "Cost guardrails", free: false, team: false, platform: true, enterprise: true },
-      { name: "Financial reports", free: false, team: false, platform: true, enterprise: true },
-      { name: "Drift monitoring & alerts", free: false, team: false, platform: true, enterprise: true },
-    ],
-  },
-  {
-    category: "Compliance & Governance",
-    rows: [
-      { name: "Compliance policies", free: false, team: false, platform: false, enterprise: true },
-      { name: "Compliance dashboard", free: false, team: false, platform: false, enterprise: true },
-      { name: "Audit-ready reports", free: false, team: false, platform: false, enterprise: true },
-      { name: "Governance audit trail", free: false, team: false, platform: false, enterprise: true },
-      { name: "Data residency filtering", free: false, team: false, platform: false, enterprise: true },
-      { name: "Fixed-role access controls", free: false, team: true, platform: true, enterprise: true },
-    ],
-  },
-  {
-    category: "Integrations",
-    rows: [
-      { name: "API access", free: false, team: "Rate limited", platform: "Standard", enterprise: "Unlimited" },
-      { name: "Webhook integrations", free: false, team: false, platform: true, enterprise: true },
-      { name: "Slack incoming webhooks", free: false, team: false, platform: true, enterprise: true },
-    ],
-  },
-  {
-    category: "Support",
-    rows: [
-      { name: "Community", free: true, team: true, platform: true, enterprise: true },
-      { name: "Email", free: false, team: true, platform: true, enterprise: true },
-      { name: "Priority", free: false, team: false, platform: true, enterprise: true },
-      { name: "Dedicated", free: false, team: false, platform: false, enterprise: true },
+      planFeature("Model registry", "enableModelRegistry"),
+      planFeature("Cost planning", "enableTcoDashboard"),
+      planFeature("Cost guardrails", "enableCostGuardrails"),
+      planFeature("Compliance policies and dashboard", "enableComplianceDashboard"),
+      planFeature("Governance reports", "enableEnterpriseReports"),
+      planFeature("REST API and MCP", "enableApiAccess"),
+      planFeature("Webhooks", "enableWebhooks"),
     ],
   },
 ];
 
-const tierNames = ["Free", "Team", "Platform", "Enterprise"] as const;
-const tierKeys = ["free", "team", "platform", "enterprise"] as const;
+function planFeature(name: string, flag: FeatureFlagKey): FeatureRow {
+  return { name, value: (plan) => DEFAULT_FEATURE_FLAGS[plan][flag] };
+}
 ---
+
 
 <div class="overflow-x-auto -mx-4 sm:mx-0">
   <table class="w-full min-w-[640px] border-collapse text-sm">
@@ -84,16 +58,9 @@ const tierKeys = ["free", "team", "platform", "enterprise"] as const;
         <th class="text-left py-4 px-4 font-semibold text-slate-900 dark:text-white w-[240px]">
           Feature
         </th>
-        {tierNames.map((name, i) => (
-          <th
-            class:list={[
-              "py-4 px-4 text-center font-semibold",
-              i === 1
-                ? "text-brand-600 dark:text-brand-400"
-                : "text-slate-900 dark:text-white",
-            ]}
-          >
-            {name}
+        {CUSTOMER_PLANS.map((plan) => (
+          <th scope="col" class="py-4 px-4 text-center font-semibold text-slate-900 dark:text-white">
+            {getPlanTierConfig(plan).name}
           </th>
         ))}
       </tr>
@@ -103,7 +70,7 @@ const tierKeys = ["free", "team", "platform", "enterprise"] as const;
         <>
           <tr>
             <td
-              colspan={5}
+              colspan={CUSTOMER_PLANS.length + 1}
               class="pt-8 pb-3 px-4 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-gray-700"
             >
               {cat.category}
@@ -111,11 +78,11 @@ const tierKeys = ["free", "team", "platform", "enterprise"] as const;
           </tr>
           {cat.rows.map((row) => (
             <tr class="border-b border-slate-100 dark:border-gray-800">
-              <td class="py-3.5 px-4 text-slate-700 dark:text-slate-300">
+              <th scope="row" class="py-3.5 px-4 text-left font-normal text-slate-700 dark:text-slate-300">
                 {row.name}
-              </td>
-              {tierKeys.map((key) => {
-                const val = row[key];
+              </th>
+              {CUSTOMER_PLANS.map((plan) => {
+                const val = row.value(plan);
                 return (
                   <td class="py-3.5 px-4 text-center">
                     {val === true ? (
@@ -148,3 +115,8 @@ const tierKeys = ["free", "team", "platform", "enterprise"] as const;
     </tbody>
   </table>
 </div>
+
+<p class="mt-4 text-sm text-slate-600 dark:text-slate-400">
+  Model Matcher, evaluation runs, and drift monitoring are enabled per organization.
+  Usage charges depend on the operation and its settings.
+</p>

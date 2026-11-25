@@ -30,14 +30,14 @@ There is no queue. Poll is how the web app learns status today. Control-plane ca
 
 ## Constraints that are still in force
 
-1. **Job database, one process at launch.** `JobStore` is created in `lifespan`. SQLite (`EXEC_JOB_DATABASE_URL`, default `sqlite+aiosqlite:///./data/jobs.db`) is for local runs. Production uses Postgres (`postgresql+asyncpg://...`). Registries mirror the store for the running process. Stay on one uvicorn process until a second process is tested against Postgres leases.
+1. **Job database, one process at launch.** `JobStore` uses MongoDB (`EXEC_JOB_DATABASE_URL`, default `mongodb://localhost:27017/execution_plane`). Registries mirror persisted state in the running process. MongoDB uses conditional updates to claim expired leases.
 2. **No product MongoDB and no user identity.** `organization_id` is an opaque string on the payload. Auth is one shared service token. `EXEC_JOB_SEAL_KEY` is required when any live mode is on. `api_key` values are sealed in the job database and removed after a terminal status.
 3. **Poll is the contract.** Status, results, and traces are GET endpoints. When `EXEC_CONTROL_PLANE_URL` is set, eval runs also POST status, trace, and result to the web app. An empty URL disables those posts. A callback failure does not fail the job.
 4. **Contracts are the HTTP surface.** Repo-root `contracts/*.schema.json` is what the web Zod modules mirror. Python checks the same fields with Pydantic models in `app/core/schemas.py`. Extra keys on submit bodies are rejected (`extra="forbid"` on the request models).
 
 ## Process startup
 
-`create_app` in `app/main.py` builds the FastAPI app and mounts five routers: health, admin, evals, synthesis, model matcher. `lifespan` loads `Settings.from_env()`, configures structlog JSON logs, opens `JobStore`, and allocates three registries backed by that store. It resumes non-terminal jobs, then starts a lease heartbeat. Shutdown releases leases and closes the store. Tests use the same lifespan with a temporary SQLite file (`tests/conftest.py`).
+`create_app` in `app/main.py` builds the FastAPI app and mounts five routers: health, admin, evals, synthesis, model matcher. `lifespan` loads `Settings.from_env()`, configures structlog JSON logs, opens `JobStore`, and allocates three registries backed by that store. It resumes non-terminal jobs, then starts a lease heartbeat. Shutdown releases leases and closes the store. Tests use the same lifespan with a disposable MongoDB database (`tests/conftest.py`).
 
 Settings prefer `EXEC_*` names and fall back to the unprefixed names the web app and the Node mock already use (`INTERNAL_SERVICE_TOKEN`, `MOCK_DEFAULT_SCENARIO`, `OPENROUTER_API_KEY`, and so on). The full table is in [Maintaining the service](./maintaining.md).
 
@@ -127,7 +127,7 @@ Mock scenario names that change behavior: `fail-run` (job fails, no outputs), `a
 
 ## What this design gives up
 
-- **Single process.** Two uvicorn workers without Postgres can claim the same SQLite row. Launch with one process. Postgres `FOR UPDATE SKIP LOCKED` is what makes a second process safe, and that still needs a deploy test.
+- **Single process.** Deploy one Uvicorn process. Job and callback claims are atomic in MongoDB. Active registries and cancellation are process-local.
 - **Live mode is opt-in.** `EXEC_INFERENCE_MODE` and `EXEC_SYNTHESIS_MODE` default to `mock`. A web process with `MOCK_DEFAULT_SCENARIO` set never reaches the eval runtime.
 - **Generated models.** `schemas.py` can drift from `contracts/` because the generator output is not what the handlers import.
 

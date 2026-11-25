@@ -1,5 +1,10 @@
 import { NodeSDK, tracing } from '@opentelemetry/sdk-node';
-import { getNodeAutoInstrumentations } from '@opentelemetry/auto-instrumentations-node';
+import { DnsInstrumentation } from '@opentelemetry/instrumentation-dns';
+import { FsInstrumentation } from '@opentelemetry/instrumentation-fs';
+import { HttpInstrumentation } from '@opentelemetry/instrumentation-http';
+import { MongoDBInstrumentation } from '@opentelemetry/instrumentation-mongodb';
+import { NetInstrumentation } from '@opentelemetry/instrumentation-net';
+import { UndiciInstrumentation } from '@opentelemetry/instrumentation-undici';
 
 let started = false;
 
@@ -25,9 +30,24 @@ export async function startTelemetry() {
   if (started) return;
   if (!telemetryEnabled) return;
 
+  const enabled = process.env.OTEL_NODE_ENABLED_INSTRUMENTATIONS?.split(',').map((name) => name.trim());
+  const disabled = new Set(
+    process.env.OTEL_NODE_DISABLED_INSTRUMENTATIONS?.split(',').map((name) => name.trim()),
+  );
+  const instrumentations = [
+    ['dns', DnsInstrumentation],
+    ['fs', FsInstrumentation],
+    ['http', HttpInstrumentation],
+    ['mongodb', MongoDBInstrumentation],
+    ['net', NetInstrumentation],
+    ['undici', UndiciInstrumentation],
+  ] as const;
+
   const consoleTraceExporter = new tracing.ConsoleSpanExporter();
   const sdk = new NodeSDK({
-    instrumentations: [getNodeAutoInstrumentations()],
+    instrumentations: instrumentations
+      .filter(([name]) => (enabled ? enabled.includes(name) : name !== 'fs') && !disabled.has(name))
+      .map(([, Instrumentation]) => new Instrumentation()),
     spanProcessors: [new tracing.SimpleSpanProcessor(consoleTraceExporter)],
     spanLimits,
   });

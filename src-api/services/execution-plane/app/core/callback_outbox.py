@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 
 import structlog
+from pymongo.errors import PyMongoError
 
 from app.core.control_plane_client import ControlPlaneClient
 from app.core.job_store import JobStore
@@ -30,7 +31,11 @@ class CallbackOutboxWorker:
         if not self._client.enabled:
             return 0
         delivered = 0
-        for item in await self._store.claim_callbacks():
+        for _ in range(20):
+            claims = await self._store.claim_callbacks(limit=1)
+            if not claims:
+                break
+            item = claims[0]
             try:
                 await self._client.post(item.path, item.body)
             except Exception as err:  # noqa: BLE001
@@ -43,7 +48,7 @@ class CallbackOutboxWorker:
                 )
                 logger.warning(
                     "callback_delivery_failed",
-                    callback_id=item.callback_id,
+                    callback_id=str(item.callback_id),
                     event_type=item.event_type,
                     attempt=item.attempt_count + 1,
                     error_type=type(err).__name__,
@@ -59,9 +64,11 @@ class CallbackOutboxWorker:
         return delivered
 
     async def run(self, stop: asyncio.Event) -> None:
-        await self._store.reset_stuck_callbacks()
         while not stop.is_set():
-            await self.deliver_ready()
+            try:
+                await self.deliver_ready()
+            except PyMongoError as err:
+                logger.warning("callback outbox unavailable", error_type=type(err).__name__)
             try:
                 await asyncio.wait_for(stop.wait(), timeout=self._poll_seconds)
             except TimeoutError:

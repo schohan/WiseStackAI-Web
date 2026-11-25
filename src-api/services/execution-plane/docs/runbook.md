@@ -1,6 +1,8 @@
 # Execution plane runbook
 
-The process is one uvicorn worker. Jobs live in Postgres (`EXEC_JOB_DATABASE_URL`). The web app polls and, when `EXEC_CONTROL_PLANE_URL` is set, also receives status, trace, and result posts. Polling still finishes a run if a callback fails.
+The process is one uvicorn worker. Jobs live in MongoDB (`EXEC_JOB_DATABASE_URL`). The web app polls and, when `EXEC_CONTROL_PLANE_URL` is set, also receives status, trace, and result posts. Polling still finishes a run if a callback fails.
+
+Jobs, checkpoints, and outbox events use majority writes. Large payloads use GridFS in the same database. Include its `job_content.files` and `job_content.chunks` collections in backups.
 
 Production variables are listed in `.env.production.example`. Leave `MOCK_DEFAULT_SCENARIO` unset on the web process.
 
@@ -20,17 +22,16 @@ Splunk mode posts to `EXEC_SPLUNK_HEC_URL` with sourcetype `wisestack:workflow`.
 
 1. `GET /healthz` is process liveness. `GET /readyz` is the job database. A 503 on `/readyz` means the database is down. Fix that before looking at scoring.
 2. `GET /admin/jobs/evals/{id}` (or synthesis, or model-matcher) shows status, progress, and error.
-3. If the row is `queued` or `running` and `lease_expires_at` is in the past, restart the process. Startup claims expired leases and resumes.
+3. If an unfinished job has an expired lease from a previous worker, the running process claims it on its next lease maintenance cycle.
 4. If the lease is held and progress is not moving, read logs for that `run_id`. A provider 4xx is permanent for that unit. 429 and 5xx retry up to `EXEC_UNIT_MAX_ATTEMPTS`.
 5. If the web document stays `running` after the execution-plane row is gone, the next poll gets `404` `not_found`. Evaluations fail and refund. Synthesis jobs fail. Model Matcher trials fail and refund.
 
 ## Bad release
 
-1. Roll the image back. The job database is outside the container, so queued and running work resumes on the previous image.
-2. Do not switch `EXEC_JOB_DATABASE_URL` to the SQLite file in the container. That file is not durable and is not safe for more than one process.
+Roll back to an image that uses the same MongoDB job store. Preserve the database and seal key so unfinished jobs can resume.
 
 ## More than one process
 
-Stay on one replica until a Postgres deploy has passed `tests/test_durable_jobs.py::test_second_worker_does_not_take_a_live_lease` against that database. The lease check is what stops a second process from taking a live job. Postgres also uses `FOR UPDATE SKIP LOCKED` when claiming. SQLite does not. Do not raise the replica count on SQLite.
+Deploy one replica. MongoDB claims expired jobs and ready callbacks with conditional atomic updates. Callback delivery is at least once. Validate routing, cancellation, and failover on the target deployment before adding replicas because active job registries are process-local.
 
 `GET /metrics` is unauthenticated Prometheus text: runs started, runs finished by status, and run duration. Keep it off the public internet.

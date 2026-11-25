@@ -25,6 +25,9 @@ Drop-in replacement for `mocks/execution-plane/` on the same HTTP surface.
 
 ## Quick start
 
+Start MongoDB locally (for example, run `./scripts/mongostart` from the repo root) or
+set `EXEC_JOB_DATABASE_URL` to a reachable MongoDB URI with a dedicated database name.
+
 ```bash
 cd src-api/services/execution-plane
 python -m venv .venv
@@ -48,6 +51,9 @@ INTERNAL_SERVICE_TOKEN=dev-token
 
 ## Tests
 
+Tests create and drop isolated databases on the local MongoDB server. Set
+`EXEC_TEST_MONGO_URL` to use a separate test server.
+
 ```bash
 cd src-api/services/execution-plane
 pytest
@@ -60,6 +66,7 @@ pytest
 | `INTERNAL_SERVICE_TOKEN` | `dev-token` | Also reads `EXEC_INTERNAL_SERVICE_TOKEN` |
 | `MOCK_DEFAULT_SCENARIO` | `success-realistic` | Also reads `EXEC_DEFAULT_SCENARIO` |
 | `MOCK_EXECUTION_PLANE_PORT` | `8001` | Also reads `EXEC_PORT` |
+| `EXEC_JOB_DATABASE_URL` | `mongodb://localhost:27017/execution_plane` | MongoDB URI with database name. |
 | `EXEC_MAX_CONCURRENT_RECORDS_PER_RUN` | `8` | Per-run record concurrency |
 | `FEATURE_OPENROUTER_MODEL_MATCHER` | off | Also `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER`. Live Model Matcher chat when true and API key set. `FEATURE_OPENROUTER_TRIALS` and `EXEC_FEATURE_OPENROUTER_TRIALS` are still read as fallbacks. |
 | `OPENROUTER_API_KEY` | — | Also `EXEC_OPENROUTER_API_KEY`. Required for live Model Matcher runs. |

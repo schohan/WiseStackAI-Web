@@ -33,6 +33,7 @@ export interface Capability {
   errors: string[];
   mcpTool: string;
   rest: { method: "GET" | "POST" | "PUT" | "DELETE"; path: string };
+  restQueryAliases?: Record<string, string>;
   example: CapabilityExample;
 }
 
@@ -44,6 +45,7 @@ function curl(
   path: string,
   args: Record<string, unknown>,
   body?: Record<string, unknown>,
+  queryAliases?: Record<string, string>,
 ): string {
   let resolved = path.replace(":orgId", ORG);
   for (const [key, value] of Object.entries(args)) {
@@ -56,7 +58,7 @@ function curl(
     for (const [key, value] of Object.entries(args)) {
       if (resolved.includes(`:${key}`) || path.includes(`:${key}`)) continue;
       if (value === undefined) continue;
-      query.set(key, Array.isArray(value) ? value.join(",") : String(value));
+      query.set(queryAliases?.[key] ?? key, Array.isArray(value) ? value.join(",") : String(value));
     }
   }
   const qs = query.toString();
@@ -89,10 +91,13 @@ function entry(
         rest.rest.path,
         exampleArgs,
         curlBody,
+        rest.restQueryAliases,
       ),
     },
   };
 }
+
+const matcherQueryAliases = { categoryId: "category", providerSlugs: "providers" };
 
 export const CAPABILITIES: readonly Capability[] = [
   entry({
@@ -104,6 +109,7 @@ export const CAPABILITIES: readonly Capability[] = [
     completion: "sync",
     mcpTool: "find_cheap_models",
     rest: { method: "GET", path: "/api/orgs/:orgId/model-matcher/preview" },
+    restQueryAliases: matcherQueryAliases,
     inputs: [
       { name: "categoryId", type: "string", required: true, description: "Scoring category id." },
       { name: "providerSlugs", type: "string[]", required: false, description: "Limit the ranking to these providers." },
@@ -114,7 +120,7 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "totalMatching", type: "number", required: true, description: "How many models matched before topN." },
     ],
     errors: ["VALIDATION_ERROR", "API_ACCESS_DISABLED", "KEY_PERMISSION_DENIED"],
-    exampleArgs: { categoryId: "chat", topN: 5 },
+    exampleArgs: { categoryId: "text-generation", topN: 5 },
   }),
   entry({
     id: "compare-models",
@@ -144,6 +150,7 @@ export const CAPABILITIES: readonly Capability[] = [
     completion: "sync",
     mcpTool: "estimate_model_matcher",
     rest: { method: "GET", path: "/api/orgs/:orgId/model-matcher/estimate" },
+    restQueryAliases: matcherQueryAliases,
     inputs: [
       { name: "categoryId", type: "string", required: true, description: "Scoring category to estimate." },
       { name: "providerSlugs", type: "string[]", required: false, description: "Provider filter." },
@@ -155,7 +162,7 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "sufficient", type: "boolean", required: true, description: "Whether the balance covers the estimate." },
     ],
     errors: ["FEATURE_DISABLED", "VALIDATION_ERROR"],
-    exampleArgs: { categoryId: "chat", topN: 3 },
+    exampleArgs: { categoryId: "text-generation", topN: 3 },
   }),
   entry({
     id: "run-model-matcher",
@@ -181,8 +188,8 @@ export const CAPABILITIES: readonly Capability[] = [
       { name: "status", type: "string", required: true, description: "queued or running when the call returns." },
     ],
     errors: ["INSUFFICIENT_CREDITS", "FEATURE_DISABLED", "VALIDATION_ERROR"],
-    exampleArgs: { presetId: "preset_123", categoryId: "chat", prompt: "Summarize this invoice." },
-    curlBody: { presetId: "preset_123", categoryId: "chat", prompt: "Summarize this invoice." },
+    exampleArgs: { presetId: "preset_123", categoryId: "text-generation", prompt: "Summarize this invoice." },
+    curlBody: { presetId: "preset_123", categoryId: "text-generation", prompt: "Summarize this invoice." },
   }),
   entry({
     id: "get-model-matcher",

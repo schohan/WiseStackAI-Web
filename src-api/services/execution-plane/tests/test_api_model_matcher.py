@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import time
-
 from datetime import UTC, datetime
 
 import pytest
@@ -208,7 +207,7 @@ async def test_model_matcher_all_fail(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
-async def test_model_matcher_live_openrouter_when_flag_enabled(tmp_path) -> None:
+async def test_model_matcher_live_openrouter_when_flag_enabled(mongo_job_uri) -> None:
     settings = Settings(
         internal_service_token="test-token",
         default_scenario="success-fast",
@@ -216,14 +215,18 @@ async def test_model_matcher_live_openrouter_when_flag_enabled(tmp_path) -> None
         feature_openrouter_model_matcher=True,
         openrouter_api_key="sk-test",
         job_seal_key="test-seal",
-        job_database_url=f"sqlite+aiosqlite:///{tmp_path}/jobs.db",
+        job_database_url=mongo_job_uri,
     )
     app = create_app(settings)
     app.state.settings = settings
 
-    async def fake_chat(inference_id: str, prompt: str, context: str | None) -> ModelMatcherRunOutput:
+    async def fake_chat(
+        inference_id: str, prompt: str, context: str | None
+    ) -> ModelMatcherRunOutput:
         del prompt, context
-        return ModelMatcherRunOutput(inference_id=inference_id, text=f"Live {inference_id}", token_count=7)
+        return ModelMatcherRunOutput(
+            inference_id=inference_id, text=f"Live {inference_id}", token_count=7
+        )
 
     from app.core import job_launch
 
@@ -316,9 +319,7 @@ async def test_live_runner_hides_provider_token_limit_from_the_customer() -> Non
         "and adjust the key's monthly limit"
     )
 
-    async def limited(
-        inference_id: str, prompt: str, context: str | None
-    ) -> ModelMatcherRunOutput:
+    async def limited(inference_id: str, prompt: str, context: str | None) -> ModelMatcherRunOutput:
         del prompt, context
         if inference_id.endswith("beta"):
             return ModelMatcherRunOutput(inference_id=inference_id, text="ok")

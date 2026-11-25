@@ -46,7 +46,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -101,7 +101,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -156,7 +156,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -211,7 +211,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -266,7 +266,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -321,7 +321,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -376,7 +376,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -431,7 +431,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -486,7 +486,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -541,7 +541,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -596,7 +596,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",
@@ -651,7 +651,7 @@
     "metadata": {
       "scenarioId": "SQL_GENERATION",
       "catalog": "curated",
-      "dialect": "postgres"
+      "dialect": "sql"
     },
     "tags": [
       "sql_generation",

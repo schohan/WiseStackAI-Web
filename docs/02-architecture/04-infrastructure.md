@@ -11,7 +11,7 @@ Useful checks are `pnpm test:run`, `pnpm test:contracts`, `pnpm check:isolation`
 
 ## Deployment boundaries
 
-The Astro Node adapter builds a standalone server with `pnpm build`. The Python service has its own [Dockerfile](../../src-api/services/execution-plane/Dockerfile) and [.env.production.example](../../src-api/services/execution-plane/.env.production.example). Keep the MongoDB and Execution Plane job database independently durable. The Python runbook describes a single Uvicorn worker with Postgres, plus drain, restart, and rollback procedures. Live provider modes require the appropriate provider configuration and `EXEC_JOB_SEAL_KEY`.
+The Astro Node adapter builds a standalone server with `pnpm build`. The Python service has its own [Dockerfile](../../src-api/services/execution-plane/Dockerfile) and [.env.production.example](../../src-api/services/execution-plane/.env.production.example). Use a durable MongoDB deployment with a separate execution database and credentials. The Python runbook describes a single Uvicorn worker with MongoDB, plus drain, restart, and rollback procedures. Live provider modes require the appropriate provider configuration and `EXEC_JOB_SEAL_KEY`.
 
 See [production readiness](../production-readiness.md) for the proposed web release gates and cutover checks.
 

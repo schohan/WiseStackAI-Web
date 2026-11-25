@@ -12,18 +12,22 @@ from httpx import AsyncClient
 
 from app.config import Settings
 from app.core.evaluation_runtime import EvaluationRuntime
-from app.core.inference_client import InferenceResponse, MockInferenceClient, ProviderInferenceClient
+from app.core.inference_client import (
+    InferenceResponse,
+    MockInferenceClient,
+    ProviderInferenceClient,
+)
 from app.core.job_registry import JobRegistry
-from app.core.job_store import JobStore
+from app.core.job_store import CallbackOutboxItem, JobSnapshot, JobStore
 from app.core.schemas import EvalSubmitPayload, GoldenSynthesisRequest, ModelMeta
 from app.core.synthesis_job_registry import SynthesisJobRegistry
 from app.core.synthesis_live_runner import run_live_synthesis
 from tests.conftest import AUTH_HEADERS, eval_submit_body, runtime_submit_body
 
 
-def _store(tmp_path, name: str, *, owner: str, seal_key: str | None = None) -> JobStore:
+def _store(mongo_job_uri: str, *, owner: str, seal_key: str | None = None) -> JobStore:
     return JobStore(
-        f"sqlite+aiosqlite:///{tmp_path}/{name}.db",
+        mongo_job_uri,
         seal_key=seal_key,
         owner=owner,
         lease_seconds=60,
@@ -41,11 +45,13 @@ class _CountingInference:
 
 
 @pytest.mark.asyncio
-async def test_second_worker_does_not_take_a_live_lease(tmp_path) -> None:
-    owner_a = _store(tmp_path, "lease", owner="worker-a")
+async def test_second_worker_does_not_take_a_live_lease(mongo_job_uri: str) -> None:
+    owner_a = _store(mongo_job_uri, owner="worker-a")
     await owner_a.setup()
     registry = JobRegistry(owner_a)
-    payload = EvalSubmitPayload.model_validate(runtime_submit_body("run_lease", sample_count=1, model_count=1))
+    payload = EvalSubmitPayload.model_validate(
+        runtime_submit_body("run_lease", sample_count=1, model_count=1)
+    )
     registry.register(
         run_id="run_lease",
         status="queued",
@@ -64,16 +70,114 @@ async def test_second_worker_does_not_take_a_live_lease(tmp_path) -> None:
     await owner_b.setup()
     try:
         assert await owner_b.claim_resumable() == []
-        claimed = await owner_a.claim_resumable()
-        assert [job.job_id for job in claimed] == ["run_lease"]
+        assert await owner_a.claim_resumable() == []
+        await owner_a.release_owner()
+        owner_c = _store(mongo_job_uri, owner="worker-c")
+        await owner_c.setup()
+        try:
+            claims = await asyncio.gather(owner_b.claim_resumable(), owner_c.claim_resumable())
+            assert [job.job_id for group in claims for job in group] == ["run_lease"]
+        finally:
+            await owner_c.close()
     finally:
         await owner_b.close()
         await owner_a.close()
 
 
 @pytest.mark.asyncio
-async def test_api_keys_are_sealed_and_checkpoint_rows_survive_resubmit(tmp_path) -> None:
-    store = _store(tmp_path, "seal", owner="worker-a", seal_key="test-seal")
+async def test_large_job_content_round_trips_and_is_replaced(mongo_job_uri: str) -> None:
+    store = _store(mongo_job_uri, owner="worker")
+    await store.setup()
+    try:
+        result = {"output": "x" * (17 * 1024 * 1024)}
+        started_at = datetime.now(UTC)
+        store.enqueue(
+            JobSnapshot(
+                "large",
+                "eval",
+                "completed",
+                None,
+                1,
+                None,
+                None,
+                None,
+                result,
+                None,
+                started_at,
+                started_at,
+            )
+        )
+        await store.drain()
+        stored = await store.get_job("large")
+        assert stored is not None
+        assert stored.result == result
+        assert await store._database["job_content.files"].count_documents({}) == 1
+
+        store.enqueue(
+            JobSnapshot(
+                "large",
+                "eval",
+                "completed",
+                None,
+                1,
+                None,
+                None,
+                None,
+                {"output": "small"},
+                None,
+                started_at,
+                started_at,
+            )
+        )
+        await store.drain()
+        stored = await store.get_job("large")
+        assert stored is not None
+        assert stored.result == {"output": "small"}
+        assert await store._database["job_content.chunks"].count_documents({}) == 0
+    finally:
+        await store.close()
+
+
+@pytest.mark.asyncio
+async def test_callback_claim_recovers_after_worker_lease_expires(mongo_job_uri: str) -> None:
+    first = _store(mongo_job_uri, owner="first")
+    second = _store(mongo_job_uri, owner="second")
+    await first.setup()
+    await second.setup()
+    try:
+        item = CallbackOutboxItem("job", "status", "/status", {"status": "running"}, "status-key")
+        first.enqueue_callback(item)
+        first.enqueue_callback(item)
+        await first.drain()
+        claims = await asyncio.gather(first.claim_callbacks(), second.claim_callbacks())
+        assert sum(map(len, claims)) == 1
+        owner, replacement = (first, second) if claims[0] else (second, first)
+        callback = (claims[0] or claims[1])[0]
+
+        await first._callbacks.update_one(
+            {"_id": callback.callback_id}, {"$set": {"available_at": datetime.now(UTC)}}
+        )
+        reclaimed = await replacement.claim_callbacks()
+        assert [item.callback_id for item in reclaimed] == [callback.callback_id]
+        await owner.complete_callback(callback.callback_id)
+        await replacement.fail_callback(
+            callback.callback_id,
+            error="request failed",
+            retry_delay_seconds=0,
+            max_attempts=1,
+        )
+        assert await first.replay_dead_letters(job_id="job") == 1
+        [replayed] = await first.claim_callbacks()
+        assert replayed.attempt_count == 0
+        assert replayed.body == item.body
+    finally:
+        await second.close()
+        await first.close()
+
+
+@pytest.mark.asyncio
+async def test_api_keys_are_sealed_and_checkpoint_rows_survive_resubmit(mongo_job_uri: str) -> None:
+    store = _store(mongo_job_uri, owner="worker-a", seal_key="test-seal")
     await store.setup()
     try:
         registry = JobRegistry(store)
@@ -113,8 +217,8 @@ async def test_api_keys_are_sealed_and_checkpoint_rows_survive_resubmit(tmp_path
 
 
 @pytest.mark.asyncio
-async def test_runtime_resumes_after_a_committed_unit(tmp_path) -> None:
-    store = _store(tmp_path, "resume", owner="worker-a")
+async def test_runtime_resumes_after_a_committed_unit(mongo_job_uri: str) -> None:
+    store = _store(mongo_job_uri, owner="worker-a")
     await store.setup()
     try:
         registry = JobRegistry(store)
@@ -170,7 +274,9 @@ async def test_runtime_resumes_after_a_committed_unit(tmp_path) -> None:
 async def test_provider_client_uses_the_injected_transport() -> None:
     seen: dict[str, object] = {}
 
-    async def transport(url: str, json_body: dict, headers: dict, timeout_s: float) -> httpx.Response:
+    async def transport(
+        url: str, json_body: dict, headers: dict, timeout_s: float
+    ) -> httpx.Response:
         del url, headers, timeout_s
         seen["model"] = json_body["model"]
         seen["temperature"] = json_body.get("temperature")
@@ -178,7 +284,12 @@ async def test_provider_client_uses_the_injected_transport() -> None:
             200,
             json={
                 "choices": [{"message": {"content": "four"}}],
-                "usage": {"prompt_tokens": 2, "completion_tokens": 1, "total_tokens": 3, "cost": 0.02},
+                "usage": {
+                    "prompt_tokens": 2,
+                    "completion_tokens": 1,
+                    "total_tokens": 3,
+                    "cost": 0.02,
+                },
             },
         )
 
@@ -210,8 +321,8 @@ async def test_provider_client_uses_the_injected_transport() -> None:
 
 
 @pytest.mark.asyncio
-async def test_synthesis_resume_does_not_download_or_call_again(tmp_path) -> None:
-    store = _store(tmp_path, "synth", owner="worker-a", seal_key="test-seal")
+async def test_synthesis_resume_does_not_download_or_call_again(mongo_job_uri: str) -> None:
+    store = _store(mongo_job_uri, owner="worker-a", seal_key="test-seal")
     await store.setup()
     counts = {"download": 0, "chat": 0}
 
@@ -245,7 +356,11 @@ async def test_synthesis_resume_does_not_download_or_call_again(tmp_path) -> Non
                     "download_url": "https://files.example/notes.txt",
                 }
             ],
-            "model": {"inference_id": "openai/gpt-4o-mini", "api_key": "sk-test", "adapter": "openrouter"},
+            "model": {
+                "inference_id": "openai/gpt-4o-mini",
+                "api_key": "sk-test",
+                "adapter": "openrouter",
+            },
         }
     )
     registry = SynthesisJobRegistry(store)

@@ -4,53 +4,26 @@ export const prerender = false;
 import MarketingLayout from "../marketing/layouts/MarketingLayout.astro";
 import Section from "../marketing/components/Section.astro";
 import SectionHeading from "../marketing/components/SectionHeading.astro";
-import Container from "../marketing/components/Container.astro";
 ---
 <MarketingLayout
   title="Changelog"
-  description="Product updates and release notes for WiseStackAI."
+  description="Current capabilities and product updates for WiseStackAI."
 >
   <Section>
-    <SectionHeading
-      eyebrow="Changelog"
-      title="Product Updates"
-      subtitle="Release notes and product updates for WiseStackAI."
-    />
+    <SectionHeading title="Product Updates" />
   </Section>
 
   <Section variant="alt">
-    <Container>
-      <div class="max-w-3xl mx-auto mkt-prose">
-        <section class="mb-12">
-          <h2 class="text-2xl font-semibold text-slate-900 dark:text-white mb-2">
-            February 2025 — Initial release
-          </h2>
-          <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-            <time datetime="2025-02-01">February 2025</time>
-          </p>
-          <ul class="list-disc pl-6 space-y-2 text-slate-600 dark:text-slate-400">
-            <li>Model registry with 100+ models, pricing, and compliance metadata</li>
-            <li>Reusable presets and three-tier recommendations (Performance, Budget, Balanced)</li>
-            <li>Golden dataset management and custom evaluations</li>
-            <li>Drift monitoring and alerts for pricing and capability changes</li>
-            <li>Free, Team, Platform, and Enterprise plans</li>
-          </ul>
-        </section>
-
-        <section class="mb-12">
-          <h2 class="text-2xl font-semibold text-slate-900 dark:text-white mb-2">
-            January 2025 — Beta launch
-          </h2>
-          <p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
-            <time datetime="2025-01-01">January 2025</time>
-          </p>
-          <ul class="list-disc pl-6 space-y-2 text-slate-600 dark:text-slate-400">
-            <li>Private beta for early design partners</li>
-            <li>Core evaluation and recommendation APIs</li>
-            <li>Initial dashboard and preset workflows</li>
-          </ul>
-        </section>
-      </div>
-    </Container>
+    <div class="max-w-3xl mx-auto mkt-prose">
+      <h2>Current capabilities</h2>
+      <ul>
+        <li>Workspaces bring together model shortlists, prompts, datasets, evaluation runs, and decisions.</li>
+        <li>Model Matcher compares prompt responses and records a winner. Dataset evaluations compare selected models on a versioned set of examples.</li>
+        <li>Drift monitoring watches a selected model for registry changes and supports scheduled dataset checks.</li>
+        <li>Organization API keys provide REST and MCP access on eligible plans.</li>
+      </ul>
+      <p>Model Matcher, evaluation runs, and drift monitoring are enabled per organization.</p>
+      <p>See <a href="/features">Features</a> for workflows and <a href="/pricing">Pricing</a> for current plans.</p>
+    </div>
   </Section>
 </MarketingLayout>

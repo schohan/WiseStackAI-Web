@@ -6,29 +6,26 @@ const personas = [
   {
     role: "CTO / VP of Engineering",
     label: "The Strategic Technologist",
-    quote: "I can defend every AI infrastructure decision with data, and my team spends zero hours on manual research.",
     features: [
-      "Executive Dashboard",
-      "Three-Tier Recommendations",
-      "Audit-Ready Reports",
+      "Workspace Dashboard",
+      "Model Selection History",
+      "Evaluation Results and Exports",
     ],
   },
   {
     role: "AI/ML Engineer",
     label: "The Practitioner",
-    quote: "I can evaluate any new model against my production workload in under 10 minutes, and I never ship a model without data-backed confidence.",
     features: [
       "Custom Evaluation with Golden Datasets",
       "Multi-Dimensional Analysis",
-      "Presets & Intelligent Matching",
+      "Workspace Shortlists and Model Matcher",
     ],
   },
   {
     role: "Platform / Infra Lead",
     label: "The Guardian",
-    quote: "Every AI deployment automatically passes compliance and cost checks before it reaches production.",
     features: [
-      "Presets & Guardrails",
+      "Cost Planning and Guardrails",
       "Drift Tracking & Alerts",
       "Compliance Metadata Registry",
     ],
@@ -40,7 +37,7 @@ const personas = [
   <SectionHeading
     eyebrow="Built For You"
     title="Purpose-Built for Every Role"
-    subtitle="Whether you set strategy, write code, or enforce guardrails — WiseStackAI fits your workflow."
+    subtitle="Review decisions, compare models, or plan for workload costs. Availability depends on your plan and organization settings."
   />
 
   <div class="grid md:grid-cols-3 gap-6">
@@ -50,10 +47,6 @@ const personas = [
           {p.label}
         </p>
         <h3 class="mkt-feature-title text-xl">{p.role}</h3>
-
-        <blockquote class="mt-4 text-sm italic text-slate-500 dark:text-slate-400 border-l-2 border-brand-300 dark:border-brand-700 pl-4">
-          "{p.quote}"
-        </blockquote>
 
         <ul class="mt-6 space-y-2 flex-1">
           {p.features.map((f) => (

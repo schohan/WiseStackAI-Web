@@ -1,23 +1,17 @@
 ---
 title: MCP overview
-description: Connect Cursor or Claude to the WiseStack MCP server.
+description: Connect a Streamable HTTP client to the WiseStack MCP server.
 order: 4
 section: guides
 draft: false
 ---
 
-The server speaks stateless Streamable HTTP at `POST /api/mcp`. Each request is one JSON-RPC message. Send `Authorization: Bearer wsk_...`.
+Use a Streamable HTTP MCP client. Set its remote server URL to your WiseStack instance’s origin followed by `/api/mcp`, and configure the header `Authorization: Bearer wsk_...`. A local instance on port 4321 uses `http://localhost:4321/api/mcp`.
 
-## Cursor
-
-Add a remote MCP server with the URL `https://app.example.com/api/mcp` and the bearer header set to your key.
-
-## Claude
-
-Use a remote MCP connector pointed at the same URL, with the same bearer header.
+For direct JSON-RPC requests, use POST with `Content-Type: application/json` and `Accept: application/json, text/event-stream`.
 
 ## Polling
 
-`run_model_matcher` and `run_evaluation` return an id and a non-terminal status. Call `get_model_matcher` or `get_evaluation` until the status is `completed`, `failed`, or `cancelled`. The connection does not stay open for the run.
+`run_model_matcher` and `run_evaluation` return an id and a non-terminal status. Call `get_model_matcher` or `get_evaluation` in separate requests. Matches can finish as `completed`, `failed`, or `cancelled`. Evaluations can also be checked with `get_evaluation_results` once finished.
 
 Each tool has its own page under MCP in the sidebar, with inputs and a `tools/call` example.

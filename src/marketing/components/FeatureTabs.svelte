@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { onMount } from "svelte";
+
   interface Feature {
     icon: string;
     name: string;
@@ -15,21 +17,21 @@
   const tiers: Tier[] = [
     {
       id: "team",
-      label: "Team",
+      label: "Model Selection",
       tagline:
-        "Everything an AI/ML engineer needs to evaluate models against real workloads and make data-driven decisions.",
+        "Organize candidates and test how they perform on your workload.",
       features: [
         {
           icon: "registry",
           name: "Model Registry",
           description:
-            "Browse and filter 100+ models with real-time pricing, capabilities, benchmarks, and compliance metadata.",
+            "Browse and filter the catalog by provider and capability. Review listed pricing, benchmarks, and compliance metadata where available.",
         },
         {
           icon: "preset",
-          name: "Reusable Presets",
+          name: "Workspaces and Collections",
           description:
-            "Define requirements once — task type, budget, latency, compliance — and get instant recommendations.",
+            "Organize candidates, prompts, datasets, runs, and decisions by use case. Save reusable groups of models in collections.",
         },
         {
           icon: "analysis",
@@ -39,21 +41,21 @@
         },
         {
           icon: "recommendation",
-          name: "Three-Tier Recommendations",
+          name: "Model Matcher",
           description:
-            "Performance, Budget, and Balanced options for every decision — grounded in data, not opinion.",
+            "When enabled, compare model responses to the same prompt, review judgments, and record a winner.",
         },
         {
           icon: "dataset",
           name: "Golden Dataset Management",
           description:
-            "Upload and version domain-specific test data so evaluations reflect your actual workload.",
+            "Import and version test examples, start from a sample, or review a draft generated from source documents.",
         },
         {
           icon: "evaluation",
           name: "Custom Evaluation",
           description:
-            "Run models against your golden datasets for application-specific performance reports.",
+            "When enabled, run selected models on a dataset version and compare quality, latency, and cost.",
         },
         {
           icon: "share",
@@ -65,13 +67,13 @@
           icon: "history",
           name: "Decision History & Audit Trail",
           description:
-            "Full record of every decision — what was chosen, why, when, and by whom.",
+            "Review selected champions and their recorded rationale in the workspace.",
         },
       ],
     },
     {
       id: "platform",
-      label: "Platform / FinOps",
+      label: "Planning & Drift",
       tagline:
         "Workload-based cost planning, guardrails, and registry-driven monitoring for platform and finance teams.",
       features: [
@@ -79,7 +81,7 @@
           icon: "tco",
           name: "Cost Planning Portfolio",
           description:
-            "Roll up workload-based projections, observed test-run costs, and WiseStack credits without mixing the categories.",
+            "Review workload-based projections, observed test-run costs, and WiseStack credit usage.",
         },
         {
           icon: "forecast",
@@ -97,13 +99,13 @@
           icon: "drift",
           name: "Drift Monitoring",
           description:
-            "Monitor registry pricing, capabilities, deprecations, compliance metadata, and eligible new alternatives.",
+            "When enabled, watch a selected model for registry changes and configure scheduled checks against its baseline dataset.",
         },
         {
           icon: "alert",
           name: "Drift Alerts & Response",
           description:
-            "Proactive notifications with one-click re-evaluation when a better or cheaper option appears.",
+            "Review drift alerts and start a re-evaluation from an alert.",
         },
         {
           icon: "report",
@@ -115,7 +117,7 @@
           icon: "multiworkload",
           name: "Portfolio Optimization",
           description:
-            "Surface requirement-compatible alternatives and cross-workspace overlap without assuming provider discounts.",
+            "Review requirement-compatible alternatives and shared models across workspaces.",
         },
       ],
     },
@@ -129,7 +131,7 @@
           icon: "compliance",
           name: "Compliance Policy Engine",
           description:
-            "Configure HIPAA, GDPR, SOC 2, provider, and residency requirements. Non-compliant or unknown models are blocked.",
+            "Configure provider, residency, and compliance requirements. Enforced policies can block model selections based on registry metadata.",
         },
         {
           icon: "dashboard",
@@ -141,13 +143,13 @@
           icon: "audit",
           name: "Audit-Ready Reports",
           description:
-            "Generate immutable decision, conformity, and cost-planning snapshots exportable as CSV or JSON.",
+            "Export decision, conformity, and cost-planning reports as CSV or JSON.",
         },
         {
           icon: "trail",
           name: "Governance Audit Trail",
           description:
-            "Immutable, searchable decision log — who approved what, when, and why.",
+            "Review logged governance actions, including the actor and time.",
         },
         {
           icon: "residency",
@@ -171,7 +173,7 @@
           icon: "integrations",
           name: "Integration Channels",
           description:
-            "Use scoped API keys, signed outbound webhooks, and Slack incoming webhooks for operational events.",
+            "Use scoped API keys on eligible plans. Configure signed outbound or Slack incoming webhooks where enabled.",
         },
       ],
     },
@@ -224,7 +226,23 @@
 
   let activeTab = $state("team");
   let activeTier = $derived(tiers.find((t) => t.id === activeTab)!);
+
+  function selectLinkedTab() {
+    switch (window.location.hash) {
+      case "#model-registry":
+      case "#evaluations":
+        activeTab = "team";
+        break;
+      case "#drift-monitoring":
+        activeTab = "platform";
+        break;
+    }
+  }
+
+  onMount(selectLinkedTab);
 </script>
+
+<svelte:window onhashchange={selectLinkedTab} />
 
 <div>
   <!-- Tab buttons -->
@@ -234,6 +252,7 @@
         {@const isActive = activeTab === tier.id}
         <button
           type="button"
+          aria-pressed={isActive}
           class="tab-btn {isActive ? 'tab-btn--active' : ''}"
           onclick={() => (activeTab = tier.id)}
         >
