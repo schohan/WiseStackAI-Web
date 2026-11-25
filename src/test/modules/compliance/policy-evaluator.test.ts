@@ -55,7 +55,7 @@ const provider = (modelValue: ModelDocument): ProviderDocument => ({
   updatedAt: new Date(),
 });
 
-describe("evaluateModelCompliance", () => {
+describe("Compliance Policy Engine", () => {
   it("passes a model satisfying framework, region, and provider policy", () => {
     const candidate = model();
     expect(evaluateModelCompliance(candidate, provider(candidate), [policy()]).decision)
@@ -90,5 +90,32 @@ describe("evaluateModelCompliance", () => {
     const candidate = model();
     expect(evaluateModelCompliance(candidate, undefined, [policy({ status: "inactive" })]).decision)
       .toBe("compliant");
+  });
+});
+
+describe("Data Residency Filtering", () => {
+  it("requires every reported processing location to match the normalized allowlist", () => {
+    const candidate = model();
+    const host = { ...provider(candidate), dataProcessingLocations: [" US-EAST-1 "] };
+    const euOnly = policy({ allowedRegions: [" EU-WEST-1 "] });
+    const bothRegions = policy({ allowedRegions: [" EU-WEST-1 ", "us-east-1"] });
+
+    expect(evaluateModelCompliance(candidate, host, [bothRegions]).decision).toBe("compliant");
+    expect(evaluateModelCompliance(candidate, host, [euOnly])).toMatchObject({
+      decision: "noncompliant",
+      reasons: ["A processing region is not allowlisted"],
+    });
+  });
+
+  it("applies a deny rule even when a separate active policy allows the same region", () => {
+    const candidate = model();
+    const allow = policy();
+    const deny = policy({ allowedRegions: [], deniedRegions: [" EU-WEST-1 "] });
+
+    expect(evaluateModelCompliance(candidate, provider(candidate), [allow, deny])).toMatchObject({
+      decision: "noncompliant",
+      reasons: ["A processing region is denied"],
+      policyIds: [allow._id, deny._id].map(String),
+    });
   });
 });

@@ -10,11 +10,17 @@ Create an organization API key, then rank models in the text generation category
 
 ## Create a key
 
-In the app, go to **Settings → Integrations** and create an API key with `modelMatcher.read`. Copy the key when it is shown. It starts with `wsk_`. API access is enabled by default on paid plans.
+1. In the app, go to **Settings → Integrations**.
+2. Create an API key with the `modelMatcher.read` permission.
+3. Copy the key when it appears. It starts with `wsk_`.
+
+API access is enabled by default on paid plans.
 
 ## Call MCP
 
-Configure a Streamable HTTP MCP client with the `/api/mcp` URL on your WiseStack instance and the header `Authorization: Bearer wsk_...`. After the client connects, call `find_cheap_models`:
+Configure a Streamable HTTP MCP client with the `/api/mcp` URL on your WiseStack instance and the header `Authorization: Bearer wsk_...`.
+
+After the client connects, call `find_cheap_models` with the request below.
 
 ```json
 {

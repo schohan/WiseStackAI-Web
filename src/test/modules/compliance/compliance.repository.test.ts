@@ -4,13 +4,15 @@ import { clearTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb"
 import { CompliancePolicyRepository } from "../../../lib/modules/compliance/compliance.repository";
 import { ComplianceService } from "../../../lib/modules/compliance/compliance.service";
 import { CompliancePolicyViolationError } from "../../../lib/modules/compliance/compliance.schema";
+import { EvaluationService } from "../../../lib/features/evaluations/workflows/runs/evaluation.service";
+import { EVALUATIONS_COLLECTION } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
 let db: Db;
 beforeAll(async () => { db = await setupTestDb(); });
 afterAll(async () => { await teardownTestDb(); });
 beforeEach(async () => { await clearTestDb(); });
 
-describe("CompliancePolicyRepository tenant isolation", () => {
+describe("Compliance Policy Engine", () => {
   it("never reads, updates, or deletes another organization's policy", async () => {
     const orgA = new ObjectId();
     const orgB = new ObjectId();
@@ -34,7 +36,35 @@ describe("CompliancePolicyRepository tenant isolation", () => {
     expect((await repoA.findById(created._id))?.name).toBe("Policy");
   });
 
-  it("blocks manual-review candidates when an enterprise policy is active", async () => {
+  it("validates overlapping rules and records policy changes with the actor", async () => {
+    const orgId = new ObjectId();
+    const actorId = new ObjectId();
+    const ctx = { actorId, headers: new Headers() };
+    const service = new ComplianceService(db, orgId);
+
+    await expect(service.createPolicy({
+      name: "Invalid regions", allowedRegions: ["EU-WEST-1"], deniedRegions: [" eu-west-1 "],
+    }, ctx)).rejects.toThrow("A region cannot be both allowed and denied");
+    await expect(service.listPolicies()).resolves.toEqual([]);
+
+    const policy = await service.createPolicy({ name: "EU", allowedRegions: [" EU-WEST-1 "] }, ctx);
+    expect(policy.allowedRegions).toEqual(["eu-west-1"]);
+    await service.updatePolicy(policy._id, { name: "EU", status: "inactive" }, ctx);
+    await service.deletePolicy(policy._id, ctx);
+
+    const events = await db.collection("auditLogs").find({ organizationId: orgId }).toArray();
+    expect(events.map((event) => event.action)).toEqual([
+      "compliance.policy_create", "compliance.policy_update", "compliance.policy_delete",
+    ]);
+    for (const event of events) {
+      expect(event).toMatchObject({ actor: { userId: actorId, type: "user" }, resourceId: policy._id });
+      expect(event.timestamp).toBeInstanceOf(Date);
+    }
+  });
+});
+
+describe("Data Residency Filtering in evaluations", () => {
+  it("blocks a draft with unknown or denied regions and allows it after a compliant registry update", async () => {
     const orgId = new ObjectId();
     const actor = new ObjectId();
     const providerId = new ObjectId();
@@ -67,14 +97,82 @@ describe("CompliancePolicyRepository tenant isolation", () => {
       name: "EU residency",
       frameworks: ["GDPR"],
       allowedRegions: ["eu-west-1"],
-      deniedRegions: [],
+      deniedRegions: ["us-east-1"],
       allowedProviders: [],
       deniedProviders: [],
       status: "active",
     }, actor);
 
-    await expect(
-      new ComplianceService(db, orgId).assertModelsAllowed([modelId.toString()]),
-    ).rejects.toBeInstanceOf(CompliancePolicyViolationError);
+    const service = new EvaluationService(db, orgId);
+    const input = { name: "Governed draft", teamId: new ObjectId().toString(), draft: true, modelIds: [String(modelId)] };
+    const ctx = { actorId: actor, headers: new Headers() };
+
+    await expect(service.createEvaluation(input, ctx)).rejects.toBeInstanceOf(CompliancePolicyViolationError);
+    await db.collection("stagedModels").updateOne({ _id: modelId }, {
+      $set: { "compliance.dataResidency": ["us-east-1"] },
+    });
+    await expect(service.createEvaluation(input, ctx)).rejects.toBeInstanceOf(CompliancePolicyViolationError);
+    expect(await db.collection(EVALUATIONS_COLLECTION).countDocuments()).toBe(0);
+
+    await db.collection("stagedModels").updateOne({ _id: modelId }, {
+      $set: { "compliance.dataResidency": ["eu-west-1"] },
+    });
+    await expect(service.createEvaluation(input, ctx)).resolves.toMatchObject({ modelIds: [modelId], status: "draft" });
+  });
+});
+
+describe("Compliance Dashboard", () => {
+  it("returns an empty posture when the organization has no champions", async () => {
+    await expect(new ComplianceService(db, new ObjectId()).getPosture()).resolves.toMatchObject({
+      counts: { compliant: 0, noncompliant: 0, manualReview: 0 }, champions: [],
+    });
+  });
+
+  it("uses the latest champion per workspace, flags missing models and refreshes against current policy and registry", async () => {
+    const orgId = new ObjectId();
+    const presetId = new ObjectId();
+    const modelId = new ObjectId();
+    const missingModelId = new ObjectId();
+    const providerId = new ObjectId();
+    const older = new Date("2025-01-01");
+    const newer = new Date("2025-01-02");
+    await db.collection("organizations").insertOne({ _id: orgId, plan: "enterprise", featureFlags: {} });
+    await db.collection("stagedModels").insertOne({
+      _id: modelId, providerId, displayName: "Current model", status: "active", updatedAt: newer,
+      compliance: { dataResidency: ["eu-west-1"] },
+    });
+    const current = new ObjectId();
+    const missing = new ObjectId();
+    await db.collection(EVALUATIONS_COLLECTION).insertMany([
+      { organizationId: orgId, presetId, updatedAt: older, championSelection: { modelId: String(missingModelId) } },
+      { _id: current, organizationId: orgId, presetId, updatedAt: newer, championSelection: { modelId: String(modelId) } },
+      { _id: missing, organizationId: orgId, updatedAt: older, championSelection: { modelId: String(missingModelId) } },
+      { organizationId: new ObjectId(), updatedAt: newer, championSelection: { modelId: String(modelId) } },
+    ]);
+    const service = new ComplianceService(db, orgId);
+    const ctx = { actorId: new ObjectId(), headers: new Headers() };
+    await service.createPolicy({ name: "EU only", allowedRegions: ["eu-west-1"] }, ctx);
+
+    await expect(service.getPosture()).resolves.toMatchObject({
+      counts: { compliant: 1, noncompliant: 0, manualReview: 1 },
+      champions: [
+        { evaluationId: String(current), modelName: "Current model", policyEvaluation: { decision: "compliant" } },
+        { evaluationId: String(missing), policyEvaluation: { decision: "manual_review", reasons: ["Champion is missing from the current registry"] } },
+      ],
+    });
+
+    await service.createPolicy({ name: "Deny US", deniedRegions: ["us-east-1"] }, ctx);
+    await db.collection("stagedModels").updateOne({ _id: modelId }, {
+      $set: { "compliance.dataResidency": ["eu-west-1", "us-east-1"] },
+    });
+    await expect(service.getPosture()).resolves.toMatchObject({
+      counts: { compliant: 0, noncompliant: 1, manualReview: 1 },
+      champions: [
+        { policyEvaluation: { decision: "noncompliant", reasons: expect.arrayContaining([
+          "A processing region is not allowlisted", "A processing region is denied",
+        ]) } },
+        { policyEvaluation: { decision: "manual_review" } },
+      ],
+    });
   });
 });

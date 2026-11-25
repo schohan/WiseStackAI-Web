@@ -19,6 +19,7 @@ import {
   GOLDEN_DATASET_VERSIONS_COLLECTION,
 } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
+import { ComplianceService } from "../../../lib/modules/compliance/compliance.service.js";
 
 let db: Db;
 let mock: MockHandle;
@@ -132,8 +133,15 @@ async function seedEvalFixtures() {
 }
 
 describe("evaluation async flow", () => {
-  it("submits, syncs status, and persists results from mock backend", async () => {
-    const { evalId } = await seedEvalFixtures();
+  it.each([
+    { policy: "without a residency restriction", excludeRecommendation: false },
+    { policy: "with a region denied after submission", excludeRecommendation: true },
+  ])("persists results and applies recommendation eligibility $policy", async ({ excludeRecommendation }) => {
+    const { evalId, modelId } = await seedEvalFixtures();
+    await db.collection("organizations").insertOne({ _id: orgId, plan: "enterprise" });
+    await db.collection(STAGED_MODELS_COLLECTION).updateOne({ _id: modelId }, {
+      $set: { "compliance.dataResidency": ["us-east-1"] },
+    });
     await db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
       organizationId: orgId,
       plan: "starter",
@@ -158,6 +166,9 @@ describe("evaluation async flow", () => {
 
     const afterSubmit = await service.runEvaluation(evalId, ctx);
     expect(afterSubmit.status).toBe("queued");
+    if (excludeRecommendation) {
+      await new ComplianceService(db, orgId).createPolicy({ name: "Blocked region", deniedRegions: ["us-east-1"] }, ctx);
+    }
 
     let completed = null;
     for (let i = 0; i < 40; i++) {
@@ -168,6 +179,9 @@ describe("evaluation async flow", () => {
 
     expect(completed?.status).toBe("completed");
     expect(completed?.summary?.modelResults.length).toBeGreaterThan(0);
+    const recommendedModels = completed?.recommendations?.recommendations.map((entry) => entry.modelId);
+    if (excludeRecommendation) expect(recommendedModels).toEqual([]);
+    else expect(recommendedModels).toContain(String(modelId));
 
     const report = await service.getEvaluationReport(evalId, ctx);
     expect(report.results.length).toBe(2);

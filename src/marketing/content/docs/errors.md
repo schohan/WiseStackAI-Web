@@ -6,7 +6,8 @@ section: guides
 draft: false
 ---
 
-REST returns the code on the JSON body and an HTTP status. MCP tool errors return the same code inside the tool result with `isError: true`.
+- **REST** returns an HTTP status and includes the error code in the JSON response body.
+- **MCP** returns the same error code in the tool result with `isError: true`.
 
 ## Insufficient credits
 

@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
+import type { APIContext } from "astro";
 import { type Db, ObjectId } from "mongodb";
 import {
   setupTestDb,
@@ -21,6 +22,11 @@ vi.mock("../../lib/auth", () => ({
   }),
 }));
 
+vi.mock("../../lib/db-config", async (importOriginal) => ({
+  ...await importOriginal<typeof import("../../lib/db-config")>(),
+  getMongoDb: () => db,
+}));
+
 import { requireAuth, optionalAuth } from "../../lib/middleware/auth.js";
 import {
   requirePermission,
@@ -32,6 +38,11 @@ import {
   resetRateLimits,
 } from "../../lib/middleware/rate-limiter.js";
 import { logAudit } from "../../lib/middleware/audit.js";
+import { GET as listAudit } from "../../pages/api/orgs/[orgId]/audit/index";
+import { GET as getCompliancePosture } from "../../pages/api/orgs/[orgId]/compliance/index";
+import { POST as createCompliancePolicy } from "../../pages/api/orgs/[orgId]/compliance/policies/index";
+import { GET as downloadReport } from "../../pages/api/orgs/[orgId]/reports/[reportId]/download";
+import { POST as generateReport } from "../../pages/api/orgs/[orgId]/reports/index";
 
 // ── Helpers ─────────────────────────────────────────────────────────
 
@@ -532,6 +543,106 @@ describe("resolveTenantContext", () => {
 
     expect(result).not.toBeInstanceOf(Response);
     expect((result as ObjectId).equals(orgId)).toBe(true);
+  });
+});
+
+describe("Enterprise Access Controls › Governance routes", () => {
+  async function seedOrg(plan: "enterprise" | "free", role?: "org_member" | "team_member") {
+    const orgId = new ObjectId();
+    await db.collection("organizations").insertOne({ _id: orgId, plan, status: "active" });
+    if (role) {
+      await db.collection("memberships").insertOne({
+        userId: TEST_USER_OID, organizationId: orgId, roleId: roleMap.get(role)!,
+        teamId: role === "team_member" ? new ObjectId() : null,
+      });
+    }
+    return orgId.toString();
+  }
+
+  function apiContext(orgId: string, path: string, options?: RequestInit, params?: Record<string, string>) {
+    const url = new URL(`http://localhost/api/orgs/${orgId}/${path}`);
+    return { params: { orgId, ...params }, url, request: new Request(url, options) } as unknown as APIContext;
+  }
+
+  it("allows a member to read compliance posture while denying policy edits and cross-tenant reads", async () => {
+    mockGetSession.mockResolvedValue(FAKE_SESSION);
+    const orgId = await seedOrg("enterprise", "org_member");
+    const otherOrg = await seedOrg("enterprise");
+    const read = await getCompliancePosture(apiContext(orgId, "compliance"));
+    expect(read.status).toBe(200);
+    await expect(read.json()).resolves.toMatchObject({ champions: [] });
+
+    const write = await createCompliancePolicy(apiContext(orgId, "compliance/policies", {
+      method: "POST", body: JSON.stringify({ name: "New policy" }),
+    }));
+    expect(write.status).toBe(403);
+    await expect(write.json()).resolves.toMatchObject({ code: "INSUFFICIENT_PERMISSION" });
+
+    const otherRead = await getCompliancePosture(apiContext(otherOrg, "compliance"));
+    expect(otherRead.status).toBe(403);
+    await expect(otherRead.json()).resolves.toMatchObject({ code: "NO_ORG_MEMBERSHIP" });
+  });
+
+  it("checks the feature flag after role authorization and denies audit access to a team member", async () => {
+    mockGetSession.mockResolvedValue(FAKE_SESSION);
+    const freeOrg = await seedOrg("free", "org_member");
+    const dashboard = await getCompliancePosture(apiContext(freeOrg, "compliance"));
+    expect(dashboard.status).toBe(403);
+    await expect(dashboard.json()).resolves.toMatchObject({ code: "FEATURE_DISABLED" });
+
+    const teamOrg = await seedOrg("enterprise", "team_member");
+    const audit = await listAudit(apiContext(teamOrg, "audit"));
+    expect(audit.status).toBe(403);
+    await expect(audit.json()).resolves.toMatchObject({ code: "INSUFFICIENT_PERMISSION" });
+  });
+
+  it("rejects invalid audit filters and returns an append-only page for a valid query", async () => {
+    mockGetSession.mockResolvedValue(FAKE_SESSION);
+    const orgId = await seedOrg("enterprise", "org_member");
+    const invalid = await listAudit(apiContext(orgId, "audit?actorId=invalid"));
+    expect(invalid.status).toBe(400);
+
+    const timestamp = new Date("2025-01-01T00:00:00Z");
+    const event = { actor: { userId: TEST_USER_OID, type: "user" }, timestamp, resourceType: "compliancePolicy" };
+    await db.collection("auditLogs").insertMany([
+      { ...event, organizationId: new ObjectId(orgId), action: "compliance.policy_create" },
+      { ...event, organizationId: new ObjectId(orgId), action: "compliance.policy_update" },
+      { ...event, organizationId: new ObjectId(), action: "compliance.policy_create" },
+    ]);
+    const valid = await listAudit(apiContext(orgId, "audit?limit=1&action=compliance.policy_create"));
+    expect(valid.status).toBe(200);
+    await expect(valid.json()).resolves.toMatchObject({
+      entries: [{ organizationId: orgId, action: "compliance.policy_create", timestamp: timestamp.toISOString() }],
+      limit: 1,
+      appendOnly: true,
+    });
+    const next = await listAudit(apiContext(orgId, "audit?offset=1&action=compliance.policy_create"));
+    await expect(next.json()).resolves.toMatchObject({ entries: [], hasMore: false });
+  });
+
+  it("downloads a generated report with attachment headers and rejects the same ID in another tenant", async () => {
+    mockGetSession.mockResolvedValue(FAKE_SESSION);
+    const orgId = await seedOrg("enterprise", "org_member");
+    const otherOrg = await seedOrg("enterprise", "org_member");
+    const created = await generateReport(apiContext(orgId, "reports", {
+      method: "POST", body: JSON.stringify({ type: "decision_audit" }),
+    }));
+    expect(created.status).toBe(201);
+    const { _id: reportId } = await created.json();
+    const download = (tenant: string, format: string) => downloadReport(apiContext(
+      tenant, `reports/${reportId}/download?format=${format}`, undefined, { reportId },
+    ));
+
+    const json = await download(orgId, "json");
+    expect(json.status).toBe(200);
+    expect(json.headers.get("content-disposition")).toBe(`attachment; filename="decision_audit-${reportId}.json"`);
+    expect(json.headers.get("cache-control")).toBe("private, no-store");
+    await expect(json.json()).resolves.toMatchObject({ type: "decision_audit" });
+    const csv = await download(orgId, "csv");
+    expect(csv.status).toBe(200);
+    expect(csv.headers.get("content-type")).toBe("text/csv; charset=utf-8");
+    expect((await download(orgId, "pdf")).status).toBe(400);
+    expect((await download(otherOrg, "json")).status).toBe(404);
   });
 });
 

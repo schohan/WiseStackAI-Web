@@ -6,36 +6,67 @@ section: guides
 draft: false
 ---
 
-Machine clients send `Authorization: Bearer wsk_` plus 32 hex characters. Browser session cookies are for the web app. MCP and A2A require a key.
+Machine clients authenticate with an organization API key in the `Authorization` header.
+
+```http
+Authorization: Bearer <API_KEY>
+```
+
+Replace `<API_KEY>` with the full key, which starts with `wsk_` followed by 32 hexadecimal characters. See the [Quickstart](/docs/quickstart#create-a-key) for instructions on creating a key.
+
+MCP and A2A require an API key. The web app uses browser session cookies.
 
 ## One organization per key
 
-The key is created inside one organization. Every call uses that organization. REST paths still include `:orgId`, and it must match the key. MCP tools do not take an organization id.
+Each key belongs to one organization. The way you specify that organization depends on the API.
+
+- For **REST**, use the key's organization ID for `:orgId` in the request path.
+- For **MCP**, WiseStack gets the organization ID from the key.
 
 ## Permissions
 
-A call is allowed only when the permission is on the key and the person who created the key still has that permission in the organization. A key cannot grant a permission its creator does not hold. Creating a key with `scope: system` on an organization route is rejected.
+Both conditions must be met for a call to succeed.
+
+- The API key includes the permission required by the operation.
+- The person who created the key still holds that permission in the organization.
+
+Organization routes reject attempts to create a key with `scope: system`.
 
 ## Plan flag
 
-By default, `enableApiAccess` is off on Free and on for paid plans. A key for an organization with the flag off receives `403` and `API_ACCESS_DISABLED`.
+The `enableApiAccess` flag is off by default on Free plans and on by default on paid plans.
+
+If the flag is off for the key's organization, the request returns `403` with `API_ACCESS_DISABLED`.
 
 ## 401 and 403
 
-A missing, revoked, expired, or unknown key returns:
+### 401 Unauthorized
+
+The request has a missing, revoked, expired, or unknown key.
 
 ```json
-{ "error": "Unauthorized", "code": "AUTH_REQUIRED" }
+{
+  "error": "Unauthorized",
+  "code": "AUTH_REQUIRED"
+}
 ```
 
-A key used on another organization returns:
+### 403 Forbidden
+
+The organization in the REST path differs from the organization that owns the key.
 
 ```json
-{ "error": "API key is not valid for this organization", "code": "ORG_MISMATCH" }
+{
+  "error": "API key is not valid for this organization",
+  "code": "ORG_MISMATCH"
+}
 ```
 
-A key that does not list the permission returns:
+The key lacks the permission required by the operation.
 
 ```json
-{ "error": "API key does not include this permission", "code": "KEY_PERMISSION_DENIED" }
+{
+  "error": "API key does not include this permission",
+  "code": "KEY_PERMISSION_DENIED"
+}
 ```

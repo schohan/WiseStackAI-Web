@@ -31,6 +31,7 @@ import { SYSTEM_CONFIG_COLLECTION } from "../../../lib/modules/system-config/sys
 import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/inference-model.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
 import { EVALUATIONS_COLLECTION } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
+import { ComplianceService } from "../../../lib/modules/compliance/compliance.service.js";
 
 let db: Db;
 let mock: MockHandle;
@@ -198,6 +199,39 @@ describe("model trial async flow", () => {
     expect(created.models.map((model) => model.inferenceId)).toEqual(["acme/alpha"]);
     expect(created.creditsCharged).toBe(1);
     expect(created.models[0]?.rank).toBe(1);
+  });
+
+  it("applies Data Residency Filtering before a trial charges for or runs selected models", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    await db.collection(STAGED_MODELS_COLLECTION).insertMany([
+      {
+        providerId: new ObjectId(), identifier: "alpha", displayName: "Alpha", status: "active",
+        artificialAnalysis: { modelSlug: "alpha" }, compliance: { dataResidency: ["us-east-1"] },
+      },
+      {
+        providerId: new ObjectId(), identifier: "beta", displayName: "Beta", status: "active",
+        artificialAnalysis: { modelSlug: "beta" }, compliance: { dataResidency: ["eu-west-1"] },
+      },
+    ]);
+    await new ComplianceService(db, orgId).createPolicy({
+      name: "EU only", allowedRegions: ["eu-west-1"], deniedRegions: ["us-east-1"],
+    }, ctx);
+    const svc = service();
+    const input = {
+      presetId: String(presetId), teamId: String(teamId), categoryId: "text-generation",
+      prompt: "Explain gravity in one sentence.",
+    };
+
+    await expect(svc.createAndRun({ ...input, inferenceIds: ["acme/alpha"] }, ctx))
+      .rejects.toThrow("No models satisfy the organization compliance policy");
+    expect(await db.collection(MODEL_MATCHERS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
+
+    const created = await svc.createAndRun({ ...input, inferenceIds: ["acme/alpha", "acme/beta"] }, ctx);
+    expect(created.models.map((model) => model.inferenceId)).toEqual(["acme/beta"]);
+    expect(created.creditsCharged).toBe(1);
+    const billing = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
+    expect(billing?.creditBalance).toBe(99);
   });
 
   it("snapshots a named inline planning scenario as decision evidence", async () => {
