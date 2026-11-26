@@ -1,4 +1,5 @@
 import type { ObjectId } from "mongodb";
+import { TICKET_ROUTING_METRICS, TICKET_ROUTING_METRIC_IDS } from "./ticket-routing";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
 import type { PresetRequirements } from "../../../../modules/presets/preset.schema";
@@ -102,7 +103,7 @@ export interface EvaluationArtifactDocument {
 
 export type EvaluationKind = "definition" | "run";
 
-export type EvaluationRunTrigger = "initial" | "manual_rerun" | "drift";
+export type EvaluationRunTrigger = "initial" | "manual_rerun" | "drift" | "example_copy";
 
 // ── Config ──────────────────────────────────────────────────────────
 
@@ -205,7 +206,15 @@ export interface EvaluationSummary {
 
 // ── Evaluation document ─────────────────────────────────────────────
 
+export interface EvaluationSourceMatch {
+  matchId: string;
+  prompt: string;
+  context?: string;
+  unavailableModels?: string[];
+}
+
 export interface EvaluationDocument {
+  sourceMatch?: EvaluationSourceMatch;
   _id: ObjectId;
   organizationId: ObjectId;
   teamId: ObjectId;
@@ -367,6 +376,7 @@ export interface EvaluationTraceFilters {
 // ── Input types ─────────────────────────────────────────────────────
 
 export interface CreateEvaluationInput {
+  sourceMatch?: EvaluationSourceMatch;
   teamId: string;
   projectId?: string;
   name: string;
@@ -482,6 +492,21 @@ export const EVALUATION_METRIC_DEFINITIONS = [
     output: "numeric",
     scorer: "deterministic",
   },
+  ...TICKET_ROUTING_METRIC_IDS.map((id) => ({
+    id,
+    label: TICKET_ROUTING_METRICS[id],
+    description: {
+      routing_queue_match: "The queue exactly matches the expected queue.",
+      routing_ticket_pass: "Both topic and queue exactly match their expected values.",
+      routing_topic_match: "The topic exactly matches the expected topic.",
+      routing_valid_output: "The output is a JSON object with non-empty topic and queue strings.",
+    }[id],
+    applicableKinds: ["structured_output"],
+    family: "generation",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "deterministic",
+  } as const)),
   {
     id: "tool_accuracy",
     label: "Tool-call accuracy",

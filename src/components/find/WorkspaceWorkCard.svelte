@@ -3,11 +3,12 @@
 	import { formatWorkspaceRelativeTime } from "../../lib/find/workspace-home";
 
 	let {
-		title, href, actionLabel, statusLabel, statusClass, updatedAt, metadata,
+		title, href, actionHref = href, actionLabel, statusLabel, statusClass, updatedAt, metadata,
 		menuOpen = false, menu, children, runs,
 	}: {
 		title: string;
 		href: string;
+		actionHref?: string;
 		actionLabel: string;
 		statusLabel: string;
 		statusClass: string;
@@ -44,7 +45,7 @@
 				</li>
 			{/each}
 		</ul>
-		<a {href} class="btn btn--secondary btn--sm" aria-label={`${actionLabel}: ${title}`}>{actionLabel}</a>
+		<a href={actionHref} class="btn btn--secondary btn--sm" aria-label={`${actionLabel}: ${title}`}>{actionLabel}</a>
 	</footer>
 	{#if runs}{@render runs()}{/if}
 </article>

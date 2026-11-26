@@ -88,7 +88,7 @@
 								>1</span
 							>
 							<span
-								><strong class="text-slate-800 dark:text-slate-200">Model Matcher</strong> — run one
+								><strong class="text-slate-800 dark:text-slate-200">Matches</strong> — run one
 								prompt across the models you pick</span
 							>
 						</li>

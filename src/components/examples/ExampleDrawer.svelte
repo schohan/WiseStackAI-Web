@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
+	import { TICKET_ROUTING_SCENARIO_ID } from "../../lib/features/evaluations/workflows/runs/ticket-routing";
 
 	interface ExampleCard {
 		key: string;
@@ -46,7 +47,8 @@
 	let busy = $state<string | null>(null);
 	let runError = $state<string | null>(null);
 
-	const visible = $derived(examples.filter((item) => item.kind === kind));
+	const visible = $derived(examples.filter((item) => item.kind === kind
+		&& (item.status === "completed" || item.scenarioId === TICKET_ROUTING_SCENARIO_ID)));
 
 	async function load() {
 		loading = true;
@@ -65,7 +67,7 @@
 		if (open && !loaded) void load();
 	});
 
-	async function post(item: ExampleCard, body: { copy?: boolean; confirm?: boolean }) {
+	async function post(item: ExampleCard) {
 		if (!teamId) {
 			runError = "Choose a team before using this example.";
 			return null;
@@ -77,13 +79,12 @@
 				kind: item.kind,
 				scenarioId: item.scenarioId,
 				teamId,
-				...body,
+				adapt: true,
 			}),
 		});
 		const payload = (await res.json()) as {
 			error?: string;
 			evaluationId?: string;
-			matchId?: string;
 			copied?: boolean;
 			prompt?: string;
 			context?: string;
@@ -101,19 +102,12 @@
 		busy = item.key;
 		runError = null;
 		try {
-			const payload = await post(item, { copy: true });
+			const payload = await post(item);
 			if (!payload?.copied) return;
 			if (payload.evaluationId) {
-				window.location.href = FIND_ROUTES.workspaceEvaluationDetail(
+				window.location.href = FIND_ROUTES.workspaceEvaluationNew(
 					workspaceId,
-					payload.evaluationId,
-				);
-				return;
-			}
-			if (payload.matchId) {
-				window.location.href = FIND_ROUTES.workspaceModelMatcherDetail(
-					workspaceId,
-					payload.matchId,
+					{ evaluationId: payload.evaluationId },
 				);
 				return;
 			}
@@ -124,6 +118,8 @@
 				inferenceIds: payload.inferenceIds ?? [],
 			});
 			onclose();
+		} catch {
+			runError = "Could not load the example setup. Try again.";
 		} finally {
 			busy = null;
 		}
@@ -141,8 +137,8 @@
 				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Examples</h2>
 				<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
 					{kind === "evaluation"
-						? "Copy an example into this workspace. View its saved results, or change the data and run it."
-						: "Copy an example into this workspace. View its saved results, or change the prompt and run it."}
+					? "See a worked example or start an evaluation with your own dataset."
+					: "Load an example prompt and edit it before running a match."}
 				</p>
 			</div>
 			<button type="button" class="btn text-xs" onclick={onclose}>Close</button>
@@ -160,25 +156,28 @@
 					<article class="rounded-xl border border-slate-200 p-4 dark:border-gray-700">
 						<div class="flex items-start justify-between gap-2">
 							<h3 class="text-sm font-semibold text-slate-900 dark:text-white">{item.title}</h3>
-							<span class="text-xs uppercase tracking-wide text-slate-500">
-								{item.sample ? "Sample" : item.status}
-							</span>
+							{#if item.sample && item.status === "completed"}
+								<span class="text-xs text-slate-500">Simulated output</span>
+							{/if}
 						</div>
 						<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">{item.description}</p>
-						{#if item.status === "completed" && canRun}
-							<div class="mt-3">
+						<div class="mt-3 flex flex-wrap items-center gap-3">
+							{#if canRun && (item.status === "completed" || item.scenarioId === TICKET_ROUTING_SCENARIO_ID)}
 								<button
 									type="button"
 									class="btn text-xs"
 									disabled={busy === item.key}
 									onclick={() => useSetup(item)}
 								>
-									{busy === item.key ? "Copying…" : "Use this setup"}
+									{busy === item.key ? "Loading…" : item.kind === "evaluation" ? "Use your own data" : "Edit example prompt"}
 								</button>
-							</div>
-						{:else if item.status !== "completed"}
-							<p class="mt-3 text-xs text-slate-500">Not ready yet</p>
-						{/if}
+							{/if}
+							{#if item.status === "completed" || (item.kind === "evaluation" && item.scenarioId === TICKET_ROUTING_SCENARIO_ID)}
+								<a class="text-xs font-medium text-primary hover:underline" href={`/app/examples/${item.kind === "evaluation" ? "evaluations" : "model-matches"}/${encodeURIComponent(item.scenarioId)}`}>
+									{item.kind === "evaluation" && item.scenarioId === TICKET_ROUTING_SCENARIO_ID ? "See worked example" : "View example results"}
+								</a>
+							{/if}
+						</div>
 					</article>
 				{/each}
 			{/if}

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import json
 import random
 
+from app.core.evaluation_engine import ROUTING_METRICS, routing_scores
 from app.core.model_ranking import assign_model_ranks
 from app.core.schemas import (
     BackendModelSummary,
@@ -27,6 +29,8 @@ def _expected_text(item: dict) -> str:
             return value
         if isinstance(value, dict) and isinstance(value.get("text"), str):
             return value["text"]
+        if isinstance(value, dict):
+            return json.dumps(value, ensure_ascii=False)
     pattern = expected.get("pattern")
     return pattern if isinstance(pattern, str) else ""
 
@@ -44,7 +48,7 @@ def _samples_from_dataset(dataset: dict) -> list[dict[str, str]]:
             text = next(
                 (
                     raw_input[key]
-                    for key in ("query", "user_query", "user_input", "question")
+                    for key in ("query", "user_query", "user_input", "question", "text")
                     if isinstance(raw_input.get(key), str) and raw_input[key].strip()
                 ),
                 "",
@@ -117,6 +121,7 @@ def generate_job_results(payload: EvalSubmitPayload) -> StoredJobResults:
     meta_by_id = {m.model_id: m for m in (payload.models or [])}
 
     results: list[BackendResultRow] = []
+    routing = ROUTING_METRICS.intersection(metrics)
 
     for sample_index, sample in enumerate(samples):
         for model_id in model_ids:
@@ -126,7 +131,10 @@ def generate_job_results(payload: EvalSubmitPayload) -> StoredJobResults:
                 provider_id=payload.agent_config.provider_id,
             )
             for run_index in range(runs_per_sample):
-                scores = {metric: _mock_score(metric) for metric in metrics}
+                expected = sample["expected_output"]
+                output = expected if routing else _mock_output(expected, meta.display_name)
+                checked = routing_scores(output, expected) if routing else {}
+                scores = {metric: checked[metric] if metric in checked else _mock_score(metric) for metric in metrics}
                 results.append(
                     BackendResultRow(
                         model_id=model_id,
@@ -134,7 +142,7 @@ def generate_job_results(payload: EvalSubmitPayload) -> StoredJobResults:
                         run_index=run_index,
                         input=sample["input"],
                         expected_output=sample["expected_output"],
-                        actual_output=_mock_output(sample["expected_output"], meta.display_name),
+                        actual_output=output,
                         scores=scores,
                         metadata=_mock_metadata(sample, meta),
                     )

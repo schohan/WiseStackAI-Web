@@ -21,6 +21,7 @@ import {
   type EvaluationSummary,
 } from "../evaluations/workflows/runs/evaluation.schema";
 import { assignModelRanks } from "../evaluations/workflows/runs/model-ranking";
+import { TICKET_ROUTING_SCENARIO_ID } from "../evaluations/workflows/runs/ticket-routing";
 import { isEvaluationsEnabled } from "../evaluations/workflows/runs/evaluation-access";
 import { GoldenDatasetService } from "../golden-datasets/workflows/datasets/golden-dataset.service";
 import {
@@ -89,6 +90,7 @@ export interface ExampleCard {
     context?: string;
     metrics?: string[];
     inferenceIds: string[];
+    modelIds?: string[];
     modelNames: string[];
     judgeModelId?: string;
     rowCount: number;
@@ -162,7 +164,7 @@ function snapshotOutputs(value: unknown): ModelMatcherOutput[] {
     if (typeof row?.latencyMs === "number") output.latencyMs = row.latencyMs;
     if (typeof row?.tokenCount === "number") output.tokenCount = row.tokenCount;
     if (Array.isArray(row?.assets)) {
-      const assets = row.assets.flatMap((asset) => {
+      const assets = row.assets.flatMap<NonNullable<ModelMatcherOutput["assets"]>[number]>((asset) => {
         const record = recordOf(asset);
         const kind = record?.kind;
         const url = record?.url;
@@ -305,6 +307,7 @@ function cardOf(doc: ExampleShowcaseDocument, includeSnapshot: boolean): Example
             ...(doc.setup.context ? { context: doc.setup.context } : {}),
             ...(doc.setup.metrics ? { metrics: doc.setup.metrics } : {}),
             inferenceIds: doc.setup.inferenceIds,
+            ...(includeSnapshot ? { modelIds: doc.setup.modelIds } : {}),
             modelNames: doc.setup.modelNames,
             ...(doc.setup.judgeModelId ? { judgeModelId: doc.setup.judgeModelId } : {}),
             rowCount: doc.setup.rowCount,
@@ -346,7 +349,7 @@ export class ExampleShowcaseService {
           status: "missing" as const,
         };
       }
-      return cardOf(doc, false);
+      return { ...cardOf(doc, false), title: job.title, description: job.description };
     });
   }
 
@@ -354,8 +357,16 @@ export class ExampleShowcaseService {
     const spec = exampleJob(kind, scenarioId);
     if (!spec) throw new ExampleNotReadyError();
     const doc = await this.syncKey(spec.key);
-    if (!doc || doc.status !== "completed" || !doc.snapshot) throw new ExampleNotReadyError();
-    return cardOf(doc, true);
+    if (!doc || doc.status !== "completed" || !doc.snapshot) {
+      if (spec.kind !== "evaluation" || spec.scenarioId !== TICKET_ROUTING_SCENARIO_ID) {
+        throw new ExampleNotReadyError();
+      }
+      return {
+        key: spec.key, kind: spec.kind, scenarioId, title: spec.title,
+        description: spec.description, status: doc?.status ?? "missing",
+      };
+    }
+    return { ...cardOf(doc, true), title: spec.title, description: spec.description };
   }
 
   async generate(actor: ExampleActor): Promise<ExampleCard[]> {
@@ -412,16 +423,54 @@ export class ExampleShowcaseService {
     kind: string;
     scenarioId: string;
     confirm: boolean;
-    /** Fill a draft the caller can edit. Does not start or bill a run. */
+    /** Keep a saved copy of the example results. */
     copy?: boolean;
+    /** Prepare an editable setup for customer input. */
+    adapt?: boolean;
     actor: ExampleActor;
   }): Promise<ExampleRunResult> {
     const spec = exampleJob(input.kind, input.scenarioId);
     if (!spec) throw new ExampleNotReadyError();
     const doc = await this.syncKey(spec.key);
+    if (input.adapt) {
+      const setup = doc?.status === "completed" ? doc.setup : undefined;
+      const isRouting = spec.scenarioId === TICKET_ROUTING_SCENARIO_ID;
+      if (!setup && !isRouting) throw new ExampleNotReadyError();
+      if (spec.kind === "model-match") {
+        const prompt = isRouting ? matchPromptForJob(spec, (await rowsForJob(spec))[0]) : setup;
+        if (!prompt?.prompt) throw new ExampleNotReadyError();
+        return {
+          copied: true, prompt: prompt.prompt, context: prompt.context,
+          categoryId: spec.categoryId, inferenceIds: setup?.inferenceIds ?? [],
+        };
+      }
+      if (!(await isEvaluationsEnabled(this.db, input.orgId))) throw new ExampleNotReadyError();
+      const evaluations = new EvaluationService(this.db, input.orgId, {
+        backendClient: this.deps?.evaluationBackend,
+      });
+      const modelIds = await this.availableStagedModels(setup?.modelIds ?? []);
+      const draft = await evaluations.createEvaluation({
+        draft: true, teamId: input.teamId, presetId: input.workspaceId.toString(),
+        name: spec.title, description: spec.description, scenarioId: spec.scenarioId,
+        modelIds, shortlistedModelIds: modelIds,
+      }, input.actor);
+      await this.audit.log(createAuditEntry({
+        organizationId: input.orgId,
+        actor: { userId: input.actor.actorId, type: "user" },
+        action: "example.adapt",
+        resourceType: "evaluation",
+        resourceId: draft._id,
+        after: { scenarioId: spec.scenarioId },
+        headers: input.actor.headers,
+      }));
+      return { copied: true, evaluationId: draft._id.toString() };
+    }
     if (!doc || doc.status !== "completed" || !doc.setup) throw new ExampleNotReadyError();
     if (input.copy) return this.copyExample(input, spec, doc);
-    const credits = this.quote(spec, doc.setup);
+    const runSetup = spec.kind === "evaluation" && spec.scenarioId === TICKET_ROUTING_SCENARIO_ID
+      ? { ...doc.setup, metrics: spec.metrics }
+      : doc.setup;
+    const credits = this.quote(spec, runSetup);
     if (!input.confirm) {
       return {
         confirmRequired: true,
@@ -457,7 +506,7 @@ export class ExampleShowcaseService {
         datasetId: dataset._id.toString(),
         datasetVersion: dataset.currentVersion || 1,
         modelIds: doc.setup.modelIds,
-        metrics: doc.setup.metrics ?? [],
+        metrics: runSetup.metrics ?? [],
         judgeModelId: doc.setup.judgeModelId,
         actor: input.actor,
       });
@@ -546,7 +595,7 @@ export class ExampleShowcaseService {
       teamId: input.teamId,
       workspaceId: input.workspaceId.toString(),
       name: spec.title,
-      description: `${spec.description} This copy keeps the example results. Change the dataset or models, then run it when you want a new result.`,
+      description: spec.description,
       scenarioId: spec.scenarioId,
       datasetId: dataset._id.toString(),
       datasetVersion: dataset.currentVersion || 1,
@@ -616,7 +665,7 @@ export class ExampleShowcaseService {
     if (!definition) return;
     const run = await repo.createRunFromDefinition(
       definition,
-      { trigger: "initial" },
+      { trigger: "example_copy" },
       actor.actorId,
     );
     const now = new Date();
@@ -680,16 +729,21 @@ export class ExampleShowcaseService {
     if (modelIds.length === 0) {
       throw new ExampleModelMissingError("This example has no models.");
     }
-    const ids = modelIds.map((id) => new ObjectId(id));
-    const count = await this.db.collection(STAGED_MODELS_COLLECTION).countDocuments({
-      _id: { $in: ids },
-      status: "active",
-    });
-    if (count !== modelIds.length) {
+    if ((await this.availableStagedModels(modelIds)).length !== modelIds.length) {
       throw new ExampleModelMissingError(
         "A model from this example is no longer in the registry.",
       );
     }
+  }
+
+  private async availableStagedModels(modelIds: string[]): Promise<string[]> {
+    if (!modelIds.length) return [];
+    const ids = modelIds.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id));
+    const models = await this.db.collection(STAGED_MODELS_COLLECTION).find({
+      _id: { $in: ids }, status: "active",
+    }, { projection: { _id: 1 } }).toArray();
+    const active = new Set(models.map((model) => model._id.toString()));
+    return modelIds.filter((id) => active.has(id));
   }
 
   private async assertInferenceModels(categoryId: string, inferenceIds: string[]): Promise<void> {
@@ -798,6 +852,7 @@ export class ExampleShowcaseService {
       results: listed.results.map((row) => ({
         sampleIndex: row.sampleIndex,
         modelId: row.modelId.toString(),
+        modelName: evaluation.modelSnapshots?.find((model) => model.modelId === row.modelId.toString())?.displayName,
         input: row.input,
         expectedOutput: row.expectedOutput,
         actualOutput: row.actualOutput,

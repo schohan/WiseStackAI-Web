@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from "svelte";
+	import { onMount, tick } from "svelte";
 	import { FIND_ROUTES, workspaceSectionFromPath } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
 	import {
@@ -26,6 +26,21 @@
 	let error = $state<string | null>(null);
 	let sortMode = $state<WorkspaceSortMode>("name");
 	let pathname = $state("");
+	let drawerOpen = $state(false);
+	let openButton: HTMLButtonElement;
+	let closeButton: HTMLButtonElement;
+	const drawerId = $props.id();
+
+	async function openDrawer() {
+		drawerOpen = true;
+		await tick();
+		closeButton?.focus();
+	}
+
+	function closeDrawer() {
+		drawerOpen = false;
+		openButton?.focus();
+	}
 
 	const activeSection = $derived(workspaceSectionFromPath(pathname));
 
@@ -88,15 +103,41 @@
 	});
 </script>
 
+<svelte:window onkeydown={(event) => {
+	if (event.key === "Escape" && drawerOpen && closeButton?.getClientRects().length) closeDrawer();
+}} />
+
+<div class="border-b border-slate-200 bg-white px-2 dark:border-gray-800 dark:bg-gray-900 lg:hidden">
+	<button
+		bind:this={openButton}
+		type="button"
+		class="btn btn--ghost"
+		aria-controls={drawerId}
+		aria-expanded={drawerOpen}
+		onclick={openDrawer}
+	>
+		<svg class="size-4" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+			<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M3.75 6.75h6l1.5 2.25h9v9h-16.5z" />
+		</svg>
+		Browse workspaces
+	</button>
+</div>
+{#if drawerOpen}
+	<button type="button" class="fixed inset-0 z-40 bg-black/40 lg:hidden" tabindex="-1" aria-label="Close workspace navigation" onclick={closeDrawer}></button>
+{/if}
 <aside
-	class="sticky top-14 z-20 flex max-h-[50vh] shrink-0 flex-col overflow-hidden border-b border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-900 lg:z-10 lg:h-[calc(100vh-3.5rem)] lg:max-h-none lg:w-64 lg:self-start lg:border-b-0 lg:border-r"
+	id={drawerId}
+	class="fixed inset-y-0 left-0 z-50 w-72 max-w-[calc(100vw-2rem)] shrink-0 flex-col overflow-hidden border-r border-slate-200 bg-white dark:border-gray-800 dark:bg-gray-900 lg:sticky lg:top-14 lg:z-10 lg:flex lg:h-[calc(100vh-3.5rem)] lg:w-64 lg:self-start {drawerOpen ? 'flex' : 'hidden'}"
 	aria-label="Workspaces"
 >
 	<div class="flex items-center justify-between gap-2 border-b border-slate-200 px-3 py-3 dark:border-gray-800">
 		<h2 class="text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
 			Workspaces
 		</h2>
-		<a href={FIND_ROUTES.new} class="text-xs font-medium text-primary hover:underline">New</a>
+		<div class="flex items-center gap-2">
+			<a href={FIND_ROUTES.new} class="text-xs font-medium text-primary hover:underline">New</a>
+			<button bind:this={closeButton} type="button" class="btn btn--ghost min-h-8 px-2 lg:hidden" onclick={closeDrawer}>Close</button>
+		</div>
 	</div>
 	<div class="border-b border-slate-200 px-3 py-2 dark:border-gray-800">
 		<WorkspaceSortControl mode={sortMode} onchange={(mode) => (sortMode = mode)} />

@@ -65,7 +65,9 @@
 	<div class="relative flex items-center gap-2">
 		{#if assumedOrg}
 			<div class="flex items-center gap-2 rounded-md border border-amber-200 bg-amber-50 px-2 py-1 text-sm dark:border-amber-800 dark:bg-amber-950/40">
-				<span class="text-amber-800 dark:text-amber-200">Viewing as: {orgName || "—"}</span>
+				<span class="max-w-28 truncate text-amber-800 dark:text-amber-200 sm:max-w-44" title={`Viewing as ${orgName || "—"}`}>
+					<span class="hidden lg:inline">Viewing as: </span>{orgName || "—"}
+				</span>
 				<button
 					type="button"
 					class="rounded px-1.5 py-0.5 text-xs font-medium text-amber-700 hover:bg-amber-200 dark:text-amber-300 dark:hover:bg-amber-900"
@@ -79,12 +81,16 @@
 			<div class="relative">
 				<button
 					type="button"
-					class="rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-600 hover:bg-slate-50 dark:border-gray-600 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700"
+					class="flex items-center rounded-md border border-slate-300 bg-white px-2 py-1 text-sm text-slate-600 hover:bg-slate-50 dark:border-gray-600 dark:bg-gray-800 dark:text-slate-300 dark:hover:bg-gray-700"
 					onclick={toggleOpen}
+					aria-label="Assume organization"
 					aria-haspopup="listbox"
 					aria-expanded={open}
 				>
-					Assume organization
+					<svg class="size-4 lg:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+						<path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M4 20h16M7 20V5h10v15M10 8h.01M14 8h.01M10 12h.01M14 12h.01M10 16h.01M14 16h.01" />
+					</svg>
+					<span class="hidden lg:inline">Assume organization</span>
 				</button>
 				{#if open}
 					<div

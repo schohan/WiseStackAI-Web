@@ -1871,6 +1871,7 @@ export class EvaluationService {
       evaluation.modelIds,
       evaluation.config?.metrics ?? [],
       evaluation.judgeSnapshot?.modelId,
+      evaluation.progress?.total,
     );
 
     await this.repo.saveSummary(evaluationId, summary);
@@ -2302,6 +2303,7 @@ export class EvaluationService {
     modelIds: ObjectId[],
     metrics: string[],
     judgeModelId?: string,
+    totalPlanned?: number,
   ): EvaluationSummary {
     const modelScores = new Map<
       string,
@@ -2332,12 +2334,15 @@ export class EvaluationService {
       }
     }
 
+    const plannedPerModel = totalPlanned && modelIds.length ? totalPlanned / modelIds.length : 0;
     const rankedInput = [...modelScores.entries()].flatMap(([modelId, entry]) => {
       if (entry.rows === 0) return [];
       const scores: Record<string, number> = {};
       for (const metric of metrics) {
         if (entry.counts[metric] > 0) {
-          scores[metric] = parseFloat((entry.totals[metric] / entry.counts[metric]).toFixed(4));
+          const isRoutingOutcome = metric === "routing_ticket_pass" || metric === "routing_queue_match" || metric === "routing_topic_match";
+          const denominator = isRoutingOutcome ? Math.max(plannedPerModel, entry.counts[metric]) : entry.counts[metric];
+          scores[metric] = parseFloat((entry.totals[metric] / denominator).toFixed(4));
         }
       }
       return [{
@@ -2417,6 +2422,7 @@ export class EvaluationService {
           quality: rankingQuality(modelResult.scores),
           totalCost,
           avgLatency,
+          completedCalls: modelResults.length,
         };
       })
       .filter((entry): entry is NonNullable<typeof entry> => entry !== null)
@@ -2436,9 +2442,14 @@ export class EvaluationService {
       });
 
     const recommendations: Recommendation[] = [];
+    const routing = evaluation.config?.metrics.includes("routing_ticket_pass") ?? false;
+    const plannedPerModel = (evaluation.progress?.total ?? 0) / Math.max(1, evaluation.modelIds.length);
+    const costCandidates = routing && plannedPerModel > 0
+      ? scored.filter((entry) => entry.completedCalls >= plannedPerModel)
+      : scored;
     const performance = [...scored].sort((a, b) => b.quality - a.quality)[0];
-    const budget = [...scored].sort((a, b) => a.totalCost - b.totalCost)[0];
-    const balanced = [...scored].sort((a, b) => {
+    const budget = [...costCandidates].sort((a, b) => a.totalCost - b.totalCost)[0];
+    const balanced = [...costCandidates].sort((a, b) => {
       const aRatio = a.totalCost > 0 ? a.quality / a.totalCost : a.quality;
       const bRatio = b.totalCost > 0 ? b.quality / b.totalCost : b.quality;
       return bRatio - aRatio;
@@ -2450,7 +2461,8 @@ export class EvaluationService {
           "performance",
           performance,
           providers,
-          "Highest factual correctness when a reference exists, otherwise the deterministic scores. Faithfulness and retriever scores are reported separately.",
+          routing ? "Highest share of ticket attempts with both the topic and queue correct."
+            : "Highest factual correctness when a reference exists, otherwise the deterministic scores. Faithfulness and retriever scores are reported separately.",
           workloadProfile,
         ),
       );

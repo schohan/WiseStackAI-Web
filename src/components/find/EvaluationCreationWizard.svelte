@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { EVALUATION_METRIC_DEFINITIONS } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
 	import EvaluationCreationStepper from "./EvaluationCreationStepper.svelte";
 	import EvaluationModelShortlistEditor from "./EvaluationModelShortlistEditor.svelte";
 	import { selectReadyDatasetVersion, type DatasetDisplay } from "../datasets/dataset-display";
@@ -29,6 +30,7 @@
 	import type { GoldenDatasetCaseKind, GoldenDatasetSample } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 	import { retrieverMetricsAvailable } from "../../lib/features/golden-datasets/workflows/datasets/dataset-profile";
 	import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge, type EvaluationConfig, type EvaluationJudgeConfig } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
+	import { TICKET_ROUTING_SCENARIO_ID } from "../../lib/features/evaluations/workflows/runs/ticket-routing";
 
 	interface Team {
 		_id: string;
@@ -56,10 +58,14 @@
 	}: Props = $props();
 
 	let currentStep = $state<EvaluationCreationStepId>("details");
+	let draftScenarioId = $state<string>();
 
 	let evaluationDescription = $state("");
 	let draftEvaluationId = $state<string | null>(initialEvaluationId ?? null);
 	let draftStatus = $state<string | null>(null);
+	let sourceMatch = $state<WorkspaceEvaluation["sourceMatch"]>();
+	let sourceCopied = $state(false);
+	let finishedResume = $state(false);
 	let copiedFrom = $state<WorkspaceEvaluation["copiedFrom"]>(undefined);
 	let unavailableModelIds = $state<string[]>([]);
 	let copiedJudge = $state<EvaluationJudgeConfig | undefined>(undefined);
@@ -139,6 +145,12 @@
 			: null,
 	);
 
+	function metricDisplayName(id: string) {
+		if (id === "accuracy") return "Accuracy";
+		if (id === "formatCompliance") return "Format compliance";
+		return EVALUATION_METRIC_DEFINITIONS.find((metric) => metric.id === id)?.label ?? id;
+	}
+
 	function syncUrl() {
 		if (typeof window === "undefined" || !draftEvaluationId) return;
 		const params = new URLSearchParams(window.location.search);
@@ -152,10 +164,12 @@
 		if (!res.ok) throw new Error("Could not load the evaluation draft.");
 		const raw = (await res.json()) as Record<string, unknown>;
 		const ev = evaluationRecordToWorkspaceEvaluation(raw);
+		draftScenarioId = ev.scenarioId;
 		draftEvaluationId = ev._id;
 		evaluationName = ev.name;
 		evaluationDescription = ev.description ?? "";
 		copiedFrom = ev.copiedFrom;
+		sourceMatch = ev.sourceMatch;
 		selectedModelIds = new Set(ev.shortlistedModelIds?.length ? ev.shortlistedModelIds : ev.modelIds ?? []);
 		if (ev.datasetId) {
 			selectedDatasetId = ev.datasetId;
@@ -186,15 +200,17 @@
 			return;
 		}
 		draftStatus = ev.status === "draft" ? "draft" : null;
-		if (copiedFrom && !new URLSearchParams(window.location.search).has("datasetId")) {
+		if (!ev.name.trim()) {
 			currentStep = "details";
-		} else if (ev.datasetId && selectedModelIds.size && !new URLSearchParams(window.location.search).has("datasetId")) {
-			currentStep = "run";
-		} else if (selectedModelIds.size) {
-			currentStep = "dataset";
-		} else if (ev.name) {
-			currentStep = "models";
+			return;
 		}
+		await loadModels();
+		if (selectedModelIds.size === 0 || unavailableModelIds.length || (!ev.datasetId && sourceMatch?.unavailableModels?.length) || !modelsLoaded) {
+			currentStep = "models";
+			return;
+		}
+		await fetchDatasets();
+		currentStep = hasReadyDataset ? "run" : "dataset";
 	}
 
 	async function loadModels() {
@@ -202,7 +218,7 @@
 		modelsLoading = true;
 		try {
 			allModels = await fetchActiveInferenceModelsForSelection();
-			if (copiedFrom) {
+			if (draftEvaluationId) {
 				const available = new Set(allModels.map((model) => model._id));
 				unavailableModelIds = [...selectedModelIds].filter((id) => !available.has(id));
 				if (unavailableModelIds.length) {
@@ -248,7 +264,7 @@
 	async function persistDraftAndModels() {
 		const name = evaluationName.trim();
 		if (!name) throw new Error("Enter an evaluation title.");
-		if (copiedFrom && !modelsLoaded) throw new Error("Open the Models step and load the model catalog before continuing.");
+		if (draftEvaluationId && !modelsLoaded) throw new Error("Load the model catalog before continuing.");
 		if (selectedModelIds.size === 0) throw new Error("Select at least one model.");
 
 		if (!draftEvaluationId) {
@@ -395,6 +411,7 @@
 			if (!res.ok) throw new Error("Failed to load suggested metrics");
 			const data = (await res.json()) as { suggestedMetrics: string[] };
 			suggestedMetrics = data.suggestedMetrics ?? [];
+			selectedMetrics = selectedMetrics.filter((metric) => !metric.startsWith("routing_") || suggestedMetrics.includes(metric));
 			if (selectedMetrics.length === 0) {
 				selectedMetrics = [...suggestedMetrics];
 			}
@@ -449,7 +466,7 @@
 	}
 
 	async function startRun() {
-		if (!draftEvaluationId || wizardBusy || !hasReadyDataset) return;
+		if (!draftEvaluationId || wizardBusy || !hasReadyDataset || !modelsLoaded || selectedModelIds.size === 0) return;
 		if (selectedMetrics.length === 0) {
 			error = "Select at least one evaluation metric.";
 			return;
@@ -469,6 +486,8 @@
 						modelId: judgeModelId,
 					}
 				: undefined;
+			await persistDraftAndModels();
+			await persistDataset();
 			await updateEvaluationDraft(orgId, draftEvaluationId, {
 				defaultConfig: {
 					metrics: selectedMetrics,
@@ -522,9 +541,10 @@
 
 	$effect(() => {
 		if (initialEvaluationId) {
+			finishedResume = false;
 			void loadDraftEvaluation(initialEvaluationId).catch((err: unknown) => {
 				error = err instanceof Error ? err.message : "Could not load the evaluation draft.";
-			});
+			}).finally(() => (finishedResume = true));
 		}
 	});
 
@@ -565,6 +585,9 @@
 	});
 </script>
 
+{#if initialEvaluationId && !finishedResume}
+	<p role="status" class="text-sm text-slate-600 dark:text-slate-400">Loading your saved setup…</p>
+{:else}
 <div>
 	<EvaluationCreationStepper {currentStep} access={stepAccess} busy={wizardBusy} onselect={(step) => void goToStep(step)} />
 
@@ -595,17 +618,16 @@
 		</p>
 		{#if unavailableModelIds.length && currentStep === "models"}
 			<p role="status" class="mb-4 break-words rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-				These copied models are unavailable and were left out of the shortlist. Choose replacements if needed.
+				These saved models are unavailable and were left out of the shortlist. Choose replacements if needed.
 				<span class="mt-1 block">{unavailableModelIds.join(", ")}</span>
 			</p>
 		{/if}
-		{#if currentStep === "dataset" && datasetsFetchedForEvalId && selectedDatasetId && !hasReadyDataset}
-			<p role="status" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-				The copied dataset{selectedDataset ? ` “${selectedDataset.name}”` : ""} version {selectedDatasetVersion} is unavailable. Choose another dataset or version.
-			</p>
-		{/if}
+
 	{/if}
 
+	{#if currentStep === "models" && sourceMatch?.unavailableModels?.length}
+		<p role="status" class="mb-3 text-sm text-amber-700 dark:text-amber-300">Choose replacements for unavailable match models: {sourceMatch.unavailableModels.join(", ")}.</p>
+	{/if}
 	{#if currentStep === "models" && modelLoadAttempted && !modelsLoaded && !modelsLoading}
 		<button type="button" class="btn btn--secondary mb-4 text-sm" onclick={loadModels}>Retry loading models</button>
 	{/if}
@@ -673,11 +695,39 @@
 			onExtraRowsChange={handleCollectionRowsChange}
 		/>
 	{:else if currentStep === "dataset"}
+		{#if draftScenarioId === TICKET_ROUTING_SCENARIO_ID}
+			<p class="mb-3 text-sm text-slate-600 dark:text-slate-400">
+				For exact routing checks, use structured output cases with expected <code>topic</code> and <code>queue</code> strings. Include your routing rules in the input or context.
+			</p>
+		{/if}
+		{#if currentStep === "dataset" && datasetsFetchedForEvalId && selectedDatasetId && !hasReadyDataset}
+			<p role="status" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+				The saved dataset{selectedDataset ? ` “${selectedDataset.name}”` : ""} version {selectedDatasetVersion} is unavailable or still processing. Choose a ready version or another dataset.
+			</p>
+		{/if}
+		{#if sourceMatch}
+			<details class="card mb-4 p-4" open>
+				<summary class="font-semibold">Prompt from the match</summary>
+				<p class="mt-2 text-sm text-slate-600 dark:text-slate-400">Choose an existing labeled dataset or use this prompt to write cases with expected outputs.</p>
+				<pre class="mt-2 wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{sourceMatch.prompt}</pre>
+				{#if sourceMatch.context}
+					<p class="mt-2 text-sm font-medium">Context</p>
+					<pre class="wrap-anywhere whitespace-pre-wrap rounded bg-slate-50 p-3 text-sm dark:bg-gray-800">{sourceMatch.context}</pre>
+				{/if}
+				<button type="button" class="btn btn--secondary btn--sm mt-2" onclick={async () => {
+					try {
+						await navigator.clipboard.writeText([sourceMatch?.prompt, sourceMatch?.context].filter(Boolean).join("\n\n"));
+						sourceCopied = true;
+					} catch { error = "Could not copy the prompt. You can select and copy the text above."; }
+				}}>{sourceCopied ? "Copied" : "Copy prompt and context"}</button>
+			</details>
+		{/if}
 		<EvaluationDatasetPicker
 			{orgId}
 			{teams}
 			{activeTeamId}
 			canCreate={canCreateDataset}
+			matchPrompt={sourceMatch}
 			presetId={workspaceId}
 			evaluationId={draftEvaluationId ?? undefined}
 			{datasets}
@@ -701,13 +751,19 @@
 				<div class="flex justify-between gap-4">
 					<dt class="text-slate-500 dark:text-slate-400">Models</dt>
 					<dd class="font-medium text-slate-900 dark:text-white text-right">
-						{selectedModelIds.size} selected
+						{[...selectedModelIds].map((id) => allModels.find((model) => model._id === id)?.displayName ?? "Unavailable model").join(", ")}
 					</dd>
 				</div>
 				<div class="flex justify-between gap-4">
 					<dt class="text-slate-500 dark:text-slate-400">Dataset</dt>
 					<dd class="font-medium text-slate-900 dark:text-white text-right">
 						{selectedDataset?.name ?? "—"} (v{selectedDatasetVersion}, {sampleCount} records)
+					</dd>
+				</div>
+				<div class="flex justify-between gap-4">
+					<dt class="text-slate-500 dark:text-slate-400">Metrics</dt>
+					<dd class="min-w-0 wrap-anywhere text-right">
+						{selectedMetrics.map(metricDisplayName).join(", ") || "Choose metrics below"}
 					</dd>
 				</div>
 				<div class="flex justify-between gap-4">
@@ -849,7 +905,7 @@
 				<button
 					type="button"
 					class="btn btn--primary"
-					disabled={wizardBusy || !hasReadyDataset || selectedMetrics.length === 0}
+					disabled={wizardBusy || !modelsLoaded || !hasReadyDataset || selectedMetrics.length === 0}
 					onclick={startRun}
 				>
 					{submitting ? "Submitting…" : "Submit evaluation"}
@@ -858,3 +914,4 @@
 		</div>
 	</div>
 </div>
+{/if}

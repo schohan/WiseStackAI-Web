@@ -1,6 +1,7 @@
 <script lang="ts">
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import WorkspaceWorkList from "./WorkspaceWorkList.svelte";
+	import WorkspaceActivityRow from "./WorkspaceActivityRow.svelte";
 	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
@@ -17,9 +18,7 @@
 		type ModelMatcherRecord,
 	} from "../../lib/model-matcher-api";
 	import {
-		formatWorkspaceRelativeTime,
 		listWorkspaceWorkItems,
-		type WorkspaceHomeActivity,
 	} from "../../lib/find/workspace-home";
 
 	interface Props {
@@ -55,13 +54,13 @@
 	const options = $derived([
 		{
 			label: "New evaluation",
-			description: "Compare models on a labeled dataset.",
+			description: "Test models on a labeled dataset.",
 			href: startEvaluationHref(workspaceId),
 			available: showEvaluations && canRunEvaluations,
 		},
 		{
 			label: "New match",
-			description: "Compare model responses to a prompt.",
+			description: "Compare responses to one prompt.",
 			href: FIND_ROUTES.workspaceModelMatcherNew(workspaceId),
 			available: showMatcher && canRunModelMatcher,
 		},
@@ -150,26 +149,7 @@
 			{/snippet}
 			<ul aria-label="Work, most recently updated first" class="divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
 				{#each items as item (item.id)}
-					{@const updated = formatWorkspaceRelativeTime(item.at)}
-					<li>
-						<a href={item.href} class="grid min-h-11 grid-cols-[repeat(3,minmax(0,auto))] items-center gap-x-3 gap-y-1 px-4 py-2.5 hover:bg-slate-50 focus-visible:outline focus-visible:-outline-offset-2 dark:hover:bg-gray-800 sm:grid-cols-[minmax(0,1fr)_6rem_6rem_8rem]">
-							<div class="col-span-3 min-w-0 sm:col-span-1">
-								<span class="line-clamp-2 break-words text-sm font-semibold" title={item.name}>{item.name}</span>
-								{#if item.bestMatchName}
-									<span class="mt-0.5 block truncate text-xs text-emerald-700 dark:text-emerald-300" title={item.bestMatchName}>
-										<span class="font-semibold">Best Match</span> · {item.bestMatchName}
-									</span>
-								{:else if item.attentionLabel}
-									<span class="mt-0.5 block text-xs text-amber-700 dark:text-amber-300">{item.attentionLabel}</span>
-								{/if}
-							</div>
-							<span class="text-xs text-slate-600 dark:text-slate-300">{item.kindLabel}</span>
-							<span class="badge w-fit text-xs {item.statusClass}">{item.statusLabel}</span>
-							{#if updated}
-								<time datetime={item.at} class="text-xs text-slate-600 dark:text-slate-300">Updated {updated}</time>
-							{/if}
-						</a>
-					</li>
+					<WorkspaceActivityRow {item} />
 				{/each}
 			</ul>
 		</WorkspaceWorkList>

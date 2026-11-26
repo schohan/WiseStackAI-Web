@@ -5,6 +5,7 @@ import {
   matchPromptForJob,
   pickCandidates,
   pickJudge,
+  rowsForJob,
 } from "./example-catalog";
 import { exampleLiveReady, exampleMockScenario } from "./example-live";
 import { isLiveRunCategory } from "../model-matcher/workflows/matcher/live-run-categories";
@@ -31,6 +32,15 @@ describe("example catalog", () => {
     expect(matchPromptForJob(image!).prompt).toBe(IMAGE_EXAMPLE_PROMPT);
     expect(isLiveRunCategory("text-to-image")).toBe(true);
     expect(isLiveRunCategory("text-to-speech")).toBe(false);
+  });
+
+  it("runs the ticket-routing example with a routing policy and exact checks", async () => {
+    const job = EXAMPLE_JOBS.find((example) => example.key === "evaluation:TOPIC_CLASSIFICATION")!;
+    const rows = await rowsForJob(job);
+    expect(rows).toHaveLength(3);
+    expect(rows[0].context).toContain("billing / subscriptions");
+    expect(job.metrics).toContain("routing_ticket_pass");
+    expect(matchPromptForJob(job, rows[0]).prompt).toContain("without losing projects");
   });
 
   it("picks a judge that is not one of the scored models", () => {

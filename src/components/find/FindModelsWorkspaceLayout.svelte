@@ -11,6 +11,7 @@
 		workspaceDescription?: string;
 		breadcrumbLabel?: string;
 		breadcrumbTrail?: BreadcrumbItem[];
+		mobileBackLink?: Required<BreadcrumbItem>;
 		hidePageHeader?: boolean;
 		chrome?: "overview" | "nested";
 		onWorkspaceNameChange?: (name: string) => void;
@@ -27,6 +28,7 @@
 		workspaceDescription,
 		breadcrumbLabel,
 		breadcrumbTrail,
+		mobileBackLink,
 		hidePageHeader,
 		chrome,
 		onWorkspaceNameChange,
@@ -44,6 +46,7 @@
 	{workspaceDescription}
 	{breadcrumbLabel}
 	{breadcrumbTrail}
+	{mobileBackLink}
 	{hidePageHeader}
 	{chrome}
 	{onWorkspaceNameChange}

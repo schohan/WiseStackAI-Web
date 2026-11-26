@@ -1,12 +1,12 @@
 <script lang="ts">
+	import { tick } from "svelte";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import CopyEvaluationButton from "./CopyEvaluationButton.svelte";
 	import DriftWatchPanel from "./DriftWatchPanel.svelte";
+	import { EVALUATION_METRIC_DEFINITIONS } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
 	import {
 		FIND_ROUTES,
 		evaluationsHref,
 		toRunViewModel,
-		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
 	import {
 		championModelLabel,
@@ -15,6 +15,7 @@
 	} from "../../lib/find/workspace-home";
 	import {
 		cancelEvaluationRun,
+		copyEvaluation,
 		createEvaluationRun,
 		deleteEvaluationDefinition,
 		discardEvaluationDraft,
@@ -56,17 +57,35 @@
 	let error = $state<string | null>(null);
 	let actionLoading = $state(false);
 	let actionError = $state<string | null>(null);
+	let copying = $state(false);
+	let initialHistoryLinkHandled = false;
+	let datasets = $state<Record<string, DatasetDetails>>({});
+	let catalogModelNames = $state<Record<string, string>>({});
+
+	interface DatasetDetails {
+		name: string;
+		versions?: { version: number; sampleCount: number }[];
+	}
 	/** Non-reactive handles so polling restarts don't trigger effects. */
 	let pollStops: Array<() => void> = [];
 
-	const view = $derived(
-		definition ? toWorkspaceEvaluationViewModel(workspaceId, { ...definition, runs }) : null,
-	);
+	const breadcrumbTrail = $derived([
+		{ label: "Evaluations", href: evaluationsHref(workspaceId) },
+		{ label: definition?.name ?? "Evaluation" },
+	]);
+	const draftHref = $derived(FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId: definitionId }));
+	const modelIds = $derived(definition ? configuredModelIds(definition) : []);
+	const metrics = $derived(definition?.defaultConfig?.metrics ?? []);
+	const dataset = $derived(definition?.datasetId ? datasets[definition.datasetId] : undefined);
+	const datasetExampleCount = $derived(exampleCount(definition?.datasetId, definition?.datasetVersion));
+	const metricLabels = new Map<string, string>(EVALUATION_METRIC_DEFINITIONS.map(({ id, label }) => [id, label]));
 
 	const activeRuns = $derived(
 		runs.filter((run) => isActiveRunStatus(run.status)),
 	);
 	const rerunBlocked = $derived(activeRuns.length > 0);
+	const canStartRun = $derived(canRun && !rerunBlocked && definition?.status !== "archived"
+		&& Boolean(definition?.datasetId && definition.datasetVersion && modelIds.length && metrics.length));
 
 	/** Stable key — only changes when the set of active run ids changes, not on progress ticks. */
 	const activeRunIdsKey = $derived(
@@ -86,15 +105,22 @@
 	const history = $derived(runViews.filter(({ run }) => !isActiveRunStatus(run.status)));
 
 	/** Newest completed run. Run lists are ordered newest first. */
-	const completedRun = $derived(runs.find((run) => run.status === "completed") ?? null);
+	const latestCompleted = $derived(history.find(({ run }) => run.status === "completed"));
+	const completedRun = $derived(latestCompleted?.run ?? null);
 
 	const driftSavedModel = $derived.by(() => {
-		if (!definition?.championSelection) return undefined;
-		const savedOn = formatWorkspaceHomeDate(definition.championSelection.acceptedAt);
+		const selection = definition?.championSelection;
+		if (!definition || !selection) return undefined;
+		// Accepting a model from a run writes the same selection to the run and its definition.
+		const source = runViews.find(({ run }) => run.championSelection?.modelId === selection.modelId
+			&& run.championSelection.acceptedAt === selection.acceptedAt);
+		const savedOn = formatWorkspaceHomeDate(selection.acceptedAt);
 		return {
-			tierLabel: championTierLabel(definition.championSelection.tier),
-			modelName: championModelLabel(definition),
+			tierLabel: championTierLabel(selection.tier),
+			modelName: source?.run.modelSnapshots?.find(({ modelId }) => modelId === selection.modelId)?.displayName
+				?? championModelLabel(definition) ?? lookupModelName(selection.modelId),
 			savedAtLabel: savedOn || null,
+			sourceRun: source ? { label: `Run #${source.runNumber}`, href: source.primaryActionHref } : undefined,
 		};
 	});
 
@@ -158,12 +184,87 @@
 				);
 				return;
 			}
+			const [datasetDetails, modelNames] = await loadSetupDetails(def, runList);
+			datasets = datasetDetails;
+			catalogModelNames = modelNames;
 			definition = def;
 			runs = runList;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load evaluation";
 		} finally {
 			loading = false;
+			if (!initialHistoryLinkHandled && definition && window.location.hash === "#evaluation-history-title") {
+				initialHistoryLinkHandled = true;
+				await tick();
+				document.getElementById("evaluation-history-title")?.scrollIntoView();
+			}
+		}
+	}
+
+	function configuredModelIds(evaluation: WorkspaceEvaluation) {
+		return evaluation.shortlistedModelIds?.length ? evaluation.shortlistedModelIds : evaluation.modelIds ?? [];
+	}
+
+	function exampleCount(datasetId?: string, version?: number) {
+		return datasetId ? datasets[datasetId]?.versions?.find((item) => item.version === version)?.sampleCount : undefined;
+	}
+
+	function examplesLabel(count: number) {
+		return `${count} dataset ${count === 1 ? "example" : "examples"}`;
+	}
+
+	function metricLabel(id: string) {
+		if (id === "accuracy") return "Accuracy";
+		if (id === "formatCompliance") return "Format compliance";
+		return metricLabels.get(id) ?? id.replaceAll("_", " ");
+	}
+
+	function evaluationDescription(description?: string) {
+		// Earlier example copies included these instructions in the saved description.
+		const setupInstructions = "This copy keeps the example results. Change the dataset or models, then run it when you want a new result.";
+		return description?.trimEnd().endsWith(setupInstructions)
+			? description.trimEnd().slice(0, -setupInstructions.length).trimEnd()
+			: description;
+	}
+
+	function lookupModelName(modelId: string) {
+		return catalogModelNames[modelId] ?? runs.flatMap((run) => run.modelSnapshots ?? [])
+			.find((snapshot) => snapshot.modelId === modelId)?.displayName;
+	}
+
+	async function loadSetupDetails(evaluation: WorkspaceEvaluation, runList: WorkspaceEvaluationRun[]) {
+		const datasetIds = new Set([evaluation.datasetId, ...runList.map((run) => run.datasetId)]);
+		const ids = new Set([...configuredModelIds(evaluation), evaluation.championSelection?.modelId]);
+		return Promise.all([
+			loadMetadata(datasetIds, async (id) => {
+				const response = await fetch(`/api/orgs/${orgId}/datasets/${id}`);
+				if (response.ok) return (await response.json() as { dataset: DatasetDetails }).dataset;
+			}),
+			loadMetadata(ids, async (id) => {
+				const response = await fetch(`/api/models/${id}`);
+				if (response.ok) return (await response.json() as { model: { displayName: string } }).model?.displayName;
+			}),
+		]);
+	}
+
+	async function loadMetadata<T>(ids: Set<string | undefined>, read: (id: string) => Promise<T | undefined>) {
+		const entries = await Promise.all([...ids].filter((id): id is string => Boolean(id)).map(async (id) => {
+			const value = await read(id).catch(() => undefined);
+			return value === undefined ? [] : [[id, value] as const];
+		}));
+		return Object.fromEntries(entries.flat());
+	}
+
+	async function handleCopy() {
+		if (!canRun || actionLoading || copying) return;
+		copying = true;
+		actionError = null;
+		try {
+			const draft = await copyEvaluation(orgId, workspaceId, definitionId);
+			window.location.href = FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId: draft._id });
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not copy this evaluation";
+			copying = false;
 		}
 	}
 
@@ -240,7 +341,7 @@
 
 	async function handleDelete() {
 		if (!definition || !canRun) return;
-		const isDraft = definition.status === "draft";
+		const isDraft = definition.status === "draft" && runs.length === 0;
 		const activeRun = runs.some((run) => run.status === "queued" || run.status === "running");
 		const message = isDraft
 			? `Discard “${definition.name}”? This draft has not been run and will be permanently removed.`
@@ -266,12 +367,12 @@
 	}
 
 	async function handleRerun() {
-		if (!canRun || actionLoading || rerunBlocked || !definition?.defaultConfig?.metrics.length || definition.status === "archived") return;
+		if (!canStartRun || actionLoading || copying) return;
 		actionLoading = true;
 		actionError = null;
 		try {
 			await createEvaluationRun(orgId, definitionId, {
-				trigger: "manual_rerun",
+				trigger: runs.length ? "manual_rerun" : "initial",
 			});
 			await load();
 		} catch (err) {
@@ -343,13 +444,9 @@
 	{activeTeamId}
 	{activeTeamName}
 	{workspaceName}
+	{breadcrumbTrail}
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<div class="mb-4">
-		<a href={evaluationsHref(workspaceId)} class="text-sm text-primary hover:underline">
-			← All evaluations
-		</a>
-	</div>
 
 	{#if loading}
 		<p role="status" class="text-sm text-slate-500">Loading evaluation…</p>
@@ -358,50 +455,43 @@
 			<p role="alert">{error}</p>
 			<button type="button" class="btn btn--secondary mt-3 text-sm" onclick={load}>Retry</button>
 		</div>
-	{:else if definition && view}
-		<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between mb-6">
-			<div>
-				<h1 class="text-2xl font-semibold text-slate-900 dark:text-white">{definition.name}</h1>
-				{#if definition.description}
-					<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">{definition.description}</p>
+	{:else if definition}
+		{@const description = evaluationDescription(definition.description)}
+		<header class="mb-5 flex flex-wrap items-start justify-between gap-x-4 gap-y-3">
+			<div class="min-w-0 flex-1 basis-60">
+				<h1 class="wrap-anywhere text-2xl font-semibold">{definition.name}</h1>
+				{#if description}
+					<p class="mt-1 max-w-2xl wrap-anywhere text-sm text-slate-600 dark:text-slate-400">{description}</p>
 				{/if}
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-					{view.modelsLabel} · {view.datasetLabel}
-				</p>
 			</div>
-			{#if canRun}
-				<div class="flex shrink-0 flex-wrap items-start gap-2">
-					{#if !rerunBlocked && definition.status === "draft"}
-						<a href={FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId: definitionId })} class="btn btn--primary text-sm">
-							Continue setup
-						</a>
-					{:else if !rerunBlocked && definition.status !== "archived" && definition.defaultConfig?.metrics.length}
-						<button type="button" class="btn btn--primary text-sm" disabled={actionLoading} onclick={handleRerun}>
-							{actionLoading ? "Starting…" : runs.length ? "Run again" : "Run evaluation"}
-						</button>
+			{#if latestCompleted || canRun}
+				<div class="flex items-start gap-2">
+					{#if latestCompleted}
+						<a href={latestCompleted.primaryActionHref} class="btn btn--primary">View latest results</a>
 					{/if}
-					<CopyEvaluationButton {orgId} {workspaceId} evaluationId={definitionId} />
-					<details class="relative">
-						<summary class="btn btn--secondary cursor-pointer text-sm">More actions</summary>
-						<div class="absolute z-20 mt-1 grid min-w-36 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900 lg:right-0">
-							{#if rerunBlocked && definition.status === "draft"}
-								<a href={FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId: definitionId })} class="btn text-sm">Continue setup</a>
-							{:else if definition.status === "draft" && definition.defaultConfig?.metrics.length}
-								<button type="button" class="btn text-sm" disabled={actionLoading} onclick={handleRerun}>
-									{runs.length ? "Run again" : "Run evaluation"}
+					{#if canRun}
+						<details class="relative">
+							<summary class="btn btn--secondary btn--icon list-none" aria-label="More actions">
+								<svg class="size-5" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+									<circle cx="5" cy="12" r="2" /><circle cx="12" cy="12" r="2" /><circle cx="19" cy="12" r="2" />
+								</svg>
+							</summary>
+							<div class="absolute right-0 z-20 mt-1 grid w-52 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900">
+								<button type="button" class="btn btn--ghost justify-start px-2 text-left whitespace-nowrap" disabled={actionLoading || copying} onclick={handleCopy}>
+									{copying ? "Creating draft…" : "Copy to new evaluation"}
 								</button>
-							{/if}
-							<button type="button" class="btn text-sm" disabled={actionLoading} onclick={handleArchive}>
-								{definition.status === "archived" ? "Restore" : "Archive"}
-							</button>
-							<button type="button" class="btn btn--danger text-sm" disabled={actionLoading} onclick={handleDelete}>
-								{definition.status === "draft" ? "Discard" : "Delete"}
-							</button>
-						</div>
-					</details>
+								<button type="button" class="btn btn--ghost justify-start px-2 text-left" disabled={actionLoading || copying} onclick={handleArchive}>
+									{definition.status === "archived" ? "Restore" : "Archive"}
+								</button>
+								<button type="button" class="btn btn--ghost justify-start px-2 text-left text-danger" disabled={actionLoading || copying} onclick={handleDelete}>
+									{definition.status === "draft" && runs.length === 0 ? "Discard" : "Delete"}
+								</button>
+							</div>
+						</details>
+					{/if}
 				</div>
 			{/if}
-		</div>
+		</header>
 
 		{#if definition.status === "archived"}
 			<div class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm text-slate-600 dark:border-gray-700 dark:bg-gray-900/40 dark:text-slate-300">
@@ -419,6 +509,64 @@
 				{/if}
 			</div>
 		{/if}
+
+		<section class="card mb-6" aria-labelledby="evaluation-setup-title">
+			<div class="card-header flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+				<h2 id="evaluation-setup-title" class="text-base font-semibold">Evaluation setup</h2>
+				{#if canStartRun}
+					<button type="button" class="btn btn--secondary" disabled={actionLoading || copying} onclick={handleRerun}>
+						{actionLoading ? "Starting…" : runs.length ? "Run again" : "Run evaluation"}
+					</button>
+				{/if}
+			</div>
+			<dl class="card-body grid gap-4 text-sm sm:grid-cols-2 xl:grid-cols-3">
+				<div class="min-w-0">
+					<dt class="font-medium text-slate-600 dark:text-slate-400">Dataset</dt>
+					<dd class="mt-1 wrap-anywhere">
+						{dataset?.name ?? (definition.datasetId ? "Dataset details unavailable" : "No dataset selected")}
+						{#if definition.datasetVersion}<span class="text-slate-600 dark:text-slate-400"> · v{definition.datasetVersion}</span>{/if}
+					</dd>
+					{#if datasetExampleCount != null}
+						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{examplesLabel(datasetExampleCount)}</dd>
+					{/if}
+				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-slate-600 dark:text-slate-400">Models{modelIds.length ? ` (${modelIds.length})` : ""}</dt>
+					<dd class="mt-1">
+						{#if modelIds.length}
+							<ul class="space-y-0.5">
+								{#each modelIds as id (id)}
+									<li class="wrap-anywhere">{lookupModelName(id) ?? "Model name unavailable"}</li>
+								{/each}
+							</ul>
+						{:else}
+							No models selected
+						{/if}
+					</dd>
+				</div>
+				<div class="min-w-0">
+					<dt class="font-medium text-slate-600 dark:text-slate-400">Metrics</dt>
+					<dd class="mt-1 wrap-anywhere">
+						{metrics.length ? metrics.map(metricLabel).join(", ") : "No metrics selected"}
+					</dd>
+					{#if (definition.defaultConfig?.runsPerSample ?? 1) > 1}
+						<dd class="mt-0.5 text-slate-600 dark:text-slate-400">{definition.defaultConfig?.runsPerSample} attempts per example and model</dd>
+					{/if}
+				</div>
+			</dl>
+			{#if canRun}
+				<div class="flex flex-wrap items-center gap-x-3 border-t border-(--card-border) px-4 py-2 sm:px-5">
+					{#if definition.status === "draft"}
+						<a href={draftHref} class="btn btn--ghost -ml-2 px-2">Edit setup</a>
+					{:else}
+						<button type="button" class="btn btn--ghost -ml-2 px-2" disabled={actionLoading || copying} onclick={handleCopy}>
+							{copying ? "Creating draft…" : "Copy and edit"}
+						</button>
+						<p class="text-sm text-slate-600 dark:text-slate-400">Create a draft with these settings.</p>
+					{/if}
+				</div>
+			{/if}
+		</section>
 
 		{#if liveRunViews.length > 0}
 			<section class="mb-6 rounded-xl border border-blue-200 bg-blue-50/50 p-4 dark:border-blue-900/50 dark:bg-blue-950/20 sm:p-5" aria-labelledby="evaluation-progress-title">
@@ -452,7 +600,7 @@
 
 							{#if run.status === "running" && percent != null && run.progress}
 								<div class="mt-3 flex flex-wrap justify-between gap-2 text-sm text-slate-600 dark:text-slate-300">
-									<p>{run.progress.completed} of {run.progress.total} samples processed</p>
+									<p>{run.progress.completed} of {run.progress.total} executions processed</p>
 									<p class="font-medium tabular-nums">{percent}%</p>
 								</div>
 								<progress
@@ -479,7 +627,7 @@
 		{/if}
 
 		<section class="mb-6" aria-labelledby="evaluation-history-title">
-			<h2 id="evaluation-history-title" class="mb-3 text-base font-semibold">Run history</h2>
+			<h2 id="evaluation-history-title" class="scroll-mt-20 mb-3 text-base font-semibold">Run history</h2>
 			{#if history.length === 0}
 				<p class="rounded-xl border border-dashed border-slate-200 p-4 text-sm text-slate-600 dark:border-gray-700 dark:text-slate-300">
 					{liveRunViews.length ? "Runs appear here once they finish." : "No runs yet."}
@@ -487,21 +635,24 @@
 			{:else}
 				<ul class="divide-y divide-slate-200 rounded-xl border border-slate-200 bg-white dark:divide-gray-700 dark:border-gray-700 dark:bg-gray-900">
 					{#each history as runView (runView.run._id)}
+						{@const isLatestCompleted = runView.run._id === latestCompleted?.run._id}
+						{@const runExampleCount = exampleCount(runView.run.datasetId, runView.run.datasetVersion)}
 						<li class="px-4 py-3 sm:px-5">
 							<div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
 								<div class="min-w-0">
 									<div class="flex flex-wrap items-center gap-2">
 										<h3 class="text-sm font-semibold">Run #{runView.runNumber}</h3>
-										<span class="badge {runView.statusClass} text-xs">{runView.statusLabel}</span>
+										<span class="badge {runView.statusClass} text-xs">{isLatestCompleted ? "Latest completed" : runView.statusLabel}</span>
 									</div>
 									<p class="mt-1 text-xs text-slate-600 dark:text-slate-300">
 										{runView.triggerLabel} · {runView.dateLabel}
 										{#if runView.run.status === "completed" && runView.run.summary?.modelResults.length}
 											· {runView.resultsLabel}
 										{/if}
+										{#if runExampleCount != null} · {examplesLabel(runExampleCount)}{/if}
 									</p>
 								</div>
-								{#if runView.run.status === "completed"}
+								{#if runView.run.status === "completed" && !isLatestCompleted}
 									<a
 										href={runView.primaryActionHref}
 										class="btn btn--secondary btn--sm"

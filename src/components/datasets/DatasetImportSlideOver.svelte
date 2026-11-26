@@ -2,7 +2,7 @@
 	import DatasetUploader from "./DatasetUploader.svelte";
 	import SampleDatasetGallery from "./SampleDatasetGallery.svelte";
 	import type { DatasetAddIntent, DatasetDisplay } from "./dataset-display";
-	import type { IntakeMode } from "./intake/types";
+	import type { IntakeMode, Sample } from "./intake/types";
 
 	interface Team {
 		_id: string;
@@ -11,6 +11,7 @@
 
 	interface Props {
 		orgId: string;
+		initialSample?: Sample;
 		teams: Team[];
 		importTeamId?: string;
 		presetId?: string;
@@ -26,6 +27,7 @@
 
 	let {
 		orgId,
+		initialSample,
 		teams,
 		importTeamId = "",
 		presetId,
@@ -44,8 +46,8 @@
 		generate: { title: "Generate a dataset", subtitle: "Generate records from documents or pasted context, then review them." },
 		templates: { title: "Start from a template", subtitle: "Import a ready-made dataset." },
 	};
-	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : panelCopy[intent].title);
-	const panelSubtitle = $derived(panelCopy[intent].subtitle);
+	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : initialSample ? "Build a dataset from the match" : panelCopy[intent].title);
+	const panelSubtitle = $derived(initialSample ? "Add the expected output and any other cases you want to test." : panelCopy[intent].subtitle);
 
 	const uploaderMode = $derived<IntakeMode>(
 		intent === "generate" ? "documents" : "import",
@@ -141,6 +143,7 @@
 					{orgId}
 					{teams}
 					defaultTeamId={importTeamId}
+					{initialSample}
 					{presetId}
 					{evaluationId}
 					{resumeSynthesisJobId}

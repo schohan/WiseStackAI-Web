@@ -1,15 +1,11 @@
 @reference "../global.css";
 
-.evaluation-summary {
-  @apply grid divide-y divide-(--card-border) sm:grid-cols-3 sm:divide-x sm:divide-y-0;
-}
-
 .evaluation-comparison {
-  @apply w-full text-sm tabular-nums;
+  @apply w-full min-w-max text-sm tabular-nums;
 }
 
 .evaluation-comparison :is(th, td) {
-  @apply px-4 py-3;
+  @apply px-3 py-3 sm:px-4;
 }
 
 .evaluation-comparison thead {
@@ -18,6 +14,15 @@
 
 .evaluation-comparison tbody tr {
   border-top: 1px solid var(--card-border);
+}
+
+.evaluation-comparison-model {
+  @apply sticky left-0 z-10 w-40 max-w-40 border-r border-(--card-border) sm:w-64 sm:max-w-64;
+  background: var(--card-surface);
+}
+
+.evaluation-comparison thead .evaluation-comparison-model {
+  @apply bg-slate-50 dark:bg-gray-800;
 }
 
 .evaluation-record-toggle {

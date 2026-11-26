@@ -256,6 +256,7 @@
 					<textarea
 						class="form-input text-sm"
 						rows="2"
+						aria-label={`Case ${index + 1} input`}
 						placeholder="Input"
 						value={typeof sample.input === "string" ? sample.input : JSON.stringify(sample.input)}
 						oninput={(e) => {
@@ -267,6 +268,7 @@
 					<textarea
 						class="form-input text-sm"
 						rows="2"
+						aria-label={`Case ${index + 1} expected output`}
 						placeholder="Expected value"
 						value={expectedText(sample)}
 						oninput={(e) => {

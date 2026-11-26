@@ -1,8 +1,16 @@
 import { describe, expect, it } from "vitest";
 import { inferSuggestedMetrics } from "./dataset-metrics";
-import { getCatalogEntry } from "./sample-catalog";
+import { getCatalogEntry, loadSampleRows } from "./sample-catalog";
 
 describe("inferSuggestedMetrics", () => {
+	it("suggests exact routing checks only when all rows have a routing reference", async () => {
+		const rows = await loadSampleRows("TOPIC_CLASSIFICATION");
+		expect(inferSuggestedMetrics({}, rows)).toEqual([
+			"routing_queue_match", "routing_ticket_pass", "routing_topic_match", "routing_valid_output",
+		]);
+		const other = { ...rows[0], expected: { type: "equals" as const, value: { answer: "billing" } } };
+		expect(inferSuggestedMetrics({}, [...rows, other])).not.toContain("routing_queue_match");
+	});
 	it("returns catalog and scenario metrics for sample datasets", () => {
 		const metrics = inferSuggestedMetrics({ isSample: true, sampleId: "DOC_QA" });
 		const entry = getCatalogEntry("DOC_QA");

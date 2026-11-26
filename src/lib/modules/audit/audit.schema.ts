@@ -186,6 +186,7 @@ export const AUDIT_ACTIONS = [
   // Shared example cache (superadmin)
   "example.generate",
   "example.clear",
+  "example.adapt",
 
   // Roles & permissions
   "role.create",

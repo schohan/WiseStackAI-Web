@@ -1,9 +1,14 @@
 <script lang="ts">
 	import "../../styles/features/evaluations.css";
 	import type { Snippet } from "svelte";
+	import { tick } from "svelte";
 	import FindModelsJourneyBanner from "../find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../find/DriftWatchPanel.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
+	import EvaluationCaseDetail from "./EvaluationCaseDetail.svelte";
+	import { EVALUATION_METRIC_DEFINITIONS } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
+	import { TICKET_ROUTING_METRICS } from "../../lib/features/evaluations/workflows/runs/ticket-routing";
+	import { SMOKE_ROW_LIMIT } from "../../lib/features/golden-datasets/workflows/datasets/dataset-profile";
 	import ResponseUsage from "../shared/ResponseUsage.svelte";
 	import { usageFromStoredMetrics } from "../../lib/provider-usage";
 	import { FIND_ROUTES } from "../../lib/find";
@@ -46,6 +51,8 @@
 	} from "../../lib/modules/platform-models/run-model";
 	import {
 		filterResults,
+		groupResultsBySample,
+		inputPreview,
 		modelMetricStats,
 		paginate,
 		regressionDelta,
@@ -101,6 +108,7 @@
 		datasetVersion: number;
 		canonicalDataset?: { datasetId: string; datasetVersion: number };
 		definitionId?: string;
+		runTrigger?: string;
 		modelIds: string[];
 		modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
 		shortlistedModelIds?: string[];
@@ -125,6 +133,8 @@
 
 	interface EvaluationResult extends ProductionEvaluationResult {
 		_id: string;
+		caseId?: string;
+		caseKind?: string;
 		modelId: string;
 		sampleIndex: number;
 		runIndex: number;
@@ -212,9 +222,13 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let activeTab = $state<"overview" | "errors" | "records">("overview");
-	let expandedCaseId = $state<string | null>(null);
-	let baselineModelId = $state("");
-	let caseFilters = $state<CaseFilters>({ modelId: "all", tag: "all", status: "all", minScore: null });
+	let expandedSample = $state<number | null>(null);
+	let inspectedResultId = $state<string | null>(null);
+	let comparisonBaselineId = $state<string | null>(null);
+	let comparisonHelpOpen = $state(false);
+	let resultsComplete = $state(false);
+	const defaultCaseFilters: CaseFilters = { modelId: "all", tag: "all", status: "all", minScore: null };
+	let caseFilters = $state<CaseFilters>({ ...defaultCaseFilters });
 	let casePage = $state(0);
 	let selectingTier = $state<Recommendation["tier"] | null>(null);
 	let canonicalLinkBusy = $state(false);
@@ -228,10 +242,11 @@
 	);
 
 	const tierLabels: Record<Recommendation["tier"], string> = {
-		performance: "Best Performance",
-		budget: "Best Cost Efficiency",
-		balanced: "Recommended",
+		performance: "Highest score in this run",
+		budget: "Lowest cost",
+		balanced: "Best value",
 	};
+	const metricLabels = new Map<string, string>(EVALUATION_METRIC_DEFINITIONS.map(({ id, label }) => [id, label]));
 
 	const evaluatedModelIdSet = $derived.by(() => {
 		const ids = new Set<string>();
@@ -280,15 +295,20 @@
 		),
 	);
 
-	const bestOverall = $derived(
-		recommendations.find((rec) => rec.tier === "performance") ?? null,
-	);
-	const cheapest = $derived(
-		recommendations.find((rec) => rec.tier === "budget") ?? null,
-	);
-	const balanced = $derived(
-		recommendations.find((rec) => rec.tier === "balanced") ?? null,
-	);
+	const recommendationsByModel = $derived.by(() => {
+		const groups = new Map<string, Recommendation[]>();
+		for (const rec of recommendations) {
+			const group = groups.get(rec.modelId);
+			if (group) group.push(rec);
+			else groups.set(rec.modelId, [rec]);
+		}
+		return groups;
+	});
+	const selectedModelId = $derived(evaluation?.championSelection?.modelId ??
+		recommendations.find((rec) => rec.tier === evaluation?.recommendations?.selectedTier)?.modelId);
+	const selection = $derived(recommendations.find((rec) => rec.tier === selectingTier));
+	const missingProjections = $derived(recommendations.some((rec) =>
+		(rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost) == null));
 
 	const lowScoreFindings = $derived(
 		results
@@ -307,15 +327,68 @@
 		[...new Set(results.map((result) => resultStatus(result)))].sort(),
 	);
 	const filteredCases = $derived(filterResults(results, caseFilters));
+	const recordGroups = $derived(groupResultsBySample(filteredCases));
 	const casePageSize = 20;
-	const totalCasePages = $derived(Math.max(1, Math.ceil(filteredCases.length / casePageSize)));
-	const visibleCases = $derived(paginate(filteredCases, Math.min(casePage, totalCasePages - 1), casePageSize));
+	const totalCasePages = $derived(Math.max(1, Math.ceil(recordGroups.length / casePageSize)));
+	const visibleCases = $derived(paginate(recordGroups, Math.min(casePage, totalCasePages - 1), casePageSize));
 
-	$effect(() => {
-		if (!baselineModelId && sortedModelResults[0]?.modelId) {
-			baselineModelId = sortedModelResults[0].modelId;
-		}
+	const exampleRun = $derived(evaluation?.runTrigger === "example_copy"
+		|| (results.length > 0 && results.every((result) => result.caseId === `example-${result.sampleIndex}` && result.caseKind === "legacy")));
+	const productionBaselineId = $derived(evaluation?.championSelection?.modelId ?? "");
+	const baselineModelId = $derived(comparisonBaselineId ?? (
+		sortedModelResults.some((model) => model.modelId === productionBaselineId) ? productionBaselineId : ""
+	));
+	const routingRun = $derived(evaluation?.config.metrics.includes("routing_ticket_pass") ?? false);
+	const comparisonMetrics = $derived((evaluation?.config.metrics ?? []).filter((metric) =>
+		!routingRun || metric !== "routing_topic_match"
+	));
+	const primaryMetric = $derived(comparisonMetrics[0] ?? "");
+	const primaryStatsByModel = $derived(new Map(sortedModelResults.map(({ modelId }) =>
+		[modelId, primaryMetric ? modelMetricStats(results, modelId, primaryMetric) : null] as const)));
+	const scoredCounts = $derived(sortedModelResults.map(({ modelId }) => primaryStatsByModel.get(modelId)?.count ?? 0));
+	const uniqueInputCount = $derived(new Set(results.map((result) => result.sampleIndex)).size);
+	const comparisonRows = $derived(routingRun
+		? [...sortedModelResults, ...(evaluation?.modelIds ?? [])
+			.filter((id) => !sortedModelResults.some((model) => model.modelId === id))
+			.map((modelId): ModelResult => ({ modelId, rank: 0, scores: {} }))]
+		: sortedModelResults);
+	const plannedRoutingCalls = $derived.by(() => {
+		const total = evaluation?.progress?.total ?? 0;
+		const models = evaluation?.modelIds.length ?? 0;
+		return routingRun && !exampleRun && resultsComplete && models && total && total % models === 0
+			? total / models : null;
 	});
+	const routingCounts = $derived.by(() => {
+		const counts = new Map<string, { scored: number; queue: number; pass: number; invalid: number }>();
+		if (!routingRun) return counts;
+		for (const result of results) {
+			if (result.scores.routing_ticket_pass === undefined) continue;
+			const count = counts.get(result.modelId) ?? { scored: 0, queue: 0, pass: 0, invalid: 0 };
+			count.scored++;
+			if (result.scores.routing_queue_match === 1) count.queue++;
+			if (result.scores.routing_ticket_pass === 1) count.pass++;
+			if (result.scores.routing_valid_output === 0) count.invalid++;
+			counts.set(result.modelId, count);
+		}
+		return counts;
+	});
+
+	function comparisonMetricLabel(metric: string): string {
+		if (metric === "routing_valid_output") return "Invalid output";
+		if (metric === "accuracy") return "Accuracy";
+		if (metric === "formatCompliance") return "Format compliance";
+		return metricLabels.get(metric) ?? metric.replace(/_/g, " ");
+	}
+
+	function comparisonDelta(modelId: string, metric: string): number | null {
+		if (!routingRun) return regressionDelta(results, modelId, baselineModelId, metric);
+		if (!plannedRoutingCalls || !baselineModelId || modelId === baselineModelId) return null;
+		const field = metric === "routing_queue_match" ? "queue" : metric === "routing_ticket_pass" ? "pass" : null;
+		if (!field) return null;
+		const candidate = routingCounts.get(modelId)?.[field] ?? 0;
+		const baseline = routingCounts.get(baselineModelId)?.[field] ?? 0;
+		return (candidate - baseline) / plannedRoutingCalls;
+	}
 
 	/** Pre-aggregate per model so the table does not filter 500 rows on every render. */
 	const modelRollups = $derived.by((): Record<string, { totalCost: number; avgLatency: number }> => {
@@ -368,6 +441,7 @@
 	async function fetchDashboard() {
 		loading = true;
 		error = null;
+		resultsComplete = false;
 		try {
 			const [evalRes, firstResultsRes, modelsRes] = await Promise.all([
 				fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`),
@@ -401,6 +475,7 @@
 					if (!page.results?.length) break;
 				}
 				results = pages.flat();
+				resultsComplete = results.length === total;
 			}
 
 			if (modelsRes.ok) {
@@ -450,9 +525,8 @@
 		return metric === "hallucinationRate" ? 1 - value : value;
 	}
 
-	function formatScore(value: number, metric = ""): string {
-		const score = metric === "hallucinationRate" ? value : value;
-		return `${(score * 100).toFixed(1)}%`;
+	function formatScore(value: number): string {
+		return `${(value * 100).toFixed(1)}%`;
 	}
 
 	function scoreClass(value: number, metric: string): string {
@@ -600,6 +674,18 @@
 	function updateCaseFilters(update: Partial<CaseFilters>) {
 		caseFilters = { ...caseFilters, ...update };
 		casePage = 0;
+		inspectedResultId = null;
+	}
+
+	async function viewRecord(result: EvaluationResult) {
+		updateCaseFilters(defaultCaseFilters);
+		const index = groupResultsBySample(results).findIndex((group) => group.sampleIndex === result.sampleIndex);
+		casePage = Math.floor(Math.max(0, index) / casePageSize);
+		expandedSample = result.sampleIndex;
+		inspectedResultId = result._id;
+		activeTab = "records";
+		await tick();
+		document.getElementById(`evaluation-result-${result._id}`)?.focus();
 	}
 
 	const linkedPresetId = $derived(evaluation?.presetId ?? workspaceId ?? "");
@@ -808,7 +894,7 @@
 		<FindModelsJourneyBanner workspaceId={workspaceId || undefined} workspaceName={workspaceName} />
 	{/if}
 
-	<div class="mb-6 flex flex-wrap items-start gap-3">
+	<div class="mb-5 grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-1 sm:flex sm:flex-wrap">
 		<button
 			class="btn btn--ghost btn--icon {embedded ? '-ml-1.5' : ''}"
 			onclick={onback}
@@ -819,17 +905,17 @@
 			</svg>
 		</button>
 		<div class="min-w-0 flex-1">
-			<h1 class="text-2xl font-bold text-slate-900 dark:text-white {embedded ? 'truncate' : ''}">
+			<h1 class="wrap-anywhere text-xl font-bold text-slate-900 sm:text-2xl dark:text-white">
 				{evaluation?.name ?? (embedded ? "Run results" : "Evaluation Results")}
 			</h1>
 			{#if evaluation}
 				<p class="text-sm text-slate-500 dark:text-slate-400 {embedded ? 'mt-0.5' : 'mt-1'}">
-					{evaluation.scenarioId ?? "Custom scenario"}{embedded ? " · " : " - "}Dataset v{evaluation.datasetVersion}
+					{evaluation.scenarioId === "TOPIC_CLASSIFICATION" ? "Topic classification" : evaluation.scenarioId ?? "Custom scenario"} · Dataset v{evaluation.datasetVersion}
 				</p>
 			{/if}
 		</div>
 		{#if evaluation && !loading && !error && headerActions}
-			{@render headerActions()}
+			<div class="col-start-2">{@render headerActions()}</div>
 		{/if}
 	</div>
 
@@ -890,6 +976,9 @@
 			{/if}
 		</div>
 	{:else if evaluation}
+		{#if exampleRun}
+			<p class="card mb-6 p-4 text-sm">Saved example results. Cost and latency are unavailable for this copy.</p>
+		{/if}
 		{#if linkedPresetId && evaluation.championSelection && evaluation.datasetId && evaluation.datasetVersion && !evaluation.canonicalDataset}
 			<div class="card p-4 mb-6">
 				<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
@@ -912,20 +1001,7 @@
 				{/if}
 			</div>
 		{/if}
-		<dl class="card evaluation-summary mb-6">
-			{#each [
-				{ label: "Best overall", model: bestOverall },
-				{ label: "Cheapest", model: cheapest },
-				{ label: "Balanced", model: balanced },
-			] as summary (summary.label)}
-				<div class="card-body min-w-0">
-					<dt class="card-meta font-medium">{summary.label}</dt>
-					<dd class="mt-1 wrap-anywhere text-base font-semibold">{summary.model?.modelName ?? "—"}</dd>
-				</div>
-			{/each}
-		</dl>
-
-		<div class="flex border-b border-slate-200 dark:border-gray-700 mb-6">
+		<div class="mb-4 flex border-b border-slate-200 dark:border-gray-700">
 			{#each [{ id: "overview", label: "Overview" }, { id: "errors", label: "Errors" }, { id: "records", label: "Records" }] as tab (tab.id)}
 				<button
 					class="px-4 py-2.5 text-sm font-medium border-b-2 -mb-px {activeTab === tab.id ? 'border-primary text-primary' : 'border-transparent text-slate-500'}"
@@ -942,71 +1018,164 @@
 					<div class="card-header">
 						<div class="flex flex-wrap items-center justify-between gap-3">
 							<div>
-								<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Model Comparison</h2>
-								<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-									Regression deltas compare mean scores to the selected production baseline.
-								</p>
+								<div class="flex items-center gap-2">
+									<h2 class="text-base font-semibold text-slate-900 dark:text-white">Model Comparison</h2>
+									<button
+										type="button"
+										class="inline-flex h-6 w-6 items-center justify-center rounded-full text-slate-500 hover:bg-slate-100 hover:text-slate-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-600 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
+										aria-label="Help for Model Comparison"
+										aria-expanded={comparisonHelpOpen}
+										aria-controls="model-comparison-help"
+										onclick={() => (comparisonHelpOpen = !comparisonHelpOpen)}
+									>
+										<svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">
+											<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+										</svg>
+									</button>
+								</div>
+								{#if uniqueInputCount > 0}
+									<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+										{uniqueInputCount} {uniqueInputCount === 1 ? "dataset example" : "dataset examples"}
+										{#if !routingRun && primaryMetric && scoredCounts.length > 0}
+											{@const minimum = Math.min(...scoredCounts)}
+											{@const maximum = Math.max(...scoredCounts)}
+											· {minimum === maximum ? minimum : `${minimum}–${maximum}`} scored {maximum === 1 ? "record" : "records"} per model
+										{/if}
+										{#if !resultsComplete}
+											· Partial results loaded
+										{:else if uniqueInputCount < SMOKE_ROW_LIMIT}
+											· <span class="font-medium text-amber-700 dark:text-amber-300">Limited evidence</span>
+										{/if}
+									</p>
+								{/if}
 							</div>
-							<label class="text-xs text-slate-600 dark:text-slate-300">
-								Baseline
+							<label class="w-full text-sm text-slate-600 sm:w-auto dark:text-slate-300">
+								Compare against
 								<select
-									class="form-input ml-2 w-auto text-xs"
+									class="form-input mt-1 block w-full max-w-xs text-sm"
 									value={baselineModelId}
-									onchange={(event) => (baselineModelId = event.currentTarget.value)}
+									onchange={(event) => (comparisonBaselineId = event.currentTarget.value)}
 								>
+									<option value="">No comparison baseline</option>
 									{#each sortedModelResults as result (result.modelId)}
 										<option value={result.modelId}>{modelName(result.modelId)}</option>
 									{/each}
 								</select>
 							</label>
 						</div>
+						<div
+							id="model-comparison-help"
+							hidden={!comparisonHelpOpen}
+							class="mt-3 space-y-2 rounded-lg border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-900 dark:text-slate-300"
+						>
+							<h3 class="font-semibold text-slate-900 dark:text-white">How to read this comparison</h3>
+							<p>Each row summarizes one model’s results on the dataset used for this run.</p>
+							<ul class="list-disc space-y-2 pl-5">
+								{#if routingRun}
+									<li>
+										<strong>Routing results.</strong> Correct queue and Both checks passed are counts out of all ticket attempts.
+										Both checks passed means the model got the topic and queue right. Invalid output counts responses the
+										evaluator couldn’t use. Failed calls count attempts that produced no scored response.
+									</li>
+								{:else}
+									<li>
+										<strong>Rank and scores.</strong> Rank orders models by the run’s quality scoring rules.
+										Each metric column shows that model’s average score.
+										{#if comparisonMetrics.includes("accuracy")}
+											Accuracy measures how closely answers match what’s expected.
+										{/if}
+										{#if comparisonMetrics.includes("formatCompliance")}
+											Format compliance measures how well responses follow the required format.
+										{/if}
+									</li>
+									<li>
+										<strong>Score uncertainty.</strong> The ± value beside the first metric shows its approximate 95% margin
+										of error. The sample size is shown as <em>n</em>. A wide margin or small sample makes small score differences harder to interpret.
+									</li>
+								{/if}
+								<li>
+									<strong>Compare against.</strong> Choose a model to see how the others compare. A result of +2 pp means the model
+									performed 2 percentage points better on that metric. This choice only affects the differences shown here.
+								</li>
+								<li><strong>Run cost and mean latency.</strong> Run cost is the total for the model in this run. Mean latency is the average response time.</li>
+							</ul>
+							{#if recommendations.length > 0}
+								<p>
+									<strong>Model recommendations.</strong> Highest score in this run uses the run’s quality scores. Lowest cost
+									uses total run cost. Best value favors the most quality per dollar.
+									{#if linkedPresetId}Selecting a model saves it as your monitoring baseline.{/if}
+								</p>
+							{/if}
+							<p>Open <strong>Records</strong> to inspect individual inputs, outputs, and scores. Open <strong>Errors</strong> to see low-scoring records.</p>
+						</div>
+						{#if routingRun}
+							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Routing counts include each ticket attempt. Failed calls are shown separately from invalid output.</p>
+						{/if}
 						{#if pendingModelIds.length > 0}
 							<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
 								Scores are from models that completed a run on this dataset.
 							</p>
 						{/if}
 					</div>
-					<div class="overflow-x-auto" role="region" aria-label="Model comparison scores" tabindex="0">
+					<p class="px-4 pt-2 text-xs text-slate-600 sm:hidden dark:text-slate-400">Scroll the table to see more metrics.</p>
+					<!-- svelte-ignore a11y_no_noninteractive_tabindex (Keyboard users need to scroll the table.) -->
+					<div class="overflow-x-auto focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-brand-600" role="region" aria-label="Model comparison scores" tabindex="0">
 						<table class="evaluation-comparison">
 							<thead>
 								<tr>
-									<th scope="col" class="text-left">Rank</th>
-									<th scope="col" class="text-left">Model</th>
-									{#each evaluation.config.metrics as metric (metric)}
-										<th scope="col" class="text-right">{metric}</th>
+									<th scope="col" class="evaluation-comparison-model text-left">Model</th>
+									{#if !routingRun}<th scope="col" class="text-right">Rank</th>{/if}
+									{#each comparisonMetrics as metric (metric)}
+										<th scope="col" class="text-right">{comparisonMetricLabel(metric)}{#if !routingRun && metric === primaryMetric}<span class="block text-xs font-normal">95% CI</span>{/if}</th>
 									{/each}
-									<th scope="col" class="text-right">Variance (95% CI)</th>
-									<th scope="col" class="text-right">Cost</th>
-									<th scope="col" class="text-right">Latency</th>
+									{#if routingRun}
+										<th scope="col" class="text-right">Failed calls</th>
+									{/if}
+									<th scope="col" class="text-right">Run cost</th>
+									<th scope="col" class="text-right">Mean latency</th>
 								</tr>
 							</thead>
 							<tbody>
-								{#each sortedModelResults as result (result.modelId)}
+								{#each comparisonRows as result (result.modelId)}
 									{@const rollup = rollupFor(result.modelId)}
-									{@const primaryStats = modelMetricStats(results, result.modelId, evaluation.config.metrics[0] ?? "")}
+									{@const primaryStats = primaryStatsByModel.get(result.modelId)}
+									{@const routing = routingCounts.get(result.modelId)}
 									<tr>
-										<td>{result.selfJudged || result.rank === 0 ? "self-judged" : `#${result.rank}`}</td>
-										<th scope="row" class="text-left font-normal">
+										<th scope="row" class="evaluation-comparison-model text-left font-normal">
 											<p class="font-medium text-slate-900 dark:text-white">{modelName(result.modelId)}</p>
-											<p class="card-meta">{modelDetail(result.modelId)}</p>
-											<p class="card-meta">{providerName(result.modelId)}</p>
+											<p class="card-meta mt-0.5 wrap-anywhere">{modelDetail(result.modelId)}</p>
+											{#if result.modelId === baselineModelId}
+												<span class="badge badge--info mt-1">Comparison baseline</span>
+											{/if}
 										</th>
-										{#each evaluation.config.metrics as metric (metric)}
-											{@const delta = regressionDelta(results, result.modelId, baselineModelId, metric)}
+										{#if !routingRun}<td class="text-right">{result.selfJudged || result.rank === 0 ? "Self-judged" : `#${result.rank}`}</td>{/if}
+										{#each comparisonMetrics as metric (metric)}
+											{@const delta = comparisonDelta(result.modelId, metric)}
 											<td class="text-right font-mono {scoreClass(result.scores[metric] ?? 0, metric)}">
-												{formatScore(result.scores[metric] ?? 0, metric)}
+												{#if routingRun && metric === "routing_valid_output"}
+													{resultsComplete ? routing?.invalid ?? 0 : "—"}
+												{:else if routingRun && (metric === "routing_ticket_pass" || metric === "routing_queue_match")}
+													{resultsComplete ? `${(metric === "routing_ticket_pass" ? routing?.pass : routing?.queue) ?? 0} / ${plannedRoutingCalls ?? routing?.scored ?? 0}` : "—"}
+												{:else}
+															{result.scores[metric] === undefined ? "—" : formatScore(result.scores[metric])}
+												{/if}
 												{#if delta != null}
 													<span class={delta < 0 ? "ml-1 text-red-700 dark:text-red-400" : "ml-1 text-green-700 dark:text-green-400"}>
 														({delta >= 0 ? "+" : ""}{(delta * 100).toFixed(1)}pp)
 													</span>
 												{/if}
+												{#if !routingRun && metric === primaryMetric && primaryStats}
+													<span class="card-meta block whitespace-nowrap font-sans">
+														{primaryStats.count > 1 ? `±${(primaryStats.confidence95 * 100).toFixed(1)} pp · ` : ""}n={primaryStats.count}
+													</span>
+												{/if}
 											</td>
 										{/each}
-										<td class="text-right card-meta">
-											{primaryStats ? `±${(primaryStats.confidence95 * 100).toFixed(1)}pp · n=${primaryStats.count}` : "—"}
-										</td>
-										<td class="text-right">${rollup.totalCost.toFixed(4)}</td>
-										<td class="text-right">{rollup.avgLatency}ms</td>
+										{#if routingRun}
+											<td class="text-right">{plannedRoutingCalls === null ? "—" : Math.max(0, plannedRoutingCalls - (routing?.scored ?? 0))}</td>
+										{/if}
+										<td class="text-right">{exampleRun || !modelRollups[result.modelId] ? "—" : `$${rollup.totalCost.toFixed(4)}`}</td>
+										<td class="text-right">{exampleRun || !modelRollups[result.modelId] ? "—" : `${rollup.avgLatency}ms`}</td>
 									</tr>
 								{/each}
 							</tbody>
@@ -1060,64 +1229,68 @@
 					</div>
 				{/if}
 
-				{#snippet recommendationCards()}
-					<div class="grid gap-4 lg:grid-cols-3">
-						{#each recommendations as rec (rec.tier)}
-							<div class="card p-5">
-								<div class="flex items-center justify-between mb-3">
-									<span class="badge {rec.tier === 'performance' ? 'badge--info' : rec.tier === 'budget' ? 'badge--success' : 'badge--warning'}">{tierLabels[rec.tier]}</span>
-									{#if evaluation.recommendations?.selectedTier === rec.tier}
-										<span class="text-xs font-medium text-green-600 dark:text-green-400">Selected</span>
-									{/if}
-								</div>
-								<h3 class="text-base font-semibold text-slate-900 dark:text-white">{rec.modelName}</h3>
-								<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">{rec.providerName}</p>
-								<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{rec.rationale}</p>
-								<div class="text-sm space-y-1 mb-4">
-									<div class="flex justify-between"><span>Observed test run</span><span>{rec.observedTestRunCostUsd == null ? "—" : `$${rec.observedTestRunCostUsd.toFixed(6)}`}</span></div>
-									<div class="flex justify-between"><span>Projected monthly</span><span>{rec.projectedMonthlyCostUsd == null ? "Workload required" : `$${rec.projectedMonthlyCostUsd.toFixed(2)}`}</span></div>
-									<div class="flex justify-between"><span>Projected / request</span><span>{rec.projectedCostPerRequestUsd == null ? "—" : `$${rec.projectedCostPerRequestUsd.toFixed(6)}`}</span></div>
-									<div class="flex justify-between"><span>Projected annual</span><span>{rec.projectedAnnualCostUsd == null ? "—" : `$${rec.projectedAnnualCostUsd.toFixed(2)}`}</span></div>
-									<div class="flex justify-between"><span>p50 latency</span><span>{rec.latencyEstimates.p50 ?? "-"}ms</span></div>
-								</div>
-								<button
-									class="btn {linkedPresetId ? 'btn--primary' : 'btn--secondary'} w-full text-sm"
-									onclick={() => (selectingTier = rec.tier)}
-								>
-									{evaluation.recommendations?.selectedTier === rec.tier
-										? "Update reason"
-										: "Select this model"}
-								</button>
-							</div>
-						{/each}
-					</div>
-				{/snippet}
-
-				{#if workspaceId}
-					<div class="card space-y-4 border-primary/30 bg-primary/5 p-4 dark:bg-primary/10">
+				{#if recommendationsByModel.size > 0}
+					<section class="space-y-3" aria-labelledby="evaluation-recommendations-heading">
 						<div>
-							<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
-								Select a model for this evaluation
-							</p>
-							<p class="text-sm text-slate-600 dark:text-slate-400">
-								Pick a tier below. That model is what drift monitoring watches, and the choice is
-								kept in decision history.
-								{#if pendingModelIds.length > 0}
-									Only models scored on the dataset can be selected.
-								{/if}
+							<h2 id="evaluation-recommendations-heading" class="text-base font-semibold">Model recommendations</h2>
+							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+								{linkedPresetId ? "Select a model to set your monitoring baseline and record the decision." : "Select a model to record your decision."}
 							</p>
 						</div>
-						{#if planningEnabled}
-							<a class="inline-block text-sm text-primary underline" href={`${FIND_ROUTES.workspaceSettings(workspaceId)}#workload-planning`}>
-								Configure workload
-							</a>
+						<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
+							{#each recommendationsByModel as [modelId, tiers] (modelId)}
+								{@const savedTier = evaluation.championSelection?.tier ?? evaluation.recommendations?.selectedTier}
+								{@const rec = tiers.find((item) => modelId === selectedModelId && item.tier === savedTier)
+									?? tiers.find((item) => item.tier === "balanced") ?? tiers[0]}
+								{@const monthly = rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost}
+								<div class="card flex min-w-0 flex-col p-4">
+									<div class="flex flex-wrap gap-1.5">
+										{#each tiers as { tier } (tier)}
+											<span class="badge {tier === 'performance' ? 'badge--info' : tier === 'budget' ? 'badge--success' : 'badge--neutral'}">{tierLabels[tier]}</span>
+										{/each}
+										{#if modelId === selectedModelId}
+											<span class="badge badge--info">{linkedPresetId ? "Monitoring baseline" : "Selected"}</span>
+										{/if}
+									</div>
+									<h3 class="mt-2 wrap-anywhere text-base font-semibold">{rec.modelName}</h3>
+									<dl class="my-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-3 gap-y-1 text-sm tabular-nums">
+										{#if !exampleRun && rec.observedTestRunCostUsd != null}
+											<dt class="text-slate-600 dark:text-slate-400">Run cost</dt><dd class="text-right">${rec.observedTestRunCostUsd.toFixed(6)}</dd>
+										{/if}
+										{#if !exampleRun && modelRollups[modelId]}
+											<dt class="text-slate-600 dark:text-slate-400">Mean latency</dt><dd class="text-right">{modelRollups[modelId].avgLatency} ms</dd>
+										{/if}
+										{#if monthly != null}
+											<dt class="text-slate-600 dark:text-slate-400">Projected monthly</dt><dd class="text-right">${monthly.toFixed(2)}</dd>
+										{/if}
+										{#if rec.projectedCostPerRequestUsd != null}
+											<dt class="text-slate-600 dark:text-slate-400">Projected per request</dt><dd class="text-right">${rec.projectedCostPerRequestUsd.toFixed(6)}</dd>
+										{/if}
+										{#if rec.projectedAnnualCostUsd != null}
+											<dt class="text-slate-600 dark:text-slate-400">Projected annual</dt><dd class="text-right">${rec.projectedAnnualCostUsd.toFixed(2)}</dd>
+										{/if}
+									</dl>
+									<button
+										type="button"
+										class="btn btn--secondary mt-auto self-start"
+										aria-label={`${modelId === selectedModelId ? "Update reason for" : "Select this model:"} ${rec.modelName}`}
+										onclick={() => (selectingTier = rec.tier)}
+									>
+										{modelId === selectedModelId ? "Update reason" : "Select this model"}
+									</button>
+								</div>
+							{/each}
+						</div>
+						{#if missingProjections && !exampleRun}
+							{#if workspaceId && planningEnabled}
+								<a class="inline-block text-sm font-medium text-brand-700 underline dark:text-brand-300" href={`${FIND_ROUTES.workspaceSettings(workspaceId)}#workload-planning`}>
+									Set up workload to estimate production costs
+								</a>
+							{:else}
+								<p class="text-sm text-slate-600 dark:text-slate-400">Production cost estimates require workload planning.</p>
+							{/if}
 						{/if}
-						{#if recommendations.length > 0}
-							{@render recommendationCards()}
-						{/if}
-					</div>
-				{:else if recommendations.length > 0}
-					{@render recommendationCards()}
+					</section>
 				{/if}
 
 				{#if collectionModelIds.length > 0}
@@ -1203,7 +1376,7 @@
 					hasSavedModel={workspaceHasSavedModel ||
 						Boolean(evaluation.recommendations?.selectedTier)}
 					driftWatch={workspaceDriftWatch}
-					emptyMessage="Select a model above. That model becomes the baseline for drift alerts."
+					emptyMessage="Select a model above to set the monitoring baseline for drift alerts."
 					savedModel={driftSavedModel}
 					onupdated={(watch) => {
 						workspaceDriftWatch = watch;
@@ -1212,50 +1385,32 @@
 				/>
 			</div>
 		{:else if activeTab === "errors"}
-			<div class="grid gap-6 lg:grid-cols-2">
-				<div class="card">
-					<div class="card-header">
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Error Breakdown</h2>
-					</div>
-					<div class="card-body space-y-3">
-						{#if lowScoreFindings.length === 0}
-							<p class="text-sm text-slate-500 dark:text-slate-400">No low-score records in the loaded sample.</p>
-						{:else}
-							{#each lowScoreFindings as finding (`${finding.result._id}-${finding.metric}`)}
-								<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-3">
-									<p class="text-sm font-medium text-slate-900 dark:text-white">
-										{modelName(finding.result.modelId)} - {finding.metric}
-									</p>
-									<p class="text-xs text-red-600 dark:text-red-400 mt-1">
-										Score: {formatScore(finding.value, finding.metric)}
-									</p>
-									<p class="text-sm text-slate-600 dark:text-slate-400 mt-2 line-clamp-2">{finding.result.input}</p>
-								</div>
-							{/each}
-						{/if}
-					</div>
+			<section class="card" aria-labelledby="evaluation-errors-heading">
+				<div class="card-header">
+					<h2 id="evaluation-errors-heading" class="text-base font-semibold">Low-scoring results</h2>
+					{#if lowScoreFindings.length > 0}
+						<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Open a record to review the output and evaluator evidence.</p>
+					{/if}
 				</div>
-				<div class="card">
-					<div class="card-header">
-						<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Cost vs Accuracy</h2>
-					</div>
-					<div class="card-body space-y-3">
-						{#each sortedModelResults as result (result.modelId)}
-							{@const firstMetric = evaluation.config.metrics[0] ?? "accuracy"}
-							{@const rollup = rollupFor(result.modelId)}
-							<div>
-								<div class="flex justify-between text-sm mb-1">
-									<span>{modelName(result.modelId)}</span>
-									<span>${rollup.totalCost.toFixed(4)} / {formatScore(result.scores[firstMetric] ?? 0, firstMetric)}</span>
-								</div>
-								<div class="h-2 rounded bg-slate-100 dark:bg-gray-800">
-									<div class="h-2 rounded bg-primary" style={`width: ${Math.round(effectiveScore(firstMetric, result.scores[firstMetric] ?? 0) * 100)}%`}></div>
-								</div>
+				<div class="card-body space-y-2">
+					{#each lowScoreFindings as finding (`${finding.result._id}-${finding.metric}`)}
+						<div class="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 p-3 dark:border-gray-700">
+							<div class="min-w-0">
+								<p class="text-sm font-medium wrap-anywhere">{inputPreview(finding.result.input)}</p>
+								<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
+									{modelName(finding.result.modelId)} · {comparisonMetricLabel(finding.metric)}
+									<span class="font-medium text-red-700 dark:text-red-400">{formatScore(finding.value)}</span>
+								</p>
 							</div>
-						{/each}
-					</div>
+							<button type="button" class="btn btn--secondary text-sm" onclick={() => viewRecord(finding.result)}>
+								View record
+							</button>
+						</div>
+					{:else}
+						<p class="text-sm text-slate-600 dark:text-slate-400">No low-scoring records in the loaded results.</p>
+					{/each}
 				</div>
-			</div>
+			</section>
 		{:else if activeTab === "records"}
 			<div class="space-y-3">
 				<div class="card p-4">
@@ -1284,67 +1439,77 @@
 							<input class="form-input mt-1 w-full text-sm" type="number" min="0" max="1" step="0.05" value={caseFilters.minScore ?? ""} oninput={(event) => updateCaseFilters({ minScore: event.currentTarget.value === "" ? null : Number(event.currentTarget.value) })} />
 						</label>
 					</div>
-					<p class="mt-3 text-xs text-slate-500">{filteredCases.length} matching executions · optional tags and statuses appear when supplied by the evaluator.</p>
+					<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">
+						{recordGroups.length} matching {recordGroups.length === 1 ? "example" : "examples"} ·
+						{filteredCases.length} model {filteredCases.length === 1 ? "execution" : "executions"}
+					</p>
 				</div>
 				{#if visibleCases.length > 0}
 					<ul class="card divide-y divide-(--card-border)" aria-label="Evaluation records">
-						{#each visibleCases as item (item._id)}
+						{#each visibleCases as { sampleIndex, executions } (sampleIndex)}
+							{@const sample = executions[0]}
+							{@const expanded = expandedSample === sampleIndex}
 							<li>
-								<button type="button" class="card-body evaluation-record-toggle" aria-expanded={expandedCaseId === item._id} onclick={() => (expandedCaseId = expandedCaseId === item._id ? null : item._id)}>
+								<button
+									type="button"
+									class="card-body evaluation-record-toggle"
+									aria-expanded={expanded}
+									onclick={() => {
+										expandedSample = expanded ? null : sampleIndex;
+										inspectedResultId = null;
+									}}
+								>
 									<div class="min-w-0">
-										<p class="card-meta font-medium wrap-anywhere">Record {item.sampleIndex + 1} · {modelName(item.modelId)} · Run {item.runIndex + 1}</p>
-										<p class="text-sm text-slate-900 dark:text-white line-clamp-1">{item.input}</p>
+										<p class="card-meta font-medium">Example {sampleIndex + 1} · {executions.length} {executions.length === 1 ? "execution" : "executions"}</p>
+										<p class="mt-1 line-clamp-2 wrap-anywhere">{inputPreview(sample.input)}</p>
 									</div>
-									<span class="font-semibold text-brand-700 dark:text-brand-300">{expandedCaseId === item._id ? "Hide" : "Show"}</span>
+									<span class="font-semibold text-brand-700 dark:text-brand-300">{expanded ? "Hide" : "Show"}</span>
 								</button>
-								{#if expandedCaseId === item._id}
-									<div class="card-footer space-y-4">
-										<div class="grid gap-3 lg:grid-cols-2">
-											<div>
-												<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Input</p>
-												<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{item.input}</p>
-											</div>
-											<div>
-												<p class="text-xs font-medium text-slate-500 dark:text-slate-400 mb-1">Expected</p>
-												<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap">{item.expectedOutput}</p>
-											</div>
-										</div>
-										<div class="rounded-lg border border-slate-200 dark:border-gray-700 p-3">
-											<div class="flex justify-between gap-3 mb-2 text-xs">
-												<span class="font-medium text-slate-700 dark:text-slate-300">{taskKindFor(item)} case · {resultStatus(item)}</span>
-												<span class="text-slate-500">{item.metadata.latencyMs}ms - ${item.metadata.cost.toFixed(4)}</span>
-											</div>
-											<p class="text-sm bg-slate-50 dark:bg-gray-800/50 rounded p-3 whitespace-pre-wrap mb-2">{item.actualOutput}</p>
-											<ResponseUsage latencyMs={item.metadata.latencyMs} usage={usageFromStoredMetrics(item.metadata)} estimatedCostUsd={item.metadata.cost} />
-											<div class="flex flex-wrap gap-2 mt-2">
-												{#each Object.entries(item.scores) as [metric, score] (metric)}
-													<span class="text-xs font-mono {scoreClass(score, metric)}">{metric}: {formatScore(score, metric)}</span>
-												{/each}
-											</div>
-										</div>
-										{#if taskKindFor(item) === "rag"}
-											<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
-												<p class="font-medium">RAG evidence</p>
-												<p class="mt-1 text-slate-600 dark:text-slate-300">Contexts and citations are shown when the evaluator provides them.</p>
-												<pre class="mt-2 overflow-auto text-xs">{JSON.stringify({ contexts: item.metadata.contexts, citations: item.metadata.citations }, null, 2)}</pre>
-											</div>
-										{:else if taskKindFor(item) === "structured"}
-											<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
-												<p class="font-medium">Structured output comparison</p>
-												<div class="mt-2 grid gap-2 lg:grid-cols-2"><pre class="overflow-auto text-xs">Expected: {item.expectedOutput}</pre><pre class="overflow-auto text-xs">Actual: {item.actualOutput}</pre></div>
-											</div>
-										{:else if taskKindFor(item) === "agent"}
-											<div class="rounded-lg bg-slate-50 p-3 text-sm dark:bg-gray-800/50">
-												<p class="font-medium">Agent trajectory</p>
-												<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
-											</div>
-										{/if}
-										{#if item.evaluatorEvidence ?? item.metadata.evaluatorEvidence}
-											<div class="rounded-lg border border-primary/30 p-3 text-sm">
-												<p class="font-medium">Evaluator evidence</p>
-												<pre class="mt-2 overflow-auto text-xs">{JSON.stringify(item.evaluatorEvidence ?? item.metadata.evaluatorEvidence, null, 2)}</pre>
-											</div>
-										{/if}
+								{#if expanded}
+									<div class="border-t border-(--card-border) p-4">
+										<EvaluationCaseDetail
+											input={sample.input}
+											expectedOutput={sample.expectedOutput}
+											routing={routingRun}
+											inspectedOutputId={inspectedResultId ? `evaluation-result-${inspectedResultId}` : null}
+											outputs={executions.map((item) => ({
+												id: `evaluation-result-${item._id}`,
+												label: `${modelName(item.modelId)} · Attempt ${item.runIndex + 1}`,
+												output: item.actualOutput,
+												scores: routingRun ? item.scores : undefined,
+											}))}
+										>
+											{#snippet executionDetails(index)}
+												{@const item = executions[index]}
+												{@const kind = taskKindFor(item)}
+												{@const evidence = item.evaluatorEvidence ?? item.metadata.evaluatorEvidence}
+												<div class="mt-3 space-y-3 border-t border-(--card-border) pt-3">
+													<div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm">
+														<span class="badge badge--neutral capitalize">{resultStatus(item)}</span>
+														{#each Object.entries(item.scores) as [metric, score] (metric)}
+															{#if !routingRun || !Object.hasOwn(TICKET_ROUTING_METRICS, metric)}
+																			<span>{comparisonMetricLabel(metric)} <strong class={scoreClass(score, metric)}>{formatScore(score)}</strong></span>
+															{/if}
+														{/each}
+													</div>
+													{#if !exampleRun}
+														<ResponseUsage latencyMs={item.metadata.latencyMs} usage={usageFromStoredMetrics(item.metadata)} estimatedCostUsd={item.metadata.cost} />
+													{/if}
+													{#if kind === "rag" || kind === "agent"}
+														<details>
+															<summary class="text-sm font-medium">{kind === "rag" ? "Retrieved context and citations" : "Agent trajectory"}</summary>
+															<pre class="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-2 text-xs dark:bg-gray-800/50">{JSON.stringify(kind === "rag" ? { contexts: item.metadata.contexts, citations: item.metadata.citations } : item.metadata.trajectory ?? item.metadata.steps ?? [], null, 2)}</pre>
+														</details>
+													{/if}
+													{#if evidence}
+														<details>
+															<summary class="text-sm font-medium">Evaluator evidence</summary>
+															<pre class="mt-2 max-h-72 overflow-auto rounded bg-slate-50 p-2 text-xs dark:bg-gray-800/50">{JSON.stringify(evidence, null, 2)}</pre>
+														</details>
+													{/if}
+												</div>
+											{/snippet}
+										</EvaluationCaseDetail>
 									</div>
 								{/if}
 							</li>
@@ -1352,7 +1517,7 @@
 					</ul>
 				{/if}
 				{#if filteredCases.length === 0}<div class="card p-8 text-center text-sm text-slate-500">No executions match these filters.</div>{/if}
-				{#if filteredCases.length > casePageSize}
+				{#if totalCasePages > 1}
 					<div class="flex items-center justify-between text-sm"><button class="btn btn--secondary" disabled={casePage === 0} onclick={() => (casePage -= 1)}>Previous</button><span>Page {Math.min(casePage + 1, totalCasePages)} of {totalCasePages}</span><button class="btn btn--secondary" disabled={casePage >= totalCasePages - 1} onclick={() => (casePage += 1)}>Next</button></div>
 				{/if}
 			</div>
@@ -1360,12 +1525,11 @@
 	{/if}
 </div>
 
-{#if selectingTier}
+{#if selection}
 	<RecordDecisionModal
-		tier={selectingTier}
-		tierLabel={tierLabels[selectingTier]}
+		modelName={selection.modelName}
 		{linkedPresetId}
 		onclose={() => (selectingTier = null)}
-		onconfirm={(reason) => selectRecommendation(selectingTier!, reason)}
+		onconfirm={(reason) => selectRecommendation(selection.tier, reason)}
 	/>
 {/if}

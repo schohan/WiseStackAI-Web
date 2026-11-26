@@ -1,4 +1,5 @@
 <script lang="ts">
+	import WorkspaceActivityRow from "./WorkspaceActivityRow.svelte";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import { listWorkspaceEvaluations, fetchEvaluationsAccess, type EvaluationsAccess } from "../../lib/find/evaluation-api";
 	import {
@@ -17,9 +18,7 @@
 	import { workspaceOpenHref } from "../../lib/find/workspace-nav";
 	import {
 		buildWorkspaceHomeActivity,
-		formatWorkspaceHomeDate,
 		formatWorkspaceRelativeTime,
-		type WorkspaceHomeActivity,
 	} from "../../lib/find/workspace-home";
 
 	interface Props {
@@ -54,14 +53,9 @@
 		evaluations: showEvaluations,
 	});
 	const openHref = $derived(workspaceOpenHref(workspaceId, sectionAccess));
-	const startCardCount = $derived((showMatcher ? 1 : 0) + (showEvaluations ? 1 : 0));
-	const startGridClass = $derived(
-		startCardCount >= 3 ? "sm:grid-cols-2 lg:grid-cols-3" : startCardCount === 2 ? "sm:grid-cols-2" : "",
-	);
 	const activity = $derived(
 		buildWorkspaceHomeActivity(workspaceId, evaluations, showMatcher ? matches : []),
 	);
-	const hasWork = $derived(evaluations.length > 0 || (showMatcher && matches.length > 0));
 	const archived = $derived(workspace ? isArchivedWorkspace(workspace) : false);
 	const continueItem = $derived(activity.inProgress[0] ?? null);
 	const recentItems = $derived(
@@ -127,38 +121,6 @@
 	</a>
 {/snippet}
 
-{#snippet activityCard(item: WorkspaceHomeActivity, highlight = false)}
-	{@const updated = formatWorkspaceRelativeTime(item.at)}
-	{@const created = formatWorkspaceHomeDate(item.createdAt)}
-	<a
-		href={item.href}
-		class="block rounded-xl border p-4 {highlight
-			? 'border-brand-300 bg-brand-50/40 dark:border-brand-800 dark:bg-brand-950/20'
-			: 'border-slate-200 bg-white hover:border-slate-300 dark:border-gray-700 dark:bg-gray-900/40 dark:hover:border-gray-600'}"
-		aria-label="{item.kindLabel}: {item.name}, {item.statusLabel}"
-	>
-		<span class="flex flex-wrap items-center gap-2">
-			<span class="badge text-xs">{item.kindLabel}</span>
-			<span class="badge {item.statusClass} text-xs">{item.statusLabel}</span>
-		</span>
-		<span class="mt-2 block truncate text-sm font-semibold text-slate-900 dark:text-white">
-			{item.name}
-		</span>
-		{#if item.creatorLabel}
-			<span class="mt-1 block text-xs text-slate-500 dark:text-slate-400">
-				Created by {item.creatorLabel}
-			</span>
-		{/if}
-		<span class="mt-1 block text-xs text-slate-400 dark:text-slate-500">
-			{#if updated}Updated {updated}{/if}
-			{#if created}
-				{#if updated}<span aria-hidden="true"> · </span>{/if}
-				Created {created}
-			{/if}
-		</span>
-	</a>
-{/snippet}
-
 <div class="card overflow-hidden">
 	{#if loading}
 		<div class="space-y-3 p-5">
@@ -202,79 +164,41 @@
 				</div>
 			{/if}
 
-			{#if continueItem}
-				<section class="mt-6" aria-label="Continue">
-					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Continue</h3>
-					<div class="mt-3">
-						{@render activityCard(continueItem, true)}
-					</div>
+			{#if !archived && (canStartMatch || canRunEvaluations)}
+				<section class="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Start work">
+					{#if canStartMatch}
+						{@render sectionCard(FIND_ROUTES.workspaceModelMatcherNew(workspaceId), "New match", "Compare responses to one prompt.")}
+					{/if}
+					{#if canRunEvaluations}
+						{@render sectionCard(startEvaluationHref(workspaceId), "New evaluation", "Test models on a labeled dataset.")}
+					{/if}
 				</section>
-			{:else if !hasWork && !archived && startCardCount > 0}
-				<section class="mt-6 grid gap-3 {startGridClass}" aria-label="Start here">
-					{#if showMatcher}
-						{@render sectionCard(
-							FIND_ROUTES.workspaceModelMatcher(workspaceId),
-							"Model Matcher",
-							"Matches saved in this workspace.",
-						)}
-					{/if}
-					{#if showEvaluations}
-						{@render sectionCard(
-							FIND_ROUTES.workspaceEvaluations(workspaceId),
-							"Evaluations",
-							"Evaluations saved in this workspace.",
-						)}
-					{/if}
+			{/if}
+
+			{#if continueItem}
+				<section class="mt-5" aria-label="Continue">
+					<h3 class="mb-2 text-sm font-semibold">Continue</h3>
+					<ul class="overflow-hidden rounded-lg border border-(--card-border)">
+						<WorkspaceActivityRow item={continueItem} />
+					</ul>
 				</section>
 			{/if}
 
 			{#if recentItems.length > 0}
 				<section class="mt-6" aria-label="Recent activity">
 					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Recent</h3>
-					<ul class="mt-3 space-y-3">
+					<ul class="mt-2 divide-y divide-(--card-border) overflow-hidden rounded-lg border border-(--card-border)">
 						{#each recentItems as item (item.id)}
-							<li>
-								{@render activityCard(item)}
-							</li>
+							<WorkspaceActivityRow {item} />
 						{/each}
 					</ul>
 				</section>
 			{/if}
 
-			{#if hasWork && (showMatcher || showEvaluations)}
-				<div class="mt-4 flex flex-wrap gap-x-4 gap-y-2">
-					{#if showEvaluations}
-						<a
-							href={FIND_ROUTES.workspaceEvaluations(workspaceId)}
-							class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
-						>
-							All evaluations
-						</a>
-						{#if canRunEvaluations && !archived}
-							<a
-								href={startEvaluationHref(workspaceId)}
-								class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
-							>
-								New evaluation
-							</a>
-						{/if}
-					{/if}
-					{#if showMatcher}
-						<a
-							href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}
-							class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
-						>
-							All matches
-						</a>
-						{#if canStartMatch && !archived}
-							<a
-								href={FIND_ROUTES.workspaceModelMatcherNew(workspaceId)}
-								class="text-sm font-medium text-brand-700 hover:text-brand-600 dark:text-brand-300"
-							>
-								New match
-							</a>
-						{/if}
-					{/if}
+			{#if showMatcher || showEvaluations}
+				<div class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-brand-700 dark:text-brand-300">
+					{#if showEvaluations}<a class="hover:underline" href={FIND_ROUTES.workspaceEvaluations(workspaceId)}>All evaluations</a>{/if}
+					{#if showMatcher}<a class="hover:underline" href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}>All matches</a>{/if}
 				</div>
 			{/if}
 

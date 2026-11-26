@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	filterResults,
+	groupResultsBySample,
+	inputPreview,
 	regressionDelta,
 	scoreStats,
 	taskKindFor,
@@ -34,6 +36,25 @@ describe("production evaluation analysis", () => {
 		expect(taskKindFor(result({ metadata: { contexts: [] } }))).toBe("rag");
 		expect(taskKindFor(result({ taskKind: "structured-json" }))).toBe("structured");
 		expect(taskKindFor(result({ metadata: { trajectory: [] } }))).toBe("agent");
+	});
+
+	it("groups executions from multiple models and attempts under their dataset example", () => {
+		const later = result({ _id: "later", sampleIndex: 2 });
+		const first = result({ _id: "first" });
+		const secondModel = result({ _id: "second", modelId: "model-b" });
+		const retry = result({ _id: "retry", runIndex: 1 });
+
+		expect(groupResultsBySample([later, first, secondModel, retry])).toEqual([
+			{ sampleIndex: 0, executions: [first, secondModel, retry] },
+			{ sampleIndex: 2, executions: [later] },
+		]);
+	});
+
+	it("shows text-only inputs directly and preserves other input fields", () => {
+		expect(inputPreview('{"text":"Route this ticket"}')).toBe("Route this ticket");
+		expect(inputPreview("Plain text")).toBe("Plain text");
+		const structured = '{"text":"Route this ticket","queue":"billing"}';
+		expect(inputPreview(structured)).toBe(structured);
 	});
 
 	it("calculates confidence and direction-aware baseline deltas", () => {

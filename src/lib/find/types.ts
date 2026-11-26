@@ -105,6 +105,10 @@ export interface ScenarioWorkspace {
 export interface WorkspaceEvaluationRun {
 	_id: string;
 	status: string;
+	datasetId?: string;
+	datasetVersion?: number;
+	modelSnapshots?: { modelId: string; displayName: string }[];
+	championSelection?: WorkspaceEvaluation["championSelection"];
 	/** User-facing reason when status is failed. */
 	errorMessage?: string;
 	runTrigger?: string;
@@ -119,6 +123,7 @@ export interface WorkspaceEvaluationRun {
 
 /** Evaluation summary for workspace overview / lists. */
 export interface WorkspaceEvaluation {
+	sourceMatch?: import("../features/evaluations/workflows/runs/evaluation.schema").EvaluationSourceMatch;
 	_id: string;
 	name: string;
 	description?: string;

@@ -1,4 +1,5 @@
 import type { EvalRunRequest } from "@contracts";
+import { parseTicketRoutingOutput, TICKET_ROUTING_METRIC_IDS } from "../../../src/lib/features/evaluations/workflows/runs/ticket-routing";
 
 export interface ModelMeta {
   model_id: string;
@@ -54,11 +55,18 @@ interface SampleRow {
 }
 
 function samplesFromDataset(dataset: EvalRunRequest["dataset"]): SampleRow[] {
-  const raw = dataset as { samples?: Array<{ input?: string; expected_output?: string; expectedOutput?: string }> };
+  const raw = dataset as { samples?: Array<{
+    input?: unknown;
+    expected_output?: string;
+    expectedOutput?: string;
+    expected?: { type: string; value?: unknown };
+  }> };
   if (!Array.isArray(raw.samples)) return [];
   return raw.samples.map((s) => ({
-    input: s.input ?? "",
-    expected_output: s.expected_output ?? s.expectedOutput ?? "",
+    input: typeof s.input === "string" ? s.input : JSON.stringify(s.input) ?? "",
+    expected_output: s.expected_output ?? s.expectedOutput ?? (s.expected?.type === "equals"
+      ? typeof s.expected.value === "string" ? s.expected.value : JSON.stringify(s.expected.value) ?? ""
+      : ""),
   }));
 }
 
@@ -123,9 +131,12 @@ export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults
   );
 
   const results: BackendResultRow[] = [];
+  const routingMetrics = new Set<string>(TICKET_ROUTING_METRIC_IDS);
+  const routing = metrics.some((metric) => routingMetrics.has(metric));
 
   for (let si = 0; si < samples.length; si++) {
     const sample = samples[si];
+    const validRouting = routing && parseTicketRoutingOutput(sample.expected_output) !== null;
     for (const modelId of modelIds) {
       const meta: ModelMeta = metaById.get(modelId) ?? {
         model_id: modelId,
@@ -135,7 +146,7 @@ export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults
       for (let ri = 0; ri < runsPerSample; ri++) {
         const scores: Record<string, number> = {};
         for (const metric of metrics) {
-          scores[metric] = mockScore(metric);
+          scores[metric] = routingMetrics.has(metric) ? Number(validRouting) : mockScore(metric);
         }
         const promptTokens = Math.round(sample.input.length / 4);
         const completionTokens = Math.round(sample.expected_output.length / 4);
@@ -145,7 +156,7 @@ export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults
           run_index: ri,
           input: sample.input,
           expected_output: sample.expected_output,
-          actual_output: mockOutput(sample.expected_output, meta.display_name),
+          actual_output: routing ? sample.expected_output : mockOutput(sample.expected_output, meta.display_name),
           scores,
           metadata: {
             latency_ms: mockLatency(meta),

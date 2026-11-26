@@ -74,6 +74,8 @@ export interface WorkspaceHomeActivity {
 	kindLabel: "Match" | "Evaluation";
 	name: string;
 	href: string;
+	detailHref?: string;
+	actionLabel?: string;
 	statusLabel: string;
 	statusClass: string;
 	bestMatchName?: string;
@@ -147,7 +149,8 @@ function matchActivity(workspaceId: string, match: ModelMatcherRecord): Workspac
 		id: `match:${match._id}`,
 		kind: "match",
 		kindLabel: "Match",
-		name: matchDisplayTitle(match.prompt),
+		name: match.name?.trim() || matchDisplayTitle(match.prompt),
+		actionLabel: inProgress ? "View progress" : match.status === "completed" ? "Review results" : "View match",
 		href: FIND_ROUTES.workspaceModelMatcherDetail(workspaceId, match._id),
 		statusLabel: matchStatusLabel(match.status),
 		statusClass: evaluationStatusClass(match.status),
@@ -174,6 +177,8 @@ function evaluationActivity(
 		kindLabel: "Evaluation",
 		name: evaluation.name,
 		href: view.primaryActionHref,
+		detailHref: FIND_ROUTES.workspaceEvaluationDetail(workspaceId, evaluation._id),
+		actionLabel: view.primaryActionLabel === "View results" ? "View latest results" : view.primaryActionLabel === "Open" ? "View evaluation" : view.primaryActionLabel,
 		statusLabel: view.statusLabel,
 		statusClass: view.statusClass,
 		attentionLabel: view.attentionLabel,

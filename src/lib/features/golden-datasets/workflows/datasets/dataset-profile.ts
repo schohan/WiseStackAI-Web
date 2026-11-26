@@ -9,7 +9,7 @@ import {
   type JsonValue,
 } from "./golden-dataset.schema";
 
-const SMOKE_ROW_LIMIT = 20;
+export const SMOKE_ROW_LIMIT = 20;
 const DOMINANT_TAG_SHARE = 0.8;
 
 const FAMILY_BY_KIND: Record<GoldenDatasetSample["kind"], DatasetFamily> = {

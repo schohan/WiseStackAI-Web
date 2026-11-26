@@ -140,7 +140,7 @@
 		const running = trial.status === "queued" || trial.status === "running";
 		const message = running
 			? "Delete this match? The run will be cancelled and the match will be permanently removed."
-			: "Delete this match? This permanently removes the prompt, outputs, and Best Match selection.";
+			: "Delete this match? This permanently removes the prompt, outputs, and saved preference.";
 		if (!confirm(message)) return;
 		actingId = trial._id;
 		actionError = null;
@@ -312,7 +312,7 @@
 					{@const runCount = (trial.runs?.length ?? 0) + 1}
 					<li>
 						<WorkspaceWorkCard
-							title={prompt}
+							title={trial.name?.trim() || prompt}
 							href={matchHref(trial._id)}
 							actionLabel={trial.status === "completed" ? "View results" : inProgress ? "View progress" : "View match"}
 							statusLabel={statusLabel(trial.status)}
@@ -371,7 +371,7 @@
 						{#snippet matchBody()}
 							{#if winner}
 								<WorkspaceWorkOutcome
-									label="Best Match"
+									label="Saved preference"
 									text={winner.name}
 									detail={[winner.provider, `From run ${winner.runNumber}`].filter(Boolean).join(" · ")}
 									accent
@@ -385,10 +385,10 @@
 									{/snippet}
 								</WorkspaceWorkOutcome>
 							{:else if trial.status === "completed"}
-								<WorkspaceWorkOutcome label="Selection" text="No Best Match selected">
+								<WorkspaceWorkOutcome label="Selection" text="No preference saved">
 									{#snippet action()}
 										{#if canRunModelMatcher}
-											<a href={`${matchHref(trial._id)}#best-match-title`} class="text-xs font-medium text-primary hover:underline">Choose Best Match</a>
+											<a href={`${matchHref(trial._id)}#best-match-title`} class="text-xs font-medium text-primary hover:underline">Save a preference</a>
 										{/if}
 									{/snippet}
 								</WorkspaceWorkOutcome>

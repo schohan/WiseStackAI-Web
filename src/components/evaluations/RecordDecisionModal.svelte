@@ -1,19 +1,25 @@
 <script lang="ts">
-	export type DecisionTier = "performance" | "budget" | "balanced";
+	import { onMount } from "svelte";
 
 	interface Props {
-		tier: DecisionTier;
-		tierLabel: string;
+		modelName: string;
 		linkedPresetId: string;
 		onconfirm: (reason: string) => Promise<void>;
 		onclose: () => void;
 	}
 
-	let { tierLabel, linkedPresetId, onconfirm, onclose }: Props = $props();
+	let { modelName, linkedPresetId, onconfirm, onclose }: Props = $props();
+	const dialogId = $props.id();
+	let dialog: HTMLDialogElement;
 
 	let reason = $state("");
 	let error = $state<string | null>(null);
 	let submitting = $state(false);
+
+	onMount(() => {
+		dialog.showModal();
+		return () => { if (dialog.open) dialog.close(); };
+	});
 
 	async function handleConfirm() {
 		if (submitting) return;
@@ -21,7 +27,7 @@
 		error = null;
 		try {
 			await onconfirm(reason.trim());
-			onclose();
+			dialog.close();
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to record decision";
 		} finally {
@@ -30,46 +36,44 @@
 	}
 </script>
 
-<div class="modal" role="dialog" aria-modal="true">
-	<div class="modal-panel max-w-md">
-		<div class="modal-header">
-			<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Record decision</h2>
-			<button class="btn btn--ghost btn--icon" type="button" onclick={onclose} disabled={submitting}>
-				Close
-			</button>
-		</div>
-		<div class="modal-body space-y-4">
-			<p class="text-sm text-slate-600 dark:text-slate-400">
-				{#if linkedPresetId}
-					Select the {tierLabel} model for this evaluation. Drift monitoring uses this model, and
-					the choice is kept in decision history.
-				{:else}
-					Select the {tierLabel} model. This will appear in decision history.
-				{/if}
-			</p>
-			<textarea
-				class="form-input"
-				rows="3"
-				placeholder="Optional reason"
-				bind:value={reason}
-				disabled={submitting}
-			></textarea>
-			{#if error}
-				<p class="text-sm text-danger">{error}</p>
-			{/if}
-		</div>
-		<div class="modal-footer">
-			<button class="btn btn--secondary" type="button" onclick={onclose} disabled={submitting}>
-				Cancel
-			</button>
-			<button
-				class="btn btn--primary"
-				type="button"
-				onclick={handleConfirm}
-				disabled={submitting}
-			>
-				{submitting ? "Saving…" : "Confirm Selection"}
-			</button>
-		</div>
+<dialog
+	bind:this={dialog}
+	class="modal-panel m-auto w-[calc(100%_-_2rem)] max-w-md text-slate-900 backdrop:bg-black/60 dark:text-white"
+	aria-labelledby={`${dialogId}-title`}
+	oncancel={(event) => { if (submitting) event.preventDefault(); }}
+	{onclose}
+>
+	<div class="modal-header">
+		<h2 id={`${dialogId}-title`} class="text-lg font-semibold">Record model decision</h2>
 	</div>
-</div>
+	<div class="modal-body space-y-4">
+		<p class="wrap-anywhere font-medium">{modelName}</p>
+		<p class="text-sm text-slate-600 dark:text-slate-400">
+			{#if linkedPresetId}
+				This model will become the monitoring baseline for drift alerts. Your choice will be saved in decision history.
+			{:else}
+				Your choice will be saved in decision history.
+			{/if}
+		</p>
+		<label class="block text-sm font-medium">
+			Reason (optional)
+			<textarea class="form-input mt-1 w-full" rows="3" bind:value={reason} disabled={submitting}></textarea>
+		</label>
+		{#if error}
+			<p role="alert" class="text-sm text-danger">{error}</p>
+		{/if}
+	</div>
+	<div class="modal-footer">
+		<button class="btn btn--secondary" type="button" onclick={() => dialog.close()} disabled={submitting}>
+			Cancel
+		</button>
+		<button
+			class="btn btn--primary"
+			type="button"
+			onclick={handleConfirm}
+			disabled={submitting}
+		>
+			{submitting ? "Saving…" : "Save decision"}
+		</button>
+	</div>
+</dialog>

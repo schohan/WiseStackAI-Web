@@ -15,6 +15,7 @@
 
 	interface Props {
 		orgId: string;
+		initialSample?: Sample;
 		teams: Team[];
 		datasetId?: string;
 		defaultTeamId?: string;
@@ -34,6 +35,7 @@
 
 	let {
 		orgId,
+		initialSample,
 		teams,
 		datasetId,
 		defaultTeamId = "",
@@ -87,8 +89,10 @@
 	let selectedTeamId = $state(defaultTeamId || teams[0]?._id || "");
 
 	// Import mode
-	let importSamples = $state<Sample[]>([]);
-	let importFormat = $state<"json" | "csv" | "jsonl" | null>(null);
+	// svelte-ignore state_referenced_locally (The drawer mounts with a fresh starter case.)
+	let importSamples = $state<Sample[]>(initialSample ? [initialSample] : []);
+	// svelte-ignore state_referenced_locally (The starter case uses the typed JSON format.)
+	let importFormat = $state<"json" | "csv" | "jsonl" | null>(initialSample ? "json" : null);
 
 	// Synthesis mode
 	let documents = $state<Array<{ documentId: string; originalName: string; sizeBytes: number }>>([]);
@@ -122,6 +126,8 @@
 	const canSubmitImport = $derived(
 		importSamples.length > 0 &&
 			importFormat !== null &&
+			(!initialSample || importSamples.every(({ expected }) => !("value" in expected) ||
+				(expected.value != null && (typeof expected.value !== "string" || expected.value.trim().length > 0)))) &&
 			!uploading &&
 			(isNewVersion ||
 				(name.trim().length > 0 &&

@@ -1,10 +1,11 @@
 <script lang="ts">
+	import { championModelLabel } from "../../lib/find/workspace-home";
+	import { selectReadyDatasetVersion, type DatasetDisplay } from "../datasets/dataset-display";
 	import WorkspaceWorkCard from "./WorkspaceWorkCard.svelte";
 	import WorkspaceWorkOutcome from "./WorkspaceWorkOutcome.svelte";
 	import {
 		FIND_ROUTES,
 		sortWorkspaceEvaluationViewModels,
-		toRunViewModel,
 		toWorkspaceEvaluationViewModel,
 	} from "../../lib/find";
 	import {
@@ -32,7 +33,40 @@
 		onChanged,
 	}: Props = $props();
 
-	let expandedIds = $state<Set<string>>(new Set());
+	let modelNames = $state<Record<string, string>>({});
+	let draftDatasets = $state<Record<string, DatasetDisplay>>({});
+
+	$effect(() => {
+		let cancelled = false;
+		const ids = [...new Set(evaluations.flatMap(({ championSelection }) => championSelection ? [championSelection.modelId] : []))];
+		const datasetIds = [...new Set(evaluations.flatMap(({ status, datasetId }) => status === "draft" && datasetId ? [datasetId] : []))];
+		void Promise.all(ids.map(async (id) => {
+			try {
+				const res = await fetch(`/api/models/${id}`);
+				if (res.ok) return [id, (await res.json() as {model: {displayName: string}}).model.displayName] as const;
+			} catch { /* A recorded model name can still be shown. */ }
+			return null;
+		})).then((entries) => {
+			if (!cancelled) modelNames = Object.fromEntries(entries.filter((entry) => entry != null));
+		});
+		void Promise.all(datasetIds.map(async (id) => {
+			try {
+				const res = await fetch(`/api/orgs/${orgId}/datasets/${id}`);
+				if (res.ok) return [id, (await res.json() as {dataset: DatasetDisplay}).dataset] as const;
+			} catch { /* The wizard also checks whether the saved version is ready. */ }
+			return null;
+		})).then((entries) => {
+			if (!cancelled) draftDatasets = Object.fromEntries(entries.filter((entry) => entry != null));
+		});
+		return () => { cancelled = true; };
+	});
+
+	function draftAction(evaluation: WorkspaceEvaluation) {
+		if (!(evaluation.shortlistedModelIds?.length || evaluation.modelIds?.length)) return "Choose models";
+		if (!evaluation.datasetId && evaluation.sourceMatch?.unavailableModels?.length) return "Review models";
+		const dataset = evaluation.datasetId ? draftDatasets[evaluation.datasetId] : undefined;
+		return dataset && selectReadyDatasetVersion(dataset, evaluation.datasetVersion ?? 1) ? "Review run setup" : "Choose dataset";
+	}
 	let openMenuId = $state<string | null>(null);
 	let actingId = $state<string | null>(null);
 	let actionError = $state<string | null>(null);
@@ -44,13 +78,6 @@
 			),
 		),
 	);
-
-	function toggleExpanded(id: string) {
-		const next = new Set(expandedIds);
-		if (next.has(id)) next.delete(id);
-		else next.add(id);
-		expandedIds = next;
-	}
 
 	function toggleMenu(id: string) {
 		openMenuId = openMenuId === id ? null : id;
@@ -64,13 +91,6 @@
 
 	function closeMenuOnEscape(event: KeyboardEvent) {
 		if (event.key === "Escape") openMenuId = null;
-	}
-
-	function runViewModels(definitionId: string, evaluation: WorkspaceEvaluation) {
-		const runs = evaluation.runs ?? [];
-		return runs.map((run, index) =>
-			toRunViewModel(workspaceId, definitionId, run, runs.length - index),
-		);
 	}
 
 	async function archiveEvaluation(evaluation: WorkspaceEvaluation) {
@@ -90,7 +110,7 @@
 
 	async function removeEvaluation(evaluation: WorkspaceEvaluation) {
 		if (!canRun || actingId) return;
-		const isDraft = evaluation.status === "draft";
+		const isDraft = evaluation.status === "draft" && !evaluation.runs?.length;
 		const activeRun = (evaluation.runs ?? []).some(
 			(run) => run.status === "queued" || run.status === "running",
 		);
@@ -134,15 +154,19 @@
 		{@const menuOpen = openMenuId === view.evaluation._id}
 		{@const runCount = view.runCount}
 		{@const hasResult = view.primaryActionLabel === "View results"}
+		{@const detailHref = FIND_ROUTES.workspaceEvaluationDetail(workspaceId, view.evaluation._id)}
+		{@const baselineId = view.evaluation.championSelection?.modelId}
+		{@const baselineName = baselineId ? championModelLabel(view.evaluation) ?? modelNames[baselineId] : undefined}
 		<li>
 			<WorkspaceWorkCard
 				title={view.evaluation.name}
-				href={view.primaryActionHref}
-				actionLabel={view.primaryActionLabel === "Open" ? "View evaluation" : view.primaryActionLabel}
+				href={detailHref}
+				actionHref={view.primaryActionHref}
+				actionLabel={view.primaryActionLabel === "Continue setup" ? draftAction(view.evaluation) : hasResult ? "View latest results" : view.primaryActionLabel === "Open" ? "View evaluation" : view.primaryActionLabel}
 				statusLabel={view.statusLabel}
 				statusClass={view.statusClass}
 				updatedAt={view.updatedAt}
-				metadata={[view.modelsLabel, view.datasetLabel, `${runCount} ${runCount === 1 ? "run" : "runs"}`]}
+				metadata={[view.modelsLabel, view.datasetLabel]}
 				{menuOpen}
 				menu={evaluationMenu}
 				children={view.activeRunCount || view.attentionLabel || hasResult ? evaluationOutcome : undefined}
@@ -221,101 +245,14 @@
 				{:else if hasResult}
 					<WorkspaceWorkOutcome
 						label="Results"
-						text={view.resultsLabel.endsWith(" result") || view.resultsLabel.endsWith(" results") ? `${view.resultsLabel} available` : "Model results available"}
-						detail={view.evaluation.championSelection ? `Champion: ${view.evaluation.championSelection.tier}` : undefined}
+						text={view.resultsLabel}
+						detail={baselineName ? `Monitoring baseline: ${baselineName}` : undefined}
 					/>
 				{/if}
 			{/snippet}
 			{#snippet runList()}
-				<div class="border-t border-slate-100 dark:border-gray-800 px-4 pb-3 sm:px-5">
-					<button
-						type="button"
-						class="mt-2.5 flex w-full items-center justify-between gap-2 text-left text-xs font-medium text-slate-600 dark:text-slate-300 hover:text-primary"
-						aria-expanded={expandedIds.has(view.evaluation._id)}
-						onclick={() => toggleExpanded(view.evaluation._id)}
-					>
-						<span>
-							{view.runCount} run{view.runCount === 1 ? "" : "s"}
-							{#if view.activeRunCount > 0}
-								<span class="text-primary"> · {view.activeRunCount} active</span>
-							{/if}
-						</span>
-						<svg
-							class="h-4 w-4 shrink-0 transition-transform {expandedIds.has(view.evaluation._id)
-								? 'rotate-180'
-								: ''}"
-							fill="none"
-							stroke="currentColor"
-							stroke-width="2"
-							viewBox="0 0 24 24"
-							aria-hidden="true"
-						>
-							<path stroke-linecap="round" stroke-linejoin="round" d="M19.5 8.25l-7.5 7.5-7.5-7.5" />
-						</svg>
-					</button>
-
-					{#if expandedIds.has(view.evaluation._id)}
-						<ul class="mt-2 space-y-1">
-							{#each runViewModels(view.evaluation._id, view.evaluation) as runView (runView.run._id)}
-								<li
-									class="flex flex-col gap-1 rounded-lg px-2 py-2 sm:flex-row sm:items-center sm:justify-between hover:bg-slate-50 dark:hover:bg-gray-800/40"
-								>
-									<div class="min-w-0">
-										<div class="flex flex-wrap items-center gap-2">
-											<span class="text-xs font-semibold text-slate-900 dark:text-white">
-												Run #{runView.runNumber}
-											</span>
-											<span class="badge {runView.statusClass} text-[10px]">
-												{runView.statusLabel}
-											</span>
-											<span class="text-[11px] text-slate-500 dark:text-slate-400">
-												{runView.triggerLabel}
-											</span>
-										</div>
-										<p class="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
-											{runView.resultsLabel}
-											<span aria-hidden="true"> · </span>
-											{runView.dateLabel}
-										</p>
-										{#if runView.failureMessage}
-											<p class="mt-1 text-[11px] text-danger">
-												{runView.failureMessage}
-												{#if runView.failureNeedsCredits}
-													<a href="/app/settings/billing" class="ml-1 font-medium text-primary hover:underline">
-														Add credits
-													</a>
-												{/if}
-											</p>
-										{/if}
-										{#if runView.run.status === "running" && runView.run.progress}
-											<div
-												class="mt-2 h-1.5 max-w-xs rounded-full bg-slate-200 dark:bg-gray-700 overflow-hidden"
-											>
-												<div
-													class="h-full bg-primary transition-all"
-													style="width: {Math.min(
-														100,
-														Math.round(
-															(runView.run.progress.completed /
-																Math.max(runView.run.progress.total, 1)) *
-																100,
-														),
-													)}%"
-												></div>
-											</div>
-										{/if}
-									</div>
-									<a
-										href={runView.primaryActionHref}
-										class="shrink-0 text-xs font-medium text-primary hover:underline"
-									>
-										{runView.primaryActionLabel}
-									</a>
-								</li>
-							{/each}
-						</ul>
-					{/if}
-				</div>
+				<a class="block border-t border-(--card-border) px-4 py-2.5 text-sm font-medium text-brand-700 hover:underline sm:px-5 dark:text-brand-300"
+					href={`${detailHref}#evaluation-history-title`}>Run history <span class="text-slate-600 dark:text-slate-400">({runCount})</span></a>
 			{/snippet}
 		</li>
 	{/each}

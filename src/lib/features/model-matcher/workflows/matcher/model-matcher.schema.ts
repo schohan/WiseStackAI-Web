@@ -103,6 +103,7 @@ export interface ModelMatcherDocument {
   createdBy: ObjectId;
   categoryId: string;
   providerSlugs?: string[];
+  name?: string;
   prompt: string;
   context?: string;
   promptTemplateId?: ObjectId;
@@ -161,6 +162,7 @@ export interface CreateModelMatcherInput {
   topN?: number;
   /** When set, run these inference models instead of the category top N. */
   inferenceIds?: string[];
+  name?: string;
   prompt: string;
   context?: string;
   promptTemplateId?: string;

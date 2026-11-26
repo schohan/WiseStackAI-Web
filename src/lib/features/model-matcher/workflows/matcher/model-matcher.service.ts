@@ -339,6 +339,7 @@ export class ModelMatcherService {
       createdBy: ctx.actorId,
       categoryId: input.categoryId,
       providerSlugs: input.providerSlugs?.length ? input.providerSlugs : undefined,
+      ...(input.name?.trim() ? { name: input.name.trim().slice(0, 100) } : {}),
       prompt,
       context: input.context?.trim() || undefined,
       ...(binding.promptTemplateId

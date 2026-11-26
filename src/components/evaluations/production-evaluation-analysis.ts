@@ -41,7 +41,10 @@ export function resultTags(result: ProductionEvaluationResult): string[] {
 
 export function resultStatus(result: ProductionEvaluationResult): string {
 	const status = result.status ?? result.metadata.status;
-	return typeof status === "string" && status.trim() ? status : "completed";
+	if (typeof status === "string" && status.trim() && status !== "completed") return status;
+	if (result.scores.routing_valid_output === 0) return "Invalid output";
+	if (result.scores.routing_ticket_pass === 0) return "Failed routing checks";
+	return "completed";
 }
 
 export function taskKindFor(result: ProductionEvaluationResult): OptionalTaskKind {
@@ -72,6 +75,28 @@ export function filterResults(
 
 export function paginate<T>(items: T[], page: number, pageSize: number): T[] {
 	return items.slice(Math.max(0, page) * pageSize, Math.max(0, page + 1) * pageSize);
+}
+
+export function groupResultsBySample<T extends ProductionEvaluationResult>(results: T[]) {
+	const bySample = new Map<number, T[]>();
+	for (const result of results) {
+		const executions = bySample.get(result.sampleIndex);
+		if (executions) executions.push(result);
+		else bySample.set(result.sampleIndex, [result]);
+	}
+	return [...bySample.entries()]
+		.sort(([left], [right]) => left - right)
+		.map(([sampleIndex, executions]) => ({ sampleIndex, executions }));
+}
+
+export function inputPreview(input: string): string {
+	try {
+		const parsed = JSON.parse(input);
+		if (parsed && typeof parsed.text === "string" && Object.keys(parsed).length === 1) return parsed.text;
+	} catch {
+		// Plain text is already readable.
+	}
+	return input;
 }
 
 export function scoreStats(results: ProductionEvaluationResult[], metric: string): ScoreStats | null {

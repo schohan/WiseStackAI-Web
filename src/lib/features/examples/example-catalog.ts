@@ -1,10 +1,18 @@
 import type { GoldenDatasetSample } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { loadSampleRows } from "../golden-datasets/workflows/datasets/sample-catalog";
+import { TICKET_ROUTING_METRIC_IDS, TICKET_ROUTING_SCENARIO_ID } from "../evaluations/workflows/runs/ticket-routing";
 
 export type ExampleKind = "evaluation" | "model-match";
 
 export const EXAMPLE_ROW_COUNT = 3;
 export const EXAMPLE_MODEL_COUNT = 3;
+
+const ROUTING_INSTRUCTIONS = [
+  'Route the support ticket. Return only a JSON object with string keys "topic" and "queue".',
+  "Plan changes and subscription questions: billing / subscriptions.",
+  "Mobile app crashes and defects: technical_bug / mobile.",
+  "Privacy and personal data requests: privacy / dsar.",
+].join("\n");
 
 export const IMAGE_EXAMPLE_PROMPT =
   "A product photo of a matte black ceramic coffee mug on a white table, soft daylight, no text.";
@@ -34,11 +42,11 @@ function job(partial: Omit<ExampleJob, "key" | "rowCount"> & { rowCount?: number
 }
 
 const topic = {
-  scenarioId: "TOPIC_CLASSIFICATION",
-  title: "Topic Classification",
-  description: "Classify a support request into a topic and a queue.",
+  scenarioId: TICKET_ROUTING_SCENARIO_ID,
+  title: "Support ticket routing",
+  description: "Check whether each ticket lands in the right support queue.",
   sampleId: "TOPIC_CLASSIFICATION",
-  sliceSampleId: "example:TOPIC_CLASSIFICATION",
+  sliceSampleId: "example:TOPIC_CLASSIFICATION:routing",
   categoryId: "structured-outputs",
 };
 
@@ -64,7 +72,7 @@ export const EXAMPLE_JOBS: ExampleJob[] = [
   job({
     ...topic,
     kind: "evaluation",
-    metrics: ["accuracy", "formatCompliance"],
+    metrics: [...TICKET_ROUTING_METRIC_IDS],
   }),
   job({ ...topic, kind: "model-match" }),
   job({
@@ -138,10 +146,10 @@ export function matchPromptForJob(
   if (job.scenarioId === "IMAGE_GENERATION") {
     return { prompt: IMAGE_EXAMPLE_PROMPT };
   }
-  if (job.scenarioId === "TOPIC_CLASSIFICATION") {
+  if (job.scenarioId === TICKET_ROUTING_SCENARIO_ID) {
     const text = field(row, "text");
     return {
-      prompt: `Classify this support request. Reply with JSON only, using the keys "topic" and "queue".\n\n${text}`,
+      prompt: `${ROUTING_INSTRUCTIONS}\n\n${text}`,
     };
   }
   if (job.scenarioId === "LEGAL_SUMMARIZATION") {
@@ -161,8 +169,10 @@ export function matchPromptForJob(
 
 export async function rowsForJob(job: ExampleJob): Promise<GoldenDatasetSample[]> {
   if (!job.sampleId) return [];
-  const rows = await loadSampleRows(job.sampleId);
-  return rows.slice(0, job.rowCount);
+  const rows = (await loadSampleRows(job.sampleId)).slice(0, job.rowCount);
+  return job.scenarioId === TICKET_ROUTING_SCENARIO_ID && job.kind === "evaluation"
+    ? rows.map((row) => ({ ...row, context: ROUTING_INSTRUCTIONS }))
+    : rows;
 }
 
 export function pickCandidates<T extends { inferenceId: string }>(

@@ -61,6 +61,7 @@ export interface ModelMatcherRecord {
   _id: string;
   presetId: string;
   categoryId: string;
+  name?: string;
   prompt: string;
   context?: string;
   promptTemplateId?: string;
@@ -127,6 +128,7 @@ export async function createModelMatcher(
   input: {
     presetId: string;
     categoryId: string;
+    name?: string;
     prompt: string;
     context?: string;
     promptTemplateId?: string;

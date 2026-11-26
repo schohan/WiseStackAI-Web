@@ -1,6 +1,6 @@
 <script lang="ts">
 	import DatasetIntakeShell from "./intake/DatasetIntakeShell.svelte";
-	import type { IntakeMode } from "./intake/types";
+	import type { IntakeMode, Sample } from "./intake/types";
 
 	interface Team {
 		_id: string;
@@ -11,6 +11,7 @@
 
 	interface Props {
 		orgId: string;
+		initialSample?: Sample;
 		teams: Team[];
 		datasetId?: string;
 		defaultTeamId?: string;

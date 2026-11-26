@@ -111,6 +111,7 @@ export async function POST(context: APIContext): Promise<Response> {
         providerSlugs: providers.length ? providers : undefined,
         topN,
         inferenceIds,
+        name: typeof body.name === "string" ? body.name : undefined,
         prompt,
         promptTemplateId,
         context: contextText,

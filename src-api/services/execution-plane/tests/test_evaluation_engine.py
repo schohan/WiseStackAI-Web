@@ -5,7 +5,7 @@ from __future__ import annotations
 import pytest
 
 from app.core.dataset_normalizer import ExpectedToolCall, NormalizedRecord
-from app.core.evaluation_engine import EvaluationEngine, MetricValidationError
+from app.core.evaluation_engine import ROUTING_METRICS, EvaluationEngine, MetricValidationError
 
 
 def _record_with_tools(tools: list[ExpectedToolCall]) -> NormalizedRecord:
@@ -65,6 +65,37 @@ def test_format_compliance_requires_valid_json_of_expected_type() -> None:
     assert valid.scores["formatCompliance"] == 1.0
     assert invalid.scores["formatCompliance"] == 0.0
     assert wrong_type.scores["formatCompliance"] == 0.0
+
+
+@pytest.mark.parametrize(
+    ("output", "scores"),
+    [
+        ('{"queue":"subscriptions","topic":"billing"}', (1, 1, 1, 1)),
+        ('{"topic":"billing","queue":"payments"}', (1, 0, 0, 1)),
+        ('{"topic":"Billing","queue":"subscriptions"}', (0, 1, 0, 1)),
+        ('{"topic":"billing"}', (0, 0, 0, 0)),
+        ('{"topic":"billing","queue":"subscriptions","queue":"payments"}', (0, 0, 0, 0)),
+        ('["billing","subscriptions"]', (0, 0, 0, 0)),
+        ("billing / subscriptions", (0, 0, 0, 0)),
+    ],
+)
+def test_ticket_routing_checks_fields_and_whole_ticket(output: str, scores: tuple[int, ...]) -> None:
+    record = NormalizedRecord(
+        0, "route a ticket", '{"topic":"billing","queue":"subscriptions"}', [],
+        kind="structured_output",
+    )
+    score = EvaluationEngine.score(record=record, actual_output=output, actual_tools=[], metrics=list(ROUTING_METRICS))
+    assert score.scores == dict(zip(
+        ("routing_topic_match", "routing_queue_match", "routing_ticket_pass", "routing_valid_output"),
+        scores,
+        strict=True,
+    ))
+
+
+def test_ticket_routing_requires_reference_topic_and_queue() -> None:
+    record = NormalizedRecord(0, "route a ticket", '{"topic":"billing"}', [], kind="structured_output")
+    with pytest.raises(MetricValidationError, match="topic.*queue"):
+        EvaluationEngine.validate_metrics(list(ROUTING_METRICS), [record])
 
 
 def test_ordered_matching_requires_sequence() -> None:

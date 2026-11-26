@@ -450,6 +450,7 @@ class EvaluationRuntime:
                 metrics=metrics,
                 run_metrics=run_metrics,
                 judge_model_id=judge_model_id,
+                planned_per_model=len(normalized.records) * runs_per_sample,
             )
             self._registry.set_trace_events(run_id, self._prior_events + self._recorder.events)
             message = "evaluation finished"

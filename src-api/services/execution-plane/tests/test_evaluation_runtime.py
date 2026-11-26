@@ -82,6 +82,35 @@ async def test_runtime_completes_multi_model_job() -> None:
     assert registry.get(payload.run_id).trace_events
 
 
+@pytest.mark.asyncio
+async def test_routing_summary_keeps_failed_calls_in_the_denominator() -> None:
+    class RoutingInference:
+        async def infer(self, *, record, model, run_index):
+            if record.id == "failed-call":
+                raise InferenceError("provider rejected the request", permanent=True)
+            return InferenceResponse(text='{"topic":"billing","queue":"subscriptions"}', tool_calls=[],
+                                     latency_ms=10, token_count=10, cost=0.01)
+
+    expected = '{"topic":"billing","queue":"subscriptions"}'
+    cases = [
+        {**_case(case_id, "Change my plan", expected), "kind": "structured_output"}
+        for case_id in ("routed", "failed-call")
+    ]
+    payload = _runtime_payload(
+        dataset={"samples": cases}, model_ids=["model_a"],
+        eval_config={"metrics": ["routing_ticket_pass", "routing_queue_match", "routing_valid_output"]},
+    )
+    registry = JobRegistry()
+    entry = registry.register(run_id=payload.run_id, status="queued", started_at=datetime.now(UTC), scenario_name="runtime")
+    stored = await EvaluationRuntime(payload=payload, registry=registry, abort_event=entry.abort_event,
+                                     max_concurrent_records=2, inference=RoutingInference()).run()
+    assert stored is not None
+    assert len(stored.results) == 1
+    assert stored.summary["model_results"][0].scores == {
+        "routing_ticket_pass": 0.5, "routing_queue_match": 0.5, "routing_valid_output": 1.0,
+    }
+
+
 class _CountingInference:
     def __init__(self) -> None:
         self.calls = 0

@@ -9,10 +9,13 @@ import {
 } from "../../../../../lib/middleware";
 import { toCustomerEvaluation } from "../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { attachCreators } from "../../../../../lib/modules/auth/creator-profiles";
+import { ModelMatcherRepository } from "../../../../../lib/features/model-matcher/workflows/matcher/model-matcher.repository";
+import { InferenceRegistryService } from "../../../../../lib/features/model-registry/workflows/catalog/inference-registry.service";
 import { EvaluationService } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
 import {
   EvaluationNotFoundError,
   EvaluationLimitError,
+  type EvaluationSourceMatch,
   type EvaluationStatus,
 } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
 
@@ -222,6 +225,7 @@ export async function POST({
     }
 
     const config = body.config as Record<string, unknown> | undefined;
+
     if (!config || typeof config !== "object") {
       return jsonResponse(
         { error: "config is required", code: "VALIDATION_ERROR" },
@@ -267,6 +271,32 @@ export async function POST({
   try {
     const service = new EvaluationService(db, orgId);
     const config = body.config as Record<string, unknown> | undefined;
+    let sourceMatch: EvaluationSourceMatch | undefined;
+    let matchedModelIds: string[] | undefined;
+    if (body.sourceMatchId !== undefined) {
+      if (!isDraft || typeof body.sourceMatchId !== "string" || !ObjectId.isValid(body.sourceMatchId)) {
+        return jsonResponse({ error: "Choose a completed match to start an evaluation draft." }, 400);
+      }
+      const matchPermission = await requirePermission(db, session.user.id, orgId, "modelMatcher.read");
+      if (matchPermission instanceof Response) return matchPermission;
+      const match = await new ModelMatcherRepository(db, orgId).findById(new ObjectId(body.sourceMatchId));
+      if (!match || match.presetId.toString() !== presetIdParamBody || !match.teamId?.equals(teamIdResult)) {
+        return jsonResponse({ error: "Match not found in this workspace." }, 404);
+      }
+      if (match.status !== "completed") {
+        return jsonResponse({ error: "Wait for the match to finish before creating an evaluation." }, 409);
+      }
+      const resolved = await new InferenceRegistryService(db).resolveCatalogModelIds(match.models.map((model) => model.inferenceId));
+      matchedModelIds = [...new Set(match.models.flatMap(({ inferenceId }) =>
+        resolved.byInferenceId[inferenceId] ? [resolved.byInferenceId[inferenceId]] : []))];
+      sourceMatch = {
+        matchId: match._id.toString(),
+        prompt: match.prompt,
+        context: match.context,
+        unavailableModels: match.models.filter((model) => !resolved.byInferenceId[model.inferenceId]).map((model) => model.displayName),
+      };
+    }
+
 
     const evaluation = await service.createEvaluation(
       {
@@ -296,12 +326,11 @@ export async function POST({
             ? (body.triggeredByDriftAlertId as string)
             : undefined,
         draft: isDraft,
+        sourceMatch,
         datasetId: isDraft ? undefined : (body.datasetId as string),
         datasetVersion: isDraft ? undefined : (body.datasetVersion as number),
         modelIds: isDraft
-          ? Array.isArray(body.modelIds)
-            ? (body.modelIds as string[])
-            : []
+          ? matchedModelIds ?? (Array.isArray(body.modelIds) ? body.modelIds as string[] : [])
           : (body.modelIds as string[]),
         runMode: body.runMode === "sample" ? "sample" : "full",
         evaluationPreset:

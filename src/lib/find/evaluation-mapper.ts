@@ -47,12 +47,29 @@ function mapSummary(raw: Record<string, unknown> | undefined) {
 	};
 }
 
+function mapChampion(raw: unknown): WorkspaceEvaluation["championSelection"] {
+	const champion = raw as Record<string, unknown> | undefined;
+	if (!champion?.modelId || !champion.acceptedAt) return undefined;
+	return {
+		modelId: String(champion.modelId),
+		tier: String(champion.tier),
+		acceptedAt: String(champion.acceptedAt),
+	};
+}
+
 export function evaluationRunRecordToWorkspaceRun(
 	raw: Record<string, unknown>,
 ): WorkspaceEvaluationRun {
 	return {
 		_id: String(raw._id),
 		status: String(raw.status ?? "queued"),
+		datasetId: raw.datasetId ? String(raw.datasetId) : undefined,
+		datasetVersion: typeof raw.datasetVersion === "number" ? raw.datasetVersion : undefined,
+		modelSnapshots: Array.isArray(raw.modelSnapshots)
+			? raw.modelSnapshots.flatMap((snapshot) => snapshot?.modelId && typeof snapshot.displayName === "string" && snapshot.displayName.trim()
+				? [{ modelId: String(snapshot.modelId), displayName: snapshot.displayName.trim() }] : [])
+			: undefined,
+		championSelection: mapChampion(raw.championSelection),
 		errorMessage: raw.errorMessage ? String(raw.errorMessage) : undefined,
 		runTrigger: raw.runTrigger ? String(raw.runTrigger) : undefined,
 		progress: mapProgress(raw.progress as Record<string, unknown> | undefined),
@@ -70,7 +87,6 @@ export function evaluationRunRecordToWorkspaceRun(
 export function evaluationRecordToWorkspaceEvaluation(
 	raw: Record<string, unknown>,
 ): WorkspaceEvaluation {
-	const champion = raw.championSelection as Record<string, unknown> | undefined;
 	const drift = raw.driftWatch as Record<string, unknown> | undefined;
 	const canonical = raw.canonicalDataset as Record<string, unknown> | undefined;
 	const recommendations = raw.recommendations as Record<string, unknown> | undefined;
@@ -81,6 +97,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 	return {
 		_id: String(raw._id),
 		name: String(raw.name),
+		sourceMatch: raw.sourceMatch as WorkspaceEvaluation["sourceMatch"],
 		description: raw.description ? String(raw.description) : undefined,
 		kind: raw.kind === "definition" || raw.kind === "run" ? raw.kind : undefined,
 		definitionId: raw.definitionId ? String(raw.definitionId) : undefined,
@@ -140,13 +157,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 						: undefined,
 				}
 			: undefined,
-		championSelection: champion
-			? {
-					modelId: String(champion.modelId),
-					tier: String(champion.tier),
-					acceptedAt: String(champion.acceptedAt),
-				}
-			: undefined,
+		championSelection: mapChampion(raw.championSelection),
 		driftWatch: drift
 			? {
 					enabled: Boolean(drift.enabled),

@@ -7,8 +7,10 @@ import {
 	resolveTenantContext,
 } from "../../../../../../lib/middleware";
 import { GoldenDatasetService } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
+import { GoldenDatasetRepository } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.repository";
 import { inferSuggestedMetrics } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-metrics";
 import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+import { TICKET_ROUTING_SCENARIO_ID } from "../../../../../../lib/features/evaluations/workflows/runs/ticket-routing";
 
 export const prerender = false;
 
@@ -49,20 +51,15 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 
 	try {
 		const service = new GoldenDatasetService(db, orgId);
-		const dataset = await service.getDataset(new ObjectId(datasetId));
-		let versionSamples: { evaluationCriteria?: string[] }[] | undefined;
-		if (!dataset.isSample || !dataset.sampleId) {
-			const result = await service.getVersionSamples(
-				new ObjectId(datasetId),
-				version,
-				0,
-				100,
-			);
-			versionSamples = result.samples;
-		}
+		const id = new ObjectId(datasetId);
+		const dataset = await service.getDataset(id);
+		if (!dataset) throw new DatasetNotFoundError(datasetId);
+		const shouldReadRows = !dataset.isSample || !dataset.sampleId || dataset.sampleId === TICKET_ROUTING_SCENARIO_ID;
+		const versionDoc = shouldReadRows ? await new GoldenDatasetRepository(db, orgId).getVersionByNumber(id, version) : undefined;
+		if (shouldReadRows && !versionDoc) throw new DatasetNotFoundError(`Version ${version} of dataset ${datasetId}`);
 		const suggestedMetrics = inferSuggestedMetrics(
 			{ isSample: dataset.isSample, sampleId: dataset.sampleId },
-			versionSamples,
+			versionDoc?.samples,
 		);
 		return jsonResponse({ suggestedMetrics });
 	} catch (err) {

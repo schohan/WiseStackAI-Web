@@ -375,7 +375,7 @@
 								{@const current = itemIsCurrent(workspace._id, item)}
 								<li>
 									<a
-										href={item.href}
+										href={item.detailHref ?? item.href}
 										class="block rounded-md px-2 py-1.5 {current
 											? 'bg-brand-50 dark:bg-brand-950/40'
 											: 'hover:bg-slate-100 dark:hover:bg-gray-800'}"

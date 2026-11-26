@@ -2,6 +2,13 @@ import { describe, expect, it } from "vitest";
 import { assignModelRanks } from "./model-ranking";
 
 describe("assignModelRanks", () => {
+  it("ranks routing models by whole tickets passed", () => {
+    const ranked = assignModelRanks([
+      { modelId: "more-misroutes", scores: { routing_ticket_pass: 0.7, routing_valid_output: 1 }, cost: 1, latencyMs: 10 },
+      { modelId: "more-passes", scores: { routing_ticket_pass: 0.8, routing_valid_output: 0.8 }, cost: 1, latencyMs: 10 },
+    ]);
+    expect(ranked.map((row) => row.modelId)).toEqual(["more-passes", "more-misroutes"]);
+  });
   it("ranks on factual correctness, then cost, and leaves the judge unranked", () => {
     const ranked = assignModelRanks(
       [

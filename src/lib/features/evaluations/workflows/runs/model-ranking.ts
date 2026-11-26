@@ -40,12 +40,7 @@ export function assignModelRanks(models: RankedModel[], judgeModelId?: string): 
 }
 
 function rankValue(model: RankedModel): number {
-  if (typeof model.scores.factual_correctness === "number") {
-    return model.scores.factual_correctness;
-  }
-  const entries = Object.entries(model.scores).filter(([metric]) => !EXCLUDED.has(metric));
-  if (entries.length === 0) return 0;
-  return entries.reduce((sum, [, value]) => sum + value, 0) / entries.length;
+  return rankingQuality(model.scores);
 }
 
 function compareRank(left: RankedModel, right: RankedModel): number {
@@ -56,6 +51,7 @@ function compareRank(left: RankedModel, right: RankedModel): number {
 }
 
 export function rankingQuality(scores: Record<string, number>): number {
+  if (typeof scores.routing_ticket_pass === "number") return scores.routing_ticket_pass;
   if (typeof scores.factual_correctness === "number") return scores.factual_correctness;
   const entries = Object.entries(scores).filter(([metric]) => !EXCLUDED.has(metric));
   if (entries.length === 0) return 0;

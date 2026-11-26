@@ -99,7 +99,8 @@ function formatCount(count: number, singular: string, plural = `${singular}s`): 
 }
 
 function formatRunTrigger(run: WorkspaceEvaluationRun): string {
-	if (run.runTrigger === "manual_rerun") return "Manual re-run";
+	if (run.runTrigger === "example_copy") return "Saved example";
+	if (run.runTrigger === "manual_rerun") return "Manual run";
 	if (run.runTrigger === "drift" || run.triggeredByDriftAlertId) return "Drift re-evaluation";
 	return "Initial run";
 }
@@ -125,12 +126,7 @@ export function formatRunDateLabel(run: WorkspaceEvaluationRun): string {
 function latestCompletedRun(
 	runs: WorkspaceEvaluationRun[] | undefined,
 ): WorkspaceEvaluationRun | null {
-	if (!runs?.length) return null;
-	return (
-		runs.find((r) => r.status === "completed") ??
-		runs[0] ??
-		null
-	);
+	return runs?.find((run) => run.status === "completed") ?? null;
 }
 
 function getPrimaryAction(
@@ -235,7 +231,7 @@ function getSecondaryAction(
 function getAttentionLabel(evaluation: WorkspaceEvaluation): string | null {
 	if (evaluation.status === "archived") return null;
 	const modelIds = modelIdsFor(evaluation);
-	const failedRun = (evaluation.runs ?? []).find((r) => r.status === "failed");
+	const failedRun = evaluation.runs?.[0]?.status === "failed";
 	if (failedRun) return "Run failed";
 	const activeRun = (evaluation.runs ?? []).find(
 		(r) => r.status === "running" || r.status === "queued",
@@ -291,7 +287,7 @@ export function toRunViewModel(
 				: run.status === "queued"
 					? "Queued"
 					: resultCount > 0
-						? formatCount(resultCount, "result")
+						? `${formatCount(resultCount, "model")} evaluated`
 						: run.status === "completed"
 							? "Results ready"
 							: "No results yet",
@@ -343,7 +339,7 @@ export function toWorkspaceEvaluationViewModel(
 			activeRunCount > 0
 				? `${activeRunCount} active`
 				: resultCount > 0
-					? formatCount(resultCount, "result")
+					? `${formatCount(resultCount, "model")} evaluated`
 					: runs.length > 0
 						? `${runs.length} run${runs.length === 1 ? "" : "s"}`
 						: "No runs yet",

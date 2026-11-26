@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { EVALUATION_METRIC_DEFINITIONS } from "../../lib/features/evaluations/workflows/runs/evaluation.schema";
+	import { TICKET_ROUTING_METRICS } from "../../lib/features/evaluations/workflows/runs/ticket-routing";
 	import type { GoldenDatasetCaseKind } from "../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 	interface Props {
@@ -24,8 +25,9 @@
 		EVALUATION_METRIC_DEFINITIONS.filter(
 			(metric) =>
 				(includeRetrieverMetrics || metric.scope !== "retriever") &&
+				(!Object.hasOwn(TICKET_ROUTING_METRICS, metric.id) || suggestedMetrics.includes(metric.id)) &&
 				(taskKinds.length === 0 ||
-					taskKinds.some((kind) => metric.applicableKinds.includes(kind))),
+					taskKinds.some((kind) => (metric.applicableKinds as readonly GoldenDatasetCaseKind[]).includes(kind))),
 		).map((metric) => metric.id),
 	);
 	const extraSuggested = $derived(

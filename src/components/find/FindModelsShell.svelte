@@ -25,6 +25,7 @@
 		breadcrumbLabel?: string;
 		/** Extra segments after workspace name (e.g. Evaluations → definition → Run results). */
 		breadcrumbTrail?: BreadcrumbItem[];
+		mobileBackLink?: Required<BreadcrumbItem>;
 		/** Hide workspace title block — use on nested pages that provide their own heading. */
 		hidePageHeader?: boolean;
 		/**
@@ -48,6 +49,7 @@
 		mode = workspaceId ? "workspace" : "hub",
 		breadcrumbLabel,
 		breadcrumbTrail = [],
+		mobileBackLink,
 		hidePageHeader = false,
 		chrome = "nested",
 		onWorkspaceNameChange,
@@ -84,7 +86,7 @@
 			return "Match results";
 		}
 		if (pathname.endsWith("/model-matcher") || pathname.endsWith("/trials")) {
-			return "Model Matcher";
+			return "Matches";
 		}
 		if (pathname.endsWith("/saved")) return "Saved model";
 		return null;
@@ -137,7 +139,12 @@
 	{/if}
 	<div class={isWorkspace ? "workspace-canvas app-page-padding" : "min-w-0"}>
 	{#if !isHub}
-		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400" aria-label="Breadcrumb">
+		{#if mobileBackLink}
+			<a class="link mb-3 inline-flex min-h-8 items-center gap-1.5 text-sm font-medium md:hidden" href={mobileBackLink.href}>
+				<span aria-hidden="true">←</span> {mobileBackLink.label}
+			</a>
+		{/if}
+		<nav class="mb-3 text-sm text-slate-500 dark:text-slate-400 {mobileBackLink ? 'hidden md:block' : ''}" aria-label="Breadcrumb">
 			<ol class="flex flex-wrap items-center gap-1.5">
 				<li>
 					<a href={FIND_ROUTES.hub} class="hover:text-primary font-medium">Workspaces</a>

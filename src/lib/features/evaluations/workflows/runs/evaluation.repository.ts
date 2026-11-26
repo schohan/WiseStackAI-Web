@@ -159,6 +159,7 @@ export class EvaluationRepository {
       organizationId: this.orgId,
       teamId: new ObjectId(input.teamId),
       name: input.name,
+      ...(input.sourceMatch ? { sourceMatch: input.sourceMatch } : {}),
       modelIds: (input.modelIds ?? []).map((id) => new ObjectId(id)),
       status: isDraft ? "draft" : "queued",
       kind: isDraft ? "definition" : "run",

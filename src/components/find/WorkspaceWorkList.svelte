@@ -4,10 +4,11 @@
 
 	let {
 		title, view = "active", onViewChange, loading = false, error,
-		onRetry, empty = false, emptyTitle, emptyDescription, emptyAction, children,
+		onRetry, filters, empty = false, emptyTitle, emptyDescription, emptyAction, children,
 	}: {
 		title: string;
 		view?: View;
+		filters?: Snippet;
 		onViewChange?: (next: View) => void;
 		loading?: boolean;
 		error?: string | null;
@@ -27,7 +28,9 @@
 
 <div class="mb-4 flex flex-wrap items-center justify-between gap-3">
 	<h2 class="text-lg font-semibold">{title}</h2>
-	{#if onViewChange}
+	{#if filters}
+		{@render filters()}
+	{:else if onViewChange}
 		<div class="flex flex-wrap gap-2" role="group" aria-label={`${title} list`}>
 			{#each views as option (option.id)}
 				<button

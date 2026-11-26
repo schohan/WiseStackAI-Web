@@ -17,6 +17,9 @@ RANK_EXCLUDED_METRICS = frozenset(
 
 
 def _quality(scores: dict[str, float]) -> float:
+    routing = scores.get("routing_ticket_pass")
+    if routing is not None:
+        return routing
     factual = scores.get("factual_correctness")
     if factual is not None:
         return factual

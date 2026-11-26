@@ -129,6 +129,7 @@ export async function createDraftEvaluation(
 		teamId: string;
 		name: string;
 		description?: string;
+		sourceMatchId?: string;
 	},
 ): Promise<WorkspaceEvaluation> {
 	const res = await fetch(`/api/orgs/${orgId}/evaluations`, {
@@ -139,6 +140,7 @@ export async function createDraftEvaluation(
 			teamId: input.teamId,
 			name: input.name,
 			description: input.description,
+			sourceMatchId: input.sourceMatchId,
 			draft: true,
 			modelIds: [],
 		}),

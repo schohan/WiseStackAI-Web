@@ -3,6 +3,7 @@ import {
   AVAILABLE_METRICS,
   RETRIEVER_METRIC_IDS,
 } from "../../../evaluations/workflows/runs/evaluation.schema";
+import { parseTicketRoutingOutput, TICKET_ROUTING_METRIC_IDS } from "../../../evaluations/workflows/runs/ticket-routing";
 import { datasetFamilyForScenarioCategory } from "../../../../modules/evaluation-scenarios/scenario-capability-match";
 import type { DatasetFamily, GoldenDatasetSample } from "./golden-dataset.schema";
 import { getCatalogEntry } from "./sample-catalog";
@@ -143,6 +144,12 @@ export function inferSuggestedMetrics(
 	dataset: DatasetMetricsInput,
 	versionSamples?: GoldenDatasetSample[],
 ): string[] {
+	if (versionSamples?.length && versionSamples.every((sample) =>
+		sample.kind === "structured_output" && sample.expected.type === "equals"
+		&& parseTicketRoutingOutput(sample.expected.value) !== null
+	)) {
+		return [...TICKET_ROUTING_METRIC_IDS];
+	}
 	const family = familyOf(versionSamples, dataset.sampleId);
 	if (dataset.isSample && dataset.sampleId) {
 		return metricsFromSampleCatalog(dataset.sampleId, versionSamples);

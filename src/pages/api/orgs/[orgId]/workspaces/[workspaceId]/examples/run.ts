@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../../lib/db-config";
 import { exampleErrorResponse, exampleJson } from "../../../../../../../lib/features/examples/example-http";
 import { ExampleShowcaseService } from "../../../../../../../lib/features/examples/example-showcase.service";
-import { requireAuth, requirePermission, resolveTenantContext } from "../../../../../../../lib/middleware";
+import { requireAuth, requirePermission, resolveTeamIdForRequest, resolveTenantContext } from "../../../../../../../lib/middleware";
 
 export const prerender = false;
 
@@ -33,16 +33,19 @@ export async function POST({ request, params }: APIContext): Promise<Response> {
   const permission = kind === "model-match" ? "modelMatcher.run" : "evaluation.run";
   const allowed = await requirePermission(db, session.user.id, orgId, permission);
   if (allowed instanceof Response) return allowed;
+  const resolvedTeamId = await resolveTeamIdForRequest(db, request, orgId, session.user.id, teamId);
+  if (resolvedTeamId instanceof Response) return resolvedTeamId;
 
   try {
     const result = await new ExampleShowcaseService(db).startWorkspaceRun({
       orgId,
       workspaceId: new ObjectId(workspaceId),
-      teamId,
+      teamId: resolvedTeamId.toString(),
       kind,
       scenarioId,
       confirm: body.confirm === true,
       copy: body.copy === true,
+      adapt: body.adapt === true,
       actor: { actorId: new ObjectId(session.user.id), headers: request.headers },
     });
     if ("copied" in result) return exampleJson(result, 200);

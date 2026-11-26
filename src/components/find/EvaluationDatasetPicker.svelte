@@ -3,6 +3,7 @@
 	import DatasetGenerationDrafts from "../datasets/DatasetGenerationDrafts.svelte";
 	import DatasetListRow from "../datasets/DatasetListRow.svelte";
 	import DatasetRecords from "../datasets/DatasetRecords.svelte";
+	import type { Sample } from "../datasets/intake/types";
 	import { readyDatasetVersions, type DatasetAddIntent, type DatasetDisplay } from "../datasets/dataset-display";
 	import DatasetImportSlideOver from "../datasets/DatasetImportSlideOver.svelte";
 
@@ -20,6 +21,7 @@
 		evaluationId?: string;
 		scenarioId?: string;
 		libraryHref?: string;
+		matchPrompt?: { prompt: string; context?: string };
 		datasets: DatasetDisplay[];
 		loading: boolean;
 		selectedDatasetId: string;
@@ -37,6 +39,7 @@
 		evaluationId,
 		scenarioId,
 		libraryHref,
+		matchPrompt,
 		datasets,
 		loading,
 		selectedDatasetId,
@@ -51,6 +54,7 @@
 	let resumeJobId = $state<string>();
 	let jobsRefresh = $state(0);
 	let previewOpen = $state(false);
+	let initialSample = $state<Sample>();
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -74,8 +78,24 @@
 	const selectedVersions = $derived(selectedDataset ? readyDatasetVersions(selectedDataset) : []);
 
 	function openCreate(intent: DatasetAddIntent, jobId?: string) {
+		initialSample = undefined;
 		resumeJobId = jobId;
 		createIntent = intent;
+	}
+
+	function startFromMatch() {
+		if (!matchPrompt) return;
+		openCreate("upload");
+		initialSample = {
+			id: crypto.randomUUID(),
+			kind: "text_generation",
+			input: matchPrompt.prompt,
+			context: matchPrompt.context,
+			expected: { type: "equals", value: "" },
+			environment: {},
+			metadata: {},
+			tags: [],
+		};
 	}
 
 	function closeCreate() {
@@ -90,6 +110,7 @@
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Choose a dataset</h2>
 		<div class="flex flex-wrap items-center gap-2">
 			{#if libraryHref}<a class="btn btn--ghost text-sm" href={libraryHref}>Open library</a>{/if}
+			{#if canCreate && matchPrompt}<button type="button" class="btn btn--secondary" onclick={startFromMatch}>Build dataset from prompt</button>{/if}
 			{#if canCreate}<DatasetAddButton onadd={openCreate} />{/if}
 		</div>
 	</div>
@@ -195,6 +216,7 @@
 		{scenarioId}
 		allowEvaluationScope={!!evaluationId}
 		intent={createIntent}
+		{initialSample}
 		resumeSynthesisJobId={resumeJobId}
 		{onimported}
 		onclose={closeCreate}

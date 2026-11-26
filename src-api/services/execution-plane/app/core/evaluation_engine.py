@@ -10,6 +10,7 @@ from typing import Literal
 from app.core.dataset_normalizer import ExpectedToolCall, NormalizedRecord
 
 MatchingMode = Literal["ordered", "flexible", "dag"]
+ROUTING_METRICS = frozenset({"routing_queue_match", "routing_topic_match", "routing_ticket_pass", "routing_valid_output"})
 
 
 class MetricValidationError(ValueError):
@@ -62,6 +63,34 @@ def _json_format_compliance(actual: str, expected: str) -> float:
     return 1.0 if type(actual_value) is type(expected_value) else 0.0
 
 
+def _routing_fields(output: str) -> dict[str, str] | None:
+    try:
+        pairs = json.loads(output, object_pairs_hook=tuple)
+    except (TypeError, json.JSONDecodeError):
+        return None
+    if not isinstance(pairs, tuple) or len(pairs) != 2:
+        return None
+    fields = dict(pairs)
+    if fields.keys() != {"topic", "queue"} or not all(
+        isinstance(value, str) and value.strip() for value in fields.values()
+    ):
+        return None
+    return fields
+
+
+def routing_scores(actual_output: str, expected_output: str) -> dict[str, float]:
+    actual = _routing_fields(actual_output)
+    expected = _routing_fields(expected_output)
+    topic = bool(actual and expected and actual["topic"] == expected["topic"])
+    queue = bool(actual and expected and actual["queue"] == expected["queue"])
+    return {
+        "routing_topic_match": float(topic),
+        "routing_queue_match": float(queue),
+        "routing_ticket_pass": float(topic and queue),
+        "routing_valid_output": float(actual is not None),
+    }
+
+
 def _arguments_match(expected: dict, actual: dict) -> float:
     if not expected:
         return 1.0
@@ -102,7 +131,7 @@ class EvaluationEngine:
     _TEXT_METRICS = frozenset({"accuracy", "completeness", "output_presence"})
     _FORMAT_METRICS = frozenset({"formatCompliance"})
     _TOOL_METRICS = frozenset({"tool_accuracy", "completion_rate", "task_success_rate"})
-    SUPPORTED_METRICS = frozenset(_TEXT_METRICS | _FORMAT_METRICS | _TOOL_METRICS)
+    SUPPORTED_METRICS = frozenset(_TEXT_METRICS | _FORMAT_METRICS | _TOOL_METRICS | ROUTING_METRICS)
     JUDGE_METRICS = frozenset(
         {
             "faithfulness",
@@ -144,6 +173,8 @@ class EvaluationEngine:
             return not record.expected_tools and bool(record.expected_output.strip())
         if metric in cls._FORMAT_METRICS:
             return not record.expected_tools and _is_json_output(record.expected_output)
+        if metric in ROUTING_METRICS:
+            return record.kind == "structured_output" and _routing_fields(record.expected_output) is not None
         return False
 
     @staticmethod
@@ -152,6 +183,8 @@ class EvaluationEngine:
             return "the record has no expected tool calls"
         if metric in EvaluationEngine._FORMAT_METRICS:
             return "the expected output is not JSON"
+        if metric in ROUTING_METRICS:
+            return 'a structured output case must expect a JSON object with non-empty "topic" and "queue" strings'
         if record.expected_tools:
             return "the record expects tool calls, not a text output"
         return "the record has no expected text output"
@@ -193,6 +226,8 @@ class EvaluationEngine:
                         actual_output,
                         record.expected_output,
                     )
+                if ROUTING_METRICS.intersection(strict):
+                    available_scores.update(routing_scores(actual_output, record.expected_output))
             scores = {metric: available_scores[metric] for metric in strict}
             matched = int(available_scores.get("_matched", 0))
         for metric in metrics:

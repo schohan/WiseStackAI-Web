@@ -24,6 +24,7 @@
 		tierLabel: string;
 		modelName?: string | null;
 		savedAtLabel?: string | null;
+		sourceRun?: { label: string; href: string };
 	}
 
 	interface Props {
@@ -243,7 +244,12 @@
 >
 	<div class="flex items-start justify-between gap-4">
 		<div class="min-w-0">
-			<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Drift monitoring</h2>
+			<div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+				<h2 class="text-base font-semibold">Drift monitoring</h2>
+				<span class="badge {enabled ? 'badge--success' : 'badge--neutral'}" role="status">
+					{enabled ? "Monitoring on" : "Monitoring off"}
+				</span>
+			</div>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
 				{#if !hasSavedModel}
 					{emptyMessage ?? defaultEmptyMessage}
@@ -273,19 +279,21 @@
 
 	{#if hasSavedModel && savedModel}
 		<div class="mt-3 rounded-lg border border-slate-200/80 dark:border-gray-700 bg-slate-50/80 dark:bg-gray-900/50 px-3 py-2">
-			<p class="text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">Saved model</p>
-			<p class="text-sm font-medium text-slate-900 dark:text-white mt-0.5">
-				{savedModel.modelName ?? savedModel.tierLabel}
+			<p class="text-xs font-medium text-slate-600 dark:text-slate-400">Monitoring baseline</p>
+			<p class="mt-0.5 wrap-anywhere text-sm font-medium text-slate-900 dark:text-white">
+				{savedModel.modelName ?? "Model name unavailable"}
 			</p>
-			{#if savedModel.modelName || savedModel.savedAtLabel}
-				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					{#if savedModel.modelName}{savedModel.tierLabel}{/if}
-					{#if savedModel.modelName && savedModel.savedAtLabel}
-						<span aria-hidden="true"> · </span>
-					{/if}
+			<p class="mt-0.5 flex flex-wrap gap-x-2 text-xs text-slate-600 dark:text-slate-400">
+				<span>{savedModel.tierLabel}</span>
+				<span>
+					{#if savedModel.savedAtLabel || savedModel.sourceRun}<span aria-hidden="true">· </span>{/if}
 					{#if savedModel.savedAtLabel}Saved {savedModel.savedAtLabel}{/if}
-				</p>
-			{/if}
+					{#if savedModel.sourceRun}
+						{savedModel.savedAtLabel ? "from" : "Selected from"}
+						<a href={savedModel.sourceRun.href} class="font-medium text-brand-700 underline dark:text-brand-300">{savedModel.sourceRun.label}</a>
+					{/if}
+				</span>
+			</p>
 		</div>
 	{/if}
 
@@ -341,45 +349,48 @@
 	{/if}
 
 	{#if canShowToggle}
-		<div class="mt-4 pt-4 border-t border-slate-200/80 dark:border-gray-700/80">
-			<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
-				Alert types
-			</p>
-			<div class="flex flex-wrap gap-2">
-				{#each watchTypes as wt (wt.id)}
-					<button
-						type="button"
-						class="badge text-xs cursor-pointer {selectedTypes.has(wt.id)
-							? 'badge--info'
-							: 'bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-slate-400'}"
-						disabled={saving}
-						onclick={() => toggleType(wt.id)}
-					>
-						{wt.label}
-					</button>
-				{/each}
+		<details class="mt-4 border-t border-slate-200/80 pt-3 dark:border-gray-700/80" open={enabled}>
+			<summary class="text-sm font-medium">Alert settings</summary>
+			<div class="mt-3">
+				<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
+					Alert types
+				</p>
+				<div class="flex flex-wrap gap-2">
+					{#each watchTypes as wt (wt.id)}
+						<button
+							type="button"
+							class="badge text-xs cursor-pointer {selectedTypes.has(wt.id)
+								? 'badge--info'
+								: 'bg-slate-100 text-slate-600 dark:bg-gray-700 dark:text-slate-400'}"
+							disabled={saving}
+							aria-pressed={selectedTypes.has(wt.id)}
+							onclick={() => toggleType(wt.id)}
+						>
+							{wt.label}
+						</button>
+					{/each}
+				</div>
 			</div>
-		</div>
-	{/if}
-
-	{#if canShowToggle && config}
-		<div class="mt-4 grid gap-3 border-t border-slate-200/80 pt-4 dark:border-gray-700/80 sm:grid-cols-2">
-			<label class="text-xs text-slate-600 dark:text-slate-400">
-				Scan schedule
-				<select class="input mt-1 w-full" bind:value={config.schedule} onchange={saveConfig} disabled={saving}>
-					<option value="daily">Daily</option>
-					<option value="weekly">Weekly</option>
-				</select>
-			</label>
-			<label class="text-xs text-slate-600 dark:text-slate-400">
-				Minimum projected savings %
-				<input class="input mt-1 w-full" type="number" min="0" max="100" bind:value={config.economicSavingsThresholdPercent} onchange={saveConfig} disabled={saving} />
-			</label>
-			<label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
-				<input type="checkbox" bind:checked={config.notifyInApp} onchange={saveConfig} disabled={saving} />
-				Show actionable in-app alerts
-			</label>
-		</div>
+			{#if config}
+				<div class="mt-4 grid gap-3 border-t border-slate-200/80 pt-4 dark:border-gray-700/80 sm:grid-cols-2">
+					<label class="text-xs text-slate-600 dark:text-slate-400">
+						Scan schedule
+						<select class="input mt-1 w-full" bind:value={config.schedule} onchange={saveConfig} disabled={saving}>
+							<option value="daily">Daily</option>
+							<option value="weekly">Weekly</option>
+						</select>
+					</label>
+					<label class="text-xs text-slate-600 dark:text-slate-400">
+						Minimum projected savings %
+						<input class="input mt-1 w-full" type="number" min="0" max="100" bind:value={config.economicSavingsThresholdPercent} onchange={saveConfig} disabled={saving} />
+					</label>
+					<label class="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400">
+						<input type="checkbox" bind:checked={config.notifyInApp} onchange={saveConfig} disabled={saving} />
+						Show actionable in-app alerts
+					</label>
+				</div>
+			{/if}
+		</details>
 	{/if}
 
 	{#if alert}

@@ -257,6 +257,17 @@ describe("example showcase cache", () => {
 
     const client = new EvaluationBackendClient(mock.url, "test-token");
     const service = new ExampleShowcaseService(db, { evaluationBackend: client });
+    const adapted = await service.startWorkspaceRun({
+      orgId, workspaceId, teamId: teamId.toString(), kind: "evaluation",
+      scenarioId: "TOPIC_CLASSIFICATION", confirm: false, adapt: true, actor: actor(),
+    });
+    expect(adapted).toMatchObject({ copied: true, evaluationId: expect.any(String) });
+    if (!("copied" in adapted) || !adapted.evaluationId) throw new Error("Draft was not created");
+    const adaptedId = new ObjectId(adapted.evaluationId);
+    const adaptedDraft = await db.collection(EVALUATIONS_COLLECTION).findOne({ _id: adaptedId });
+    expect(adaptedDraft).toMatchObject({ status: "draft", shortlistedModelIds: [modelId.toString()] });
+    expect(adaptedDraft?.datasetId).toBeFalsy();
+    expect(await db.collection(EVALUATIONS_COLLECTION).countDocuments({ definitionId: adaptedId })).toBe(0);
     const quote = await service.startWorkspaceRun({
       orgId,
       workspaceId,
@@ -266,11 +277,9 @@ describe("example showcase cache", () => {
       confirm: false,
       actor: actor(),
     });
-    expect(quote.confirmRequired).toBe(true);
-    if (quote.confirmRequired) {
-      expect(quote.credits).toBeGreaterThan(0);
-      expect(quote.rowCount).toBe(3);
-    }
+    if (!("confirmRequired" in quote) || !quote.confirmRequired) throw new Error("Run quote was not returned");
+    expect(quote.credits).toBeGreaterThan(0);
+    expect(quote.rowCount).toBe(3);
     expect(await db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({ organizationId: orgId })).toBe(0);
 
     const started = await service.startWorkspaceRun({
@@ -282,12 +291,15 @@ describe("example showcase cache", () => {
       confirm: true,
       actor: actor(),
     });
-    expect(started.confirmRequired).toBe(false);
-    if (!started.confirmRequired) expect(started.evaluationId).toBeTruthy();
+    if (!("confirmRequired" in started) || started.confirmRequired || !started.evaluationId) {
+      throw new Error("Example run was not started");
+    }
+    const startedRun = await db.collection(EVALUATIONS_COLLECTION).findOne({ definitionId: new ObjectId(started.evaluationId) });
+    expect(startedRun?.config?.metrics).toContain("routing_ticket_pass");
 
     const dataset = await db.collection(GOLDEN_DATASETS_COLLECTION).findOne({
       organizationId: orgId,
-      sampleId: "example:TOPIC_CLASSIFICATION",
+      sampleId: "example:TOPIC_CLASSIFICATION:routing",
     });
     expect(dataset).toBeTruthy();
     const version = await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).findOne({
@@ -326,6 +338,7 @@ describe("example showcase cache", () => {
         definitionId: draft?._id,
       });
       expect(run?.status).toBe("completed");
+      expect(run?.runTrigger).toBe("example_copy");
       const storedResults = await db.collection(EVALUATION_RESULTS_COLLECTION).find({
         evaluationId: run?._id,
       }).toArray();

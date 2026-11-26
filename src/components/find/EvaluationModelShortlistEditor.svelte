@@ -56,6 +56,8 @@
 		leading?: Snippet;
 		/** Run actions, pinned under the selection list. */
 		asideFooter?: Snippet;
+		hidePromptSelection?: boolean;
+		runControlsWithSelection?: boolean;
 		step?: "prompt" | "models";
 		onStepChange?: (step: "prompt" | "models") => void;
 		/** Numbered Prompt / Models navigator. Turn off when the parent draws the flow. */
@@ -84,6 +86,8 @@
 		layout = "split",
 		leading,
 		asideFooter,
+		hidePromptSelection = false,
+		runControlsWithSelection = false,
 		step,
 		onStepChange,
 		showStepNav = true,
@@ -723,7 +727,7 @@
 			/>
 		{/if}
 		<div
-			class="grid grid-cols-1 items-start gap-4 {activeStep === 'models'
+			class="grid grid-cols-1 items-start gap-4 {activeStep === 'models' || hidePromptSelection
 				? ''
 				: 'lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6'}"
 		>
@@ -754,7 +758,12 @@
 				{/if}
 
 				<section aria-label="Models in this run">
-					<h3 class="text-sm font-semibold text-slate-900 dark:text-white">In this run</h3>
+					<div class="flex flex-wrap items-center justify-between gap-2">
+						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">In this run</h3>
+						{#if runControlsWithSelection && shortlistedRows.length > 0}
+							<button type="button" class="btn btn--ghost btn--sm" onclick={onClear}>Clear selection</button>
+						{/if}
+					</div>
 					{#if shortlistedRows.length === 0}
 						<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
 							None yet. Search below to add a model.
@@ -783,6 +792,11 @@
 								</li>
 							{/each}
 						</ul>
+					{/if}
+					{#if asideFooter && runControlsWithSelection}
+						<div class="mt-3 flex flex-wrap items-center gap-3 [&_.btn]:!w-auto">
+							{@render asideFooter()}
+						</div>
 					{/if}
 				</section>
 
@@ -857,7 +871,7 @@
 					{@render collectionsBody()}
 				{/if}
 
-				{#if asideFooter}
+				{#if asideFooter && !runControlsWithSelection}
 					<div class="flex flex-wrap items-center gap-3 [&_.btn]:!w-auto">
 						{@render asideFooter()}
 					</div>
@@ -865,7 +879,7 @@
 			</div>
 		</div>
 
-		{#if activeStep !== "models"}
+		{#if activeStep !== "models" && !hidePromptSelection}
 			{@render selectionAside()}
 		{/if}
 		</div>

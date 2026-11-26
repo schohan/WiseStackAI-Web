@@ -131,11 +131,21 @@ describe("toWorkspaceEvaluationViewModel", () => {
 	});
 
 	it("links completed run results to run results route", () => {
-		const view = toRunViewModel("ws-1", "def-1", definition.runs![0]!, 1);
+		const run = {
+			...definition.runs![0]!,
+			summary: { modelResults: [{ modelId: "m1", scores: { accuracy: 0.8 }, rank: 1 }] },
+		};
+		const view = toRunViewModel("ws-1", "def-1", run, 1);
 		expect(view.primaryActionHref).toBe(
 			"/app/workspaces/ws-1/evaluations/def-1/runs/run-2",
 		);
-		expect(view.triggerLabel).toBe("Manual re-run");
+		expect(view.triggerLabel).toBe("Manual run");
+		expect(view.resultsLabel).toBe("1 model evaluated");
 		expect(view.dateLabel).toBeTruthy();
+	});
+
+	it("labels copied example runs separately from manual runs", () => {
+		const view = toRunViewModel("ws-1", "def-1", { ...definition.runs![0]!, runTrigger: "example_copy" }, 1);
+		expect(view.triggerLabel).toBe("Saved example");
 	});
 });

@@ -248,6 +248,7 @@ export const TIER_SAMPLE_DATASET_CARVEOUT: Record<OrganizationPlan, number> = {
 /** Three-row datasets created by "Run this example". They do not use the free sample slot. */
 export const EXAMPLE_SLICE_SAMPLE_IDS = [
   "example:TOPIC_CLASSIFICATION",
+  "example:TOPIC_CLASSIFICATION:routing",
   "example:LEGAL_SUMMARIZATION",
   "example:DOC_QA",
 ] as const;

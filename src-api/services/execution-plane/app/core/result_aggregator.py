@@ -81,6 +81,7 @@ class ResultAggregator:
         metrics: list[str],
         run_metrics: RunMetrics | None = None,
         judge_model_id: str | None = None,
+        planned_per_model: int = 0,
     ) -> StoredJobResults:
         results: list[BackendResultRow] = []
         for row in per_record:
@@ -119,7 +120,11 @@ class ResultAggregator:
             if not counts[model_id] and not costs[model_id]:
                 continue
             scores = {
-                metric: round(totals[model_id][metric] / counts[model_id][metric], 4)
+                metric: round(totals[model_id][metric] / (
+                    max(planned_per_model, counts[model_id][metric])
+                    if metric in {"routing_ticket_pass", "routing_queue_match", "routing_topic_match"}
+                    else counts[model_id][metric]
+                ), 4)
                 for metric in metrics
                 if counts[model_id].get(metric, 0) > 0
             }

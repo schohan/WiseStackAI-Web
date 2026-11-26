@@ -35,6 +35,7 @@
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let capabilityFilters = $state<string[]>([]);
 	let prompt = $state("");
+	let matchName = $state("");
 	let context = $state("");
 	let templateId = $state<string | null>(null);
 	let templateName = $state<string | null>(null);
@@ -61,7 +62,7 @@
 	const matcherCategory = $derived(deriveMatcherCategory(capabilityFilters));
 	const liveAllowed = $derived(matcherCategory.liveAllowed);
 	const matchDrafted = $derived(
-		prompt.trim().length > 0 || context.trim().length > 0 || selectedModelIds.size > 0,
+		matchName.trim().length > 0 || prompt.trim().length > 0 || context.trim().length > 0 || selectedModelIds.size > 0,
 	);
 
 	async function loadWorkspace() {
@@ -210,13 +211,21 @@
 
 	async function onsubmit(event: SubmitEvent) {
 		event.preventDefault();
-		if (!canRunModelMatcher || !liveAllowed) return;
+		if (!canRunModelMatcher || !liveAllowed || submitting) return;
+		if (step !== "models") {
+			step = "models";
+			return;
+		}
 		if (!prompt.trim()) {
 			step = "prompt";
 			error = "Enter a prompt to run.";
 			return;
 		}
 		const { ids, unresolved } = selectedInferenceIds();
+		if (estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) {
+			error = "This match needs more credits than are available.";
+			return;
+		}
 		if (ids.length === 0) {
 			step = "models";
 			error = "Select at least one model.";
@@ -233,6 +242,7 @@
 			const trial = await createModelMatcher(orgId, {
 				presetId: workspaceId,
 				categoryId: matcherCategory.categoryId,
+				name: matchName.trim() || undefined,
 				prompt,
 				...(templateId ? { promptTemplateId: templateId } : {}),
 				context: context.trim() || undefined,
@@ -295,6 +305,8 @@
 				shortlistedIds={selectedModelIds}
 				showRangeFilters
 				layout="workflow"
+				hidePromptSelection
+				runControlsWithSelection
 				{step}
 				onStepChange={(next) => {
 					step = next;
@@ -313,34 +325,12 @@
 				promptDetail={prompt.trim() ? "Prompt ready" : "Write what each model will answer"}
 				modelsDetail={selectedModelIds.size === 0
 					? "Choose models, then run"
-					: `${selectedModelIds.size} selected · run from Selected`}
+					: `${selectedModelIds.size} selected`}
 				promptPreview={prompt}
 			>
 				{#snippet leading()}
 					<div class="page-stack">
-						<MatcherPromptSelect
-							{orgId}
-							{workspaceId}
-							disabled={submitting}
-							text={prompt}
-							{templateId}
-							{templateName}
-							{baseline}
-							onapply={(item) => {
-								prompt = item.body;
-								templateId = item.id;
-								templateName = item.name;
-								baseline = item.body;
-							}}
-							onclear={() => {
-								templateId = null;
-								templateName = null;
-								baseline = null;
-							}}
-							ondraft={(body) => {
-								prompt = body;
-							}}
-						/>
+
 						<section class="card" aria-label="Prompt text">
 							<div class="card-body">
 								<label class="form-label" for="trial-prompt">Prompt</label>
@@ -353,8 +343,37 @@
 								></textarea>
 							</div>
 						</section>
-						<section class="card" aria-label="Context">
-							<div class="card-body">
+						<details class="card p-4" open={Boolean(templateId)}>
+							<summary class="font-medium">Use saved prompt</summary>
+							<div class="mt-3">
+								<MatcherPromptSelect
+									{orgId}
+									{workspaceId}
+									disabled={submitting}
+									text={prompt}
+									{templateId}
+									{templateName}
+									{baseline}
+									onapply={(item) => {
+										prompt = item.body;
+										templateId = item.id;
+										templateName = item.name;
+										baseline = item.body;
+									}}
+									onclear={() => {
+										templateId = null;
+										templateName = null;
+										baseline = null;
+									}}
+									ondraft={(body) => {
+										prompt = body;
+									}}
+								/>
+							</div>
+						</details>
+						<details class="card p-4" open={Boolean(context)}>
+							<summary class="font-medium">Add context</summary>
+							<div class="mt-3">
 								<label class="form-label" for="trial-context">Context (optional)</label>
 								<textarea
 									id="trial-context"
@@ -364,7 +383,11 @@
 									placeholder="System or retrieved context to include with the prompt."
 								></textarea>
 							</div>
-						</section>
+						</details>
+						<div class="card p-4">
+							<label class="form-label" for="match-name">Match name (optional)</label>
+							<input id="match-name" class="form-input mt-1 w-full" maxlength="100" bind:value={matchName} placeholder="e.g. Support ticket routing" />
+						</div>
 					</div>
 				{/snippet}
 
@@ -397,6 +420,7 @@
 						class="btn btn--primary text-sm w-full"
 						disabled={!canRunModelMatcher ||
 							!liveAllowed ||
+							(estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) ||
 							submitting ||
 							!prompt.trim() ||
 							selectedModelIds.size === 0}
