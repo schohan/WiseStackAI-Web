@@ -68,7 +68,7 @@ Invoices are the Stripe Customer Portal (`POST /api/orgs/:orgId/billing/portal`)
 
 Platform-superadmin actions (add credits to another org, change another org's plan) stay on `/api/admin/*`. They are not in the catalog, the agent card, or the public docs.
 
-`enableApiAccess` is off on the free plan and on for starter, growth, business, and enterprise (`DEFAULT_FEATURE_FLAGS` in [`organization.schema.ts`](../../src/lib/modules/organization/organization.schema.ts)). A key for an org with the flag off is rejected.
+`enableApiAccess` is off on the free plan and on for starter, growth, business, and enterprise (`DEFAULT_FEATURE_FLAGS` in [`organization.schema.ts`](../../apps/control-plane/src/lib/modules/organization/organization.schema.ts)). A key for an org with the flag off is rejected.
 
 ---
 
@@ -78,38 +78,38 @@ The server lives in this repo, the Control Plane. It is a module inside the exis
 
 | Path | Role |
 | --- | --- |
-| `src/lib/agent-access/catalog.ts` | The capability list. MCP registration, public reference pages, the agent card, and the DNS capability document all import it. |
-| `src/lib/mcp/server.ts` | Registers one MCP tool per catalog entry. |
-| `src/lib/mcp/auth.ts` | Turns `Authorization: Bearer wsk_...` into a single-org actor. |
-| `src/lib/mcp/tools/` | Thin wrappers. Each tool calls an existing service. |
-| `src/pages/api/mcp.ts` | Stateless Streamable HTTP entry. |
-| `src/marketing/layouts/DocsLayout.astro` | Public docs shell. |
-| `src/marketing/content/docs/` | Guide markdown. |
+| `apps/control-plane/src/lib/agent-access/catalog.ts` | The capability list. MCP registration, public reference pages, the agent card, and the DNS capability document all import it. |
+| `apps/control-plane/src/lib/mcp/server.ts` | Registers one MCP tool per catalog entry. |
+| `apps/control-plane/src/lib/mcp/auth.ts` | Turns `Authorization: Bearer wsk_...` into a single-org actor. |
+| `apps/control-plane/src/lib/mcp/tools/` | Thin wrappers. Each tool calls an existing service. |
+| `apps/control-plane/src/pages/api/mcp.ts` | Stateless Streamable HTTP entry. |
+| `apps/control-plane/src/marketing/layouts/DocsLayout.astro` | Public docs shell. |
+| `apps/control-plane/src/marketing/content/docs/` | Guide markdown. |
 | `scripts/dns/` | Zone render, publish, and verify. |
 
 Services the tools call, and must not reimplement:
 
 | Tool group | Service |
 | --- | --- |
-| Cheap models | `ModelScoringService.previewTopN` in `src/lib/features/model-scoring/workflows/scoring/model-scoring.service.ts` |
+| Cheap models | `ModelScoringService.previewTopN` in `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.service.ts` |
 | Compare | `AnalysisService.compareModels` |
-| Model matcher | `ModelMatcherService` in `src/lib/features/model-matcher/workflows/matcher/model-matcher.service.ts` |
-| Evaluation | `EvaluationService` in `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` |
-| Billing | `BillingService` in `src/lib/features/billing/workflows/accounts/billing.service.ts` |
+| Model matcher | `ModelMatcherService` in `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/model-matcher.service.ts` |
+| Evaluation | `EvaluationService` in `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.service.ts` |
+| Billing | `BillingService` in `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.service.ts` |
 
 Tools do not HTTP-loop back into Astro routes, and they do not call the Execution Plane. Matcher and evaluation services already do that.
 
 Transport is `@modelcontextprotocol/sdk` in **stateless** Streamable HTTP mode. Each POST is one JSON-RPC call. `run_model_matcher` and `run_evaluation` return an id. `get_model_matcher` and `get_evaluation` poll. The MCP request does not stay open for the run.
 
-Keep `src/lib/mcp/` and `src/lib/agent-access/` free of Astro types so a later `scripts/mcp-server.ts` process can import them. v1 ships in the Astro process, beside the API layer in [02-containers.md](./02-containers.md).
+Keep `apps/control-plane/src/lib/mcp/` and `apps/control-plane/src/lib/agent-access/` free of Astro types so a later `scripts/mcp-server.ts` process can import them. v1 ships in the Astro process, beside the API layer in [02-containers.md](./02-containers.md).
 
 ---
 
 ## 4. Authentication
 
-Machine clients send `Authorization: Bearer wsk_<32 hex chars>`. Keys are created with `POST /api/orgs/:orgId/api-keys` and stored as a SHA-256 hash. See [`api-key.schema.ts`](../../src/lib/modules/api-key/api-key.schema.ts).
+Machine clients send `Authorization: Bearer wsk_<32 hex chars>`. Keys are created with `POST /api/orgs/:orgId/api-keys` and stored as a SHA-256 hash. See [`api-key.schema.ts`](../../apps/control-plane/src/lib/modules/api-key/api-key.schema.ts).
 
-Today `requireAuth` in [`src/lib/middleware/auth.ts`](../../src/lib/middleware/auth.ts) accepts the bearer key, then `requirePermission` in [`src/lib/middleware/rbac.ts`](../../src/lib/middleware/rbac.ts) checks the **key creator's role**. It does not check `apiKey.permissions`, and it does not require `apiKey.organizationId` to match the org in the URL. That gap is recorded in [api-key implementation status](../03-modules/api-key/implementation-status.md). The public surface cannot ship on it.
+Today `requireAuth` in [`apps/control-plane/src/lib/middleware/auth.ts`](../../apps/control-plane/src/lib/middleware/auth.ts) accepts the bearer key, then `requirePermission` in [`apps/control-plane/src/lib/middleware/rbac.ts`](../../apps/control-plane/src/lib/middleware/rbac.ts) checks the **key creator's role**. It does not check `apiKey.permissions`, and it does not require `apiKey.organizationId` to match the org in the URL. That gap is recorded in [api-key implementation status](../03-modules/api-key/implementation-status.md). The public surface cannot ship on it.
 
 Machine auth, used by MCP and by org routes when the caller is an API key:
 
@@ -125,7 +125,7 @@ Cookie sessions for the web app keep the current `requirePermission` behavior. W
 
 ## 5. Capability catalog
 
-`src/lib/agent-access/catalog.ts` is the source of truth. Each entry has: `id`, summary, permission, `sync` or `poll`, inputs, result fields, errors, MCP tool name, REST method, and REST path. A unit test fails when an entry has no permission, no example, or no REST path.
+`apps/control-plane/src/lib/agent-access/catalog.ts` is the source of truth. Each entry has: `id`, summary, permission, `sync` or `poll`, inputs, result fields, errors, MCP tool name, REST method, and REST path. A unit test fails when an entry has no permission, no example, or no REST path.
 
 The org id in REST paths is the key's organization. Callers send `Authorization: Bearer wsk_...`.
 
@@ -267,7 +267,7 @@ Resolve the four names. Check SVCB `alpn`, `port`, and `cap`. Fetch the capabili
 
 ## 8. Public documentation site
 
-Public guides live under [src/pages/docs](../../src/pages/docs/). The site serves a quickstart, authentication and error guides, and [REST](../../src/pages/docs/api/index.astro) and [MCP](../../src/pages/docs/mcp/index.astro) reference indexes. Dynamic routes under each index render the operation or tool reference.
+Public guides live under [apps/control-plane/src/pages/docs](../../apps/control-plane/src/pages/docs/). The site serves a quickstart, authentication and error guides, and [REST](../../apps/control-plane/src/pages/docs/api/index.astro) and [MCP](../../apps/control-plane/src/pages/docs/mcp/index.astro) reference indexes. Dynamic routes under each index render the operation or tool reference.
 
 ---
 

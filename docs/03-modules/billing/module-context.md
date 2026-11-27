@@ -97,16 +97,16 @@ Credit usage records (creditUsageRecords): `{ _id, organizationId, amount (signe
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/features/billing/workflows/accounts/billing.schema.ts` | Interfaces for BillingAccount document |
-| `src/lib/features/billing/workflows/accounts/billing.repository.ts` | Data access for billingAccounts collection |
-| `src/lib/features/billing/workflows/accounts/billing.service.ts` | Usage tracking, limit enforcement, plan changes |
-| `src/lib/features/billing/workflows/accounts/stripe.ts` | Stripe client wrapper and webhook processing |
-| `src/pages/api/orgs/[orgId]/billing/index.ts` | GET billing overview |
-| `src/pages/api/orgs/[orgId]/billing/credits.ts` | GET credit balance + optional usage history |
-| `src/pages/api/orgs/[orgId]/billing/usage.ts` | GET usage breakdown |
-| `src/pages/api/orgs/[orgId]/billing/plan.ts` | PUT plan change |
-| `src/pages/api/orgs/[orgId]/billing/portal.ts` | POST Stripe portal session |
-| `src/pages/api/webhooks/stripe.ts` | POST Stripe webhook handler |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.schema.ts` | Interfaces for BillingAccount document |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.repository.ts` | Data access for billingAccounts collection |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.service.ts` | Usage tracking, limit enforcement, plan changes |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/stripe.ts` | Stripe client wrapper and webhook processing |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/index.ts` | GET billing overview |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/credits.ts` | GET credit balance + optional usage history |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/usage.ts` | GET usage breakdown |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/plan.ts` | PUT plan change |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/portal.ts` | POST Stripe portal session |
+| `apps/control-plane/src/pages/api/webhooks/stripe.ts` | POST Stripe webhook handler |
 
 ## System Use Cases
 

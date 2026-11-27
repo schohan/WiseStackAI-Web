@@ -28,12 +28,12 @@ The Analysis module provides multi-dimensional model comparison across performan
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/modules/analysis/analysis.schema.ts` | 101 | `COST_VOLUME_LEVELS`, `ComparisonModel`, `PerformanceScore`, `PerformanceDimension`, `CostBreakdown`, `CostDimension`, `ComplianceEntry`, `ComplianceDimension`, `LatencyEntry`, `LatencyDimension`, `ComparisonResult`, `CompareModelsInput`, `AnalysisValidationError` |
-| `src/lib/modules/analysis/analysis.service.ts` | 217 | `AnalysisService.compareModels()`; dimension computations: `computePerformance`, `computeCost`, `computeCompliance`, `computeLatency`; `toComparisonModel` helper |
-| `src/pages/api/orgs/[orgId]/analysis/compare.ts` | 94 | POST handler: auth, tenant context, `model.browse`, body validation, `AnalysisService.compareModels`, error handling |
-| `src/components/analysis/CompareView.svelte` | 484 | UI: model/preset selection, compare action, dimension toggles, results display |
-| `src/components/analysis/ComparisonTable.svelte` | 405 | Renders comparison table from `ComparisonResult` |
-| `src/pages/app/compare.astro` | 22 | App page wrapping `CompareView` with auth and org context |
+| `apps/control-plane/src/lib/modules/analysis/analysis.schema.ts` | 101 | `COST_VOLUME_LEVELS`, `ComparisonModel`, `PerformanceScore`, `PerformanceDimension`, `CostBreakdown`, `CostDimension`, `ComplianceEntry`, `ComplianceDimension`, `LatencyEntry`, `LatencyDimension`, `ComparisonResult`, `CompareModelsInput`, `AnalysisValidationError` |
+| `apps/control-plane/src/lib/modules/analysis/analysis.service.ts` | 217 | `AnalysisService.compareModels()`; dimension computations: `computePerformance`, `computeCost`, `computeCompliance`, `computeLatency`; `toComparisonModel` helper |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/analysis/compare.ts` | 94 | POST handler: auth, tenant context, `model.browse`, body validation, `AnalysisService.compareModels`, error handling |
+| `apps/control-plane/src/components/analysis/CompareView.svelte` | 484 | UI: model/preset selection, compare action, dimension toggles, results display |
+| `apps/control-plane/src/components/analysis/ComparisonTable.svelte` | 405 | Renders comparison table from `ComparisonResult` |
+| `apps/control-plane/src/pages/app/compare.astro` | 22 | App page wrapping `CompareView` with auth and org context |
 
 ## Supported Workflows
 

@@ -16,7 +16,7 @@
 **In code**
 
 - **POST `/api/orgs/:orgId/teams`** requires `team.create`.
-- **ROLE_DEFINITIONS** (`src/lib/modules/rbac/rbac.schema.ts`): only **org_admin** (and superadmin) have `team.create`. `org_member` has `team.view` and `project.create` but not `team.create`.
+- **ROLE_DEFINITIONS** (`apps/control-plane/src/lib/modules/rbac/rbac.schema.ts`): only **org_admin** (and superadmin) have `team.create`. `org_member` has `team.view` and `project.create` but not `team.create`.
 - **Conclusion:** In the current system, only **org_admin** (and superadmin) can create teams. AI/ML Engineer is not granted `team.create` in RBAC, so the doc that says “AI/ML Engineer or Org Admin” for create-team is not implemented.
 
 ---
@@ -43,7 +43,7 @@
 2. **After org exists**  
    - **POST `/api/orgs/:orgId/teams`** with `{ name, description? }`.  
    - Requires **`team.create`** (org_admin / superadmin).  
-   - Implemented in `src/pages/api/orgs/[orgId]/teams/index.ts`; `TeamService.createTeam()` creates the team document and a `team_admin` membership for the creator.
+   - Implemented in `apps/control-plane/src/pages/api/orgs/[orgId]/teams/index.ts`; `TeamService.createTeam()` creates the team document and a `team_admin` membership for the creator.
 
 There is no app route that exposes “Create team” in the main nav; onboarding can create a team via the wizard (`OnboardingWizard.svelte`), but there is no standalone “Teams” screen for creating additional teams.
 
@@ -99,7 +99,7 @@ There is no app route that exposes “Create team” in the main nav; onboarding
 
 ## 7. Recommended code change (minimal)
 
-- **Add `team.view` to the `org_admin` role** in `ROLE_DEFINITIONS` in `src/lib/modules/rbac/rbac.schema.ts`.
+- **Add `team.view` to the `org_admin` role** in `ROLE_DEFINITIONS` in `apps/control-plane/src/lib/modules/rbac/rbac.schema.ts`.
 - **Add a one-time seed** (e.g. `012-rbac-team-view-org-admin.ts`) that grants `team.view` to `org_admin` for existing deployments, so the Invite modal and any future Teams UI work for org admins without re-running the full RBAC seed.
 
-**Fix applied:** `team.view` was added to `org_admin` in `ROLE_DEFINITIONS` (`src/lib/modules/rbac/rbac.schema.ts`) and a one-time seed `012-rbac-team-view-org-admin.ts` was added so existing deployments get the permission. Run seeds (e.g. `npx tsx src/lib/db/run-seeds.ts`) to apply. After this, org admins can list teams and see the team dropdown when inviting; a dedicated “Teams” page can be added later if desired.
+**Fix applied:** `team.view` was added to `org_admin` in `ROLE_DEFINITIONS` (`apps/control-plane/src/lib/modules/rbac/rbac.schema.ts`) and a one-time seed `012-rbac-team-view-org-admin.ts` was added so existing deployments get the permission. Run seeds (e.g. `npx tsx apps/control-plane/src/lib/db/run-seeds.ts`) to apply. After this, org admins can list teams and see the team dropdown when inviting; a dedicated “Teams” page can be added later if desired.

@@ -31,8 +31,8 @@ A member with `dataset.create` uploads a dataset or adds a version.
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.service.ts` | Upload, version, delete, tier checks |
-| `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.ts` | Collection names and document shapes |
-| `src/lib/features/golden-datasets/workflows/datasets/golden-dataset.repository.ts` | Persistence |
-| `src/lib/features/golden-datasets/workflows/datasets/sample-catalog/` | Built-in sample JSON |
-| `src/pages/api/orgs/[orgId]/datasets/` | Routes. Stay under `src/pages/` |
+| `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/golden-dataset.service.ts` | Upload, version, delete, tier checks |
+| `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.ts` | Collection names and document shapes |
+| `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/golden-dataset.repository.ts` | Persistence |
+| `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/sample-catalog/` | Built-in sample JSON |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/` | Routes. Stay under `apps/control-plane/src/pages/` |

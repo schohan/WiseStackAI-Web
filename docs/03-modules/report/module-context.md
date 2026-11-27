@@ -62,14 +62,14 @@ This module reads across multiple collections but does not own a dedicated colle
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/report/report.schema.ts` | Interfaces for report request and metadata |
-| `src/lib/modules/report/report.service.ts` | Report request handling, status tracking |
-| `src/lib/modules/report/generators/decision-audit.ts` | Decision audit report generator |
-| `src/lib/modules/report/generators/compliance.ts` | Compliance conformity report generator |
-| `src/lib/modules/report/generators/cost-impact.ts` | Cost impact report generator |
-| `src/pages/api/orgs/[orgId]/reports/index.ts` | GET list, POST request |
-| `src/pages/api/orgs/[orgId]/reports/[reportId]/index.ts` | GET status/metadata, DELETE |
-| `src/pages/api/orgs/[orgId]/reports/[reportId]/download.ts` | GET download URL |
+| `apps/control-plane/src/lib/modules/report/report.schema.ts` | Interfaces for report request and metadata |
+| `apps/control-plane/src/lib/modules/report/report.service.ts` | Report request handling, status tracking |
+| `apps/control-plane/src/lib/modules/report/generators/decision-audit.ts` | Decision audit report generator |
+| `apps/control-plane/src/lib/modules/report/generators/compliance.ts` | Compliance conformity report generator |
+| `apps/control-plane/src/lib/modules/report/generators/cost-impact.ts` | Cost impact report generator |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/reports/index.ts` | GET list, POST request |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/reports/[reportId]/index.ts` | GET status/metadata, DELETE |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/reports/[reportId]/download.ts` | GET download URL |
 
 ## Application Use Cases
 

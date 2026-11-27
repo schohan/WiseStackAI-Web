@@ -33,11 +33,11 @@ The Recommendation Engine generates three-tier recommendations (Performance, Bud
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/modules/recommendation-engine/recommendation.schema.ts` | 96 | `RecommendationTier`, `Recommendation`, `RecommendationMetadata`, `RecommendationSetDocument`, `RecommendationEngineResult`, `RECOMMENDATION_SETS_COLLECTION`, error classes |
-| `src/lib/modules/recommendation-engine/recommendation.repository.ts` | 83 | `findByPresetId`, `findById`, `save`, `upsertByPresetId`, `updateSelection` |
-| `src/lib/modules/recommendation-engine/recommendation.service.ts` | 153 | `getRecommendations`, `selectRecommendation`; orchestrates preset matching, model/provider loading, engine call, persistence, audit |
-| `src/lib/modules/recommendation-engine/recommendation.engine.ts` | 334 | `generateRecommendations`; `filterHardConstraints`, `selectPerformanceTier`, `selectBudgetTier`, `selectBalancedTier`, `buildRecommendation`, helpers |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/recommendations.ts` | 163 | GET recommendations, POST select tier; auth, tenant context, permission checks |
+| `apps/control-plane/src/lib/modules/recommendation-engine/recommendation.schema.ts` | 96 | `RecommendationTier`, `Recommendation`, `RecommendationMetadata`, `RecommendationSetDocument`, `RecommendationEngineResult`, `RECOMMENDATION_SETS_COLLECTION`, error classes |
+| `apps/control-plane/src/lib/modules/recommendation-engine/recommendation.repository.ts` | 83 | `findByPresetId`, `findById`, `save`, `upsertByPresetId`, `updateSelection` |
+| `apps/control-plane/src/lib/modules/recommendation-engine/recommendation.service.ts` | 153 | `getRecommendations`, `selectRecommendation`; orchestrates preset matching, model/provider loading, engine call, persistence, audit |
+| `apps/control-plane/src/lib/modules/recommendation-engine/recommendation.engine.ts` | 334 | `generateRecommendations`; `filterHardConstraints`, `selectPerformanceTier`, `selectBudgetTier`, `selectBalancedTier`, `buildRecommendation`, helpers |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/recommendations.ts` | 163 | GET recommendations, POST select tier; auth, tenant context, permission checks |
 
 ## Supported Workflows
 

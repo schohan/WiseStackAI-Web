@@ -98,7 +98,7 @@ This folder is config + scripts; the only "methods" are shell scripts. Their con
 | `scripts/stack-up.sh` | `--profile=full|web-only|exec-only` | exit 0 on healthy | waits up to 60s for healthchecks, prints URLs. |
 | `scripts/stack-down.sh` | `--volumes` (optional) | exit 0 | prompts before destroying volumes unless `-y`. |
 | `scripts/reset-db.sh` | none | exit 0 | drops mongo `wisestackai` DB + flushes redis. |
-| `scripts/seed-stack.sh` | none | exit 0 | runs `npx tsx src/lib/db/run-migrations.ts && npx tsx src/lib/db/run-seeds.ts` against the compose-managed mongo. |
+| `scripts/seed-stack.sh` | none | exit 0 | runs `npx tsx apps/control-plane/src/lib/db/run-migrations.ts && npx tsx apps/control-plane/src/lib/db/run-seeds.ts` against the compose-managed mongo. |
 
 ## Production / Staging
 

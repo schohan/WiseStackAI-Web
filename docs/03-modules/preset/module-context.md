@@ -119,15 +119,15 @@ Manages reusable **scenario presets** that map a user's application scenario to 
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/preset/preset.schema.ts` | Interfaces for Preset document, requirements shape, `CanonicalDatasetLink`, `ValidatedSelection` |
-| `src/lib/modules/preset/preset.repository.ts` | Data access for presets collection; `setCanonicalDataset`, `setValidatedSelection`, `clearValidatedSelection` |
-| `src/lib/modules/preset/preset.service.ts` | Preset CRUD, matching orchestration, sharing logic; `linkCanonicalDataset`, `acceptEvaluation` |
-| `src/pages/api/orgs/[orgId]/presets/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/index.ts` | GET detail, PUT update, DELETE |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/match.ts` | POST re-match |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/clone.ts` | POST clone |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/canonical-dataset.ts` | PUT link/unlink canonical dataset |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/accept-evaluation.ts` | POST accept evaluation as validated selection |
+| `apps/control-plane/src/lib/modules/preset/preset.schema.ts` | Interfaces for Preset document, requirements shape, `CanonicalDatasetLink`, `ValidatedSelection` |
+| `apps/control-plane/src/lib/modules/preset/preset.repository.ts` | Data access for presets collection; `setCanonicalDataset`, `setValidatedSelection`, `clearValidatedSelection` |
+| `apps/control-plane/src/lib/modules/preset/preset.service.ts` | Preset CRUD, matching orchestration, sharing logic; `linkCanonicalDataset`, `acceptEvaluation` |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/index.ts` | GET detail, PUT update, DELETE |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/match.ts` | POST re-match |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/clone.ts` | POST clone |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/canonical-dataset.ts` | PUT link/unlink canonical dataset |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/accept-evaluation.ts` | POST accept evaluation as validated selection |
 
 ## Application Use Cases
 

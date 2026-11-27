@@ -62,11 +62,11 @@ Manages project workspaces within teams for organizing presets, golden datasets,
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/project/project.schema.ts` | Interfaces for Project document and input types |
-| `src/lib/modules/project/project.repository.ts` | Data access for projects collection (scoped to orgId + teamId) |
-| `src/lib/modules/project/project.service.ts` | Name uniqueness validation, tier limit enforcement |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/projects/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/projects/[projectId].ts` | GET detail, PUT update, DELETE archive |
+| `apps/control-plane/src/lib/modules/project/project.schema.ts` | Interfaces for Project document and input types |
+| `apps/control-plane/src/lib/modules/project/project.repository.ts` | Data access for projects collection (scoped to orgId + teamId) |
+| `apps/control-plane/src/lib/modules/project/project.service.ts` | Name uniqueness validation, tier limit enforcement |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/projects/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/projects/[projectId].ts` | GET detail, PUT update, DELETE archive |
 
 ## System Use Cases
 

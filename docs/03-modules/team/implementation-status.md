@@ -38,13 +38,13 @@ The Team module manages team CRUD within an organization, including name validat
 
 | File | Purpose |
 |------|---------|
-| `src/lib/modules/teams/team.schema.ts` | `TeamDocument`, `CreateTeamInput`, `UpdateTeamInput`, `TIER_TEAM_LIMITS`, error classes |
-| `src/lib/modules/teams/team.repository.ts` | `TeamRepository`: findAll, findById, findBySlug, create, update, delete, countByOrg |
-| `src/lib/modules/teams/team.service.ts` | `TeamService`: createTeam, updateTeam, deleteTeam, listTeams, getTeam; slug generation, tier check, audit |
-| `src/pages/api/orgs/[orgId]/teams/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/teams/[teamId].ts` | GET detail, PUT update, DELETE |
+| `apps/control-plane/src/lib/modules/teams/team.schema.ts` | `TeamDocument`, `CreateTeamInput`, `UpdateTeamInput`, `TIER_TEAM_LIMITS`, error classes |
+| `apps/control-plane/src/lib/modules/teams/team.repository.ts` | `TeamRepository`: findAll, findById, findBySlug, create, update, delete, countByOrg |
+| `apps/control-plane/src/lib/modules/teams/team.service.ts` | `TeamService`: createTeam, updateTeam, deleteTeam, listTeams, getTeam; slug generation, tier check, audit |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId].ts` | GET detail, PUT update, DELETE |
 
-*Design spec references `src/lib/modules/team/` (singular); implementation uses `src/lib/modules/teams/` (plural).*
+*Design spec references `apps/control-plane/src/lib/modules/team/` (singular); implementation uses `apps/control-plane/src/lib/modules/teams/` (plural).*
 
 ## Supported Workflows
 
@@ -62,7 +62,7 @@ The Team module manages team CRUD within an organization, including name validat
 
 | Design Spec | Implementation | Gap |
 |-------------|-----------------|-----|
-| Key files: `src/lib/modules/team/` | `src/lib/modules/teams/` | Path uses plural `teams` |
+| Key files: `apps/control-plane/src/lib/modules/team/` | `apps/control-plane/src/lib/modules/teams/` | Path uses plural `teams` |
 | "Teams cannot be deleted if they contain **active** projects. All projects must be archived first." | `countDocuments({ teamId, organizationId })` — no status filter | Implementation counts **all** projects; design implies only **active** projects block delete. Teams with only archived projects should be deletable per design. |
 | `GET /api/orgs/:orgId/teams/:teamId/members` | Implemented at `/teams/[teamId]/members/index.ts` | Route exists; implemented in Membership module, not Team module (correct separation). |
 | User flow 3.1: "Optionally set default preset or project" | Not implemented | Team document has no `defaultPresetId` or `defaultProjectId`; create/update do not accept these fields. |

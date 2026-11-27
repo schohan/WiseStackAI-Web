@@ -35,9 +35,9 @@ Internal callbacks stay under `/api/internal/evaluations/:runId/`.
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Validate, credit guard, submit, reconcile, cancel |
-| `src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | `evaluations` and `evaluationResults` |
-| `src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | Persistence |
-| `src/lib/features/evaluations/workflows/runs/decision-history.service.ts` | Decision history reads |
-| `src/lib/modules/evaluation-backend-client/` | Execution Plane client. Stays a platform module |
-| `src/pages/api/orgs/[orgId]/evaluations/` | Tenant routes |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Validate, credit guard, submit, reconcile, cancel |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | `evaluations` and `evaluationResults` |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | Persistence |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/decision-history.service.ts` | Decision history reads |
+| `apps/control-plane/src/lib/modules/evaluation-backend-client/` | Execution Plane client. Stays a platform module |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/` | Tenant routes |

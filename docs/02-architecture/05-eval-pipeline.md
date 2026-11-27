@@ -1,6 +1,6 @@
 # Execution Plane job lifecycle
 
-The Astro Control Plane submits jobs over HTTP to the FastAPI service in [src-api/services/execution-plane](../../src-api/services/execution-plane/). The [shared contracts](../../contracts/README.md) describe cross-service payloads. Internal requests use the shared `INTERNAL_SERVICE_TOKEN` as a bearer token.
+The Astro Control Plane submits jobs over HTTP to the FastAPI service in [apps/execution-plane](../../apps/execution-plane/). The [shared contracts](../../contracts/README.md) describe cross-service payloads. Internal requests use the shared `INTERNAL_SERVICE_TOKEN` as a bearer token.
 
 ## Evaluations
 

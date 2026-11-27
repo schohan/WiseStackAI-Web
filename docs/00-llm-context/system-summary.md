@@ -16,7 +16,7 @@ WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 
 ## Architecture
 
-The Astro Control Plane serves SSR pages and API routes and owns auth, RBAC, MongoDB persistence, and admin operations. Registry refresh runs in process. The FastAPI Execution Plane lives at `src-api/services/execution-plane/` and runs evaluations, golden synthesis, and Model Matcher jobs over HTTP. It stores jobs independently. The web app polls, and Python can send evaluation callbacks when configured. The web app resolves `EVALUATION_BACKEND_URL` before `EXECUTION_PLANE_URL`. Local development can use `mocks/execution-plane/`.
+The Astro Control Plane serves SSR pages and API routes and owns auth, RBAC, MongoDB persistence, and admin operations. Registry refresh runs in process. The FastAPI Execution Plane lives at `apps/execution-plane/` and runs evaluations, golden synthesis, and Model Matcher jobs over HTTP. It stores jobs independently. The web app polls, and Python can send evaluation callbacks when configured. The web app resolves `EVALUATION_BACKEND_URL` before `EXECUTION_PLANE_URL`. Local development can use `mocks/execution-plane/`.
 
 See the [runtime diagram](../02-architecture/arch-diagram.md#runtime), [job lifecycle](../02-architecture/05-eval-pipeline.md), and [shared contracts](../../contracts/README.md).
 
@@ -84,18 +84,18 @@ Users are global. Access is granted through `memberships` linking a user to an o
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/auth.ts` | Better Auth server instance (lazy init, `getAuth()`) |
-| `src/lib/auth-client.ts` | Better Auth client instance |
-| `src/lib/auth-state.svelte.ts` | Svelte 5 reactive auth state |
-| `src/lib/db-config.ts` | MongoDB connection (`getMongoDb()`, `getDatabaseConfig()`) |
-| `src/pages/api/auth/[...all].ts` | Better Auth catch-all route |
-| `src/pages/api/` | All REST API endpoints |
-| `src/components/` | App Svelte 5 components (authenticated product) |
-| `src/components/ui/` | Shared UI primitives (used by both marketing and app) |
-| `src/marketing/components/` | Marketing-only components (public pages) |
-| `src/marketing/layouts/MarketingLayout.astro` | Marketing page layout (nav, footer, SEO) |
-| `src/layouts/Layout.astro` | Base page layout |
-| `src/layouts/AppLayout.astro` | Authenticated app layout (sidebar, auth check) |
+| `apps/control-plane/src/lib/auth.ts` | Better Auth server instance (lazy init, `getAuth()`) |
+| `apps/control-plane/src/lib/auth-client.ts` | Better Auth client instance |
+| `apps/control-plane/src/lib/auth-state.svelte.ts` | Svelte 5 reactive auth state |
+| `apps/control-plane/src/lib/db-config.ts` | MongoDB connection (`getMongoDb()`, `getDatabaseConfig()`) |
+| `apps/control-plane/src/pages/api/auth/[...all].ts` | Better Auth catch-all route |
+| `apps/control-plane/src/pages/api/` | All REST API endpoints |
+| `apps/control-plane/src/components/` | App Svelte 5 components (authenticated product) |
+| `apps/control-plane/src/components/ui/` | Shared UI primitives (used by both marketing and app) |
+| `apps/control-plane/src/marketing/components/` | Marketing-only components (public pages) |
+| `apps/control-plane/src/marketing/layouts/MarketingLayout.astro` | Marketing page layout (nav, footer, SEO) |
+| `apps/control-plane/src/layouts/Layout.astro` | Base page layout |
+| `apps/control-plane/src/layouts/AppLayout.astro` | Authenticated app layout (sidebar, auth check) |
 
 ## Route Separation
 
@@ -106,7 +106,7 @@ Users are global. Access is granted through `memberships` linking a user to an o
 | `/app/*` | Application | AppLayout | Yes |
 | `/api/*` | API | — | Yes (most) |
 
-Marketing pages import only from `src/marketing/` and `src/components/ui/`. They never import from `src/lib/modules/` or `src/components/app/`.
+Marketing pages import only from `apps/control-plane/src/marketing/` and `apps/control-plane/src/components/ui/`. They never import from `apps/control-plane/src/lib/modules/` or `apps/control-plane/src/components/app/`.
 
 ---
 
@@ -149,8 +149,8 @@ Attach only what you need so LLM context stays bounded.
 
 ## Shared vs module code
 
-- **Shared:** DB connection and migrations, auth client, RBAC helpers, audit logger, shared UI (`src/components/ui/`), email/notification client. Lives in `src/lib/` (e.g. `db`, `auth`, middleware) or shared services.
-- **Feature/module:** Domain logic, repositories, and API routes for a capability live under `src/lib/modules/<module>/` and `src/pages/api/...` for that module. Create/change files only in the target module plus shared layers when the task explicitly requires it.
+- **Shared:** DB connection and migrations, auth client, RBAC helpers, audit logger, shared UI (`apps/control-plane/src/components/ui/`), email/notification client. Lives in `apps/control-plane/src/lib/` (e.g. `db`, `auth`, middleware) or shared services.
+- **Feature/module:** Domain logic, repositories, and API routes for a capability live under `apps/control-plane/src/lib/modules/<module>/` and `apps/control-plane/src/pages/api/...` for that module. Create/change files only in the target module plus shared layers when the task explicitly requires it.
 
 ---
 

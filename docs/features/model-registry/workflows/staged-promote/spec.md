@@ -33,10 +33,10 @@ A superadmin reviews staged rows in the admin registry and promotes or demotes t
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/model-registry/workflows/catalog/staged-to-inference.ts` | Map a staged document onto an inference document |
-| `src/lib/features/model-registry/workflows/catalog/staged-promote-validation.ts` | Checks that must pass before promote |
-| `src/lib/features/model-registry/workflows/catalog/staged-sort.ts` | Staged list ordering |
-| `src/lib/features/model-registry/workflows/catalog/admin-registry.service.ts` | Promote, demote, and bulk operations |
-| `src/lib/features/model-registry/workflows/catalog/provenance.ts` | Provenance fields |
-| `src/lib/features/model-registry/workflows/catalog/provenance.service.ts` | Provenance reads |
-| `src/pages/api/admin/registry/staged-models/` | Routes. Stay under `src/pages/` |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/staged-to-inference.ts` | Map a staged document onto an inference document |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/staged-promote-validation.ts` | Checks that must pass before promote |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/staged-sort.ts` | Staged list ordering |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/admin-registry.service.ts` | Promote, demote, and bulk operations |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/provenance.ts` | Provenance fields |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/provenance.service.ts` | Provenance reads |
+| `apps/control-plane/src/pages/api/admin/registry/staged-models/` | Routes. Stay under `apps/control-plane/src/pages/` |

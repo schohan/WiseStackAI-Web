@@ -3,10 +3,10 @@
   "compilerOptions": {
     "baseUrl": ".",
     "paths": {
-      "@contracts": ["./src/lib/modules/cross-service-contracts/index.ts"],
-      "@contracts/*": ["./src/lib/modules/cross-service-contracts/*"]
+      "@contracts": ["./apps/control-plane/src/lib/modules/cross-service-contracts/index.ts"],
+      "@contracts/*": ["./apps/control-plane/src/lib/modules/cross-service-contracts/*"]
     }
   },
-  "include": [".astro/types.d.ts", "**/*"],
-  "exclude": ["dist", "node_modules"]
+  "include": ["apps/control-plane/.astro/types.d.ts", "**/*"],
+  "exclude": ["**/dist", "**/node_modules"]
 }

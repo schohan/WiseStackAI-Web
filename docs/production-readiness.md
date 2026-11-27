@@ -1,6 +1,6 @@
 # Production readiness
 
-Review of the application checkout on November 23, 2026. Use this alongside the [feature inventory](application-features.md) and the [Execution Plane runbook](../src-api/services/execution-plane/docs/runbook.md).
+Review of the application checkout on November 23, 2026. Use this alongside the [feature inventory](application-features.md) and the [Execution Plane runbook](../apps/execution-plane/docs/runbook.md).
 
 ## Before starting deployment implementation
 

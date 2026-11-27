@@ -3,15 +3,15 @@ import { resolve } from 'path';
 
 export default defineConfig({
   test: {
-    // Unit tests under src/ + mocks/ — e2e tests live in test/e2e/ and use Playwright (pnpm test:e2e)
+    // Unit tests under apps/control-plane/src/ + mocks/ — e2e tests live in test/e2e/ and use Playwright (pnpm test:e2e)
     include: [
-      'src/**/*.test.{ts,js,tsx,jsx}',
+      'apps/control-plane/src/**/*.test.{ts,js,tsx,jsx}',
       'mocks/**/*.test.{ts,js}',
     ],
     exclude: ['**/node_modules/**', '**/dist/**', 'test/**'],
     globals: true,
     environment: 'node',
-    setupFiles: ['./src/test/setup.ts'],
+    setupFiles: ['./apps/control-plane/src/test/setup.ts'],
     // DB + seed tests (MongoMemoryServer, runBothSeeds) often need > 5s
     testTimeout: 15_000,
     coverage: {
@@ -29,8 +29,8 @@ export default defineConfig({
   },
   resolve: {
     alias: {
-      '@': resolve(__dirname, './src'),
-      '@contracts': resolve(__dirname, './src/lib/modules/cross-service-contracts/index.ts'),
+      '@': resolve(__dirname, './apps/control-plane/src'),
+      '@contracts': resolve(__dirname, './apps/control-plane/src/lib/modules/cross-service-contracts/index.ts'),
     },
   },
 });

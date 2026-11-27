@@ -35,11 +35,11 @@ The Project module manages project workspaces within teams for organizing preset
 
 | File | Purpose |
 |------|---------|
-| `src/lib/modules/project/project.schema.ts` | `ProjectDocument`, `CreateProjectInput`, `UpdateProjectInput`, `ProjectStatus`, `TIER_PROJECT_LIMITS`, `ProjectNameConflictError`, `ProjectNotFoundError`, `ProjectLimitError` |
-| `src/lib/modules/project/project.repository.ts` | `findByTeam`, `findById`, `findBySlugInTeam`, `create`, `update`, `archive`, `countByTeam`; all queries scoped to `organizationId` |
-| `src/lib/modules/project/project.service.ts` | `createProject`, `updateProject`, `archiveProject`, `listProjects`, `getProject`; name uniqueness, tier limits, audit logging |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/projects/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/projects/[projectId].ts` | GET detail, PUT update, DELETE archive |
+| `apps/control-plane/src/lib/modules/project/project.schema.ts` | `ProjectDocument`, `CreateProjectInput`, `UpdateProjectInput`, `ProjectStatus`, `TIER_PROJECT_LIMITS`, `ProjectNameConflictError`, `ProjectNotFoundError`, `ProjectLimitError` |
+| `apps/control-plane/src/lib/modules/project/project.repository.ts` | `findByTeam`, `findById`, `findBySlugInTeam`, `create`, `update`, `archive`, `countByTeam`; all queries scoped to `organizationId` |
+| `apps/control-plane/src/lib/modules/project/project.service.ts` | `createProject`, `updateProject`, `archiveProject`, `listProjects`, `getProject`; name uniqueness, tier limits, audit logging |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/projects/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/projects/[projectId].ts` | GET detail, PUT update, DELETE archive |
 
 ## Supported Workflows
 

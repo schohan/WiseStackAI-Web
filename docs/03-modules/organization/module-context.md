@@ -76,12 +76,12 @@ Manages tenant (organization) CRUD, including provisioning with default settings
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/organization/organization.schema.ts` | Interfaces for Organization document and input types |
-| `src/lib/modules/organization/organization.repository.ts` | Data access for organizations collection |
-| `src/lib/modules/organization/organization.service.ts` | Provisioning flow, validation, slug uniqueness |
-| `src/pages/api/orgs/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/index.ts` | GET detail, PUT update, DELETE deactivate |
-| `src/pages/api/orgs/[orgId]/settings.ts` | GET/PUT org settings |
+| `apps/control-plane/src/lib/modules/organization/organization.schema.ts` | Interfaces for Organization document and input types |
+| `apps/control-plane/src/lib/modules/organization/organization.repository.ts` | Data access for organizations collection |
+| `apps/control-plane/src/lib/modules/organization/organization.service.ts` | Provisioning flow, validation, slug uniqueness |
+| `apps/control-plane/src/pages/api/orgs/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/index.ts` | GET detail, PUT update, DELETE deactivate |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/settings.ts` | GET/PUT org settings |
 
 ## System Use Cases
 

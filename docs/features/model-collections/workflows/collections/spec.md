@@ -32,8 +32,8 @@ Deep links: `/app/collections?collection=`, `/app/collections/:id/evaluate`, `/a
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/model-collections/workflows/collections/model-collection.service.ts` | Create, update, delete, share |
-| `src/lib/features/model-collections/workflows/collections/model-collection.schema.ts` | `modelCollections` document |
-| `src/lib/features/model-collections/workflows/collections/collection-permissions.ts` | Permission aliases |
-| `src/lib/features/model-collections/workflows/collections/model-collection-resolver.ts` | Inference id to catalog model id |
-| `src/pages/api/orgs/[orgId]/model-collections/` | Routes. Stay under `src/pages/` |
+| `apps/control-plane/src/lib/features/model-collections/workflows/collections/model-collection.service.ts` | Create, update, delete, share |
+| `apps/control-plane/src/lib/features/model-collections/workflows/collections/model-collection.schema.ts` | `modelCollections` document |
+| `apps/control-plane/src/lib/features/model-collections/workflows/collections/collection-permissions.ts` | Permission aliases |
+| `apps/control-plane/src/lib/features/model-collections/workflows/collections/model-collection-resolver.ts` | Inference id to catalog model id |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/model-collections/` | Routes. Stay under `apps/control-plane/src/pages/` |

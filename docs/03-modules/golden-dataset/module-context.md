@@ -80,13 +80,13 @@ Manages upload, versioning, and validation of domain-specific test data (golden 
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/golden-dataset/golden-dataset.schema.ts` | Interfaces for GoldenDataset document and version shape |
-| `src/lib/modules/golden-dataset/golden-dataset.repository.ts` | Data access for goldenDatasets collection |
-| `src/lib/modules/golden-dataset/golden-dataset.service.ts` | Upload handling, versioning, validation, storage orchestration |
-| `src/pages/api/orgs/[orgId]/datasets/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/datasets/[datasetId]/index.ts` | GET detail, PUT update, DELETE |
-| `src/pages/api/orgs/[orgId]/datasets/[datasetId]/versions.ts` | POST new version |
-| `src/pages/api/orgs/[orgId]/datasets/[datasetId]/download.ts` | GET pre-signed download URL |
+| `apps/control-plane/src/lib/modules/golden-dataset/golden-dataset.schema.ts` | Interfaces for GoldenDataset document and version shape |
+| `apps/control-plane/src/lib/modules/golden-dataset/golden-dataset.repository.ts` | Data access for goldenDatasets collection |
+| `apps/control-plane/src/lib/modules/golden-dataset/golden-dataset.service.ts` | Upload handling, versioning, validation, storage orchestration |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/[datasetId]/index.ts` | GET detail, PUT update, DELETE |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/[datasetId]/versions.ts` | POST new version |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/[datasetId]/download.ts` | GET pre-signed download URL |
 
 ## Application Use Cases
 

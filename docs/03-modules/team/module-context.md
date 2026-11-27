@@ -63,11 +63,11 @@ Manages team CRUD within an organization, including name validation and tier-bas
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/team/team.schema.ts` | Interfaces for Team document and input types |
-| `src/lib/modules/team/team.repository.ts` | Data access for teams collection (always scoped to orgId) |
-| `src/lib/modules/team/team.service.ts` | Name uniqueness validation, tier limit enforcement |
-| `src/pages/api/orgs/[orgId]/teams/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/index.ts` | GET detail, PUT update, DELETE |
+| `apps/control-plane/src/lib/modules/team/team.schema.ts` | Interfaces for Team document and input types |
+| `apps/control-plane/src/lib/modules/team/team.repository.ts` | Data access for teams collection (always scoped to orgId) |
+| `apps/control-plane/src/lib/modules/team/team.service.ts` | Name uniqueness validation, tier limit enforcement |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/index.ts` | GET detail, PUT update, DELETE |
 
 ## System Use Cases
 

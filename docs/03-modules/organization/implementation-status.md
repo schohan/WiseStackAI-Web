@@ -31,11 +31,11 @@ Organization CRUD and self-service provisioning are implemented: create org (POS
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/modules/organization/organization.schema.ts` | 155 | Interfaces: OrganizationDocument, CreateOrganizationInput, UpdateOrganizationInput; DEFAULT_FEATURE_FLAGS, DEFAULT_BILLING_LIMITS, DEFAULT_SETTINGS |
-| `src/lib/modules/organization/organization.repository.ts` | 123 | findAll, findById, findBySlug, create, update, updateStatus |
-| `src/lib/modules/organization/organization.service.ts` | 279 | createOrganization, updateOrganization, getOrganization, suspendOrganization; provisioning helpers; SlugConflictError, OrgNotFoundError |
-| `src/pages/api/orgs/index.ts` | 95 | POST create org (self-service) |
-| `src/pages/api/orgs/[orgId]/index.ts` | 104 | GET detail, PUT update |
+| `apps/control-plane/src/lib/modules/organization/organization.schema.ts` | 155 | Interfaces: OrganizationDocument, CreateOrganizationInput, UpdateOrganizationInput; DEFAULT_FEATURE_FLAGS, DEFAULT_BILLING_LIMITS, DEFAULT_SETTINGS |
+| `apps/control-plane/src/lib/modules/organization/organization.repository.ts` | 123 | findAll, findById, findBySlug, create, update, updateStatus |
+| `apps/control-plane/src/lib/modules/organization/organization.service.ts` | 279 | createOrganization, updateOrganization, getOrganization, suspendOrganization; provisioning helpers; SlugConflictError, OrgNotFoundError |
+| `apps/control-plane/src/pages/api/orgs/index.ts` | 95 | POST create org (self-service) |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/index.ts` | 104 | GET detail, PUT update |
 
 ## Supported Workflows
 
@@ -53,7 +53,7 @@ From `docs/03-modules/organization/module-context.md`:
 | DELETE `/api/orgs/:orgId` — Deactivate organization (soft delete) | — | Not implemented. OrganizationService has suspendOrganization but no deactivateOrganization; repository has updateStatus which could set "deactivated"; no API route. |
 | GET `/api/orgs/:orgId/settings` — Get organization settings and feature flags | — | Not implemented. Settings are returned as part of GET `/api/orgs/:orgId` detail; no dedicated settings endpoint. |
 | PUT `/api/orgs/:orgId/settings` — Update organization settings | — | Not implemented. PUT `/api/orgs/:orgId` accepts settings in the body; no dedicated settings route. |
-| `src/pages/api/orgs/[orgId]/settings.ts` | — | File does not exist. |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/settings.ts` | — | File does not exist. |
 | Permission `org.create` for create | Membership check: user must have no org membership | Different authorization model; POST blocks if user already belongs to any org. |
 | Permission `org.view` for viewing | resolveTenantContext (membership or superadmin) | No explicit org.view permission check. |
 | Permission `org.delete` for deactivate | — | Not applicable; DELETE not implemented. |
@@ -69,7 +69,7 @@ From `docs/03-modules/organization/module-context.md`:
 - **Billing** — Direct insert into `billingAccounts` with plan, limits, usage, trial dates.
 - **Teams** — Direct insert into `teams` for default "General" team.
 - **Memberships** — Direct insert into `memberships` for org_admin and team_admin; reads `roles` for org_admin and team_admin role IDs.
-- **Middleware** — `requireAuth`, `requirePermission`, `resolveTenantContext` from `src/lib/middleware`.
+- **Middleware** — `requireAuth`, `requirePermission`, `resolveTenantContext` from `apps/control-plane/src/lib/middleware`.
 - **Admin module** — POST `/api/admin/organizations` delegates to OrganizationService.createOrganization for superadmin provisioning.
 
 ## Enhancement Context

@@ -28,5 +28,6 @@ set -a
 # shellcheck source=/dev/null
 . "./$ENV_FILE"
 set +a
+export DOTENV_CONFIG_PATH="$REPO_ROOT/$ENV_FILE"
 
-exec pnpm exec astro dev
+exec pnpm dev "$@"

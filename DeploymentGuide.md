@@ -22,7 +22,7 @@ Use a managed MongoDB cluster or a durable replica set reachable from the contai
 Create the container env file from the checked-in template. Run these commands from the repo root.
 
 ```bash
-cd src-api/services/execution-plane
+cd apps/execution-plane
 umask 077
 cp -n .env.production.example .env.production
 ```
@@ -50,11 +50,11 @@ Live evaluations, golden synthesis, and Model Matcher need API credentials for t
 - `EXEC_LOG_LEVEL=INFO` and `EXEC_LOG_SINK=stdout`.
 - `EXEC_JOB_LEASE_SECONDS=60`, `EXEC_UNIT_MAX_ATTEMPTS=3`, and `EXEC_MAX_CONCURRENT_RECORDS_PER_RUN=8`.
 - `EXEC_CALLBACK_MAX_ATTEMPTS=8` and `EXEC_CALLBACK_POLL_SECONDS=1.0` when callbacks are configured.
-- Provider endpoints and timeouts use the defaults in [Python settings](src-api/services/execution-plane/app/config.py). The image listens on port `8001` with one Uvicorn worker. Change the published host port if needed.
+- Provider endpoints and timeouts use the defaults in [Python settings](apps/execution-plane/app/config.py). The image listens on port `8001` with one Uvicorn worker. Change the published host port if needed.
 
 ## Deploy the Python Execution Plane
 
-Build and start the container from `src-api/services/execution-plane`.
+Build and start the container from `apps/execution-plane`.
 
 ```bash
 docker build -t wisestack-execution-plane:release .
@@ -68,7 +68,7 @@ curl -fsS http://127.0.0.1:8001/readyz
 docker logs --tail 50 execution-plane
 ```
 
-The build context contains the Python service and its lockfile. Use a private container network or a private HTTPS endpoint when the caller runs on another host. The example publishes the port to the Docker host's loopback interface for local checks. Wait for `/readyz` to return HTTP 200 before sending jobs. It checks the MongoDB connection. Job endpoints require `Authorization: Bearer <service token>`. Start with one replica and see the [runbook](src-api/services/execution-plane/docs/runbook.md) for draining and rollback.
+The build context contains the Python service and its lockfile. Use a private container network or a private HTTPS endpoint when the caller runs on another host. The example publishes the port to the Docker host's loopback interface for local checks. Wait for `/readyz` to return HTTP 200 before sending jobs. It checks the MongoDB connection. Job endpoints require `Authorization: Bearer <service token>`. Start with one replica and see the [runbook](apps/execution-plane/docs/runbook.md) for draining and rollback.
 
 ## Initialize the control-plane database
 
@@ -116,11 +116,11 @@ pnpm install --frozen-lockfile
 PUBLIC_BETTER_AUTH_URL=https://app.example.com pnpm build
 ```
 
-Start the standalone Node server from the repo root. Keep `dist/server`, `dist/client`, and the installed production dependencies together with the release.
+Start the standalone Node server from the repo root. Keep `apps/control-plane/dist/server`, `apps/control-plane/dist/client`, and the installed workspace production dependencies together with the release.
 
 ```bash
 NODE_ENV=production HOST=127.0.0.1 PORT=4321 \
-  node --env-file=/etc/wisestack/control-plane.env dist/server/entry.mjs
+  node --env-file=/etc/wisestack/control-plane.env apps/control-plane/dist/server/entry.mjs
 ```
 
 Use that command in your service manager to restart the process after failures and collect stdout logs. For this same-host setup, configure your HTTPS reverse proxy to serve the public origin and forward traffic to `127.0.0.1:4321`, preserving the public host and forwarding the HTTPS scheme. When the proxy or load balancer runs elsewhere, bind Node to a private interface reachable by the proxy.

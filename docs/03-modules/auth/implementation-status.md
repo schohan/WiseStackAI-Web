@@ -15,12 +15,12 @@ Better Auth is integrated for user registration, login, session management, and 
 - **Session retrieval** — `getAuth().api.getSession({ headers })` for server-side checks; `authClient.getSession()` for client
 - **MongoDB adapter** — `mongodbAdapter` with `usePlural: true` (collections: `users`, `sessions`, `accounts`, `verifications`)
 - **CORS** — Trusted origins from `BETTER_AUTH_URL` and `BETTER_AUTH_TRUSTED_ORIGINS`; CORS headers applied to auth API responses
-- **Auth middleware** — `requireAuth()` and `optionalAuth()` in `src/lib/middleware/auth.ts`; supports both session cookies and Bearer API key auth
+- **Auth middleware** — `requireAuth()` and `optionalAuth()` in `apps/control-plane/src/lib/middleware/auth.ts`; supports both session cookies and Bearer API key auth
 - **Auth schema types** — `UserDocument`, `SessionDocument`, `AccountDocument`, `VerificationDocument`, `AUTH_COLLECTIONS` in `auth.schema.ts`; `UserDocument` extended with optional `timezone`, `locale`
 - **Auth client** — `createAuthClient` with `baseURL` from `PUBLIC_BETTER_AUTH_URL` or `BETTER_AUTH_URL`
 - **Auth state (Svelte 5)** — `auth-state.svelte.ts` provides `initAuthState`, `refreshAuthState`, `getAuthState`, `isAuthenticated`, `getUser`, `getSession`; used by `NavbarAuth.svelte` for session display; `initAuthState()` called on nav mount
 - **Password hashing** — Better Auth uses its internal hashing (scrypt via `better-auth/crypto`); superadmin seed uses `hashPassword` from same package
-- **Email verification (interface + mock)** — `IEmailVerificationService` and `MockEmailVerificationService` in `src/lib/modules/auth/`; Better Auth `emailVerification.sendVerificationEmail` wired to mock (real provider can be swapped in; `sendOnSignUp` remains disabled until email delivery is configured)
+- **Email verification (interface + mock)** — `IEmailVerificationService` and `MockEmailVerificationService` in `apps/control-plane/src/lib/modules/auth/`; Better Auth `emailVerification.sendVerificationEmail` wired to mock (real provider can be swapped in; `sendOnSignUp` remains disabled until email delivery is configured)
 - **Platform-specific user fields** — Better Auth `user.additionalFields` for `timezone`, `locale`; `UserDocument` includes these optional fields
 - **Invite flow integration** — Register page accepts `email` and `invite` query params; `RegisterForm` pre-fills email and after successful sign-up POSTs to `/api/invites/[token]` then redirects to `/app/onboarding`; invite acceptance page at `/invites/[token]` validates token, redirects unauthenticated users to `/register?email=...&invite=...`, and for authenticated users auto-accepts and redirects to `/app`; login page supports `redirect` param for post-login redirect (e.g. `/login?redirect=/invites/[token]`)
 - **Production secret check** — `getAuth()` throws in production if `BETTER_AUTH_SECRET` is missing or equals the default
@@ -37,22 +37,22 @@ Better Auth is integrated for user registration, login, session management, and 
 
 | File | Purpose |
 |------|---------|
-| `src/lib/auth.ts` | Better Auth server instance; `getAuth()`, `getTrustedOrigins()`; lazy init with MongoDB adapter, `user.additionalFields` (timezone, locale), `emailVerification.sendVerificationEmail` (mock), production secret check |
-| `src/lib/auth-client.ts` | Better Auth client for browser; `createAuthClient` with `baseURL` |
-| `src/lib/auth-state.svelte.ts` | Svelte 5 reactive auth state (runes); `initAuthState`, `refreshAuthState`, `getAuthState`, `isAuthenticated`, `getUser`, `getSession` |
-| `src/lib/modules/auth/auth.schema.ts` | TypeScript interfaces: `UserDocument` (incl. optional `timezone`, `locale`), `SessionDocument`, `AccountDocument`, `VerificationDocument`; `AUTH_COLLECTIONS` constant |
-| `src/lib/modules/auth/email-verification.interface.ts` | `IEmailVerificationService` and `SendVerificationEmailParams` for email verification (real or mock) |
-| `src/lib/modules/auth/mock-email-verification.service.ts` | `MockEmailVerificationService` no-op implementation; used by `auth.ts` until a real provider is wired |
-| `src/pages/api/auth/[...all].ts` | Astro catch-all API route; forwards all `/api/auth/*` to `getAuth().handler`; adds CORS; redirects sign-out to `/` |
-| `src/pages/invites/[token].astro` | Invite acceptance page: validates token via InviteService, redirects unauthenticated to register with email+invite, renders `AcceptInvite` for authenticated users |
-| `src/components/invites/AcceptInvite.svelte` | Client component: POSTs to `/api/invites/[token]` then redirects to `/app` |
-| `src/lib/middleware/auth.ts` | `requireAuth`, `optionalAuth`; session via `getAuth().api.getSession`; fallback to Bearer API key auth |
-| `src/lib/config.ts` | (auth section) `auth.baseURL`, `auth.secret`, `auth.trustedOrigins`, `auth.socialProviders`; `authPublicBaseURL` for client |
+| `apps/control-plane/src/lib/auth.ts` | Better Auth server instance; `getAuth()`, `getTrustedOrigins()`; lazy init with MongoDB adapter, `user.additionalFields` (timezone, locale), `emailVerification.sendVerificationEmail` (mock), production secret check |
+| `apps/control-plane/src/lib/auth-client.ts` | Better Auth client for browser; `createAuthClient` with `baseURL` |
+| `apps/control-plane/src/lib/auth-state.svelte.ts` | Svelte 5 reactive auth state (runes); `initAuthState`, `refreshAuthState`, `getAuthState`, `isAuthenticated`, `getUser`, `getSession` |
+| `apps/control-plane/src/lib/modules/auth/auth.schema.ts` | TypeScript interfaces: `UserDocument` (incl. optional `timezone`, `locale`), `SessionDocument`, `AccountDocument`, `VerificationDocument`; `AUTH_COLLECTIONS` constant |
+| `apps/control-plane/src/lib/modules/auth/email-verification.interface.ts` | `IEmailVerificationService` and `SendVerificationEmailParams` for email verification (real or mock) |
+| `apps/control-plane/src/lib/modules/auth/mock-email-verification.service.ts` | `MockEmailVerificationService` no-op implementation; used by `auth.ts` until a real provider is wired |
+| `apps/control-plane/src/pages/api/auth/[...all].ts` | Astro catch-all API route; forwards all `/api/auth/*` to `getAuth().handler`; adds CORS; redirects sign-out to `/` |
+| `apps/control-plane/src/pages/invites/[token].astro` | Invite acceptance page: validates token via InviteService, redirects unauthenticated to register with email+invite, renders `AcceptInvite` for authenticated users |
+| `apps/control-plane/src/components/invites/AcceptInvite.svelte` | Client component: POSTs to `/api/invites/[token]` then redirects to `/app` |
+| `apps/control-plane/src/lib/middleware/auth.ts` | `requireAuth`, `optionalAuth`; session via `getAuth().api.getSession`; fallback to Bearer API key auth |
+| `apps/control-plane/src/lib/config.ts` | (auth section) `auth.baseURL`, `auth.secret`, `auth.trustedOrigins`, `auth.socialProviders`; `authPublicBaseURL` for client |
 
 ## Supported Workflows
 
 - **Login / Register (self-serve)** — Functional. `LoginForm.svelte` and `RegisterForm.svelte` use `authClient` for email and social sign-in/sign-up. Redirect to `/app` or `redirect` param (e.g. `/invites/[token]`) after success. Spec: `docs/00-product/user-stories-by-module.md` §3 (UC-1.1 onboarding).
-- **Bootstrap Superadmin (SYS-1)** — Implemented via seed script `src/lib/db/seeds/002-superadmin.ts`, not the Auth module. Creates user in `users`, credential in `accounts`, membership in `memberships`. Superadmin can log in with email/password. Spec: `docs/00-product/system-use-cases.md` (SYS-1).
+- **Bootstrap Superadmin (SYS-1)** — Implemented via seed script `apps/control-plane/src/lib/db/seeds/002-superadmin.ts`, not the Auth module. Creates user in `users`, credential in `accounts`, membership in `memberships`. Superadmin can log in with email/password. Spec: `docs/00-product/system-use-cases.md` (SYS-1).
 - **Invite & Onboard (SYS-7)** — Implemented. Invite acceptance page at `/invites/[token]` validates token; unauthenticated users are redirected to `/register?email=...&invite=...`. `RegisterForm` pre-fills email and after successful sign-up POSTs to `/api/invites/[token]` then redirects to `/app/onboarding`. Existing users can use `/login?redirect=/invites/[token]` to log in then auto-accept. Spec: `docs/00-product/user-stories-by-module.md` §3–§5; `system-use-cases.md` (SYS-7).
 
 ## Resolved Gaps (previously Design vs Implementation)
@@ -64,12 +64,12 @@ Better Auth is integrated for user registration, login, session management, and 
 
 ## Integration Points
 
-- **Middleware** — `src/lib/middleware/auth.ts` imports `getAuth`; uses `getAuth().api.getSession()` for session validation; used by `requireAuth`/`optionalAuth` across API routes.
-- **Protected pages** — `src/pages/app/*.astro`, `src/pages/app/settings*.astro`, `src/pages/login.astro`, `src/pages/register.astro` import `getAuth` and call `getAuth().api.getSession()` for redirect-if-authenticated or guard logic.
+- **Middleware** — `apps/control-plane/src/lib/middleware/auth.ts` imports `getAuth`; uses `getAuth().api.getSession()` for session validation; used by `requireAuth`/`optionalAuth` across API routes.
+- **Protected pages** — `apps/control-plane/src/pages/app/*.astro`, `apps/control-plane/src/pages/app/settings*.astro`, `apps/control-plane/src/pages/login.astro`, `apps/control-plane/src/pages/register.astro` import `getAuth` and call `getAuth().api.getSession()` for redirect-if-authenticated or guard logic.
 - **Client components** — `RegisterForm.svelte`, `LoginForm.svelte`, `NavbarAuth.svelte` import `authClient` for sign-up, sign-in, sign-out, and session checks.
-- **Superadmin seed** — `src/lib/db/seeds/002-superadmin.ts` imports `AUTH_COLLECTIONS` and `hashPassword` from `better-auth/crypto`; writes to `users` and `accounts` using Better Auth schema.
-- **API key auth** — `src/lib/middleware/auth.ts` falls back to Bearer token → API key lookup when session is absent; API key module is separate.
-- **Config** — `src/lib/auth.ts` imports `auth` and `isProduction` from `src/lib/config.ts`; `auth-client.ts` imports `authPublicBaseURL`.
+- **Superadmin seed** — `apps/control-plane/src/lib/db/seeds/002-superadmin.ts` imports `AUTH_COLLECTIONS` and `hashPassword` from `better-auth/crypto`; writes to `users` and `accounts` using Better Auth schema.
+- **API key auth** — `apps/control-plane/src/lib/middleware/auth.ts` falls back to Bearer token → API key lookup when session is absent; API key module is separate.
+- **Config** — `apps/control-plane/src/lib/auth.ts` imports `auth` and `isProduction` from `apps/control-plane/src/lib/config.ts`; `auth-client.ts` imports `authPublicBaseURL`.
 
 ## Enhancement Context
 

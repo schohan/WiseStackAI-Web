@@ -52,23 +52,23 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/features/billing/workflows/accounts/billing.schema.ts` | 191 | BillingAccountDocument, BillingLimits, BillingUsage, CreditUsageRecordDocument, TIER_LIMITS, error classes |
-| `src/lib/features/billing/workflows/accounts/billing.repository.ts` | 291 | Data access: billingAccounts, creditUsageRecords; Stripe lookups; credit deduct/add |
-| `src/lib/features/billing/workflows/accounts/billing.service.ts` | 383 | Usage tracking, limit enforcement, plan changes, credit ops, drift reconciliation |
-| `src/lib/features/billing/workflows/accounts/stripe.ts` | 604 | Stripe client, plans, credit packs, checkout, portal, subscription ops, drift add-on, webhook handlers |
-| `src/pages/api/orgs/[orgId]/billing/index.ts` | ~53 | GET billing overview |
-| `src/pages/api/orgs/[orgId]/billing/credits.ts` | ~93 | GET credit balance + usage history |
-| `src/pages/api/orgs/[orgId]/billing/plans.ts` | ~79 | GET available plans |
-| `src/pages/api/orgs/[orgId]/billing/credit-packs.ts` | ~77 | GET credit packs |
-| `src/pages/api/orgs/[orgId]/billing/checkout.ts` | ~179 | POST checkout session |
-| `src/pages/api/orgs/[orgId]/billing/portal.ts` | ~89 | POST portal session |
-| `src/pages/api/orgs/[orgId]/billing/subscription/cancel.ts` | ~106 | POST cancel at period end |
-| `src/pages/api/orgs/[orgId]/billing/subscription/change-plan.ts` | ~165 | POST upgrade plan |
-| `src/pages/api/orgs/[orgId]/billing/subscription/reactivate.ts` | ~105 | POST reactivate |
-| `src/pages/api/orgs/[orgId]/billing/add-ons/drift/enable.ts` | ~152 | POST enable drift add-on |
-| `src/pages/api/orgs/[orgId]/billing/add-ons/drift/cancel.ts` | ~132 | POST cancel drift add-on |
-| `src/pages/api/webhooks/stripe.ts` | ~44 | POST webhook handler |
-| `src/pages/api/admin/billing/[orgId].ts` | ~119 | GET/PUT admin billing |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.schema.ts` | 191 | BillingAccountDocument, BillingLimits, BillingUsage, CreditUsageRecordDocument, TIER_LIMITS, error classes |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.repository.ts` | 291 | Data access: billingAccounts, creditUsageRecords; Stripe lookups; credit deduct/add |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.service.ts` | 383 | Usage tracking, limit enforcement, plan changes, credit ops, drift reconciliation |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/stripe.ts` | 604 | Stripe client, plans, credit packs, checkout, portal, subscription ops, drift add-on, webhook handlers |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/index.ts` | ~53 | GET billing overview |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/credits.ts` | ~93 | GET credit balance + usage history |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/plans.ts` | ~79 | GET available plans |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/credit-packs.ts` | ~77 | GET credit packs |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/checkout.ts` | ~179 | POST checkout session |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/portal.ts` | ~89 | POST portal session |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/subscription/cancel.ts` | ~106 | POST cancel at period end |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/subscription/change-plan.ts` | ~165 | POST upgrade plan |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/subscription/reactivate.ts` | ~105 | POST reactivate |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/add-ons/drift/enable.ts` | ~152 | POST enable drift add-on |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/billing/add-ons/drift/cancel.ts` | ~132 | POST cancel drift add-on |
+| `apps/control-plane/src/pages/api/webhooks/stripe.ts` | ~44 | POST webhook handler |
+| `apps/control-plane/src/pages/api/admin/billing/[orgId].ts` | ~119 | GET/PUT admin billing |
 
 ## Supported Workflows
 
@@ -107,7 +107,7 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 - **Evaluation module** — BillingRepository.deductCredits/addCredits used in EvaluationService.runEvaluation; getEstimatedCreditCost for UI; InsufficientCreditsError on run; refund on failure.
 - **Audit module** — createAuditEntry for billing.tier_change, billing.credit_deduct, billing.credit_add, billing.addon_enable, billing.addon_cancel.
 - **Middleware** — requireAuth, requirePermission (billing.view, billing.manage), resolveTenantContext, requireSuperadmin (admin routes).
-- **Config** — stripe.* from src/lib/config.ts: secretKey, webhookSecret, priceIdTeam, priceIdPlatform, priceIdCredits100/500/2000, priceIdDriftAddOnMonthly.
+- **Config** — stripe.* from apps/control-plane/src/lib/config.ts: secretKey, webhookSecret, priceIdTeam, priceIdPlatform, priceIdCredits100/500/2000, priceIdDriftAddOnMonthly.
 - **Membership/Team/Project modules** — BillingService.enforceSeatLimit, enforceTeamLimit, enforceProjectLimit exist but are not invoked by those modules.
 
 ## Enhancement Context

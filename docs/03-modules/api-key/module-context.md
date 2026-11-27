@@ -68,12 +68,12 @@ Manages API key lifecycle — creation, hash-based storage, permission scoping, 
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/api-key/api-key.schema.ts` | Interfaces for ApiKey document |
-| `src/lib/modules/api-key/api-key.repository.ts` | Data access for apiKeys collection |
-| `src/lib/modules/api-key/api-key.service.ts` | Key generation, hashing, validation, revocation |
-| `src/lib/middleware/api-key-auth.ts` | Middleware that authenticates requests via API key header |
-| `src/pages/api/orgs/[orgId]/api-keys/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/api-keys/[keyId].ts` | GET metadata, DELETE revoke |
+| `apps/control-plane/src/lib/modules/api-key/api-key.schema.ts` | Interfaces for ApiKey document |
+| `apps/control-plane/src/lib/modules/api-key/api-key.repository.ts` | Data access for apiKeys collection |
+| `apps/control-plane/src/lib/modules/api-key/api-key.service.ts` | Key generation, hashing, validation, revocation |
+| `apps/control-plane/src/lib/middleware/api-key-auth.ts` | Middleware that authenticates requests via API key header |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/api-keys/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/api-keys/[keyId].ts` | GET metadata, DELETE revoke |
 
 ## System Use Cases
 

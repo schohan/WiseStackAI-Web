@@ -32,10 +32,10 @@ FP.0 is a verification-only task. FP.1–FP.9 can be built in parallel after M1.
 
 **What to verify:**
 - Pages exist and render: `/`, `/features`, `/pricing`, `/blog`, `/about`, `/terms`, `/privacy`.
-- `src/pages/features.astro` includes section IDs so footer anchor links work: `id="model-registry"`, `id="evaluations"`, `id="drift-monitoring"`.
+- `apps/control-plane/src/pages/features.astro` includes section IDs so footer anchor links work: `id="model-registry"`, `id="evaluations"`, `id="drift-monitoring"`.
 
 **Actions:**
-1. Open or grep `src/pages/features.astro` and confirm the three IDs are present on the corresponding sections (or add them if missing).
+1. Open or grep `apps/control-plane/src/pages/features.astro` and confirm the three IDs are present on the corresponding sections (or add them if missing).
 2. Optionally run the dev server and click each existing footer link to confirm no 404s.
 
 **Verification:**
@@ -47,30 +47,30 @@ FP.0 is a verification-only task. FP.1–FP.9 can be built in parallel after M1.
 ## Task FP.1 — Documentation Landing Page
 
 **What gets built:**
-- `src/pages/docs/index.astro` — documentation hub/landing page
+- `apps/control-plane/src/pages/docs/index.astro` — documentation hub/landing page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
-- `src/styles/features/marketing.css`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/styles/features/marketing.css`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro, SectionHeading.astro
-- src/styles/features/marketing.css
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro, SectionHeading.astro
+- apps/control-plane/src/styles/features/marketing.css
 
 ## Task
 Create the Documentation landing page for WiseStackAI at /docs.
 
 ### What to generate
 
-1. **Documentation landing** at `src/pages/docs/index.astro`
+1. **Documentation landing** at `apps/control-plane/src/pages/docs/index.astro`
 
    - Use MarketingLayout with title "Documentation", description for SEO.
    - One or two sections: hero (SectionHeading: "Documentation" / subtitle about guides,
@@ -93,27 +93,27 @@ Create the Documentation landing page for WiseStackAI at /docs.
 ## Task FP.2 — API Reference Page
 
 **What gets built:**
-- `src/pages/docs/api.astro` — API reference page (or `src/pages/docs/api/index.astro` if you prefer index-based route)
+- `apps/control-plane/src/pages/docs/api.astro` — API reference page (or `apps/control-plane/src/pages/docs/api/index.astro` if you prefer index-based route)
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Container.astro`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Container.astro`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Container.astro
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Container.astro
 
 ## Task
 Create the API Reference page for WiseStackAI at /docs/api.
 
 ### What to generate
 
-1. **API Reference page** at `src/pages/docs/api.astro`
+1. **API Reference page** at `apps/control-plane/src/pages/docs/api.astro`
 
    - Use MarketingLayout with title "API Reference", description for SEO.
    - Intro paragraph: WiseStackAI provides REST APIs for model registry, evaluations,
@@ -134,29 +134,29 @@ Create the API Reference page for WiseStackAI at /docs/api.
 ## Task FP.3 — Changelog Page
 
 **What gets built:**
-- `src/pages/changelog.astro` — product changelog page
+- `apps/control-plane/src/pages/changelog.astro` — product changelog page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
-- `src/marketing/components/Container.astro`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/marketing/components/Container.astro`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro, SectionHeading.astro, Container.astro
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro, SectionHeading.astro, Container.astro
 
 ## Task
 Create the Changelog page for WiseStackAI at /changelog.
 
 ### What to generate
 
-1. **Changelog page** at `src/pages/changelog.astro`
+1. **Changelog page** at `apps/control-plane/src/pages/changelog.astro`
 
    - Use MarketingLayout with title "Changelog", description for product updates.
    - SectionHeading: "Changelog" with subtitle e.g. "Product updates and release notes."
@@ -178,29 +178,29 @@ Create the Changelog page for WiseStackAI at /changelog.
 ## Task FP.4 — Status Page
 
 **What gets built:**
-- `src/pages/status.astro` — service status page
+- `apps/control-plane/src/pages/status.astro` — service status page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
-- `src/marketing/components/Container.astro`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/marketing/components/Container.astro`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro, SectionHeading.astro, Container.astro
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro, SectionHeading.astro, Container.astro
 
 ## Task
 Create the Status page for WiseStackAI at /status.
 
 ### What to generate
 
-1. **Status page** at `src/pages/status.astro`
+1. **Status page** at `apps/control-plane/src/pages/status.astro`
 
    - Use MarketingLayout with title "Status", description e.g. "WiseStackAI service status."
    - SectionHeading: "Service Status" with subtitle e.g. "Current status of WiseStackAI services."
@@ -222,31 +222,31 @@ Create the Status page for WiseStackAI at /status.
 ## Task FP.5 — Careers Page
 
 **What gets built:**
-- `src/pages/careers.astro` — careers / jobs page
+- `apps/control-plane/src/pages/careers.astro` — careers / jobs page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
 - `docs/00-product/personas-for-marketing.md` (optional, for tone)
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
-- `src/styles/features/marketing.css`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/styles/features/marketing.css`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro, SectionHeading.astro
-- src/styles/features/marketing.css
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro, SectionHeading.astro
+- apps/control-plane/src/styles/features/marketing.css
 
 ## Task
 Create the Careers page for WiseStackAI at /careers.
 
 ### What to generate
 
-1. **Careers page** at `src/pages/careers.astro`
+1. **Careers page** at `apps/control-plane/src/pages/careers.astro`
 
    - Use MarketingLayout with title "Careers", description for jobs at WiseStackAI.
    - Hero: SectionHeading "Careers" with subtitle about building decision intelligence
@@ -269,29 +269,29 @@ Create the Careers page for WiseStackAI at /careers.
 ## Task FP.6 — Contact Page
 
 **What gets built:**
-- `src/pages/contact.astro` — contact page
+- `apps/control-plane/src/pages/contact.astro` — contact page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
-- `src/marketing/components/Container.astro`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/marketing/components/Container.astro`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro, SectionHeading.astro, Container.astro
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro, SectionHeading.astro, Container.astro
 
 ## Task
 Create the Contact page for WiseStackAI at /contact.
 
 ### What to generate
 
-1. **Contact page** at `src/pages/contact.astro`
+1. **Contact page** at `apps/control-plane/src/pages/contact.astro`
 
    - Use MarketingLayout with title "Contact", description for getting in touch.
    - SectionHeading: "Contact" with subtitle e.g. "Get in touch for sales, support, or partnerships."
@@ -311,30 +311,30 @@ Create the Contact page for WiseStackAI at /contact.
 ## Task FP.7 — Partners Page
 
 **What gets built:**
-- `src/pages/partners.astro` — partners page
+- `apps/control-plane/src/pages/partners.astro` — partners page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
-- `src/styles/features/marketing.css`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/styles/features/marketing.css`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro, SectionHeading.astro
-- src/styles/features/marketing.css
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro, SectionHeading.astro
+- apps/control-plane/src/styles/features/marketing.css
 
 ## Task
 Create the Partners page for WiseStackAI at /partners.
 
 ### What to generate
 
-1. **Partners page** at `src/pages/partners.astro`
+1. **Partners page** at `apps/control-plane/src/pages/partners.astro`
 
    - Use MarketingLayout with title "Partners", description for partnership programs.
    - SectionHeading: "Partners" with subtitle e.g. "Integrate and grow with WiseStackAI."
@@ -354,29 +354,29 @@ Create the Partners page for WiseStackAI at /partners.
 ## Task FP.8 — Cookie Policy Page
 
 **What gets built:**
-- `src/pages/cookies.astro` — cookie policy page
+- `apps/control-plane/src/pages/cookies.astro` — cookie policy page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Container.astro`
-- `src/pages/privacy.astro` (reference for structure and prose styling)
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Container.astro`
+- `apps/control-plane/src/pages/privacy.astro` (reference for structure and prose styling)
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Container.astro
-- src/pages/privacy.astro (reference for legal page layout and prose)
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Container.astro
+- apps/control-plane/src/pages/privacy.astro (reference for legal page layout and prose)
 
 ## Task
 Create the Cookie Policy page for WiseStackAI at /cookies.
 
 ### What to generate
 
-1. **Cookie Policy page** at `src/pages/cookies.astro`
+1. **Cookie Policy page** at `apps/control-plane/src/pages/cookies.astro`
 
    - Same layout pattern as terms.astro / privacy.astro: MarketingLayout, Container,
      max-w-3xl content, prose for body.
@@ -402,29 +402,29 @@ Create the Cookie Policy page for WiseStackAI at /cookies.
 ## Task FP.9 — Acceptable Use Page
 
 **What gets built:**
-- `src/pages/acceptable-use.astro` — acceptable use policy page
+- `apps/control-plane/src/pages/acceptable-use.astro` — acceptable use policy page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Container.astro`
-- `src/pages/terms.astro` (reference for legal page layout)
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Container.astro`
+- `apps/control-plane/src/pages/terms.astro` (reference for legal page layout)
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Container.astro
-- src/pages/terms.astro (reference for legal page structure)
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Container.astro
+- apps/control-plane/src/pages/terms.astro (reference for legal page structure)
 
 ## Task
 Create the Acceptable Use policy page for WiseStackAI at /acceptable-use.
 
 ### What to generate
 
-1. **Acceptable Use page** at `src/pages/acceptable-use.astro`
+1. **Acceptable Use page** at `apps/control-plane/src/pages/acceptable-use.astro`
 
    - Same layout pattern as terms.astro: MarketingLayout, Container, max-w-3xl,
      prose for body. Title "Acceptable Use", meta description, "Last updated" date.
@@ -481,8 +481,8 @@ Once FP.0–FP.9 are complete:
 | File | When to include |
 |------|------------------|
 | `docs/00-llm-context/coding-standards.md` | Every task |
-| `src/marketing/layouts/MarketingLayout.astro` | Every page task |
-| `src/marketing/components/Container.astro` | Legal and doc-style pages |
-| `src/marketing/components/Section.astro`, `SectionHeading.astro` | Multi-section marketing pages |
-| `src/styles/features/marketing.css` | When using mkt-* classes |
-| `src/pages/terms.astro` or `privacy.astro` | When matching legal page layout |
+| `apps/control-plane/src/marketing/layouts/MarketingLayout.astro` | Every page task |
+| `apps/control-plane/src/marketing/components/Container.astro` | Legal and doc-style pages |
+| `apps/control-plane/src/marketing/components/Section.astro`, `SectionHeading.astro` | Multi-section marketing pages |
+| `apps/control-plane/src/styles/features/marketing.css` | When using mkt-* classes |
+| `apps/control-plane/src/pages/terms.astro` or `privacy.astro` | When matching legal page layout |

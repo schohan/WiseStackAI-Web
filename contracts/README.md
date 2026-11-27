@@ -3,8 +3,8 @@
 These JSON Schemas document the payloads exchanged between the Astro Control Plane and the Python Execution Plane. Both services live in this repository and deploy independently.
 
 - [Schema inventory](design.md)
-- [TypeScript and Zod bindings](../src/lib/modules/cross-service-contracts/)
-- [Python and Pydantic bindings](../src-api/services/execution-plane/app/core/schemas.py)
+- [TypeScript and Zod bindings](../apps/control-plane/src/lib/modules/cross-service-contracts/)
+- [Python and Pydantic bindings](../apps/execution-plane/app/contracts/schemas.py)
 
 ## Updating a contract
 
@@ -17,6 +17,6 @@ These JSON Schemas document the payloads exchanged between the Astro Control Pla
    pnpm test:contracts
    ```
 
-4. Run the affected web and Execution Plane tests. See the [Python maintainer guide](../src-api/docs/maintaining.md) for service setup and testing.
+4. Run the affected web and Execution Plane tests. See the [Python maintainer guide](../apps/execution-plane/docs/maintaining.md) for service setup and testing.
 
 The checksum check verifies the schema files against the manifest. Runtime validators are maintained by hand, so changes to shared payloads require checking compatibility on both sides. The optional Python generator creates a separate file that the running service does not import.

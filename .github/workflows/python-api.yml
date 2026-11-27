@@ -19,7 +19,7 @@ jobs:
           --health-retries 10
     defaults:
       run:
-        working-directory: src-api/services/execution-plane
+        working-directory: apps/execution-plane
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

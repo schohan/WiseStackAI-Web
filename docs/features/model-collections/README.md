@@ -13,7 +13,7 @@ Stores org-scoped named lists of inference models so a team can reuse the same s
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Collections | A member creates or edits a list on Model Collections | `modelCollections` holds the named list for the active team | `src/lib/features/model-collections/workflows/collections/` | [spec](workflows/collections/spec.md) |
+| Collections | A member creates or edits a list on Model Collections | `modelCollections` holds the named list for the active team | `apps/control-plane/src/lib/features/model-collections/workflows/collections/` | [spec](workflows/collections/spec.md) |
 
 ## Neighbors
 

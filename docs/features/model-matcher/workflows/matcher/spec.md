@@ -34,9 +34,9 @@ Workspace UI: `/app/workspaces/:workspaceId/model-matcher`.
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/model-matcher/workflows/matcher/model-matcher.service.ts` | Create, judge, set winner |
-| `src/lib/features/model-matcher/workflows/matcher/model-matcher.schema.ts` | `modelMatchers` document |
-| `src/lib/features/model-matcher/workflows/matcher/model-matcher-http.ts` | Auth and permission wrapper for routes |
-| `src/lib/features/model-matcher/workflows/matcher/matcher-preference-ranking.ts` | Elo and win-loss |
-| `src/lib/modules/model-matcher-backend-client/` | Execution Plane client. Stays a platform module |
-| `src/components/model-matcher/` | Wizard and results. Stay under `src/components/` |
+| `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/model-matcher.service.ts` | Create, judge, set winner |
+| `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/model-matcher.schema.ts` | `modelMatchers` document |
+| `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/model-matcher-http.ts` | Auth and permission wrapper for routes |
+| `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/matcher-preference-ranking.ts` | Elo and win-loss |
+| `apps/control-plane/src/lib/modules/model-matcher-backend-client/` | Execution Plane client. Stays a platform module |
+| `apps/control-plane/src/components/model-matcher/` | Wizard and results. Stay under `apps/control-plane/src/components/` |

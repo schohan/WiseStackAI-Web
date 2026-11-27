@@ -297,7 +297,7 @@ Live plan: `src-api/IMPLEMENTATION-PLAN.md`. Poll stays the web contract. Callba
 - [x] `/readyz` fails when the job database is unreachable
 - [x] Web clients unwrap FastAPI `detail.error` so a missing eval refunds and a missing synthesis job fails
 - [x] GitHub Actions job runs ruff, black, and pytest
-- [x] Plans and `src-api/docs/` match the durable job store and live runners
+- [x] Plans and `apps/execution-plane/docs/` match the durable job store and live runners
 
 ## Review
 - `/readyz` pings the job database. Missing eval and synthesis jobs fail from the FastAPI `detail` envelope. CI runs ruff, black, and pytest.

@@ -1,6 +1,6 @@
 # Evaluation Platform — Web (Astro) Implementation Plan
 
-> **Superseded for execution work.** The live plan is [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md).
+> **Superseded for execution work.** The live plan is [`src-api/IMPLEMENTATION-PLAN.md`](../apps/execution-plane/docs/archive/implementation-plan.md).
 >
 > Withdrawn: BullMQ, Redis workers, sandbox containers, DeepEval, TruLens, LangSmith, and Bedrock SDKs. Do not implement those items from the sections below.
 >
@@ -15,8 +15,8 @@ The Astro app and the Python Execution Plane live in this repository and deploy 
 | Bucket | Project | Plan |
 |---|---|---|
 | **Frontend / UI** (TypeScript, Astro + Svelte 5) | this repo | this document |
-| **Control Plane** (TypeScript, Astro API, poll) | this repo | [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md) |
-| **Execution Plane** (Python / FastAPI) | this repo, `src-api/services/execution-plane/` | [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md) |
+| **Control Plane** (TypeScript, Astro API, poll) | this repo | [`src-api/IMPLEMENTATION-PLAN.md`](../apps/execution-plane/docs/archive/implementation-plan.md) |
+| **Execution Plane** (Python / FastAPI) | this repo, `apps/execution-plane/` | [`src-api/IMPLEMENTATION-PLAN.md`](../apps/execution-plane/docs/archive/implementation-plan.md) |
 
 **Cross-cutting:** the JSON Schemas under [`contracts/`](../contracts/) are the **canonical source** for every wire format that crosses a service boundary. Both applications use these contracts for their shared payloads. See [`contracts/README.md`](../contracts/README.md) for the sync workflow.
 
@@ -61,18 +61,18 @@ Astro SSR + API   ◄────────  Realtime Gateway (SSE)        ◄
 
 | Path | Purpose | design.md |
 |------|---------|-----------|
-| `src/lib/modules/cross-service-contracts/` | Zod-validated TS types derived from `contracts/*.schema.json` | yes |
-| `src/lib/modules/eval-orchestrator/` | BullMQ producer, dispatcher to Python Execution Plane, status monitor | yes |
-| `src/lib/modules/trace-metadata/` | Trace metadata persistence + indexing (Mongo) | yes |
-| `src/lib/modules/metrics-aggregation/` | Aggregate evaluation metrics, historical trend analysis | yes |
-| `src/lib/modules/realtime/` | SSE gateway for live UI updates | yes |
+| `apps/control-plane/src/lib/modules/cross-service-contracts/` | Zod-validated TS types derived from `contracts/*.schema.json` | yes |
+| `apps/control-plane/src/lib/modules/eval-orchestrator/` | BullMQ producer, dispatcher to Python Execution Plane, status monitor | yes |
+| `apps/control-plane/src/lib/modules/trace-metadata/` | Trace metadata persistence + indexing (Mongo) | yes |
+| `apps/control-plane/src/lib/modules/metrics-aggregation/` | Aggregate evaluation metrics, historical trend analysis | yes |
+| `apps/control-plane/src/lib/modules/realtime/` | SSE gateway for live UI updates | yes |
 
 ### 2.2 New TypeScript / Svelte UI
 
 | Path | Purpose | design.md |
 |------|---------|-----------|
-| `src/components/evaluations/trace/` | TraceViewer, TraceTimeline, TraceStep, DiffViewer | yes |
-| `src/components/evaluations/metrics/` | MetricsDashboard, TrendChart, HistoricalComparison | yes |
+| `apps/control-plane/src/lib/features/evaluations/ui/trace/` | TraceViewer, TraceTimeline, TraceStep, DiffViewer | yes |
+| `apps/control-plane/src/lib/features/evaluations/ui/metrics/` | MetricsDashboard, TrendChart, HistoricalComparison | yes |
 
 ### 2.3 New cross-cutting (this repo)
 
@@ -85,21 +85,21 @@ Astro SSR + API   ◄────────  Realtime Gateway (SSE)        ◄
 
 | Path | Change |
 |------|--------|
-| `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Replace `runEvaluation` body with **enqueue** to `eval-orchestrator`; keep credit reservation, status transitions; remove inline mock execution. |
-| `src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | Align statuses with spec (`queued`, `running`, `completed`, `failed`, `cancelled`); ensure `progress: { completed, total }` and per-model `errorDetails`. |
-| `src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | Add `updateProgress`, `recordPerModelError`. |
-| `src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/run.ts` | Return **202 Accepted** with `runId`; clients poll status or subscribe via `/realtime`. |
-| `src/pages/api/internal/evaluations/[runId]/status.ts` | NEW — accepts `ExecutionStatusUpdate` from Python (token-gated). |
-| `src/pages/api/internal/evaluations/[runId]/trace.ts` | NEW — accepts batched `TraceEvent`s from Python (token-gated). |
-| `src/pages/api/internal/evaluations/[runId]/result.ts` | NEW — accepts final `EvaluationResult` from Python (token-gated, idempotent). |
-| `src/components/evaluations/EvaluationResultsDashboard.svelte` | Subscribe to live progress + trace stream via realtime gateway. |
-| `src/components/evaluations/EvaluationWizard.svelte` | Step 5 (Execution) shows live progress from realtime gateway, not optimistic UI. |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Replace `runEvaluation` body with **enqueue** to `eval-orchestrator`; keep credit reservation, status transitions; remove inline mock execution. |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | Align statuses with spec (`queued`, `running`, `completed`, `failed`, `cancelled`); ensure `progress: { completed, total }` and per-model `errorDetails`. |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | Add `updateProgress`, `recordPerModelError`. |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/run.ts` | Return **202 Accepted** with `runId`; clients poll status or subscribe via `/realtime`. |
+| `apps/control-plane/src/pages/api/internal/evaluations/[runId]/status.ts` | NEW — accepts `ExecutionStatusUpdate` from Python (token-gated). |
+| `apps/control-plane/src/pages/api/internal/evaluations/[runId]/trace.ts` | NEW — accepts batched `TraceEvent`s from Python (token-gated). |
+| `apps/control-plane/src/pages/api/internal/evaluations/[runId]/result.ts` | NEW — accepts final `EvaluationResult` from Python (token-gated, idempotent). |
+| `apps/control-plane/src/lib/features/evaluations/ui/EvaluationResultsDashboard.svelte` | Subscribe to live progress + trace stream via realtime gateway. |
+| `apps/control-plane/src/lib/features/evaluations/ui/EvaluationWizard.svelte` | Step 5 (Execution) shows live progress from realtime gateway, not optimistic UI. |
 | `docs/02-architecture/02-containers.md` | Replace single-process mention with 4-container diagram; note that Python services live in a separate repo. |
 | `docs/03-modules/evaluation/module-context.md` | Update to reflect orchestration-only role; link out to new modules + Python service plan. |
 
 ### 2.5 Backend scope
 
-The [Execution Plane implementation plan](../src-api/IMPLEMENTATION-PLAN.md) covers FastAPI, dataset normalization, execution, and Pydantic bindings for the shared contracts.
+The [Execution Plane implementation plan](../apps/execution-plane/docs/archive/implementation-plan.md) covers FastAPI, dataset normalization, execution, and Pydantic bindings for the shared contracts.
 
 ---
 
@@ -109,13 +109,13 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
 
 ### Phase A — Contracts + Infra Foundation (1 week)
 
-**Outcomes:** JSON schemas frozen and committed. Redis, BullMQ, and a separate Python repo are withdrawn. The execution plane is `src-api/services/execution-plane/`.
+**Outcomes:** JSON schemas frozen and committed. Redis, BullMQ, and a separate Python repo are withdrawn. The execution plane is `apps/execution-plane/`.
 
 - [ ] **A1** `contracts/` — write the evaluation JSON Schemas from §5 of `eval-requirements.md` (`EvalRunRequest`, `ExecutionStatusUpdate`, `TraceEvent`, `ToolCallPayload`, `ToolResultPayload`, `EvaluationResult`).
 - [ ] **A2** `contracts/.checksums.txt` — sha256 manifest committed; CI step verifies.
-- [ ] **A3** `src/lib/modules/cross-service-contracts/` — TS types + zod validators derived from JSON schemas (commit generated output, regenerate via script).
+- [ ] **A3** `apps/control-plane/src/lib/modules/cross-service-contracts/` — TS types + zod validators derived from JSON schemas (commit generated output, regenerate via script).
 - [ ] **A4** Withdrawn. Do not add a BullMQ `eval-worker` or Redis for evaluations.
-- [ ] **A5** Add `bullmq` + `ioredis` to `package.json`; add Redis URL to `src/lib/config.ts` (`REDIS_URL`).
+- [ ] **A5** Add `bullmq` + `ioredis` to `package.json`; add Redis URL to `apps/control-plane/src/lib/config.ts` (`REDIS_URL`).
 - [ ] **A6** Document the 4-bucket architecture in `docs/02-architecture/05-eval-pipeline.md` (with a link to `src-api/`).
 - [ ] **A7** Sync the schemas into the Python project (manual copy on first round; see `contracts/README.md`).
 
@@ -138,7 +138,7 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
   - `POST /api/internal/evaluations/:runId/trace` — batched `TraceEvent`s.
   - `POST /api/internal/evaluations/:runId/result` — final `EvaluationResult` (idempotent).
 - [ ] **B4** Update `POST /api/orgs/:orgId/evaluations/:evaluationId/run` to return `202 Accepted { runId }`.
-- [ ] **B5** Add `EvaluationStatus = "queued" | "running" | "completed" | "failed" | "cancelled"`; migrate existing data (`pending` → `queued`) via `src/lib/db/migrations/004-evaluation-status-rename.ts`.
+- [ ] **B5** Add `EvaluationStatus = "queued" | "running" | "completed" | "failed" | "cancelled"`; migrate existing data (`pending` → `queued`) via `apps/control-plane/src/lib/db/migrations/004-evaluation-status-rename.ts`.
 - [ ] **B6** Add `progress: { completed, total }` updates from status callback handler.
 - [ ] **B7** Withdrawn. There is no eval worker process.
 - [ ] **B8** Update `evaluations.test.ts` and friends to assert 202 + later poll for completed status (use a fake worker in tests).
@@ -151,10 +151,10 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
 
 **Outcomes:** Traces persisted in MongoDB metadata collections; UI subscribes to live trace events; diff viewer shows expected vs actual.
 
-- [ ] **C1** `src/lib/modules/trace-metadata/` — collections `traces`, `traceEvents`; `TraceMetadataService.recordEvent`, `.getTraceForRun`, `.queryEvents`, `.diffTraces`.
-- [ ] **C2** `src/lib/modules/realtime/` — SSE endpoint `GET /api/orgs/:orgId/evaluations/:runId/stream`; `RealtimeEventBus` interface (in-process default; future Redis Pub/Sub swap).
+- [ ] **C1** `apps/control-plane/src/lib/modules/trace-metadata/` — collections `traces`, `traceEvents`; `TraceMetadataService.recordEvent`, `.getTraceForRun`, `.queryEvents`, `.diffTraces`.
+- [ ] **C2** `apps/control-plane/src/lib/modules/realtime/` — SSE endpoint `GET /api/orgs/:orgId/evaluations/:runId/stream`; `RealtimeEventBus` interface (in-process default; future Redis Pub/Sub swap).
 - [ ] **C3** The trace-callback handler from B3 publishes events to the `RealtimeEventBus` after persisting metadata.
-- [ ] **C4** `src/components/evaluations/trace/` — TraceViewer + TraceTimeline + TraceStep + various Card components + DiffViewer (Svelte 5 runes).
+- [ ] **C4** `apps/control-plane/src/lib/features/evaluations/ui/trace/` — TraceViewer + TraceTimeline + TraceStep + various Card components + DiffViewer (Svelte 5 runes).
 - [ ] **C5** `EvaluationResultsDashboard.svelte` adds a "Trace" tab; `EvaluationWizard.svelte` Step 5 streams live progress.
 
 **Verification:** Open a running eval in the UI → see step-by-step tool calls appear live → view diff between expected vs actual trace for any sample.
@@ -165,9 +165,9 @@ Each phase ends with a runnable, demoable state. Earlier phases unblock later on
 
 **Outcomes:** Historical trend dashboards; "what changed since last run?" view; continuous-evaluation hooks.
 
-- [ ] **D1** `src/lib/modules/metrics-aggregation/` — collections `metrics_runs`, `metrics_rollups`; `MetricsAggregationService.recordRun`, `.queryTrend`, `.compareRuns(runIdA, runIdB)`, `.rankModels`, `.whatChanged`.
+- [ ] **D1** `apps/control-plane/src/lib/modules/metrics-aggregation/` — collections `metrics_runs`, `metrics_rollups`; `MetricsAggregationService.recordRun`, `.queryTrend`, `.compareRuns(runIdA, runIdB)`, `.rankModels`, `.whatChanged`.
 - [ ] **D2** Result-callback handler from B3 invokes `MetricsAggregationService.recordRun` after persisting the result.
-- [ ] **D3** `src/components/evaluations/metrics/` — MetricsDashboard, TrendChart (sparkline), HistoricalComparison (side-by-side run diff), ModelRankingTable, MetricCard, ParetoChart.
+- [ ] **D3** `apps/control-plane/src/lib/features/evaluations/ui/metrics/` — MetricsDashboard, TrendChart (sparkline), HistoricalComparison (side-by-side run diff), ModelRankingTable, MetricCard, ParetoChart.
 - [ ] **D4** Withdrawn. Do not schedule repeat runs with BullMQ. Drift submits a normal eval run from the web app.
 
 **Verification:** Org dashboard shows tool_accuracy / completion_rate / task_success_rate trends across last N runs; toggle continuous → next scheduled run appears in queue.
@@ -219,7 +219,7 @@ graph LR
 ## 5. Backwards Compatibility & Migration
 
 - The current synchronous `runEvaluation` mock path stays alive **only through Phase B**; once Python's Phase 1 lands, the Python service is the sole executor.
-- Existing data with `status = "pending"` is migrated to `"queued"` in `src/lib/db/migrations/004-evaluation-status-rename.ts` during Phase B.
+- Existing data with `status = "pending"` is migrated to `"queued"` in `apps/control-plane/src/lib/db/migrations/004-evaluation-status-rename.ts` during Phase B.
 - Existing `recommendations` shape (`EvaluationRecommendationSet`) stays unchanged — Python computes the same shape and posts it via callback.
 - Old `/run` route signature stays POST; only the **response code** flips from 200 → 202 and the body contains `runId` only (results no longer inline).
 
@@ -259,16 +259,16 @@ Start in this order — each `design.md` is the authoritative spec for that modu
 1. [`contracts/README.md`](../contracts/README.md) — sync workflow & ownership; **read first**.
 2. [`contracts/design.md`](../contracts/design.md) — schema inventory.
 3. [`infra/design.md`](../infra/design.md) — get the local stack running.
-4. [`src/lib/modules/cross-service-contracts/design.md`](../src/lib/modules/cross-service-contracts/design.md)
-5. [`src/lib/modules/eval-orchestrator/design.md`](../src/lib/modules/eval-orchestrator/design.md)
-6. [`src/lib/modules/trace-metadata/design.md`](../src/lib/modules/trace-metadata/design.md)
-7. [`src/lib/modules/realtime/design.md`](../src/lib/modules/realtime/design.md)
-8. [`src/components/evaluations/trace/design.md`](../src/components/evaluations/trace/design.md)
-9. [`src/lib/modules/metrics-aggregation/design.md`](../src/lib/modules/metrics-aggregation/design.md)
-10. [`src/components/evaluations/metrics/design.md`](../src/components/evaluations/metrics/design.md)
+4. [`apps/control-plane/src/lib/modules/cross-service-contracts/design.md`](../apps/control-plane/src/lib/modules/cross-service-contracts/design.md)
+5. [`apps/control-plane/src/lib/modules/eval-orchestrator/design.md`](../apps/control-plane/src/lib/modules/eval-orchestrator/design.md)
+6. [`apps/control-plane/src/lib/modules/trace-metadata/design.md`](../apps/control-plane/src/lib/modules/trace-metadata/design.md)
+7. [`apps/control-plane/src/lib/modules/realtime/design.md`](../apps/control-plane/src/lib/modules/realtime/design.md)
+8. [`apps/control-plane/src/lib/features/evaluations/ui/trace/design.md`](../apps/control-plane/src/lib/features/evaluations/ui/trace/design.md)
+9. [`apps/control-plane/src/lib/modules/metrics-aggregation/design.md`](../apps/control-plane/src/lib/modules/metrics-aggregation/design.md)
+10. [`apps/control-plane/src/lib/features/evaluations/ui/metrics/design.md`](../apps/control-plane/src/lib/features/evaluations/ui/metrics/design.md)
 
 **Python Execution Plane**
 
-1. [Build and deployment](../src-api/README.md)
-2. [Implementation plan](../src-api/IMPLEMENTATION-PLAN.md)
+1. [Build and deployment](../apps/execution-plane/README.md)
+2. [Implementation plan](../apps/execution-plane/docs/archive/implementation-plan.md)
 3. [Shared contracts](../contracts/README.md)

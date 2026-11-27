@@ -1,6 +1,6 @@
 # Eval Module — Phased Web Implementation Plan (Mock-First)
 
-> **Superseded for execution work.** The live plan is [`src-api/IMPLEMENTATION-PLAN.md`](../src-api/IMPLEMENTATION-PLAN.md).
+> **Superseded for execution work.** The live plan is [`src-api/IMPLEMENTATION-PLAN.md`](../apps/execution-plane/docs/archive/implementation-plan.md).
 >
 > Withdrawn: BullMQ, Redis, `eval-orchestrator` as a queue, sandbox containers, DeepEval, TruLens, LangSmith, and Bedrock SDKs. The web services already POST to the execution plane and poll. Do not add a worker to replace that.
 >
@@ -51,7 +51,7 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 ### 4.1 Contracts
 - [x] **0.1** Write the seven JSON Schemas under `contracts/` (per `contracts/design.md` §Schema Inventory). Pin `$id` versions.
 - [x] **0.2** Add `contracts/.checksums.txt` (sha256 manifest); add `scripts/contracts-check.ts` invoked from `pnpm test:contracts`.
-- [x] **0.3** Build `src/lib/modules/cross-service-contracts/` per its `design.md` (zod validators + parsers + `ContractValidationError`). _Note: codegen script (`contracts-build-ts.ts`) deferred — schemas are hand-mirrored with checksum drift detection. Promote to codegen when contracts churn settles._
+- [x] **0.3** Build `apps/control-plane/src/lib/modules/cross-service-contracts/` per its `design.md` (zod validators + parsers + `ContractValidationError`). _Note: codegen script (`contracts-build-ts.ts`) deferred — schemas are hand-mirrored with checksum drift detection. Promote to codegen when contracts churn settles._
 
 ### 4.2 Mock service skeleton
 - [x] **0.4** Create `mocks/execution-plane/` (own `package.json`, `tsconfig.json` extending root, `README.md`).
@@ -64,7 +64,7 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 - [x] **0.7** `src/callback-client.ts` — outbound `POST` to `${CONTROL_PLANE_CALLBACK_URL}/api/internal/evaluations/:run_id/{status,trace,result}` with the same bearer.
 - [x] **0.8** `src/scenarios/index.ts` registry + initial `success-fast.ts` (running → completed, deterministic mock metrics).
 - [x] **0.9** `src/job-registry.ts` — in-memory `run_id → { status, abort }` map.
-- [x] **0.10** `src/test-harness.ts` — programmatic `startMockForTest({ scenario, port? })` returning `{ url, stop() }` for vitest.
+- [x] **0.10** `apps/control-plane/src/test-harness.ts` — programmatic `startMockForTest({ scenario, port? })` returning `{ url, stop() }` for vitest.
 
 ### 4.3 Wiring
 - [x] **0.11** Root `package.json` scripts: `mock:execution-plane`, `dev:full` (via `concurrently`), `test:contracts`, `check:isolation`.
@@ -96,7 +96,7 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 - [ ] **1.4** Withdrawn. There is no `scripts/eval-worker.ts`.
 
 ### 5.3 Refactor existing eval flow
-- [ ] **1.5** Migration `src/lib/db/migrations/004-evaluation-status-rename.ts`: `pending → queued`. Update `evaluation.schema.ts` enum to `"queued" | "running" | "completed" | "failed" | "cancelled"`. Update `evaluation.repository.ts` (`updateProgress`, `recordPerModelError`).
+- [ ] **1.5** Migration `apps/control-plane/src/lib/db/migrations/004-evaluation-status-rename.ts`: `pending → queued`. Update `evaluation.schema.ts` enum to `"queued" | "running" | "completed" | "failed" | "cancelled"`. Update `evaluation.repository.ts` (`updateProgress`, `recordPerModelError`).
 - [ ] **1.6** Refactor `EvaluationService.runEvaluation`:
   - Keep credit reservation, status guard, scenario lookup.
   - Build `EvalRunRequest` (validated by `cross-service-contracts`).
@@ -128,8 +128,8 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 **Outcome:** `TraceEvent`s sent by the mock are persisted in Mongo and streamed to the UI over SSE. Trace and Diff viewers render live.
 
 ### 6.1 Modules
-- [ ] **2.1** `src/lib/modules/trace-metadata/` — collections (`traces`, `traceEvents`), `TraceMetadataService.recordEvent / .getTraceForRun / .queryEvents / .diffTraces`, indexes.
-- [ ] **2.2** `src/lib/modules/realtime/` — SSE endpoint `GET /api/orgs/:orgId/evaluations/:runId/stream`; `RealtimeEventBus` interface (in-process default; Redis Pub/Sub swap deferred).
+- [ ] **2.1** `apps/control-plane/src/lib/modules/trace-metadata/` — collections (`traces`, `traceEvents`), `TraceMetadataService.recordEvent / .getTraceForRun / .queryEvents / .diffTraces`, indexes.
+- [ ] **2.2** `apps/control-plane/src/lib/modules/realtime/` — SSE endpoint `GET /api/orgs/:orgId/evaluations/:runId/stream`; `RealtimeEventBus` interface (in-process default; Redis Pub/Sub swap deferred).
 - [ ] **2.3** Trace callback handler persists events then publishes to bus.
 
 ### 6.2 Mock support
@@ -137,7 +137,7 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 - [ ] **2.5** Existing scenarios start emitting minimal trace events too, so Phase-1 flows still produce some history.
 
 ### 6.3 UI
-- [ ] **2.6** `src/components/evaluations/trace/` — `TraceViewer`, `TraceTimeline`, `TraceStep`, `DiffViewer` (Svelte 5 runes).
+- [ ] **2.6** `apps/control-plane/src/lib/features/evaluations/ui/trace/` — `TraceViewer`, `TraceTimeline`, `TraceStep`, `DiffViewer` (Svelte 5 runes).
 - [ ] **2.7** `EvaluationResultsDashboard.svelte` adds Trace tab; `EvaluationWizard.svelte` Step 5 streams progress.
 
 ### 6.4 Verification
@@ -150,10 +150,10 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 
 **Outcome:** Historical trend dashboards. Driven by mock-emitted metrics until Python lands.
 
-- [ ] **3.1** `src/lib/modules/metrics-aggregation/` — collections (`metrics_runs`, `metrics_rollups`), `MetricsAggregationService.recordRun / .queryTrend / .compareRuns / .rankModels / .whatChanged`.
+- [ ] **3.1** `apps/control-plane/src/lib/modules/metrics-aggregation/` — collections (`metrics_runs`, `metrics_rollups`), `MetricsAggregationService.recordRun / .queryTrend / .compareRuns / .rankModels / .whatChanged`.
 - [ ] **3.2** Result-callback handler invokes `MetricsAggregationService.recordRun` after persisting result.
 - [ ] **3.3** Mock posts realistic per-run metrics; new scenarios `trend-improving`, `trend-regressing`, `trend-flaky` to drive UI charts.
-- [ ] **3.4** `src/components/evaluations/metrics/` — `MetricsDashboard`, `TrendChart`, `HistoricalComparison`, `ModelRankingTable`, `MetricCard`, `ParetoChart`.
+- [ ] **3.4** `apps/control-plane/src/lib/features/evaluations/ui/metrics/` — `MetricsDashboard`, `TrendChart`, `HistoricalComparison`, `ModelRankingTable`, `MetricCard`, `ParetoChart`.
 - [ ] **3.5** Withdrawn. Do not schedule continuous eval with BullMQ. Drift re-checks already submit a normal `POST /evals/run` from the web app.
 
 **Verify:** Historical only. Do not add a queue to prove this phase.
@@ -175,7 +175,7 @@ Critical path on the web side is unchanged: 0 → 1 → 2 → 4 → 5. Phase 3 p
 
 ## 9. Phase 5 — Real Python Cutover
 
-**Trigger:** The Python service in `src-api/services/execution-plane/` is the process behind `EXECUTION_PLANE_URL`. Routes are `/evals/*`, not `/internal/eval/*`. Callbacks are the later phase in the live plan. They do not block cutover.
+**Trigger:** The Python service in `apps/execution-plane/` is the process behind `EXECUTION_PLANE_URL`. Routes are `/evals/*`, not `/internal/eval/*`. Callbacks are the later phase in the live plan. They do not block cutover.
 
 - [ ] **5.1** Cross-language fixture suite: every fixture under `mocks/execution-plane/fixtures/` is also consumed by Python's `pytest`. Both must accept the same files.
 - [ ] **5.2** `infra/docker-compose.yml`: pin `wisestack/execution-plane:<tag>`; document override in `infra/docker-compose.override.yml.example`.
@@ -268,7 +268,7 @@ Scenario selection precedence:
 ### 10.5 Independence requirements (hard rules)
 
 - No imports from `src/` source code (no Mongo, no Redis, no Astro).
-- May import zod schemas from `src/lib/modules/cross-service-contracts/` via TS path mapping (`@contracts/*`) **only**; this keeps the mock honest about wire format.
+- May import zod schemas from `apps/control-plane/src/lib/modules/cross-service-contracts/` via TS path mapping (`@contracts/*`) **only**; this keeps the mock honest about wire format.
 - Pure Node + TypeScript; runs under `tsx` (already a root dev-dep). No bundler, no docker required for local dev.
 - Single `npm run mock:execution-plane` starts it; `Ctrl-C` / SIGTERM stops it cleanly (drain in-flight scenarios within 5s, then force-abort).
 - In-process programmatic API (`startMockExecutionPlane`) for vitest — no port collision in CI by binding `port: 0` and returning the bound URL.
@@ -345,5 +345,5 @@ Scenario selection precedence:
 - [`tasks/eval-implementation-plan.md`](./eval-implementation-plan.md) — master architectural plan (modules, contracts, sequencing, DoD).
 - [`contracts/design.md`](../contracts/design.md) — schema inventory (canonical wire formats).
 - [`infra/design.md`](../infra/design.md) — local stack (`docker-compose`, env wiring).
-- [`src/lib/modules/cross-service-contracts/design.md`](../src/lib/modules/cross-service-contracts/design.md) — TS contract module.
-- [`src/lib/modules/eval-orchestrator/design.md`](../src/lib/modules/eval-orchestrator/design.md) — orchestrator module.
+- [`apps/control-plane/src/lib/modules/cross-service-contracts/design.md`](../apps/control-plane/src/lib/modules/cross-service-contracts/design.md) — TS contract module.
+- [`apps/control-plane/src/lib/modules/eval-orchestrator/design.md`](../apps/control-plane/src/lib/modules/eval-orchestrator/design.md) — orchestrator module.

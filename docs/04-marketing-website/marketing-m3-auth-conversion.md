@@ -4,7 +4,7 @@ Build the login, registration, and auth-aware navigation that bridge the marketi
 
 **Prerequisites:**
 - Phase M1 complete (MarketingLayout, Navbar, marketing CSS)
-- Auth module from Phase 1 of the app project plan (Better Auth integration — `src/lib/auth.ts`, `src/lib/auth-client.ts`, `src/lib/auth-state.svelte.ts`)
+- Auth module from Phase 1 of the app project plan (Better Auth integration — `apps/control-plane/src/lib/auth.ts`, `apps/control-plane/src/lib/auth-client.ts`, `apps/control-plane/src/lib/auth-state.svelte.ts`)
 
 ---
 
@@ -24,17 +24,17 @@ All three tasks can be built in parallel.
 ## Task M3.1 — Login Page
 
 **What gets built:**
-- `src/pages/login.astro` — login page
-- `src/marketing/components/LoginForm.svelte` — interactive login form (Svelte 5)
+- `apps/control-plane/src/pages/login.astro` — login page
+- `apps/control-plane/src/marketing/components/LoginForm.svelte` — interactive login form (Svelte 5)
 
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md` (Svelte 5, CSS sections)
 - `docs/03-modules/auth/module-context.md`
-- `src/lib/auth-client.ts` (Better Auth client)
-- `src/styles/components.css` (form classes)
-- `src/styles/features/marketing.css`
-- `src/layouts/Layout.astro`
+- `apps/control-plane/src/lib/auth-client.ts` (Better Auth client)
+- `apps/control-plane/src/styles/components.css` (form classes)
+- `apps/control-plane/src/styles/features/marketing.css`
+- `apps/control-plane/src/layouts/Layout.astro`
 
 ### Prompt
 
@@ -43,10 +43,10 @@ All three tasks can be built in parallel.
 - docs/00-llm-context/system-summary.md (product, auth setup, route separation)
 - docs/00-llm-context/coding-standards.md (Svelte 5 runes, CSS, Astro patterns)
 - docs/03-modules/auth/module-context.md (auth module details)
-- src/lib/auth-client.ts (Better Auth client for browser)
-- src/styles/components.css (form-group, form-label, form-input, btn-* classes)
-- src/styles/features/marketing.css (mkt-* classes)
-- src/layouts/Layout.astro (base layout)
+- apps/control-plane/src/lib/auth-client.ts (Better Auth client for browser)
+- apps/control-plane/src/styles/components.css (form-group, form-label, form-input, btn-* classes)
+- apps/control-plane/src/styles/features/marketing.css (mkt-* classes)
+- apps/control-plane/src/layouts/Layout.astro (base layout)
 
 ## Task
 Build the login page for WiseStackAI. This page allows users to sign in with email/password
@@ -54,7 +54,7 @@ or OAuth providers, then redirects them to the /app dashboard.
 
 ### What to generate
 
-1. **LoginForm** at `src/marketing/components/LoginForm.svelte`
+1. **LoginForm** at `apps/control-plane/src/marketing/components/LoginForm.svelte`
 
    An interactive login form using Better Auth client.
 
@@ -159,7 +159,7 @@ or OAuth providers, then redirects them to the /app dashboard.
    - Disable submit button while loading
    - Clear error on new submission attempt
 
-2. **Login page** at `src/pages/login.astro`
+2. **Login page** at `apps/control-plane/src/pages/login.astro`
 
    Uses a minimal layout (not MarketingLayout — no nav/footer, just centered form).
 
@@ -204,17 +204,17 @@ or OAuth providers, then redirects them to the /app dashboard.
 ## Task M3.2 — Register Page
 
 **What gets built:**
-- `src/pages/register.astro` — registration page
-- `src/marketing/components/RegisterForm.svelte` — interactive registration form (Svelte 5)
+- `apps/control-plane/src/pages/register.astro` — registration page
+- `apps/control-plane/src/marketing/components/RegisterForm.svelte` — interactive registration form (Svelte 5)
 
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
 - `docs/03-modules/auth/module-context.md`
-- `src/lib/auth-client.ts`
-- `src/styles/components.css`
-- `src/styles/features/marketing.css`
-- `src/layouts/Layout.astro`
+- `apps/control-plane/src/lib/auth-client.ts`
+- `apps/control-plane/src/styles/components.css`
+- `apps/control-plane/src/styles/features/marketing.css`
+- `apps/control-plane/src/layouts/Layout.astro`
 
 ### Prompt
 
@@ -223,10 +223,10 @@ or OAuth providers, then redirects them to the /app dashboard.
 - docs/00-llm-context/system-summary.md
 - docs/00-llm-context/coding-standards.md (Svelte 5 runes, CSS)
 - docs/03-modules/auth/module-context.md
-- src/lib/auth-client.ts (Better Auth client)
-- src/styles/components.css (form classes)
-- src/styles/features/marketing.css
-- src/layouts/Layout.astro
+- apps/control-plane/src/lib/auth-client.ts (Better Auth client)
+- apps/control-plane/src/styles/components.css (form classes)
+- apps/control-plane/src/styles/features/marketing.css
+- apps/control-plane/src/layouts/Layout.astro
 
 ## Task
 Build the registration page for WiseStackAI. This page allows new users to create an account
@@ -234,7 +234,7 @@ Build the registration page for WiseStackAI. This page allows new users to creat
 
 ### What to generate
 
-1. **RegisterForm** at `src/marketing/components/RegisterForm.svelte`
+1. **RegisterForm** at `apps/control-plane/src/marketing/components/RegisterForm.svelte`
 
    An interactive registration form.
 
@@ -365,7 +365,7 @@ Build the registration page for WiseStackAI. This page allows new users to creat
    }
    ```
 
-2. **Register page** at `src/pages/register.astro`
+2. **Register page** at `apps/control-plane/src/pages/register.astro`
 
    Same minimal layout as login (no nav/footer).
 
@@ -412,25 +412,25 @@ Build the registration page for WiseStackAI. This page allows new users to creat
 ## Task M3.3 — Auth-Aware Navigation
 
 **What gets built:**
-- Updated `src/marketing/components/Navbar.astro` to support auth state
-- `src/marketing/components/NavbarAuth.svelte` — auth-aware CTA section (Svelte 5)
+- Updated `apps/control-plane/src/marketing/components/Navbar.astro` to support auth state
+- `apps/control-plane/src/marketing/components/NavbarAuth.svelte` — auth-aware CTA section (Svelte 5)
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/lib/auth-client.ts`
-- `src/lib/auth-state.svelte.ts`
-- `src/marketing/components/Navbar.astro` (existing from M1.3)
-- `src/marketing/components/NavbarMobile.svelte` (existing from M1.3)
+- `apps/control-plane/src/lib/auth-client.ts`
+- `apps/control-plane/src/lib/auth-state.svelte.ts`
+- `apps/control-plane/src/marketing/components/Navbar.astro` (existing from M1.3)
+- `apps/control-plane/src/marketing/components/NavbarMobile.svelte` (existing from M1.3)
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md (Svelte 5 runes)
-- src/lib/auth-client.ts (Better Auth client)
-- src/lib/auth-state.svelte.ts (reactive auth state)
-- src/marketing/components/Navbar.astro (current navbar)
-- src/marketing/components/NavbarMobile.svelte (current mobile menu)
+- apps/control-plane/src/lib/auth-client.ts (Better Auth client)
+- apps/control-plane/src/lib/auth-state.svelte.ts (reactive auth state)
+- apps/control-plane/src/marketing/components/Navbar.astro (current navbar)
+- apps/control-plane/src/marketing/components/NavbarMobile.svelte (current mobile menu)
 
 ## Task
 Update the marketing navbar to be auth-aware. When a user is logged in, the nav should show
@@ -438,7 +438,7 @@ a "Go to Dashboard" button instead of "Log in" / "Get Started Free".
 
 ### What to generate
 
-1. **NavbarAuth** at `src/marketing/components/NavbarAuth.svelte`
+1. **NavbarAuth** at `apps/control-plane/src/marketing/components/NavbarAuth.svelte`
 
    A small Svelte 5 component that checks auth state and renders the appropriate CTA.
 

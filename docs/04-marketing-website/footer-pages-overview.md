@@ -6,7 +6,7 @@ This document organizes the creation of all pages linked from the marketing webs
 
 ## Goal
 
-- **Inventory:** Capture every internal link in `src/marketing/components/Footer.astro`.
+- **Inventory:** Capture every internal link in `apps/control-plane/src/marketing/components/Footer.astro`.
 - **Coverage:** Ensure each link has a corresponding page (or in-page anchor where applicable).
 - **Consistency:** All new pages use `MarketingLayout`, marketing CSS, and existing primitives (Section, Container, SectionHeading).
 - **Quality:** Content is structured, SEO-friendly, and dark-mode ready.
@@ -15,7 +15,7 @@ This document organizes the creation of all pages linked from the marketing webs
 
 ## Footer Link Inventory
 
-The footer is defined in `src/marketing/components/Footer.astro`. All internal routes and sections:
+The footer is defined in `apps/control-plane/src/marketing/components/Footer.astro`. All internal routes and sections:
 
 | Section   | Link label         | Route / target              | Type        |
 |----------|--------------------|-----------------------------|------------|
@@ -86,7 +86,7 @@ Tasks can be executed in parallel within each phase; FP1–FP3 can be paralleliz
 ## File Organization (after plan completion)
 
 ```
-src/pages/
+apps/control-plane/src/pages/
 ├── index.astro
 ├── features.astro          # must have #model-registry, #evaluations, #drift-monitoring
 ├── pricing.astro
@@ -130,7 +130,7 @@ src/pages/
 
 ## Related docs
 
-- **Footer component:** `src/marketing/components/Footer.astro`
+- **Footer component:** `apps/control-plane/src/marketing/components/Footer.astro`
 - **Marketing layout:** `docs/06-project-plan/marketing-m1-foundation.md` (M1.2, M1.4)
 - **Content & legal pattern:** `docs/06-project-plan/marketing-m4-content-legal.md`
 - **Detailed tasks:** `docs/05-project-plan/footer-pages-plan.md`

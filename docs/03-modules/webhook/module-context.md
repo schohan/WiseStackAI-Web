@@ -62,13 +62,13 @@ history reads require `webhook.view`. Both surfaces also require the
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/webhook/webhook.schema.ts` | Interfaces for Webhook document and event types |
-| `src/lib/modules/webhook/webhook.repository.ts` | Data access for webhooks collection |
-| `src/lib/modules/webhook/webhook.service.ts` | Registration, event routing, delivery orchestration |
-| `src/lib/modules/webhook/webhook-sender.ts` | HTTP delivery with retry logic (used by background worker) |
-| `src/pages/api/orgs/[orgId]/webhooks/index.ts` | GET list, POST register |
-| `src/pages/api/orgs/[orgId]/webhooks/[webhookId]/index.ts` | GET/PUT/DELETE |
-| `src/pages/api/orgs/[orgId]/webhooks/[webhookId]/test.ts` | POST test event |
+| `apps/control-plane/src/lib/modules/webhook/webhook.schema.ts` | Interfaces for Webhook document and event types |
+| `apps/control-plane/src/lib/modules/webhook/webhook.repository.ts` | Data access for webhooks collection |
+| `apps/control-plane/src/lib/modules/webhook/webhook.service.ts` | Registration, event routing, delivery orchestration |
+| `apps/control-plane/src/lib/modules/webhook/webhook-sender.ts` | HTTP delivery with retry logic (used by background worker) |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/webhooks/index.ts` | GET list, POST register |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/webhooks/[webhookId]/index.ts` | GET/PUT/DELETE |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/webhooks/[webhookId]/test.ts` | POST test event |
 
 ## Application Use Cases
 

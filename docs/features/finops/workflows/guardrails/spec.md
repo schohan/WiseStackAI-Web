@@ -23,8 +23,8 @@ Guardrail reads and writes share the FinOps routes under `/api/orgs/:orgId/finop
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/finops/workflows/portfolio/cost-guardrail.service.ts` | Policy check and override |
-| `src/lib/features/finops/workflows/portfolio/cost-guardrail.schema.ts` | `costGuardrailPolicies` and `costGuardrailOverrides` |
-| `src/lib/features/finops/workflows/portfolio/finops-access.ts` | `enableCostGuardrails` |
+| `apps/control-plane/src/lib/features/finops/workflows/portfolio/cost-guardrail.service.ts` | Policy check and override |
+| `apps/control-plane/src/lib/features/finops/workflows/portfolio/cost-guardrail.schema.ts` | `costGuardrailPolicies` and `costGuardrailOverrides` |
+| `apps/control-plane/src/lib/features/finops/workflows/portfolio/finops-access.ts` | `enableCostGuardrails` |
 
 Code stays in `workflows/portfolio/` next to planning. The module was one folder.

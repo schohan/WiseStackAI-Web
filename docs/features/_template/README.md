@@ -12,7 +12,7 @@ What this feature does not own. Name the neighbor that does own it.
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| <workflow> | Who or what starts it | What is true when it finishes | `src/lib/features/<feature>/workflows/<workflow>/` | [spec](workflows/<workflow>/spec.md) |
+| <workflow> | Who or what starts it | What is true when it finishes | `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/` | [spec](workflows/<workflow>/spec.md) |
 
 ## Neighbors
 

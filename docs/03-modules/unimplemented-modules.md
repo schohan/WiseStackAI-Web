@@ -1,6 +1,6 @@
 # Unimplemented Modules
 
-Modules that have design specifications in `docs/03-modules/` but no code implementation in `src/lib/modules/` or `src/pages/api/`.
+Modules that have design specifications in `docs/03-modules/` but no code implementation in `apps/control-plane/src/lib/modules/` or `apps/control-plane/src/pages/api/`.
 
 Implemented capabilities are documented in [Drift](../features/drift/README.md) and [Prompts](prompts/implementation-status.md).
 
@@ -167,7 +167,7 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 - **Billing module** — Design spec: Billing events routed to webhooks.
 - **Notification module** — Design spec: Notification uses Webhook for delivery. (Notification not implemented.)
 
-*Note: `src/pages/api/webhooks/stripe.ts` is for Stripe payment webhooks, not the Webhook module. No implemented modules import or call a webhook service.*
+*Note: `apps/control-plane/src/pages/api/webhooks/stripe.ts` is for Stripe payment webhooks, not the Webhook module. No implemented modules import or call a webhook service.*
 
 ---
 

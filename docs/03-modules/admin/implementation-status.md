@@ -78,39 +78,39 @@ The Admin module provides superadmin operations for tenant management, platform 
 
 | File | Purpose |
 |------|---------|
-| `src/lib/modules/admin/admin.service.ts` | listOrganizations, getOrganizationDetail, getPlatformHealth, listUsers, runAllMigrations, runAllSeeds (plan not tier in list/detail) |
-| `src/pages/api/admin/health.ts` | GET platform health |
-| `src/pages/api/admin/setup.ts` | POST migrations + seeds |
-| `src/pages/api/admin/organizations/index.ts` | GET list, POST create |
-| `src/pages/api/admin/organizations/[orgId]/index.ts` | GET detail, PUT update |
-| `src/pages/api/admin/organizations/[orgId]/suspend.ts` | PUT suspend |
-| `src/pages/api/admin/organizations/[orgId]/activate.ts` | PUT activate |
-| `src/pages/api/admin/orgs/index.ts` | Alias: GET list, POST create |
-| `src/pages/api/admin/orgs/[orgId]/index.ts` | Alias: GET detail, PUT update |
-| `src/pages/api/admin/orgs/[orgId]/suspend.ts` | Alias: PUT suspend |
-| `src/pages/api/admin/orgs/[orgId]/activate.ts` | Alias: PUT activate |
-| `src/pages/api/admin/users/index.ts` | GET list users (paginated, search) |
-| `src/pages/api/admin/models/index.ts` | POST create model |
-| `src/pages/api/admin/models/[modelId].ts` | PUT update, DELETE deprecate |
-| `src/pages/api/admin/config/index.ts` | GET list, POST create |
-| `src/pages/api/admin/config/[key].ts` | GET by key, PUT update, DELETE (scope/scopeId query) |
-| `src/pages/api/admin/billing/[orgId].ts` | GET billing, PUT change plan |
-| `src/pages/api/admin/billing/[orgId]/credits.ts` | POST add credits (admin_grant) |
-| `src/pages/api/admin/audit/index.ts` | GET audit log (paginated, filterable) |
-| `src/lib/modules/admin/ops.service.ts` | Platform Ops queries + EP admin client |
-| `src/pages/api/admin/ops/overview.ts` | GET ops overview |
-| `src/pages/api/admin/ops/eval-runs/index.ts` | GET eval runs |
-| `src/pages/api/admin/ops/eval-runs/[runId].ts` | GET detail, POST cancel |
-| `src/pages/api/admin/ops/synthesis-jobs/index.ts` | GET synthesis jobs |
-| `src/pages/api/admin/ops/synthesis-jobs/[jobId].ts` | GET detail, POST cancel |
-| `src/pages/api/admin/ops/execution-plane/jobs.ts` | GET live queues |
-| `src/pages/api/admin/ops/execution-plane/evals/[jobId].ts` | GET live eval |
-| `src/pages/api/admin/ops/execution-plane/synthesis/[jobId].ts` | GET live synthesis |
-| `src/pages/api/admin/ops/registry-refresh-jobs/index.ts` | GET list, POST trigger |
-| `src/pages/api/admin/ops/registry-refresh-jobs/[jobId].ts` | GET detail, POST cancel |
-| `src/pages/app/admin/ops.astro` | Platform Ops page |
-| `src/pages/api/superadmin/assume-org.ts` | POST set/clear assumed org |
-| `src/pages/api/superadmin/organizations/index.ts` | GET org list for assume-org |
+| `apps/control-plane/src/lib/modules/admin/admin.service.ts` | listOrganizations, getOrganizationDetail, getPlatformHealth, listUsers, runAllMigrations, runAllSeeds (plan not tier in list/detail) |
+| `apps/control-plane/src/pages/api/admin/health.ts` | GET platform health |
+| `apps/control-plane/src/pages/api/admin/setup.ts` | POST migrations + seeds |
+| `apps/control-plane/src/pages/api/admin/organizations/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/admin/organizations/[orgId]/index.ts` | GET detail, PUT update |
+| `apps/control-plane/src/pages/api/admin/organizations/[orgId]/suspend.ts` | PUT suspend |
+| `apps/control-plane/src/pages/api/admin/organizations/[orgId]/activate.ts` | PUT activate |
+| `apps/control-plane/src/pages/api/admin/orgs/index.ts` | Alias: GET list, POST create |
+| `apps/control-plane/src/pages/api/admin/orgs/[orgId]/index.ts` | Alias: GET detail, PUT update |
+| `apps/control-plane/src/pages/api/admin/orgs/[orgId]/suspend.ts` | Alias: PUT suspend |
+| `apps/control-plane/src/pages/api/admin/orgs/[orgId]/activate.ts` | Alias: PUT activate |
+| `apps/control-plane/src/pages/api/admin/users/index.ts` | GET list users (paginated, search) |
+| `apps/control-plane/src/pages/api/admin/models/index.ts` | POST create model |
+| `apps/control-plane/src/pages/api/admin/models/[modelId].ts` | PUT update, DELETE deprecate |
+| `apps/control-plane/src/pages/api/admin/config/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/admin/config/[key].ts` | GET by key, PUT update, DELETE (scope/scopeId query) |
+| `apps/control-plane/src/pages/api/admin/billing/[orgId].ts` | GET billing, PUT change plan |
+| `apps/control-plane/src/pages/api/admin/billing/[orgId]/credits.ts` | POST add credits (admin_grant) |
+| `apps/control-plane/src/pages/api/admin/audit/index.ts` | GET audit log (paginated, filterable) |
+| `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Platform Ops queries + EP admin client |
+| `apps/control-plane/src/pages/api/admin/ops/overview.ts` | GET ops overview |
+| `apps/control-plane/src/pages/api/admin/ops/eval-runs/index.ts` | GET eval runs |
+| `apps/control-plane/src/pages/api/admin/ops/eval-runs/[runId].ts` | GET detail, POST cancel |
+| `apps/control-plane/src/pages/api/admin/ops/synthesis-jobs/index.ts` | GET synthesis jobs |
+| `apps/control-plane/src/pages/api/admin/ops/synthesis-jobs/[jobId].ts` | GET detail, POST cancel |
+| `apps/control-plane/src/pages/api/admin/ops/execution-plane/jobs.ts` | GET live queues |
+| `apps/control-plane/src/pages/api/admin/ops/execution-plane/evals/[jobId].ts` | GET live eval |
+| `apps/control-plane/src/pages/api/admin/ops/execution-plane/synthesis/[jobId].ts` | GET live synthesis |
+| `apps/control-plane/src/pages/api/admin/ops/registry-refresh-jobs/index.ts` | GET list, POST trigger |
+| `apps/control-plane/src/pages/api/admin/ops/registry-refresh-jobs/[jobId].ts` | GET detail, POST cancel |
+| `apps/control-plane/src/pages/app/admin/ops.astro` | Platform Ops page |
+| `apps/control-plane/src/pages/api/superadmin/assume-org.ts` | POST set/clear assumed org |
+| `apps/control-plane/src/pages/api/superadmin/organizations/index.ts` | GET org list for assume-org |
 
 ## Supported Workflows
 

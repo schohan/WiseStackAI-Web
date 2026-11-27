@@ -13,7 +13,7 @@ Computes a weighted score for each live catalog model and stores it on the infer
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Scoring | Superadmin edits the profile or boost, or a registry refresh finishes | `inferenceModels.scoring` holds computed and final scores | `src/lib/features/model-scoring/workflows/scoring/` | [spec](workflows/scoring/spec.md) |
+| Scoring | Superadmin edits the profile or boost, or a registry refresh finishes | `inferenceModels.scoring` holds computed and final scores | `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/` | [spec](workflows/scoring/spec.md) |
 
 ## Neighbors
 

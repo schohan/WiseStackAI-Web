@@ -64,13 +64,13 @@ Manages user-to-organization and user-to-team role assignments, enabling multi-o
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/membership/membership.schema.ts` | Interfaces for Membership document and input types |
-| `src/lib/modules/membership/membership.repository.ts` | Data access for memberships collection |
-| `src/lib/modules/membership/membership.service.ts` | Role validation, seat limit enforcement, cascade removal |
-| `src/pages/api/orgs/[orgId]/members/index.ts` | GET list org members |
-| `src/pages/api/orgs/[orgId]/members/[memberId].ts` | GET/PUT/DELETE org membership |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/members/index.ts` | POST add team member |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/members/[memberId].ts` | PUT/DELETE team membership |
+| `apps/control-plane/src/lib/modules/membership/membership.schema.ts` | Interfaces for Membership document and input types |
+| `apps/control-plane/src/lib/modules/membership/membership.repository.ts` | Data access for memberships collection |
+| `apps/control-plane/src/lib/modules/membership/membership.service.ts` | Role validation, seat limit enforcement, cascade removal |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/members/index.ts` | GET list org members |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId].ts` | GET/PUT/DELETE org membership |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/members/index.ts` | POST add team member |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/members/[memberId].ts` | PUT/DELETE team membership |
 
 ## System Use Cases
 

@@ -216,16 +216,16 @@ Keep for power users and cross-team assets, but:
 
 | Area | Action | Files / components |
 |------|--------|-------------------|
-| Nav | Restructure `navItems`; add Find models | `src/layouts/AppLayout.astro` |
-| Hub | New Find models landing | `src/components/find/FindModelsHub.svelte` (new) |
-| Workspace shell | Stepper + child routes | `src/components/find/ScenarioWorkspace.svelte` (new) |
+| Nav | Restructure `navItems`; add Find models | `apps/control-plane/src/layouts/AppLayout.astro` |
+| Hub | New Find models landing | `apps/control-plane/src/components/find/FindModelsHub.svelte` (new) |
+| Workspace shell | Stepper + child routes | `apps/control-plane/src/components/find/ScenarioWorkspace.svelte` (new) |
 | Scenario pick | Extract/reuse catalog | Refactor `ScenarioCatalog.svelte` → shared `ScenarioPicker.svelte` |
-| Candidates | Model selection UI | `src/components/find/WorkspaceCandidatesPage.svelte`; reuse `PresetMatchResults` patterns |
+| Candidates | Model selection UI | `apps/control-plane/src/components/find/WorkspaceCandidatesPage.svelte`; reuse `PresetMatchResults` patterns |
 | Wizard | Embed + query params | `EvaluationWizard.svelte`, `EvaluationNewPage.svelte` |
 | Presets | Rename in UI only (Phase 1) | `PresetManager.svelte` labels/copy |
 | Results | Breadcrumb + save CTA | `EvaluationResultsDashboard.svelte` |
 | Dashboard | Journey-first CTAs | `DashboardView.svelte` |
-| Routes | Astro pages under `/app/find/*` | `src/pages/app/find/` (new) |
+| Routes | Astro pages under `/app/find/*` | `apps/control-plane/src/pages/app/find/` (new) |
 | Cleanup | Remove dead setup path | `EvaluationSetup.svelte`, unused `EvaluationManager` branches |
 | Orphans | Redirect or remove | `compare.astro`, `recommendations.astro` |
 

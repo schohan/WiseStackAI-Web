@@ -29,11 +29,11 @@ RBAC has no public routes. It is internal middleware. Route handlers call `requi
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/modules/rbac/rbac.schema.ts` | 228 | Interfaces for Role, Permission, RolePermission; PERMISSION_KEYS, PERMISSION_DEFINITIONS, ROLE_DEFINITIONS |
-| `src/lib/middleware/rbac.ts` | 131 | `requirePermission`, `requireSuperadmin`, `getSuperadminUserIds` — direct DB access, no dedicated repository |
-| `src/lib/db/seeds/001-rbac.ts` | 101 | Seeds permissions, roles, rolePermissions (SYS-3) |
-| `src/lib/db/seeds/007-rbac-preset-read.ts` | 46 | Adds preset.read to org_admin and team_admin |
-| `src/lib/modules/membership/membership.service.ts` | 295 | `getUserPermissions(userId)` — permission resolution for org-scoped memberships |
+| `apps/control-plane/src/lib/modules/rbac/rbac.schema.ts` | 228 | Interfaces for Role, Permission, RolePermission; PERMISSION_KEYS, PERMISSION_DEFINITIONS, ROLE_DEFINITIONS |
+| `apps/control-plane/src/lib/middleware/rbac.ts` | 131 | `requirePermission`, `requireSuperadmin`, `getSuperadminUserIds` — direct DB access, no dedicated repository |
+| `apps/control-plane/src/lib/db/seeds/001-rbac.ts` | 101 | Seeds permissions, roles, rolePermissions (SYS-3) |
+| `apps/control-plane/src/lib/db/seeds/007-rbac-preset-read.ts` | 46 | Adds preset.read to org_admin and team_admin |
+| `apps/control-plane/src/lib/modules/membership/membership.service.ts` | 295 | `getUserPermissions(userId)` — permission resolution for org-scoped memberships |
 
 **Note**: Design spec lists `rbac.repository.ts` and `rbac.service.ts` — these do not exist. Permission logic lives in `middleware/rbac.ts` (direct DB) and `membership.service.ts` (getUserPermissions).
 

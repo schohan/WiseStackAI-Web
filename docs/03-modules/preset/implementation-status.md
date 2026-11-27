@@ -43,14 +43,14 @@ The Preset module target is **scenario-based presets**: users describe the appli
 
 | File | Purpose |
 |------|---------|
-| `src/lib/modules/presets/preset.schema.ts` | `PresetDocument`, `PresetRequirements`, `CreatePresetInput`, `UpdatePresetInput`, `PresetMatchResult`, `PresetMatchCriteria`, `TIER_WORKSPACE_LIMITS`, `TASK_TYPES`, error classes |
-| `src/lib/modules/presets/preset.repository.ts` | `findByTeam`, `findByOrg`, `findAccessible`, `findById`, `findByNameInTeam`, `findByNameInOrg`, `create`, `update`, `delete`, `countByOrg` |
-| `src/lib/modules/presets/preset.service.ts` | `createPreset`, `updatePreset`, `deletePreset`, `getPreset`, `listPresets`, `clonePreset`, `matchPresetToModels`; matching logic, tier limits, audit |
-| `src/pages/api/orgs/[orgId]/presets/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/presets/[presetId].ts` | GET detail (with matches), PUT update, DELETE |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/clone.ts` | POST clone |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/match.ts` | GET re-match |
-| `src/pages/api/orgs/[orgId]/presets/[presetId]/recommendations.ts` | GET recommendations, POST select tier |
+| `apps/control-plane/src/lib/modules/presets/preset.schema.ts` | `PresetDocument`, `PresetRequirements`, `CreatePresetInput`, `UpdatePresetInput`, `PresetMatchResult`, `PresetMatchCriteria`, `TIER_WORKSPACE_LIMITS`, `TASK_TYPES`, error classes |
+| `apps/control-plane/src/lib/modules/presets/preset.repository.ts` | `findByTeam`, `findByOrg`, `findAccessible`, `findById`, `findByNameInTeam`, `findByNameInOrg`, `create`, `update`, `delete`, `countByOrg` |
+| `apps/control-plane/src/lib/modules/presets/preset.service.ts` | `createPreset`, `updatePreset`, `deletePreset`, `getPreset`, `listPresets`, `clonePreset`, `matchPresetToModels`; matching logic, tier limits, audit |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId].ts` | GET detail (with matches), PUT update, DELETE |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/clone.ts` | POST clone |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/match.ts` | GET re-match |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/recommendations.ts` | GET recommendations, POST select tier |
 
 ## Supported Workflows
 
@@ -76,7 +76,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 | **Auto-match on save** | Match on GET detail | Design: "When a preset is saved or updated, it is automatically matched against the registry to produce initial recommendations." Implementation: matches are computed on every GET detail and GET recommendations; not stored or cached. |
 | **`compliancePolicies` collection** | Per-preset compliance only | Design: "`compliancePolicies` — Read: Org compliance policies filter non-compliant models." Implementation: uses preset-level `requirements.compliance` only; no org-level compliance policy filtering. |
 | **Removed user-facing filter sections** | Legacy schema still exposes `maxBudget`, `compliance`, and `deployment` | UI/product docs should use scenario + optional refinements; code still needs schema migration or compatibility handling. |
-| **Key files path: `preset/`** | `presets/` | Design: `src/lib/modules/preset/preset.schema.ts`. Implementation: `src/lib/modules/presets/` (plural). |
+| **Key files path: `preset/`** | `presets/` | Design: `apps/control-plane/src/lib/modules/preset/preset.schema.ts`. Implementation: `apps/control-plane/src/lib/modules/presets/` (plural). |
 | **Latency matching** | Always passes | Design: `maxLatency: { p50, p95, p99 }`. Implementation: `matchesLatency` returns `true` always — "Latency data requires runtime benchmarks; always passes for registry matching." |
 | **List filter by project** | `teamId` only | Design: "filterable by team/project". Implementation: GET list accepts `?teamId=` only; no `projectId` filter. |
 

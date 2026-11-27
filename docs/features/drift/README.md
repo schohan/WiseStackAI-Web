@@ -14,7 +14,7 @@ Watches the catalog for price and quality changes, raises alerts, and can start 
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Watch | A registry refresh finishes, or the daily or weekly scheduler fires | `driftAlerts` records what changed. Config lives on `driftConfigs`. | `src/lib/features/drift/workflows/watch/` | [spec](workflows/watch/spec.md) |
+| Watch | A registry refresh finishes, or the daily or weekly scheduler fires | `driftAlerts` records what changed. Config lives on `driftConfigs`. | `apps/control-plane/src/lib/features/drift/workflows/watch/` | [spec](workflows/watch/spec.md) |
 
 ## Neighbors
 

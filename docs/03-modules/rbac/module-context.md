@@ -59,10 +59,10 @@ RBAC itself does not check permissions — it **is** the permission checker. The
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/rbac/rbac.schema.ts` | Interfaces for Role, Permission, RolePermission |
-| `src/lib/modules/rbac/rbac.repository.ts` | Data access for roles, permissions, rolePermissions, memberships |
-| `src/lib/modules/rbac/rbac.service.ts` | Permission resolution logic, caching, and enforcement |
-| `src/lib/middleware/rbac.ts` | Middleware function wired into the request pipeline |
+| `apps/control-plane/src/lib/modules/rbac/rbac.schema.ts` | Interfaces for Role, Permission, RolePermission |
+| `apps/control-plane/src/lib/modules/rbac/rbac.repository.ts` | Data access for roles, permissions, rolePermissions, memberships |
+| `apps/control-plane/src/lib/modules/rbac/rbac.service.ts` | Permission resolution logic, caching, and enforcement |
+| `apps/control-plane/src/lib/middleware/rbac.ts` | Middleware function wired into the request pipeline |
 
 ## System Use Cases
 

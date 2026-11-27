@@ -44,7 +44,7 @@ Credits: `CREDIT_COSTS.modelMatcherRun` (1 per model), reason `model_matcher`. D
 
 | Path | Notes |
 | --- | --- |
-| `src/components/model-matcher/` | Workspace list, wizard, results (Svelte 5) |
+| `apps/control-plane/src/components/model-matcher/` | Workspace list, wizard, results (Svelte 5) |
 | `/app/workspaces/:id/model-matcher` | Tab (before Evaluations); legacy `/trials` redirects |
 
 The new-match Prompt field will offer **Use a saved prompt** and **Save prompt** when [prompts](../prompts/module-context.md) ships. Context stays typed per run. Until then the field is a plain textarea.

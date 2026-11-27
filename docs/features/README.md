@@ -4,7 +4,7 @@ For a workflow-level overview, see the [application feature inventory](../applic
 
 Start here when the work is a product capability (model ingestion, evaluations, billing) rather than a platform module (auth, RBAC, audit).
 
-A feature is one capability you can explain in one sentence. A workflow is one operator task inside that feature. A feature is **moved** only when its domain code lives under `src/lib/features/<feature>/` and this dossier matches that tree. Until then the dossier, if it exists, is a map onto the current `src/lib/modules/` folders.
+A feature is one capability you can explain in one sentence. A workflow is one operator task inside that feature. A feature is **moved** only when its domain code lives under `apps/control-plane/src/lib/features/<feature>/` and this dossier matches that tree. Until then the dossier, if it exists, is a map onto the current `apps/control-plane/src/lib/modules/` folders.
 
 Copy [`_template/`](_template/) when you add a feature. Fill every file from the code you are documenting. Keep the headings.
 
@@ -12,11 +12,11 @@ Copy [`_template/`](_template/) when you add a feature. Fill every file from the
 
 | Layer | What it is | Where it lives |
 | --- | --- | --- |
-| Platform | Auth, RBAC, audit, org/team/membership/invite, system config, middleware, db | `src/lib/modules/<module>/` and `src/lib/db/` |
-| Feature | A product capability | `docs/features/<feature>/` and, once moved, `src/lib/features/<feature>/` |
-| Workflow | One operator task inside that feature | `docs/features/<feature>/workflows/<workflow>/spec.md` and `src/lib/features/<feature>/workflows/<workflow>/` |
+| Platform | Auth, RBAC, audit, org/team/membership/invite, system config, middleware, db | `apps/control-plane/src/lib/modules/<module>/` and `apps/control-plane/src/lib/db/` |
+| Feature | A product capability | `docs/features/<feature>/` and, once moved, `apps/control-plane/src/lib/features/<feature>/` |
+| Workflow | One operator task inside that feature | `docs/features/<feature>/workflows/<workflow>/spec.md` and `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/` |
 
-Astro routes stay in `src/pages/`. Svelte components stay in `src/components/`. Numbered migrations stay in `src/lib/db/migrations/`. A route file parses the request, checks access, and calls the workflow.
+Astro routes stay in `apps/control-plane/src/pages/`. Svelte components stay in `apps/control-plane/src/components/`. Numbered migrations stay in `apps/control-plane/src/lib/db/migrations/`. A route file parses the request, checks access, and calls the workflow.
 
 ## Dossier
 
@@ -42,16 +42,16 @@ Update the spec in the same change as the code.
 
 | Order | Feature | Status | Code today |
 | --- | --- | --- | --- |
-| 1 | [Model ingestion](model-ingestion/README.md) | Moved | `src/lib/features/model-ingestion/` |
-| 2 | [Model registry](model-registry/README.md) | Moved | `src/lib/features/model-registry/workflows/catalog/` |
-| 3 | [Model scoring](model-scoring/README.md) | Moved | `src/lib/features/model-scoring/workflows/scoring/` |
-| 4 | [Model matcher](model-matcher/README.md) | Moved | `src/lib/features/model-matcher/workflows/matcher/` |
-| 5 | [Model collections](model-collections/README.md) | Moved | `src/lib/features/model-collections/workflows/collections/` |
-| 6 | [Evaluations](evaluations/README.md) | Moved | `src/lib/features/evaluations/workflows/runs/` |
-| 7 | [Golden datasets](golden-datasets/README.md), [golden synthesis](golden-synthesis/README.md) | Moved | `src/lib/features/golden-datasets/workflows/datasets/`, `src/lib/features/golden-synthesis/workflows/synthesis/` |
-| 8 | [Drift](drift/README.md) | Moved | `src/lib/features/drift/workflows/watch/` |
-| 9 | [FinOps](finops/README.md) | Moved | `src/lib/features/finops/workflows/portfolio/` |
-| 10 | [Billing](billing/README.md) | Moved | `src/lib/features/billing/workflows/accounts/` |
-| 11 | [Spend](spend/README.md) | Moved | `src/lib/features/spend/` |
+| 1 | [Model ingestion](model-ingestion/README.md) | Moved | `apps/control-plane/src/lib/features/model-ingestion/` |
+| 2 | [Model registry](model-registry/README.md) | Moved | `apps/control-plane/src/lib/features/model-registry/workflows/catalog/` |
+| 3 | [Model scoring](model-scoring/README.md) | Moved | `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/` |
+| 4 | [Model matcher](model-matcher/README.md) | Moved | `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/` |
+| 5 | [Model collections](model-collections/README.md) | Moved | `apps/control-plane/src/lib/features/model-collections/workflows/collections/` |
+| 6 | [Evaluations](evaluations/README.md) | Moved | `apps/control-plane/src/lib/features/evaluations/workflows/runs/` |
+| 7 | [Golden datasets](golden-datasets/README.md), [golden synthesis](golden-synthesis/README.md) | Moved | `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/`, `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/` |
+| 8 | [Drift](drift/README.md) | Moved | `apps/control-plane/src/lib/features/drift/workflows/watch/` |
+| 9 | [FinOps](finops/README.md) | Moved | `apps/control-plane/src/lib/features/finops/workflows/portfolio/` |
+| 10 | [Billing](billing/README.md) | Moved | `apps/control-plane/src/lib/features/billing/workflows/accounts/` |
+| 11 | [Spend](spend/README.md) | Moved | `apps/control-plane/src/lib/features/spend/` |
 
-The queue above is moved. Each feature was a whole existing module folder. Staged promote stayed inside the model registry folder. Platform modules stay in `src/lib/modules/`.
+The queue above is moved. Each feature was a whole existing module folder. Staged promote stayed inside the model registry folder. Platform modules stay in `apps/control-plane/src/lib/modules/`.

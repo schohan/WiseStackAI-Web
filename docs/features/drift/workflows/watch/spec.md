@@ -32,9 +32,9 @@ The refresh worker or the scheduler starts a scan. A member with `drift.view` re
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/drift/workflows/watch/drift.service.ts` | Alert lifecycle and re-evaluate |
-| `src/lib/features/drift/workflows/watch/drift.schema.ts` | Alerts, config, snapshots |
-| `src/lib/features/drift/workflows/watch/drift-scanner.ts` | Registry diff |
-| `src/lib/features/drift/workflows/watch/drift-scheduler.ts` | Daily or weekly lease |
-| `src/lib/features/drift/workflows/watch/drift-functional-runner.ts` | Functional check via evaluations |
-| `src/pages/api/orgs/[orgId]/drift/` | Routes. Stay under `src/pages/` |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift.service.ts` | Alert lifecycle and re-evaluate |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift.schema.ts` | Alerts, config, snapshots |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift-scanner.ts` | Registry diff |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift-scheduler.ts` | Daily or weekly lease |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift-functional-runner.ts` | Functional check via evaluations |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/drift/` | Routes. Stay under `apps/control-plane/src/pages/` |

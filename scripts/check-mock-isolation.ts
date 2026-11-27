@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * CI guard: enforces that nothing under `src/` imports from `mocks/`.
+ * Ensures Control Plane production source never imports from `mocks/`.
  *
  * The mock Execution Plane is a dev/test artifact and must not bleed into
  * the production app. The web stack only ever talks to the mock over HTTP
@@ -15,7 +15,7 @@ import { readFile, readdir, stat } from "node:fs/promises";
 import { join, relative } from "node:path";
 
 const REPO_ROOT = new URL("..", import.meta.url).pathname;
-const SRC_DIR = join(REPO_ROOT, "src");
+const SRC_DIR = join(REPO_ROOT, "apps/control-plane/src");
 
 // Match `from "...mocks/..."` and `import "...mocks/..."` (both relative and
 // absolute). We deliberately check on the literal `mocks/` token; legitimate
@@ -31,7 +31,10 @@ async function* walk(dir: string): AsyncGenerator<string> {
     if (s.isDirectory()) {
       if (entry === "node_modules" || entry === "dist" || entry === ".astro") continue;
       yield* walk(full);
-    } else if (/\.(ts|tsx|js|jsx|svelte|astro|mts|cts)$/.test(entry)) {
+    } else if (
+      /\.(ts|tsx|js|jsx|svelte|astro|mts|cts)$/.test(entry) &&
+      !/\.(test|spec)\.[^.]+$/.test(entry)
+    ) {
       yield full;
     }
   }
@@ -51,7 +54,7 @@ async function main(): Promise<void> {
   }
 
   if (violations.length > 0) {
-    console.error("✗ Forbidden imports from `mocks/` detected in src/:\n");
+    console.error("✗ Forbidden imports from `mocks/` detected in Control Plane source:\n");
     for (const v of violations) console.error("  " + v);
     console.error(
       "\nFix: the web stack must never import from mocks/. Use HTTP via EXECUTION_PLANE_URL.",
@@ -59,7 +62,7 @@ async function main(): Promise<void> {
     process.exit(1);
   }
 
-  console.log("✓ Mock isolation OK (src/ does not import from mocks/)");
+  console.log("✓ Mock isolation OK (Control Plane production source does not import from mocks/)");
 }
 
 main().catch((err) => {

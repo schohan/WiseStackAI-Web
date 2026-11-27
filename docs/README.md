@@ -73,7 +73,7 @@ See the **"Context by task"** section in [00-llm-context/system-summary.md](00-l
 
 ## 5. Where code lives
 
-- **Control Plane (this web app):** shared code in `src/lib/` (db, auth, middleware) and `src/components/ui/`. Platform modules stay in `src/lib/modules/<module>/`. A moved product capability lives in `src/lib/features/<feature>/workflows/<workflow>/`. API routes stay in `src/pages/api/...`.
-- **Cross-service contracts:** canonical JSON Schemas in `contracts/`; TypeScript validators in `src/lib/modules/cross-service-contracts/`.
-- **Execution Plane:** Python service in `src-api/services/execution-plane/`; local mock in `mocks/execution-plane/`.
+- The [Control Plane](../apps/control-plane/README.md) keeps Astro routes and platform modules in its app. The [evaluations feature](../apps/control-plane/src/lib/features/evaluations/) groups feature UI, workflows, and tests.
+- **Cross-service contracts:** canonical JSON Schemas in `contracts/`; TypeScript validators in `apps/control-plane/src/lib/modules/cross-service-contracts/`.
+- The [Execution Plane](../apps/execution-plane/README.md) owns Python jobs. The [local mock](../mocks/execution-plane/README.md) uses the same HTTP surface.
 - **Rule:** Change only the **target module** plus shared layers when the task explicitly requires it.

@@ -1,5 +1,5 @@
 import type { EvalRunRequest } from "@contracts";
-import { parseTicketRoutingOutput, TICKET_ROUTING_METRIC_IDS } from "../../../src/lib/features/evaluations/workflows/runs/ticket-routing";
+import { parseTicketRoutingOutput, TICKET_ROUTING_METRIC_IDS } from "../../../apps/control-plane/src/lib/features/evaluations/workflows/runs/ticket-routing";
 
 export interface ModelMeta {
   model_id: string;

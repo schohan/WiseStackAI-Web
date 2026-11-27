@@ -15,15 +15,15 @@ import { hashPassword } from "better-auth/crypto";
 import { z } from "zod";
 import testUserData from "./seed-data/test-users.json";
 import { MongoClient, ObjectId, type Db } from "mongodb";
-import { getDatabaseConfig } from "../src/lib/db-config.js";
-import { AUTH_COLLECTIONS } from "../src/lib/modules/auth/auth.schema.js";
+import { getDatabaseConfig } from "../apps/control-plane/src/lib/db-config.js";
+import { AUTH_COLLECTIONS } from "../apps/control-plane/src/lib/modules/auth/auth.schema.js";
 import {
   DEFAULT_BILLING_LIMITS,
   ORGANIZATIONS_COLLECTION,
   type OrganizationDocument,
-} from "../src/lib/modules/organization/organization.schema.js";
-import { ensureDefaultTeamMembership } from "../src/lib/db/backfill-team-scoped-data.js";
-import { OrganizationRepository } from "../src/lib/modules/organization/organization.repository.js";
+} from "../apps/control-plane/src/lib/modules/organization/organization.schema.js";
+import { ensureDefaultTeamMembership } from "../apps/control-plane/src/lib/db/backfill-team-scoped-data.js";
+import { OrganizationRepository } from "../apps/control-plane/src/lib/modules/organization/organization.repository.js";
 
 const testUserSchema = z.strictObject({
   email: z.email(),

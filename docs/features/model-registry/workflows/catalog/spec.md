@@ -36,9 +36,9 @@ Admin live-catalog routes stay under `/api/admin/registry/inference-models` and 
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/model-registry/workflows/catalog/inference-registry.service.ts` | Live catalog reads |
-| `src/lib/features/model-registry/workflows/catalog/inference-model.schema.ts` | `inferenceModels` document |
-| `src/lib/features/model-registry/workflows/catalog/model-registry.service.ts` | Search, compare, deprecation |
-| `src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | `providers` and `stagedModels` documents |
-| `src/pages/api/models/` | Tenant and public catalog routes |
-| `src/pages/api/providers/` | Provider routes |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/inference-registry.service.ts` | Live catalog reads |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/inference-model.schema.ts` | `inferenceModels` document |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.service.ts` | Search, compare, deprecation |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | `providers` and `stagedModels` documents |
+| `apps/control-plane/src/pages/api/models/` | Tenant and public catalog routes |
+| `apps/control-plane/src/pages/api/providers/` | Provider routes |

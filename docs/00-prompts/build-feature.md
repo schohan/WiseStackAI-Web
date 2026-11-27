@@ -28,11 +28,11 @@ Default roots. If this repo already documents different roots for routes, compon
 
 | Layer | What it is | Where it lives |
 | --- | --- | --- |
-| Platform | Auth, RBAC, audit, org, config, middleware, db | `src/lib/modules/<module>/` and `src/lib/db/` |
-| Feature | A product capability | `docs/features/<feature>/` and `src/lib/features/<feature>/` |
-| Workflow | One operator task inside that feature | `docs/features/<feature>/workflows/<workflow>/spec.md` and `src/lib/features/<feature>/workflows/<workflow>/` |
+| Platform | Auth, RBAC, audit, org, config, middleware, db | `apps/control-plane/src/lib/modules/<module>/` and `apps/control-plane/src/lib/db/` |
+| Feature | A product capability | `docs/features/<feature>/` and `apps/control-plane/src/lib/features/<feature>/` |
+| Workflow | One operator task inside that feature | `docs/features/<feature>/workflows/<workflow>/spec.md` and `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/` |
 
-Routes stay in `src/pages/`. Components stay in `src/components/`. Numbered migrations stay in `src/lib/db/migrations/`. A route file parses the request, checks access, and calls the workflow. It does not contain the workflow.
+Routes stay in `apps/control-plane/src/pages/`. Components stay in `apps/control-plane/src/components/`. Numbered migrations stay in `apps/control-plane/src/lib/db/migrations/`. A route file parses the request, checks access, and calls the workflow. It does not contain the workflow.
 
 ```
 docs/features/
@@ -47,7 +47,7 @@ docs/features/
     workflows/
       <workflow>/
         spec.md
-src/lib/features/
+apps/control-plane/src/lib/features/
   <feature>/
     workflows/
       <workflow>/
@@ -66,7 +66,7 @@ Update the spec in the same change as the code. When access, stored data, config
 
 Add the feature to the table in `docs/features/README.md`.
 
-Status in the feature README is `Not started` or `Moved`. `Moved` means domain code lives under `src/lib/features/<feature>/` and this dossier matches that tree. While code still lives elsewhere, status stays `Not started` and the code map points at the real paths.
+Status in the feature README is `Not started` or `Moved`. `Moved` means domain code lives under `apps/control-plane/src/lib/features/<feature>/` and this dossier matches that tree. While code still lives elsewhere, status stays `Not started` and the code map points at the real paths.
 
 ## Feature README
 
@@ -85,7 +85,7 @@ What this feature does not own. Name the neighbor that does own it.
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| <workflow> | Who or what starts it | What is true when it finishes | `src/lib/features/<feature>/workflows/<workflow>/` | [spec](workflows/<workflow>/spec.md) |
+| <workflow> | Who or what starts it | What is true when it finishes | `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/` | [spec](workflows/<workflow>/spec.md) |
 
 ## Neighbors
 
@@ -195,8 +195,8 @@ Write "none" when the workflow has no HTTP route.
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/<feature>/workflows/<workflow>/<file>.ts` | What this file is responsible for |
-| `src/pages/api/...` | Route. Stays under `src/pages/` |
+| `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/<file>.ts` | What this file is responsible for |
+| `apps/control-plane/src/pages/api/...` | Route. Stays under `apps/control-plane/src/pages/` |
 ```
 
 Steps are the order the code runs. One step is one stage, not a line of code. Invariants are rules that must stay true: identity, scope, status values, what a failure must not roll back, what a rerun keeps. The code map includes domain files and the routes, components, platform modules, and migrations the workflow uses. For a file that stays outside the feature folder, say that it stays there.
@@ -206,7 +206,7 @@ Steps are the order the code runs. One step is one stage, not a line of code. In
 1. Write the dossier first, with real names for workflows, checks, collections, and routes you are about to add.
 2. Create the workflow folder and put domain logic there: service, schema, repository, and workflow-specific helpers.
 3. Add the route so it parses input, runs the access check, and calls the workflow.
-4. Leave UI in `src/components/` and migrations in `src/lib/db/migrations/`. Point the code map at them.
+4. Leave UI in `apps/control-plane/src/components/` and migrations in `apps/control-plane/src/lib/db/migrations/`. Point the code map at them.
 5. Re-read the dossier against the code. Fix whichever side is wrong before you finish.
 6. Set Status to `Moved` only when the code path and the dossier match.
 
@@ -214,7 +214,7 @@ When you change an existing workflow, edit the spec, access, schema, config, and
 
 ## Move rules
 
-Follow these only when asked to relocate existing code into `src/lib/features/`.
+Follow these only when asked to relocate existing code into `apps/control-plane/src/lib/features/`.
 
 - Move one feature at a time.
 - Move a whole existing folder. Keep filenames.
@@ -237,6 +237,6 @@ A feature is done when all of these are true:
 - README purpose is one sentence, and every non-goal names an owner.
 - Each workflow has a spec with trigger, steps, invariants, API, and a code map.
 - Access, schema, config, and ops match the code, including "none" where there is no schedule or no HTTP route.
-- Domain code for a `Moved` feature is under `src/lib/features/<feature>/workflows/<workflow>/`.
+- Domain code for a `Moved` feature is under `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/`.
 - Routes only parse, authorize, and call the workflow.
 - `docs/features/README.md` lists the feature.

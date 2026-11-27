@@ -42,10 +42,10 @@ The customer-service agent calls the org report as `get_credit_spend`. Admin and
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/spend/workflows/reporting/credit-spend.service.ts` | Report query and execution page |
-| `src/lib/features/spend/workflows/reporting/credit-spend-lines.ts` | Model-line split and refund copy |
-| `src/lib/features/spend/workflows/reporting/credit-spend-backfill.ts` | Historical eval and model-match scope |
-| `src/lib/db/backfill-credit-spend.ts` | CLI for that backfill |
-| `src/components/billing/SpendPage.svelte` | Org and personal spend |
-| `src/components/billing/CreditSpendReport.svelte` | Org credit report |
-| `src/components/admin/AdminSpendPage.svelte` | Superadmin organizations and providers |
+| `apps/control-plane/src/lib/features/spend/workflows/reporting/credit-spend.service.ts` | Report query and execution page |
+| `apps/control-plane/src/lib/features/spend/workflows/reporting/credit-spend-lines.ts` | Model-line split and refund copy |
+| `apps/control-plane/src/lib/features/spend/workflows/reporting/credit-spend-backfill.ts` | Historical eval and model-match scope |
+| `apps/control-plane/src/lib/db/backfill-credit-spend.ts` | CLI for that backfill |
+| `apps/control-plane/src/components/billing/SpendPage.svelte` | Org and personal spend |
+| `apps/control-plane/src/components/billing/CreditSpendReport.svelte` | Org credit report |
+| `apps/control-plane/src/components/admin/AdminSpendPage.svelte` | Superadmin organizations and providers |

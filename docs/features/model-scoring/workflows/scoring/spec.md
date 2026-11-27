@@ -32,8 +32,8 @@ Tenant preview is `POST /api/orgs/:orgId/model-matcher/preview`.
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/model-scoring/workflows/scoring/model-scoring.schema.ts` | Profile and persisted scoring shape |
-| `src/lib/features/model-scoring/workflows/scoring/model-scoring.formula.ts` | Pure ranking |
-| `src/lib/features/model-scoring/workflows/scoring/model-scoring.extract.ts` | Inference document to scoring subject |
-| `src/lib/features/model-scoring/workflows/scoring/model-scoring.service.ts` | Persist, preview, boost |
-| `src/components/admin/AdminScoringPanel.svelte` | Scoring tab. Stays under `src/components/` |
+| `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.schema.ts` | Profile and persisted scoring shape |
+| `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.formula.ts` | Pure ranking |
+| `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.extract.ts` | Inference document to scoring subject |
+| `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.service.ts` | Persist, preview, boost |
+| `apps/control-plane/src/components/admin/AdminScoringPanel.svelte` | Scoring tab. Stays under `apps/control-plane/src/components/` |

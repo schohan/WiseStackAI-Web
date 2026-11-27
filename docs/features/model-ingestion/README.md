@@ -10,15 +10,15 @@ Keeps the global model catalog current by storing provider sources, running refr
 - Score recomputation belongs to model scoring. Job management calls it after a successful ingest.
 - Drift watches belong to drift. Job management calls the watched-champion scan after ingest.
 - Audit storage belongs to the audit module. Source and job changes write through it.
-- Job schedules belong to platform jobs (`src/lib/modules/platform-jobs/`). This feature runs the refresh those schedules start.
+- Job schedules belong to platform jobs (`apps/control-plane/src/lib/modules/platform-jobs/`). This feature runs the refresh those schedules start.
 
 ## Workflows
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Source management | Superadmin creates, updates, imports, or deletes a provider connection | `providerConnections` holds the source and its encrypted credentials | `src/lib/features/model-ingestion/workflows/source-management/` | [spec](workflows/source-management/spec.md) |
-| Job management | Superadmin runs a job now, or a platform job schedule fires | Active sources are pulled into `providers` and `stagedModels`; the run is stored on `registryRefreshJobs` | `src/lib/features/model-ingestion/workflows/job-management/` | [spec](workflows/job-management/spec.md) |
-| Staged promote | Superadmin promotes or demotes staged rows | Selected staged models are copied into or removed from `inferenceModels` | `src/lib/features/model-registry/workflows/catalog/` | [spec](../model-registry/workflows/staged-promote/spec.md) |
+| Source management | Superadmin creates, updates, imports, or deletes a provider connection | `providerConnections` holds the source and its encrypted credentials | `apps/control-plane/src/lib/features/model-ingestion/workflows/source-management/` | [spec](workflows/source-management/spec.md) |
+| Job management | Superadmin runs a job now, or a platform job schedule fires | Active sources are pulled into `providers` and `stagedModels`; the run is stored on `registryRefreshJobs` | `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/` | [spec](workflows/job-management/spec.md) |
+| Staged promote | Superadmin promotes or demotes staged rows | Selected staged models are copied into or removed from `inferenceModels` | `apps/control-plane/src/lib/features/model-registry/workflows/catalog/` | [spec](../model-registry/workflows/staged-promote/spec.md) |
 
 Staged promote stays in model registry for this pass. Splitting those files out of the catalog module would move catalog reads in the same change.
 
@@ -36,4 +36,4 @@ Source adapters (OpenRouter, Artificial Analysis, direct OpenAI-compatible and A
 
 ## Status
 
-Moved. Domain code for source management and job management is under `src/lib/features/model-ingestion/`. Staged promote moved with the model registry catalog and was not split out of that module.
+Moved. Domain code for source management and job management is under `apps/control-plane/src/lib/features/model-ingestion/`. Staged promote moved with the model registry catalog and was not split out of that module.

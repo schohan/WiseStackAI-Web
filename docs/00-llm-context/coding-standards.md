@@ -68,7 +68,7 @@ Tailwind CSS 4.x via the `@tailwindcss/vite` plugin. No `tailwind.config` file �
 ### File organization
 
 ```
-src/styles/
+apps/control-plane/src/styles/
 ├── global.css              # Entry point — imports Tailwind + all other files
 ├── theme.css               # Design tokens: colors, spacing, fonts, radii, shadows
 ├── base.css                # Reset overrides, typography defaults, scrollbar styling
@@ -274,7 +274,7 @@ Feature CSS files are imported in `global.css`. Only create a new feature file w
 
 ```astro
 ---
-// src/pages/dashboard.astro
+// apps/control-plane/src/pages/dashboard.astro
 import Layout from "../layouts/Layout.astro";
 import { getAuth } from "../lib/auth";
 
@@ -290,7 +290,7 @@ if (!session) return Astro.redirect("/");
 
 ## API Routes
 
-- Located at `src/pages/api/**/*.ts`.
+- Located at `apps/control-plane/src/pages/api/**/*.ts`.
 - Export named functions: `GET`, `POST`, `PUT`, `DELETE`, `PATCH`.
 - Accept `APIContext` from Astro. Return `Response` objects.
 - Always return JSON with appropriate status codes.
@@ -358,7 +358,7 @@ Error response shape:
 ## Database Access
 
 - Use the MongoDB native driver (`mongodb` package). No ODM (no Mongoose).
-- Get database via `getMongoDb()` from `src/lib/db-config.ts`.
+- Get database via `getMongoDb()` from `apps/control-plane/src/lib/db-config.ts`.
 - Use the repository pattern. One repository class per collection.
 - Repository constructor takes `Db` and `organizationId` (for tenant-scoped collections).
 - **Every query on a tenant-scoped collection must include `organizationId`.**
@@ -498,27 +498,27 @@ await db.collection("auditLogs").insertOne({
 
 | What | Where |
 | --- | --- |
-| Marketing components | `src/marketing/components/*.astro`, `*.svelte` |
-| Marketing layouts | `src/marketing/layouts/*.astro` |
-| Marketing content | `src/marketing/content/**` |
-| Marketing pages | `src/pages/index.astro`, `src/pages/pricing.astro`, `src/pages/features.astro`, `src/pages/blog/` |
-| App components | `src/components/**/*.svelte` |
-| App feature components | `src/components/<feature>/*.svelte` |
-| Shared UI primitives | `src/components/ui/*.svelte` (used by both marketing and app) |
-| App pages | `src/pages/app/*.astro` |
-| API routes | `src/pages/api/**/*.ts` |
-| Module logic (services, repos) | `src/lib/modules/<module>/*.ts` |
-| Feature workflow logic | `src/lib/features/<feature>/workflows/<workflow>/*.ts` |
-| Middleware | `src/lib/middleware/*.ts` |
-| Shared utilities | `src/lib/*.ts` |
-| Type definitions | Co-located in module or in `src/lib/modules/<module>/<module>.schema.ts` |
-| Tests | `src/test/**/*.test.ts` |
-| CSS entry point | `src/styles/global.css` |
-| Theme tokens | `src/styles/theme.css` |
-| Base/reset styles | `src/styles/base.css` |
-| Shared component classes | `src/styles/components.css` |
-| Feature-scoped classes | `src/styles/features/<feature>.css` |
-| Marketing-scoped classes | `src/styles/features/marketing.css` |
+| Marketing components | `apps/control-plane/src/marketing/components/*.astro`, `*.svelte` |
+| Marketing layouts | `apps/control-plane/src/marketing/layouts/*.astro` |
+| Marketing content | `apps/control-plane/src/marketing/content/**` |
+| Marketing pages | `apps/control-plane/src/pages/index.astro`, `apps/control-plane/src/pages/pricing.astro`, `apps/control-plane/src/pages/features.astro`, `apps/control-plane/src/pages/blog/` |
+| App components | `apps/control-plane/src/components/**/*.svelte` |
+| App feature components | `apps/control-plane/src/components/<feature>/*.svelte` |
+| Shared UI primitives | `apps/control-plane/src/components/ui/*.svelte` (used by both marketing and app) |
+| App pages | `apps/control-plane/src/pages/app/*.astro` |
+| API routes | `apps/control-plane/src/pages/api/**/*.ts` |
+| Module logic (services, repos) | `apps/control-plane/src/lib/modules/<module>/*.ts` |
+| Feature workflow logic | `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/*.ts` |
+| Middleware | `apps/control-plane/src/lib/middleware/*.ts` |
+| Shared utilities | `apps/control-plane/src/lib/*.ts` |
+| Type definitions | Co-located in module or in `apps/control-plane/src/lib/modules/<module>/<module>.schema.ts` |
+| Tests | `apps/control-plane/src/test/**/*.test.ts` |
+| CSS entry point | `apps/control-plane/src/styles/global.css` |
+| Theme tokens | `apps/control-plane/src/styles/theme.css` |
+| Base/reset styles | `apps/control-plane/src/styles/base.css` |
+| Shared component classes | `apps/control-plane/src/styles/components.css` |
+| Feature-scoped classes | `apps/control-plane/src/styles/features/<feature>.css` |
+| Marketing-scoped classes | `apps/control-plane/src/styles/features/marketing.css` |
 
 ### Marketing vs App Import Rules
 
@@ -526,9 +526,9 @@ Marketing pages and components are isolated from the application domain:
 
 | Layer | Can import from | Cannot import from |
 | --- | --- | --- |
-| Marketing components | `src/components/ui/`, `src/marketing/` | `src/components/app/`, `src/lib/modules/`, `src/lib/features/`, `src/lib/middleware/` |
-| App components | `src/components/`, `src/lib/` | `src/marketing/` |
-| Shared UI (`components/ui/`) | Nothing app-specific | `src/lib/modules/`, `src/lib/features/`, `src/marketing/` |
+| Marketing components | `apps/control-plane/src/components/ui/`, `apps/control-plane/src/marketing/` | `apps/control-plane/src/components/app/`, `apps/control-plane/src/lib/modules/`, `apps/control-plane/src/lib/features/`, `apps/control-plane/src/lib/middleware/` |
+| App components | `apps/control-plane/src/components/`, `apps/control-plane/src/lib/` | `apps/control-plane/src/marketing/` |
+| Shared UI (`components/ui/`) | Nothing app-specific | `apps/control-plane/src/lib/modules/`, `apps/control-plane/src/lib/features/`, `apps/control-plane/src/marketing/` |
 
 Marketing pages should be static or SSR-rendered with minimal client JS. They use `MarketingLayout.astro`. App pages use `AppLayout.astro` with auth checks.
 
@@ -558,7 +558,7 @@ Marketing pages should be static or SSR-rendered with minimal client JS. They us
 
 - Framework: Vitest with `jsdom` environment.
 - Component tests: `@testing-library/svelte`.
-- Test files: `src/test/**/*.test.ts` or co-located `*.test.ts`.
+- Test files: `apps/control-plane/src/test/**/*.test.ts` or co-located `*.test.ts`.
 - Use descriptive test names: `it("should return 403 when user lacks team.create permission")`.
 - Mock MongoDB with in-memory collections for unit tests.
 - Use real MongoDB (testcontainers or local) for integration tests.
@@ -578,5 +578,5 @@ Marketing pages should be static or SSR-rendered with minimal client JS. They us
 - Never hard-code color values — use theme tokens from `theme.css`.
 - Never duplicate `@apply` rules across Svelte `<style>` blocks — extract to shared CSS.
 - Never create per-component CSS files — use `components.css` or feature CSS files.
-- Never import from `src/lib/modules/`, `src/lib/features/`, or `src/components/app/` in marketing pages — marketing has no access to domain logic.
-- Never import from `src/marketing/` in app components — the app does not depend on marketing code.
+- Never import from `apps/control-plane/src/lib/modules/`, `apps/control-plane/src/lib/features/`, or `apps/control-plane/src/components/app/` in marketing pages — marketing has no access to domain logic.
+- Never import from `apps/control-plane/src/marketing/` in app components — the app does not depend on marketing code.

@@ -1,4 +1,4 @@
-import { capabilityDocumentJson } from "../../src/lib/agent-access/capability-document.ts";
+import { capabilityDocumentJson } from "../../apps/control-plane/src/lib/agent-access/capability-document.ts";
 import { MissingEnvError, publishZone, renderZone } from "./zone-lib.ts";
 
 const apply = process.argv.includes("--apply");

@@ -293,7 +293,7 @@ Keep `presetId` required for workspace-scoped evaluations (enforce in service wh
 | Concern | Paths |
 | --- | --- |
 | Schema | `preset.schema.ts`, `evaluation.schema.ts` |
-| Migration | `src/lib/db/migrations/007-workspace-preset-kind.ts`, `run-migrations.ts` |
+| Migration | `apps/control-plane/src/lib/db/migrations/007-workspace-preset-kind.ts`, `run-migrations.ts` |
 | Services | `preset.service.ts`, `evaluation.service.ts`, `preset.repository.ts` |
 | Workspace domain | `workspace-stats.ts`, `workspace-progress.ts`, `workspace-api.ts`, `types.ts`, `routes.ts` |
 | UI create | `FindModelsNewPage.svelte`, new `WorkspaceCreateForm.svelte` |

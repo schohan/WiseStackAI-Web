@@ -75,14 +75,14 @@ Provides superadmin operations for tenant management, platform health monitoring
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/admin/admin.service.ts` | Platform admin business logic |
-| `src/lib/modules/admin/ops.service.ts` | Platform Ops: cross-tenant jobs + execution-plane proxy |
-| `src/pages/api/admin/orgs/index.ts` | GET list, POST create |
-| `src/pages/api/admin/orgs/[orgId].ts` | GET detail, PUT update |
-| `src/pages/api/admin/health.ts` | Platform health endpoint |
-| `src/pages/api/admin/ops/*` | Platform Ops APIs |
-| `src/pages/app/admin/ops.astro` | Platform Ops page |
-| `src/components/admin/ops/AdminOpsShell.svelte` | Tabs: overview, evals, synthesis, execution-plane |
+| `apps/control-plane/src/lib/modules/admin/admin.service.ts` | Platform admin business logic |
+| `apps/control-plane/src/lib/modules/admin/ops.service.ts` | Platform Ops: cross-tenant jobs + execution-plane proxy |
+| `apps/control-plane/src/pages/api/admin/orgs/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/admin/orgs/[orgId].ts` | GET detail, PUT update |
+| `apps/control-plane/src/pages/api/admin/health.ts` | Platform health endpoint |
+| `apps/control-plane/src/pages/api/admin/ops/*` | Platform Ops APIs |
+| `apps/control-plane/src/pages/app/admin/ops.astro` | Platform Ops page |
+| `apps/control-plane/src/components/admin/ops/AdminOpsShell.svelte` | Tabs: overview, evals, synthesis, execution-plane |
 
 ## System Use Cases
 

@@ -18,4 +18,4 @@ The schemas specify JSON payloads on the HTTP boundary between the Astro Control
 - [Run request](model-matcher-run-request.schema.json) describes the model trial the Control Plane submits.
 - [Status](model-matcher-run-status.schema.json) and [result](model-matcher-run-result.schema.json) describe job progress and model outputs returned by the Execution Plane.
 
-See the [Execution Plane API reference](../src-api/docs/api-reference.md) for routes and runtime behavior, and the [contracts README](README.md) for the update workflow.
+See the [Execution Plane API reference](../apps/execution-plane/docs/api-reference.md) for routes and runtime behavior, and the [contracts README](README.md) for the update workflow.

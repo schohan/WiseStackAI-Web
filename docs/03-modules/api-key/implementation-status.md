@@ -13,7 +13,7 @@ Manages API key lifecycle — creation, hash-based storage, permission scoping, 
 - **Repository** — `ApiKeyRepository`: `findByOrg`, `findById`, `findByIdWithoutHash`, `findByHashedKey`, `create`, `revoke`, `updateLastUsed`; `ApiKeyAuthRepository` for auth middleware (unscoped lookup by hash)
 - **Service** — `createApiKey`, `revokeApiKey`, `validateApiKey`, `listApiKeys`, `getApiKey`; audit logging for `apikey.create` and `apikey.revoke`
 - **Org API routes** — GET list, POST create, GET metadata, DELETE revoke at `/api/orgs/:orgId/api-keys`
-- **Auth integration** — Bearer token API key auth in `src/lib/middleware/auth.ts`; `authenticateWithApiKey` hashes key, looks up by hash, checks status/expiry, updates `lastUsedAt`; `requireAuth`/`optionalAuth` fall back to API key when session absent; `isApiKeyAuth` type guard
+- **Auth integration** — Bearer token API key auth in `apps/control-plane/src/lib/middleware/auth.ts`; `authenticateWithApiKey` hashes key, looks up by hash, checks status/expiry, updates `lastUsedAt`; `requireAuth`/`optionalAuth` fall back to API key when session absent; `isApiKeyAuth` type guard
 - **Invariants implemented** — Full key returned once at creation; only hash stored; prefix stored; scope `system`|`organization`; optional `expiresAt`; expired keys deactivated on validation; `lastUsedAt` updated on auth; `revokedBy`/`revokedAt` on revoke
 
 ## API Endpoints (Implemented)
@@ -31,14 +31,14 @@ Manages API key lifecycle — creation, hash-based storage, permission scoping, 
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/modules/api-key/api-key.schema.ts` | 78 | Interfaces for ApiKey document, CreateApiKeyInput/Result, error classes |
-| `src/lib/modules/api-key/api-key.repository.ts` | 125 | Data access for apiKeys collection; ApiKeyRepository (org-scoped), ApiKeyAuthRepository (auth lookups) |
-| `src/lib/modules/api-key/api-key.service.ts` | 160 | Key generation, hashing, validation, revocation; audit integration |
-| `src/pages/api/orgs/[orgId]/api-keys/index.ts` | 150 | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/api-keys/[keyId].ts` | 123 | GET metadata, DELETE revoke |
-| `src/lib/middleware/auth.ts` | (partial) | Bearer API key auth; `authenticateWithApiKey`, `extractBearerToken`, `isApiKeyAuth` |
+| `apps/control-plane/src/lib/modules/api-key/api-key.schema.ts` | 78 | Interfaces for ApiKey document, CreateApiKeyInput/Result, error classes |
+| `apps/control-plane/src/lib/modules/api-key/api-key.repository.ts` | 125 | Data access for apiKeys collection; ApiKeyRepository (org-scoped), ApiKeyAuthRepository (auth lookups) |
+| `apps/control-plane/src/lib/modules/api-key/api-key.service.ts` | 160 | Key generation, hashing, validation, revocation; audit integration |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/api-keys/index.ts` | 150 | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/api-keys/[keyId].ts` | 123 | GET metadata, DELETE revoke |
+| `apps/control-plane/src/lib/middleware/auth.ts` | (partial) | Bearer API key auth; `authenticateWithApiKey`, `extractBearerToken`, `isApiKeyAuth` |
 
-*Note: Design spec references `src/lib/middleware/api-key-auth.ts`; implementation uses `auth.ts` with API key logic inline.*
+*Note: Design spec references `apps/control-plane/src/lib/middleware/api-key-auth.ts`; implementation uses `auth.ts` with API key logic inline.*
 
 ## Supported Workflows
 
@@ -51,12 +51,12 @@ Manages API key lifecycle — creation, hash-based storage, permission scoping, 
 2. **Permission subset validation** — Closed. `ApiKeyService.createApiKey` rejects any permission the creator does not currently hold (`ApiKeyPermissionEscalationError`). The org create route returns 403 `PERMISSION_ESCALATION`.
 3. **enableApiAccess feature flag** — Machine calls check the flag. A bound API key is rejected with 403 `API_ACCESS_DISABLED` when `featureFlags.enableApiAccess` is not true (free plan). Key creation itself does not consult the flag.
 4. **Revoke reason** — Design: "Revoked keys include `revokedBy`, `revokedAt`, and optionally a reason." Schema and repository support `revokedBy` and `revokedAt` but not `revokeReason`; DELETE endpoint does not accept a reason body.
-5. **Separate api-key-auth middleware** — Design lists `src/lib/middleware/api-key-auth.ts`. Implementation uses `auth.ts` with API key logic inline; no standalone middleware file.
+5. **Separate api-key-auth middleware** — Design lists `apps/control-plane/src/lib/middleware/api-key-auth.ts`. Implementation uses `auth.ts` with API key logic inline; no standalone middleware file.
 6. **Scope enforcement** — The org create route rejects `scope: "system"` with 403 `SYSTEM_SCOPE_FORBIDDEN`. Admin routes that would create system-scoped keys are still not implemented (gap 1).
 
 ## Integration Points
 
-- **Auth middleware** — `src/lib/middleware/auth.ts` imports `ApiKeyAuthRepository`, `API_KEY_PREFIX`, `ApiKeyDocument`; `requireAuth`/`optionalAuth` fall back to Bearer API key when session absent; `isApiKeyAuth` for downstream permission checks.
+- **Auth middleware** — `apps/control-plane/src/lib/middleware/auth.ts` imports `ApiKeyAuthRepository`, `API_KEY_PREFIX`, `ApiKeyDocument`; `requireAuth`/`optionalAuth` fall back to Bearer API key when session absent; `isApiKeyAuth` for downstream permission checks.
 - **RBAC** — API keys carry `permissions`. Cookie sessions still use the role check only. A bound API-key session must also match the key's org, carry the permission on the key, and belong to an org with `enableApiAccess`. Key creation rejects permissions the creator does not hold.
 - **Audit module** — `ApiKeyService` writes `apikey.create` and `apikey.revoke`. Each allowed machine call writes `apikey.use` with the key id. The raw `wsk_` token and the prefix are not stored.
 - **System config / Billing** — `enableApiAccess` in `organization.schema.ts` is checked on machine calls. Free-plan orgs are rejected. Paid-plan defaults turn the flag on.

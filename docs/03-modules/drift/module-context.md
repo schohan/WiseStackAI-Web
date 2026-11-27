@@ -109,17 +109,17 @@ Monitors selected evaluations for registry changes and, when functional publishi
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/features/drift/workflows/watch/drift.schema.ts` | Drift alert, org config (`publishFunctionalAlerts`, `scoreTolerance`, `maxCreditsPerRun`), watch snapshot |
-| `src/lib/features/drift/workflows/watch/drift.repository.ts` | Data access for driftAlerts collection; `setReEvaluationId` |
-| `src/lib/features/drift/workflows/watch/drift.service.ts` | Alert CRUD, configuration management, alert lifecycle; evaluation-aware `triggerReEvaluation` |
-| `src/lib/features/drift/workflows/watch/drift-scanner.ts` | Registry diff and price-only economic alerts |
-| `src/lib/features/drift/workflows/watch/drift-functional.ts` | Similar-model selection and the per-metric functionality gate |
-| `src/lib/features/drift/workflows/watch/drift-functional-runner.ts` | Submits and polls the eval, then writes a functional economic alert |
-| `src/lib/features/drift/workflows/watch/drift-scheduler.ts` | Daily/weekly lease, then registry scan, then functional checks |
-| `src/pages/api/orgs/[orgId]/drift/config.ts` | GET/PUT drift configuration |
-| `src/pages/api/orgs/[orgId]/drift/alerts/index.ts` | GET list alerts |
-| `src/pages/api/orgs/[orgId]/drift/alerts/[alertId].ts` | GET detail, PUT update status |
-| `src/pages/api/orgs/[orgId]/drift/alerts/[alertId]/re-evaluate.ts` | POST trigger re-evaluation (evaluation-aware: auto-creates evaluation from canonical dataset + champion vs. challenger when available) |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift.schema.ts` | Drift alert, org config (`publishFunctionalAlerts`, `scoreTolerance`, `maxCreditsPerRun`), watch snapshot |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift.repository.ts` | Data access for driftAlerts collection; `setReEvaluationId` |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift.service.ts` | Alert CRUD, configuration management, alert lifecycle; evaluation-aware `triggerReEvaluation` |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift-scanner.ts` | Registry diff and price-only economic alerts |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift-functional.ts` | Similar-model selection and the per-metric functionality gate |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift-functional-runner.ts` | Submits and polls the eval, then writes a functional economic alert |
+| `apps/control-plane/src/lib/features/drift/workflows/watch/drift-scheduler.ts` | Daily/weekly lease, then registry scan, then functional checks |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/drift/config.ts` | GET/PUT drift configuration |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/drift/alerts/index.ts` | GET list alerts |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/drift/alerts/[alertId].ts` | GET detail, PUT update status |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/drift/alerts/[alertId]/re-evaluate.ts` | POST trigger re-evaluation (evaluation-aware: auto-creates evaluation from canonical dataset + champion vs. challenger when available) |
 
 ## Application Use Cases
 

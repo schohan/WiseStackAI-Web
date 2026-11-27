@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Web app + Python execution plane with live provider calls.
 #
-# `pnpm bg:py` alone keeps src-api/services/execution-plane/.env (mock by default).
+# `pnpm bg:py` alone keeps apps/execution-plane/.env (mock by default).
 # This script overrides that for one process: live inference, live synthesis,
 # and live Model Matcher. Process env wins over the service .env file.
 #

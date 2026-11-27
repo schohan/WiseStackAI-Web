@@ -12,4 +12,4 @@
 | `STRIPE_PRICE_CREDITS_300K` | env | no | Accounts | Falls back to `STRIPE_PRICE_CREDITS_2000`. |
 | `STRIPE_PRICE_DRIFT_ADDON_MONTHLY` | env | no | Accounts | Drift add-on checkout price is missing. |
 
-Defined on the Stripe section of `src/lib/config.ts`.
+Defined on the Stripe section of `apps/control-plane/src/lib/config.ts`.

@@ -34,7 +34,7 @@ All application roles and their access to each module. Access is enforced by RBA
 - **Team / Project / Preset / Dataset / Evaluation**: Effective permissions are the **union** of org-level and team-level roles. For example, an **org_member** with a **team_admin** membership in a team has both org_member and team_admin permissions for that org.
 - **Model registry**: **org_member** has **Browse** (model.browse); **superadmin** has **Full** (model.manage) via Admin routes.
 - **System config**: Platform-wide settings; **superadmin** only (system.configure).
-- Role definitions and permission mappings: `src/lib/modules/rbac/rbac.schema.ts` (`ROLE_DEFINITIONS`). Seeds: `001-rbac.ts`, `007-rbac-preset-read.ts`.
+- Role definitions and permission mappings: `apps/control-plane/src/lib/modules/rbac/rbac.schema.ts` (`ROLE_DEFINITIONS`). Seeds: `001-rbac.ts`, `007-rbac-preset-read.ts`.
 
 ## Public API
 
@@ -75,10 +75,10 @@ None — auth routes are public (unauthenticated users must be able to register 
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/auth.ts` | Better Auth server instance (`getAuth()`, lazy-initialized) |
-| `src/lib/auth-client.ts` | Better Auth client instance for browser-side auth calls |
-| `src/lib/auth-state.svelte.ts` | Svelte 5 reactive auth state (runes-based) |
-| `src/pages/api/auth/[...all].ts` | Astro catch-all API route forwarding to Better Auth |
+| `apps/control-plane/src/lib/auth.ts` | Better Auth server instance (`getAuth()`, lazy-initialized) |
+| `apps/control-plane/src/lib/auth-client.ts` | Better Auth client instance for browser-side auth calls |
+| `apps/control-plane/src/lib/auth-state.svelte.ts` | Svelte 5 reactive auth state (runes-based) |
+| `apps/control-plane/src/pages/api/auth/[...all].ts` | Astro catch-all API route forwarding to Better Auth |
 
 ## System Use Cases
 

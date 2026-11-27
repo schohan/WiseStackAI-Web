@@ -55,11 +55,11 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/features/model-scoring/workflows/scoring/model-scoring.schema.ts` | Profile, categories, persisted scoring shape |
-| `src/lib/features/model-scoring/workflows/scoring/model-scoring.formula.ts` | Pure ranking |
-| `src/lib/features/model-scoring/workflows/scoring/model-scoring.extract.ts` | Inference doc → scoring subject |
-| `src/lib/features/model-scoring/workflows/scoring/model-scoring.service.ts` | Persist, preview, boost |
-| `src/components/admin/AdminScoringPanel.svelte` | Superadmin Scoring tab |
+| `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.schema.ts` | Profile, categories, persisted scoring shape |
+| `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.formula.ts` | Pure ranking |
+| `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.extract.ts` | Inference doc → scoring subject |
+| `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.service.ts` | Persist, preview, boost |
+| `apps/control-plane/src/components/admin/AdminScoringPanel.svelte` | Superadmin Scoring tab |
 
 ## Application use cases
 

@@ -21,19 +21,19 @@ All three pages can be built in parallel once M1 is complete.
 ## Task M2.1 — Homepage
 
 **What gets built:**
-- `src/pages/index.astro` — the marketing homepage
-- Several section components in `src/marketing/components/`
+- `apps/control-plane/src/pages/index.astro` — the marketing homepage
+- Several section components in `apps/control-plane/src/marketing/components/`
 
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
 - `docs/00-product/personas-for-marketing.md`
 - `docs/00-product/user-stories-by-module.md` (Enterprise Problems Reference, Tier Overview)
-- `src/styles/features/marketing.css`
-- `src/styles/theme.css`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/styles/features/marketing.css`
+- `apps/control-plane/src/styles/theme.css`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
 
 ### Prompt
 
@@ -43,12 +43,12 @@ All three pages can be built in parallel once M1 is complete.
 - docs/00-llm-context/coding-standards.md (Astro pages, CSS section)
 - docs/00-product/personas-for-marketing.md (5 personas with pain points and buying triggers)
 - docs/00-product/user-stories-by-module.md (Enterprise Problems Reference at the top, feature tiers)
-- src/styles/features/marketing.css (all mkt-* classes)
-- src/styles/theme.css (design tokens)
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro
-- src/marketing/components/SectionHeading.astro
-- src/marketing/components/Container.astro
+- apps/control-plane/src/styles/features/marketing.css (all mkt-* classes)
+- apps/control-plane/src/styles/theme.css (design tokens)
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro
+- apps/control-plane/src/marketing/components/SectionHeading.astro
+- apps/control-plane/src/marketing/components/Container.astro
 
 ## Task
 Build the WiseStackAI marketing homepage. This is the primary landing page that must tell a
@@ -74,7 +74,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
 
 ### What to generate
 
-1. **Hero section** at `src/marketing/components/Hero.astro`
+1. **Hero section** at `apps/control-plane/src/marketing/components/Hero.astro`
 
    The hero is the first thing visitors see. It must immediately communicate value.
 
@@ -101,7 +101,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
    - CTA buttons are prominent and well-spaced
    - Responsive: stacks vertically on mobile
 
-2. **Problem section** at `src/marketing/components/ProblemSection.astro`
+2. **Problem section** at `apps/control-plane/src/marketing/components/ProblemSection.astro`
 
    Structure:
    - SectionHeading: eyebrow "The Problem", title "Enterprise AI Decisions Are Broken"
@@ -113,7 +113,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
    - Use data from the Enterprise Problems Reference in the PRD and `user-stories-by-module.md`
    - Cards use mkt-feature-card styling
 
-3. **Solution section** at `src/marketing/components/SolutionSection.astro`
+3. **Solution section** at `apps/control-plane/src/marketing/components/SolutionSection.astro`
 
    Shows how WiseStackAI addresses each problem. Maps to the core workflow.
 
@@ -125,7 +125,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
    - Each step is a small card or timeline item with an icon, title, and brief description
    - Use variant="alt" for background contrast
 
-4. **Feature highlights** at `src/marketing/components/FeatureHighlights.astro`
+4. **Feature highlights** at `apps/control-plane/src/marketing/components/FeatureHighlights.astro`
 
    Show the top 6 features that resonate across personas.
 
@@ -149,7 +149,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
      6. Audit-Ready Decision Trail — "Every decision documented, every approval traced,
         every audit satisfied."
 
-5. **Persona CTA section** at `src/marketing/components/PersonaCTA.astro`
+5. **Persona CTA section** at `apps/control-plane/src/marketing/components/PersonaCTA.astro`
 
    Speak directly to each persona with a tailored message.
 
@@ -162,7 +162,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
      - CTA: "See features for [role]" → links to /features
    - Use mkt-feature-card with subtle persona-colored accent (or consistent brand)
 
-6. **Social proof / Stats section** at `src/marketing/components/SocialProof.astro`
+6. **Social proof / Stats section** at `apps/control-plane/src/marketing/components/SocialProof.astro`
 
    Structure:
    - SectionHeading: title "Designed for Enterprise Scale"
@@ -173,7 +173,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
      - "3-5x" — Overspend Eliminated
    - Optionally: a testimonial quote placeholder below stats
 
-7. **Final CTA** at `src/marketing/components/FinalCTA.astro`
+7. **Final CTA** at `apps/control-plane/src/marketing/components/FinalCTA.astro`
 
    The closing conversion push.
 
@@ -185,7 +185,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
    - Secondary CTA: "Talk to Sales" → mailto or /contact
    - Use mkt-cta-section and mkt-cta-button classes
 
-8. **Homepage** at `src/pages/index.astro`
+8. **Homepage** at `apps/control-plane/src/pages/index.astro`
 
    Composes all sections in order:
    ```
@@ -211,7 +211,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
 
 ### Constraints
 - All components are Astro (no client JS) unless interactivity requires Svelte
-- Marketing components import only from src/marketing/ and src/components/ui/
+- Marketing components import only from apps/control-plane/src/marketing/ and apps/control-plane/src/components/ui/
 - All colors from theme tokens — no hard-coded values
 - Use mkt-* classes from marketing.css
 - Use Section, SectionHeading, Container primitives from Phase M1
@@ -229,19 +229,19 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
 ## Task M2.2 — Features Page
 
 **What gets built:**
-- `src/pages/features.astro`
-- `src/marketing/components/FeatureShowcase.astro`
-- `src/marketing/components/FeatureTabs.svelte` (interactive tier tabs)
+- `apps/control-plane/src/pages/features.astro`
+- `apps/control-plane/src/marketing/components/FeatureShowcase.astro`
+- `apps/control-plane/src/marketing/components/FeatureTabs.svelte` (interactive tier tabs)
 
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
 - `docs/00-product/user-stories-by-module.md` (all tiers and use cases)
 - `docs/00-product/personas-for-marketing.md` (persona-to-feature mapping)
-- `src/styles/features/marketing.css`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/styles/features/marketing.css`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
 
 ### Prompt
 
@@ -251,10 +251,10 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
 - docs/00-llm-context/coding-standards.md (Svelte 5 runes, CSS section)
 - docs/00-product/user-stories-by-module.md (all tiers T1-T3 with use cases and features)
 - docs/00-product/personas-for-marketing.md (Persona-to-Feature Mapping table)
-- src/styles/features/marketing.css
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro
-- src/marketing/components/SectionHeading.astro
+- apps/control-plane/src/styles/features/marketing.css
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro
+- apps/control-plane/src/marketing/components/SectionHeading.astro
 
 ## Task
 Build the features page for WiseStackAI. This page showcases all product capabilities
@@ -296,7 +296,7 @@ Target: Engineering Leaders, Platform Leads, Org Admins
 
 ### What to generate
 
-1. **FeatureTabs** at `src/marketing/components/FeatureTabs.svelte`
+1. **FeatureTabs** at `apps/control-plane/src/marketing/components/FeatureTabs.svelte`
 
    An interactive tabbed interface that lets visitors switch between tiers.
 
@@ -318,7 +318,7 @@ Target: Engineering Leaders, Platform Leads, Org Admins
    - Responsive: 1 col on mobile, 2 on tablet, 3 on desktop
    - Dark mode support
 
-2. **FeatureShowcase** at `src/marketing/components/FeatureShowcase.astro`
+2. **FeatureShowcase** at `apps/control-plane/src/marketing/components/FeatureShowcase.astro`
 
    A static showcase for a "hero feature" — the evaluation workflow.
 
@@ -339,7 +339,7 @@ Target: Engineering Leaders, Platform Leads, Org Admins
    - Use data from the Persona-to-Feature Mapping table in personas-for-marketing.md
    - Three columns per persona card: role title, 3-4 key features they value, a quote
 
-4. **Features page** at `src/pages/features.astro`
+4. **Features page** at `apps/control-plane/src/pages/features.astro`
 
    Composes all sections:
    ```
@@ -386,20 +386,20 @@ Target: Engineering Leaders, Platform Leads, Org Admins
 ## Task M2.3 — Pricing Page
 
 **What gets built:**
-- `src/pages/pricing.astro`
-- `src/marketing/components/PricingCards.astro`
-- `src/marketing/components/PricingComparison.astro`
-- `src/marketing/components/PricingFAQ.svelte` (interactive accordion)
+- `apps/control-plane/src/pages/pricing.astro`
+- `apps/control-plane/src/marketing/components/PricingCards.astro`
+- `apps/control-plane/src/marketing/components/PricingComparison.astro`
+- `apps/control-plane/src/marketing/components/PricingFAQ.svelte` (interactive accordion)
 
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
 - `docs/00-product/user-stories-by-module.md` (tier overview, revenue model)
 - `docs/00-product/personas-for-marketing.md` (revenue alignment table)
-- `src/styles/features/marketing.css`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/styles/features/marketing.css`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
 
 ### Prompt
 
@@ -409,10 +409,10 @@ Target: Engineering Leaders, Platform Leads, Org Admins
 - docs/00-llm-context/coding-standards.md (Svelte 5 runes, CSS section)
 - docs/00-product/user-stories-by-module.md (tier overview and revenue model)
 - docs/00-product/personas-for-marketing.md (Revenue Alignment table)
-- src/styles/features/marketing.css (mkt-pricing-* classes)
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro
-- src/marketing/components/SectionHeading.astro
+- apps/control-plane/src/styles/features/marketing.css (mkt-pricing-* classes)
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro
+- apps/control-plane/src/marketing/components/SectionHeading.astro
 
 ## Task
 Build the pricing page for WiseStackAI. This page must clearly communicate the value at each
@@ -465,7 +465,7 @@ tier and make it easy for visitors to choose the right plan.
 
 ### What to generate
 
-1. **PricingCards** at `src/marketing/components/PricingCards.astro`
+1. **PricingCards** at `apps/control-plane/src/marketing/components/PricingCards.astro`
 
    Four pricing cards displayed horizontally (or stacked on mobile).
 
@@ -486,7 +486,7 @@ tier and make it easy for visitors to choose the right plan.
    - Enterprise card has a different CTA style (outline button instead of filled)
    - Responsive: 1 column on mobile, 2 on tablet, 4 on desktop
 
-2. **PricingComparison** at `src/marketing/components/PricingComparison.astro`
+2. **PricingComparison** at `apps/control-plane/src/marketing/components/PricingComparison.astro`
 
    A detailed feature comparison table showing exactly what's included in each tier.
 
@@ -537,7 +537,7 @@ tier and make it easy for visitors to choose the right plan.
    - Priority: Platform+
    - Dedicated: Enterprise
 
-3. **PricingFAQ** at `src/marketing/components/PricingFAQ.svelte`
+3. **PricingFAQ** at `apps/control-plane/src/marketing/components/PricingFAQ.svelte`
 
    An accordion-style FAQ section with common pricing questions.
 
@@ -565,7 +565,7 @@ tier and make it easy for visitors to choose the right plan.
    - Use card-like styling with borders between items
    - Dark mode support
 
-4. **Pricing page** at `src/pages/pricing.astro`
+4. **Pricing page** at `apps/control-plane/src/pages/pricing.astro`
 
    Composes all sections:
    ```

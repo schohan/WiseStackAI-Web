@@ -23,19 +23,19 @@ All four tasks can be built in parallel.
 
 **What gets built:**
 - Astro content collection configuration for blog posts
-- `src/pages/blog/index.astro` — blog listing page
-- `src/pages/blog/[...slug].astro` — blog post template
-- `src/marketing/components/BlogCard.astro` — blog post preview card
-- `src/marketing/components/BlogList.astro` — blog listing grid
-- A sample blog post in `src/marketing/content/blog/`
+- `apps/control-plane/src/pages/blog/index.astro` — blog listing page
+- `apps/control-plane/src/pages/blog/[...slug].astro` — blog post template
+- `apps/control-plane/src/marketing/components/BlogCard.astro` — blog post preview card
+- `apps/control-plane/src/marketing/components/BlogList.astro` — blog listing grid
+- A sample blog post in `apps/control-plane/src/marketing/content/blog/`
 
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
-- `src/styles/features/marketing.css` (mkt-blog-* classes)
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/styles/features/marketing.css` (mkt-blog-* classes)
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
 
 ### Prompt
 
@@ -43,10 +43,10 @@ All four tasks can be built in parallel.
 ## Context files (attached)
 - docs/00-llm-context/system-summary.md
 - docs/00-llm-context/coding-standards.md (Astro patterns)
-- src/styles/features/marketing.css (mkt-blog-card, mkt-blog-image, mkt-blog-meta)
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro
-- src/marketing/components/SectionHeading.astro
+- apps/control-plane/src/styles/features/marketing.css (mkt-blog-card, mkt-blog-image, mkt-blog-meta)
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro
+- apps/control-plane/src/marketing/components/SectionHeading.astro
 
 ## Task
 Build the blog infrastructure for WiseStackAI's marketing website. The blog is a key SEO
@@ -57,13 +57,13 @@ and thought leadership channel targeting the five marketing personas.
 1. **Content collection config** — Update or create the Astro content collection
    configuration to include a blog collection.
 
-   In `src/content.config.ts` (or `src/content/config.ts` depending on Astro version):
+   In `apps/control-plane/src/content.config.ts` (or `src/content/config.ts` depending on Astro version):
    ```
    import { defineCollection, z } from "astro:content";
    import { glob } from "astro/loaders";
 
    const blog = defineCollection({
-     loader: glob({ pattern: "**/*.{md,mdx}", base: "src/marketing/content/blog" }),
+     loader: glob({ pattern: "**/*.{md,mdx}", base: "apps/control-plane/src/marketing/content/blog" }),
      schema: z.object({
        title: z.string(),
        description: z.string(),
@@ -93,7 +93,7 @@ and thought leadership channel targeting the five marketing personas.
    export const collections = { blog };
    ```
 
-2. **BlogCard** at `src/marketing/components/BlogCard.astro`
+2. **BlogCard** at `apps/control-plane/src/marketing/components/BlogCard.astro`
 
    A card component for displaying a blog post preview.
 
@@ -135,7 +135,7 @@ and thought leadership channel targeting the five marketing personas.
    </article>
    ```
 
-3. **BlogList** at `src/marketing/components/BlogList.astro`
+3. **BlogList** at `apps/control-plane/src/marketing/components/BlogList.astro`
 
    A grid component that takes an array of posts and renders BlogCards.
 
@@ -149,7 +149,7 @@ and thought leadership channel targeting the five marketing personas.
    </div>
    ```
 
-4. **Blog index page** at `src/pages/blog/index.astro`
+4. **Blog index page** at `apps/control-plane/src/pages/blog/index.astro`
 
    Lists all published blog posts, sorted by date (newest first).
 
@@ -195,7 +195,7 @@ and thought leadership channel targeting the five marketing personas.
    </MarketingLayout>
    ```
 
-5. **Blog post template** at `src/pages/blog/[...slug].astro`
+5. **Blog post template** at `apps/control-plane/src/pages/blog/[...slug].astro`
 
    Renders a single blog post with good typography.
 
@@ -273,7 +273,7 @@ and thought leadership channel targeting the five marketing personas.
    Note: This requires the `@tailwindcss/typography` plugin for `prose` classes.
    If not already installed, add it to the project.
 
-6. **Sample blog post** at `src/marketing/content/blog/why-generic-benchmarks-fail.md`
+6. **Sample blog post** at `apps/control-plane/src/marketing/content/blog/why-generic-benchmarks-fail.md`
 
    ```markdown
    ---
@@ -304,7 +304,7 @@ and thought leadership channel targeting the five marketing personas.
 
 ### Constraints
 - Use Astro content collections for blog management
-- Blog posts are Markdown files in src/marketing/content/blog/
+- Blog posts are Markdown files in apps/control-plane/src/marketing/content/blog/
 - Posts must have frontmatter matching the schema
 - Draft posts are filtered out in production
 - Prose styling uses @tailwindcss/typography
@@ -326,27 +326,27 @@ and thought leadership channel targeting the five marketing personas.
 ## Task M4.2 — Terms of Service
 
 **What gets built:**
-- `src/pages/terms.astro` — terms of service page
+- `apps/control-plane/src/pages/terms.astro` — terms of service page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Container.astro`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Container.astro`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Container.astro
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Container.astro
 
 ## Task
 Create the Terms of Service page for WiseStackAI.
 
 ### What to generate
 
-1. **Terms page** at `src/pages/terms.astro`
+1. **Terms page** at `apps/control-plane/src/pages/terms.astro`
 
    A well-structured terms of service page with proper legal sections.
 
@@ -426,27 +426,27 @@ Create the Terms of Service page for WiseStackAI.
 ## Task M4.3 — Privacy Policy
 
 **What gets built:**
-- `src/pages/privacy.astro` — privacy policy page
+- `apps/control-plane/src/pages/privacy.astro` — privacy policy page
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Container.astro`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Container.astro`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Container.astro
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Container.astro
 
 ## Task
 Create the Privacy Policy page for WiseStackAI.
 
 ### What to generate
 
-1. **Privacy page** at `src/pages/privacy.astro`
+1. **Privacy page** at `apps/control-plane/src/pages/privacy.astro`
 
    Same layout pattern as terms.astro. A well-structured privacy policy with GDPR and
    CCPA awareness.
@@ -513,16 +513,16 @@ Create the Privacy Policy page for WiseStackAI.
 ## Task M4.4 — About Page
 
 **What gets built:**
-- `src/pages/about.astro` — company about page
+- `apps/control-plane/src/pages/about.astro` — company about page
 
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
 - `docs/00-product/personas-for-marketing.md`
-- `src/styles/features/marketing.css`
-- `src/marketing/layouts/MarketingLayout.astro`
-- `src/marketing/components/Section.astro`
-- `src/marketing/components/SectionHeading.astro`
+- `apps/control-plane/src/styles/features/marketing.css`
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
+- `apps/control-plane/src/marketing/components/Section.astro`
+- `apps/control-plane/src/marketing/components/SectionHeading.astro`
 
 ### Prompt
 
@@ -531,10 +531,10 @@ Create the Privacy Policy page for WiseStackAI.
 - docs/00-llm-context/system-summary.md (product description)
 - docs/00-llm-context/coding-standards.md
 - docs/00-product/personas-for-marketing.md (audience context)
-- src/styles/features/marketing.css
-- src/marketing/layouts/MarketingLayout.astro
-- src/marketing/components/Section.astro
-- src/marketing/components/SectionHeading.astro
+- apps/control-plane/src/styles/features/marketing.css
+- apps/control-plane/src/marketing/layouts/MarketingLayout.astro
+- apps/control-plane/src/marketing/components/Section.astro
+- apps/control-plane/src/marketing/components/SectionHeading.astro
 
 ## Task
 Build the About page for WiseStackAI's marketing website.
@@ -548,7 +548,7 @@ fragmented tooling.
 
 ### What to generate
 
-1. **About page** at `src/pages/about.astro`
+1. **About page** at `apps/control-plane/src/pages/about.astro`
 
    A multi-section about page that tells the company story.
 

@@ -39,24 +39,24 @@ Golden synthesis generates draft evaluation rows (with `input` and a typed `expe
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Types, collection names, defaults, allow-list |
-| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Orchestration |
-| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job CRUD |
-| `src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source docs |
-| `src/lib/modules/synthesis-backend-client/synthesis-backend.client.ts` | EP client |
-| `src/lib/features/billing/workflows/accounts/credit-costs.ts` | `estimateSynthesisCredits`, `goldenSynthesisPerGolden/PerDocument` |
-| `src/pages/api/orgs/[orgId]/datasets/documents.ts` | Upload |
-| `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/index.ts` | POST start |
-| `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/[jobId]/index.ts` | GET + DELETE |
-| `src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/[jobId]/commit.ts` | POST commit |
-| `src/pages/api/admin/ops/synthesis-jobs/index.ts` | Admin list |
-| `src/pages/api/admin/ops/synthesis-jobs/[jobId].ts` | Admin detail/cancel |
-| `src/components/datasets/intake/DatasetIntakeShell.svelte` | Intake orchestration |
-| `src/components/datasets/intake/SynthesisOptionsForm.svelte` | Options |
-| `src/components/datasets/intake/SynthesisJobProgress.svelte` | Progress |
-| `src/components/datasets/intake/SynthesisReviewTable.svelte` | Review |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Types, collection names, defaults, allow-list |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Orchestration |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job CRUD |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source docs |
+| `apps/control-plane/src/lib/modules/synthesis-backend-client/synthesis-backend.client.ts` | EP client |
+| `apps/control-plane/src/lib/features/billing/workflows/accounts/credit-costs.ts` | `estimateSynthesisCredits`, `goldenSynthesisPerGolden/PerDocument` |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/documents.ts` | Upload |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/index.ts` | POST start |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/[jobId]/index.ts` | GET + DELETE |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/datasets/synthesis-jobs/[jobId]/commit.ts` | POST commit |
+| `apps/control-plane/src/pages/api/admin/ops/synthesis-jobs/index.ts` | Admin list |
+| `apps/control-plane/src/pages/api/admin/ops/synthesis-jobs/[jobId].ts` | Admin detail/cancel |
+| `apps/control-plane/src/components/datasets/intake/DatasetIntakeShell.svelte` | Intake orchestration |
+| `apps/control-plane/src/components/datasets/intake/SynthesisOptionsForm.svelte` | Options |
+| `apps/control-plane/src/components/datasets/intake/SynthesisJobProgress.svelte` | Progress |
+| `apps/control-plane/src/components/datasets/intake/SynthesisReviewTable.svelte` | Review |
 | `mocks/execution-plane/src/synthesis-*.ts` | Mock EP |
-| `src-api/services/execution-plane/app/api/synthesis.py` | Python EP routes |
+| `apps/execution-plane/app/api/synthesis.py` | Python EP routes |
 
 ## Supported Workflows
 

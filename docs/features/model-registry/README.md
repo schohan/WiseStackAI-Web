@@ -19,7 +19,7 @@ Open Model Registry at `/app/admin/registry` to review staged models, manage pub
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Catalog | Authenticated user browses, or a superadmin creates or updates a provider or live model | `providers` and `inferenceModels` reflect the live catalog | `src/lib/features/model-registry/workflows/catalog/` | [spec](workflows/catalog/spec.md) |
+| Catalog | Authenticated user browses, or a superadmin creates or updates a provider or live model | `providers` and `inferenceModels` reflect the live catalog | `apps/control-plane/src/lib/features/model-registry/workflows/catalog/` | [spec](workflows/catalog/spec.md) |
 | Staged promote | Superadmin promotes or demotes staged rows | A staged row is copied into or removed from `inferenceModels` | Same folder. These files moved with the catalog module and were not split. | [spec](workflows/staged-promote/spec.md) |
 
 ## Neighbors
@@ -33,4 +33,4 @@ Open Model Registry at `/app/admin/registry` to review staged models, manage pub
 
 ## Status
 
-Moved. The whole `model-registry` module is `src/lib/features/model-registry/workflows/catalog/`.
+Moved. The whole `model-registry` module is `apps/control-plane/src/lib/features/model-registry/workflows/catalog/`.

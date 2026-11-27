@@ -27,10 +27,10 @@ The audit module provides schema, repository, and helper utilities for appending
 
 | File | Lines | Purpose |
 | --- | --- | --- |
-| `src/lib/modules/audit/audit.schema.ts` | 152 | Interfaces, `AUDIT_LOGS_COLLECTION`, `AUDIT_ACTIONS`, `AuditLogQueryOptions` |
-| `src/lib/modules/audit/audit.repository.ts` | 73 | `AuditLogRepository` with `log()`, `findByOrg()`, `findByResource()` |
-| `src/lib/modules/audit/audit.helper.ts` | 49 | `createAuditEntry()` for building entries from request context |
-| `src/lib/middleware/audit.ts` | 14 | `logAudit(db, entry)` wrapper for repository write |
+| `apps/control-plane/src/lib/modules/audit/audit.schema.ts` | 152 | Interfaces, `AUDIT_LOGS_COLLECTION`, `AUDIT_ACTIONS`, `AuditLogQueryOptions` |
+| `apps/control-plane/src/lib/modules/audit/audit.repository.ts` | 73 | `AuditLogRepository` with `log()`, `findByOrg()`, `findByResource()` |
+| `apps/control-plane/src/lib/modules/audit/audit.helper.ts` | 49 | `createAuditEntry()` for building entries from request context |
+| `apps/control-plane/src/lib/middleware/audit.ts` | 14 | `logAudit(db, entry)` wrapper for repository write |
 
 ## Supported Workflows
 

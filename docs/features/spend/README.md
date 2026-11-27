@@ -14,8 +14,8 @@ Shows how tenant credits were spent, and, for superadmins, what upstream provide
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Reporting | A charge or refund is written, or someone opens Spend | The org report, a member's executions, and the superadmin org ranking group `creditUsageRecords` | `src/lib/features/spend/workflows/reporting/` | [spec](workflows/reporting/spec.md) |
-| Provider cost | A provider reports a dollar amount on a completed call, or a superadmin opens Providers | `providerCostRecords` stores that bill. The admin page sums it by billing connection | `src/lib/features/spend/workflows/provider-cost/` | [spec](workflows/provider-cost/spec.md) |
+| Reporting | A charge or refund is written, or someone opens Spend | The org report, a member's executions, and the superadmin org ranking group `creditUsageRecords` | `apps/control-plane/src/lib/features/spend/workflows/reporting/` | [spec](workflows/reporting/spec.md) |
+| Provider cost | A provider reports a dollar amount on a completed call, or a superadmin opens Providers | `providerCostRecords` stores that bill. The admin page sums it by billing connection | `apps/control-plane/src/lib/features/spend/workflows/provider-cost/` | [spec](workflows/provider-cost/spec.md) |
 
 ## Neighbors
 

@@ -33,11 +33,11 @@ A superadmin manages provider connections from admin provider settings. The HTTP
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/model-ingestion/workflows/source-management/provider-connection.schema.ts` | Collection name, adapter union, document shape |
-| `src/lib/features/model-ingestion/workflows/source-management/provider-connection.service.ts` | Create, update, import, delete |
-| `src/lib/features/model-ingestion/workflows/source-management/provider-connection.repository.ts` | Mongo access |
-| `src/lib/features/model-ingestion/workflows/source-management/provider-connection.view.ts` | Secret-free API shape |
-| `src/lib/features/model-ingestion/workflows/source-management/credentials-crypto.ts` | AES-256-GCM |
-| `src/lib/features/model-ingestion/workflows/source-management/resolve-credentials.ts` | Key resolution for refresh and inference |
-| `src/pages/api/admin/provider-connections/` | Routes. Stay under `src/pages/` |
-| `src/lib/db/migrations/026-provider-connections.ts` | Index migration. Stays under `src/lib/db/migrations/` |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/source-management/provider-connection.schema.ts` | Collection name, adapter union, document shape |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/source-management/provider-connection.service.ts` | Create, update, import, delete |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/source-management/provider-connection.repository.ts` | Mongo access |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/source-management/provider-connection.view.ts` | Secret-free API shape |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/source-management/credentials-crypto.ts` | AES-256-GCM |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/source-management/resolve-credentials.ts` | Key resolution for refresh and inference |
+| `apps/control-plane/src/pages/api/admin/provider-connections/` | Routes. Stay under `apps/control-plane/src/pages/` |
+| `apps/control-plane/src/lib/db/migrations/026-provider-connections.ts` | Index migration. Stays under `apps/control-plane/src/lib/db/migrations/` |

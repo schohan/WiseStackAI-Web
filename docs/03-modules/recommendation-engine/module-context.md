@@ -73,9 +73,9 @@ None — internal module. Access is controlled by the calling modules (Evaluatio
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/recommendation-engine/recommendation.schema.ts` | Interfaces for Recommendation output shape |
-| `src/lib/modules/recommendation-engine/recommendation.service.ts` | Ranking algorithm, tier selection, rationale generation |
-| `src/lib/modules/recommendation-engine/scoring.ts` | Scoring utilities (weighted scoring, normalization) |
+| `apps/control-plane/src/lib/modules/recommendation-engine/recommendation.schema.ts` | Interfaces for Recommendation output shape |
+| `apps/control-plane/src/lib/modules/recommendation-engine/recommendation.service.ts` | Ranking algorithm, tier selection, rationale generation |
+| `apps/control-plane/src/lib/modules/recommendation-engine/scoring.ts` | Scoring utilities (weighted scoring, normalization) |
 
 ## Application Use Cases
 

@@ -19,28 +19,28 @@ M1.1 Marketing CSS
 ## Task M1.1 — Marketing CSS
 
 **What gets built:**
-- Marketing-scoped CSS classes at `src/styles/features/marketing.css`
-- Updated `src/styles/global.css` to import the new file
+- Marketing-scoped CSS classes at `apps/control-plane/src/styles/features/marketing.css`
+- Updated `apps/control-plane/src/styles/global.css` to import the new file
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md` (CSS & Tailwind section)
-- `src/styles/theme.css`
-- `src/styles/components.css`
+- `apps/control-plane/src/styles/theme.css`
+- `apps/control-plane/src/styles/components.css`
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md (CSS & Tailwind section — full details)
-- src/styles/theme.css (design tokens)
-- src/styles/components.css (existing shared classes)
+- apps/control-plane/src/styles/theme.css (design tokens)
+- apps/control-plane/src/styles/components.css (existing shared classes)
 
 ## Task
 Create a marketing-scoped CSS file for the WiseStackAI marketing website.
 
 ### What to generate
 
-1. **Marketing CSS** at `src/styles/features/marketing.css`
+1. **Marketing CSS** at `apps/control-plane/src/styles/features/marketing.css`
 
    Create marketing-specific component classes using the `mkt-` prefix. All colors must use
    theme tokens from theme.css. All classes use @apply to compose Tailwind utilities.
@@ -109,7 +109,7 @@ Create a marketing-scoped CSS file for the WiseStackAI marketing website.
      px-8 py-4 text-lg font-semibold rounded-button shadow-elevated
      hover:bg-brand-50 transition-all
 
-2. **Update** `src/styles/global.css` — add `@import "./features/marketing.css";`
+2. **Update** `apps/control-plane/src/styles/global.css` — add `@import "./features/marketing.css";`
    after the existing imports.
 
 ### Constraints
@@ -130,13 +130,13 @@ Create a marketing-scoped CSS file for the WiseStackAI marketing website.
 ## Task M1.2 — MarketingLayout
 
 **What gets built:**
-- `src/marketing/layouts/MarketingLayout.astro` — full marketing page layout with SEO
+- `apps/control-plane/src/marketing/layouts/MarketingLayout.astro` — full marketing page layout with SEO
 
 **Context files to attach:**
 - `docs/00-llm-context/system-summary.md`
 - `docs/00-llm-context/coding-standards.md`
-- `src/styles/theme.css`
-- `src/layouts/Layout.astro` (existing base layout for reference)
+- `apps/control-plane/src/styles/theme.css`
+- `apps/control-plane/src/layouts/Layout.astro` (existing base layout for reference)
 
 ### Prompt
 
@@ -144,15 +144,15 @@ Create a marketing-scoped CSS file for the WiseStackAI marketing website.
 ## Context files (attached)
 - docs/00-llm-context/system-summary.md (route separation, file organization)
 - docs/00-llm-context/coding-standards.md (Astro pages section)
-- src/styles/theme.css (design tokens)
-- src/layouts/Layout.astro (existing base layout for reference)
+- apps/control-plane/src/styles/theme.css (design tokens)
+- apps/control-plane/src/layouts/Layout.astro (existing base layout for reference)
 
 ## Task
 Create the MarketingLayout component for WiseStackAI's marketing website.
 
 ### What to generate
 
-1. **MarketingLayout** at `src/marketing/layouts/MarketingLayout.astro`
+1. **MarketingLayout** at `apps/control-plane/src/marketing/layouts/MarketingLayout.astro`
 
    This is the outer shell for all marketing pages. It provides:
 
@@ -174,7 +174,7 @@ Create the MarketingLayout component for WiseStackAI's marketing website.
    - Favicon links
    - Preconnect to Google Fonts
    - Import for Inter and JetBrains Mono fonts from Google Fonts
-   - Import `src/styles/global.css`
+   - Import `apps/control-plane/src/styles/global.css`
 
    **Body structure:**
    ```
@@ -201,7 +201,7 @@ Create the MarketingLayout component for WiseStackAI's marketing website.
 
 ### Constraints
 - Astro component — no client JS unless necessary
-- Import only from src/marketing/ and src/components/ui/
+- Import only from apps/control-plane/src/marketing/ and apps/control-plane/src/components/ui/
 - Use theme tokens for all colors
 - Support dark mode
 - Follow coding-standards.md Astro page patterns
@@ -219,12 +219,12 @@ Create the MarketingLayout component for WiseStackAI's marketing website.
 ## Task M1.4 — Footer Component
 
 **What gets built:**
-- `src/marketing/components/Footer.astro` — site-wide marketing footer
+- `apps/control-plane/src/marketing/components/Footer.astro` — site-wide marketing footer
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
 - `docs/00-product/personas-for-marketing.md`
-- `src/styles/features/marketing.css` (mkt-footer classes)
+- `apps/control-plane/src/styles/features/marketing.css` (mkt-footer classes)
 
 ### Prompt
 
@@ -232,14 +232,14 @@ Create the MarketingLayout component for WiseStackAI's marketing website.
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md (Astro component patterns)
 - docs/00-product/personas-for-marketing.md (audience context)
-- src/styles/features/marketing.css (mkt-footer, mkt-footer-heading, mkt-footer-link)
+- apps/control-plane/src/styles/features/marketing.css (mkt-footer, mkt-footer-heading, mkt-footer-link)
 
 ## Task
 Build the marketing website footer for WiseStackAI.
 
 ### What to generate
 
-1. **Footer** at `src/marketing/components/Footer.astro`
+1. **Footer** at `apps/control-plane/src/marketing/components/Footer.astro`
 
    A comprehensive, multi-column footer with the following sections:
 
@@ -311,27 +311,27 @@ Build the marketing website footer for WiseStackAI.
 ## Task M1.5 — Reusable Marketing Primitives
 
 **What gets built:**
-- `src/marketing/components/Section.astro` — section wrapper
-- `src/marketing/components/SectionHeading.astro` — section title + subtitle
-- `src/marketing/components/Container.astro` — max-width container
+- `apps/control-plane/src/marketing/components/Section.astro` — section wrapper
+- `apps/control-plane/src/marketing/components/SectionHeading.astro` — section title + subtitle
+- `apps/control-plane/src/marketing/components/Container.astro` — max-width container
 
 **Context files to attach:**
 - `docs/00-llm-context/coding-standards.md`
-- `src/styles/features/marketing.css` (mkt-section, mkt-container, mkt-headline classes)
+- `apps/control-plane/src/styles/features/marketing.css` (mkt-section, mkt-container, mkt-headline classes)
 
 ### Prompt
 
 ```
 ## Context files (attached)
 - docs/00-llm-context/coding-standards.md (Astro component patterns)
-- src/styles/features/marketing.css (mkt-section, mkt-container, mkt-headline, mkt-subheadline, mkt-eyebrow)
+- apps/control-plane/src/styles/features/marketing.css (mkt-section, mkt-container, mkt-headline, mkt-subheadline, mkt-eyebrow)
 
 ## Task
 Create reusable marketing layout primitives for WiseStackAI.
 
 ### What to generate
 
-1. **Container** at `src/marketing/components/Container.astro`
+1. **Container** at `apps/control-plane/src/marketing/components/Container.astro`
 
    Props:
    - `class?: string` — additional CSS classes
@@ -343,7 +343,7 @@ Create reusable marketing layout primitives for WiseStackAI.
    </div>
    ```
 
-2. **Section** at `src/marketing/components/Section.astro`
+2. **Section** at `apps/control-plane/src/marketing/components/Section.astro`
 
    Props:
    - `variant?: "default" | "alt" | "dark" | "gradient"` — background variant
@@ -368,7 +368,7 @@ Create reusable marketing layout primitives for WiseStackAI.
    </section>
    ```
 
-3. **SectionHeading** at `src/marketing/components/SectionHeading.astro`
+3. **SectionHeading** at `apps/control-plane/src/marketing/components/SectionHeading.astro`
 
    Props:
    - `eyebrow?: string` — small label above the headline

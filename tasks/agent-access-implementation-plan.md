@@ -17,8 +17,8 @@ This is the execution plan. The architecture doc is the target. Each phase ends 
 
 ## 2. Constraints
 
-- Tools call existing services in `src/lib/modules/`. They do not call the Execution Plane and they do not HTTP-loop into Astro routes.
-- `src/lib/mcp/` and `src/lib/agent-access/` stay free of Astro types.
+- Tools call existing services in `apps/control-plane/src/lib/modules/`. They do not call the Execution Plane and they do not HTTP-loop into Astro routes.
+- `apps/control-plane/src/lib/mcp/` and `apps/control-plane/src/lib/agent-access/` stay free of Astro types.
 - Cookie-session behavior of `requirePermission` stays as it is. API-key callers take the extra checks in Phase 0.
 - Platform-superadmin routes stay off the catalog.
 - DNS publish defaults to dry-run. CI never calls a DNS provider.
@@ -48,7 +48,7 @@ Critical path: 0 → 1 → 2 → 3 → 4 → 5 → 6. Phase 7 waits on 4. Phase 
 
 ### Tasks
 
-- [x] **0.1** Add `requireMachineAccess` in `src/lib/mcp/auth.ts` (or `src/lib/middleware/api-key-access.ts` if it must be shared without an MCP import). Input: the `ApiKeyAuthSession` from `isApiKeyAuth`, the target org id, and a permission. Checks: key status already enforced by `requireAuth`; `apiKey.organizationId` equals the target org; permission is in `apiKey.permissions`; creator still has that permission via the existing membership lookup; `enableApiAccess` is on for that org (`organization.schema.ts` flags).
+- [x] **0.1** Add `requireMachineAccess` in `apps/control-plane/src/lib/mcp/auth.ts` (or `apps/control-plane/src/lib/middleware/api-key-access.ts` if it must be shared without an MCP import). Input: the `ApiKeyAuthSession` from `isApiKeyAuth`, the target org id, and a permission. Checks: key status already enforced by `requireAuth`; `apiKey.organizationId` equals the target org; permission is in `apiKey.permissions`; creator still has that permission via the existing membership lookup; `enableApiAccess` is on for that org (`organization.schema.ts` flags).
 - [x] **0.2** From `requirePermission`, when `isApiKeyAuth(session)` is true, call `requireMachineAccess` before returning the membership. When the session is a cookie session, skip it. Web UI routes keep working with cookies.
 - [x] **0.3** Reject a client org id that does not match the key. MCP tools in Phase 4 do not accept an org id. REST routes keep `:orgId` in the path and fail with 403 when it disagrees with the key.
 - [x] **0.4** Write an audit row on each allowed machine call with `createAuditEntry`. Include the key id. Do not include the raw bearer token.
@@ -70,7 +70,7 @@ Vitest, with the existing in-memory Mongo setup:
 
 ## 5. Phase 1 — Capability catalog
 
-**Outcome:** `src/lib/agent-access/catalog.ts` lists the fourteen operations in the architecture doc, section 5. Nothing serves them yet.
+**Outcome:** `apps/control-plane/src/lib/agent-access/catalog.ts` lists the fourteen operations in the architecture doc, section 5. Nothing serves them yet.
 
 ### Tasks
 
@@ -93,12 +93,12 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [x] **2.1** Add a `docs` content collection in `src/content.config.ts`, loader base `src/marketing/content/docs`, schema: `title`, `description`, `order`, `section` (`guides`), `draft`.
+- [x] **2.1** Add a `docs` content collection in `apps/control-plane/src/content.config.ts`, loader base `apps/control-plane/src/marketing/content/docs`, schema: `title`, `description`, `order`, `section` (`guides`), `draft`.
 - [x] **2.2** Write `quickstart.md`, `authentication.md`, and `errors.md`. Quickstart shows key creation, then one `find_cheap_models` call as MCP JSON and as curl against `GET /api/orgs/:orgId/model-matcher/preview`. Authentication documents the Phase 0 rules. Errors include `INSUFFICIENT_CREDITS`, validation, and `FEATURE_DISABLED` with a JSON body.
-- [x] **2.3** Add `src/marketing/layouts/DocsLayout.astro`. Marketing header, footer, and dark mode stay. Inside: left sidebar (Guides, and empty MCP and REST groups until Phase 3), "On this page" from headings, previous and next, sidebar filter that matches link text on the page. On a narrow viewport the sidebar is a disclosure above the article.
-- [x] **2.4** Replace `src/pages/docs/index.astro` with the docs home: short intro and cards to Quickstart, Authentication, `/docs/mcp`, and `/docs/api`. Remove the three-card dead end that sends people to `/features` and `/pricing` as if those were the docs.
-- [x] **2.5** Add routes `src/pages/docs/quickstart.astro`, `authentication.astro`, `errors.astro` that render the collection entries through `DocsLayout`. An MCP overview page at `/docs/mcp` can be a short guide in this phase (endpoint, stateless transport, Cursor and Claude config, polling). The per-tool pages arrive in Phase 3.
-- [x] **2.6** Add `{ href: "/docs", label: "Docs" }` to `navLinks` in `src/marketing/components/Navbar.astro`. Add `{ href: "/docs/mcp", label: "MCP reference" }` beside API reference in `src/marketing/components/Footer.astro`.
+- [x] **2.3** Add `apps/control-plane/src/marketing/layouts/DocsLayout.astro`. Marketing header, footer, and dark mode stay. Inside: left sidebar (Guides, and empty MCP and REST groups until Phase 3), "On this page" from headings, previous and next, sidebar filter that matches link text on the page. On a narrow viewport the sidebar is a disclosure above the article.
+- [x] **2.4** Replace `apps/control-plane/src/pages/docs/index.astro` with the docs home: short intro and cards to Quickstart, Authentication, `/docs/mcp`, and `/docs/api`. Remove the three-card dead end that sends people to `/features` and `/pricing` as if those were the docs.
+- [x] **2.5** Add routes `apps/control-plane/src/pages/docs/quickstart.astro`, `authentication.astro`, `errors.astro` that render the collection entries through `DocsLayout`. An MCP overview page at `/docs/mcp` can be a short guide in this phase (endpoint, stateless transport, Cursor and Claude config, polling). The per-tool pages arrive in Phase 3.
+- [x] **2.6** Add `{ href: "/docs", label: "Docs" }` to `navLinks` in `apps/control-plane/src/marketing/components/Navbar.astro`. Add `{ href: "/docs/mcp", label: "MCP reference" }` beside API reference in `apps/control-plane/src/marketing/components/Footer.astro`.
 
 ### Test gate
 
@@ -114,8 +114,8 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [x] **3.1** Add `src/pages/docs/mcp/[tool].astro` and `src/pages/docs/api/[operation].astro`. Unknown ids return 404.
-- [x] **3.2** Replace `src/pages/docs/api.astro` with the REST reference home: four groups, each linking to its operations. A reader who only opens `/docs/api` sees endpoints, not another overview with no paths.
+- [x] **3.1** Add `apps/control-plane/src/pages/docs/mcp/[tool].astro` and `apps/control-plane/src/pages/docs/api/[operation].astro`. Unknown ids return 404.
+- [x] **3.2** Replace `apps/control-plane/src/pages/docs/api.astro` with the REST reference home: four groups, each linking to its operations. A reader who only opens `/docs/api` sees endpoints, not another overview with no paths.
 - [x] **3.3** Reference page body, from the catalog entry: summary, permission, inputs table, result fields, errors, sticky example column. MCP page defaults to the `tools/call` sample. REST page defaults to curl. A tab switches. Copy control on the sample.
 - [x] **3.4** Sidebar MCP and REST groups list every catalog entry. Previous and next walk the catalog order within the group, then the next group.
 - [x] **3.5** Delete the stub copy in the old `api.astro` (models, evaluations, recommendations, and drift paragraphs that name no method or path). Recommendations and drift are not in this catalog. Do not document them on `/docs/api` until they are catalog entries.
@@ -135,8 +135,8 @@ Vitest, with the existing in-memory Mongo setup:
 
 ### Tasks
 
-- [x] **4.1** Add `@modelcontextprotocol/sdk`. Build the server in `src/lib/mcp/server.ts` by iterating the catalog. Tool name, description, and input schema come from the entry.
-- [x] **4.2** Implement handlers in `src/lib/mcp/tools/` as thin wrappers:
+- [x] **4.1** Add `@modelcontextprotocol/sdk`. Build the server in `apps/control-plane/src/lib/mcp/server.ts` by iterating the catalog. Tool name, description, and input schema come from the entry.
+- [x] **4.2** Implement handlers in `apps/control-plane/src/lib/mcp/tools/` as thin wrappers:
   - `find_cheap_models` → `ModelScoringService.previewTopN`
   - `compare_models` → `AnalysisService.compareModels`
   - `estimate_model_matcher` → `ModelMatcherService.estimateForCategory`
@@ -150,8 +150,8 @@ Vitest, with the existing in-memory Mongo setup:
   - `get_evaluation_results` → `EvaluationService.getResults`
   - `get_credits` → `BillingService.getBalance`
   - `get_billing_status` → `BillingService.getBillingStatus`
-  - `open_billing_portal` → existing portal session helper used by `src/pages/api/orgs/[orgId]/billing/portal.ts`
-- [x] **4.3** `src/pages/api/mcp.ts` uses the stateless Streamable HTTP transport. Auth is `requireAuth` plus `requireMachineAccess` for the tool's permission. Org id comes from the key.
+  - `open_billing_portal` → existing portal session helper used by `apps/control-plane/src/pages/api/orgs/[orgId]/billing/portal.ts`
+- [x] **4.3** `apps/control-plane/src/pages/api/mcp.ts` uses the stateless Streamable HTTP transport. Auth is `requireAuth` plus `requireMachineAccess` for the tool's permission. Org id comes from the key.
 - [x] **4.4** Map service errors to MCP tool errors with the existing codes: `INSUFFICIENT_CREDITS`, `FEATURE_DISABLED`, validation. Estimate tools stay read-only and do not enqueue work.
 - [x] **4.5** Point the quickstart guide's MCP URL at `/api/mcp` on the public origin.
 

@@ -14,7 +14,7 @@ Build a modern, conversion-optimized marketing website that:
 - Includes legal/compliance pages (terms, privacy, acceptable use)
 - Provides seamless registration and login flows that bridge to `/app`
 - Is fully responsive, dark-mode ready, and SEO-optimized
-- Uses existing theme tokens and component classes from `src/styles/`
+- Uses existing theme tokens and component classes from `apps/control-plane/src/styles/`
 
 ---
 
@@ -36,9 +36,9 @@ The marketing site follows the route separation strategy defined in `docs/01-pla
 | `/app/*` | Application (existing plan) | AppLayout | Yes |
 
 **Import rules (from coding-standards.md):**
-- Marketing components import only from `src/marketing/` and `src/components/ui/`
-- Marketing components NEVER import from `src/lib/modules/`, `src/components/app/`, or `src/lib/middleware/`
-- Auth pages (`/login`, `/register`) use the Better Auth client (`src/lib/auth-client.ts`) — this is the only domain import allowed
+- Marketing components import only from `apps/control-plane/src/marketing/` and `apps/control-plane/src/components/ui/`
+- Marketing components NEVER import from `apps/control-plane/src/lib/modules/`, `apps/control-plane/src/components/app/`, or `apps/control-plane/src/lib/middleware/`
+- Auth pages (`/login`, `/register`) use the Better Auth client (`apps/control-plane/src/lib/auth-client.ts`) — this is the only domain import allowed
 
 ---
 
@@ -149,7 +149,7 @@ src/
 1. **Read the task description** to understand what is being built and why.
 2. **Attach the listed context files** to your LLM prompt. These provide the product context, personas, coding standards, and design tokens.
 3. **Copy the prompt** and paste it into your LLM session (or Cursor agent).
-4. **Review the generated code** — verify it follows `coding-standards.md` patterns and uses theme tokens from `src/styles/theme.css`.
+4. **Review the generated code** — verify it follows `coding-standards.md` patterns and uses theme tokens from `apps/control-plane/src/styles/theme.css`.
 5. **Mark the task complete** and move to the next one.
 
 ### Context file quick reference (marketing)
@@ -160,9 +160,9 @@ src/
 | `docs/00-llm-context/coding-standards.md` | Always for code generation — especially CSS & Svelte 5 sections |
 | `docs/00-product/personas-for-marketing.md` | When building persona-targeted content or CTAs |
 | `docs/00-product/user-stories-by-module.md` | When referencing features by tier (UC IDs) |
-| `src/styles/theme.css` | Always — design tokens that must be used |
-| `src/styles/components.css` | Always — existing shared component classes |
-| `src/styles/base.css` | Reference for base styles |
+| `apps/control-plane/src/styles/theme.css` | Always — design tokens that must be used |
+| `apps/control-plane/src/styles/components.css` | Always — existing shared component classes |
+| `apps/control-plane/src/styles/base.css` | Reference for base styles |
 
 ---
 
@@ -171,7 +171,7 @@ src/
 - [ ] MarketingLayout.astro renders pages with nav, footer, SEO meta
 - [ ] Navbar is responsive with mobile hamburger menu
 - [ ] Footer contains all required links and sections
-- [ ] Marketing CSS file exists at `src/styles/features/marketing.css`
+- [ ] Marketing CSS file exists at `apps/control-plane/src/styles/features/marketing.css`
 - [ ] Reusable section/container primitives exist and work
 
 ## Definition of Done — Phase M2

@@ -1,6 +1,6 @@
 # Config: Model ingestion
 
-Defined in `src/lib/config.ts`. No ingestion-specific `systemConfig` key and no ingestion feature flag.
+Defined in `apps/control-plane/src/lib/config.ts`. No ingestion-specific `systemConfig` key and no ingestion feature flag.
 
 | Key | Kind | Required | Used by | Effect when unset |
 | --- | --- | --- | --- | --- |

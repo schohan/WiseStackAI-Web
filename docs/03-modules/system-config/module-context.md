@@ -79,12 +79,12 @@ The `GET /api/config/flags` endpoint is available to all authenticated users —
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/system-config/system-config.schema.ts` | Interfaces for SystemConfig document |
-| `src/lib/modules/system-config/system-config.repository.ts` | Data access for systemConfig collection |
-| `src/lib/modules/system-config/system-config.service.ts` | Config resolution logic (scope precedence), caching |
-| `src/pages/api/admin/config/index.ts` | GET list, POST create |
-| `src/pages/api/admin/config/[key].ts` | GET by key, PUT update, DELETE |
-| `src/pages/api/config/flags.ts` | Public feature flags for current org |
+| `apps/control-plane/src/lib/modules/system-config/system-config.schema.ts` | Interfaces for SystemConfig document |
+| `apps/control-plane/src/lib/modules/system-config/system-config.repository.ts` | Data access for systemConfig collection |
+| `apps/control-plane/src/lib/modules/system-config/system-config.service.ts` | Config resolution logic (scope precedence), caching |
+| `apps/control-plane/src/pages/api/admin/config/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/admin/config/[key].ts` | GET by key, PUT update, DELETE |
+| `apps/control-plane/src/pages/api/config/flags.ts` | Public feature flags for current org |
 
 ## System Use Cases
 

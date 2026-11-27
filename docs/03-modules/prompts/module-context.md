@@ -6,7 +6,7 @@ Give the organization a **Prompts** library beside **Datasets** and **Model Coll
 
 A prompt here is a **named piece of text** the org keeps. It is not a run, and it does not belong to one workspace. Quick prompt runs stay in `quickPrompts`. Match jobs stay in `modelMatchers`. This module stores the text people insert into those flows. `presetId` records the workspace a prompt was saved from, or null when it was saved from the registry.
 
-**UC-1.14.** Shipped. Code lives in `src/lib/modules/prompts/`.
+**UC-1.14.** Shipped. Code lives in `apps/control-plane/src/lib/modules/prompts/`.
 
 ## What the user sees first
 
@@ -50,7 +50,7 @@ Name uniqueness is enforced by three partial unique indexes, not by a check-then
 
 A duplicate key (Mongo 11000) becomes the same sentence: `A prompt named "{name}" already exists for this sharing setting.` Comparison is case-insensitive: `Refund policy` and `refund policy` are the same name. Each index uses collation `{ locale: "en", strength: 2 }`.
 
-These indexes are created by migration `025-prompt-templates` (version 25), registered in `src/lib/db/run-migrations.ts` after `migration024EnterpriseReports`. Editing `rbac.schema.ts` or a seed that has already run does not install them on an existing database. `src/lib/db/seeds/016-rbac-sync.ts` will not run again. Follow `024-enterprise-reports.ts`: the migration upserts every row in `PERMISSION_DEFINITIONS`, then upserts `rolePermissions` from `ROLE_DEFINITIONS`.
+These indexes are created by migration `025-prompt-templates` (version 25), registered in `apps/control-plane/src/lib/db/run-migrations.ts` after `migration024EnterpriseReports`. Editing `rbac.schema.ts` or a seed that has already run does not install them on an existing database. `apps/control-plane/src/lib/db/seeds/016-rbac-sync.ts` will not run again. Follow `024-enterprise-reports.ts`: the migration upserts every row in `PERMISSION_DEFINITIONS`, then upserts `rolePermissions` from `ROLE_DEFINITIONS`.
 
 `Duplicate` does not look up the next name and then insert. It inserts `{original} copy`. On 11000 it retries `{original} copy 2`, then 3, through `copy 20`. After that it returns the conflict sentence. The name is still cut so the whole string stays within 80 characters.
 
@@ -272,7 +272,7 @@ Viewer can insert a prompt they can read. Viewer cannot create or save.
 
 That write ban has to be explicit. `ensureOrgMembersOnGeneralTeam` gives every viewer a `team_member` membership on General, and `permissionKeysForUser` unions every active membership. Seeding `prompt.create` only on `team_member` would still let a viewer create. If the caller has an active organization-scoped `viewer` membership, `prompt.create`, `prompt.update`, and `prompt.delete` are refused even when a team role grants them. The API returns 403. The page hides `New prompt`, `Save`, and `Duplicate`. Insert stays available, because it only needs `prompt.read`. A caller with `org.manage` is not refused: an organization admin can still edit every prompt, including one left over from a viewer membership. This deny does not change Model Matcher or Evaluations.
 
-`src/test/modules/rbac/rbac.schema.test.ts` expects exactly 49 keys and an `EXPECTED_PERMISSION_KEYS` list. Add the four `prompt.*` keys to that list and change the length assertion to 53 in the same change as `rbac.schema.ts`. Migration 025 is what grants those keys on a database that already ran.
+`apps/control-plane/src/test/modules/rbac/rbac.schema.test.ts` expects exactly 49 keys and an `EXPECTED_PERMISSION_KEYS` list. Add the four `prompt.*` keys to that list and change the length assertion to 53 in the same change as `rbac.schema.ts`. Migration 025 is what grants those keys on a database that already ran.
 
 Audit actions: `prompt.create`, `prompt.update`, `prompt.delete`. Visibility changes are `prompt.update` with the before/after visibility in the audit payload.
 
@@ -289,7 +289,7 @@ Audit actions: `prompt.create`, `prompt.update`, `prompt.delete`. Visibility cha
 
 Hidden prompts return 404, not 403, so existence does not leak.
 
-Read check, used by list, get, duplicate, and the insert picker. Do not call `canAccessModelCollection`. That helper returns true for every non-private collection (`src/lib/features/model-collections/workflows/collections/collection-access.ts`), which would show a team prompt to the whole org.
+Read check, used by list, get, duplicate, and the insert picker. Do not call `canAccessModelCollection`. That helper returns true for every non-private collection (`apps/control-plane/src/lib/features/model-collections/workflows/collections/collection-access.ts`), which would show a team prompt to the whole org.
 
 | Visibility | Readable when |
 | --- | --- |
@@ -318,11 +318,11 @@ List responses include `canEdit` so the UI can hide Delete and disable fields wi
 
 | Piece | Path |
 | --- | --- |
-| Schema, repository, service | `src/lib/modules/prompts/` |
-| Routes | `src/pages/api/orgs/[orgId]/prompt-templates/` |
-| Library pages | `src/pages/app/prompts/`, `src/components/prompts/PromptsLibraryPage.svelte` |
-| Picker | `src/components/prompts/PromptPicker.svelte` |
-| Nav | Sidebar item in `src/layouts/AppLayout.astro`. Workspace column does not include Prompts. |
+| Schema, repository, service | `apps/control-plane/src/lib/modules/prompts/` |
+| Routes | `apps/control-plane/src/pages/api/orgs/[orgId]/prompt-templates/` |
+| Library pages | `apps/control-plane/src/pages/app/prompts/`, `apps/control-plane/src/components/prompts/PromptsLibraryPage.svelte` |
+| Picker | `apps/control-plane/src/components/prompts/PromptPicker.svelte` |
+| Nav | Sidebar item in `apps/control-plane/src/layouts/AppLayout.astro`. Workspace column does not include Prompts. |
 | Insert | `ModelQuickPrompt.svelte`, `ModelMatcherWizard.svelte`, quick-prompt create handler and schema, model-matcher create handler and schema |
 
 Svelte 5 runes only. Tailwind. Reuse `btn`, `btn--primary`, `form-input`, `form-label`, slate/brand colors already on the workspace column.
@@ -363,7 +363,7 @@ See [implementation-status.md](./implementation-status.md).
 
 ## Tests
 
-Service tests only, in `src/test/modules/prompts/`, using vitest and the in-memory Mongo helper the way `src/test/modules/quick-prompt/quick-prompt.service.test.ts` does. No new browser suite.
+Service tests only, in `apps/control-plane/src/test/modules/prompts/`, using vitest and the in-memory Mongo helper the way `apps/control-plane/src/test/modules/quick-prompt/quick-prompt.service.test.ts` does. No new browser suite.
 
 | Case | Assert |
 | --- | --- |
@@ -426,29 +426,29 @@ Synthesized from this review. Each task is a piece of the spec above. Checkbox a
 
 - [x] **T1 (P1, human: ~3h / CC: ~20min)** — Organization library — Prompts beside Datasets and Model Collections
   - Surfaced by: Information architecture — a prompt is an org asset used by Model Matcher and the registry
-  - Files: `src/layouts/AppLayout.astro`, `src/pages/app/prompts/`, `src/lib/find/routes.ts`
+  - Files: `apps/control-plane/src/layouts/AppLayout.astro`, `apps/control-plane/src/pages/app/prompts/`, `apps/control-plane/src/lib/find/routes.ts`
   - Verify: sidebar shows Prompts for `prompt.read`. Workspace column shows Model Matcher (when enabled), Evaluations, and Settings. `/app/prompts` is the library. Old workspace prompt URLs redirect. Direct URL without `prompt.read` shows the access sentence.
 - [ ] **T2 (P1, human: ~4h / CC: ~25min)** — Prompt templates API — Store, share, and duplicate
   - Surfaced by: Sharing and read-only — private / team / org, duplicate for non-owners
-  - Files: `src/lib/modules/prompts/`, `src/pages/api/orgs/[orgId]/prompt-templates/`, `src/lib/modules/rbac/rbac.schema.ts`, `src/lib/db/migrations/025-prompt-templates.ts`, `src/lib/db/run-migrations.ts`, `src/test/modules/rbac/rbac.schema.test.ts`
-  - Verify: hidden prompts return 404. Team prompts from every team the user belongs to are listed. Duplicate creates a private copy in the current workspace. A viewer who is also `team_member` on General gets 403 on create. `npx tsx src/lib/db/run-migrations.ts` creates the three partial unique indexes and the four permission keys on a database that already has migrations 001–024. The RBAC test expects 53 keys.
+  - Files: `apps/control-plane/src/lib/modules/prompts/`, `apps/control-plane/src/pages/api/orgs/[orgId]/prompt-templates/`, `apps/control-plane/src/lib/modules/rbac/rbac.schema.ts`, `apps/control-plane/src/lib/db/migrations/025-prompt-templates.ts`, `apps/control-plane/src/lib/db/run-migrations.ts`, `apps/control-plane/src/test/modules/rbac/rbac.schema.test.ts`
+  - Verify: hidden prompts return 404. Team prompts from every team the user belongs to are listed. Duplicate creates a private copy in the current workspace. A viewer who is also `team_member` on General gets 403 on create. `npx tsx apps/control-plane/src/lib/db/run-migrations.ts` creates the three partial unique indexes and the four permission keys on a database that already has migrations 001–024. The RBAC test expects 53 keys.
 - [ ] **T3 (P1, human: ~4h / CC: ~25min)** — Prompts page — Two groups, quiet empty line, Show more
   - Surfaced by: Information architecture and states — first screen shows local then shared
-  - Files: `src/components/prompts/`
+  - Files: `apps/control-plane/src/components/prompts/`
   - Verify: empty local group keeps the heading and one line when shared rows exist. Show more loads the next 50 in that group only.
 - [ ] **T4 (P1, human: ~3h / CC: ~20min)** — Editor and read-only view — Owners edit, everyone else duplicates
   - Surfaced by: Journey — opening a teammate's prompt
-  - Files: `src/components/prompts/`
+  - Files: `apps/control-plane/src/components/prompts/`
   - Verify: non-owner sees full text and Duplicate, no Save. Org admin gets the editor. Duplicate opens the new copy.
 - [ ] **T5 (P1, human: ~4h / CC: ~25min)** — Picker — Insert and save from Try this model and Model Matcher
   - Surfaced by: Journey — reuse without retyping
-  - Files: `src/components/prompts/PromptPicker.svelte`, `src/components/registry/ModelQuickPrompt.svelte`, `src/components/model-matcher/ModelMatcherWizard.svelte`, `src/lib/modules/quick-prompt/`, `src/lib/features/model-matcher/workflows/matcher/`, `src/test/modules/quick-prompt/quick-prompt.service.test.ts`, `src/test/modules/model-matcher/`
+  - Files: `apps/control-plane/src/components/prompts/PromptPicker.svelte`, `apps/control-plane/src/components/registry/ModelQuickPrompt.svelte`, `apps/control-plane/src/components/model-matcher/ModelMatcherWizard.svelte`, `apps/control-plane/src/lib/modules/quick-prompt/`, `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/`, `apps/control-plane/src/test/modules/quick-prompt/quick-prompt.service.test.ts`, `apps/control-plane/src/test/modules/model-matcher/`
   - Verify: replace confirm when the box has text. Run stores the snapshot plus optional `promptTemplateId` and `promptTemplateEdited`. An omitted id does not 404. An unreadable id 404s and does not create the run. Context is not filled from a prompt. Provenance is text, not a link.
 
 _No new tasks from AI slop, beyond the visual rules already in this spec._
 _No new tasks from a design system. Type classes are named above._
 
-Sequential after the API exists. T1 (column and routes) can land beside T2 (schema, migration, service). T3, T4, and T5 wait on T2. T3 and T4 both edit `src/components/prompts/`, so they stay in one lane. T5 also edits quick-prompt and model-matcher, so it does not run beside unrelated work in those modules.
+Sequential after the API exists. T1 (column and routes) can land beside T2 (schema, migration, service). T3, T4, and T5 wait on T2. T3 and T4 both edit `apps/control-plane/src/components/prompts/`, so they stay in one lane. T5 also edits quick-prompt and model-matcher, so it does not run beside unrelated work in those modules.
 
 ## GSTACK REVIEW REPORT
 

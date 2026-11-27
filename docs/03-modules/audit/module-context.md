@@ -65,11 +65,11 @@ Query access for audit logs is exposed via:
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/audit/audit.schema.ts` | Interfaces for AuditLogEntry |
-| `src/lib/modules/audit/audit.repository.ts` | Write-only data access + read queries for audit log |
-| `src/lib/modules/audit/audit.service.ts` | Audit entry construction and write logic |
-| `src/lib/middleware/audit.ts` | Post-handler middleware that captures before/after state |
-| `src/pages/api/orgs/[orgId]/audit-logs/index.ts` | GET list endpoint |
+| `apps/control-plane/src/lib/modules/audit/audit.schema.ts` | Interfaces for AuditLogEntry |
+| `apps/control-plane/src/lib/modules/audit/audit.repository.ts` | Write-only data access + read queries for audit log |
+| `apps/control-plane/src/lib/modules/audit/audit.service.ts` | Audit entry construction and write logic |
+| `apps/control-plane/src/lib/middleware/audit.ts` | Post-handler middleware that captures before/after state |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/audit-logs/index.ts` | GET list endpoint |
 
 ## System Use Cases
 

@@ -24,5 +24,5 @@ Write "none" when the workflow has no HTTP route.
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/<feature>/workflows/<workflow>/<file>.ts` | What this file is responsible for |
-| `src/pages/api/...` | Route. Stays under `src/pages/` |
+| `apps/control-plane/src/lib/features/<feature>/workflows/<workflow>/<file>.ts` | What this file is responsible for |
+| `apps/control-plane/src/pages/api/...` | Route. Stays under `apps/control-plane/src/pages/` |

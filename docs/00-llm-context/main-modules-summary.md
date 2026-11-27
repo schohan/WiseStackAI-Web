@@ -55,10 +55,10 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 **Responsibility:** User registration, login, session management, social OAuth.
 
-- Server: `src/lib/auth.ts` → `getAuth()` (lazy-initialized `betterAuth` instance)
-- Client: `src/lib/auth-client.ts` → `authClient`
-- Reactive state: `src/lib/auth-state.svelte.ts`
-- Route: `src/pages/api/auth/[...all].ts` (catch-all)
+- Server: `apps/control-plane/src/lib/auth.ts` → `getAuth()` (lazy-initialized `betterAuth` instance)
+- Client: `apps/control-plane/src/lib/auth-client.ts` → `authClient`
+- Reactive state: `apps/control-plane/src/lib/auth-state.svelte.ts`
+- Route: `apps/control-plane/src/pages/api/auth/[...all].ts` (catch-all)
 - Providers: email/password, Google, GitHub, X (Twitter)
 - Collections managed by Better Auth: `user`, `session`, `account`, `verification`
 - Database: MongoDB via `mongodbAdapter` from `better-auth/adapters/mongodb`
@@ -76,7 +76,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Denies with 403 if required permission is missing
 - System roles are seeded on deploy (SYS-3), immutable by org admins
 - Org admins can create custom roles from the global permission set (Enterprise tier; not implemented)
-- Enforcement lives in `src/lib/middleware/rbac.ts` (`requirePermission`, `requireSuperadmin`) plus `rbac.schema.ts` seeds — there is no separate `rbac.repository` / `rbac.service`
+- Enforcement lives in `apps/control-plane/src/lib/middleware/rbac.ts` (`requirePermission`, `requireSuperadmin`) plus `rbac.schema.ts` seeds — there is no separate `rbac.repository` / `rbac.service`
 
 **Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `modelMatcher.run`, `modelMatcher.read`, `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete` (planned, UC-1.14), `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
 
@@ -170,7 +170,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Collection `evaluationScenarios` is global (not tenant-scoped)
 - New workspace picks a catalog `id` as `scenarioId` on the preset; display name and Mongo `_id` are independent
 
-**See:** `src/lib/modules/evaluation-scenarios/`
+**See:** `apps/control-plane/src/lib/modules/evaluation-scenarios/`
 
 ---
 
@@ -229,7 +229,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Read by all authenticated users. Write by superadmin only.
 - **Staging vs live:** `stagedModels` ingest from OpenRouter / Artificial Analysis; superadmin **promotes** into live `inferenceModels`. Tenant browse uses the inference catalog.
 - Tenant UI: `/app/registry` catalog browse. Named lists live at `/app/collections` (**Model Collections**). Admin: `/app/admin/registry?tab=staged|inference|scoring`
-- **Registry refresh:** scheduled from `/app/admin/jobs` (`platformJobs`). Runs stay in `registryRefreshJobs` and execute in-process (`src/lib/features/model-ingestion/workflows/job-management/`). After ingest, scoring is recomputed (failure is recorded on the run and does not fail ingest). Spec: [`docs/features/model-ingestion/README.md`](../features/model-ingestion/README.md).
+- **Registry refresh:** scheduled from `/app/admin/jobs` (`platformJobs`). Runs stay in `registryRefreshJobs` and execute in-process (`apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/`). After ingest, scoring is recomputed (failure is recorded on the run and does not fail ingest). Spec: [`docs/features/model-ingestion/README.md`](../features/model-ingestion/README.md).
 
 **Provider key fields:** `_id`, `name`, `slug`, `regions`, `complianceCertifications`, `status`
 

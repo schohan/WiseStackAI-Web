@@ -26,7 +26,7 @@ A member in an org with `enableTcoDashboard` opens Planning or saves a workload 
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/finops/workflows/portfolio/workload-profile.service.ts` | Profile precedence and save |
-| `src/lib/features/finops/workflows/portfolio/cost-projection.ts` | Projection math |
-| `src/lib/features/finops/workflows/portfolio/portfolio-planning.service.ts` | Org planning aggregation |
-| `src/lib/features/finops/workflows/portfolio/finops-access.ts` | Flag checks |
+| `apps/control-plane/src/lib/features/finops/workflows/portfolio/workload-profile.service.ts` | Profile precedence and save |
+| `apps/control-plane/src/lib/features/finops/workflows/portfolio/cost-projection.ts` | Projection math |
+| `apps/control-plane/src/lib/features/finops/workflows/portfolio/portfolio-planning.service.ts` | Org planning aggregation |
+| `apps/control-plane/src/lib/features/finops/workflows/portfolio/finops-access.ts` | Flag checks |

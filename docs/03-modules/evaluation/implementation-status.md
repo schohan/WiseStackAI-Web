@@ -12,7 +12,7 @@ Evaluations compare selected models against a versioned golden dataset. The [wor
 
 ## Source entry points
 
-- [Tenant evaluation routes](../../../src/pages/api/orgs/[orgId]/evaluations/)
-- [Evaluation service and repositories](../../../src/lib/features/evaluations/workflows/runs/)
-- [Internal callbacks](../../../src/pages/api/internal/evaluations/)
+- [Tenant evaluation routes](../../../apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/)
+- [Evaluation service and repositories](../../../apps/control-plane/src/lib/features/evaluations/workflows/runs/)
+- [Internal callbacks](../../../apps/control-plane/src/pages/api/internal/evaluations/)
 - [Feature operations](../../features/evaluations/ops.md)

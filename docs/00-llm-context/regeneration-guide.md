@@ -32,7 +32,7 @@ Read these files in this order. Total time: 10–15 minutes.
 
 2. **Generate the code.** Use Template 1 from `prompt-templates.md`. Attach `system-summary.md`, `coding-standards.md`, and the new `module-context.md`.
 
-3. **Wire up routes.** Generated API routes go in `src/pages/api/`. Verify the file-based routing matches the paths defined in the module context.
+3. **Wire up routes.** Generated API routes go in `apps/control-plane/src/pages/api/`. Verify the file-based routing matches the paths defined in the module context.
 
 4. **Update `main-modules-summary.md`.** Add the new module to the module index table and add a detail section. Change status from "Planned" to "Implemented".
 

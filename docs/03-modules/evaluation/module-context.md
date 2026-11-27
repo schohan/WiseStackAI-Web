@@ -130,12 +130,12 @@ Token-gated with **`INTERNAL_SERVICE_TOKEN`** (bearer). Payloads validate agains
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | Evaluation types and status enum; `triggeredByDriftAlertId`, `acceptedForPresetId` fields |
-| `src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | Persistence; `updateProgress`, `recordPerModelError` per plan; `setAcceptedForPreset`, `clearAcceptedForPreset` |
-| `src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Validation, credit guard, **enqueue** (no in-process mock execution at target state) |
-| `src/lib/modules/cross-service-contracts/` | Shared contract parsers |
-| `src/pages/api/orgs/[orgId]/evaluations/...` | Org-scoped routes |
-| `src/pages/api/internal/evaluations/[runId]/...` | Callback routes |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.schema.ts` | Evaluation types and status enum; `triggeredByDriftAlertId`, `acceptedForPresetId` fields |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.repository.ts` | Persistence; `updateProgress`, `recordPerModelError` per plan; `setAcceptedForPreset`, `clearAcceptedForPreset` |
+| `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.service.ts` | Validation, credit guard, **enqueue** (no in-process mock execution at target state) |
+| `apps/control-plane/src/lib/modules/cross-service-contracts/` | Shared contract parsers |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/...` | Org-scoped routes |
+| `apps/control-plane/src/pages/api/internal/evaluations/[runId]/...` | Callback routes |
 
 ## Application Use Cases
 

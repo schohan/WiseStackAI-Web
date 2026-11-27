@@ -67,13 +67,13 @@ The `GET /api/invites/:token` and `POST /api/invites/:token/accept` endpoints ar
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/invite/invite.schema.ts` | Interfaces for Invite document and input types |
-| `src/lib/modules/invite/invite.repository.ts` | Data access for invites collection |
-| `src/lib/modules/invite/invite.service.ts` | Token generation, validation, acceptance flow |
-| `src/pages/api/invites/index.ts` | POST create, GET list |
-| `src/pages/api/invites/[token].ts` | GET validate token |
-| `src/pages/api/invites/[token]/accept.ts` | POST accept invite |
-| `src/pages/api/invites/[inviteId].ts` | DELETE revoke |
+| `apps/control-plane/src/lib/modules/invite/invite.schema.ts` | Interfaces for Invite document and input types |
+| `apps/control-plane/src/lib/modules/invite/invite.repository.ts` | Data access for invites collection |
+| `apps/control-plane/src/lib/modules/invite/invite.service.ts` | Token generation, validation, acceptance flow |
+| `apps/control-plane/src/pages/api/invites/index.ts` | POST create, GET list |
+| `apps/control-plane/src/pages/api/invites/[token].ts` | GET validate token |
+| `apps/control-plane/src/pages/api/invites/[token]/accept.ts` | POST accept invite |
+| `apps/control-plane/src/pages/api/invites/[inviteId].ts` | DELETE revoke |
 
 ## System Use Cases
 

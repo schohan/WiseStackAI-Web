@@ -31,9 +31,9 @@ A member with `dataset.create` uploads documents and starts a job. `dataset.read
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Create, sync, commit, cancel |
-| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Job and document types |
-| `src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job persistence |
-| `src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source file metadata |
-| `src/lib/modules/synthesis-backend-client/` | Execution Plane client. Stays a platform module |
-| `src/components/datasets/intake/` | Intake UI. Stays under `src/components/` |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service.ts` | Create, sync, commit, cancel |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.ts` | Job and document types |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository.ts` | Job persistence |
+| `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/dataset-source-document.repository.ts` | Source file metadata |
+| `apps/control-plane/src/lib/modules/synthesis-backend-client/` | Execution Plane client. Stays a platform module |
+| `apps/control-plane/src/components/datasets/intake/` | Intake UI. Stays under `apps/control-plane/src/components/` |

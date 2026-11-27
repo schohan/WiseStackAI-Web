@@ -73,12 +73,12 @@ Manages organization-wide HIPAA, GDPR, and SOC2 policies, region/provider restri
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/compliance/compliance.schema.ts` | Interfaces for CompliancePolicy document |
-| `src/lib/modules/compliance/compliance.repository.ts` | Data access for compliancePolicies collection |
-| `src/lib/modules/compliance/compliance.service.ts` | Policy CRUD, model filtering, dashboard aggregation |
-| `src/pages/api/orgs/[orgId]/compliance/index.ts` | GET dashboard data |
-| `src/pages/api/orgs/[orgId]/compliance/policies/index.ts` | GET list, POST create |
-| `src/pages/api/orgs/[orgId]/compliance/policies/[policyId].ts` | GET/PUT/DELETE |
+| `apps/control-plane/src/lib/modules/compliance/compliance.schema.ts` | Interfaces for CompliancePolicy document |
+| `apps/control-plane/src/lib/modules/compliance/compliance.repository.ts` | Data access for compliancePolicies collection |
+| `apps/control-plane/src/lib/modules/compliance/compliance.service.ts` | Policy CRUD, model filtering, dashboard aggregation |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/compliance/index.ts` | GET dashboard data |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/compliance/policies/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/compliance/policies/[policyId].ts` | GET/PUT/DELETE |
 
 ## Application Use Cases
 

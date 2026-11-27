@@ -34,6 +34,6 @@ Query: `from`, `to`. Defaults to the last 30 days.
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/spend/workflows/provider-cost/provider-cost.schema.ts` | Collection and write shape |
-| `src/lib/features/spend/workflows/provider-cost/provider-cost.service.ts` | Upsert, summary, evaluation backfill |
-| `src/lib/db/migrations/030-spend-member-and-provider-cost.ts` | Indexes and the one-time evaluation backfill |
+| `apps/control-plane/src/lib/features/spend/workflows/provider-cost/provider-cost.schema.ts` | Collection and write shape |
+| `apps/control-plane/src/lib/features/spend/workflows/provider-cost/provider-cost.service.ts` | Upsert, summary, evaluation backfill |
+| `apps/control-plane/src/lib/db/migrations/030-spend-member-and-provider-cost.ts` | Indexes and the one-time evaluation backfill |

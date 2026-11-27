@@ -1,0 +1,39 @@
+---
+import AppLayout from "../../../layouts/AppLayout.astro";
+import EvaluationDetailPage from "../../../lib/features/evaluations/ui/EvaluationDetailPage.svelte";
+import { getAppUserContext } from "../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../lib/app-layout-props";
+import { getAuth } from "../../../lib/auth";
+import { getMongoDb } from "../../../lib/db-config";
+import { isEvaluationsEnabled } from "../../../lib/features/evaluations/workflows/runs/evaluation-access";
+
+export const prerender = false;
+
+const evaluationId = Astro.params.evaluationId;
+if (!evaluationId) {
+	const params = new URLSearchParams(Astro.url.search);
+	params.set("tab", "evaluations");
+	return Astro.redirect(`/app/workspaces?${params.toString()}`);
+}
+
+const workspaceId =
+	Astro.url.searchParams.get("workspaceId") ?? Astro.url.searchParams.get("presetId");
+if (workspaceId) {
+	return Astro.redirect(`/app/workspaces/${workspaceId}/evaluations/${evaluationId}`);
+}
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+if (!(await isEvaluationsEnabled(db, ctx.membership.organizationId))) {
+	return Astro.redirect("/app/workspaces");
+}
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+---
+<AppLayout title="Evaluation Results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<EvaluationDetailPage client:load orgId={ctx.orgId} evaluationId={evaluationId} activeTeamId={ctx.activeTeamId} />
+</AppLayout>

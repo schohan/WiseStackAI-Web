@@ -7,6 +7,7 @@ Browse the Model Registry, create a Workspace for a scenario, then start a promp
 ## Contents
 
 - [Get started](#get-started)
+- [Where code lives](#where-code-lives)
 - [Initialize a database](#initialize-a-database)
 - [Documentation](#documentation)
 - [All documentation files](docs/file-index.md)
@@ -18,6 +19,14 @@ Browse the Model Registry, create a Workspace for a scenario, then start a promp
 3. Run `pnpm dev:full` to start the web app on `http://localhost:4321` and the local mock Execution Plane. For Python service setup, see [local development and operations](docs/02-architecture/04-infrastructure.md).
 
 The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It serves the web UI and APIs and owns tenant data, access, billing, and run records. The separate Python Execution Plane executes jobs and maintains its own job store. Shared payload schemas live in [contracts](contracts/README.md).
+
+## Where code lives
+
+- [Control Plane](apps/control-plane/README.md) serves the UI, product API, and internal callbacks.
+- [Execution Plane](apps/execution-plane/README.md) runs evaluations, golden synthesis, and Model Matcher jobs.
+- [Contracts](contracts/README.md) define the HTTP payloads shared by both apps and the [local mock](mocks/execution-plane/README.md). [Playwright](test/e2e/README.md) covers product journeys.
+
+To trace an evaluation, start with the [evaluation API route](apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/runs/index.ts). It calls the [evaluation workflow](apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.service.ts), which submits through the [HTTP client](apps/control-plane/src/lib/modules/evaluation-backend-client/evaluation-backend.client.ts). The [FastAPI handler](apps/execution-plane/app/api/evals.py) schedules the [evaluation runtime](apps/execution-plane/app/jobs/evaluations/evaluation_runtime.py). Astro reconciles the run through polling and [internal callbacks](apps/control-plane/src/pages/api/internal/evaluations/).
 
 ## Initialize a database
 

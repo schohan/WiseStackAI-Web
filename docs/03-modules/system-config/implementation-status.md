@@ -31,12 +31,12 @@ The System Config module manages platform-wide feature flags, rate limits, defau
 
 | File | Purpose |
 |------|---------|
-| `src/lib/modules/system-config/system-config.schema.ts` | SystemConfigDocument, ConfigValueType, ConfigScope, UpsertConfigInput, FEATURE_FLAG_KEYS, DEFAULT_FEATURE_FLAGS, PLATFORM_DEFAULTS, ConfigNotFoundError, ConfigValidationError |
-| `src/lib/modules/system-config/system-config.repository.ts` | findAll, findByKey, findAllByKey, upsert, getFeatureFlags, delete |
-| `src/lib/modules/system-config/system-config.service.ts` | getConfig, getConfigForOrg, setConfig, getFeatureFlagsForOrg, isFeatureEnabled, listAll, getByKey; audit on setConfig |
-| `src/pages/api/admin/config/index.ts` | GET list, POST create |
-| `src/pages/api/admin/config/[key].ts` | GET by key, PUT update |
-| `src/lib/db/seeds/003-system-config.ts` | Seeds feature flags per tier + platform defaults |
+| `apps/control-plane/src/lib/modules/system-config/system-config.schema.ts` | SystemConfigDocument, ConfigValueType, ConfigScope, UpsertConfigInput, FEATURE_FLAG_KEYS, DEFAULT_FEATURE_FLAGS, PLATFORM_DEFAULTS, ConfigNotFoundError, ConfigValidationError |
+| `apps/control-plane/src/lib/modules/system-config/system-config.repository.ts` | findAll, findByKey, findAllByKey, upsert, getFeatureFlags, delete |
+| `apps/control-plane/src/lib/modules/system-config/system-config.service.ts` | getConfig, getConfigForOrg, setConfig, getFeatureFlagsForOrg, isFeatureEnabled, listAll, getByKey; audit on setConfig |
+| `apps/control-plane/src/pages/api/admin/config/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/admin/config/[key].ts` | GET by key, PUT update |
+| `apps/control-plane/src/lib/db/seeds/003-system-config.ts` | Seeds feature flags per tier + platform defaults |
 
 ## Supported Workflows
 

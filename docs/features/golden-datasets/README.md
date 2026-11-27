@@ -13,7 +13,7 @@ Stores versioned golden datasets and their samples so evaluations and synthesis 
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Datasets | A member uploads, versions, or deletes a dataset | `goldenDatasets` and `goldenDatasetVersions` hold metadata and samples | `src/lib/features/golden-datasets/workflows/datasets/` | [spec](workflows/datasets/spec.md) |
+| Datasets | A member uploads, versions, or deletes a dataset | `goldenDatasets` and `goldenDatasetVersions` hold metadata and samples | `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/` | [spec](workflows/datasets/spec.md) |
 
 The sample catalog JSON files move with this folder.
 

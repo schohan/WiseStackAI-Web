@@ -13,7 +13,7 @@ Tracks the subscription, credit balance, and Stripe commerce events for an organ
 
 | Workflow | Trigger | Outcome | Code | Spec |
 | --- | --- | --- | --- | --- |
-| Accounts | A member opens billing, changes plan, buys credits, or Stripe sends a webhook | `billingAccounts`, `creditUsageRecords`, and `billingCommerceEvents` match the subscription and the ledger | `src/lib/features/billing/workflows/accounts/` | [spec](workflows/accounts/spec.md) |
+| Accounts | A member opens billing, changes plan, buys credits, or Stripe sends a webhook | `billingAccounts`, `creditUsageRecords`, and `billingCommerceEvents` match the subscription and the ledger | `apps/control-plane/src/lib/features/billing/workflows/accounts/` | [spec](workflows/accounts/spec.md) |
 
 ## Neighbors
 

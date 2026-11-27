@@ -110,12 +110,12 @@ Superadmin-only production support at `/app/admin/ops` (nav: **Ops**). Tabs: Ove
 
 | Concept | Type / module |
 | --- | --- |
-| UI type | `ScenarioWorkspace` in `src/lib/find/types.ts` |
-| Routes | `FIND_ROUTES` in `src/lib/find/routes.ts` |
+| UI type | `ScenarioWorkspace` in `apps/control-plane/src/lib/find/types.ts` |
+| Routes | `FIND_ROUTES` in `apps/control-plane/src/lib/find/routes.ts` |
 | List filter | `listWorkspaces()` → presets with `scenarioId` |
-| Stats | `computeWorkspaceStats()` in `src/lib/find/workspace-stats.ts` |
+| Stats | `computeWorkspaceStats()` in `apps/control-plane/src/lib/find/workspace-stats.ts` |
 | Dashboard API | `stats.workspaces` on `GET /api/orgs/:orgId/dashboard` |
-| Scoring | `src/lib/features/model-scoring/workflows/scoring/` |
-| Collections | `src/lib/features/model-collections/workflows/collections/` |
+| Scoring | `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/` |
+| Collections | `apps/control-plane/src/lib/features/model-collections/workflows/collections/` |
 | Prompts (planned) | `docs/03-modules/prompts/module-context.md` |
-| Catalog compare | `src/components/analysis/CompareView.svelte` |
+| Catalog compare | `apps/control-plane/src/components/analysis/CompareView.svelte` |

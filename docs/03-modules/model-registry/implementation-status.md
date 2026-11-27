@@ -37,15 +37,15 @@ The Model Registry module manages the global catalog of AI models across provide
 
 | File | Purpose |
 |------|---------|
-| `src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | `ProviderDocument`, `ModelDocument`, `ModelWithProvider`, `ModelFilters`, `PaginatedModels`, `CreateModelInput`, `UpdateModelInput`, `ModelPricing`, `ModelCompliance`, `ModelBenchmarks`, `ModelLatency`, `ModelNotFoundError`, `ProviderNotFoundError` |
-| `src/lib/features/model-registry/workflows/catalog/model-registry.repository.ts` | `findModels`, `findModelById`, `findModelsByIds`, `findProviders`, `findProviderById`, `findProviderBySlug`, `findProvidersByIds`, `createModel`, `updateModel`, `deprecateModel` |
-| `src/lib/features/model-registry/workflows/catalog/model-registry.service.ts` | `browseModels`, `getModelDetail`, `compareModels`, `listProviders`, `createModel`, `updateModel`, `deprecateModel`; `attachProviders` helper; audit logging |
-| `src/pages/api/models/index.ts` | GET list/search/filter models |
-| `src/pages/api/models/[modelId].ts` | GET model detail |
-| `src/pages/api/models/compare.ts` | GET compare 2–10 models |
-| `src/pages/api/providers/index.ts` | GET list providers |
-| `src/pages/api/admin/models/index.ts` | POST create model |
-| `src/pages/api/admin/models/[modelId].ts` | PUT update, DELETE deprecate |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | `ProviderDocument`, `ModelDocument`, `ModelWithProvider`, `ModelFilters`, `PaginatedModels`, `CreateModelInput`, `UpdateModelInput`, `ModelPricing`, `ModelCompliance`, `ModelBenchmarks`, `ModelLatency`, `ModelNotFoundError`, `ProviderNotFoundError` |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.repository.ts` | `findModels`, `findModelById`, `findModelsByIds`, `findProviders`, `findProviderById`, `findProviderBySlug`, `findProvidersByIds`, `createModel`, `updateModel`, `deprecateModel` |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.service.ts` | `browseModels`, `getModelDetail`, `compareModels`, `listProviders`, `createModel`, `updateModel`, `deprecateModel`; `attachProviders` helper; audit logging |
+| `apps/control-plane/src/pages/api/models/index.ts` | GET list/search/filter models |
+| `apps/control-plane/src/pages/api/models/[modelId].ts` | GET model detail |
+| `apps/control-plane/src/pages/api/models/compare.ts` | GET compare 2–10 models |
+| `apps/control-plane/src/pages/api/providers/index.ts` | GET list providers |
+| `apps/control-plane/src/pages/api/admin/models/index.ts` | POST create model |
+| `apps/control-plane/src/pages/api/admin/models/[modelId].ts` | PUT update, DELETE deprecate |
 
 ## Supported Workflows
 

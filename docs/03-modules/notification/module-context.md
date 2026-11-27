@@ -60,14 +60,14 @@ No specific permissions — notifications are delivered based on the user's role
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/modules/notification/notification.schema.ts` | Interfaces for Notification document and event types |
-| `src/lib/modules/notification/notification.service.ts` | Event routing, channel resolution, preference checking |
-| `src/lib/modules/notification/channels/email.ts` | Email delivery adapter |
-| `src/lib/modules/notification/channels/slack.ts` | Slack delivery adapter |
-| `src/lib/modules/notification/channels/jira.ts` | Jira ticket creation adapter |
-| `src/lib/modules/notification/channels/in-app.ts` | In-app notification storage |
-| `src/pages/api/orgs/[orgId]/notifications/index.ts` | GET list in-app notifications |
-| `src/pages/api/orgs/[orgId]/notifications/preferences.ts` | GET/PUT notification preferences |
+| `apps/control-plane/src/lib/modules/notification/notification.schema.ts` | Interfaces for Notification document and event types |
+| `apps/control-plane/src/lib/modules/notification/notification.service.ts` | Event routing, channel resolution, preference checking |
+| `apps/control-plane/src/lib/modules/notification/channels/email.ts` | Email delivery adapter |
+| `apps/control-plane/src/lib/modules/notification/channels/slack.ts` | Slack delivery adapter |
+| `apps/control-plane/src/lib/modules/notification/channels/jira.ts` | Jira ticket creation adapter |
+| `apps/control-plane/src/lib/modules/notification/channels/in-app.ts` | In-app notification storage |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/notifications/index.ts` | GET list in-app notifications |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/notifications/preferences.ts` | GET/PUT notification preferences |
 
 ## Application Use Cases
 

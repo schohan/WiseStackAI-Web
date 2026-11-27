@@ -44,93 +44,26 @@ See the [runtime diagram](arch-diagram.md#runtime) and [job lifecycle](05-eval-p
 
 ## 4. Project Structure
 
-The codebase separates the public marketing website from the authenticated SaaS application. Marketing pages live under `src/marketing/` and top-level routes (`/`, `/pricing`, `/features`, `/blog`). App pages live under `src/pages/app/` and `src/components/`. Both share `src/components/ui/` for UI primitives and `src/styles/` for theming.
+The codebase separates the public marketing website from the authenticated SaaS application. Marketing pages live under `apps/control-plane/src/marketing/` and top-level routes (`/`, `/pricing`, `/features`, `/blog`). App pages live under `apps/control-plane/src/pages/app/` and `apps/control-plane/src/components/`. Both share `apps/control-plane/src/components/ui/` for UI primitives and `apps/control-plane/src/styles/` for theming.
+
 
 ```
-/
-├── src/
-│   ├── marketing/                # Marketing website (public, SEO-optimized)
-│   │   ├── components/           # Marketing-only components (Astro + Svelte)
-│   │   │   ├── Hero.astro
-│   │   │   ├── CTASection.astro
-│   │   │   ├── PricingTable.astro
-│   │   │   └── FeatureShowcase.astro
-│   │   ├── layouts/
-│   │   │   └── MarketingLayout.astro
-│   │   └── content/              # Content collections (blog, changelog)
-│   │       └── blog/
-│   │
-│   ├── components/               # App components (authenticated product)
-│   │   ├── ui/                   # Shared UI primitives (both marketing + app)
-│   │   ├── auth/                 # Login, register forms
-│   │   ├── app/                  # App shell (sidebar, topbar, dashboard)
-│   │   ├── registry/             # Model registry browser
-│   │   ├── presets/              # Preset management
-│   │   ├── datasets/             # Golden dataset management
-│   │   ├── evaluations/          # Evaluation setup and reports
-│   │   ├── recommendations/      # Three-tier recommendation views
-│   │   ├── decisions/            # Decision history
-│   │   ├── members/              # User/member management
-│   │   └── onboarding/           # Onboarding wizard
-│   │
-│   ├── pages/                    # Astro file-based routing
-│   │   ├── index.astro           # Marketing: landing (/)
-│   │   ├── pricing.astro         # Marketing: pricing (/pricing)
-│   │   ├── features.astro        # Marketing: features (/features)
-│   │   ├── blog/                 # Marketing: blog (/blog/*)
-│   │   ├── login.astro           # Auth: login
-│   │   ├── register.astro        # Auth: register
-│   │   ├── app/                  # App: authenticated pages (/app/*)
-│   │   │   ├── dashboard.astro
-│   │   │   ├── registry.astro
-│   │   │   ├── presets.astro
-│   │   │   ├── datasets.astro
-│   │   │   ├── evaluations.astro
-│   │   │   ├── decisions.astro
-│   │   │   ├── members.astro
-│   │   │   └── onboarding.astro
-│   │   └── api/                  # REST API endpoints
-│   │       ├── auth/[...all].ts  # Better Auth catch-all
-│   │       ├── admin/            # Superadmin operations
-│   │       ├── orgs/[orgId]/     # Tenant-scoped APIs
-│   │       ├── models/           # Global model registry
-│   │       └── providers/        # Global provider registry
-│   │
-│   ├── layouts/                  # Astro layout templates
-│   │   ├── Layout.astro          # Base layout (HTML head, fonts, global CSS)
-│   │   ├── MarketingLayout.astro # Marketing pages (nav, footer, SEO)
-│   │   └── AppLayout.astro       # App pages (sidebar, auth check)
-│   │
-│   ├── lib/                      # Shared logic and utilities
-│   │   ├── auth.ts               # Better Auth server instance (lazy init)
-│   │   ├── auth-client.ts        # Better Auth client instance
-│   │   ├── auth-state.svelte.ts  # Svelte 5 auth state ($state)
-│   │   ├── db-config.ts          # MongoDB connection (lazy init)
-│   │   ├── db/                   # Migrations and seeds
-│   │   ├── middleware/            # Auth, RBAC, tenant context, rate limiter, audit
-│   │   └── modules/              # Domain modules (service + repository + schema)
-│   │
-│   ├── styles/                   # CSS
-│   │   ├── global.css            # Entry point (imports all others)
-│   │   ├── theme.css             # Design tokens (@theme)
-│   │   ├── base.css              # Reset, typography defaults
-│   │   ├── components.css        # Shared UI component classes
-│   │   └── features/             # Feature-scoped CSS
-│   │       └── marketing.css     # Marketing-specific classes (marketing-*)
-│   │
-│   └── test/                     # Vitest tests
-│
-├── docs/
-│   ├── 01-platform/              # System use cases, bootstrapping
-│   ├── 00-product/               # Personas, use cases, problem, flows
-│   ├── 02-architecture/          # C4 diagrams, this file
-│   ├── 03-modules/               # Per-module context docs
-│   ├── 00-llm-context/           # LLM summaries, coding standards, prompt templates
-│   └── 05-project-plan/          # Phased build plan with code-generation prompts
-│
-├── package.json
-├── tsconfig.json
-└── astro.config.mjs
+apps/
+├── control-plane/
+│   ├── src/
+│   │   ├── pages/                # Astro pages, product API, and callbacks
+│   │   ├── marketing/            # Public site components and content
+│   │   ├── components/           # Shared UI and app shell
+│   │   └── lib/                  # Product features and platform modules
+│   ├── public/
+│   └── astro.config.mjs
+└── execution-plane/
+    ├── app/                      # HTTP routes, job families, providers, and storage
+    ├── tests/
+    └── Dockerfile
+contracts/                        # Shared JSON Schemas
+mocks/execution-plane/            # Local HTTP test double
+test/e2e/                         # Playwright product journeys
 ```
 
 ### Route separation
@@ -146,37 +79,11 @@ The codebase separates the public marketing website from the authenticated SaaS 
 | `/app/*` | Application | AppLayout | Yes | SaaS product |
 | `/api/*` | API | — | Yes (most) | REST endpoints |
 
-Marketing pages import from `src/marketing/components/` and `src/components/ui/` only. They never import from `src/lib/modules/` or `src/components/app/`.
+Marketing pages import from `apps/control-plane/src/marketing/components/` and `apps/control-plane/src/components/ui/` only. They never import from `apps/control-plane/src/lib/modules/` or `apps/control-plane/src/components/app/`.
 
 ### Target structure for new modules
 
-As the platform grows, feature code should be organized by domain under `src/features/` or directly in `src/lib/` as service/repository pairs. API routes stay under `src/pages/api/`.
-
-```
-src/
-├── lib/
-│   ├── modules/
-│   │   ├── organizations/
-│   │   │   ├── organization.service.ts
-│   │   │   ├── organization.repository.ts
-│   │   │   └── organization.schema.ts
-│   │   ├── teams/
-│   │   ├── memberships/
-│   │   ├── invites/
-│   │   ├── projects/
-│   │   ├── presets/
-│   │   ├── datasets/
-│   │   ├── evaluations/
-│   │   ├── models/
-│   │   ├── billing/
-│   │   └── audit/
-│   └── middleware/
-│       ├── auth.ts
-│       ├── rbac.ts
-│       ├── tenant-context.ts
-│       ├── rate-limiter.ts
-│       └── audit.ts
-```
+Organize product capabilities under `apps/control-plane/src/lib/features/`. Use the evaluations layout for feature-owned UI, tests, and workflows. Shared platform code belongs in `src/lib/modules/` within the app. API routes stay under `src/pages/api/`.
 
 ---
 
@@ -281,14 +188,14 @@ const presets = await db.collection("presets")
 
 ### API routes
 
-- Located at `src/pages/api/**/*.ts`.
+- Located at `apps/control-plane/src/pages/api/**/*.ts`.
 - Export named functions for HTTP methods: `GET`, `POST`, `PUT`, `DELETE`.
 - Accept `APIContext` from Astro. Return `Response` objects.
 - Always validate input. Return appropriate HTTP status codes.
 - Tenant-scoped routes use the pattern: `/api/orgs/:orgId/...`.
 
 ```typescript
-// src/pages/api/orgs/[orgId]/teams/index.ts
+// apps/control-plane/src/pages/api/orgs/[orgId]/teams/index.ts
 import type { APIContext } from "astro";
 
 export async function GET({ params }: APIContext) {
@@ -325,7 +232,7 @@ export async function POST({ params, request }: APIContext) {
 ### Database access
 
 - Use the MongoDB native driver (`mongodb` package), not an ODM.
-- Get the `Db` instance via `getMongoDb()` from `src/lib/db-config.ts`.
+- Get the `Db` instance via `getMongoDb()` from `apps/control-plane/src/lib/db-config.ts`.
 - Repository functions accept `Db` and `organizationId` as parameters.
 - Every query on tenant-scoped collections includes `organizationId`.
 
@@ -352,10 +259,10 @@ export class TeamRepository {
 
 ### Auth integration
 
-- **Server side:** `getAuth()` from `src/lib/auth.ts` — lazy-initialized Better Auth instance.
-- **Client side:** `authClient` from `src/lib/auth-client.ts` — Better Auth client.
-- **Reactive state:** `src/lib/auth-state.svelte.ts` — Svelte 5 `$state` wrapper around auth client.
-- Auth routes are handled by the Better Auth catch-all at `src/pages/api/auth/[...all].ts`.
+- **Server side:** `getAuth()` from `apps/control-plane/src/lib/auth.ts` — lazy-initialized Better Auth instance.
+- **Client side:** `authClient` from `apps/control-plane/src/lib/auth-client.ts` — Better Auth client.
+- **Reactive state:** `apps/control-plane/src/lib/auth-state.svelte.ts` — Svelte 5 `$state` wrapper around auth client.
+- Auth routes are handled by the Better Auth catch-all at `apps/control-plane/src/pages/api/auth/[...all].ts`.
 
 ### Audit logging
 

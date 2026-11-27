@@ -20,21 +20,21 @@ This module implements system use case [SYS-x] / application use case [UC-x.x].
 
 ### What to generate
 
-1. **Schema** at `src/lib/modules/[module]/[module].schema.ts`
+1. **Schema** at `apps/control-plane/src/lib/modules/[module]/[module].schema.ts`
    - TypeScript interfaces for the document shape and input types
    - Collection name constant
 
-2. **Repository** at `src/lib/modules/[module]/[module].repository.ts`
+2. **Repository** at `apps/control-plane/src/lib/modules/[module]/[module].repository.ts`
    - Constructor takes `Db` and `organizationId` (if tenant-scoped)
    - Methods: findAll, findById, create, update, delete
    - Every query includes organizationId for tenant-scoped collections
 
-3. **Service** at `src/lib/modules/[module]/[module].service.ts`
+3. **Service** at `apps/control-plane/src/lib/modules/[module]/[module].service.ts`
    - Business logic, validation, cross-module coordination
    - Calls repository for data access
    - Enforces business rules (uniqueness, tier limits, etc.)
 
-4. **API routes** at `src/pages/api/orgs/[orgId]/[module]/index.ts` and `[id].ts`
+4. **API routes** at `apps/control-plane/src/pages/api/orgs/[orgId]/[module]/index.ts` and `[id].ts`
    - GET (list), POST (create) in index.ts
    - GET (by id), PUT (update), DELETE in [id].ts
    - Auth check, RBAC permission check, audit log on mutations

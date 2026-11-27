@@ -10,7 +10,7 @@ type MediaKind = (typeof MEDIA_KINDS)[number];
 
 const clipPath = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  "../../../src-api/services/execution-plane/app/core/fixtures/mock-clip.mp4",
+  "../../../apps/execution-plane/app/jobs/model_matcher/fixtures/mock-clip.mp4",
 );
 const videoDataUri = `data:video/mp4;base64,${readFileSync(clipPath).toString("base64")}`;
 

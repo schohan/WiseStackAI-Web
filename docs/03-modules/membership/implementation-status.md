@@ -33,13 +33,13 @@ The Membership module manages user-to-organization and user-to-team role assignm
 
 | File | Lines | Purpose |
 |------|-------|---------|
-| `src/lib/modules/membership/membership.schema.ts` | 117 | Interfaces, `MEMBERSHIPS_COLLECTION`, role constants, error classes |
-| `src/lib/modules/membership/membership.repository.ts` | 264 | Data access: findByUser, findByOrg, findByTeam, findOne, findById, findByIdWithDetails, create, updateRole, delete, deleteAllForUser, countOrgAdmins, countOrgMembers |
-| `src/lib/modules/membership/membership.service.ts` | 295 | addMember, removeMember, changeRole, listOrgMembers, listTeamMembers, getMember, getUserPermissions; role validation, seat limit, last-org-admin |
-| `src/pages/api/orgs/[orgId]/members/index.ts` | 65 | GET list org members |
-| `src/pages/api/orgs/[orgId]/members/[memberId].ts` | 211 | GET, PUT, DELETE org membership |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/members/index.ts` | 164 | GET list team members, POST add team member |
-| `src/pages/api/orgs/[orgId]/teams/[teamId]/members/[memberId].ts` | 185 | PUT, DELETE team membership |
+| `apps/control-plane/src/lib/modules/membership/membership.schema.ts` | 117 | Interfaces, `MEMBERSHIPS_COLLECTION`, role constants, error classes |
+| `apps/control-plane/src/lib/modules/membership/membership.repository.ts` | 264 | Data access: findByUser, findByOrg, findByTeam, findOne, findById, findByIdWithDetails, create, updateRole, delete, deleteAllForUser, countOrgAdmins, countOrgMembers |
+| `apps/control-plane/src/lib/modules/membership/membership.service.ts` | 295 | addMember, removeMember, changeRole, listOrgMembers, listTeamMembers, getMember, getUserPermissions; role validation, seat limit, last-org-admin |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/members/index.ts` | 65 | GET list org members |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/members/[memberId].ts` | 211 | GET, PUT, DELETE org membership |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/members/index.ts` | 164 | GET list team members, POST add team member |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/teams/[teamId]/members/[memberId].ts` | 185 | PUT, DELETE team membership |
 
 ## Supported Workflows
 

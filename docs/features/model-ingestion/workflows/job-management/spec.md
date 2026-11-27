@@ -37,18 +37,18 @@ A superadmin runs a platform job now, or the maintenance route starts a due plat
 
 | File | Role |
 | --- | --- |
-| `src/lib/features/model-ingestion/workflows/job-management/registry-refresh.service.ts` | Plan, start, and cancel a run |
-| `src/lib/features/model-ingestion/workflows/job-management/registry-refresh.worker.ts` | In-process ingest |
-| `src/lib/features/model-ingestion/workflows/job-management/registry-refresh.schema.ts` | `registryRefreshJobs` document |
-| `src/lib/features/model-ingestion/workflows/job-management/registry-refresh-job.repository.ts` | Job persistence |
-| `src/lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema.ts` | Outcome document and labels |
-| `src/lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.repository.ts` | Outcome persistence |
-| `src/lib/features/model-ingestion/workflows/job-management/registry-refresh-targets.ts` | Which connections a run includes |
-| `src/lib/features/model-ingestion/workflows/job-management/openrouter-ingest.ts` | OpenRouter adapter |
-| `src/lib/features/model-ingestion/workflows/job-management/artificial-analysis-ingest.ts` | Artificial Analysis adapter |
-| `src/lib/features/model-ingestion/workflows/job-management/direct-provider-ingest.ts` | Direct provider adapter |
-| `src/lib/features/model-ingestion/workflows/job-management/source-identity.ts` | Family matching and inference repoint |
-| `src/lib/modules/platform-jobs/` | Schedule and Run now. Stays a platform module |
-| `src/pages/api/admin/ops/registry-refresh-jobs/` | List, detail, cancel |
-| `src/lib/db/migrations/013-registry-refresh-jobs.ts` | Jobs collection migration |
-| `src/lib/db/migrations/019-registry-refresh-outcomes.ts` | Outcomes collection migration |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh.service.ts` | Plan, start, and cancel a run |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh.worker.ts` | In-process ingest |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh.schema.ts` | `registryRefreshJobs` document |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh-job.repository.ts` | Job persistence |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.schema.ts` | Outcome document and labels |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh-outcome.repository.ts` | Outcome persistence |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/registry-refresh-targets.ts` | Which connections a run includes |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/openrouter-ingest.ts` | OpenRouter adapter |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/artificial-analysis-ingest.ts` | Artificial Analysis adapter |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/direct-provider-ingest.ts` | Direct provider adapter |
+| `apps/control-plane/src/lib/features/model-ingestion/workflows/job-management/source-identity.ts` | Family matching and inference repoint |
+| `apps/control-plane/src/lib/modules/platform-jobs/` | Schedule and Run now. Stays a platform module |
+| `apps/control-plane/src/pages/api/admin/ops/registry-refresh-jobs/` | List, detail, cancel |
+| `apps/control-plane/src/lib/db/migrations/013-registry-refresh-jobs.ts` | Jobs collection migration |
+| `apps/control-plane/src/lib/db/migrations/019-registry-refresh-outcomes.ts` | Outcomes collection migration |

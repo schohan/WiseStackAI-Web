@@ -30,12 +30,12 @@ The Invite module manages token-based invitation flow for onboarding users to or
 
 | File | Purpose |
 |------|---------|
-| `src/lib/modules/invites/invite.schema.ts` | Interfaces: InviteDocument, CreateInviteInput, InviteQueryOptions; role constants; error classes |
-| `src/lib/modules/invites/invite.repository.ts` | Data access: findByToken, findByOrg, findPendingByEmail, findById, create, accept, delete |
-| `src/lib/modules/invites/invite.service.ts` | createInvite, acceptInvite, listInvites, revokeInvite, getInviteByToken; validation, seat limit, audit |
-| `src/pages/api/orgs/[orgId]/invites/index.ts` | GET list invites, POST create invite |
-| `src/pages/api/orgs/[orgId]/invites/[inviteId].ts` | DELETE revoke invite |
-| `src/pages/api/invites/[token].ts` | GET validate token, POST accept invite |
+| `apps/control-plane/src/lib/modules/invites/invite.schema.ts` | Interfaces: InviteDocument, CreateInviteInput, InviteQueryOptions; role constants; error classes |
+| `apps/control-plane/src/lib/modules/invites/invite.repository.ts` | Data access: findByToken, findByOrg, findPendingByEmail, findById, create, accept, delete |
+| `apps/control-plane/src/lib/modules/invites/invite.service.ts` | createInvite, acceptInvite, listInvites, revokeInvite, getInviteByToken; validation, seat limit, audit |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/invites/index.ts` | GET list invites, POST create invite |
+| `apps/control-plane/src/pages/api/orgs/[orgId]/invites/[inviteId].ts` | DELETE revoke invite |
+| `apps/control-plane/src/pages/api/invites/[token].ts` | GET validate token, POST accept invite |
 
 ## Supported Workflows
 

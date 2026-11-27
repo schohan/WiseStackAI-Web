@@ -102,14 +102,14 @@ Legacy `/app/registry?tab=collections` redirects to `/app/collections`.
 
 | File | Purpose |
 | --- | --- |
-| `src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | Interfaces for Provider and Model documents |
-| `src/lib/features/model-registry/workflows/catalog/model-registry.repository.ts` | Data access for models and providers collections |
-| `src/lib/features/model-registry/workflows/catalog/model-registry.service.ts` | Search, filtering, comparison, deprecation logic |
-| `src/pages/api/models/index.ts` | GET list/search, POST create |
-| `src/pages/api/models/[modelId].ts` | GET detail, PUT update, DELETE deprecate |
-| `src/pages/api/providers/index.ts` | GET list, POST create |
-| `src/pages/api/providers/[providerId].ts` | GET detail, PUT update |
-| `src/pages/api/models/compare.ts` | GET multi-model comparison |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | Interfaces for Provider and Model documents |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.repository.ts` | Data access for models and providers collections |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.service.ts` | Search, filtering, comparison, deprecation logic |
+| `apps/control-plane/src/pages/api/models/index.ts` | GET list/search, POST create |
+| `apps/control-plane/src/pages/api/models/[modelId].ts` | GET detail, PUT update, DELETE deprecate |
+| `apps/control-plane/src/pages/api/providers/index.ts` | GET list, POST create |
+| `apps/control-plane/src/pages/api/providers/[providerId].ts` | GET detail, PUT update |
+| `apps/control-plane/src/pages/api/models/compare.ts` | GET multi-model comparison |
 
 ## System Use Cases
 
