@@ -26,8 +26,8 @@ Requirements, plans, research, and historical discussions provide design context
 - **Web vs backend workflow split:** [00_-requirements/requirement-summary.md](00_-requirements/requirement-summary.md).
 - **Canonical product behavior:** [00-product/problem.md](00-product/problem.md), [00-product/personas.md](00-product/personas.md), [00-product/user-stories-by-module.md](00-product/user-stories-by-module.md), [00-product/system-use-cases.md](00-product/system-use-cases.md), [00-product/e2e-test-scenarios.md](00-product/e2e-test-scenarios.md).
 - **Feature specs:** [00-product/golden-synthesis.md](00-product/golden-synthesis.md) (UC-1.12), [00-product/platform-ops.md](00-product/platform-ops.md) (UC-0.6).
-- **Evaluation architecture:** [02-architecture/05-eval-pipeline.md](02-architecture/05-eval-pipeline.md); build sequence in [tasks/eval-implementation-plan.md](../tasks/eval-implementation-plan.md) and [tasks/eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md).
-- **External agent access (MCP, REST docs, DNS-AID, ANS):** [02-architecture/06-external-agent-access.md](02-architecture/06-external-agent-access.md); build sequence in [tasks/agent-access-implementation-plan.md](../tasks/agent-access-implementation-plan.md); ANS ops checklist in [02-architecture/ans-registration-checklist.md](02-architecture/ans-registration-checklist.md).
+- **Evaluation architecture:** [02-architecture/05-eval-pipeline.md](02-architecture/05-eval-pipeline.md); build sequence in [docs/plans/eval-implementation-plan.md](plans/eval-implementation-plan.md) and [docs/plans/eval-phased-implementation-plan.md](plans/eval-phased-implementation-plan.md).
+- **External agent access (MCP, REST docs, DNS-AID, ANS):** [02-architecture/06-external-agent-access.md](02-architecture/06-external-agent-access.md); build sequence in [docs/plans/agent-access-implementation-plan.md](plans/agent-access-implementation-plan.md); ANS ops checklist in [02-architecture/ans-registration-checklist.md](02-architecture/ans-registration-checklist.md).
 - **After time away:** Add [00-llm-context/main-modules-summary.md](00-llm-context/main-modules-summary.md). For a product capability, open [features/README.md](features/README.md) and that feature's dossier. For a platform module, open `03-modules/<module>/module-context.md` and `implementation-status.md`. If the task touches workspaces or datasets, also read [00-llm-context/workspace-glossary.md](00-llm-context/workspace-glossary.md). Saved prompts (UC-1.14, organization library at `/app/prompts`): [03-modules/prompts/module-context.md](03-modules/prompts/module-context.md).
 
 ---
@@ -46,6 +46,7 @@ Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/`
 | [features/](features/) | Product capabilities grouped by feature, then workflow. Template: [_template/](features/_template/). Queue: [features/README.md](features/README.md) |
 | [04-marketing-website/](04-marketing-website/) | Public marketing site |
 | [00-prompts/](00-prompts/) | Doc/codegen prompt helpers |
+| [plans/](plans/) | Implementation plans, checklists, and lessons learned |
 
 ---
 
@@ -53,7 +54,7 @@ Live folders only. Skip `archive/`, `chat-history/`, `scratch/`, and `research/`
 
 - Check **implementation-status.md** in `03-modules/` for "Gaps" and "Partially supported" — pick one module or one use case to advance.
 - Scan [03-modules/unimplemented-modules.md](03-modules/unimplemented-modules.md) for designed-but-unbuilt modules.
-- Or use the current plan in [tasks/todo.md](../tasks/todo.md) (eval build sequence: [eval-implementation-plan.md](../tasks/eval-implementation-plan.md), [eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md); external agent access: [agent-access-implementation-plan.md](../tasks/agent-access-implementation-plan.md)).
+- Or use the current plan in [docs/plans/todo.md](plans/todo.md) (eval build sequence: [eval-implementation-plan.md](plans/eval-implementation-plan.md), [eval-phased-implementation-plan.md](plans/eval-phased-implementation-plan.md); external agent access: [agent-access-implementation-plan.md](plans/agent-access-implementation-plan.md)).
 
 ---
 
@@ -75,5 +76,5 @@ See the **"Context by task"** section in [00-llm-context/system-summary.md](00-l
 
 - The [Control Plane](../apps/control-plane/README.md) keeps Astro routes and platform modules in its app. The [evaluations feature](../apps/control-plane/src/lib/features/evaluations/) groups feature UI, workflows, and tests.
 - **Cross-service contracts:** canonical JSON Schemas in `contracts/`; TypeScript validators in `apps/control-plane/src/lib/modules/cross-service-contracts/`.
-- The [Execution Plane](../apps/execution-plane/README.md) owns Python jobs. The [local mock](../mocks/execution-plane/README.md) uses the same HTTP surface.
+- The [Execution Plane](../apps/execution-plane/README.md) owns Python jobs. The [local mock](../test/support/execution-plane/README.md) uses the same HTTP surface.
 - **Rule:** Change only the **target module** plus shared layers when the task explicitly requires it.

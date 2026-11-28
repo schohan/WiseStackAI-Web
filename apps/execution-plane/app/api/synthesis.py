@@ -1,4 +1,4 @@
-"""Golden synthesis API — mirrors mocks/execution-plane synthesis routes."""
+"""Golden synthesis API — mirrors test/support/execution-plane synthesis routes."""
 
 from __future__ import annotations
 

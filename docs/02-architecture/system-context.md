@@ -62,7 +62,7 @@ apps/
     ├── tests/
     └── Dockerfile
 contracts/                        # Shared JSON Schemas
-mocks/execution-plane/            # Local HTTP test double
+test/support/execution-plane/            # Local HTTP test double
 test/e2e/                         # Playwright product journeys
 ```
 

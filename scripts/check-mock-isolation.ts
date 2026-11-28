@@ -1,6 +1,6 @@
 #!/usr/bin/env tsx
 /**
- * Ensures Control Plane production source never imports from `mocks/`.
+ * Ensures Control Plane production source never imports the Execution Plane mock.
  *
  * The mock Execution Plane is a dev/test artifact and must not bleed into
  * the production app. The web stack only ever talks to the mock over HTTP
@@ -17,11 +17,8 @@ import { join, relative } from "node:path";
 const REPO_ROOT = new URL("..", import.meta.url).pathname;
 const SRC_DIR = join(REPO_ROOT, "apps/control-plane/src");
 
-// Match `from "...mocks/..."` and `import "...mocks/..."` (both relative and
-// absolute). We deliberately check on the literal `mocks/` token; legitimate
-// future strings like `chocks` or `unmock` are not affected.
-const FORBIDDEN = /from\s+["'][^"']*mocks\//;
-const FORBIDDEN_BARE_IMPORT = /import\s+["'][^"']*mocks\//;
+// Match static and dynamic imports that name the mock's repository path.
+const MOCK_IMPORT = /(?:\bfrom\s+|\bimport\s*(?:\(\s*)?)["'](?:[^"']*\/)?test\/support\/execution-plane(?:\/|["'])/;
 
 async function* walk(dir: string): AsyncGenerator<string> {
   const entries = await readdir(dir);
@@ -47,22 +44,22 @@ async function main(): Promise<void> {
     const lines = content.split("\n");
     for (let i = 0; i < lines.length; i++) {
       const line = lines[i];
-      if (FORBIDDEN.test(line) || FORBIDDEN_BARE_IMPORT.test(line)) {
+      if (MOCK_IMPORT.test(line)) {
         violations.push(`${relative(REPO_ROOT, file)}:${i + 1}: ${line.trim()}`);
       }
     }
   }
 
   if (violations.length > 0) {
-    console.error("✗ Forbidden imports from `mocks/` detected in Control Plane source:\n");
+    console.error("✗ Forbidden Execution Plane mock imports detected in Control Plane source:\n");
     for (const v of violations) console.error("  " + v);
     console.error(
-      "\nFix: the web stack must never import from mocks/. Use HTTP via EXECUTION_PLANE_URL.",
+      "\nConnect to the mock over HTTP via EXECUTION_PLANE_URL.",
     );
     process.exit(1);
   }
 
-  console.log("✓ Mock isolation OK (Control Plane production source does not import from mocks/)");
+  console.log("✓ Execution Plane mock isolation OK");
 }
 
 main().catch((err) => {

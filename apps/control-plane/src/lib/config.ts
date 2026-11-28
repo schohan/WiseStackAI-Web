@@ -145,7 +145,7 @@ export const email = {
   },
 } as const;
 
-// ─── Evaluation backend (job API; mock in dev via mocks/execution-plane) ───
+// ─── Evaluation backend (job API; mock in dev via test/support/execution-plane) ───
 
 export const evaluationBackend = {
   get baseUrl(): string {

@@ -1,6 +1,6 @@
 # External agent access
 
-**Status:** Implemented for phases 0–7 (machine auth, catalog, public docs, MCP, discovery documents, DNS scripts, A2A tasks). Phase 8 is the ops checklist and has not been run against a DNS provider or an ANS Registration Authority. Build sequence: [`tasks/agent-access-implementation-plan.md`](../../tasks/agent-access-implementation-plan.md). ANS checklist: [`ans-registration-checklist.md`](ans-registration-checklist.md).
+**Status:** Implemented for phases 0–7 (machine auth, catalog, public docs, MCP, discovery documents, DNS scripts, A2A tasks). Phase 8 is the ops checklist and has not been run against a DNS provider or an ANS Registration Authority. Build sequence: [`docs/plans/agent-access-implementation-plan.md`](../plans/agent-access-implementation-plan.md). ANS checklist: [`ans-registration-checklist.md`](ans-registration-checklist.md).
 
 This document is for three readers. Product managers can stop after the scope and the public docs map. Developers own the Control Plane module, the catalog, and auth. System admins own DNS, ANS registration, and the scripts in section 7.
 

@@ -3,12 +3,12 @@ import { resolve } from 'path';
 
 export default defineConfig({
   test: {
-    // Unit tests under apps/control-plane/src/ + mocks/ — e2e tests live in test/e2e/ and use Playwright (pnpm test:e2e)
+    // Playwright owns test/e2e/. Vitest also runs the shared mock's tests.
     include: [
       'apps/control-plane/src/**/*.test.{ts,js,tsx,jsx}',
-      'mocks/**/*.test.{ts,js}',
+      'test/support/execution-plane/**/*.test.{ts,js}',
     ],
-    exclude: ['**/node_modules/**', '**/dist/**', 'test/**'],
+    exclude: ['**/node_modules/**', '**/dist/**', 'test/e2e/**'],
     globals: true,
     environment: 'node',
     setupFiles: ['./apps/control-plane/src/test/setup.ts'],
@@ -21,7 +21,8 @@ export default defineConfig({
         'node_modules/',
         'dist/',
         '**/*.config.{ts,js,mjs}',
-        '**/test/**',
+        '**/src/test/**',
+        'test/e2e/**',
         '**/*.test.{ts,js}',
         '**/*.spec.{ts,js}',
       ],

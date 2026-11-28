@@ -22,7 +22,7 @@
     "dns:render": "tsx scripts/dns/render-zone.ts",
     "dns:publish": "tsx scripts/dns/publish-zone.ts",
     "dns:verify": "tsx scripts/dns/verify-zone.ts",
-    "mock:bg": "tsx watch mocks/execution-plane/src/server.ts",
+    "mock:bg": "tsx watch test/support/execution-plane/src/server.ts",
     "bg:py": "cd apps/execution-plane && .venv/bin/python -m uvicorn app.main:app --host 0.0.0.0 --port 8001 --reload",
     "test:bg:py": "cd apps/execution-plane && .venv/bin/python -m pytest",
     "db:migrate": "tsx apps/control-plane/src/lib/db/run-migrations.ts",

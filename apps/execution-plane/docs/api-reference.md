@@ -19,7 +19,7 @@ Handlers raise `HTTPException(detail={...})`. FastAPI serializes that as:
 { "detail": { "error": "unauthorized", "reason": "invalid_token" } }
 ```
 
-The Node mock in `mocks/execution-plane/` sends the inner object as the whole body (`{ "error": "unauthorized", "reason": "..." }`). The web clients call `executionPlaneError()` in `apps/control-plane/src/lib/modules/execution-plane-client/error-body.ts`, which reads `error`, `contract`, and `issues` from the top level or from `detail`.
+The Node mock in `test/support/execution-plane/` sends the inner object as the whole body (`{ "error": "unauthorized", "reason": "..." }`). The web clients call `executionPlaneError()` in `apps/control-plane/src/lib/modules/execution-plane-client/error-body.ts`, which reads `error`, `contract`, and `issues` from the top level or from `detail`.
 
 `EvaluationService.syncFromBackend` refunds on `404` when `err.code === "not_found"`. `GoldenSynthesisService.syncJob` fails the job on the same pair. Keep the `detail` wrapper. The clients already unwrap it.
 

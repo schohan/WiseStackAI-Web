@@ -1,4 +1,4 @@
-"""Synthesis API tests — mirrors mocks/execution-plane/__tests__/synthesis.test.ts."""
+"""Synthesis API tests — mirrors test/support/execution-plane/__tests__/synthesis.test.ts."""
 
 from __future__ import annotations
 

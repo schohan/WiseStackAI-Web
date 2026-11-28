@@ -91,7 +91,7 @@ Non-functional expectations (from platform specs): **multi-tenant isolation**, *
 Custom evaluations cross the HTTP boundary between the Astro Control Plane and the FastAPI Execution Plane in this repository. The Control Plane owns MongoDB, auth, billing, and status reconciliation. The Execution Plane executes work and persists its jobs independently. See the [job lifecycle](../02-architecture/05-eval-pipeline.md).
 
 - **Canonical wire formats:** JSON Schemas in repo root [`contracts/`](../../contracts/) (mirrored into the Python project). TypeScript validators: `apps/control-plane/src/lib/modules/cross-service-contracts/`. Eval **and** golden-synthesis payloads share this folder.
-- **Implementation plans:** [`tasks/eval-implementation-plan.md`](../../tasks/eval-implementation-plan.md) (web master plan), [`tasks/eval-phased-implementation-plan.md`](../../tasks/eval-phased-implementation-plan.md) (mock-first phased delivery; `mocks/execution-plane/`).
+- **Implementation plans:** [`docs/plans/eval-implementation-plan.md`](../plans/eval-implementation-plan.md) (web master plan), [`docs/plans/eval-phased-implementation-plan.md`](../plans/eval-phased-implementation-plan.md) (mock-first phased delivery; `test/support/execution-plane/`).
 - **Python Execution Plane:** [backend build and deployment](../../apps/execution-plane/README.md).
 - **Architecture detail:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/02-architecture/02-containers.md`](../02-architecture/02-containers.md). Current vs target: [`apps/control-plane/src/lib/modules/eval-orchestrator/design.md`](../../apps/control-plane/src/lib/modules/eval-orchestrator/design.md).
 

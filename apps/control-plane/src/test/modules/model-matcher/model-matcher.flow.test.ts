@@ -9,8 +9,8 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../helpers/mongodb.js";
-import { startMockForTest } from "../../../../../../mocks/execution-plane/src/test-harness.js";
-import type { MockHandle } from "../../../../../../mocks/execution-plane/src/server.js";
+import { startMockForTest } from "../../../../../../test/support/execution-plane/src/test-harness.js";
+import type { MockHandle } from "../../../../../../test/support/execution-plane/src/server.js";
 import { ModelMatcherBackendClient } from "../../../lib/modules/model-matcher-backend-client/model-matcher-backend.client.js";
 import {
   InsufficientCreditsError,

@@ -3,8 +3,8 @@
  * Tests: estimateCreditCost, getEstimatedCreditCost, runEvaluation credit check/deduction/refund.
  */
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from "vitest";
-import { startMockForTest } from "../../../../../../../mocks/execution-plane/src/test-harness";
-import type { MockHandle } from "../../../../../../../mocks/execution-plane/src/server";
+import { startMockForTest } from "../../../../../../../test/support/execution-plane/src/test-harness";
+import type { MockHandle } from "../../../../../../../test/support/execution-plane/src/server";
 import { EvaluationBackendClient } from "../../../modules/evaluation-backend-client/evaluation-backend.client";
 import { type Db, ObjectId } from "mongodb";
 import {

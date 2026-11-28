@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ObjectId } from "mongodb";
 import { buildEvalSubmitPayload, wireInferenceSettings } from "./build-submit-payload";
-import { parseEvalSubmitPayload } from "../../../../../../mocks/execution-plane/src/submit-payload";
+import { parseEvalSubmitPayload } from "../../../../../../test/support/execution-plane/src/submit-payload";
 import type { EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
 import type { GoldenDatasetSample } from "../../features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { ModelDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";

@@ -35,7 +35,7 @@ Auth in tests uses `Bearer test-token`, matching the fixture settings.
 
 ## Parity with TS mock
 
-Python tests intentionally mirror `mocks/execution-plane/__tests__/`:
+Python tests intentionally mirror `test/support/execution-plane/__tests__/`:
 
 | TS mock test | Python test file | Status |
 |--------------|------------------|--------|

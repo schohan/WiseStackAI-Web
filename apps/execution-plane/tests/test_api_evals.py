@@ -1,4 +1,4 @@
-"""Eval API tests — mirrors mocks/execution-plane/__tests__/server.test.ts."""
+"""Eval API tests — mirrors test/support/execution-plane/__tests__/server.test.ts."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""Model Matcher API — mirrors mocks/execution-plane model-matcher routes."""
+"""Model Matcher API — mirrors test/support/execution-plane model-matcher routes."""
 
 from __future__ import annotations
 

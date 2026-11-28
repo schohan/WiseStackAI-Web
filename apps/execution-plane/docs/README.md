@@ -50,4 +50,4 @@ Web clients:
 - `apps/control-plane/src/lib/modules/synthesis-backend-client/`
 - `apps/control-plane/src/lib/modules/model-matcher-backend-client/`
 
-The Node stand-in with the same routes is `mocks/execution-plane/`. The web app points at whichever process is listening on `EXECUTION_PLANE_URL` (default `http://localhost:8001`).
+The Node stand-in with the same routes is `test/support/execution-plane/`. The web app points at whichever process is listening on `EXECUTION_PLANE_URL` (default `http://localhost:8001`).

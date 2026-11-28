@@ -8,8 +8,8 @@ import {
   teardownTestDb,
   clearTestDb,
 } from "../../../../test/helpers/mongodb.js";
-import { startMockForTest } from "../../../../../../../mocks/execution-plane/src/test-harness.js";
-import type { MockHandle } from "../../../../../../../mocks/execution-plane/src/server.js";
+import { startMockForTest } from "../../../../../../../test/support/execution-plane/src/test-harness.js";
+import type { MockHandle } from "../../../../../../../test/support/execution-plane/src/server.js";
 import { EvaluationBackendClient } from "../../../modules/evaluation-backend-client/evaluation-backend.client.js";
 import { EvaluationService } from "../workflows/runs/evaluation.service.js";
 import { EVALUATIONS_COLLECTION } from "../workflows/runs/evaluation.schema.js";

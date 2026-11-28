@@ -16,7 +16,7 @@ WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 
 ## Architecture
 
-The Astro Control Plane serves SSR pages and API routes and owns auth, RBAC, MongoDB persistence, and admin operations. Registry refresh runs in process. The FastAPI Execution Plane lives at `apps/execution-plane/` and runs evaluations, golden synthesis, and Model Matcher jobs over HTTP. It stores jobs independently. The web app polls, and Python can send evaluation callbacks when configured. The web app resolves `EVALUATION_BACKEND_URL` before `EXECUTION_PLANE_URL`. Local development can use `mocks/execution-plane/`.
+The Astro Control Plane serves SSR pages and API routes and owns auth, RBAC, MongoDB persistence, and admin operations. Registry refresh runs in process. The FastAPI Execution Plane lives at `apps/execution-plane/` and runs evaluations, golden synthesis, and Model Matcher jobs over HTTP. It stores jobs independently. The web app polls, and Python can send evaluation callbacks when configured. The web app resolves `EVALUATION_BACKEND_URL` before `EXECUTION_PLANE_URL`. Local development can use `test/support/execution-plane/`.
 
 See the [runtime diagram](../02-architecture/arch-diagram.md#runtime), [job lifecycle](../02-architecture/05-eval-pipeline.md), and [shared contracts](../../contracts/README.md).
 
@@ -170,7 +170,7 @@ Attach only what you need so LLM context stays bounded.
 | Problem statement | `docs/00-product/problem.md` |
 | C4 architecture diagrams | `docs/02-architecture/01-*.md` … `04-*.md`, plus **`05-eval-pipeline.md`** |
 | Product requirements (summary) | `docs/00_-requirements/product-requirements-document.md` |
-| Eval implementation (web + mock plan) | `tasks/eval-implementation-plan.md`, `tasks/eval-phased-implementation-plan.md` |
+| Eval implementation (web + mock plan) | `docs/plans/eval-implementation-plan.md`, `docs/plans/eval-phased-implementation-plan.md` |
 | Full system context (with code patterns) | `docs/02-architecture/system-context.md` |
 | Per-module context | `docs/03-modules/<module>/module-context.md` |
 | Coding standards | `docs/00-llm-context/coding-standards.md` |

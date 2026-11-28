@@ -55,7 +55,7 @@ Golden synthesis generates draft evaluation rows (with `input` and a typed `expe
 | `apps/control-plane/src/components/datasets/intake/SynthesisOptionsForm.svelte` | Options |
 | `apps/control-plane/src/components/datasets/intake/SynthesisJobProgress.svelte` | Progress |
 | `apps/control-plane/src/components/datasets/intake/SynthesisReviewTable.svelte` | Review |
-| `mocks/execution-plane/src/synthesis-*.ts` | Mock EP |
+| `test/support/execution-plane/src/synthesis-*.ts` | Mock EP |
 | `apps/execution-plane/app/api/synthesis.py` | Python EP routes |
 
 ## Supported Workflows

@@ -286,11 +286,11 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 ## Infrastructure
 
-- [design.md](../infra/design.md)
+- [Local development and operations](02-architecture/04-infrastructure.md)
 
 ## Local mocks
 
-- [execution-plane/README.md](../mocks/execution-plane/README.md)
+- [execution-plane/README.md](../test/support/execution-plane/README.md)
 
 ## Testing
 
@@ -298,16 +298,16 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 ## Implementation plans
 
-- [agent-access-implementation-plan.md](../tasks/agent-access-implementation-plan.md)
-- [eval-implementation-plan.md](../tasks/eval-implementation-plan.md)
-- [eval-phased-implementation-plan.md](../tasks/eval-phased-implementation-plan.md)
-- [lessons.md](../tasks/lessons.md)
-- [prompt-record/requirement-update.md](../tasks/prompt-record/requirement-update.md)
-- [todo.md](../tasks/todo.md)
-- [ui-seamless-model-selection-plan.md](../tasks/ui-seamless-model-selection-plan.md)
-- [workspace-master-detail-plan.md](../tasks/workspace-master-detail-plan.md)
-- [workspace-project-evaluations-plan.md](../tasks/workspace-project-evaluations-plan.md)
-- [workspace-ux-consolidation-plan.md](../tasks/workspace-ux-consolidation-plan.md)
+- [agent-access-implementation-plan.md](plans/agent-access-implementation-plan.md)
+- [eval-implementation-plan.md](plans/eval-implementation-plan.md)
+- [eval-phased-implementation-plan.md](plans/eval-phased-implementation-plan.md)
+- [lessons.md](plans/lessons.md)
+- [prompt-record/requirement-update.md](plans/prompt-record/requirement-update.md)
+- [todo.md](plans/todo.md)
+- [ui-seamless-model-selection-plan.md](plans/ui-seamless-model-selection-plan.md)
+- [workspace-master-detail-plan.md](plans/workspace-master-detail-plan.md)
+- [workspace-project-evaluations-plan.md](plans/workspace-project-evaluations-plan.md)
+- [workspace-ux-consolidation-plan.md](plans/workspace-ux-consolidation-plan.md)
 
 ## Research
 
@@ -327,6 +327,8 @@ Browse repository documentation by topic. For a guided starting point, see the [
 
 ## Archive
 
+- [Local infrastructure proposal](archive/local-infrastructure-design.md)
+- [Preset schema snapshot](archive/schemas/schema-wisestackai-presets-standardJSON.json)
 - [architecture/multi-tenant-arch.md](archive/architecture/multi-tenant-arch.md)
 - [architecture/stack-analyzer-architecture.md](archive/architecture/stack-analyzer-architecture.md)
 - [architecture/stackanalyzer.md](archive/architecture/stackanalyzer.md)
