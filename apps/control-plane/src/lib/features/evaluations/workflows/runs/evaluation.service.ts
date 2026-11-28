@@ -295,6 +295,12 @@ export class EvaluationService {
     );
     const samples = (versionDoc?.samples ?? []).map(presentSample);
     const dispatchedMetrics = metricsForDispatch(evaluation.config.metrics, samples);
+    if (dispatchedMetrics.length < evaluation.config.metrics.length) {
+      log.info({
+        definitionId: evaluation.definitionId?.toString(),
+        skippedMetrics: evaluation.config.metrics.filter((metric) => !dispatchedMetrics.includes(metric)),
+      }, "skipped evaluation metrics unavailable for dataset");
+    }
     if (dispatchedMetrics.some(metricUsesJudge) && !evaluation.config.judge?.modelId) {
       throw new EvaluationInvalidStateError(
         evaluation.status,
@@ -2051,10 +2057,16 @@ export class EvaluationService {
       return existing;
     }
     const failure = classifyEvaluationFailure(raw, source);
+    const failureFields = {
+      definitionId: existing?.definitionId?.toString(),
+      detail: failure.failureDetail,
+      code: failure.operatorCode,
+      source,
+    };
     if (failure.code === "insufficient_credits") {
-      log.warn({ detail: failure.logDetail, code: failure.operatorCode }, "evaluation run failed");
+      log.warn(failureFields, "evaluation run failed");
     } else {
-      log.error({ detail: failure.logDetail, code: failure.operatorCode }, "evaluation run failed");
+      log.error(failureFields, "evaluation run failed");
     }
     const updated = await this.repo.updateStatus(evaluationId, "failed", {
       ...extra,

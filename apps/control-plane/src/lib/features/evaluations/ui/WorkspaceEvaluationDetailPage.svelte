@@ -664,6 +664,7 @@
 								<details open={runView.run._id === runViews[0]?.run._id} class="mt-2 rounded-lg border border-danger/30 bg-danger/5 px-3 py-2 text-sm text-danger">
 									<summary class="cursor-pointer font-medium">Failure details</summary>
 									<p class="mt-1 break-words">{runView.failureMessage}</p>
+									<p class="mt-1 break-words text-xs">Run ID <code class="select-all">{runView.run._id}</code></p>
 									{#if runView.failureNeedsCredits}
 										<a href="/app/settings/billing" class="mt-1 inline-block font-medium text-primary hover:underline">Add credits</a>
 									{/if}

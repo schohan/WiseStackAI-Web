@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { inferSuggestedMetrics } from "./dataset-metrics";
+import { inferSuggestedMetrics, metricsForDispatch } from "./dataset-metrics";
 import { getCatalogEntry, loadSampleRows } from "./sample-catalog";
 
 describe("inferSuggestedMetrics", () => {
@@ -21,6 +21,14 @@ describe("inferSuggestedMetrics", () => {
 		expect(metrics).not.toContain("accuracy");
 	});
 
+	it("suggests output metrics for the meeting action extraction sample", async () => {
+		const sampleId = "MEETING_ACTION_ITEMS";
+		const rows = await loadSampleRows(sampleId);
+		expect(inferSuggestedMetrics({ isSample: true, sampleId }, rows)).toEqual([
+			"accuracy", "completeness", "formatCompliance",
+		]);
+	});
+
 	it("returns row-level tags for custom datasets", () => {
 		const metrics = inferSuggestedMetrics(
 			{ isSample: false },
@@ -37,5 +45,22 @@ describe("inferSuggestedMetrics", () => {
 	it("returns empty array for custom uploads without criteria", () => {
 		expect(inferSuggestedMetrics({ isSample: false })).toEqual([]);
 		expect(inferSuggestedMetrics({ isSample: false }, [])).toEqual([]);
+	});
+});
+
+describe("metricsForDispatch", () => {
+	it("drops tool metrics from a saved meeting action evaluation with output metrics", async () => {
+		const rows = await loadSampleRows("MEETING_ACTION_ITEMS");
+		expect(metricsForDispatch(["accuracy", "completeness", "task_success_rate", "formatCompliance"], rows))
+			.toEqual(["accuracy", "completeness", "formatCompliance"]);
+	});
+
+	it("preserves tool metrics for agent datasets and leaves a tool-only configuration for validation", async () => {
+		const metrics = ["tool_accuracy", "task_success_rate"];
+		const meetingRows = await loadSampleRows("MEETING_ACTION_ITEMS");
+		const agentRows = await loadSampleRows("TOOL_USE_AGENT");
+		expect(agentRows.every((row) => row.kind === "agent")).toBe(true);
+		expect(metricsForDispatch([...metrics, "latency"], agentRows)).toEqual([...metrics, "latency"]);
+		expect(metricsForDispatch(metrics, meetingRows)).toEqual(metrics);
 	});
 });

@@ -11,6 +11,7 @@ import { presentSample, profileSamples, retrieverMetricsAvailable } from "./data
 
 const AVAILABLE_METRICS_SET = new Set<string>(AVAILABLE_METRICS);
 const RETRIEVER_METRICS = new Set<string>(RETRIEVER_METRIC_IDS);
+const TOOL_METRICS = new Set(["tool_accuracy", "completion_rate", "task_success_rate"]);
 
 /** Max inferred metrics from row-level criteria on custom datasets. */
 const MAX_ROW_CRITERIA_METRICS = 8;
@@ -167,6 +168,12 @@ export function inferSuggestedMetrics(
 }
 
 export function metricsForDispatch(metrics: string[], samples: GoldenDatasetSample[]): string[] {
-	if (retrieverMetricsAvailable(samples)) return metrics;
-	return metrics.filter((metric) => !RETRIEVER_METRICS.has(metric));
+	const dispatched = retrieverMetricsAvailable(samples)
+		? metrics
+		: metrics.filter((metric) => !RETRIEVER_METRICS.has(metric));
+	if (samples.length === 0 || samples.some((sample) => sample.kind === "agent")) return dispatched;
+
+	// Older saved configurations can include tool metrics on output-only datasets.
+	const outputMetrics = dispatched.filter((metric) => !TOOL_METRICS.has(metric));
+	return outputMetrics.length > 0 ? outputMetrics : dispatched;
 }

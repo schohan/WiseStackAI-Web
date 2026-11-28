@@ -73,7 +73,7 @@ export const EVALUATION_SCENARIO_SEEDS: ScenarioSeed[] = [
     accuracyImportance: "high",
     costSensitivity: "medium",
     complianceRisk: "medium",
-    evalMetrics: ["task_accuracy", "completeness", "formatCompliance"],
+    evalMetrics: ["accuracy", "completeness", "formatCompliance"],
     goldenDatasetRequirements: "Meeting transcripts with expected action-item JSON.",
     ragRequired: false,
     recommended: true,
