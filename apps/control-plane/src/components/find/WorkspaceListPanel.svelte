@@ -10,6 +10,7 @@
 	import WorkspaceSortControl from "./WorkspaceSortControl.svelte";
 	import {
 		computeWorkspaceStats,
+		isWorkspaceSortMode,
 		readWorkspaceSortMode,
 		sortWorkspacesForList,
 		workspaceMatchesFilter,
@@ -101,8 +102,8 @@
 	onMount(() => {
 		sortMode = readWorkspaceSortMode();
 		const onSort = (event: Event) => {
-			const detail = (event as CustomEvent<WorkspaceSortMode>).detail;
-			if (detail === "name" || detail === "recent") sortMode = detail;
+			const detail = (event as CustomEvent<unknown>).detail;
+			if (isWorkspaceSortMode(detail)) sortMode = detail;
 		};
 		window.addEventListener("ws-workspace-sort", onSort);
 		return () => window.removeEventListener("ws-workspace-sort", onSort);

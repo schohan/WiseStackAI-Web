@@ -12,6 +12,8 @@ const CREDIT_PATTERN = /insufficient[_\s-]*credits?|not enough credits/i;
 const ORG_CREDIT_MESSAGE = /^insufficient credits\b/i;
 const JOB_MISSING_PATTERN =
 	/backend job not found|execution job (?:not found|missing)|job not found|\bnot_found\b/i;
+const PROVIDER_DATA_POLICY_PATTERN = /guardrail restrictions and data policy|ZDR violation \(guardrail\)/i;
+const MODEL_UNAVAILABLE_PATTERN = /no longer available on OpenRouter|no provider serves this model/i;
 const FAILURE_DETAIL_MAX = 500;
 const CREDENTIAL_PATTERNS: RegExp[] = [
 	/\b(?:sk|pk|rk)-[A-Za-z0-9_-]{8,}\b/g,
@@ -59,9 +61,23 @@ export function isInsufficientCreditsFailure(message: string | null | undefined)
 	return CREDIT_PATTERN.test(message);
 }
 
+export function evaluationModelAvailabilityMessage(detail: string): string | undefined {
+	const blocked = PROVIDER_DATA_POLICY_PATTERN.test(detail);
+	const unavailable = MODEL_UNAVAILABLE_PATTERN.test(detail);
+	if (blocked && unavailable) {
+		return "Some selected models are unavailable or blocked by the provider's data policy. Choose available models that meet the policy and run the evaluation again.";
+	}
+	if (blocked) {
+		return "The provider's data policy blocked a selected model. Choose a model with an eligible endpoint and run the evaluation again.";
+	}
+	if (unavailable) {
+		return "A selected model is no longer available. Choose a different model and run the evaluation again.";
+	}
+}
+
 /**
  * Turn a backend or provider failure into the text a user should see.
- * Credit problems stay specific. Every other detail is replaced.
+ * Show actionable messages for recognized failures.
  */
 export function userFacingEvaluationFailure(
 	raw: string | null | undefined,
@@ -83,7 +99,7 @@ export function userFacingEvaluationFailure(
 	}
 	return {
 		code: "internal",
-		errorMessage: EVALUATION_INTERNAL_FAILURE_MESSAGE,
+		errorMessage: evaluationModelAvailabilityMessage(detail) ?? EVALUATION_INTERNAL_FAILURE_MESSAGE,
 		logDetail: detail || "evaluation failed",
 	};
 }

@@ -93,24 +93,32 @@ export function workspaceMatchesFilter(
 	return !isArchivedWorkspace(workspace);
 }
 
-export type WorkspaceSortMode = "name" | "recent";
+export type WorkspaceSortMode = "name" | "name-desc" | "recent" | "recent-asc";
 
 export const WORKSPACE_SORT_STORAGE_KEY = "ws-workspace-sort";
 
-/** Alphabetical by name. Recent is the explicit alternate. */
+export function isWorkspaceSortMode(value: unknown): value is WorkspaceSortMode {
+	return value === "name" || value === "name-desc" || value === "recent" || value === "recent-asc";
+}
+
+/** Workspaces default to alphabetical order. Recent defaults to newest first. */
 export function sortWorkspacesForList(
 	workspaces: ScenarioWorkspace[],
 	mode: WorkspaceSortMode = "name",
 ): ScenarioWorkspace[] {
 	const copy = [...workspaces];
-	if (mode === "recent") {
+	if (mode === "recent" || mode === "recent-asc") {
+		const direction = mode === "recent" ? -1 : 1;
 		return copy.sort(
-			(a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime() || a._id.localeCompare(b._id),
+			(a, b) =>
+				direction * (new Date(a.updatedAt).getTime() - new Date(b.updatedAt).getTime()) ||
+				a._id.localeCompare(b._id),
 		);
 	}
+	const direction = mode === "name-desc" ? -1 : 1;
 	return copy.sort(
 		(a, b) =>
-			a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) ||
+			direction * a.name.localeCompare(b.name, undefined, { sensitivity: "base", numeric: true }) ||
 			a._id.localeCompare(b._id),
 	);
 }
@@ -118,7 +126,8 @@ export function sortWorkspacesForList(
 export function readWorkspaceSortMode(): WorkspaceSortMode {
 	if (typeof localStorage === "undefined") return "name";
 	try {
-		return localStorage.getItem(WORKSPACE_SORT_STORAGE_KEY) === "recent" ? "recent" : "name";
+		const mode = localStorage.getItem(WORKSPACE_SORT_STORAGE_KEY);
+		return isWorkspaceSortMode(mode) ? mode : "name";
 	} catch {
 		return "name";
 	}

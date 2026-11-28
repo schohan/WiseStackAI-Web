@@ -6,7 +6,7 @@ export const PROVIDER_ACCOUNT_LIMIT_MESSAGE =
 	"WiseStackAI could not complete this request because of an internal account issue. This is not a problem with your billing. Please contact customer service at support@wisestackai.com.";
 
 const PROVIDER_ACCOUNT_LIMIT_PATTERN =
-	/requires more credits|can only afford|fewer max_tokens|key limit exceeded|monthly limit|payment required|\b402\b|openrouter\.ai|provider account/i;
+	/requires more credits|can only afford|fewer max_tokens|key limit exceeded|monthly limit|payment required|\b402\b|openrouter\.ai\/settings\/credits\b|provider account/i;
 
 export function isProviderAccountLimitFailure(message: string | null | undefined): boolean {
 	if (!message) return false;

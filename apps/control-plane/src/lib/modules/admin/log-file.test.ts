@@ -106,6 +106,23 @@ describe("queryLogFiles", () => {
     expect(nested.entries[0]?.params).toEqual({ orgId: "org-nested", userId: "user-nested" });
   });
 
+  it("shows the evaluation provider detail when searching by run id", () => {
+    const directory = tempDir();
+    writeLines(directory, "control-plane.log", [{
+      level: 50,
+      time: 1,
+      service: "control-plane",
+      msg: "evaluation run failed",
+      detail: "Provider request failed (404): ZDR violation",
+      jobId: "run-1",
+      requestId: "callback-1",
+    }]);
+
+    const result = queryLogFiles({ sources: [source(directory)], q: "run-1", level: "error" });
+    expect(result.entries).toHaveLength(1);
+    expect(result.entries[0]?.message).toBe("Provider request failed (404): ZDR violation");
+  });
+
   it("finds an execution-plane call by the request id and shows its params", () => {
     const directory = tempDir();
     writeLines(directory, "control-plane.log", [

@@ -7,6 +7,10 @@
 	}
 
 	let { mode, onchange }: Props = $props();
+	const nameActive = $derived(mode === "name" || mode === "name-desc");
+	const recentActive = $derived(!nameActive);
+	const nameDescending = $derived(mode === "name-desc");
+	const recentAscending = $derived(mode === "recent-asc");
 
 	function choose(next: WorkspaceSortMode) {
 		writeWorkspaceSortMode(next);
@@ -29,18 +33,22 @@
 >
 	<button
 		type="button"
-		class={buttonClass(mode === "name")}
-		aria-pressed={mode === "name"}
-		onclick={() => choose("name")}
+		class={buttonClass(nameActive)}
+		aria-pressed={nameActive}
+		title={nameActive ? `${nameDescending ? "Z to A" : "A to Z"}. Click to reverse.` : "Sort by name, A to Z"}
+		onclick={() => choose(mode === "name" ? "name-desc" : "name")}
 	>
 		Name
+		<span aria-hidden="true" class="{nameActive ? '' : 'invisible'}">{nameDescending ? "↓" : "↑"}</span>
 	</button>
 	<button
 		type="button"
-		class={buttonClass(mode === "recent")}
-		aria-pressed={mode === "recent"}
-		onclick={() => choose("recent")}
+		class={buttonClass(recentActive)}
+		aria-pressed={recentActive}
+		title={recentActive ? `${recentAscending ? "Oldest first" : "Newest first"}. Click to reverse.` : "Sort by last update, newest first"}
+		onclick={() => choose(mode === "recent" ? "recent-asc" : "recent")}
 	>
 		Recent
+		<span aria-hidden="true" class="{recentActive ? '' : 'invisible'}">{recentAscending ? "↑" : "↓"}</span>
 	</button>
 </div>

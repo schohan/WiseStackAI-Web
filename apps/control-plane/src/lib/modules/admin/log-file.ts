@@ -415,7 +415,7 @@ function parseLine(line: string, file: FileRef, seq: number): ParsedLine {
 }
 
 function messageOf(obj: Record<string, unknown>, action: string): string {
-  const error = textField(obj, ["errorMessage", "error_message"]);
+  const error = textField(obj, ["errorMessage", "error_message", "detail"]);
   if (error) return error;
   const msg = textField(obj, ["msg", "message", "event"]) ?? "";
   if (msg && msg !== action) return msg;

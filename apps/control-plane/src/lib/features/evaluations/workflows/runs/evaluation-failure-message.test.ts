@@ -1,4 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { toCustomerEvaluation } from "./evaluation-customer";
+import {
+	isProviderAccountLimitFailure,
+	PROVIDER_ACCOUNT_LIMIT_MESSAGE,
+} from "../../../../shared/provider-account-failure";
 import {
 	classifyEvaluationFailure,
 	EVALUATION_INSUFFICIENT_CREDITS_MESSAGE,
@@ -7,6 +12,11 @@ import {
 	sanitizeFailureDetail,
 	userFacingEvaluationFailure,
 } from "./evaluation-failure-message";
+
+const ROUTING_POLICY_FAILURE =
+	"Provider request failed (404): 0 endpoints are available matching your guardrail restrictions and data policy. ZDR violation (guardrail). See https://openrouter.ai/workspaces/default";
+const RETIRED_MODEL_FAILURE =
+	"Provider request failed (404): test/model is no longer available on OpenRouter: no provider serves this model anymore. See https://openrouter.ai/models";
 
 describe("userFacingEvaluationFailure", () => {
 	it("keeps an organization credit message", () => {
@@ -32,12 +42,51 @@ describe("userFacingEvaluationFailure", () => {
 
 	it("hides internal failures", () => {
 		const failure = userFacingEvaluationFailure(
-			"arcee-ai/trinity-mini is no longer available on OpenRouter",
+			"test/model timed out calling https://openrouter.ai/api/v1/chat/completions",
 		);
 		expect(failure.code).toBe("internal");
 		expect(failure.errorMessage).toBe(EVALUATION_INTERNAL_FAILURE_MESSAGE);
 		expect(failure.errorMessage).not.toContain("OpenRouter");
-		expect(failure.logDetail).toContain("trinity-mini");
+		expect(failure.logDetail).toContain("test/model");
+	});
+
+	it.each([
+		[ROUTING_POLICY_FAILURE, /provider's data policy/],
+		[RETIRED_MODEL_FAILURE, /no longer available/],
+		[`${ROUTING_POLICY_FAILURE}; ${RETIRED_MODEL_FAILURE}`, /unavailable or blocked/],
+	])("gives an actionable message for provider routing failures", (raw, expected) => {
+		const failure = userFacingEvaluationFailure(raw);
+		expect(isProviderAccountLimitFailure(raw)).toBe(false);
+		expect(failure.errorMessage).toMatch(expected);
+		expect(failure.errorMessage).not.toContain("https://");
+		expect(failure.logDetail).toBe(raw);
+	});
+
+	it("corrects the customer view of an older run while hiding operator details", () => {
+		const failureDetail = `${ROUTING_POLICY_FAILURE}; ${RETIRED_MODEL_FAILURE}`;
+		const visible = toCustomerEvaluation({
+			status: "failed",
+			errorMessage: PROVIDER_ACCOUNT_LIMIT_MESSAGE,
+			failureDetail,
+		});
+		expect(visible.errorMessage).toMatch(/unavailable or blocked/);
+		expect(visible).not.toHaveProperty("failureDetail");
+	});
+
+	it("retains provider credit failures that refer to the credit settings page", () => {
+		const failure = userFacingEvaluationFailure(
+			"Insufficient credits. Add more using https://openrouter.ai/settings/credits",
+		);
+		expect(failure.errorMessage).toBe(PROVIDER_ACCOUNT_LIMIT_MESSAGE);
+	});
+
+	it("keeps an older account-limit message when the provider reported a credit failure", () => {
+		const visible = toCustomerEvaluation({
+			status: "failed",
+			errorMessage: PROVIDER_ACCOUNT_LIMIT_MESSAGE,
+			failureDetail: `Provider request failed (402): Payment required; ${RETIRED_MODEL_FAILURE}`,
+		});
+		expect(visible.errorMessage).toBe(PROVIDER_ACCOUNT_LIMIT_MESSAGE);
 	});
 
 	it("uses the internal message when no detail is available", () => {

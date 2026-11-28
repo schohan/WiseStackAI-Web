@@ -120,6 +120,17 @@ describe("sortWorkspacesForList", () => {
 			"alpha",
 		]);
 	});
+
+	it.each(["name-desc", "recent-asc"] as const)(
+		"reverses the order with %s when both default sorts agree",
+		(mode) => {
+			const workspaces = [{ ...alpha, updatedAt: zeta.updatedAt }, { ...zeta, updatedAt: alpha.updatedAt }];
+			expect(sortWorkspacesForList(workspaces, mode).map((workspace) => workspace._id)).toEqual([
+				"zeta",
+				"alpha",
+			]);
+		},
+	);
 });
 
 describe("formatEvaluationCount", () => {

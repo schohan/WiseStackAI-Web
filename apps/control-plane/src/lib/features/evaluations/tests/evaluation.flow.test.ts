@@ -227,7 +227,7 @@ describe("evaluation async flow", () => {
     expect(account?.creditBalance).toBe(90);
   });
 
-  it("shows a credit failure and hides other failure details", async () => {
+  it("shows actionable failures while keeping provider details internal", async () => {
     const { evalId } = await seedEvalFixtures();
     const service = new EvaluationService(db, orgId);
     const credit =
@@ -251,7 +251,7 @@ describe("evaluation async flow", () => {
     });
     const hidden = await db.collection(EVALUATIONS_COLLECTION).findOne({ _id: otherId });
     expect(hidden?.status).toBe("failed");
-    expect(String(hidden?.errorMessage)).toMatch(/Internal error/);
+    expect(String(hidden?.errorMessage)).toMatch(/selected model is no longer available/);
     expect(String(hidden?.errorMessage)).not.toContain("trinity");
     expect(hidden?.failureCode).toBe("execution_failed");
     expect(String(hidden?.failureDetail)).toContain("trinity");
