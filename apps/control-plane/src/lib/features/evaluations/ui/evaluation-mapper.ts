@@ -57,6 +57,24 @@ function mapChampion(raw: unknown): WorkspaceEvaluation["championSelection"] {
 	};
 }
 
+const PROPOSAL_STATUSES = new Set(["proposed", "approved", "rejected"]);
+
+export function mapChampionProposal(raw: unknown): WorkspaceEvaluation["championProposal"] {
+	const p = raw as Record<string, unknown> | undefined;
+	if (!p?.modelId || !p.proposedAt || !PROPOSAL_STATUSES.has(String(p.status))) return undefined;
+	return {
+		modelId: String(p.modelId),
+		tier: String(p.tier),
+		status: String(p.status) as NonNullable<WorkspaceEvaluation["championProposal"]>["status"],
+		proposedAt: String(p.proposedAt),
+		proposedBy: String(p.proposedBy),
+		...(p.reason ? { reason: String(p.reason) } : {}),
+		...(p.reviewedAt ? { reviewedAt: String(p.reviewedAt) } : {}),
+		...(p.reviewedBy ? { reviewedBy: String(p.reviewedBy) } : {}),
+		...(p.reviewNote ? { reviewNote: String(p.reviewNote) } : {}),
+	};
+}
+
 export function evaluationRunRecordToWorkspaceRun(
 	raw: Record<string, unknown>,
 ): WorkspaceEvaluationRun {
@@ -158,6 +176,7 @@ export function evaluationRecordToWorkspaceEvaluation(
 				}
 			: undefined,
 		championSelection: mapChampion(raw.championSelection),
+		championProposal: mapChampionProposal(raw.championProposal),
 		driftWatch: drift
 			? {
 					enabled: Boolean(drift.enabled),

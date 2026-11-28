@@ -20,6 +20,7 @@
 		datasetId: string;
 		selectedModel: SelectedModel | null;
 		tierChosen: string;
+		decisionStatus?: "approved" | "proposed" | "rejected" | "recorded";
 		selectedBy: string | null;
 		selectedAt: string | null;
 		overrideReason: string | null;
@@ -312,6 +313,13 @@
 										{decision.evaluationName}
 									</h3>
 									<span class="badge {tier.class} text-xs shrink-0">{tier.label}</span>
+									{#if decision.decisionStatus === "proposed"}
+										<span class="badge badge--warning text-xs shrink-0">Awaiting approval</span>
+									{:else if decision.decisionStatus === "approved"}
+										<span class="badge badge--success text-xs shrink-0">Approved</span>
+									{:else if decision.decisionStatus === "rejected"}
+										<span class="badge badge--neutral text-xs shrink-0">Rejected</span>
+									{/if}
 								</div>
 
 								{#if decision.selectedModel}

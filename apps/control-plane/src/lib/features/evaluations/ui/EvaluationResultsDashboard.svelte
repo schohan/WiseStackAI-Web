@@ -5,6 +5,7 @@
 	import FindModelsJourneyBanner from "../../../../components/find/FindModelsJourneyBanner.svelte";
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
+	import ChampionApprovalPanel from "./ChampionApprovalPanel.svelte";
 	import EvaluationCaseDetail from "./EvaluationCaseDetail.svelte";
 	import { EVALUATION_METRIC_DEFINITIONS } from "../workflows/runs/evaluation.schema";
 	import { TICKET_ROUTING_METRICS } from "../workflows/runs/ticket-routing";
@@ -126,6 +127,15 @@
 			modelId: string;
 			tier: string;
 			acceptedAt: string;
+		};
+		championProposal?: {
+			modelId: string;
+			tier: string;
+			status: "proposed" | "approved" | "rejected";
+			proposedAt: string;
+			reason?: string;
+			reviewedAt?: string;
+			reviewNote?: string;
 		};
 		driftWatch?: WorkspaceDriftWatch;
 		createdAt: string;
@@ -307,6 +317,17 @@
 	const selectedModelId = $derived(evaluation?.championSelection?.modelId ??
 		recommendations.find((rec) => rec.tier === evaluation?.recommendations?.selectedTier)?.modelId);
 	const selection = $derived(recommendations.find((rec) => rec.tier === selectingTier));
+	const pendingProposal = $derived(
+		evaluation?.championProposal?.status === "proposed" ? evaluation.championProposal : undefined,
+	);
+	/** Shown above recommendations: a pending proposal, or the latest rejection (until a new pick). */
+	const visibleProposal = $derived.by(() => {
+		const proposal = evaluation?.championProposal;
+		if (!linkedPresetId || !proposal || proposal.status === "approved") return undefined;
+		const rec = recommendations.find((item) => item.tier === proposal.tier && item.modelId === proposal.modelId)
+			?? recommendations.find((item) => item.modelId === proposal.modelId);
+		return { proposal, modelName: rec?.modelName ?? proposal.modelId };
+	});
 	const missingProjections = $derived(recommendations.some((rec) =>
 		(rec.projectedMonthlyCostUsd ?? rec.projectedMonthlyCost) == null));
 
@@ -751,16 +772,12 @@
 			};
 			if (!res.ok) {
 				throw new Error(
-					selectionError(data, "Failed to accept validated selection"),
+					selectionError(data, "Failed to submit decision for approval"),
 				);
 			}
+			// Submitting proposes the model; it is promoted only after approval.
 			if (data.evaluation) {
 				evaluation = data.evaluation as Evaluation;
-			}
-			workspaceHasSavedModel = true;
-			if (data.evaluation) {
-				const ev = data.evaluation as Record<string, unknown>;
-				workspaceDriftWatch = ev.driftWatch as typeof workspaceDriftWatch;
 			}
 			return;
 		}
@@ -1229,12 +1246,29 @@
 					</div>
 				{/if}
 
+				{#if visibleProposal}
+					<ChampionApprovalPanel
+						{orgId}
+						{evaluationId}
+						proposal={visibleProposal.proposal}
+						modelName={visibleProposal.modelName}
+						tierLabel={championTierLabel(visibleProposal.proposal.tier)}
+						onreviewed={(result) => {
+							if (result.evaluation) {
+								evaluation = result.evaluation as Evaluation;
+								workspaceHasSavedModel = Boolean(evaluation.championSelection);
+								workspaceDriftWatch = evaluation.driftWatch;
+							}
+						}}
+					/>
+				{/if}
+
 				{#if recommendationsByModel.size > 0}
 					<section class="space-y-3" aria-labelledby="evaluation-recommendations-heading">
 						<div>
 							<h2 id="evaluation-recommendations-heading" class="text-base font-semibold">Model recommendations</h2>
 							<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-								{linkedPresetId ? "Select a model to set your monitoring baseline and record the decision." : "Select a model to record your decision."}
+								{linkedPresetId ? "Select a model to submit it for approval. Once approved it becomes your monitoring baseline." : "Select a model to record your decision."}
 							</p>
 						</div>
 						<div class="grid gap-3 md:grid-cols-2 2xl:grid-cols-3">
@@ -1248,7 +1282,9 @@
 										{#each tiers as { tier } (tier)}
 											<span class="badge {tier === 'performance' ? 'badge--info' : tier === 'budget' ? 'badge--success' : 'badge--neutral'}">{tierLabels[tier]}</span>
 										{/each}
-										{#if modelId === selectedModelId}
+										{#if linkedPresetId && pendingProposal?.modelId === modelId}
+											<span class="badge badge--warning">Awaiting approval</span>
+										{:else if modelId === selectedModelId && (!linkedPresetId || evaluation.championSelection?.modelId === modelId)}
 											<span class="badge badge--info">{linkedPresetId ? "Monitoring baseline" : "Selected"}</span>
 										{/if}
 									</div>
@@ -1373,10 +1409,11 @@
 				<DriftWatchPanel
 					{orgId}
 					{evaluationId}
-					hasSavedModel={workspaceHasSavedModel ||
-						Boolean(evaluation.recommendations?.selectedTier)}
+					hasSavedModel={workspaceHasSavedModel}
 					driftWatch={workspaceDriftWatch}
-					emptyMessage="Select a model above to set the monitoring baseline for drift alerts."
+					emptyMessage={pendingProposal
+						? "Drift watch can be turned on once the proposed model is approved."
+						: "Select a model above and get it approved to set the monitoring baseline for drift alerts."}
 					savedModel={driftSavedModel}
 					onupdated={(watch) => {
 						workspaceDriftWatch = watch;

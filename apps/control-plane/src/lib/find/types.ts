@@ -43,6 +43,21 @@ export interface WorkspaceCanonicalDataset {
 	datasetVersion: number;
 }
 
+export type WorkspaceChampionProposalStatus = "proposed" | "approved" | "rejected";
+
+/** A model decision waiting for (or past) review. Mirrors EvaluationChampionProposal. */
+export interface WorkspaceChampionProposal {
+	modelId: string;
+	tier: string;
+	status: WorkspaceChampionProposalStatus;
+	proposedAt: string;
+	proposedBy: string;
+	reason?: string;
+	reviewedAt?: string;
+	reviewedBy?: string;
+	reviewNote?: string;
+}
+
 /** Per-scenario drift watch (mirrors preset.driftWatch). */
 export interface WorkspaceDriftWatch {
 	enabled: boolean;
@@ -157,6 +172,8 @@ export interface WorkspaceEvaluation {
 		tier: string;
 		acceptedAt: string;
 	};
+	/** Latest model decision submitted for approval. */
+	championProposal?: WorkspaceChampionProposal;
 	driftWatch?: WorkspaceDriftWatch;
 	canonicalDataset?: WorkspaceCanonicalDataset;
 	triggeredByDriftAlertId?: string;
@@ -174,6 +191,7 @@ export type WorkspaceProgressStage =
 	| "discovering"
 	| "models_selected"
 	| "evaluated"
+	| "proposed"
 	| "saved"
 	| "monitoring";
 

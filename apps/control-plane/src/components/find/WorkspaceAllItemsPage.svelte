@@ -3,6 +3,8 @@
 	import WorkspaceWorkList from "./WorkspaceWorkList.svelte";
 	import WorkspaceActivityRow from "./WorkspaceActivityRow.svelte";
 	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
+	import NextStepChecklist from "./NextStepChecklist.svelte";
+	import { buildWorkspaceChecklist } from "../../lib/find/workspace-checklist";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import { listWorkspaceEvaluations } from "../../lib/features/evaluations/ui/evaluation-api";
@@ -50,6 +52,8 @@
 	let error = $state<string | null>(null);
 	const items = $derived(listWorkspaceWorkItems(workspaceId, evaluations, matches));
 	const archived = $derived(workspace ? isArchivedWorkspace(workspace) : false);
+	const checklist = $derived(buildWorkspaceChecklist(workspaceId, evaluations, matches));
+	const showChecklist = $derived(showEvaluations && Boolean(workspace) && !loading && !error);
 	const canCreate = $derived(Boolean(workspace) && !loading && !error && !archived);
 	const options = $derived([
 		{
@@ -134,6 +138,9 @@
 >
 	<WorkspaceWorkNav {workspaceId} current="all" {showEvaluations} {showMatcher} actions={createActions} />
 	<WorkspaceTabPanel>
+		{#if showChecklist}
+			<NextStepChecklist {checklist} readOnly={archived || !canRunEvaluations} />
+		{/if}
 		<WorkspaceWorkList title="All work" {loading} {error} onRetry={load} empty={items.length === 0} emptyTitle="No work yet">
 			{#snippet emptyAction()}
 				{#if canCreate && options.length > 0}

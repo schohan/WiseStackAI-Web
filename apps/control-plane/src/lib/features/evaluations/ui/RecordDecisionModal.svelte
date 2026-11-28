@@ -44,13 +44,13 @@
 	{onclose}
 >
 	<div class="modal-header">
-		<h2 id={`${dialogId}-title`} class="text-lg font-semibold">Record model decision</h2>
+		<h2 id={`${dialogId}-title`} class="text-lg font-semibold">{linkedPresetId ? "Submit model for approval" : "Record model decision"}</h2>
 	</div>
 	<div class="modal-body space-y-4">
 		<p class="wrap-anywhere font-medium">{modelName}</p>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			{#if linkedPresetId}
-				This model will become the monitoring baseline for drift alerts. Your choice will be saved in decision history.
+				A reviewer with approval rights must approve this choice. Once approved, it becomes the monitoring baseline for drift alerts. Your choice will be saved in decision history.
 			{:else}
 				Your choice will be saved in decision history.
 			{/if}
@@ -73,7 +73,7 @@
 			onclick={handleConfirm}
 			disabled={submitting}
 		>
-			{submitting ? "Saving…" : "Save decision"}
+			{#if linkedPresetId}{submitting ? "Submitting…" : "Submit for approval"}{:else}{submitting ? "Saving…" : "Save decision"}{/if}
 		</button>
 	</div>
 </dialog>

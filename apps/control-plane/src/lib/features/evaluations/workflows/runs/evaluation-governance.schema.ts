@@ -56,11 +56,37 @@ export interface EvaluationCanonicalDatasetLink {
 }
 
 /** Champion model accepted for this evaluation run. */
+/**
+ * The approved champion. `acceptedBy` / `acceptedAt` record who proposed it;
+ * `approvedBy` / `approvedAt` record the reviewer (absent on legacy champions
+ * saved before the approval step existed).
+ */
 export interface EvaluationChampionSelection {
   modelId: string;
   tier: RecommendationTier;
   acceptedAt: Date;
   acceptedBy: ObjectId;
+  approvedAt?: Date;
+  approvedBy?: ObjectId;
+}
+
+export const CHAMPION_PROPOSAL_STATUSES = ["proposed", "approved", "rejected"] as const;
+export type ChampionProposalStatus = (typeof CHAMPION_PROPOSAL_STATUSES)[number];
+
+/**
+ * A model decision submitted for approval. It becomes `championSelection`
+ * only when someone other than the proposer approves it.
+ */
+export interface EvaluationChampionProposal {
+  modelId: string;
+  tier: RecommendationTier;
+  status: ChampionProposalStatus;
+  proposedAt: Date;
+  proposedBy: ObjectId;
+  reason?: string;
+  reviewedAt?: Date;
+  reviewedBy?: ObjectId;
+  reviewNote?: string;
 }
 
 export const DRIFT_WATCH_TYPES = [
@@ -119,6 +145,16 @@ export class EvaluationAcceptChampionError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "EvaluationAcceptChampionError";
+  }
+}
+
+export class EvaluationChampionReviewError extends Error {
+  constructor(
+    message: string,
+    readonly code: "NO_PENDING_PROPOSAL" | "SELF_APPROVAL" | "INVALID_STATE" = "INVALID_STATE",
+  ) {
+    super(message);
+    this.name = "EvaluationChampionReviewError";
   }
 }
 

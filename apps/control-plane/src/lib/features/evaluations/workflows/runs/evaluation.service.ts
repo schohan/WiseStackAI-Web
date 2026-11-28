@@ -86,6 +86,8 @@ import {
   DEFAULT_DRIFT_WATCH_TYPES,
   type EvaluationCanonicalDatasetLink,
   type EvaluationChampionSelection,
+  type EvaluationChampionProposal,
+  EvaluationChampionReviewError,
   type EvaluationDriftWatchConfig,
   type DriftWatchType,
   EvaluationAcceptChampionError,
@@ -1040,7 +1042,12 @@ export class EvaluationService {
     return evaluation;
   }
 
-  async acceptChampion(
+  /**
+   * Submit a recommendation tier as the proposed champion. It is not promoted
+   * (no `championSelection`, no drift watch) until a different user approves
+   * it via `reviewChampion`. Cost guardrails run here, at proposal time.
+   */
+  async proposeChampion(
     evaluationId: ObjectId,
     input: {
       tier: RecommendationTier;
@@ -1048,11 +1055,7 @@ export class EvaluationService {
       guardrailOverrideReason?: string;
     },
     ctx: EvaluationContext,
-  ): Promise<{
-    evaluation: EvaluationDocument;
-    suggestLinkCanonicalDataset: boolean;
-    linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
-  }> {
+  ): Promise<{ evaluation: EvaluationDocument; proposal: EvaluationChampionProposal }> {
     const evaluation = await this.repo.findById(evaluationId);
     if (!evaluation) {
       throw new EvaluationNotFoundError(evaluationId.toString());
@@ -1072,8 +1075,6 @@ export class EvaluationService {
         `Recommendation tier "${input.tier}" is not available for this evaluation`,
       );
     }
-
-    const hadCanonical = Boolean(evaluation.canonicalDataset);
 
     await new CostGuardrailService(this.db, this.orgId).enforceSelection({
       teamId: evaluation.teamId?.toString(),
@@ -1102,48 +1103,192 @@ export class EvaluationService {
       throw err;
     }
 
-    const selection: EvaluationChampionSelection = {
+    const proposal: EvaluationChampionProposal = {
       modelId: tierRec.modelId,
       tier: input.tier,
-      acceptedAt: new Date(),
-      acceptedBy: ctx.actorId,
+      status: "proposed",
+      proposedAt: new Date(),
+      proposedBy: ctx.actorId,
+      ...(input.reason ? { reason: input.reason } : {}),
     };
 
-    const withChampion = await this.repo.setChampionSelection(
-      evaluationId,
-      selection,
-    );
-    if (!withChampion) {
+    const updated = await this.repo.setChampionProposal(evaluationId, proposal);
+    if (!updated) {
       throw new EvaluationNotFoundError(evaluationId.toString());
-    }
-
-    if (evaluation.kind === "run" && evaluation.definitionId) {
-      await this.repo.setChampionSelection(evaluation.definitionId, selection);
     }
 
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "evaluation.champion.accept",
+        action: "evaluation.champion.propose",
         resourceType: "evaluation",
         resourceId: evaluationId,
-        after: { championSelection: selection },
+        before: { championProposal: evaluation.championProposal },
+        after: { championProposal: proposal },
         headers: ctx.headers,
       }),
     );
 
+    await this.publishDecisionEvent(evaluation, "proposed", proposal, tierRec.modelName);
+
+    return { evaluation: updated, proposal };
+  }
+
+  /**
+   * Approve or reject the pending proposal. Approval promotes it to
+   * `championSelection` (also on the parent definition). The proposer cannot
+   * review their own proposal; the route checks `evaluation.approve`.
+   */
+  async reviewChampion(
+    evaluationId: ObjectId,
+    input: { decision: "approve" | "reject"; note?: string },
+    ctx: EvaluationContext,
+  ): Promise<{
+    evaluation: EvaluationDocument;
+    suggestLinkCanonicalDataset: boolean;
+    linkCanonicalDatasetHint?: { datasetId: string; datasetVersion: number };
+  }> {
+    const evaluation = await this.repo.findById(evaluationId);
+    if (!evaluation) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    const pending = evaluation.championProposal;
+    if (!pending || pending.status !== "proposed") {
+      throw new EvaluationChampionReviewError(
+        "There is no model decision waiting for approval on this evaluation.",
+        "NO_PENDING_PROPOSAL",
+      );
+    }
+    if (pending.proposedBy.equals(ctx.actorId)) {
+      throw new EvaluationChampionReviewError(
+        "You proposed this model, so someone else must approve or reject it.",
+        "SELF_APPROVAL",
+      );
+    }
+
+    const now = new Date();
+    const reviewed: EvaluationChampionProposal = {
+      ...pending,
+      status: input.decision === "approve" ? "approved" : "rejected",
+      reviewedAt: now,
+      reviewedBy: ctx.actorId,
+      ...(input.note ? { reviewNote: input.note } : {}),
+    };
+
+    let updated = await this.repo.setChampionProposal(evaluationId, reviewed);
+    if (!updated) {
+      throw new EvaluationNotFoundError(evaluationId.toString());
+    }
+
+    const hadCanonical = Boolean(evaluation.canonicalDataset);
+
+    if (input.decision === "approve") {
+      const selection: EvaluationChampionSelection = {
+        modelId: pending.modelId,
+        tier: pending.tier,
+        acceptedAt: pending.proposedAt,
+        acceptedBy: pending.proposedBy,
+        approvedAt: now,
+        approvedBy: ctx.actorId,
+      };
+      const withChampion = await this.repo.setChampionSelection(evaluationId, selection);
+      if (!withChampion) {
+        throw new EvaluationNotFoundError(evaluationId.toString());
+      }
+      updated = withChampion;
+      if (evaluation.kind === "run" && evaluation.definitionId) {
+        await this.repo.setChampionSelection(evaluation.definitionId, selection);
+      }
+    }
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action:
+          input.decision === "approve"
+            ? "evaluation.champion.approve"
+            : "evaluation.champion.reject",
+        resourceType: "evaluation",
+        resourceId: evaluationId,
+        before: { championProposal: pending },
+        after: {
+          championProposal: reviewed,
+          ...(input.decision === "approve" ? { championSelection: updated.championSelection } : {}),
+        },
+        headers: ctx.headers,
+      }),
+    );
+
+    const approved = input.decision === "approve";
+    const modelName = evaluation.recommendations?.recommendations.find(
+      (r) => r.modelId === pending.modelId,
+    )?.modelName;
+    await this.publishDecisionEvent(
+      evaluation,
+      approved ? "approved" : "rejected",
+      reviewed,
+      modelName,
+    );
+
     return {
-      evaluation: withChampion,
-      suggestLinkCanonicalDataset: !hadCanonical,
+      evaluation: updated,
+      suggestLinkCanonicalDataset: approved && !hadCanonical,
       linkCanonicalDatasetHint:
-        hadCanonical || !evaluation.datasetId
+        !approved || hadCanonical || !evaluation.datasetId
           ? undefined
           : {
               datasetId: evaluation.datasetId.toString(),
               datasetVersion: evaluation.datasetVersion ?? 1,
             },
     };
+  }
+
+  private async publishDecisionEvent(
+    evaluation: EvaluationDocument,
+    status: "proposed" | "approved" | "rejected",
+    proposal: EvaluationChampionProposal,
+    modelName: string | undefined,
+  ): Promise<void> {
+    const model = modelName ?? proposal.modelId;
+    const copy = {
+      proposed: {
+        title: "Model decision awaiting approval",
+        message: `${model} was proposed for ${evaluation.name}. Review it to promote it.`,
+        severity: "warning" as const,
+      },
+      approved: {
+        title: "Model decision approved",
+        message: `${model} was approved for ${evaluation.name}. You can now turn on drift watch.`,
+        severity: "info" as const,
+      },
+      rejected: {
+        title: "Model decision rejected",
+        message: `${model} was rejected for ${evaluation.name}.`,
+        severity: "warning" as const,
+      },
+    }[status];
+    try {
+      await new NotificationService(this.db, this.orgId).publish({
+        eventType: `evaluation.decision.${status}`,
+        ...copy,
+        href: evaluation.presetId
+          ? `/app/workspaces/${evaluation.presetId}/evaluations/${evaluation._id}`
+          : `/app/evaluations/${evaluation._id}`,
+        data: {
+          evaluationId: evaluation._id.toString(),
+          presetId: evaluation.presetId?.toString(),
+          modelId: proposal.modelId,
+          tier: proposal.tier,
+          status,
+        },
+        webhookIdempotencyKey: `evaluation:${evaluation._id}:decision:${status}:${(proposal.reviewedAt ?? proposal.proposedAt).getTime()}`,
+      });
+    } catch {
+      // Notifications are best-effort; the decision itself is already saved and audited.
+    }
   }
 
   async linkCanonicalDataset(
@@ -1233,7 +1378,7 @@ export class EvaluationService {
     if (input.enabled) {
       if (!before.championSelection) {
         throw new EvaluationDriftWatchError(
-          "Save a champion model for this evaluation before enabling drift monitoring.",
+          "Get the chosen model approved for this evaluation before enabling drift monitoring.",
         );
       }
 

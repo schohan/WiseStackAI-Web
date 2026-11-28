@@ -28,6 +28,28 @@ const evalBase: WorkspaceEvaluation = {
 };
 
 describe("getEvaluationProgress", () => {
+	it("returns proposed while a decision awaits approval, saved once approved", () => {
+		const ev: WorkspaceEvaluation = {
+			...evalBase,
+			status: "completed",
+			championProposal: {
+				modelId: "m1",
+				tier: "balanced",
+				status: "proposed",
+				proposedAt: "2024-01-02",
+				proposedBy: "u1",
+			},
+		};
+		expect(getEvaluationProgress(ev).stage).toBe("proposed");
+		expect(
+			getEvaluationProgress({
+				...ev,
+				championSelection: { modelId: "m1", tier: "balanced", acceptedAt: "2024-01-03" },
+				championProposal: { ...ev.championProposal!, status: "approved" },
+			}).stage,
+		).toBe("saved");
+	});
+
 	it("returns models_selected when models are saved", () => {
 		const ev = { ...evalBase, shortlistedModelIds: ["m1", "m2"] };
 		expect(getEvaluationProgress(ev).stage).toBe("models_selected");

@@ -15,6 +15,7 @@ import {
   RECOMMENDATION_TIERS,
   type RecommendationTier,
 } from "../../../../../../lib/modules/recommendation-engine/recommendation.schema";
+import { toCustomerEvaluation } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
 import { CostGuardrailWarningError } from "../../../../../../lib/features/finops/workflows/portfolio/cost-guardrail.schema";
 
 export const prerender = false;
@@ -26,6 +27,7 @@ function jsonResponse(data: unknown, status = 200): Response {
   });
 }
 
+/** Submits a recommendation tier for approval (does not promote it). */
 export async function POST({
   params,
   request,
@@ -81,7 +83,7 @@ export async function POST({
 
   try {
     const service = new EvaluationService(db, orgId);
-    const result = await service.acceptChampion(
+    const result = await service.proposeChampion(
       new ObjectId(evaluationId),
       {
         tier: tier as RecommendationTier,
@@ -95,7 +97,7 @@ export async function POST({
         actorId: new ObjectId(session.user.id),
       },
     );
-    return jsonResponse(result);
+    return jsonResponse({ ...result, evaluation: toCustomerEvaluation(result.evaluation) });
   } catch (err) {
     if (err instanceof CostGuardrailWarningError) {
       return jsonResponse(

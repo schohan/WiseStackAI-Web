@@ -293,7 +293,7 @@ export async function acceptEvaluationChampion(
 	);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-		throw new Error(data.error ?? "Failed to save champion model");
+		throw new Error(data.error ?? "Failed to submit model for approval");
 	}
 }
 

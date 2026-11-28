@@ -103,7 +103,7 @@ export async function POST({
       );
     }
 
-    const result = await evalService.acceptChampion(
+    const result = await evalService.proposeChampion(
       new ObjectId(evalIdRaw),
       { tier: tier as RecommendationTier, reason },
       {
@@ -114,8 +114,7 @@ export async function POST({
 
     return jsonResponse({
       evaluation: toCustomerEvaluation(result.evaluation),
-      suggestLinkCanonicalDataset: result.suggestLinkCanonicalDataset,
-      linkCanonicalDatasetHint: result.linkCanonicalDatasetHint,
+      proposal: result.proposal,
     });
   } catch (err) {
     if (err instanceof EvaluationNotFoundError) {

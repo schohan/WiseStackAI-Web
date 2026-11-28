@@ -15,6 +15,9 @@ export const WEBHOOK_EVENT_TYPES = [
 	"evaluation.failed",
 	"evaluation.cancelled",
 	"evaluation.gate_failed",
+	"evaluation.decision.proposed",
+	"evaluation.decision.approved",
+	"evaluation.decision.rejected",
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];

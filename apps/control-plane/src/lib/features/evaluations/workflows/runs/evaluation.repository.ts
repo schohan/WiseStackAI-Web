@@ -24,6 +24,7 @@ import {
 import type {
   EvaluationCanonicalDatasetLink,
   EvaluationChampionSelection,
+  EvaluationChampionProposal,
   EvaluationBaseline,
   EvaluationDataPolicy,
   EvaluationGovernanceDecision,
@@ -561,6 +562,19 @@ export class EvaluationRepository {
             updatedAt: new Date(),
           },
         },
+        { returnDocument: "after" },
+      );
+  }
+
+  async setChampionProposal(
+    id: ObjectId,
+    proposal: EvaluationChampionProposal,
+  ): Promise<EvaluationDocument | null> {
+    return this.db
+      .collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+      .findOneAndUpdate(
+        { _id: id, organizationId: this.orgId },
+        { $set: { championProposal: proposal, updatedAt: new Date() } },
         { returnDocument: "after" },
       );
   }

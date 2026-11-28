@@ -14,6 +14,7 @@ const PROGRESS_STAGE_TO_JOURNEY: Record<WorkspaceProgressStage, JourneyStepId> =
 	discovering: "candidates",
 	models_selected: "evaluate",
 	evaluated: "results",
+	proposed: "results",
 	saved: "saved",
 	monitoring: "saved",
 };
@@ -33,6 +34,9 @@ export function getEvaluationProgress(evaluation: WorkspaceEvaluation): Workspac
 	}
 	if (evaluation.championSelection) {
 		return progressWithJourneyLabel("saved");
+	}
+	if (evaluation.championProposal?.status === "proposed") {
+		return progressWithJourneyLabel("proposed");
 	}
 	if (evaluation.status === "draft") {
 		if (evaluation.shortlistedModelIds && evaluation.shortlistedModelIds.length > 0) {
@@ -69,6 +73,7 @@ export function getWorkspaceProgress(
 	const stages = evaluations.map((e) => getEvaluationProgress(e).stage);
 	if (stages.includes("monitoring")) return progressWithJourneyLabel("monitoring");
 	if (stages.includes("saved")) return progressWithJourneyLabel("saved");
+	if (stages.includes("proposed")) return progressWithJourneyLabel("proposed");
 	if (stages.includes("evaluated")) return progressWithJourneyLabel("evaluated");
 	if (stages.includes("models_selected")) return progressWithJourneyLabel("models_selected");
 	return progressWithJourneyLabel("discovering");
@@ -114,6 +119,8 @@ export function progressStageClass(stage: WorkspaceProgressStage): string {
 			return "badge--success";
 		case "saved":
 			return "badge--success";
+		case "proposed":
+			return "badge--warning";
 		case "evaluated":
 			return "badge--info";
 		case "models_selected":

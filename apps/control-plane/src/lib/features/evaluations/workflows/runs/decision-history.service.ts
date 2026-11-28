@@ -32,6 +32,12 @@ export interface DecisionSummary {
     providerName: string;
   } | null;
   tierChosen: string;
+  /**
+   * Approval state: `approved` once promoted to champion, `proposed` while
+   * awaiting review, `rejected` after a rejection, `recorded` for selections
+   * outside a workspace (no approval step).
+   */
+  decisionStatus: DecisionStatus;
   selectedBy: string | null;
   selectedAt: string | null;
   overrideReason: string | null;
@@ -39,6 +45,16 @@ export interface DecisionSummary {
   teamId: string;
   createdAt: string;
   completedAt: string | null;
+}
+
+export type DecisionStatus = "approved" | "proposed" | "rejected" | "recorded";
+
+export function decisionStatusOf(ev: Pick<EvaluationDocument, "championSelection" | "championProposal">): DecisionStatus {
+  const proposal = ev.championProposal;
+  if (proposal?.status === "proposed") return "proposed";
+  if (ev.championSelection) return "approved";
+  if (proposal?.status === "rejected") return "rejected";
+  return "recorded";
 }
 
 export interface DecisionHistoryResult {
@@ -141,6 +157,7 @@ export class DecisionHistoryService {
             }
           : null,
         tierChosen: selectedTier ?? "",
+        decisionStatus: decisionStatusOf(ev),
         selectedBy: recs?.selectedBy?.toString() ?? null,
         selectedAt: recs?.selectedAt?.toISOString() ?? null,
         overrideReason: recs?.overrideReason ?? null,
@@ -279,6 +296,9 @@ export class DecisionHistoryService {
       "recommendation.select",
       "modelmatcher.winner",
       "evaluation.champion.accept",
+      "evaluation.champion.propose",
+      "evaluation.champion.approve",
+      "evaluation.champion.reject",
       "finops.guardrail.override",
       "compliance.policy_create",
       "compliance.policy_update",
@@ -335,6 +355,9 @@ function governanceLabel(action: string): string {
     "recommendation.select": "Model recommendation selected",
     "modelmatcher.winner": "Model Matcher winner selected",
     "evaluation.champion.accept": "Champion model accepted",
+    "evaluation.champion.propose": "Model submitted for approval",
+    "evaluation.champion.approve": "Model decision approved",
+    "evaluation.champion.reject": "Model decision rejected",
     "finops.guardrail.override": "Cost guardrail overridden",
     "compliance.policy_create": "Compliance policy created",
     "compliance.policy_update": "Compliance policy updated",

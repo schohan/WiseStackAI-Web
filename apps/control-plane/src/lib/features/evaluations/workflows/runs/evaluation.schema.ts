@@ -15,6 +15,7 @@ import type {
 import type {
   EvaluationCanonicalDatasetLink,
   EvaluationChampionSelection,
+  EvaluationChampionProposal,
   EvaluationBaseline,
   EvaluationDataPolicy,
   EvaluationGovernanceDecision,
@@ -24,6 +25,7 @@ import type {
 export type {
   EvaluationCanonicalDatasetLink,
   EvaluationChampionSelection,
+  EvaluationChampionProposal,
   EvaluationBaseline,
   EvaluationDataPolicy,
   EvaluationGovernanceDecision,
@@ -275,6 +277,8 @@ export interface EvaluationDocument {
   canonicalDataset?: EvaluationCanonicalDatasetLink;
   /** Champion model for this evaluation run. */
   championSelection?: EvaluationChampionSelection;
+  /** Latest model decision submitted for approval (see EvaluationChampionProposal). */
+  championProposal?: EvaluationChampionProposal;
   driftWatch?: EvaluationDriftWatchConfig;
   /** Approved governance baseline configured on a definition. */
   baseline?: EvaluationBaseline;

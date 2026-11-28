@@ -21,6 +21,7 @@ import { seed019ModelScoringAndTrials } from "./seeds/019-model-scoring-and-tria
 import { seed020CurrentPlanFeatureFlags } from "./seeds/020-current-plan-feature-flags.js";
 import { seed021GovernanceRbac } from "./seeds/021-governance-rbac.js";
 import { seed022BackfillBillingAccounts } from "./seeds/022-backfill-billing-accounts.js";
+import { seed023EvaluationApproveRbac } from "./seeds/023-evaluation-approve-rbac.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -39,6 +40,7 @@ const ALL_SEEDS: Seed[] = [
   seed020CurrentPlanFeatureFlags,
   seed021GovernanceRbac,
   seed022BackfillBillingAccounts,
+  seed023EvaluationApproveRbac,
 ];
 
 async function main(): Promise<void> {
