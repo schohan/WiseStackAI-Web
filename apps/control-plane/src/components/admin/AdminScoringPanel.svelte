@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	interface ScoringWeights {
-		benchmarks: number;
+		leaderboardScores: number;
 		cost: number;
 		contextWindow: number;
 		generalPerformance: number;
@@ -38,7 +38,7 @@
 
 	let profile = $state<ScoringProfile | null>(null);
 	let weights = $state<ScoringWeights>({
-		benchmarks: 0.4,
+		leaderboardScores: 0.4,
 		cost: 0.2,
 		contextWindow: 0.15,
 		generalPerformance: 0.15,
@@ -61,7 +61,7 @@
 	let boostDraft = $state<Record<string, string>>({});
 
 	const weightSum = $derived(
-		weights.benchmarks +
+		weights.leaderboardScores +
 			weights.cost +
 			weights.contextWindow +
 			weights.generalPerformance +
@@ -128,7 +128,7 @@
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify({
 					weights: {
-						benchmarks: Number(weights.benchmarks),
+						leaderboardScores: Number(weights.leaderboardScores),
 						cost: Number(weights.cost),
 						contextWindow: Number(weights.contextWindow),
 						generalPerformance: Number(weights.generalPerformance),
@@ -256,8 +256,8 @@
 
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
 			<label class="text-xs text-slate-600 dark:text-slate-300">
-				Benchmarks
-				<input class="mt-1 w-full input" type="number" min="0" max="1" step="0.05" bind:value={weights.benchmarks} />
+				Leaderboard scores
+				<input class="mt-1 w-full input" type="number" min="0" max="1" step="0.05" bind:value={weights.leaderboardScores} />
 			</label>
 			<label class="text-xs text-slate-600 dark:text-slate-300">
 				Cost (cheaper better)

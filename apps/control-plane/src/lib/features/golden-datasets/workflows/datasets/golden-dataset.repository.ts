@@ -43,13 +43,13 @@ export class GoldenDatasetRepository {
       .toArray();
   }
 
-  async findByEvaluation(evaluationId: ObjectId): Promise<GoldenDatasetDocument[]> {
+  async findByBenchmark(benchmarkId: ObjectId): Promise<GoldenDatasetDocument[]> {
     return this.db
       .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)
       .find({
         organizationId: this.orgId,
-        scope: "evaluation",
-        evaluationId,
+        scope: "benchmark",
+        benchmarkId,
         status: "active",
       })
       .sort({ createdAt: -1 })
@@ -91,11 +91,11 @@ export class GoldenDatasetRepository {
   }
 
   async findByNameInScope(
-    scope: "org" | "team" | "evaluation",
+    scope: "org" | "team" | "benchmark",
     name: string,
     scopeIds: {
       teamId?: ObjectId | null;
-      evaluationId?: ObjectId;
+      benchmarkId?: ObjectId;
     },
   ): Promise<GoldenDatasetDocument | null> {
     const filter: Record<string, unknown> = {
@@ -108,8 +108,8 @@ export class GoldenDatasetRepository {
       filter.teamId = null;
     } else if (scope === "team" && scopeIds.teamId) {
       filter.teamId = scopeIds.teamId;
-    } else if (scope === "evaluation" && scopeIds.evaluationId) {
-      filter.evaluationId = scopeIds.evaluationId;
+    } else if (scope === "benchmark" && scopeIds.benchmarkId) {
+      filter.benchmarkId = scopeIds.benchmarkId;
     }
 
     return this.db
@@ -187,8 +187,8 @@ export class GoldenDatasetRepository {
     if (input.presetId) {
       doc.presetId = new ObjectId(input.presetId);
     }
-    if (input.evaluationId) {
-      doc.evaluationId = new ObjectId(input.evaluationId);
+    if (input.benchmarkId) {
+      doc.benchmarkId = new ObjectId(input.benchmarkId);
     }
 
     const result = await this.db

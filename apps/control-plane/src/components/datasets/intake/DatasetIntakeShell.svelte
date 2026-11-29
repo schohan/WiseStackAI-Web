@@ -21,10 +21,10 @@
 		defaultTeamId?: string;
 		defaultScope?: DatasetScope;
 		presetId?: string;
-		evaluationId?: string;
+		benchmarkId?: string;
 		resumeSynthesisJobId?: string;
 		allowOrgScope?: boolean;
-		allowEvaluationScope?: boolean;
+		allowBenchmarkScope?: boolean;
 		embedded?: boolean;
 		initialMode?: IntakeMode;
 		enabledModes?: IntakeMode[];
@@ -41,10 +41,10 @@
 		defaultTeamId = "",
 		defaultScope = "team",
 		presetId,
-		evaluationId,
+		benchmarkId,
 		resumeSynthesisJobId,
 		allowOrgScope = false,
-		allowEvaluationScope = false,
+		allowBenchmarkScope = false,
 		embedded = false,
 		initialMode = "import",
 		enabledModes,
@@ -80,8 +80,8 @@
 	let name = $state("");
 	let description = $state("");
 	let scope = $state<DatasetScope>(
-		allowEvaluationScope && evaluationId
-			? "evaluation"
+		allowBenchmarkScope && benchmarkId
+			? "benchmark"
 			: defaultScope === "org" && allowOrgScope
 				? "org"
 				: defaultScope,
@@ -133,7 +133,7 @@
 				(name.trim().length > 0 &&
 					(scope === "org" ||
 						(scope === "team" && selectedTeamId.length > 0) ||
-						(scope === "evaluation" && !!evaluationId && selectedTeamId.length > 0)))),
+						(scope === "benchmark" && !!benchmarkId && selectedTeamId.length > 0)))),
 	);
 
 	const canStartSynthesis = $derived(
@@ -141,7 +141,7 @@
 			name.trim().length > 0 &&
 			(scope === "org" ||
 				(scope === "team" && selectedTeamId.length > 0) ||
-				(scope === "evaluation" && !!evaluationId && selectedTeamId.length > 0)) &&
+				(scope === "benchmark" && !!benchmarkId && selectedTeamId.length > 0)) &&
 			((mode === "contexts" && contexts.some((g) => g.some((c) => c.trim()))) ||
 				(mode === "documents" && documents.length > 0)) &&
 			!synthesisJobId,
@@ -241,8 +241,8 @@
 				payload.name = name.trim();
 				payload.scope = scope;
 				if (scope !== "org") payload.teamId = selectedTeamId;
-				if (scope === "evaluation" && evaluationId) {
-					payload.evaluationId = evaluationId;
+				if (scope === "benchmark" && benchmarkId) {
+					payload.benchmarkId = benchmarkId;
 					if (presetId) payload.presetId = presetId;
 				}
 				if (description.trim()) payload.description = description.trim();
@@ -275,8 +275,8 @@
 			};
 			if (description.trim()) body.description = description.trim();
 			if (scope !== "org") body.teamId = selectedTeamId;
-			if (evaluationId) body.evaluationId = evaluationId;
-			if (scope === "evaluation" && presetId) body.presetId = presetId;
+			if (benchmarkId) body.benchmarkId = benchmarkId;
+			if (scope === "benchmark" && presetId) body.presetId = presetId;
 			if (mode === "contexts") {
 				body.contexts = contexts.filter((g) => g.some((c) => c.trim()));
 			} else {
@@ -404,8 +404,8 @@
 					{selectedTeamId}
 					{teams}
 					{allowOrgScope}
-					{allowEvaluationScope}
-					{evaluationId}
+					{allowBenchmarkScope}
+					{benchmarkId}
 					onNameChange={(v) => (name = v)}
 					onDescriptionChange={(v) => (description = v)}
 					onScopeChange={(v) => (scope = v)}

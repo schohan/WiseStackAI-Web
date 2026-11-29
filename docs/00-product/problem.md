@@ -22,7 +22,7 @@ Despite this flexibility, enterprise AI teams face five compounding challenges:
 
 1. **Decision complexity at scale** — Evaluating 100+ models across performance, cost, compliance, and latency dimensions is a combinatorial problem. Teams spend 40-80 hours on each new AI initiative just researching options.
 
-2. **Re-evaluation burden** — Every time a team considers a new model or provider, they must re-run evaluations with golden datasets. This consumes engineering time and compute resources, and the "best" choice can become stale within days or weeks.
+2. **Re-benchmark burden** — Every time a team considers a new model or provider, they must re-run benchmarks with golden datasets. This consumes engineering time and compute resources, and the "best" choice can become stale within days or weeks.
 
 3. **Compliance and governance risk** — Enterprise workloads must meet HIPAA, GDPR, SOC2, and data-residency requirements. These constraints eliminate 60-80% of options — but determining which ones requires manual, error-prone review.
 
@@ -30,7 +30,7 @@ Despite this flexibility, enterprise AI teams face five compounding challenges:
 
 5. **Fragmented tooling and tribal knowledge** — Decisions are made in spreadsheets, Slack threads, and meeting notes. There is no audit trail, no way to share learnings across teams, and no systematic way to revisit decisions when the landscape changes.
 
-**Impact:** Engineering teams either stick with suboptimal, expensive choices to avoid re-evaluation work — or they burn cycles on one-off evaluations that go stale almost immediately. Both paths cost the enterprise time, money, and competitive advantage.
+**Impact:** Engineering teams either stick with suboptimal, expensive choices to avoid re-benchmark work — or they burn cycles on one-off benchmarks that go stale almost immediately. Both paths cost the enterprise time, money, and competitive advantage.
 
 ---
 
@@ -50,13 +50,13 @@ Despite this flexibility, enterprise AI teams face five compounding challenges:
 WiseStackAI is a **vendor-neutral decision intelligence platform** that lets enterprise teams define their needs once and receive ongoing, data-driven recommendations.
 
 - **Scenario-first discovery** — Teams start with the application scenario they care about (for example support chat, code generation, extraction, summarization, or multimodal review). Limited input produces an initial answer; additional traffic assumptions, quality goals, latency needs, and golden datasets improve confidence and ranking.
-- **Scenario presets and intelligent matching** — Teams save scenario-based presets with the core application need and optional refinement filters such as provider preference, capability, context window, latency target, and evaluation criteria. WiseStackAI maps each scenario to matching provider/model combinations.
+- **Scenario presets and intelligent matching** — Teams save scenario-based presets with the core application need and optional refinement filters such as provider preference, capability, context window, latency target, and benchmark criteria. WiseStackAI maps each scenario to matching provider/model combinations.
 - **Continuous model registry** — 100+ models tracked in real time. Pricing, capabilities, benchmarks, and compliance metadata are refreshed continuously so decisions are never based on stale data.
 - **Multi-dimensional analysis** — Every recommendation is scored across performance (MMLU, HumanEval, domain benchmarks), cost (API pricing, infrastructure, operational overhead), compliance (HIPAA, GDPR, SOC2, data residency), and latency (P50, P95, P99 by region).
 - **Three-tier recommendations** — Each analysis produces three options: **Performance** (maximum capability), **Budget** (cost-optimized), and **Balanced** (best value) — so stakeholders can make trade-offs explicitly.
-- **Select models, evaluate, and finalize** — Users can select matching models for a scenario before running evaluations. If they do not select models, they can run against all models matching the scenario preset. After evaluation, they promote recommended models into the final model list for that scenario.
-- **Drift and new-model watch** — WiseStackAI monitors selected evaluations and final scenario models on a schedule, including newly released models that match the scenario, so teams can reduce token cost without losing target quality, latency, or other metrics.
-- **Custom evaluation with golden datasets** — Teams upload labeled rows, copy a sample catalog, or **synthesize drafts** from documents/context text so WiseStackAI produces application-specific reports grounded in their actual workload, not generic benchmarks. See [golden-synthesis.md](golden-synthesis.md).
+- **Select models, evaluate, and finalize** — Users can select matching models for a scenario before running benchmarks. If they do not select models, they can run against all models matching the scenario preset. After benchmark, they promote recommended models into the final model list for that scenario.
+- **Drift and new-model watch** — WiseStackAI monitors selected benchmarks and final scenario models on a schedule, including newly released models that match the scenario, so teams can reduce token cost without losing target quality, latency, or other metrics.
+- **Custom benchmark with golden datasets** — Teams upload labeled rows, copy a sample catalog, or **synthesize drafts** from documents/context text so WiseStackAI produces application-specific reports grounded in their actual workload, not generic benchmarks. See [golden-synthesis.md](golden-synthesis.md).
 
 ---
 
@@ -67,10 +67,10 @@ WiseStackAI is a **vendor-neutral decision intelligence platform** that lets ent
 | **Time to decision** | Model discovery starts from the application scenario and improves as the team adds evidence. | 40-80 hours saved per AI initiative. |
 | **Cost optimization** | Intelligent model-provider matching eliminates overspend. | 40-70% reduction in AI infrastructure cost. |
 | **Risk reduction** | Compliance mapping and vendor-neutral scoring de-risk deployments before commitment. | Eliminates 60-80% of non-compliant options automatically. |
-| **Operational continuity** | Scheduled watches compare final scenario models and selected evaluations against drift and newly released matching models. | Continuous — no manual landscape scanning. |
+| **Operational continuity** | Scheduled watches compare final scenario models and selected benchmarks against drift and newly released matching models. | Continuous — no manual landscape scanning. |
 | **Governance and auditability** | Shareable reports, saved configurations, and decision history create an audit trail across teams. | One system of record for all AI infrastructure decisions. |
 
-**Positioning:** WiseStackAI is the essential decision platform for every enterprise deploying AI at scale — delivering the clarity, speed, and confidence that fragmented research, vendor docs, and one-off evaluations cannot.
+**Positioning:** WiseStackAI is the essential decision platform for every enterprise deploying AI at scale — delivering the clarity, speed, and confidence that fragmented research, vendor docs, and one-off benchmarks cannot.
 
 ---
 

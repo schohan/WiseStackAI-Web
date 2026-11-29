@@ -54,7 +54,7 @@ apps/control-plane/src/lib/features/
         *.ts
 ```
 
-`<feature>` and `<workflow>` are kebab-case. The spec title uses the human name (Model matcher, Job management).
+`<feature>` and `<workflow>` are kebab-case. The spec title uses the human name (Quick Compare, Job management).
 
 ## Dossier rules
 

@@ -47,10 +47,10 @@ export class ModelRegistryRepository {
       query["pricing.output1kTokens"] = { $lte: filters.maxPriceOutput };
     }
 
-    if (filters.benchmarks) {
-      for (const [key, threshold] of Object.entries(filters.benchmarks)) {
+    if (filters.leaderboardScores) {
+      for (const [key, threshold] of Object.entries(filters.leaderboardScores)) {
         if (threshold != null) {
-          query[`benchmarks.${key}`] = { $gte: threshold };
+          query[`leaderboardScores.${key}`] = { $gte: threshold };
         }
       }
     }
@@ -114,10 +114,10 @@ export class ModelRegistryRepository {
       query["pricing.output1kTokens"] = { $lte: filters.maxPriceOutput };
     }
 
-    if (filters.benchmarks) {
-      for (const [key, threshold] of Object.entries(filters.benchmarks)) {
+    if (filters.leaderboardScores) {
+      for (const [key, threshold] of Object.entries(filters.leaderboardScores)) {
         if (threshold != null) {
-          query[`benchmarks.${key}`] = { $gte: threshold };
+          query[`leaderboardScores.${key}`] = { $gte: threshold };
         }
       }
     }
@@ -230,7 +230,7 @@ export class ModelRegistryRepository {
       contextWindow: input.contextWindow,
       pricing: input.pricing,
       pricingByModality: input.pricingByModality,
-      benchmarks: input.benchmarks,
+      leaderboardScores: input.leaderboardScores,
       latency: input.latency,
       deploymentOptions: input.deploymentOptions,
       compliance: input.compliance,
@@ -262,7 +262,7 @@ export class ModelRegistryRepository {
     if (input.contextWindow !== undefined) updates.contextWindow = input.contextWindow;
     if (input.pricing !== undefined) updates.pricing = input.pricing;
     if (input.pricingByModality !== undefined) updates.pricingByModality = input.pricingByModality;
-    if (input.benchmarks !== undefined) updates.benchmarks = input.benchmarks;
+    if (input.leaderboardScores !== undefined) updates.leaderboardScores = input.leaderboardScores;
     if (input.latency !== undefined) updates.latency = input.latency;
     if (input.deploymentOptions !== undefined) updates.deploymentOptions = input.deploymentOptions;
     if (input.compliance !== undefined) updates.compliance = input.compliance;

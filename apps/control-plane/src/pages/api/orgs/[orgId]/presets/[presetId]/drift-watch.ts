@@ -6,14 +6,14 @@ import {
 	requirePermission,
 	resolveTenantContext,
 } from "../../../../../../lib/middleware";
-import { EvaluationRepository } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.repository";
-import { toCustomerEvaluation } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-customer";
-import { EvaluationService } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
-import { EvaluationNotFoundError } from "../../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { BenchmarkRepository } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.repository";
+import { toCustomerBenchmark } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
+import { BenchmarkService } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.service";
+import { BenchmarkNotFoundError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import {
-	EvaluationDriftWatchError,
+	BenchmarkDriftWatchError,
 	type DriftWatchType,
-} from "../../../../../../lib/features/evaluations/workflows/runs/evaluation-governance.schema";
+} from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
 
 export const prerender = false;
 
@@ -77,10 +77,10 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 		);
 	}
 
-	const evalIdRaw = body.evaluationId;
+	const evalIdRaw = body.benchmarkId;
 	if (typeof evalIdRaw !== "string" || !ObjectId.isValid(evalIdRaw)) {
 		return jsonResponse(
-			{ error: "evaluationId must be a valid ObjectId", code: "VALIDATION_ERROR" },
+			{ error: "benchmarkId must be a valid ObjectId", code: "VALIDATION_ERROR" },
 			400,
 		);
 	}
@@ -90,16 +90,16 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 		: undefined;
 
 	try {
-		const evalRepo = new EvaluationRepository(db, orgId);
-		const evaluation = await evalRepo.findById(new ObjectId(evalIdRaw));
-		if (!evaluation?.presetId?.equals(presetOid)) {
+		const evalRepo = new BenchmarkRepository(db, orgId);
+		const benchmark = await evalRepo.findById(new ObjectId(evalIdRaw));
+		if (!benchmark?.presetId?.equals(presetOid)) {
 			return jsonResponse(
-				{ error: "Evaluation is not linked to this workspace", code: "INVALID_STATE" },
+				{ error: "Benchmark is not linked to this workspace", code: "INVALID_STATE" },
 				409,
 			);
 		}
 
-		const service = new EvaluationService(db, orgId);
+		const service = new BenchmarkService(db, orgId);
 		const updated = await service.setDriftWatch(
 			new ObjectId(evalIdRaw),
 			{
@@ -114,15 +114,15 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 			},
 		);
 
-		return jsonResponse({ evaluation: toCustomerEvaluation(updated) });
+		return jsonResponse({ benchmark: toCustomerBenchmark(updated) });
 	} catch (err) {
-		if (err instanceof EvaluationNotFoundError) {
+		if (err instanceof BenchmarkNotFoundError) {
 			return jsonResponse(
 				{ error: err.message, code: "NOT_FOUND" },
 				404,
 			);
 		}
-		if (err instanceof EvaluationDriftWatchError) {
+		if (err instanceof BenchmarkDriftWatchError) {
 			const code = err.message.includes("add-on")
 				? "UPGRADE_REQUIRED"
 				: "VALIDATION_ERROR";

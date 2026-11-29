@@ -7,7 +7,7 @@ Tracks the subscription, credit balance, and Stripe commerce events for an organ
 ## Non-goals
 
 - Cost projections and guardrail warnings are FinOps.
-- Evaluation and synthesis call billing to reserve or charge credits. They do not own the ledger.
+- Benchmark and synthesis call billing to reserve or charge credits. They do not own the ledger.
 
 ## Workflows
 
@@ -20,7 +20,7 @@ Tracks the subscription, credit balance, and Stripe commerce events for an organ
 | Neighbor | Relationship |
 | --- | --- |
 | Organization | Plan tier on the org. Billing stores the Stripe ids and usage. |
-| Evaluations and golden synthesis | Ask billing to estimate and deduct credits. |
+| Benchmarks and golden synthesis | Ask billing to estimate and deduct credits. |
 | Spend | Reads `creditUsageRecords` and reports them. Billing does not own the report. |
 | Drift | Drift add-on price and credit budget are billed here. |
 

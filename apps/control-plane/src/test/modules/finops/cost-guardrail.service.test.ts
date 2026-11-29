@@ -6,9 +6,9 @@ import {
   teardownTestDb,
 } from "../../helpers/mongodb";
 import { CostGuardrailService } from "../../../lib/features/finops/workflows/portfolio/cost-guardrail.service";
-import { DecisionHistoryService } from "../../../lib/features/evaluations/workflows/runs/decision-history.service";
-import { EvaluationService } from "../../../lib/features/evaluations/workflows/runs/evaluation.service";
-import { EVALUATIONS_COLLECTION } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { DecisionHistoryService } from "../../../lib/features/benchmarks/workflows/runs/decision-history.service";
+import { BenchmarkService } from "../../../lib/features/benchmarks/workflows/runs/benchmark.service";
+import { BENCHMARKS_COLLECTION } from "../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import {
   COST_GUARDRAIL_OVERRIDES_COLLECTION,
   CostGuardrailWarningError,
@@ -114,7 +114,7 @@ describe("CostGuardrailService", () => {
     const selection = {
       teamId: teamId.toString(),
       workspaceId: workspaceId.toString(),
-      selectionType: "champion" as const,
+      selectionType: "approval" as const,
       resourceId: new ObjectId(),
       modelId: new ObjectId().toString(),
       costs: { projectedMonthlyCostUsd: 125 },
@@ -149,42 +149,42 @@ describe("CostGuardrailService", () => {
 });
 
 describe("Decision Governance", () => {
-  it("requires a nonblank override before saving a champion and exposes decision evidence to its tenant", async () => {
+  it("requires a nonblank override before saving an approved model and exposes decision evidence to its tenant", async () => {
     const guardrails = new CostGuardrailService(db, orgId);
     await guardrails.upsert({
       scope: "workspace", workspaceId: String(workspaceId), maxProjectedMonthlyUsd: 100,
       preferredStrategy: "balanced",
     }, context);
     const modelId = new ObjectId();
-    const { insertedId: evaluationId } = await db.collection(EVALUATIONS_COLLECTION).insertOne({
+    const { insertedId: benchmarkId } = await db.collection(BENCHMARKS_COLLECTION).insertOne({
       organizationId: orgId, teamId, presetId: workspaceId, modelIds: [modelId],
       datasetId: new ObjectId(), name: "Ready to select", status: "completed", createdAt: new Date(),
       recommendations: { recommendations: [{ tier: "balanced", modelId: String(modelId), projectedMonthlyCostUsd: 125 }] },
     });
     await db.collection("user").insertOne({ _id: actorId, name: "Decision Owner" });
-    const evaluations = new EvaluationService(db, orgId);
+    const benchmarks = new BenchmarkService(db, orgId);
     const history = new DecisionHistoryService(db, orgId);
 
-    await expect(evaluations.acceptChampion(evaluationId, {
+    await expect(benchmarks.approveModel(benchmarkId, {
       tier: "balanced", guardrailOverrideReason: "   ",
     }, context)).rejects.toBeInstanceOf(CostGuardrailWarningError);
-    await expect(history.getDecisionDetail(evaluationId)).resolves.toBeNull();
+    await expect(history.getDecisionDetail(benchmarkId)).resolves.toBeNull();
     expect(await db.collection(COST_GUARDRAIL_OVERRIDES_COLLECTION).countDocuments()).toBe(0);
 
-    await evaluations.acceptChampion(evaluationId, {
-      tier: "balanced", reason: "Best evaluation results", guardrailOverrideReason: "Approved launch budget",
+    await benchmarks.approveModel(benchmarkId, {
+      tier: "balanced", reason: "Best benchmark results", guardrailOverrideReason: "Approved launch budget",
     }, context);
-    const decision = await history.getDecisionDetail(evaluationId);
+    const decision = await history.getDecisionDetail(benchmarkId);
     expect(decision).toMatchObject({
       selectedByName: "Decision Owner",
-      evaluation: {
-        championSelection: { modelId: String(modelId), acceptedBy: actorId },
-        recommendations: { selectionReason: "Best evaluation results", overrideReason: "Approved launch budget" },
+      benchmark: {
+        approvedModel: { modelId: String(modelId), acceptedBy: actorId },
+        recommendations: { selectionReason: "Best benchmark results", overrideReason: "Approved launch budget" },
       },
     });
     expect(decision?.timeline.map((event) => event.action)).toEqual(expect.arrayContaining([
-      "recommendation.select", "evaluation.champion.accept", "finops.guardrail.override",
+      "recommendation.select", "benchmark.recommendation.accept", "finops.guardrail.override",
     ]));
-    await expect(new DecisionHistoryService(db, new ObjectId()).getDecisionDetail(evaluationId)).resolves.toBeNull();
+    await expect(new DecisionHistoryService(db, new ObjectId()).getDecisionDetail(benchmarkId)).resolves.toBeNull();
   });
 });

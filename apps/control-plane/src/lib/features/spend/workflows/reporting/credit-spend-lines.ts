@@ -88,7 +88,7 @@ export function selectChargeToReverse(
 export function refundLedgerOptions(
   charge: CreditUsageRecordDocument,
   refundAmount: number,
-  extra: { evaluationId?: CreditLedgerWriteOptions["evaluationId"]; referenceId?: string } = {},
+  extra: { benchmarkId?: CreditLedgerWriteOptions["benchmarkId"]; referenceId?: string } = {},
 ): CreditLedgerWriteOptions {
   const models = charge.models?.length
     ? scaleModelLines(
@@ -97,12 +97,12 @@ export function refundLedgerOptions(
       )
     : undefined;
   return {
-    evaluationId: extra.evaluationId ?? charge.evaluationId,
+    benchmarkId: extra.benchmarkId ?? charge.benchmarkId,
     referenceId: extra.referenceId ?? charge.referenceId,
     attribution: {
       activityId:
         charge.activityId ??
-        charge.evaluationId?.toString() ??
+        charge.benchmarkId?.toString() ??
         charge.referenceId,
       ...(charge.teamId !== undefined ? { teamId: charge.teamId } : {}),
       ...(charge.projectId !== undefined ? { projectId: charge.projectId } : {}),

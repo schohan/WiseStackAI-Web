@@ -10,7 +10,7 @@ import {
   startMongoConnection,
 } from './lib/db-config';
 import { requireAuth, resolveTenantContext } from './lib/middleware';
-import { guardEvaluationsApi } from './lib/features/evaluations/workflows/runs/evaluation-access';
+import { guardBenchmarksApi } from './lib/features/benchmarks/workflows/runs/benchmark-access';
 
 let initialized = false;
 
@@ -42,8 +42,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
       }
     }
 
-    const evaluationsGuard = await guardTenantEvaluations(context.url.pathname, context.request);
-    if (evaluationsGuard) return evaluationsGuard;
+    const benchmarksGuard = await guardTenantBenchmarks(context.url.pathname, context.request);
+    if (benchmarksGuard) return benchmarksGuard;
 
     return next();
   }, requestId);
@@ -58,9 +58,9 @@ export const onRequest = defineMiddleware(async (context, next) => {
   });
 });
 
-/** Hide evaluation APIs when the tenant release flag is off. The access route stays open so nav can ask. */
-async function guardTenantEvaluations(pathname: string, request: Request): Promise<Response | null> {
-  const match = pathname.match(/^\/api\/orgs\/([^/]+)\/evaluations(\/.*)?$/);
+/** Hide benchmark APIs when the tenant release flag is off. The access route stays open so nav can ask. */
+async function guardTenantBenchmarks(pathname: string, request: Request): Promise<Response | null> {
+  const match = pathname.match(/^\/api\/orgs\/([^/]+)\/benchmarks(\/.*)?$/);
   if (!match || match[2] === '/access') return null;
   if (!ObjectId.isValid(match[1])) return null;
 
@@ -70,5 +70,5 @@ async function guardTenantEvaluations(pathname: string, request: Request): Promi
   const db = getMongoDb();
   const orgId = await resolveTenantContext(db, { orgId: match[1] }, session);
   if (orgId instanceof Response) return orgId;
-  return guardEvaluationsApi(db, orgId);
+  return guardBenchmarksApi(db, orgId);
 }

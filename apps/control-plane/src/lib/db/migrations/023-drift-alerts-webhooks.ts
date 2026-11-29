@@ -28,8 +28,8 @@ export const migration023DriftAlertsWebhooks: Migration = {
 			{ unique: true, name: "driftConfigs_org" },
 		);
 		await db.collection(DRIFT_WATCH_SNAPSHOTS_COLLECTION).createIndex(
-			{ organizationId: 1, evaluationId: 1 },
-			{ unique: true, name: "driftWatchSnapshots_org_evaluation" },
+			{ organizationId: 1, benchmarkId: 1 },
+			{ unique: true, name: "driftWatchSnapshots_org_benchmark" },
 		);
 		await db.collection(WEBHOOKS_COLLECTION).createIndex(
 			{ organizationId: 1, active: 1 },

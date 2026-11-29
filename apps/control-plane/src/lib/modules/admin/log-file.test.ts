@@ -47,7 +47,7 @@ describe("queryLogFiles", () => {
         service: "execution-plane",
         org_id: "org-b",
         user_id: "user-b",
-        workflow: "evaluation",
+        workflow: "benchmark",
         phase: "run",
         event: "workflow_finished",
         job_id: "job-b",
@@ -106,13 +106,13 @@ describe("queryLogFiles", () => {
     expect(nested.entries[0]?.params).toEqual({ orgId: "org-nested", userId: "user-nested" });
   });
 
-  it("shows the evaluation provider detail when searching by run id", () => {
+  it("shows the benchmark provider detail when searching by run id", () => {
     const directory = tempDir();
     writeLines(directory, "control-plane.log", [{
       level: 50,
       time: 1,
       service: "control-plane",
-      msg: "evaluation run failed",
+      msg: "benchmark run failed",
       detail: "Provider request failed (404): ZDR violation",
       jobId: "run-1",
       requestId: "callback-1",

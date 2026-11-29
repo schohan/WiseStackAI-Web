@@ -44,7 +44,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   if (body.contextWindow !== undefined) input.contextWindow = body.contextWindow as number;
   if (body.pricing !== undefined) input.pricing = body.pricing as UpdateModelInput["pricing"];
   if (body.pricingByModality !== undefined) input.pricingByModality = body.pricingByModality as UpdateModelInput["pricingByModality"];
-  if (body.benchmarks !== undefined) input.benchmarks = body.benchmarks as UpdateModelInput["benchmarks"];
+  if (body.leaderboardScores !== undefined) input.leaderboardScores = body.leaderboardScores as UpdateModelInput["leaderboardScores"];
   if (body.latency !== undefined) input.latency = body.latency as UpdateModelInput["latency"];
   if (body.deploymentOptions !== undefined) input.deploymentOptions = body.deploymentOptions as string[];
   if (body.compliance !== undefined) input.compliance = body.compliance as UpdateModelInput["compliance"];

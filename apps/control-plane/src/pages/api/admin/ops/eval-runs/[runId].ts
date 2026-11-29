@@ -2,7 +2,7 @@ import type { APIContext } from "astro";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { InsufficientCreditsError } from "../../../../../lib/features/billing/workflows/accounts/billing.schema";
-import { EvaluationInvalidStateError } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { BenchmarkInvalidStateError } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 import {
   cancelEvalRunOnBackend,
   getEvalRunDetailForAdmin,
@@ -66,7 +66,7 @@ export async function POST({ request, params }: APIContext): Promise<Response> {
     if (err instanceof InsufficientCreditsError) {
       return jsonResponse({ error: err.message, code: "INSUFFICIENT_CREDITS" }, 402);
     }
-    if (err instanceof EvaluationInvalidStateError) {
+    if (err instanceof BenchmarkInvalidStateError) {
       return jsonResponse({ error: err.message, code: "INVALID_STATE" }, 409);
     }
     const message = err instanceof Error ? err.message : "Request failed";

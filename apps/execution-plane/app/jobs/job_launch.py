@@ -1,4 +1,4 @@
-"""Start and resume eval, synthesis, and model-matcher jobs."""
+"""Start and resume eval, synthesis, and quick-compare jobs."""
 
 from __future__ import annotations
 
@@ -9,19 +9,19 @@ import structlog
 from fastapi import FastAPI
 
 from app.config import Settings
-from app.jobs.evaluations.evaluation_runtime import EvaluationRuntime
-from app.jobs.evaluations.job_registry import JobEntry, JobRegistry
-from app.jobs.evaluations.scenarios import get_scenario
+from app.jobs.benchmarks.benchmark_runtime import BenchmarkRuntime
+from app.jobs.benchmarks.job_registry import JobEntry, JobRegistry
+from app.jobs.benchmarks.scenarios import get_scenario
 from app.jobs.job_store import TERMINAL_STATUSES, JobStore, StoredJob
-from app.jobs.model_matcher.model_matcher_job_registry import (
-    ModelMatcherJobEntry,
-    ModelMatcherJobRegistry,
+from app.jobs.quick_compare.quick_compare_job_registry import (
+    QuickCompareJobEntry,
+    QuickCompareJobRegistry,
 )
-from app.jobs.model_matcher.model_matcher_live_runner import (
+from app.jobs.quick_compare.quick_compare_live_runner import (
     create_openrouter_chat_fn,
-    run_live_model_matcher,
+    run_live_quick_compare,
 )
-from app.jobs.model_matcher.model_matcher_runner import run_mock_model_matcher
+from app.jobs.quick_compare.quick_compare_runner import run_mock_quick_compare
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobEntry, SynthesisJobRegistry
 from app.jobs.synthesis.synthesis_live_runner import run_live_synthesis
 from app.jobs.synthesis.synthesis_runner import run_mock_synthesis
@@ -64,8 +64,8 @@ async def load_synthesis(app: FastAPI, job_id: str) -> SynthesisJobEntry | None:
     return registry.restore(stored)
 
 
-async def load_model_matcher(app: FastAPI, job_id: str) -> ModelMatcherJobEntry | None:
-    registry: ModelMatcherJobRegistry = app.state.model_matcher_registry
+async def load_quick_compare(app: FastAPI, job_id: str) -> QuickCompareJobEntry | None:
+    registry: QuickCompareJobRegistry = app.state.quick_compare_registry
     found = registry.get(job_id)
     if found:
         return found
@@ -73,7 +73,7 @@ async def load_model_matcher(app: FastAPI, job_id: str) -> ModelMatcherJobEntry 
     if store is None:
         return None
     stored = await store.get_job(job_id)
-    if stored is None or stored.kind != "model_matcher" or stored.payload is None:
+    if stored is None or stored.kind != "quick_compare" or stored.payload is None:
         return None
     return registry.restore(stored)
 
@@ -88,7 +88,7 @@ def schedule_eval(app: FastAPI, entry: JobEntry) -> None:
 
     async def run_job() -> None:
         with workflow_scope(
-            workflow="evaluation",
+            workflow="benchmark",
             run_id=payload.run_id,
             job_id=payload.run_id,
             org_id=payload.agent_config.organization_id,
@@ -140,7 +140,7 @@ def schedule_eval(app: FastAPI, entry: JobEntry) -> None:
                         if retries is not None
                         else max(1, settings.unit_max_attempts)
                     )
-                    runtime = EvaluationRuntime(
+                    runtime = BenchmarkRuntime(
                         payload=payload,
                         registry=registry,
                         abort_event=entry.abort_event,
@@ -207,10 +207,10 @@ def schedule_synthesis(app: FastAPI, entry: SynthesisJobEntry) -> None:
     registry.attach_task(entry.job_id, asyncio.create_task(run_job()))
 
 
-def schedule_model_matcher(app: FastAPI, entry: ModelMatcherJobEntry) -> None:
+def schedule_quick_compare(app: FastAPI, entry: QuickCompareJobEntry) -> None:
     if entry.request is None or task_running(entry):
         return
-    registry: ModelMatcherJobRegistry = app.state.model_matcher_registry
+    registry: QuickCompareJobRegistry = app.state.quick_compare_registry
     store: JobStore = app.state.job_store
     settings: Settings = app.state.settings
     payload = entry.request
@@ -218,7 +218,7 @@ def schedule_model_matcher(app: FastAPI, entry: ModelMatcherJobEntry) -> None:
 
     async def run_job() -> None:
         with workflow_scope(
-            workflow="model_matcher",
+            workflow="quick_compare",
             job_id=payload.job_id,
             org_id=payload.organization_id,
         ):
@@ -232,7 +232,7 @@ def schedule_model_matcher(app: FastAPI, entry: ModelMatcherJobEntry) -> None:
             )
             try:
                 if scenario_name == "openrouter":
-                    await run_live_model_matcher(
+                    await run_live_quick_compare(
                         payload=payload,
                         registry=registry,
                         abort_event=entry.abort_event,
@@ -242,7 +242,7 @@ def schedule_model_matcher(app: FastAPI, entry: ModelMatcherJobEntry) -> None:
                         max_attempts=settings.unit_max_attempts,
                     )
                 else:
-                    await run_mock_model_matcher(
+                    await run_mock_quick_compare(
                         payload=payload,
                         registry=registry,
                         abort_event=entry.abort_event,
@@ -256,7 +256,7 @@ def schedule_model_matcher(app: FastAPI, entry: ModelMatcherJobEntry) -> None:
             except Exception as err:  # noqa: BLE001
                 from datetime import UTC, datetime
 
-                logger.error("model matcher runner failed", err=str(err))
+                logger.error("Quick Compare runner failed", err=str(err))
                 registry.set_status(
                     payload.job_id,
                     "failed",
@@ -301,9 +301,9 @@ def _resume_one(app: FastAPI, stored: StoredJob) -> None:
     elif stored.kind == "synthesis":
         entry = app.state.synthesis_registry.restore(stored)
         schedule_synthesis(app, entry)
-    elif stored.kind == "model_matcher":
-        entry = app.state.model_matcher_registry.restore(stored)
-        schedule_model_matcher(app, entry)
+    elif stored.kind == "quick_compare":
+        entry = app.state.quick_compare_registry.restore(stored)
+        schedule_quick_compare(app, entry)
 
 
 def eval_submit_view(entry: JobEntry, *, acknowledge: bool) -> dict[str, object]:

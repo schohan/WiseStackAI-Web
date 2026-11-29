@@ -7,7 +7,7 @@ import { ObjectId, type Db } from "mongodb";
 import { ModelRegistryRepository } from "./model-registry.repository";
 import { InferenceModelRepository } from "./inference-model.repository";
 import type {
-  ModelBenchmarks,
+  ModelLeaderboardScores,
   ModelCompliance,
   ModelDocument,
   ModelPricing,
@@ -551,8 +551,8 @@ function dataQualityFromInferenceDoc(
   return str(d.data_quality) ?? str(d.dataQuality);
 }
 
-function sanitizeBenchmarks(raw: ModelBenchmarks): ModelBenchmarks {
-  const out: ModelBenchmarks = {};
+function sanitizeLeaderboardScores(raw: ModelLeaderboardScores): ModelLeaderboardScores {
+  const out: ModelLeaderboardScores = {};
   for (const [key, value] of Object.entries(raw)) {
     if (typeof value === "number" && Number.isFinite(value) && value > 0) {
       out[key] = value;
@@ -561,36 +561,36 @@ function sanitizeBenchmarks(raw: ModelBenchmarks): ModelBenchmarks {
   return out;
 }
 
-function benchmarksFromInferenceDoc(doc: InferenceModelDocument): ModelBenchmarks {
+function leaderboardScoresFromInferenceDoc(doc: InferenceModelDocument): ModelLeaderboardScores {
   const d = doc as Record<string, unknown>;
-  const top = d.benchmarks;
+  const top = d.leaderboardScores;
   if (top && typeof top === "object" && !Array.isArray(top)) {
-    return sanitizeBenchmarks(top as ModelBenchmarks);
+    return sanitizeLeaderboardScores(top as ModelLeaderboardScores);
   }
   return {};
 }
 
 /** Benchmarks from `stagedModels` / AA keyed by slug tail (see `openRouterSlugTail`). */
-function benchmarksFromCatalogModel(
+function leaderboardScoresFromCatalogModel(
   m: ModelDocument | undefined,
-): ModelBenchmarks {
+): ModelLeaderboardScores {
   if (!m) return {};
-  const aa = m.artificialAnalysis?.benchmarks;
-  const top = m.benchmarks ?? {};
+  const aa = m.artificialAnalysis?.leaderboardScores;
+  const top = m.leaderboardScores ?? {};
   const fromAa =
     aa && typeof aa === "object" && !Array.isArray(aa)
-      ? (aa as ModelBenchmarks)
+      ? (aa as ModelLeaderboardScores)
       : {};
-  return sanitizeBenchmarks({ ...fromAa, ...top });
+  return sanitizeLeaderboardScores({ ...fromAa, ...top });
 }
 
-export function resolveRegistryBenchmarks(
+export function resolveRegistryLeaderboardScores(
   doc: InferenceModelDocument,
   catalog?: ModelDocument,
-): ModelBenchmarks {
-  return sanitizeBenchmarks({
-    ...benchmarksFromInferenceDoc(doc),
-    ...benchmarksFromCatalogModel(catalog),
+): ModelLeaderboardScores {
+  return sanitizeLeaderboardScores({
+    ...leaderboardScoresFromInferenceDoc(doc),
+    ...leaderboardScoresFromCatalogModel(catalog),
   });
 }
 
@@ -605,18 +605,18 @@ function providerLabelFromId(openRouterId: string, configuredName?: string): str
   return parts[0] ?? "—";
 }
 
-function benchmarkScore(
-  benchmarks: Record<string, number | undefined>,
+function leaderboardScoreScore(
+  leaderboardScores: Record<string, number | undefined>,
   key: string,
 ): number | undefined {
-  const v = benchmarks[key];
+  const v = leaderboardScores[key];
   return v == null ? undefined : v;
 }
 
 function catalogPrefScore(m: ModelDocument): number {
   const merged = {
-    ...(m.artificialAnalysis?.benchmarks ?? {}),
-    ...(m.benchmarks ?? {}),
+    ...(m.artificialAnalysis?.leaderboardScores ?? {}),
+    ...(m.leaderboardScores ?? {}),
   };
   let score = 0;
   for (const v of Object.values(merged)) {
@@ -731,14 +731,14 @@ function rowPassesCompliance(
   return true;
 }
 
-function rowPassesBenchmarkThresholds(
+function rowPassesLeaderboardScoreThresholds(
   row: RegistryInferenceListRow,
   thresholds: Record<string, number> | undefined,
 ): boolean {
   if (!thresholds) return true;
   for (const [key, min] of Object.entries(thresholds)) {
     if (min == null) continue;
-    const v = benchmarkScore(row.benchmarks, key);
+    const v = leaderboardScoreScore(row.leaderboardScores, key);
     if (v == null || v < min) return false;
   }
   return true;
@@ -783,8 +783,8 @@ function sortValue(
       return row.pricing.output1kTokens;
     case "contextWindow":
       return row.contextTokens;
-    case "benchmarks.mmlu":
-      return benchmarkScore(row.benchmarks, "mmlu") ?? -1;
+    case "leaderboardScores.mmlu":
+      return leaderboardScoreScore(row.leaderboardScores, "mmlu") ?? -1;
     case "displayName":
     default:
       return row.name.toLowerCase();
@@ -862,7 +862,7 @@ export class InferenceRegistryService {
       if (categories) availableDiscoveryRows.push(discoveryCapabilities);
       const tail = openRouterSlugTail(inferenceId);
       const catalog = lookupCatalogModel(bySlug, tail);
-      const benchmarks = resolveRegistryBenchmarks(doc, catalog);
+      const leaderboardScores = resolveRegistryLeaderboardScores(doc, catalog);
 
       const search = filters.search?.trim().toLowerCase();
       if (search) {
@@ -908,7 +908,7 @@ export class InferenceRegistryService {
         discoveryCapabilities,
         contextTokens,
         pricing,
-        benchmarks,
+        leaderboardScores,
         compliance: complianceFromInferenceDoc(doc),
         deploymentOptions: deploymentOptionsFromInferenceDoc(doc),
         catalogModelId: catalogModelIdFromInferenceDoc(doc, catalog),
@@ -919,7 +919,7 @@ export class InferenceRegistryService {
       };
 
       if (!rowPassesCompliance(row, filters.compliance)) continue;
-      if (!rowPassesBenchmarkThresholds(row, filters.benchmarks)) continue;
+      if (!rowPassesLeaderboardScoreThresholds(row, filters.leaderboardScores)) continue;
 
       const matchesDiscovery = !filters.discoveryTasks || matchesDiscoveryTasks(filters.discoveryTasks, discoveryCapabilities);
       const matchesCapabilities = rowPassesCapabilityFilters(row, filters.capabilities);
@@ -1108,7 +1108,7 @@ export class InferenceRegistryService {
     }
 
     const enrichment = resolveRegistryEnrichment(doc, catalog, catalogProvider);
-    const benchmarks = resolveRegistryBenchmarks(doc, catalog);
+    const leaderboardScores = resolveRegistryLeaderboardScores(doc, catalog);
     const pricing = resolveRegistryPricing(doc, catalog);
     const contextTokens = contextTokensFromInferenceDoc(doc);
 
@@ -1118,7 +1118,7 @@ export class InferenceRegistryService {
       outputModalities: resolveRegistryCapabilities(doc, catalog),
       contextTokens,
       pricing,
-      benchmarks,
+      leaderboardScores,
       compliance: complianceFromInferenceDoc(doc),
       deploymentOptions: deploymentOptionsFromInferenceDoc(doc),
       catalogModelId: catalogModelIdFromInferenceDoc(doc, catalog),
@@ -1139,7 +1139,7 @@ export class InferenceRegistryService {
     return row;
   }
 
-  /** Map inference catalog ids to `stagedModels` ids for evaluations. */
+  /** Map inference catalog ids to `stagedModels` ids for benchmarks. */
   async resolveCatalogModelIds(inferenceIds: string[]): Promise<{
     modelIds: string[];
     unresolvedInferenceIds: string[];

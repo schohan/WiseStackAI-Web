@@ -25,7 +25,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | Collection | Access | Purpose |
 | --- | --- | --- |
 | `billingAccounts` | Read/Write | Subscription state, usage counters, credit balance, Stripe IDs |
-| `creditUsageRecords` | Read/Write | Per-transaction credit usage history (deduct/add with reason, evaluationId) |
+| `creditUsageRecords` | Read/Write | Per-transaction credit usage history (deduct/add with reason, benchmarkId) |
 | `billingCommerceEvents` | Read/Write | Commercial history: purchases, plan changes, grants, renewals, payment status |
 | `organizations` | Read | Org plan and tier info |
 
@@ -36,7 +36,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | Stripe (external) | Payment processing, subscription management, webhooks |
 | Organization module | Reads org plan, writes plan changes |
 | Audit module | Logs billing events |
-| Evaluation module | Deducts/refunds credits for eval runs |
+| Benchmark module | Deducts/refunds credits for eval runs |
 | Golden synthesis module | Deducts credits on synthesis commit (`golden_synthesis`) |
 | Notification module | Sends usage warnings and billing alerts |
 
@@ -51,7 +51,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 
 - Each organization has exactly one `billingAccounts` document.
 - Billing account is created during org provisioning (SYS-5).
-- Usage counters are updated in real-time: `currentSeats`, `evaluationsThisMonth`, `datasetStorageUsedMb`.
+- Usage counters are updated in real-time: `currentSeats`, `benchmarksThisMonth`, `datasetStorageUsedMb`.
 - Tier limits are enforced with configurable behavior: soft limits (warning at 80%, block at 100%) or hard limits.
 - Plan changes mid-cycle are prorated (handled by Stripe).
 - The Stripe webhook endpoint verifies webhook signatures before processing events.
@@ -68,7 +68,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 | Workspaces | 3 | Unlimited | Unlimited | Unlimited |
 | Golden datasets | 0 | 5 | 25 | Unlimited |
 | Dataset storage | 0 | 100 MB | 1 GB | 10 GB+ |
-| Evaluations / month | 0 | 50 | 200 | Unlimited |
+| Benchmarks / month | 0 | 50 | 200 | Unlimited |
 | Recommendations / month | 5 | Unlimited | Unlimited | Unlimited |
 | API access | No | Yes | Yes | Yes |
 
@@ -80,10 +80,10 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
   plan, tier,
   limits: { ... },
   usage: {
-    currentSeats, evaluationsThisMonth,
+    currentSeats, benchmarksThisMonth,
     datasetStorageUsedMb
   },
-  creditBalance,  // evaluation credits (UC-P.2)
+  creditBalance,  // benchmark credits (UC-P.2)
   stripeCustomerId, stripeSubscriptionId,
   status: "active" | "trial" | "past_due" | "cancelled",
   trialEndsAt, currentPeriodEndsAt,
@@ -91,7 +91,7 @@ Manages subscription lifecycle, usage tracking, tier enforcement, and Stripe int
 }
 ```
 
-Credit usage records (creditUsageRecords): `{ _id, organizationId, amount (signed), reason, evaluationId?, referenceId?, createdAt }`.
+Credit usage records (creditUsageRecords): `{ _id, organizationId, amount (signed), reason, benchmarkId?, referenceId?, createdAt }`.
 
 ## Key Files
 

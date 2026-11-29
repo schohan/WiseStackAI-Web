@@ -42,7 +42,7 @@ Manages organization-wide HIPAA, GDPR, and SOC2 policies, region/provider restri
 ## Invariants
 
 - Compliance policies are scoped to `organizationId`; every repository query includes the tenant key.
-- Once a compliance policy is active, all subsequent evaluations, presets, and recommendations across the organization automatically exclude non-compliant models.
+- Once a compliance policy is active, all subsequent benchmarks, presets, and recommendations across the organization automatically exclude non-compliant models.
 - Engineers can see that models were excluded for compliance reasons but cannot override the filter without `compliance.configure` permission.
 - Data residency settings are hard constraints — no override mechanism.
 - Missing provider, region, or certification metadata produces `manual_review` and is excluded from automated candidates.

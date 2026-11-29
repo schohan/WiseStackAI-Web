@@ -28,7 +28,7 @@ describe("Audit-Ready Reports", () => {
       organizationId: orgId,
       actor: { userId: actorId, type: "user" },
       action: "recommendation.select",
-      resourceType: "evaluation",
+      resourceType: "benchmark",
       resourceId: "=formula",
       timestamp: new Date("2026-09-29T12:00:00.000Z"),
     });
@@ -55,19 +55,19 @@ describe("Audit-Ready Reports", () => {
     expect(await new ReportService(db, secondOrg).list()).toEqual([]);
   });
 
-  it("exports conformity findings when a champion is missing from the registry", async () => {
+  it("exports conformity findings when an approved model is missing from the registry", async () => {
     const db = client.db("conformity-report");
     const orgId = new ObjectId();
     const modelId = String(new ObjectId());
-    await db.collection("evaluations").insertOne({
-      organizationId: orgId, updatedAt: new Date(), championSelection: { modelId },
+    await db.collection("benchmarks").insertOne({
+      organizationId: orgId, updatedAt: new Date(), approvedModel: { modelId },
     });
     const service = new ReportService(db, orgId);
     const report = await service.generate("compliance_conformity", new ObjectId());
 
     expect(JSON.parse(service.serialize(report, "json")).payload.posture).toMatchObject({
       counts: { compliant: 0, noncompliant: 0, manualReview: 1 },
-      champions: [{ modelId, policyEvaluation: { decision: "manual_review" } }],
+      approvedModels: [{ modelId, policyEvaluation: { decision: "manual_review" } }],
     });
     expect(service.serialize(report, "csv")).toContain(modelId);
     expect(service.serialize(report, "csv")).toContain("manual_review");

@@ -136,20 +136,20 @@ test.describe("AI/ML Engineer — F-13: Upload and manage golden datasets", () =
   });
 });
 
-test.describe("AI/ML Engineer — F-14: Run custom evaluation", () => {
+test.describe("AI/ML Engineer — F-14: Run custom benchmark", () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
   });
 
-  test("E2E-F14-001 — Run evaluation against dataset", async ({ page }) => {
+  test("E2E-F14-001 — Run benchmark against dataset", async ({ page }) => {
     await page.goto("/app/workspaces?filter=all");
     await expect(page).not.toHaveURL(/\/login/);
-    const newEvalBtn = page.getByRole("button", { name: /new evaluation|run evaluation/i });
+    const newEvalBtn = page.getByRole("button", { name: /new benchmark|run benchmark/i });
     if (await newEvalBtn.isVisible()) {
       await newEvalBtn.click();
       await page.getByLabel(/dataset/i).or(page.getByRole("combobox").first()).click();
       await page.getByRole("option").first().click().catch(() => {});
-      await page.getByRole("button", { name: /run|start evaluation/i }).click();
+      await page.getByRole("button", { name: /run|start benchmark/i }).click();
       await expect(
         page.getByText(/complete|results|progress|running|report/i)
       ).toBeVisible({ timeout: 30_000 }).catch(() => {});
@@ -157,14 +157,14 @@ test.describe("AI/ML Engineer — F-14: Run custom evaluation", () => {
   });
 });
 
-test.describe("AI/ML Engineer — F-15: Share and export evaluation results", () => {
+test.describe("AI/ML Engineer — F-15: Share and export benchmark results", () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
   });
 
   test("E2E-F15-001 — Share and export PDF/CSV", async ({ page }) => {
     await page.goto("/app/workspaces?filter=all");
-    const reportLink = page.getByRole("link", { name: /report|view|evaluation/i }).first();
+    const reportLink = page.getByRole("link", { name: /report|view|benchmark/i }).first();
     if (await reportLink.isVisible()) {
       await reportLink.click();
       const shareBtn = page.getByRole("button", { name: /share/i });

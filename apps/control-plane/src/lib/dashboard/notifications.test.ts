@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { buildDashboardNotifications } from "./notifications";
 
 describe("buildDashboardNotifications", () => {
-	it("merges drift and evaluation events sorted by time", () => {
+	it("merges drift and benchmark events sorted by time", () => {
 		const items = buildDashboardNotifications(
 			[
 				{
@@ -34,6 +34,6 @@ describe("buildDashboardNotifications", () => {
 		expect(items).toHaveLength(2);
 		expect(items[0].id).toBe("eval-done:ev1");
 		expect(items[1].id).toBe("drift:a1");
-		expect(items[0].href).toContain("/app/workspaces/ws2/evaluations/ev1");
+		expect(items[0].href).toContain("/app/workspaces/ws2/benchmarks/ev1");
 	});
 });

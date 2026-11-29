@@ -11,7 +11,7 @@ Repo: schohan/WiseStackAI-Web
 
 ### 10x Check
 
-A team can say what WiseStack will cost this month: the plan price, plus a credit wallet. Before a model match or an evaluation they see a quote in credits and dollars. A cheap model and a frontier model on the same dataset show different numbers, because the number is the OpenRouter generation cost plus 20%. After the run, the receipt uses that same formula, and it never exceeds the quote.
+A team can say what WiseStack will cost this month: the plan price, plus a credit wallet. Before a model match or a benchmark they see a quote in credits and dollars. A cheap model and a frontier model on the same dataset show different numbers, because the number is the OpenRouter generation cost plus 20%. After the run, the receipt uses that same formula, and it never exceeds the quote.
 
 ### Platonic Ideal
 
@@ -23,7 +23,7 @@ This section is the only definition. Other sections use these names.
 
 - `input1kTokens` and `output1kTokens` are the registry prices already stored per model (`model-pricing.ts`).
 - Input tokens for a quote come from the sample text, using the existing length ÷ 4 estimator, and the quote says it is an estimate. Output tokens come from the sample’s expected output when that text exists, with the same estimator. When there is no expected output, the quote assumes 500 output tokens and prints “assumes 500 output tokens per sample.”
-- `runsPerSample` (already on `evaluation.config`, and 1 for every other caller) multiplies the provider estimate, the hold, and the scored-sample count. A scored sample is one model × one dataset row × one run index that produced a scored output. Quote-time expected samples are models × rows × `runsPerSample`. A failure with no provider bill is not a scored sample. This is the only definition.
+- `runsPerSample` (already on `benchmark.config`, and 1 for every other caller) multiplies the provider estimate, the hold, and the scored-sample count. A scored sample is one model × one dataset row × one run index that produced a scored output. Quote-time expected samples are models × rows × `runsPerSample`. A failure with no provider bill is not a scored sample. This is the only definition.
 - `providerEstimateUsd = ((inputTokens / 1000) × input1kTokens + (outputTokens / 1000) × output1kTokens) × runsPerSample`. Input and output are never added into one token count first.
 - `providerCostUsd` is the dollars OpenRouter deducts for that generation. It is the list-price cost on the OpenRouter activity line. It does **not** include the 5.5% WiseStack pays when WiseStack buys OpenRouter credits.
 - Customer inference charge = `providerCostUsd × 1.20`.
@@ -86,7 +86,7 @@ Update `CREDIT_PACK_DEFS` in `stripe.ts`, `mock-credit-packs.ts`, and the pricin
 
 ## Accepted Scope
 
-- The charge identity above, for every provider call: evaluation, model match, quick prompt, drift provider calls, and golden synthesis.
+- The charge identity above, for every provider call: benchmark, model match, quick prompt, drift provider calls, and golden synthesis.
 - `quoteRun` / `settleRun` as the only price function.
 - Public calculator, wizard prices, workspace spend caps, superadmin margin table.
 - Pricing-page copy matches `plan-config.ts`: Free is 1 workspace, Starter is 5, Growth is 50. Remove the Business $1,999 card, “Everything in Business,” “Unlimited workspaces (up to 3),” Starter’s “Unlimited users & workspaces,” and “Annual credit commit.”
@@ -114,25 +114,25 @@ Update `CREDIT_PACK_DEFS` in `stripe.ts`, `mock-credit-packs.ts`, and the pricin
 
 ## Callers and old rates
 
-Quote inputs by caller. `runsPerSample` is 1 except on evaluations.
+Quote inputs by caller. `runsPerSample` is 1 except on benchmarks.
 
-- Evaluation: input tokens from sample text, output tokens from expected output or the 500-token assumption, `runsPerSample` from config. Status payload gains accumulated `providerCostUsd`.
-- Model match: input tokens from the prompt text, output assumption 500, printed on the quote, `runsPerSample` 1. `ModelMatcherRunStatusSchema` gains accumulated `providerCostUsd`.
+- Benchmark: input tokens from sample text, output tokens from expected output or the 500-token assumption, `runsPerSample` from config. Status payload gains accumulated `providerCostUsd`.
+- Model match: input tokens from the prompt text, output assumption 500, printed on the quote, `runsPerSample` 1. `QuickCompareRunStatusSchema` gains accumulated `providerCostUsd`.
 - Quick prompt: input tokens from the prompt text, output assumption 500, printed on the quote, one run. No streaming cancel. The hold still caps settle.
 - Drift provider call: input tokens from the interaction text, output assumption 500, one run. If that path has no status callback, the hold still caps settle.
 - Synthesis: input tokens from the source text, output assumption 500 per golden, one run per golden. Today the result has `credits_used` and no tokens or provider cost, and the provider type is `deepeval`. T1 adds token counts and `providerCostUsd` to the synthesis result, and accumulated `providerCostUsd` to `GoldenSynthesisStatusSchema` when the job can be cancelled. If it cannot, settle still applies `min` with the hold.
 
 `quoteRun` replaces provider-call rates. T1 includes all of these callers:
 
-- `evaluation.service.ts`
-- model matcher service
+- `benchmark.service.ts`
+- Quick Compare service
 - quick prompt service
 - `drift-credits.ts` for paths that call a provider
 - golden synthesis
 
 `CREDIT_COSTS` keys:
 
-- Removed as rates, because they stood in for a provider call: `evaluationTestCase`, `judgeScoring`, `toxicityCheck`, `hallucinationCheck`, `ragGroundingCheck`, `goldenSynthesisPerGolden`, `goldenSynthesisPerDocument`, `modelMatcherRun`, `quickPrompt`, `driftQualityAnalysis`, `driftSafetyAnalysis`, `driftReEvalDiscount`.
+- Removed as rates, because they stood in for a provider call: `benchmarkTestCase`, `judgeScoring`, `toxicityCheck`, `hallucinationCheck`, `ragGroundingCheck`, `goldenSynthesisPerGolden`, `goldenSynthesisPerDocument`, `quickCompareRun`, `quickPrompt`, `driftQualityAnalysis`, `driftSafetyAnalysis`, `driftReEvalDiscount`.
 - `driftMonitorInteraction`: no provider call, so it is not on the inference meter and this plan does not bill it.
 - `storageGbMonth` and `archiveRun`: not billed. Storage stays unlimited.
 
@@ -172,7 +172,7 @@ Sum of receipt fields only: `providerCostUsd`, the 20% fee dollars, customer cha
 - `FREE_SEED_CREDITS` is already 1,000. Keep it as the one-time Free grant.
 - `CREDIT_PACK_DEFS` in `stripe.ts` and `mock-credit-packs.ts`. Re-denominate all three packs.
 - `projectCost()` already splits input and output per 1k. `quoteRun` uses that shape.
-- Evaluation results already store token counts and `providerCostUsd`.
+- Benchmark results already store token counts and `providerCostUsd`.
 - Billing today spends the flat estimate up front through `deductCredits`, which calls `tryAutoTopOff`, and refunds on failure. There is no reserve API. This plan adds a conditional hold that does not call `deductCredits` and does not top off. Top-off runs only after settle.
 - The execution-plane status callback is a strict schema whose `progress` field is only a 0–1 fraction. `providerCostUsd` arrives on the final results body today. T1 adds accumulated `providerCostUsd` to that status payload and versions the strict contract. Cancel-at-ceiling reads that field. It cannot be built on the current callback.
 - Admin credit grant already exists for Enterprise.
@@ -304,7 +304,7 @@ A run with zero rows refunds and settles at zero.
 ## Implementation tasks
 
 - [ ] **T1 (P1, human: ~4d / CC: ~1h)** — `quoteRun` / `settleRun` for provider calls. Hold is inference only. Progress callback cancels at the hold. Idempotent settle. Auto top-off only after settle. Worker time is not billed.
-  - Files: new quote module, `credit-costs.ts`, `evaluation.service.ts`, model matcher, quick prompt, `drift-credits.ts`, synthesis, execution-plane progress/cancel
+  - Files: new quote module, `credit-costs.ts`, `benchmark.service.ts`, Quick Compare, quick prompt, `drift-credits.ts`, synthesis, execution-plane progress/cancel
   - Verify: the fixture tests above
 - [ ] **T2 (P1, human: ~1d / CC: ~20min)** — per-org `billing.usage_v2`. Before reset, finish in-flight runs on the old meter.
   - Verify: flag-off stays flat; flag-on settles at × 1.20; an old hold is not repriced
@@ -313,7 +313,7 @@ A run with zero rows refunds and settles at zero.
 - [ ] **T4 (P2, human: ~2d / CC: ~30min)** — wizard prices, confirm quote, receipt, in-app cap alerts, admin set/raise/lower of the spend cap.
   - Verify: member cannot PUT the cap; admin can lower it
 - [ ] **T5 (P2, human: ~1d / CC: ~20min)** — pricing page, FAQ, pack definitions, public calculator, margin table with the launch columns only.
-  - Files: `PricingCards.astro`, `PricingFAQ.svelte`, `CREDIT_PACK_DEFS`, `mock-credit-packs.ts`, `credit-outcomes.ts`, `CreditBalance.svelte`, `PlanUsageLimitsPanel.svelte`, `WorkspaceCandidatesPage.svelte`, `CandidateActionBar.svelte`, `EvaluationWizard.svelte`, `EvaluationCreationWizard.svelte`, `DatasetIntakeShell.svelte`
+  - Files: `PricingCards.astro`, `PricingFAQ.svelte`, `CREDIT_PACK_DEFS`, `mock-credit-packs.ts`, `credit-outcomes.ts`, `CreditBalance.svelte`, `PlanUsageLimitsPanel.svelte`, `WorkspaceCandidatesPage.svelte`, `CandidateActionBar.svelte`, `BenchmarkWizard.svelte`, `BenchmarkCreationWizard.svelte`, `DatasetIntakeShell.svelte`
   - Verify: Business card, annual-commit line, the FAQ sentence that one test case costs 1 credit, the FAQ per-seat answer that names Business and unlimited users, storage-overage FAQ, and the 1 GB / 5 GB / 50 GB bullets are gone. Storage copy says unlimited. Starter shows 5 workspaces and 2,000 credits per renewal. Growth shows 10,000. Free shows 1,000 once. These formulas are gone: credits = models × samples, one credit per model × dataset sample, and 2 credits per golden + 1 per document.
 - [ ] **T6 (P2)** — `TODOS.md`. Do not bill worker time in the launch branch. Price it only after measured sample duration exists.
 

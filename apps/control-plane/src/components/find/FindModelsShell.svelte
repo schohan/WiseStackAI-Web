@@ -21,9 +21,9 @@
 		activeTeamId?: string;
 		activeTeamName?: string;
 		mode?: WorkspacesShellMode;
-		/** Overrides auto-detected step label in workspace breadcrumb (e.g. evaluation name). */
+		/** Overrides auto-detected step label in workspace breadcrumb (e.g. benchmark name). */
 		breadcrumbLabel?: string;
-		/** Extra segments after workspace name (e.g. Evaluations → definition → Run results). */
+		/** Extra segments after workspace name (e.g. Benchmarks → definition → Run results). */
 		breadcrumbTrail?: BreadcrumbItem[];
 		mobileBackLink?: Required<BreadcrumbItem>;
 		/** Hide workspace title block — use on nested pages that provide their own heading. */
@@ -75,20 +75,20 @@
 		const base = `/app/workspaces/${workspaceId}`;
 		if (pathname === base || pathname === `${base}/`) return null;
 		if (pathname.endsWith("/candidates")) return "Candidates";
-		if (pathname.endsWith("/evaluate")) return "Evaluate";
-		if (pathname.endsWith("/evaluations/new")) return "New evaluation";
-		if (pathname.includes("/evaluations/")) return "Results";
-		if (pathname.endsWith("/evaluations")) return "Evaluations";
-		if (pathname.endsWith("/model-matcher/new") || pathname.endsWith("/trials/new")) {
-			return "New match";
+		if (pathname.endsWith("/evaluate")) return "Benchmark";
+		if (pathname.endsWith("/benchmarks/new")) return "New benchmark";
+		if (pathname.includes("/benchmarks/")) return "Results";
+		if (pathname.endsWith("/benchmarks")) return "Benchmarks";
+		if (pathname.endsWith("/quick-compare/new")) {
+			return "New Quick Compare";
 		}
-		if (pathname.includes("/model-matcher/") || pathname.includes("/trials/")) {
-			return "Match results";
+		if (pathname.includes("/quick-compare/")) {
+			return "Quick Compare results";
 		}
-		if (pathname.endsWith("/model-matcher") || pathname.endsWith("/trials")) {
-			return "Matches";
+		if (pathname.endsWith("/quick-compare")) {
+			return "Quick Compares";
 		}
-		if (pathname.endsWith("/saved")) return "Saved model";
+		if (pathname.endsWith("/saved")) return "Approved model";
 		return null;
 	});
 
@@ -118,13 +118,13 @@
 
 	const pageSubtitle = $derived(
 		mode === "new"
-			? "A workspace is one scenario. Match prompts and run evaluations here, then keep the model you choose."
+			? "A workspace is one scenario. Run Quick Compares and benchmarks here, then approve the model you choose."
 			: mode === "workspace"
 				? (workspaceDescription?.trim() ||
-					"Match a prompt across models, or evaluate them on a labeled dataset.")
+					"Run a Quick Compare across models, or benchmark them on a labeled dataset.")
 				: activeTeamName
-					? `${activeTeamName} · select a workspace to match models and run evaluations.`
-					: "Select a workspace to match models and run evaluations.",
+					? `${activeTeamName} · select a workspace to run Quick Compares and benchmarks.`
+					: "Select a workspace to run Quick Compares and benchmarks.",
 	);
 </script>
 

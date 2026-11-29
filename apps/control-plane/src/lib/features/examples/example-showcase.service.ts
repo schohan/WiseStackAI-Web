@@ -9,20 +9,20 @@ import {
 import { PresetRepository } from "../../modules/presets/preset.repository";
 import { BillingRepository } from "../billing/workflows/accounts/billing.repository";
 import { BillingService } from "../billing/workflows/accounts/billing.service";
-import { estimateModelMatcherCredits } from "../billing/workflows/accounts/credit-costs";
-import { EvaluationBackendClient } from "../../modules/evaluation-backend-client/evaluation-backend.client";
-import { EvaluationRepository } from "../evaluations/workflows/runs/evaluation.repository";
-import { EvaluationService } from "../evaluations/workflows/runs/evaluation.service";
+import { estimateQuickCompareCredits } from "../billing/workflows/accounts/credit-costs";
+import { BenchmarkBackendClient } from "../../modules/benchmark-backend-client/benchmark-backend.client";
+import { BenchmarkRepository } from "../benchmarks/workflows/runs/benchmark.repository";
+import { BenchmarkService } from "../benchmarks/workflows/runs/benchmark.service";
 import {
-  EVALUATIONS_COLLECTION,
-  EVALUATION_RESULTS_COLLECTION,
-  type EvaluationDocument,
-  type EvaluationResultDocument,
-  type EvaluationSummary,
-} from "../evaluations/workflows/runs/evaluation.schema";
-import { assignModelRanks } from "../evaluations/workflows/runs/model-ranking";
-import { TICKET_ROUTING_SCENARIO_ID } from "../evaluations/workflows/runs/ticket-routing";
-import { isEvaluationsEnabled } from "../evaluations/workflows/runs/evaluation-access";
+  BENCHMARKS_COLLECTION,
+  BENCHMARK_RESULTS_COLLECTION,
+  type BenchmarkDocument,
+  type BenchmarkResultDocument,
+  type BenchmarkSummary,
+} from "../benchmarks/workflows/runs/benchmark.schema";
+import { assignModelRanks } from "../benchmarks/workflows/runs/model-ranking";
+import { TICKET_ROUTING_SCENARIO_ID } from "../benchmarks/workflows/runs/ticket-routing";
+import { isBenchmarksEnabled } from "../benchmarks/workflows/runs/benchmark-access";
 import { GoldenDatasetService } from "../golden-datasets/workflows/datasets/golden-dataset.service";
 import {
   DatasetNameConflictError,
@@ -32,13 +32,13 @@ import {
   type GoldenDatasetDocument,
   type GoldenDatasetSample,
 } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
-import { ModelMatcherBackendClient } from "../../modules/model-matcher-backend-client/model-matcher-backend.client";
-import { ModelMatcherService } from "../model-matcher/workflows/matcher/model-matcher.service";
+import { QuickCompareBackendClient } from "../../modules/quick-compare-backend-client/quick-compare-backend.client";
+import { QuickCompareService } from "../quick-compare/workflows/quick-compare/quick-compare.service";
 import {
-  MODEL_MATCHERS_COLLECTION,
-  type ModelMatcherOutput,
-  type ModelMatcherSnapshotModel,
-} from "../model-matcher/workflows/matcher/model-matcher.schema";
+  QUICK_COMPARES_COLLECTION,
+  type QuickCompareOutput,
+  type QuickCompareSnapshotModel,
+} from "../quick-compare/workflows/quick-compare/quick-compare.schema";
 import { InferenceRegistryService } from "../model-registry/workflows/catalog/inference-registry.service";
 import { STAGED_MODELS_COLLECTION } from "../model-registry/workflows/catalog/model-registry.schema";
 import { ModelScoringService } from "../model-scoring/workflows/scoring/model-scoring.service";
@@ -101,10 +101,10 @@ export interface ExampleCard {
 
 export type ExampleRunResult =
   | { confirmRequired: true; credits: number; modelCount: number; rowCount: number }
-  | { confirmRequired: false; credits: number; evaluationId?: string; matchId?: string }
+  | { confirmRequired: false; credits: number; benchmarkId?: string; matchId?: string }
   | {
       copied: true;
-      evaluationId?: string;
+      benchmarkId?: string;
       matchId?: string;
       prompt?: string;
       context?: string;
@@ -133,9 +133,9 @@ function runnerOf(value: unknown): "mock" | "live" | undefined {
   return value === "mock" || value === "live" ? value : undefined;
 }
 
-function snapshotModels(value: unknown): ModelMatcherSnapshotModel[] {
+function snapshotModels(value: unknown): QuickCompareSnapshotModel[] {
   if (!Array.isArray(value)) return [];
-  const models: ModelMatcherSnapshotModel[] = [];
+  const models: QuickCompareSnapshotModel[] = [];
   for (const item of value) {
     const row = recordOf(item);
     const inferenceId = typeof row?.inferenceId === "string" ? row.inferenceId : "";
@@ -151,20 +151,20 @@ function snapshotModels(value: unknown): ModelMatcherSnapshotModel[] {
   return models;
 }
 
-function snapshotOutputs(value: unknown): ModelMatcherOutput[] {
+function snapshotOutputs(value: unknown): QuickCompareOutput[] {
   if (!Array.isArray(value)) return [];
-  const outputs: ModelMatcherOutput[] = [];
+  const outputs: QuickCompareOutput[] = [];
   for (const item of value) {
     const row = recordOf(item);
     const inferenceId = typeof row?.inferenceId === "string" ? row.inferenceId : "";
     if (!inferenceId) continue;
-    const output: ModelMatcherOutput = { inferenceId };
+    const output: QuickCompareOutput = { inferenceId };
     if (typeof row?.text === "string") output.text = row.text;
     if (typeof row?.error === "string") output.error = row.error;
     if (typeof row?.latencyMs === "number") output.latencyMs = row.latencyMs;
     if (typeof row?.tokenCount === "number") output.tokenCount = row.tokenCount;
     if (Array.isArray(row?.assets)) {
-      const assets = row.assets.flatMap<NonNullable<ModelMatcherOutput["assets"]>[number]>((asset) => {
+      const assets = row.assets.flatMap<NonNullable<QuickCompareOutput["assets"]>[number]>((asset) => {
         const record = recordOf(asset);
         const kind = record?.kind;
         const url = record?.url;
@@ -223,10 +223,10 @@ function cannedEvalResults(snapshot: Record<string, unknown> | undefined): Array
 }
 
 function cannedSummary(
-  results: Omit<EvaluationResultDocument, "_id">[],
+  results: Omit<BenchmarkResultDocument, "_id">[],
   metrics: string[],
   judgeModelId?: string,
-): EvaluationSummary {
+): BenchmarkSummary {
   const byModel = new Map<
     string,
     {
@@ -326,8 +326,8 @@ export class ExampleShowcaseService {
   constructor(
     private db: Db,
     private deps?: {
-      evaluationBackend?: EvaluationBackendClient;
-      matcherBackend?: ModelMatcherBackendClient;
+      benchmarkBackend?: BenchmarkBackendClient;
+      quickCompareBackend?: QuickCompareBackendClient;
     },
   ) {
     this.repo = new ExampleShowcaseRepository(db);
@@ -358,7 +358,7 @@ export class ExampleShowcaseService {
     if (!spec) throw new ExampleNotReadyError();
     const doc = await this.syncKey(spec.key);
     if (!doc || doc.status !== "completed" || !doc.snapshot) {
-      if (spec.kind !== "evaluation" || spec.scenarioId !== TICKET_ROUTING_SCENARIO_ID) {
+      if (spec.kind !== "benchmark" || spec.scenarioId !== TICKET_ROUTING_SCENARIO_ID) {
         throw new ExampleNotReadyError();
       }
       return {
@@ -444,12 +444,12 @@ export class ExampleShowcaseService {
           categoryId: spec.categoryId, inferenceIds: setup?.inferenceIds ?? [],
         };
       }
-      if (!(await isEvaluationsEnabled(this.db, input.orgId))) throw new ExampleNotReadyError();
-      const evaluations = new EvaluationService(this.db, input.orgId, {
-        backendClient: this.deps?.evaluationBackend,
+      if (!(await isBenchmarksEnabled(this.db, input.orgId))) throw new ExampleNotReadyError();
+      const benchmarks = new BenchmarkService(this.db, input.orgId, {
+        backendClient: this.deps?.benchmarkBackend,
       });
       const modelIds = await this.availableStagedModels(setup?.modelIds ?? []);
-      const draft = await evaluations.createEvaluation({
+      const draft = await benchmarks.createBenchmark({
         draft: true, teamId: input.teamId, presetId: input.workspaceId.toString(),
         name: spec.title, description: spec.description, scenarioId: spec.scenarioId,
         modelIds, shortlistedModelIds: modelIds,
@@ -458,16 +458,16 @@ export class ExampleShowcaseService {
         organizationId: input.orgId,
         actor: { userId: input.actor.actorId, type: "user" },
         action: "example.adapt",
-        resourceType: "evaluation",
+        resourceType: "benchmark",
         resourceId: draft._id,
         after: { scenarioId: spec.scenarioId },
         headers: input.actor.headers,
       }));
-      return { copied: true, evaluationId: draft._id.toString() };
+      return { copied: true, benchmarkId: draft._id.toString() };
     }
     if (!doc || doc.status !== "completed" || !doc.setup) throw new ExampleNotReadyError();
     if (input.copy) return this.copyExample(input, spec, doc);
-    const runSetup = spec.kind === "evaluation" && spec.scenarioId === TICKET_ROUTING_SCENARIO_ID
+    const runSetup = spec.kind === "benchmark" && spec.scenarioId === TICKET_ROUTING_SCENARIO_ID
       ? { ...doc.setup, metrics: spec.metrics }
       : doc.setup;
     const credits = this.quote(spec, runSetup);
@@ -475,12 +475,12 @@ export class ExampleShowcaseService {
       return {
         confirmRequired: true,
         credits,
-        modelCount: spec.kind === "evaluation" ? doc.setup.modelIds.length : doc.setup.inferenceIds.length,
+        modelCount: spec.kind === "benchmark" ? doc.setup.modelIds.length : doc.setup.inferenceIds.length,
         rowCount: doc.setup.rowCount,
       };
     }
-    if (spec.kind === "evaluation") {
-      if (!(await isEvaluationsEnabled(this.db, input.orgId))) {
+    if (spec.kind === "benchmark") {
+      if (!(await isBenchmarksEnabled(this.db, input.orgId))) {
         throw new ExampleNotReadyError();
       }
       await this.assertStagedModels(doc.setup.modelIds);
@@ -496,7 +496,7 @@ export class ExampleShowcaseService {
         },
         input.actor,
       );
-      const created = await this.createEvaluationRun({
+      const created = await this.createBenchmarkRun({
         orgId: input.orgId,
         teamId: input.teamId,
         workspaceId: input.workspaceId.toString(),
@@ -510,12 +510,12 @@ export class ExampleShowcaseService {
         judgeModelId: doc.setup.judgeModelId,
         actor: input.actor,
       });
-      return { confirmRequired: false, credits, evaluationId: created.definitionId };
+      return { confirmRequired: false, credits, benchmarkId: created.definitionId };
     }
 
     await this.assertInferenceModels(spec.categoryId, doc.setup.inferenceIds);
-    const matcher = new ModelMatcherService(this.db, input.orgId, {
-      backendClient: this.deps?.matcherBackend,
+    const matcher = new QuickCompareService(this.db, input.orgId, {
+      backendClient: this.deps?.quickCompareBackend,
     });
     const created = await matcher.createAndRun(
       {
@@ -553,8 +553,8 @@ export class ExampleShowcaseService {
           (model) => model.inferenceId,
         ),
       );
-      const matcher = new ModelMatcherService(this.db, input.orgId, {
-        backendClient: this.deps?.matcherBackend,
+      const matcher = new QuickCompareService(this.db, input.orgId, {
+        backendClient: this.deps?.quickCompareBackend,
       });
       const created = await matcher.recordExampleCopy(
         {
@@ -574,7 +574,7 @@ export class ExampleShowcaseService {
       );
       return { copied: true, matchId: created._id.toString() };
     }
-    if (!(await isEvaluationsEnabled(this.db, input.orgId))) {
+    if (!(await isBenchmarksEnabled(this.db, input.orgId))) {
       throw new ExampleNotReadyError();
     }
     await this.assertStagedModels(setup.modelIds);
@@ -590,7 +590,7 @@ export class ExampleShowcaseService {
       },
       input.actor,
     );
-    const created = await this.createEvaluationRun({
+    const created = await this.createBenchmarkRun({
       orgId: input.orgId,
       teamId: input.teamId,
       workspaceId: input.workspaceId.toString(),
@@ -605,14 +605,14 @@ export class ExampleShowcaseService {
       actor: input.actor,
       startRun: false,
     });
-    await this.attachCannedEvaluation(
+    await this.attachCannedBenchmark(
       input.orgId,
       created.definitionId,
       setup,
       doc.snapshot,
       input.actor,
     );
-    return { copied: true, evaluationId: created.definitionId };
+    return { copied: true, benchmarkId: created.definitionId };
   }
 
   /** A dataset that belongs only to this copy. Editing it does not change the example. */
@@ -651,7 +651,7 @@ export class ExampleShowcaseService {
   }
 
   /** Store the example's saved scores on a new run. Does not dispatch or bill. */
-  private async attachCannedEvaluation(
+  private async attachCannedBenchmark(
     orgId: ObjectId,
     definitionId: string,
     setup: ExampleSetup,
@@ -660,7 +660,7 @@ export class ExampleShowcaseService {
   ): Promise<void> {
     const canned = cannedEvalResults(snapshot);
     if (canned.length === 0 || !ObjectId.isValid(definitionId)) return;
-    const repo = new EvaluationRepository(this.db, orgId);
+    const repo = new BenchmarkRepository(this.db, orgId);
     const definition = await repo.findById(new ObjectId(definitionId));
     if (!definition) return;
     const run = await repo.createRunFromDefinition(
@@ -669,8 +669,8 @@ export class ExampleShowcaseService {
       actor.actorId,
     );
     const now = new Date();
-    const results: Omit<EvaluationResultDocument, "_id">[] = canned.map((row) => ({
-      evaluationId: run._id,
+    const results: Omit<BenchmarkResultDocument, "_id">[] = canned.map((row) => ({
+      benchmarkId: run._id,
       organizationId: orgId,
       modelId: new ObjectId(row.modelId),
       caseId: `example-${row.sampleIndex}`,
@@ -716,13 +716,13 @@ export class ExampleShowcaseService {
   }
 
   private quote(spec: ExampleJob, setup: ExampleSetup): number {
-    if (spec.kind === "evaluation") {
-      return EvaluationService.estimateCreditCost(setup.modelIds.length, setup.rowCount, {
+    if (spec.kind === "benchmark") {
+      return BenchmarkService.estimateCreditCost(setup.modelIds.length, setup.rowCount, {
         metrics: setup.metrics,
         runsPerSample: 1,
       });
     }
-    return estimateModelMatcherCredits(setup.inferenceIds.length);
+    return estimateQuickCompareCredits(setup.inferenceIds.length);
   }
 
   private async assertStagedModels(modelIds: string[]): Promise<void> {
@@ -776,18 +776,18 @@ export class ExampleShowcaseService {
     if (doc.status === "completed" && doc.snapshot) return doc;
     if (doc.status === "failed") return doc;
     try {
-      if (doc.kind === "evaluation") {
-        const service = new EvaluationService(this.db, doc.organizationId, {
-          backendClient: this.deps?.evaluationBackend,
+      if (doc.kind === "benchmark") {
+        const service = new BenchmarkService(this.db, doc.organizationId, {
+          backendClient: this.deps?.benchmarkBackend,
         });
-        const evaluation = await service.syncFromBackend(new ObjectId(doc.sourceRunId));
-        if (!evaluation) return doc;
-        return this.applyRunStatus(doc, evaluation.status, evaluation.errorMessage, async () =>
-          this.evaluationSnapshot(doc, evaluation),
+        const benchmark = await service.syncFromBackend(new ObjectId(doc.sourceRunId));
+        if (!benchmark) return doc;
+        return this.applyRunStatus(doc, benchmark.status, benchmark.errorMessage, async () =>
+          this.benchmarkSnapshot(doc, benchmark),
         );
       }
-      const matcher = new ModelMatcherService(this.db, doc.organizationId, {
-        backendClient: this.deps?.matcherBackend,
+      const matcher = new QuickCompareService(this.db, doc.organizationId, {
+        backendClient: this.deps?.quickCompareBackend,
         viewerIsSuperadmin: true,
       });
       const trial = await matcher.syncFromBackend(new ObjectId(doc.sourceRunId));
@@ -832,27 +832,27 @@ export class ExampleShowcaseService {
     );
   }
 
-  private async evaluationSnapshot(
+  private async benchmarkSnapshot(
     doc: ExampleShowcaseDocument,
-    evaluation: EvaluationDocument,
+    benchmark: BenchmarkDocument,
   ): Promise<Record<string, unknown>> {
-    const listed = await new EvaluationRepository(this.db, doc.organizationId).getResults(
-      evaluation._id,
+    const listed = await new BenchmarkRepository(this.db, doc.organizationId).getResults(
+      benchmark._id,
       0,
       100,
     );
     return {
       ...(doc.setup?.judgeModelId ? { judgeModelId: doc.setup.judgeModelId } : {}),
-      ...(evaluation.modelSnapshots?.[0]?.runner
-        ? { runner: evaluation.modelSnapshots[0].runner }
+      ...(benchmark.modelSnapshots?.[0]?.runner
+        ? { runner: benchmark.modelSnapshots[0].runner }
         : {}),
       metrics: doc.setup?.metrics ?? [],
       modelNames: doc.setup?.modelNames ?? [],
-      summary: evaluation.summary ?? null,
+      summary: benchmark.summary ?? null,
       results: listed.results.map((row) => ({
         sampleIndex: row.sampleIndex,
         modelId: row.modelId.toString(),
-        modelName: evaluation.modelSnapshots?.find((model) => model.modelId === row.modelId.toString())?.displayName,
+        modelName: benchmark.modelSnapshots?.find((model) => model.modelId === row.modelId.toString())?.displayName,
         input: row.input,
         expectedOutput: row.expectedOutput,
         actualOutput: row.actualOutput,
@@ -879,8 +879,8 @@ export class ExampleShowcaseService {
     };
     try {
       const started =
-        spec.kind === "evaluation"
-          ? await this.enqueueEvaluation(home, spec, actor)
+        spec.kind === "benchmark"
+          ? await this.enqueueBenchmark(home, spec, actor)
           : await this.enqueueMatch(home, spec, actor);
       await this.repo.insert({
         ...base,
@@ -897,7 +897,7 @@ export class ExampleShowcaseService {
     }
   }
 
-  private async enqueueEvaluation(
+  private async enqueueBenchmark(
     home: PlatformHome,
     spec: ExampleJob,
     actor: ExampleActor,
@@ -926,7 +926,7 @@ export class ExampleShowcaseService {
       },
       actor,
     );
-    const created = await this.createEvaluationRun({
+    const created = await this.createBenchmarkRun({
       orgId: home.orgId,
       teamId: home.teamId.toString(),
       workspaceId: home.workspaceId.toString(),
@@ -969,8 +969,8 @@ export class ExampleShowcaseService {
     }
     const rows = await rowsForJob(spec);
     const prompt = matchPromptForJob(spec, rows[0]);
-    const matcher = new ModelMatcherService(this.db, home.orgId, {
-      backendClient: this.deps?.matcherBackend,
+    const matcher = new QuickCompareService(this.db, home.orgId, {
+      backendClient: this.deps?.quickCompareBackend,
       viewerIsSuperadmin: true,
     });
     const created = await matcher.createAndRun(
@@ -1009,7 +1009,7 @@ export class ExampleShowcaseService {
     return mockScenario ? { mockScenario } : {};
   }
 
-  private async createEvaluationRun(input: {
+  private async createBenchmarkRun(input: {
     orgId: ObjectId;
     teamId: string;
     workspaceId: string;
@@ -1024,8 +1024,8 @@ export class ExampleShowcaseService {
     actor: ExampleActor;
     startRun?: boolean;
   }): Promise<{ definitionId: string; runId: string }> {
-    const evaluations = new EvaluationService(this.db, input.orgId, {
-      backendClient: this.deps?.evaluationBackend,
+    const benchmarks = new BenchmarkService(this.db, input.orgId, {
+      backendClient: this.deps?.benchmarkBackend,
     });
     const config = {
       metrics: input.metrics,
@@ -1034,7 +1034,7 @@ export class ExampleShowcaseService {
         ? { judge: { modelId: input.judgeModelId, temperature: 0 } }
         : {}),
     };
-    const definition = await evaluations.createEvaluation(
+    const definition = await benchmarks.createBenchmark(
       {
         draft: true,
         teamId: input.teamId,
@@ -1047,7 +1047,7 @@ export class ExampleShowcaseService {
       },
       input.actor,
     );
-    await evaluations.updateEvaluation(
+    await benchmarks.updateBenchmark(
       definition._id,
       {
         datasetId: input.datasetId,
@@ -1061,7 +1061,7 @@ export class ExampleShowcaseService {
     if (input.startRun === false) {
       return { definitionId: definition._id.toString(), runId: "" };
     }
-    const run = await evaluations.createRunForDefinition(
+    const run = await benchmarks.createRunForDefinition(
       definition._id,
       { trigger: "initial", config },
       input.actor,
@@ -1183,8 +1183,8 @@ export class ExampleShowcaseService {
         _id: { $in: datasetIds },
       });
     }
-    await this.db.collection(EVALUATION_RESULTS_COLLECTION).deleteMany({ organizationId: orgId });
-    await this.db.collection(EVALUATIONS_COLLECTION).deleteMany({ organizationId: orgId });
-    await this.db.collection(MODEL_MATCHERS_COLLECTION).deleteMany({ organizationId: orgId });
+    await this.db.collection(BENCHMARK_RESULTS_COLLECTION).deleteMany({ organizationId: orgId });
+    await this.db.collection(BENCHMARKS_COLLECTION).deleteMany({ organizationId: orgId });
+    await this.db.collection(QUICK_COMPARES_COLLECTION).deleteMany({ organizationId: orgId });
   }
 }

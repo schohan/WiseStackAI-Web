@@ -3,15 +3,15 @@
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "./FilterSlider.svelte";
 	import {
-		REGISTRY_BENCHMARK_SLIDER_MAX,
-		REGISTRY_BENCHMARK_STEP,
+		REGISTRY_LEADERBOARD_SCORE_SLIDER_MAX,
+		REGISTRY_LEADERBOARD_SCORE_STEP,
 		REGISTRY_CONTEXT_MAX,
 		REGISTRY_CONTEXT_STEP,
 		REGISTRY_PRICE_INPUT_MAX,
 		REGISTRY_PRICE_OUTPUT_MAX,
 		REGISTRY_PRICE_STEP,
 		defaultRegistryFilters,
-		formatBenchmarkFilterMin,
+		formatLeaderboardScoreFilterMin,
 		formatContextFilterValue,
 		formatPriceFilterMax,
 		type RegistryFilters,
@@ -214,30 +214,30 @@
 	<section class="space-y-3">
 		<div>
 			<p class="text-sm font-semibold text-slate-900 dark:text-white">
-				Benchmarks
+				Leaderboard scores
 			</p>
 			<p class="text-[11px] text-slate-400 dark:text-slate-500 mt-0.5">
-				Minimum score — only models with catalog benchmark data
+				Minimum score — only models with leaderboard score data
 			</p>
 		</div>
 		<FilterSlider
 			id="filter-mmlu-min"
 			label="MMLU"
 			min={0}
-			max={REGISTRY_BENCHMARK_SLIDER_MAX}
-			step={REGISTRY_BENCHMARK_STEP}
+			max={REGISTRY_LEADERBOARD_SCORE_SLIDER_MAX}
+			step={REGISTRY_LEADERBOARD_SCORE_STEP}
 			bind:value={filters.minMmluPercent}
-			formatValue={formatBenchmarkFilterMin}
+			formatValue={formatLeaderboardScoreFilterMin}
 			{onchange}
 		/>
 		<FilterSlider
 			id="filter-humaneval-min"
 			label="HumanEval"
 			min={0}
-			max={REGISTRY_BENCHMARK_SLIDER_MAX}
-			step={REGISTRY_BENCHMARK_STEP}
+			max={REGISTRY_LEADERBOARD_SCORE_SLIDER_MAX}
+			step={REGISTRY_LEADERBOARD_SCORE_STEP}
 			bind:value={filters.minHumanEvalPercent}
-			formatValue={formatBenchmarkFilterMin}
+			formatValue={formatLeaderboardScoreFilterMin}
 			{onchange}
 		/>
 	</section>

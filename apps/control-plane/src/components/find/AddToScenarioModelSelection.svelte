@@ -5,9 +5,9 @@
 		type ScenarioWorkspace,
 	} from "../../lib/find/workspace-api";
 	import {
-		listWorkspaceEvaluations,
-		updateEvaluationModelSelection,
-	} from "../../lib/features/evaluations/ui/evaluation-api";
+		listWorkspaceBenchmarks,
+		updateBenchmarkModelSelection,
+	} from "../../lib/features/benchmarks/ui/benchmark-api";
 
 	interface Props {
 		orgId: string;
@@ -66,11 +66,11 @@
 		error = null;
 		success = null;
 		try {
-			const evals = await listWorkspaceEvaluations(orgId, selectedWorkspaceId);
+			const evals = await listWorkspaceBenchmarks(orgId, selectedWorkspaceId);
 			const target =
 				evals.find((e) => e.status === "draft") ?? evals[0];
 			if (!target) {
-				error = "Create an evaluation in this workspace first.";
+				error = "Create a benchmark in this workspace first.";
 				return;
 			}
 			const existing = target.shortlistedModelIds ?? [];
@@ -78,7 +78,7 @@
 				success = `Already selected for ${target.name}.`;
 				return;
 			}
-			await updateEvaluationModelSelection(orgId, target._id, [
+			await updateBenchmarkModelSelection(orgId, target._id, [
 				...existing,
 				catalogModelId,
 			]);
@@ -99,10 +99,10 @@
 	class="card {compact ? 'p-4' : 'p-5'} border-slate-200 dark:border-gray-700 bg-slate-50/50 dark:bg-gray-900/40"
 >
 	<h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-1">
-		Add {modelName} to a workspace evaluation
+		Add {modelName} to a workspace benchmark
 	</h3>
 	<p class="text-xs text-slate-500 dark:text-slate-400 mb-4">
-		Model shortlists live on evaluations inside a workspace.
+		Model shortlists live on benchmarks inside a workspace.
 	</p>
 
 	{#if !canAdd}

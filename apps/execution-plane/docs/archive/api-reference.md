@@ -42,7 +42,7 @@ Base path: `/evals`
 
 ### `POST /evals/run`
 
-Submit an evaluation job. Returns immediately; work runs in a background asyncio task.
+Submit a benchmark job. Returns immediately; work runs in a background asyncio task.
 
 **Request body** — Validates against `contracts/eval-run-request.schema.json` plus extended fields used by the web stack:
 
@@ -228,31 +228,31 @@ Same shape as eval cancel.
 
 ---
 
-## Model Matcher jobs
+## Quick Compare jobs
 
-Base path: `/model-matcher`
+Base path: `/quick-compare`
 
-### `POST /model-matcher/run`
+### `POST /quick-compare/run`
 
-Submit a Model Matcher job. Body: `ModelMatcherRunRequest` (`contracts/model-matcher-run-request.schema.json`). **202** `{ job_id, status: "queued", scenario }`.
+Submit a Quick Compare job. Body: `QuickCompareRunRequest` (`contracts/quick-compare-run-request.schema.json`). **202** `{ job_id, status: "queued", scenario }`.
 
-Live OpenRouter chat runs when `FEATURE_OPENROUTER_MODEL_MATCHER` is on, `OPENROUTER_API_KEY` is set, and `metadata.mock_scenario` is omitted. Otherwise the mock runner is used (`partial-fail` / `all-fail` / `fail-run` / default scenario).
+Live OpenRouter chat runs when `FEATURE_OPENROUTER_QUICK_COMPARE` is on, `OPENROUTER_API_KEY` is set, and `metadata.mock_scenario` is omitted. Otherwise the mock runner is used (`partial-fail` / `all-fail` / `fail-run` / default scenario).
 
-### `GET /model-matcher/{job_id}/status`
+### `GET /quick-compare/{job_id}/status`
 
 `{ job_id, status, progress?, message?, started_at?, completed_at?, error_message? }`.
 
-### `GET /model-matcher/{job_id}/results`
+### `GET /quick-compare/{job_id}/results`
 
 Per-model `outputs` when `status === completed`. Mixed failures include `error_message` (e.g. `"1 of 2 models failed"`). **409** if not ready.
 
-### `POST /model-matcher/{job_id}/cancel`
+### `POST /quick-compare/{job_id}/cancel`
 
 Best-effort cancel.
 
-### `GET /admin/jobs/model-matcher`
+### `GET /admin/jobs/quick-compare`
 
-In-memory Model Matcher job list for Platform Ops. `GET /admin/overview` reports `model_matcher_jobs_total` and `model_matcher_jobs_active`.
+In-memory Quick Compare job list for Platform Ops. `GET /admin/overview` reports `quick_compare_jobs_total` and `quick_compare_jobs_active`.
 
 ---
 
@@ -263,14 +263,14 @@ Canonical schemas live at repo root:
 ```
 contracts/
 ├── eval-run-request.schema.json
-├── evaluation-result.schema.json
+├── benchmark-result.schema.json
 ├── execution-status-update.schema.json
 ├── golden-synthesis-request.schema.json
 ├── golden-synthesis-result.schema.json
 ├── golden-synthesis-status.schema.json
-├── model-matcher-run-request.schema.json
-├── model-matcher-run-status.schema.json
-├── model-matcher-run-result.schema.json
+├── quick-compare-run-request.schema.json
+├── quick-compare-run-status.schema.json
+├── quick-compare-run-result.schema.json
 └── …
 ```
 

@@ -8,7 +8,7 @@ Handles user registration, login, session management, and social OAuth via Bette
 
 All application roles and their access to each module. Access is enforced by RBAC (`requirePermission` / `requireSuperadmin`) on API routes. Auth routes are public; all other modules require an authenticated user and the indicated access.
 
-| Role | Scope | Auth | Admin | Organization | Team | Membership | Invite | Project | Preset | Dataset | Evaluation | Model registry | Billing | Audit | System config | API key |
+| Role | Scope | Auth | Admin | Organization | Team | Membership | Invite | Project | Preset | Dataset | Benchmark | Model registry | Billing | Audit | System config | API key |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | **superadmin** | System | Session | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** | **Full** |
 | **org_admin** | Organization | Session | — | **Manage** | **Manage** | **Manage** | **Manage** | — | Read | — | — | — | **Manage** | Read | — | **Manage** |
@@ -31,7 +31,7 @@ All application roles and their access to each module. Access is enforced by RBA
 - **Auth**: No permission required; routes are public. “Session” means the role applies when the user is authenticated (session or API key).
 - **Admin**: Only **superadmin** can access `/api/admin/*` and `/api/superadmin/*` (tenant management, users, config, health, setup, admin model registry, admin billing).
 - **Organization**: Org-level settings and org CRUD; **org_admin** can manage. **org_member** and **viewer** have no org.manage/org.view; they access org context via membership.
-- **Team / Project / Preset / Dataset / Evaluation**: Effective permissions are the **union** of org-level and team-level roles. For example, an **org_member** with a **team_admin** membership in a team has both org_member and team_admin permissions for that org.
+- **Team / Project / Preset / Dataset / Benchmark**: Effective permissions are the **union** of org-level and team-level roles. For example, an **org_member** with a **team_admin** membership in a team has both org_member and team_admin permissions for that org.
 - **Model registry**: **org_member** has **Browse** (model.browse); **superadmin** has **Full** (model.manage) via Admin routes.
 - **System config**: Platform-wide settings; **superadmin** only (system.configure).
 - Role definitions and permission mappings: `apps/control-plane/src/lib/modules/rbac/rbac.schema.ts` (`ROLE_DEFINITIONS`). Seeds: `001-rbac.ts`, `007-rbac-preset-read.ts`.

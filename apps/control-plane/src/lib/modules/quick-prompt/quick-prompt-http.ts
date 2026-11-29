@@ -1,20 +1,20 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { InsufficientCreditsError } from "../../features/billing/workflows/accounts/billing.schema";
-import { ModelMatcherBackendError } from "../model-matcher-backend-client";
+import { QuickCompareBackendError } from "../quick-compare-backend-client";
 import { PromptNotFoundError } from "../prompts/prompt.schema";
 import {
   jsonResponse,
   parseObjectId,
-  withModelMatcherAuth,
-} from "../../features/model-matcher/workflows/matcher/model-matcher-http";
+  withQuickCompareAuth,
+} from "../../features/quick-compare/workflows/quick-compare/quick-compare-http";
 import {
   QuickPromptInvalidStateError,
   QuickPromptNotFoundError,
 } from "./quick-prompt.schema";
 import { QuickPromptService } from "./quick-prompt.service";
 
-export { jsonResponse, parseObjectId, withModelMatcherAuth };
+export { jsonResponse, parseObjectId, withQuickCompareAuth };
 
 export function quickPromptErrorResponse(err: unknown): Response {
   if (err instanceof QuickPromptNotFoundError || err instanceof PromptNotFoundError) {
@@ -34,7 +34,7 @@ export function quickPromptErrorResponse(err: unknown): Response {
       402,
     );
   }
-  if (err instanceof ModelMatcherBackendError) {
+  if (err instanceof QuickCompareBackendError) {
     return jsonResponse(
       { error: err.message, code: err.code ?? "PROMPT_BACKEND_ERROR" },
       err.statusCode >= 400 && err.statusCode < 600 ? err.statusCode : 503,

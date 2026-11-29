@@ -14,7 +14,7 @@ test.describe("Engineering Leader — F-8: Executive dashboard, approve recommen
     await page.goto("/app");
     await expect(page).not.toHaveURL(/\/login/);
     await expect(
-      page.getByText(/dashboard|initiatives|recommendations|evaluations/i)
+      page.getByText(/dashboard|initiatives|recommendations|benchmarks/i)
     ).toBeVisible({ timeout: 15_000 });
 
     const approveBtn = page.getByRole("button", { name: /approve/i }).first();
@@ -33,7 +33,7 @@ test.describe("Engineering Leader — F-8: Executive dashboard, approve recommen
     }
 
     await page.goto("/app/workspaces?filter=all");
-    const reportLink = page.getByRole("link", { name: /report|view|evaluation/i }).first();
+    const reportLink = page.getByRole("link", { name: /report|view|benchmark/i }).first();
     if (await reportLink.isVisible()) {
       await reportLink.click();
       const exportBtn = page.getByRole("button", { name: /export|download/i });

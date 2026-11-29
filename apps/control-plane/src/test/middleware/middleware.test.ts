@@ -365,7 +365,7 @@ describe("requirePermission", () => {
       db,
       userId,
       orgId,
-      "evaluation.run",
+      "benchmark.run",
     );
     expect(evalResult).not.toBeInstanceOf(Response);
   });
@@ -570,7 +570,7 @@ describe("Enterprise Access Controls › Governance routes", () => {
     const otherOrg = await seedOrg("enterprise");
     const read = await getCompliancePosture(apiContext(orgId, "compliance"));
     expect(read.status).toBe(200);
-    await expect(read.json()).resolves.toMatchObject({ champions: [] });
+    await expect(read.json()).resolves.toMatchObject({ approvedModels: [] });
 
     const write = await createCompliancePolicy(apiContext(orgId, "compliance/policies", {
       method: "POST", body: JSON.stringify({ name: "New policy" }),

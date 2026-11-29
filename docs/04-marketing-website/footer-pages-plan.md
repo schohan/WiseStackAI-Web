@@ -32,14 +32,14 @@ FP.0 is a verification-only task. FP.1–FP.9 can be built in parallel after M1.
 
 **What to verify:**
 - Pages exist and render: `/`, `/features`, `/pricing`, `/blog`, `/about`, `/terms`, `/privacy`.
-- `apps/control-plane/src/pages/features.astro` includes section IDs so footer anchor links work: `id="model-registry"`, `id="evaluations"`, `id="drift-monitoring"`.
+- `apps/control-plane/src/pages/features.astro` includes section IDs so footer anchor links work: `id="model-registry"`, `id="benchmarks"`, `id="drift-monitoring"`.
 
 **Actions:**
 1. Open or grep `apps/control-plane/src/pages/features.astro` and confirm the three IDs are present on the corresponding sections (or add them if missing).
 2. Optionally run the dev server and click each existing footer link to confirm no 404s.
 
 **Verification:**
-- `/features#model-registry`, `/features#evaluations`, `/features#drift-monitoring` scroll to the correct sections.
+- `/features#model-registry`, `/features#benchmarks`, `/features#drift-monitoring` scroll to the correct sections.
 - No broken internal links for existing routes.
 
 ---
@@ -116,10 +116,10 @@ Create the API Reference page for WiseStackAI at /docs/api.
 1. **API Reference page** at `apps/control-plane/src/pages/docs/api.astro`
 
    - Use MarketingLayout with title "API Reference", description for SEO.
-   - Intro paragraph: WiseStackAI provides REST APIs for model registry, evaluations,
+   - Intro paragraph: WiseStackAI provides REST APIs for model registry, benchmarks,
      recommendations, and drift. Link to full API docs when available (e.g. placeholder
      "Full API documentation is available in the app" or link to future doc site).
-   - Optional: list of API areas (Models, Evaluations, Recommendations, etc.) as
+   - Optional: list of API areas (Models, Benchmarks, Recommendations, etc.) as
      headings or cards with short descriptions.
    - Use Container, prose-friendly typography. Dark mode and responsive.
 ```
@@ -204,7 +204,7 @@ Create the Status page for WiseStackAI at /status.
 
    - Use MarketingLayout with title "Status", description e.g. "WiseStackAI service status."
    - SectionHeading: "Service Status" with subtitle e.g. "Current status of WiseStackAI services."
-   - List of service areas (e.g. "API", "Dashboard", "Model Registry", "Evaluations")
+   - List of service areas (e.g. "API", "Dashboard", "Model Registry", "Benchmarks")
      with a status indicator (e.g. "Operational" / "All systems operational"). Use
      simple inline status text or a small badge; no external status API required.
    - Optional: "Last updated" timestamp (static is fine). Optional: link to status
@@ -452,7 +452,7 @@ Create the Acceptable Use policy page for WiseStackAI at /acceptable-use.
 Once FP.0–FP.9 are complete:
 
 - Every link in `Footer.astro` resolves to a page or in-page anchor.
-- `/features` has `#model-registry`, `#evaluations`, `#drift-monitoring` (verified or added in FP.0).
+- `/features` has `#model-registry`, `#benchmarks`, `#drift-monitoring` (verified or added in FP.0).
 - New pages: `/docs`, `/docs/api`, `/changelog`, `/status`, `/careers`, `/contact`, `/partners`, `/cookies`, `/acceptable-use`.
 
 ### Full footer route list (after plan)

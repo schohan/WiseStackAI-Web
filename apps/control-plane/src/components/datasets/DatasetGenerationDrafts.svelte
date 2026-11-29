@@ -1,8 +1,8 @@
 <script lang="ts">
-	let { orgId, activeTeamId, evaluationId, refresh, onresume }: {
+	let { orgId, activeTeamId, benchmarkId, refresh, onresume }: {
 		orgId: string;
 		activeTeamId?: string;
-		evaluationId?: string;
+		benchmarkId?: string;
 		refresh: number;
 		onresume: (jobId: string) => void;
 	} = $props();
@@ -10,7 +10,7 @@
 	let jobs = $state<Array<{
 		jobId: string;
 		datasetName?: string;
-		datasetScope?: "org" | "team" | "evaluation";
+		datasetScope?: "org" | "team" | "benchmark";
 		status: string;
 	}>>([]);
 	let jobsError = $state(false);
@@ -23,7 +23,7 @@
 		jobsError = false;
 		try {
 			const params = new URLSearchParams();
-			if (evaluationId) params.set("evaluationId", evaluationId);
+			if (benchmarkId) params.set("benchmarkId", benchmarkId);
 			if (activeTeamId) params.set("teamId", activeTeamId);
 			const res = await fetch(`/api/orgs/${orgId}/datasets/synthesis-jobs?${params}`, {
 				signal: request.signal,
@@ -58,7 +58,7 @@
 					<p class="text-sm text-slate-700 dark:text-slate-200">{job.datasetName || "Generated dataset"}</p>
 					{#if job.datasetScope}
 						<p class="text-xs text-slate-500 dark:text-slate-400">
-							{job.datasetScope === "org" ? "Organization" : job.datasetScope === "team" ? "Team" : "Evaluation"}
+							{job.datasetScope === "org" ? "Organization" : job.datasetScope === "team" ? "Team" : "Benchmark"}
 						</p>
 					{/if}
 				</div>

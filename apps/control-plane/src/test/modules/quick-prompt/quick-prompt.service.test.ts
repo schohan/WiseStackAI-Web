@@ -1,9 +1,9 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId, type Db } from "mongodb";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../helpers/mongodb.js";
-import { ModelMatcherBackendError } from "../../../lib/modules/model-matcher-backend-client/model-matcher-backend.schema.js";
-import type { ModelMatcherBackendClient } from "../../../lib/modules/model-matcher-backend-client/model-matcher-backend.client.js";
-import type { ModelMatcherSubmitPayload } from "../../../lib/modules/model-matcher-backend-client/model-matcher-backend.schema.js";
+import { QuickCompareBackendError } from "../../../lib/modules/quick-compare-backend-client/quick-compare-backend.schema.js";
+import type { QuickCompareBackendClient } from "../../../lib/modules/quick-compare-backend-client/quick-compare-backend.client.js";
+import type { QuickCompareSubmitPayload } from "../../../lib/modules/quick-compare-backend-client/quick-compare-backend.schema.js";
 import {
   InsufficientCreditsError,
   QuickPromptService,
@@ -36,9 +36,9 @@ class FakeBackend {
     alt?: string;
     poster_url?: string;
   }>;
-  submitted: ModelMatcherSubmitPayload[] = [];
+  submitted: QuickCompareSubmitPayload[] = [];
 
-  async submitJob(payload: ModelMatcherSubmitPayload) {
+  async submitJob(payload: QuickCompareSubmitPayload) {
     this.submitted.push(payload);
     if (this.submitError) throw this.submitError;
     return { job_id: payload.job_id, status: "queued" as const };
@@ -116,7 +116,7 @@ async function seedOrg(creditBalance: number) {
     organizationId: orgId,
     plan: "enterprise",
     limits: TIER_LIMITS.enterprise,
-    usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+    usage: { currentSeats: 0, benchmarksThisMonth: 0, datasetStorageUsedMb: 0 },
     creditBalance,
     status: "active",
     createdAt: new Date(),
@@ -135,7 +135,7 @@ async function seedModel(status = "active") {
 
 function service(backend: FakeBackend) {
   return new QuickPromptService(db, orgId, {
-    backendClient: backend as unknown as ModelMatcherBackendClient,
+    backendClient: backend as unknown as QuickCompareBackendClient,
   });
 }
 
@@ -226,14 +226,14 @@ describe("QuickPromptService", () => {
     await seedOrg(4);
     await seedModel();
     const backend = new FakeBackend();
-    backend.submitError = new ModelMatcherBackendError("backend down", 503);
+    backend.submitError = new QuickCompareBackendError("backend down", 503);
 
     await expect(
       service(backend).createAndRun(
         { inferenceId: "poolside/laguna-s-2.1:free", prompt: "Say hello" },
         ctx,
       ),
-    ).rejects.toBeInstanceOf(ModelMatcherBackendError);
+    ).rejects.toBeInstanceOf(QuickCompareBackendError);
 
     expect(await balance()).toBe(4);
     const refunds = await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).find({

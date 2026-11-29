@@ -20,9 +20,9 @@ const LIMIT_LABELS: Record<PlanUsageLimitKey, string> = {
   maxWorkspaces: "Workspaces",
   maxGoldenDatasets: "Golden datasets",
   maxDatasetStorageMb: "Dataset storage (MB)",
-  maxEvaluationsPerMonth: "Evaluations this month",
+  maxBenchmarksPerMonth: "Benchmarks this month",
   maxRecommendationsPerMonth: "Recommendations this month",
-  maxMonitoredEvals: "Monitored evaluations",
+  maxMonitoredEvals: "Monitored benchmarks",
 };
 
 /** Limits shown on org admin dashboard (org-scoped; excludes per-team project cap). */

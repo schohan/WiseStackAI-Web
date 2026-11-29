@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Generates audit reports, compliance reports, financial reports, and evaluation exports as PDF/CSV — asynchronously via background worker.
+Generates audit reports, compliance reports, financial reports, and benchmark exports as PDF/CSV — asynchronously via background worker.
 
 ## Public API
 
@@ -20,8 +20,8 @@ This module reads across multiple collections but does not own a dedicated colle
 
 | Collection | Access | Purpose |
 | --- | --- | --- |
-| `evaluations` | Read | Evaluation data for decision/audit reports |
-| `evaluationResults` | Read | Per-sample scores for detailed reports |
+| `benchmarks` | Read | Benchmark data for decision/audit reports |
+| `benchmarkResults` | Read | Per-sample scores for detailed reports |
 | `presets` | Read | Preset data for decision context |
 | `compliancePolicies` | Read | Compliance data for conformity reports |
 | `auditLogs` | Read | Audit trail for governance reports |
@@ -52,7 +52,7 @@ This module reads across multiple collections but does not own a dedicated colle
   - **Decision Audit Report:** Chronological log of decisions, actors, data used, and rationale.
   - **Compliance Conformity Report:** Active deployments mapped to regulatory frameworks.
   - **Cost Impact Report:** Decisions and their financial impact over time.
-  - **Evaluation Report:** Detailed evaluation results (also available via Evaluation module export).
+  - **Benchmark Report:** Detailed benchmark results (also available via Benchmark module export).
 - Generated files are stored in file storage, scoped to `{organizationId}/reports/{reportId}`.
 - Reports are scoped to `organizationId` with optional filters: team, project, date range.
 - Report generation is a Tier 2/3 feature — gated by tier-appropriate feature flags.
@@ -73,6 +73,6 @@ This module reads across multiple collections but does not own a dedicated colle
 
 ## Application Use Cases
 
-- **UC-1.8:** Share and Export Evaluation Results
+- **UC-1.8:** Share and Export Benchmark Results
 - **UC-2.6:** Export Financial Reports
 - **UC-3.3:** Generate Audit-Ready Reports

@@ -13,7 +13,7 @@ import { seed003SystemConfig } from "./seeds/003-system-config.js";
 import { seed004BillingTiers } from "./seeds/004-billing-tiers.js";
 import { seed005ModelRegistry } from "./seeds/005-model-registry.js";
 import { seed006SuperadminDefaultOrg } from "./seeds/006-superadmin-default-org.js";
-import { seed014EvaluationScenarios } from "./seeds/014-evaluation-scenarios.js";
+import { seed014BenchmarkScenarios } from "./seeds/014-benchmark-scenarios.js";
 import { seed016RbacSync } from "./seeds/016-rbac-sync.js";
 import { seed017PresetUpdateMemberRoles } from "./seeds/017-preset-update-member-roles.js";
 import { seed018UnifiedCreditsBilling } from "./seeds/018-unified-credits-billing.js";
@@ -21,7 +21,7 @@ import { seed019ModelScoringAndTrials } from "./seeds/019-model-scoring-and-tria
 import { seed020CurrentPlanFeatureFlags } from "./seeds/020-current-plan-feature-flags.js";
 import { seed021GovernanceRbac } from "./seeds/021-governance-rbac.js";
 import { seed022BackfillBillingAccounts } from "./seeds/022-backfill-billing-accounts.js";
-import { seed023EvaluationApproveRbac } from "./seeds/023-evaluation-approve-rbac.js";
+import { seed023BenchmarkApproveRbac } from "./seeds/023-benchmark-approve-rbac.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -32,7 +32,7 @@ const ALL_SEEDS: Seed[] = [
   seed004BillingTiers,
   seed005ModelRegistry,
   seed006SuperadminDefaultOrg,
-  seed014EvaluationScenarios,
+  seed014BenchmarkScenarios,
   seed016RbacSync,
   seed017PresetUpdateMemberRoles,
   seed018UnifiedCreditsBilling,
@@ -40,7 +40,7 @@ const ALL_SEEDS: Seed[] = [
   seed020CurrentPlanFeatureFlags,
   seed021GovernanceRbac,
   seed022BackfillBillingAccounts,
-  seed023EvaluationApproveRbac,
+  seed023BenchmarkApproveRbac,
 ];
 
 async function main(): Promise<void> {

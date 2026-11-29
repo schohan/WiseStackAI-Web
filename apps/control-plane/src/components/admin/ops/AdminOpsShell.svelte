@@ -2,10 +2,10 @@
 	import StatusBadge from "./StatusBadge.svelte";
 	import EvalRunDetailPanel from "./EvalRunDetailPanel.svelte";
 	import SynthesisDetailPanel from "./SynthesisDetailPanel.svelte";
-	import ModelMatcherDetailPanel from "./ModelMatcherDetailPanel.svelte";
+	import QuickCompareDetailPanel from "./QuickCompareDetailPanel.svelte";
 	import JsonDetailModal from "./JsonDetailModal.svelte";
 
-	type Tab = "overview" | "evals" | "synthesis" | "model-matcher" | "execution-plane";
+	type Tab = "overview" | "evals" | "synthesis" | "quick-compare" | "execution-plane";
 
 	interface OrgOption {
 		_id: string;
@@ -110,7 +110,7 @@
 	];
 	const TRIAL_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
 
-	const TAB_IDS: Tab[] = ["overview", "evals", "synthesis", "model-matcher", "execution-plane"];
+	const TAB_IDS: Tab[] = ["overview", "evals", "synthesis", "quick-compare", "execution-plane"];
 
 	function tabFromHash(hash: string): Tab {
 		const id = hash.replace(/^#/, "").trim();
@@ -330,7 +330,7 @@
 		}
 	}
 
-	async function fetchModelMatcherJobs() {
+	async function fetchQuickCompareJobs() {
 		loading = true;
 		error = null;
 		try {
@@ -340,7 +340,7 @@
 			});
 			if (filterOrgId) params.set("organizationId", filterOrgId);
 			if (filterStatus) params.set("status", filterStatus);
-			const res = await fetch(`/api/admin/ops/model-matcher-jobs?${params}`, { credentials: "include" });
+			const res = await fetch(`/api/admin/ops/quick-compare-jobs?${params}`, { credentials: "include" });
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const data = (await res.json()) as { jobs: TrialRow[]; total: number };
 			trialJobs = data.jobs;
@@ -382,7 +382,7 @@
 		if (tab === "overview") void fetchOverview();
 		else if (tab === "evals") void fetchEvalRuns();
 		else if (tab === "synthesis") void fetchSynthesisJobs();
-		else if (tab === "model-matcher") void fetchModelMatcherJobs();
+		else if (tab === "quick-compare") void fetchQuickCompareJobs();
 		else void fetchExecutionPlaneJobs();
 	}
 
@@ -430,18 +430,18 @@
 		}
 	}
 
-	async function openModelMatcherDetail(jobId: string, kind: "trial" | "ep-trial" = "trial") {
+	async function openQuickCompareDetail(jobId: string, kind: "trial" | "ep-trial" = "trial") {
 		detailKind = kind;
 		detailId = jobId;
-		detailTitle = `Model Matcher job ${jobId}`;
+		detailTitle = `Quick Compare job ${jobId}`;
 		detailOpen = true;
 		detailLoading = true;
 		detailData = null;
 		try {
 			const path =
 				kind === "ep-trial"
-					? `/api/admin/ops/execution-plane/model-matcher/${jobId}`
-					: `/api/admin/ops/model-matcher-jobs/${jobId}`;
+					? `/api/admin/ops/execution-plane/quick-compare/${jobId}`
+					: `/api/admin/ops/quick-compare-jobs/${jobId}`;
 			const res = await fetch(path, { credentials: "include" });
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			detailData = (await res.json()) as Record<string, unknown>;
@@ -472,17 +472,17 @@
 		summaryCopied = true;
 	}
 
-	function evaluationHref(cp: Record<string, unknown> | undefined): string | null {
+	function benchmarkHref(cp: Record<string, unknown> | undefined): string | null {
 		if (!cp?.presetId) return null;
 		const definitionId = String(cp.definitionId ?? cp._id ?? "");
 		if (!definitionId) return null;
-		return `/app/workspaces/${cp.presetId}/evaluations/${definitionId}`;
+		return `/app/workspaces/${cp.presetId}/benchmarks/${definitionId}`;
 	}
 
 	async function rerunDetail() {
 		if (!detailId) return;
 		const confirmed = window.confirm(
-			"Start a new run for this evaluation? This spends the tenant's credits.",
+			"Start a new run for this benchmark? This spends the tenant's credits.",
 		);
 		if (!confirmed) return;
 		rerunBusy = true;
@@ -510,7 +510,7 @@
 				detailKind === "eval" || detailKind === "ep-eval"
 					? `/api/admin/ops/eval-runs/${detailId}?action=cancel`
 					: detailKind === "trial" || detailKind === "ep-trial"
-						? `/api/admin/ops/model-matcher-jobs/${detailId}?action=cancel`
+						? `/api/admin/ops/quick-compare-jobs/${detailId}?action=cancel`
 						: `/api/admin/ops/synthesis-jobs/${detailId}?action=cancel`;
 			const res = await fetch(path, { method: "POST", credentials: "include" });
 			if (!res.ok) {
@@ -519,7 +519,7 @@
 			}
 			refreshActiveTab();
 			if (detailKind === "eval" || detailKind === "ep-eval") await openEvalDetail(detailId);
-			else if (detailKind === "trial" || detailKind === "ep-trial") await openModelMatcherDetail(detailId);
+			else if (detailKind === "trial" || detailKind === "ep-trial") await openQuickCompareDetail(detailId);
 			else await openSynthesisDetail(detailId);
 		} catch (err) {
 			alert(err instanceof Error ? err.message : "Cancel failed");
@@ -574,9 +574,9 @@
 		} else if (activeTab === "synthesis") {
 			const _ = [synthesisOffset, filterOrgId, filterStatus];
 			fetchSynthesisJobs();
-		} else if (activeTab === "model-matcher") {
+		} else if (activeTab === "quick-compare") {
 			const _ = [trialOffset, filterOrgId, filterStatus];
-			fetchModelMatcherJobs();
+			fetchQuickCompareJobs();
 		} else {
 			fetchExecutionPlaneJobs();
 		}
@@ -612,7 +612,7 @@
 				{ id: "overview", label: "Overview" },
 				{ id: "evals", label: "Eval runs" },
 				{ id: "synthesis", label: "Synthesis" },
-				{ id: "model-matcher", label: "Model Matcher" },
+				{ id: "quick-compare", label: "Quick Compare" },
 				{ id: "execution-plane", label: "Execution plane" },
 			] as item}
 				<button
@@ -662,7 +662,7 @@
 					class="mt-1 block rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm"
 				>
 					<option value="">All statuses</option>
-					{#each tab === "evals" ? EVAL_STATUSES : tab === "model-matcher" ? TRIAL_STATUSES : SYNTH_STATUSES as s}
+					{#each tab === "evals" ? EVAL_STATUSES : tab === "quick-compare" ? TRIAL_STATUSES : SYNTH_STATUSES as s}
 						<option value={s}>{s}</option>
 					{/each}
 				</select>
@@ -749,9 +749,9 @@
 										<td class="px-3 py-2">{mem.synthesis_jobs_total}</td>
 									</tr>
 									<tr class="border-t border-slate-200 dark:border-gray-700">
-										<td class="px-3 py-2">Model Matcher jobs</td>
-										<td class="px-3 py-2">{mem.model_matcher_jobs_active ?? 0}</td>
-										<td class="px-3 py-2">{mem.model_matcher_jobs_total ?? 0}</td>
+										<td class="px-3 py-2">Quick Compare jobs</td>
+										<td class="px-3 py-2">{mem.quick_compare_jobs_active ?? 0}</td>
+										<td class="px-3 py-2">{mem.quick_compare_jobs_total ?? 0}</td>
 									</tr>
 								</tbody>
 							</table>
@@ -797,7 +797,7 @@
 							</table>
 						</div>
 						<div>
-							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Model Matcher jobs</h3>
+							<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 mb-2">Quick Compare jobs</h3>
 							<p class="text-sm font-medium text-slate-900 dark:text-white mb-2">
 								{cp.trialJobsActive ?? 0} active / {cp.trialJobsTotal ?? 0} total
 							</p>
@@ -1076,7 +1076,7 @@
 				</div>
 			</div>
 		{/if}
-	{:else if tab === "model-matcher"}
+	{:else if tab === "quick-compare"}
 		{#if loading && trialJobs.length === 0}
 			<p class="text-sm text-slate-500">Loading trial jobs…</p>
 		{:else}
@@ -1115,7 +1115,7 @@
 								<td class="px-3 py-2">
 									<button
 										type="button"
-										onclick={() => openModelMatcherDetail(job._id)}
+										onclick={() => openQuickCompareDetail(job._id)}
 										class="text-brand-600 dark:text-brand-400 hover:underline text-sm"
 									>
 										View
@@ -1142,7 +1142,7 @@
 			<p class="text-sm text-slate-600 dark:text-slate-400">
 				In-memory registry: {epOverview.eval_jobs_active}/{epOverview.eval_jobs_total} eval,
 				{epOverview.synthesis_jobs_active}/{epOverview.synthesis_jobs_total} synthesis,
-				{epOverview.model_matcher_jobs_active ?? 0}/{epOverview.model_matcher_jobs_total ?? 0} model matcher active/total
+				{epOverview.quick_compare_jobs_active ?? 0}/{epOverview.quick_compare_jobs_total ?? 0} Quick Compare active/total
 			</p>
 		{/if}
 		<div class="grid gap-6 lg:grid-cols-3">
@@ -1197,7 +1197,7 @@
 				</div>
 			</section>
 			<section>
-				<h3 class="text-sm font-semibold mb-2">Model Matcher jobs (live)</h3>
+				<h3 class="text-sm font-semibold mb-2">Quick Compare jobs (live)</h3>
 				<div class="overflow-x-auto rounded-lg border border-slate-200 dark:border-gray-700">
 					<table class="min-w-full text-sm">
 						<thead class="bg-slate-50 dark:bg-gray-800/50">
@@ -1209,7 +1209,7 @@
 						</thead>
 						<tbody class="divide-y divide-slate-200 dark:divide-gray-700">
 							{#each epTrials as job}
-								<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40 cursor-pointer" onclick={() => openModelMatcherDetail(job.job_id, "ep-trial")}>
+								<tr class="hover:bg-slate-50 dark:hover:bg-gray-800/40 cursor-pointer" onclick={() => openQuickCompareDetail(job.job_id, "ep-trial")}>
 									<td class="px-3 py-2 font-mono text-xs">{job.job_id}</td>
 									<td class="px-3 py-2"><StatusBadge status={job.status} /></td>
 									<td class="px-3 py-2 text-xs">{job.scenario_name ?? "—"}</td>
@@ -1242,10 +1242,10 @@
 							</button>
 						{/if}
 						{#if (detailKind === "eval" || detailKind === "ep-eval") && cp}
-							{@const evaluationLink = evaluationHref(cp)}
-							{#if evaluationLink}
-								<a href={evaluationLink} class="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 dark:border-gray-600 dark:hover:bg-gray-800">
-									Open evaluation
+							{@const benchmarkLink = benchmarkHref(cp)}
+							{#if benchmarkLink}
+								<a href={benchmarkLink} class="rounded-md border border-slate-300 px-2 py-1 text-xs hover:bg-slate-100 dark:border-gray-600 dark:hover:bg-gray-800">
+									Open benchmark
 								</a>
 							{/if}
 							<button type="button" onclick={copySupportSummary} class="btn btn--secondary btn--sm">
@@ -1268,7 +1268,7 @@
 					{#if detailKind === "eval" || detailKind === "ep-eval"}
 						<EvalRunDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{:else if detailKind === "trial" || detailKind === "ep-trial"}
-						<ModelMatcherDetailPanel data={detailData} onOpenJson={openJsonModal} />
+						<QuickCompareDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{:else}
 						<SynthesisDetailPanel data={detailData} onOpenJson={openJsonModal} />
 					{/if}

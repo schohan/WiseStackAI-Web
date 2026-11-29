@@ -15,9 +15,9 @@ For direct JSON-RPC requests, use POST with `Content-Type: application/json` and
 
 ## Polling
 
-`run_model_matcher` and `run_evaluation` return an ID and a non-terminal status. Use that ID to check progress in separate requests.
+`run_quick_compare` and `run_evaluation` return an ID and a non-terminal status. Use that ID to check progress in separate requests.
 
-- For a **model matcher run**, call `get_model_matcher` until the match is `completed`, `failed`, or `cancelled`.
+- For a **Quick Compare run**, call `get_quick_compare` until the match is `completed`, `failed`, or `cancelled`.
 - For an **evaluation**, call `get_evaluation` to check progress. Use `get_evaluation_results` to check results once the evaluation finishes.
 
 Each tool has its own page under MCP in the sidebar, with inputs and a `tools/call` example.

@@ -66,11 +66,11 @@ const workflowByResource: Partial<Record<string, string>> = {
   reports: "Billing & spend",
   datasets: "Datasets",
   "sample-datasets": "Datasets",
-  decisions: "Evaluations",
-  "eval-runs": "Evaluations",
-  evals: "Evaluations",
-  "evaluation-scenarios": "Evaluations",
-  evaluations: "Evaluations",
+  decisions: "Benchmarks",
+  "eval-runs": "Benchmarks",
+  evals: "Benchmarks",
+  "benchmark-scenarios": "Benchmarks",
+  benchmarks: "Benchmarks",
   drift: "Drift monitoring",
   examples: "Examples",
   invites: "Organizations, teams & access",
@@ -87,10 +87,8 @@ const workflowByResource: Partial<Record<string, string>> = {
   providers: "Model catalog & providers",
   registry: "Model catalog & providers",
   "registry-refresh-jobs": "Model catalog & providers",
-  "model-matcher": "Model Matcher",
-  "model-matcher-jobs": "Model Matcher",
-  "trial-jobs": "Model Matcher",
-  trials: "Model Matcher",
+  "quick-compare": "Quick Compare",
+  "quick-compare-jobs": "Quick Compare",
   presets: "Presets & prompts",
   "prompt-templates": "Presets & prompts",
   "quick-prompts": "Presets & prompts",
@@ -117,16 +115,16 @@ export function controlPlaneWorkflow(path: string): string {
   return workflowByResource[area ?? ""] ?? "Other";
 }
 
-const evaluationSteps = new Map([
-  ["POST /api/orgs/{orgId}/evaluations", "Create evaluation"],
-  ["POST /api/orgs/{orgId}/evaluations/{evaluationId}/run", "Run evaluation"],
-  ["GET /api/orgs/{orgId}/evaluations/{evaluationId}", "Check evaluation status"],
-  ["GET /api/orgs/{orgId}/evaluations/{evaluationId}/results", "Get evaluation results"],
-  ["GET /api/orgs/{orgId}/evaluations/{evaluationId}/traces", "Get evaluation traces"],
+const benchmarkSteps = new Map([
+  ["POST /api/orgs/{orgId}/benchmarks", "Create benchmark"],
+  ["POST /api/orgs/{orgId}/benchmarks/{benchmarkId}/run", "Run benchmark"],
+  ["GET /api/orgs/{orgId}/benchmarks/{benchmarkId}", "Check benchmark status"],
+  ["GET /api/orgs/{orgId}/benchmarks/{benchmarkId}/results", "Get benchmark results"],
+  ["GET /api/orgs/{orgId}/benchmarks/{benchmarkId}/traces", "Get benchmark traces"],
 ]);
 
 export function controlPlaneOperationLabel(operation: ControlPlaneOperation): string | undefined {
-  return evaluationSteps.get(operation.method + " " + operation.path);
+  return benchmarkSteps.get(operation.method + " " + operation.path);
 }
 
 export function groupControlPlaneOperations(operations: ControlPlaneOperation[]) {
@@ -137,12 +135,12 @@ export function groupControlPlaneOperations(operations: ControlPlaneOperation[])
     group.push(operation);
     groups.set(name, group);
   }
-  const steps = [...evaluationSteps.values()];
+  const steps = [...benchmarkSteps.values()];
   const stepOrder = (operation: ControlPlaneOperation) => {
     const label = controlPlaneOperationLabel(operation);
     return label ? steps.indexOf(label) : steps.length;
   };
-  groups.get("Evaluations")?.sort((a, b) => stepOrder(a) - stepOrder(b));
+  groups.get("Benchmarks")?.sort((a, b) => stepOrder(a) - stepOrder(b));
   return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([name, entries]) => ({ name, entries }));
 }
 
@@ -164,21 +162,21 @@ export const CONTROL_PLANE_COUNTERPARTS: Record<string, string> = {
   "admin-overview": "GET /api/admin/ops/overview",
   "admin-evals": "GET /api/admin/ops/eval-runs",
   "admin-synthesis-list": "GET /api/admin/ops/synthesis-jobs",
-  "admin-matcher-list": "GET /api/admin/ops/model-matcher-jobs",
+  "admin-matcher-list": "GET /api/admin/ops/quick-compare-jobs",
   "admin-eval": "GET /api/admin/ops/execution-plane/evals/{jobId}",
   "admin-synthesis": "GET /api/admin/ops/execution-plane/synthesis/{jobId}",
-  "admin-matcher": "GET /api/admin/ops/execution-plane/model-matcher/{jobId}",
-  "evals-run": "POST /api/orgs/{orgId}/evaluations/{evaluationId}/run",
-  "evals-status": "GET /api/orgs/{orgId}/evaluations/{evaluationId}",
-  "evals-results": "GET /api/orgs/{orgId}/evaluations/{evaluationId}/results",
-  "evals-trace": "GET /api/orgs/{orgId}/evaluations/{evaluationId}/traces",
-  "evals-cancel": "DELETE /api/orgs/{orgId}/evaluations/{evaluationId}",
+  "admin-matcher": "GET /api/admin/ops/execution-plane/quick-compare/{jobId}",
+  "evals-run": "POST /api/orgs/{orgId}/benchmarks/{benchmarkId}/run",
+  "evals-status": "GET /api/orgs/{orgId}/benchmarks/{benchmarkId}",
+  "evals-results": "GET /api/orgs/{orgId}/benchmarks/{benchmarkId}/results",
+  "evals-trace": "GET /api/orgs/{orgId}/benchmarks/{benchmarkId}/traces",
+  "evals-cancel": "DELETE /api/orgs/{orgId}/benchmarks/{benchmarkId}",
   "synthesis-run": "POST /api/orgs/{orgId}/datasets/synthesis-jobs",
   "synthesis-status": "GET /api/orgs/{orgId}/datasets/synthesis-jobs/{jobId}",
   "synthesis-results": "GET /api/orgs/{orgId}/datasets/synthesis-jobs/{jobId}",
   "synthesis-cancel": "DELETE /api/orgs/{orgId}/datasets/synthesis-jobs/{jobId}",
-  "matcher-run": "POST /api/orgs/{orgId}/model-matcher",
-  "matcher-status": "GET /api/orgs/{orgId}/model-matcher/{matchId}",
-  "matcher-results": "GET /api/orgs/{orgId}/model-matcher/{matchId}",
-  "matcher-cancel": "DELETE /api/orgs/{orgId}/model-matcher/{matchId}",
+  "matcher-run": "POST /api/orgs/{orgId}/quick-compare",
+  "matcher-status": "GET /api/orgs/{orgId}/quick-compare/{matchId}",
+  "matcher-results": "GET /api/orgs/{orgId}/quick-compare/{matchId}",
+  "matcher-cancel": "DELETE /api/orgs/{orgId}/quick-compare/{matchId}",
 };

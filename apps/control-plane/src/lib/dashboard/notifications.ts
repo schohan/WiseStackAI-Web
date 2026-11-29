@@ -3,8 +3,8 @@ import type { DriftAlertSummary } from "../features/drift/workflows/watch/drift.
 
 export type DashboardNotificationType =
 	| "drift"
-	| "evaluation_completed"
-	| "evaluation_running";
+	| "benchmark_completed"
+	| "benchmark_running";
 
 export interface DashboardNotification {
 	id: string;
@@ -16,7 +16,7 @@ export interface DashboardNotification {
 	occurredAt: string;
 }
 
-interface EvaluationNotificationSource {
+interface BenchmarkNotificationSource {
 	_id: { toString(): string };
 	name?: string;
 	status: string;
@@ -31,7 +31,7 @@ interface EvaluationNotificationSource {
 
 export function buildDashboardNotifications(
 	driftAlerts: DriftAlertSummary[],
-	recentEvaluations: EvaluationNotificationSource[],
+	recentBenchmarks: BenchmarkNotificationSource[],
 	limit = 12,
 ): DashboardNotification[] {
 	const items: DashboardNotification[] = [];
@@ -42,31 +42,31 @@ export function buildDashboardNotifications(
 			type: "drift",
 			title: alert.presetName ?? "Workspace drift",
 			message: alert.message,
-			href: alert.presetId && alert.evaluationId
-				? `${FIND_ROUTES.workspaceEvaluationDetail(alert.presetId, alert.evaluationId)}?driftAlert=${encodeURIComponent(alert.alertId)}`
+			href: alert.presetId && alert.benchmarkId
+				? `${FIND_ROUTES.workspaceBenchmarkDetail(alert.presetId, alert.benchmarkId)}?driftAlert=${encodeURIComponent(alert.alertId)}`
 				: FIND_ROUTES.hub,
 			severity: alert.severity,
 			occurredAt: alert.detectedAt,
 		});
 	}
 
-	for (const evaluation of recentEvaluations) {
-		const evaluationId = evaluation._id.toString();
-		const presetId = evaluation.presetId?.toString();
-		const name = evaluation.name ?? "Evaluation";
+	for (const benchmark of recentBenchmarks) {
+		const benchmarkId = benchmark._id.toString();
+		const presetId = benchmark.presetId?.toString();
+		const name = benchmark.name ?? "Benchmark";
 		const occurredAt =
-			evaluation.completedAt?.toISOString() ??
-			evaluation.createdAt?.toISOString() ??
+			benchmark.completedAt?.toISOString() ??
+			benchmark.createdAt?.toISOString() ??
 			new Date().toISOString();
 
-		if (evaluation.status === "running" || evaluation.status === "queued") {
+		if (benchmark.status === "running" || benchmark.status === "queued") {
 			items.push({
-				id: `eval-running:${evaluationId}`,
-				type: "evaluation_running",
+				id: `eval-running:${benchmarkId}`,
+				type: "benchmark_running",
 				title: name,
-				message: "Evaluation is running",
+				message: "Benchmark is running",
 				href: presetId
-					? FIND_ROUTES.workspaceEvaluations(presetId)
+					? FIND_ROUTES.workspaceBenchmarks(presetId)
 					: FIND_ROUTES.hub,
 				severity: "info",
 				occurredAt,
@@ -74,25 +74,25 @@ export function buildDashboardNotifications(
 			continue;
 		}
 
-		if (evaluation.status !== "completed") continue;
+		if (benchmark.status !== "completed") continue;
 
-		const modelName = evaluation.recommendations?.selectedModel?.modelName;
-		const providerName = evaluation.recommendations?.selectedModel?.providerName;
-		const tier = evaluation.recommendations?.selectedTier;
-		let message = "Evaluation completed";
+		const modelName = benchmark.recommendations?.selectedModel?.modelName;
+		const providerName = benchmark.recommendations?.selectedModel?.providerName;
+		const tier = benchmark.recommendations?.selectedTier;
+		let message = "Benchmark completed";
 		if (modelName) {
 			message = providerName ? `${modelName} via ${providerName}` : modelName;
 		}
 		if (tier) message = `${message} · ${tier}`;
 
 		items.push({
-			id: `eval-done:${evaluationId}`,
-			type: "evaluation_completed",
+			id: `eval-done:${benchmarkId}`,
+			type: "benchmark_completed",
 			title: name,
 			message,
 			href: presetId
-				? FIND_ROUTES.workspaceEvaluationResults(presetId, evaluationId)
-				: FIND_ROUTES.evaluationResults(evaluationId),
+				? FIND_ROUTES.workspaceBenchmarkResults(presetId, benchmarkId)
+				: FIND_ROUTES.benchmarkResults(benchmarkId),
 			severity: "info",
 			occurredAt,
 		});

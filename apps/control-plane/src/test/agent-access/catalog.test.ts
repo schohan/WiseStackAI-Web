@@ -26,17 +26,17 @@ describe("capability catalog", () => {
     expect(new Set(routes).size).toBe(routes.length);
   });
 
-  it("marks matcher and evaluation runs as poll operations with an id", () => {
-    for (const tool of ["run_model_matcher", "run_evaluation"]) {
+  it("marks matcher and benchmark runs as poll operations with an id", () => {
+    for (const tool of ["run_quick_compare", "run_benchmark"]) {
       const entry = listCapabilities().find((item) => item.mcpTool === tool);
       expect(entry?.completion).toBe("poll");
       const names = entry?.resultFields.map((field) => field.name) ?? [];
-      expect(names.some((name) => name === "matchId" || name === "evaluationId")).toBe(true);
+      expect(names.some((name) => name === "matchId" || name === "benchmarkId")).toBe(true);
     }
   });
 
   it("uses the scoring category and query parameter names accepted by each transport", () => {
-    for (const id of ["find-cheap-models", "estimate-model-matcher"]) {
+    for (const id of ["find-cheap-models", "estimate-quick-compare"]) {
       const entry = listCapabilities().find((item) => item.id === id);
       expect(entry?.example.mcpArguments.categoryId).toBe("text-generation");
       expect(entry?.example.curl).toContain("?category=text-generation&topN=");
@@ -67,8 +67,8 @@ describe("discovery documents", () => {
     ]);
     expect(card.skills.map((skill) => skill.id)).toEqual([
       "find-cheap-models",
-      "run-model-matcher",
-      "run-evaluation",
+      "run-quick-compare",
+      "run-benchmark",
       "billing",
     ]);
     expect(JSON.stringify(card)).toContain("bearer");

@@ -145,12 +145,12 @@ export const email = {
   },
 } as const;
 
-// ─── Evaluation backend (job API; mock in dev via test/support/execution-plane) ───
+// ─── Benchmark backend (job API; mock in dev via test/support/execution-plane) ───
 
-export const evaluationBackend = {
+export const benchmarkBackend = {
   get baseUrl(): string {
     return (
-      getEnv("EVALUATION_BACKEND_URL") ??
+      getEnv("BENCHMARK_BACKEND_URL") ??
       getEnv("EXECUTION_PLANE_URL") ??
       "http://localhost:8001"
     );

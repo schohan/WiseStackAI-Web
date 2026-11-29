@@ -13,8 +13,8 @@ append-only audit event.
   Platform credits remain a distinct category and are never netted against
   projected inference or observed test costs.
 - **Decision audit** captures the organization decision/governance audit trail.
-- **Compliance conformity** captures current champion posture and the policies
-  used for evaluation.
+- **Compliance conformity** captures current approved model posture and the policies
+  used for benchmark.
 
 Exports are JSON and CSV only. Generation is synchronous. PDF rendering,
 background jobs, and object storage are explicitly out of scope.

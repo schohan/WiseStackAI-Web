@@ -174,7 +174,7 @@ export class GoldenSynthesisService {
       datasetDescription: input.description?.trim(),
       datasetScope: input.scope,
       presetId: input.presetId ? new ObjectId(input.presetId) : undefined,
-      evaluationId: input.evaluationId ? new ObjectId(input.evaluationId) : undefined,
+      benchmarkId: input.benchmarkId ? new ObjectId(input.benchmarkId) : undefined,
       projectId: input.projectId ? new ObjectId(input.projectId) : undefined,
       createdAt: new Date(),
       updatedAt: new Date(),
@@ -344,7 +344,7 @@ export class GoldenSynthesisService {
       {
         scope: job.datasetScope ?? "team",
         teamId: job.teamId?.toString() ?? null,
-        evaluationId: job.datasetScope === "evaluation" ? job.evaluationId?.toString() : undefined,
+        benchmarkId: job.datasetScope === "benchmark" ? job.benchmarkId?.toString() : undefined,
         presetId: job.presetId?.toString(),
         projectId: job.projectId?.toString(),
         name: job.datasetName ?? "Synthesized dataset",

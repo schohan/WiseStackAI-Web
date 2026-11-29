@@ -2,7 +2,7 @@
 
 For a workflow-level overview, see the [application feature inventory](../application-features.md).
 
-Start here when the work is a product capability (model ingestion, evaluations, billing) rather than a platform module (auth, RBAC, audit).
+Start here when the work is a product capability (model ingestion, benchmarks, billing) rather than a platform module (auth, RBAC, audit).
 
 A feature is one capability you can explain in one sentence. A workflow is one operator task inside that feature. A feature is **moved** only when its domain code lives under `apps/control-plane/src/lib/features/<feature>/` and this dossier matches that tree. Until then the dossier, if it exists, is a map onto the current `apps/control-plane/src/lib/modules/` folders.
 
@@ -45,9 +45,9 @@ Update the spec in the same change as the code.
 | 1 | [Model ingestion](model-ingestion/README.md) | Moved | `apps/control-plane/src/lib/features/model-ingestion/` |
 | 2 | [Model registry](model-registry/README.md) | Moved | `apps/control-plane/src/lib/features/model-registry/workflows/catalog/` |
 | 3 | [Model scoring](model-scoring/README.md) | Moved | `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/` |
-| 4 | [Model matcher](model-matcher/README.md) | Moved | `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/` |
+| 4 | [Quick Compare](quick-compare/README.md) | Moved | `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/` |
 | 5 | [Model collections](model-collections/README.md) | Moved | `apps/control-plane/src/lib/features/model-collections/workflows/collections/` |
-| 6 | [Evaluations](evaluations/README.md) | Moved | `apps/control-plane/src/lib/features/evaluations/workflows/runs/` |
+| 6 | [Benchmarks](benchmarks/README.md) | Moved | `apps/control-plane/src/lib/features/benchmarks/workflows/runs/` |
 | 7 | [Golden datasets](golden-datasets/README.md), [golden synthesis](golden-synthesis/README.md) | Moved | `apps/control-plane/src/lib/features/golden-datasets/workflows/datasets/`, `apps/control-plane/src/lib/features/golden-synthesis/workflows/synthesis/` |
 | 8 | [Drift](drift/README.md) | Moved | `apps/control-plane/src/lib/features/drift/workflows/watch/` |
 | 9 | [FinOps](finops/README.md) | Moved | `apps/control-plane/src/lib/features/finops/workflows/portfolio/` |

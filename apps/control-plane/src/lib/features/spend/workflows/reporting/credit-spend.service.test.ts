@@ -13,8 +13,8 @@ import { BillingRepository } from "../../../billing/workflows/accounts/billing.r
 import { TEAMS_COLLECTION } from "../../../../modules/teams/team.schema.js";
 import { PROJECTS_COLLECTION } from "../../../../modules/project/project.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organization.schema.js";
-import { EVALUATIONS_COLLECTION } from "../../../evaluations/workflows/runs/evaluation.schema.js";
-import { MODEL_MATCHERS_COLLECTION } from "../../../model-matcher/workflows/matcher/model-matcher.schema.js";
+import { BENCHMARKS_COLLECTION } from "../../../benchmarks/workflows/runs/benchmark.schema.js";
+import { QUICK_COMPARES_COLLECTION } from "../../../quick-compare/workflows/quick-compare/quick-compare.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../../model-registry/workflows/catalog/model-registry.schema.js";
 import { CreditSpendService } from "./credit-spend.service.js";
 import { backfillCreditSpend } from "./credit-spend-backfill.js";
@@ -103,9 +103,9 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -9,
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         activityId: evalId.toString(),
-        evaluationId: evalId,
+        benchmarkId: evalId,
         teamId: teamA,
         projectId: projectA,
         models,
@@ -115,9 +115,9 @@ describe("CreditSpendService", () => {
         organizationId: testOrgId,
         amount: 9,
         reason: "refund",
-        spendReason: "evaluation_run",
+        spendReason: "benchmark_run",
         activityId: evalId.toString(),
-        evaluationId: evalId,
+        benchmarkId: evalId,
         teamId: teamA,
         projectId: projectA,
         models: models.map((line) => ({ ...line, credits: -line.credits })),
@@ -126,7 +126,7 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -4,
-        reason: "model_matcher",
+        reason: "quick_compare",
         activityId: "match-1",
         teamId: teamB,
         projectId: null,
@@ -141,7 +141,7 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -2,
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         activityId: "old-eval",
         teamId: teamA,
         createdAt: new Date("2026-05-20T12:00:00Z"),
@@ -158,8 +158,8 @@ describe("CreditSpendService", () => {
     expect(summary.totalAdded).toBe(100);
     expect(summary.byTeam[0]).toMatchObject({ id: teamB.toString(), name: "Research", credits: 4 });
     expect(summary.byProject.find((row) => row.name === "Launch")).toBeUndefined();
-    expect(summary.byReason.find((row) => row.reason === "model_matcher")?.credits).toBe(4);
-    expect(summary.byReason.find((row) => row.reason === "evaluation_run")).toBeUndefined();
+    expect(summary.byReason.find((row) => row.reason === "quick_compare")?.credits).toBe(4);
+    expect(summary.byReason.find((row) => row.reason === "benchmark_run")).toBeUndefined();
     expect(summary.byModel).toHaveLength(0);
     expect(summary.topRuns[0]?.activityId).toBe("match-1");
   });
@@ -170,7 +170,7 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -2,
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         activityId: "run-1",
         models: [
           {
@@ -189,7 +189,7 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -3,
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         activityId: "run-2",
         models: [
           {
@@ -264,8 +264,8 @@ describe("CreditSpendService", () => {
     ]);
     const createdAt = new Date();
     await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertMany([
-      { organizationId: testOrgId, amount: -30, reason: "evaluation_run", createdAt },
-      { organizationId: testOrgId, amount: 10, reason: "refund", spendReason: "evaluation_run", createdAt },
+      { organizationId: testOrgId, amount: -30, reason: "benchmark_run", createdAt },
+      { organizationId: testOrgId, amount: 10, reason: "refund", spendReason: "benchmark_run", createdAt },
       { organizationId: other, amount: -5, reason: "quick_prompt", createdAt },
       { organizationId: other, amount: 100, reason: "top_up", createdAt },
     ]);
@@ -289,7 +289,7 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -4,
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         activityId: "eval-ada",
         createdBy: ada,
         createdAt: now,
@@ -297,7 +297,7 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -1,
-        reason: "model_matcher",
+        reason: "quick_compare",
         activityId: "match-grace",
         createdBy: grace,
         createdAt: now,
@@ -329,7 +329,7 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -3,
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         activityId: "older-run",
         createdBy: actor,
         createdAt: older,
@@ -337,7 +337,7 @@ describe("CreditSpendService", () => {
       {
         organizationId: testOrgId,
         amount: -8,
-        reason: "model_matcher",
+        reason: "quick_compare",
         activityId: "newer-run",
         createdBy: actor,
         createdAt: newer,
@@ -370,11 +370,11 @@ describe("CreditSpendService", () => {
 
 describe("credit spend backfill", () => {
   it("fills eval and model-match scope once and marks rates as backfill", async () => {
-    const evaluationId = new ObjectId();
+    const benchmarkId = new ObjectId();
     const teamId = new ObjectId();
     const presetId = new ObjectId();
     const modelId = new ObjectId();
-    const matcherId = new ObjectId();
+    const quickCompareId = new ObjectId();
     const chargeId = new ObjectId();
     await db.collection(STAGED_MODELS_COLLECTION).insertOne({
       _id: modelId,
@@ -382,16 +382,16 @@ describe("credit spend backfill", () => {
       displayName: "Alpha",
       pricing: { input1kTokens: 1.5, output1kTokens: 2.5, currency: "USD" },
     });
-    await db.collection(EVALUATIONS_COLLECTION).insertOne({
-      _id: evaluationId,
+    await db.collection(BENCHMARKS_COLLECTION).insertOne({
+      _id: benchmarkId,
       organizationId: testOrgId,
       teamId,
       presetId,
       modelIds: [modelId],
       name: "Nightly",
     });
-    await db.collection(MODEL_MATCHERS_COLLECTION).insertOne({
-      _id: matcherId,
+    await db.collection(QUICK_COMPARES_COLLECTION).insertOne({
+      _id: quickCompareId,
       organizationId: testOrgId,
       teamId,
       presetId,
@@ -409,23 +409,23 @@ describe("credit spend backfill", () => {
         _id: chargeId,
         organizationId: testOrgId,
         amount: -4,
-        reason: "evaluation_run",
-        evaluationId,
+        reason: "benchmark_run",
+        benchmarkId,
         createdAt: new Date(),
       },
       {
         organizationId: testOrgId,
         amount: -2,
-        reason: "model_matcher",
-        referenceId: matcherId.toString(),
+        reason: "quick_compare",
+        referenceId: quickCompareId.toString(),
         createdAt: new Date(),
       },
       {
         organizationId: testOrgId,
         amount: 4,
         reason: "refund",
-        referenceId: evaluationId.toString(),
-        evaluationId,
+        referenceId: benchmarkId.toString(),
+        benchmarkId,
         createdAt: new Date(),
       },
     ]);
@@ -440,7 +440,7 @@ describe("credit spend backfill", () => {
     const evalCharge = await db
       .collection(CREDIT_USAGE_RECORDS_COLLECTION)
       .findOne({ _id: chargeId });
-    expect(evalCharge?.activityId).toBe(evaluationId.toString());
+    expect(evalCharge?.activityId).toBe(benchmarkId.toString());
     expect(evalCharge?.teamId).toEqual(teamId);
     expect(evalCharge?.workspaceId).toEqual(presetId);
     expect(evalCharge?.models?.[0]?.rateSource).toBe("backfill");
@@ -451,7 +451,7 @@ describe("credit spend backfill", () => {
     );
 
     const refund = await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).findOne({ reason: "refund" });
-    expect(refund?.spendReason).toBe("evaluation_run");
+    expect(refund?.spendReason).toBe("benchmark_run");
     expect(refund?.reversesUsageId).toEqual(chargeId);
     expect(refund?.teamId).toEqual(teamId);
     expect(refund?.models?.reduce((sum: number, line: { credits: number }) => sum + line.credits, 0)).toBeCloseTo(
@@ -507,7 +507,7 @@ describe("GET credit spend routes", () => {
     await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertOne({
       organizationId: testOrgId,
       amount: -3,
-      reason: "evaluation_run",
+      reason: "benchmark_run",
       activityId: "eval-1",
       createdBy: member,
       createdAt: new Date(),
@@ -574,7 +574,7 @@ describe("GET credit spend routes", () => {
       {
         organizationId: testOrgId,
         amount: -9,
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         activityId: "theirs",
         createdBy: other,
         createdAt,

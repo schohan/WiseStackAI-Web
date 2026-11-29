@@ -1,6 +1,6 @@
 import { InsufficientCreditsError } from "../billing/workflows/accounts/billing.schema";
 import { DatasetLimitError } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
-import { ModelMatcherFeatureDisabledError } from "../model-matcher/workflows/matcher/model-matcher.schema";
+import { QuickCompareFeatureDisabledError } from "../quick-compare/workflows/quick-compare/quick-compare.schema";
 import {
   ExampleInFlightError,
   ExampleMockModeError,
@@ -34,7 +34,7 @@ export function exampleErrorResponse(err: unknown): Response {
   if (err instanceof DatasetLimitError) {
     return exampleJson({ error: err.message, code: "DATASET_LIMIT" }, 409);
   }
-  if (err instanceof ModelMatcherFeatureDisabledError) {
+  if (err instanceof QuickCompareFeatureDisabledError) {
     return exampleJson({ error: err.message, code: "FEATURE_DISABLED" }, 403);
   }
   const message = err instanceof Error ? err.message : "Example request failed";

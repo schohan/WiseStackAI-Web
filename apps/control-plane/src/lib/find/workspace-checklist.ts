@@ -3,9 +3,9 @@
  * ("new use case to approved model in days"), derived read-only from
  * existing workspace data and progress stages.
  */
-import { FIND_ROUTES, resumeEvaluationCandidatesHref } from "./routes";
-import { getEvaluationProgress } from "./workspace-progress";
-import type { WorkspaceEvaluation, WorkspaceProgressStage } from "./types";
+import { FIND_ROUTES, resumeBenchmarkCandidatesHref } from "./routes";
+import { getBenchmarkProgress } from "./workspace-progress";
+import type { WorkspaceBenchmark, WorkspaceProgressStage } from "./types";
 
 export type ChecklistStepId =
 	| "workspace"
@@ -49,70 +49,70 @@ const STAGE_ORDER: WorkspaceProgressStage[] = [
 	"monitoring",
 ];
 
-function stageRank(evaluation: WorkspaceEvaluation): number {
-	return STAGE_ORDER.indexOf(getEvaluationProgress(evaluation).stage);
+function stageRank(benchmark: WorkspaceBenchmark): number {
+	return STAGE_ORDER.indexOf(getBenchmarkProgress(benchmark).stage);
 }
 
-/** Most advanced evaluation; ties broken by most recently updated. */
-export function pickFocusEvaluation(
-	evaluations: WorkspaceEvaluation[],
-): WorkspaceEvaluation | null {
-	let best: WorkspaceEvaluation | null = null;
-	for (const evaluation of evaluations) {
+/** Most advanced benchmark; ties broken by most recently updated. */
+export function pickFocusBenchmark(
+	benchmarks: WorkspaceBenchmark[],
+): WorkspaceBenchmark | null {
+	let best: WorkspaceBenchmark | null = null;
+	for (const benchmark of benchmarks) {
 		if (!best) {
-			best = evaluation;
+			best = benchmark;
 			continue;
 		}
-		const diff = stageRank(evaluation) - stageRank(best);
+		const diff = stageRank(benchmark) - stageRank(best);
 		if (
 			diff > 0 ||
 			(diff === 0 &&
-				new Date(evaluation.updatedAt).getTime() > new Date(best.updatedAt).getTime())
+				new Date(benchmark.updatedAt).getTime() > new Date(best.updatedAt).getTime())
 		) {
-			best = evaluation;
+			best = benchmark;
 		}
 	}
 	return best;
 }
 
-function hasModels(evaluation: WorkspaceEvaluation): boolean {
+function hasModels(benchmark: WorkspaceBenchmark): boolean {
 	return (
-		(evaluation.shortlistedModelIds?.length ?? 0) > 0 || (evaluation.modelIds?.length ?? 0) > 0
+		(benchmark.shortlistedModelIds?.length ?? 0) > 0 || (benchmark.modelIds?.length ?? 0) > 0
 	);
 }
 
 export function buildWorkspaceChecklist(
 	workspaceId: string,
-	evaluations: WorkspaceEvaluation[] = [],
+	benchmarks: WorkspaceBenchmark[] = [],
 	matches: ChecklistMatch[] = [],
 ): WorkspaceChecklist {
-	const focus = pickFocusEvaluation(evaluations);
+	const focus = pickFocusBenchmark(benchmarks);
 	const focusStage = focus ? stageRank(focus) : -1;
 	const evaluatedRank = STAGE_ORDER.indexOf("evaluated");
 
 	const activeMatches = matches.filter((m) => !m.archivedAt);
 	const shortlistDone =
-		activeMatches.some((m) => m.status === "completed") || evaluations.some(hasModels);
-	const datasetDone = evaluations.some((e) => Boolean(e.datasetId));
-	const evaluateDone = evaluations.some((e) => stageRank(e) >= evaluatedRank);
-	const recommendationDone = evaluations.some(
-		(e) => Boolean(e.championSelection) || e.championProposal?.status === "proposed",
+		activeMatches.some((m) => m.status === "completed") || benchmarks.some(hasModels);
+	const datasetDone = benchmarks.some((e) => Boolean(e.datasetId));
+	const evaluateDone = benchmarks.some((e) => stageRank(e) >= evaluatedRank);
+	const recommendationDone = benchmarks.some(
+		(e) => Boolean(e.approvedModel) || e.recommendation?.status === "proposed",
 	);
 	const awaitingApproval =
-		!evaluations.some((e) => Boolean(e.championSelection)) &&
-		evaluations.some((e) => e.championProposal?.status === "proposed");
-	const monitorDone = evaluations.some(
-		(e) => Boolean(e.championSelection) && Boolean(e.driftWatch?.enabled),
+		!benchmarks.some((e) => Boolean(e.approvedModel)) &&
+		benchmarks.some((e) => e.recommendation?.status === "proposed");
+	const monitorDone = benchmarks.some(
+		(e) => Boolean(e.approvedModel) && Boolean(e.driftWatch?.enabled),
 	);
 
-	const newEvaluationHref = FIND_ROUTES.workspaceEvaluationNew(workspaceId);
+	const newBenchmarkHref = FIND_ROUTES.workspaceBenchmarkNew(workspaceId);
 	const focusDraftHref =
 		focus && focus.status === "draft"
-			? resumeEvaluationCandidatesHref(workspaceId, focus._id)
-			: newEvaluationHref;
+			? resumeBenchmarkCandidatesHref(workspaceId, focus._id)
+			: newBenchmarkHref;
 	const focusResultsHref =
 		focus && focusStage >= evaluatedRank
-			? FIND_ROUTES.workspaceEvaluationResults(workspaceId, focus._id)
+			? FIND_ROUTES.workspaceBenchmarkResults(workspaceId, focus._id)
 			: undefined;
 
 	const steps: ChecklistStep[] = [
@@ -125,10 +125,10 @@ export function buildWorkspaceChecklist(
 		{
 			id: "shortlist",
 			label: "Shortlist models",
-			description: "Run Model Matcher on a real prompt to get a top-N shortlist.",
+			description: "Run a Quick Compare on a real prompt to get a top-N shortlist.",
 			done: shortlistDone,
-			href: FIND_ROUTES.workspaceModelMatcherNew(workspaceId),
-			ctaLabel: "New match",
+			href: FIND_ROUTES.workspaceQuickCompareNew(workspaceId),
+			ctaLabel: "New Quick Compare",
 		},
 		{
 			id: "dataset",
@@ -136,15 +136,15 @@ export function buildWorkspaceChecklist(
 			description: "Generate test cases from your own documents and review them.",
 			done: datasetDone,
 			href: focusDraftHref,
-			ctaLabel: focus?.status === "draft" ? "Add dataset" : "Start evaluation",
+			ctaLabel: focus?.status === "draft" ? "Add dataset" : "Start benchmark",
 		},
 		{
 			id: "evaluate",
-			label: "Evaluate the shortlist",
+			label: "Benchmark the shortlist",
 			description: "Score the shortlisted models on your dataset.",
 			done: evaluateDone,
 			href: focusDraftHref,
-			ctaLabel: focus?.status === "draft" ? "Continue evaluation" : "Start evaluation",
+			ctaLabel: focus?.status === "draft" ? "Continue benchmark" : "Start benchmark",
 		},
 		{
 			id: "recommendation",
@@ -158,8 +158,8 @@ export function buildWorkspaceChecklist(
 			id: "approve_monitor",
 			label: "Approve and turn on drift watch",
 			description: awaitingApproval
-				? "Waiting for a reviewer to approve the proposed model."
-				: "A reviewer approves the chosen model; then turn on drift watch.",
+				? "Waiting for a reviewer to approve the recommended model."
+				: "A reviewer approves the recommended model; then turn on drift watch.",
 			done: monitorDone,
 			href: focusResultsHref,
 			ctaLabel: awaitingApproval ? "Review decision" : "Open decision",

@@ -36,14 +36,14 @@ function services(): ToolServices {
     matcher: {
       estimateForCategory: async () => ({}) as never,
       createAndRun: async () => ({ _id: matchId, status: "queued" }) as never,
-      getModelMatcher: async () => ({ _id: matchId, status: "completed" }) as never,
+      getQuickCompare: async () => ({ _id: matchId, status: "completed" }) as never,
       setWinner: async () => ({}) as never,
     },
-    evaluations: {
+    benchmarks: {
       getEstimatedCreditCost: async () => ({}) as never,
-      createEvaluation: async () => ({ _id: new ObjectId(), status: "active" }) as never,
-      runEvaluation: async () => ({ _id: new ObjectId(), status: "queued" }) as never,
-      getEvaluation: async () => ({ _id: new ObjectId(), status: "queued" }) as never,
+      createBenchmark: async () => ({ _id: new ObjectId(), status: "active" }) as never,
+      runBenchmark: async () => ({ _id: new ObjectId(), status: "queued" }) as never,
+      getBenchmark: async () => ({ _id: new ObjectId(), status: "queued" }) as never,
       getResults: async () => ({ results: [], total: 0, skip: 0, limit: 20 }),
     },
     billing: { getBalance: async () => 1, getBillingStatus: async () => ({}) as never },
@@ -126,7 +126,7 @@ beforeEach(async () => {
     hashedKey: createHash("sha256").update(rawKey()).digest("hex"),
     label: "a2a",
     scope: "organization",
-    permissions: ["modelMatcher.run", "billing.view"],
+    permissions: ["quickCompare.run", "billing.view"],
     createdBy: userId,
     status: "active",
     createdAt: new Date(),
@@ -142,7 +142,7 @@ describe("A2A tasks", () => {
       params: {
         message: {
           metadata: {
-            skill: "run-model-matcher",
+            skill: "run-quick-compare",
             input: { presetId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
           },
         },
@@ -160,12 +160,12 @@ describe("A2A tasks", () => {
     expect(fetchedBody.result.status).toBe("completed");
   });
 
-  it("rejects an evaluation task when the key lacks evaluation.run", async () => {
+  it("rejects a benchmark task when the key lacks benchmark.run", async () => {
     const response = await send(rawKey(), {
       jsonrpc: "2.0",
       id: 3,
       method: "message/send",
-      params: { message: { metadata: { skill: "run-evaluation", input: { evaluationId: "x" } } } },
+      params: { message: { metadata: { skill: "run-benchmark", input: { benchmarkId: "x" } } } },
     });
     expect(response.status).toBe(403);
     const body = (await response.json()) as { code: string };

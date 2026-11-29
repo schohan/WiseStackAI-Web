@@ -1,16 +1,16 @@
 import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { ModelMatcherRunOutput } from "@contracts";
+import type { QuickCompareRunOutput } from "@contracts";
 
-type GeneratedAsset = NonNullable<ModelMatcherRunOutput["assets"]>[number];
+type GeneratedAsset = NonNullable<QuickCompareRunOutput["assets"]>[number];
 
 const MEDIA_KINDS = ["image", "audio", "video"] as const;
 type MediaKind = (typeof MEDIA_KINDS)[number];
 
 const clipPath = resolve(
   dirname(fileURLToPath(import.meta.url)),
-  "../../../../apps/execution-plane/app/jobs/model_matcher/fixtures/mock-clip.mp4",
+  "../../../../apps/execution-plane/app/jobs/quick_compare/fixtures/mock-clip.mp4",
 );
 const videoDataUri = `data:video/mp4;base64,${readFileSync(clipPath).toString("base64")}`;
 

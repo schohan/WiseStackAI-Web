@@ -173,7 +173,7 @@
 							Show all prompts
 						</a>
 					{:else}
-						<p class="page-lede">Reusable text for Try this model and Model Matcher.</p>
+						<p class="page-lede">Reusable text for Try this model and Quick Compare.</p>
 					{/if}
 				</div>
 				{#if canCreate}

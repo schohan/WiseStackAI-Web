@@ -2,14 +2,14 @@
 
 ## Responsibility
 
-Compute and serve **aggregated evaluation metrics** for an organization, project, model, or scenario across time. Powers the dashboards described in §E (Metrics Dashboard) of `eval-requirements.md`: trend analysis, historical comparison, and the "what changed since last run?" view.
+Compute and serve **aggregated benchmark metrics** for an organization, project, model, or scenario across time. Powers the dashboards described in §E (Metrics Dashboard) of `eval-requirements.md`: trend analysis, historical comparison, and the "what changed since last run?" view.
 
 The Python Execution Plane computes raw per-run metrics. This module rolls those raw metrics up into time-series, ranked tables, and pareto frontiers consumed by the UI.
 
 ## Position in the architecture
 
 ```
-EvaluationResult  ──► Control Plane (callback) ──► EvalOrchestratorService.applyResult
+BenchmarkResult  ──► Control Plane (callback) ──► EvalOrchestratorService.applyResult
                                                          │
                                                          ▼
                                           metricsAggregationService.recordRun(...)
@@ -25,7 +25,7 @@ UI ──► GET /api/orgs/:orgId/metrics?... ──► MetricsAggregationServic
 | Dependency | Use |
 |------------|-----|
 | MongoDB native driver | Storage |
-| `apps/control-plane/src/lib/modules/evaluations/` | Read evaluation summary on aggregation |
+| `apps/control-plane/src/lib/modules/benchmarks/` | Read benchmark summary on aggregation |
 | `apps/control-plane/src/lib/modules/model-registry/` | Resolve `modelId` → display name + provider |
 | `apps/control-plane/src/lib/modules/eval-orchestrator/` | Hook called from `applyResult` to record metrics |
 
@@ -34,7 +34,7 @@ UI ──► GET /api/orgs/:orgId/metrics?... ──► MetricsAggregationServic
 - `apps/control-plane/src/pages/api/orgs/[orgId]/metrics/index.ts` — list / filter / time-range queries.
 - `apps/control-plane/src/pages/api/orgs/[orgId]/metrics/compare.ts` — diff two runs (POST body: `{ runIdA, runIdB }`).
 - `apps/control-plane/src/pages/api/orgs/[orgId]/metrics/trend.ts` — time-series for one model/scenario.
-- `apps/control-plane/src/lib/features/evaluations/ui/metrics/` Svelte components.
+- `apps/control-plane/src/lib/features/benchmarks/ui/metrics/` Svelte components.
 
 ## File Layout
 
@@ -60,7 +60,7 @@ apps/control-plane/src/lib/modules/metrics-aggregation/
 interface MetricsRunDocument {
   _id: ObjectId;
   organizationId: ObjectId;
-  evaluationId: ObjectId;
+  benchmarkId: ObjectId;
   scenarioId?: string;
   modelId: ObjectId;
   providerId: ObjectId;
@@ -104,7 +104,7 @@ interface MetricsRollupDocument {
 
 ### Indexes
 
-- `metrics_runs`: `{ organizationId: 1, modelId: 1, capturedAt: -1 }`, `{ evaluationId: 1 }`, `{ scenarioId: 1, capturedAt: -1 }`.
+- `metrics_runs`: `{ organizationId: 1, modelId: 1, capturedAt: -1 }`, `{ benchmarkId: 1 }`, `{ scenarioId: 1, capturedAt: -1 }`.
 - `metrics_rollups`: `{ organizationId: 1, bucket: 1, bucketStart: 1, modelId: 1 }` unique.
 
 ## Public API
@@ -117,7 +117,7 @@ class MetricsAggregationService {
 
   /** Called from EvalOrchestratorService.applyResult on completion.
    *  Inserts into metrics_runs and updates the relevant rollup buckets. */
-  recordRun(input: { evaluationId: ObjectId; result: EvaluationResult }): Promise<void>;
+  recordRun(input: { benchmarkId: ObjectId; result: BenchmarkResult }): Promise<void>;
 
   /** Time-series for one model (and optional scenario) over a window. */
   queryTrend(input: { modelId: ObjectId; scenarioId?: string; bucket: "hour" | "day" | "week"; from: Date; to: Date }): Promise<MetricsRollupDocument[]>;
@@ -128,8 +128,8 @@ class MetricsAggregationService {
   /** Top-N ranking of models for a scenario over a window. */
   rankModels(input: { scenarioId?: string; from: Date; to: Date; metric: keyof MetricsRunDocument["metrics"]; topN: number }): Promise<RankedModelEntry[]>;
 
-  /** "What changed?" view: latest run vs previous run for the same evaluation config. */
-  whatChanged(input: { evaluationId: ObjectId }): Promise<RunComparisonResult | null>;
+  /** "What changed?" view: latest run vs previous run for the same benchmark config. */
+  whatChanged(input: { benchmarkId: ObjectId }): Promise<RunComparisonResult | null>;
 }
 ```
 
@@ -140,9 +140,9 @@ class MetricsRepository {
   constructor(db: Db, orgId: ObjectId);
   insertRun(doc: Omit<MetricsRunDocument, "_id" | "createdAt">): Promise<MetricsRunDocument>;
   upsertRollup(input: { bucket: "hour" | "day" | "week"; bucketStart: Date; modelId: ObjectId; scenarioId?: string; runDoc: MetricsRunDocument }): Promise<void>;
-  findRunsByEvaluation(evaluationId: ObjectId): Promise<MetricsRunDocument[]>;
+  findRunsByBenchmark(benchmarkId: ObjectId): Promise<MetricsRunDocument[]>;
   findRollups(input: { modelId: ObjectId; scenarioId?: string; bucket: "hour" | "day" | "week"; from: Date; to: Date }): Promise<MetricsRollupDocument[]>;
-  findLatestTwoRuns(evaluationId: ObjectId): Promise<MetricsRunDocument[]>;
+  findLatestTwoRuns(benchmarkId: ObjectId): Promise<MetricsRunDocument[]>;
 }
 ```
 
@@ -187,15 +187,15 @@ function compareRuns(runA: MetricsRunDocument[], runB: MetricsRunDocument[]): Ru
 
 ## Invariants
 
-- `recordRun` is idempotent by `evaluationId + modelId`. Replays update existing docs in place.
+- `recordRun` is idempotent by `benchmarkId + modelId`. Replays update existing docs in place.
 - All rollups are recomputable from `metrics_runs` — a recovery script (`scripts/rebuild-metrics-rollups.ts`) wipes and re-derives them.
 - Cost/latency aggregations use weighted averages by `sampleCount`.
-- Module never reads from the `evaluations` collection directly except via the `EvaluationRepository` (no cross-module raw queries).
+- Module never reads from the `benchmarks` collection directly except via the `BenchmarkRepository` (no cross-module raw queries).
 
 ## Test Coverage Goals
 
 - `recordRun` populates both `metrics_runs` and the correct hourly/daily/weekly rollups.
 - `queryTrend` returns time-bucketed data correctly even with sparse runs.
 - `compareRuns` highlights regressions when metric in B drops vs A.
-- `whatChanged` returns `null` when only one run exists for an evaluation.
-- Replay safety: calling `recordRun` twice with the same `(evaluationId, modelId)` does not double-count.
+- `whatChanged` returns `null` when only one run exists for a benchmark.
+- Replay safety: calling `recordRun` twice with the same `(benchmarkId, modelId)` does not double-count.

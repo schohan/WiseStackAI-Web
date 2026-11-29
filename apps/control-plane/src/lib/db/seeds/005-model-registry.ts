@@ -7,7 +7,7 @@ import {
   STAGED_MODELS_COLLECTION,
   type ModelPricing,
   type ModelCompliance,
-  type ModelBenchmarks,
+  type ModelLeaderboardScores,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema.js";
 
 const providerSeedSchema = z.strictObject({
@@ -29,7 +29,7 @@ interface ModelSeed {
   capabilities: string[];
   contextWindow: number;
   pricing: ModelPricing;
-  benchmarks: ModelBenchmarks;
+  leaderboardScores: ModelLeaderboardScores;
   deploymentOptions: string[];
   compliance: ModelCompliance;
   status: "active" | "deprecated" | "preview" | "inactive";
@@ -46,7 +46,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "code", "vision", "function-calling"],
     contextWindow: 128_000,
     pricing: { input1kTokens: 0.0025, output1kTokens: 0.01, currency: "USD" },
-    benchmarks: { mmlu: 88.7, humanEval: 90.2 },
+    leaderboardScores: { mmlu: 88.7, humanEval: 90.2 },
     deploymentOptions: ["api", "azure"],
     compliance: {
       hipaa: true,
@@ -69,7 +69,7 @@ const MODELS: ModelSeed[] = [
       output1kTokens: 0.0006,
       currency: "USD",
     },
-    benchmarks: { mmlu: 82.0, humanEval: 87.0 },
+    leaderboardScores: { mmlu: 82.0, humanEval: 87.0 },
     deploymentOptions: ["api", "azure"],
     compliance: {
       hipaa: true,
@@ -88,7 +88,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "code", "reasoning"],
     contextWindow: 200_000,
     pricing: { input1kTokens: 0.015, output1kTokens: 0.06, currency: "USD" },
-    benchmarks: { mmlu: 91.8, humanEval: 92.4 },
+    leaderboardScores: { mmlu: 91.8, humanEval: 92.4 },
     deploymentOptions: ["api"],
     compliance: {
       hipaa: true,
@@ -109,7 +109,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "code", "vision", "function-calling"],
     contextWindow: 200_000,
     pricing: { input1kTokens: 0.003, output1kTokens: 0.015, currency: "USD" },
-    benchmarks: { mmlu: 88.7, humanEval: 92.0 },
+    leaderboardScores: { mmlu: 88.7, humanEval: 92.0 },
     deploymentOptions: ["api", "aws-bedrock", "google-vertex"],
     compliance: {
       hipaa: false,
@@ -128,7 +128,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "code", "function-calling"],
     contextWindow: 200_000,
     pricing: { input1kTokens: 0.001, output1kTokens: 0.005, currency: "USD" },
-    benchmarks: { mmlu: 75.2, humanEval: 88.1 },
+    leaderboardScores: { mmlu: 75.2, humanEval: 88.1 },
     deploymentOptions: ["api", "aws-bedrock"],
     compliance: {
       hipaa: false,
@@ -147,7 +147,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "code", "vision"],
     contextWindow: 200_000,
     pricing: { input1kTokens: 0.015, output1kTokens: 0.075, currency: "USD" },
-    benchmarks: { mmlu: 86.8, humanEval: 84.9 },
+    leaderboardScores: { mmlu: 86.8, humanEval: 84.9 },
     deploymentOptions: ["api"],
     compliance: {
       hipaa: false,
@@ -172,7 +172,7 @@ const MODELS: ModelSeed[] = [
       output1kTokens: 0.0004,
       currency: "USD",
     },
-    benchmarks: { mmlu: 84.0, humanEval: 89.0 },
+    leaderboardScores: { mmlu: 84.0, humanEval: 89.0 },
     deploymentOptions: ["api", "google-vertex"],
     compliance: {
       hipaa: true,
@@ -195,7 +195,7 @@ const MODELS: ModelSeed[] = [
       output1kTokens: 0.005,
       currency: "USD",
     },
-    benchmarks: { mmlu: 85.9, humanEval: 84.1 },
+    leaderboardScores: { mmlu: 85.9, humanEval: 84.1 },
     deploymentOptions: ["api", "google-vertex"],
     compliance: {
       hipaa: true,
@@ -216,7 +216,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "code", "function-calling"],
     contextWindow: 128_000,
     pricing: { input1kTokens: 0.005, output1kTokens: 0.016, currency: "USD" },
-    benchmarks: { mmlu: 87.3, humanEval: 89.0 },
+    leaderboardScores: { mmlu: 87.3, humanEval: 89.0 },
     deploymentOptions: ["api", "on-prem", "aws-bedrock", "azure"],
     compliance: {
       hipaa: false,
@@ -235,7 +235,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "code", "function-calling"],
     contextWindow: 128_000,
     pricing: { input1kTokens: 0.0009, output1kTokens: 0.0009, currency: "USD" },
-    benchmarks: { mmlu: 82.0, humanEval: 80.5 },
+    leaderboardScores: { mmlu: 82.0, humanEval: 80.5 },
     deploymentOptions: ["api", "on-prem", "aws-bedrock", "azure"],
     compliance: {
       hipaa: false,
@@ -258,7 +258,7 @@ const MODELS: ModelSeed[] = [
       output1kTokens: 0.0001,
       currency: "USD",
     },
-    benchmarks: { mmlu: 69.4, humanEval: 72.6 },
+    leaderboardScores: { mmlu: 69.4, humanEval: 72.6 },
     deploymentOptions: ["api", "on-prem", "aws-bedrock", "azure"],
     compliance: {
       hipaa: false,
@@ -279,7 +279,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "code", "function-calling"],
     contextWindow: 128_000,
     pricing: { input1kTokens: 0.002, output1kTokens: 0.006, currency: "USD" },
-    benchmarks: { mmlu: 84.0, humanEval: 82.0 },
+    leaderboardScores: { mmlu: 84.0, humanEval: 82.0 },
     deploymentOptions: ["api", "aws-bedrock", "azure"],
     compliance: {
       hipaa: false,
@@ -302,7 +302,7 @@ const MODELS: ModelSeed[] = [
       output1kTokens: 0.0081,
       currency: "USD",
     },
-    benchmarks: { mmlu: 75.3, humanEval: 73.0 },
+    leaderboardScores: { mmlu: 75.3, humanEval: 73.0 },
     deploymentOptions: ["api"],
     compliance: {
       hipaa: false,
@@ -325,7 +325,7 @@ const MODELS: ModelSeed[] = [
       output1kTokens: 0.0006,
       currency: "USD",
     },
-    benchmarks: { mmlu: 72.2, humanEval: 70.0 },
+    leaderboardScores: { mmlu: 72.2, humanEval: 70.0 },
     deploymentOptions: ["api", "aws-bedrock"],
     compliance: {
       hipaa: false,
@@ -346,7 +346,7 @@ const MODELS: ModelSeed[] = [
     capabilities: ["chat", "rag", "function-calling"],
     contextWindow: 128_000,
     pricing: { input1kTokens: 0.003, output1kTokens: 0.015, currency: "USD" },
-    benchmarks: { mmlu: 75.7, humanEval: 68.0 },
+    leaderboardScores: { mmlu: 75.7, humanEval: 68.0 },
     deploymentOptions: ["api", "aws-bedrock", "azure"],
     compliance: {
       hipaa: false,
@@ -369,7 +369,7 @@ const MODELS: ModelSeed[] = [
       output1kTokens: 0.0015,
       currency: "USD",
     },
-    benchmarks: { mmlu: 68.2, humanEval: 56.0 },
+    leaderboardScores: { mmlu: 68.2, humanEval: 56.0 },
     deploymentOptions: ["api", "aws-bedrock"],
     compliance: {
       hipaa: false,

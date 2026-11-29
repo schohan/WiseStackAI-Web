@@ -33,7 +33,7 @@ const model = (overrides: Partial<ModelDocument> = {}): ModelDocument => ({
   capabilities: [],
   contextWindow: 1,
   pricing: { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
-  benchmarks: {},
+  leaderboardScores: {},
   deploymentOptions: [],
   compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["eu-west-1"] },
   status: "active",

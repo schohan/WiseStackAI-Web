@@ -8,20 +8,20 @@ import {
   rowsForJob,
 } from "./example-catalog";
 import { exampleLiveReady, exampleMockScenario } from "./example-live";
-import { isLiveRunCategory } from "../model-matcher/workflows/matcher/live-run-categories";
+import { isLiveRunCategory } from "../quick-compare/workflows/quick-compare/live-run-categories";
 
 describe("example catalog", () => {
   it("uses topic, legal, document Q&A, and image generation", () => {
     const ids = EXAMPLE_JOBS.map((job) => `${job.kind}:${job.scenarioId}`);
-    expect(ids).not.toContain("evaluation:CODE_GENERATION");
+    expect(ids).not.toContain("benchmark:CODE_GENERATION");
     expect(ids).not.toContain("model-match:CODE_GENERATION");
-    expect(ids).toContain("evaluation:DOC_QA");
+    expect(ids).toContain("benchmark:DOC_QA");
     expect(ids).toContain("model-match:DOC_QA");
     expect(ids).toContain("model-match:IMAGE_GENERATION");
-    expect(ids.filter((id) => id.startsWith("evaluation:"))).toEqual([
-      "evaluation:TOPIC_CLASSIFICATION",
-      "evaluation:LEGAL_SUMMARIZATION",
-      "evaluation:DOC_QA",
+    expect(ids.filter((id) => id.startsWith("benchmark:"))).toEqual([
+      "benchmark:TOPIC_CLASSIFICATION",
+      "benchmark:LEGAL_SUMMARIZATION",
+      "benchmark:DOC_QA",
     ]);
   });
 
@@ -35,7 +35,7 @@ describe("example catalog", () => {
   });
 
   it("runs the ticket-routing example with a routing policy and exact checks", async () => {
-    const job = EXAMPLE_JOBS.find((example) => example.key === "evaluation:TOPIC_CLASSIFICATION")!;
+    const job = EXAMPLE_JOBS.find((example) => example.key === "benchmark:TOPIC_CLASSIFICATION")!;
     const rows = await rowsForJob(job);
     expect(rows).toHaveLength(3);
     expect(rows[0].context).toContain("billing / subscriptions");
@@ -52,7 +52,7 @@ describe("example catalog", () => {
     ];
     const candidates = pickCandidates(ranked);
     expect(pickJudge(ranked, candidates)?.inferenceId).toBe("judge");
-    const docQa = EXAMPLE_JOBS.find((job) => job.key === "evaluation:DOC_QA");
+    const docQa = EXAMPLE_JOBS.find((job) => job.key === "benchmark:DOC_QA");
     expect(docQa?.needsJudge).toBe(true);
     expect(docQa?.metrics).toContain("faithfulness");
   });
@@ -63,13 +63,13 @@ describe("example catalog", () => {
     expect(
       exampleMockScenario({
         OPENROUTER_API_KEY: "sk-test",
-        FEATURE_OPENROUTER_MODEL_MATCHER: "false",
+        FEATURE_OPENROUTER_QUICK_COMPARE: "false",
       }),
     ).toBe("success-realistic");
     expect(
       exampleMockScenario({
         OPENROUTER_API_KEY: "sk-test",
-        FEATURE_OPENROUTER_MODEL_MATCHER: "true",
+        FEATURE_OPENROUTER_QUICK_COMPARE: "true",
       }),
     ).toBeUndefined();
   });

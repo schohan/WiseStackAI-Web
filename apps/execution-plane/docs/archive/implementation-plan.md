@@ -26,9 +26,9 @@ Do not put Python inside `src/`. The web stack must not import `mocks/` or `src-
 
 | Job | Submit | Poll |
 |-----|--------|------|
-| Evaluation | `POST /evals/run` | `GET /evals/{id}/status`, `/results`, `/trace` |
+| Benchmark | `POST /evals/run` | `GET /evals/{id}/status`, `/results`, `/trace` |
 | Synthesis | `POST /synthesis/run` | `GET /synthesis/{id}/status`, `/results` |
-| Model Matcher | `POST /model-matcher/run` | `GET /model-matcher/{id}/status`, `/results` |
+| Quick Compare | `POST /quick-compare/run` | `GET /quick-compare/{id}/status`, `/results` |
 
 Cancel is `POST /{family}/{id}/cancel`. Auth is `Authorization: Bearer ${INTERNAL_SERVICE_TOKEN}`.
 
@@ -39,7 +39,7 @@ EXECUTION_PLANE_URL=http://localhost:8001
 INTERNAL_SERVICE_TOKEN=dev-token
 ```
 
-Leave `MOCK_DEFAULT_SCENARIO` unset in production. When it is set, evaluation clicks send `metadata.mock_scenario` and never reach the live runtime.
+Leave `MOCK_DEFAULT_SCENARIO` unset in production. When it is set, benchmark clicks send `metadata.mock_scenario` and never reach the live runtime.
 
 ---
 
@@ -53,7 +53,7 @@ Web src/  ── POST */run, GET */status|results ──►  execution-plane
                                                          └── ControlPlaneClient (when EXEC_CONTROL_PLANE_URL is set)
                                                                     │
                                                                     ▼
-                                                         Web /api/internal/evaluations/*
+                                                         Web /api/internal/benchmarks/*
 ```
 
 Rules that are in force:
@@ -63,7 +63,7 @@ Rules that are in force:
 3. **No user-facing routes.** Job API, admin job inspection, `/healthz`, `/readyz`.
 4. **Bearer auth** with `hmac.compare_digest`.
 5. **Validate payloads** with the Pydantic models in `app/contracts/schemas.py`, kept in step with `contracts/`.
-6. **Live secrets.** `EXEC_JOB_SEAL_KEY` is required when inference, synthesis, or Model Matcher live mode is on. `api_key` fields are sealed at rest and stripped after the job reaches a terminal status.
+6. **Live secrets.** `EXEC_JOB_SEAL_KEY` is required when inference, synthesis, or Quick Compare live mode is on. `api_key` fields are sealed at rest and stripped after the job reaches a terminal status.
 7. **Poll is the contract today.** Callbacks are an additional push. They do not replace the poll API until the web app reads them.
 
 `/readyz` fails when the job database does not answer. `/healthz` only reports that the process is up.
@@ -74,20 +74,20 @@ Rules that are in force:
 
 ### Phase 0 — Mock API parity
 
-Routes for evals, synthesis, model matcher, health, and admin. Pytest covers the mock scenarios.
+Routes for evals, synthesis, Quick Compare, health, and admin. Pytest covers the mock scenarios.
 
 ### Phase 1 — Eval runtime
 
-`DatasetNormalizer` → `EvaluationRuntime` → `EvaluationEngine` → `ResultAggregator`. Mock inference is the default (`EXEC_INFERENCE_MODE=mock`). `metadata.mock_scenario` still selects a named scenario.
+`DatasetNormalizer` → `BenchmarkRuntime` → `BenchmarkEngine` → `ResultAggregator`. Mock inference is the default (`EXEC_INFERENCE_MODE=mock`). `metadata.mock_scenario` still selects a named scenario.
 
-### Model Matcher live chat
+### Quick Compare live chat
 
-`POST /model-matcher/run` calls provider chat when the feature flag is on and a key is available (service key or `api_key` on the model). Partial model failure completes the job. All-fail marks it failed.
+`POST /quick-compare/run` calls provider chat when the feature flag is on and a key is available (service key or `api_key` on the model). Partial model failure completes the job. All-fail marks it failed.
 
 ### Durable jobs and live chat (in the working tree)
 
 - `app/jobs/job_store.py` — jobs, checkpoints, leases, heartbeat, resume on startup.
-- `app/jobs/job_launch.py` — schedule and resume eval, synthesis, and model matcher.
+- `app/jobs/job_launch.py` — schedule and resume eval, synthesis, and Quick Compare.
 - `ProviderInferenceClient` — OpenRouter, Anthropic `/messages`, and OpenAI-compatible `/chat/completions`. Retries on 429 and 5xx, up to `EXEC_UNIT_MAX_ATTEMPTS`.
 - `synthesis_live_runner.py` — fetches `download_url` (PDF via `pypdf`, otherwise text) and asks the chat client for draft rows when `EXEC_SYNTHESIS_MODE=live`.
 - `app/jobs/secrets.py` — seals `api_key` before it is written.
@@ -99,10 +99,10 @@ Routes for evals, synthesis, model matcher, health, and admin. Pytest covers the
 ### Launch
 
 - [x] `/readyz` returns 503 when the job store is missing or `ping()` fails.
-- [x] Web clients read `error` from a flat body or from FastAPI `detail`. A missing evaluation (`404` + `not_found`) fails the run and refunds credits. A missing synthesis job fails the Mongo job. Model Matcher already treats HTTP 404 as a failed trial.
+- [x] Web clients read `error` from a flat body or from FastAPI `detail`. A missing benchmark (`404` + `not_found`) fails the run and refunds credits. A missing synthesis job fails the Mongo job. Quick Compare already treats HTTP 404 as a failed trial.
 - [x] CI: `.github/workflows/python-api.yml` runs ruff, black, and pytest.
-- [x] Production config template: `.env.production.example` (`EXEC_JOB_DATABASE_URL=mongodb+srv://.../execution_plane`, `EXEC_JOB_SEAL_KEY`, live modes, Model Matcher flag, `EXEC_CONTROL_PLANE_URL`). Leave `MOCK_DEFAULT_SCENARIO` unset on the web process. Real secret values stay out of git.
-- [x] Automated smoke: `tests/test_launch_smoke.py` finishes an eval, a `from_documents` synthesis, and a Model Matcher trial, and `/metrics` counts each family. Resume after a committed unit is `tests/test_durable_jobs.py`. A live-provider smoke is the operator step in `docs/runbook.md`.
+- [x] Production config template: `.env.production.example` (`EXEC_JOB_DATABASE_URL=mongodb+srv://.../execution_plane`, `EXEC_JOB_SEAL_KEY`, live modes, Quick Compare flag, `EXEC_CONTROL_PLANE_URL`). Leave `MOCK_DEFAULT_SCENARIO` unset on the web process. Real secret values stay out of git.
+- [x] Automated smoke: `tests/test_launch_smoke.py` finishes an eval, a `from_documents` synthesis, and a Quick Compare trial, and `/metrics` counts each family. Resume after a committed unit is `tests/test_durable_jobs.py`. A live-provider smoke is the operator step in `docs/runbook.md`.
 
 The image is `apps/execution-plane/Dockerfile` (non-root, one uvicorn process). It does not load a `.env` file. Pass the variables in as container env.
 
@@ -110,9 +110,9 @@ The image is `apps/execution-plane/Dockerfile` (non-root, one uvicorn process). 
 
 Poll stays. When `EXEC_CONTROL_PLANE_URL` is set, `ControlPlaneClient` also posts:
 
-- `POST /api/internal/evaluations/{runId}/status`
-- `POST /api/internal/evaluations/{runId}/trace`
-- `POST /api/internal/evaluations/{runId}/result`
+- `POST /api/internal/benchmarks/{runId}/status`
+- `POST /api/internal/benchmarks/{runId}/trace`
+- `POST /api/internal/benchmarks/{runId}/result`
 
 Auth is `INTERNAL_SERVICE_TOKEN`. A repeated result post does not insert a second set of rows. A `completed` status post does not mark the Mongo run completed before the result rows exist. Callback failures are logged and retried. They do not fail the job. Empty URL disables the posts.
 

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { FIND_ROUTES, startEvaluationHref } from "../../lib/find";
+	import { FIND_ROUTES, startBenchmarkHref } from "../../lib/find";
 
 	interface Props {
 		workspaceId: string;
@@ -11,7 +11,7 @@
 		onSaveModelSelection: () => void | Promise<boolean>;
 		onEvaluate: () => void;
 		onEvaluateAll: () => void;
-		onSkipEvaluation: () => void | Promise<boolean>;
+		onSkipBenchmark: () => void | Promise<boolean>;
 	}
 
 	let {
@@ -23,7 +23,7 @@
 		onSaveModelSelection,
 		onEvaluate,
 		onEvaluateAll,
-		onSkipEvaluation,
+		onSkipBenchmark,
 	}: Props = $props();
 
 	let showEvaluateAllConfirm = $state(false);
@@ -45,7 +45,7 @@
 				</p>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 					{#if hasSelection}
-						Save your model selection, evaluate on your golden dataset, or skip evaluation and return later.
+						Save your model selection, evaluate on your golden dataset, or skip benchmark and return later.
 					{:else}
 						Select at least one model to continue.
 					{/if}
@@ -55,16 +55,16 @@
 				{/if}
 			</div>
 			<div class="flex flex-col-reverse sm:flex-row sm:items-center gap-2 shrink-0">
-				<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn btn--ghost text-sm justify-center sm:hidden">
-					Back to evaluations
+				<a href={FIND_ROUTES.workspaceBenchmarks(workspaceId)} class="btn btn--ghost text-sm justify-center sm:hidden">
+					Back to benchmarks
 				</a>
 				<button
 					type="button"
 					class="btn btn--ghost text-sm"
 					disabled={saving || !hasSelection}
-					onclick={onSkipEvaluation}
+					onclick={onSkipBenchmark}
 				>
-					Skip evaluation
+					Skip benchmark
 				</button>
 				<button
 					type="button"
@@ -85,15 +85,15 @@
 			</div>
 		</div>
 		<div class="flex flex-wrap items-center gap-2 text-xs border-t border-slate-100 dark:border-gray-800 pt-2">
-			<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="text-slate-500 hover:text-primary hidden sm:inline">
-				Back to evaluations
+			<a href={FIND_ROUTES.workspaceBenchmarks(workspaceId)} class="text-slate-500 hover:text-primary hidden sm:inline">
+				Back to benchmarks
 			</a>
 			<span class="text-slate-300 dark:text-gray-600 hidden sm:inline" aria-hidden="true">·</span>
 			<a
-				href={startEvaluationHref(workspaceId, { returnTo: "evaluations" })}
+				href={startBenchmarkHref(workspaceId, { returnTo: "benchmarks" })}
 				class="text-slate-500 hover:text-primary hidden sm:inline"
 			>
-				New evaluation
+				New benchmark
 			</a>
 			{#if canEvaluateAll}
 				<span class="text-slate-300 dark:text-gray-600 hidden sm:inline" aria-hidden="true">·</span>
@@ -122,7 +122,7 @@
 				Evaluate all matching models?
 			</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-				This will select all {totalCount} models and start an evaluation. Larger runs use more credits
+				This will select all {totalCount} models and start a benchmark. Larger runs use more credits
 				(one credit per model × dataset sample).
 			</p>
 			<div class="flex justify-end gap-2">

@@ -37,7 +37,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
   }
 
   const { providerId, identifier, displayName, capabilities, contextWindow,
-    pricing, pricingByModality, benchmarks, latency, deploymentOptions, compliance,
+    pricing, pricingByModality, leaderboardScores, latency, deploymentOptions, compliance,
     modelCategory, artificialAnalysis, status, dataQuality, releasedAt } = body;
 
   if (!providerId || typeof providerId !== "string") {
@@ -73,7 +73,7 @@ export async function POST({ request }: APIContext): Promise<Response> {
     contextWindow: contextWindow as number,
     pricing: pricing as CreateModelInput["pricing"],
     pricingByModality: pricingByModality as CreateModelInput["pricingByModality"],
-    benchmarks: (benchmarks ?? {}) as CreateModelInput["benchmarks"],
+    leaderboardScores: (leaderboardScores ?? {}) as CreateModelInput["leaderboardScores"],
     latency: latency as CreateModelInput["latency"],
     deploymentOptions: (deploymentOptions ?? []) as string[],
     compliance: compliance as CreateModelInput["compliance"],

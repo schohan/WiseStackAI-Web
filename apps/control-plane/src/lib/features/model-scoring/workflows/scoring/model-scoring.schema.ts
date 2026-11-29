@@ -5,7 +5,7 @@ export const MANUAL_BOOST_MIN = 0;
 export const MANUAL_BOOST_MAX = 100;
 
 export interface ScoringWeights {
-  benchmarks: number;
+  leaderboardScores: number;
   cost: number;
   contextWindow: number;
   generalPerformance: number;
@@ -13,7 +13,7 @@ export interface ScoringWeights {
 }
 
 export const DEFAULT_SCORING_WEIGHTS: ScoringWeights = {
-  benchmarks: 0.4,
+  leaderboardScores: 0.4,
   cost: 0.2,
   contextWindow: 0.15,
   generalPerformance: 0.15,
@@ -26,7 +26,7 @@ export interface ScoringCategoryDef {
   /** Capability labels (OR). A model matches if it has any of these. */
   capabilities: readonly string[];
   /** Preferred benchmark keys for this category. */
-  benchmarkKeys: readonly string[];
+  leaderboardScoreKeys: readonly string[];
 }
 
 export const SCORING_CATEGORIES: readonly ScoringCategoryDef[] = [
@@ -34,7 +34,7 @@ export const SCORING_CATEGORIES: readonly ScoringCategoryDef[] = [
     id: "text-generation",
     label: "Text generation",
     capabilities: ["Text-to-text", "Chat"],
-    benchmarkKeys: [
+    leaderboardScoreKeys: [
       "artificialAnalysisIntelligenceIndex",
       "mmluPro",
       "gpqa",
@@ -45,7 +45,7 @@ export const SCORING_CATEGORIES: readonly ScoringCategoryDef[] = [
     id: "reasoning",
     label: "Reasoning",
     capabilities: ["Reasoning"],
-    benchmarkKeys: [
+    leaderboardScoreKeys: [
       "artificialAnalysisIntelligenceIndex",
       "gpqa",
       "hle",
@@ -56,7 +56,7 @@ export const SCORING_CATEGORIES: readonly ScoringCategoryDef[] = [
     id: "code",
     label: "Code",
     capabilities: ["Code"],
-    benchmarkKeys: [
+    leaderboardScoreKeys: [
       "liveCodeBench",
       "humanEval",
       "sciCode",
@@ -67,67 +67,67 @@ export const SCORING_CATEGORIES: readonly ScoringCategoryDef[] = [
     id: "structured-outputs",
     label: "Structured outputs",
     capabilities: ["Structured outputs"],
-    benchmarkKeys: ["ifBench", "artificialAnalysisIntelligenceIndex"],
+    leaderboardScoreKeys: ["ifBench", "artificialAnalysisIntelligenceIndex"],
   },
   {
     id: "embedding",
     label: "Embedding",
     capabilities: ["Embedding"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
   {
     id: "reranking",
     label: "Reranking",
     capabilities: ["Reranking"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
   {
     id: "tools",
     label: "Function calling / Tools",
     capabilities: ["Function calling / Tools"],
-    benchmarkKeys: ["tau2", "terminalBenchHard"],
+    leaderboardScoreKeys: ["tau2", "terminalBenchHard"],
   },
   {
     id: "vision",
     label: "Vision",
     capabilities: ["Vision"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
   {
     id: "speech-to-text",
     label: "Speech to text",
     capabilities: ["Speech-to-text"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
   {
     id: "text-to-speech",
     label: "Text to speech",
     capabilities: ["Text-to-speech"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
   {
     id: "text-to-image",
     label: "Text to image",
     capabilities: ["Text-to-image"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
   {
     id: "image-editing",
     label: "Image editing",
     capabilities: ["Image editing"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
   {
     id: "text-to-video",
     label: "Text to video",
     capabilities: ["Text-to-video"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
   {
     id: "image-to-video",
     label: "Image to video",
     capabilities: ["Image-to-video"],
-    benchmarkKeys: [],
+    leaderboardScoreKeys: [],
   },
 ] as const;
 
@@ -141,7 +141,7 @@ export interface ModelScoringProfile {
   recencyHalfLifeDays: number;
   weights: ScoringWeights;
   /** Optional per-category benchmark key overrides (category id → keys). */
-  categoryBenchmarkKeys: Record<string, string[]>;
+  categoryLeaderboardScoreKeys: Record<string, string[]>;
 }
 
 export const DEFAULT_SCORING_PROFILE: ModelScoringProfile = {
@@ -149,8 +149,8 @@ export const DEFAULT_SCORING_PROFILE: ModelScoringProfile = {
   topN: 10,
   recencyHalfLifeDays: 180,
   weights: { ...DEFAULT_SCORING_WEIGHTS },
-  categoryBenchmarkKeys: Object.fromEntries(
-    SCORING_CATEGORIES.map((c) => [c.id, [...c.benchmarkKeys]]),
+  categoryLeaderboardScoreKeys: Object.fromEntries(
+    SCORING_CATEGORIES.map((c) => [c.id, [...c.leaderboardScoreKeys]]),
   ),
 };
 
@@ -191,7 +191,7 @@ export interface ScoringSubject {
   contextWindow: number | null;
   /** Combined input+output per 1K tokens. Null when missing or zero. */
   costPer1k: number | null;
-  benchmarks: Record<string, number>;
+  leaderboardScores: Record<string, number>;
   generalPerformance: number | null;
   releasedAt: Date | null;
   manualBoost: number;

@@ -1,6 +1,6 @@
 # Execution Plane
 
-The FastAPI service runs evaluations, golden synthesis, and Model Matcher jobs. It uses its own MongoDB database and serves both job polling and optional evaluation callbacks to the Control Plane.
+The FastAPI service runs benchmarks, golden synthesis, and Quick Compare jobs. It uses its own MongoDB database and serves both job polling and optional benchmark callbacks to the Control Plane.
 
 ## Run locally
 

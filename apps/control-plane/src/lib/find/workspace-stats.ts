@@ -1,16 +1,16 @@
 import type { PresetDocument } from "../modules/presets/preset.schema";
-import type { ScenarioWorkspace, WorkspaceEvaluation } from "./types";
+import type { ScenarioWorkspace, WorkspaceBenchmark } from "./types";
 
 export interface WorkspaceStats {
 	/** Non-archived workspaces. */
 	total: number;
 	archived: number;
-	evaluationCount: number;
+	benchmarkCount: number;
 }
 
-export function formatEvaluationCount(count: number): string {
-	if (count === 0) return "No evaluations yet";
-	return `${count} evaluation${count === 1 ? "" : "s"}`;
+export function formatBenchmarkCount(count: number): string {
+	if (count === 0) return "No benchmarks yet";
+	return `${count} benchmark${count === 1 ? "" : "s"}`;
 }
 
 export type WorkspaceListFilter = "active" | "archived";
@@ -67,11 +67,11 @@ export function filterScenarioWorkspaces(presets: PresetDocument[]): ScenarioWor
 
 export function computeWorkspaceStats(
 	workspaces: ScenarioWorkspace[],
-	evaluationsByWorkspace: Record<string, WorkspaceEvaluation[]> = {},
+	benchmarksByWorkspace: Record<string, WorkspaceBenchmark[]> = {},
 ): WorkspaceStats {
 	let total = 0;
 	let archived = 0;
-	let evaluationCount = 0;
+	let benchmarkCount = 0;
 
 	for (const workspace of workspaces) {
 		if (isArchivedWorkspace(workspace)) {
@@ -79,10 +79,10 @@ export function computeWorkspaceStats(
 			continue;
 		}
 		total++;
-		evaluationCount += (evaluationsByWorkspace[workspace._id] ?? []).length;
+		benchmarkCount += (benchmarksByWorkspace[workspace._id] ?? []).length;
 	}
 
-	return { total, archived, evaluationCount };
+	return { total, archived, benchmarkCount };
 }
 
 export function workspaceMatchesFilter(
@@ -145,14 +145,14 @@ export function writeWorkspaceSortMode(mode: WorkspaceSortMode): void {
 }
 
 export function formatWorkspaceStatsSubtitle(stats: WorkspaceStats): string | null {
-	if (stats.evaluationCount === 0) return null;
-	return formatEvaluationCount(stats.evaluationCount);
+	if (stats.benchmarkCount === 0) return null;
+	return formatBenchmarkCount(stats.benchmarkCount);
 }
 
-export function workspaceHasDriftMonitoring(evaluations: WorkspaceEvaluation[] = []): boolean {
-	return evaluations.some((evaluation) => evaluation.driftWatch?.enabled);
+export function workspaceHasDriftMonitoring(benchmarks: WorkspaceBenchmark[] = []): boolean {
+	return benchmarks.some((benchmark) => benchmark.driftWatch?.enabled);
 }
 
-export function countDriftMonitoredEvaluations(evaluations: WorkspaceEvaluation[] = []): number {
-	return evaluations.filter((evaluation) => evaluation.driftWatch?.enabled).length;
+export function countDriftMonitoredBenchmarks(benchmarks: WorkspaceBenchmark[] = []): number {
+	return benchmarks.filter((benchmark) => benchmark.driftWatch?.enabled).length;
 }

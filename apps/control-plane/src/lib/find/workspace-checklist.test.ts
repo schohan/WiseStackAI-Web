@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { buildWorkspaceChecklist, pickFocusEvaluation } from "./workspace-checklist";
-import type { WorkspaceEvaluation } from "./types";
+import { buildWorkspaceChecklist, pickFocusBenchmark } from "./workspace-checklist";
+import type { WorkspaceBenchmark } from "./types";
 
-const evalBase: WorkspaceEvaluation = {
+const evalBase: WorkspaceBenchmark = {
 	_id: "eval-1",
 	name: "Eval",
 	status: "draft",
@@ -12,8 +12,8 @@ const evalBase: WorkspaceEvaluation = {
 
 const completedRun = [{ _id: "run-1", status: "completed", createdAt: "", updatedAt: "" }];
 
-function doneIds(evaluations: WorkspaceEvaluation[], matches = []) {
-	return buildWorkspaceChecklist("ws1", evaluations, matches)
+function doneIds(benchmarks: WorkspaceBenchmark[], matches = []) {
+	return buildWorkspaceChecklist("ws1", benchmarks, matches)
 		.steps.filter((s) => s.done)
 		.map((s) => s.id);
 }
@@ -24,7 +24,7 @@ describe("buildWorkspaceChecklist", () => {
 		expect(list.completed).toBe(1);
 		expect(list.total).toBe(6);
 		expect(list.next?.id).toBe("shortlist");
-		expect(list.next?.href).toBe("/app/workspaces/ws1/model-matcher/new");
+		expect(list.next?.href).toBe("/app/workspaces/ws1/quick-compare/new");
 	});
 
 	it("marks shortlist done from a completed match, ignoring archived ones", () => {
@@ -34,16 +34,16 @@ describe("buildWorkspaceChecklist", () => {
 		expect(doneIds([], [{ _id: "m1", status: "completed" }] as never)).toContain("shortlist");
 	});
 
-	it("marks shortlist done from an evaluation shortlist and points dataset at the draft", () => {
+	it("marks shortlist done from a benchmark shortlist and points dataset at the draft", () => {
 		const list = buildWorkspaceChecklist("ws1", [
 			{ ...evalBase, shortlistedModelIds: ["a", "b"] },
 		]);
 		expect(list.next?.id).toBe("dataset");
-		expect(list.next?.href).toBe("/app/workspaces/ws1/evaluations/new?evaluationId=eval-1");
+		expect(list.next?.href).toBe("/app/workspaces/ws1/benchmarks/new?benchmarkId=eval-1");
 	});
 
 	it("walks through evaluate, recommendation and monitoring", () => {
-		const evaluated: WorkspaceEvaluation = {
+		const evaluated: WorkspaceBenchmark = {
 			...evalBase,
 			status: "active",
 			modelIds: ["a"],
@@ -52,16 +52,16 @@ describe("buildWorkspaceChecklist", () => {
 		};
 		let list = buildWorkspaceChecklist("ws1", [evaluated]);
 		expect(list.next?.id).toBe("recommendation");
-		expect(list.next?.href).toBe("/app/workspaces/ws1/evaluations/eval-1");
+		expect(list.next?.href).toBe("/app/workspaces/ws1/benchmarks/eval-1");
 
-		const champion = {
+		const approvedModel = {
 			...evaluated,
-			championSelection: { modelId: "a", tier: "balanced", acceptedAt: "2024-01-03" },
+			approvedModel: { modelId: "a", tier: "balanced", acceptedAt: "2024-01-03" },
 		};
-		list = buildWorkspaceChecklist("ws1", [champion]);
+		list = buildWorkspaceChecklist("ws1", [approvedModel]);
 		expect(list.next?.id).toBe("approve_monitor");
 
-		list = buildWorkspaceChecklist("ws1", [{ ...champion, driftWatch: { enabled: true } }]);
+		list = buildWorkspaceChecklist("ws1", [{ ...approvedModel, driftWatch: { enabled: true } }]);
 		expect(list.next).toBeNull();
 		expect(list.completed).toBe(6);
 		expect(list.steps.every((s) => s.href === undefined)).toBe(true);
@@ -69,13 +69,13 @@ describe("buildWorkspaceChecklist", () => {
 });
 
 describe("approval step", () => {
-	const proposed: WorkspaceEvaluation = {
+	const proposed: WorkspaceBenchmark = {
 		...evalBase,
 		status: "active",
 		modelIds: ["a"],
 		datasetId: "d1",
 		runs: completedRun,
-		championProposal: {
+		recommendation: {
 			modelId: "a",
 			tier: "balanced",
 			status: "proposed",
@@ -94,22 +94,22 @@ describe("approval step", () => {
 	it("reopens the recommendation step after a rejection", () => {
 		const rejected = {
 			...proposed,
-			championProposal: { ...proposed.championProposal!, status: "rejected" as const },
+			recommendation: { ...proposed.recommendation!, status: "rejected" as const },
 		};
 		expect(buildWorkspaceChecklist("ws1", [rejected]).next?.id).toBe("recommendation");
 	});
 });
 
-describe("pickFocusEvaluation", () => {
-	it("prefers the most advanced evaluation over the most recent", () => {
+describe("pickFocusBenchmark", () => {
+	it("prefers the most advanced benchmark over the most recent", () => {
 		const advanced = { ...evalBase, _id: "old", status: "active", runs: completedRun };
 		const recentDraft = { ...evalBase, _id: "new", updatedAt: "2025-01-01T00:00:00.000Z" };
-		expect(pickFocusEvaluation([recentDraft, advanced])?._id).toBe("old");
+		expect(pickFocusBenchmark([recentDraft, advanced])?._id).toBe("old");
 	});
 
 	it("breaks ties by updatedAt", () => {
 		const a = { ...evalBase, _id: "a" };
 		const b = { ...evalBase, _id: "b", updatedAt: "2025-01-01T00:00:00.000Z" };
-		expect(pickFocusEvaluation([a, b])?._id).toBe("b");
+		expect(pickFocusBenchmark([a, b])?._id).toBe("b");
 	});
 });

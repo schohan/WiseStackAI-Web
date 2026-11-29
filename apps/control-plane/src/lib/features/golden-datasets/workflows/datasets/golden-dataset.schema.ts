@@ -13,7 +13,7 @@ export type DatasetVersionStatus = "processing" | "ready" | "error";
 export type DatasetFormat = "json" | "csv" | "jsonl";
 
 /** Where a dataset is visible and who owns it. */
-export type DatasetScope = "org" | "team" | "evaluation";
+export type DatasetScope = "org" | "team" | "benchmark";
 
 // ── Test-case contract ──────────────────────────────────────────────
 
@@ -92,7 +92,7 @@ export interface GoldenDatasetMetadata {
 }
 
 /**
- * A portable, self-contained evaluation test case.
+ * A portable, self-contained benchmark test case.
  *
  * IDs are caller-assigned rather than generated during parsing so re-importing
  * a file preserves test-case identity across dataset versions.
@@ -170,14 +170,14 @@ export interface GoldenDatasetVersionDocument {
 export interface GoldenDatasetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
-  /** Sharing scope; determines visibility rules with teamId / evaluationId. */
+  /** Sharing scope; determines visibility rules with teamId / benchmarkId. */
   scope: DatasetScope;
   /** Set for team-scoped datasets; null for org-wide. */
   teamId: ObjectId | null;
-  /** Parent workspace when scope is evaluation. */
+  /** Parent workspace when scope is benchmark. */
   presetId?: ObjectId;
-  /** Owning evaluation when scope is evaluation. */
-  evaluationId?: ObjectId;
+  /** Owning benchmark when scope is benchmark. */
+  benchmarkId?: ObjectId;
   projectId?: ObjectId;
   name: string;
   description?: string;
@@ -198,11 +198,11 @@ export interface GoldenDatasetDocument {
 
 export interface CreateDatasetInput {
   scope: DatasetScope;
-  /** Required when scope is `team` or `evaluation`. */
+  /** Required when scope is `team` or `benchmark`. */
   teamId?: string | null;
-  /** Required when scope is `evaluation`. */
-  evaluationId?: string;
-  /** Workspace id when scope is `evaluation`. */
+  /** Required when scope is `benchmark`. */
+  benchmarkId?: string;
+  /** Workspace id when scope is `benchmark`. */
   presetId?: string;
   projectId?: string;
   name: string;
@@ -297,7 +297,7 @@ export class DatasetStorageLimitError extends Error {
 export class DatasetInUseError extends Error {
   constructor(id: string) {
     super(
-      `Dataset "${id}" is referenced by active evaluations and cannot be deleted.`,
+      `Dataset "${id}" is referenced by active benchmarks and cannot be deleted.`,
     );
     this.name = "DatasetInUseError";
   }

@@ -2,7 +2,7 @@ import type { Db, ObjectId } from "mongodb";
 import { normalizeRegistrySlug } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import type {
   ArtificialAnalysisModelMeta,
-  ModelBenchmarks,
+  ModelLeaderboardScores,
   ModelDocument,
   ModelLatency,
   ProviderDocument,
@@ -23,11 +23,11 @@ export interface ArtificialAnalysisSyncStats {
   errors: string[];
 }
 
-function benchmarksFromAaEvaluations(
+function leaderboardScoresFromAaEvaluations(
   evaluations: Record<string, number> | undefined,
-): ModelBenchmarks {
+): ModelLeaderboardScores {
   if (!evaluations) return {};
-  const out: ModelBenchmarks = {};
+  const out: ModelLeaderboardScores = {};
 
   const map: Record<string, string> = {
     artificial_analysis_intelligence_index: "artificialAnalysisIntelligenceIndex",
@@ -67,7 +67,7 @@ function latencyFromAaModel(model: ArtificialAnalysisModel): ModelLatency | unde
 function artificialAnalysisMetaFromAa(
   model: ArtificialAnalysisModel,
 ): ArtificialAnalysisModelMeta {
-  const benchmarks = benchmarksFromAaEvaluations(model.evaluations);
+  const leaderboardScores = leaderboardScoresFromAaEvaluations(model.evaluations);
   return {
     modelId: model.id,
     modelSlug: model.slug,
@@ -76,7 +76,7 @@ function artificialAnalysisMetaFromAa(
     creator: model.model_creator
       ? { name: model.model_creator.name, slug: model.model_creator.slug }
       : null,
-    benchmarks,
+    leaderboardScores,
     pricingSummary: model.pricing
       ? {
           inputPer1m: model.pricing.price_1m_input_tokens ?? null,
@@ -148,9 +148,9 @@ export async function syncArtificialAnalysisToStagedModels(
 
     stats.matched += 1;
     const aaMeta = artificialAnalysisMetaFromAa(match);
-    const benchmarks = {
-      ...(doc.benchmarks ?? {}),
-      ...(aaMeta.benchmarks ?? {}),
+    const leaderboardScores = {
+      ...(doc.leaderboardScores ?? {}),
+      ...(aaMeta.leaderboardScores ?? {}),
     };
     const latency = latencyFromAaModel(match) ?? doc.latency;
     const aaSlug = doc.artificialAnalysis?.modelSlug?.trim();
@@ -173,7 +173,7 @@ export async function syncArtificialAnalysisToStagedModels(
               modelSlug: doc.artificialAnalysis?.modelSlug ?? aaMeta.modelSlug,
               modelId: doc.artificialAnalysis?.modelId ?? aaMeta.modelId,
             },
-            benchmarks,
+            leaderboardScores,
             latency,
             updatedAt: new Date(),
           },

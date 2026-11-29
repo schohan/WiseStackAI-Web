@@ -7,7 +7,7 @@ import type {
 export type Sample = GoldenDatasetSample;
 export type { GoldenDatasetCaseKind, JsonValue };
 
-export type DatasetScope = "org" | "team" | "evaluation";
+export type DatasetScope = "org" | "team" | "benchmark";
 export type IntakeMode = "import" | "documents" | "contexts";
 
 export interface Team {

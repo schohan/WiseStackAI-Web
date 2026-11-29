@@ -60,7 +60,7 @@ export function buildInferencePayloadFromStaged(
     description: staged.description,
     context_length: staged.contextWindow,
     pricing: { ...staged.pricing },
-    benchmarks: staged.benchmarks,
+    leaderboardScores: staged.leaderboardScores,
     compliance: staged.compliance,
     status: staged.status,
     dataQuality: staged.dataQuality,

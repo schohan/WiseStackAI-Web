@@ -8,9 +8,9 @@
 
 	let {
 		returnHref,
-		title = "Return to your evaluation",
+		title = "Return to your benchmark",
 		description = "Your progress is saved. Continue where you left off.",
-		actionLabel = "Continue evaluation",
+		actionLabel = "Continue benchmark",
 	}: Props = $props();
 </script>
 

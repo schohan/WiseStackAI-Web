@@ -17,7 +17,7 @@
 	}
 
 	interface PerformanceDimension {
-		benchmark: string;
+		leaderboardScore: string;
 		scores: PerformanceScore[];
 	}
 
@@ -133,7 +133,7 @@
 		return n.toFixed(6);
 	}
 
-	function formatBenchmarkName(key: string): string {
+	function formatLeaderboardScoreName(key: string): string {
 		const names: Record<string, string> = {
 			mmlu: "MMLU",
 			humanEval: "HumanEval",
@@ -197,14 +197,14 @@
 						</td>
 					</tr>
 					{#if !collapsedSections["performance"]}
-						{#each result.dimensions.performance as dim (dim.benchmark)}
+						{#each result.dimensions.performance as dim (dim.leaderboardScore)}
 							<tr class="hover:bg-slate-50/50 dark:hover:bg-gray-800/30">
 								<td class="sticky left-0 z-10 bg-white dark:bg-gray-800 px-4 py-2.5 pl-8">
 									<button
 										class="text-xs font-medium text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white"
-										onclick={() => onsort(`perf:${dim.benchmark}`)}
+										onclick={() => onsort(`perf:${dim.leaderboardScore}`)}
 									>
-										{formatBenchmarkName(dim.benchmark)}{sortIndicator(`perf:${dim.benchmark}`)}
+										{formatLeaderboardScoreName(dim.leaderboardScore)}{sortIndicator(`perf:${dim.leaderboardScore}`)}
 									</button>
 								</td>
 								{#each result.models as model (model.modelId)}

@@ -19,7 +19,7 @@ export interface InferenceSelectionApiRow {
 /** Registry browse already holds every row in memory; one page can return the full active set. */
 const SELECTION_PAGE_SIZE = 15_000;
 
-/** Map an active inference row to a registry model used in evaluation shortlists. */
+/** Map an active inference row to a registry model used in benchmark shortlists. */
 export function inferenceRowToRegistryModel(
 	row: InferenceSelectionApiRow,
 ): RegistryModelForMatch | null {

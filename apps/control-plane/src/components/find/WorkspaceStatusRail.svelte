@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { FIND_ROUTES, type ScenarioWorkspace } from "../../lib/find";
-	import { listWorkspaceEvaluations } from "../../lib/features/evaluations/ui/evaluation-api";
+	import { listWorkspaceBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 
 	interface Props {
 		orgId: string;
@@ -10,23 +10,23 @@
 
 	let { orgId, workspace, embedded = false }: Props = $props();
 
-	let evaluationCount = $state(0);
+	let benchmarkCount = $state(0);
 	let loadingEvals = $state(false);
 
-	async function loadEvaluations() {
+	async function loadBenchmarks() {
 		loadingEvals = true;
 		try {
-			const evaluations = await listWorkspaceEvaluations(orgId, workspace._id);
-			evaluationCount = evaluations.length;
+			const benchmarks = await listWorkspaceBenchmarks(orgId, workspace._id);
+			benchmarkCount = benchmarks.length;
 		} catch {
-			evaluationCount = 0;
+			benchmarkCount = 0;
 		} finally {
 			loadingEvals = false;
 		}
 	}
 
 	$effect(() => {
-		void loadEvaluations();
+		void loadBenchmarks();
 	});
 </script>
 
@@ -35,12 +35,12 @@
 	aria-label="Workspace links"
 >
 	<a
-		href={FIND_ROUTES.workspaceEvaluations(workspace._id)}
+		href={FIND_ROUTES.workspaceBenchmarks(workspace._id)}
 		class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/50 px-3 py-2 hover:border-primary/40"
 	>
-		<span class="font-medium text-slate-700 dark:text-slate-200">Evaluations</span>
+		<span class="font-medium text-slate-700 dark:text-slate-200">Benchmarks</span>
 		<span class="text-slate-500 tabular-nums">
-			{loadingEvals ? "…" : evaluationCount}
+			{loadingEvals ? "…" : benchmarkCount}
 		</span>
 	</a>
 </nav>

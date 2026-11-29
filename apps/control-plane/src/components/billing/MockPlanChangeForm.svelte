@@ -88,7 +88,7 @@
 	<div class="card-header">
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Plan</h2>
 		<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-			Each plan sets your organization’s workspace limit. Evaluation usage is paid with credits.
+			Each plan sets your organization’s workspace limit. Benchmark usage is paid with credits.
 		</p>
 	</div>
 	<div class="card-body space-y-4">

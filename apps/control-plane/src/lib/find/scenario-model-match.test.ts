@@ -4,9 +4,9 @@ import {
 	modelsToScenarioMatches,
 	requiredCapabilitiesForScenario,
 } from "./scenario-model-match";
-import type { EvaluationScenarioSummary } from "./types";
+import type { BenchmarkScenarioSummary } from "./types";
 
-const chatScenario: EvaluationScenarioSummary = {
+const chatScenario: BenchmarkScenarioSummary = {
 	id: "DOC_QA",
 	title: "Document Q&A",
 	category: "RAG",
@@ -18,7 +18,7 @@ const chatScenario: EvaluationScenarioSummary = {
 	typicalUseCases: [],
 };
 
-const audioScenario: EvaluationScenarioSummary = {
+const audioScenario: BenchmarkScenarioSummary = {
 	...chatScenario,
 	id: "MEETING_ACTION_ITEMS",
 	title: "Meeting Action Extraction",

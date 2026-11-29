@@ -11,8 +11,8 @@ export interface EvalCheckFlags {
 }
 
 export const CREDIT_COSTS = {
-  /** Single evaluation test case (model × sample). */
-  evaluationTestCase: 1,
+  /** Single benchmark test case (model × sample). */
+  benchmarkTestCase: 1,
   judgeScoring: 0.5,
   toxicityCheck: 0.5,
   hallucinationCheck: 1,
@@ -33,16 +33,16 @@ export const CREDIT_COSTS = {
   goldenSynthesisPerGolden: 2,
   /** Credits per source document parsed for synthesis. */
   goldenSynthesisPerDocument: 1,
-  /** Credits per model in a Model Matcher run (one prompt × N models). */
-  modelMatcherRun: 1,
+  /** Credits per model in a Quick Compare run (one prompt × N models). */
+  quickCompareRun: 1,
   /** One prompt against one registry model. */
   quickPrompt: 1,
 } as const;
 
 /**
- * Estimate credits for an evaluation run including optional checks.
+ * Estimate credits for a benchmark run including optional checks.
  */
-export function estimateEvaluationCredits(
+export function estimateBenchmarkCredits(
   modelCount: number,
   sampleCount: number,
   checks: EvalCheckFlags = {},
@@ -50,7 +50,7 @@ export function estimateEvaluationCredits(
 ): number {
   const runs = options?.runsPerSample ?? 1;
   const baseUnits = modelCount * sampleCount * runs;
-  let total = baseUnits * CREDIT_COSTS.evaluationTestCase;
+  let total = baseUnits * CREDIT_COSTS.benchmarkTestCase;
 
   if (checks.judgeScoring) {
     total += baseUnits * CREDIT_COSTS.judgeScoring;
@@ -104,9 +104,9 @@ export function estimateSynthesisCredits(input: {
   );
 }
 
-/** Estimate credits for a Model Matcher (one prompt against N models). */
-export function estimateModelMatcherCredits(modelCount: number): number {
-  return Math.max(0, Math.ceil(modelCount * CREDIT_COSTS.modelMatcherRun));
+/** Estimate credits for a Quick Compare (one prompt against N models). */
+export function estimateQuickCompareCredits(modelCount: number): number {
+  return Math.max(0, Math.ceil(modelCount * CREDIT_COSTS.quickCompareRun));
 }
 
 /** Credits charged to run one prompt against a single registry model. */

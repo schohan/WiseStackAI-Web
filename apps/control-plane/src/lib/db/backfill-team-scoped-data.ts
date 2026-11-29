@@ -13,7 +13,7 @@ export interface BackfillTeamStats {
 	presetsUpdated: number;
 	presetsVisibilityUpdated: number;
 	datasetsUpdated: number;
-	evaluationsUpdated: number;
+	benchmarksUpdated: number;
 	projectsUpdated: number;
 }
 
@@ -251,7 +251,7 @@ export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats>
 		presetsUpdated: 0,
 		presetsVisibilityUpdated: 0,
 		datasetsUpdated: 0,
-		evaluationsUpdated: 0,
+		benchmarksUpdated: 0,
 		projectsUpdated: 0,
 	};
 
@@ -314,8 +314,8 @@ export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats>
 		);
 		stats.projectsUpdated += projectResult.modifiedCount;
 
-		const evaluations = await db
-			.collection("evaluations")
+		const benchmarks = await db
+			.collection("benchmarks")
 			.find({
 				organizationId: orgId,
 				...MISSING_TEAM_ID_FILTER,
@@ -323,28 +323,28 @@ export async function backfillTeamScopedData(db: Db): Promise<BackfillTeamStats>
 			.project({ _id: 1, presetId: 1, datasetId: 1 })
 			.toArray();
 
-		for (const evaluation of evaluations) {
+		for (const benchmark of benchmarks) {
 			let teamId: ObjectId = generalTeamId;
 
-			if (evaluation.presetId) {
+			if (benchmark.presetId) {
 				const preset = await db.collection("presets").findOne(
-					{ _id: evaluation.presetId },
+					{ _id: benchmark.presetId },
 					{ projection: { teamId: 1 } },
 				);
 				if (preset?.teamId) teamId = preset.teamId as ObjectId;
-			} else if (evaluation.datasetId) {
+			} else if (benchmark.datasetId) {
 				const dataset = await db.collection("goldenDatasets").findOne(
-					{ _id: evaluation.datasetId },
+					{ _id: benchmark.datasetId },
 					{ projection: { teamId: 1 } },
 				);
 				if (dataset?.teamId) teamId = dataset.teamId as ObjectId;
 			}
 
-			const result = await db.collection("evaluations").updateOne(
-				{ _id: evaluation._id },
+			const result = await db.collection("benchmarks").updateOne(
+				{ _id: benchmark._id },
 				{ $set: { teamId, updatedAt: now } },
 			);
-			if (result.modifiedCount > 0) stats.evaluationsUpdated += 1;
+			if (result.modifiedCount > 0) stats.benchmarksUpdated += 1;
 		}
 	}
 

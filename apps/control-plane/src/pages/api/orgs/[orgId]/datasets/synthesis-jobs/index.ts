@@ -30,9 +30,9 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
   const permCheck = await requirePermission(db, session.user.id, orgId, "dataset.read");
   if (permCheck instanceof Response) return permCheck;
 
-  const evaluationId = url.searchParams.get("evaluationId");
-  if (evaluationId !== null && !ObjectId.isValid(evaluationId)) {
-    return jsonResponse({ error: "A valid evaluation ID is required" }, 400);
+  const benchmarkId = url.searchParams.get("benchmarkId");
+  if (benchmarkId !== null && !ObjectId.isValid(benchmarkId)) {
+    return jsonResponse({ error: "A valid benchmark ID is required" }, 400);
   }
 
   const teamId = await resolveTeamIdForRequest(
@@ -42,7 +42,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 
   try {
     const jobs = await new GoldenSynthesisJobRepository(db, orgId).listDrafts(
-      evaluationId ? new ObjectId(evaluationId) : null,
+      benchmarkId ? new ObjectId(benchmarkId) : null,
       new ObjectId(session.user.id),
       teamId,
     );
@@ -84,7 +84,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
 
   const mode = body.mode === "from_documents" ? "from_documents" : "from_contexts";
   const scope =
-    body.scope === "org" || body.scope === "team" || body.scope === "evaluation"
+    body.scope === "org" || body.scope === "team" || body.scope === "benchmark"
       ? body.scope
       : "team";
 
@@ -112,7 +112,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         scope,
         teamId: teamIdResult ? teamIdResult.toString() : null,
         presetId: typeof body.presetId === "string" ? body.presetId : undefined,
-        evaluationId: typeof body.evaluationId === "string" ? body.evaluationId : undefined,
+        benchmarkId: typeof body.benchmarkId === "string" ? body.benchmarkId : undefined,
         projectId: typeof body.projectId === "string" ? body.projectId : undefined,
         contexts: Array.isArray(body.contexts)
           ? (body.contexts as unknown[]).map((ctx) =>

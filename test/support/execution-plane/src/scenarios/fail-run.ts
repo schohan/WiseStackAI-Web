@@ -5,7 +5,7 @@ export const failRun: ScenarioRunner = async (ctx) => {
   const { payload, registry, abortSignal, clock } = ctx;
   const runId = payload.run_id;
 
-  registry.setStatus(runId, "running", { progress: 0.2, message: "starting evaluation" });
+  registry.setStatus(runId, "running", { progress: 0.2, message: "starting benchmark" });
   await clock.sleep(200, abortSignal);
   registry.setStatus(runId, "failed", {
     progress: 0.2,

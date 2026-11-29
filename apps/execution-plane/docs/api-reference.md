@@ -21,7 +21,7 @@ Handlers raise `HTTPException(detail={...})`. FastAPI serializes that as:
 
 The Node mock in `test/support/execution-plane/` sends the inner object as the whole body (`{ "error": "unauthorized", "reason": "..." }`). The web clients call `executionPlaneError()` in `apps/control-plane/src/lib/modules/execution-plane-client/error-body.ts`, which reads `error`, `contract`, and `issues` from the top level or from `detail`.
 
-`EvaluationService.syncFromBackend` refunds on `404` when `err.code === "not_found"`. `GoldenSynthesisService.syncJob` fails the job on the same pair. Keep the `detail` wrapper. The clients already unwrap it.
+`BenchmarkService.syncFromBackend` refunds on `404` when `err.code === "not_found"`. `GoldenSynthesisService.syncJob` fails the job on the same pair. Keep the `detail` wrapper. The clients already unwrap it.
 
 `401` reasons: `missing_authorization`, `invalid_authorization_scheme`, `invalid_token`.
 
@@ -61,7 +61,7 @@ Always ok. It does not check OpenRouter or disk.
 
 ## Shared job rules
 
-| Rule | Evals | Synthesis | Model Matcher |
+| Rule | Evals | Synthesis | Quick Compare |
 |------|-------|-----------|---------------|
 | Id on submit | `run_id` (min length 1). Response `job_id` is that string | `job_id` | `job_id` |
 | `409` while status is | anything except `completed`, `failed`, `cancelled` | anything except `ready_for_review`, `failed`, `cancelled` | anything except `completed`, `failed`, `cancelled` |
@@ -181,7 +181,7 @@ Minimal runtime body:
 }
 ```
 
-`metadata` values are floats. `rank` is 1-based after sorting by composite score, highest first. When `expected_output` was tool-call JSON, the stored `expected_output` is that JSON re-serialized by `EvaluationEngine.serialize_expected_output`.
+`metadata` values are floats. `rank` is 1-based after sorting by composite score, highest first. When `expected_output` was tool-call JSON, the stored `expected_output` is that JSON re-serialized by `BenchmarkEngine.serialize_expected_output`.
 
 ### `POST /evals/{job_id}/cancel`
 
@@ -268,11 +268,11 @@ The schema does not require `contexts` or `documents` to be non-empty. An empty 
 
 `200` `{ "job_id", "cancelled" }`. If the job exists, status is set to `cancelled` immediately, even if it was `ready_for_review`.
 
-## Model Matcher
+## Quick Compare
 
-Router: `app/api/model_matcher.py`. Prefix `/model-matcher`. Routes are registered with `add_api_route` rather than decorators. Behavior matches the other families.
+Router: `app/api/quick_compare.py`. Prefix `/quick-compare`. Routes are registered with `add_api_route` rather than decorators. Behavior matches the other families.
 
-### `POST /model-matcher/run`
+### `POST /quick-compare/run`
 
 `202`
 
@@ -293,13 +293,13 @@ Router: `app/api/model_matcher.py`. Prefix `/model-matcher`. Routes are register
 
 Live gating is in [Architecture](./architecture.md). A live model id must contain `/` and must not start with `__id/`.
 
-### `GET /model-matcher/{job_id}/status`
+### `GET /quick-compare/{job_id}/status`
 
 `200`. Fields match eval status: `job_id`, `status`, `progress`, `message`, `started_at`, `completed_at`, `error_message`.
 
 `status`: `queued`, `running`, `completed`, `failed`, `cancelled`.
 
-### `GET /model-matcher/{job_id}/results`
+### `GET /quick-compare/{job_id}/results`
 
 `200` only when `completed`. `outputs` omit null fields (`exclude_none=True`).
 
@@ -327,7 +327,7 @@ Live gating is in [Architecture](./architecture.md). A live model id must contai
 
 Per-output fields: `inference_id` required; `text`, `latency_ms`, `token_count` (≥ 0), `error` optional.
 
-### `POST /model-matcher/{job_id}/cancel`
+### `POST /quick-compare/{job_id}/cancel`
 
 Same response as synthesis cancel, and the same immediate `cancelled` write when the job exists.
 
@@ -343,15 +343,15 @@ Router: `app/api/admin.py`. Prefix `/admin`. Bearer required. Lists are newest `
   "eval_jobs_active": 1,
   "synthesis_jobs_total": 0,
   "synthesis_jobs_active": 0,
-  "model_matcher_jobs_total": 1,
-  "model_matcher_jobs_active": 0,
+  "quick_compare_jobs_total": 1,
+  "quick_compare_jobs_active": 0,
   "scenarios": ["runtime", "success-fast"]
 }
 ```
 
-`scenarios` here is distinct `scenario_name` values on eval jobs currently in memory (`runtime` is the label stored for `EvaluationRuntime`). It is not the health catalog.
+`scenarios` here is distinct `scenario_name` values on eval jobs currently in memory (`runtime` is the label stored for `BenchmarkRuntime`). It is not the health catalog.
 
-Active counts: eval and Model Matcher use `queued` and `running`. Synthesis uses `queued`, `parsing`, and `generating`.
+Active counts: eval and Quick Compare use `queued` and `running`. Synthesis uses `queued`, `parsing`, and `generating`.
 
 ### `GET /admin/jobs/evals`
 
@@ -371,11 +371,11 @@ Summary fields: `job_id`, `status`, `progress`, `message`, `organization_id`, `m
 
 Summary plus `payload`, and `draft_samples_preview` (first 5) with `draft_samples_total` when drafts exist.
 
-### `GET /admin/jobs/model-matcher`
+### `GET /admin/jobs/quick-compare`
 
 Summary fields: `job_id`, `status`, `progress`, `message`, `organization_id`, `scenario_name`, `started_at`, `completed_at`, `error_message`, `model_count`, `has_results`, `result_count`.
 
-### `GET /admin/jobs/model-matcher/{job_id}`
+### `GET /admin/jobs/quick-compare/{job_id}`
 
 Summary plus `payload` (`exclude_none`) and `outputs_preview` (first 5) with `outputs_total`. Failed live jobs still show outputs here.
 
@@ -384,15 +384,15 @@ Summary plus `payload` (`exclude_none`) and `outputs_preview` (first 5) with `ou
 | Schema | Used by |
 |--------|---------|
 | `contracts/eval-run-request.schema.json` | eval submit base fields |
-| `contracts/evaluation-result.schema.json` | result row shape the web expects |
+| `contracts/benchmark-result.schema.json` | result row shape the web expects |
 | `contracts/execution-status-update.schema.json` | status vocabulary |
 | `contracts/trace-event.schema.json` | trace events |
 | `contracts/golden-synthesis-request.schema.json` | synthesis submit |
 | `contracts/golden-synthesis-status.schema.json` | synthesis status |
 | `contracts/golden-synthesis-result.schema.json` | draft samples |
-| `contracts/model-matcher-run-request.schema.json` | matcher submit |
-| `contracts/model-matcher-run-status.schema.json` | matcher status |
-| `contracts/model-matcher-run-result.schema.json` | matcher outputs |
+| `contracts/quick-compare-run-request.schema.json` | matcher submit |
+| `contracts/quick-compare-run-status.schema.json` | matcher status |
+| `contracts/quick-compare-run-result.schema.json` | matcher outputs |
 
 Web mirrors: `apps/control-plane/src/lib/modules/cross-service-contracts/`.
 

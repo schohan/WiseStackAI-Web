@@ -1,6 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
-import type { EvaluationDocument } from "../../../evaluations/workflows/runs/evaluation.schema";
+import type { BenchmarkDocument } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import {
   STAGED_MODELS_COLLECTION,
   type ModelDocument,
@@ -27,8 +27,8 @@ export interface PortfolioWorkspace {
   teamId: string | null;
   teamName: string | null;
   taskType: string;
-  champion: {
-    evaluationId: string;
+  approvedModel: {
+    benchmarkId: string;
     modelId: string;
     modelName: string;
     providerId: string;
@@ -66,7 +66,7 @@ interface SerializedGuardrail {
 }
 
 export interface ConsolidationSignal {
-  kind: "shared_champion" | "similar_requirements";
+  kind: "shared_approved_model" | "similar_requirements";
   key: string;
   workspaceIds: string[];
   workspaceNames: string[];
@@ -78,18 +78,18 @@ export function buildConsolidationSignals(
   workspaces: PortfolioWorkspace[],
 ): ConsolidationSignal[] {
   const signals: ConsolidationSignal[] = [];
-  const byChampion = groupBy(
-    workspaces.filter((workspace) => workspace.champion),
-    (workspace) => workspace.champion!.modelId,
+  const byApprovedModel = groupBy(
+    workspaces.filter((workspace) => workspace.approvedModel),
+    (workspace) => workspace.approvedModel!.modelId,
   );
-  for (const [modelId, group] of byChampion) {
+  for (const [modelId, group] of byApprovedModel) {
     if (group.length < 2) continue;
     signals.push({
-      kind: "shared_champion",
+      kind: "shared_approved_model",
       key: modelId,
       workspaceIds: group.map((workspace) => workspace.workspaceId),
       workspaceNames: group.map((workspace) => workspace.workspaceName),
-      message: `${group.length} workspaces use ${group[0].champion!.modelName}; review shared evaluation and operational patterns.`,
+      message: `${group.length} workspaces use ${group[0].approvedModel!.modelName}; review shared benchmark and operational patterns.`,
       disclaimer:
         "This is an overlap signal only. Provider volume discounts and negotiated rates are not assumed.",
     });
@@ -207,8 +207,8 @@ export class PortfolioPlanningService {
   ): Promise<PortfolioWorkspace> {
     const workspaceId = preset._id.toString();
     const teamId = preset.teamId?.toString();
-    const [evaluation, profile, guardrail] = await Promise.all([
-      this.latestChampion(preset._id),
+    const [benchmark, profile, guardrail] = await Promise.all([
+      this.latestApprovedModel(preset._id),
       new WorkloadProfileService(this.db, this.orgId).getEffective({
         teamId,
         workspaceId,
@@ -218,14 +218,14 @@ export class PortfolioPlanningService {
         workspaceId,
       }),
     ]);
-    const modelId = evaluation?.championSelection?.modelId;
+    const modelId = benchmark?.approvedModel?.modelId;
     const model =
       modelId && ObjectId.isValid(modelId)
         ? await this.db
             .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
             .findOne({ _id: new ObjectId(modelId) })
         : null;
-    const selectedRecommendation = this.selectedRecommendation(evaluation);
+    const selectedRecommendation = this.selectedRecommendation(benchmark);
     const projection =
       model && profile
         ? projectCost(
@@ -251,14 +251,14 @@ export class PortfolioPlanningService {
       teamId: teamId ?? null,
       teamName: teamId ? (teamNames.get(teamId) ?? null) : null,
       taskType: preset.requirements.taskType,
-      champion:
-        evaluation?.championSelection && model
+      approvedModel:
+        benchmark?.approvedModel && model
           ? {
-              evaluationId: evaluation._id.toString(),
+              benchmarkId: benchmark._id.toString(),
               modelId: model._id.toString(),
               modelName: model.displayName,
               providerId: model.providerId.toString(),
-              tier: evaluation.championSelection.tier,
+              tier: benchmark.approvedModel.tier,
             }
           : null,
       workloadProfile: serializeProfile(profile),
@@ -278,28 +278,28 @@ export class PortfolioPlanningService {
     };
   }
 
-  private async latestChampion(
+  private async latestApprovedModel(
     workspaceId: ObjectId,
-  ): Promise<EvaluationDocument | null> {
-    return this.db.collection<EvaluationDocument>("evaluations").findOne(
+  ): Promise<BenchmarkDocument | null> {
+    return this.db.collection<BenchmarkDocument>("benchmarks").findOne(
       {
         organizationId: this.orgId,
         presetId: workspaceId,
-        championSelection: { $exists: true },
+        approvedModel: { $exists: true },
       },
       { sort: { updatedAt: -1 } },
     );
   }
 
   private selectedRecommendation(
-    evaluation: EvaluationDocument | null,
+    benchmark: BenchmarkDocument | null,
   ): Recommendation | null {
     const tier =
-      evaluation?.championSelection?.tier ??
-      evaluation?.recommendations?.selectedTier;
+      benchmark?.approvedModel?.tier ??
+      benchmark?.recommendations?.selectedTier;
     if (!tier) return null;
     return (
-      evaluation?.recommendations?.recommendations.find(
+      benchmark?.recommendations?.recommendations.find(
         (recommendation) => recommendation.tier === tier,
       ) ?? null
     );
@@ -308,8 +308,8 @@ export class PortfolioPlanningService {
   private async getAlternatives(
     preset: PresetDocument,
     profile: WorkloadProfileDocument | null,
-    championModelId: string | undefined,
-    championMonthly: number | null,
+    approvedModelId: string | undefined,
+    approvedModelMonthly: number | null,
   ): Promise<PortfolioWorkspace["optimizationAlternatives"]> {
     if (!profile) return [];
     const matches = await new PresetService(
@@ -319,7 +319,7 @@ export class PortfolioPlanningService {
     return matches
       .filter(
         (match) =>
-          match.modelId !== championModelId &&
+          match.modelId !== approvedModelId &&
           Object.values(match.criteriaMet).every(Boolean),
       )
       .map((match) => {
@@ -343,9 +343,9 @@ export class PortfolioPlanningService {
           projectedAnnualCostUsd: projection.projectedAnnualCostUsd,
           projectedCostPerRequestUsd: projection.projectedCostPerRequestUsd,
           deltaMonthlyUsd:
-            championMonthly == null
+            approvedModelMonthly == null
               ? null
-              : round2(projection.projectedMonthlyCostUsd - championMonthly),
+              : round2(projection.projectedMonthlyCostUsd - approvedModelMonthly),
         };
       })
       .filter(

@@ -1,12 +1,12 @@
 import type {
-  EvaluationResult,
+  BenchmarkResult,
   ExecutionStatusUpdate,
   TraceEvent,
 } from "@contracts";
 import type { Logger } from "./logger";
 
 /**
- * Posts back to the Control Plane's `/api/internal/evaluations/:runId/*`
+ * Posts back to the Control Plane's `/api/internal/benchmarks/:runId/*`
  * endpoints. Same bearer token as inbound auth.
  *
  * Failures are logged and swallowed; the orchestrator's StatusMonitor will
@@ -21,18 +21,18 @@ export class CallbackClient {
   ) {}
 
   async postStatus(runId: string, update: ExecutionStatusUpdate): Promise<void> {
-    await this.post(`/api/internal/evaluations/${encodeURIComponent(runId)}/status`, update);
+    await this.post(`/api/internal/benchmarks/${encodeURIComponent(runId)}/status`, update);
   }
 
   async postTrace(runId: string, events: TraceEvent[]): Promise<void> {
     await this.post(
-      `/api/internal/evaluations/${encodeURIComponent(runId)}/trace`,
+      `/api/internal/benchmarks/${encodeURIComponent(runId)}/trace`,
       { events },
     );
   }
 
-  async postResult(runId: string, result: EvaluationResult): Promise<void> {
-    await this.post(`/api/internal/evaluations/${encodeURIComponent(runId)}/result`, result);
+  async postResult(runId: string, result: BenchmarkResult): Promise<void> {
+    await this.post(`/api/internal/benchmarks/${encodeURIComponent(runId)}/result`, result);
   }
 
   private async post(path: string, body: unknown): Promise<void> {

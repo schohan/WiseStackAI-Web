@@ -92,7 +92,7 @@ export function responseMetricRows(input: {
   usage?: ProviderUsage;
   /** Combined count kept on older rows that have no usage split. */
   tokenCount?: number;
-  /** Platform cost already stored on an evaluation row. */
+  /** Platform cost already stored on a benchmark row. */
   estimatedCostUsd?: number;
 }): ResponseMetricRow[] {
   const usage = input.usage;

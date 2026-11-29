@@ -11,18 +11,18 @@ import {
   isStripeConfigured,
 } from "../features/billing/workflows/accounts/stripe";
 import { BillingAccountNotFoundError } from "../features/billing/workflows/accounts/billing.schema";
-import { EvaluationService } from "../features/evaluations/workflows/runs/evaluation.service";
-import type { CreateEvaluationInput } from "../features/evaluations/workflows/runs/evaluation.schema";
-import { ModelMatcherService } from "../features/model-matcher/workflows/matcher/model-matcher.service";
+import { BenchmarkService } from "../features/benchmarks/workflows/runs/benchmark.service";
+import type { CreateBenchmarkInput } from "../features/benchmarks/workflows/runs/benchmark.schema";
+import { QuickCompareService } from "../features/quick-compare/workflows/quick-compare/quick-compare.service";
 import {
-  ModelMatcherFeatureDisabledError,
-  ModelMatcherInvalidStateError,
-  ModelMatcherNotFoundError,
-} from "../features/model-matcher/workflows/matcher/model-matcher.schema";
+  QuickCompareFeatureDisabledError,
+  QuickCompareInvalidStateError,
+  QuickCompareNotFoundError,
+} from "../features/quick-compare/workflows/quick-compare/quick-compare.schema";
 import { ScoringProfileValidationError } from "../features/model-scoring/workflows/scoring/model-scoring.schema";
 import { ModelScoringService } from "../features/model-scoring/workflows/scoring/model-scoring.service";
 import { getCapability } from "../agent-access/catalog";
-import { isEvaluationsEnabled } from "../features/evaluations/workflows/runs/evaluation-access";
+import { isBenchmarksEnabled } from "../features/benchmarks/workflows/runs/benchmark-access";
 
 export interface ToolActor {
   orgId: ObjectId;
@@ -47,15 +47,15 @@ export interface ToolServices {
   scoring: Pick<ModelScoringService, "previewTopN">;
   analysis: Pick<AnalysisService, "compareModels">;
   matcher: Pick<
-    ModelMatcherService,
-    "estimateForCategory" | "createAndRun" | "getModelMatcher" | "setWinner"
+    QuickCompareService,
+    "estimateForCategory" | "createAndRun" | "getQuickCompare" | "setWinner"
   >;
-  evaluations: Pick<
-    EvaluationService,
+  benchmarks: Pick<
+    BenchmarkService,
     | "getEstimatedCreditCost"
-    | "createEvaluation"
-    | "runEvaluation"
-    | "getEvaluation"
+    | "createBenchmark"
+    | "runBenchmark"
+    | "getBenchmark"
     | "getResults"
   >;
   billing: Pick<BillingService, "getBalance" | "getBillingStatus">;
@@ -97,8 +97,8 @@ export function defaultToolServices(db: Db, actor: ToolActor): ToolServices {
   return {
     scoring: new ModelScoringService(db),
     analysis: new AnalysisService(db, actor.orgId),
-    matcher: new ModelMatcherService(db, actor.orgId),
-    evaluations: new EvaluationService(db, actor.orgId),
+    matcher: new QuickCompareService(db, actor.orgId),
+    benchmarks: new BenchmarkService(db, actor.orgId),
     billing: new BillingService(db, actor.orgId),
     spend: new CreditSpendService(db, actor.orgId),
     openPortal: async (returnUrl: string) => {
@@ -122,16 +122,16 @@ export function mapToolError(err: unknown): ToolFailure {
   if (err instanceof InsufficientCreditsError) {
     return fail("INSUFFICIENT_CREDITS", err.message);
   }
-  if (err instanceof ModelMatcherFeatureDisabledError) {
+  if (err instanceof QuickCompareFeatureDisabledError) {
     return fail("FEATURE_DISABLED", err.message);
   }
   if (
-    err instanceof ModelMatcherInvalidStateError ||
+    err instanceof QuickCompareInvalidStateError ||
     err instanceof ScoringProfileValidationError
   ) {
     return fail("VALIDATION_ERROR", err.message);
   }
-  if (err instanceof ModelMatcherNotFoundError) {
+  if (err instanceof QuickCompareNotFoundError) {
     return fail("NOT_FOUND", err.message);
   }
   if (err instanceof BillingAccountNotFoundError) {
@@ -154,9 +154,9 @@ export async function executeTool(
   const capability = getCapability(toolName);
   if (!capability) return fail("UNKNOWN_TOOL", `Unknown tool "${toolName}"`);
 
-  if (capability.mcpTool.includes("evaluation")) {
-    if (!(await isEvaluationsEnabled(db, actor.orgId))) {
-      return fail("FEATURE_DISABLED", "Evaluations are not enabled for this organization");
+  if (capability.mcpTool.includes("benchmark")) {
+    if (!(await isBenchmarksEnabled(db, actor.orgId))) {
+      return fail("FEATURE_DISABLED", "Benchmarks are not enabled for this organization");
     }
   }
 
@@ -180,7 +180,7 @@ export async function executeTool(
         const data = await services.analysis.compareModels(modelIds, asString(args.presetId));
         return { ok: true, data };
       }
-      case "estimate_model_matcher": {
+      case "estimate_quick_compare": {
         const categoryId = asString(args.categoryId);
         if (!categoryId) return fail("VALIDATION_ERROR", "categoryId is required");
         const data = await services.matcher.estimateForCategory({
@@ -190,7 +190,7 @@ export async function executeTool(
         });
         return { ok: true, data };
       }
-      case "run_model_matcher": {
+      case "run_quick_compare": {
         const presetId = asString(args.presetId);
         const categoryId = asString(args.categoryId);
         const prompt = asString(args.prompt);
@@ -216,18 +216,18 @@ export async function executeTool(
           data: { matchId: trial._id.toString(), status: trial.status },
         };
       }
-      case "get_model_matcher": {
+      case "get_quick_compare": {
         const matchId = asString(args.matchId);
         if (!matchId) return fail("VALIDATION_ERROR", "matchId is required");
         const id = oid(matchId, "matchId");
         if (id instanceof ObjectId === false) return id;
-        const trial = await services.matcher.getModelMatcher(id, ctx);
+        const trial = await services.matcher.getQuickCompare(id, ctx);
         return {
           ok: true,
           data: { matchId: trial._id.toString(), status: trial.status, trial },
         };
       }
-      case "set_model_matcher_winner": {
+      case "set_quick_compare_winner": {
         const matchId = asString(args.matchId);
         const inferenceId = asString(args.inferenceId);
         if (!matchId || !inferenceId) {
@@ -237,24 +237,24 @@ export async function executeTool(
         if (!(id instanceof ObjectId)) return id;
         const result = await services.matcher.setWinner(
           id,
-          { inferenceId, evaluationId: asString(args.evaluationId) },
+          { inferenceId, benchmarkId: asString(args.benchmarkId) },
           ctx,
         );
         return { ok: true, data: result };
       }
-      case "estimate_evaluation": {
-        const evaluationId = asString(args.evaluationId);
-        if (!evaluationId) return fail("VALIDATION_ERROR", "evaluationId is required");
-        const id = oid(evaluationId, "evaluationId");
+      case "estimate_benchmark": {
+        const benchmarkId = asString(args.benchmarkId);
+        if (!benchmarkId) return fail("VALIDATION_ERROR", "benchmarkId is required");
+        const id = oid(benchmarkId, "benchmarkId");
         if (!(id instanceof ObjectId)) return id;
-        const data = await services.evaluations.getEstimatedCreditCost(id);
+        const data = await services.benchmarks.getEstimatedCreditCost(id);
         return { ok: true, data };
       }
-      case "create_evaluation": {
+      case "create_benchmark": {
         const name = asString(args.name);
         const teamId = asString(args.teamId);
         if (!name || !teamId) return fail("VALIDATION_ERROR", "name and teamId are required");
-        const input: CreateEvaluationInput = {
+        const input: CreateBenchmarkInput = {
           name,
           teamId,
           datasetId: asString(args.datasetId),
@@ -263,45 +263,45 @@ export async function executeTool(
           presetId: asString(args.presetId),
           draft: args.draft === true,
         };
-        const created = await services.evaluations.createEvaluation(input, ctx);
+        const created = await services.benchmarks.createBenchmark(input, ctx);
         return {
           ok: true,
-          data: { evaluationId: created._id.toString(), status: created.status },
+          data: { benchmarkId: created._id.toString(), status: created.status },
         };
       }
-      case "run_evaluation": {
-        const evaluationId = asString(args.evaluationId);
-        if (!evaluationId) return fail("VALIDATION_ERROR", "evaluationId is required");
-        const id = oid(evaluationId, "evaluationId");
+      case "run_benchmark": {
+        const benchmarkId = asString(args.benchmarkId);
+        if (!benchmarkId) return fail("VALIDATION_ERROR", "benchmarkId is required");
+        const id = oid(benchmarkId, "benchmarkId");
         if (!(id instanceof ObjectId)) return id;
-        const run = await services.evaluations.runEvaluation(id, ctx);
+        const run = await services.benchmarks.runBenchmark(id, ctx);
         const runId =
           "runId" in run && typeof run.runId === "string"
             ? run.runId
             : run._id.toString();
         return {
           ok: true,
-          data: { evaluationId: run._id.toString(), runId, status: run.status },
+          data: { benchmarkId: run._id.toString(), runId, status: run.status },
         };
       }
-      case "get_evaluation": {
-        const evaluationId = asString(args.evaluationId);
-        if (!evaluationId) return fail("VALIDATION_ERROR", "evaluationId is required");
-        const id = oid(evaluationId, "evaluationId");
+      case "get_benchmark": {
+        const benchmarkId = asString(args.benchmarkId);
+        if (!benchmarkId) return fail("VALIDATION_ERROR", "benchmarkId is required");
+        const id = oid(benchmarkId, "benchmarkId");
         if (!(id instanceof ObjectId)) return id;
-        const evaluation = await services.evaluations.getEvaluation(id, ctx);
-        if (!evaluation) return fail("NOT_FOUND", "Evaluation not found");
+        const benchmark = await services.benchmarks.getBenchmark(id, ctx);
+        if (!benchmark) return fail("NOT_FOUND", "Benchmark not found");
         return {
           ok: true,
-          data: { evaluationId: evaluation._id.toString(), status: evaluation.status, evaluation },
+          data: { benchmarkId: benchmark._id.toString(), status: benchmark.status, benchmark },
         };
       }
-      case "get_evaluation_results": {
-        const evaluationId = asString(args.evaluationId);
-        if (!evaluationId) return fail("VALIDATION_ERROR", "evaluationId is required");
-        const id = oid(evaluationId, "evaluationId");
+      case "get_benchmark_results": {
+        const benchmarkId = asString(args.benchmarkId);
+        if (!benchmarkId) return fail("VALIDATION_ERROR", "benchmarkId is required");
+        const id = oid(benchmarkId, "benchmarkId");
         if (!(id instanceof ObjectId)) return id;
-        const data = await services.evaluations.getResults(
+        const data = await services.benchmarks.getResults(
           id,
           asNumber(args.skip) ?? 0,
           asNumber(args.limit) ?? 100,

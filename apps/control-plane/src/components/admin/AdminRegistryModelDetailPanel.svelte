@@ -26,7 +26,7 @@
 		capabilities: string[];
 		contextWindow: number;
 		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
-		benchmarks: Record<string, number | undefined>;
+		leaderboardScores: Record<string, number | undefined>;
 		deploymentOptions: string[];
 		compliance: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency: string[] };
 		fetchedAt?: string;
@@ -62,7 +62,7 @@
 		contextTokens: number;
 		capabilities: string[];
 		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
-		benchmarks: Record<string, number | undefined>;
+		leaderboardScores: Record<string, number | undefined>;
 		deploymentOptions?: string[];
 		compliance?: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency?: string[] };
 		stagedModelId?: string;
@@ -238,8 +238,8 @@
 		];
 	});
 
-	const benchmarkEntries = $derived(
-		Object.entries(data.benchmarks ?? {})
+	const leaderboardScoreEntries = $derived(
+		Object.entries(data.leaderboardScores ?? {})
 			.filter(([, v]) => v != null)
 			.sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0)),
 	);
@@ -317,11 +317,11 @@
 		</div>
 	{/if}
 
-	{#if benchmarkEntries.length > 0}
+	{#if leaderboardScoreEntries.length > 0}
 		<div class="space-y-3">
-			<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Benchmarks</h3>
+			<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leaderboard scores</h3>
 			<DetailFieldTable
-				fields={benchmarkEntries.map(([name, value]) => ({
+				fields={leaderboardScoreEntries.map(([name, value]) => ({
 					kind: "text" as const,
 					label: name,
 					value: String(value),

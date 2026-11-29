@@ -64,7 +64,7 @@ function makeStaged(
     capabilities: ["chat"],
     contextWindow: 128_000,
     pricing: { input1kTokens: 0.0025, output1kTokens: 0.01, currency: "USD" },
-    benchmarks: {},
+    leaderboardScores: {},
     deploymentOptions: ["api"],
     compliance: { hipaa: false, gdpr: true, soc2: true, dataResidency: [] },
     status: "active",

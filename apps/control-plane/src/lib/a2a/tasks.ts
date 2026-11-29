@@ -9,9 +9,9 @@ import { executeTool, type ToolActor, type ToolServices } from "../mcp/execute-t
 const TASKS = "a2aTasks";
 
 const SKILL_PERMISSION: Record<string, PermissionKey> = {
-  "find-cheap-models": "modelMatcher.read",
-  "run-model-matcher": "modelMatcher.run",
-  "run-evaluation": "evaluation.run",
+  "find-cheap-models": "quickCompare.read",
+  "run-quick-compare": "quickCompare.run",
+  "run-benchmark": "benchmark.run",
   billing: "billing.view",
 };
 
@@ -51,11 +51,11 @@ async function pollTask(
   if (task.status === "completed" || task.status === "failed" || !task.resourceId) {
     return task;
   }
-  if (task.skill === "run-model-matcher") {
+  if (task.skill === "run-quick-compare") {
     const result = await executeTool(
       db,
       actor,
-      "get_model_matcher",
+      "get_quick_compare",
       { matchId: task.resourceId },
       services,
     );
@@ -69,12 +69,12 @@ async function pollTask(
       else task.status = "working";
       task.result = result.data;
     }
-  } else if (task.skill === "run-evaluation") {
+  } else if (task.skill === "run-benchmark") {
     const result = await executeTool(
       db,
       actor,
-      "get_evaluation",
-      { evaluationId: task.resourceId },
+      "get_benchmark",
+      { benchmarkId: task.resourceId },
       services,
     );
     if (!result.ok) {
@@ -171,12 +171,12 @@ export async function handleA2aRequest(
     return rpc(body.id, publicTask(task));
   }
 
-  const tool = skill === "run-model-matcher" ? "run_model_matcher" : "run_evaluation";
+  const tool = skill === "run-quick-compare" ? "run_quick_compare" : "run_benchmark";
   const result = await executeTool(db, actor, tool, input, services);
   const resourceId = result.ok
     ? String(
-        (result.data as { matchId?: string; evaluationId?: string }).matchId ??
-          (result.data as { evaluationId?: string }).evaluationId ??
+        (result.data as { matchId?: string; benchmarkId?: string }).matchId ??
+          (result.data as { benchmarkId?: string }).benchmarkId ??
           "",
       )
     : undefined;

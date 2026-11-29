@@ -6,7 +6,7 @@ import pytest
 
 from app.config import Settings
 from app.contracts.schemas import ModelMeta
-from app.jobs.evaluations.dataset_normalizer import ExpectedToolCall, NormalizedRecord
+from app.jobs.benchmarks.dataset_normalizer import ExpectedToolCall, NormalizedRecord
 from app.providers.inference_client import (
     InferenceError,
     MockInferenceClient,

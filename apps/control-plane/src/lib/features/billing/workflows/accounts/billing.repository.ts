@@ -74,7 +74,7 @@ export class BillingRepository {
       limits,
       usage: {
         currentSeats: 0,
-        evaluationsThisMonth: 0,
+        benchmarksThisMonth: 0,
         datasetStorageUsedMb: 0,
       },
       creditBalance: seedCredits > 0 ? seedCredits : 0,
@@ -184,7 +184,7 @@ export class BillingRepository {
         { organizationId: this.orgId },
         {
           $set: {
-            "usage.evaluationsThisMonth": 0,
+            "usage.benchmarksThisMonth": 0,
             updatedAt: new Date(),
           },
         },
@@ -192,7 +192,7 @@ export class BillingRepository {
       );
   }
 
-  // ── Evaluation credits (Task 4.1) ───────────────────────────────────
+  // ── Benchmark credits (Task 4.1) ───────────────────────────────────
 
   /** Returns current credit balance (0 if account missing or field not set). */
   async getBalance(): Promise<number> {
@@ -214,7 +214,7 @@ export class BillingRepository {
       offset = 0,
       from,
       to,
-      evaluationId,
+      benchmarkId,
       referenceId,
       reason,
     } = filters;
@@ -225,7 +225,7 @@ export class BillingRepository {
       if (from) (query.createdAt as Record<string, Date>).$gte = from;
       if (to) (query.createdAt as Record<string, Date>).$lte = to;
     }
-    if (evaluationId) query.evaluationId = evaluationId;
+    if (benchmarkId) query.benchmarkId = benchmarkId;
     if (referenceId) query.referenceId = referenceId;
     if (reason) query.reason = reason;
 
@@ -355,7 +355,7 @@ function ledgerRecord(
     reason,
     createdAt: new Date(),
   };
-  if (options.evaluationId) record.evaluationId = options.evaluationId;
+  if (options.benchmarkId) record.benchmarkId = options.benchmarkId;
   if (options.referenceId) record.referenceId = options.referenceId;
   const attribution = options.attribution;
   if (!attribution) return record;

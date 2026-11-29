@@ -31,7 +31,7 @@
 	interface WorkspaceStats {
 		total: number;
 		archived: number;
-		evaluationCount: number;
+		benchmarkCount: number;
 	}
 
 	interface DashboardStats {

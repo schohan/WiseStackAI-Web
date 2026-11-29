@@ -1,6 +1,6 @@
 import { type Db, ObjectId } from "mongodb";
-import { EVALUATIONS_COLLECTION } from "../../../evaluations/workflows/runs/evaluation.schema";
-import { MODEL_MATCHERS_COLLECTION } from "../../../model-matcher/workflows/matcher/model-matcher.schema";
+import { BENCHMARKS_COLLECTION } from "../../../benchmarks/workflows/runs/benchmark.schema";
+import { QUICK_COMPARES_COLLECTION } from "../../../quick-compare/workflows/quick-compare/quick-compare.schema";
 import {
   PROVIDERS_COLLECTION,
   STAGED_MODELS_COLLECTION,
@@ -18,7 +18,7 @@ import {
 import { buildEqualModelLines, refundLedgerOptions } from "./credit-spend-lines";
 import { loadInferenceRateSnapshots } from "./credit-spend-rates";
 
-const SPEND_REASONS: CreditUsageReason[] = ["evaluation_run", "model_matcher"];
+const SPEND_REASONS: CreditUsageReason[] = ["benchmark_run", "quick_compare"];
 
 export interface CreditSpendBackfillResult {
   chargesUpdated: number;
@@ -51,7 +51,7 @@ export async function backfillCreditSpend(db: Db): Promise<CreditSpendBackfillRe
     .find({
       reason: "refund",
       activityId: { $exists: false },
-      $or: [{ evaluationId: { $exists: true } }, { referenceId: { $type: "string" } }],
+      $or: [{ benchmarkId: { $exists: true } }, { referenceId: { $type: "string" } }],
     })
     .toArray();
 
@@ -63,7 +63,7 @@ export async function backfillCreditSpend(db: Db): Promise<CreditSpendBackfillRe
       continue;
     }
     const options = refundLedgerOptions(charge, refund.amount, {
-      evaluationId: refund.evaluationId ?? charge.evaluationId,
+      benchmarkId: refund.benchmarkId ?? charge.benchmarkId,
       referenceId: refund.referenceId ?? charge.referenceId,
     });
     if (!options.attribution) {
@@ -84,28 +84,28 @@ async function attributionForCharge(
   db: Db,
   charge: CreditUsageRecordDocument,
 ): Promise<CreditSpendAttribution | null> {
-  if (charge.reason === "evaluation_run" && charge.evaluationId) {
-    return evaluationAttribution(db, charge);
+  if (charge.reason === "benchmark_run" && charge.benchmarkId) {
+    return benchmarkAttribution(db, charge);
   }
-  if (charge.reason === "model_matcher" && charge.referenceId && ObjectId.isValid(charge.referenceId)) {
-    return matcherAttribution(db, charge);
+  if (charge.reason === "quick_compare" && charge.referenceId && ObjectId.isValid(charge.referenceId)) {
+    return quickCompareAttribution(db, charge);
   }
   return null;
 }
 
-async function evaluationAttribution(
+async function benchmarkAttribution(
   db: Db,
   charge: CreditUsageRecordDocument,
 ): Promise<CreditSpendAttribution | null> {
-  const evaluation = await db.collection(EVALUATIONS_COLLECTION).findOne({
-    _id: charge.evaluationId,
+  const benchmark = await db.collection(BENCHMARKS_COLLECTION).findOne({
+    _id: charge.benchmarkId,
     organizationId: charge.organizationId,
   });
-  if (!evaluation) {
-    return { activityId: charge.evaluationId?.toString() };
+  if (!benchmark) {
+    return { activityId: charge.benchmarkId?.toString() };
   }
-  const modelIds = Array.isArray(evaluation.modelIds)
-    ? evaluation.modelIds.filter((id): id is ObjectId => id instanceof ObjectId)
+  const modelIds = Array.isArray(benchmark.modelIds)
+    ? benchmark.modelIds.filter((id): id is ObjectId => id instanceof ObjectId)
     : [];
   const models = modelIds.length
     ? await db
@@ -141,14 +141,14 @@ async function evaluationAttribution(
       };
     }),
   );
-  return scopeFromRun(evaluation, charge.evaluationId!.toString(), lines);
+  return scopeFromRun(benchmark, charge.benchmarkId!.toString(), lines);
 }
 
-async function matcherAttribution(
+async function quickCompareAttribution(
   db: Db,
   charge: CreditUsageRecordDocument,
 ): Promise<CreditSpendAttribution | null> {
-  const matcher = await db.collection(MODEL_MATCHERS_COLLECTION).findOne({
+  const matcher = await db.collection(QUICK_COMPARES_COLLECTION).findOne({
     _id: new ObjectId(charge.referenceId),
     organizationId: charge.organizationId,
   });
@@ -223,7 +223,7 @@ async function findCharge(
   refund: CreditUsageRecordDocument,
 ): Promise<CreditUsageRecordDocument | null> {
   const ors: Record<string, unknown>[] = [];
-  if (refund.evaluationId) ors.push({ evaluationId: refund.evaluationId, reason: "evaluation_run" });
+  if (refund.benchmarkId) ors.push({ benchmarkId: refund.benchmarkId, reason: "benchmark_run" });
   if (refund.referenceId) {
     ors.push({ referenceId: refund.referenceId, reason: { $in: SPEND_REASONS } });
   }

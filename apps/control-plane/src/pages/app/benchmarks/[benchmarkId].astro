@@ -1,0 +1,39 @@
+---
+import AppLayout from "../../../layouts/AppLayout.astro";
+import BenchmarkDetailPage from "../../../lib/features/benchmarks/ui/BenchmarkDetailPage.svelte";
+import { getAppUserContext } from "../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../lib/app-layout-props";
+import { getAuth } from "../../../lib/auth";
+import { getMongoDb } from "../../../lib/db-config";
+import { isBenchmarksEnabled } from "../../../lib/features/benchmarks/workflows/runs/benchmark-access";
+
+export const prerender = false;
+
+const benchmarkId = Astro.params.benchmarkId;
+if (!benchmarkId) {
+	const params = new URLSearchParams(Astro.url.search);
+	params.set("tab", "benchmarks");
+	return Astro.redirect(`/app/workspaces?${params.toString()}`);
+}
+
+const workspaceId =
+	Astro.url.searchParams.get("workspaceId") ?? Astro.url.searchParams.get("presetId");
+if (workspaceId) {
+	return Astro.redirect(`/app/workspaces/${workspaceId}/benchmarks/${benchmarkId}`);
+}
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+if (!(await isBenchmarksEnabled(db, ctx.membership.organizationId))) {
+	return Astro.redirect("/app/workspaces");
+}
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+---
+<AppLayout title="Benchmark Results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<BenchmarkDetailPage client:load orgId={ctx.orgId} benchmarkId={benchmarkId} activeTeamId={ctx.activeTeamId} />
+</AppLayout>

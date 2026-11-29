@@ -1,22 +1,22 @@
 # WiseStackAI at a glance
 
-WiseStackAI helps teams choose and monitor LLMs for a specific application. The model catalog provides published comparisons and ranked candidates. Model Matcher compares responses to a prompt. Evaluations score selected models against a versioned golden dataset and record the resulting decision.
+WiseStackAI helps teams choose and monitor LLMs for a specific application. The model catalog provides published comparisons and ranked candidates. Quick Compare compares responses to a prompt. Benchmarks score selected models against a versioned golden dataset and record the resulting decision.
 
 ## Onboarding
 
 ```mermaid
 flowchart LR
     Workspace["Define a scenario workspace"] --> Shortlist["Shortlist from registry, scores, or collections"]
-    Shortlist --> Matcher["Optional Model Matcher prompt comparison"]
-    Shortlist --> Evaluate["Run a dataset-backed evaluation"]
-    Matcher --> Evaluate
+    Shortlist --> Quick Compare["Optional Quick Compare prompt comparison"]
+    Shortlist --> Evaluate["Run a dataset-backed benchmark"]
+    Quick Compare --> Evaluate
     Dataset["Select, upload, or synthesize a golden dataset"] --> Evaluate
-    Evaluate --> Decide["Review results and select a champion"]
+    Evaluate --> Decide["Review results and select an approved model"]
     Decide --> Watch["Configure a drift watch"]
     Watch -.-> Evaluate
 ```
 
-Catalog comparisons, prompt comparisons, and dataset-backed evaluations answer different questions. See [feature guides](../features/README.md) for access, configuration, schemas, and workflow details.
+Catalog comparisons, prompt comparisons, and dataset-backed benchmarks answer different questions. See [feature guides](../features/README.md) for access, configuration, schemas, and workflow details.
 
 ## Runtime
 
@@ -26,7 +26,7 @@ flowchart LR
     Agent["External client"] -->|REST or MCP| Web
     Web -->|Tenant records and shared catalog| Mongo[("MongoDB")]
     Web -->|Authenticated submit, poll, cancel| Python["Execution Plane · FastAPI"]
-    Python -->|Optional evaluation callbacks| Web
+    Python -->|Optional benchmark callbacks| Web
     Python -->|Jobs, leases, checkpoints, outbox| Jobs[("Job database")]
     Python -->|Live inference| Models["Model providers"]
     Web -->|Registry refresh| Sources["Catalog sources"]

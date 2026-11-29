@@ -59,7 +59,7 @@ describe("isTeamContextExemptPath", () => {
 
 	it("requires team context on workflow routes", () => {
 		expect(isTeamContextExemptPath("/app/workspaces")).toBe(false);
-		expect(isTeamContextExemptPath("/app/evaluations")).toBe(false);
+		expect(isTeamContextExemptPath("/app/benchmarks")).toBe(false);
 		expect(isTeamContextExemptPath("/app/datasets")).toBe(false);
 	});
 });

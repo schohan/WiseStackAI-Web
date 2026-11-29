@@ -12,7 +12,7 @@ Run commands from the [repository root](../../README.md). Follow [local setup](.
 | `pnpm build` | Build the standalone Node server in `apps/control-plane/dist/` |
 
 - [`src/pages/`](src/pages/) contains Astro pages, public and tenant APIs, and internal callback routes.
-- [`src/lib/features/`](src/lib/features/) contains product workflows. The [evaluations feature](src/lib/features/evaluations/) keeps its UI, workflow code, and tests together.
+- [`src/lib/features/`](src/lib/features/) contains product workflows. The [benchmarks feature](src/lib/features/benchmarks/) keeps its UI, workflow code, and tests together.
 - [`src/lib/modules/`](src/lib/modules/) contains shared platform modules and Execution Plane HTTP clients.
 - [`src/components/`](src/components/) contains shared UI and UI for features that have yet to move.
 

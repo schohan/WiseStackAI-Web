@@ -47,10 +47,10 @@ export async function GET({ request }: APIContext): Promise<Response> {
     if (soc2 === "true") filters.compliance.soc2 = true;
   }
 
-  const benchmark = url.searchParams.get("benchmark");
-  if (benchmark) {
+  const leaderboardScore = url.searchParams.get("leaderboardScore");
+  if (leaderboardScore) {
     try {
-      filters.benchmarks = JSON.parse(benchmark) as Record<string, number>;
+      filters.leaderboardScores = JSON.parse(leaderboardScore) as Record<string, number>;
     } catch {
       // ignore
     }

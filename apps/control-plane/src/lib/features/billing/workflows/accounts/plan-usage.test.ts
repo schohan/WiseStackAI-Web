@@ -12,7 +12,7 @@ describe("buildPlanUsageItems", () => {
       maxWorkspaces: 1,
       maxGoldenDatasets: 0,
       maxDatasetStorageMb: 0,
-      maxEvaluationsPerMonth: 2,
+      maxBenchmarksPerMonth: 2,
       maxRecommendationsPerMonth: 0,
       maxMonitoredEvals: 0,
     });
@@ -36,7 +36,7 @@ describe("buildPlanUsageItems", () => {
       maxWorkspaces: 1,
       maxGoldenDatasets: 0,
       maxDatasetStorageMb: 0,
-      maxEvaluationsPerMonth: 0,
+      maxBenchmarksPerMonth: 0,
       maxRecommendationsPerMonth: 0,
       maxMonitoredEvals: 0,
     });
@@ -54,7 +54,7 @@ describe("buildPlanUsageItems", () => {
       maxWorkspaces: 4,
       maxGoldenDatasets: 3,
       maxDatasetStorageMb: 10,
-      maxEvaluationsPerMonth: 10,
+      maxBenchmarksPerMonth: 10,
       maxRecommendationsPerMonth: 0,
       maxMonitoredEvals: 0,
     });

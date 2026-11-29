@@ -46,7 +46,7 @@ graph LR
         Project
         Preset
         Dataset
-        Evaluation
+        Benchmark
         Model Registry
         Recommendation Engine"]
 
@@ -96,8 +96,8 @@ graph TD
 | --- | --- | --- |
 | **Platform Admin** | Admin, System Config | Data layer only |
 | **Tenant Lifecycle** | Organization, Team, Membership, Invite | Platform Admin (for config) |
-| **Core Domain** | Project, Preset, Dataset, Evaluation, Registry, Recommendations | Tenant Lifecycle (orgId/teamId context) |
-| **Governance & Finance** | Compliance, Drift, Billing, Report | Core Domain (filters scenario presets; watches selected evaluations and final model selections) |
+| **Core Domain** | Project, Preset, Dataset, Benchmark, Registry, Recommendations | Tenant Lifecycle (orgId/teamId context) |
+| **Governance & Finance** | Compliance, Drift, Billing, Report | Core Domain (filters scenario presets; watches selected benchmarks and final model selections) |
 | **Integration** | API Key, Webhook, Notification | Core Domain + Governance (delivers events outbound) |
 
 ---
@@ -193,12 +193,12 @@ These implement the primary product features from Tier 1 onward.
 
 | Module | Routes | Responsibility | System Use Cases |
 | --- | --- | --- | --- |
-| **Project Module** | `/api/orgs/:orgId/teams/:teamId/projects/*` | CRUD for projects within teams. Scopes presets, datasets, evaluations. | SYS-8 |
-| **Preset Module** | `/api/orgs/:orgId/presets/*` | CRUD for **scenario presets**; progressive scenario-based matching against the registry; manages **candidate model selections**, optional canonical dataset link, and **final model selections** (promote accepted evaluations as validated selections). | — (Tier 1) |
+| **Project Module** | `/api/orgs/:orgId/teams/:teamId/projects/*` | CRUD for projects within teams. Scopes presets, datasets, benchmarks. | SYS-8 |
+| **Preset Module** | `/api/orgs/:orgId/presets/*` | CRUD for **scenario presets**; progressive scenario-based matching against the registry; manages **candidate model selections**, optional canonical dataset link, and **final model selections** (promote accepted benchmarks as validated selections). | — (Tier 1) |
 | **Dataset Module** | `/api/orgs/:orgId/datasets/*` | Upload, version, validate golden datasets. **Golden synthesis** (`/synthesis-jobs`, `/documents`) generates draft rows from files or pasted contexts, then commit creates a dataset. | — (Tier 1; UC-1.6, UC-1.12) |
-| **Evaluation Module** | `/api/orgs/:orgId/evaluations/*`, `/api/internal/evaluations/*` | Creates evaluations from a scenario preset (candidate source = `model selection`, `all_matching_scenario`, or `manual`), **enqueues** runs (202 + `runId`), accepts Execution Plane **callbacks**, stores per-sample results and three-tier recommendations. Does not run inference in-process. | — (Tier 1) |
+| **Benchmark Module** | `/api/orgs/:orgId/benchmarks/*`, `/api/internal/benchmarks/*` | Creates benchmarks from a scenario preset (candidate source = `model selection`, `all_matching_scenario`, or `manual`), **enqueues** runs (202 + `runId`), accepts Execution Plane **callbacks**, stores per-sample results and three-tier recommendations. Does not run inference in-process. | — (Tier 1) |
 | **Model Registry Module** | `/api/models/*`, `/api/providers/*` | Browse, filter, search the global model registry; powers scenario-preset matching and new-model watch. Superadmin: add/update/deprecate. | SYS-4 |
-| **Recommendation Engine** | Internal (called by Evaluation and Preset modules) | Generates three-tier recommendations (Performance, Budget, Balanced) over a scenario candidate set — from evaluation results when available, or from scenario preset-to-registry matching as the initial answer. Accepted recommendations can be promoted to the preset's final model list. | — (Tier 1) |
+| **Recommendation Engine** | Internal (called by Benchmark and Preset modules) | Generates three-tier recommendations (Performance, Budget, Balanced) over a scenario candidate set — from benchmark results when available, or from scenario preset-to-registry matching as the initial answer. Accepted recommendations can be promoted to the preset's final model list. | — (Tier 1) |
 
 ```mermaid
 graph TB
@@ -206,8 +206,8 @@ graph TB
         PROJECT[Project Module] --> PRESET_DATA[("presets
         (scenario + model selection + finalModelSelections)")]
         PROJECT --> DATASET_DATA[("goldenDatasets")]
-        PROJECT --> EVAL_DATA[("evaluations")]
-        PROJECT --> RESULT_DATA[("evaluationResults")]
+        PROJECT --> EVAL_DATA[("benchmarks")]
+        PROJECT --> RESULT_DATA[("benchmarkResults")]
 
         REGISTRY[Registry Module] --> MODEL_DATA[("stagedModels")]
         REGISTRY --> PROVIDER_DATA[("providers")]
@@ -226,9 +226,9 @@ graph TB
 | Module | Routes | Responsibility | System Use Cases |
 | --- | --- | --- | --- |
 | **Compliance Module** | `/api/orgs/:orgId/compliance/*` | Compliance policy CRUD, data residency filtering, compliance dashboard data. | — (Tier 3) |
-| **Drift Module** | `/api/orgs/:orgId/drift/*` | **Drift / new-model watch** for selected evaluations and final scenario model selections. Configuration, thresholds, alert lifecycle (economic, pricing, capability, deprecation, terms, workload, new_model). Evaluation-aware re-evaluate uses preset canonical dataset when available. | — (Tier 2) |
+| **Drift Module** | `/api/orgs/:orgId/drift/*` | **Drift / new-model watch** for selected benchmarks and final scenario model selections. Configuration, thresholds, alert lifecycle (economic, pricing, capability, deprecation, terms, workload, new_model). Benchmark-aware re-evaluate uses preset canonical dataset when available. | — (Tier 2) |
 | **Billing Module** | `/api/orgs/:orgId/billing/*`, `/api/admin/billing/*` | Subscription management, usage tracking, tier enforcement, credits, drift add-on, Stripe integration. | SYS-10 |
-| **Report Module** | `/api/orgs/:orgId/reports/*` | Async PDF/CSV generation: decision audit, compliance conformity, cost impact, evaluation reports. | — (Tier 2/3) |
+| **Report Module** | `/api/orgs/:orgId/reports/*` | Async PDF/CSV generation: decision audit, compliance conformity, cost impact, benchmark reports. | — (Tier 2/3) |
 
 ---
 
@@ -244,14 +244,14 @@ graph TB
 
 ## Background execution
 
-The Control Plane submits evaluations, synthesis jobs, and Model Matcher jobs over HTTP. FastAPI runs the jobs and persists execution state in its job database. The registry refresh worker runs within the Astro process. See the [job lifecycle](05-eval-pipeline.md) and [code navigation diagram](code-navigation.md).
+The Control Plane submits benchmarks, synthesis jobs, and Quick Compare jobs over HTTP. FastAPI runs the jobs and persists execution state in its job database. The registry refresh worker runs within the Astro process. See the [job lifecycle](05-eval-pipeline.md) and [code navigation diagram](code-navigation.md).
 
 ## Module Dependency Rules
 
 1. **Middleware modules** have no business logic dependencies — they depend only on the database and cache.
 2. **Tenant Lifecycle modules** depend on each other in order: Organization → Team → Membership/Invite.
 3. **Core Domain modules** depend on Tenant Lifecycle (they require orgId/teamId context) and on the Registry module.
-4. **Governance modules** depend on Core Domain (compliance filters scenario presets; drift/new-model watches selected evaluations and final model selections on scenario presets).
+4. **Governance modules** depend on Core Domain (compliance filters scenario presets; drift/new-model watches selected benchmarks and final model selections on scenario presets).
 5. **Integration modules** are leaf nodes — they are called by other modules but don't call back.
 6. **Registry refresh** uses Control Plane repositories. Execution Plane jobs use the Python job database.
 7. **No circular dependencies.** If Module A depends on Module B, Module B must not depend on Module A.

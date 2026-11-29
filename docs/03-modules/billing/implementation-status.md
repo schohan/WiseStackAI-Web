@@ -23,9 +23,9 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 - **Admin billing** — GET `/api/admin/billing/:orgId` returns org billing status; PUT `/api/admin/billing/:orgId` forces plan change (superadmin)
 - **Schema** — BillingAccountDocument (plan, limits, usage, creditBalance, Stripe IDs, drift add-on fields); CreditUsageRecordDocument; TIER_LIMITS; error classes
 - **Repository** — findByOrg, create, updatePlan, updateStripeFields, incrementUsage, resetMonthlyUsage; credit balance, usage history, deductCredits, addCredits; findByStripeCustomerId, findByStripeSubscriptionId
-- **Service** — createBillingAccount, checkLimit, enforceSeatLimit, enforceTeamLimit, enforceProjectLimit, enforceEvaluationLimit; getBalance, getUsageHistory, deductCredits, addCredits; getBillingStatus, changePlan; reconcileDriftAddOnAtPeriodEnd
+- **Service** — createBillingAccount, checkLimit, enforceSeatLimit, enforceTeamLimit, enforceProjectLimit, enforceBenchmarkLimit; getBalance, getUsageHistory, deductCredits, addCredits; getBillingStatus, changePlan; reconcileDriftAddOnAtPeriodEnd
 - **Stripe integration** — getStripe, isStripeConfigured; getAvailablePlans, getPriceIdForPlan, getCreditPacks, getCreditPackById; getOrCreateStripeCustomer; createCheckoutSession; createPortalSession; updateSubscriptionToPlan, cancelSubscriptionAtPeriodEnd, reactivateSubscription; drift add-on (addDriftAddOnToSubscription, deleteDriftAddOnSubscriptionItem); constructWebhookEvent, handleStripeWebhookEvent
-- **Evaluation credit integration** — EvaluationService deducts credits on run, refunds on failure; run API returns lowBalanceWarning when balance < 10; getEstimatedCreditCost for UI
+- **Benchmark credit integration** — BenchmarkService deducts credits on run, refunds on failure; run API returns lowBalanceWarning when balance < 10; getEstimatedCreditCost for UI
 - **Golden synthesis credit integration** — `estimateSynthesisCredits` (2 per golden + 1 per document); `GoldenSynthesisService` deducts `creditsCharged` on commit with reason `golden_synthesis`
 - **Audit** — billing.tier_change, billing.credit_deduct, billing.credit_add, billing.addon_enable, billing.addon_cancel
 
@@ -75,7 +75,7 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 - **Flow 1.1: Upgrade from Free to Paid (self-serve)** — Checkout POST with mode=subscription, plan=team|platform; Stripe Checkout; webhook updates tier, plan allowance credits
 - **Flow 1.2: Upgrade to higher paid tier** — change-plan POST when org has subscription; Stripe proration
 - **Flow 2.1: View credit balance and usage** — GET credits with includeHistory; balance + usageHistory
-- **Flow 2.2: Run evaluation using credits** — EvaluationService deducts credits before run; run API returns lowBalanceWarning; InsufficientCreditsError (402)
+- **Flow 2.2: Run benchmark using credits** — BenchmarkService deducts credits before run; run API returns lowBalanceWarning; InsufficientCreditsError (402)
 - **Flow 2.4: Commit golden synthesis using credits** — GoldenSynthesisService deducts `creditsCharged` on commit; reason `golden_synthesis`
 - **Flow 2.3: Purchase or top-up credits** — Checkout POST with mode=one_time, packId; webhook adds credits; policy: paid plan only
 - **Flow 3.1: Subscribe to drift tracking** — drift/enable POST adds subscription item; webhook syncs driftTrackingEnabled
@@ -95,7 +95,7 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 | GET `/api/admin/billing/orgs/:orgId` | GET `/api/admin/billing/:orgId` | Path differs (no `/orgs/` segment). |
 | PUT `/api/admin/billing/orgs/:orgId/plan` | PUT `/api/admin/billing/:orgId` with body `{ plan }` | Path differs; functionality equivalent. |
 | Limit enforcement: enforceSeatLimit, enforceTeamLimit, enforceProjectLimit | BillingService has methods | Not called from membership/team/project creation APIs. Phase 2 plan expects these to be invoked before add member, create team, create project. |
-| enforceEvaluationLimit (billing.usage.evaluationsThisMonth) | EvaluationService uses checkEvaluationLimit (counts from evaluations collection) | Evaluation limit uses evaluation count, not billing account usage counter. billing.usage.evaluationsThisMonth is never incremented. |
+| enforceBenchmarkLimit (billing.usage.benchmarksThisMonth) | BenchmarkService uses checkBenchmarkLimit (counts from benchmarks collection) | Benchmark limit uses benchmark count, not billing account usage counter. billing.usage.benchmarksThisMonth is never incremented. |
 | Usage resets monthly on billing cycle date | resetMonthlyUsage exists in repo | No cron or scheduled job calls resetMonthlyUsage. |
 | Notification module: usage warnings, billing alerts | — | Design lists Notification module as dependency; no integration for usage warnings or billing alerts. |
 | Soft limits (warning at 80%, block at 100%) | Hard limits only | No soft-limit warning behavior; limits block at 100%. |
@@ -104,7 +104,7 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 ## Integration Points
 
 - **Organization module** — Billing account created during org provisioning (SYS-5); org.plan synced on plan change; BillingService.changePlan updates organizations collection.
-- **Evaluation module** — BillingRepository.deductCredits/addCredits used in EvaluationService.runEvaluation; getEstimatedCreditCost for UI; InsufficientCreditsError on run; refund on failure.
+- **Benchmark module** — BillingRepository.deductCredits/addCredits used in BenchmarkService.runBenchmark; getEstimatedCreditCost for UI; InsufficientCreditsError on run; refund on failure.
 - **Audit module** — createAuditEntry for billing.tier_change, billing.credit_deduct, billing.credit_add, billing.addon_enable, billing.addon_cancel.
 - **Middleware** — requireAuth, requirePermission (billing.view, billing.manage), resolveTenantContext, requireSuperadmin (admin routes).
 - **Config** — stripe.* from apps/control-plane/src/lib/config.ts: secretKey, webhookSecret, priceIdTeam, priceIdPlatform, priceIdCredits100/500/2000, priceIdDriftAddOnMonthly.
@@ -114,7 +114,7 @@ The Billing module manages subscription lifecycle, usage tracking, tier enforcem
 
 - **Stripe env vars** — STRIPE_SECRET_KEY, STRIPE_WEBHOOK_SECRET required for checkout/portal/webhooks. Plan prices: STRIPE_PRICE_TEAM_MONTHLY, STRIPE_PRICE_PLATFORM_MONTHLY. Credit packs: STRIPE_PRICE_CREDITS_100, STRIPE_PRICE_CREDITS_500, STRIPE_PRICE_CREDITS_2000. Drift: STRIPE_PRICE_DRIFT_ADDON_MONTHLY.
 - **Free tier** — No Stripe; admin PUT can set enterprise. Self-serve upgrade requires checkout.
-- **Plan allowance credits** — Webhook adds maxEvaluationsPerMonth credits on subscription created/updated when plan changes.
+- **Plan allowance credits** — Webhook adds maxBenchmarksPerMonth credits on subscription created/updated when plan changes.
 - **Drift reconciliation** — getBillingStatus calls reconcileDriftAddOnAtPeriodEnd; no separate cron. Consider cron for orgs with driftAddOnCancelAtPeriodEnd.
 - **invoice.paid handler** — Handles one_time billing_reason; checkout.session.completed also handles credit packs. Possible redundancy; primary path is checkout.session.completed.
 - **Credit pack policy** — One-time purchase only for paid plans (team, platform). Free tier must upgrade first.

@@ -144,8 +144,8 @@ const BASE_FLAGS: Record<string, boolean> = {
   enablePresets: true,
   enableThreeTierRecommendations: true,
   enableGoldenDatasets: false,
-  enableCustomEvaluation: false,
-  enableModelMatcher: false,
+  enableCustomBenchmark: false,
+  enableQuickCompare: false,
   enableTcoDashboard: false,
   enableCostGuardrails: false,
   enableDriftMonitoring: false,
@@ -167,24 +167,24 @@ export const DEFAULT_FEATURE_FLAGS: Record<
   starter: {
     ...BASE_FLAGS,
     enableGoldenDatasets: true,
-    enableCustomEvaluation: true,
-    enableModelMatcher: true,
+    enableCustomBenchmark: true,
+    enableQuickCompare: true,
     enableApiAccess: true,
     enableDriftMonitoring: true,
   },
   growth: {
     ...BASE_FLAGS,
     enableGoldenDatasets: true,
-    enableCustomEvaluation: true,
-    enableModelMatcher: true,
+    enableCustomBenchmark: true,
+    enableQuickCompare: true,
     enableApiAccess: true,
     enableDriftMonitoring: true,
   },
   business: {
     ...BASE_FLAGS,
     enableGoldenDatasets: true,
-    enableCustomEvaluation: true,
-    enableModelMatcher: true,
+    enableCustomBenchmark: true,
+    enableQuickCompare: true,
     enableApiAccess: true,
     enableTcoDashboard: true,
     enableCostGuardrails: true,
@@ -194,8 +194,8 @@ export const DEFAULT_FEATURE_FLAGS: Record<
   enterprise: {
     ...BASE_FLAGS,
     enableGoldenDatasets: true,
-    enableCustomEvaluation: true,
-    enableModelMatcher: true,
+    enableCustomBenchmark: true,
+    enableQuickCompare: true,
     enableApiAccess: true,
     enableTcoDashboard: true,
     enableCostGuardrails: true,
@@ -214,7 +214,7 @@ export const DEFAULT_FEATURE_FLAGS: Record<
 
 export interface BillingTierLimits {
   maxSeats: number;
-  maxEvaluationsPerMonth: number;
+  maxBenchmarksPerMonth: number;
   maxDatasetStorageMb: number;
   maxProjectsPerTeam: number;
 }
@@ -225,31 +225,31 @@ export const DEFAULT_BILLING_LIMITS: Record<
 > = {
   free: {
     maxSeats: 3,
-    maxEvaluationsPerMonth: 0,
+    maxBenchmarksPerMonth: 0,
     maxDatasetStorageMb: 1024,
     maxProjectsPerTeam: 3,
   },
   starter: {
     maxSeats: -1,
-    maxEvaluationsPerMonth: 0,
+    maxBenchmarksPerMonth: 0,
     maxDatasetStorageMb: 5120,
     maxProjectsPerTeam: -1,
   },
   growth: {
     maxSeats: -1,
-    maxEvaluationsPerMonth: 0,
+    maxBenchmarksPerMonth: 0,
     maxDatasetStorageMb: 51200,
     maxProjectsPerTeam: -1,
   },
   business: {
     maxSeats: -1,
-    maxEvaluationsPerMonth: 0,
+    maxBenchmarksPerMonth: 0,
     maxDatasetStorageMb: 256000,
     maxProjectsPerTeam: -1,
   },
   enterprise: {
     maxSeats: -1,
-    maxEvaluationsPerMonth: -1,
+    maxBenchmarksPerMonth: -1,
     maxDatasetStorageMb: -1,
     maxProjectsPerTeam: -1,
   },

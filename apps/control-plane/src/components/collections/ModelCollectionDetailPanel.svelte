@@ -211,7 +211,7 @@
 			{#if canUpdate}
 				<a href={REGISTRY_ROUTES.hub} class="btn btn--secondary whitespace-nowrap text-sm">Add models</a>
 			{/if}
-			<a href={`/app/collections/${collection._id}/evaluate`} class="btn btn--primary text-sm">Evaluate</a>
+			<a href={`/app/collections/${collection._id}/evaluate`} class="btn btn--primary text-sm">Benchmark</a>
 			<button type="button" class="btn btn--secondary text-sm" popovertarget="collection-actions">
 				More actions
 			</button>
@@ -289,8 +289,8 @@
 		{/if}
 		{#if unresolved.length > 0}
 			<p class="mt-3 text-xs text-amber-700 dark:text-amber-400">
-				{unresolved.length} model(s) are not linked to the evaluation catalog yet and cannot be used in
-				evaluations until matched.
+				{unresolved.length} model(s) are not linked to the benchmark catalog yet and cannot be used in
+				benchmarks until matched.
 			</p>
 		{/if}
 	</section>

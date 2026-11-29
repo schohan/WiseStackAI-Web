@@ -11,7 +11,7 @@
 {#if guideId === "list"}
 	<section class="space-y-2">
 		<p>
-			Golden datasets hold test rows your evaluations run against. Each row has an
+			Golden datasets hold test rows your benchmarks run against. Each row has an
 			<strong class="font-medium text-slate-800 dark:text-slate-200">input</strong> (prompt or message) and an
 			<strong class="font-medium text-slate-800 dark:text-slate-200">expected output</strong> (ground truth).
 		</p>
@@ -51,7 +51,7 @@
 {:else if guideId === "samples"}
 	<section class="space-y-2">
 		<p>
-			Sample datasets are curated golden sets you can import in one click. Use them to explore evaluations
+			Sample datasets are curated golden sets you can import in one click. Use them to explore benchmarks
 			before preparing your own domain data.
 		</p>
 	</section>
@@ -63,7 +63,7 @@
 		<ul class="space-y-2 list-disc pl-4">
 			<li>Browse by category and select a sample to preview its rows.</li>
 			<li>Choose the team that should own the imported dataset (when not fixed by the workspace).</li>
-			<li>Click import — the dataset appears in your workspace list and can be used in evaluations.</li>
+			<li>Click import — the dataset appears in your workspace list and can be used in benchmarks.</li>
 		</ul>
 	</section>
 
@@ -73,7 +73,7 @@
 		</h3>
 		<p>
 			Imported samples are regular golden datasets. You can open them to review rows, add versions, or
-			attach them when running an evaluation.
+			attach them when running a benchmark.
 		</p>
 	</section>
 {:else if guideId === "detail"}
@@ -106,7 +106,7 @@
 			Version selector
 		</h3>
 		<p>
-			Switch versions to compare sample counts and inspect historical uploads. Evaluations typically use
+			Switch versions to compare sample counts and inspect historical uploads. Benchmarks typically use
 			the current (latest) version unless you pick another at run time.
 		</p>
 	</section>
@@ -135,7 +135,7 @@
 			Metadata
 		</h3>
 		<p>
-			Set a name, optional description, and scope (team, org-wide, or evaluation-scoped when available).
+			Set a name, optional description, and scope (team, org-wide, or benchmark-scoped when available).
 			Download templates from the format help card on this page if you need a starting structure.
 		</p>
 	</section>

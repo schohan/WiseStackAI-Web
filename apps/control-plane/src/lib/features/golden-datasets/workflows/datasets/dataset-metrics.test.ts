@@ -49,7 +49,7 @@ describe("inferSuggestedMetrics", () => {
 });
 
 describe("metricsForDispatch", () => {
-	it("drops tool metrics from a saved meeting action evaluation with output metrics", async () => {
+	it("drops tool metrics from a saved meeting action benchmark with output metrics", async () => {
 		const rows = await loadSampleRows("MEETING_ACTION_ITEMS");
 		expect(metricsForDispatch(["accuracy", "completeness", "task_success_rate", "formatCompliance"], rows))
 			.toEqual(["accuracy", "completeness", "formatCompliance"]);

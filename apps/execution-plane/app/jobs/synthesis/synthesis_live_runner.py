@@ -166,7 +166,7 @@ async def run_live_synthesis(
                 drafts.extend(_samples_from_checkpoint(existing.payload))
                 continue
             prompt = (
-                "Create evaluation goldens from the context. "
+                "Create benchmark goldens from the context. "
                 f"Return a JSON array of at most {max_per_context} objects "
                 'with string keys "input" and "expected_output". '
                 "Use only the context.\n\nContext:\n"

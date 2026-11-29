@@ -2,7 +2,7 @@
 
 The system context diagram shows WiseStackAI as a whole and the people and external systems it interacts with. This is the highest zoom level — a single box for the entire platform.
 
-**Source documents:** [system-use-cases.md](../00-product/system-use-cases.md), [user-stories-by-module.md](../00-product/user-stories-by-module.md), [personas.md](../00-product/personas.md). Evaluation boundary: [05-eval-pipeline.md](./05-eval-pipeline.md).
+**Source documents:** [system-use-cases.md](../00-product/system-use-cases.md), [user-stories-by-module.md](../00-product/user-stories-by-module.md), [personas.md](../00-product/personas.md). Benchmark boundary: [05-eval-pipeline.md](./05-eval-pipeline.md).
 
 ---
 
@@ -14,14 +14,14 @@ C4Context
 
     Person(superadmin, "Superadmin", "WiseStackAI platform operator. Provisions tenants, manages global registry, monitors health.")
     Person(orgadmin, "Org Admin", "Customer org administrator. Manages users, teams, billing, policies.")
-    Person(engineer, "AI/ML Engineer", "Hands-on user. Defines scenarios, model selections models, runs evaluations, uploads datasets.")
+    Person(engineer, "AI/ML Engineer", "Hands-on user. Defines scenarios, model selections models, runs benchmarks, uploads datasets.")
     Person(leader, "Engineering Leader", "CTO / VP Eng. Reviews dashboards, approves final model recommendations, exports reports.")
     Person(platformlead, "Platform Lead", "Configures guardrails, compliance policies, drift/new-model watches.")
     Person(finance, "Finance User", "Views TCO dashboards, cost analytics, spend forecasts.")
 
-    System(wisestackai, "WiseStackAI Platform", "Vendor-neutral decision intelligence platform for scenario-based AI infrastructure evaluation, selection, and monitoring.")
+    System(wisestackai, "WiseStackAI Platform", "Vendor-neutral decision intelligence platform for scenario-based AI infrastructure benchmark, selection, and monitoring.")
 
-    System_Ext(aiproviders, "AI Provider APIs", "OpenAI, Anthropic, Google, Meta, Mistral, Cohere, AWS Bedrock, Azure OpenAI — model inference endpoints for evaluation runs.")
+    System_Ext(aiproviders, "AI Provider APIs", "OpenAI, Anthropic, Google, Meta, Mistral, Cohere, AWS Bedrock, Azure OpenAI — model inference endpoints for benchmark runs.")
     System_Ext(stripe, "Stripe", "Payment processing, subscription management, usage-based billing.")
     System_Ext(email, "Email Service", "Transactional email for invites, alerts, and notifications.")
     System_Ext(idp, "Identity Providers", "Google, GitHub, X — OAuth/OIDC for social login. Customer IdPs for SSO/SAML (Enterprise).")
@@ -29,12 +29,12 @@ C4Context
 
     Rel(superadmin, wisestackai, "Manages platform, tenants, registry")
     Rel(orgadmin, wisestackai, "Manages org users, billing, settings")
-    Rel(engineer, wisestackai, "Defines scenarios, model selections models, uploads datasets, runs evaluations")
+    Rel(engineer, wisestackai, "Defines scenarios, model selections models, uploads datasets, runs benchmarks")
     Rel(leader, wisestackai, "Reviews dashboards, approves final model decisions, exports reports")
     Rel(platformlead, wisestackai, "Configures compliance, cost guardrails, watch rules")
     Rel(finance, wisestackai, "Views TCO, forecasts spend, exports cost reports")
 
-    Rel(wisestackai, aiproviders, "Sends evaluation prompts, receives inference results", "HTTPS/REST")
+    Rel(wisestackai, aiproviders, "Sends benchmark prompts, receives inference results", "HTTPS/REST")
     Rel(wisestackai, stripe, "Creates subscriptions, tracks usage, processes payments", "HTTPS/REST")
     Rel(wisestackai, email, "Sends invites, alerts, digests", "SMTP/API")
     Rel(wisestackai, idp, "Authenticates users via OAuth/OIDC/SAML", "HTTPS")
@@ -49,7 +49,7 @@ C4Context
 | --- | --- | --- |
 | Superadmin | Internal user | Full system access. Provisions tenants, curates model registry, monitors platform health. |
 | Org Admin | Customer user | Manages their organization — users, teams, billing, SSO, org-level settings. |
-| AI/ML Engineer | Customer user | Primary hands-on user. Defines scenarios, model selections models, uploads golden datasets, runs evaluations. |
+| AI/ML Engineer | Customer user | Primary hands-on user. Defines scenarios, model selections models, uploads golden datasets, runs benchmarks. |
 | Engineering Leader | Customer user | Read-heavy. Reviews dashboards, approves final model recommendations, exports audit reports. |
 | Platform Lead | Customer user | Configures compliance policies, cost guardrails, drift/new-model watches, integrations. |
 | Finance User | Customer user | Read-heavy. Views TCO dashboards, forecasts spend, exports financial reports. |
@@ -60,7 +60,7 @@ C4Context
 
 | System | Purpose | Protocol | Data Flow Direction |
 | --- | --- | --- | --- |
-| AI Provider APIs | Execute model evaluations against golden datasets | HTTPS/REST | Outbound (prompts) / Inbound (responses) |
+| AI Provider APIs | Execute model benchmarks against golden datasets | HTTPS/REST | Outbound (prompts) / Inbound (responses) |
 | Stripe | Subscription lifecycle, usage metering, payment processing | HTTPS/REST | Bidirectional (webhooks for events) |
 | Email Service | Invite emails, drift alert notifications, scheduled digests | SMTP or API | Outbound |
 | Identity Providers | Social login (Google, GitHub, X), enterprise SSO/SAML | HTTPS (OAuth/OIDC/SAML) | Bidirectional (auth flow) |

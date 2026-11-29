@@ -22,8 +22,8 @@ export const JOURNEY_STEPS: JourneyStep[] = [
 	{ id: "saved", label: "Saved", path: "saved" },
 ];
 
-/** Catalog evaluation scenario (API shape). */
-export interface EvaluationScenarioSummary {
+/** Catalog benchmark scenario (API shape). */
+export interface BenchmarkScenarioSummary {
 	id: string;
 	title: string;
 	category: string;
@@ -43,13 +43,13 @@ export interface WorkspaceCanonicalDataset {
 	datasetVersion: number;
 }
 
-export type WorkspaceChampionProposalStatus = "proposed" | "approved" | "rejected";
+export type WorkspaceRecommendationStatus = "proposed" | "approved" | "rejected";
 
-/** A model decision waiting for (or past) review. Mirrors EvaluationChampionProposal. */
-export interface WorkspaceChampionProposal {
+/** A model decision waiting for (or past) review. Mirrors BenchmarkRecommendation. */
+export interface WorkspaceRecommendation {
 	modelId: string;
 	tier: string;
-	status: WorkspaceChampionProposalStatus;
+	status: WorkspaceRecommendationStatus;
 	proposedAt: string;
 	proposedBy: string;
 	reason?: string;
@@ -65,23 +65,23 @@ export interface WorkspaceDriftWatch {
 	types?: string[];
 }
 
-export interface WorkspaceEvaluationProgress {
+export interface WorkspaceBenchmarkProgress {
 	completed: number;
 	total: number;
 }
 
-export interface WorkspaceEvaluationModelResult {
+export interface WorkspaceBenchmarkModelResult {
 	modelId: string;
 	scores: Record<string, number>;
 	rank: number;
 	selfJudged?: boolean;
 }
 
-export interface WorkspaceEvaluationSummary {
-	modelResults: WorkspaceEvaluationModelResult[];
+export interface WorkspaceBenchmarkSummary {
+	modelResults: WorkspaceBenchmarkModelResult[];
 }
 
-export interface WorkspaceEvaluationRecommendations {
+export interface WorkspaceBenchmarkRecommendations {
 	selectedTier?: string;
 	generatedAt?: string;
 	recommendations?: unknown[];
@@ -116,19 +116,19 @@ export interface ScenarioWorkspace {
 	updatedAt: string;
 }
 
-/** Evaluation summary for workspace overview / lists. */
-export interface WorkspaceEvaluationRun {
+/** Benchmark summary for workspace overview / lists. */
+export interface WorkspaceBenchmarkRun {
 	_id: string;
 	status: string;
 	datasetId?: string;
 	datasetVersion?: number;
 	modelSnapshots?: { modelId: string; displayName: string }[];
-	championSelection?: WorkspaceEvaluation["championSelection"];
+	approvedModel?: WorkspaceBenchmark["approvedModel"];
 	/** User-facing reason when status is failed. */
 	errorMessage?: string;
 	runTrigger?: string;
-	progress?: WorkspaceEvaluationProgress;
-	summary?: WorkspaceEvaluationSummary;
+	progress?: WorkspaceBenchmarkProgress;
+	summary?: WorkspaceBenchmarkSummary;
 	startedAt?: string;
 	completedAt?: string;
 	triggeredByDriftAlertId?: string;
@@ -136,9 +136,9 @@ export interface WorkspaceEvaluationRun {
 	updatedAt: string;
 }
 
-/** Evaluation summary for workspace overview / lists. */
-export interface WorkspaceEvaluation {
-	sourceMatch?: import("../features/evaluations/workflows/runs/evaluation.schema").EvaluationSourceMatch;
+/** Benchmark summary for workspace overview / lists. */
+export interface WorkspaceBenchmark {
+	sourceMatch?: import("../features/benchmarks/workflows/runs/benchmark.schema").BenchmarkSourceMatch;
 	_id: string;
 	name: string;
 	description?: string;
@@ -150,7 +150,7 @@ export interface WorkspaceEvaluation {
 	modelIds?: string[];
 	datasetId?: string;
 	datasetVersion?: number;
-	copiedFrom?: { evaluationId: string; name: string; runId?: string; runNumber?: number };
+	copiedFrom?: { benchmarkId: string; name: string; runId?: string; runNumber?: number };
 	defaultConfig?: {
 		metrics: string[];
 		runsPerSample: number;
@@ -164,21 +164,21 @@ export interface WorkspaceEvaluation {
 		parameters?: Record<string, unknown>;
 		judge?: { modelId: string; temperature?: number; seed?: number; promptTemplateId?: string };
 	};
-	progress?: WorkspaceEvaluationProgress;
-	summary?: WorkspaceEvaluationSummary;
-	recommendations?: WorkspaceEvaluationRecommendations;
-	championSelection?: {
+	progress?: WorkspaceBenchmarkProgress;
+	summary?: WorkspaceBenchmarkSummary;
+	recommendations?: WorkspaceBenchmarkRecommendations;
+	approvedModel?: {
 		modelId: string;
 		tier: string;
 		acceptedAt: string;
 	};
 	/** Latest model decision submitted for approval. */
-	championProposal?: WorkspaceChampionProposal;
+	recommendation?: WorkspaceRecommendation;
 	driftWatch?: WorkspaceDriftWatch;
 	canonicalDataset?: WorkspaceCanonicalDataset;
 	triggeredByDriftAlertId?: string;
-	runs?: WorkspaceEvaluationRun[];
-	/** Person who created the evaluation, when their profile can be resolved. */
+	runs?: WorkspaceBenchmarkRun[];
+	/** Person who created the benchmark, when their profile can be resolved. */
 	creator?: {
 		name: string | null;
 		email: string | null;

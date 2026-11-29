@@ -29,7 +29,7 @@ black --check .
 
 ## Test architecture
 
-Tests use **httpx `ASGITransport`** against the FastAPI app factory—no network socket required. Each test gets a fresh in-memory `JobRegistry`, `SynthesisJobRegistry`, and `ModelMatcherJobRegistry` via the `client` fixture in `tests/conftest.py`.
+Tests use **httpx `ASGITransport`** against the FastAPI app factory—no network socket required. Each test gets a fresh in-memory `JobRegistry`, `SynthesisJobRegistry`, and `QuickCompareJobRegistry` via the `client` fixture in `tests/conftest.py`.
 
 Auth in tests uses `Bearer test-token`, matching the fixture settings.
 
@@ -49,8 +49,8 @@ Python tests intentionally mirror `test/support/execution-plane/__tests__/`:
 | `duration.test.ts` | `test_scenarios.py::test_random_job_duration_ms_within_range` | ✅ |
 | `synthesis.test.ts` — run/results | `test_api_synthesis.py::test_synthesis_run_and_results` | ✅ |
 | `synthesis.test.ts` — invalid 422 | `test_api_synthesis.py::test_synthesis_rejects_invalid_payload` | ✅ |
-| `trials.test.ts` — run/results | `test_api_model_matcher.py::test_model_matcher_run_and_results` | ✅ |
-| `trials.test.ts` — fail-run / cancel / admin / 422 | `test_api_model_matcher.py` | ✅ |
+| `trials.test.ts` — run/results | `test_api_quick_compare.py::test_quick_compare_run_and_results` | ✅ |
+| `trials.test.ts` — fail-run / cancel / admin / 422 | `test_api_quick_compare.py` | ✅ |
 
 Additional Python-only coverage:
 
@@ -66,19 +66,19 @@ Additional Python-only coverage:
 | `test_submit_payload.py` | Contract validation unit tests |
 | `test_result_generator.py` | Mock result shape and multi-run logic |
 | `test_dataset_normalizer.py` | Dataset shape normalization |
-| `test_evaluation_engine.py` | Metric scoring and matching modes |
+| `test_benchmark_engine.py` | Metric scoring and matching modes |
 | `test_inference_client.py` | Deterministic mock inference |
-| `test_evaluation_runtime.py` | Runtime orchestration + cancel |
+| `test_benchmark_runtime.py` | Runtime orchestration + cancel |
 | `test_api_evals.py::test_eval_runtime_multi_model_results` | 5×3 runtime integration |
 | `test_api_evals.py::test_eval_runtime_cancel` | Runtime cancel path |
-| `test_api_model_matcher.py` | Model Matcher mock + live routing + partial failure |
+| `test_api_quick_compare.py` | Quick Compare mock + live routing + partial failure |
 | `test_openrouter_chat.py` | OpenRouter chat client unit tests |
 
 ## Manual smoke test
 
 1. Start Python service: `pnpm bg:py`
 2. Set web `.env`: `EXECUTION_PLANE_URL=http://localhost:8001`
-3. Run an evaluation workspace flow and a dataset synthesis intake flow in the web UI
+3. Run a benchmark workspace flow and a dataset synthesis intake flow in the web UI
 4. Confirm jobs complete and results appear
 
 ## Future test additions (by phase)

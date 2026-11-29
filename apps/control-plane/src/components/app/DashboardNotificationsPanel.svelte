@@ -23,9 +23,9 @@
 		switch (type) {
 			case "drift":
 				return "Drift";
-			case "evaluation_completed":
-				return "Evaluation";
-			case "evaluation_running":
+			case "benchmark_completed":
+				return "Benchmark";
+			case "benchmark_running":
 				return "Running";
 		}
 	}
@@ -41,7 +41,7 @@
 	<div class="card-header">
 		<h2 class="text-base font-semibold text-slate-900 dark:text-white">Notifications</h2>
 		<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-			Evaluations, drift alerts, and other system updates
+			Benchmarks, drift alerts, and other system updates
 		</p>
 	</div>
 	<div class="card-body">
@@ -87,7 +87,7 @@
 			<div class="text-center py-8">
 				<p class="text-sm text-slate-500 dark:text-slate-400">No notifications yet</p>
 				<p class="text-xs text-slate-400 dark:text-slate-500 mt-1">
-					Completed evaluations and drift alerts will appear here.
+					Completed benchmarks and drift alerts will appear here.
 				</p>
 			</div>
 		{/if}

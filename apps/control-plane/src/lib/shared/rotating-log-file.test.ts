@@ -70,7 +70,7 @@ describe("workflow file logs", () => {
     const log = createAppLogger(config);
     log.info(
       {
-        workflow: "evaluation",
+        workflow: "benchmark",
         orgId: "org_1",
         userId: "user_1",
         jobId: "job_1",
@@ -90,7 +90,7 @@ describe("workflow file logs", () => {
       service: string;
     };
     expect(row.msg).toBe("workflow_started");
-    expect(row.workflow).toBe("evaluation");
+    expect(row.workflow).toBe("benchmark");
     expect(row.orgId).toBe("org_1");
     expect(row.userId).toBe("user_1");
     expect(row.jobId).toBe("job_1");
@@ -130,7 +130,7 @@ describe("workflow file logs", () => {
       "POST /evals/run requestId=sent-id",
     );
     await withRequestContext(async () => {
-      log.info({ action: "browser request", path: "/api/orgs/1/evaluations" }, "GET /api/orgs/1/evaluations");
+      log.info({ action: "browser request", path: "/api/orgs/1/benchmarks" }, "GET /api/orgs/1/benchmarks");
     }, "browser-id");
     await new Promise((resolve) => setTimeout(resolve, 30));
     const lines = fs
@@ -166,7 +166,7 @@ describe("SplunkLogStream", () => {
     stream.write(
       `${JSON.stringify({
         msg: "workflow_started",
-        workflow: "model_matcher",
+        workflow: "quick_compare",
         orgId: "org_2",
         jobId: "job_2",
       })}\n`,
@@ -183,7 +183,7 @@ describe("SplunkLogStream", () => {
     expect(payload.index).toBe("wisestack");
     expect(payload.source).toBe("control-plane");
     expect(payload.sourcetype).toBe("wisestack:workflow");
-    expect(payload.event.workflow).toBe("model_matcher");
+    expect(payload.event.workflow).toBe("quick_compare");
     expect(payload.event.orgId).toBe("org_2");
     expect(payload.event.jobId).toBe("job_2");
   });

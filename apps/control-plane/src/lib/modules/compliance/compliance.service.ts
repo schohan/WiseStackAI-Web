@@ -92,12 +92,12 @@ export class ComplianceService {
 
   async filterModels(models: ModelDocument[]): Promise<{
     allowed: ModelDocument[];
-    evaluations: Map<string, ComplianceEvaluation>;
+    benchmarks: Map<string, ComplianceEvaluation>;
   }> {
-    const evaluations = await this.evaluateModels(models);
+    const benchmarks = await this.evaluateModels(models);
     return {
-      allowed: models.filter((model) => evaluations.get(model._id.toString())?.decision === "compliant"),
-      evaluations,
+      allowed: models.filter((model) => benchmarks.get(model._id.toString())?.decision === "compliant"),
+      benchmarks,
     };
   }
 
@@ -108,9 +108,9 @@ export class ComplianceService {
       .collection<ModelDocument>(STAGED_MODELS_COLLECTION)
       .find({ _id: { $in: ids }, status: "active" })
       .toArray();
-    const evaluations = await this.evaluateModels(models);
+    const benchmarks = await this.evaluateModels(models);
     const blocked = Object.fromEntries(
-      [...evaluations].filter(([, result]) => result.decision !== "compliant"),
+      [...benchmarks].filter(([, result]) => result.decision !== "compliant"),
     );
     if (models.length !== ids.length || Object.keys(blocked).length > 0) {
       throw new CompliancePolicyViolationError(blocked);
@@ -118,36 +118,36 @@ export class ComplianceService {
   }
 
   async getPosture() {
-    const champions = await this.db.collection("evaluations").find({
+    const approvedModels = await this.db.collection("benchmarks").find({
       organizationId: this.orgId,
-      championSelection: { $exists: true },
+      approvedModel: { $exists: true },
     }).sort({ updatedAt: -1 }).toArray();
-    const latest = new Map<string, typeof champions[number]>();
-    for (const champion of champions) {
-      const key = champion.presetId?.toString() ?? champion._id.toString();
-      if (!latest.has(key)) latest.set(key, champion);
+    const latest = new Map<string, typeof approvedModels[number]>();
+    for (const approvedModel of approvedModels) {
+      const key = approvedModel.presetId?.toString() ?? approvedModel._id.toString();
+      if (!latest.has(key)) latest.set(key, approvedModel);
     }
     const ids = [...latest.values()]
-      .map((entry) => entry.championSelection?.modelId)
+      .map((entry) => entry.approvedModel?.modelId)
       .filter((id): id is string => typeof id === "string" && ObjectId.isValid(id));
     const models = ids.length
       ? await this.db.collection<ModelDocument>(STAGED_MODELS_COLLECTION)
           .find({ _id: { $in: ids.map((id) => new ObjectId(id)) } }).toArray()
       : [];
-    const evaluations = await this.evaluateModels(models);
+    const benchmarks = await this.evaluateModels(models);
     const modelMap = new Map(models.map((model) => [model._id.toString(), model]));
     const items = [...latest.values()].map((entry) => {
-      const modelId = entry.championSelection?.modelId as string;
+      const modelId = entry.approvedModel?.modelId as string;
       const model = modelMap.get(modelId);
       return {
-        evaluationId: entry._id.toString(),
+        benchmarkId: entry._id.toString(),
         workspaceId: entry.presetId?.toString() ?? null,
         modelId,
         modelName: model?.displayName ?? "Unknown model",
         registryUpdatedAt: model?.updatedAt ?? null,
-        policyEvaluation: evaluations.get(modelId) ?? {
+        policyEvaluation: benchmarks.get(modelId) ?? {
           decision: "manual_review",
-          reasons: ["Champion is missing from the current registry"],
+          reasons: ["ApprovedModel is missing from the current registry"],
           policyIds: [],
           evaluatedAt: new Date(),
         },
@@ -159,7 +159,7 @@ export class ComplianceService {
         noncompliant: items.filter((item) => item.policyEvaluation.decision === "noncompliant").length,
         manualReview: items.filter((item) => item.policyEvaluation.decision === "manual_review").length,
       },
-      champions: items,
+      approvedModels: items,
       label: "Current registry metadata evaluated against current active policies",
     };
   }

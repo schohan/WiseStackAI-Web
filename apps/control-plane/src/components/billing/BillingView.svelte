@@ -234,7 +234,7 @@
 					{billing.creditBalance.toLocaleString()}
 				</p>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-					Usage depends on models and evaluation settings — there is no fixed credits-per-run
+					Usage depends on models and benchmark settings — there is no fixed credits-per-run
 					rate.
 				</p>
 			</div>
@@ -245,7 +245,7 @@
 				<div>
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Credit spend</h2>
 					<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-						See who spent credits, and how much each evaluation, model match, and prompt cost.
+						See who spent credits, and how much each benchmark, model match, and prompt cost.
 					</p>
 				</div>
 				<a href="/app/spend" class="btn btn--secondary">Open spend</a>

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { type Db, ObjectId } from "mongodb";
 import { PresetService } from "./preset.service";
 import { WorkspaceDeleteBlockedError, PRESETS_COLLECTION } from "./preset.schema";
-import { EVALUATIONS_COLLECTION } from "../../features/evaluations/workflows/runs/evaluation.schema";
+import { BENCHMARKS_COLLECTION } from "../../features/benchmarks/workflows/runs/benchmark.schema";
 
 interface FakeState {
 	preset: Record<string, unknown> | null;
@@ -14,7 +14,7 @@ interface FakeState {
 
 /**
  * Minimal in-memory Db stub covering only the calls deletePreset makes:
- * preset findById/delete, evaluation findByPreset (by status), and audit insert.
+ * preset findById/delete, benchmark findByPreset (by status), and audit insert.
  */
 function makeFakeDb(state: FakeState): Db {
 	const cursor = (rows: Record<string, unknown>[]) => ({
@@ -34,7 +34,7 @@ function makeFakeDb(state: FakeState): Db {
 					},
 				};
 			}
-			if (name === EVALUATIONS_COLLECTION) {
+			if (name === BENCHMARKS_COLLECTION) {
 				return {
 					find: (filter: Record<string, unknown>) => {
 						if (filter["driftWatch.enabled"] === true) {
@@ -76,7 +76,7 @@ function activePreset(extra: Record<string, unknown> = {}) {
 }
 
 describe("PresetService.deletePreset deletion rules", () => {
-	it("blocks deletion when drift monitoring is enabled on an evaluation", async () => {
+	it("blocks deletion when drift monitoring is enabled on a benchmark", async () => {
 		const state: FakeState = {
 			preset: activePreset(),
 			running: [],
@@ -94,7 +94,7 @@ describe("PresetService.deletePreset deletion rules", () => {
 		expect(state.deleted).toBe(false);
 	});
 
-	it("blocks deletion when a running evaluation exists", async () => {
+	it("blocks deletion when a running benchmark exists", async () => {
 		const state: FakeState = {
 			preset: activePreset(),
 			running: [{ _id: new ObjectId(), status: "running" }],
@@ -104,12 +104,12 @@ describe("PresetService.deletePreset deletion rules", () => {
 		};
 		const service = new PresetService(makeFakeDb(state), orgId);
 		await expect(service.deletePreset(presetId, ctx)).rejects.toMatchObject({
-			reason: "active_evaluations",
+			reason: "active_benchmarks",
 		});
 		expect(state.deleted).toBe(false);
 	});
 
-	it("blocks deletion when a queued evaluation exists", async () => {
+	it("blocks deletion when a queued benchmark exists", async () => {
 		const state: FakeState = {
 			preset: activePreset(),
 			running: [],
@@ -119,12 +119,12 @@ describe("PresetService.deletePreset deletion rules", () => {
 		};
 		const service = new PresetService(makeFakeDb(state), orgId);
 		await expect(service.deletePreset(presetId, ctx)).rejects.toMatchObject({
-			reason: "active_evaluations",
+			reason: "active_benchmarks",
 		});
 		expect(state.deleted).toBe(false);
 	});
 
-	it("deletes when there is no monitoring or active evaluations", async () => {
+	it("deletes when there is no monitoring or active benchmarks", async () => {
 		const state: FakeState = {
 			preset: activePreset(),
 			running: [],

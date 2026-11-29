@@ -1,8 +1,0 @@
----
-export const prerender = false;
-
-const workspaceId = Astro.params.workspaceId;
-if (!workspaceId) return Astro.redirect("/app/workspaces");
-const qs = Astro.url.search;
-return Astro.redirect(`/app/workspaces/${workspaceId}/model-matcher/new${qs}`);
----

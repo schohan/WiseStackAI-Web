@@ -9,12 +9,12 @@ import {
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { NotificationService } from "../../../../modules/notification/notification.service";
 import { ComplianceService } from "../../../../modules/compliance/compliance.service";
-import { isFunctionalRecheckEnabled } from "../../../evaluations/workflows/runs/evaluation-governance.schema";
+import { isFunctionalRecheckEnabled } from "../../../benchmarks/workflows/runs/benchmark-governance.schema";
 import { getDriftAccess } from "./drift-access";
 import {
-	EVALUATIONS_COLLECTION,
-	type EvaluationDocument,
-} from "../../../evaluations/workflows/runs/evaluation.schema";
+	BENCHMARKS_COLLECTION,
+	type BenchmarkDocument,
+} from "../../../benchmarks/workflows/runs/benchmark.schema";
 import { PRESETS_COLLECTION, type PresetDocument, type PresetRequirements } from "../../../../modules/presets/preset.schema";
 import { DriftRepository } from "./drift.repository";
 import {
@@ -31,7 +31,7 @@ export interface DriftScanResult {
 	trigger: "scheduled" | "registry_refresh" | "manual";
 }
 
-export async function scanWatchedChampions(
+export async function scanWatchedApprovedModels(
 	db: Db,
 	options: {
 		organizationId?: ObjectId;
@@ -41,23 +41,23 @@ export async function scanWatchedChampions(
 ): Promise<DriftScanResult> {
 	const filter: Record<string, unknown> = {
 		"driftWatch.enabled": true,
-		championSelection: { $exists: true },
+		approvedModel: { $exists: true },
 		status: { $ne: "archived" },
 	};
 	if (options.organizationId) filter.organizationId = options.organizationId;
 	const watches = await db
-		.collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
+		.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
 		.find(filter)
 		.toArray();
 	let alertsCreated = 0;
 
 	for (const watch of watches) {
-		if (!watch.championSelection) continue;
+		if (!watch.approvedModel) continue;
 		if (!(await getDriftAccess(db, watch.organizationId)).featureEnabled) continue;
 		const repo = new DriftRepository(db, watch.organizationId);
 		const config = await repo.getConfig();
 		if (!config.enabled) continue;
-		const model = await findModel(db, watch.championSelection.modelId);
+		const model = await findModel(db, watch.approvedModel.modelId);
 		if (!model) continue;
 		const preset = watch.presetId
 			? await db.collection<PresetDocument>(PRESETS_COLLECTION).findOne({
@@ -69,7 +69,7 @@ export async function scanWatchedChampions(
 			.findEffective({ teamId: watch.teamId, workspaceId: watch.presetId });
 		const previous = await db
 			.collection<DriftWatchSnapshotDocument>(DRIFT_WATCH_SNAPSHOTS_COLLECTION)
-			.findOne({ organizationId: watch.organizationId, evaluationId: watch._id });
+			.findOne({ organizationId: watch.organizationId, benchmarkId: watch._id });
 		const types = new Set(watch.driftWatch?.types ?? []);
 		const common = buildCommon(watch, model, profile);
 
@@ -191,16 +191,16 @@ export async function scanWatchedChampions(
 		}
 
 		await db.collection(DRIFT_WATCH_SNAPSHOTS_COLLECTION).updateOne(
-			{ organizationId: watch.organizationId, evaluationId: watch._id },
+			{ organizationId: watch.organizationId, benchmarkId: watch._id },
 			{ $set: {
-				modelId: watch.championSelection.modelId,
+				modelId: watch.approvedModel.modelId,
 				pricing: model.pricing,
 				status: model.status,
 				capabilities: model.capabilities,
 				compliance: model.compliance,
 				dataQuality: model.dataQuality,
 				capturedAt: new Date(),
-			}, $setOnInsert: { organizationId: watch.organizationId, evaluationId: watch._id } },
+			}, $setOnInsert: { organizationId: watch.organizationId, benchmarkId: watch._id } },
 			{ upsert: true },
 		);
 	}
@@ -215,16 +215,16 @@ async function findModel(db: Db, id: string): Promise<ModelDocument | null> {
 }
 
 function buildCommon(
-	watch: EvaluationDocument,
+	watch: BenchmarkDocument,
 	model: ModelDocument,
 	profile: Awaited<ReturnType<WorkloadProfileRepository["findEffective"]>>,
 ) {
 	return {
 		organizationId: watch.organizationId,
-		evaluationId: watch._id,
+		benchmarkId: watch._id,
 		teamId: watch.teamId,
 		presetId: watch.presetId,
-		currentModelId: watch.championSelection!.modelId,
+		currentModelId: watch.approvedModel!.modelId,
 		confidence: model.dataQuality === "complete" ? 0.95 : model.dataQuality === "partial" ? 0.75 : 0.5,
 		dataQuality: model.dataQuality,
 		workloadProfile: profile ? {
@@ -320,7 +320,7 @@ export async function createAlert(
 	if (!result.created) return 0;
 	const alert = result.alert;
 	const href = alert.presetId
-		? `/app/workspaces/${alert.presetId}/evaluations/${alert.evaluationId}?driftAlert=${alert._id}`
+		? `/app/workspaces/${alert.presetId}/benchmarks/${alert.benchmarkId}?driftAlert=${alert._id}`
 		: "/app/workspaces";
 	await new NotificationService(db, alert.organizationId).publish({
 		eventType: "drift.alert.created",
@@ -329,7 +329,7 @@ export async function createAlert(
 		href,
 		severity: alert.severity,
 		inApp,
-		data: { alertId: alert._id.toString(), evaluationId: alert.evaluationId.toString(), presetId: alert.presetId?.toString() },
+		data: { alertId: alert._id.toString(), benchmarkId: alert.benchmarkId.toString(), presetId: alert.presetId?.toString() },
 	});
 	await new AuditLogRepository(db).log(createAuditEntry({
 		organizationId: alert.organizationId,
@@ -337,7 +337,7 @@ export async function createAlert(
 		action: "drift.alert.create",
 		resourceType: "drift_alert",
 		resourceId: alert._id,
-		after: { type: alert.type, severity: alert.severity, evaluationId: alert.evaluationId.toString() },
+		after: { type: alert.type, severity: alert.severity, benchmarkId: alert.benchmarkId.toString() },
 		headers: new Headers(),
 	}));
 	return 1;

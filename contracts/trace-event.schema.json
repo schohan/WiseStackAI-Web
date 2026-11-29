@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://wisestackai.com/contracts/v1/trace-event.json",
   "title": "TraceEvent",
-  "description": "Sandbox Runtime → Execution Plane → Control Plane. Single trace event in an evaluation run.",
+  "description": "Sandbox Runtime → Execution Plane → Control Plane. Single trace event in a benchmark run.",
   "type": "object",
   "required": ["run_id", "event_type", "timestamp"],
   "additionalProperties": false,

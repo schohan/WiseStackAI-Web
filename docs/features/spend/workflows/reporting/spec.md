@@ -6,8 +6,8 @@ Billing writes a `creditUsageRecords` row when a run charges or refunds credits.
 
 ## Steps
 
-1. Evaluation, model match, prompt test, and golden synthesis pass team, project, workspace, and the request actor into `deductCredits`.
-2. Evaluation, model match, and prompt test also store one model line per model. The line's credits sum to the ledger amount.
+1. Benchmark, model match, prompt test, and golden synthesis pass team, project, workspace, and the request actor into `deductCredits`.
+2. Benchmark, model match, and prompt test also store one model line per model. The line's credits sum to the ledger amount.
 3. A refund copies that scope, stores `reversesUsageId` and `spendReason`, and negates the model lines.
 4. `CreditSpendService.summarize` nets charges and refunds for a date range and the previous window of the same length, including a member bucket.
 5. `CreditSpendService.listExecutions` returns one page of ledger lines. Without `billing.view`, the route sets `createdBy` to the caller.

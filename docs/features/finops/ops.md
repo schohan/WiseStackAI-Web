@@ -2,7 +2,7 @@
 
 ## Trigger
 
-A member opens Planning or saves a workload profile or guardrail. Selection flows call the guardrail check when a champion or recommendation is chosen.
+A member opens Planning or saves a workload profile or guardrail. Selection flows call the guardrail check when an approved model or recommendation is chosen.
 
 ## Schedule
 

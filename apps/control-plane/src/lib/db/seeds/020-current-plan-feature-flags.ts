@@ -12,7 +12,7 @@ const SYSTEM_ACTOR_ID = new ObjectId("000000000000000000000000");
 /**
  * Backfill tier feature flags for current plan ids (starter, growth, business).
  * Seed 003 only wrote free/team/platform/enterprise, so a Starter org had no
- * enableModelMatcher row and the Model Matcher tab stayed hidden.
+ * enableQuickCompare row and the Quick Compare tab stayed hidden.
  */
 export const seed020CurrentPlanFeatureFlags: Seed = {
   name: "current-plan-feature-flags",

@@ -173,27 +173,27 @@ export class BillingService {
     }
   }
 
-  async enforceEvaluationLimit(): Promise<void> {
+  async enforceBenchmarkLimit(): Promise<void> {
     const account = await this.repo.findByOrg();
     if (!account) {
       throw new BillingAccountNotFoundError(this.orgId.toString());
     }
 
-    const { maxEvaluationsPerMonth } = account.limits;
-    if (maxEvaluationsPerMonth === -1) return;
+    const { maxBenchmarksPerMonth } = account.limits;
+    if (maxBenchmarksPerMonth === -1) return;
 
-    const { evaluationsThisMonth } = account.usage;
+    const { benchmarksThisMonth } = account.usage;
 
-    if (evaluationsThisMonth >= maxEvaluationsPerMonth) {
+    if (benchmarksThisMonth >= maxBenchmarksPerMonth) {
       throw new BillingLimitExceededError(
-        "evaluations per month",
-        evaluationsThisMonth,
-        maxEvaluationsPerMonth,
+        "benchmarks per month",
+        benchmarksThisMonth,
+        maxBenchmarksPerMonth,
       );
     }
   }
 
-  /** Current evaluation credit balance (0 if no account). */
+  /** Current benchmark credit balance (0 if no account). */
   async getBalance(): Promise<number> {
     return this.repo.getBalance();
   }
@@ -206,7 +206,7 @@ export class BillingService {
   }
 
   /**
-   * Deduct credits (e.g. on evaluation run). Throws InsufficientCreditsError if balance too low.
+   * Deduct credits (e.g. on benchmark run). Throws InsufficientCreditsError if balance too low.
    */
   async deductCredits(
     amount: number,
@@ -235,8 +235,8 @@ export class BillingService {
             amount,
             reason,
             newBalance,
-            ...(options.evaluationId && {
-              evaluationId: options.evaluationId.toString(),
+            ...(options.benchmarkId && {
+              benchmarkId: options.benchmarkId.toString(),
             }),
           },
           headers: ctx.headers,
@@ -372,7 +372,7 @@ export class BillingService {
       usage: {
         ...current.usage,
         currentSeats: liveCounts.maxSeats,
-        evaluationsThisMonth: liveCounts.maxEvaluationsPerMonth,
+        benchmarksThisMonth: liveCounts.maxBenchmarksPerMonth,
         datasetStorageUsedMb: liveCounts.maxDatasetStorageMb,
       },
       usagePercentages,
@@ -591,7 +591,7 @@ export class BillingService {
       maxGoldenDatasets,
       maxProjectsPerTeam: 0,
       maxDatasetStorageMb: account.usage.datasetStorageUsedMb ?? 0,
-      maxEvaluationsPerMonth: account.usage.evaluationsThisMonth ?? 0,
+      maxBenchmarksPerMonth: account.usage.benchmarksThisMonth ?? 0,
       maxRecommendationsPerMonth: 0,
     };
   }
@@ -603,8 +603,8 @@ export class BillingService {
     switch (limitKey) {
       case "maxSeats":
         return account.usage.currentSeats;
-      case "maxEvaluationsPerMonth":
-        return account.usage.evaluationsThisMonth;
+      case "maxBenchmarksPerMonth":
+        return account.usage.benchmarksThisMonth;
       case "maxDatasetStorageMb":
         return account.usage.datasetStorageUsedMb;
       default:

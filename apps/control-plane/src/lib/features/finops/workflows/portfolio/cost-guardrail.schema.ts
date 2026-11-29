@@ -50,7 +50,7 @@ export interface CostGuardrailOverrideDocument {
   policyId: ObjectId;
   teamId?: ObjectId;
   workspaceId?: ObjectId;
-  selectionType: "recommendation" | "champion";
+  selectionType: "recommendation" | "approval";
   resourceId: ObjectId;
   modelId: string;
   warnings: CostGuardrailWarning[];

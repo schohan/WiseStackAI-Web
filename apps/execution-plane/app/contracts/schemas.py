@@ -147,7 +147,7 @@ class StoredJobResults(BaseModel):
     results: list[BackendResultRow]
 
 
-class ModelMatcherRunModel(BaseModel):
+class QuickCompareRunModel(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     inference_id: str = Field(min_length=1)
@@ -161,14 +161,14 @@ class ModelMatcherRunModel(BaseModel):
     )
 
 
-class ModelMatcherRunRequest(BaseModel):
+class QuickCompareRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     job_id: str = Field(min_length=1)
     organization_id: str = Field(min_length=1)
     prompt: str = Field(min_length=1)
     context: str | None = None
-    models: list[ModelMatcherRunModel] = Field(min_length=1)
+    models: list[QuickCompareRunModel] = Field(min_length=1)
     metadata: dict[str, Any] | None = None
 
 
@@ -198,7 +198,7 @@ class GeneratedAsset(BaseModel):
     poster_url: str | None = None
 
 
-class ModelMatcherRunOutput(BaseModel):
+class QuickCompareRunOutput(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     inference_id: str = Field(min_length=1)

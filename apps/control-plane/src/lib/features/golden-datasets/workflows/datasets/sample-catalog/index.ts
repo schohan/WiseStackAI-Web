@@ -1,4 +1,4 @@
-import { EVALUATION_SCENARIO_SEEDS } from "../../../../../modules/evaluation-scenarios/evaluation-scenario.catalog";
+import { BENCHMARK_SCENARIO_SEEDS } from "../../../../../modules/benchmark-scenarios/benchmark-scenario.catalog";
 import {
   DatasetFormatError,
   type GoldenDatasetSample,
@@ -19,15 +19,15 @@ const sampleLoaders = import.meta.glob<{ default: GoldenDatasetSample[] }>(
   "./samples/*.json",
 );
 
-const SCENARIO_IDS = EVALUATION_SCENARIO_SEEDS.map((s) => s.id);
+const SCENARIO_IDS = BENCHMARK_SCENARIO_SEEDS.map((s) => s.id);
 
 function pathForScenarioId(id: string): string {
   return `./samples/${id}.json`;
 }
 
-/** Curated sample datasets (one per evaluation scenario). */
+/** Curated sample datasets (one per benchmark scenario). */
 export const SAMPLE_DATASET_CATALOG: SampleCatalogEntry[] =
-  EVALUATION_SCENARIO_SEEDS.map((scenario) => {
+  BENCHMARK_SCENARIO_SEEDS.map((scenario) => {
     const key = pathForScenarioId(scenario.id);
     if (!Object.prototype.hasOwnProperty.call(sampleLoaders, key)) {
       throw new Error(

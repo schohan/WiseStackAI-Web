@@ -24,7 +24,7 @@ Implemented capabilities are documented in [Drift](../features/drift/README.md) 
 - Organization-wide compliance policies (HIPAA, GDPR, SOC2, EU AI Act, NIST AI RMF, custom)
 - Data residency filtering and geographic dashboard
 - Compliance dashboard with org-wide posture, compliance score per team/project, flagged items
-- Automatic exclusion of non-compliant models from evaluations, presets, and recommendations
+- Automatic exclusion of non-compliant models from benchmarks, presets, and recommendations
 - Policy types: regulatory, data_residency, provider_restriction, custom
 
 ### Planned Routes
@@ -87,7 +87,7 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 
 ### Dependencies on Existing Modules
 - **Drift module** — Design spec: Drift alerts are primary notification sources. (Drift not implemented.)
-- **Evaluation module** — Design spec: Evaluation completion triggers notifications. No notification calls in current evaluation code.
+- **Benchmark module** — Design spec: Benchmark completion triggers notifications. No notification calls in current benchmark code.
 - **Billing module** — Design spec: Usage warnings and billing events trigger notifications. No notification calls in current billing code.
 - **Webhook module** — Design spec: Notification delivers to webhook endpoints. (Webhook not implemented.)
 
@@ -102,7 +102,7 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 
 ### Planned Capabilities
 - Async report generation via background worker
-- Report types: Decision Audit, Compliance Conformity, Cost Impact, Evaluation Report
+- Report types: Decision Audit, Compliance Conformity, Cost Impact, Benchmark Report
 - Export as PDF/CSV with pre-signed download URLs
 - Scoped by org, team, project, date range
 - Immutable data snapshots at generation time
@@ -117,7 +117,7 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 | DELETE | `/api/orgs/:orgId/reports/:reportId` | Delete report |
 
 ### Blocked User Flows
-- **UC-1.8:** Share and Export Evaluation Results (PDF/CSV export)
+- **UC-1.8:** Share and Export Benchmark Results (PDF/CSV export)
 - **UC-2.6:** Export Financial Reports
 - **UC-3.3:** Generate Audit-Ready Reports
 - **Platform Lead Flow 4.3:** Generate Audit-Ready Reports
@@ -125,7 +125,7 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 - **Finance User Flow 5.2:** Schedule Recurring Financial Reports
 
 ### Dependencies on Existing Modules
-- **Evaluation module** — Has `getEvaluationReport()` for evaluation results; this is different from the Report module’s PDF/CSV export.
+- **Benchmark module** — Has `getBenchmarkReport()` for benchmark results; this is different from the Report module’s PDF/CSV export.
 - **Notification module** — Design spec: Notifies requester when report is ready. (Notification not implemented.)
 - **Audit module** — Design spec: Logs report generation requests.
 - **RBAC module** — Defines `report.generate`, `report.export` permissions.
@@ -141,7 +141,7 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 
 ### Planned Capabilities
 - Register outbound webhook endpoints per org
-- Event subscription (e.g., `drift.alert`, `evaluation.complete`, `billing.warning`)
+- Event subscription (e.g., `drift.alert`, `benchmark.complete`, `billing.warning`)
 - Async delivery with exponential backoff retry
 - Delivery log (status code, response time, error details)
 - Test event endpoint for validation
@@ -163,7 +163,7 @@ Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to in
 
 ### Dependencies on Existing Modules
 - **Drift module** — Design spec: Drift alerts routed to webhooks. (Drift not implemented.)
-- **Evaluation module** — Design spec: Evaluation completion events routed to webhooks.
+- **Benchmark module** — Design spec: Benchmark completion events routed to webhooks.
 - **Billing module** — Design spec: Billing events routed to webhooks.
 - **Notification module** — Design spec: Notification uses Webhook for delivery. (Notification not implemented.)
 

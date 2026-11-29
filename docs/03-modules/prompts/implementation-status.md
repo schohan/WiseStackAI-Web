@@ -16,8 +16,8 @@
 
 ## Still nearby, unchanged
 
-- Quick prompt execution and match execution stay in `quickPrompts` and `modelMatchers`.
-- Evaluations do not insert prompt templates.
+- Quick prompt execution and match execution stay in `quickPrompts` and `quickCompares`.
+- Benchmarks do not insert prompt templates.
 
 ## Not in this module
 

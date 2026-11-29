@@ -1,6 +1,6 @@
 # Cross-service TypeScript contracts
 
-This module contains hand-maintained Zod validators and inferred TypeScript types for payloads shared with the Python Execution Plane. It covers evaluation requests, results, callbacks, and trace data, plus golden synthesis and Model Matcher payloads.
+This module contains hand-maintained Zod validators and inferred TypeScript types for payloads shared with the Python Execution Plane. It covers benchmark requests, results, callbacks, and trace data, plus golden synthesis and Quick Compare payloads.
 
 The individual modules define schemas, types, and parsing helpers. Throwing parsers use `ContractValidationError` to report validation failures. `index.ts` re-exports the module's public bindings.
 

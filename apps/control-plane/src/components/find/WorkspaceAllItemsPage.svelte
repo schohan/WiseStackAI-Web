@@ -7,18 +7,18 @@
 	import { buildWorkspaceChecklist } from "../../lib/find/workspace-checklist";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import { listWorkspaceEvaluations } from "../../lib/features/evaluations/ui/evaluation-api";
+	import { listWorkspaceBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import {
 		FIND_ROUTES,
-		startEvaluationHref,
+		startBenchmarkHref,
 		type ScenarioWorkspace,
-		type WorkspaceEvaluation,
+		type WorkspaceBenchmark,
 	} from "../../lib/find";
 	import {
-		listWorkspaceModelMatchers,
-		type ModelMatcherRecord,
-	} from "../../lib/model-matcher-api";
+		listWorkspaceQuickCompares,
+		type QuickCompareRecord,
+	} from "../../lib/quick-compare-api";
 	import {
 		listWorkspaceWorkItems,
 	} from "../../lib/find/workspace-home";
@@ -28,10 +28,10 @@
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
-		showEvaluations: boolean;
-		showMatcher: boolean;
-		canRunEvaluations: boolean;
-		canRunModelMatcher: boolean;
+		showBenchmarks: boolean;
+		showQuickCompare: boolean;
+		canRunBenchmarks: boolean;
+		canRunQuickCompare: boolean;
 	}
 
 	let {
@@ -39,36 +39,45 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
-		showEvaluations,
-		showMatcher,
-		canRunEvaluations,
-		canRunModelMatcher,
+		showBenchmarks,
+		showQuickCompare,
+		canRunBenchmarks,
+		canRunQuickCompare,
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
-	let evaluations = $state<WorkspaceEvaluation[]>([]);
-	let matches = $state<ModelMatcherRecord[]>([]);
+	let benchmarks = $state<WorkspaceBenchmark[]>([]);
+	let matches = $state<QuickCompareRecord[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
-	const items = $derived(listWorkspaceWorkItems(workspaceId, evaluations, matches));
+	const items = $derived(listWorkspaceWorkItems(workspaceId, benchmarks, matches));
 	const archived = $derived(workspace ? isArchivedWorkspace(workspace) : false);
-	const checklist = $derived(buildWorkspaceChecklist(workspaceId, evaluations, matches));
-	const showChecklist = $derived(showEvaluations && Boolean(workspace) && !loading && !error);
+	const checklist = $derived(buildWorkspaceChecklist(workspaceId, benchmarks, matches));
+	const showChecklist = $derived(showBenchmarks && Boolean(workspace) && !loading && !error);
 	const canCreate = $derived(Boolean(workspace) && !loading && !error && !archived);
+	// Journey order: a Quick Compare builds the shortlist, a benchmark scores it.
 	const options = $derived([
 		{
-			label: "New evaluation",
-			description: "Test models on a labeled dataset.",
-			href: startEvaluationHref(workspaceId),
-			available: showEvaluations && canRunEvaluations,
+			label: "New Quick Compare",
+			description: "Run one prompt across models to build a shortlist.",
+			href: FIND_ROUTES.workspaceQuickCompareNew(workspaceId),
+			available: showQuickCompare && canRunQuickCompare,
 		},
 		{
-			label: "New match",
-			description: "Compare responses to one prompt.",
-			href: FIND_ROUTES.workspaceModelMatcherNew(workspaceId),
-			available: showMatcher && canRunModelMatcher,
+			label: "New benchmark",
+			description: "Score models on a labeled dataset.",
+			href: startBenchmarkHref(workspaceId),
+			available: showBenchmarks && canRunBenchmarks,
 		},
 	].filter((option) => option.available));
+	/** One primary action: the checklist's next step, when this user can take it. */
+	const nextStep = $derived.by(() => {
+		const next = showChecklist ? checklist.next : null;
+		if (!next?.href || !next.ctaLabel) return null;
+		if (next.id === "shortlist" && !(showQuickCompare && canRunQuickCompare)) return null;
+		if (next.id !== "shortlist" && !canRunBenchmarks) return null;
+		return { label: next.ctaLabel, href: next.href };
+	});
 
 	async function load() {
 		loading = true;
@@ -76,16 +85,16 @@
 		try {
 			const [{ workspace: ws }, evals, matchRows] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
-				showEvaluations ? listWorkspaceEvaluations(orgId, workspaceId) : Promise.resolve([]),
-				showMatcher ? listWorkspaceModelMatchers(orgId, workspaceId) : Promise.resolve([]),
+				showBenchmarks ? listWorkspaceBenchmarks(orgId, workspaceId) : Promise.resolve([]),
+				showQuickCompare ? listWorkspaceQuickCompares(orgId, workspaceId) : Promise.resolve([]),
 			]);
 			workspace = ws;
-			evaluations = evals;
+			benchmarks = evals;
 			matches = matchRows;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspace";
 			workspace = null;
-			evaluations = [];
+			benchmarks = [];
 			matches = [];
 		} finally {
 			loading = false;
@@ -104,26 +113,40 @@
 </script>
 
 {#snippet createActions()}
-	{#if canCreate && options.length === 2}
+	{#if canCreate && nextStep}
+		<div class="flex items-center gap-2">
+			{#if options.length > 0}
+				<button type="button" class="btn btn--ghost text-sm" popovertarget="workspace-create-options">
+					New…
+				</button>
+				{@render createMenu()}
+			{/if}
+			<a href={nextStep.href} class="btn btn--primary text-sm">Next step: {nextStep.label}</a>
+		</div>
+	{:else if canCreate && options.length === 2}
 		<button type="button" class="btn btn--primary text-sm" popovertarget="workspace-create-options">
 			+ Create
 		</button>
-		<div
-			id="workspace-create-options"
-			popover
-			class="create-options fixed m-0 w-80 max-w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900"
-			aria-label="Creation options"
-		>
-			{#each options as option (option.href)}
-				<a href={option.href} class="block rounded-md px-3 py-2 hover:bg-slate-100 dark:hover:bg-gray-800">
-					<span class="block text-sm font-semibold text-slate-900 dark:text-white">{option.label}</span>
-					<span class="block text-sm text-slate-600 dark:text-slate-300">{option.description}</span>
-				</a>
-			{/each}
-		</div>
+		{@render createMenu()}
 	{:else if canCreate && options.length === 1}
 		<a href={options[0].href} class="btn btn--primary text-sm">{options[0].label}</a>
 	{/if}
+{/snippet}
+
+{#snippet createMenu()}
+	<div
+		id="workspace-create-options"
+		popover
+		class="create-options fixed m-0 w-80 max-w-[calc(100%-2rem)] rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900"
+		aria-label="Creation options"
+	>
+		{#each options as option (option.href)}
+			<a href={option.href} class="block rounded-md px-3 py-2 hover:bg-slate-100 dark:hover:bg-gray-800">
+				<span class="block text-sm font-semibold text-slate-900 dark:text-white">{option.label}</span>
+				<span class="block text-sm text-slate-600 dark:text-slate-300">{option.description}</span>
+			</a>
+		{/each}
+	</div>
 {/snippet}
 
 <FindModelsWorkspaceLayout
@@ -136,10 +159,10 @@
 	chrome="overview"
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceWorkNav {workspaceId} current="all" {showEvaluations} {showMatcher} actions={createActions} />
+	<WorkspaceWorkNav {workspaceId} current="all" {showBenchmarks} {showQuickCompare} actions={createActions} />
 	<WorkspaceTabPanel>
 		{#if showChecklist}
-			<NextStepChecklist {checklist} readOnly={archived || !canRunEvaluations} />
+			<NextStepChecklist {checklist} readOnly={archived || !canRunBenchmarks} />
 		{/if}
 		<WorkspaceWorkList title="All work" {loading} {error} onRetry={load} empty={items.length === 0} emptyTitle="No work yet">
 			{#snippet emptyAction()}

@@ -54,12 +54,12 @@ export function median(values: number[]): number | null {
 }
 
 export function meanOfKeys(
-  benchmarks: Record<string, number>,
+  leaderboardScores: Record<string, number>,
   keys: readonly string[],
 ): number | null {
   const vals: number[] = [];
   for (const key of keys) {
-    const v = benchmarks[key];
+    const v = leaderboardScores[key];
     if (typeof v === "number" && Number.isFinite(v)) vals.push(v);
   }
   if (vals.length === 0) return null;
@@ -93,7 +93,7 @@ export function validateScoringProfile(
   }
 
   const sum =
-    weights.benchmarks +
+    weights.leaderboardScores +
     weights.cost +
     weights.contextWindow +
     weights.generalPerformance +
@@ -131,9 +131,9 @@ export function validateScoringProfile(
     topN,
     recencyHalfLifeDays,
     weights,
-    categoryBenchmarkKeys: {
-      ...base.categoryBenchmarkKeys,
-      ...(input.categoryBenchmarkKeys ?? {}),
+    categoryLeaderboardScoreKeys: {
+      ...base.categoryLeaderboardScoreKeys,
+      ...(input.categoryLeaderboardScoreKeys ?? {}),
     },
   };
 }
@@ -150,9 +150,9 @@ function categoryBenchKeys(
   profile: ModelScoringProfile,
   category: ScoringCategoryDef,
 ): readonly string[] {
-  const override = profile.categoryBenchmarkKeys[category.id];
+  const override = profile.categoryLeaderboardScoreKeys[category.id];
   if (override && override.length > 0) return override;
-  return category.benchmarkKeys;
+  return category.leaderboardScoreKeys;
 }
 
 function rawFactorsFor(
@@ -162,7 +162,7 @@ function rawFactorsFor(
   now: Date,
 ): RawFactors {
   return {
-    bench: meanOfKeys(subject.benchmarks, categoryBenchKeys(profile, category)),
+    bench: meanOfKeys(subject.leaderboardScores, categoryBenchKeys(profile, category)),
     cost: subject.costPer1k,
     context: subject.contextWindow,
     perf: subject.generalPerformance,
@@ -200,7 +200,7 @@ function weightedComputed(
 ): number {
   const score =
     100 *
-    (weights.benchmarks * norms.bench +
+    (weights.leaderboardScores * norms.bench +
       weights.cost * (1 - norms.cost) +
       weights.contextWindow * norms.context +
       weights.generalPerformance * norms.perf +

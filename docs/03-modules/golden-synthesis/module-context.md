@@ -87,7 +87,7 @@ Schemas: `contracts/golden-synthesis-request.schema.json`, `golden-synthesis-sta
   draftSamples[], progress, errorMessage?,
   creditsEstimated, creditsCharged,
   datasetName?, datasetDescription?, datasetScope?,
-  presetId?, evaluationId?, projectId?,
+  presetId?, benchmarkId?, projectId?,
   resultDatasetId?, executionJobId?,
   createdAt, updatedAt, completedAt?
 }

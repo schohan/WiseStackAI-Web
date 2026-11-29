@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Preset module target is **scenario-based presets**: users describe the application scenario, progressively add evidence, receive ranked matching models, select candidates, run evaluations, and promote final model selections per scenario. Presets are scoped to organization, optionally to team and project. The current implementation provides CRUD operations, model matching, cloning, and three-tier recommendations via the recommendation engine. It still uses a legacy requirement shape internally and does not yet persist full model-selection/final-model lifecycle state. Sharing (share with another team or make org-wide) is not implemented.
+The Preset module target is **scenario-based presets**: users describe the application scenario, progressively add evidence, receive ranked matching models, select candidates, run benchmarks, and promote final model selections per scenario. Presets are scoped to organization, optionally to team and project. The current implementation provides CRUD operations, model matching, cloning, and three-tier recommendations via the recommendation engine. It still uses a legacy requirement shape internally and does not yet persist full model-selection/final-model lifecycle state. Sharing (share with another team or make org-wide) is not implemented.
 
 ## Implementation Status: Partially Implemented
 
@@ -21,7 +21,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 - **Matching logic** — Task type (capability mapping), performance (benchmarks), budget (per-request cost), compliance (HIPAA, GDPR, SOC2, data residency), provider preferences (preferred/excluded), deployment (type, regions), context window
 - **Fit score** — Weighted criteria (taskType 25, performance 20, budget 15, compliance 15, contextWindow 10, providers 5, deployment 5, latency 5); models with fitScore > 0 returned, sorted by score
 - **Tier limits** — `TIER_WORKSPACE_LIMITS`: Free 3, Team/Platform/Enterprise unlimited; enforced on create and clone
-- **Permissions** — `preset.create`, `preset.read`, `preset.update`, `preset.delete` enforced on all routes; `evaluation.run` for recommendation selection
+- **Permissions** — `preset.create`, `preset.read`, `preset.update`, `preset.delete` enforced on all routes; `benchmark.run` for recommendation selection
 - **Audit logging** — `preset.create`, `preset.update`, `preset.delete` logged via AuditLogRepository
 - **Superadmin visibility** — Presets created by superadmins are hidden from non-superadmin users in list and get
 
@@ -37,7 +37,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 | GET | `/api/orgs/:orgId/presets/:presetId/match` | Yes | preset.read | Re-match preset against registry (returns matches) |
 | POST | `/api/orgs/:orgId/presets/:presetId/clone` | Yes | preset.create | Clone preset |
 | GET | `/api/orgs/:orgId/presets/:presetId/recommendations` | Yes | preset.read | Get three-tier recommendations |
-| POST | `/api/orgs/:orgId/presets/:presetId/recommendations` | Yes | evaluation.run | Select recommendation tier |
+| POST | `/api/orgs/:orgId/presets/:presetId/recommendations` | Yes | benchmark.run | Select recommendation tier |
 
 ## Code Structure
 
@@ -68,7 +68,7 @@ The Preset module target is **scenario-based presets**: users describe the appli
 
 | Design Spec | Implementation | Gap |
 |-------------|----------------|-----|
-| **Scenario preset lifecycle: initial matches → model selection → evaluation → final model list** | CRUD + match + recommendations only | No persisted `shortlistedModelIds`, `finalModelSelections`, or evaluation candidate-source semantics on presets. |
+| **Scenario preset lifecycle: initial matches → model selection → benchmark → final model list** | CRUD + match + recommendations only | No persisted `shortlistedModelIds`, `finalModelSelections`, or benchmark candidate-source semantics on presets. |
 | **POST `/api/orgs/:orgId/presets/:presetId/share`** | No share endpoint | Design: "Share a preset with another team or make it org-wide." No share API or service method. |
 | **POST `/api/orgs/:orgId/presets/:presetId/match`** | GET `match.ts` | Design specifies POST for re-match. Implementation uses GET. Semantically re-match is idempotent; GET is acceptable but diverges from spec. |
 | **Document structure: `sharing: { scope, sharedWith }`** | `visibility: "team" \| "org"` | Design: `sharing: { scope: "team" \| "org", sharedWith: [] }`. Implementation: `visibility` only. No `sharedWith` array for per-team sharing. |

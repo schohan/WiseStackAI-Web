@@ -4,8 +4,8 @@ import { clearTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb"
 import { CompliancePolicyRepository } from "../../../lib/modules/compliance/compliance.repository";
 import { ComplianceService } from "../../../lib/modules/compliance/compliance.service";
 import { CompliancePolicyViolationError } from "../../../lib/modules/compliance/compliance.schema";
-import { EvaluationService } from "../../../lib/features/evaluations/workflows/runs/evaluation.service";
-import { EVALUATIONS_COLLECTION } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema";
+import { BenchmarkService } from "../../../lib/features/benchmarks/workflows/runs/benchmark.service";
+import { BENCHMARKS_COLLECTION } from "../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
 
 let db: Db;
 beforeAll(async () => { db = await setupTestDb(); });
@@ -63,7 +63,7 @@ describe("Compliance Policy Engine", () => {
   });
 });
 
-describe("Data Residency Filtering in evaluations", () => {
+describe("Data Residency Filtering in benchmarks", () => {
   it("blocks a draft with unknown or denied regions and allows it after a compliant registry update", async () => {
     const orgId = new ObjectId();
     const actor = new ObjectId();
@@ -103,32 +103,32 @@ describe("Data Residency Filtering in evaluations", () => {
       status: "active",
     }, actor);
 
-    const service = new EvaluationService(db, orgId);
+    const service = new BenchmarkService(db, orgId);
     const input = { name: "Governed draft", teamId: new ObjectId().toString(), draft: true, modelIds: [String(modelId)] };
     const ctx = { actorId: actor, headers: new Headers() };
 
-    await expect(service.createEvaluation(input, ctx)).rejects.toBeInstanceOf(CompliancePolicyViolationError);
+    await expect(service.createBenchmark(input, ctx)).rejects.toBeInstanceOf(CompliancePolicyViolationError);
     await db.collection("stagedModels").updateOne({ _id: modelId }, {
       $set: { "compliance.dataResidency": ["us-east-1"] },
     });
-    await expect(service.createEvaluation(input, ctx)).rejects.toBeInstanceOf(CompliancePolicyViolationError);
-    expect(await db.collection(EVALUATIONS_COLLECTION).countDocuments()).toBe(0);
+    await expect(service.createBenchmark(input, ctx)).rejects.toBeInstanceOf(CompliancePolicyViolationError);
+    expect(await db.collection(BENCHMARKS_COLLECTION).countDocuments()).toBe(0);
 
     await db.collection("stagedModels").updateOne({ _id: modelId }, {
       $set: { "compliance.dataResidency": ["eu-west-1"] },
     });
-    await expect(service.createEvaluation(input, ctx)).resolves.toMatchObject({ modelIds: [modelId], status: "draft" });
+    await expect(service.createBenchmark(input, ctx)).resolves.toMatchObject({ modelIds: [modelId], status: "draft" });
   });
 });
 
 describe("Compliance Dashboard", () => {
-  it("returns an empty posture when the organization has no champions", async () => {
+  it("returns an empty posture when the organization has no approved models", async () => {
     await expect(new ComplianceService(db, new ObjectId()).getPosture()).resolves.toMatchObject({
-      counts: { compliant: 0, noncompliant: 0, manualReview: 0 }, champions: [],
+      counts: { compliant: 0, noncompliant: 0, manualReview: 0 }, approvedModels: [],
     });
   });
 
-  it("uses the latest champion per workspace, flags missing models and refreshes against current policy and registry", async () => {
+  it("uses the latest approved model per workspace, flags missing models and refreshes against current policy and registry", async () => {
     const orgId = new ObjectId();
     const presetId = new ObjectId();
     const modelId = new ObjectId();
@@ -143,11 +143,11 @@ describe("Compliance Dashboard", () => {
     });
     const current = new ObjectId();
     const missing = new ObjectId();
-    await db.collection(EVALUATIONS_COLLECTION).insertMany([
-      { organizationId: orgId, presetId, updatedAt: older, championSelection: { modelId: String(missingModelId) } },
-      { _id: current, organizationId: orgId, presetId, updatedAt: newer, championSelection: { modelId: String(modelId) } },
-      { _id: missing, organizationId: orgId, updatedAt: older, championSelection: { modelId: String(missingModelId) } },
-      { organizationId: new ObjectId(), updatedAt: newer, championSelection: { modelId: String(modelId) } },
+    await db.collection(BENCHMARKS_COLLECTION).insertMany([
+      { organizationId: orgId, presetId, updatedAt: older, approvedModel: { modelId: String(missingModelId) } },
+      { _id: current, organizationId: orgId, presetId, updatedAt: newer, approvedModel: { modelId: String(modelId) } },
+      { _id: missing, organizationId: orgId, updatedAt: older, approvedModel: { modelId: String(missingModelId) } },
+      { organizationId: new ObjectId(), updatedAt: newer, approvedModel: { modelId: String(modelId) } },
     ]);
     const service = new ComplianceService(db, orgId);
     const ctx = { actorId: new ObjectId(), headers: new Headers() };
@@ -155,9 +155,9 @@ describe("Compliance Dashboard", () => {
 
     await expect(service.getPosture()).resolves.toMatchObject({
       counts: { compliant: 1, noncompliant: 0, manualReview: 1 },
-      champions: [
-        { evaluationId: String(current), modelName: "Current model", policyEvaluation: { decision: "compliant" } },
-        { evaluationId: String(missing), policyEvaluation: { decision: "manual_review", reasons: ["Champion is missing from the current registry"] } },
+      approvedModels: [
+        { benchmarkId: String(current), modelName: "Current model", policyEvaluation: { decision: "compliant" } },
+        { benchmarkId: String(missing), policyEvaluation: { decision: "manual_review", reasons: ["ApprovedModel is missing from the current registry"] } },
       ],
     });
 
@@ -167,7 +167,7 @@ describe("Compliance Dashboard", () => {
     });
     await expect(service.getPosture()).resolves.toMatchObject({
       counts: { compliant: 0, noncompliant: 1, manualReview: 1 },
-      champions: [
+      approvedModels: [
         { policyEvaluation: { decision: "noncompliant", reasons: expect.arrayContaining([
           "A processing region is not allowlisted", "A processing region is denied",
         ]) } },

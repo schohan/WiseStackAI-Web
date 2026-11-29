@@ -30,8 +30,8 @@ describe("credit spend lines", () => {
       _id: chargeId,
       organizationId: new ObjectId(),
       amount: -12,
-      reason: "evaluation_run",
-      evaluationId: new ObjectId(),
+      reason: "benchmark_run",
+      benchmarkId: new ObjectId(),
       activityId: "eval-1",
       teamId,
       projectId: null,
@@ -61,7 +61,7 @@ describe("credit spend lines", () => {
       createdAt: new Date("2026-04-01T00:00:00Z"),
     };
     const options = refundLedgerOptions(charge, 12, {
-      evaluationId: charge.evaluationId,
+      benchmarkId: charge.benchmarkId,
       referenceId: "eval-1",
     });
     const refunded = options.attribution?.models ?? [];
@@ -71,9 +71,9 @@ describe("credit spend lines", () => {
         refunded.reduce((sum, line) => sum + line.credits, 0),
     ).toBeCloseTo(0, 6);
     expect(options.attribution?.reversesUsageId).toEqual(chargeId);
-    expect(options.attribution?.spendReason).toBe("evaluation_run");
+    expect(options.attribution?.spendReason).toBe("benchmark_run");
     expect(options.attribution?.teamId).toEqual(teamId);
-    expect(options.evaluationId).toEqual(charge.evaluationId);
+    expect(options.benchmarkId).toEqual(charge.benchmarkId);
   });
 
   it("does not reverse a charge that already has a refund link", () => {
@@ -110,7 +110,7 @@ function chargeRow(id: ObjectId): CreditUsageRecordDocument {
     _id: id,
     organizationId: new ObjectId(),
     amount: -6,
-    reason: "model_matcher",
+    reason: "quick_compare",
     createdAt: new Date(id.getTimestamp()),
   };
 }

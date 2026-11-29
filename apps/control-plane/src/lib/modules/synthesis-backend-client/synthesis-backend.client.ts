@@ -1,4 +1,4 @@
-import { evaluationBackend } from "../../config";
+import { benchmarkBackend } from "../../config";
 import { executionPlaneError } from "../execution-plane-client/error-body";
 import { executionPlaneFetch } from "../execution-plane-client/outbound";
 import {
@@ -14,8 +14,8 @@ import type { GoldenSynthesisStatus } from "../cross-service-contracts/golden-sy
 
 export class SynthesisBackendClient {
   constructor(
-    private readonly baseUrl = evaluationBackend.baseUrl,
-    private readonly token = evaluationBackend.token,
+    private readonly baseUrl = benchmarkBackend.baseUrl,
+    private readonly token = benchmarkBackend.token,
   ) {}
 
   async submitJob(payload: SynthesisSubmitPayload): Promise<SynthesisSubmitResponse> {

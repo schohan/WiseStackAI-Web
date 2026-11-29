@@ -36,7 +36,7 @@ const canCreateDatasetFlag = canCreateDataset({
 	isSuperadmin: ctx.isSuperadmin,
 });
 ---
-<AppLayout title="Evaluate Collection — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+<AppLayout title="Benchmark collection — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
 	<CollectionEvaluatePage
 		client:load

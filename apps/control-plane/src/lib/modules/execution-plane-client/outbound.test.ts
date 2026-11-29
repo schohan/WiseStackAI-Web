@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { withRequestContext } from "../../request-context";
 import { logger } from "../../shared/logger";
-import { EvaluationBackendClient } from "../evaluation-backend-client/evaluation-backend.client";
+import { BenchmarkBackendClient } from "../benchmark-backend-client/benchmark-backend.client";
 import { ExecutionPlaneAdminClient } from "../admin/execution-plane-admin.client";
 import {
   EXECUTION_PLANE_REQUEST_ID_HEADER,
@@ -107,7 +107,7 @@ describe("execution plane clients send the active request id", () => {
     vi.restoreAllMocks();
   });
 
-  it("puts the browser request id on evaluation and admin calls", async () => {
+  it("puts the browser request id on benchmark and admin calls", async () => {
     vi.spyOn(logger, "info").mockImplementation(() => undefined as never);
     const fetchMock = vi.fn(async (url: string) => {
       if (String(url).endsWith("/status")) {
@@ -127,7 +127,7 @@ describe("execution plane clients send the active request id", () => {
     vi.stubGlobal("fetch", fetchMock);
 
     await withRequestContext(async () => {
-      await new EvaluationBackendClient("http://plane.test", "token").getStatus("job-1");
+      await new BenchmarkBackendClient("http://plane.test", "token").getStatus("job-1");
       await new ExecutionPlaneAdminClient("http://plane.test", "token").exchange(
         "POST",
         "/evals/run",

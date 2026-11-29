@@ -50,7 +50,7 @@
 				</li>
 				<li>
 					<strong class="font-medium text-slate-800 dark:text-slate-200">Credits</strong>
-					pay for evaluation runs. Usage depends on models, dataset size, and metrics — there is
+					pay for benchmark runs. Usage depends on models, dataset size, and metrics — there is
 					no fixed “credits per run” rate.
 				</li>
 				<li>

@@ -1,7 +1,7 @@
 /** Safe return paths when leaving a flow to manage library assets (datasets, etc.). */
 
 const ALLOWED_RETURN_PREFIXES = [
-	"/app/evaluations",
+	"/app/benchmarks",
 	"/app/workspaces",
 	"/app/datasets",
 	"/app/find",

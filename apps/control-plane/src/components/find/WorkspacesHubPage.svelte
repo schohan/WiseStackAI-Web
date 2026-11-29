@@ -95,7 +95,7 @@
 					Select a workspace
 				</p>
 				<p class="text-sm text-slate-600 dark:text-slate-400 max-w-sm">
-					Choose a workspace on the left to see recent matches and evaluations.
+					Choose a workspace on the left to see recent Quick Compares and benchmarks.
 				</p>
 			</div>
 		{/if}

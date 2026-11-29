@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId } from "mongodb";
 import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
-import { scanWatchedChampions } from "../../../lib/features/drift/workflows/watch/drift-scanner.js";
+import { scanWatchedApprovedModels } from "../../../lib/features/drift/workflows/watch/drift-scanner.js";
 import { DRIFT_ALERTS_COLLECTION } from "../../../lib/features/drift/workflows/watch/drift.schema.js";
 import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
 import { WorkloadProfileRepository } from "../../../lib/features/finops/workflows/portfolio/workload-profile.repository.js";
@@ -16,7 +16,7 @@ describe("registry-driven drift scanner", () => {
 		const organizationId = new ObjectId();
 		const teamId = new ObjectId();
 		const presetId = new ObjectId();
-		const evaluationId = new ObjectId();
+		const benchmarkId = new ObjectId();
 		const currentId = new ObjectId();
 		const challengerId = new ObjectId();
 		const providerId = new ObjectId();
@@ -34,7 +34,7 @@ describe("registry-driven drift scanner", () => {
 			capabilities: ["chat"],
 			contextWindow: 32_000,
 			pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
-			benchmarks: {},
+			leaderboardScores: {},
 			deploymentOptions: ["api"],
 			compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
 			status: "active",
@@ -57,15 +57,15 @@ describe("registry-driven drift scanner", () => {
 			createdAt: now,
 			updatedAt: now,
 		});
-		await db.collection("evaluations").insertOne({
-			_id: evaluationId,
+		await db.collection("benchmarks").insertOne({
+			_id: benchmarkId,
 			organizationId,
 			teamId,
 			presetId,
-			name: "Support evaluation",
+			name: "Support benchmark",
 			status: "completed",
 			modelIds: [currentId],
-			championSelection: { modelId: currentId.toString(), tier: "balanced", acceptedAt: now, acceptedBy: new ObjectId() },
+			approvedModel: { modelId: currentId.toString(), tier: "balanced", acceptedAt: now, acceptedBy: new ObjectId() },
 			driftWatch: { enabled: true, types: ["economic"], functionalRecheck: false },
 			createdBy: new ObjectId(),
 			createdAt: now,
@@ -87,8 +87,8 @@ describe("registry-driven drift scanner", () => {
 			},
 		}, new ObjectId());
 
-		const first = await scanWatchedChampions(db, { organizationId, trigger: "scheduled" });
-		const second = await scanWatchedChampions(db, { organizationId, trigger: "registry_refresh" });
+		const first = await scanWatchedApprovedModels(db, { organizationId, trigger: "scheduled" });
+		const second = await scanWatchedApprovedModels(db, { organizationId, trigger: "registry_refresh" });
 
 		expect(first.alertsCreated).toBe(1);
 		expect(second.alertsCreated).toBe(0);

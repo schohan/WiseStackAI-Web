@@ -44,8 +44,8 @@ export const FEATURE_FLAG_KEYS = [
   "enableModelRegistry",
   "enablePresets",
   "enableGoldenDatasets",
-  "enableCustomEvaluation",
-  "enableModelMatcher",
+  "enableCustomBenchmark",
+  "enableQuickCompare",
   "enableThreeTierRecommendations",
   "enableTcoDashboard",
   "enableCostGuardrails",
@@ -80,8 +80,8 @@ export interface FeatureFlagDefinition {
 
 /** Canary features. New product features belong here unless they are a plan entitlement. */
 export const RELEASE_FEATURE_FLAG_KEYS = [
-  "enableModelMatcher",
-  "enableCustomEvaluation",
+  "enableQuickCompare",
+  "enableCustomBenchmark",
   "enableDriftMonitoring",
 ] as const satisfies readonly FeatureFlagKey[];
 
@@ -89,12 +89,12 @@ const FEATURE_FLAG_LABELS: Record<FeatureFlagKey, string> = {
   enableModelRegistry: "Model Registry",
   enablePresets: "Presets",
   enableGoldenDatasets: "Golden Datasets",
-  enableCustomEvaluation: "Evaluations",
-  enableModelMatcher: "Model Matcher",
+  enableCustomBenchmark: "Benchmarks",
+  enableQuickCompare: "Quick Compare",
   enableThreeTierRecommendations: "Three-tier Recommendations",
   enableTcoDashboard: "Planning",
   enableCostGuardrails: "Cost Guardrails",
-  enableDriftMonitoring: "Evaluation Drift Monitoring",
+  enableDriftMonitoring: "Benchmark Drift Monitoring",
   enableCompliancePolicies: "Compliance Policies",
   enableComplianceDashboard: "Compliance Dashboard",
   enableAuditExport: "Audit Export",
@@ -179,7 +179,7 @@ export function resolveFeatureFlag(input: {
 // ── Default feature flags per tier (SYS-9) ──────────────────────────
 // Current plan ids live on the organization schema. This map used to key
 // flags as free/team/platform/enterprise, so starter and growth resolved
-// to no defaults and enableModelMatcher stayed off.
+// to no defaults and enableQuickCompare stayed off.
 
 function tierFlags(plan: OrganizationPlan): Record<FeatureFlagKey, boolean> {
   const source = ORGANIZATION_PLAN_FLAGS[plan];
@@ -202,8 +202,8 @@ export const DEFAULT_FEATURE_FLAGS: Record<
 // ── Platform default constants ───────────────────────────────────────
 
 export const PLATFORM_DEFAULTS = {
-  evaluationTimeoutMs: 300_000,
-  maxConcurrentEvaluationsPerOrg: 5,
+  benchmarkTimeoutMs: 300_000,
+  maxConcurrentBenchmarksPerOrg: 5,
   maxGoldenDatasetSizeMb: 100,
   apiRateLimitPerMinute: 60,
   maintenanceWindowCron: "",

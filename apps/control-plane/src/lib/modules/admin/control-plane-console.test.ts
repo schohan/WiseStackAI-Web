@@ -22,7 +22,7 @@ describe("control plane console catalog", () => {
     expect(new Set(operations.map(({ path }) => path)).size).toBe(Object.keys(sources).length);
     expect(keys).toContain("ALL /api/auth/{...all}");
     expect(keys).toContain("GET /.well-known/agent-card.json");
-    expect(keys).toContain("POST /api/orgs/{orgId}/trials");
+    expect(keys).toContain("POST /api/orgs/{orgId}/quick-compare");
     expect(keys).toContain("DELETE /api/mcp");
   });
 
@@ -50,22 +50,22 @@ describe("control plane console catalog", () => {
     expect(() => resolveControlPlanePath("/api/orgs/{orgId}", {})).toThrow();
   });
 
-  it("keeps evaluation steps together and assigns every operation to one workflow", () => {
+  it("keeps benchmark steps together and assigns every operation to one workflow", () => {
     const groups = groupControlPlaneOperations(operations);
     expect(groups.flatMap(({ entries }) => entries)).toHaveLength(operations.length);
 
-    const evaluations = groups.find(({ name }) => name === "Evaluations")?.entries ?? [];
-    expect(evaluations.slice(0, 4).map(controlPlaneOperationLabel)).toEqual([
-      "Create evaluation",
-      "Run evaluation",
-      "Check evaluation status",
-      "Get evaluation results",
+    const benchmarks = groups.find(({ name }) => name === "Benchmarks")?.entries ?? [];
+    expect(benchmarks.slice(0, 4).map(controlPlaneOperationLabel)).toEqual([
+      "Create benchmark",
+      "Run benchmark",
+      "Check benchmark status",
+      "Get benchmark results",
     ]);
-    expect(evaluations.map(({ path }) => path)).toContain("/api/admin/ops/eval-runs");
+    expect(benchmarks.map(({ path }) => path)).toContain("/api/admin/ops/eval-runs");
 
     const synthesis = groups.find(({ name }) => name === "Dataset synthesis")?.entries ?? [];
     expect(synthesis.map(({ path }) => path)).toContain("/api/orgs/{orgId}/datasets/synthesis-jobs");
-    const matcher = groups.find(({ name }) => name === "Model Matcher")?.entries ?? [];
-    expect(matcher.map(({ path }) => path)).toContain("/api/orgs/{orgId}/trials");
+    const matcher = groups.find(({ name }) => name === "Quick Compare")?.entries ?? [];
+    expect(matcher.map(({ path }) => path)).toContain("/api/orgs/{orgId}/quick-compare");
   });
 });

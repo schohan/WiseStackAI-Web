@@ -37,7 +37,7 @@ The Model Registry module manages the global catalog of AI models across provide
 
 | File | Purpose |
 |------|---------|
-| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | `ProviderDocument`, `ModelDocument`, `ModelWithProvider`, `ModelFilters`, `PaginatedModels`, `CreateModelInput`, `UpdateModelInput`, `ModelPricing`, `ModelCompliance`, `ModelBenchmarks`, `ModelLatency`, `ModelNotFoundError`, `ProviderNotFoundError` |
+| `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.schema.ts` | `ProviderDocument`, `ModelDocument`, `ModelWithProvider`, `ModelFilters`, `PaginatedModels`, `CreateModelInput`, `UpdateModelInput`, `ModelPricing`, `ModelCompliance`, `ModelLeaderboardScores`, `ModelLatency`, `ModelNotFoundError`, `ProviderNotFoundError` |
 | `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.repository.ts` | `findModels`, `findModelById`, `findModelsByIds`, `findProviders`, `findProviderById`, `findProviderBySlug`, `findProvidersByIds`, `createModel`, `updateModel`, `deprecateModel` |
 | `apps/control-plane/src/lib/features/model-registry/workflows/catalog/model-registry.service.ts` | `browseModels`, `getModelDetail`, `compareModels`, `listProviders`, `createModel`, `updateModel`, `deprecateModel`; `attachProviders` helper; audit logging |
 | `apps/control-plane/src/pages/api/models/index.ts` | GET list/search/filter models |

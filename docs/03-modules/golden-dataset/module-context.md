@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model evaluations. A dataset may originate from file upload, sample-catalog copy, or **golden synthesis** (see [`golden-synthesis/module-context.md`](../golden-synthesis/module-context.md)).
+Manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model benchmarks. A dataset may originate from file upload, sample-catalog copy, or **golden synthesis** (see [`golden-synthesis/module-context.md`](../golden-synthesis/module-context.md)).
 
 ## Public API
 
@@ -12,7 +12,7 @@ Manages upload, versioning, and validation of domain-specific test data (golden 
 | POST | `/api/orgs/:orgId/datasets` | Create a new golden dataset (metadata + file upload) |
 | GET | `/api/orgs/:orgId/datasets/:datasetId` | Get dataset details and version history |
 | PUT | `/api/orgs/:orgId/datasets/:datasetId` | Update dataset metadata |
-| DELETE | `/api/orgs/:orgId/datasets/:datasetId` | Delete a dataset (if not referenced by evaluations) |
+| DELETE | `/api/orgs/:orgId/datasets/:datasetId` | Delete a dataset (if not referenced by benchmarks) |
 | POST | `/api/orgs/:orgId/datasets/:datasetId/versions` | Upload a new version of the dataset |
 | GET | `/api/orgs/:orgId/datasets/:datasetId/versions/:version` | Get a specific version's metadata and download URL |
 | GET | `/api/orgs/:orgId/datasets/:datasetId/download` | Get a pre-signed URL for downloading the dataset file |
@@ -50,10 +50,10 @@ Manages upload, versioning, and validation of domain-specific test data (golden 
 - Datasets are versioned. Each upload creates a new immutable version — old versions are preserved.
 - Dataset files are stored in file storage, referenced by `fileRef` in the document.
 - File storage paths are scoped: `{organizationId}/{teamId}/{projectId}/{datasetId}/{version}`.
-- Datasets referenced by completed evaluations cannot be deleted (preserves reproducibility).
+- Datasets referenced by completed benchmarks cannot be deleted (preserves reproducibility).
 - Dataset count and storage size are enforced by tier limits (Free: 0, Team: 5/100MB, Platform: 25/1GB, Enterprise: unlimited/10GB+).
 - Upload validates format and displays summary (row count, input/output statistics).
-- Each dataset row contains: input prompt, expected output (ground truth), and evaluation criteria.
+- Each dataset row contains: input prompt, expected output (ground truth), and benchmark criteria.
 
 ## Document Structure
 
@@ -92,4 +92,4 @@ Manages upload, versioning, and validation of domain-specific test data (golden 
 
 - **UC-1.6:** Upload and Manage Golden Datasets
 - **UC-1.12:** Golden synthesis from documents or contexts
-- **UC-1.7:** Run Custom Evaluation Against Golden Dataset
+- **UC-1.7:** Run Custom Benchmark Against Golden Dataset

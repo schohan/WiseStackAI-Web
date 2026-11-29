@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
-	import { loadEvaluationsByWorkspace } from "../../lib/features/evaluations/ui/evaluation-api";
+	import { loadBenchmarksByWorkspace } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import {
-		formatEvaluationCount,
+		formatBenchmarkCount,
 		formatWorkspaceCardSummary,
 		getWorkspaceResumeUrl,
 		type ScenarioWorkspace,
-		type WorkspaceEvaluation,
+		type WorkspaceBenchmark,
 	} from "../../lib/find";
 
 	interface Props {
@@ -29,7 +29,7 @@
 	}: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
-	let evaluationsByWorkspace = $state<Record<string, WorkspaceEvaluation[]>>({});
+	let benchmarksByWorkspace = $state<Record<string, WorkspaceBenchmark[]>>({});
 	let loading = $state(true);
 	let open = $state(false);
 
@@ -51,10 +51,10 @@
 		try {
 			const [ws, evals] = await Promise.all([
 				listWorkspaces(orgId, activeTeamId),
-				loadEvaluationsByWorkspace(orgId, activeTeamId),
+				loadBenchmarksByWorkspace(orgId, activeTeamId),
 			]);
 			workspaces = ws;
-			evaluationsByWorkspace = evals;
+			benchmarksByWorkspace = evals;
 		} catch {
 			workspaces = [];
 		} finally {
@@ -146,7 +146,7 @@
 					</p>
 				{:else}
 					{#each workspaces as workspace (workspace._id)}
-						{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
+						{@const evs = benchmarksByWorkspace[workspace._id] ?? []}
 						{@const isActive = workspace._id === activeWorkspaceId}
 						<a
 							href={getWorkspaceResumeUrl(workspace, evs)}
@@ -165,7 +165,7 @@
 								</span>
 							</div>
 							<span class="text-[10px] text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-								{formatEvaluationCount(evs.length)}
+								{formatBenchmarkCount(evs.length)}
 							</span>
 						</a>
 					{/each}

@@ -16,9 +16,9 @@
 		importTeamId?: string;
 		presetId?: string;
 		scenarioId?: string;
-		evaluationId?: string;
+		benchmarkId?: string;
 		resumeSynthesisJobId?: string;
-		allowEvaluationScope?: boolean;
+		allowBenchmarkScope?: boolean;
 		allowOrgScope?: boolean;
 		intent: DatasetAddIntent;
 		onimported: (dataset: DatasetDisplay) => void | Promise<void>;
@@ -32,9 +32,9 @@
 		importTeamId = "",
 		presetId,
 		scenarioId,
-		evaluationId,
+		benchmarkId,
 		resumeSynthesisJobId,
-		allowEvaluationScope = !!evaluationId,
+		allowBenchmarkScope = !!benchmarkId,
 		allowOrgScope = false,
 		intent,
 		onimported,
@@ -46,7 +46,7 @@
 		generate: { title: "Generate a dataset", subtitle: "Generate records from documents or pasted context, then review them." },
 		templates: { title: "Start from a template", subtitle: "Import a ready-made dataset." },
 	};
-	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : initialSample ? "Build a dataset from the match" : panelCopy[intent].title);
+	const panelTitle = $derived(resumeSynthesisJobId ? "Dataset generation" : initialSample ? "Build a dataset from the Quick Compare" : panelCopy[intent].title);
 	const panelSubtitle = $derived(initialSample ? "Add the expected output and any other cases you want to test." : panelCopy[intent].subtitle);
 
 	const uploaderMode = $derived<IntakeMode>(
@@ -145,10 +145,10 @@
 					defaultTeamId={importTeamId}
 					{initialSample}
 					{presetId}
-					{evaluationId}
+					{benchmarkId}
 					{resumeSynthesisJobId}
 					{allowOrgScope}
-					{allowEvaluationScope}
+					{allowBenchmarkScope}
 					initialMode={uploaderMode}
 					enabledModes={uploaderModes}
 					showPageHeader={false}

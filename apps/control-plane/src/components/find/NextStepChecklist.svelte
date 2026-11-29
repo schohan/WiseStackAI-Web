@@ -94,7 +94,7 @@
 					{#if !readOnly && !step.done && step.href && step.ctaLabel}
 						<a
 							href={step.href}
-							class={isNext ? "btn btn--primary shrink-0 text-sm" : "shrink-0 text-sm text-brand-700 hover:underline dark:text-brand-300"}
+							class={isNext ? "btn btn--secondary shrink-0 text-sm" : "shrink-0 text-sm text-brand-700 hover:underline dark:text-brand-300"}
 						>
 							{step.ctaLabel}
 						</a>

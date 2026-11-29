@@ -7,7 +7,7 @@
 		name: string;
 	}
 
-	type DatasetScope = "org" | "team" | "evaluation";
+	type DatasetScope = "org" | "team" | "benchmark";
 
 	interface Props {
 		orgId: string;
@@ -17,10 +17,10 @@
 		defaultTeamId?: string;
 		defaultScope?: DatasetScope;
 		presetId?: string;
-		evaluationId?: string;
+		benchmarkId?: string;
 		resumeSynthesisJobId?: string;
 		allowOrgScope?: boolean;
-		allowEvaluationScope?: boolean;
+		allowBenchmarkScope?: boolean;
 		embedded?: boolean;
 		initialMode?: IntakeMode;
 		enabledModes?: IntakeMode[];

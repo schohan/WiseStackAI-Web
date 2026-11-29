@@ -10,12 +10,12 @@ A superadmin runs a platform job now, or the maintenance route starts a due plat
 2. A `registryRefreshJobs` row is inserted with status `queued`, then the in-process worker sets it to `running`.
 3. The worker pulls each source. OpenRouter, Artificial Analysis, and direct provider lists are adapters in this folder, not separate workflows.
 4. Providers are created or updated. Staged models are upserted. Skipped rows are counted. Per-source outcomes are inserted into `registryRefreshOutcomes`.
-5. After ingest, model scoring is recomputed and drift scans watched champions.
+5. After ingest, model scoring is recomputed and drift scans watched approved models.
 6. The job ends as `completed`, `failed`, or `cancelled`.
 
 ## Invariants
 
-- A run refreshes the global catalog. It is not a tenant evaluation, synthesis, or model-matcher job.
+- A run refreshes the global catalog. It is not a tenant benchmark, synthesis, or quick-compare job.
 - Job status is `queued`, `running`, `completed`, `failed`, or `cancelled`.
 - Trigger is `manual` or `scheduled`.
 - A scoring failure is stored on the run and does not fail the ingest.

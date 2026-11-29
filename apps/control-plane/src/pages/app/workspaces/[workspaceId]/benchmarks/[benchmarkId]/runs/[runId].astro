@@ -1,0 +1,45 @@
+---
+import AppLayout from "../../../../../../../layouts/AppLayout.astro";
+import WorkspaceBenchmarkRunResultsPage from "../../../../../../../lib/features/benchmarks/ui/WorkspaceBenchmarkRunResultsPage.svelte";
+import { getAppUserContext } from "../../../../../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../../../../../lib/app-layout-props";
+import { getAuth } from "../../../../../../../lib/auth";
+import { getMongoDb } from "../../../../../../../lib/db-config";
+import { canRunBenchmarks } from "../../../../../../../lib/permissions";
+import { isBenchmarksEnabled } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark-access";
+
+import { SystemConfigService } from "../../../../../../../lib/modules/system-config/system-config.service";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const workspaceId = Astro.params.workspaceId;
+const benchmarkId = Astro.params.benchmarkId;
+const runId = Astro.params.runId;
+if (!workspaceId || !benchmarkId || !runId) return Astro.redirect("/app/workspaces");
+if (!(await isBenchmarksEnabled(db, ctx.membership.organizationId))) {
+	return Astro.redirect(`/app/workspaces/${workspaceId}`);
+}
+const planningEnabled = await new SystemConfigService(db).isFeatureEnabled(ctx.membership.organizationId, "enableTcoDashboard");
+---
+<AppLayout workspaceShell title="Run results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<WorkspaceBenchmarkRunResultsPage
+		client:load
+		orgId={ctx.orgId}
+		{workspaceId}
+		definitionId={benchmarkId}
+		{runId}
+		{planningEnabled}
+		canRun={canRunBenchmarks({ permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin })}
+		activeTeamId={ctx.activeTeamId}
+		activeTeamName={ctx.activeTeamName}
+	/>
+</AppLayout>

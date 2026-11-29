@@ -6,8 +6,8 @@ export const REGISTRY_PRICE_INPUT_MAX = 0.15;
 export const REGISTRY_PRICE_OUTPUT_MAX = 0.15;
 export const REGISTRY_PRICE_STEP = 0.001;
 
-export const REGISTRY_BENCHMARK_SLIDER_MAX = 100;
-export const REGISTRY_BENCHMARK_STEP = 1;
+export const REGISTRY_LEADERBOARD_SCORE_SLIDER_MAX = 100;
+export const REGISTRY_LEADERBOARD_SCORE_STEP = 1;
 
 export interface RegistryFilters {
 	provider: string;
@@ -57,7 +57,7 @@ export function formatPriceFilterMax(price: number, ceiling: number): string {
 	return `≤ $${price.toFixed(3)}`;
 }
 
-export function formatBenchmarkFilterMin(percent: number): string {
+export function formatLeaderboardScoreFilterMin(percent: number): string {
 	if (percent <= 0) return "Any";
 	return `≥ ${percent}%`;
 }

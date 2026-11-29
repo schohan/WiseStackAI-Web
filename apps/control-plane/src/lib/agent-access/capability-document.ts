@@ -37,7 +37,7 @@ export function agentCard(origin: string) {
   return {
     name: "WiseStack",
     description:
-      "Find cheaper models, run a model matcher, run an evaluation, and read organization billing.",
+      "Find cheaper models, run a Quick Compare, run a benchmark, and read organization billing.",
     version: "1.0.0",
     supportedInterfaces: [
       {
@@ -58,14 +58,14 @@ export function agentCard(origin: string) {
         description: "Rank models in a scoring category by cost and score.",
       },
       {
-        id: "run-model-matcher",
-        name: "Run model matcher",
+        id: "run-quick-compare",
+        name: "Run Quick Compare",
         description: "Bake off a prompt against the top models and record a winner.",
       },
       {
-        id: "run-evaluation",
-        name: "Run evaluation",
-        description: "Create and run an evaluation against a golden dataset.",
+        id: "run-benchmark",
+        name: "Run benchmark",
+        description: "Create and run a benchmark against a golden dataset.",
       },
       {
         id: "billing",

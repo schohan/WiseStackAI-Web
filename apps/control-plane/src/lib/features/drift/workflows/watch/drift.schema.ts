@@ -44,7 +44,7 @@ export interface DriftAlertDocument {
 	presetId?: ObjectId;
 	currentModelId?: string;
 	alternativeModelId?: string;
-	evaluationId: ObjectId;
+	benchmarkId: ObjectId;
 	teamId: ObjectId;
 	message: string;
 	dedupeKey: string;
@@ -80,14 +80,14 @@ export interface DriftAlertDocument {
 	dismissedAt?: Date;
 	challengerAddedBy?: ObjectId;
 	challengerAddedAt?: Date;
-	reEvaluationId?: ObjectId;
+	reBenchmarkId?: ObjectId;
 	/** Scores and run cost from a functional drift eval. Present only when the alert was gated on a completed run. */
 	functionalComparison?: {
 		scoreTolerance: number;
-		championModelId: string;
+		approvedModelId: string;
 		challengerModelId: string;
-		metrics: { name: string; champion: number; challenger: number }[];
-		championRunCost: number;
+		metrics: { name: string; approvedModel: number; challenger: number }[];
+		approvedModelRunCost: number;
 		challengerRunCost: number;
 	};
 	resolvedBy?: ObjectId;
@@ -103,7 +103,7 @@ export interface DriftConfigDocument {
 	enabled: boolean;
 	schedule: "daily" | "weekly";
 	economicSavingsThresholdPercent: number;
-	/** Absolute score drop allowed versus the champion on each metric. Default 0.02 when unset. */
+	/** Absolute score drop allowed versus the approved model on each metric. Default 0.02 when unset. */
 	scoreTolerance?: number;
 	/** Skip a functional re-run when its credit estimate is above this. Unset means no cap. */
 	maxCreditsPerRun?: number;
@@ -123,7 +123,7 @@ export interface DriftConfigDocument {
 export interface DriftWatchSnapshotDocument {
 	_id: ObjectId;
 	organizationId: ObjectId;
-	evaluationId: ObjectId;
+	benchmarkId: ObjectId;
 	modelId: string;
 	pricing: ModelPricing;
 	status: string;
@@ -140,7 +140,7 @@ export interface DriftAlertSummary {
 	type: DriftAlertType;
 	severity: DriftAlertSeverity;
 	status: DriftAlertStatus;
-	evaluationId?: string;
+	benchmarkId?: string;
 	presetId?: string;
 	presetName?: string;
 	message: string;

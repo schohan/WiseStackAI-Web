@@ -3,9 +3,9 @@ import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organ
 import { PROJECTS_COLLECTION } from "../../../../modules/project/project.schema";
 import { PRESETS_COLLECTION } from "../../../../modules/presets/preset.schema";
 import { TEAMS_COLLECTION } from "../../../../modules/teams/team.schema";
-import { EVALUATIONS_COLLECTION } from "../../../evaluations/workflows/runs/evaluation.schema";
+import { BENCHMARKS_COLLECTION } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import { GOLDEN_SYNTHESIS_JOBS_COLLECTION } from "../../../golden-synthesis/workflows/synthesis/golden-synthesis.schema";
-import { MODEL_MATCHERS_COLLECTION } from "../../../model-matcher/workflows/matcher/model-matcher.schema";
+import { QUICK_COMPARES_COLLECTION } from "../../../quick-compare/workflows/quick-compare/quick-compare.schema";
 import { AUTH_COLLECTIONS } from "../../../../modules/auth/auth.schema";
 import { QUICK_PROMPTS_COLLECTION } from "../../../../modules/quick-prompt/quick-prompt.schema";
 import {
@@ -242,7 +242,7 @@ export class CreditSpendService {
     const page = rows.slice(0, limit);
     const names = await this.activityNames(
       page.map((row) => ({
-        id: row.activityId ?? row.evaluationId?.toString() ?? row.referenceId ?? "",
+        id: row.activityId ?? row.benchmarkId?.toString() ?? row.referenceId ?? "",
         reason: activityReason(row) ?? row.reason,
       })),
     );
@@ -253,7 +253,7 @@ export class CreditSpendService {
     const last = page.at(-1);
     return {
       executions: page.map((row) => {
-        const activityId = row.activityId ?? row.evaluationId?.toString() ?? row.referenceId ?? null;
+        const activityId = row.activityId ?? row.benchmarkId?.toString() ?? row.referenceId ?? null;
         const reason = activityReason(row) ?? row.reason;
         const memberId = row.createdBy?.toString() ?? null;
         return {
@@ -318,7 +318,7 @@ export class CreditSpendService {
       .collection<CreditUsageRecordDocument>(CREDIT_USAGE_RECORDS_COLLECTION)
       .find(matchFor(this.orgId, start, end, endInclusive, query))
       .toArray();
-    return this.fold(rows, query.reason ?? "evaluation_run");
+    return this.fold(rows, query.reason ?? "benchmark_run");
   }
 
   private async fold(
@@ -472,8 +472,8 @@ export class CreditSpendService {
       }
     };
     await Promise.all([
-      load("evaluation_run", EVALUATIONS_COLLECTION, (doc) => String(doc.name ?? "")),
-      load("model_matcher", MODEL_MATCHERS_COLLECTION, (doc) => String(doc.prompt ?? "")),
+      load("benchmark_run", BENCHMARKS_COLLECTION, (doc) => String(doc.name ?? "")),
+      load("quick_compare", QUICK_COMPARES_COLLECTION, (doc) => String(doc.prompt ?? "")),
       load("quick_prompt", QUICK_PROMPTS_COLLECTION, (doc) => String(doc.prompt ?? "")),
       load("golden_synthesis", GOLDEN_SYNTHESIS_JOBS_COLLECTION, (doc) =>
         String(doc.datasetName ?? ""),
@@ -620,7 +620,7 @@ function matchFor(
 function activityKey(row: CreditUsageRecordDocument): string {
   return (
     row.activityId ??
-    row.evaluationId?.toString() ??
+    row.benchmarkId?.toString() ??
     row.referenceId ??
     row._id.toString()
   );

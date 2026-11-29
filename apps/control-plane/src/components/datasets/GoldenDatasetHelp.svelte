@@ -55,7 +55,7 @@
 	<div class="card p-5 border border-slate-200/80 dark:border-gray-700">
 		<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-1">Golden dataset structure</h2>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">
-			Upload JSON (array of objects) or CSV. Evaluations run each <strong class="font-medium text-slate-800 dark:text-slate-200">input</strong> through your
+			Upload JSON (array of objects) or CSV. Benchmarks run each <strong class="font-medium text-slate-800 dark:text-slate-200">input</strong> through your
 			model and compare to <strong class="font-medium text-slate-800 dark:text-slate-200">expectedOutput</strong> using the scenario’s scorer. Optional
 			<strong class="font-medium text-slate-800 dark:text-slate-200">evaluationCriteria</strong> tags rows for rubrics or filters.
 		</p>

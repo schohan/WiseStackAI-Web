@@ -11,7 +11,7 @@
     status: "active" | "inactive";
   }
   interface PostureItem {
-    evaluationId: string;
+    benchmarkId: string;
     workspaceId: string | null;
     modelId: string;
     modelName: string;
@@ -40,7 +40,7 @@
 
   let { orgId, canConfigure, canViewAudit, policiesEnabled, dashboardEnabled }: Props = $props();
   let policies = $state<Policy[]>([]);
-  let posture = $state<{ counts: { compliant: number; noncompliant: number; manualReview: number }; champions: PostureItem[]; label: string } | null>(null);
+  let posture = $state<{ counts: { compliant: number; noncompliant: number; manualReview: number }; approvedModels: PostureItem[]; label: string } | null>(null);
   let auditEntries = $state<AuditEntry[]>([]);
   let loading = $state(true);
   let error = $state("");
@@ -57,8 +57,8 @@
   let auditResource = $state("");
   let drilldown = $state<"all" | "noncompliant" | "manual_review">("all");
 
-  const visibleChampions = $derived(
-    posture?.champions.filter((item) =>
+  const visibleApprovedModels = $derived(
+    posture?.approvedModels.filter((item) =>
       drilldown === "all" || item.policyEvaluation.decision === drilldown,
     ) ?? [],
   );
@@ -164,13 +164,13 @@
         <p class="text-xs text-slate-500">{posture.label}</p>
       </div>
       <div class="grid gap-3 sm:grid-cols-3">
-        <button class="card p-4 text-left" onclick={() => drilldown = "all"}><span class="text-sm text-slate-500">Compliant champions</span><strong class="mt-1 block text-2xl text-emerald-600">{posture.counts.compliant}</strong></button>
+        <button class="card p-4 text-left" onclick={() => drilldown = "all"}><span class="text-sm text-slate-500">Compliant approved models</span><strong class="mt-1 block text-2xl text-emerald-600">{posture.counts.compliant}</strong></button>
         <button class="card p-4 text-left" onclick={() => drilldown = "noncompliant"}><span class="text-sm text-slate-500">Noncompliant</span><strong class="mt-1 block text-2xl text-red-600">{posture.counts.noncompliant}</strong></button>
         <button class="card p-4 text-left" onclick={() => drilldown = "manual_review"}><span class="text-sm text-slate-500">Manual review</span><strong class="mt-1 block text-2xl text-amber-600">{posture.counts.manualReview}</strong></button>
       </div>
-      {#if visibleChampions.length > 0}
+      {#if visibleApprovedModels.length > 0}
         <div class="card divide-y divide-slate-200 dark:divide-gray-700">
-          {#each visibleChampions as item (item.evaluationId)}
+          {#each visibleApprovedModels as item (item.benchmarkId)}
             <div class="p-4">
               <div class="flex flex-wrap items-center justify-between gap-2">
                 <span class="font-medium text-slate-900 dark:text-white">{item.modelName}</span>

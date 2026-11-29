@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
 	FIND_ROUTES,
 	datasetsHref,
-	evaluationsHref,
+	benchmarksHref,
 	isDatasetsPath,
 	isPromptsPath,
 	isWorkspacesPath,
@@ -18,8 +18,8 @@ describe("FIND_ROUTES", () => {
 	it("exposes the organization prompt library", () => {
 		expect(FIND_ROUTES.prompts).toBe("/app/prompts");
 		expect(FIND_ROUTES.prompt("p1")).toBe("/app/prompts/p1");
-		expect(FIND_ROUTES.promptNew({ presetId: "ws1", returnTo: "/app/workspaces/ws1/model-matcher/new" })).toBe(
-			"/app/prompts/new?presetId=ws1&returnTo=%2Fapp%2Fworkspaces%2Fws1%2Fmodel-matcher%2Fnew",
+		expect(FIND_ROUTES.promptNew({ presetId: "ws1", returnTo: "/app/workspaces/ws1/quick-compare/new" })).toBe(
+			"/app/prompts/new?presetId=ws1&returnTo=%2Fapp%2Fworkspaces%2Fws1%2Fquick-compare%2Fnew",
 		);
 		expect(FIND_ROUTES.promptsForWorkspace("ws1")).toBe("/app/prompts?workspace=ws1");
 	});
@@ -37,18 +37,18 @@ describe("FIND_ROUTES", () => {
 		);
 	});
 
-	it("builds workspace-scoped evaluation results", () => {
-		expect(FIND_ROUTES.evaluationResults("ev1", "ws1")).toBe(
-			"/app/workspaces/ws1/evaluations/ev1",
+	it("builds workspace-scoped benchmark results", () => {
+		expect(FIND_ROUTES.benchmarkResults("ev1", "ws1")).toBe(
+			"/app/workspaces/ws1/benchmarks/ev1",
 		);
-		expect(FIND_ROUTES.evaluationResults("ev1")).toBe("/app/evaluations/ev1");
+		expect(FIND_ROUTES.benchmarkResults("ev1")).toBe("/app/benchmarks/ev1");
 	});
 });
 
 describe("scoped hrefs", () => {
-	it("evaluations stay inside a workspace and fall back to the hub", () => {
-		expect(evaluationsHref("ws1")).toBe("/app/workspaces/ws1/evaluations");
-		expect(evaluationsHref()).toBe("/app/workspaces");
+	it("benchmarks stay inside a workspace and fall back to the hub", () => {
+		expect(benchmarksHref("ws1")).toBe("/app/workspaces/ws1/benchmarks");
+		expect(benchmarksHref()).toBe("/app/workspaces");
 	});
 
 	it("datasets always stay at the top level", () => {
@@ -62,8 +62,8 @@ describe("scoped hrefs", () => {
 describe("path matchers", () => {
 	it("treats workspaces and legacy find/eval deep-links as the workspaces section", () => {
 		expect(isWorkspacesPath("/app/workspaces")).toBe(true);
-		expect(isWorkspacesPath("/app/workspaces/ws1/evaluations")).toBe(true);
-		expect(isWorkspacesPath("/app/evaluations/ev1")).toBe(true);
+		expect(isWorkspacesPath("/app/workspaces/ws1/benchmarks")).toBe(true);
+		expect(isWorkspacesPath("/app/benchmarks/ev1")).toBe(true);
 		expect(isWorkspacesPath("/app/datasets")).toBe(false);
 	});
 
@@ -85,19 +85,17 @@ describe("path matchers", () => {
 describe("workspaceSectionFromPath", () => {
 	it("maps workspace routes onto column sections", () => {
 		expect(workspaceSectionFromPath("/app/workspaces/ws1")).toBe("overview");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluations")).toBe("evaluations");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluations/ev1")).toBe(
-			"evaluations",
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmarks")).toBe("benchmarks");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmarks/ev1")).toBe(
+			"benchmarks",
 		);
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluations/new")).toBe(
-			"evaluations",
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmarks/new")).toBe(
+			"benchmarks",
 		);
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/candidates")).toBe("evaluations");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluate")).toBe("evaluations");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/model-matcher")).toBe("model-matcher");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/model-matcher/m1")).toBe("model-matcher");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials")).toBe("model-matcher");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/trials/tr1")).toBe("model-matcher");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/candidates")).toBe("benchmarks");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluate")).toBe("benchmarks");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/quick-compare")).toBe("quick-compare");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/quick-compare/m1")).toBe("quick-compare");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("overview");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("overview");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");
@@ -107,19 +105,19 @@ describe("workspaceSectionFromPath", () => {
 
 describe("workspaceTargetFromPath", () => {
 	it("identifies the open item and the library index", () => {
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/evaluations")).toEqual({
-			library: "evaluations",
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmarks")).toEqual({
+			library: "benchmarks",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/evaluations/ev1/runs/run1")).toEqual({
-			evaluationId: "ev1",
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmarks/ev1/runs/run1")).toEqual({
+			benchmarkId: "ev1",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/evaluations/new")).toEqual({});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/model-matcher")).toEqual({
-			library: "model-matcher",
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmarks/new")).toEqual({});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/quick-compare")).toEqual({
+			library: "quick-compare",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/trials/tr1")).toEqual({
-			matchId: "tr1",
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/quick-compare/m1")).toEqual({
+			matchId: "m1",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/model-matcher/new")).toEqual({});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/quick-compare/new")).toEqual({});
 	});
 });

@@ -1,13 +1,13 @@
 import { logger } from "./logger";
 
-export type WorkflowName = "evaluation" | "synthesis" | "model_matcher";
+export type WorkflowName = "benchmark" | "synthesis" | "quick_compare";
 
 export type WorkflowFields = {
   step: string;
   orgId?: string;
   userId?: string;
   jobId?: string;
-  evaluationId?: string;
+  benchmarkId?: string;
 };
 
 /** Child logger for one step of a user workflow. Ids are the support search keys. */

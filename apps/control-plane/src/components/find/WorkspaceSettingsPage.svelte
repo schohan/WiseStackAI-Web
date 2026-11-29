@@ -276,7 +276,7 @@
 				<h2 class="text-base font-semibold text-red-700 dark:text-red-400 mb-1">Delete workspace</h2>
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
 					Permanently delete this workspace and its model selection. This cannot be undone.
-					Workspaces with running evaluations or active monitoring cannot be deleted.
+					Workspaces with running benchmarks or active monitoring cannot be deleted.
 				</p>
 				<label for="ws-delete-confirm" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
 					Type <span class="font-semibold">{workspace.name}</span> to confirm

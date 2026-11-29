@@ -11,7 +11,7 @@ Create an organization API key, then rank models in the text generation category
 ## Create a key
 
 1. In the app, go to **Settings → Integrations**.
-2. Create an API key with the `modelMatcher.read` permission.
+2. Create an API key with the `quickCompare.read` permission.
 3. Copy the key when it appears. It starts with `wsk_`.
 
 API access is enabled by default on paid plans.
@@ -38,12 +38,12 @@ This ranking returns immediately. For live runs, use the polling instructions in
 
 ## Call REST
 
-Use the organization ID associated with the key. The REST preview also requires Model Matcher to be enabled for that organization.
+Use the organization ID associated with the key. The REST preview also requires Quick Compare to be enabled for that organization.
 
 ```bash
 # Set WISESTACK_URL to your WiseStack origin, ORG_ID to your organization ID,
 # and WISESTACK_KEY to your API key.
-curl -sS "${WISESTACK_URL}/api/orgs/${ORG_ID}/model-matcher/preview?category=text-generation&topN=5" \
+curl -sS "${WISESTACK_URL}/api/orgs/${ORG_ID}/quick-compare/preview?category=text-generation&topN=5" \
   -H "Authorization: Bearer ${WISESTACK_KEY}" \
   -H "Accept: application/json"
 ```

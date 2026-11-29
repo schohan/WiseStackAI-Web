@@ -36,8 +36,8 @@ function insertBillingAccount(orgId: ObjectId, overrides?: Record<string, unknow
   return db.collection(BILLING_ACCOUNTS_COLLECTION).insertOne({
     organizationId: orgId,
     plan: "starter",
-    limits: { maxSeats: 10, maxTeams: 3, maxProjectsPerTeam: 10, maxWorkspaces: -1, maxGoldenDatasets: 5, maxDatasetStorageMb: 100, maxEvaluationsPerMonth: 50, maxRecommendationsPerMonth: -1 },
-    usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+    limits: { maxSeats: 10, maxTeams: 3, maxProjectsPerTeam: 10, maxWorkspaces: -1, maxGoldenDatasets: 5, maxDatasetStorageMb: 100, maxBenchmarksPerMonth: 50, maxRecommendationsPerMonth: -1 },
+    usage: { currentSeats: 0, benchmarksThisMonth: 0, datasetStorageUsedMb: 0 },
     creditBalance: 0,
     status: "active",
     createdAt: new Date(),
@@ -93,7 +93,7 @@ describe("BillingRepository (credits)", () => {
     it("should return records newest first with default limit", async () => {
       const base = new Date("2025-01-15T12:00:00Z");
       await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertMany([
-        { organizationId: testOrgId, amount: -10, reason: "evaluation_run", createdAt: new Date(base.getTime() + 1000) },
+        { organizationId: testOrgId, amount: -10, reason: "benchmark_run", createdAt: new Date(base.getTime() + 1000) },
         { organizationId: testOrgId, amount: 100, reason: "top_up", createdAt: base },
       ]);
       const repo = new BillingRepository(db, testOrgId);
@@ -109,7 +109,7 @@ describe("BillingRepository (credits)", () => {
         [1, 2, 3, 4, 5].map((i) => ({
           organizationId: testOrgId,
           amount: -i,
-          reason: "evaluation_run",
+          reason: "benchmark_run",
           createdAt: new Date(base.getTime() + i),
         })),
       );
@@ -140,17 +140,17 @@ describe("BillingRepository (credits)", () => {
       expect(history[0].amount).toBe(2);
     });
 
-    it("should filter by evaluationId when provided", async () => {
+    it("should filter by benchmarkId when provided", async () => {
       const evalId = new ObjectId();
       await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertMany([
-        { organizationId: testOrgId, amount: -5, reason: "evaluation_run", evaluationId: evalId, createdAt: new Date() },
-        { organizationId: testOrgId, amount: -3, reason: "evaluation_run", evaluationId: new ObjectId(), createdAt: new Date() },
+        { organizationId: testOrgId, amount: -5, reason: "benchmark_run", benchmarkId: evalId, createdAt: new Date() },
+        { organizationId: testOrgId, amount: -3, reason: "benchmark_run", benchmarkId: new ObjectId(), createdAt: new Date() },
       ]);
       const repo = new BillingRepository(db, testOrgId);
-      const history = await repo.getUsageHistory({ evaluationId: evalId });
+      const history = await repo.getUsageHistory({ benchmarkId: evalId });
       expect(history).toHaveLength(1);
       expect(history[0].amount).toBe(-5);
-      expect(history[0].evaluationId).toEqual(evalId);
+      expect(history[0].benchmarkId).toEqual(evalId);
     });
   });
 
@@ -200,14 +200,14 @@ describe("BillingRepository (credits)", () => {
       });
       const repo = new BillingRepository(db, testOrgId);
       const evalId = new ObjectId();
-      const newBalance = await repo.deductCredits(20, "evaluation_run", { evaluationId: evalId });
+      const newBalance = await repo.deductCredits(20, "benchmark_run", { benchmarkId: evalId });
       expect(newBalance).toBe(30);
       expect(await repo.getBalance()).toBe(30);
 
       const history = await repo.getUsageHistory({});
       expect(history).toHaveLength(1);
       expect(history[0].amount).toBe(-20);
-      expect(history[0].evaluationId).toEqual(evalId);
+      expect(history[0].benchmarkId).toEqual(evalId);
     });
 
     it("should return null when insufficient credits", async () => {
@@ -222,7 +222,7 @@ describe("BillingRepository (credits)", () => {
         updatedAt: new Date(),
       });
       const repo = new BillingRepository(db, testOrgId);
-      const result = await repo.deductCredits(25, "evaluation_run");
+      const result = await repo.deductCredits(25, "benchmark_run");
       expect(result).toBeNull();
       expect(await repo.getBalance()).toBe(10);
       const history = await repo.getUsageHistory({});
@@ -241,15 +241,15 @@ describe("BillingRepository (credits)", () => {
         updatedAt: new Date(),
       });
       const repo = new BillingRepository(db, testOrgId);
-      const newBalance = await repo.deductCredits(7, "evaluation_run");
+      const newBalance = await repo.deductCredits(7, "benchmark_run");
       expect(newBalance).toBe(0);
     });
 
     it("should throw when amount is not positive", async () => {
       await insertBillingAccount(testOrgId);
       const repo = new BillingRepository(db, testOrgId);
-      await expect(repo.deductCredits(0, "evaluation_run")).rejects.toThrow("must be positive");
-      await expect(repo.deductCredits(-5, "evaluation_run")).rejects.toThrow("must be positive");
+      await expect(repo.deductCredits(0, "benchmark_run")).rejects.toThrow("must be positive");
+      await expect(repo.deductCredits(-5, "benchmark_run")).rejects.toThrow("must be positive");
     });
   });
 });
@@ -286,7 +286,7 @@ describe("BillingService (credits)", () => {
       await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertOne({
         organizationId: testOrgId,
         amount: -10,
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         createdAt: new Date(),
       });
       await insertBillingAccount(testOrgId);
@@ -310,7 +310,7 @@ describe("BillingService (credits)", () => {
         updatedAt: new Date(),
       });
       const service = new BillingService(db, testOrgId);
-      const newBalance = await service.deductCredits(30, "evaluation_run");
+      const newBalance = await service.deductCredits(30, "benchmark_run");
       expect(newBalance).toBe(70);
     });
 
@@ -326,10 +326,10 @@ describe("BillingService (credits)", () => {
         updatedAt: new Date(),
       });
       const service = new BillingService(db, testOrgId);
-      await expect(service.deductCredits(10, "evaluation_run")).rejects.toThrow(
+      await expect(service.deductCredits(10, "benchmark_run")).rejects.toThrow(
         InsufficientCreditsError,
       );
-      const err = await service.deductCredits(10, "evaluation_run").catch((e) => e);
+      const err = await service.deductCredits(10, "benchmark_run").catch((e) => e);
       expect(err).toBeInstanceOf(InsufficientCreditsError);
       expect(err.balance).toBe(5);
       expect(err.required).toBe(10);
@@ -338,7 +338,7 @@ describe("BillingService (credits)", () => {
     it("should throw when amount is not positive", async () => {
       await insertBillingAccount(testOrgId);
       const service = new BillingService(db, testOrgId);
-      await expect(service.deductCredits(0, "evaluation_run")).rejects.toThrow("must be positive");
+      await expect(service.deductCredits(0, "benchmark_run")).rejects.toThrow("must be positive");
     });
   });
 
@@ -369,10 +369,10 @@ describe("BillingService (credits)", () => {
           maxWorkspaces: 3,
           maxGoldenDatasets: 0,
           maxDatasetStorageMb: 0,
-          maxEvaluationsPerMonth: 5,
+          maxBenchmarksPerMonth: 5,
           maxRecommendationsPerMonth: 5,
         },
-        usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+        usage: { currentSeats: 0, benchmarksThisMonth: 0, datasetStorageUsedMb: 0 },
         creditBalance: 0,
         status: "active",
         createdAt: new Date(),
@@ -472,7 +472,7 @@ describe("GET /api/orgs/:orgId/billing/credits", () => {
     await db.collection(CREDIT_USAGE_RECORDS_COLLECTION).insertOne({
       organizationId: testOrgId,
       amount: -10,
-      reason: "evaluation_run",
+      reason: "benchmark_run",
       createdAt: new Date(),
     });
 

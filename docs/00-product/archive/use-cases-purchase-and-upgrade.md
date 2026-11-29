@@ -1,6 +1,6 @@
 # WiseStackAI — Purchase and Upgrade Use Cases
 
-Use cases for **customer-facing purchase and upgrade flows**: upgrading to a paid account, evaluation credits, and optional drift-tracking subscription. These complement tier-based stories in [user-stories-by-module.md](../user-stories-by-module.md) §10.
+Use cases for **customer-facing purchase and upgrade flows**: upgrading to a paid account, benchmark credits, and optional drift-tracking subscription. These complement tier-based stories in [user-stories-by-module.md](../user-stories-by-module.md) §10.
 
 **Source documents:** [problem.md](./problem.md), [personas.md](./personas.md), [user-stories-by-module.md](../user-stories-by-module.md).
 
@@ -10,9 +10,9 @@ Use cases for **customer-facing purchase and upgrade flows**: upgrading to a pai
 
 | Concept | Description |
 |--------|-------------|
-| **Free tier** | Limited usage: small credit allowance and/or capped evaluations; no drift tracking. |
-| **Paid account / Team plan** | Paid subscription: higher or unlimited evaluation credits, optional add-ons (e.g. drift), more seats/datasets. |
-| **Evaluation credits** | Consumable balance used to run evaluations. Users receive an initial set of credits (free or paid); can top up or get more via plan upgrade. |
+| **Free tier** | Limited usage: small credit allowance and/or capped benchmarks; no drift tracking. |
+| **Paid account / Team plan** | Paid subscription: higher or unlimited benchmark credits, optional add-ons (e.g. drift), more seats/datasets. |
+| **Benchmark credits** | Consumable balance used to run benchmarks. Users receive an initial set of credits (free or paid); can top up or get more via plan upgrade. |
 | **Drift tracking subscription** | Optional add-on that enables proactive drift monitoring and alerts (economic, pricing, capability, deprecation, terms). Billed separately or as part of a bundle. |
 
 ---
@@ -22,33 +22,33 @@ Use cases for **customer-facing purchase and upgrade flows**: upgrading to a pai
 | Field | Description |
 |-------|-------------|
 | **Actor** | Org Admin (primary), or billing owner for the organization |
-| **Goal** | Move the organization from free tier to a paid plan so the team gets more evaluation credits and optional features (e.g. drift tracking) |
+| **Goal** | Move the organization from free tier to a paid plan so the team gets more benchmark credits and optional features (e.g. drift tracking) |
 | **Preconditions** | Organization exists and is on free tier (or lower paid tier). User has Org Admin or billing role. |
-| **Main flow** | 1. User navigates to Billing or Subscription in settings. 2. Views current plan (e.g. Free) and usage. 3. Clicks Upgrade (or Change plan). 4. Selects a paid plan (e.g. Team plan) and sees price, included credits, seats, and optional add-ons. 5. Enters or confirms payment method (card, invoice if eligible). 6. Confirms purchase. 7. System charges according to billing cycle and activates the new plan. 8. User sees confirmation and updated plan details; evaluation credit balance is updated per plan (e.g. monthly credit allowance). |
+| **Main flow** | 1. User navigates to Billing or Subscription in settings. 2. Views current plan (e.g. Free) and usage. 3. Clicks Upgrade (or Change plan). 4. Selects a paid plan (e.g. Team plan) and sees price, included credits, seats, and optional add-ons. 5. Enters or confirms payment method (card, invoice if eligible). 6. Confirms purchase. 7. System charges according to billing cycle and activates the new plan. 8. User sees confirmation and updated plan details; benchmark credit balance is updated per plan (e.g. monthly credit allowance). |
 | **Postconditions** | Organization is on the selected paid plan. Payment method is on file. Credits and features (per plan) are available. |
 | **Alternatives** | Payment fails → show error and retry; plan not changed. User cancels → remain on current plan. Enterprise/quote-based → redirect to contact sales; no self-serve payment. |
 
 ---
 
-## UC-P.2: View and Use Evaluation Credits
+## UC-P.2: View and Use Benchmark Credits
 
 | Field | Description |
 |-------|-------------|
-| **Actor** | AI/ML Engineer (primary), Org Admin, any user who can run evaluations |
-| **Goal** | Understand how many credits the org/team has and use them to run evaluations without hitting a hard paywall unexpectedly |
+| **Actor** | AI/ML Engineer (primary), Org Admin, any user who can run benchmarks |
+| **Goal** | Understand how many credits the org/team has and use them to run benchmarks without hitting a hard paywall unexpectedly |
 | **Preconditions** | User is logged in. Organization has a credit balance (free allowance or paid plan). |
-| **Main flow** | 1. User sees credit balance in header, dashboard, or Billing (e.g. "X credits remaining"). 2. When starting an evaluation, user sees estimated credit cost for the run (e.g. based on number of models × samples). 3. User confirms and runs evaluation. 4. System deducts credits upon successful run (or at commit). 5. Balance updates; user can view credit usage history (per run, per team, or org-wide for admins). |
-| **Postconditions** | Credits consumed are reflected in balance and history. Evaluations run only when sufficient credits exist (or soft warning if approaching limit). |
+| **Main flow** | 1. User sees credit balance in header, dashboard, or Billing (e.g. "X credits remaining"). 2. When starting a benchmark, user sees estimated credit cost for the run (e.g. based on number of models × samples). 3. User confirms and runs benchmark. 4. System deducts credits upon successful run (or at commit). 5. Balance updates; user can view credit usage history (per run, per team, or org-wide for admins). |
+| **Postconditions** | Credits consumed are reflected in balance and history. Benchmarks run only when sufficient credits exist (or soft warning if approaching limit). |
 | **Alternatives** | Insufficient credits → block run and prompt to top up or upgrade. Free tier exhausted → prompt upgrade or purchase credits. |
 
 ---
 
-## UC-P.3: Purchase or Top-Up Evaluation Credits
+## UC-P.3: Purchase or Top-Up Benchmark Credits
 
 | Field | Description |
 |-------|-------------|
 | **Actor** | Org Admin (primary), or billing owner |
-| **Goal** | Buy additional evaluation credits when the org is running low, without necessarily changing plan |
+| **Goal** | Buy additional benchmark credits when the org is running low, without necessarily changing plan |
 | **Preconditions** | Organization has a paid plan or is allowed to purchase credits (policy may allow one-time credit purchase on free tier). Payment method on file or entered at checkout. |
 | **Main flow** | 1. User navigates to Billing → Credits (or Upgrade / Get credits). 2. Views current balance and optional usage trend. 3. Selects a credit pack (e.g. 100, 500, 2000) or enters custom amount if supported. 4. Sees one-time price and confirms. 5. System charges one-time and adds credits to org balance. 6. User sees updated balance and receipt. |
 | **Postconditions** | Credit balance increased by purchased amount. Transaction appears in billing history. |
@@ -87,8 +87,8 @@ Use cases for **customer-facing purchase and upgrade flows**: upgrading to a pai
 | ID | Use case | Primary actor | Outcome |
 |----|----------|---------------|---------|
 | UC-P.1 | Upgrade to a paid account | Org Admin | Org on paid plan; credits and features per plan |
-| UC-P.2 | View and use evaluation credits | AI/ML Engineer, Org Admin | Transparent balance and consumption; evaluations consume credits |
-| UC-P.3 | Purchase or top-up evaluation credits | Org Admin | One-time credit purchase; balance increased |
+| UC-P.2 | View and use benchmark credits | AI/ML Engineer, Org Admin | Transparent balance and consumption; benchmarks consume credits |
+| UC-P.3 | Purchase or top-up benchmark credits | Org Admin | One-time credit purchase; balance increased |
 | UC-P.4 | Subscribe to drift tracking (optional add-on) | Org Admin, Platform Lead | Drift monitoring and alerts enabled; add-on billed |
 | UC-P.5 | Manage subscription and payment method | Org Admin | Payment method updated; invoices viewed; cancel/renew |
 
@@ -96,6 +96,6 @@ Use cases for **customer-facing purchase and upgrade flows**: upgrading to a pai
 
 ## Link to Existing Use Cases
 
-- **Tier 1:** UC-1.x assume a free/paid Team plan; UC-P.1 and UC-P.2/UC-P.3 define how users get and use **credits** for evaluations.
+- **Tier 1:** UC-1.x assume a free/paid Team plan; UC-P.1 and UC-P.2/UC-P.3 define how users get and use **credits** for benchmarks.
 - **Tier 2:** UC-2.4 (Configure drift monitoring) and UC-2.5 (Act on drift alert) describe drift behavior; **UC-P.4** defines how the org **subscribes** to drift tracking as an optional add-on and how it is billed.
 - **UC-0.4 (Superadmin billing):** Superadmin still manages tiers and overrides at platform level; UC-P.x are **customer self-serve** flows. Enterprise/quote-based upgrades can defer to sales and then Superadmin or provisioning automation.

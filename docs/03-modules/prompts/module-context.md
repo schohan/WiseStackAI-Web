@@ -4,7 +4,7 @@
 
 Give the organization a **Prompts** library beside **Datasets** and **Model Collections**, and let people reuse those prompts when they try one registry model or start a match.
 
-A prompt here is a **named piece of text** the org keeps. It is not a run, and it does not belong to one workspace. Quick prompt runs stay in `quickPrompts`. Match jobs stay in `modelMatchers`. This module stores the text people insert into those flows. `presetId` records the workspace a prompt was saved from, or null when it was saved from the registry.
+A prompt here is a **named piece of text** the org keeps. It is not a run, and it does not belong to one workspace. Quick prompt runs stay in `quickPrompts`. Match jobs stay in `quickCompares`. This module stores the text people insert into those flows. `presetId` records the workspace a prompt was saved from, or null when it was saved from the registry.
 
 **UC-1.14.** Shipped. Code lives in `apps/control-plane/src/lib/modules/prompts/`.
 
@@ -12,7 +12,7 @@ A prompt here is a **named piece of text** the org keeps. It is not a run, and i
 
 App sidebar, with Datasets and Model Collections:
 
-- **Prompts**, for anyone with `prompt.read`. It is not behind the Model Matcher flag. The workspace column does not list Prompts.
+- **Prompts**, for anyone with `prompt.read`. It is not behind the Quick Compare flag. The workspace column does not list Prompts.
 
 Routes:
 
@@ -21,7 +21,7 @@ Routes:
 - Editor: `/app/prompts/:promptId`
 - Saved from one workspace: `/app/prompts?workspace=:workspaceId`
 
-A prompt created from Model Matcher keeps that workspace as `presetId` and returns to the new-match form. A prompt created from Try this model has no workspace. Old `/app/workspaces/:workspaceId/prompts` URLs redirect into the library.
+A prompt created from Quick Compare keeps that workspace as `presetId` and returns to the new-match form. A prompt created from Try this model has no workspace. Old `/app/workspaces/:workspaceId/prompts` URLs redirect into the library.
 
 The workspace hub detail panel does not list prompts. Create, edit, duplicate, and share happen in the library.
 
@@ -85,7 +85,7 @@ No link that works outside the org. No email invite. No public token.
 App sidebar               Prompts page (default, no chip selected)
 -----------------         ------------------------------------------
 Workspaces                Prompts
-Datasets                  Reusable text for Try this model and Model Matcher.
+Datasets                  Reusable text for Try this model and Quick Compare.
 Prompts   <-- current     [ New prompt ]
 Model Collections         [ Search prompts                    ]
 Model Registry            All prompts
@@ -103,8 +103,8 @@ Model Registry            All prompts
 
 Hierarchy, in order:
 
-1. Title `Prompts` (`text-lg font-semibold`, same weight as the Model Matcher list title).
-2. One sentence: `Reusable text for Try this model and Model Matcher.` When `workspace` is set: `Saved from {workspace name}. These prompts live in the organization library.` plus `Show all prompts`.
+1. Title `Prompts` (`text-lg font-semibold`, same weight as the Quick Compare list title).
+2. One sentence: `Reusable text for Try this model and Quick Compare.` When `workspace` is set: `Saved from {workspace name}. These prompts live in the organization library.` plus `Show all prompts`.
 3. Primary button `New prompt` (`btn btn--primary`). Hidden without `prompt.create`.
 4. Search field, label `Search prompts`, placeholder `Search by name or text`.
 5. Optional chips, none selected by default: **Mine**, **Team**, **Organization**. Choosing a chip replaces the two groups with one flat list. **Clear filter** returns to the two groups.
@@ -162,7 +162,7 @@ A chip or a search with zero rows: `No prompts match.` and `Clear`. The two grou
 
 ## Editor
 
-Create and edit use the same form. `max-w-3xl`, stacked, same field classes as the Model Matcher prompt box (`form` controls already used there: bordered `text-sm` textarea).
+Create and edit use the same form. `max-w-3xl`, stacked, same field classes as the Quick Compare prompt box (`form` controls already used there: bordered `text-sm` textarea).
 
 1. Name. Label `Name`. Placeholder `e.g. Support refund policy`.
 2. Body. Label `Prompt`. Textarea, 8 rows. Placeholder `The text you want to run.` Live count `{n} / 8,000` in `text-xs`. Over the cap, the count turns danger and Save stays disabled. Message: `8,000 character limit.`
@@ -189,7 +189,7 @@ What they see, in order:
 4. The full body, in a read-only textarea, 8 rows, scroll inside the field if it is longer. Not truncated at 80 characters.
 5. Description, if it exists, under the label `When to use this`.
 
-Actions: `Duplicate` (`btn btn--primary`) and `Back` (returns to the list). Save and Delete are absent. Fields are not editable. There is no "Use in Model Matcher" button on this page. Using a prompt happens from Try this model and from the new-match form.
+Actions: `Duplicate` (`btn btn--primary`) and `Back` (returns to the list). Save and Delete are absent. Fields are not editable. There is no "Use in Quick Compare" button on this page. Using a prompt happens from Try this model and from the new-match form.
 
 `Duplicate` calls `POST .../duplicate`. The copy is private, owned by the caller, body and description copied, `presetId` set to the workspace they are in. Name is `{original} copy`, cut so the whole name stays within 80 characters. If that insert hits a duplicate key, retry `{original} copy 2`, then 3, through `copy 20`, then return the conflict sentence. Do not check the name first. The button reads `Duplicating…` and is disabled while the request runs. On success, open the editor for the new copy (they own it) and show one line above the form: `Duplicated from {original name}.` On failure, stay on the read-only view and show `Couldn't duplicate this prompt.`
 
@@ -211,7 +211,7 @@ First five seconds: the column says Prompts, the page says New prompt, the first
 
 ## Using a prompt
 
-Two surfaces. Same picker component. Evaluations do not get it. An evaluation runs a dataset, not this text.
+Two surfaces. Same picker component. Benchmarks do not get it. A benchmark runs a dataset, not this text.
 
 ### Picker
 
@@ -235,13 +235,13 @@ Picker empty: `No saved prompts yet.` Action: `New prompt`, which opens the crea
 
 Picker load error: `Couldn't load prompts.` and `Retry`.
 
-### Model Matcher
+### Quick Compare
 
 On the new-match form, the picker sits on the Prompt field only. The Context field is unchanged and is never filled from a prompt. A template is the prompt, not the retrieved context.
 
 Submit sends the textarea text plus optional `promptTemplateId`. The match document stores the text and the id. It does not store the prompt name. Later edits to the template do not change the match text.
 
-On submit, load the prompt with the read check. An omitted id means a normal run with no provenance. A present id that is missing or unreadable rejects the submit with 404 and does not start the run. Compare the trimmed textarea to the trimmed template body and store `promptTemplateEdited` on the run. Do not copy `name` onto `modelMatchers` or `quickPrompts`.
+On submit, load the prompt with the read check. An omitted id means a normal run with no provenance. A present id that is missing or unreadable rejects the submit with 404 and does not start the run. Compare the trimmed textarea to the trimmed template body and store `promptTemplateEdited` on the run. Do not copy `name` onto `quickCompares` or `quickPrompts`.
 
 Template `body` is trimmed on create and update. Empty after trim is rejected.
 
@@ -270,7 +270,7 @@ Saving or inserting does not start the run. `Run prompt` stays the primary butto
 
 Viewer can insert a prompt they can read. Viewer cannot create or save.
 
-That write ban has to be explicit. `ensureOrgMembersOnGeneralTeam` gives every viewer a `team_member` membership on General, and `permissionKeysForUser` unions every active membership. Seeding `prompt.create` only on `team_member` would still let a viewer create. If the caller has an active organization-scoped `viewer` membership, `prompt.create`, `prompt.update`, and `prompt.delete` are refused even when a team role grants them. The API returns 403. The page hides `New prompt`, `Save`, and `Duplicate`. Insert stays available, because it only needs `prompt.read`. A caller with `org.manage` is not refused: an organization admin can still edit every prompt, including one left over from a viewer membership. This deny does not change Model Matcher or Evaluations.
+That write ban has to be explicit. `ensureOrgMembersOnGeneralTeam` gives every viewer a `team_member` membership on General, and `permissionKeysForUser` unions every active membership. Seeding `prompt.create` only on `team_member` would still let a viewer create. If the caller has an active organization-scoped `viewer` membership, `prompt.create`, `prompt.update`, and `prompt.delete` are refused even when a team role grants them. The API returns 403. The page hides `New prompt`, `Save`, and `Duplicate`. Insert stays available, because it only needs `prompt.read`. A caller with `org.manage` is not refused: an organization admin can still edit every prompt, including one left over from a viewer membership. This deny does not change Quick Compare or Benchmarks.
 
 `apps/control-plane/src/test/modules/rbac/rbac.schema.test.ts` expects exactly 49 keys and an `EXPECTED_PERMISSION_KEYS` list. Add the four `prompt.*` keys to that list and change the length assertion to 53 in the same change as `rbac.schema.ts`. Migration 025 is what grants those keys on a database that already ran.
 
@@ -309,10 +309,10 @@ List responses include `canEdit` so the UI can hide Delete and disable fields wi
 
 - Variable substitution (`{{name}}` and similar).
 - Version history, comments, folders, tags.
-- Bundling Model Matcher context into the template.
-- Inserting a prompt into an evaluation or a golden dataset row.
+- Bundling Quick Compare context into the template.
+- Inserting a prompt into a benchmark or a golden dataset row.
 - Sharing outside the organization.
-- Changing `quickPrompts` or `modelMatchers` into the library. Those stay run records. They gain optional `promptTemplateId` and `promptTemplateEdited` only. An omitted id leaves the existing create path unchanged.
+- Changing `quickPrompts` or `quickCompares` into the library. Those stay run records. They gain optional `promptTemplateId` and `promptTemplateEdited` only. An omitted id leaves the existing create path unchanged.
 
 ## Code map (when built)
 
@@ -323,7 +323,7 @@ List responses include `canEdit` so the UI can hide Delete and disable fields wi
 | Library pages | `apps/control-plane/src/pages/app/prompts/`, `apps/control-plane/src/components/prompts/PromptsLibraryPage.svelte` |
 | Picker | `apps/control-plane/src/components/prompts/PromptPicker.svelte` |
 | Nav | Sidebar item in `apps/control-plane/src/layouts/AppLayout.astro`. Workspace column does not include Prompts. |
-| Insert | `ModelQuickPrompt.svelte`, `ModelMatcherWizard.svelte`, quick-prompt create handler and schema, model-matcher create handler and schema |
+| Insert | `ModelQuickPrompt.svelte`, `QuickCompareWizard.svelte`, quick-prompt create handler and schema, quick-compare create handler and schema |
 
 Svelte 5 runes only. Tailwind. Reuse `btn`, `btn--primary`, `form-input`, `form-label`, slate/brand colors already on the workspace column.
 
@@ -336,7 +336,7 @@ This is app UI. Calm, dense, utility copy. It is not a marketing page.
 - No entrance animation. Loading is a sentence, not a shimmer skeleton.
 - The current column item uses the existing selected styles: `bg-brand-50 text-brand-700` (dark: `bg-brand-950/40 text-brand-300`).
 - The primary button is the existing `btn btn--primary`. One primary per screen: `New prompt` on the list, `Save` on the editor, `Duplicate` on the read-only view, `Run prompt` or `Run match` on the run screens.
-- Type matches the workspace, not a new scale. Page title `text-lg font-semibold` (same as the Model Matcher title). Names and the prompt textarea are `text-sm` (14px). Sharing, team name, time, character count, and the quiet empty lines are `text-xs text-slate-500` (12px). Dark mode uses the same `dark:` classes as the Model Matcher prompt box (`dark:border-gray-600 dark:bg-gray-900 dark:text-white` on fields, `dark:text-slate-400` on meta).
+- Type matches the workspace, not a new scale. Page title `text-lg font-semibold` (same as the Quick Compare title). Names and the prompt textarea are `text-sm` (14px). Sharing, team name, time, character count, and the quiet empty lines are `text-xs text-slate-500` (12px). Dark mode uses the same `dark:` classes as the Quick Compare prompt box (`dark:border-gray-600 dark:bg-gray-900 dark:text-white` on fields, `dark:text-slate-400` on meta).
 - After a successful save, focus moves to that row’s link in the list. After Duplicate, focus moves to the name field of the new copy.
 - Empty copy is the two sentences already specified. Do not add a third paragraph. There is no DESIGN.md. Do not invent tokens. Use the classes above.
 
@@ -388,10 +388,10 @@ Service tests only, in `apps/control-plane/src/test/modules/prompts/`, using vit
 
 ## NOT in scope
 
-- Variable substitution (`{{name}}` and similar). A prompt is literal text. Rationale: Try this model and Model Matcher send one string.
+- Variable substitution (`{{name}}` and similar). A prompt is literal text. Rationale: Try this model and Quick Compare send one string.
 - Version history, comments, folders, and tags. Rationale: the list is a name plus the text.
-- Bundling Model Matcher context into the template. Context stays typed per run.
-- Inserting a prompt into an evaluation or a golden dataset row. Evaluations run datasets.
+- Bundling Quick Compare context into the template. Context stays typed per run.
+- Inserting a prompt into a benchmark or a golden dataset row. Benchmarks run datasets.
 - Sharing outside the organization. No public link, no email invite.
 - Visual mockups for this spec. Skipped. The written layout, copy, and type sizes are the reference.
 - A new design system. Type matches the existing workspace (`text-sm` / `text-xs`).
@@ -400,10 +400,10 @@ Service tests only, in `apps/control-plane/src/test/modules/prompts/`, using vit
 
 No `DESIGN.md`. Calibrate to the live workspace:
 
-- Sidebar: `AppLayout.astro`. Prompts sits with Datasets and Model Collections. The workspace column is Model Matcher (gated), Evaluations, and Settings.
+- Sidebar: `AppLayout.astro`. Prompts sits with Datasets and Model Collections. The workspace column is Quick Compare (gated), Benchmarks, and Settings.
 - Sharing select labels: `SaveToCollectionModal.svelte` (`private` / `team` / `org`).
-- Prompt textarea: `ModelMatcherWizard.svelte` and `ModelQuickPrompt.svelte`. Both are plain strings today.
-- Run records stay in `quickPrompts` and `modelMatchers`. They gain optional `promptTemplateId` and `promptTemplateEdited`. An omitted id leaves today's create path unchanged.
+- Prompt textarea: `QuickCompareWizard.svelte` and `ModelQuickPrompt.svelte`. Both are plain strings today.
+- Run records stay in `quickPrompts` and `quickCompares`. They gain optional `promptTemplateId` and `promptTemplateEdited`. An omitted id leaves today's create path unchanged.
 - Buttons and fields: `btn`, `btn--primary`, `form-input`, `form-label`, slate text, brand selected state on the column.
 
 ## Failure modes
@@ -425,9 +425,9 @@ No path fails silently. Each one either keeps the current run behavior or return
 Synthesized from this review. Each task is a piece of the spec above. Checkbox as you ship.
 
 - [x] **T1 (P1, human: ~3h / CC: ~20min)** — Organization library — Prompts beside Datasets and Model Collections
-  - Surfaced by: Information architecture — a prompt is an org asset used by Model Matcher and the registry
+  - Surfaced by: Information architecture — a prompt is an org asset used by Quick Compare and the registry
   - Files: `apps/control-plane/src/layouts/AppLayout.astro`, `apps/control-plane/src/pages/app/prompts/`, `apps/control-plane/src/lib/find/routes.ts`
-  - Verify: sidebar shows Prompts for `prompt.read`. Workspace column shows Model Matcher (when enabled), Evaluations, and Settings. `/app/prompts` is the library. Old workspace prompt URLs redirect. Direct URL without `prompt.read` shows the access sentence.
+  - Verify: sidebar shows Prompts for `prompt.read`. Workspace column shows Quick Compare (when enabled), Benchmarks, and Settings. `/app/prompts` is the library. Old workspace prompt URLs redirect. Direct URL without `prompt.read` shows the access sentence.
 - [ ] **T2 (P1, human: ~4h / CC: ~25min)** — Prompt templates API — Store, share, and duplicate
   - Surfaced by: Sharing and read-only — private / team / org, duplicate for non-owners
   - Files: `apps/control-plane/src/lib/modules/prompts/`, `apps/control-plane/src/pages/api/orgs/[orgId]/prompt-templates/`, `apps/control-plane/src/lib/modules/rbac/rbac.schema.ts`, `apps/control-plane/src/lib/db/migrations/025-prompt-templates.ts`, `apps/control-plane/src/lib/db/run-migrations.ts`, `apps/control-plane/src/test/modules/rbac/rbac.schema.test.ts`
@@ -440,15 +440,15 @@ Synthesized from this review. Each task is a piece of the spec above. Checkbox a
   - Surfaced by: Journey — opening a teammate's prompt
   - Files: `apps/control-plane/src/components/prompts/`
   - Verify: non-owner sees full text and Duplicate, no Save. Org admin gets the editor. Duplicate opens the new copy.
-- [ ] **T5 (P1, human: ~4h / CC: ~25min)** — Picker — Insert and save from Try this model and Model Matcher
+- [ ] **T5 (P1, human: ~4h / CC: ~25min)** — Picker — Insert and save from Try this model and Quick Compare
   - Surfaced by: Journey — reuse without retyping
-  - Files: `apps/control-plane/src/components/prompts/PromptPicker.svelte`, `apps/control-plane/src/components/registry/ModelQuickPrompt.svelte`, `apps/control-plane/src/components/model-matcher/ModelMatcherWizard.svelte`, `apps/control-plane/src/lib/modules/quick-prompt/`, `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/`, `apps/control-plane/src/test/modules/quick-prompt/quick-prompt.service.test.ts`, `apps/control-plane/src/test/modules/model-matcher/`
+  - Files: `apps/control-plane/src/components/prompts/PromptPicker.svelte`, `apps/control-plane/src/components/registry/ModelQuickPrompt.svelte`, `apps/control-plane/src/components/quick-compare/QuickCompareWizard.svelte`, `apps/control-plane/src/lib/modules/quick-prompt/`, `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/`, `apps/control-plane/src/test/modules/quick-prompt/quick-prompt.service.test.ts`, `apps/control-plane/src/test/modules/quick-compare/`
   - Verify: replace confirm when the box has text. Run stores the snapshot plus optional `promptTemplateId` and `promptTemplateEdited`. An omitted id does not 404. An unreadable id 404s and does not create the run. Context is not filled from a prompt. Provenance is text, not a link.
 
 _No new tasks from AI slop, beyond the visual rules already in this spec._
 _No new tasks from a design system. Type classes are named above._
 
-Sequential after the API exists. T1 (column and routes) can land beside T2 (schema, migration, service). T3, T4, and T5 wait on T2. T3 and T4 both edit `apps/control-plane/src/components/prompts/`, so they stay in one lane. T5 also edits quick-prompt and model-matcher, so it does not run beside unrelated work in those modules.
+Sequential after the API exists. T1 (column and routes) can land beside T2 (schema, migration, service). T3, T4, and T5 wait on T2. T3 and T4 both edit `apps/control-plane/src/components/prompts/`, so they stay in one lane. T5 also edits quick-prompt and quick-compare, so it does not run beside unrelated work in those modules.
 
 ## GSTACK REVIEW REPORT
 

@@ -18,17 +18,17 @@ export function canCreateDataset(ctx: PermissionContext): boolean {
 	return hasPermission(ctx, "dataset.create") || hasPermission(ctx, "preset.create");
 }
 
-/** Users who can create workspaces should be able to run evaluations. */
-export function canRunEvaluations(ctx: PermissionContext): boolean {
-	return hasPermission(ctx, "evaluation.run") || hasPermission(ctx, "preset.create");
+/** Users who can create workspaces should be able to run benchmarks. */
+export function canRunBenchmarks(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "benchmark.run") || hasPermission(ctx, "preset.create");
 }
 
-export function canReadModelMatcher(ctx: PermissionContext): boolean {
-	return hasPermission(ctx, "modelMatcher.read");
+export function canReadQuickCompare(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "quickCompare.read");
 }
 
-export function canRunModelMatcher(ctx: PermissionContext): boolean {
-	return hasPermission(ctx, "modelMatcher.run");
+export function canRunQuickCompare(ctx: PermissionContext): boolean {
+	return hasPermission(ctx, "quickCompare.run");
 }
 
 export function canReadPrompt(ctx: PermissionContext): boolean {

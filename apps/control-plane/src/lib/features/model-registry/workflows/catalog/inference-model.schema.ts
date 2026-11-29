@@ -1,6 +1,6 @@
 import type { DiscoveryTask } from "./discovery-categories";
 import type { ObjectId } from "mongodb";
-import type { ModelBenchmarks, ModelCompliance } from "./model-registry.schema";
+import type { ModelLeaderboardScores, ModelCompliance } from "./model-registry.schema";
 
 /** Mongo collection for inference catalog documents (pricing uses `ModelPricing` per 1K tokens). */
 export const INFERENCE_MODELS_COLLECTION = "inferenceModels";
@@ -26,7 +26,7 @@ export interface InferenceRegistryFilters {
   multiHostOnly?: boolean;
   minHostingProviders?: number;
   minUptimePercent?: number;
-  benchmarks?: Record<string, number>;
+  leaderboardScores?: Record<string, number>;
   status?: string;
   sort?: string;
   order?: "asc" | "desc";
@@ -135,7 +135,7 @@ export interface RegistryInferenceListRow {
   discoveryCapabilities?: string[];
   contextTokens: number;
   pricing: { input1kTokens: number; output1kTokens: number; currency: string };
-  benchmarks: ModelBenchmarks;
+  leaderboardScores: ModelLeaderboardScores;
   compliance?: ModelCompliance;
   deploymentOptions?: string[];
   catalogModelId?: string;

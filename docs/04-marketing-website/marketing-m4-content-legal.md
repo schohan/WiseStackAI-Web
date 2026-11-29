@@ -279,13 +279,13 @@ and thought leadership channel targeting the five marketing personas.
    ---
    title: "Why Generic Benchmarks Fail Enterprise AI Teams"
    description: "MMLU and HumanEval scores don't tell you how a model performs on your
-   actual workload. Here's why custom evaluation with golden datasets is the future."
+   actual workload. Here's why custom benchmark with golden datasets is the future."
    publishedAt: 2025-01-15
    author:
      name: "WiseStackAI Team"
      role: "Product"
    category: "engineering"
-   tags: ["evaluation", "benchmarks", "golden-datasets"]
+   tags: ["benchmark", "benchmarks", "golden-datasets"]
    featured: true
    draft: false
    ---
@@ -381,7 +381,7 @@ Create the Terms of Service page for WiseStackAI.
    **Sections to include:**
    1. **Acceptance of Terms** — By using WiseStackAI, you agree to these terms...
    2. **Description of Service** — WiseStackAI is a decision intelligence platform for
-      AI infrastructure. We provide model registry, evaluation, recommendation, and
+      AI infrastructure. We provide model registry, benchmark, recommendation, and
       monitoring services...
    3. **Account Registration** — You must provide accurate information. You are
       responsible for maintaining the confidentiality of your account...
@@ -390,7 +390,7 @@ Create the Terms of Service page for WiseStackAI.
    5. **Acceptable Use** — You may not use the service to: violate laws, infringe IP,
       attempt to access other accounts, reverse engineer the platform...
    6. **Data Ownership** — You retain ownership of your data (golden datasets,
-      evaluation results, configurations). We do not use your data to train models...
+      benchmark results, configurations). We do not use your data to train models...
    7. **Intellectual Property** — WiseStackAI and its features are our intellectual
       property. The model registry data is sourced from public provider information...
    8. **Confidentiality** — Both parties agree to protect confidential information...
@@ -456,10 +456,10 @@ Create the Privacy Policy page for WiseStackAI.
       policy applies to (users of wisestackai.com and the WiseStackAI platform)...
    2. **Information We Collect**
       - Account information (name, email, organization)
-      - Usage data (feature usage, evaluations run, pages visited)
+      - Usage data (feature usage, benchmarks run, pages visited)
       - Technical data (IP, browser, device)
       - Payment information (processed by Stripe — we don't store card details)
-      - Content you provide (golden datasets, presets, evaluations)
+      - Content you provide (golden datasets, presets, benchmarks)
    3. **How We Use Your Information**
       - Providing and improving the service
       - Authentication and security
@@ -472,7 +472,7 @@ Create the Privacy Policy page for WiseStackAI.
       - Service providers (hosting, payment processing, analytics)
       - Legal requirements
       - Business transfers
-      - We never share your evaluation data or golden datasets
+      - We never share your benchmark data or golden datasets
    5. **Data Retention** — How long we keep data and deletion policies...
    6. **Data Security** — Encryption in transit and at rest, access controls,
       regular security audits...
@@ -543,7 +543,7 @@ Build the About page for WiseStackAI's marketing website.
 
 WiseStackAI is a vendor-neutral decision intelligence platform for enterprise AI
 infrastructure. It was created to solve the compounding enterprise problems of AI model
-selection: decision complexity, re-evaluation burden, compliance risk, cost leakage, and
+selection: decision complexity, re-benchmark burden, compliance risk, cost leakage, and
 fragmented tooling.
 
 ### What to generate

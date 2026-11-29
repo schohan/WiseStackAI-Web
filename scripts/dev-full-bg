@@ -3,11 +3,11 @@
 #
 # `pnpm bg:py` alone keeps apps/execution-plane/.env (mock by default).
 # This script overrides that for one process: live inference, live synthesis,
-# and live Model Matcher. Process env wins over the service .env file.
+# and live Quick Compare. Process env wins over the service .env file.
 #
 # The web app must not send metadata.mock_scenario. An empty
 # MOCK_DEFAULT_SCENARIO blocks repo-root .env from filling that in, so
-# evaluation clicks reach the runtime instead of a named mock scenario.
+# benchmark clicks reach the runtime instead of a named mock scenario.
 set -euo pipefail
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
@@ -43,8 +43,8 @@ fi
 
 export EXEC_INFERENCE_MODE=live
 export EXEC_SYNTHESIS_MODE=live
-export FEATURE_OPENROUTER_MODEL_MATCHER=true
-export EXEC_FEATURE_OPENROUTER_MODEL_MATCHER=true
+export FEATURE_OPENROUTER_QUICK_COMPARE=true
+export EXEC_FEATURE_OPENROUTER_QUICK_COMPARE=true
 export MOCK_DEFAULT_SCENARIO=
 
 exec pnpm exec concurrently -k -n web,bg -c blue,green "pnpm dev" "pnpm bg:py"

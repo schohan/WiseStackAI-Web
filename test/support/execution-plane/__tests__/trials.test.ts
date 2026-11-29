@@ -25,7 +25,7 @@ async function waitForTrialStatus(
 ): Promise<void> {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
-    const res = await fetch(`${mock.url}/model-matcher/${jobId}/status`, { headers: AUTH });
+    const res = await fetch(`${mock.url}/quick-compare/${jobId}/status`, { headers: AUTH });
     const body = (await res.json()) as { status: string };
     if (body.status === target) return;
     await new Promise((r) => setTimeout(r, 40));
@@ -44,16 +44,16 @@ describe("mock execution plane — trials API", () => {
     await mock.stop();
   });
 
-  it("accepts POST /model-matcher/run and returns per-model outputs", async () => {
+  it("accepts POST /quick-compare/run and returns per-model outputs", async () => {
     const jobId = `trial_${Date.now()}`;
-    const submit = await fetch(`${mock.url}/model-matcher/run`, {
+    const submit = await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(trialBody(jobId)),
     });
     expect(submit.status).toBe(202);
     await waitForTrialStatus(mock, jobId, "completed");
-    const results = await fetch(`${mock.url}/model-matcher/${jobId}/results`, { headers: AUTH });
+    const results = await fetch(`${mock.url}/quick-compare/${jobId}/results`, { headers: AUTH });
     expect(results.status).toBe(200);
     const body = (await results.json()) as {
       status: string;
@@ -77,14 +77,14 @@ describe("mock execution plane — trials API", () => {
         output_modalities: ["image", "audio", "video"],
       },
     ];
-    const submit = await fetch(`${mock.url}/model-matcher/run`, {
+    const submit = await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(body),
     });
     expect(submit.status).toBe(202);
     await waitForTrialStatus(mock, jobId, "completed");
-    const results = await fetch(`${mock.url}/model-matcher/${jobId}/results`, { headers: AUTH });
+    const results = await fetch(`${mock.url}/quick-compare/${jobId}/results`, { headers: AUTH });
     const result = (await results.json()) as {
       outputs: Array<{
         text?: string;
@@ -106,7 +106,7 @@ describe("mock execution plane — trials API", () => {
 
   it("serves legacy /trials/* aliases for status, results, and cancel", async () => {
     const jobId = `trial_alias_${Date.now()}`;
-    await fetch(`${mock.url}/model-matcher/run`, {
+    await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(trialBody(jobId, "success-fast")),
@@ -120,7 +120,7 @@ describe("mock execution plane — trials API", () => {
 
   it("fails when mock_scenario is fail-run", async () => {
     const jobId = `trial_fail_${Date.now()}`;
-    await fetch(`${mock.url}/model-matcher/run`, {
+    await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(trialBody(jobId, "fail-run")),
@@ -130,12 +130,12 @@ describe("mock execution plane — trials API", () => {
 
   it("cancels an in-flight trial", async () => {
     const jobId = `trial_cancel_${Date.now()}`;
-    await fetch(`${mock.url}/model-matcher/run`, {
+    await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(trialBody(jobId, "cancel-while-running")),
     });
-    const cancel = await fetch(`${mock.url}/model-matcher/${jobId}/cancel`, {
+    const cancel = await fetch(`${mock.url}/quick-compare/${jobId}/cancel`, {
       method: "POST",
       headers: AUTH,
     });
@@ -145,20 +145,20 @@ describe("mock execution plane — trials API", () => {
 
   it("lists trials on admin jobs", async () => {
     const jobId = `trial_admin_${Date.now()}`;
-    await fetch(`${mock.url}/model-matcher/run`, {
+    await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(trialBody(jobId)),
     });
     await waitForTrialStatus(mock, jobId, "completed");
-    const list = await fetch(`${mock.url}/admin/jobs/model-matcher`, { headers: AUTH });
+    const list = await fetch(`${mock.url}/admin/jobs/quick-compare`, { headers: AUTH });
     expect(list.status).toBe(200);
     const body = (await list.json()) as { jobs: Array<{ job_id: string }>; total: number };
     expect(body.jobs.some((j) => j.job_id === jobId)).toBe(true);
   });
 
   it("rejects invalid payload with 422", async () => {
-    const res = await fetch(`${mock.url}/model-matcher/run`, {
+    const res = await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify({ job_id: "x" }),
@@ -168,13 +168,13 @@ describe("mock execution plane — trials API", () => {
 
   it("completes partial-fail with mixed outputs and error_message", async () => {
     const jobId = `trial_partial_${Date.now()}`;
-    await fetch(`${mock.url}/model-matcher/run`, {
+    await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(trialBody(jobId, "partial-fail")),
     });
     await waitForTrialStatus(mock, jobId, "completed");
-    const results = await fetch(`${mock.url}/model-matcher/${jobId}/results`, { headers: AUTH });
+    const results = await fetch(`${mock.url}/quick-compare/${jobId}/results`, { headers: AUTH });
     const body = (await results.json()) as {
       status: string;
       error_message?: string;
@@ -188,7 +188,7 @@ describe("mock execution plane — trials API", () => {
 
   it("fails all-fail with per-model errors", async () => {
     const jobId = `trial_all_fail_${Date.now()}`;
-    await fetch(`${mock.url}/model-matcher/run`, {
+    await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(trialBody(jobId, "all-fail")),
@@ -201,7 +201,7 @@ describe("mock execution plane — trials API", () => {
     mock = await startMockForTest({
       internalServiceToken: "test-token",
       config: {
-        featureOpenRouterModelMatcher: true,
+        featureOpenRouterQuickCompare: true,
         openRouterApiKey: "sk-test",
         openRouterFetch: async (_url, init) => {
           const payload = JSON.parse(String(init?.body)) as { model: string };
@@ -218,7 +218,7 @@ describe("mock execution plane — trials API", () => {
     const jobId = `trial_live_${Date.now()}`;
     const body = trialBody(jobId);
     delete (body as { metadata?: unknown }).metadata;
-    const submit = await fetch(`${mock.url}/model-matcher/run`, {
+    const submit = await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(body),
@@ -227,7 +227,7 @@ describe("mock execution plane — trials API", () => {
     const accepted = (await submit.json()) as { scenario: string };
     expect(accepted.scenario).toBe("openrouter");
     await waitForTrialStatus(mock, jobId, "completed");
-    const results = await fetch(`${mock.url}/model-matcher/${jobId}/results`, { headers: AUTH });
+    const results = await fetch(`${mock.url}/quick-compare/${jobId}/results`, { headers: AUTH });
     const resultBody = (await results.json()) as {
       outputs: Array<{ text?: string }>;
     };
@@ -239,7 +239,7 @@ describe("mock execution plane — trials API", () => {
     mock = await startMockForTest({
       internalServiceToken: "test-token",
       config: {
-        featureOpenRouterModelMatcher: true,
+        featureOpenRouterQuickCompare: true,
         openRouterApiKey: "sk-test",
         openRouterFetch: async () => {
           throw new Error("should not call OpenRouter");
@@ -247,13 +247,13 @@ describe("mock execution plane — trials API", () => {
       },
     });
     const jobId = `trial_flag_mock_${Date.now()}`;
-    await fetch(`${mock.url}/model-matcher/run`, {
+    await fetch(`${mock.url}/quick-compare/run`, {
       method: "POST",
       headers: AUTH,
       body: JSON.stringify(trialBody(jobId, "success-fast")),
     });
     await waitForTrialStatus(mock, jobId, "completed");
-    const results = await fetch(`${mock.url}/model-matcher/${jobId}/results`, { headers: AUTH });
+    const results = await fetch(`${mock.url}/quick-compare/${jobId}/results`, { headers: AUTH });
     const body = (await results.json()) as {
       outputs: Array<{
         text?: string;

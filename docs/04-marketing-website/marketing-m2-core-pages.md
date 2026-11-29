@@ -67,7 +67,7 @@ It helps teams:
 
 The five enterprise problems (from PRD / `user-stories-by-module.md` context):
 1. Decision complexity at scale — 40-80 hours per AI initiative
-2. Re-evaluation burden — best choice goes stale within days
+2. Re-benchmark burden — best choice goes stale within days
 3. Compliance and governance risk — 60-80% of options non-compliant
 4. Cost leakage — 3-5x overspend
 5. Fragmented tooling — no audit trail, no system of record
@@ -120,7 +120,7 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
    Structure:
    - SectionHeading: eyebrow "The Solution", title "One Platform for Every AI Decision"
    - A visual workflow showing the core loop:
-     Browse Registry → Create Preset → Upload Golden Dataset → Run Evaluation →
+     Browse Registry → Create Preset → Upload Golden Dataset → Run Benchmark →
      Get Recommendation → Monitor Drift
    - Each step is a small card or timeline item with an icon, title, and brief description
    - Use variant="alt" for background contrast
@@ -136,14 +136,14 @@ The five enterprise problems (from PRD / `user-stories-by-module.md` context):
      - Feature name
      - 2-3 sentence description
    - Features to highlight:
-     1. Custom Evaluation with Golden Datasets — "Evaluate models against your production
+     1. Custom Benchmark with Golden Datasets — "Evaluate models against your production
         workload, not generic benchmarks."
      2. Three-Tier Recommendations — "Performance, Budget, and Balanced options for every
         decision."
      3. Continuous Drift Monitoring — "Know the moment a better option appears or a current
         choice degrades."
      4. Compliance Automation — "Automatically filter non-compliant providers before any
-        evaluation begins."
+        benchmark begins."
      5. TCO Modeling & Cost Guardrails — "Forecast spend, set budgets, and eliminate 3-5x
         overspend."
      6. Audit-Ready Decision Trail — "Every decision documented, every approval traced,
@@ -269,8 +269,8 @@ Target: AI/ML Engineers, Org Admins
 - Multi-dimensional model analysis (performance, cost, compliance, latency)
 - Three-tier recommendations (Performance / Budget / Balanced)
 - Upload & manage golden datasets
-- Custom evaluation against golden datasets
-- Share & export evaluation results
+- Custom benchmark against golden datasets
+- Share & export benchmark results
 - Decision history & audit trail
 
 **Tier 2 — Platform / FinOps Plan**
@@ -320,13 +320,13 @@ Target: Engineering Leaders, Platform Leads, Org Admins
 
 2. **FeatureShowcase** at `apps/control-plane/src/marketing/components/FeatureShowcase.astro`
 
-   A static showcase for a "hero feature" — the evaluation workflow.
+   A static showcase for a "hero feature" — the benchmark workflow.
 
    Structure:
    - SectionHeading: eyebrow "Core Workflow", title "From Requirements to Recommendations in Minutes"
    - A step-by-step visual showing the workflow:
      Step 1: Define Requirements (preset) → Step 2: Upload Golden Dataset →
-     Step 3: Run Evaluation → Step 4: Get 3 Recommendations → Step 5: Monitor for Drift
+     Step 3: Run Benchmark → Step 4: Get 3 Recommendations → Step 5: Monitor for Drift
    - Each step has an icon, number, title, and 1-sentence description
    - Steps connected by arrows or a timeline line
    - Use variant="alt" background
@@ -347,7 +347,7 @@ Target: Engineering Leaders, Platform Leads, Org Admins
      <Section>
        <SectionHeading eyebrow="Features"
          title="Everything You Need for AI Infrastructure Decisions"
-         subtitle="From individual evaluations to enterprise-wide governance..." />
+         subtitle="From individual benchmarks to enterprise-wide governance..." />
      </Section>
      <FeatureShowcase />
      <Section>
@@ -424,14 +424,14 @@ tier and make it easy for visitors to choose the right plan.
 - For individual practitioners to try the platform
 - Browse model registry
 - 1 preset, 1 golden dataset
-- Limited evaluations per month
+- Limited benchmarks per month
 - Price: $0
 
 **Team Plan**
-- For AI/ML teams doing active evaluation
+- For AI/ML teams doing active benchmark
 - Everything in Free +
 - Unlimited presets and golden datasets
-- Unlimited evaluations
+- Unlimited benchmarks
 - Three-tier recommendations
 - Decision history
 - Share & export results
@@ -492,7 +492,7 @@ tier and make it easy for visitors to choose the right plan.
 
    Structure:
    - Table with feature categories (rows) and tiers (columns)
-   - Categories: Core Features, Evaluation, Cost Management, Compliance & Governance,
+   - Categories: Core Features, Benchmark, Cost Management, Compliance & Governance,
      Integrations, Support
    - Each cell shows: checkmark (included), dash (not included), or a value
    - Sticky header on scroll (tier names always visible)
@@ -505,9 +505,9 @@ tier and make it easy for visitors to choose the right plan.
    - Multi-dimensional analysis: Team+
    - Three-tier recommendations: Team+
 
-   **Evaluation:**
+   **Benchmark:**
    - Golden dataset uploads: Free (1), Team+ (Unlimited)
-   - Custom evaluations: Free (5/month), Team+ (Unlimited)
+   - Custom benchmarks: Free (5/month), Team+ (Unlimited)
    - Share & export results: Team+
    - Decision history: Team+
 
@@ -548,7 +548,7 @@ tier and make it easy for visitors to choose the right plan.
 
    FAQ items:
    1. "Can I try WiseStackAI for free?" — Yes, the Free tier gives you access to...
-   2. "What happens when my free evaluation limit is reached?" — You'll be prompted to
+   2. "What happens when my free benchmark limit is reached?" — You'll be prompted to
       upgrade to the Team plan...
    3. "Can I switch plans at any time?" — Yes, you can upgrade or downgrade...
    4. "Do you offer annual billing?" — Yes, annual plans come with a discount...

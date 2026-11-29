@@ -11,7 +11,7 @@ This document defines the user personas for the WiseStackAI platform. Each perso
 | 1 | **Superadmin** | WiseStackAI Platform Admin | System-wide | Manages tenants, system configuration, and platform health |
 | 2 | **Org Admin** | Organization Administrator | Organization-wide | Manages org users, billing, policies, and org-level settings |
 | 3 | **Engineering Leader** | CTO / VP of Engineering | Organization (read-heavy) | Reviews dashboards, approves recommendations, exports reports |
-| 4 | **AI/ML Engineer** | AI/ML Engineer / Data Scientist | Team / Project | Runs evaluations, creates presets, uploads golden datasets |
+| 4 | **AI/ML Engineer** | AI/ML Engineer / Data Scientist | Team / Project | Runs benchmarks, creates presets, uploads golden datasets |
 | 5 | **Platform Lead** | Platform / Infra Team Lead | Organization-wide | Configures guardrails, compliance policies, and drift monitoring |
 | 6 | **Finance User** | Finance / Procurement / FinOps | Organization (read-heavy) | Views TCO dashboards, cost analytics, and spend forecasts |
 
@@ -38,7 +38,7 @@ This document defines the user personas for the WiseStackAI platform. Each perso
 ### Access Level
 
 - **Full system access.** Can access all organizations, all data, and all configuration.
-- **Cannot** act as an org user (e.g., cannot run evaluations on behalf of a customer) without explicit impersonation/support access.
+- **Cannot** act as an org user (e.g., cannot run benchmarks on behalf of a customer) without explicit impersonation/support access.
 
 ### Key Platform Features
 
@@ -77,7 +77,7 @@ This document defines the user personas for the WiseStackAI platform. Each perso
 
 ### Access Level
 
-- **Full access within their organization.** Can see all teams, projects, evaluations, and reports.
+- **Full access within their organization.** Can see all teams, projects, benchmarks, and reports.
 - **Cannot** access other organizations or system-level platform settings.
 - **Can** delegate admin responsibilities to other users within the org.
 
@@ -108,7 +108,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 **Role:** CTO, VP of Engineering, Head of AI/ML
 
-**Description:** The Engineering Leader uses WiseStackAI as a strategic decision-support tool. They do not run evaluations themselves — they consume dashboards, review recommendations, approve high-stakes decisions, and export reports for board-level and regulatory review. They are the persona most affected by **decision complexity at scale** (Problem #1) and the need for **defensible decisions with clear ROI**.
+**Description:** The Engineering Leader uses WiseStackAI as a strategic decision-support tool. They do not run benchmarks themselves — they consume dashboards, review recommendations, approve high-stakes decisions, and export reports for board-level and regulatory review. They are the persona most affected by **decision complexity at scale** (Problem #1) and the need for **defensible decisions with clear ROI**.
 
 ### In-App Workflows
 
@@ -116,7 +116,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 2. **Approve or override recommendations** — When the platform surfaces a three-tier recommendation (Performance, Budget, Balanced), the Engineering Leader reviews trade-offs and approves the path forward.
 3. **Export audit-ready reports** — Generate shareable reports that document the decision rationale, compliance status, and projected cost impact for board presentations and regulatory filings.
 4. **Monitor drift alerts** — Receive and triage proactive alerts when the landscape changes (new models, pricing shifts, compliance term updates) that affect active deployments.
-5. **Set strategic priorities** — Define which evaluation dimensions matter most for the organization (e.g., weighting compliance over latency for regulated workloads).
+5. **Set strategic priorities** — Define which benchmark dimensions matter most for the organization (e.g., weighting compliance over latency for regulated workloads).
 
 ### Pain Points Addressed
 
@@ -139,7 +139,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 - **Organization-wide read access** across all teams and projects.
 - **Approval authority** for high-stakes recommendations.
-- **Cannot** create or modify presets, run evaluations, or change compliance policies (delegates to Platform Lead and AI/ML Engineers).
+- **Cannot** create or modify presets, run benchmarks, or change compliance policies (delegates to Platform Lead and AI/ML Engineers).
 
 ### Success Metric
 
@@ -151,13 +151,13 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 **Role:** AI/ML Engineer, Senior Data Scientist, Applied ML Engineer
 
-**Description:** The AI/ML Engineer is the primary hands-on user of WiseStackAI. They interact with the platform daily to evaluate models, run benchmarks against golden datasets, create and manage presets, and investigate production issues. This persona is most affected by the **re-evaluation burden** (Problem #2) and the **trial-and-error approach** that wastes development time.
+**Description:** The AI/ML Engineer is the primary hands-on user of WiseStackAI. They interact with the platform daily to evaluate models, run benchmarks against golden datasets, create and manage presets, and investigate production issues. This persona is most affected by the **re-benchmark burden** (Problem #2) and the **trial-and-error approach** that wastes development time.
 
 ### In-App Workflows
 
 1. **Create and manage presets** — Define provider preferences, model requirements, SLA thresholds, and budget constraints. WiseStackAI matches these against the full market and returns the best combinations.
-2. **Upload and manage golden datasets** — Upload labeled test sets, copy a sample catalog, or **synthesize draft goldens** from documents or pasted context. These become the ground truth for evaluations, replacing generic benchmarks like MMLU.
-3. **Run custom evaluations** — Execute evaluations against golden datasets to produce application-specific reports. Compare models side-by-side across performance, cost, compliance, and latency dimensions.
+2. **Upload and manage golden datasets** — Upload labeled test sets, copy a sample catalog, or **synthesize draft goldens** from documents or pasted context. These become the ground truth for benchmarks, replacing generic benchmarks like MMLU.
+3. **Run custom benchmarks** — Execute benchmarks against golden datasets to produce application-specific reports. Compare models side-by-side across performance, cost, compliance, and latency dimensions.
 4. **Analyze multi-dimensional results** — Review scored recommendations across all dimensions. Drill into specific metrics (HumanEval, MMLU, domain benchmarks, P50/P95/P99 latency by region).
 5. **Investigate with trace view** — When a model underperforms, use the integrated trace view to identify root causes (hallucinations, tool-call failures, retrieval gaps).
 6. **Cross-model benchmarking** — Compare 100+ models against the organization's actual workload rather than relying on public benchmarks.
@@ -167,7 +167,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 | Enterprise Problem (from problem.md) | How WiseStackAI Solves It for This Persona |
 | --- | --- |
-| Re-evaluation burden | Presets + golden datasets enable re-evaluation in minutes, not days |
+| Re-benchmark burden | Presets + golden datasets enable re-benchmark in minutes, not days |
 | Decision complexity at scale | Multi-dimensional analysis replaces manual comparison across 100+ models |
 | Fragmented tooling | One platform replaces LangSmith + Helm + spreadsheets + internal scripts |
 | Cost leakage | Side-by-side cost comparison prevents overpaying for unnecessary performance |
@@ -176,7 +176,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 - Presets & Intelligent Matching (create, edit, share)
 - Golden Dataset Management (upload, version, label)
-- Custom Evaluation Runner (execute, compare, export)
+- Custom Benchmark Runner (execute, compare, export)
 - Multi-Dimensional Analysis (interactive, drill-down)
 - Integrated Trace View (root-cause debugging)
 - Cross-Model Benchmarking (100+ models against actual workload)
@@ -185,7 +185,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 ### Access Level
 
-- **Team or project-scoped access.** Can see and edit only their own team's presets, datasets, and evaluations.
+- **Team or project-scoped access.** Can see and edit only their own team's presets, datasets, and benchmarks.
 - **Can** share results and reports with other teams (subject to org policy).
 - **Cannot** modify org-wide policies, compliance configurations, or billing.
 
@@ -203,7 +203,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 ### In-App Workflows
 
-1. **Configure compliance policies** — Set organization-wide compliance requirements (HIPAA, GDPR, SOC2, data residency). WiseStackAI automatically filters non-compliant options before any team runs an evaluation.
+1. **Configure compliance policies** — Set organization-wide compliance requirements (HIPAA, GDPR, SOC2, data residency). WiseStackAI automatically filters non-compliant options before any team runs a benchmark.
 2. **Define cost guardrails** — Set budget caps and routing rules (e.g., "Budget-first for non-critical workloads, Performance-first for customer-facing agents"). These guardrails are enforced across all teams.
 3. **Manage the model registry** — Curate the organization's approved model list. Mark models as approved, restricted, or blocked based on compliance, cost, and performance criteria.
 4. **Set up drift monitoring** — Configure real-time alerts for model drift, data drift, semantic drift, and economic drift. Define thresholds and escalation paths.
@@ -218,7 +218,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 | Compliance and governance risk | Automated compliance filtering eliminates 60-80% of non-compliant options |
 | Cost leakage (3-5x overspend) | Org-wide cost guardrails prevent teams from defaulting to expensive models |
 | Fragmented tooling and tribal knowledge | Centralized policy configuration replaces per-team ad-hoc decisions |
-| Re-evaluation burden | Drift monitoring triggers re-evaluation automatically, not manually |
+| Re-benchmark burden | Drift monitoring triggers re-benchmark automatically, not manually |
 
 ### Key Platform Features
 
@@ -234,7 +234,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 ### Access Level
 
 - **Organization-wide configuration access.** Can set policies that affect all teams.
-- **Can** view all evaluations, reports, and audit logs across the org.
+- **Can** view all benchmarks, reports, and audit logs across the org.
 - **Cannot** modify billing or subscription settings (delegates to Org Admin).
 
 ### Success Metric
@@ -247,7 +247,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 **Role:** FinOps Lead, Finance Director (Technology), VP of Procurement, IT Financial Analyst
 
-**Description:** The Finance User accesses WiseStackAI primarily for cost visibility, forecasting, and spend optimization. They do not run evaluations or configure policies — they consume financial analytics and use them to control AI infrastructure budgets. This persona is most affected by **cost leakage** (Problem #4) and the inability to forecast or control AI spend.
+**Description:** The Finance User accesses WiseStackAI primarily for cost visibility, forecasting, and spend optimization. They do not run benchmarks or configure policies — they consume financial analytics and use them to control AI infrastructure budgets. This persona is most affected by **cost leakage** (Problem #4) and the inability to forecast or control AI spend.
 
 ### In-App Workflows
 
@@ -280,7 +280,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 - **Organization-wide read access** to cost and financial data.
 - **Can** export financial reports and cost analytics.
-- **Cannot** run evaluations, modify presets, or change compliance policies.
+- **Cannot** run benchmarks, modify presets, or change compliance policies.
 
 ### Success Metric
 
@@ -290,7 +290,7 @@ The Org Admin addresses the problem of **fragmented tooling and tribal knowledge
 
 ## Access Level Summary
 
-| Persona | System Config | Org Management | Policy Config | Run Evaluations | View Dashboards | Cost/Billing | Audit Logs |
+| Persona | System Config | Org Management | Policy Config | Run Benchmarks | View Dashboards | Cost/Billing | Audit Logs |
 | --- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **Superadmin** | Full | Full (all orgs) | Read | — | Full (all orgs) | Full (all orgs) | Full (all orgs) |
 | **Org Admin** | — | Full (own org) | Full | — | Full (own org) | Full (own org) | Full (own org) |
@@ -333,7 +333,7 @@ These personas interact within the platform through a natural workflow where pol
 │       └──────────► │ AI/ML     │                              │
 │     Reviews        │ Engineer  │                              │
 │     results of     │           │                              │
-│                    │ Creates presets, runs evaluations,       │
+│                    │ Creates presets, runs benchmarks,       │
 │                    │ uploads golden datasets, investigates    │
 │                    │ traces — all within policy guardrails    │
 │                    └───────────┘                              │
@@ -346,7 +346,7 @@ These personas interact within the platform through a natural workflow where pol
 1. **Superadmin** provisions a new customer organization and ensures the global model registry is current.
 2. **Org Admin** onboards users, configures SSO, sets billing, and defines team structure.
 3. **Platform Lead** configures compliance policies, cost guardrails, and drift monitoring rules.
-4. **AI/ML Engineer** creates presets, adds golden datasets (upload, sample catalog, or synthesis), and runs evaluations — all within the guardrails set by the Platform Lead.
+4. **AI/ML Engineer** creates presets, adds golden datasets (upload, sample catalog, or synthesis), and runs benchmarks — all within the guardrails set by the Platform Lead.
 5. **Engineering Leader** reviews dashboards, approves high-stakes recommendations, and exports audit-ready reports.
 6. **Finance User** monitors spend, reviews cost optimization opportunities, and forecasts annual AI budget.
 
@@ -367,7 +367,7 @@ These personas interact within the platform through a natural workflow where pol
 | Golden Dataset Management | — | — | — | Create / Manage | View | — |
 | Golden Synthesis | Ops (cross-tenant jobs) | — | — | Create / Review / Commit | — | — |
 | Platform Ops | Primary user | — | — | — | — | — |
-| Custom Evaluation Runner | — | — | — | Execute | View results | — |
+| Custom Benchmark Runner | — | — | — | Execute | View results | — |
 | Multi-Dimensional Analysis | — | — | Review | Use | View | View (cost axis) |
 | Three-Tier Recommendations | — | — | Approve | Consume | View | Review (budget) |
 | Drift Tracking & Alerts | Platform-level | — | Receive | Receive / Act | Configure | Receive (cost) |

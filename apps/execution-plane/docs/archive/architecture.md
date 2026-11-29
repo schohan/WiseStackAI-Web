@@ -7,20 +7,20 @@ The WiseStackAI platform splits **control plane** (web app in `src/`) from **exe
 ```
 ┌─────────────────────────────────────────────────────────────────┐
 │  Web Control Plane (Astro / TypeScript — src/)                  │
-│  • EvaluationBackendClient / SynthesisBackendClient / ModelMatcherBackendClient             │
+│  • BenchmarkBackendClient / SynthesisBackendClient / QuickCompareBackendClient             │
 │  • Billing, RBAC, datasets, workspaces                          │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ HTTP (Bearer INTERNAL_SERVICE_TOKEN)
                             │ POST /evals/run, GET /evals/:id/status
                             │ POST /synthesis/run, GET /synthesis/:id/*
-                            │ POST /model-matcher/run, GET /model-matcher/:id/*
+                            │ POST /quick-compare/run, GET /quick-compare/:id/*
                             ▼
 ┌─────────────────────────────────────────────────────────────────┐
 │  Execution Plane (FastAPI — apps/execution-plane/)  │
 │  JobStore + registries                                          │
 │  Eval runtime (mock unless EXEC_INFERENCE_MODE=live)            │
 │  Synthesis fetches documents when EXEC_SYNTHESIS_MODE=live      │
-│  Model Matcher chat when the flag and a key are set             │
+│  Quick Compare chat when the flag and a key are set             │
 └───────────────────────────┬─────────────────────────────────────┘
                             │ live chat HTTP
                             ▼
@@ -50,7 +50,7 @@ app/
 │   ├── health.py           # /healthz, /readyz
 │   ├── evals.py            # /evals/* job API
 │   ├── synthesis.py        # /synthesis/* job API
-│   ├── model_matcher.py    # /model-matcher/* job API
+│   ├── quick_compare.py    # /quick-compare/* job API
 │   └── admin.py            # /admin/jobs/*
 └── core/
     ├── schemas.py          # Pydantic models mirroring contracts/
@@ -58,15 +58,15 @@ app/
     ├── synthesis_submit_payload.py
     ├── job_registry.py     # In-memory eval jobs + cancel
     ├── synthesis_job_registry.py
-    ├── model_matcher_job_registry.py
-    ├── model_matcher_submit_payload.py
-    ├── model_matcher_runner.py     # Mock Model Matcher scenarios
-    ├── model_matcher_live_runner.py
+    ├── quick_compare_job_registry.py
+    ├── quick_compare_submit_payload.py
+    ├── quick_compare_runner.py     # Mock Quick Compare scenarios
+    ├── quick_compare_live_runner.py
     ├── openrouter_chat.py  # OpenRouter chat/completions
     ├── result_generator.py # Phase 0 mock eval results
-    ├── evaluation_runtime.py # Phase 1 orchestrator
+    ├── benchmark_runtime.py # Phase 1 orchestrator
     ├── dataset_normalizer.py
-    ├── evaluation_engine.py
+    ├── benchmark_engine.py
     ├── inference_client.py
     ├── trace_recorder.py
     ├── result_aggregator.py
@@ -103,7 +103,7 @@ sequenceDiagram
 ```
 
 1. **Submit** — Handler parses JSON, validates contract.
-2. **Route** — If `eval_config.metadata.mock_scenario` is set, run Phase 0 mock scenario. Otherwise run `EvaluationRuntime` (Phase 1 default).
+2. **Route** — If `eval_config.metadata.mock_scenario` is set, run Phase 0 mock scenario. Otherwise run `BenchmarkRuntime` (Phase 1 default).
 3. **Register** — `JobRegistry` stores a `JobEntry` with `abort_event` for cooperative cancel.
 4. **Background task** — Runtime normalizes dataset, runs inference per (sample × model × run), scores metrics, aggregates results.
 5. **Poll** — Web reads status until terminal state, then fetches results (409 if not ready). Trace events available at `/evals/{id}/trace`.
@@ -117,9 +117,9 @@ Supported modes:
 - `from_contexts` — Uses inline context strings from the request.
 - `from_documents` — Mock mode uses placeholder text from document metadata. `EXEC_SYNTHESIS_MODE=live` fetches `download_url` and generates drafts with the chat client.
 
-### Request lifecycle — Model Matcher job
+### Request lifecycle — Quick Compare job
 
-`model_matcher.py` → `parse_model_matcher_submit_payload` → `ModelMatcherJobRegistry`. If `metadata.mock_scenario` is set, or OpenRouter is not enabled, `run_mock_model_matcher`. Otherwise `run_live_model_matcher` (OpenRouter chat, concurrency 4). Mixed per-model errors complete the job; all-fail marks `failed`.
+`quick_compare.py` → `parse_quick_compare_submit_payload` → `QuickCompareJobRegistry`. If `metadata.mock_scenario` is set, or OpenRouter is not enabled, `run_mock_quick_compare`. Otherwise `run_live_quick_compare` (OpenRouter chat, concurrency 4). Mixed per-model errors complete the job; all-fail marks `failed`.
 
 ## Configuration
 
@@ -133,8 +133,8 @@ Settings load from environment with `EXEC_` prefix, plus unprefixed aliases for 
 | `EXEC_LOG_LEVEL` | `INFO` | structlog level |
 | `EXEC_LOG_SINK` | `stdout` | `stdout`, rotating `file`, or `splunk` HEC |
 | `EXEC_LOG_MAX_BYTES` / `EXEC_LOG_BACKUP_COUNT` | `10MB` / 10 | File cap (`10mb`, `1GB`, or a byte count) and how many completed files to keep |
-| `FEATURE_OPENROUTER_MODEL_MATCHER` / `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER` | off | Enable live Model Matcher chat. `FEATURE_OPENROUTER_TRIALS` and `EXEC_FEATURE_OPENROUTER_TRIALS` are fallbacks. |
-| `OPENROUTER_API_KEY` / `EXEC_OPENROUTER_API_KEY` | — | Required for live Model Matcher runs |
+| `FEATURE_OPENROUTER_QUICK_COMPARE` / `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE` | off | Enable live Quick Compare chat. `FEATURE_OPENROUTER_TRIALS` and `EXEC_FEATURE_OPENROUTER_TRIALS` are fallbacks. |
+| `OPENROUTER_API_KEY` / `EXEC_OPENROUTER_API_KEY` | — | Required for live Quick Compare runs |
 | `OPENROUTER_CHAT_URL` / `EXEC_OPENROUTER_CHAT_URL` | OpenRouter chat/completions | Chat endpoint |
 
 ## Cutover from TS mock
@@ -156,7 +156,7 @@ See [Phased Roadmap](./phases.md) for full detail. High-level additions:
 |-------|------|
 | 1 | Eval runtime, job database, live chat (done) |
 | Launch | MongoDB, live modes, readiness, lost-job handling |
-| Callbacks | `POST /api/internal/evaluations/{runId}/status`, `/trace`, `/result` |
+| Callbacks | `POST /api/internal/benchmarks/{runId}/status`, `/trace`, `/result` |
 | After deploy | Metrics, runbook, then a second process |
 
 Sandbox containers, BullMQ, DeepEval, TruLens, LangSmith, and Bedrock SDKs are withdrawn. See the [implementation plan](implementation-plan.md).

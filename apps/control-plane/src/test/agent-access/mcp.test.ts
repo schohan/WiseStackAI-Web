@@ -30,8 +30,8 @@ vi.mock("../../lib/db-config", () => ({
 const userId = new ObjectId();
 const orgId = new ObjectId();
 const matchId = new ObjectId();
-const evaluationId = new ObjectId();
-let getMatcherCalls = 0;
+const benchmarkId = new ObjectId();
+let getQuickCompareCalls = 0;
 
 function rawKey(label: string): string {
   return `wsk_${label.padEnd(32, "b").slice(0, 32)}`;
@@ -62,17 +62,17 @@ function services(options?: { credits?: boolean }): ToolServices {
         if (options?.credits) throw new InsufficientCreditsError(0, 12);
         return { _id: matchId, status: "queued" } as never;
       },
-      getModelMatcher: async () => {
-        getMatcherCalls += 1;
+      getQuickCompare: async () => {
+        getQuickCompareCalls += 1;
         return { _id: matchId, status: "completed" } as never;
       },
       setWinner: async () => ({}) as never,
     },
-    evaluations: {
+    benchmarks: {
       getEstimatedCreditCost: async () => ({}) as never,
-      createEvaluation: async () => ({ _id: evaluationId, status: "active" }) as never,
-      runEvaluation: async () => ({ _id: evaluationId, status: "queued", runId: "run_1" }) as never,
-      getEvaluation: async () => ({ _id: evaluationId, status: "completed" }) as never,
+      createBenchmark: async () => ({ _id: benchmarkId, status: "active" }) as never,
+      runBenchmark: async () => ({ _id: benchmarkId, status: "queued", runId: "run_1" }) as never,
+      getBenchmark: async () => ({ _id: benchmarkId, status: "completed" }) as never,
       getResults: async () => ({ results: [], total: 0, skip: 0, limit: 100 }),
     },
     billing: { getBalance: async () => 42, getBillingStatus: async () => ({ creditBalance: 42 }) as never },
@@ -126,7 +126,7 @@ afterAll(async () => {
 beforeEach(async () => {
   mockGetSession.mockReset();
   mockGetSession.mockResolvedValue(null);
-  getMatcherCalls = 0;
+  getQuickCompareCalls = 0;
   await db.collection("memberships").deleteMany({});
   await db.collection(ORGANIZATIONS_COLLECTION).deleteMany({});
   await db.collection(API_KEYS_COLLECTION).deleteMany({});
@@ -151,10 +151,10 @@ beforeEach(async () => {
     createdAt: new Date(),
   });
   await db.collection(SYSTEM_CONFIG_COLLECTION).updateOne(
-    { key: "enableCustomEvaluation", scope: "global" },
+    { key: "enableCustomBenchmark", scope: "global" },
     {
       $set: {
-        key: "enableCustomEvaluation",
+        key: "enableCustomBenchmark",
         value: { mode: "all", tenantIds: [] },
         valueType: "json",
         scope: "global",
@@ -175,7 +175,7 @@ beforeEach(async () => {
 describe("MCP server", () => {
   it("lists the catalog tools", async () => {
     const raw = rawKey("list");
-    await insertKey(raw, ["billing.view", "modelMatcher.run", "evaluation.run"]);
+    await insertKey(raw, ["billing.view", "quickCompare.run", "benchmark.run"]);
     const client = await connect(raw);
     const listed = await client.listTools();
     expect(listed.tools.map((tool) => tool.name).sort()).toEqual(
@@ -195,32 +195,32 @@ describe("MCP server", () => {
     await client.close();
   });
 
-  it("returns matcher and evaluation ids without polling", async () => {
+  it("returns matcher and benchmark ids without polling", async () => {
     const raw = rawKey("runs");
-    await insertKey(raw, ["modelMatcher.run", "evaluation.run"]);
+    await insertKey(raw, ["quickCompare.run", "benchmark.run"]);
     const client = await connect(raw);
     const match = await client.callTool({
-      name: "run_model_matcher",
+      name: "run_quick_compare",
       arguments: { presetId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
     });
-    const evaluation = await client.callTool({
-      name: "run_evaluation",
-      arguments: { evaluationId: evaluationId.toString() },
+    const benchmark = await client.callTool({
+      name: "run_benchmark",
+      arguments: { benchmarkId: benchmarkId.toString() },
     });
     expect(JSON.parse((match.content as { text: string }[])[0].text).matchId).toBe(matchId.toString());
-    expect(JSON.parse((evaluation.content as { text: string }[])[0].text).evaluationId).toBe(
-      evaluationId.toString(),
+    expect(JSON.parse((benchmark.content as { text: string }[])[0].text).benchmarkId).toBe(
+      benchmarkId.toString(),
     );
-    expect(getMatcherCalls).toBe(0);
+    expect(getQuickCompareCalls).toBe(0);
     await client.close();
   });
 
   it("returns INSUFFICIENT_CREDITS from a run", async () => {
     const raw = rawKey("poor");
-    await insertKey(raw, ["modelMatcher.run"]);
+    await insertKey(raw, ["quickCompare.run"]);
     const client = await connect(raw, services({ credits: true }));
     const result = await client.callTool({
-      name: "run_model_matcher",
+      name: "run_quick_compare",
       arguments: { presetId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
     });
     expect(result.isError).toBe(true);
@@ -228,12 +228,12 @@ describe("MCP server", () => {
     await client.close();
   });
 
-  it("blocks a key that lacks modelMatcher.run", async () => {
+  it("blocks a key that lacks quickCompare.run", async () => {
     const raw = rawKey("readonly");
-    await insertKey(raw, ["modelMatcher.read"]);
+    await insertKey(raw, ["quickCompare.read"]);
     const client = await connect(raw);
     const result = await client.callTool({
-      name: "run_model_matcher",
+      name: "run_quick_compare",
       arguments: { presetId: new ObjectId().toString(), categoryId: "chat", prompt: "Hi" },
     });
     expect(result.isError).toBe(true);

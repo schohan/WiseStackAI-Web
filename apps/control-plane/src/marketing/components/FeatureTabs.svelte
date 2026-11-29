@@ -41,7 +41,7 @@
         },
         {
           icon: "recommendation",
-          name: "Model Matcher",
+          name: "Quick Compare",
           description:
             "When enabled, compare model responses to the same prompt, review judgments, and record a winner.",
         },
@@ -67,7 +67,7 @@
           icon: "history",
           name: "Decision History & Audit Trail",
           description:
-            "Review selected champions and their recorded rationale in the workspace.",
+            "Review selected approved models and their recorded rationale in the workspace.",
         },
       ],
     },
@@ -167,7 +167,7 @@
           icon: "rbac",
           name: "Decision Governance",
           description:
-            "Capture champions, selection rationale, policy warnings, override reasons, and actor history.",
+            "Capture approved models, selection rationale, policy warnings, override reasons, and actor history.",
         },
         {
           icon: "integrations",

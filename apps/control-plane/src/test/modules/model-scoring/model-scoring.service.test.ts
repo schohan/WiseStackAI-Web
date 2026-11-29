@@ -25,7 +25,7 @@ function inferenceDoc(partial: Record<string, unknown>) {
     capabilities: ["Chat", "Text-to-text"],
     context_length: 128_000,
     pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
-    benchmarks: {
+    leaderboardScores: {
       mmluPro: 70,
       gpqa: 70,
       ifBench: 70,
@@ -86,7 +86,7 @@ describe("ModelScoringService", () => {
         name: "Weak",
         providerSlug: "acme",
         pricing: { input1kTokens: 0.05, output1kTokens: 0.05, currency: "USD" },
-        benchmarks: { mmluPro: 20, artificialAnalysisIntelligenceIndex: 20 },
+        leaderboardScores: { mmluPro: 20, artificialAnalysisIntelligenceIndex: 20 },
         context_length: 8_000,
       }),
       inferenceDoc({
@@ -94,7 +94,7 @@ describe("ModelScoringService", () => {
         name: "Strong",
         providerSlug: "acme",
         pricing: { input1kTokens: 0.001, output1kTokens: 0.001, currency: "USD" },
-        benchmarks: {
+        leaderboardScores: {
           mmluPro: 95,
           gpqa: 95,
           ifBench: 95,

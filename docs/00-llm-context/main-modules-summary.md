@@ -18,13 +18,13 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 6 | Invite | Tenant Lifecycle | `/api/invites/*` | `invites` | Partial |
 | 7 | Project | Core Domain | `/api/orgs/:orgId/teams/:teamId/projects/*` | `projects` | Implemented |
 | 8 | Preset | Core Domain | `/api/orgs/:orgId/presets/*` | `presets` | Partial |
-| 8a | Evaluation Scenarios | Core Domain | `/api/orgs/:orgId/evaluation-scenarios/*` | `evaluationScenarios` | Implemented |
+| 8a | Benchmark Scenarios | Core Domain | `/api/orgs/:orgId/benchmark-scenarios/*` | `benchmarkScenarios` | Implemented |
 | 9 | Golden Dataset | Core Domain | `/api/orgs/:orgId/datasets/*` | `goldenDatasets`, `goldenDatasetVersions` | Implemented |
 | 9a | Golden Synthesis | Core Domain | `/api/orgs/:orgId/datasets/synthesis-jobs/*`, `/documents` | `goldenSynthesisJobs`, `datasetSourceDocuments` | Implemented |
-| 10 | Evaluation | Core Domain | `/api/orgs/:orgId/evaluations/*` | `evaluations`, `evaluationResults` | Partial |
+| 10 | Benchmark | Core Domain | `/api/orgs/:orgId/benchmarks/*` | `benchmarks`, `benchmarkResults` | Partial |
 | 11 | Model Registry | Core Domain | `/api/models/*`, `/api/providers/*`, `/api/registry/*`, `/api/admin/*` | `stagedModels`, `providers`, `inferenceModels` | Partial |
-| 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/model-matcher/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
-| 11d | Model Matcher | Core Domain | `/api/orgs/:orgId/model-matcher/*`, `/api/admin/ops/model-matcher-jobs` | `modelMatchers` | Phase C |
+| 11a | Model Scoring | Core Domain | `/api/admin/scoring/*`, `/api/orgs/:orgId/quick-compare/preview` | `inferenceModels.scoring`, `systemConfig.modelScoring` | Phase A |
+| 11d | Quick Compare | Core Domain | `/api/orgs/:orgId/quick-compare/*`, `/api/admin/ops/quick-compare-jobs` | `quickCompares` | Phase C |
 | 11e | Prompts | Core Domain | `/app/prompts`, `/api/orgs/:orgId/prompt-templates/*` | `promptTemplates` | Shipped |
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
@@ -42,7 +42,7 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 23 | Cross-service contracts | Control Plane | — (imported by API/client/mock) | — | Partial |
 | 24 | Eval orchestrator | Control Plane | — (design only; runtime is HTTP client) | — | Planned |
 | 25 | Trace metadata | Control Plane | — (internal) + callback handlers | `traces`, `traceEvents` (planned) | Planned |
-| 26 | Realtime (SSE) | Control Plane | `/api/orgs/.../evaluations/:runId/stream` | — | Planned |
+| 26 | Realtime (SSE) | Control Plane | `/api/orgs/.../benchmarks/:runId/stream` | — | Planned |
 | 27 | Metrics aggregation | Control Plane | — (internal) + UI consumption | `metrics_runs`, `metrics_rollups` (planned) | Planned |
 
 Registry refresh runs are not a separate index row. Definitions live in superadmin **Jobs** (`platformJobs`, `/app/admin/jobs`); each run is stored in `registryRefreshJobs` and executed by the in-process worker.
@@ -69,7 +69,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 ### 2. RBAC — Partial
 
-**Responsibility:** Permission evaluation for every authenticated request.
+**Responsibility:** Permission benchmark for every authenticated request.
 
 - Loads memberships for `(userId, organizationId, teamId?)`
 - Resolves role → permissions via `rolePermissions` join
@@ -78,7 +78,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Org admins can create custom roles from the global permission set (Enterprise tier; not implemented)
 - Enforcement lives in `apps/control-plane/src/lib/middleware/rbac.ts` (`requirePermission`, `requireSuperadmin`) plus `rbac.schema.ts` seeds — there is no separate `rbac.repository` / `rbac.service`
 
-**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `modelMatcher.run`, `modelMatcher.read`, `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete` (planned, UC-1.14), `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
+**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `benchmark.run`, `benchmark.read`, `benchmark.export`, `quickCompare.run`, `quickCompare.read`, `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete` (planned, UC-1.14), `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
 
 ---
 
@@ -138,7 +138,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 ### 7. Project — Implemented
 
-**Responsibility:** Team-scoped folder for presets, datasets, and evaluations. **Not** a scenario workspace (workspaces are `presets` with `scenarioId`).
+**Responsibility:** Team-scoped folder for presets, datasets, and benchmarks. **Not** a scenario workspace (workspaces are `presets` with `scenarioId`).
 
 - System use case: SYS-8
 - Scoped to `organizationId` + `teamId`
@@ -162,27 +162,27 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 ---
 
-### 8a. Evaluation Scenarios — Implemented
+### 8a. Benchmark Scenarios — Implemented
 
-**Responsibility:** Global catalog of evaluation types (~60) used when creating a workspace.
+**Responsibility:** Global catalog of benchmark types (~60) used when creating a workspace.
 
-- `GET /api/orgs/:orgId/evaluation-scenarios` lists/filters; detail by `scenarioId`
-- Collection `evaluationScenarios` is global (not tenant-scoped)
+- `GET /api/orgs/:orgId/benchmark-scenarios` lists/filters; detail by `scenarioId`
+- Collection `benchmarkScenarios` is global (not tenant-scoped)
 - New workspace picks a catalog `id` as `scenarioId` on the preset; display name and Mongo `_id` are independent
 
-**See:** `apps/control-plane/src/lib/modules/evaluation-scenarios/`
+**See:** `apps/control-plane/src/lib/modules/benchmark-scenarios/`
 
 ---
 
 ### 9. Golden Dataset
 
-**Responsibility:** Upload, version, and validate domain-specific test data for evaluations.
+**Responsibility:** Upload, version, and validate domain-specific test data for benchmarks.
 
 - Application use cases: UC-1.6, UC-1.12 (synthesis intake)
 - Intake: file upload, sample-catalog copy, or golden synthesis (documents/contexts)
 - Stores metadata in MongoDB (`goldenDatasets` + `goldenDatasetVersions` with embedded samples)
 - Versioned (immutable versions, new upload = new version)
-- Contains: input prompts, expected outputs (ground truth), evaluation criteria; synthesized rows may include `context`, `sourceFile`, `metadata.synthesis`
+- Contains: input prompts, expected outputs (ground truth), benchmark criteria; synthesized rows may include `context`, `sourceFile`, `metadata.synthesis`
 
 **Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `name`, `currentVersion`, `format`, `status`
 
@@ -206,18 +206,18 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 ---
 
-### 10. Evaluation — Partial
+### 10. Benchmark — Partial
 
-**Responsibility:** Orchestrate **custom** evaluation runs against golden datasets from the **Control Plane**.
+**Responsibility:** Orchestrate **custom** benchmark runs against golden datasets from the **Control Plane**.
 
 - Application use case: UC-1.7
-- **Current runtime:** `POST .../evaluations/:id/run` submits via **`evaluation-backend-client`** (HTTP) to `EVALUATION_BACKEND_URL` / mock Execution Plane. No BullMQ/Redis.
+- **Current runtime:** `POST .../benchmarks/:id/run` submits via **`benchmark-backend-client`** (HTTP) to `BENCHMARK_BACKEND_URL` / mock Execution Plane. No BullMQ/Redis.
 - Target design: **202** + `runId`, statuses `queued` → `running` → `completed` | `failed` | `cancelled`, push callbacks and trace batches
-- Per-sample rows in `evaluationResults`; workspace-scoped UI under `/app/workspaces/[id]/evaluations`
+- Per-sample rows in `benchmarkResults`; workspace-scoped UI under `/app/workspaces/[id]/benchmarks`
 
 **Key fields:** `_id`, `organizationId`, `teamId`, `projectId`, `presetId`, `datasetId`, `modelIds`, `status`, `progress`, `recommendations`, …
 
-**See:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/03-modules/evaluation/module-context.md`](../03-modules/evaluation/module-context.md)
+**See:** [`docs/02-architecture/05-eval-pipeline.md`](../02-architecture/05-eval-pipeline.md), [`docs/03-modules/benchmark/module-context.md`](../03-modules/benchmark/module-context.md)
 
 ---
 
@@ -241,9 +241,9 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 
 ### 11a. Model Scoring — Phase A
 
-**Responsibility:** Computes a WiseStack **model score** on live `inferenceModels` so Model Matcher can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100).
+**Responsibility:** Computes a WiseStack **model score** on live `inferenceModels` so Quick Compare can pick the top N models in a category. Superadmins edit global weights and a per-model **manual boost** (additive 0–100).
 
-Live trial **runs** are implemented as mock jobs in [Model Matcher](#11d-model-matcher--phase-b). Scoring itself remains ranking + admin UI + tenant preview.
+Live trial **runs** are implemented as mock jobs in [Quick Compare](#11d-quick-compare--phase-b). Scoring itself remains ranking + admin UI + tenant preview.
 
 ```
 computedScore = 100 * (
@@ -263,7 +263,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 | GET/PUT | `/api/admin/scoring/profile` | superadmin | Weights, top N, recency half-life, categories |
 | POST | `/api/admin/scoring/recompute` | superadmin | Persist scores on all inference models |
 | GET/PATCH | `/api/admin/scoring/models` | superadmin | Paginated scored catalog; PATCH sets `manualBoost` |
-| GET | `/api/orgs/:orgId/model-matcher/preview` | `modelMatcher.read` + `enableModelMatcher` | Top N for category + optional providers |
+| GET | `/api/orgs/:orgId/quick-compare/preview` | `quickCompare.read` + `enableQuickCompare` | Top N for category + optional providers |
 
 **Invariants:** Only promoted inference models are scored. Preview skips `deprecated` / `inactive`. Weights must be non-negative and sum to 1 (±0.001). `manualBoost` 0–100 is additive after computed score so 100 always outranks any computed score.
 
@@ -273,24 +273,24 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ---
 
-### 11d. Model Matcher — Phase C
+### 11d. Quick Compare — Phase C
 
-**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Evaluations inside a workspace. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_MODEL_MATCHER` + `OPENROUTER_API_KEY`; otherwise mock.
+**Responsibility:** Prompt-and-context bake-off against the top N scored models in a category. Sibling to Benchmarks inside a workspace. Create = run; `job_id` === Mongo `_id`. OpenRouter chat on the Execution Plane when `FEATURE_OPENROUTER_QUICK_COMPARE` + `OPENROUTER_API_KEY`; otherwise mock.
 
-- Tenant UI: `/app/workspaces/:id/model-matcher` (wizard + results; legacy `/trials` redirects), gated by `enableModelMatcher` + `modelMatcher.read`
-- APIs: `GET/POST /api/orgs/:orgId/model-matcher`, estimate, GET+sync, cancel, winner, access, preview
-- Credits: 1 per model (`model_matcher`); refund on fail/cancel/orphan; mixed per-model errors stay charged
-- Winner appends resolved catalog `modelId` to a draft evaluation shortlist (successful outputs only)
+- Tenant UI: `/app/workspaces/:id/quick-compare` (wizard + results; legacy `/trials` redirects), gated by `enableQuickCompare` + `quickCompare.read`
+- APIs: `GET/POST /api/orgs/:orgId/quick-compare`, estimate, GET+sync, cancel, winner, access, preview
+- Credits: 1 per model (`quick_compare`); refund on fail/cancel/orphan; mixed per-model errors stay charged
+- Winner appends resolved catalog `modelId` to a draft benchmark shortlist (successful outputs only)
 - Live-run categories: `text-generation`, `reasoning`, `code`, `structured-outputs`, `tools`
-- Ops: `/app/admin/ops` Model Matcher tab
+- Ops: `/app/admin/ops` Quick Compare tab
 
-**See:** [`docs/03-modules/model-matcher/module-context.md`](../03-modules/model-matcher/module-context.md)
+**See:** [`docs/03-modules/quick-compare/module-context.md`](../03-modules/quick-compare/module-context.md)
 
 ---
 
 ### 11b. Model Collections — Implemented
 
-**Responsibility:** Org/team **named lists** of inference catalog models (`inferenceIds`), resolved to catalog `modelIds` for evaluations.
+**Responsibility:** Org/team **named lists** of inference catalog models (`inferenceIds`), resolved to catalog `modelIds` for benchmarks.
 
 - Tenant UI: `/app/collections` (`ModelCollectionsHubPage`), in the main nav next to Datasets. Legacy `/app/registry?tab=collections` redirects there.
 - APIs: `GET/POST /api/orgs/:orgId/model-collections`; per-collection get/update/delete, share, export, eval-models
@@ -303,7 +303,7 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ### 11c. Analysis (Compare) — Partial
 
-**Responsibility:** Multi-dimensional **catalog compare** of 2–10 models (performance, cost, compliance, latency) from published registry data. Distinct from Evaluations and from Model Matcher.
+**Responsibility:** Multi-dimensional **catalog compare** of 2–10 models (performance, cost, compliance, latency) from published registry data. Distinct from Benchmarks and from Quick Compare.
 
 - Application use case: UC-1.4
 - `POST /api/orgs/:orgId/analysis/compare` (`model.browse`); optional `presetId` to augment selection
@@ -316,10 +316,10 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 
 ### 12. Recommendation Engine — Partial
 
-**Responsibility:** Generates three-tier recommendations from evaluation / preset matching.
+**Responsibility:** Generates three-tier recommendations from benchmark / preset matching.
 
 - Produces: **Performance** (max capability), **Budget** (cost-optimized), **Balanced** (best value)
-- Writes `recommendationSets` and fields on evaluations/presets; select APIs exist
+- Writes `recommendationSets` and fields on benchmarks/presets; select APIs exist
 - Each recommendation includes: selected model, projected cost, performance scores, compliance status, rationale summary
 
 ---
@@ -356,19 +356,19 @@ These are Tier 2/3 features. Summary:
 
 | Module | Responsibility |
 | --- | --- |
-| **System Config** | Feature flags (including `enableModelMatcher`), rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. |
+| **System Config** | Feature flags (including `enableQuickCompare`), rate limits, default settings, scoring profile key `modelScoring`. Scoped to global/tier/org. |
 | **Admin** | Superadmin dashboard: tenant listing, platform health, **Jobs** (`/app/admin/jobs`), **Platform Ops** (`/app/admin/ops`: evals, synthesis, execution plane, recent registry refresh runs), registry management (staged / inference / **scoring**), support tools. |
 
 **Jobs (under Admin):** `/app/admin/jobs` and `/api/admin/jobs`. Registry refresh is the first job type. Every job requires an hourly, daily, or weekly UTC schedule and can also be run now. The maintenance route starts due jobs. Runs stay in `registryRefreshJobs`; list/detail/cancel remain on `/api/admin/ops/registry-refresh-jobs`. In-process worker; not a BullMQ queue.
 
 ---
 
-### 23–27. Evaluation pipeline modules (Control Plane)
+### 23–27. Benchmark pipeline modules (Control Plane)
 
 | # | Module | Responsibility |
 | --- | --- | --- |
 | **23** | **Cross-service contracts** | Zod-validated TypeScript types aligned with `contracts/*.schema.json` for every cross-boundary payload. |
-| **24** | **Eval orchestrator** | **Planned.** Current dispatch is HTTP `evaluation-backend-client`. BullMQ producer/consumer is the target design only (`eval-orchestrator/design.md`). |
+| **24** | **Eval orchestrator** | **Planned.** Current dispatch is HTTP `benchmark-backend-client`. BullMQ producer/consumer is the target design only (`eval-orchestrator/design.md`). |
 | **25** | **Trace metadata** | Store and query trace events for a run; diff expected vs actual. Design only. |
 | **26** | **Realtime** | SSE gateway for live progress/trace. Design only. |
 | **27** | **Metrics aggregation** | Per-run metrics, trends, compare runs. Design only. |

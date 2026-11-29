@@ -20,8 +20,8 @@
 	let { orgId, canViewOrg = false, memberId = "" }: Props = $props();
 
 	const REASON_LABEL: Record<string, string> = {
-		evaluation_run: "Evaluation",
-		model_matcher: "Model match",
+		benchmark_run: "Benchmark",
+		quick_compare: "Quick Compare",
 		quick_prompt: "Prompt test",
 		golden_synthesis: "Golden synthesis",
 		drift_monitor: "Drift monitor",
@@ -111,8 +111,8 @@
 			Activity
 			<select class="form-input mt-1 text-xs py-1" bind:value={reason}>
 				<option value="">All</option>
-				<option value="evaluation_run">Evaluation</option>
-				<option value="model_matcher">Model match</option>
+				<option value="benchmark_run">Benchmark</option>
+				<option value="quick_compare">Quick Compare</option>
 				<option value="quick_prompt">Prompt test</option>
 				<option value="golden_synthesis">Golden synthesis</option>
 			</select>

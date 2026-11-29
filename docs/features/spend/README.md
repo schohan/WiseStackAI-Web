@@ -22,7 +22,7 @@ Shows how tenant credits were spent, and, for superadmins, what upstream provide
 | Neighbor | Relationship |
 | --- | --- |
 | Billing | Writes the credit ledger. Spend reads it. |
-| Evaluations, model matcher, quick prompt, golden synthesis | Pass the actor into `deductCredits`. Eval, matcher, and prompt also record provider dollars when the provider reports them. |
+| Benchmarks, Quick Compare, quick prompt, golden synthesis | Pass the actor into `deductCredits`. Eval, matcher, and prompt also record provider dollars when the provider reports them. |
 | FinOps | Projects catalog cost. It does not read these two meters. |
 
 ## Status

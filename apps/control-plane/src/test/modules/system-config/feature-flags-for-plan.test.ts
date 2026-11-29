@@ -11,9 +11,9 @@ import { ORGANIZATIONS_COLLECTION } from "../../../lib/modules/organization/orga
 import { SYSTEM_CONFIG_COLLECTION } from "../../../lib/modules/system-config/system-config.schema.js";
 import { updateFeatureRelease } from "../../../lib/modules/admin/feature-release.service.js";
 import {
-  guardEvaluationsApi,
-  isEvaluationsEnabled,
-} from "../../../lib/features/evaluations/workflows/runs/evaluation-access.js";
+  guardBenchmarksApi,
+  isBenchmarksEnabled,
+} from "../../../lib/features/benchmarks/workflows/runs/benchmark-access.js";
 
 describe("feature flags follow release settings and current plan ids", () => {
   beforeAll(async () => {
@@ -41,10 +41,10 @@ describe("feature flags follow release settings and current plan ids", () => {
     const { db, orgId } = await seedOrg("starter");
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableModelMatcher")).toBe(false);
-    expect(await flags.isFeatureEnabled(orgId, "enableCustomEvaluation")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableQuickCompare")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableCustomBenchmark")).toBe(false);
     expect(await flags.isFeatureEnabled(orgId, "enableDriftMonitoring")).toBe(false);
-    const blocked = await guardEvaluationsApi(db, orgId);
+    const blocked = await guardBenchmarksApi(db, orgId);
     expect(blocked?.status).toBe(403);
   });
 
@@ -52,7 +52,7 @@ describe("feature flags follow release settings and current plan ids", () => {
     await clearTestDb();
     const { db, orgId } = await seedOrg("starter");
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
-      key: "enableModelMatcher",
+      key: "enableQuickCompare",
       value: true,
       valueType: "boolean",
       scope: "tier",
@@ -60,21 +60,21 @@ describe("feature flags follow release settings and current plan ids", () => {
     });
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableModelMatcher")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableQuickCompare")).toBe(false);
   });
 
   it("turns a release feature on for every tenant", async () => {
     await clearTestDb();
     const { db, orgId } = await seedOrg("free");
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
-      key: "enableModelMatcher",
+      key: "enableQuickCompare",
       value: { mode: "all", tenantIds: [] },
       valueType: "json",
       scope: "global",
     });
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(orgId, "enableModelMatcher")).toBe(true);
+    expect(await flags.isFeatureEnabled(orgId, "enableQuickCompare")).toBe(true);
   });
 
   it("turns a release feature on only for selected tenants", async () => {
@@ -89,7 +89,7 @@ describe("feature flags follow release settings and current plan ids", () => {
     await updateFeatureRelease(
       db,
       {
-        key: "enableCustomEvaluation",
+        key: "enableCustomBenchmark",
         mode: "selected",
         tenantIds: [selected.toString()],
       },
@@ -97,10 +97,10 @@ describe("feature flags follow release settings and current plan ids", () => {
     );
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(selected, "enableCustomEvaluation")).toBe(true);
-    expect(await flags.isFeatureEnabled(other, "enableCustomEvaluation")).toBe(false);
-    expect(await isEvaluationsEnabled(db, selected)).toBe(true);
-    expect(await isEvaluationsEnabled(db, other)).toBe(false);
+    expect(await flags.isFeatureEnabled(selected, "enableCustomBenchmark")).toBe(true);
+    expect(await flags.isFeatureEnabled(other, "enableCustomBenchmark")).toBe(false);
+    expect(await isBenchmarksEnabled(db, selected)).toBe(true);
+    expect(await isBenchmarksEnabled(db, other)).toBe(false);
   });
 
   it("clears a stale force-off when a selected list includes that tenant", async () => {
@@ -114,14 +114,14 @@ describe("feature flags follow release settings and current plan ids", () => {
     ]);
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertMany([
       {
-        key: "enableModelMatcher",
+        key: "enableQuickCompare",
         value: false,
         valueType: "boolean",
         scope: "org",
         scopeId: selected.toString(),
       },
       {
-        key: "enableModelMatcher",
+        key: "enableQuickCompare",
         value: true,
         valueType: "boolean",
         scope: "org",
@@ -132,7 +132,7 @@ describe("feature flags follow release settings and current plan ids", () => {
     await updateFeatureRelease(
       db,
       {
-        key: "enableModelMatcher",
+        key: "enableQuickCompare",
         mode: "selected",
         tenantIds: [selected.toString()],
       },
@@ -140,10 +140,10 @@ describe("feature flags follow release settings and current plan ids", () => {
     );
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(selected, "enableModelMatcher")).toBe(true);
-    expect(await flags.isFeatureEnabled(held, "enableModelMatcher")).toBe(true);
+    expect(await flags.isFeatureEnabled(selected, "enableQuickCompare")).toBe(true);
+    expect(await flags.isFeatureEnabled(held, "enableQuickCompare")).toBe(true);
     const cleared = await db.collection(SYSTEM_CONFIG_COLLECTION).findOne({
-      key: "enableModelMatcher",
+      key: "enableQuickCompare",
       scope: "org",
       scopeId: selected.toString(),
     });
@@ -161,7 +161,7 @@ describe("feature flags follow release settings and current plan ids", () => {
     ]);
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertMany([
       {
-        key: "enableModelMatcher",
+        key: "enableQuickCompare",
         value: { mode: "off", tenantIds: [] },
         valueType: "json",
         scope: "global",
@@ -173,7 +173,7 @@ describe("feature flags follow release settings and current plan ids", () => {
         scope: "global",
       },
       {
-        key: "enableModelMatcher",
+        key: "enableQuickCompare",
         value: true,
         valueType: "boolean",
         scope: "org",
@@ -189,7 +189,7 @@ describe("feature flags follow release settings and current plan ids", () => {
     ]);
 
     const flags = new SystemConfigService(db);
-    expect(await flags.isFeatureEnabled(forcedOn, "enableModelMatcher")).toBe(true);
+    expect(await flags.isFeatureEnabled(forcedOn, "enableQuickCompare")).toBe(true);
     expect(await flags.isFeatureEnabled(forcedOff, "enableDriftMonitoring")).toBe(false);
   });
 
@@ -234,6 +234,6 @@ describe("feature flags follow release settings and current plan ids", () => {
     const { db, orgId } = await seedOrg("team");
     const flags = new SystemConfigService(db);
     expect(await flags.isFeatureEnabled(orgId, "enableApiAccess")).toBe(true);
-    expect(await flags.isFeatureEnabled(orgId, "enableModelMatcher")).toBe(false);
+    expect(await flags.isFeatureEnabled(orgId, "enableQuickCompare")).toBe(false);
   });
 });

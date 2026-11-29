@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { FIND_ROUTES, formatEvaluationCount } from "../../lib/find";
+	import { FIND_ROUTES, formatBenchmarkCount } from "../../lib/find";
 
 	export interface RecentWorkspaceItem {
 		id: string;
 		name: string;
 		updatedAt: string;
-		evaluationCount: number;
+		benchmarkCount: number;
 		resumeHref?: string;
 	}
 
@@ -66,7 +66,7 @@
 								{workspace.name}
 							</span>
 							<span class="text-xs text-slate-500 dark:text-slate-400 tabular-nums shrink-0">
-								{formatEvaluationCount(workspace.evaluationCount)}
+								{formatBenchmarkCount(workspace.benchmarkCount)}
 							</span>
 						</div>
 						<span class="text-xs text-slate-500 dark:text-slate-400 truncate">

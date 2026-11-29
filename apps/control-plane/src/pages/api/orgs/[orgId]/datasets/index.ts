@@ -48,10 +48,10 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       ? new ObjectId(presetIdParam)
       : undefined;
 
-  const evaluationIdParam = url.searchParams.get("evaluationId");
-  const evaluationId =
-    evaluationIdParam && ObjectId.isValid(evaluationIdParam)
-      ? new ObjectId(evaluationIdParam)
+  const benchmarkIdParam = url.searchParams.get("benchmarkId");
+  const benchmarkId =
+    benchmarkIdParam && ObjectId.isValid(benchmarkIdParam)
+      ? new ObjectId(benchmarkIdParam)
       : undefined;
 
   const teamIdResult = await resolveTeamIdForRequest(
@@ -75,7 +75,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       teamIdResult ?? undefined,
       projectId,
       presetId,
-      evaluationId,
+      benchmarkId,
     );
     return jsonResponse({ datasets });
   } catch {
@@ -121,7 +121,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   const scope =
-    body.scope === "org" || body.scope === "team" || body.scope === "evaluation"
+    body.scope === "org" || body.scope === "team" || body.scope === "benchmark"
       ? body.scope
       : "team";
 
@@ -139,11 +139,11 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         );
   if (teamIdResult instanceof Response) return teamIdResult;
 
-  if (scope === "evaluation") {
-    const evaluationId = body.evaluationId;
-    if (typeof evaluationId !== "string" || !ObjectId.isValid(evaluationId)) {
+  if (scope === "benchmark") {
+    const benchmarkId = body.benchmarkId;
+    if (typeof benchmarkId !== "string" || !ObjectId.isValid(benchmarkId)) {
       return jsonResponse(
-        { error: "evaluationId is required for evaluation-scoped datasets", code: "VALIDATION_ERROR" },
+        { error: "benchmarkId is required for benchmark-scoped datasets", code: "VALIDATION_ERROR" },
         400,
       );
     }
@@ -186,7 +186,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       {
         scope,
         teamId: teamIdResult ? teamIdResult.toString() : null,
-        evaluationId: body.evaluationId as string | undefined,
+        benchmarkId: body.benchmarkId as string | undefined,
         presetId: body.presetId as string | undefined,
         projectId: body.projectId as string | undefined,
         name: (body.name as string).trim(),

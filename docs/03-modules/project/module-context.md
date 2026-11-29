@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Manages project workspaces within teams for organizing presets, golden datasets, evaluations, and decision history.
+Manages project workspaces within teams for organizing presets, golden datasets, benchmarks, and decision history.
 
 ## Public API
 
@@ -43,7 +43,7 @@ Manages project workspaces within teams for organizing presets, golden datasets,
 - Project name must be unique within a team.
 - Projects are scoped to `organizationId` + `teamId`. Every query must include both.
 - Projects support `status`: `active`, `archived`. Archived projects are read-only.
-- Deleting a project archives it (soft delete) — associated presets, datasets, and evaluations are preserved but marked as belonging to an archived project.
+- Deleting a project archives it (soft delete) — associated presets, datasets, and benchmarks are preserved but marked as belonging to an archived project.
 - Project count per team is enforced by tier limits (Free: 2, Team: 10, Platform: 25, Enterprise: unlimited).
 
 ## Document Structure
@@ -73,4 +73,4 @@ Manages project workspaces within teams for organizing presets, golden datasets,
 - **SYS-8:** Create Project
 - **UC-1.3:** Create and Manage Presets (presets belong to projects)
 - **UC-1.6:** Upload and Manage Golden Datasets (datasets belong to projects)
-- **UC-1.7:** Run Custom Evaluation (evaluations belong to projects)
+- **UC-1.7:** Run Custom Benchmark (benchmarks belong to projects)

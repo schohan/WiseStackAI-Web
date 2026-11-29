@@ -1,8 +1,8 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
-import { EVALUATIONS_COLLECTION, type EvaluationDocument } from "../../../evaluations/workflows/runs/evaluation.schema";
-import { EvaluationService } from "../../../evaluations/workflows/runs/evaluation.service";
+import { BENCHMARKS_COLLECTION, type BenchmarkDocument } from "../../../benchmarks/workflows/runs/benchmark.schema";
+import { BenchmarkService } from "../../../benchmarks/workflows/runs/benchmark.service";
 import { NotificationService } from "../../../../modules/notification/notification.service";
 import { DriftRepository } from "./drift.repository";
 import type { DriftAlertDocument, DriftAlertStatus } from "./drift.schema";
@@ -61,8 +61,8 @@ export class DriftService {
 		if (!alert.alternativeModelId || !ObjectId.isValid(alert.alternativeModelId)) {
 			throw new Error("This alert has no eligible challenger");
 		}
-		await this.db.collection(EVALUATIONS_COLLECTION).updateOne(
-			{ _id: alert.evaluationId, organizationId: this.orgId },
+		await this.db.collection(BENCHMARKS_COLLECTION).updateOne(
+			{ _id: alert.benchmarkId, organizationId: this.orgId },
 			{ $addToSet: { shortlistedModelIds: alert.alternativeModelId } },
 		);
 		const updated = await this.repo.updateAlert(id, {
@@ -77,25 +77,25 @@ export class DriftService {
 			action: "drift.alert.challenger_add",
 			resourceType: "drift_alert",
 			resourceId: id,
-			after: { alternativeModelId: alert.alternativeModelId, evaluationId: alert.evaluationId.toString() },
+			after: { alternativeModelId: alert.alternativeModelId, benchmarkId: alert.benchmarkId.toString() },
 			headers: ctx.headers,
 		}));
 		await this.publishLifecycle(updated, "drift.alert.challenger_added");
 		return updated;
 	}
 
-	async triggerReEvaluation(id: ObjectId, ctx: DriftContext): Promise<{
+	async triggerReBenchmark(id: ObjectId, ctx: DriftContext): Promise<{
 		alert: DriftAlertDocument;
-		evaluation?: EvaluationDocument;
+		benchmark?: BenchmarkDocument;
 		prefill?: { workspaceId?: string; modelIds: string[]; triggeredByDriftAlertId: string };
 	}> {
 		const alert = await this.requireAlert(id);
-		const source = await this.db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION)
-			.findOne({ _id: alert.evaluationId, organizationId: this.orgId });
-		if (!source) throw new Error("Watched evaluation not found");
+		const source = await this.db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
+			.findOne({ _id: alert.benchmarkId, organizationId: this.orgId });
+		if (!source) throw new Error("Watched benchmark not found");
 		const modelIds = [alert.currentModelId, alert.alternativeModelId]
 			.filter((value): value is string => Boolean(value && ObjectId.isValid(value)));
-		if (modelIds.length < 2) throw new Error("A valid challenger is required for re-evaluation");
+		if (modelIds.length < 2) throw new Error("A valid challenger is required for re-benchmark");
 		if (!source.canonicalDataset) {
 			return {
 				alert,
@@ -106,11 +106,11 @@ export class DriftService {
 				},
 			};
 		}
-		const evaluations = new EvaluationService(this.db, this.orgId);
-		const evaluation = await evaluations.createEvaluation({
+		const benchmarks = new BenchmarkService(this.db, this.orgId);
+		const benchmark = await benchmarks.createBenchmark({
 			teamId: source.teamId.toString(),
 			presetId: alert.presetId?.toString(),
-			name: `${source.name} — drift re-evaluation`,
+			name: `${source.name} — drift re-benchmark`,
 			description: `Triggered by drift alert ${id.toString()}`,
 			datasetId: source.canonicalDataset.datasetId.toString(),
 			datasetVersion: source.canonicalDataset.datasetVersion,
@@ -119,13 +119,13 @@ export class DriftService {
 			runTrigger: "drift",
 			definitionId: source._id.toString(),
 			runMode: source.runMode ?? "full",
-			evaluationPreset: source.evaluationPreset ?? "balanced",
+			benchmarkPreset: source.benchmarkPreset ?? "balanced",
 			config: source.config ?? source.defaultConfig ?? { metrics: ["accuracy"], runsPerSample: 1 },
 		}, ctx);
-		await evaluations.runEvaluation(evaluation._id, ctx);
+		await benchmarks.runBenchmark(benchmark._id, ctx);
 		const updated = await this.repo.updateAlert(id, {
 			status: "re_evaluating",
-			reEvaluationId: evaluation._id,
+			reBenchmarkId: benchmark._id,
 		});
 		if (!updated) throw new Error("Drift alert not found");
 		await this.audit.log(createAuditEntry({
@@ -134,11 +134,11 @@ export class DriftService {
 			action: "drift.alert.re_evaluate",
 			resourceType: "drift_alert",
 			resourceId: id,
-			after: { reEvaluationId: evaluation._id.toString() },
+			after: { reBenchmarkId: benchmark._id.toString() },
 			headers: ctx.headers,
 		}));
-		await this.publishLifecycle(updated, "drift.alert.re_evaluation_started");
-		return { alert: updated, evaluation };
+		await this.publishLifecycle(updated, "drift.alert.re_benchmark_started");
+		return { alert: updated, benchmark };
 	}
 
 	private async requireAlert(id: ObjectId): Promise<DriftAlertDocument> {
@@ -149,13 +149,13 @@ export class DriftService {
 
 	private async publishLifecycle(
 		alert: DriftAlertDocument,
-		eventType: "drift.alert.acknowledged" | "drift.alert.dismissed" | "drift.alert.challenger_added" | "drift.alert.re_evaluation_started",
+		eventType: "drift.alert.acknowledged" | "drift.alert.dismissed" | "drift.alert.challenger_added" | "drift.alert.re_benchmark_started",
 	): Promise<void> {
 		await new NotificationService(this.db, this.orgId).publish({
 			eventType,
 			title: "Drift alert updated",
 			message: alert.message,
-			href: alert.presetId ? `/app/workspaces/${alert.presetId}/evaluations/${alert.evaluationId}?driftAlert=${alert._id}` : "/app/workspaces",
+			href: alert.presetId ? `/app/workspaces/${alert.presetId}/benchmarks/${alert.benchmarkId}?driftAlert=${alert._id}` : "/app/workspaces",
 			severity: alert.severity,
 			inApp: false,
 			data: { alertId: alert._id.toString(), status: alert.status },

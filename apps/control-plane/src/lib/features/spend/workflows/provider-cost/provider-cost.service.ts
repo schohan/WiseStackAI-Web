@@ -1,9 +1,9 @@
 import { type Db, ObjectId } from "mongodb";
 import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organization.schema";
 import {
-  EVALUATIONS_COLLECTION,
-  EVALUATION_RESULTS_COLLECTION,
-} from "../../../evaluations/workflows/runs/evaluation.schema";
+  BENCHMARKS_COLLECTION,
+  BENCHMARK_RESULTS_COLLECTION,
+} from "../../../benchmarks/workflows/runs/benchmark.schema";
 import { STAGED_MODELS_COLLECTION } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import type { CreditUsageReason } from "../../../billing/workflows/accounts/billing.schema";
 import {
@@ -99,13 +99,13 @@ export async function recordProviderCosts(db: Db, writes: ProviderCostWrite[]): 
   return rows.length;
 }
 
-export function evaluationCostSourceKey(
-  evaluationId: string,
+export function benchmarkCostSourceKey(
+  benchmarkId: string,
   modelId: string,
   sampleIndex: number,
   runIndex: number,
 ): string {
-  return `evaluation:${evaluationId}:${modelId}:${sampleIndex}:${runIndex}`;
+  return `benchmark:${benchmarkId}:${modelId}:${sampleIndex}:${runIndex}`;
 }
 
 export function routeForProvider(
@@ -234,8 +234,8 @@ function parseDateParam(value: string, bound: "from" | "to"): Date {
   return date;
 }
 
-interface StoredEvaluationResult {
-  evaluationId: ObjectId;
+interface StoredBenchmarkResult {
+  benchmarkId: ObjectId;
   organizationId: ObjectId;
   modelId: ObjectId;
   sampleIndex: number;
@@ -249,7 +249,7 @@ interface StoredEvaluationResult {
   createdAt?: Date;
 }
 
-interface StoredEvaluation {
+interface StoredBenchmark {
   _id: ObjectId;
   createdBy?: ObjectId;
   billingRoutes?: Array<BillingRoute & { providerId: string }>;
@@ -258,16 +258,16 @@ interface StoredEvaluation {
 }
 
 /**
- * One-shot copy of evaluation result dollars into providerCostRecords.
- * Matcher and prompt history did not keep provider dollars.
+ * One-shot copy of benchmark result dollars into providerCostRecords.
+ * Quick Compare and prompt history did not keep provider dollars.
  */
 export async function backfillProviderCosts(db: Db): Promise<{ upserted: number }> {
-  const results = db.collection<StoredEvaluationResult>(EVALUATION_RESULTS_COLLECTION);
-  const evaluations = db.collection<StoredEvaluation>(EVALUATIONS_COLLECTION);
+  const results = db.collection<StoredBenchmarkResult>(BENCHMARK_RESULTS_COLLECTION);
+  const benchmarks = db.collection<StoredBenchmark>(BENCHMARKS_COLLECTION);
   let upserted = 0;
   const cursor = results.find({ "metadata.providerCostUsd": { $type: "number" } });
   const batch: ProviderCostWrite[] = [];
-  const evalCache = new Map<string, StoredEvaluation | null>();
+  const evalCache = new Map<string, StoredBenchmark | null>();
   const modelProviders = new Map<string, string | undefined>();
 
   const flush = async () => {
@@ -277,14 +277,14 @@ export async function backfillProviderCosts(db: Db): Promise<{ upserted: number 
 
   for await (const row of cursor) {
     if (!Number.isFinite(row.metadata?.providerCostUsd)) continue;
-    const evalId = row.evaluationId.toString();
-    let evaluation = evalCache.get(evalId);
-    if (evaluation === undefined) {
-      evaluation = await evaluations.findOne(
-        { _id: row.evaluationId },
+    const evalId = row.benchmarkId.toString();
+    let benchmark = evalCache.get(evalId);
+    if (benchmark === undefined) {
+      benchmark = await benchmarks.findOne(
+        { _id: row.benchmarkId },
         { projection: { createdBy: 1, billingRoutes: 1, modelSnapshots: 1 } },
       );
-      evalCache.set(evalId, evaluation);
+      evalCache.set(evalId, benchmark);
     }
     const modelKey = row.modelId.toString();
     let providerId = modelProviders.get(modelKey);
@@ -296,23 +296,23 @@ export async function backfillProviderCosts(db: Db): Promise<{ upserted: number 
       providerId = model?.providerId?.toString();
       modelProviders.set(modelKey, providerId);
     }
-    const route = routeForProvider(evaluation?.billingRoutes, providerId);
+    const route = routeForProvider(benchmark?.billingRoutes, providerId);
     batch.push({
-      sourceKey: evaluationCostSourceKey(
+      sourceKey: benchmarkCostSourceKey(
         evalId,
         row.modelId.toString(),
         row.sampleIndex,
         row.runIndex,
       ),
       organizationId: row.organizationId,
-      ...(evaluation?.createdBy ? { createdBy: evaluation.createdBy } : {}),
+      ...(benchmark?.createdBy ? { createdBy: benchmark.createdBy } : {}),
       activityId: evalId,
-      reason: "evaluation_run" satisfies CreditUsageReason,
+      reason: "benchmark_run" satisfies CreditUsageReason,
       billingProvider: route.billingProvider,
       ...(route.connectionId ? { connectionId: route.connectionId } : {}),
       modelId: row.modelId.toString(),
       displayName:
-        evaluation?.modelSnapshots?.find((snapshot) => snapshot.modelId === modelKey)?.displayName ||
+        benchmark?.modelSnapshots?.find((snapshot) => snapshot.modelId === modelKey)?.displayName ||
         row.metadata?.servedModel ||
         row.modelId.toString(),
       providerCostUsd: row.metadata!.providerCostUsd!,

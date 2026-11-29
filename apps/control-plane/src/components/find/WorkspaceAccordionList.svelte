@@ -1,18 +1,18 @@
 <script lang="ts">
 	import {
 		FIND_ROUTES,
-		formatEvaluationCount,
+		formatBenchmarkCount,
 		isArchivedWorkspace,
-		startEvaluationHref,
+		startBenchmarkHref,
 		workspaceHasDriftMonitoring,
 		workspaceOpenHref,
 		workspaceTargetFromPath,
 		type ScenarioWorkspace,
 		type WorkspaceDetailTab,
-		type WorkspaceEvaluation,
+		type WorkspaceBenchmark,
 		type WorkspaceSectionAccess,
 	} from "../../lib/find";
-	import { listWorkspaceEvaluations } from "../../lib/features/evaluations/ui/evaluation-api";
+	import { listWorkspaceBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import {
 		jumpItemsForTarget,
 		listWorkspaceWorkItems,
@@ -20,9 +20,9 @@
 		type WorkspaceHomeActivity,
 	} from "../../lib/find/workspace-home";
 	import {
-		listWorkspaceModelMatchers,
-		type ModelMatcherRecord,
-	} from "../../lib/model-matcher-api";
+		listWorkspaceQuickCompares,
+		type QuickCompareRecord,
+	} from "../../lib/quick-compare-api";
 
 	interface Props {
 		orgId: string;
@@ -35,7 +35,7 @@
 		onPreview?: (workspaceId: string) => void;
 		/** `compact` is the workspace sidebar. `rich` is the hub list. */
 		variant?: "compact" | "rich";
-		evaluationsByWorkspace?: Record<string, WorkspaceEvaluation[]>;
+		benchmarksByWorkspace?: Record<string, WorkspaceBenchmark[]>;
 		/** Current workspace path, used to highlight the open item. */
 		activePath?: string;
 	}
@@ -48,7 +48,7 @@
 		previewId = null,
 		onPreview,
 		variant = "compact",
-		evaluationsByWorkspace = {},
+		benchmarksByWorkspace = {},
 		activePath = "",
 	}: Props = $props();
 
@@ -60,27 +60,27 @@
 
 	interface LoadedWork {
 		status: "loading" | "ready" | "error";
-		evaluations: WorkspaceEvaluation[];
-		matches: ModelMatcherRecord[];
+		benchmarks: WorkspaceBenchmark[];
+		matches: QuickCompareRecord[];
 	}
 
-	let matcherAccess = $state<SectionAccess>({ enabled: false, canRead: false, canRun: false });
-	let evaluationAccess = $state<SectionAccess>({ enabled: false, canRead: false, canRun: false });
+	let quickCompareAccess = $state<SectionAccess>({ enabled: false, canRead: false, canRun: false });
+	let benchmarkAccess = $state<SectionAccess>({ enabled: false, canRead: false, canRun: false });
 	let accessReady = $state(false);
 	let openIds = $state<string[]>([]);
 	let lastActive = $state("");
 	let closedByUser = $state<string[]>([]);
 	let workById = $state<Record<string, LoadedWork>>({});
 	const rich = $derived(variant === "rich");
-	const modelMatcherVisible = $derived(matcherAccess.enabled && matcherAccess.canRead);
-	const evaluationsVisible = $derived(evaluationAccess.enabled && evaluationAccess.canRead);
+	const quickCompareVisible = $derived(quickCompareAccess.enabled && quickCompareAccess.canRead);
+	const benchmarksVisible = $derived(benchmarkAccess.enabled && benchmarkAccess.canRead);
 	const pathTarget = $derived(workspaceTargetFromPath(activePath));
 
 	function accessFor(workspaceId: string): WorkspaceSectionAccess {
 		const here = workspaceId === activeWorkspaceId;
 		return {
-			modelMatcher: modelMatcherVisible || (here && activeSection === "model-matcher"),
-			evaluations: evaluationsVisible || (here && activeSection === "evaluations"),
+			quickCompare: quickCompareVisible || (here && activeSection === "quick-compare"),
+			benchmarks: benchmarksVisible || (here && activeSection === "benchmarks"),
 		};
 	}
 
@@ -118,23 +118,23 @@
 		let cancelled = false;
 		accessReady = false;
 		void Promise.all([
-			fetch(`/api/orgs/${orgId}/model-matcher/access`)
+			fetch(`/api/orgs/${orgId}/quick-compare/access`)
 				.then((res) => (res.ok ? res.json() : null))
 				.catch(() => null),
-			fetch(`/api/orgs/${orgId}/evaluations/access`)
+			fetch(`/api/orgs/${orgId}/benchmarks/access`)
 				.then((res) => (res.ok ? res.json() : null))
 				.catch(() => null),
-		]).then(([matcher, evaluations]) => {
+		]).then(([matcher, benchmarks]) => {
 			if (cancelled) return;
-			matcherAccess = {
+			quickCompareAccess = {
 				enabled: Boolean(matcher?.enabled),
 				canRead: Boolean(matcher?.canRead),
 				canRun: Boolean(matcher?.canRun),
 			};
-			evaluationAccess = {
-				enabled: Boolean(evaluations?.enabled),
-				canRead: Boolean(evaluations?.canRead),
-				canRun: Boolean(evaluations?.canRun),
+			benchmarkAccess = {
+				enabled: Boolean(benchmarks?.enabled),
+				canRead: Boolean(benchmarks?.canRead),
+				canRun: Boolean(benchmarks?.canRun),
 			};
 			accessReady = true;
 		});
@@ -158,27 +158,27 @@
 
 	async function loadWork(
 		id: string,
-		flags: { evaluations: boolean; matcher: boolean },
+		flags: { benchmarks: boolean; matcher: boolean },
 	) {
 		workById = {
 			...workById,
-			[id]: { status: "loading", evaluations: [], matches: [] },
+			[id]: { status: "loading", benchmarks: [], matches: [] },
 		};
-		const [evaluations, matches] = await Promise.all([
-			flags.evaluations
-				? listWorkspaceEvaluations(orgId, id).catch(() => null)
-				: Promise.resolve([] as WorkspaceEvaluation[]),
+		const [benchmarks, matches] = await Promise.all([
+			flags.benchmarks
+				? listWorkspaceBenchmarks(orgId, id).catch(() => null)
+				: Promise.resolve([] as WorkspaceBenchmark[]),
 			flags.matcher
-				? listWorkspaceModelMatchers(orgId, id).catch(() => null)
-				: Promise.resolve([] as ModelMatcherRecord[]),
+				? listWorkspaceQuickCompares(orgId, id).catch(() => null)
+				: Promise.resolve([] as QuickCompareRecord[]),
 		]);
 		const failed =
-			(flags.evaluations && evaluations === null) || (flags.matcher && matches === null);
+			(flags.benchmarks && benchmarks === null) || (flags.matcher && matches === null);
 		workById = {
 			...workById,
 			[id]: {
 				status: failed ? "error" : "ready",
-				evaluations: evaluations ?? [],
+				benchmarks: benchmarks ?? [],
 				matches: matches ?? [],
 			},
 		};
@@ -192,7 +192,7 @@
 
 	function jumpItems(id: string, loaded: LoadedWork | undefined): WorkspaceHomeActivity[] {
 		if (!loaded || loaded.status !== "ready") return [];
-		const items = listWorkspaceWorkItems(id, loaded.evaluations, loaded.matches);
+		const items = listWorkspaceWorkItems(id, loaded.benchmarks, loaded.matches);
 		if (id !== activeWorkspaceId) return items.slice(0, WORKSPACE_JUMP_LIMIT);
 		return jumpItemsForTarget(items, pathTarget);
 	}
@@ -202,15 +202,15 @@
 		for (const id of openIds) {
 			if (workById[id]) continue;
 			const access = accessFor(id);
-			if (!access.evaluations && !access.modelMatcher) continue;
-			void loadWork(id, { evaluations: access.evaluations, matcher: access.modelMatcher });
+			if (!access.benchmarks && !access.quickCompare) continue;
+			void loadWork(id, { benchmarks: access.benchmarks, matcher: access.quickCompare });
 		}
 	});
 
 	function itemIsCurrent(workspaceId: string, item: WorkspaceHomeActivity): boolean {
 		if (workspaceId !== activeWorkspaceId) return false;
-		if (item.kind === "evaluation" && pathTarget.evaluationId) {
-			return item.id === `evaluation:${pathTarget.evaluationId}`;
+		if (item.kind === "benchmark" && pathTarget.benchmarkId) {
+			return item.id === `benchmark:${pathTarget.benchmarkId}`;
 		}
 		if (item.kind === "match" && pathTarget.matchId) {
 			return item.id === `match:${pathTarget.matchId}`;
@@ -240,11 +240,11 @@
 		{@const open = isOpen(workspace._id)}
 		{@const panelId = `workspace-sections-${workspace._id}`}
 		{@const access = accessFor(workspace._id)}
-		{@const showItems = access.evaluations || access.modelMatcher}
+		{@const showItems = access.benchmarks || access.quickCompare}
 		{@const loaded = workById[workspace._id]}
 		{@const items = jumpItems(workspace._id, loaded)}
 		{@const highlighted = previewId === workspace._id || activeWorkspaceId === workspace._id}
-		{@const evs = evaluationsByWorkspace[workspace._id] ?? []}
+		{@const evs = benchmarksByWorkspace[workspace._id] ?? []}
 		{@const drift = workspaceHasDriftMonitoring(evs)}
 		{@const settingsCurrent =
 			workspace._id === activeWorkspaceId && activeSection === "settings"}
@@ -296,7 +296,7 @@
 									{#if workspace.description}
 										{workspace.description}
 									{:else}
-										{formatEvaluationCount(evs.length)}
+										{formatBenchmarkCount(evs.length)}
 										{#if drift}
 											<span class="text-slate-400"> · Drift</span>
 										{/if}
@@ -310,7 +310,7 @@
 							{/if}
 							{#if workspace.description || !onPreview}
 								<p class="truncate text-xs text-slate-400 dark:text-slate-500">
-									{formatEvaluationCount(evs.length)}
+									{formatBenchmarkCount(evs.length)}
 									{#if drift}
 										· Drift
 									{/if}
@@ -353,20 +353,20 @@
 								</button>
 							</li>
 						{:else if items.length === 0}
-							{#if access.evaluations && evaluationAccess.canRun}
+							{#if access.quickCompare && quickCompareAccess.canRun}
 								<li>
-									<a href={startEvaluationHref(workspace._id)} class={sectionClass(false)}>
-										New evaluation
+									<a
+										href={FIND_ROUTES.workspaceQuickCompareNew(workspace._id)}
+										class={sectionClass(false)}
+									>
+										New Quick Compare
 									</a>
 								</li>
 							{/if}
-							{#if access.modelMatcher && matcherAccess.canRun}
+							{#if access.benchmarks && benchmarkAccess.canRun}
 								<li>
-									<a
-										href={FIND_ROUTES.workspaceModelMatcherNew(workspace._id)}
-										class={sectionClass(false)}
-									>
-										New match
+									<a href={startBenchmarkHref(workspace._id)} class={sectionClass(false)}>
+										New benchmark
 									</a>
 								</li>
 							{/if}
@@ -391,7 +391,7 @@
 										</span>
 										<span class="mt-0.5 flex items-center gap-1.5">
 											<span class="text-[11px] text-slate-500 dark:text-slate-400">
-												{item.kind === "evaluation" ? "Eval" : "Match"}
+												{item.kind === "benchmark" ? "Benchmark" : "Quick Compare"}
 											</span>
 											<span class="badge {item.statusClass} px-1.5 py-0 text-[10px]">
 												{item.statusLabel}
@@ -400,20 +400,20 @@
 									</a>
 								</li>
 							{/each}
-							{#if access.evaluations && evaluationAccess.canRun}
+							{#if access.quickCompare && quickCompareAccess.canRun}
 								<li>
-									<a href={startEvaluationHref(workspace._id)} class={sectionClass(false)}>
-										New evaluation
+									<a
+										href={FIND_ROUTES.workspaceQuickCompareNew(workspace._id)}
+										class={sectionClass(false)}
+									>
+										New Quick Compare
 									</a>
 								</li>
 							{/if}
-							{#if access.modelMatcher && matcherAccess.canRun}
+							{#if access.benchmarks && benchmarkAccess.canRun}
 								<li>
-									<a
-										href={FIND_ROUTES.workspaceModelMatcherNew(workspace._id)}
-										class={sectionClass(false)}
-									>
-										New match
+									<a href={startBenchmarkHref(workspace._id)} class={sectionClass(false)}>
+										New benchmark
 									</a>
 								</li>
 							{/if}

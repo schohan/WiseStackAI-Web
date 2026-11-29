@@ -184,7 +184,7 @@
 			<div class="flex flex-wrap items-center gap-2">
 				{#if useHref && selectReadyDatasetVersion(dataset, selectedVersion)}
 					<a class="btn btn--primary text-sm" href={useHref(selectedVersion)}>
-						Use v{selectedVersion} in evaluation
+						Use v{selectedVersion} in benchmark
 					</a>
 				{/if}
 				{#if canEdit}

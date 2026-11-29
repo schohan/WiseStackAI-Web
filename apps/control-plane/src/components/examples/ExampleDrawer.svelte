@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
-	import { TICKET_ROUTING_SCENARIO_ID } from "../../lib/features/evaluations/workflows/runs/ticket-routing";
+	import { TICKET_ROUTING_SCENARIO_ID } from "../../lib/features/benchmarks/workflows/runs/ticket-routing";
 
 	interface ExampleCard {
 		key: string;
-		kind: "evaluation" | "model-match";
+		kind: "benchmark" | "model-match";
 		scenarioId: string;
 		title: string;
 		description: string;
@@ -20,7 +20,7 @@
 	}
 
 	interface Props {
-		kind: "evaluation" | "model-match";
+		kind: "benchmark" | "model-match";
 		orgId: string;
 		workspaceId: string;
 		teamId?: string;
@@ -84,7 +84,7 @@
 		});
 		const payload = (await res.json()) as {
 			error?: string;
-			evaluationId?: string;
+			benchmarkId?: string;
 			copied?: boolean;
 			prompt?: string;
 			context?: string;
@@ -104,10 +104,10 @@
 		try {
 			const payload = await post(item);
 			if (!payload?.copied) return;
-			if (payload.evaluationId) {
-				window.location.href = FIND_ROUTES.workspaceEvaluationNew(
+			if (payload.benchmarkId) {
+				window.location.href = FIND_ROUTES.workspaceBenchmarkNew(
 					workspaceId,
-					{ evaluationId: payload.evaluationId },
+					{ benchmarkId: payload.benchmarkId },
 				);
 				return;
 			}
@@ -136,9 +136,9 @@
 			<div>
 				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Examples</h2>
 				<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">
-					{kind === "evaluation"
-					? "See a worked example or start an evaluation with your own dataset."
-					: "Load an example prompt and edit it before running a match."}
+					{kind === "benchmark"
+					? "See a worked example or start a benchmark with your own dataset."
+					: "Load an example prompt and edit it before running a Quick Compare."}
 				</p>
 			</div>
 			<button type="button" class="btn text-xs" onclick={onclose}>Close</button>
@@ -169,12 +169,12 @@
 									disabled={busy === item.key}
 									onclick={() => useSetup(item)}
 								>
-									{busy === item.key ? "Loading…" : item.kind === "evaluation" ? "Use your own data" : "Edit example prompt"}
+									{busy === item.key ? "Loading…" : item.kind === "benchmark" ? "Use your own data" : "Edit example prompt"}
 								</button>
 							{/if}
-							{#if item.status === "completed" || (item.kind === "evaluation" && item.scenarioId === TICKET_ROUTING_SCENARIO_ID)}
-								<a class="text-xs font-medium text-primary hover:underline" href={`/app/examples/${item.kind === "evaluation" ? "evaluations" : "model-matches"}/${encodeURIComponent(item.scenarioId)}`}>
-									{item.kind === "evaluation" && item.scenarioId === TICKET_ROUTING_SCENARIO_ID ? "See worked example" : "View example results"}
+							{#if item.status === "completed" || (item.kind === "benchmark" && item.scenarioId === TICKET_ROUTING_SCENARIO_ID)}
+								<a class="text-xs font-medium text-primary hover:underline" href={`/app/examples/${item.kind === "benchmark" ? "benchmarks" : "model-matches"}/${encodeURIComponent(item.scenarioId)}`}>
+									{item.kind === "benchmark" && item.scenarioId === TICKET_ROUTING_SCENARIO_ID ? "See worked example" : "View example results"}
 								</a>
 							{/if}
 						</div>

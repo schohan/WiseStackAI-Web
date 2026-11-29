@@ -13,7 +13,7 @@ A member with `dataset.create` uploads a dataset or adds a version.
 ## Invariants
 
 - Versions are immutable. A new upload is a new version.
-- Samples used by an evaluation stay readable after later versions are added.
+- Samples used by a benchmark stay readable after later versions are added.
 - The dataset is org-scoped.
 
 ## API

@@ -120,19 +120,19 @@ export class AnalysisService {
   // ── Dimension computations ──────────────────────────────────────
 
   private computePerformance(models: ModelDocument[]): PerformanceDimension[] {
-    const benchmarkKeys = new Set<string>();
+    const leaderboardScoreKeys = new Set<string>();
     for (const model of models) {
-      for (const key of Object.keys(model.benchmarks)) {
-        if (model.benchmarks[key] != null) {
-          benchmarkKeys.add(key);
+      for (const key of Object.keys(model.leaderboardScores)) {
+        if (model.leaderboardScores[key] != null) {
+          leaderboardScoreKeys.add(key);
         }
       }
     }
 
     const dimensions: PerformanceDimension[] = [];
 
-    for (const benchmark of benchmarkKeys) {
-      const rawValues = models.map((m) => m.benchmarks[benchmark] ?? null);
+    for (const leaderboardScore of leaderboardScoreKeys) {
+      const rawValues = models.map((m) => m.leaderboardScores[leaderboardScore] ?? null);
       const validValues = rawValues.filter(
         (v): v is number => v !== null,
       );
@@ -149,7 +149,7 @@ export class AnalysisService {
         };
       });
 
-      dimensions.push({ benchmark, scores });
+      dimensions.push({ leaderboardScore, scores });
     }
 
     return dimensions;

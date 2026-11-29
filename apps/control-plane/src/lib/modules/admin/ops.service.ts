@@ -1,10 +1,10 @@
 import { type Db, ObjectId } from "mongodb";
-import { evaluationBackend } from "../../config";
+import { benchmarkBackend } from "../../config";
 import { BillingRepository } from "../../features/billing/workflows/accounts/billing.repository";
-import { EvaluationService } from "../../features/evaluations/workflows/runs/evaluation.service";
-import { EVALUATIONS_COLLECTION, type EvaluationDocument } from "../../features/evaluations/workflows/runs/evaluation.schema";
+import { BenchmarkService } from "../../features/benchmarks/workflows/runs/benchmark.service";
+import { BENCHMARKS_COLLECTION, type BenchmarkDocument } from "../../features/benchmarks/workflows/runs/benchmark.schema";
 import { GoldenSynthesisService } from "../../features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
-import { ModelMatcherService } from "../../features/model-matcher/workflows/matcher/model-matcher.service";
+import { QuickCompareService } from "../../features/quick-compare/workflows/quick-compare/quick-compare.service";
 import {
   GOLDEN_SYNTHESIS_JOBS_COLLECTION,
   type GoldenSynthesisJobDocument,
@@ -13,19 +13,19 @@ import {
   ExecutionPlaneAdminClient,
   type ExecutionPlaneOverview,
 } from "./execution-plane-admin.client";
-import { EvaluationBackendClient } from "../evaluation-backend-client/evaluation-backend.client";
+import { BenchmarkBackendClient } from "../benchmark-backend-client/benchmark-backend.client";
 import { executionPlaneFetch } from "../execution-plane-client/outbound";
 import { SynthesisBackendClient } from "../synthesis-backend-client/synthesis-backend.client";
-import { ModelMatcherBackendClient } from "../model-matcher-backend-client";
+import { QuickCompareBackendClient } from "../quick-compare-backend-client";
 import {
-  MODEL_MATCHERS_COLLECTION,
-  type ModelMatcherDocument,
-} from "../../features/model-matcher/workflows/matcher/model-matcher.schema";
+  QUICK_COMPARES_COLLECTION,
+  type QuickCompareDocument,
+} from "../../features/quick-compare/workflows/quick-compare/quick-compare.schema";
 import {
   REGISTRY_REFRESH_JOBS_COLLECTION,
   type RegistryRefreshJobDocument,
 } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
-import { modelMatcherOpsStatus } from "./model-matcher-ops-status";
+import { quickCompareOpsStatus } from "./quick-compare-ops-status";
 import {
   formatRunModel,
   formatRunModelList,
@@ -63,7 +63,7 @@ export interface EvalRunSummary {
   definitionId: string | null;
 }
 
-export interface ModelMatcherJobSummary {
+export interface QuickCompareJobSummary {
   _id: string;
   organizationId: string;
   organizationName: string | null;
@@ -242,15 +242,15 @@ function executionPlaneView(input: {
   };
 }
 
-async function evaluationCreditTotals(
+async function benchmarkCreditTotals(
   db: Db,
   organizationId: ObjectId,
-  evaluationId: ObjectId,
+  benchmarkId: ObjectId,
 ): Promise<{ creditsCharged: number; creditsRefunded: number }> {
   const repo = new BillingRepository(db, organizationId);
   const [charges, refunds] = await Promise.all([
-    repo.getUsageHistory({ evaluationId, reason: "evaluation_run", limit: 100 }),
-    repo.getUsageHistory({ evaluationId, reason: "refund", limit: 100 }),
+    repo.getUsageHistory({ benchmarkId, reason: "benchmark_run", limit: 100 }),
+    repo.getUsageHistory({ benchmarkId, reason: "refund", limit: 100 }),
   ]);
   return {
     creditsCharged: charges.reduce((sum, row) => sum + Math.abs(row.amount), 0),
@@ -258,7 +258,7 @@ async function evaluationCreditTotals(
   };
 }
 
-async function evalModelsLabel(db: Db, doc: EvaluationDocument): Promise<string> {
+async function evalModelsLabel(db: Db, doc: BenchmarkDocument): Promise<string> {
   if (doc.modelSnapshots?.length) return formatRunModelList(doc.modelSnapshots);
   const ids = doc.modelIds ?? [];
   if (ids.length === 0) return MODEL_NOT_RECORDED;
@@ -276,7 +276,7 @@ async function evalModelsLabel(db: Db, doc: EvaluationDocument): Promise<string>
     .join(", ");
 }
 
-function matcherModelsLabel(doc: ModelMatcherDocument): string {
+function quickCompareModelsLabel(doc: QuickCompareDocument): string {
   if (!doc.models?.length) return MODEL_NOT_RECORDED;
   const prefix = doc.runner === "mock" ? "Mock runner. " : "";
   const lines = doc.models.map((model) => {
@@ -287,7 +287,7 @@ function matcherModelsLabel(doc: ModelMatcherDocument): string {
   return `${prefix}${lines.join(", ")}`;
 }
 
-function toEvalRunSummary(doc: EvaluationDocument, orgNames: Map<string, string>): EvalRunSummary {
+function toEvalRunSummary(doc: BenchmarkDocument, orgNames: Map<string, string>): EvalRunSummary {
   return {
     _id: doc._id.toString(),
     organizationId: doc.organizationId.toString(),
@@ -329,15 +329,15 @@ function toSynthesisSummary(
   };
 }
 
-function toModelMatcherSummary(
-  doc: ModelMatcherDocument,
+function toQuickCompareSummary(
+  doc: QuickCompareDocument,
   orgNames: Map<string, string>,
-): ModelMatcherJobSummary {
+): QuickCompareJobSummary {
   return {
     _id: doc._id.toString(),
     organizationId: doc.organizationId.toString(),
     organizationName: orgNames.get(doc.organizationId.toString()) ?? null,
-    status: modelMatcherOpsStatus({
+    status: quickCompareOpsStatus({
       status: doc.status,
       modelCount: doc.models?.length ?? 0,
       outputs: doc.outputs ?? [],
@@ -393,7 +393,7 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
     }
   }
 
-  const evalCol = db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION);
+  const evalCol = db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION);
 
   const [
     evalRunsTotal,
@@ -416,17 +416,17 @@ export async function getOpsOverview(db: Db): Promise<OpsOverview> {
       ...EVAL_RUN_BASE_FILTER,
       status: { $in: [...ACTIVE_EVAL_STATUSES] },
     }),
-    countByStatus(db, EVALUATIONS_COLLECTION, "status", EVAL_RUN_BASE_FILTER),
+    countByStatus(db, BENCHMARKS_COLLECTION, "status", EVAL_RUN_BASE_FILTER),
     db.collection(GOLDEN_SYNTHESIS_JOBS_COLLECTION).countDocuments({}),
     db.collection(GOLDEN_SYNTHESIS_JOBS_COLLECTION).countDocuments({
       status: { $in: [...ACTIVE_SYNTHESIS_STATUSES] },
     }),
     countByStatus(db, GOLDEN_SYNTHESIS_JOBS_COLLECTION),
-    db.collection(MODEL_MATCHERS_COLLECTION).countDocuments({}),
-    db.collection(MODEL_MATCHERS_COLLECTION).countDocuments({
+    db.collection(QUICK_COMPARES_COLLECTION).countDocuments({}),
+    db.collection(QUICK_COMPARES_COLLECTION).countDocuments({
       status: { $in: [...ACTIVE_TRIAL_STATUSES] },
     }),
-    countByStatus(db, MODEL_MATCHERS_COLLECTION),
+    countByStatus(db, QUICK_COMPARES_COLLECTION),
     db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).countDocuments({}),
     db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).countDocuments({
       status: { $in: [...ACTIVE_REGISTRY_REFRESH_STATUSES] },
@@ -477,7 +477,7 @@ export async function listEvalRunsForAdmin(
   options: ListEvalRunsOptions,
 ): Promise<{ runs: EvalRunSummary[]; total: number }> {
   const filter = evalRunFilter(options);
-  const col = db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION);
+  const col = db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION);
 
   const [docs, total] = await Promise.all([
     col.find(filter).sort({ createdAt: -1 }).skip(options.offset).limit(options.limit).toArray(),
@@ -499,7 +499,7 @@ export async function getEvalRunDetailForAdmin(
 ): Promise<Record<string, unknown> | null> {
   if (!ObjectId.isValid(runId)) return null;
 
-  const doc = await db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).findOne({
+  const doc = await db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).findOne({
     _id: new ObjectId(runId),
     $or: [{ kind: "run" }, { kind: { $exists: false }, status: { $ne: "draft" } }],
   });
@@ -507,7 +507,7 @@ export async function getEvalRunDetailForAdmin(
 
   let current = doc;
   const orgNames = await orgNameMap(db, [current.organizationId]);
-  const backend = new EvaluationBackendClient();
+  const backend = new BenchmarkBackendClient();
   const epAdmin = new ExecutionPlaneAdminClient();
 
   let backendStatus: unknown = null;
@@ -522,7 +522,7 @@ export async function getEvalRunDetailForAdmin(
   } catch (err) {
     if (isExecutionRecordMissing(err) && (current.status === "queued" || current.status === "running")) {
       try {
-        const service = new EvaluationService(db, current.organizationId);
+        const service = new BenchmarkService(db, current.organizationId);
         const updated = await service.syncFromBackend(current._id);
         if (updated) current = updated;
       } catch {
@@ -555,10 +555,10 @@ export async function getEvalRunDetailForAdmin(
     }
 
     try {
-      const traceUrl = `${evaluationBackend.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(runId)}/trace`;
+      const traceUrl = `${benchmarkBackend.baseUrl.replace(/\/$/, "")}/evals/${encodeURIComponent(runId)}/trace`;
       const traceRes = await executionPlaneFetch(traceUrl, {
         method: "GET",
-        token: evaluationBackend.token,
+        token: benchmarkBackend.token,
       });
       if (traceRes.ok) {
         backendTrace = await traceRes.json();
@@ -568,7 +568,7 @@ export async function getEvalRunDetailForAdmin(
     }
   }
 
-  const credits = await evaluationCreditTotals(db, current.organizationId, current._id);
+  const credits = await benchmarkCreditTotals(db, current.organizationId, current._id);
   const modelsLabel = await evalModelsLabel(db, current);
 
   return {
@@ -724,7 +724,7 @@ export async function getExecutionPlaneJobs(): Promise<{
       client.getOverview(),
       client.listEvalJobs(),
       client.listSynthesisJobs(),
-      client.listModelMatcherJobs(),
+      client.listQuickCompareJobs(),
     ]);
     return {
       overview,
@@ -744,7 +744,7 @@ export async function getExecutionPlaneJobs(): Promise<{
 }
 
 export async function cancelEvalRunOnBackend(runId: string): Promise<{ cancelled: boolean }> {
-  const backend = new EvaluationBackendClient();
+  const backend = new BenchmarkBackendClient();
   const result = await backend.cancelRun(runId);
   return { cancelled: result.cancelled };
 }
@@ -755,22 +755,22 @@ export async function cancelSynthesisJobOnBackend(jobId: string): Promise<{ canc
   return { cancelled: result.cancelled };
 }
 
-export interface ListModelMatcherJobsOptions {
+export interface ListQuickCompareJobsOptions {
   limit: number;
   offset: number;
   organizationId?: ObjectId;
   status?: string;
 }
 
-export async function listModelMatcherJobsForAdmin(
+export async function listQuickCompareJobsForAdmin(
   db: Db,
-  options: ListModelMatcherJobsOptions,
-): Promise<{ jobs: ModelMatcherJobSummary[]; total: number }> {
+  options: ListQuickCompareJobsOptions,
+): Promise<{ jobs: QuickCompareJobSummary[]; total: number }> {
   const filter: Record<string, unknown> = {};
   if (options.organizationId) filter.organizationId = options.organizationId;
   if (options.status) filter.status = options.status;
 
-  const col = db.collection<ModelMatcherDocument>(MODEL_MATCHERS_COLLECTION);
+  const col = db.collection<QuickCompareDocument>(QUICK_COMPARES_COLLECTION);
   const [docs, total] = await Promise.all([
     col.find(filter).sort({ createdAt: -1 }).skip(options.offset).limit(options.limit).toArray(),
     col.countDocuments(filter),
@@ -780,26 +780,26 @@ export async function listModelMatcherJobsForAdmin(
   const orgNames = await orgNameMap(db, orgIds);
 
   return {
-    jobs: docs.map((doc) => toModelMatcherSummary(doc, orgNames)),
+    jobs: docs.map((doc) => toQuickCompareSummary(doc, orgNames)),
     total,
   };
 }
 
-export async function getModelMatcherJobDetailForAdmin(
+export async function getQuickCompareJobDetailForAdmin(
   db: Db,
   jobId: string,
 ): Promise<Record<string, unknown> | null> {
   if (!ObjectId.isValid(jobId)) return null;
 
   const doc = await db
-    .collection<ModelMatcherDocument>(MODEL_MATCHERS_COLLECTION)
+    .collection<QuickCompareDocument>(QUICK_COMPARES_COLLECTION)
     .findOne({ _id: new ObjectId(jobId) });
   if (!doc) return null;
 
   let current = doc;
   const orgNames = await orgNameMap(db, [current.organizationId]);
   const executionJobId = current.executionJobId ?? current._id.toString();
-  const backend = new ModelMatcherBackendClient();
+  const backend = new QuickCompareBackendClient();
   const epAdmin = new ExecutionPlaneAdminClient();
 
   let backendStatus: unknown = null;
@@ -813,7 +813,7 @@ export async function getModelMatcherJobDetailForAdmin(
   } catch (err) {
     if (isExecutionRecordMissing(err) && ACTIVE_TRIAL_STATUSES.has(current.status)) {
       try {
-        current = await new ModelMatcherService(db, current.organizationId, {
+        current = await new QuickCompareService(db, current.organizationId, {
           viewerIsSuperadmin: true,
         }).syncFromBackend(current._id);
       } catch {
@@ -829,7 +829,7 @@ export async function getModelMatcherJobDetailForAdmin(
 
   if (!missing) {
     try {
-      backendDetail = await epAdmin.getModelMatcherJob(executionJobId);
+      backendDetail = await epAdmin.getQuickCompareJob(executionJobId);
     } catch {
       // aged out
     }
@@ -850,12 +850,12 @@ export async function getModelMatcherJobDetailForAdmin(
 
   return {
     controlPlane: {
-      ...toModelMatcherSummary(current, orgNames),
+      ...toQuickCompareSummary(current, orgNames),
       prompt: current.prompt,
       context: current.context ?? null,
       models: current.models,
       outputs: current.outputs,
-      modelsLabel: matcherModelsLabel(current),
+      modelsLabel: quickCompareModelsLabel(current),
       runner: current.runner ?? null,
       winnerInferenceId: current.winnerInferenceId ?? null,
       winnerModelId: current.winnerModelId ?? null,
@@ -873,8 +873,8 @@ export async function getModelMatcherJobDetailForAdmin(
   };
 }
 
-export async function cancelModelMatcherJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
-  const backend = new ModelMatcherBackendClient();
+export async function cancelQuickCompareJobOnBackend(jobId: string): Promise<{ cancelled: boolean }> {
+  const backend = new QuickCompareBackendClient();
   const result = await backend.cancelJob(jobId);
   return { cancelled: result.cancelled };
 }
@@ -952,13 +952,13 @@ export async function rerunEvalRunForAdmin(
   if (!ObjectId.isValid(runId) || !ObjectId.isValid(actorId)) {
     throw new Error("Invalid run id");
   }
-  const doc = await db.collection<EvaluationDocument>(EVALUATIONS_COLLECTION).findOne({
+  const doc = await db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).findOne({
     _id: new ObjectId(runId),
   });
   if (!doc) throw new Error("Run not found");
-  const service = new EvaluationService(db, doc.organizationId);
+  const service = new BenchmarkService(db, doc.organizationId);
   const definition = await service.resolveDefinition(doc._id);
-  if (!definition) throw new Error("Evaluation definition not found");
+  if (!definition) throw new Error("Benchmark definition not found");
   const run = await service.createRunForDefinition(
     definition._id,
     { trigger: "manual_rerun" },

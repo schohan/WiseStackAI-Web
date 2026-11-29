@@ -13,7 +13,7 @@
 		teamId: string | null;
 		teamName: string | null;
 		taskType: string;
-		champion: { modelName: string; tier: string } | null;
+		approvedModel: { modelName: string; tier: string } | null;
 		workloadProfile: { name: string; scope: string } | null;
 		effectiveGuardrail: WarningLimit | null;
 		projectedEconomics: {
@@ -176,7 +176,7 @@
 		<div class="card card-body">
 			<p class="text-sm text-slate-500 dark:text-slate-400">Observed test runs</p>
 			<p class="mt-1 text-2xl font-bold text-slate-900 dark:text-white">{loading ? "…" : usd(data?.summary.observedTestRunCostUsd, 6)}</p>
-			<p class="mt-1 text-xs text-slate-500">Measured evaluation spend; not a monthly forecast</p>
+			<p class="mt-1 text-xs text-slate-500">Measured benchmark spend; not a monthly forecast</p>
 		</div>
 		<div class="card card-body">
 			<p class="text-sm text-slate-500 dark:text-slate-400">WiseStack credits</p>
@@ -202,7 +202,7 @@
 						</div>
 						<div class="text-right text-sm">
 							<p class="font-semibold text-slate-900 dark:text-white">{usd(workspace.projectedEconomics?.projectedMonthlyCostUsd)}/mo</p>
-							<p class="text-xs text-slate-500">{workspace.champion?.modelName ?? "No champion selected"}</p>
+							<p class="text-xs text-slate-500">{workspace.approvedModel?.modelName ?? "No approved model"}</p>
 						</div>
 					</div>
 					<div class="grid gap-2 text-xs text-slate-600 sm:grid-cols-3 dark:text-slate-400">

@@ -10,7 +10,7 @@ For detailed breakdowns, see: [01-system-context.md](./01-system-context.md) (C4
 
 WiseStackAI is a **vendor-neutral decision intelligence platform** for enterprise AI infrastructure. It helps teams compare, evaluate, and monitor 100+ LLM models across 20+ providers — replacing weeks of manual research with structured, repeatable workflows.
 
-Core capabilities: model registry, scenario presets, progressive scenario-based model discovery, candidate model selections, golden dataset evaluation, three-tier recommendations (Performance / Budget / Balanced), final model selection, drift/new-model watch, compliance controls, TCO dashboards, and an immutable audit trail.
+Core capabilities: model registry, scenario presets, progressive scenario-based model discovery, candidate model selections, golden dataset benchmark, three-tier recommendations (Performance / Budget / Balanced), final model selection, drift/new-model watch, compliance controls, TCO dashboards, and an immutable audit trail.
 
 ---
 
@@ -32,7 +32,7 @@ Core capabilities: model registry, scenario presets, progressive scenario-based 
 
 ## 3. Architecture Overview
 
-**Pattern** — The Astro Control Plane serves SSR pages and API routes, owns MongoDB state, and runs registry refresh in process. It submits jobs directly over HTTP to the FastAPI Execution Plane in this repository. The Execution Plane persists jobs independently, and the Control Plane reconciles job status through polling and optional evaluation callbacks.
+**Pattern** — The Astro Control Plane serves SSR pages and API routes, owns MongoDB state, and runs registry refresh in process. It submits jobs directly over HTTP to the FastAPI Execution Plane in this repository. The Execution Plane persists jobs independently, and the Control Plane reconciles job status through polling and optional benchmark callbacks.
 
 See the [runtime diagram](arch-diagram.md#runtime) and [job lifecycle](05-eval-pipeline.md).
 
@@ -83,7 +83,7 @@ Marketing pages import from `apps/control-plane/src/marketing/components/` and `
 
 ### Target structure for new modules
 
-Organize product capabilities under `apps/control-plane/src/lib/features/`. Use the evaluations layout for feature-owned UI, tests, and workflows. Shared platform code belongs in `src/lib/modules/` within the app. API routes stay under `src/pages/api/`.
+Organize product capabilities under `apps/control-plane/src/lib/features/`. Use the benchmarks layout for feature-owned UI, tests, and workflows. Shared platform code belongs in `src/lib/modules/` within the app. API routes stay under `src/pages/api/`.
 
 ---
 
@@ -96,8 +96,8 @@ Modules are grouped by dependency layer. Lower layers cannot import from higher 
 | **Middleware** | Auth, RBAC, Tenant Context, Rate Limiter, Audit | Cross-cutting request processing. No business logic. |
 | **Platform Admin** | Admin, System Config | Superadmin operations, feature flags, platform health. |
 | **Tenant Lifecycle** | Organization, Team, Membership, Invite | Multi-tenant structure. Org/team CRUD, user invites, RBAC assignments. |
-| **Core Domain** | Project, Preset, Dataset, Evaluation, Model Registry, Recommendation Engine | Primary product features. **Scenario presets** with progressive matching, **candidate model selections**, golden datasets, async evaluations on the candidate set, three-tier recommendations, and **final model selection** per scenario. |
-| **Governance & Finance** | Compliance, Drift, Billing, Report | Compliance policies and residency filtering; **drift / new-model watch** on selected evaluations and final model selections; subscriptions, credits, tier limits; audit/compliance/financial reports. |
+| **Core Domain** | Project, Preset, Dataset, Benchmark, Model Registry, Recommendation Engine | Primary product features. **Scenario presets** with progressive matching, **candidate model selections**, golden datasets, async benchmarks on the candidate set, three-tier recommendations, and **final model selection** per scenario. |
+| **Governance & Finance** | Compliance, Drift, Billing, Report | Compliance policies and residency filtering; **drift / new-model watch** on selected benchmarks and final model selections; subscriptions, credits, tier limits; audit/compliance/financial reports. |
 | **Integration** | API Key, Webhook, Notification | Outbound event delivery, programmatic access. |
 
 ---
@@ -127,8 +127,8 @@ Modules are grouped by dependency layer. Lower layers cannot import from higher 
 | `projects` | `_id`, `organizationId`, `teamId`, `name`, `slug` | `(organizationId, teamId)` |
 | `presets` | `_id`, `organizationId`, `teamId`, `projectId`, `name` | `(organizationId, teamId)` |
 | `goldenDatasets` | `_id`, `organizationId`, `teamId`, `projectId`, `name`, `version` | `(organizationId, teamId)` |
-| `evaluations` | `_id`, `organizationId`, `teamId`, `projectId`, `status` | `(organizationId, teamId, createdAt)` |
-| `evaluationResults` | `_id`, `evaluationId`, `modelId`, `sampleIndex` | `evaluationId` |
+| `benchmarks` | `_id`, `organizationId`, `teamId`, `projectId`, `status` | `(organizationId, teamId, createdAt)` |
+| `benchmarkResults` | `_id`, `benchmarkId`, `modelId`, `sampleIndex` | `benchmarkId` |
 | `billingAccounts` | `_id`, `organizationId`, `plan`, `status` | `organizationId` |
 | `compliancePolicies` | `_id`, `organizationId` | `organizationId` |
 | `driftAlerts` | `_id`, `organizationId`, `type`, `status` | `(organizationId, status)` |
@@ -148,8 +148,8 @@ Authorization uses a membership-based model. Users are global; access is granted
 | `superadmin` | System | Full platform access. Manages tenants, registry, system config. |
 | `org_admin` | Organization | Manages org users, teams, billing, API keys. |
 | `org_member` | Organization | Base org membership. Can browse registry, view teams. |
-| `team_admin` | Team | Manages team projects, presets, datasets, evaluations. Can invite to team. |
-| `team_member` | Team | Creates and runs evaluations within team scope. |
+| `team_admin` | Team | Manages team projects, presets, datasets, benchmarks. Can invite to team. |
+| `team_member` | Team | Creates and runs benchmarks within team scope. |
 | `viewer` | Organization | Read-only access to reports, dashboards, audit logs. |
 
 ### Permission check pattern

@@ -76,9 +76,9 @@ export interface CanonicalDatasetLink {
   linkedBy: ObjectId;
 }
 
-/** Model promoted from a completed evaluation (“current champion”) for this preset. */
+/** Model promoted from a completed benchmark (“current approved model”) for this preset. */
 export interface ValidatedSelection {
-  evaluationId: string;
+  benchmarkId: string;
   modelId: string;
   tier: RecommendationTier;
   acceptedAt: Date;
@@ -241,10 +241,10 @@ export class PresetDatasetTeamMismatchError extends Error {
   }
 }
 
-export class PresetAcceptEvaluationError extends Error {
+export class PresetAcceptBenchmarkError extends Error {
   constructor(message: string) {
     super(message);
-    this.name = "PresetAcceptEvaluationError";
+    this.name = "PresetAcceptBenchmarkError";
   }
 }
 
@@ -256,15 +256,15 @@ export class PresetDriftWatchError extends Error {
 }
 
 export type WorkspaceDeleteBlockReason =
-  | "active_evaluations"
+  | "active_benchmarks"
   | "monitoring_enabled";
 
 /** Thrown when workspace deletion is blocked by the brief's deletion rules. */
 export class WorkspaceDeleteBlockedError extends Error {
   constructor(public readonly reason: WorkspaceDeleteBlockReason) {
     super(
-      reason === "active_evaluations"
-        ? "This workspace has running or queued evaluations. Wait for them to finish or cancel them before deleting."
+      reason === "active_benchmarks"
+        ? "This workspace has running or queued benchmarks. Wait for them to finish or cancel them before deleting."
         : "This workspace has drift monitoring enabled. Disable monitoring before deleting.",
     );
     this.name = "WorkspaceDeleteBlockedError";

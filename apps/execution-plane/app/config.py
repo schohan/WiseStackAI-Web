@@ -62,11 +62,11 @@ class Settings(BaseSettings):
     host: str = "0.0.0.0"
     port: int = 8001
     max_concurrent_records_per_run: int = 8
-    feature_openrouter_model_matcher: bool = False
+    feature_openrouter_quick_compare: bool = False
     openrouter_api_key: str | None = None
     openrouter_chat_url: str = "https://openrouter.ai/api/v1/chat/completions"
     openrouter_http_referer: str = "https://wisestackai.com"
-    openrouter_app_title: str = "WiseStackAI Model Matcher"
+    openrouter_app_title: str = "WiseStackAI Quick Compare"
     openrouter_timeout_ms: int = 60_000
     # Runtime jobs must select an adapter explicitly.  Production defaults to
     # live; tests and local fixtures opt into the deterministic test adapter.
@@ -147,8 +147,8 @@ class Settings(BaseSettings):
             data["port"] = int(port_raw)
         flag = None
         for key in (
-            "FEATURE_OPENROUTER_MODEL_MATCHER",
-            "EXEC_FEATURE_OPENROUTER_MODEL_MATCHER",
+            "FEATURE_OPENROUTER_QUICK_COMPARE",
+            "EXEC_FEATURE_OPENROUTER_QUICK_COMPARE",
             "FEATURE_OPENROUTER_TRIALS",
             "EXEC_FEATURE_OPENROUTER_TRIALS",
         ):
@@ -156,7 +156,7 @@ class Settings(BaseSettings):
                 flag = os.getenv(key)
                 break
         if flag is not None:
-            data["feature_openrouter_model_matcher"] = flag in ("true", "1")
+            data["feature_openrouter_quick_compare"] = flag in ("true", "1")
         api_key = os.getenv("EXEC_OPENROUTER_API_KEY") or os.getenv("OPENROUTER_API_KEY")
         if api_key:
             data["openrouter_api_key"] = api_key
@@ -188,16 +188,16 @@ def live_secrets_required(settings: Settings) -> bool:
     return (
         settings.inference_mode == "live"
         or settings.synthesis_mode == "live"
-        or bool(settings.feature_openrouter_model_matcher)
+        or bool(settings.feature_openrouter_quick_compare)
     )
 
 
-def is_openrouter_model_matcher_enabled(settings: Settings) -> bool:
-    return bool(settings.feature_openrouter_model_matcher and settings.openrouter_api_key)
+def is_openrouter_quick_compare_enabled(settings: Settings) -> bool:
+    return bool(settings.feature_openrouter_quick_compare and settings.openrouter_api_key)
 
 
-def should_run_live_model_matcher(settings: Settings, models: list[object]) -> bool:
-    if not settings.feature_openrouter_model_matcher:
+def should_run_live_quick_compare(settings: Settings, models: list[object]) -> bool:
+    if not settings.feature_openrouter_quick_compare:
         return False
     if settings.openrouter_api_key:
         return True

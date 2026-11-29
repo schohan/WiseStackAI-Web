@@ -52,7 +52,7 @@ function stagedDoc(
     capabilities: ["chat"],
     contextWindow: 0,
     pricing: { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
-    benchmarks: {},
+    leaderboardScores: {},
     deploymentOptions: ["api"],
     compliance,
     status: "active",

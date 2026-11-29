@@ -42,7 +42,7 @@ def test_file_sink_keeps_workflow_ids_and_redacts_secrets(tmp_path: Path) -> Non
             log_backup_count=2,
         )
     )
-    with workflow_scope(workflow="evaluation", org_id="org_1", run_id="run_1", job_id="run_1"):
+    with workflow_scope(workflow="benchmark", org_id="org_1", run_id="run_1", job_id="run_1"):
         structlog.get_logger().info(
             "workflow_started",
             phase="run",
@@ -54,7 +54,7 @@ def test_file_sink_keeps_workflow_ids_and_redacts_secrets(tmp_path: Path) -> Non
 
     rows = _read_json_lines(tmp_path)
     started = next(row for row in rows if row["event"] == "workflow_started")
-    assert started["workflow"] == "evaluation"
+    assert started["workflow"] == "benchmark"
     assert started["org_id"] == "org_1"
     assert started["run_id"] == "run_1"
     assert started["job_id"] == "run_1"

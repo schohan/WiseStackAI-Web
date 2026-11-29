@@ -4,14 +4,14 @@ This reference describes the current checkout. Access to workflows depends on th
 
 ## Model selection and validation
 
-- **Dashboard and Workspaces** use `/app` and `/app/workspaces`. A workspace belongs to an application scenario and keeps the model shortlist, evaluations, decisions, and optional drift watch. Open the workspace for **All work**, **Evaluations**, and **Matches** where available. Older `/app/find/*` links redirect into Workspaces. See [workspace terminology](00-llm-context/workspace-glossary.md).
+- **Dashboard and Workspaces** use `/app` and `/app/workspaces`. A workspace belongs to an application scenario and keeps the model shortlist, benchmarks, decisions, and optional drift watch. Open the workspace for **All work**, **Benchmarks**, and **Matches** where available. Older `/app/find/*` links redirect into Workspaces. See [workspace terminology](00-llm-context/workspace-glossary.md).
 - **Model Registry and Compare** use `/app/registry` and `/app/compare`. Browse published inference models and compare catalog attributes and scores. See [model registry](features/model-registry/README.md).
-- **Model Collections** at `/app/collections` group registry models for reuse. Collections support share links and export, and can supply models to an evaluation. See [model collections](features/model-collections/README.md).
+- **Model Collections** at `/app/collections` group registry models for reuse. Collections support share links and export, and can supply models to a benchmark. See [model collections](features/model-collections/README.md).
 - **Prompts** at `/app/prompts` store reusable prompt templates with private, team, or organization visibility. See [prompts](03-modules/prompts/module-context.md).
 - **Datasets** at `/app/datasets` support uploads, sample datasets, and versioned records. Document-based generation creates a reviewable draft. The review and commit step saves a golden dataset. See [golden datasets](features/golden-datasets/README.md) and [golden synthesis](features/golden-synthesis/README.md).
-- **Evaluations** under `/app/workspaces/:workspaceId/evaluations` compare shortlisted models against a dataset. An evaluation definition can have multiple runs with dedicated results pages. Accepting a winner updates the workspace decision. See [evaluations](features/evaluations/README.md).
-- **Matches** under `/app/workspaces/:workspaceId/model-matcher` run prompt-based comparisons against scored models and can feed the evaluation shortlist. Live OpenRouter chat requires Execution Plane configuration. See [Model Matcher](features/model-matcher/README.md).
-- **Drift** can monitor a workspace's saved model decision and surface alerts and re-evaluation where enabled. See [drift](features/drift/README.md).
+- **Benchmarks** under `/app/workspaces/:workspaceId/benchmarks` compare shortlisted models against a dataset. A benchmark definition can have multiple runs with dedicated results pages. Accepting a winner updates the workspace decision. See [benchmarks](features/benchmarks/README.md).
+- **Matches** under `/app/workspaces/:workspaceId/quick-compare` run prompt-based comparisons against scored models and can feed the benchmark shortlist. Live OpenRouter chat requires Execution Plane configuration. See [Quick Compare](features/quick-compare/README.md).
+- **Drift** can monitor a workspace's saved model decision and surface alerts and re-benchmark where enabled. See [drift](features/drift/README.md).
 
 ## Organization and platform operations
 

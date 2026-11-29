@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
-  benchmarksFromOpenRouterModel,
+  leaderboardScoresFromOpenRouterModel,
   buildStagedModelUpsertFromOpenRouter,
   capabilitiesFromOpenRouterModel,
   mapOpenRouterEndpoints,
@@ -180,9 +180,9 @@ describe("openrouter-ingest", () => {
   });
 
   it("maps OpenRouter benchmarks to staged benchmarks", () => {
-    const benchmarks = benchmarksFromOpenRouterModel(JAMBA_MODEL);
-    expect(benchmarks.artificialAnalysisIntelligenceIndex).toBe(42.5);
-    expect(benchmarks.artificialAnalysisCodingIndex).toBe(55.1);
+    const leaderboardScores = leaderboardScoresFromOpenRouterModel(JAMBA_MODEL);
+    expect(leaderboardScores.artificialAnalysisIntelligenceIndex).toBe(42.5);
+    expect(leaderboardScores.artificialAnalysisCodingIndex).toBe(55.1);
   });
 
   it("builds openRouter meta with description and dates", () => {
@@ -196,7 +196,7 @@ describe("openrouter-ingest", () => {
   it("builds staged upsert with description and openRouter blob", () => {
     const payload = buildStagedModelUpsertFromOpenRouter(JAMBA_MODEL);
     expect(payload?.description).toContain("Jamba");
-    expect(payload?.benchmarks.artificialAnalysisIntelligenceIndex).toBe(42.5);
+    expect(payload?.leaderboardScores.artificialAnalysisIntelligenceIndex).toBe(42.5);
     expect(payload?.openRouter.huggingFaceId).toBe("ai21labs/AI21-Jamba-Large-1.7");
     expect(payload?.releasedAt).toBeInstanceOf(Date);
   });

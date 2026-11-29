@@ -48,7 +48,7 @@ describe("portfolio cost guardrails", () => {
     ).toEqual([]);
   });
 
-  it("reports shared champions and requirement overlap without claiming discounts", () => {
+  it("reports shared approved models and requirement overlap without claiming discounts", () => {
     const workspaces = [
       workspace("Support", "chat", "model-1"),
       workspace("Sales", "chat", "model-1"),
@@ -56,7 +56,7 @@ describe("portfolio cost guardrails", () => {
     const signals = buildConsolidationSignals(workspaces);
 
     expect(signals.map((signal) => signal.kind)).toEqual([
-      "shared_champion",
+      "shared_approved_model",
       "similar_requirements",
     ]);
     expect(
@@ -78,8 +78,8 @@ function workspace(
     teamId: null,
     teamName: null,
     taskType,
-    champion: {
-      evaluationId: new ObjectId().toString(),
+    approvedModel: {
+      benchmarkId: new ObjectId().toString(),
       modelId,
       modelName: "Shared model",
       providerId: new ObjectId().toString(),

@@ -2,9 +2,9 @@
 
 ## Responsibility
 
-Push **live evaluation progress and trace events** from the Control Plane to authenticated browser clients. Provides Server-Sent Events (SSE) by default; WebSockets are reserved for bi-directional cancel/pause messaging in a later phase.
+Push **live benchmark progress and trace events** from the Control Plane to authenticated browser clients. Provides Server-Sent Events (SSE) by default; WebSockets are reserved for bi-directional cancel/pause messaging in a later phase.
 
-This is the only path by which the UI sees evaluation state changes without polling.
+This is the only path by which the UI sees benchmark state changes without polling.
 
 ## Position in the architecture
 
@@ -18,13 +18,13 @@ TraceMetadataService.recordEvent           ──► RealtimeEventBus.publish(ru
                                                           ▼
                             SSE handler                   WebSocket handler
                             (GET /api/orgs/:orgId/        (future; cancel/pause from UI)
-                             evaluations/:runId/stream)
+                             benchmarks/:runId/stream)
                                   │
                                   ▼
                            Browser EventSource
                                   │
                                   ▼
-                Svelte 5 components: EvaluationResultsDashboard, TraceViewer
+                Svelte 5 components: BenchmarkResultsDashboard, TraceViewer
 ```
 
 ## Dependencies
@@ -41,9 +41,9 @@ TraceMetadataService.recordEvent           ──► RealtimeEventBus.publish(ru
 
 ## Consumers
 
-- `apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/stream.ts` — SSE handler.
-- `apps/control-plane/src/pages/api/internal/evaluations/[runId]/status.ts` — publishes after persisting status.
-- `apps/control-plane/src/pages/api/internal/evaluations/[runId]/trace.ts` — publishes after persisting trace events.
+- `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/stream.ts` — SSE handler.
+- `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/status.ts` — publishes after persisting status.
+- `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/trace.ts` — publishes after persisting trace events.
 - Any Svelte 5 component that subscribes via `EventSource` (typed via `apps/control-plane/src/lib/realtime-client.ts` — small client helper, lives outside this module).
 
 ## File Layout
@@ -70,7 +70,7 @@ apps/control-plane/src/lib/modules/realtime/
 type RealtimeEventEnvelope =
   | { kind: "status"; runId: string; payload: ExecutionStatusUpdate }
   | { kind: "trace"; runId: string; payload: TraceEvent }
-  | { kind: "result"; runId: string; payload: { evaluationId: string } }; // hint to clients to refetch
+  | { kind: "result"; runId: string; payload: { benchmarkId: string } }; // hint to clients to refetch
 
 type ChannelKey = `run:${string}`;
 
@@ -112,10 +112,10 @@ function makeSseResponse(input: {
 /** Browser-side helper. Wraps EventSource and decodes envelopes. */
 function subscribeToRunStream(input: {
   orgId: string;
-  evaluationId: string;
+  benchmarkId: string;
   onStatus: (u: ExecutionStatusUpdate) => void;
   onTrace: (e: TraceEvent) => void;
-  onResult: (hint: { evaluationId: string }) => void;
+  onResult: (hint: { benchmarkId: string }) => void;
   onError?: (err: Event) => void;
 }): { close: () => void };
 ```

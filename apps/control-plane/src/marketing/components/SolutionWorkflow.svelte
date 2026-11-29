@@ -12,7 +12,7 @@
     },
     {
       title: "Compare Prompt Responses",
-      description: "When Model Matcher is enabled, send the same prompt to selected models and record a winner.",
+      description: "When Quick Compare is enabled, send the same prompt to selected models and record a winner.",
       details: ["Choose a scoring category or selected models", "Compare responses and judgments", "Save the winner to the workspace shortlist"],
     },
     {

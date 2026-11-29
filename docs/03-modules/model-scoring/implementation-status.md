@@ -1,6 +1,6 @@
 # Model Scoring — implementation status
 
-**Phase:** A (catalog ranking + superadmin UI). Live trial **jobs** live in the Model Matcher module (Phase C OpenRouter chat, mock fallback). Scoring itself remains ranking-only.
+**Phase:** A (catalog ranking + superadmin UI). Live trial **jobs** live in the Quick Compare module (Phase C OpenRouter chat, mock fallback). Scoring itself remains ranking-only.
 
 ## Supported
 
@@ -9,7 +9,7 @@
 - Category-scoped ranking using registry capability labels
 - Persist `scoring` on `inferenceModels`
 - Superadmin Scoring tab on `/app/admin/registry?tab=scoring`
-- Tenant `GET /api/orgs/:orgId/model-matcher/preview`
+- Tenant `GET /api/orgs/:orgId/quick-compare/preview`
 - Recompute after registry refresh, profile save (manual button), and boost edit
 
 ## Gaps

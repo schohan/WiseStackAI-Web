@@ -339,14 +339,14 @@ describe("audit schema constants", () => {
 
   it("should use dot-notation for every action key", () => {
     const dotNotation = /^[a-z]+(?:_[a-z]+)*(?:\.[a-z_]+)+$/;
-    const legacyModelMatcherActions = new Set([
-      "modelMatcher.create",
-      "modelMatcher.cancel",
-      "modelMatcher.winner",
-      "modelMatcher.judgment",
+    const legacyQuickCompareActions = new Set([
+      "quickCompare.create",
+      "quickCompare.cancel",
+      "quickCompare.winner",
+      "quickCompare.judgment",
     ]);
     expect(AUDIT_ACTIONS.filter((action) =>
-      !dotNotation.test(action) && !legacyModelMatcherActions.has(action),
+      !dotNotation.test(action) && !legacyQuickCompareActions.has(action),
     )).toEqual([]);
   });
 });

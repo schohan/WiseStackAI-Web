@@ -5,11 +5,11 @@ import { getAppUserContext } from "../../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../../lib/app-layout-props";
 import { getAuth } from "../../../../lib/auth";
 import { getMongoDb } from "../../../../lib/db-config";
-import { isEvaluationsEnabled } from "../../../../lib/features/evaluations/workflows/runs/evaluation-access";
-import { modelMatcherOpenForViewer } from "../../../../lib/features/model-matcher/workflows/matcher/model-matcher-access";
+import { isBenchmarksEnabled } from "../../../../lib/features/benchmarks/workflows/runs/benchmark-access";
+import { quickCompareOpenForViewer } from "../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-access";
 import { FIND_ROUTES } from "../../../../lib/find/routes";
 import { SystemConfigService } from "../../../../lib/modules/system-config/system-config.service";
-import { canReadModelMatcher, canRunEvaluations, canRunModelMatcher, hasPermission } from "../../../../lib/permissions";
+import { canReadQuickCompare, canRunBenchmarks, canRunQuickCompare, hasPermission } from "../../../../lib/permissions";
 
 export const prerender = false;
 
@@ -26,21 +26,21 @@ if (!workspaceId) return Astro.redirect("/app/workspaces");
 
 const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
 const orgId = ctx.membership.organizationId;
-const matcherEnabled = modelMatcherOpenForViewer(
-	await new SystemConfigService(db).isFeatureEnabled(orgId, "enableModelMatcher"),
+const quickCompareEnabled = quickCompareOpenForViewer(
+	await new SystemConfigService(db).isFeatureEnabled(orgId, "enableQuickCompare"),
 );
-const showMatcher = matcherEnabled && canReadModelMatcher(permCtx);
-const showEvaluations =
-	(await isEvaluationsEnabled(db, orgId)) && hasPermission(permCtx, "evaluation.read");
-if (!showMatcher && !showEvaluations) {
+const showQuickCompare = quickCompareEnabled && canReadQuickCompare(permCtx);
+const showBenchmarks =
+	(await isBenchmarksEnabled(db, orgId)) && hasPermission(permCtx, "benchmark.read");
+if (!showQuickCompare && !showBenchmarks) {
 	return Astro.redirect(FIND_ROUTES.workspaceSettings(workspaceId));
 }
 const legacyFilter = Astro.url.searchParams.get("show");
-if (legacyFilter === "matches" && showMatcher) {
-	return Astro.redirect(FIND_ROUTES.workspaceModelMatcher(workspaceId));
+if (legacyFilter === "matches" && showQuickCompare) {
+	return Astro.redirect(FIND_ROUTES.workspaceQuickCompare(workspaceId));
 }
-if (legacyFilter === "evaluations" && showEvaluations) {
-	return Astro.redirect(FIND_ROUTES.workspaceEvaluations(workspaceId));
+if (legacyFilter === "benchmarks" && showBenchmarks) {
+	return Astro.redirect(FIND_ROUTES.workspaceBenchmarks(workspaceId));
 }
 
 ---
@@ -52,9 +52,9 @@ if (legacyFilter === "evaluations" && showEvaluations) {
 		{workspaceId}
 		activeTeamId={ctx.activeTeamId}
 		activeTeamName={ctx.activeTeamName}
-		{showEvaluations}
-		{showMatcher}
-		canRunEvaluations={showEvaluations && canRunEvaluations(permCtx)}
-		canRunModelMatcher={showMatcher && canRunModelMatcher(permCtx)}
+		{showBenchmarks}
+		{showQuickCompare}
+		canRunBenchmarks={showBenchmarks && canRunBenchmarks(permCtx)}
+		canRunQuickCompare={showQuickCompare && canRunQuickCompare(permCtx)}
 	/>
 </AppLayout>

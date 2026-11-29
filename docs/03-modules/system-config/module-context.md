@@ -63,7 +63,7 @@ The `GET /api/config/flags` endpoint is available to all authenticated users —
 | `enableModelRegistry` | Yes | Yes | Yes | Yes |
 | `enablePresets` | Yes (limit 3) | Yes | Yes | Yes |
 | `enableGoldenDatasets` | No | Yes | Yes | Yes |
-| `enableCustomEvaluation` | No | Yes | Yes | Yes |
+| `enableCustomBenchmark` | No | Yes | Yes | Yes |
 | `enableThreeTierRecommendations` | Yes (limit 5/mo) | Yes | Yes | Yes |
 | `enableTcoDashboard` | No | No | Yes | Yes |
 | `enableCostGuardrails` | No | No | Yes | Yes |

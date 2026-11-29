@@ -255,7 +255,7 @@ Build the marketing website footer for WiseStackAI.
 
          <!-- Product column -->
          Heading: "Product"
-         Links: Features, Pricing, Model Registry, Evaluations, Drift Monitoring
+         Links: Features, Pricing, Model Registry, Benchmarks, Drift Monitoring
 
          <!-- Resources column -->
          Heading: "Resources"

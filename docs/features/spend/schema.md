@@ -13,5 +13,5 @@
 | `creditUsageRecords` | Reporting | Billing writes the ledger on deduct and refund. Spend groups it. |
 | `users` | Reporting | Auth owns the member name shown on a spend row. |
 | `organizations`, `teams`, `projects`, `presets` | Reporting | Those modules own the names on the report. |
-| `evaluations`, `modelMatchers`, `quickPrompts`, `goldenSynthesisJobs` | Reporting | Those features own the activity name. |
-| `evaluationResults` | Provider cost | Evaluations own the sample metadata. The provider-cost backfill copies `metadata.providerCostUsd` once. |
+| `benchmarks`, `quickCompares`, `quickPrompts`, `goldenSynthesisJobs` | Reporting | Those features own the activity name. |
+| `benchmarkResults` | Provider cost | Benchmarks own the sample metadata. The provider-cost backfill copies `metadata.providerCostUsd` once. |

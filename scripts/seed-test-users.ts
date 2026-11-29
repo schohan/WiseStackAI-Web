@@ -66,7 +66,7 @@ async function ensureBillingAccount(
     limits: DEFAULT_BILLING_LIMITS[plan],
     usage: {
       currentSeats: 0,
-      evaluationsThisMonth: 0,
+      benchmarksThisMonth: 0,
       datasetStorageUsedMb: 0,
     },
     stripeCustomerId: null,

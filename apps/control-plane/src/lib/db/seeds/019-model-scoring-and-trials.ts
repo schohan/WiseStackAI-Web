@@ -24,23 +24,23 @@ export const seed019ModelScoringAndTrials: Seed = {
 
     for (const tier of BILLING_TIERS) {
       const filter = {
-        key: "enableModelMatcher",
+        key: "enableQuickCompare",
         scope: "tier",
         scopeId: tier,
       };
       const existing = await config.findOne(filter);
       if (existing) continue;
       await config.insertOne({
-        key: "enableModelMatcher",
-        value: DEFAULT_FEATURE_FLAGS[tier].enableModelMatcher,
+        key: "enableQuickCompare",
+        value: DEFAULT_FEATURE_FLAGS[tier].enableQuickCompare,
         valueType: "boolean",
         scope: "tier",
         scopeId: tier,
-        description: `Feature flag: enableModelMatcher for ${tier} tier`,
+        description: `Feature flag: enableQuickCompare for ${tier} tier`,
         updatedBy: SYSTEM_ACTOR_ID,
         updatedAt: now,
       });
-      console.log(`  ✓ enableModelMatcher for ${tier}`);
+      console.log(`  ✓ enableQuickCompare for ${tier}`);
     }
 
     const scoringFilter = {

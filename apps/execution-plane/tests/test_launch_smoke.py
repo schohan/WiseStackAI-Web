@@ -50,7 +50,7 @@ async def test_three_job_families_finish_and_metrics_count_them(client: AsyncCli
         },
     )
     trial_submit = await client.post(
-        "/model-matcher/run",
+        "/quick-compare/run",
         headers=AUTH_HEADERS,
         json={
             "job_id": trial_id,
@@ -66,7 +66,7 @@ async def test_three_job_families_finish_and_metrics_count_them(client: AsyncCli
 
     await _wait(client, f"/evals/{eval_id}/status", "completed")
     await _wait(client, f"/synthesis/{synthesis_id}/status", "ready_for_review")
-    await _wait(client, f"/model-matcher/{trial_id}/status", "completed")
+    await _wait(client, f"/quick-compare/{trial_id}/status", "completed")
 
     synthesis_results = await client.get(f"/synthesis/{synthesis_id}/results", headers=AUTH_HEADERS)
     assert synthesis_results.status_code == 200
@@ -78,4 +78,4 @@ async def test_three_job_families_finish_and_metrics_count_them(client: AsyncCli
     assert "execution_plane_runs_finished_total" in body
     assert 'kind="eval"' in body
     assert 'kind="synthesis"' in body
-    assert 'kind="model_matcher"' in body
+    assert 'kind="quick_compare"' in body

@@ -1,7 +1,7 @@
 import type {
   ModelDocument,
   ProviderDocument,
-  ModelBenchmarks,
+  ModelLeaderboardScores,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
 import { meetsBudget, projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
 import type {
@@ -31,7 +31,7 @@ export function generateRecommendations(
       metadata: {
         totalModelsConsidered: 0,
         modelsExcluded: 0,
-        unsatisfiedConstraints: ["No models were provided for evaluation"],
+        unsatisfiedConstraints: ["No models were provided for benchmark"],
       },
     };
   }
@@ -142,16 +142,16 @@ function selectPerformanceTier(
   workloadProfile?: WorkloadProfileDocument | null,
 ): Recommendation | null {
   const scored = models
-    .map((m) => ({ model: m, score: aggregateBenchmarkScore(m.benchmarks) }))
+    .map((m) => ({ model: m, score: aggregateLeaderboardScoreScore(m.leaderboardScores) }))
     .sort((a, b) => b.score - a.score);
 
   const best = scored[0];
   if (!best || best.score === 0) return null;
 
-  const topBenchmarks = getTopBenchmarks(best.model.benchmarks, 3);
+  const topLeaderboardScores = getTopLeaderboardScores(best.model.leaderboardScores, 3);
   const rationale =
     `Highest overall performance with an aggregate benchmark score of ${best.score.toFixed(1)}. ` +
-    `Top benchmarks: ${topBenchmarks.map((b) => `${b.name} (${b.value})`).join(", ")}.`;
+    `Top benchmarks: ${topLeaderboardScores.map((b) => `${b.name} (${b.value})`).join(", ")}.`;
 
   return buildRecommendation("performance", best.model, providers, rationale, workloadProfile);
 }
@@ -202,7 +202,7 @@ function selectBalancedTier(
 ): Recommendation | null {
   const scored = models
     .map((m) => {
-      const perf = aggregateBenchmarkScore(m.benchmarks);
+      const perf = aggregateLeaderboardScoreScore(m.leaderboardScores);
       const cost =
         projectionFor(m, workloadProfile).projectedCostPerRequestUsd ??
         totalCostPer1k(m);
@@ -238,7 +238,7 @@ function buildRecommendation(
   const provider = providers.get(model.providerId.toString());
 
   const performanceScores: Record<string, number> = {};
-  for (const [key, value] of Object.entries(model.benchmarks)) {
+  for (const [key, value] of Object.entries(model.leaderboardScores)) {
     if (value != null) performanceScores[key] = value;
   }
 
@@ -282,10 +282,10 @@ function buildRecommendation(
   };
 }
 
-function aggregateBenchmarkScore(benchmarks: ModelBenchmarks): number {
+function aggregateLeaderboardScoreScore(leaderboardScores: ModelLeaderboardScores): number {
   let sum = 0;
   let count = 0;
-  for (const value of Object.values(benchmarks)) {
+  for (const value of Object.values(leaderboardScores)) {
     if (value != null) {
       sum += value;
       count++;
@@ -336,17 +336,17 @@ function meetsMinPerformance(
 ): boolean {
   for (const [key, threshold] of Object.entries(thresholds)) {
     if (threshold == null) continue;
-    const score = model.benchmarks[key];
+    const score = model.leaderboardScores[key];
     if (score == null || score < threshold) return false;
   }
   return true;
 }
 
-function getTopBenchmarks(
-  benchmarks: ModelBenchmarks,
+function getTopLeaderboardScores(
+  leaderboardScores: ModelLeaderboardScores,
   limit: number,
 ): { name: string; value: number }[] {
-  return Object.entries(benchmarks)
+  return Object.entries(leaderboardScores)
     .filter((entry): entry is [string, number] => entry[1] != null)
     .sort((a, b) => b[1] - a[1])
     .slice(0, limit)

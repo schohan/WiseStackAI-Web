@@ -41,7 +41,7 @@ Provides superadmin operations for tenant management, platform health monitoring
 | `billingAccounts` | Read | Usage and billing status per org |
 | `auditLogs` | Read | Platform-wide audit trail |
 | `systemConfig` | Read | Feature flags and settings |
-| `evaluations` | Read | Platform Ops eval runs |
+| `benchmarks` | Read | Platform Ops eval runs |
 | `goldenSynthesisJobs` | Read | Platform Ops synthesis jobs |
 | `registryRefreshJobs` | Read/Write | Registry ingest jobs |
 
@@ -53,7 +53,7 @@ Provides superadmin operations for tenant management, platform health monitoring
 | Billing module | Reads billing/usage data |
 | Audit module | Writes admin action audit entries |
 | Auth module | Impersonation session management |
-| Golden synthesis / Evaluation | Platform Ops reads jobs; cancel proxies to Execution Plane |
+| Golden synthesis / Benchmark | Platform Ops reads jobs; cancel proxies to Execution Plane |
 | Execution Plane admin API | Live queues (`/admin/jobs/*`) |
 
 ## Permissions Required

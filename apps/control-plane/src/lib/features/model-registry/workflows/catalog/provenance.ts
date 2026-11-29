@@ -250,7 +250,7 @@ export function buildProvenanceFields(input: ProvenanceModelInput): ProvenanceFi
     ].filter((url) => url.length > 0);
     const uniqueUrls = [...new Set(urls)];
     fields.push({
-      group: "Benchmarks, speed, and pricing summary",
+      group: "Leaderboard scores, speed, and pricing summary",
       source: "Artificial Analysis",
       evidence: [slug, uniqueUrls[0]].filter(Boolean).join(" · ") || "Enrichment present",
       fetchedAt: provenanceTimestamp(analysis?.modelDetailCrawledAt),

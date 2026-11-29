@@ -14,8 +14,8 @@
 	}
 
 	interface DecisionSummary {
-		evaluationId: string;
-		evaluationName: string;
+		benchmarkId: string;
+		benchmarkName: string;
 		presetName: string | null;
 		datasetId: string;
 		selectedModel: SelectedModel | null;
@@ -24,7 +24,7 @@
 		selectedBy: string | null;
 		selectedAt: string | null;
 		overrideReason: string | null;
-		evaluationSummary: unknown;
+		benchmarkSummary: unknown;
 		teamId: string;
 		createdAt: string;
 		completedAt: string | null;
@@ -54,7 +54,7 @@
 	let error = $state<string | null>(null);
 
 	let view = $state<"list" | "detail">("list");
-	let selectedEvaluationId = $state<string | null>(null);
+	let selectedBenchmarkId = $state<string | null>(null);
 
 	// Filters
 	let searchText = $state("");
@@ -138,14 +138,14 @@
 
 	let hasFilters = $derived(searchText.trim() !== "" || dateFrom !== "" || dateTo !== "");
 
-	function viewDetail(evaluationId: string) {
-		selectedEvaluationId = evaluationId;
+	function viewDetail(benchmarkId: string) {
+		selectedBenchmarkId = benchmarkId;
 		view = "detail";
 	}
 
 	function handleDetailBack() {
 		view = "list";
-		selectedEvaluationId = null;
+		selectedBenchmarkId = null;
 	}
 
 	function getTeamName(teamIdVal: string): string {
@@ -181,10 +181,10 @@
 	});
 </script>
 
-{#if view === "detail" && selectedEvaluationId}
+{#if view === "detail" && selectedBenchmarkId}
 	<DecisionDetailView
 		{orgId}
-		evaluationId={selectedEvaluationId}
+		benchmarkId={selectedBenchmarkId}
 		{embedded}
 		onback={handleDetailBack}
 	/>
@@ -212,7 +212,7 @@
 					<input
 						id="decision-search"
 						type="text"
-						placeholder="Model, preset, evaluation..."
+						placeholder="Model, workspace, benchmark..."
 						class="w-full rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-800 px-3 py-1.5 text-sm text-slate-900 dark:text-white placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-brand-500"
 						value={searchText}
 						oninput={handleSearchInput}
@@ -289,7 +289,7 @@
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
 					{hasFilters
 						? "Try adjusting your search or filters."
-						: "Decisions are recorded when a team member selects a recommendation tier after running an evaluation."}
+						: "Decisions are recorded when a team member selects a recommendation tier after running a benchmark."}
 				</p>
 				{#if hasFilters}
 					<button class="btn btn--secondary text-sm" onclick={clearFilters}>Clear filters</button>
@@ -297,12 +297,12 @@
 			</div>
 		{:else}
 			<div class="space-y-3">
-				{#each decisions as decision (decision.evaluationId)}
+				{#each decisions as decision (decision.benchmarkId)}
 					{@const tier = tierConfig[decision.tierChosen] ?? { label: decision.tierChosen, class: "bg-slate-200 text-slate-600 dark:bg-gray-700 dark:text-slate-400" }}
 					<!-- svelte-ignore a11y_click_events_have_key_events a11y_no_static_element_interactions -->
 					<div
 						class="card p-5 w-full text-left hover:shadow-md transition-shadow cursor-pointer"
-						onclick={() => viewDetail(decision.evaluationId)}
+						onclick={() => viewDetail(decision.benchmarkId)}
 						role="button"
 						tabindex="0"
 					>
@@ -310,7 +310,7 @@
 							<div class="min-w-0 flex-1">
 								<div class="flex items-center gap-3 mb-1">
 									<h3 class="text-sm font-semibold text-slate-900 dark:text-white truncate">
-										{decision.evaluationName}
+										{decision.benchmarkName}
 									</h3>
 									<span class="badge {tier.class} text-xs shrink-0">{tier.label}</span>
 									{#if decision.decisionStatus === "proposed"}

@@ -36,7 +36,7 @@ export interface OpenRouterModelReasoning {
   supports_max_tokens?: boolean;
 }
 
-export interface OpenRouterModelBenchmarks {
+export interface OpenRouterModelLeaderboardScores {
   artificial_analysis?: {
     intelligence_index?: number;
     coding_index?: number;
@@ -67,7 +67,7 @@ export interface OpenRouterModel {
   expiration_date?: string | null;
   hugging_face_id?: string | null;
   reasoning?: OpenRouterModelReasoning;
-  benchmarks?: OpenRouterModelBenchmarks;
+  benchmarks?: OpenRouterModelLeaderboardScores;
   links?: { details?: string };
 }
 

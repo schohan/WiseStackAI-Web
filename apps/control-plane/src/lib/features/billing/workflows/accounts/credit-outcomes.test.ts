@@ -20,7 +20,7 @@ describe("credit-outcomes", () => {
     const o = formatCreditOutcomes(100_000);
     expect(o.evalRuns).toBe(100);
     expect(o.monitoredInteractions).toBe(1_000_000);
-    expect(o.shortSummary).toContain("100 evaluation runs");
+    expect(o.shortSummary).toContain("100 benchmark runs");
     expect(o.shortSummary).toContain("1.0 million monitored interactions");
   });
 });

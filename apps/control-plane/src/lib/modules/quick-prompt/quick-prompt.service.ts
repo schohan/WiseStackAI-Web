@@ -25,9 +25,9 @@ import { ComplianceService } from "../compliance/compliance.service";
 import { InferenceRegistryService } from "../../features/model-registry/workflows/catalog/inference-registry.service";
 import { ModelRegistryRepository } from "../../features/model-registry/workflows/catalog/model-registry.repository";
 import {
-  ModelMatcherBackendClient,
-  ModelMatcherBackendError,
-} from "../model-matcher-backend-client";
+  QuickCompareBackendClient,
+  QuickCompareBackendError,
+} from "../quick-compare-backend-client";
 import { QuickPromptRepository } from "./quick-prompt.repository";
 import {
   QUICK_PROMPT_ACTIVE_STATUSES,
@@ -56,7 +56,7 @@ export interface CreateQuickPromptInput {
 
 function submitErrorMessage(err: unknown): string {
   if (
-    err instanceof ModelMatcherBackendError &&
+    err instanceof QuickCompareBackendError &&
     (err.statusCode === 404 || err.message === "not_found")
   ) {
     return "The execution service does not support prompt runs. Restart the local execution plane and try again.";
@@ -155,7 +155,7 @@ export class QuickPromptService {
   constructor(
     private db: Db,
     private orgId: ObjectId,
-    private deps?: { backendClient?: ModelMatcherBackendClient },
+    private deps?: { backendClient?: QuickCompareBackendClient },
   ) {
     this.repo = new QuickPromptRepository(db, orgId);
     this.billing = new BillingService(db, orgId);
@@ -165,8 +165,8 @@ export class QuickPromptService {
     this.modelRepo = new ModelRegistryRepository(db);
   }
 
-  private get backend(): ModelMatcherBackendClient {
-    return this.deps?.backendClient ?? new ModelMatcherBackendClient();
+  private get backend(): QuickCompareBackendClient {
+    return this.deps?.backendClient ?? new QuickCompareBackendClient();
   }
 
   async createAndRun(
@@ -310,8 +310,8 @@ export class QuickPromptService {
       const message = submitErrorMessage(err);
       await this.refundCreditsIfNeeded(run._id, creditsEstimated);
       await this.repo.setStatus(run._id, "failed", { errorMessage: message });
-      if (err instanceof ModelMatcherBackendError && message !== err.message) {
-        throw new ModelMatcherBackendError(message, err.statusCode, err.code);
+      if (err instanceof QuickCompareBackendError && message !== err.message) {
+        throw new QuickCompareBackendError(message, err.statusCode, err.code);
       }
       throw err;
     }
@@ -371,7 +371,7 @@ export class QuickPromptService {
     try {
       remote = await this.backend.getStatus(jobId);
     } catch (err) {
-      if (err instanceof ModelMatcherBackendError && err.statusCode === 404) {
+      if (err instanceof QuickCompareBackendError && err.statusCode === 404) {
         const updated = await this.repo.setStatus(runId, "failed", {
           errorMessage: "Prompt job not found on execution plane",
         });

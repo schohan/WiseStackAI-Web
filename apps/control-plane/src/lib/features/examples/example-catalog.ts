@@ -1,8 +1,8 @@
 import type { GoldenDatasetSample } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
 import { loadSampleRows } from "../golden-datasets/workflows/datasets/sample-catalog";
-import { TICKET_ROUTING_METRIC_IDS, TICKET_ROUTING_SCENARIO_ID } from "../evaluations/workflows/runs/ticket-routing";
+import { TICKET_ROUTING_METRIC_IDS, TICKET_ROUTING_SCENARIO_ID } from "../benchmarks/workflows/runs/ticket-routing";
 
-export type ExampleKind = "evaluation" | "model-match";
+export type ExampleKind = "benchmark" | "model-match";
 
 export const EXAMPLE_ROW_COUNT = 3;
 export const EXAMPLE_MODEL_COUNT = 3;
@@ -71,19 +71,19 @@ const documentQa = {
 export const EXAMPLE_JOBS: ExampleJob[] = [
   job({
     ...topic,
-    kind: "evaluation",
+    kind: "benchmark",
     metrics: [...TICKET_ROUTING_METRIC_IDS],
   }),
   job({ ...topic, kind: "model-match" }),
   job({
     ...legal,
-    kind: "evaluation",
+    kind: "benchmark",
     metrics: ["accuracy", "completeness"],
   }),
   job({ ...legal, kind: "model-match" }),
   job({
     ...documentQa,
-    kind: "evaluation",
+    kind: "benchmark",
     metrics: ["accuracy", "completeness", "faithfulness"],
     needsJudge: true,
   }),
@@ -102,8 +102,8 @@ export function exampleJob(kind: string, scenarioId: string): ExampleJob | null 
   return EXAMPLE_JOBS.find((item) => item.kind === kind && item.scenarioId === scenarioId) ?? null;
 }
 
-export function evaluationExampleJobs(): ExampleJob[] {
-  return EXAMPLE_JOBS.filter((item) => item.kind === "evaluation");
+export function benchmarkExampleJobs(): ExampleJob[] {
+  return EXAMPLE_JOBS.filter((item) => item.kind === "benchmark");
 }
 
 export function matchExampleJobs(): ExampleJob[] {
@@ -170,7 +170,7 @@ export function matchPromptForJob(
 export async function rowsForJob(job: ExampleJob): Promise<GoldenDatasetSample[]> {
   if (!job.sampleId) return [];
   const rows = (await loadSampleRows(job.sampleId)).slice(0, job.rowCount);
-  return job.scenarioId === TICKET_ROUTING_SCENARIO_ID && job.kind === "evaluation"
+  return job.scenarioId === TICKET_ROUTING_SCENARIO_ID && job.kind === "benchmark"
     ? rows.map((row) => ({ ...row, context: ROUTING_INSTRUCTIONS }))
     : rows;
 }

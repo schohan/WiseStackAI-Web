@@ -28,7 +28,7 @@ const staged: ModelDocument = {
   capabilities: ["chat", "vision"],
   contextWindow: 128_000,
   pricing: { input1kTokens: 0.0025, output1kTokens: 0.01, currency: "USD" },
-  benchmarks: { mmlu: 88.7 },
+  leaderboardScores: { mmlu: 88.7 },
   deploymentOptions: ["api"],
   compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["US"] },
   status: "active",
@@ -85,17 +85,17 @@ describe("staged-to-inference", () => {
     const proposed = {
       ...existing,
       name: "GPT-4o (updated)",
-      benchmarks: { mmlu: 90 },
+      leaderboardScores: { mmlu: 90 },
     };
 
     const changes = diffInferenceDocuments(existing, proposed);
     expect(changes).toHaveLength(2);
-    expect(changes.map((c) => c.path).sort()).toEqual(["benchmarks", "name"]);
+    expect(changes.map((c) => c.path).sort()).toEqual(["leaderboardScores", "name"]);
 
     const patch = buildInferenceUpdatePatch(existing, proposed);
     expect(patch).toEqual({
       name: "GPT-4o (updated)",
-      benchmarks: { mmlu: 90 },
+      leaderboardScores: { mmlu: 90 },
     });
   });
 });

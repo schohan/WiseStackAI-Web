@@ -13,7 +13,7 @@ For quick reference, the five compounding enterprise problems this product addre
 | # | Problem | Quantified Pain |
 | --- | --- | --- |
 | P1 | Decision complexity at scale | 40-80 hours per AI initiative researching options |
-| P2 | Re-evaluation burden | Best choice goes stale within days; re-running evals consumes engineering time |
+| P2 | Re-benchmark burden | Best choice goes stale within days; re-running evals consumes engineering time |
 | P3 | Compliance and governance risk | 60-80% of options non-compliant; manual review is error-prone |
 | P4 | Cost leakage | 3-5x overspend due to poor model-provider matching |
 | P5 | Fragmented tooling and tribal knowledge | No audit trail, no shared learnings, no system of record |
@@ -24,7 +24,7 @@ For quick reference, the five compounding enterprise problems this product addre
 
 Use cases are sequenced to align with what enterprises will actually pay for:
 
-1. **Custom evaluation with golden datasets** — Highest willingness to pay
+1. **Custom benchmark with golden datasets** — Highest willingness to pay
 2. **Compliance & governance automation** — Strong enterprise procurement driver
 3. **TCO + cost optimization modeling** — CFO-friendly, FinOps-aligned
 4. **Drift tracking & proactive alerts** — High retention, medium direct monetization
@@ -37,8 +37,8 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | Tier | Name | Primary Problem Solved | Primary Personas | Revenue Model |
 | --- | --- | --- | --- | --- |
 | **T0** | Platform Foundation | — (Internal) | Superadmin | Internal ops cost |
-| **T1** | Team Plan (MVP) | P1: Decision complexity, P2: Re-evaluation burden | AI/ML Engineer, Org Admin | Free → Low ACV, bottom-up |
-| **T2** | Platform / FinOps Plan | P4: Cost leakage, P2: Re-evaluation burden | Platform Lead, Finance User, AI/ML Engineer | Moderate ACV |
+| **T1** | Team Plan (MVP) | P1: Decision complexity, P2: Re-benchmark burden | AI/ML Engineer, Org Admin | Free → Low ACV, bottom-up |
+| **T2** | Platform / FinOps Plan | P4: Cost leakage, P2: Re-benchmark burden | Platform Lead, Finance User, AI/ML Engineer | Moderate ACV |
 | **T3** | Enterprise Governance Plan | P3: Compliance risk, P5: Fragmented tooling | Engineering Leader, Platform Lead, Org Admin | Highest ACV (six-figure) |
 
 ---
@@ -97,7 +97,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Actor** | Superadmin |
 | **Goal** | Manage subscription tiers, usage tracking, and invoicing across all organizations |
 | **Preconditions** | Organizations are provisioned |
-| **Main flow** | 1. Superadmin views billing dashboard across all organizations. 2. Reviews usage against tier limits (evaluations run, datasets uploaded, seats used). 3. Upgrades/downgrades tier at customer request. 4. Resolves billing disputes or overages. |
+| **Main flow** | 1. Superadmin views billing dashboard across all organizations. 2. Reviews usage against tier limits (benchmarks run, datasets uploaded, seats used). 3. Upgrades/downgrades tier at customer request. 4. Resolves billing disputes or overages. |
 | **Postconditions** | All organizations are on correct tiers with accurate billing. |
 | **Alternatives** | Organization exceeds usage limits → system enforces soft limits (warning) or hard limits (feature gating). |
 
@@ -118,17 +118,17 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 
 # Tier 1: Team Plan (MVP)
 
-**Problems solved:** P1 (Decision complexity at scale) and P2 (Re-evaluation burden)
+**Problems solved:** P1 (Decision complexity at scale) and P2 (Re-benchmark burden)
 
-**Why users will pay:** This tier eliminates the 40-80 hours teams spend researching LLM options per initiative and replaces the trial-and-error evaluation loop with structured, repeatable evaluation against the team's actual workload. The golden dataset evaluation is the **highest willingness-to-pay feature** in enterprise research — it is the core of the MVP, not an afterthought.
+**Why users will pay:** This tier eliminates the 40-80 hours teams spend researching LLM options per initiative and replaces the trial-and-error benchmark loop with structured, repeatable benchmark against the team's actual workload. The golden dataset benchmark is the **highest willingness-to-pay feature** in enterprise research — it is the core of the MVP, not an afterthought.
 
 **Primary personas:** AI/ML Engineer (hands-on user), Org Admin (setup and management)
 
 **Secondary personas:** Engineering Leader (read-only dashboards)
 
-**Revenue:** Free tier for adoption → paid Team plan for evaluation volume and dataset storage.
+**Revenue:** Free tier for adoption → paid Team plan for benchmark volume and dataset storage.
 
-> "If WiseStackAI owns the evaluation loop, it owns the renewal." — ChatGPT research
+> "If WiseStackAI owns the benchmark loop, it owns the renewal." — ChatGPT research
 
 ---
 
@@ -150,7 +150,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | Field | Description |
 | --- | --- |
 | **Actor** | AI/ML Engineer |
-| **Goal** | Explore the full landscape of 100+ models to understand available options before creating a preset or running an evaluation |
+| **Goal** | Explore the full landscape of 100+ models to understand available options before creating a preset or running a benchmark |
 | **Problems addressed** | P1 (Decision complexity — replaces scattered provider docs, blogs, and spreadsheets) |
 | **Preconditions** | User is logged in. Global model registry is current. |
 | **Main flow** | 1. Engineer opens the model registry. 2. Browses models with real-time metadata: provider, pricing (input/output tokens), context window, capabilities, benchmark scores, deployment options. 3. Filters by criteria: provider, price range, context window, benchmark threshold, compliance certifications. 4. Sorts by any dimension (price, performance, latency). 5. Views detailed model profile with benchmark breakdowns and pricing history. |
@@ -168,7 +168,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Problems addressed** | P1 (Decision complexity), P5 (Fragmented tooling — replaces Slack threads and spreadsheets) |
 | **Preconditions** | User is logged in. At least one team exists. |
 | **Main flow** | 1. Engineer creates a new preset with a descriptive name (e.g., "Customer Support Chatbot — HIPAA"). 2. Defines requirements: task type, minimum performance thresholds, maximum latency (P50/P95/P99), budget ceiling, required compliance certifications, preferred/excluded providers, deployment constraints (region, on-prem/cloud). 3. Saves the preset to the team workspace. 4. WiseStackAI matches the preset against the model registry and returns ranked recommendations. 5. Engineer can share the preset with other team members or make it an org-wide template. |
-| **Postconditions** | Preset is saved and produces recommendations. Can be reused for future evaluations. |
+| **Postconditions** | Preset is saved and produces recommendations. Can be reused for future benchmarks. |
 | **Alternatives** | No models match all constraints → system shows partial matches with unmet criteria highlighted. Engineer clones an existing preset and modifies it. |
 
 ---
@@ -206,40 +206,40 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | Field | Description |
 | --- | --- |
 | **Actor** | AI/ML Engineer |
-| **Goal** | Upload domain-specific test data so all evaluations are grounded in actual workload, not generic benchmarks |
-| **Problems addressed** | P2 (Re-evaluation burden — golden datasets enable instant, repeatable evaluation) |
+| **Goal** | Upload domain-specific test data so all benchmarks are grounded in actual workload, not generic benchmarks |
+| **Problems addressed** | P2 (Re-benchmark burden — golden datasets enable instant, repeatable benchmark) |
 | **Preconditions** | User is logged in. Team workspace exists. |
-| **Main flow** | 1. Engineer creates a new golden dataset with a name and description (e.g., "Insurance Claims — Q4 2025"). 2. Uploads sample documents: input prompts, expected outputs (ground truth), and evaluation criteria (accuracy, completeness, format compliance). 3. System validates the dataset format and displays a summary (row count, input/output stats). 4. Engineer versions the dataset (v1.0). 5. Dataset is available for all team evaluations. |
-| **Postconditions** | Golden dataset is stored, versioned, and ready for evaluation runs. Team members can see and use it. |
+| **Main flow** | 1. Engineer creates a new golden dataset with a name and description (e.g., "Insurance Claims — Q4 2025"). 2. Uploads sample documents: input prompts, expected outputs (ground truth), and benchmark criteria (accuracy, completeness, format compliance). 3. System validates the dataset format and displays a summary (row count, input/output stats). 4. Engineer versions the dataset (v1.0). 5. Dataset is available for all team benchmarks. |
+| **Postconditions** | Golden dataset is stored, versioned, and ready for benchmark runs. Team members can see and use it. |
 | **Alternatives** | Invalid format → system shows validation errors with guidance. Large dataset → upload in batches or via API. Engineer updates the dataset → new version created, old version preserved. |
 
 ---
 
-### UC-1.7: Run Custom Evaluation Against Golden Dataset
+### UC-1.7: Run Custom Benchmark Against Golden Dataset
 
 | Field | Description |
 | --- | --- |
 | **Actor** | AI/ML Engineer |
 | **Goal** | Evaluate one or more models against the team's golden dataset to produce application-specific performance reports — replacing generic benchmarks with production-relevant metrics |
-| **Problems addressed** | P2 (Re-evaluation burden — minutes instead of days), P1 (Decision complexity — objective, workload-specific comparison) |
+| **Problems addressed** | P2 (Re-benchmark burden — minutes instead of days), P1 (Decision complexity — objective, workload-specific comparison) |
 | **Preconditions** | At least one golden dataset is uploaded. Models are selected (via preset or manual). |
-| **Main flow** | 1. Engineer selects models to evaluate (from preset recommendations or manual selection). 2. Selects the golden dataset to evaluate against. 3. Configures evaluation parameters: metrics to measure (accuracy, completeness, hallucination rate, format compliance), number of runs per sample, temperature and other inference settings. 4. Initiates the evaluation run. 5. System executes each model against every sample in the golden dataset. 6. System scores results against ground truth and generates a detailed report: per-sample scores, aggregate metrics, model-by-model comparison, failure analysis (which samples each model got wrong and why). |
-| **Postconditions** | Evaluation report is saved to team workspace. Results are linked to the preset and dataset version for reproducibility. |
-| **Alternatives** | Evaluation exceeds compute budget → system warns before executing. Model API is rate-limited or unavailable → system retries, then flags affected results. |
+| **Main flow** | 1. Engineer selects models to evaluate (from preset recommendations or manual selection). 2. Selects the golden dataset to evaluate against. 3. Configures benchmark parameters: metrics to measure (accuracy, completeness, hallucination rate, format compliance), number of runs per sample, temperature and other inference settings. 4. Initiates the benchmark run. 5. System executes each model against every sample in the golden dataset. 6. System scores results against ground truth and generates a detailed report: per-sample scores, aggregate metrics, model-by-model comparison, failure analysis (which samples each model got wrong and why). |
+| **Postconditions** | Benchmark report is saved to team workspace. Results are linked to the preset and dataset version for reproducibility. |
+| **Alternatives** | Benchmark exceeds compute budget → system warns before executing. Model API is rate-limited or unavailable → system retries, then flags affected results. |
 
 ---
 
-### UC-1.8: Share and Export Evaluation Results
+### UC-1.8: Share and Export Benchmark Results
 
 | Field | Description |
 | --- | --- |
 | **Actor** | AI/ML Engineer, Engineering Leader |
-| **Goal** | Share evaluation results with team members and stakeholders for review and decision-making |
+| **Goal** | Share benchmark results with team members and stakeholders for review and decision-making |
 | **Problems addressed** | P5 (Fragmented tooling — replaces emailing spreadsheets and Slack screenshots) |
-| **Preconditions** | At least one evaluation has been run. |
-| **Main flow** | 1. Engineer opens a completed evaluation report. 2. Shares within the platform: shares with specific users, teams, or the entire org. 3. Exports as PDF or CSV for external stakeholders. 4. Engineering Leader receives a notification, reviews the three-tier recommendations, and approves or requests changes. |
+| **Preconditions** | At least one benchmark has been run. |
+| **Main flow** | 1. Engineer opens a completed benchmark report. 2. Shares within the platform: shares with specific users, teams, or the entire org. 3. Exports as PDF or CSV for external stakeholders. 4. Engineering Leader receives a notification, reviews the three-tier recommendations, and approves or requests changes. |
 | **Postconditions** | Report is shared. Decision is logged in the team's decision history with timestamp and participants. |
-| **Alternatives** | Engineering Leader requests re-evaluation with different parameters → new evaluation linked to original. |
+| **Alternatives** | Engineering Leader requests re-benchmark with different parameters → new benchmark linked to original. |
 
 ---
 
@@ -250,10 +250,10 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Actor** | AI/ML Engineer, Engineering Leader |
 | **Goal** | Review past decisions to understand what was chosen, why, and when — creating an audit trail that replaces tribal knowledge |
 | **Problems addressed** | P5 (Fragmented tooling — no audit trail, no shared learnings) |
-| **Preconditions** | At least one evaluation or recommendation has been acted on. |
-| **Main flow** | 1. User opens the decision history for their team or organization. 2. Browses a chronological log of all decisions: which model/provider was selected, which preset was used, which golden dataset was evaluated against, who made the decision, the three-tier recommendations that were generated, and the rationale for the final choice. 3. Searches by date, project, model, or team member. 4. Clicks into any decision to see the full evaluation report. |
+| **Preconditions** | At least one benchmark or recommendation has been acted on. |
+| **Main flow** | 1. User opens the decision history for their team or organization. 2. Browses a chronological log of all decisions: which model/provider was selected, which preset was used, which golden dataset was evaluated against, who made the decision, the three-tier recommendations that were generated, and the rationale for the final choice. 3. Searches by date, project, model, or team member. 4. Clicks into any decision to see the full benchmark report. |
 | **Postconditions** | User has full visibility into past decisions. New team members can onboard by reviewing history. |
-| **Alternatives** | No decisions logged yet → system prompts to run first evaluation. |
+| **Alternatives** | No decisions logged yet → system prompts to run first benchmark. |
 
 ---
 
@@ -264,15 +264,15 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Actor** | Org Admin |
 | **Goal** | Control who has access to the organization and what they can do |
 | **Preconditions** | Organization is provisioned. |
-| **Main flow** | 1. Org Admin navigates to user management. 2. Invites a new user via email and assigns a role: **Engineer** (run evaluations, create presets), **Leader** (read-only dashboards, approve recommendations), **Viewer** (read-only access). 3. Assigns user to one or more teams. 4. User accepts invite and gains scoped access. 5. Org Admin can later change roles, reassign teams, or deactivate users. |
+| **Main flow** | 1. Org Admin navigates to user management. 2. Invites a new user via email and assigns a role: **Engineer** (run benchmarks, create presets), **Leader** (read-only dashboards, approve recommendations), **Viewer** (read-only access). 3. Assigns user to one or more teams. 4. User accepts invite and gains scoped access. 5. Org Admin can later change roles, reassign teams, or deactivate users. |
 | **Postconditions** | User has correct access level. All changes are logged. |
-| **Alternatives** | Org Admin removes a user → their evaluations and presets remain accessible to the team. User leaves the organization → Org Admin deactivates. |
+| **Alternatives** | Org Admin removes a user → their benchmarks and presets remain accessible to the team. User leaves the organization → Org Admin deactivates. |
 
 ---
 
 # Tier 2: Platform / FinOps Plan
 
-**Problems solved:** P4 (Cost leakage) and P2 (Re-evaluation burden — automated via drift alerts)
+**Problems solved:** P4 (Cost leakage) and P2 (Re-benchmark burden — automated via drift alerts)
 
 **Why users will pay:** This tier addresses the CFO's nightmare — 3-5x overspend on AI infrastructure with no visibility or forecasting. If WiseStackAI can demonstrate **40-70% cost reduction**, that's an immediate enterprise purchase trigger. Drift alerts make the platform a continuous system (not a one-time tool), creating operational dependency and driving renewal.
 
@@ -293,10 +293,10 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Actor** | Finance User, Engineering Leader |
 | **Goal** | Understand the total cost of ownership across all AI initiatives in a single view — replacing multi-provider invoice reconciliation |
 | **Problems addressed** | P4 (Cost leakage — surfaces hidden costs and overspend) |
-| **Preconditions** | Organization has active presets and evaluations. Cost data is available from the model registry. |
+| **Preconditions** | Organization has active presets and benchmarks. Cost data is available from the model registry. |
 | **Main flow** | 1. Finance User opens the TCO dashboard. 2. Views aggregate spend broken down by: team, project, provider, model, time period. 3. Sees cost components: API pricing (input/output tokens), estimated inference volume, tokenizer efficiency variance, and total projected monthly/annual cost. 4. Identifies overspend: highlights where teams are using expensive models for workloads that cheaper alternatives could handle. 5. Drills into any dimension for detailed breakdown. |
 | **Postconditions** | Finance User has a clear picture of AI spend with actionable overspend indicators. |
-| **Alternatives** | No evaluations run yet → dashboard shows projected costs from presets. Missing pricing data → flagged with "estimate pending." |
+| **Alternatives** | No benchmarks run yet → dashboard shows projected costs from presets. Missing pricing data → flagged with "estimate pending." |
 
 ---
 
@@ -322,7 +322,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Goal** | Enforce organization-wide budget limits so teams cannot default to expensive models for non-critical workloads |
 | **Problems addressed** | P4 (Cost leakage — prevents cost sprawl across teams) |
 | **Preconditions** | Organization has multiple teams using the platform. |
-| **Main flow** | 1. Platform Lead navigates to policy configuration. 2. Sets cost guardrails: maximum cost-per-1K-tokens for different workload categories (e.g., "internal tools" capped at $0.50/1K tokens, "customer-facing" allowed up to $5/1K tokens), monthly budget caps per team, routing rules (e.g., "Budget-first for non-critical workloads, Performance-first for customer-facing agents"). 3. Saves policies. 4. When AI/ML Engineers run evaluations or create presets, models exceeding guardrails are automatically flagged or filtered out. |
+| **Main flow** | 1. Platform Lead navigates to policy configuration. 2. Sets cost guardrails: maximum cost-per-1K-tokens for different workload categories (e.g., "internal tools" capped at $0.50/1K tokens, "customer-facing" allowed up to $5/1K tokens), monthly budget caps per team, routing rules (e.g., "Budget-first for non-critical workloads, Performance-first for customer-facing agents"). 3. Saves policies. 4. When AI/ML Engineers run benchmarks or create presets, models exceeding guardrails are automatically flagged or filtered out. |
 | **Postconditions** | Cost policies are enforced across all teams. Engineers can still see flagged options but must request override approval. |
 | **Alternatives** | Engineer requests an exception → Platform Lead receives override request with justification. |
 
@@ -334,7 +334,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | --- | --- |
 | **Actor** | Platform Lead |
 | **Goal** | Set up automated monitoring so the organization is alerted when the AI landscape changes in ways that affect active deployments |
-| **Problems addressed** | P2 (Re-evaluation burden — drift triggers re-evaluation automatically, not manually) |
+| **Problems addressed** | P2 (Re-benchmark burden — drift triggers re-benchmark automatically, not manually) |
 | **Preconditions** | Organization has active presets and model selections. |
 | **Main flow** | 1. Platform Lead navigates to drift monitoring configuration. 2. Configures alert types: **Economic drift** — new cheaper model launches that meets existing requirements. **Pricing drift** — existing provider changes token pricing. **Capability drift** — model benchmark scores change after provider update. **Deprecation drift** — model or API version is deprecated. **Terms drift** — provider changes terms of service, data retention, or compliance certifications. 3. Sets thresholds (e.g., alert if a 20%+ cheaper alternative appears). 4. Configures notification channels: in-app, email, Slack, webhook. 5. Assigns escalation paths (e.g., economic drift → Finance User; capability drift → AI/ML Engineer). |
 | **Postconditions** | Drift monitoring is active. Alerts fire automatically when thresholds are breached. |
@@ -348,10 +348,10 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | --- | --- |
 | **Actor** | AI/ML Engineer, Finance User, Platform Lead |
 | **Goal** | Respond to a proactive alert that a better or cheaper option is available, or that a current selection has changed |
-| **Problems addressed** | P2 (Re-evaluation burden — system identifies when re-evaluation is needed), P4 (Cost leakage — economic drift surfaces savings opportunities) |
+| **Problems addressed** | P2 (Re-benchmark burden — system identifies when re-benchmark is needed), P4 (Cost leakage — economic drift surfaces savings opportunities) |
 | **Preconditions** | Drift monitoring is configured. A drift event has been detected. |
-| **Main flow** | 1. User receives a drift alert (e.g., "Llama-3-70B now meets your 'Customer Support Chatbot' preset requirements at 60% lower cost than your current selection GPT-4"). 2. Opens the alert detail: current model vs. new alternative, comparison across all dimensions, projected cost savings, and compliance status of the alternative. 3. Decides to: **Acknowledge** (noted, no action), **Re-evaluate** (triggers a new evaluation with golden dataset against the alternative), or **Switch** (initiates migration workflow). 4. Decision is logged to the audit trail. |
-| **Postconditions** | Alert is resolved. Action taken is recorded. If re-evaluation is triggered, results feed back into decision history. |
+| **Main flow** | 1. User receives a drift alert (e.g., "Llama-3-70B now meets your 'Customer Support Chatbot' preset requirements at 60% lower cost than your current selection GPT-4"). 2. Opens the alert detail: current model vs. new alternative, comparison across all dimensions, projected cost savings, and compliance status of the alternative. 3. Decides to: **Acknowledge** (noted, no action), **Re-evaluate** (triggers a new benchmark with golden dataset against the alternative), or **Switch** (initiates migration workflow). 4. Decision is logged to the audit trail. |
+| **Postconditions** | Alert is resolved. Action taken is recorded. If re-benchmark is triggered, results feed back into decision history. |
 | **Alternatives** | Alert is irrelevant (false positive) → user dismisses with reason; system learns from feedback. Multiple alerts fire simultaneously → aggregated into a digest. |
 
 ---
@@ -363,7 +363,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Actor** | Finance User |
 | **Goal** | Generate CFO-ready cost reports for budget planning, procurement justification, and cost-reduction documentation |
 | **Problems addressed** | P4 (Cost leakage — demonstrates quantifiable savings for budget justification) |
-| **Preconditions** | TCO data and evaluations exist. |
+| **Preconditions** | TCO data and benchmarks exist. |
 | **Main flow** | 1. Finance User selects a reporting period and scope (org-wide, by team, by project). 2. System generates a report: total spend (actual vs. projected), cost optimization actions taken and savings achieved, current model selections with cost breakdowns, recommendations for further savings, and year-over-year trend. 3. User exports as PDF, CSV, or scheduled email delivery. |
 | **Postconditions** | Report is exported. Saved to the org's report archive. |
 | **Alternatives** | Insufficient data for the period → report generated with available data and gaps flagged. |
@@ -405,10 +405,10 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | Field | Description |
 | --- | --- |
 | **Actor** | Platform Lead |
-| **Goal** | Set organization-wide compliance requirements so non-compliant models are automatically filtered before any team runs an evaluation |
+| **Goal** | Set organization-wide compliance requirements so non-compliant models are automatically filtered before any team runs a benchmark |
 | **Problems addressed** | P3 (Compliance risk — eliminates 60-80% of non-compliant options automatically) |
 | **Preconditions** | Organization has defined its regulatory requirements. |
-| **Main flow** | 1. Platform Lead navigates to compliance configuration. 2. Selects applicable regulatory frameworks: HIPAA, GDPR, SOC2, EU AI Act, NIST AI RMF, and/or custom requirements. 3. Sets data residency requirements (e.g., "data must be processed in EU only"). 4. Defines provider restrictions (e.g., "no providers that use customer data for training"). 5. Saves the compliance policy. 6. All subsequent evaluations, presets, and recommendations across the organization automatically exclude non-compliant options. |
+| **Main flow** | 1. Platform Lead navigates to compliance configuration. 2. Selects applicable regulatory frameworks: HIPAA, GDPR, SOC2, EU AI Act, NIST AI RMF, and/or custom requirements. 3. Sets data residency requirements (e.g., "data must be processed in EU only"). 4. Defines provider restrictions (e.g., "no providers that use customer data for training"). 5. Saves the compliance policy. 6. All subsequent benchmarks, presets, and recommendations across the organization automatically exclude non-compliant options. |
 | **Postconditions** | Compliance policy is enforced organization-wide. Engineers only see compliant options unless they explicitly request an exception. |
 | **Alternatives** | No models pass all compliance filters → system shows nearest matches with specific gaps highlighted. Policy conflicts with existing presets → system flags affected presets for review. |
 
@@ -450,7 +450,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Goal** | Answer "Who approved this model? What data did it see? Why was this decision made?" for any AI infrastructure decision |
 | **Problems addressed** | P5 (Fragmented tooling — immutable audit trail replaces tribal knowledge), P3 (Compliance risk — missing audit trails halt deployments) |
 | **Preconditions** | Decisions and configuration changes have been made in the platform. |
-| **Main flow** | 1. User opens the governance audit trail. 2. Browses an immutable, chronological log of all actions: model selections and approvals, preset creations and modifications, compliance policy changes, golden dataset uploads and versions, drift alert responses, user role changes and access modifications. 3. Each entry includes: timestamp, actor (who), action (what), context (why — linked to evaluation reports and recommendations), and before/after state (for changes). 4. Searches and filters by date, user, action type, team, or project. |
+| **Main flow** | 1. User opens the governance audit trail. 2. Browses an immutable, chronological log of all actions: model selections and approvals, preset creations and modifications, compliance policy changes, golden dataset uploads and versions, drift alert responses, user role changes and access modifications. 3. Each entry includes: timestamp, actor (who), action (what), context (why — linked to benchmark reports and recommendations), and before/after state (for changes). 4. Searches and filters by date, user, action type, team, or project. |
 | **Postconditions** | Complete audit trail is accessible. No entries can be modified or deleted. |
 | **Alternatives** | Export the audit trail for external compliance systems. Filter to show only compliance-related actions for regulatory review. |
 
@@ -464,7 +464,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Goal** | Ensure all AI model interactions respect geographic data processing requirements (GDPR, regional privacy mandates) |
 | **Problems addressed** | P3 (Compliance risk — data residency is a hard constraint for regulated industries) |
 | **Preconditions** | Organization has identified data residency requirements. |
-| **Main flow** | 1. Platform Lead opens data residency configuration. 2. Sets allowed processing regions (e.g., "EU only," "US + EU," "no China"). 3. System maps each model/provider against their data processing locations. 4. Non-compliant options are automatically excluded from all evaluations and recommendations. 5. Platform Lead views a geographic dashboard showing where each provider processes data. |
+| **Main flow** | 1. Platform Lead opens data residency configuration. 2. Sets allowed processing regions (e.g., "EU only," "US + EU," "no China"). 3. System maps each model/provider against their data processing locations. 4. Non-compliant options are automatically excluded from all benchmarks and recommendations. 5. Platform Lead views a geographic dashboard showing where each provider processes data. |
 | **Postconditions** | Data residency requirements are enforced. Only geographically compliant options are shown to teams. |
 | **Alternatives** | Provider doesn't disclose data residency → flagged as "unknown — manual review required." Provider changes data processing location → drift alert fires. |
 
@@ -492,7 +492,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | **Goal** | Define granular access controls so each user only sees and does what their role permits |
 | **Problems addressed** | P3 (Compliance risk — only authorized personnel can approve high-risk deployments), P5 (Fragmented tooling — centralized access management) |
 | **Preconditions** | Organization has users and teams. |
-| **Main flow** | 1. Org Admin defines custom roles beyond defaults, if needed (e.g., "Compliance Reviewer" — can view compliance dashboards and audit trails, cannot run evaluations). 2. Assigns roles to users or maps roles to SSO groups. 3. Platform Lead sets approval workflows (e.g., "any model selection costing >$X/month requires Engineering Leader approval"). 4. System enforces permissions: Engineers cannot modify compliance policies, Finance Users cannot run evaluations, Viewers have read-only access. |
+| **Main flow** | 1. Org Admin defines custom roles beyond defaults, if needed (e.g., "Compliance Reviewer" — can view compliance dashboards and audit trails, cannot run benchmarks). 2. Assigns roles to users or maps roles to SSO groups. 3. Platform Lead sets approval workflows (e.g., "any model selection costing >$X/month requires Engineering Leader approval"). 4. System enforces permissions: Engineers cannot modify compliance policies, Finance Users cannot run benchmarks, Viewers have read-only access. |
 | **Postconditions** | Access control is enforced. All permission changes are logged in the audit trail. |
 | **Alternatives** | User attempts an action outside their role → action blocked with explanation and option to request access from Org Admin. |
 
@@ -514,7 +514,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 
 # Tier-to-Problem Coverage Matrix
 
-| Use Case | P1: Decision Complexity | P2: Re-evaluation Burden | P3: Compliance Risk | P4: Cost Leakage | P5: Fragmented Tooling |
+| Use Case | P1: Decision Complexity | P2: Re-benchmark Burden | P3: Compliance Risk | P4: Cost Leakage | P5: Fragmented Tooling |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | **Tier 1 (MVP)** | | | | | |
 | UC-1.2: Browse Model Registry | Primary | — | — | — | Secondary |
@@ -522,7 +522,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 | UC-1.4: Multi-Dimensional Analysis | Primary | — | — | — | — |
 | UC-1.5: Three-Tier Recommendations | Primary | — | — | Secondary | — |
 | UC-1.6: Upload Golden Datasets | — | Primary | — | — | — |
-| UC-1.7: Run Custom Evaluation | Primary | Primary | — | — | — |
+| UC-1.7: Run Custom Benchmark | Primary | Primary | — | — | — |
 | UC-1.8: Share/Export Results | — | — | — | — | Primary |
 | UC-1.9: Decision History | — | — | — | — | Primary |
 | **Tier 2 (Platform/FinOps)** | | | | | |
@@ -562,11 +562,11 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 
 ### Tier 1 (MVP) — Build and ship first
 
-**Ship when:** AI/ML Engineers can browse models, create presets, upload golden datasets, run evaluations, and get three-tier recommendations — all in one platform.
+**Ship when:** AI/ML Engineers can browse models, create presets, upload golden datasets, run benchmarks, and get three-tier recommendations — all in one platform.
 
-**The one thing it must do really well:** Custom evaluation with golden datasets. This is the highest willingness-to-pay feature. If an engineer can upload their production test data and get workload-specific model recommendations in minutes (not days), the product has earned its place.
+**The one thing it must do really well:** Custom benchmark with golden datasets. This is the highest willingness-to-pay feature. If an engineer can upload their production test data and get workload-specific model recommendations in minutes (not days), the product has earned its place.
 
-**Revenue signal:** Users create and repeatedly use golden datasets. Evaluation runs become habitual. Teams share results internally.
+**Revenue signal:** Users create and repeatedly use golden datasets. Benchmark runs become habitual. Teams share results internally.
 
 ---
 
@@ -576,7 +576,7 @@ Use cases are sequenced to align with what enterprises will actually pay for:
 
 **The one thing it must do really well:** Surface and eliminate cost leakage. If WiseStackAI can show a Finance User that their org is overspending 3-5x and provide a concrete path to 40-70% reduction, the deal closes itself.
 
-**Revenue signal:** Finance Users log in weekly. Drift alerts drive re-evaluations. Cost guardrails are actively configured.
+**Revenue signal:** Finance Users log in weekly. Drift alerts drive re-benchmarks. Cost guardrails are actively configured.
 
 ---
 

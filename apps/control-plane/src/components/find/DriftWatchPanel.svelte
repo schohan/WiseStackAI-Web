@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { updateEvaluationDriftWatch } from "../../lib/features/evaluations/ui/evaluation-api";
+	import { updateBenchmarkDriftWatch } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import type { WorkspaceDriftWatch } from "../../lib/find/types";
 
 	interface DriftAccess {
@@ -29,8 +29,8 @@
 
 	interface Props {
 		orgId: string;
-		/** Evaluation that owns drift monitoring (required). */
-		evaluationId: string;
+		/** Benchmark that owns drift monitoring (required). */
+		benchmarkId: string;
 		workspaceId?: string;
 		hasSavedModel: boolean;
 		driftWatch?: WorkspaceDriftWatch;
@@ -47,7 +47,7 @@
 
 	let {
 		orgId,
-		evaluationId,
+		benchmarkId,
 		hasSavedModel,
 		driftWatch,
 		compact = false,
@@ -176,34 +176,34 @@
 		try {
 			const res = await fetch(`/api/orgs/${orgId}/drift/alerts/${alert._id}/re-evaluate`, { method: "POST" });
 			const data = await res.json();
-			if (!res.ok) throw new Error(data.error ?? "Failed to prepare re-evaluation");
-			if (data.evaluation?._id && workspaceId) {
-				window.location.href = `/app/workspaces/${workspaceId}/evaluations/${data.evaluation._id}`;
+			if (!res.ok) throw new Error(data.error ?? "Failed to prepare re-benchmark");
+			if (data.benchmark?._id && workspaceId) {
+				window.location.href = `/app/workspaces/${workspaceId}/benchmarks/${data.benchmark._id}`;
 			} else if (data.prefill && workspaceId) {
 				const query = new URLSearchParams({
 					modelIds: data.prefill.modelIds.join(","),
 					triggeredByDriftAlertId: data.prefill.triggeredByDriftAlertId,
 				});
-				window.location.href = `/app/workspaces/${workspaceId}/evaluations/new?${query}`;
+				window.location.href = `/app/workspaces/${workspaceId}/benchmarks/new?${query}`;
 			}
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to prepare re-evaluation";
+			error = err instanceof Error ? err.message : "Failed to prepare re-benchmark";
 		} finally {
 			alertBusy = false;
 		}
 	}
 
 	async function persistWatch(nextEnabled: boolean) {
-		if (!evaluationId || saving) return;
+		if (!benchmarkId || saving) return;
 		saving = true;
 		error = null;
 		try {
-			const evaluation = await updateEvaluationDriftWatch(orgId, evaluationId, {
+			const benchmark = await updateBenchmarkDriftWatch(orgId, benchmarkId, {
 				enabled: nextEnabled,
 				types: nextEnabled ? Array.from(selectedTypes) : undefined,
 			});
-			enabled = evaluation.driftWatch?.enabled ?? false;
-			onupdated?.(evaluation.driftWatch);
+			enabled = benchmark.driftWatch?.enabled ?? false;
+			onupdated?.(benchmark.driftWatch);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to update drift watch";
 			enabled = driftWatch?.enabled ?? false;

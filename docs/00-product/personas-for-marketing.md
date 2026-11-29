@@ -9,7 +9,7 @@ This document defines the primary personas for WiseStackAI, synthesized from mar
 | Persona | Role | Budget Type | Primary Motivation | Buying Trigger |
 | --- | --- | --- | --- | --- |
 | **The Strategic Technologist** | CTO / VP of Engineering | Innovation budget | Speed of decision, defensible ROI | Time-to-decision reduction |
-| **The Practitioner** | AI/ML Engineer / Data Scientist | Engineering tooling budget | Productivity, evaluation accuracy | Eliminating trial-and-error waste |
+| **The Practitioner** | AI/ML Engineer / Data Scientist | Engineering tooling budget | Productivity, benchmark accuracy | Eliminating trial-and-error waste |
 | **The Guardian** | Platform / Infra Team Lead | Operational reliability budget | Governance, cost guardrails | Compliance enforcement at scale |
 | **The Optimizer** | Finance / Procurement / FinOps Lead | Cost savings budget | Spend visibility, forecasting | Eliminating 3-5x overspend |
 | **The Risk Officer** | CISO / Security / Legal / Compliance | Risk mitigation budget | Regulatory compliance, audit readiness | Regulatory mandate (EU AI Act, HIPAA, GDPR) |
@@ -31,7 +31,7 @@ The Strategic Technologist is responsible for the overall AI strategy and must m
 - **Limited time to evaluate a rapidly changing landscape.** New models launch weekly. Pricing changes, capability updates, and deprecations happen without warning. They cannot afford 40-80 hours of research per initiative.
 - **Need for defensible decisions with clear ROI.** Board-level stakeholders demand justification. Decisions made via spreadsheets and Slack threads are viewed as a liability.
 - **Regulatory liability.** Under the EU AI Act, the CTO is often the "Deployer," meaning they bear the liability for non-compliance. A bad decision can result in fines of up to 7% of global annual turnover.
-- **Innovation stagnation.** Teams stick with suboptimal choices to avoid re-evaluation work, costing the enterprise competitive advantage.
+- **Innovation stagnation.** Teams stick with suboptimal choices to avoid re-benchmark work, costing the enterprise competitive advantage.
 
 ### Goals
 
@@ -50,7 +50,7 @@ The Strategic Technologist is responsible for the overall AI strategy and must m
 
 ### How They Buy
 
-- Champions six-figure enterprise deals.
+- ApprovedModels six-figure enterprise deals.
 - Needs procurement-friendly narrative and clear ROI story.
 - Influenced by analyst reports, peer CTO networks, and case studies.
 - Decision cycle: 2-6 months with security and legal sign-off.
@@ -65,16 +65,16 @@ The Strategic Technologist is responsible for the overall AI strategy and must m
 
 **Title:** AI/ML Engineer, Senior Data Scientist, Applied ML Engineer
 
-**Demographics:** Mid-to-senior individual contributor or tech lead. 3-10 years of experience. Works within a team of 5-20 engineers on AI-powered products and services. Hands-on with model integration, prompt engineering, and evaluation pipelines.
+**Demographics:** Mid-to-senior individual contributor or tech lead. 3-10 years of experience. Works within a team of 5-20 engineers on AI-powered products and services. Hands-on with model integration, prompt engineering, and benchmark pipelines.
 
 ### Context
 
-The Practitioner is the day-to-day user of AI infrastructure. They build, test, and ship AI features and are directly impacted by the quality of model selection. They currently spend significant time on trial-and-error evaluation, building internal eval harnesses, and debugging production failures caused by poor model-task fit.
+The Practitioner is the day-to-day user of AI infrastructure. They build, test, and ship AI features and are directly impacted by the quality of model selection. They currently spend significant time on trial-and-error benchmark, building internal eval harnesses, and debugging production failures caused by poor model-task fit.
 
 ### Pain Points
 
 - **Trial-and-error approach wastes development time.** There is no single tool to compare options against their actual workload. Generic benchmarks like MMLU don't reflect production performance.
-- **Re-evaluation burden.** Every time a new model launches, they must re-run evaluations with golden datasets. This consumes engineering time and compute resources.
+- **Re-benchmark burden.** Every time a new model launches, they must re-run benchmarks with golden datasets. This consumes engineering time and compute resources.
 - **Debugging is opaque.** Root-cause analysis is difficult — e.g., distinguishing a "lucky hallucination" (model guessed correctly without using tools) from genuine capability.
 - **Hallucination rates differ wildly by domain.** Legal, health, and finance use cases need custom validation that generic benchmarks cannot provide.
 - **Fragmented tooling.** They cobble together LangSmith, Helm, internal scripts, and spreadsheets with no unified workflow.
@@ -82,13 +82,13 @@ The Practitioner is the day-to-day user of AI infrastructure. They build, test, 
 ### Goals
 
 - Evaluate models against their own data, not generic benchmarks.
-- Reduce evaluation cycles from days to minutes.
+- Reduce benchmark cycles from days to minutes.
 - Gain root-cause visibility into model failures and regressions.
 - Avoid vendor lock-in — prefer platforms that support open standards (OpenTelemetry, Open Inference).
 
 ### Key Features They Value
 
-- **Custom Evaluation with Golden Datasets** — Upload sample documents and golden datasets for application-specific reports grounded in actual workload.
+- **Custom Benchmark with Golden Datasets** — Upload sample documents and golden datasets for application-specific reports grounded in actual workload.
 - **Multi-Dimensional Analysis** — Scored across performance, cost, compliance, and latency in one view.
 - **Integrated Trace View** — Identify the root cause of failures and regressions.
 - **Presets & Intelligent Matching** — Reusable model-config templates that let them switch LLMs without redeploying applications.
@@ -222,7 +222,7 @@ The Risk Officer operates in a regulatory environment that has shifted from ethi
 
 ### Goals
 
-- Automatically filter non-compliant providers before any evaluation begins.
+- Automatically filter non-compliant providers before any benchmark begins.
 - Maintain an immutable audit trail of every AI infrastructure decision.
 - Map all AI deployments to relevant regulatory frameworks (EU AI Act, HIPAA, GDPR, SOC2).
 - Reduce manual compliance review from weeks to minutes.
@@ -239,7 +239,7 @@ The Risk Officer operates in a regulatory environment that has shifted from ethi
 ### How They Buy
 
 - This is your "board-level justification" buyer. Budget comes from risk mitigation, not engineering.
-- Champions enterprise-tier deals with the highest ACV.
+- ApprovedModels enterprise-tier deals with the highest ACV.
 - Influenced by regulatory deadlines, audit findings, and legal counsel.
 - Needs seat-based pricing for compliance/legal users, plus add-ons for data residency analytics.
 - Decision cycle: 1-3 months, accelerated by regulatory enforcement dates.
@@ -259,7 +259,7 @@ In enterprise sales, these personas rarely act alone. Understanding how they int
 │                  ENTERPRISE AI DECISION                  │
 ├─────────────────────────────────────────────────────────┤
 │                                                         │
-│   Strategic Technologist ◄──── Champions the initiative │
+│   Strategic Technologist ◄──── ApprovedModels the initiative │
 │         (CTO)                  Sets technical direction  │
 │            │                                            │
 │            ▼                                            │
@@ -298,7 +298,7 @@ In enterprise sales, these personas rarely act alone. Understanding how they int
 | Feature | Strategic Technologist | Practitioner | Guardian | Optimizer | Risk Officer |
 | --- | :---: | :---: | :---: | :---: | :---: |
 | Executive Dashboard | Primary | — | Secondary | Secondary | — |
-| Custom Evaluation (Golden Datasets) | Secondary | Primary | — | — | — |
+| Custom Benchmark (Golden Datasets) | Secondary | Primary | — | — | — |
 | Multi-Dimensional Analysis | Secondary | Primary | — | Secondary | — |
 | Three-Tier Recommendations | Primary | Secondary | — | Primary | — |
 | Presets & Guardrails | — | Secondary | Primary | — | Secondary |
@@ -324,4 +324,4 @@ In enterprise sales, these personas rarely act alone. Understanding how they int
 | **Optimizer** | Platform / Enterprise | $$$ (Mid-to-high) | Cost savings / FinOps |
 | **Risk Officer** | Enterprise Governance | $$$$ (Highest ACV) | Risk mitigation / Legal |
 
-The highest-value enterprise deals are multi-threaded across the **Strategic Technologist** (champion), **Risk Officer** (compliance sign-off), and **Optimizer** (budget approval). The **Practitioner** drives bottom-up adoption, and the **Guardian** gates deployment readiness.
+The highest-value enterprise deals are multi-threaded across the **Strategic Technologist** (approved model), **Risk Officer** (compliance sign-off), and **Optimizer** (budget approval). The **Practitioner** drives bottom-up adoption, and the **Guardian** gates deployment readiness.

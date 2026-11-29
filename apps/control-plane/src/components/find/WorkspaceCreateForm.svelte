@@ -114,7 +114,7 @@
 			<p class="text-sm text-amber-900 dark:text-amber-100">{error}</p>
 			{#if workspaceLimitReached}
 				<p class="text-sm text-amber-800/90 dark:text-amber-200/90 mt-2">
-					Workspace limits come from your organization plan, not evaluation credits.
+					Workspace limits come from your organization plan, not benchmark credits.
 					Org admins can review usage and upgrade on the
 					<a href="/app/settings/billing" class="font-medium text-brand-600 hover:text-brand-500">
 						Billing
@@ -135,6 +135,6 @@
 	</button>
 
 	<p class="text-xs text-slate-500 dark:text-slate-400">
-		After you create it, start a match or an evaluation from the workspace home.
+		After you create it, start a Quick Compare or a benchmark from the workspace home.
 	</p>
 </form>

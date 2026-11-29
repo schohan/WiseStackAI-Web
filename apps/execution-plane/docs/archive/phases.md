@@ -20,7 +20,7 @@ Sandbox containers, BullMQ, DeepEval, TruLens, LangSmith, and Bedrock SDKs are w
 
 ## Phase 0 — Scaffold + mock API parity ✅
 
-Drop-in routes for `mocks/execution-plane/` on port 8001: `/evals/*`, `/synthesis/*`, `/model-matcher/*`, `/healthz`, `/readyz`, `/admin/jobs/*`.
+Drop-in routes for `mocks/execution-plane/` on port 8001: `/evals/*`, `/synthesis/*`, `/quick-compare/*`, `/healthz`, `/readyz`, `/admin/jobs/*`.
 
 ```bash
 pnpm test:bg:py
@@ -30,12 +30,12 @@ pnpm test:bg:py
 
 ## Phase 1 — Runtime, durability, live chat ✅
 
-- Eval pipeline: `DatasetNormalizer`, `EvaluationRuntime`, `EvaluationEngine`, `TraceRecorder`, `ResultAggregator`.
+- Eval pipeline: `DatasetNormalizer`, `BenchmarkRuntime`, `BenchmarkEngine`, `TraceRecorder`, `ResultAggregator`.
 - Mock inference when `EXEC_INFERENCE_MODE=mock` (the default). Named mock scenarios only when the request sets `metadata.mock_scenario`.
 - `JobStore` with checkpoints, leases, sealed `api_key` fields, and resume on startup.
 - `ProviderInferenceClient` for OpenRouter, Anthropic messages, and OpenAI-compatible chat.
 - Live synthesis fetches documents and generates drafts when `EXEC_SYNTHESIS_MODE=live`.
-- Model Matcher live chat when the feature flag is on and a key is present.
+- Quick Compare live chat when the feature flag is on and a key is present.
 
 ---
 
@@ -53,9 +53,9 @@ pnpm test:bg:py
 
 `ControlPlaneClient` posts to the web routes when `EXEC_CONTROL_PLANE_URL` is set:
 
-- `POST /api/internal/evaluations/{runId}/status`
-- `POST /api/internal/evaluations/{runId}/trace`
-- `POST /api/internal/evaluations/{runId}/result`
+- `POST /api/internal/benchmarks/{runId}/status`
+- `POST /api/internal/benchmarks/{runId}/trace`
+- `POST /api/internal/benchmarks/{runId}/result`
 
 Bearer token matches `INTERNAL_SERVICE_TOKEN`. Result posts are idempotent on `run_id`. The poll API stays up. An empty URL disables the posts.
 

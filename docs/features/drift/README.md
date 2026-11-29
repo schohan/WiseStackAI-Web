@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Watches the catalog for price and quality changes, raises alerts, and can start a re-evaluation when a champion slips.
+Watches the catalog for price and quality changes, raises alerts, and can start a re-benchmark when an approved model slips.
 
 ## Non-goals
 
 - The catalog write path is model ingestion and model registry.
-- The evaluation run itself is the evaluations feature. Drift only starts it.
+- The benchmark run itself is the benchmarks feature. Drift only starts it.
 - Credit charges for a functional check follow billing.
 
 ## Workflows
@@ -20,9 +20,9 @@ Watches the catalog for price and quality changes, raises alerts, and can start 
 
 | Neighbor | Relationship |
 | --- | --- |
-| Model ingestion | Calls `scanWatchedChampions` after a refresh. A scan failure is logged and does not fail ingest. |
+| Model ingestion | Calls `scanWatchedApprovedModels` after a refresh. A scan failure is logged and does not fail ingest. |
 | Model registry | Supplies current and previous model rows. |
-| Evaluations | Re-evaluate creates a run. |
+| Benchmarks | Re-evaluate creates a run. |
 | Billing | Functional checks consult the drift credit budget. |
 
 ## Status

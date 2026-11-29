@@ -1,21 +1,21 @@
 <script lang="ts">
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
-	import WorkspaceEvaluationCard from "../../lib/features/evaluations/ui/WorkspaceEvaluationCard.svelte";
-	import { FIND_ROUTES, toWorkspaceEvaluationViewModel } from "../../lib/find";
+	import WorkspaceBenchmarkCard from "../../lib/features/benchmarks/ui/WorkspaceBenchmarkCard.svelte";
+	import { FIND_ROUTES, toWorkspaceBenchmarkViewModel } from "../../lib/find";
 	import CandidateModelList from "./CandidateModelList.svelte";
 	import CandidateActionBar from "./CandidateActionBar.svelte";
 	import CollectionModelPicker from "./CollectionModelPicker.svelte";
 	import type {
 		PresetMatchResult,
 		ScenarioWorkspace,
-		WorkspaceEvaluation,
+		WorkspaceBenchmark,
 	} from "../../lib/find";
 	import {
 		fetchWorkspace,
 		fetchWorkspaceMatches,
 	} from "../../lib/find/workspace-api";
-	import { updateEvaluationModelSelection } from "../../lib/features/evaluations/ui/evaluation-api";
-	import { evaluationRecordToWorkspaceEvaluation } from "../../lib/features/evaluations/ui/evaluation-mapper";
+	import { updateBenchmarkModelSelection } from "../../lib/features/benchmarks/ui/benchmark-api";
+	import { benchmarkRecordToWorkspaceBenchmark } from "../../lib/features/benchmarks/ui/benchmark-mapper";
 
 	interface Props {
 		orgId: string;
@@ -27,8 +27,8 @@
 	let { orgId, workspaceId, activeTeamId, activeTeamName }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
-	let evaluationId = $state<string | null>(null);
-	let evaluation = $state<WorkspaceEvaluation | null>(null);
+	let benchmarkId = $state<string | null>(null);
+	let benchmark = $state<WorkspaceBenchmark | null>(null);
 	let scenarioId = $state<string>("");
 	let matches = $state<PresetMatchResult[]>([]);
 	let selectedIds = $state<Set<string>>(new Set());
@@ -40,10 +40,10 @@
 	let collectionLabel = $state<string | null>(null);
 
 	const matchModelIds = $derived(new Set(matches.map((m) => m.modelId)));
-	const evaluationView = $derived.by(() => {
-		if (!evaluation) return null;
-		return toWorkspaceEvaluationViewModel(workspaceId, {
-			...evaluation,
+	const benchmarkView = $derived.by(() => {
+		if (!benchmark) return null;
+		return toWorkspaceBenchmarkViewModel(workspaceId, {
+			...benchmark,
 			shortlistedModelIds: Array.from(selectedIds),
 		});
 	});
@@ -53,25 +53,25 @@
 		error = null;
 		try {
 			const params = new URLSearchParams(window.location.search);
-			evaluationId = params.get("evaluationId");
-			evaluation = null;
+			benchmarkId = params.get("benchmarkId");
+			benchmark = null;
 			const { workspace: ws, matches: presetMatches } = await fetchWorkspace(
 				orgId,
 				workspaceId,
 			);
 			workspace = ws;
-			if (!evaluationId) {
-				throw new Error("Open model selection from a specific evaluation.");
+			if (!benchmarkId) {
+				throw new Error("Open model selection from a specific benchmark.");
 			}
-			const res = await fetch(`/api/orgs/${orgId}/evaluations/${evaluationId}`);
+			const res = await fetch(`/api/orgs/${orgId}/benchmarks/${benchmarkId}`);
 			if (!res.ok) {
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-				throw new Error(data.error ?? "Failed to load evaluation");
+				throw new Error(data.error ?? "Failed to load benchmark");
 			}
-			const ev = evaluationRecordToWorkspaceEvaluation(
+			const ev = benchmarkRecordToWorkspaceBenchmark(
 				(await res.json()) as Record<string, unknown>,
 			);
-			evaluation = ev;
+			benchmark = ev;
 			scenarioId = ev.scenarioId ?? "";
 			selectedIds = new Set(ev.shortlistedModelIds ?? []);
 			matches =
@@ -114,20 +114,20 @@
 	}
 
 	async function saveModelSelection(): Promise<boolean> {
-		if (!evaluationId) {
-			error = "Open this page from an evaluation (evaluationId in URL).";
+		if (!benchmarkId) {
+			error = "Open this page from a benchmark (benchmarkId in URL).";
 			return false;
 		}
 		saving = true;
 		error = null;
 		saveMessage = null;
 		try {
-			const updated = await updateEvaluationModelSelection(
+			const updated = await updateBenchmarkModelSelection(
 				orgId,
-				evaluationId,
+				benchmarkId,
 				Array.from(selectedIds),
 			);
-			evaluation = updated;
+			benchmark = updated;
 			saveMessage = `Model selection saved (${selectedIds.size} model${selectedIds.size === 1 ? "" : "s"}).`;
 			return true;
 		} catch (err) {
@@ -150,7 +150,7 @@
 		const ok = await saveModelSelection();
 		if (!ok) return;
 		window.location.href = FIND_ROUTES.evaluate(workspaceId, {
-			evaluationId: evaluationId ?? "",
+			benchmarkId: benchmarkId ?? "",
 			scenarioId,
 			modelIds: ids.join(","),
 		});
@@ -162,7 +162,7 @@
 		await evaluateCandidates(allIds);
 	}
 
-	async function skipEvaluation() {
+	async function skipBenchmark() {
 		if (selectedIds.size === 0) {
 			error = "Select at least one model to save your selection.";
 			return;
@@ -175,7 +175,7 @@
 
 	const creditsHint = $derived(
 		selectedIds.size > 0
-			? `Evaluations use ~1 credit per model × dataset sample (e.g. ${selectedIds.size} models × 500 samples ≈ ${(selectedIds.size * 500).toLocaleString()} credits). Exact cost shown in the wizard.`
+			? `Benchmarks use ~1 credit per model × dataset sample (e.g. ${selectedIds.size} models × 500 samples ≈ ${(selectedIds.size * 500).toLocaleString()} credits). Exact cost shown in the wizard.`
 			: null,
 	);
 
@@ -203,27 +203,27 @@
 			<div class="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between mb-4">
 				<div>
 					<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
-						Active evaluation · selecting models
+						Active benchmark · selecting models
 					</p>
 					<h1 class="mt-1 text-xl font-semibold text-slate-900 dark:text-white">
-						{evaluation?.name ?? "Model selection"}
+						{benchmark?.name ?? "Model selection"}
 					</h1>
 					<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
-						Shortlist models for this evaluation, then attach a dataset and run the comparison.
+						Shortlist models for this benchmark, then attach a dataset and run the comparison.
 					</p>
 				</div>
 				<div class="flex flex-wrap gap-2 shrink-0">
-					<a href={FIND_ROUTES.workspaceEvaluations(workspaceId)} class="btn btn--ghost btn--sm">
-						All evaluations
+					<a href={FIND_ROUTES.workspaceBenchmarks(workspaceId)} class="btn btn--ghost btn--sm">
+						All benchmarks
 					</a>
 				</div>
 			</div>
-			{#if evaluationView}
-				<WorkspaceEvaluationCard view={evaluationView} compact highlight />
+			{#if benchmarkView}
+				<WorkspaceBenchmarkCard view={benchmarkView} compact highlight />
 			{:else if !loading}
 				<div class="rounded-lg border border-dashed border-slate-200 dark:border-gray-700 p-4">
 					<p class="text-sm text-slate-600 dark:text-slate-400">
-						Choose an evaluation before selecting models.
+						Choose a benchmark before selecting models.
 					</p>
 				</div>
 			{/if}
@@ -268,7 +268,7 @@
 			onSaveModelSelection={saveModelSelection}
 			onEvaluate={() => evaluateCandidates()}
 			onEvaluateAll={evaluateAllMatches}
-			onSkipEvaluation={skipEvaluation}
+			onSkipBenchmark={skipBenchmark}
 		/>
 	</div>
 </div>

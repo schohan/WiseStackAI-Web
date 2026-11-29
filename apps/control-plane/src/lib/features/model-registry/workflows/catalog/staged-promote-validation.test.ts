@@ -23,7 +23,7 @@ const validStaged: ModelDocument = {
   capabilities: ["chat"],
   contextWindow: 128_000,
   pricing: { input1kTokens: 0.0025, output1kTokens: 0.01, currency: "USD" },
-  benchmarks: {},
+  leaderboardScores: {},
   deploymentOptions: ["api"],
   compliance: { hipaa: false, gdpr: false, soc2: false, dataResidency: [] },
   status: "active",

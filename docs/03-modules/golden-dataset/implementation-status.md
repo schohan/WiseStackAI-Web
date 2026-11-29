@@ -2,7 +2,7 @@
 
 ## Overview
 
-The Golden Dataset module manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model evaluations. Datasets are scoped to `organizationId`, optionally to `teamId` and `projectId`. All five core API operations (list, create, get, update, delete) plus version creation and version sample retrieval are implemented. Tier limits (datasets per org, storage size) are enforced. Audit logging covers create, update, and delete. Samples are stored inline in MongoDB (`goldenDatasetVersions` collection) rather than in external file storage (S3/local FS) as originally specified.
+The Golden Dataset module manages upload, versioning, and validation of domain-specific test data (golden datasets) used for model benchmarks. Datasets are scoped to `organizationId`, optionally to `teamId` and `projectId`. All five core API operations (list, create, get, update, delete) plus version creation and version sample retrieval are implemented. Tier limits (datasets per org, storage size) are enforced. Audit logging covers create, update, and delete. Samples are stored inline in MongoDB (`goldenDatasetVersions` collection) rather than in external file storage (S3/local FS) as originally specified.
 
 ## Implementation Status: Implemented (with design deviations)
 
@@ -12,7 +12,7 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 - **Create dataset** — `POST` with `name`, `teamId`, `format` (json|csv), `samples` array; optional `projectId`, `description`; validates format, enforces tier limits (dataset count, storage), name uniqueness within team, audit logs
 - **Get dataset** — `GET /api/orgs/:orgId/datasets/:datasetId` returns single dataset with version history
 - **Update dataset** — `PUT` with `name` and/or `description`; validates name uniqueness within team, audits
-- **Delete dataset** — `DELETE` blocks if dataset is referenced by active evaluations (`DatasetInUseError`); otherwise deletes dataset and all version documents, audits
+- **Delete dataset** — `DELETE` blocks if dataset is referenced by active benchmarks (`DatasetInUseError`); otherwise deletes dataset and all version documents, audits
 - **Create version** — `POST /api/orgs/:orgId/datasets/:datasetId/versions` with `format` and `samples`; increments version, enforces storage limit, audits
 - **Get version samples** — `GET /api/orgs/:orgId/datasets/:datasetId/versions?version=N` returns paginated samples for a specific version; supports `skip` and `limit` query params
 - **Sample format** — JSON and CSV supported; each sample has `input`, `expectedOutput`, optional `evaluationCriteria` (array of strings)
@@ -22,7 +22,7 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 - **Document structure** — `goldenDatasets`: `_id`, `organizationId`, `teamId`, `projectId`, `name`, `description`, `currentVersion`, `versions` (array of `DatasetVersionRef`), `format`, `status`, `createdBy`, `createdAt`, `updatedAt`; `goldenDatasetVersions`: full version documents with embedded samples
 - **Permissions** — `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete` enforced on all routes
 - **Audit logging** — `dataset.create`, `dataset.update`, `dataset.delete` logged via AuditLogRepository
-- **Evaluation integration** — Delete blocks when evaluations reference the dataset; evaluation service validates dataset and version exist before creating evaluation
+- **Benchmark integration** — Delete blocks when benchmarks reference the dataset; benchmark service validates dataset and version exist before creating benchmark
 - **Golden synthesis commit** — `GoldenSynthesisService.commitJob` creates a dataset through this module; samples may include `context`, `sourceFile`, and `synthesisMetadata`
 
 ## API Endpoints (Implemented)
@@ -33,7 +33,7 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 | POST | `/api/orgs/:orgId/datasets` | Yes | dataset.create | Create dataset (name, teamId, format, samples) |
 | GET | `/api/orgs/:orgId/datasets/:datasetId` | Yes | dataset.read | Get dataset details with version history |
 | PUT | `/api/orgs/:orgId/datasets/:datasetId` | Yes | dataset.update | Update dataset metadata (name, description) |
-| DELETE | `/api/orgs/:orgId/datasets/:datasetId` | Yes | dataset.delete | Delete dataset (if not in use by evaluations) |
+| DELETE | `/api/orgs/:orgId/datasets/:datasetId` | Yes | dataset.delete | Delete dataset (if not in use by benchmarks) |
 | GET | `/api/orgs/:orgId/datasets/:datasetId/versions?version=N` | Yes | dataset.read | Get paginated samples for version N |
 | POST | `/api/orgs/:orgId/datasets/:datasetId/versions` | Yes | dataset.update | Create new version with samples |
 
@@ -53,10 +53,10 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 | User Flow | Status | Notes |
 |-----------|--------|------|
 | **AI/ML Engineer Flow 3.1: Upload and Manage Golden Datasets** | Supported | Create dataset with name, description, upload samples (JSON/CSV); version dataset via POST versions; validation, summary (metadata), team availability |
-| **AI/ML Engineer Flow 3.2: Run Custom Evaluation** | Supported | Evaluations reference `datasetId` and `datasetVersion`; evaluation service validates dataset and version exist; dataset picker can use list/get APIs |
+| **AI/ML Engineer Flow 3.2: Run Custom Benchmark** | Supported | Benchmarks reference `datasetId` and `datasetVersion`; benchmark service validates dataset and version exist; dataset picker can use list/get APIs |
 | **UC-1.6: Upload and Manage Golden Datasets** | Supported | Create, version, validate format, display summary (row count, metadata), team availability; synthesis and sample-catalog are additional intake paths |
 | **UC-1.12: Golden synthesis** | Supported | See [`golden-synthesis/implementation-status.md`](../golden-synthesis/implementation-status.md) |
-| **UC-1.7: Run Custom Evaluation Against Golden Dataset** | Supported | Dataset and version selection; evaluation module consumes golden datasets |
+| **UC-1.7: Run Custom Benchmark Against Golden Dataset** | Supported | Dataset and version selection; benchmark module consumes golden datasets |
 | **AI/ML Engineer Flow 6.5: Switch Team Context** | Supported | List/get filter by teamId or projectId; datasets scoped to team/project |
 
 ## Gaps: Design vs Implementation
@@ -76,7 +76,7 @@ The Golden Dataset module manages upload, versioning, and validation of domain-s
 - **Organization module** — `resolveTenantContext` validates org exists; `organizations.plan` used for tier limits
 - **Team module** — Datasets scoped by `teamId`; list supports `?teamId=`
 - **Project module** — Datasets optionally scoped by `projectId`; list supports `?projectId=`; project stats include `datasetCount`
-- **Evaluation module** — `evaluations.datasetId`, `evaluations.datasetVersion`; delete blocks when evaluations reference dataset; evaluation service validates dataset/version before create
+- **Benchmark module** — `benchmarks.datasetId`, `benchmarks.datasetVersion`; delete blocks when benchmarks reference dataset; benchmark service validates dataset/version before create
 - **Audit module** — `GoldenDatasetService` uses `AuditLogRepository` and `createAuditEntry` for `dataset.create`, `dataset.update`, `dataset.delete`
 - **Golden synthesis module** — Commit creates a dataset; source documents may be linked to `datasetId` after commit
 - **RBAC** — `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete` in `rbac.schema.ts`; `requirePermission` used on all routes

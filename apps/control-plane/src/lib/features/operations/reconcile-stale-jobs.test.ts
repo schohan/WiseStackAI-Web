@@ -1,8 +1,8 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { type Db, ObjectId } from "mongodb";
 import { setupTestDb, teardownTestDb, clearTestDb } from "../../../test/helpers/mongodb";
-import { EVALUATIONS_COLLECTION } from "../evaluations/workflows/runs/evaluation.schema";
-import { MODEL_MATCHERS_COLLECTION } from "../model-matcher/workflows/matcher/model-matcher.schema";
+import { BENCHMARKS_COLLECTION } from "../benchmarks/workflows/runs/benchmark.schema";
+import { QUICK_COMPARES_COLLECTION } from "../quick-compare/workflows/quick-compare/quick-compare.schema";
 import { GOLDEN_SYNTHESIS_JOBS_COLLECTION } from "../golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import {
 	STALE_EXECUTION_JOB_MS,
@@ -34,7 +34,7 @@ describe("reconcileStaleExecutionJobs", () => {
 		const staleTrial = new ObjectId();
 		const staleSynthesis = new ObjectId();
 
-		await db.collection(EVALUATIONS_COLLECTION).insertMany([
+		await db.collection(BENCHMARKS_COLLECTION).insertMany([
 			{
 				_id: staleEval,
 				organizationId: orgId,
@@ -58,7 +58,7 @@ describe("reconcileStaleExecutionJobs", () => {
 				updatedAt: fresh,
 			},
 		]);
-		await db.collection(MODEL_MATCHERS_COLLECTION).insertOne({
+		await db.collection(QUICK_COMPARES_COLLECTION).insertOne({
 			_id: staleTrial,
 			organizationId: orgId,
 			status: "running",
@@ -73,10 +73,10 @@ describe("reconcileStaleExecutionJobs", () => {
 			createdAt: stale,
 		});
 
-		const seen = { evaluations: [] as string[], trials: [] as string[], synthesis: [] as string[] };
+		const seen = { benchmarks: [] as string[], trials: [] as string[], synthesis: [] as string[] };
 		const result = await reconcileStaleExecutionJobs(db, now, {
-			syncEvaluation: async (_db, _org, id) => {
-				seen.evaluations.push(id.toString());
+			syncBenchmark: async (_db, _org, id) => {
+				seen.benchmarks.push(id.toString());
 			},
 			syncTrial: async (_db, _org, id) => {
 				seen.trials.push(id.toString());
@@ -86,8 +86,8 @@ describe("reconcileStaleExecutionJobs", () => {
 			},
 		});
 
-		expect(result).toEqual({ evaluations: 1, trials: 1, synthesis: 1, failed: 0 });
-		expect(seen.evaluations).toEqual([staleEval.toString()]);
+		expect(result).toEqual({ benchmarks: 1, trials: 1, synthesis: 1, failed: 0 });
+		expect(seen.benchmarks).toEqual([staleEval.toString()]);
 		expect(seen.trials).toEqual([staleTrial.toString()]);
 		expect(seen.synthesis).toEqual([staleSynthesis.toString()]);
 	});

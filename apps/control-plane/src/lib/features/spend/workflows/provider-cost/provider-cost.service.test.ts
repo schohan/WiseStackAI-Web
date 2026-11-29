@@ -7,7 +7,7 @@ import {
 } from "../../../../../test/helpers/mongodb.js";
 import { CREDIT_USAGE_RECORDS_COLLECTION } from "../../../billing/workflows/accounts/billing.schema.js";
 import { ORGANIZATIONS_COLLECTION } from "../../../../modules/organization/organization.schema.js";
-import { EVALUATION_RESULTS_COLLECTION } from "../../../evaluations/workflows/runs/evaluation.schema.js";
+import { BENCHMARK_RESULTS_COLLECTION } from "../../../benchmarks/workflows/runs/benchmark.schema.js";
 import { PROVIDER_COST_RECORDS_COLLECTION } from "./provider-cost.schema.js";
 import {
   backfillProviderCosts,
@@ -59,7 +59,7 @@ describe("provider cost", () => {
         sourceKey: "a",
         organizationId: acme,
         activityId: "eval-a",
-        reason: "evaluation_run",
+        reason: "benchmark_run",
         billingProvider: "openrouter",
         displayName: "Alpha",
         providerCostUsd: 1.25,
@@ -69,7 +69,7 @@ describe("provider cost", () => {
         sourceKey: "b",
         organizationId: beta,
         activityId: "match-b",
-        reason: "model_matcher",
+        reason: "quick_compare",
         billingProvider: "openrouter",
         displayName: "Beta model",
         providerCostUsd: 0.75,
@@ -90,7 +90,7 @@ describe("provider cost", () => {
       organizationId: acme,
       amount: 1.25,
       reason: "refund",
-      spendReason: "evaluation_run",
+      spendReason: "benchmark_run",
       activityId: "eval-a",
       createdAt: now,
     });
@@ -103,8 +103,8 @@ describe("provider cost", () => {
     expect(openrouter?.providerCostUsd).toBe(2);
     expect(openrouter?.organizations.map((org) => org.name).sort()).toEqual(["Acme", "Beta"]);
     expect(openrouter?.activities.map((row) => row.reason).sort()).toEqual([
-      "evaluation_run",
-      "model_matcher",
+      "benchmark_run",
+      "quick_compare",
     ]);
     expect(summary.providers.find((row) => row.billingProvider === "anthropic")?.providerCostUsd).toBe(2);
     expect(await db.collection(PROVIDER_COST_RECORDS_COLLECTION).countDocuments()).toBe(3);
@@ -114,10 +114,10 @@ describe("provider cost", () => {
     const orgId = new ObjectId();
     const now = new Date();
     const write = {
-      sourceKey: "evaluation:1:model:0:0",
+      sourceKey: "benchmark:1:model:0:0",
       organizationId: orgId,
       activityId: "1",
-      reason: "evaluation_run" as const,
+      reason: "benchmark_run" as const,
       billingProvider: "openrouter",
       displayName: "Alpha",
       createdAt: now,
@@ -132,12 +132,12 @@ describe("provider cost", () => {
     expect(await db.collection(PROVIDER_COST_RECORDS_COLLECTION).countDocuments()).toBe(1);
   });
 
-  it("backfills stored evaluation provider dollars as unknown when no route was saved", async () => {
+  it("backfills stored benchmark provider dollars as unknown when no route was saved", async () => {
     const orgId = new ObjectId();
-    const evaluationId = new ObjectId();
+    const benchmarkId = new ObjectId();
     const modelId = new ObjectId();
-    await db.collection(EVALUATION_RESULTS_COLLECTION).insertOne({
-      evaluationId,
+    await db.collection(BENCHMARK_RESULTS_COLLECTION).insertOne({
+      benchmarkId,
       organizationId: orgId,
       modelId,
       sampleIndex: 0,

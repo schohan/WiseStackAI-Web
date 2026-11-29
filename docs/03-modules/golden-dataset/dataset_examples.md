@@ -1,7 +1,7 @@
 # Example datasets
 
 
-Below are **two production-quality golden dataset templates** tailored for WiseStackAI. These are not toy examples—they reflect how you’d actually structure evaluation data to support:
+Below are **two production-quality golden dataset templates** tailored for WiseStackAI. These are not toy examples—they reflect how you’d actually structure benchmark data to support:
 
 * repeatable benchmarking
 * multi-model comparison
@@ -17,7 +17,7 @@ Each dataset includes:
 * **`metadata`** → versioning, ownership, compliance context
 * **`schema`** → what each record contains
 * **`records`** → labeled ground truth
-* **`evaluation_hooks`** → how to score models against it
+* **`benchmark_hooks`** → how to score models against it
 
 ---
 
@@ -126,7 +126,7 @@ Each dataset includes:
       }
     }
   ],
-  "evaluation_hooks": {
+  "benchmark_hooks": {
     "metrics": ["precision", "recall", "f1", "false_positive_rate"],
     "primary_metric": "f1",
     "notes": [
@@ -256,7 +256,7 @@ Each dataset includes:
       ]
     }
   ],
-  "evaluation_hooks": {
+  "benchmark_hooks": {
     "metrics": ["recall", "precision", "f1", "span_accuracy"],
     "primary_metric": "recall",
     "notes": [
@@ -292,7 +292,7 @@ Same dataset → multiple models → ranking
 
 ---
 
-## 3. Continuous Evaluation (Moat)
+## 3. Continuous Benchmark (Moat)
 
 * Version datasets (`v1`, `v2`, etc.)
 * Track model drift over time
@@ -304,7 +304,7 @@ Same dataset → multiple models → ranking
 
 I recommend building one of these next:
 
-### 1. **Evaluation Runner (execution engine)**
+### 1. **Benchmark Runner (execution engine)**
 
 * Takes dataset + model → produces metrics
 

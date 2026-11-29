@@ -6,7 +6,7 @@
 		capabilities: string[];
 		contextWindow: number;
 		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
-		benchmarks: Record<string, number | undefined>;
+		leaderboardScores: Record<string, number | undefined>;
 		deploymentOptions: string[];
 		compliance: { hipaa: boolean; gdpr: boolean; soc2: boolean; dataResidency: string[] };
 		status: string;
@@ -50,8 +50,8 @@
 		return `${Math.round(tokens / 1_000)}K`;
 	}
 
-	let benchmarkEntries = $derived(
-		Object.entries(model.benchmarks ?? {})
+	let leaderboardScoreEntries = $derived(
+		Object.entries(model.leaderboardScores ?? {})
 			.filter(([, v]) => v != null)
 			.sort((a, b) => (b[1] ?? 0) - (a[1] ?? 0))
 	);
@@ -69,7 +69,7 @@
 	);
 
 	/** Values may be 0–1 (e.g. MMLU) or 0–100; bar and label are always 0–100%. */
-	function benchmarkPercent(value: number): number {
+	function leaderboardScorePercent(value: number): number {
 		const v = Number.isFinite(value) ? value : 0;
 		if (v <= 0) return 0;
 		const raw = v <= 1 ? v * 100 : v;
@@ -168,14 +168,14 @@
 			</div>
 
 			<!-- Benchmarks -->
-			{#if benchmarkEntries.length > 0}
+			{#if leaderboardScoreEntries.length > 0}
 				<div class="card">
 					<div class="card-header">
-						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Benchmarks</h3>
+						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Leaderboard scores</h3>
 					</div>
 					<div class="card-body space-y-3">
-						{#each benchmarkEntries as [name, value]}
-							{@const pct = benchmarkPercent(value ?? 0)}
+						{#each leaderboardScoreEntries as [name, value]}
+							{@const pct = leaderboardScorePercent(value ?? 0)}
 							<div>
 								<div class="flex items-center justify-between mb-1">
 									<span class="text-xs font-medium text-slate-700 dark:text-slate-300 uppercase">{name}</span>

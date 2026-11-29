@@ -92,7 +92,7 @@ export class WorkloadProfileService {
           );
         }
         // Reads follow the workspace. The caller's active team can differ
-        // (Model Matcher, recommendations) and must not fail the lookup.
+        // (Quick Compare, recommendations) and must not fail the lookup.
         return { workspaceId, teamId: workspace.teamId ?? undefined };
       }
       return {

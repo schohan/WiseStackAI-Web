@@ -1,13 +1,13 @@
 <script lang="ts">
 	import {
-		summarizeWorkspaceEvaluations,
+		summarizeWorkspaceBenchmarks,
 		type ScenarioWorkspace,
-		type WorkspaceEvaluation,
+		type WorkspaceBenchmark,
 	} from "../../lib/find";
 
 	interface Props {
 		workspace: ScenarioWorkspace;
-		evaluations?: WorkspaceEvaluation[];
+		benchmarks?: WorkspaceBenchmark[];
 		scenarioTitle?: string;
 		subtitle?: string;
 		/** When true, omit large title — shell breadcrumb carries workspace name. */
@@ -16,14 +16,14 @@
 
 	let {
 		workspace,
-		evaluations = [],
+		benchmarks = [],
 		scenarioTitle,
 		subtitle,
 		compact = false,
 	}: Props = $props();
 
 	const displayName = $derived(scenarioTitle ?? workspace.name);
-	const stats = $derived(summarizeWorkspaceEvaluations(evaluations));
+	const stats = $derived(summarizeWorkspaceBenchmarks(benchmarks));
 </script>
 
 <header class="{compact ? 'mb-4' : 'mb-6'}">
@@ -49,14 +49,14 @@
 					{workspace.description}
 				</p>
 			{/if}
-			{#if evaluations.length > 0}
+			{#if benchmarks.length > 0}
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
-					{evaluations.length} evaluation{evaluations.length === 1 ? "" : "s"} in this workspace
+					{benchmarks.length} benchmark{benchmarks.length === 1 ? "" : "s"} in this workspace
 				</p>
 			{/if}
 		</div>
 
-		{#if evaluations.length > 0}
+		{#if benchmarks.length > 0}
 			<div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap lg:justify-end">
 				<div class="rounded-lg bg-slate-50 dark:bg-gray-950/40 px-3 py-2">
 					<p class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">Active</p>
@@ -73,7 +73,7 @@
 				<div class="rounded-lg bg-slate-50 dark:bg-gray-950/40 px-3 py-2">
 					<p class="text-[11px] uppercase tracking-wide text-slate-400 dark:text-slate-500">Saved</p>
 					<p class="text-sm font-semibold text-slate-900 dark:text-white tabular-nums">
-						{stats.champions}
+						{stats.approvedModels}
 					</p>
 				</div>
 				<div class="rounded-lg bg-slate-50 dark:bg-gray-950/40 px-3 py-2">

@@ -1,23 +1,23 @@
 import type { Db, ObjectId } from "mongodb";
 import { PRESETS_COLLECTION } from "../../modules/presets/preset.schema.js";
 import {
-  EVALUATIONS_COLLECTION,
-} from "../../features/evaluations/workflows/runs/evaluation.schema.js";
+  BENCHMARKS_COLLECTION,
+} from "../../features/benchmarks/workflows/runs/benchmark.schema.js";
 import { GOLDEN_DATASETS_COLLECTION } from "../../features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
 import type { Migration } from "../migration-runner.js";
 
 const JOURNEY_UNSET = {
   scenarioId: "",
   shortlistedModelIds: "",
-  lastEvaluationId: "",
+  lastBenchmarkId: "",
   canonicalDataset: "",
   validatedSelection: "",
   driftWatch: "",
 } as const;
 
 /**
- * - Mark workspace presets (presetKind) and migrate journey state onto evaluations.
- * - Move champion selection from preset to evaluation.championSelection.
+ * - Mark workspace presets (presetKind) and migrate journey state onto benchmarks.
+ * - Move approved model selection from preset to benchmark.approved model.
  * - Add dataset scope (team for existing rows).
  */
 export const migration007WorkspaceEvalDatasetScope: Migration = {
@@ -25,7 +25,7 @@ export const migration007WorkspaceEvalDatasetScope: Migration = {
   version: 7,
   async up(db: Db): Promise<void> {
     const presets = db.collection(PRESETS_COLLECTION);
-    const evaluations = db.collection(EVALUATIONS_COLLECTION);
+    const benchmarks = db.collection(BENCHMARKS_COLLECTION);
     const datasets = db.collection(GOLDEN_DATASETS_COLLECTION);
 
     const datasetScopeResult = await datasets.updateMany(
@@ -75,12 +75,12 @@ export const migration007WorkspaceEvalDatasetScope: Migration = {
       const presetId = preset._id as ObjectId;
       const presetUpdates: Record<string, unknown> = { updatedAt: new Date() };
 
-      const evals = await evaluations
+      const evals = await benchmarks
         .find({ presetId })
         .sort({ updatedAt: -1 })
         .toArray();
 
-      const lastEvalId = preset.lastEvaluationId as string | undefined;
+      const lastEvalId = preset.lastBenchmarkId as string | undefined;
       let target = evals[0] ?? null;
       if (lastEvalId) {
         const match = evals.find((e) => String(e._id) === lastEvalId);
@@ -102,7 +102,7 @@ export const migration007WorkspaceEvalDatasetScope: Migration = {
       }
       if (preset.validatedSelection) {
         const vs = preset.validatedSelection as Record<string, unknown>;
-        journeyPatch.championSelection = {
+        journeyPatch.approvedModel = {
           modelId: String(vs.modelId),
           tier: vs.tier,
           acceptedAt: vs.acceptedAt ?? new Date(),
@@ -111,7 +111,7 @@ export const migration007WorkspaceEvalDatasetScope: Migration = {
       }
 
       if (target && Object.keys(journeyPatch).length > 0) {
-        await evaluations.updateOne(
+        await benchmarks.updateOne(
           { _id: target._id },
           {
             $set: {
@@ -123,15 +123,15 @@ export const migration007WorkspaceEvalDatasetScope: Migration = {
         migratedEvals++;
       } else if (Object.keys(journeyPatch).length > 0 && preset.scenarioId) {
         const now = new Date();
-        await evaluations.insertOne({
+        await benchmarks.insertOne({
           organizationId: preset.organizationId,
           teamId: preset.teamId ?? preset.organizationId,
           presetId,
-          name: `${preset.name} — initial evaluation`,
+          name: `${preset.name} — initial benchmark`,
           scenarioId: preset.scenarioId,
           shortlistedModelIds: journeyPatch.shortlistedModelIds,
           canonicalDataset: journeyPatch.canonicalDataset,
-          championSelection: journeyPatch.championSelection,
+          approvedModel: journeyPatch.approvedModel,
           driftWatch: journeyPatch.driftWatch,
           modelIds: [],
           status: "draft",
@@ -154,21 +154,21 @@ export const migration007WorkspaceEvalDatasetScope: Migration = {
       console.log(`  ✓ Migrated journey state for ${migratedEvals} workspace(s)`);
     }
 
-    const championFromAccepted = await evaluations
+    const approvedModelFromAccepted = await benchmarks
       .find({ acceptedForPresetId: { $exists: true } })
       .toArray();
-    for (const ev of championFromAccepted) {
-      if (ev.championSelection) continue;
+    for (const ev of approvedModelFromAccepted) {
+      if (ev.approvedModel) continue;
       const tier = ev.recommendations?.selectedTier;
       const rec = ev.recommendations?.recommendations?.find(
         (r: { tier: string }) => r.tier === tier,
       );
       if (tier && rec) {
-        await evaluations.updateOne(
+        await benchmarks.updateOne(
           { _id: ev._id },
           {
             $set: {
-              championSelection: {
+              approvedModel: {
                 modelId: String(rec.modelId),
                 tier,
                 acceptedAt: ev.recommendations?.selectedAt ?? new Date(),
@@ -181,13 +181,13 @@ export const migration007WorkspaceEvalDatasetScope: Migration = {
       }
     }
 
-    const unsetAccepted = await evaluations.updateMany(
+    const unsetAccepted = await benchmarks.updateMany(
       { acceptedForPresetId: { $exists: true } },
       { $unset: { acceptedForPresetId: "" }, $set: { updatedAt: new Date() } },
     );
     if (unsetAccepted.modifiedCount > 0) {
       console.log(
-        `  ✓ Removed acceptedForPresetId from ${unsetAccepted.modifiedCount} evaluation(s)`,
+        `  ✓ Removed acceptedForPresetId from ${unsetAccepted.modifiedCount} benchmark(s)`,
       );
     }
   },

@@ -23,7 +23,7 @@ The footer is defined in `apps/control-plane/src/marketing/components/Footer.ast
 | Product  | Features           | `/features`                 | Page       |
 | Product  | Pricing            | `/pricing`                  | Page       |
 | Product  | Model Registry     | `/features#model-registry`  | Anchor     |
-| Product  | Evaluations        | `/features#evaluations`     | Anchor     |
+| Product  | Benchmarks        | `/features#benchmarks`     | Anchor     |
 | Product  | Drift Monitoring   | `/features#drift-monitoring`| Anchor     |
 | Resources| Blog               | `/blog`                     | Page       |
 | Resources| Documentation      | `/docs`                     | Page       |
@@ -66,7 +66,7 @@ The footer is defined in `apps/control-plane/src/marketing/components/Footer.ast
 | `/cookies`        | `cookies.astro`         | **Create** | FP.8          |
 | `/acceptable-use` | `acceptable-use.astro`   | **Create** | FP.9          |
 
-**Anchor targets on `/features`:** Ensure `id="model-registry"`, `id="evaluations"`, and `id="drift-monitoring"` exist so footer links work (covered in verification in the detailed plan).
+**Anchor targets on `/features`:** Ensure `id="model-registry"`, `id="benchmarks"`, and `id="drift-monitoring"` exist so footer links work (covered in verification in the detailed plan).
 
 ---
 
@@ -88,7 +88,7 @@ Tasks can be executed in parallel within each phase; FP1–FP3 can be paralleliz
 ```
 apps/control-plane/src/pages/
 ├── index.astro
-├── features.astro          # must have #model-registry, #evaluations, #drift-monitoring
+├── features.astro          # must have #model-registry, #benchmarks, #drift-monitoring
 ├── pricing.astro
 ├── about.astro
 ├── terms.astro
@@ -117,7 +117,7 @@ apps/control-plane/src/pages/
 ## Definition of Done
 
 - [ ] Every footer link (Product, Resources, Company, Legal, bottom bar) resolves to a valid page or anchor.
-- [ ] `/features` has anchors `#model-registry`, `#evaluations`, `#drift-monitoring`.
+- [ ] `/features` has anchors `#model-registry`, `#benchmarks`, `#drift-monitoring`.
 - [ ] All new pages use `MarketingLayout`, `Container`, and marketing CSS (`mkt-*`).
 - [ ] Legal pages (terms, privacy, cookies, acceptable-use) have clear structure and placeholder content suitable for legal review.
 - [ ] Documentation and API pages provide clear entry points (and can later link to external docs or API specs).

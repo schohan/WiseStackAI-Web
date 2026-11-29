@@ -8,12 +8,12 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 
 from app.auth import require_bearer
 from app.config import Settings
-from app.jobs.evaluations.job_registry import JobEntry, JobRegistry
-from app.jobs.job_launch import load_eval, load_model_matcher, load_synthesis
+from app.jobs.benchmarks.job_registry import JobEntry, JobRegistry
+from app.jobs.job_launch import load_eval, load_quick_compare, load_synthesis
 from app.jobs.job_store import JobStore
-from app.jobs.model_matcher.model_matcher_job_registry import (
-    ModelMatcherJobEntry,
-    ModelMatcherJobRegistry,
+from app.jobs.quick_compare.quick_compare_job_registry import (
+    QuickCompareJobEntry,
+    QuickCompareJobRegistry,
 )
 from app.jobs.secrets import redact_secrets
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobEntry, SynthesisJobRegistry
@@ -29,8 +29,8 @@ def _synthesis_registry(request: Request) -> SynthesisJobRegistry:
     return request.app.state.synthesis_registry
 
 
-def _model_matcher_registry(request: Request) -> ModelMatcherJobRegistry:
-    return request.app.state.model_matcher_registry
+def _quick_compare_registry(request: Request) -> QuickCompareJobRegistry:
+    return request.app.state.quick_compare_registry
 
 
 def _auth_dep(
@@ -115,7 +115,7 @@ def _synthesis_detail(entry: SynthesisJobEntry) -> dict[str, Any]:
     return detail
 
 
-def _model_matcher_summary(entry: ModelMatcherJobEntry) -> dict[str, Any]:
+def _quick_compare_summary(entry: QuickCompareJobEntry) -> dict[str, Any]:
     return {
         "job_id": entry.job_id,
         "status": entry.status,
@@ -132,8 +132,8 @@ def _model_matcher_summary(entry: ModelMatcherJobEntry) -> dict[str, Any]:
     }
 
 
-def _model_matcher_detail(entry: ModelMatcherJobEntry) -> dict[str, Any]:
-    detail = _model_matcher_summary(entry)
+def _quick_compare_detail(entry: QuickCompareJobEntry) -> dict[str, Any]:
+    detail = _quick_compare_summary(entry)
     detail["payload"] = (
         redact_secrets(entry.request.model_dump(mode="json")) if entry.request else None
     )
@@ -148,29 +148,29 @@ async def get_admin_overview(
     _: AuthDep,
     eval_registry: Annotated[JobRegistry, Depends(_eval_registry)],
     synthesis_registry: Annotated[SynthesisJobRegistry, Depends(_synthesis_registry)],
-    model_matcher_registry: Annotated[ModelMatcherJobRegistry, Depends(_model_matcher_registry)],
+    quick_compare_registry: Annotated[QuickCompareJobRegistry, Depends(_quick_compare_registry)],
     request: Request,
 ) -> dict[str, Any]:
     await _hydrate(request, "eval", eval_registry)
     await _hydrate(request, "synthesis", synthesis_registry)
-    await _hydrate(request, "model_matcher", model_matcher_registry)
+    await _hydrate(request, "quick_compare", quick_compare_registry)
     eval_jobs = eval_registry.list_all()
     synthesis_jobs = synthesis_registry.list_all()
-    model_matcher_jobs = model_matcher_registry.list_all()
+    quick_compare_jobs = quick_compare_registry.list_all()
     active_eval = sum(1 for job in eval_jobs if job.status in ("queued", "running"))
     active_synthesis = sum(
         1 for job in synthesis_jobs if job.status in ("queued", "parsing", "generating")
     )
-    active_model_matcher = sum(
-        1 for job in model_matcher_jobs if job.status in ("queued", "running")
+    active_quick_compare = sum(
+        1 for job in quick_compare_jobs if job.status in ("queued", "running")
     )
     return {
         "eval_jobs_total": len(eval_jobs),
         "eval_jobs_active": active_eval,
         "synthesis_jobs_total": len(synthesis_jobs),
         "synthesis_jobs_active": active_synthesis,
-        "model_matcher_jobs_total": len(model_matcher_jobs),
-        "model_matcher_jobs_active": active_model_matcher,
+        "quick_compare_jobs_total": len(quick_compare_jobs),
+        "quick_compare_jobs_active": active_quick_compare,
         "scenarios": eval_registry.list_scenario_names(),
         "synthesis_mode": request.app.state.settings.synthesis_mode,
         "inference_mode": request.app.state.settings.inference_mode,
@@ -223,24 +223,24 @@ async def get_synthesis_job(
     return _synthesis_detail(entry)
 
 
-@router.get("/jobs/model-matcher")
-async def list_model_matcher_jobs(
+@router.get("/jobs/quick-compare")
+async def list_quick_compare_jobs(
     _: AuthDep,
     request: Request,
-    model_matcher_registry: Annotated[ModelMatcherJobRegistry, Depends(_model_matcher_registry)],
+    quick_compare_registry: Annotated[QuickCompareJobRegistry, Depends(_quick_compare_registry)],
 ) -> dict[str, Any]:
-    await _hydrate(request, "model_matcher", model_matcher_registry)
-    jobs = model_matcher_registry.list_all()
-    return {"jobs": [_model_matcher_summary(entry) for entry in jobs], "total": len(jobs)}
+    await _hydrate(request, "quick_compare", quick_compare_registry)
+    jobs = quick_compare_registry.list_all()
+    return {"jobs": [_quick_compare_summary(entry) for entry in jobs], "total": len(jobs)}
 
 
-@router.get("/jobs/model-matcher/{job_id}")
-async def get_model_matcher_job(
+@router.get("/jobs/quick-compare/{job_id}")
+async def get_quick_compare_job(
     job_id: str,
     _: AuthDep,
     request: Request,
 ) -> dict[str, Any]:
-    entry = await load_model_matcher(request.app, job_id)
+    entry = await load_quick_compare(request.app, job_id)
     if not entry:
         raise HTTPException(status_code=404, detail={"job_id": job_id, "error": "not_found"})
-    return _model_matcher_detail(entry)
+    return _quick_compare_detail(entry)

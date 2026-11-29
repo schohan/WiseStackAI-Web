@@ -2,7 +2,7 @@
 
 ## Trigger and actor
 
-An evaluation, model match, or prompt completion includes a provider dollar amount. Spend writes a `providerCostRecords` row. A superadmin reads the total by billing connection. Tenants do not see these dollars.
+A benchmark, model match, or prompt completion includes a provider dollar amount. Spend writes a `providerCostRecords` row. A superadmin reads the total by billing connection. Tenants do not see these dollars.
 
 Golden synthesis writes a row only when its provider response includes a cost. It does not today, so synthesis has no provider row.
 
@@ -11,7 +11,7 @@ Golden synthesis writes a row only when its provider response includes a cost. I
 1. When the run is dispatched, the caller stores the WiseStack connection adapter (`openrouter`, `anthropic`, `openai-compatible`, or `unknown`) on the execution.
 2. When the provider reports `provider_cost_usd` or `cost_usd`, Spend upserts a row keyed by `sourceKey`.
 3. `ProviderCostService.summarize` groups those rows in Mongo by billing provider, organization, and activity.
-4. Migration 030 copies evaluation results that already stored `metadata.providerCostUsd`. Matcher and prompt history did not keep the dollar amount, so those bills start with new runs.
+4. Migration 030 copies benchmark results that already stored `metadata.providerCostUsd`. Quick Compare and prompt history did not keep the dollar amount, so those bills start with new runs.
 
 A credit refund does not change or delete these rows.
 
@@ -35,5 +35,5 @@ Query: `from`, `to`. Defaults to the last 30 days.
 | File | Role |
 | --- | --- |
 | `apps/control-plane/src/lib/features/spend/workflows/provider-cost/provider-cost.schema.ts` | Collection and write shape |
-| `apps/control-plane/src/lib/features/spend/workflows/provider-cost/provider-cost.service.ts` | Upsert, summary, evaluation backfill |
-| `apps/control-plane/src/lib/db/migrations/030-spend-member-and-provider-cost.ts` | Indexes and the one-time evaluation backfill |
+| `apps/control-plane/src/lib/features/spend/workflows/provider-cost/provider-cost.service.ts` | Upsert, summary, benchmark backfill |
+| `apps/control-plane/src/lib/db/migrations/030-spend-member-and-provider-cost.ts` | Indexes and the one-time benchmark backfill |

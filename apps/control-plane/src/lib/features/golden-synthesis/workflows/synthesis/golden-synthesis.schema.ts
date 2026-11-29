@@ -62,7 +62,7 @@ export interface GoldenSynthesisJobDocument {
   datasetDescription?: string;
   datasetScope?: DatasetScope;
   presetId?: ObjectId;
-  evaluationId?: ObjectId | null;
+  benchmarkId?: ObjectId | null;
   projectId?: ObjectId;
   resultDatasetId?: ObjectId;
   executionJobId?: string;
@@ -82,7 +82,7 @@ export interface CreateSynthesisJobInput {
   scope: DatasetScope;
   teamId?: string | null;
   presetId?: string;
-  evaluationId?: string;
+  benchmarkId?: string;
   projectId?: string;
 }
 

@@ -5,7 +5,7 @@ import {
   quickPromptErrorResponse,
   quickPromptService,
   readJsonBody,
-  withModelMatcherAuth,
+  withQuickCompareAuth,
 } from "../../../../../lib/modules/quick-prompt/quick-prompt-http";
 import { serializeQuickPrompt } from "../../../../../lib/modules/quick-prompt/quick-prompt.service";
 import { QUICK_PROMPT_MAX_CHARS } from "../../../../../lib/modules/quick-prompt/quick-prompt.schema";
@@ -17,7 +17,7 @@ import {
 export const prerender = false;
 
 export async function GET(context: APIContext): Promise<Response> {
-  const auth = await withModelMatcherAuth(context, "modelMatcher.read");
+  const auth = await withQuickCompareAuth(context, "quickCompare.read");
   if (auth instanceof Response) return auth;
 
   try {
@@ -29,7 +29,7 @@ export async function GET(context: APIContext): Promise<Response> {
 }
 
 export async function POST(context: APIContext): Promise<Response> {
-  const auth = await withModelMatcherAuth(context, "modelMatcher.run");
+  const auth = await withQuickCompareAuth(context, "quickCompare.run");
   if (auth instanceof Response) return auth;
 
   const body = await readJsonBody(context);

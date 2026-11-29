@@ -1,11 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
 	formatWorkspaceCardSummary,
-	getEvaluationProgress,
+	getBenchmarkProgress,
 	getWorkspaceProgress,
 	getWorkspaceResumeUrl,
 } from "./workspace-progress";
-import type { ScenarioWorkspace, WorkspaceEvaluation } from "./types";
+import type { ScenarioWorkspace, WorkspaceBenchmark } from "./types";
 
 const base: ScenarioWorkspace = {
 	_id: "ws1",
@@ -18,7 +18,7 @@ const base: ScenarioWorkspace = {
 	updatedAt: "2024-01-01T00:00:00.000Z",
 };
 
-const evalBase: WorkspaceEvaluation = {
+const evalBase: WorkspaceBenchmark = {
 	_id: "eval-1",
 	name: "Chat eval",
 	scenarioId: "CHAT",
@@ -27,12 +27,12 @@ const evalBase: WorkspaceEvaluation = {
 	updatedAt: "2024-01-01T00:00:00.000Z",
 };
 
-describe("getEvaluationProgress", () => {
+describe("getBenchmarkProgress", () => {
 	it("returns proposed while a decision awaits approval, saved once approved", () => {
-		const ev: WorkspaceEvaluation = {
+		const ev: WorkspaceBenchmark = {
 			...evalBase,
 			status: "completed",
-			championProposal: {
+			recommendation: {
 				modelId: "m1",
 				tier: "balanced",
 				status: "proposed",
@@ -40,19 +40,19 @@ describe("getEvaluationProgress", () => {
 				proposedBy: "u1",
 			},
 		};
-		expect(getEvaluationProgress(ev).stage).toBe("proposed");
+		expect(getBenchmarkProgress(ev).stage).toBe("proposed");
 		expect(
-			getEvaluationProgress({
+			getBenchmarkProgress({
 				...ev,
-				championSelection: { modelId: "m1", tier: "balanced", acceptedAt: "2024-01-03" },
-				championProposal: { ...ev.championProposal!, status: "approved" },
+				approvedModel: { modelId: "m1", tier: "balanced", acceptedAt: "2024-01-03" },
+				recommendation: { ...ev.recommendation!, status: "approved" },
 			}).stage,
 		).toBe("saved");
 	});
 
 	it("returns models_selected when models are saved", () => {
 		const ev = { ...evalBase, shortlistedModelIds: ["m1", "m2"] };
-		expect(getEvaluationProgress(ev).stage).toBe("models_selected");
+		expect(getBenchmarkProgress(ev).stage).toBe("models_selected");
 	});
 
 	it("returns evaluated when a run completed", () => {
@@ -61,47 +61,47 @@ describe("getEvaluationProgress", () => {
 			status: "active",
 			runs: [{ _id: "run-1", status: "completed", createdAt: "", updatedAt: "" }],
 		};
-		expect(getEvaluationProgress(ev).stage).toBe("evaluated");
+		expect(getBenchmarkProgress(ev).stage).toBe("evaluated");
 	});
 
-	it("returns saved when champion exists", () => {
+	it("returns saved when approved model exists", () => {
 		const ev = {
 			...evalBase,
-			championSelection: {
+			approvedModel: {
 				modelId: "m1",
 				tier: "balanced",
 				acceptedAt: "2024-01-02T00:00:00.000Z",
 			},
 		};
-		expect(getEvaluationProgress(ev).stage).toBe("saved");
+		expect(getBenchmarkProgress(ev).stage).toBe("saved");
 	});
 
 	it("returns monitoring when drift watch enabled", () => {
 		const ev = {
 			...evalBase,
-			championSelection: {
+			approvedModel: {
 				modelId: "m1",
 				tier: "balanced",
 				acceptedAt: "2024-01-02T00:00:00.000Z",
 			},
 			driftWatch: { enabled: true },
 		};
-		expect(getEvaluationProgress(ev).stage).toBe("monitoring");
+		expect(getBenchmarkProgress(ev).stage).toBe("monitoring");
 	});
 });
 
 describe("getWorkspaceProgress", () => {
-	it("returns discovering with no evaluations", () => {
+	it("returns discovering with no benchmarks", () => {
 		expect(getWorkspaceProgress(base, []).stage).toBe("discovering");
 	});
 
-	it("aggregates from evaluations", () => {
+	it("aggregates from benchmarks", () => {
 		const evs = [
 			{ ...evalBase, shortlistedModelIds: ["m1"] },
 			{
 				...evalBase,
 				_id: "eval-2",
-				championSelection: {
+				approvedModel: {
 					modelId: "m2",
 					tier: "performance",
 					acceptedAt: "2024-01-02T00:00:00.000Z",
@@ -114,11 +114,11 @@ describe("getWorkspaceProgress", () => {
 
 describe("formatWorkspaceCardSummary", () => {
 	it("describes empty workspace", () => {
-		expect(formatWorkspaceCardSummary(base, [])).toBe("No evaluations yet");
+		expect(formatWorkspaceCardSummary(base, [])).toBe("No benchmarks yet");
 	});
 
-	it("describes evaluation count", () => {
-		expect(formatWorkspaceCardSummary(base, [evalBase])).toBe("1 evaluation");
+	it("describes benchmark count", () => {
+		expect(formatWorkspaceCardSummary(base, [evalBase])).toBe("1 benchmark");
 	});
 
 	it("includes running count when applicable", () => {
@@ -128,23 +128,23 @@ describe("formatWorkspaceCardSummary", () => {
 				runs: [{ _id: "run-1", status: "running", createdAt: "", updatedAt: "" }],
 			},
 		];
-		expect(formatWorkspaceCardSummary(base, evs)).toBe("1 evaluation · 1 running");
+		expect(formatWorkspaceCardSummary(base, evs)).toBe("1 benchmark · 1 running");
 	});
 });
 
 describe("getWorkspaceResumeUrl", () => {
-	it("links to workspace when no evaluations", () => {
+	it("links to workspace when no benchmarks", () => {
 		expect(getWorkspaceResumeUrl(base, [])).toBe("/app/workspaces/ws1");
 	});
 
 	it("links to wizard when draft has models selected", () => {
 		const evs = [{ ...evalBase, shortlistedModelIds: ["m1"], scenarioId: "sc-1" }];
 		expect(getWorkspaceResumeUrl(base, evs)).toContain(
-			"/app/workspaces/ws1/evaluations/new?evaluationId=eval-1",
+			"/app/workspaces/ws1/benchmarks/new?benchmarkId=eval-1",
 		);
 	});
 
-	it("links to evaluation detail when a run is active", () => {
+	it("links to benchmark detail when a run is active", () => {
 		const evs = [
 			{
 				...evalBase,
@@ -153,7 +153,7 @@ describe("getWorkspaceResumeUrl", () => {
 			},
 		];
 		expect(getWorkspaceResumeUrl(base, evs)).toBe(
-			"/app/workspaces/ws1/evaluations/eval-1",
+			"/app/workspaces/ws1/benchmarks/eval-1",
 		);
 	});
 

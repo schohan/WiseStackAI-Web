@@ -40,7 +40,7 @@
 		<h1 class="text-xl font-semibold text-slate-900 dark:text-white mb-2">Choose a team</h1>
 		<p class="text-sm text-slate-600 dark:text-slate-400 mb-6">
 			{#if orgName}
-				Workspaces, datasets, evaluations, and decisions are scoped to a team within <strong>{orgName}</strong>.
+				Workspaces, datasets, benchmarks, and decisions are scoped to a team within <strong>{orgName}</strong>.
 			{:else}
 				Select which team you are working in. All workflow data is created under that team.
 			{/if}

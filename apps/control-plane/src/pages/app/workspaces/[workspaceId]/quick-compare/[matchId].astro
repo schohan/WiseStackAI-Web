@@ -1,0 +1,47 @@
+---
+import AppLayout from "../../../../../layouts/AppLayout.astro";
+import QuickCompareResults from "../../../../../components/quick-compare/QuickCompareResults.svelte";
+import { getAppUserContext } from "../../../../../lib/app-user-context";
+import { teamPropsFromContext } from "../../../../../lib/app-layout-props";
+import { getAuth } from "../../../../../lib/auth";
+import { getMongoDb } from "../../../../../lib/db-config";
+import { quickCompareOpenForViewer } from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-access";
+import { isBenchmarksEnabled } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark-access";
+import { canReadQuickCompare, canRunQuickCompare, canRunBenchmarks } from "../../../../../lib/permissions";
+import { SystemConfigService } from "../../../../../lib/modules/system-config/system-config.service";
+
+export const prerender = false;
+
+const session = await getAuth().api.getSession({ headers: Astro.request.headers });
+if (!session) return Astro.redirect("/login");
+
+const db = getMongoDb();
+const ctx = await getAppUserContext(db, session, { request: Astro.request });
+if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
+const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+
+const workspaceId = Astro.params.workspaceId;
+const trialId = Astro.params.matchId;
+if (!workspaceId) return Astro.redirect("/app/workspaces");
+if (!trialId) return Astro.redirect(`/app/workspaces/${workspaceId}/quick-compare`);
+
+const permCtx = { permissionKeys: ctx.permissionKeys, isSuperadmin: ctx.isSuperadmin };
+const flags = new SystemConfigService(db);
+const flagEnabled = await flags.isFeatureEnabled(ctx.membership.organizationId, "enableQuickCompare");
+const enabled = quickCompareOpenForViewer(flagEnabled);
+if (!enabled || !canReadQuickCompare(permCtx)) return Astro.redirect(`/app/workspaces/${workspaceId}`);
+const canCreateBenchmark = canRunBenchmarks(permCtx) && await isBenchmarksEnabled(db, ctx.membership.organizationId);
+---
+<AppLayout workspaceShell title="Quick Compare results — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
+	{...teamLayout}>
+	<QuickCompareResults
+		client:load
+		orgId={ctx.orgId}
+		{workspaceId}
+		{trialId}
+		activeTeamId={ctx.activeTeamId}
+		activeTeamName={ctx.activeTeamName}
+		canRunQuickCompare={canRunQuickCompare(permCtx)}
+		{canCreateBenchmark}
+	/>
+</AppLayout>

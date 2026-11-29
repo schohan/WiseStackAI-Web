@@ -33,19 +33,19 @@ class ControlPlaneClient:
             return
         try:
             await self.post(
-                f"/api/internal/evaluations/{entry.run_id}/status",
+                f"/api/internal/benchmarks/{entry.run_id}/status",
                 _status_body(entry),
             )
             if trace and entry.trace_events:
                 await self.post(
-                    f"/api/internal/evaluations/{entry.run_id}/trace",
+                    f"/api/internal/benchmarks/{entry.run_id}/trace",
                     {"events": [event.model_dump(exclude_none=True) for event in entry.trace_events]},
                 )
             if result and entry.status == "completed" and entry.results is not None:
                 body = entry.results.model_dump(exclude_none=True)
                 body["job_id"] = entry.run_id
                 body["status"] = "completed"
-                await self.post(f"/api/internal/evaluations/{entry.run_id}/result", body)
+                await self.post(f"/api/internal/benchmarks/{entry.run_id}/result", body)
         except Exception as err:  # noqa: BLE001
             logger.warning("control plane callback failed", run_id=entry.run_id, err=str(err))
 

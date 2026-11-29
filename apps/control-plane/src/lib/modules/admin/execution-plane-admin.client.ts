@@ -1,4 +1,4 @@
-import { evaluationBackend } from "../../config";
+import { benchmarkBackend } from "../../config";
 import { executionPlaneFetch } from "../execution-plane-client/outbound";
 
 export class ExecutionPlaneAdminError extends Error {
@@ -21,8 +21,8 @@ export interface ExecutionPlaneOverview {
   eval_jobs_active: number;
   synthesis_jobs_total: number;
   synthesis_jobs_active: number;
-  model_matcher_jobs_total?: number;
-  model_matcher_jobs_active?: number;
+  quick_compare_jobs_total?: number;
+  quick_compare_jobs_active?: number;
   scenarios: string[];
   synthesis_mode?: "mock" | "live";
   inference_mode?: "mock" | "live";
@@ -30,8 +30,8 @@ export interface ExecutionPlaneOverview {
 
 export class ExecutionPlaneAdminClient {
   constructor(
-    private readonly baseUrl = evaluationBackend.baseUrl,
-    private readonly token = evaluationBackend.token,
+    private readonly baseUrl = benchmarkBackend.baseUrl,
+    private readonly token = benchmarkBackend.token,
   ) {}
 
   get url(): string {
@@ -83,12 +83,12 @@ export class ExecutionPlaneAdminClient {
     return this.request("GET", `/admin/jobs/synthesis/${encodeURIComponent(jobId)}`);
   }
 
-  async listModelMatcherJobs(): Promise<{ jobs: Record<string, unknown>[]; total: number }> {
-    return this.request("GET", "/admin/jobs/model-matcher");
+  async listQuickCompareJobs(): Promise<{ jobs: Record<string, unknown>[]; total: number }> {
+    return this.request("GET", "/admin/jobs/quick-compare");
   }
 
-  async getModelMatcherJob(jobId: string): Promise<Record<string, unknown>> {
-    return this.request("GET", `/admin/jobs/model-matcher/${encodeURIComponent(jobId)}`);
+  async getQuickCompareJob(jobId: string): Promise<Record<string, unknown>> {
+    return this.request("GET", `/admin/jobs/quick-compare/${encodeURIComponent(jobId)}`);
   }
 
   /** Round-trip that preserves upstream HTTP status, including 4xx and 5xx. */

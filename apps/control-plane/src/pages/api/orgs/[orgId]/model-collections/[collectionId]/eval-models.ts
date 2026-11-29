@@ -79,7 +79,7 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
       );
     }
 
-    const evalModels = await service.getEvaluationModels(collectionOid);
+    const evalModels = await service.getBenchmarkModels(collectionOid);
 
     return jsonResponse({
       collection: serializeModelCollection(collection),

@@ -27,7 +27,7 @@ function formatCount(n: number): string {
 }
 
 /**
- * Credits → approximate full evaluation runs (default 1,000 samples × 1 model).
+ * Credits → approximate full benchmark runs (default 1,000 samples × 1 model).
  */
 export function creditsToEvalRuns(
   credits: number,
@@ -35,7 +35,7 @@ export function creditsToEvalRuns(
   modelsPerRun = DEFAULT_MODELS_PER_EVAL_RUN,
 ): number {
   const costPerRun =
-    samplesPerRun * modelsPerRun * CREDIT_COSTS.evaluationTestCase;
+    samplesPerRun * modelsPerRun * CREDIT_COSTS.benchmarkTestCase;
   if (costPerRun <= 0) return 0;
   return Math.floor(credits / costPerRun);
 }
@@ -60,7 +60,7 @@ export function formatCreditOutcomes(
   const evalRuns = creditsToEvalRuns(credits, samplesPerRun, modelsPerRun);
   const monitoredInteractions = creditsToMonitoredInteractions(credits);
 
-  const evalRunsLabel = `≈ ${formatCount(evalRuns)} evaluation run${evalRuns === 1 ? "" : "s"}`;
+  const evalRunsLabel = `≈ ${formatCount(evalRuns)} benchmark run${evalRuns === 1 ? "" : "s"}`;
   const monitoredInteractionsLabel = `≈ ${formatCount(monitoredInteractions)} monitored interaction${monitoredInteractions === 1 ? "" : "s"}`;
 
   const shortSummary =

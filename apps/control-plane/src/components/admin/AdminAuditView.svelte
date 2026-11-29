@@ -100,7 +100,7 @@
 			if (a.amount != null && entry.action.includes("credit"))
 				return `+${a.amount} credits`;
 			if (a.plan != null) return `plan: ${a.plan}`;
-			if (entry.action === "evaluation.run" && a.submitted === true) return "submitted";
+			if (entry.action === "benchmark.run" && a.submitted === true) return "submitted";
 			if (a.status != null) return String(a.status);
 			if (a.name != null) return String(a.name);
 			if (Object.keys(a).length > 0) return JSON.stringify(a);

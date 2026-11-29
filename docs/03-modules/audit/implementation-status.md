@@ -8,12 +8,12 @@ The audit module provides schema, repository, and helper utilities for appending
 
 ## Implemented Capabilities
 
-- **Schema**: Full `AuditLogEntry` and `CreateAuditLogInput` interfaces with `AuditActor`, `AuditMetadata`, and 50+ typed `AuditAction` constants (auth, org, team, member, project, preset, dataset, evaluation, recommendation, compliance, billing, apikey, model, system, role, user)
+- **Schema**: Full `AuditLogEntry` and `CreateAuditLogInput` interfaces with `AuditActor`, `AuditMetadata`, and 50+ typed `AuditAction` constants (auth, org, team, member, project, preset, dataset, benchmark, recommendation, compliance, billing, apikey, model, system, role, user)
 - **Repository**: `log()` inserts entries with server-generated timestamp; `findByOrg()` queries by org with date range, action, and actor filters; `findByResource()` queries by resource type and ID
 - **Helper**: `createAuditEntry()` builds `CreateAuditLogInput` from params, extracts IP from `x-forwarded-for` / `x-real-ip`, and generates `correlationId` via `randomUUID()`
 - **Middleware**: `logAudit(db, entry)` thin wrapper that instantiates `AuditLogRepository` and calls `log()`
 - **Collection & indexes**: `auditLogs` collection created in migration; compound index `(organizationId, timestamp)` for query performance
-- **Write integration**: 12 services and 6 API routes write audit entries for org, team, project, preset, dataset, evaluation, recommendation, membership, invite, api-key, model-registry, system-config, and billing operations
+- **Write integration**: 12 services and 6 API routes write audit entries for org, team, project, preset, dataset, benchmark, recommendation, membership, invite, api-key, model-registry, system-config, and billing operations
 - **Read integration**: `admin.service.ts` reads `auditLogs` for `getPlatformHealth()` (recent error count)
 - **RBAC**: `audit.read` and `audit.export` permissions defined in RBAC schema; `org_admin`, `org_member`, `viewer` have `audit.read`
 
@@ -57,7 +57,7 @@ The audit module provides schema, repository, and helper utilities for appending
 | Consumer | Usage |
 | --- | --- |
 | `billing.service.ts` | Logs `billing.tier_change`, `billing.addon_enable`, `billing.addon_cancel` |
-| `evaluation.service.ts` | Logs `evaluation.create`, `evaluation.run`, `evaluation.complete`, `evaluation.cancel`, `evaluation.share`, `evaluation.export` |
+| `benchmark.service.ts` | Logs `benchmark.create`, `benchmark.run`, `benchmark.complete`, `benchmark.cancel`, `benchmark.share`, `benchmark.export` |
 | `golden-dataset.service.ts` | Logs `dataset.create`, `dataset.update`, `dataset.delete` |
 | `recommendation.service.ts` | Logs `recommendation.generate`, `recommendation.select` |
 | `organization.service.ts` | Logs `org.create`, `org.update`, `org.suspend`, `org.deactivate` |

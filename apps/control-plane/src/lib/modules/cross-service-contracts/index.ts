@@ -4,7 +4,7 @@
  * Exposes typed, runtime-validated payloads matching the canonical JSON
  * Schemas in `contracts/`. See `design.md` and `contracts/README.md`.
  *
- * Hard rule: this module must not import from `evaluation.schema.ts` or any
+ * Hard rule: this module must not import from `benchmark.schema.ts` or any
  * storage-shape module. Wire format and storage stay independent.
  */
 
@@ -50,13 +50,13 @@ export {
 } from "./tool-result-payload";
 
 export {
-  EvaluationResultSchema,
-  EvaluationResultStatusSchema,
-  parseEvaluationResult,
-  safeParseEvaluationResult,
-  type EvaluationResult,
-  type EvaluationResultStatus,
-} from "./evaluation-result";
+  BenchmarkResultSchema,
+  BenchmarkResultStatusSchema,
+  parseBenchmarkResult,
+  safeParseBenchmarkResult,
+  type BenchmarkResult,
+  type BenchmarkResultStatus,
+} from "./benchmark-result";
 
 export {
   GoldenSynthesisRequestSchema,
@@ -86,25 +86,25 @@ export {
 } from "./golden-synthesis-status";
 
 export {
-  ModelMatcherRunRequestSchema,
-  ModelMatcherRunModelSchema,
-  parseModelMatcherRunRequest,
-  safeParseModelMatcherRunRequest,
-  type ModelMatcherRunRequest,
-} from "./model-matcher-run-request";
+  QuickCompareRunRequestSchema,
+  QuickCompareRunModelSchema,
+  parseQuickCompareRunRequest,
+  safeParseQuickCompareRunRequest,
+  type QuickCompareRunRequest,
+} from "./quick-compare-run-request";
 
 export {
-  ModelMatcherRunStatusSchema,
-  parseModelMatcherRunStatus,
-  safeParseModelMatcherRunStatus,
-  type ModelMatcherRunStatus,
-} from "./model-matcher-run-status";
+  QuickCompareRunStatusSchema,
+  parseQuickCompareRunStatus,
+  safeParseQuickCompareRunStatus,
+  type QuickCompareRunStatus,
+} from "./quick-compare-run-status";
 
 export {
-  ModelMatcherRunResultSchema,
-  ModelMatcherRunOutputSchema,
-  parseModelMatcherRunResult,
-  safeParseModelMatcherRunResult,
-  type ModelMatcherRunResult,
-  type ModelMatcherRunOutput,
-} from "./model-matcher-run-result";
+  QuickCompareRunResultSchema,
+  QuickCompareRunOutputSchema,
+  parseQuickCompareRunResult,
+  safeParseQuickCompareRunResult,
+  type QuickCompareRunResult,
+  type QuickCompareRunOutput,
+} from "./quick-compare-run-result";

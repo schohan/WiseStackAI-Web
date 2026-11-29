@@ -26,7 +26,7 @@ A superadmin changes the scoring profile or a boost. A registry refresh calls re
 | POST | `/api/admin/scoring/recompute` | Recompute all scores |
 | GET | `/api/admin/scoring/models` | Scored model list |
 
-Tenant preview is `POST /api/orgs/:orgId/model-matcher/preview`.
+Tenant preview is `POST /api/orgs/:orgId/quick-compare/preview`.
 
 ## Code map
 

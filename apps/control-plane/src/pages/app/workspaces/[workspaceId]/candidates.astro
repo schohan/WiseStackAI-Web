@@ -6,10 +6,10 @@ export const prerender = false;
 const workspaceId = Astro.params.workspaceId;
 if (!workspaceId) return Astro.redirect("/app/workspaces");
 
-const evaluationId = Astro.url.searchParams.get("evaluationId");
-const target = evaluationId
-	? FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId })
-	: FIND_ROUTES.workspaceEvaluationNew(workspaceId);
+const benchmarkId = Astro.url.searchParams.get("benchmarkId");
+const target = benchmarkId
+	? FIND_ROUTES.workspaceBenchmarkNew(workspaceId, { benchmarkId })
+	: FIND_ROUTES.workspaceBenchmarkNew(workspaceId);
 
 return Astro.redirect(target);
 ---

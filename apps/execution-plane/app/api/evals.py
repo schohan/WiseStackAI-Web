@@ -12,10 +12,10 @@ from pydantic import BaseModel
 
 from app.auth import require_bearer
 from app.config import Settings
-from app.jobs.evaluations.evaluation_runtime import status_error_message
-from app.jobs.evaluations.job_registry import JobEntry, JobRegistry
-from app.jobs.evaluations.scenarios import get_scenario
-from app.jobs.evaluations.submit_payload import ContractValidationError, parse_eval_submit_payload
+from app.jobs.benchmarks.benchmark_runtime import status_error_message
+from app.jobs.benchmarks.job_registry import JobEntry, JobRegistry
+from app.jobs.benchmarks.scenarios import get_scenario
+from app.jobs.benchmarks.submit_payload import ContractValidationError, parse_eval_submit_payload
 from app.jobs.job_launch import eval_submit_view, load_eval, schedule_eval
 from app.jobs.job_store import TERMINAL_STATUSES
 
@@ -99,7 +99,7 @@ async def post_eval_run(
 
     logger.info(
         "eval job starting",
-        workflow="evaluation",
+        workflow="benchmark",
         phase="accept",
         run_id=payload.run_id,
         job_id=payload.run_id,
@@ -144,7 +144,7 @@ async def get_eval_status(
     if entry.status == "failed" and entry.error_message in {
         None,
         "all units failed",
-        "evaluation failed",
+        "benchmark failed",
     }:
         rows = await request.app.state.job_store.list_checkpoints(job_id)
         errors = [

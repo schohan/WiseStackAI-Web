@@ -2,7 +2,7 @@
 
 ## Overview
 
-Golden synthesis generates draft evaluation rows (with `input` and a typed `expected` result) from pasted context groups or uploaded documents, using the Execution Plane (DeepEval adapter or mock). Engineers review drafts and commit them as a golden dataset. Superadmins monitor jobs on Platform Ops (`/app/admin/ops#synthesis`). Gated by `FEATURE_GOLDEN_SYNTHESIS` (on by default outside production).
+Golden synthesis generates draft benchmark rows (with `input` and a typed `expected` result) from pasted context groups or uploaded documents, using the Execution Plane (DeepEval adapter or mock). Engineers review drafts and commit them as a golden dataset. Superadmins monitor jobs on Platform Ops (`/app/admin/ops#synthesis`). Gated by `FEATURE_GOLDEN_SYNTHESIS` (on by default outside production).
 
 ## Implementation Status: Implemented
 
@@ -83,7 +83,7 @@ Golden synthesis generates draft evaluation rows (with `input` and a typed `expe
 - **Golden Dataset** — commit calls `GoldenDatasetService.createDataset`
 - **Billing** — `CREDIT_COSTS.goldenSynthesisPerGolden` / `PerDocument`; usage reason `golden_synthesis`
 - **Admin Ops** — `listSynthesisJobsForAdmin`, `getSynthesisJobDetailForAdmin`
-- **Evaluation** — no direct link; committed datasets are selectable like any other
+- **Benchmark** — no direct link; committed datasets are selectable like any other
 - **Audit** — four synthesis/document actions listed in module-context
 
 ## Enhancement Context

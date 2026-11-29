@@ -1,7 +1,7 @@
 <script lang="ts">
 	import GeneratedOutput from "../shared/GeneratedOutput.svelte";
-	import EvaluationCaseDetail from "../../lib/features/evaluations/ui/EvaluationCaseDetail.svelte";
-	import { TICKET_ROUTING_EXAMPLE, TICKET_ROUTING_SCENARIO_ID } from "../../lib/features/evaluations/workflows/runs/ticket-routing";
+	import BenchmarkCaseDetail from "../../lib/features/benchmarks/ui/BenchmarkCaseDetail.svelte";
+	import { TICKET_ROUTING_EXAMPLE, TICKET_ROUTING_SCENARIO_ID } from "../../lib/features/benchmarks/workflows/runs/ticket-routing";
 
 	interface Asset {
 		kind: "image" | "audio" | "video";
@@ -58,7 +58,7 @@
 	}
 
 	interface Props {
-		kind: "evaluation" | "model-match";
+		kind: "benchmark" | "model-match";
 		scenarioId: string;
 	}
 
@@ -68,8 +68,8 @@
 	let error = $state<string | null>(null);
 	let loading = $state(true);
 
-	const pathKind = $derived(kind === "evaluation" ? "evaluations" : "model-matches");
-	const routing = $derived(kind === "evaluation" && scenarioId === TICKET_ROUTING_SCENARIO_ID);
+	const pathKind = $derived(kind === "benchmark" ? "benchmarks" : "model-matches");
+	const routing = $derived(kind === "benchmark" && scenarioId === TICKET_ROUTING_SCENARIO_ID);
 	const savedCases = $derived.by(() => {
 		const bySample = new Map<number, EvalResult[]>();
 		for (const row of example?.snapshot?.results ?? []) {
@@ -104,7 +104,7 @@
 		return models.find((model) => model.inferenceId === output.inferenceId)?.displayName ?? output.inferenceId;
 	}
 
-	function evaluationModelName(row: EvalResult): string {
+	function benchmarkModelName(row: EvalResult): string {
 		const index = example?.setup?.modelIds?.indexOf(row.modelId) ?? -1;
 		return row.modelName || example?.setup?.modelNames[index] || row.modelId;
 	}
@@ -138,7 +138,7 @@
 		<section class="card card-body mb-6 space-y-3">
 			<h2 class="font-semibold">A billing ticket sent to the wrong queue</h2>
 			<p class="text-sm text-slate-600 dark:text-slate-400">Illustrative outputs</p>
-			<EvaluationCaseDetail
+			<BenchmarkCaseDetail
 				input={TICKET_ROUTING_EXAMPLE.input}
 				expectedOutput={TICKET_ROUTING_EXAMPLE.expectedOutput}
 				outputs={[
@@ -176,14 +176,14 @@
 		</div>
 	{/if}
 
-	{#if kind === "evaluation" && savedCases.length}
+	{#if kind === "benchmark" && savedCases.length}
 		<section class="space-y-3">
 			<h2 class="font-semibold">Saved example results</h2>
 			{#each savedCases as rows (rows[0].sampleIndex)}
 				<article class="card card-body space-y-3">
 					<h3 class="text-sm font-semibold">Case {rows[0].sampleIndex + 1}</h3>
-					<EvaluationCaseDetail input={rows[0].input} expectedOutput={rows[0].expectedOutput} {routing}
-						outputs={rows.map((row) => ({ label: evaluationModelName(row), output: row.actualOutput, scores: row.scores }))} />
+					<BenchmarkCaseDetail input={rows[0].input} expectedOutput={rows[0].expectedOutput} {routing}
+						outputs={rows.map((row) => ({ label: benchmarkModelName(row), output: row.actualOutput, scores: row.scores }))} />
 				</article>
 			{/each}
 		</section>

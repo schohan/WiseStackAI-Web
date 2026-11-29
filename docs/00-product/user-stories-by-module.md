@@ -17,7 +17,7 @@
 | Model registry & analysis | [5](#5-model-registry--analysis-t1) |
 | Presets & portfolios | [6](#6-presets--portfolios-t1t2) |
 | Golden datasets | [7](#7-golden-datasets-t1) |
-| Evaluations & recommendations | [8](#8-evaluations--recommendations-t1) |
+| Benchmarks & recommendations | [8](#8-benchmarks--recommendations-t1) |
 | Reports & decision history | [9](#9-reports--decision-history-t1) |
 | Billing & purchase | [10](#10-billing--purchase-t0t2) |
 | Cost, TCO, guardrails | [11](#11-cost-tco--guardrails-t2) |
@@ -51,7 +51,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 
 - **UC-1.1** — As **Org Admin**, I complete org profile, settings, create teams, invite users with roles.
 - **SYS-6 / teams** — As **Org Admin** (or permitted roles), I create teams; invitees accept or reject team invites; members can be removed from a team.
-- **SYS-8** — As **Engineer / admin**, I create projects under a team to group presets, datasets, and evaluations.
+- **SYS-8** — As **Engineer / admin**, I create projects under a team to group presets, datasets, and benchmarks.
 - **SYS-7** — Invites use secure tokens, expiry, and seat limits.
 
 ---
@@ -72,7 +72,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 
 ## 6. Presets & portfolios (T1–T2)
 
-- **UC-1.3** — As **Engineer**, I create **scenario-based presets** that map to application needs, get ranked matching models, optionally add refinement filters (provider preference, capability, context window, latency target, evaluation criteria), select candidate models, share/templates, and optionally link or unlink a **canonical dataset** for validation.
+- **UC-1.3** — As **Engineer**, I create **scenario-based presets** that map to application needs, get ranked matching models, optionally add refinement filters (provider preference, capability, context window, latency target, benchmark criteria), select candidate models, share/templates, and optionally link or unlink a **canonical dataset** for validation.
 - **UC-2.7** — As **Platform Lead / Engineer**, I work with portfolio-level scenario presets, model-selection overlap, final model lists, and consolidation signals across teams.
 
 ---
@@ -84,11 +84,11 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 
 ---
 
-## 8. Evaluations & recommendations (T1)
+## 8. Benchmarks & recommendations (T1)
 
 - **UC-1.5** — As **Engineer / Leader**, I get **Performance / Budget / Balanced** recommendations with rationale for the scenario; I can promote one or more recommended models into the scenario's final model list, and overrides are logged.
-- **UC-1.7** — As **Engineer**, I run **async** evaluations (queue, worker, Execution Plane) on selected models for a scenario preset. If no model selection exists, I can choose to run the evaluation on all models matching that scenario preset. I see status through completion, get reports, and may **accept a validated selection** on a preset and link canonical dataset if missing. Traces when shipped.
-- **UC-1.14** — As **Engineer**, I keep **prompt templates** in the workspace (**Prompts**, beside Model Matcher and Evaluations), share them as private, team, or organization, and insert that text when I try one registry model or start a Model Matcher run. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md). Not built.
+- **UC-1.7** — As **Engineer**, I run **async** benchmarks (queue, worker, Execution Plane) on selected models for a scenario preset. If no model selection exists, I can choose to run the benchmark on all models matching that scenario preset. I see status through completion, get reports, and may **accept a validated selection** on a preset and link canonical dataset if missing. Traces when shipped.
+- **UC-1.14** — As **Engineer**, I keep **prompt templates** in the workspace (**Prompts**, beside Quick Compare and Benchmarks), share them as private, team, or organization, and insert that text when I try one registry model or start a Quick Compare run. Spec: [prompts/module-context.md](../03-modules/prompts/module-context.md). Not built.
 - **Leader** — Executive dashboard, approve/override with reasons, compliance summary widgets (T1 visibility; T3 compliance depth).
 
 ---
@@ -96,7 +96,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 ## 9. Reports & decision history (T1)
 
 - **UC-1.8** — As **Engineer / Leader**, I share reports in-app and export PDF/CSV.
-- **UC-1.9** — As **Engineer / Leader**, I search decision history and preset governance timelines when champions exist.
+- **UC-1.9** — As **Engineer / Leader**, I search decision history and preset governance timelines when approved models exist.
 
 ---
 
@@ -120,7 +120,7 @@ See [system-use-cases.md](system-use-cases.md) for dependency order, collections
 
 ## 12. Drift (T2)
 
-- **UC-2.4** — As **Platform Lead**, I configure drift types, thresholds, channels, escalation, and scheduled watches for selected evaluations/final models on scenario presets with canonical dataset + validated selection. Watches also compare newly released models that match the same scenario so teams can reduce token cost without losing target metrics.
+- **UC-2.4** — As **Platform Lead**, I configure drift types, thresholds, channels, escalation, and scheduled watches for selected benchmarks/final models on scenario presets with canonical dataset + validated selection. Watches also compare newly released models that match the same scenario so teams can reduce token cost without losing target metrics.
 - **UC-2.5** — As **Engineer / Finance / Platform Lead**, I triage alerts: acknowledge, re-evaluate (pre-filled when applicable), switch, or add a newly released scenario-matching model to the model selection/final list; workload drift compares baseline vs recent runs.
 
 ---

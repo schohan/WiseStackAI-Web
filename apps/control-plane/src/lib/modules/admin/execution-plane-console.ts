@@ -15,13 +15,13 @@ export class ExecutionPlaneConsoleError extends Error {
 
 export type ConsoleMethod = "GET" | "HEAD" | "POST";
 
-export type ConsoleGroup = "Health" | "Evals" | "Synthesis" | "Model Matcher" | "Admin";
+export type ConsoleGroup = "Health" | "Evals" | "Synthesis" | "Quick Compare" | "Admin";
 
 export const CONSOLE_GROUPS: ConsoleGroup[] = [
   "Health",
   "Evals",
   "Synthesis",
-  "Model Matcher",
+  "Quick Compare",
   "Admin",
 ];
 
@@ -136,7 +136,7 @@ function synthesisDocuments(): Record<string, unknown> {
   };
 }
 
-function matcherBody(scenario: string | null): Record<string, unknown> {
+function quickCompareBody(scenario: string | null): Record<string, unknown> {
   const body: Record<string, unknown> = {
     job_id: mintJobId("mm"),
     organization_id: "org_console",
@@ -152,11 +152,11 @@ function matcherBody(scenario: string | null): Record<string, unknown> {
 
 const EVAL_JOB_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
 const SYNTH_JOB_STATUSES = ["queued", "parsing", "generating", "ready_for_review", "failed", "cancelled"];
-const MATCHER_JOB_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
+const QUICK_COMPARE_JOB_STATUSES = ["queued", "running", "completed", "failed", "cancelled"];
 
 const EVAL_FOLLOW = ["evals-status", "evals-results", "evals-trace", "evals-cancel", "admin-eval"];
 const SYNTH_FOLLOW = ["synthesis-status", "synthesis-results", "synthesis-cancel", "admin-synthesis"];
-const MATCHER_FOLLOW = ["matcher-status", "matcher-results", "matcher-cancel", "admin-matcher"];
+const QUICK_COMPARE_FOLLOW = ["matcher-status", "matcher-results", "matcher-cancel", "admin-matcher"];
 
 const PRIMARY_OPERATIONS: ConsoleOperation[] = [
   {
@@ -290,7 +290,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     pathTemplate: "/evals/run",
     summary: "Submit an eval",
     detail:
-      "Returns immediately. Work continues in the background. run_id becomes job_id. A mock_scenario stays on the mock runner. Omitting it uses the evaluation runtime and can call a model when inference is configured. Sending an id that already exists returns that job instead of creating a second one.",
+      "Returns immediately. Work continues in the background. run_id becomes job_id. A mock_scenario stays on the mock runner. Omitting it uses the benchmark runtime and can call a model when inference is configured. Sending an id that already exists returns that job instead of creating a second one.",
     auth: "bearer",
     pathParams: [],
     bodyKind: "json",
@@ -484,21 +484,21 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
   },
   {
     id: "matcher-run",
-    group: "Model Matcher",
+    group: "Quick Compare",
     method: "POST",
-    pathTemplate: "/model-matcher/run",
-    summary: "Submit model matcher",
+    pathTemplate: "/quick-compare/run",
+    summary: "Submit Quick Compare",
     detail:
       "Runs one prompt across the models list. metadata.mock_scenario forces the mock runner. Omitting it uses live OpenRouter chat when that feature and an API key are configured, otherwise the service default scenario. partial-fail fails every model after the first. all-fail fails every model.",
     auth: "bearer",
     pathParams: [],
     bodyKind: "json",
     presets: [
-      { id: "success-fast", label: "success-fast", hint: "Both models return mock text.", build: () => matcherBody("success-fast") },
-      { id: "partial-fail", label: "partial-fail", hint: "First model succeeds, the rest fail.", build: () => matcherBody("partial-fail") },
-      { id: "all-fail", label: "all-fail", hint: "Every model returns an error output.", build: () => matcherBody("all-fail") },
-      { id: "fail-run", label: "fail-run", hint: "The whole job fails before outputs.", build: () => matcherBody("fail-run") },
-      { id: "live", label: "Live", hint: "No mock_scenario. Can call OpenRouter.", build: () => matcherBody(null) },
+      { id: "success-fast", label: "success-fast", hint: "Both models return mock text.", build: () => quickCompareBody("success-fast") },
+      { id: "partial-fail", label: "partial-fail", hint: "First model succeeds, the rest fail.", build: () => quickCompareBody("partial-fail") },
+      { id: "all-fail", label: "all-fail", hint: "Every model returns an error output.", build: () => quickCompareBody("all-fail") },
+      { id: "fail-run", label: "fail-run", hint: "The whole job fails before outputs.", build: () => quickCompareBody("fail-run") },
+      { id: "live", label: "Live", hint: "No mock_scenario. Can call OpenRouter.", build: () => quickCompareBody(null) },
     ],
     successStatuses: [202, 200],
     responses: [
@@ -506,18 +506,18 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
       { status: 200, meaning: "This job_id already finished." },
       { status: 400, meaning: "Invalid JSON." },
       { status: 401, meaning: "Service token rejected." },
-      { status: 422, meaning: "Body failed the model-matcher contract." },
+      { status: 422, meaning: "Body failed the quick-compare contract." },
     ],
-    jobStatuses: MATCHER_JOB_STATUSES,
+    jobStatuses: QUICK_COMPARE_JOB_STATUSES,
     terminalStatuses: [],
-    followUpIds: MATCHER_FOLLOW,
+    followUpIds: QUICK_COMPARE_FOLLOW,
   },
   {
     id: "matcher-status",
-    group: "Model Matcher",
+    group: "Quick Compare",
     method: "GET",
-    pathTemplate: "/model-matcher/{job_id}/status",
-    summary: "Matcher status",
+    pathTemplate: "/quick-compare/{job_id}/status",
+    summary: "Quick Compare status",
     detail: "Poll until completed, failed, or cancelled. Mixed model failures can still complete, with error_message set.",
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
@@ -528,16 +528,16 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
       { status: 200, meaning: "Current status and progress." },
       { status: 404, meaning: "Unknown job." },
     ],
-    jobStatuses: MATCHER_JOB_STATUSES,
+    jobStatuses: QUICK_COMPARE_JOB_STATUSES,
     terminalStatuses: ["completed", "failed", "cancelled"],
     followUpIds: ["matcher-results", "matcher-cancel", "admin-matcher"],
   },
   {
     id: "matcher-results",
-    group: "Model Matcher",
+    group: "Quick Compare",
     method: "GET",
-    pathTemplate: "/model-matcher/{job_id}/results",
-    summary: "Matcher outputs",
+    pathTemplate: "/quick-compare/{job_id}/results",
+    summary: "Quick Compare outputs",
     detail: "One output per model once status is completed. A failed model is an output with error, not a failed HTTP call.",
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
@@ -549,17 +549,17 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
       { status: 404, meaning: "Unknown job." },
       { status: 409, meaning: "results_not_ready." },
     ],
-    jobStatuses: MATCHER_JOB_STATUSES,
+    jobStatuses: QUICK_COMPARE_JOB_STATUSES,
     terminalStatuses: [],
     followUpIds: ["matcher-status", "admin-matcher"],
   },
   {
     id: "matcher-cancel",
-    group: "Model Matcher",
+    group: "Quick Compare",
     method: "POST",
-    pathTemplate: "/model-matcher/{job_id}/cancel",
-    summary: "Cancel model matcher",
-    detail: "Best-effort cancel of an in-flight model matcher job.",
+    pathTemplate: "/quick-compare/{job_id}/cancel",
+    summary: "Cancel Quick Compare",
+    detail: "Best-effort cancel of an in-flight Quick Compare job.",
     auth: "bearer",
     pathParams: [{ name: "job_id", label: "job_id", hint: "The job_id you submitted." }],
     bodyKind: "none",
@@ -579,7 +579,7 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     method: "GET",
     pathTemplate: "/admin/overview",
     summary: "Job counts",
-    detail: "Totals and active counts for eval, synthesis, and model matcher jobs this process knows about, plus mock scenario names.",
+    detail: "Totals and active counts for eval, synthesis, and Quick Compare jobs this process knows about, plus mock scenario names.",
     auth: "bearer",
     pathParams: [],
     bodyKind: "none",
@@ -668,16 +668,16 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     id: "admin-matcher-list",
     group: "Admin",
     method: "GET",
-    pathTemplate: "/admin/jobs/model-matcher",
+    pathTemplate: "/admin/jobs/quick-compare",
     summary: "List matcher jobs",
-    detail: "Summaries of model matcher jobs, including scenario and model count.",
+    detail: "Summaries of Quick Compare jobs, including scenario and model count.",
     auth: "bearer",
     pathParams: [],
     bodyKind: "none",
     presets: [],
     successStatuses: [200],
     responses: [{ status: 200, meaning: "{ jobs, total }." }],
-    jobStatuses: MATCHER_JOB_STATUSES,
+    jobStatuses: QUICK_COMPARE_JOB_STATUSES,
     terminalStatuses: [],
     followUpIds: ["admin-matcher", "matcher-status"],
   },
@@ -685,11 +685,11 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
     id: "admin-matcher",
     group: "Admin",
     method: "GET",
-    pathTemplate: "/admin/jobs/model-matcher/{job_id}",
-    summary: "Matcher job detail",
+    pathTemplate: "/admin/jobs/quick-compare/{job_id}",
+    summary: "Quick Compare job detail",
     detail: "Redacted request and a preview of outputs. Full outputs are on the results route once the job is completed.",
     auth: "bearer",
-    pathParams: [{ name: "job_id", label: "job_id", hint: "Model matcher job_id." }],
+    pathParams: [{ name: "job_id", label: "job_id", hint: "Quick Compare job_id." }],
     bodyKind: "none",
     presets: [],
     successStatuses: [200],
@@ -697,19 +697,19 @@ const PRIMARY_OPERATIONS: ConsoleOperation[] = [
       { status: 200, meaning: "Summary, redacted payload, output preview." },
       { status: 404, meaning: "Unknown job." },
     ],
-    jobStatuses: MATCHER_JOB_STATUSES,
+    jobStatuses: QUICK_COMPARE_JOB_STATUSES,
     terminalStatuses: [],
     followUpIds: ["matcher-status", "matcher-results"],
   },
 ];
 
 const MOCK_ALIASES: Record<string, string> = {
-  "matcher-run": "/trials/run",
-  "matcher-status": "/trials/{job_id}/status",
-  "matcher-results": "/trials/{job_id}/results",
-  "matcher-cancel": "/trials/{job_id}/cancel",
-  "admin-matcher-list": "/admin/jobs/trials",
-  "admin-matcher": "/admin/jobs/trials/{job_id}",
+  "matcher-run": "/quick-compare/run",
+  "matcher-status": "/quick-compare/{job_id}/status",
+  "matcher-results": "/quick-compare/{job_id}/results",
+  "matcher-cancel": "/quick-compare/{job_id}/cancel",
+  "admin-matcher-list": "/admin/jobs/quick-compare",
+  "admin-matcher": "/admin/jobs/quick-compare/{job_id}",
 };
 
 export const OPERATIONS: ConsoleOperation[] = [

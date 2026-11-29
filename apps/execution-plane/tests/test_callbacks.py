@@ -12,9 +12,9 @@ import pytest
 from app.callbacks.callback_outbox import CallbackOutboxWorker
 from app.callbacks.control_plane_client import ControlPlaneClient
 from app.contracts.schemas import BackendModelSummary, BackendResultRow, StoredJobResults
-from app.jobs.evaluations.job_registry import JobRegistry
-from app.jobs.evaluations.metrics import RunMetrics
-from app.jobs.evaluations.trace_recorder import TraceEvent
+from app.jobs.benchmarks.job_registry import JobRegistry
+from app.jobs.benchmarks.metrics import RunMetrics
+from app.jobs.benchmarks.trace_recorder import TraceEvent
 from app.jobs.job_store import JobStore
 
 
@@ -78,10 +78,10 @@ async def test_callback_posts_status_trace_and_idempotent_result_shape(mongo_job
 
     paths = [path for path, _ in seen]
     assert paths == [
-        "/api/internal/evaluations/run_cb/status",
-        "/api/internal/evaluations/run_cb/trace",
-        "/api/internal/evaluations/run_cb/status",
-        "/api/internal/evaluations/run_cb/result",
+        "/api/internal/benchmarks/run_cb/status",
+        "/api/internal/benchmarks/run_cb/trace",
+        "/api/internal/benchmarks/run_cb/status",
+        "/api/internal/benchmarks/run_cb/result",
     ]
     result = seen[-1][1]
     assert result["job_id"] == "run_cb"

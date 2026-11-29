@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.jobs.evaluations.scenarios import (
+from app.jobs.benchmarks.scenarios import (
     MAX_JOB_DURATION_MS,
     MIN_JOB_DURATION_MS,
     random_job_duration_ms,

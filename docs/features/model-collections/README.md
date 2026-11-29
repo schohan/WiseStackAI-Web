@@ -2,12 +2,12 @@
 
 ## Purpose
 
-Stores org-scoped named lists of inference models so a team can reuse the same set for evaluations.
+Stores org-scoped named lists of inference models so a team can reuse the same set for benchmarks.
 
 ## Non-goals
 
 - The live catalog is model registry. A collection stores inference ids and resolves them to catalog model ids.
-- Running the evaluation is the evaluations feature.
+- Running the benchmark is the benchmarks feature.
 
 ## Workflows
 
@@ -20,7 +20,7 @@ Stores org-scoped named lists of inference models so a team can reuse the same s
 | Neighbor | Relationship |
 | --- | --- |
 | Model registry | Browse tab and catalog id resolution. |
-| Evaluations | A collection can start an evaluation. The eval run is not stored here. |
+| Benchmarks | A collection can start a benchmark. The eval run is not stored here. |
 
 ## Status
 

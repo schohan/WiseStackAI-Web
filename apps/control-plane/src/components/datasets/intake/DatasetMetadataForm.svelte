@@ -8,8 +8,8 @@
 		selectedTeamId: string;
 		teams: Team[];
 		allowOrgScope?: boolean;
-		allowEvaluationScope?: boolean;
-		evaluationId?: string;
+		allowBenchmarkScope?: boolean;
+		benchmarkId?: string;
 		onNameChange: (v: string) => void;
 		onDescriptionChange: (v: string) => void;
 		onScopeChange: (v: DatasetScope) => void;
@@ -23,15 +23,15 @@
 		selectedTeamId,
 		teams,
 		allowOrgScope = false,
-		allowEvaluationScope = false,
-		evaluationId,
+		allowBenchmarkScope = false,
+		benchmarkId,
 		onNameChange,
 		onDescriptionChange,
 		onScopeChange,
 		onTeamChange,
 	}: Props = $props();
 
-	const showScopePicker = $derived(allowOrgScope || allowEvaluationScope);
+	const showScopePicker = $derived(allowOrgScope || allowBenchmarkScope);
 </script>
 
 <div class="card p-5 space-y-4">
@@ -101,20 +101,20 @@
 						</span>
 					</span>
 				</label>
-				{#if allowEvaluationScope && evaluationId}
+				{#if allowBenchmarkScope && benchmarkId}
 					<label class="flex items-start gap-2 text-sm text-slate-700 dark:text-slate-300">
 						<input
 							type="radio"
 							name="dataset-scope"
-							value="evaluation"
-							checked={scope === "evaluation"}
-							onchange={() => onScopeChange("evaluation")}
+							value="benchmark"
+							checked={scope === "benchmark"}
+							onchange={() => onScopeChange("benchmark")}
 							class="mt-0.5"
 						/>
 						<span>
-							<span class="font-medium">This evaluation only</span>
+							<span class="font-medium">This benchmark only</span>
 							<span class="block text-xs text-slate-500 dark:text-slate-400">
-								Visible only for the current evaluation run
+								Visible only for the current benchmark run
 							</span>
 						</span>
 					</label>

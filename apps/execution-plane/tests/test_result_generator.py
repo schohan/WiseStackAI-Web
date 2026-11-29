@@ -2,8 +2,8 @@
 
 from __future__ import annotations
 
-from app.jobs.evaluations.result_generator import generate_job_results
-from app.jobs.evaluations.submit_payload import parse_eval_submit_payload
+from app.jobs.benchmarks.result_generator import generate_job_results
+from app.jobs.benchmarks.submit_payload import parse_eval_submit_payload
 from tests.conftest import eval_submit_body
 
 

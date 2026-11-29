@@ -1,0 +1,31 @@
+@reference "../global.css";
+
+.benchmark-comparison {
+  @apply w-full min-w-max text-sm tabular-nums;
+}
+
+.benchmark-comparison :is(th, td) {
+  @apply px-3 py-3 sm:px-4;
+}
+
+.benchmark-comparison thead {
+  @apply bg-slate-50 text-slate-700 dark:bg-gray-800 dark:text-slate-200;
+}
+
+.benchmark-comparison tbody tr {
+  border-top: 1px solid var(--card-border);
+}
+
+.benchmark-comparison-model {
+  @apply sticky left-0 z-10 w-40 max-w-40 border-r border-(--card-border) sm:w-64 sm:max-w-64;
+  background: var(--card-surface);
+}
+
+.benchmark-comparison thead .benchmark-comparison-model {
+  @apply bg-slate-50 dark:bg-gray-800;
+}
+
+.benchmark-record-toggle {
+  @apply grid min-h-11 w-full grid-cols-[minmax(0,1fr)_auto] items-center gap-3
+         rounded-card text-left text-sm hover:bg-slate-50 dark:hover:bg-gray-800;
+}

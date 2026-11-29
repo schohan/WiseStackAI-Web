@@ -15,7 +15,7 @@ A member with `billing.view` reads the account. A member with `billing.manage` c
 
 - Credit balance changes are paired with a `creditUsageRecords` row.
 - Stripe ids on the account are the source for subscription state after a webhook.
-- Tier limits used by datasets and evaluations are resolved from this account.
+- Tier limits used by datasets and benchmarks are resolved from this account.
 
 ## API
 

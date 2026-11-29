@@ -1,6 +1,6 @@
 /**
  * GET /api/orgs/[orgId]/billing/credit-packs
- * Task 4.5 — Purchase or top-up evaluation credits (Flow 2.3).
+ * Task 4.5 — Purchase or top-up benchmark credits (Flow 2.3).
  * Returns available credit packs and whether the org is allowed to purchase (paid plan + Stripe configured).
  */
 import type { APIContext } from "astro";

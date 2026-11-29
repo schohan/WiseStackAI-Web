@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
 	computeWorkspaceStats,
-	countDriftMonitoredEvaluations,
-	formatEvaluationCount,
+	countDriftMonitoredBenchmarks,
+	formatBenchmarkCount,
 	formatWorkspaceStatsSubtitle,
 	isArchivedWorkspace,
 	normalizeWorkspaceListFilter,
@@ -10,7 +10,7 @@ import {
 	workspaceHasDriftMonitoring,
 	workspaceMatchesFilter,
 } from "./workspace-stats";
-import type { ScenarioWorkspace, WorkspaceEvaluation } from "./types";
+import type { ScenarioWorkspace, WorkspaceBenchmark } from "./types";
 
 const base: ScenarioWorkspace = {
 	_id: "ws1",
@@ -72,10 +72,10 @@ describe("computeWorkspaceStats", () => {
 		]);
 		expect(stats.total).toBe(2);
 		expect(stats.archived).toBe(1);
-		expect(stats.evaluationCount).toBe(0);
+		expect(stats.benchmarkCount).toBe(0);
 	});
 
-	it("sums evaluation counts across active workspaces", () => {
+	it("sums benchmark counts across active workspaces", () => {
 		const stats = computeWorkspaceStats(
 			[base, { ...base, _id: "ws2" }],
 			{
@@ -83,7 +83,7 @@ describe("computeWorkspaceStats", () => {
 				ws2: [{ _id: "e3" } as never],
 			},
 		);
-		expect(stats.evaluationCount).toBe(3);
+		expect(stats.benchmarkCount).toBe(3);
 	});
 });
 
@@ -91,12 +91,12 @@ describe("drift monitoring helpers", () => {
 	const monitoredEval = {
 		_id: "e1",
 		driftWatch: { enabled: true },
-	} as WorkspaceEvaluation;
+	} as WorkspaceBenchmark;
 
-	it("detects drift monitoring on evaluations", () => {
+	it("detects drift monitoring on benchmarks", () => {
 		expect(workspaceHasDriftMonitoring([monitoredEval])).toBe(true);
 		expect(workspaceHasDriftMonitoring([])).toBe(false);
-		expect(countDriftMonitoredEvaluations([monitoredEval, { _id: "e2" } as WorkspaceEvaluation])).toBe(1);
+		expect(countDriftMonitoredBenchmarks([monitoredEval, { _id: "e2" } as WorkspaceBenchmark])).toBe(1);
 	});
 });
 
@@ -133,31 +133,31 @@ describe("sortWorkspacesForList", () => {
 	);
 });
 
-describe("formatEvaluationCount", () => {
+describe("formatBenchmarkCount", () => {
 	it("formats zero, one, and many", () => {
-		expect(formatEvaluationCount(0)).toBe("No evaluations yet");
-		expect(formatEvaluationCount(1)).toBe("1 evaluation");
-		expect(formatEvaluationCount(3)).toBe("3 evaluations");
+		expect(formatBenchmarkCount(0)).toBe("No benchmarks yet");
+		expect(formatBenchmarkCount(1)).toBe("1 benchmark");
+		expect(formatBenchmarkCount(3)).toBe("3 benchmarks");
 	});
 });
 
 describe("formatWorkspaceStatsSubtitle", () => {
-	it("returns evaluation count when present", () => {
+	it("returns benchmark count when present", () => {
 		expect(
 			formatWorkspaceStatsSubtitle({
 				total: 2,
 				archived: 0,
-				evaluationCount: 5,
+				benchmarkCount: 5,
 			}),
-		).toBe("5 evaluations");
+		).toBe("5 benchmarks");
 	});
 
-	it("returns null when no evaluations", () => {
+	it("returns null when no benchmarks", () => {
 		expect(
 			formatWorkspaceStatsSubtitle({
 				total: 2,
 				archived: 0,
-				evaluationCount: 0,
+				benchmarkCount: 0,
 			}),
 		).toBeNull();
 	});

@@ -15,9 +15,9 @@ import { BillingAccountNotFoundError } from "../../../../../lib/features/billing
 import { logger } from "../../../../../lib/shared/logger";
 import { buildDashboardNotifications } from "../../../../../lib/dashboard/notifications";
 import { getWorkspaceResumeUrl } from "../../../../../lib/find/workspace-progress";
-import { evaluationRecordToWorkspaceEvaluation } from "../../../../../lib/features/evaluations/ui/evaluation-mapper";
-import type { WorkspaceEvaluation } from "../../../../../lib/find/types";
-import { EvaluationService } from "../../../../../lib/features/evaluations/workflows/runs/evaluation.service";
+import { benchmarkRecordToWorkspaceBenchmark } from "../../../../../lib/features/benchmarks/ui/benchmark-mapper";
+import type { WorkspaceBenchmark } from "../../../../../lib/find/types";
+import { BenchmarkService } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.service";
 import { getDriftAccess } from "../../../../../lib/features/drift/workflows/watch/drift-access";
 import { DriftRepository } from "../../../../../lib/features/drift/workflows/watch/drift.repository";
 import type { DriftAlertSummary } from "../../../../../lib/features/drift/workflows/watch/drift.schema";
@@ -43,7 +43,7 @@ interface DashboardStats {
   workspaces: {
     total: number;
     archived: number;
-    evaluationCount: number;
+    benchmarkCount: number;
   };
   members: { total: number };
   datasets: { total: number };
@@ -53,7 +53,7 @@ interface DashboardStats {
 interface GettingStarted {
   hasWorkspace: boolean;
   hasDataset: boolean;
-  hasEvaluation: boolean;
+  hasBenchmark: boolean;
 }
 
 interface MonitoringWorkspace {
@@ -66,7 +66,7 @@ interface RecentWorkspaceSummary {
   id: string;
   name: string;
   updatedAt: string;
-  evaluationCount: number;
+  benchmarkCount: number;
   resumeHref: string;
 }
 
@@ -105,14 +105,14 @@ export async function GET({
     const collectionService = new ModelCollectionService(db, orgId);
 
     const [
-      evaluationsTotal,
+      benchmarksTotal,
       membersTotal,
       datasetsTotal,
-      recentEvaluations,
+      recentBenchmarks,
       accessiblePresets,
       modelCollections,
     ] = await Promise.all([
-      db.collection("evaluations").countDocuments(orgFilter),
+      db.collection("benchmarks").countDocuments(orgFilter),
       db.collection("memberships").countDocuments({ organizationId: orgId, teamId: null }),
       db.collection("goldenDatasets").countDocuments(orgFilter),
       db.collection<{
@@ -126,7 +126,7 @@ export async function GET({
           selectedTier?: string;
           selectedModel?: { modelName?: string; providerName?: string };
         };
-      }>("evaluations")
+      }>("benchmarks")
         .find(orgFilter)
         .sort({ updatedAt: -1, createdAt: -1 })
         .limit(8)
@@ -143,21 +143,21 @@ export async function GET({
 
     const scenarioWorkspaces = filterScenarioWorkspaces(accessiblePresets);
 
-    const evaluationService = new EvaluationService(db, orgId);
-    const teamEvaluations = await evaluationService.listEvaluations(teamIdResult);
-    const evaluationsByWorkspace: Record<string, WorkspaceEvaluation[]> = {};
-    for (const doc of teamEvaluations) {
+    const benchmarkService = new BenchmarkService(db, orgId);
+    const teamBenchmarks = await benchmarkService.listBenchmarks(teamIdResult);
+    const benchmarksByWorkspace: Record<string, WorkspaceBenchmark[]> = {};
+    for (const doc of teamBenchmarks) {
       const presetId = doc.presetId?.toString();
       if (!presetId) continue;
-      const ev = evaluationRecordToWorkspaceEvaluation(
+      const ev = benchmarkRecordToWorkspaceBenchmark(
         doc as unknown as Record<string, unknown>,
       );
-      (evaluationsByWorkspace[presetId] ??= []).push(ev);
+      (benchmarksByWorkspace[presetId] ??= []).push(ev);
     }
 
     const workspaceStats = computeWorkspaceStats(
       scenarioWorkspaces,
-      evaluationsByWorkspace,
+      benchmarksByWorkspace,
     );
 
     const stats: DashboardStats = {
@@ -174,12 +174,12 @@ export async function GET({
       )
       .slice(0, 6)
       .map((w) => {
-        const evs = evaluationsByWorkspace[w._id] ?? [];
+        const evs = benchmarksByWorkspace[w._id] ?? [];
         return {
           id: w._id,
           name: w.name,
           updatedAt: w.updatedAt,
-          evaluationCount: evs.length,
+          benchmarkCount: evs.length,
           resumeHref: getWorkspaceResumeUrl(w, evs),
         };
       });
@@ -187,7 +187,7 @@ export async function GET({
     const gettingStarted: GettingStarted = {
       hasWorkspace: workspaceStats.total > 0,
       hasDataset: datasetsTotal > 0,
-      hasEvaluation: evaluationsTotal > 0,
+      hasBenchmark: benchmarksTotal > 0,
     };
 
     const driftAccess = await getDriftAccess(db, orgId);
@@ -203,12 +203,12 @@ export async function GET({
         name: string;
         scenarioId?: string;
         presetId?: { toString(): string };
-      }>("evaluations")
+      }>("benchmarks")
       .find({
         organizationId: orgId,
         teamId: teamIdResult,
         "driftWatch.enabled": true,
-        championSelection: { $exists: true },
+        approvedModel: { $exists: true },
       })
       .project({ name: 1, scenarioId: 1, presetId: 1 })
       .limit(8)
@@ -222,7 +222,7 @@ export async function GET({
 
     const notifications = buildDashboardNotifications(
       driftNotifications,
-      recentEvaluations,
+      recentBenchmarks,
     );
 
     let planUsage: PlanUsageSummary | null = null;

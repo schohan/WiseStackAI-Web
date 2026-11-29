@@ -2,13 +2,13 @@
 
 ## Overview
 
-The Project module manages project workspaces within teams for organizing presets, golden datasets, evaluations, and decision history. Projects are scoped to `organizationId` + `teamId`. All five public API operations (list, create, get, update, archive) are implemented. Tier limits (projects per team) are enforced per org plan. Audit logging covers create, update, and archive. List and get operations return project stats (presetCount, datasetCount, evaluationCount).
+The Project module manages project workspaces within teams for organizing presets, golden datasets, benchmarks, and decision history. Projects are scoped to `organizationId` + `teamId`. All five public API operations (list, create, get, update, archive) are implemented. Tier limits (projects per team) are enforced per org plan. Audit logging covers create, update, and archive. List and get operations return project stats (presetCount, datasetCount, benchmarkCount).
 
 ## Implementation Status: Implemented (with minor gaps)
 
 ## Implemented Capabilities
 
-- **List projects** — `GET /api/orgs/:orgId/teams/:teamId/projects` returns all projects in a team (active and archived) with `presetCount`, `datasetCount`, `evaluationCount`
+- **List projects** — `GET /api/orgs/:orgId/teams/:teamId/projects` returns all projects in a team (active and archived) with `presetCount`, `datasetCount`, `benchmarkCount`
 - **Create project** — `POST` with `name` (required) and `description` (optional); validates name uniqueness within team, enforces tier limits, generates slug, audits
 - **Get project** — `GET /api/orgs/:orgId/teams/:teamId/projects/:projectId` returns single project with stats
 - **Update project** — `PUT` with `name` and/or `description`; validates name uniqueness, audits
@@ -25,7 +25,7 @@ The Project module manages project workspaces within teams for organizing preset
 
 | Method | Path | Auth Required | Permission | Purpose |
 |--------|------|---------------|------------|---------|
-| GET | `/api/orgs/:orgId/teams/:teamId/projects` | Yes | project.read | List projects in team (with preset/dataset/evaluation counts) |
+| GET | `/api/orgs/:orgId/teams/:teamId/projects` | Yes | project.read | List projects in team (with preset/dataset/benchmark counts) |
 | POST | `/api/orgs/:orgId/teams/:teamId/projects` | Yes | project.create | Create project (name, description) |
 | GET | `/api/orgs/:orgId/teams/:teamId/projects/:projectId` | Yes | project.read | Get project details with stats |
 | PUT | `/api/orgs/:orgId/teams/:teamId/projects/:projectId` | Yes | project.update | Update project name/description |
@@ -49,8 +49,8 @@ The Project module manages project workspaces within teams for organizing preset
 | **Org Admin Flow 3.1: Create a Team** | Supported | Team creation precedes project creation; projects belong to teams |
 | **AI/ML Engineer Flow 2.1: Create and Manage a Preset** | Supported | Presets belong to projects; `preset.projectId` optional; PresetManager accepts `projectId` |
 | **AI/ML Engineer Flow 3.1: Upload and Manage Golden Datasets** | Supported | Datasets belong to projects; `goldenDatasets.projectId`; DatasetManager accepts `projectId` |
-| **AI/ML Engineer Flow 3.2: Run Custom Evaluation** | Supported | Evaluations belong to projects; `evaluations.projectId`; list/create accept `projectId` |
-| **AI/ML Engineer Flow 4.2: View Decision History** | Supported | Decisions linked to evaluations; evaluations scoped by project |
+| **AI/ML Engineer Flow 3.2: Run Custom Benchmark** | Supported | Benchmarks belong to projects; `benchmarks.projectId`; list/create accept `projectId` |
+| **AI/ML Engineer Flow 4.2: View Decision History** | Supported | Decisions linked to benchmarks; benchmarks scoped by project |
 | **AI/ML Engineer Flow 6.5: Switch Team Context and Work in Team Workspace** | Supported | Projects are team-scoped; list/get filter by team |
 
 ## Gaps: Design vs Implementation
@@ -59,7 +59,7 @@ The Project module manages project workspaces within teams for organizing preset
 |-------------|----------------|-----|
 | **Archived projects are read-only** | `updateProject` does not check `status` | PUT can modify archived projects. Design: "Archived projects are read-only." Implementation allows update on archived. |
 | **Organization module: Validates orgId exists and is active** | `resolveTenantContext` checks org exists and user membership | Does not validate `org.status === "active"`. Suspended/deactivated orgs may still allow project operations. |
-| **SYS-8: Initializes empty containers** | No explicit container creation | Design: "Initializes empty containers for the project: presets list, datasets list, evaluations list, decision history." Implementation creates only the project document. Presets, datasets, evaluations are created on demand in separate collections with `projectId`. No functional gap—project is ready to receive child resources. |
+| **SYS-8: Initializes empty containers** | No explicit container creation | Design: "Initializes empty containers for the project: presets list, datasets list, benchmarks list, decision history." Implementation creates only the project document. Presets, datasets, benchmarks are created on demand in separate collections with `projectId`. No functional gap—project is ready to receive child resources. |
 | **List filter by status** | `listProjects` returns all (active + archived) | Design does not specify filtering. Implementation returns both. Acceptable—users can view archived projects. Optional enhancement: query param `?status=active` to filter. |
 
 ## Integration Points
@@ -70,7 +70,7 @@ The Project module manages project workspaces within teams for organizing preset
 - **Audit module** — `ProjectService` uses `AuditLogRepository` and `createAuditEntry` for `project.create`, `project.update`, `project.delete`
 - **Presets** — `presets.projectId`; PresetManager, preset API accept `projectId`; `listProjects`/`getProject` count presets per project
 - **Golden datasets** — `goldenDatasets.projectId`; DatasetManager, datasets API accept `projectId`; project stats include `datasetCount`
-- **Evaluations** — `evaluations.projectId`; evaluations API accepts `projectId` for list/create; project stats include `evaluationCount`
+- **Benchmarks** — `benchmarks.projectId`; benchmarks API accepts `projectId` for list/create; project stats include `benchmarkCount`
 - **RBAC** — `project.create`, `project.read`, `project.update`, `project.delete` in `rbac.schema.ts`; `requirePermission` used on all routes
 
 ## Enhancement Context

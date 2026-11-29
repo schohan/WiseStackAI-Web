@@ -14,7 +14,7 @@
 		defaultRegistryFilters,
 		formatContextFilterValue,
 		formatPriceFilterMax,
-		formatBenchmarkFilterMin,
+		formatLeaderboardScoreFilterMin,
 		type RegistryFilters,
 	} from "./registry-filter-config";
 
@@ -87,8 +87,8 @@
 		add("soc2", "SOC 2");
 		add("multiHostOnly", "Multi-host only");
 		add("minUptimePercent", `Uptime ≥ ${filters.minUptimePercent}%`);
-		add("minMmluPercent", `MMLU ${formatBenchmarkFilterMin(filters.minMmluPercent)}`);
-		add("minHumanEvalPercent", `HumanEval ${formatBenchmarkFilterMin(filters.minHumanEvalPercent)}`);
+		add("minMmluPercent", `MMLU ${formatLeaderboardScoreFilterMin(filters.minMmluPercent)}`);
+		add("minHumanEvalPercent", `HumanEval ${formatLeaderboardScoreFilterMin(filters.minHumanEvalPercent)}`);
 		return chips;
 	});
 	const refinementNames = $derived([
@@ -159,15 +159,15 @@
 			params.set("minUptime", String(filters.minUptimePercent));
 		}
 
-		const benchmarks: Record<string, number> = {};
+		const leaderboardScores: Record<string, number> = {};
 		if (filters.minMmluPercent > 0) {
-			benchmarks.mmlu = filters.minMmluPercent / 100;
+			leaderboardScores.mmlu = filters.minMmluPercent / 100;
 		}
 		if (filters.minHumanEvalPercent > 0) {
-			benchmarks.humanEval = filters.minHumanEvalPercent / 100;
+			leaderboardScores.humanEval = filters.minHumanEvalPercent / 100;
 		}
-		if (Object.keys(benchmarks).length) {
-			params.set("benchmark", JSON.stringify(benchmarks));
+		if (Object.keys(leaderboardScores).length) {
+			params.set("leaderboardScore", JSON.stringify(leaderboardScores));
 		}
 
 		if (search.trim()) params.set("search", search.trim());
@@ -289,7 +289,7 @@
 		{ value: "pricing.input1kTokens", label: "Price (Input)" },
 		{ value: "pricing.output1kTokens", label: "Price (Output)" },
 		{ value: "contextWindow", label: "Context Window" },
-		{ value: "benchmarks.mmlu", label: "MMLU Score" },
+		{ value: "leaderboardScores.mmlu", label: "MMLU Score" },
 	];
 
 	function modelHref(inferenceId: string): string {
@@ -331,7 +331,7 @@
 		<div class="mb-6">
 			<h1 class="text-2xl font-bold text-slate-900 dark:text-white">Model Registry</h1>
 			<p class="text-sm text-slate-600 dark:text-slate-400 mt-1">
-				Browse model capabilities, pricing, and benchmarks.
+				Browse model capabilities, pricing, and leaderboard scores.
 			</p>
 			<p class="text-xs text-slate-500 dark:text-slate-400 mt-2">
 				Select models and save them to a
@@ -540,14 +540,14 @@
 								{@render sortHeader("Context", "contextWindow", true)}
 								{@render sortHeader("Input / 1M", "pricing.input1kTokens", true)}
 								{@render sortHeader("Output / 1M", "pricing.output1kTokens", true)}
-								{@render sortHeader("MMLU", "benchmarks.mmlu", true)}
+								{@render sortHeader("MMLU", "leaderboardScores.mmlu", true)}
 								<th scope="col" class="px-3 py-3 font-semibold">Status</th>
 							</tr>
 						</thead>
 						<tbody class="divide-y divide-slate-200 border-t border-slate-200 text-slate-700 dark:divide-gray-800 dark:border-gray-800 dark:text-slate-300">
 							{#each models as model (model.inferenceId)}
 								{@const selected = selectedIds.has(model.inferenceId)}
-								{@const mmlu = model.benchmarks?.mmlu}
+								{@const mmlu = model.leaderboardScores?.mmlu}
 								<tr class={selected ? "bg-brand-50 dark:bg-brand-950/30" : "hover:bg-slate-50 dark:hover:bg-gray-900"}>
 									{#if selectionMode}
 										<td class="px-3 py-3">

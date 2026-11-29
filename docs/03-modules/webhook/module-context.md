@@ -35,7 +35,7 @@ Manages outbound webhook endpoints — registration, event routing, delivery wit
 | --- | --- |
 | Background Worker (Alert Sender) | Delivers webhook payloads asynchronously with retry |
 | Drift module | Drift alerts are routed to configured webhooks |
-| Evaluation module | Evaluation completion events are routed to webhooks |
+| Benchmark module | Benchmark completion events are routed to webhooks |
 | Billing module | Billing events can be routed to webhooks |
 | Audit module | Logs webhook registration and delivery events |
 
@@ -49,7 +49,7 @@ history reads require `webhook.view`. Both surfaces also require the
 ## Invariants
 
 - Webhooks are scoped to `organizationId`.
-- Each webhook subscribes to specific event types (e.g., `drift.alert`, `evaluation.complete`, `billing.warning`).
+- Each webhook subscribes to specific event types (e.g., `drift.alert`, `benchmark.complete`, `billing.warning`).
 - Webhook delivery uses exponential backoff retry on failure (up to configurable max retries).
 - Delivery attempts are logged with status code, response time, and error details.
 - Webhook URLs are validated on registration (must be HTTPS in production).

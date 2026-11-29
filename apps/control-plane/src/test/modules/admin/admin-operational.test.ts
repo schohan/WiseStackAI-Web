@@ -109,7 +109,7 @@ describe("organization operational settings", () => {
     });
     expect(view.apiRateLimitPerMinute.effective).toBe(60);
     expect(view.maintenanceWindowCron.effective).toBe("");
-    const matcher = view.featureFlags.find((f) => f.key === "enableModelMatcher");
+    const matcher = view.featureFlags.find((f) => f.key === "enableQuickCompare");
     expect(matcher?.kind).toBe("release");
     expect(matcher?.platformMode).toBeNull();
     expect(matcher?.platformEnabled).toBe(false);
@@ -154,14 +154,14 @@ describe("organization operational settings", () => {
       db,
       org._id,
       {
-        featureFlags: { enableModelMatcher: true },
+        featureFlags: { enableQuickCompare: true },
         apiRateLimitPerMinute: 120,
         maintenanceWindowCron: "0 3 * * 1",
       },
       { headers, actorId },
     );
 
-    const matcher = after.featureFlags.find((f) => f.key === "enableModelMatcher");
+    const matcher = after.featureFlags.find((f) => f.key === "enableQuickCompare");
     expect(matcher?.planDefault).toBe(false);
     expect(matcher?.override).toBe(true);
     expect(matcher?.effective).toBe(true);
@@ -173,17 +173,17 @@ describe("organization operational settings", () => {
       db,
       org._id,
       {
-        featureFlags: { enableModelMatcher: null },
+        featureFlags: { enableQuickCompare: null },
         apiRateLimitPerMinute: null,
         maintenanceWindowCron: null,
       },
       { headers, actorId },
     );
-    const matcherCleared = cleared.featureFlags.find(
-      (f) => f.key === "enableModelMatcher",
+    const quickCompareCleared = cleared.featureFlags.find(
+      (f) => f.key === "enableQuickCompare",
     );
-    expect(matcherCleared?.override).toBeNull();
-    expect(matcherCleared?.effective).toBe(false);
+    expect(quickCompareCleared?.override).toBeNull();
+    expect(quickCompareCleared?.effective).toBe(false);
     expect(cleared.apiRateLimitPerMinute.override).toBeNull();
     expect(cleared.maintenanceWindowCron.override).toBeNull();
 

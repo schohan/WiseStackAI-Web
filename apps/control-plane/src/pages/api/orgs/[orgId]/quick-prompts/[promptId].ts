@@ -4,7 +4,7 @@ import {
   parseObjectId,
   quickPromptErrorResponse,
   quickPromptService,
-  withModelMatcherAuth,
+  withQuickCompareAuth,
 } from "../../../../../lib/modules/quick-prompt/quick-prompt-http";
 import { serializeQuickPrompt } from "../../../../../lib/modules/quick-prompt/quick-prompt.service";
 import { withPromptProvenance } from "../../../../../lib/modules/prompts/prompt-http";
@@ -12,7 +12,7 @@ import { withPromptProvenance } from "../../../../../lib/modules/prompts/prompt-
 export const prerender = false;
 
 export async function GET(context: APIContext): Promise<Response> {
-  const auth = await withModelMatcherAuth(context, "modelMatcher.read");
+  const auth = await withQuickCompareAuth(context, "quickCompare.read");
   if (auth instanceof Response) return auth;
 
   const runId = parseObjectId(context.params.promptId, "promptId");

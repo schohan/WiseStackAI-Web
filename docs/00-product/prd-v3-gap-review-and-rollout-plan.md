@@ -12,18 +12,18 @@ Several gaps the PRD lists as "Planned" or "Not modeled" already have working co
 
 | Gap | PRD says | What the code has | What is actually left |
 | --- | --- | --- | --- |
-| G1 Approval | Not modeled | **Evaluation baselines** with `approvedBy`, `approvalReason` and metric gates (`evaluation-governance.schema.ts`). Champion selection records `acceptedBy`. `DecisionHistoryService` and `/api/orgs/:orgId/decisions`. Cost-guardrail overrides need a reason and are audited. | A Draft → Proposed → Approved state machine, approver config, a ban on self-approval, and **a single approval concept** (baseline approval and decision approval are separate today). |
-| G2 Compliance | Planned | `compliance` module (repository, service, `policy-evaluator`), CRUD routes under `/compliance/policies`, enforced in **preset recommendation matching**. | Enforcement in Matcher, Compare, Collections, evaluation shortlists and drift proposals. Exceptions (UC-3.11). Scoping by team or template. |
+| G1 Approval | Not modeled | **Benchmark baselines** with `approvedBy`, `approvalReason` and metric gates (`benchmark-governance.schema.ts`). ApprovedModel selection records `acceptedBy`. `DecisionHistoryService` and `/api/orgs/:orgId/decisions`. Cost-guardrail overrides need a reason and are audited. | A Draft → Proposed → Approved state machine, approver config, a ban on self-approval, and **a single approval concept** (baseline approval and decision approval are separate today). |
+| G2 Compliance | Planned | `compliance` module (repository, service, `policy-evaluator`), CRUD routes under `/compliance/policies`, enforced in **preset recommendation matching**. | Enforcement in Quick Compare, Compare, Collections, benchmark shortlists and drift proposals. Exceptions (UC-3.11). Scoping by team or template. |
 | G3 Reports | Planned | `report` module: immutable org-scoped snapshots for cost planning, decision audit and compliance conformity, with JSON/CSV export and audit logging, behind `enableEnterpriseReports`. | PDF, the per-workspace decision brief, async generation, schedules, exception and financial registers. |
 | G4 Org audit | Gap | `GET /api/orgs/:orgId/audit` with filters for action, actor, resource type and date range, plus pagination, under `audit.read`. | Export (the `audit.export` permission exists but no route uses it), a UI, a workspace filter, and redaction of before/after payloads. |
-| G5 Notifications / webhooks | Planned | `webhook` module: HMAC signing, SSRF-safe URL validation, delivery log, idempotency keys, a `slack_incoming` kind. `NotificationService` writes in-app rows and calls webhooks. Dashboard notifications panel. | **In-app notifications go to every org member**, with no recipient targeting or preferences. No email or Teams. Event types cover only drift and evaluation. |
+| G5 Notifications / webhooks | Planned | `webhook` module: HMAC signing, SSRF-safe URL validation, delivery log, idempotency keys, a `slack_incoming` kind. `NotificationService` writes in-app rows and calls webhooks. Dashboard notifications panel. | **In-app notifications go to every org member**, with no recipient targeting or preferences. No email or Teams. Event types cover only drift and benchmark. |
 | G6 Invites | Partial | Token invites with TTL. | No email sending found in `invite.service.ts`. Confirmed gap. |
-| G7 Drift | "Scanner does not exist" | `drift-scanner.ts` (344 lines), `drift-scheduler.ts`, a functional re-evaluation runner and a credit budget. Alert types: economic, pricing, capability, deprecation, terms, new_model. Runs after registry refresh and on daily or weekly schedules. | A **quality-regression** signal from scheduled goldens, the delta report, the Switch / Keep / Snooze response, and snooze dates. |
+| G7 Drift | "Scanner does not exist" | `drift-scanner.ts` (344 lines), `drift-scheduler.ts`, a functional re-benchmark runner and a credit budget. Alert types: economic, pricing, capability, deprecation, terms, new_model. Runs after registry refresh and on daily or weekly schedules. | A **quality-regression** signal from scheduled goldens, the delta report, the Switch / Keep / Snooze response, and snooze dates. |
 | G8 BYO provider | Not supported | `admin/provider-connections` exists but is **superadmin-only and serves model ingestion**. Execution Plane inference goes through `openrouter_chat.py`. | The PRD is right. Org-scoped connections, credentials scoped per job, and a non-OpenRouter transport (Azure, Bedrock, Vertex, OpenAI-compatible). |
-| UC-1.21 Budgets | — | FinOps guardrails at org, team and workspace scope, based on *projected USD*, warning first, with overrides. Drift credit budget. | Hard **credit** caps per team and workspace on evaluation, synthesis and matcher spend, and a cap-increase request. |
-| UC-1.23 Retention | — | `EvaluationDataPolicy` (retentionDays, redactRawOutputs, exportRawOutputs). Audit-log retention by plan, in weeks. | Retention for datasets, source documents and synthesis drafts, plus dependency protection for approved decisions. |
+| UC-1.21 Budgets | — | FinOps guardrails at org, team and workspace scope, based on *projected USD*, warning first, with overrides. Drift credit budget. | Hard **credit** caps per team and workspace on benchmark, synthesis and matcher spend, and a cap-increase request. |
+| UC-1.23 Retention | — | `BenchmarkDataPolicy` (retentionDays, redactRawOutputs, exportRawOutputs). Audit-log retention by plan, in weeks. | Retention for datasets, source documents and synthesis drafts, plus dependency protection for approved decisions. |
 | UC-2.16 Portfolio | — | `/app/planning` portfolio planning: per-workspace projected cost, cross-workspace overlap. | Approval state, drift status, staleness, owner and quality columns, plus filters and export. Extend this page instead of adding a new one. |
-| UC-2.17 CI gate | — | Metric gates with severity and slice filters. `evaluation.gate_failed` webhook. | **API keys scoped to a workspace** (scope today is only `system` or `organization`), a run-with-candidate-config endpoint, a pass/fail response, and CI examples. |
+| UC-2.17 CI gate | — | Metric gates with severity and slice filters. `benchmark.gate_failed` webhook. | **API keys scoped to a workspace** (scope today is only `system` or `organization`), a run-with-candidate-config endpoint, a pass/fail response, and CI examples. |
 | UC-3.15 SSO | Planned | `enableSsoSaml` flag in the org plan defaults. | Everything else. |
 | UC-1.22 PII | — | Nothing found. | All of it. |
 
@@ -37,7 +37,7 @@ The new IDs duplicate existing stories in `user-stories-by-module.md`. **Extend 
 | --- | --- |
 | UC-3.10 Compliance policies | UC-3.1 Configure Compliance Policies, UC-3.5 Data Residency, UC-3.2 Compliance Dashboard |
 | UC-3.13 Governance reports | UC-3.3 Audit-Ready Reports, UC-2.6 Financial Reports |
-| UC-1.20 Decision brief | UC-1.8 Share and Export Evaluation Results |
+| UC-1.20 Decision brief | UC-1.8 Share and Export Benchmark Results |
 | UC-2.10 / 2.13 Drift scanner and response | UC-2.5 Receive and Act on Drift Alert |
 | UC-2.11 / 3.14 Notifications and webhooks | UC-3.8 Configure Integration Channels |
 
@@ -61,16 +61,16 @@ These are ranked by how likely each is to block an enterprise deal or a pilot.
 5. **Workspace ownership is assumed but not modeled.** The PRD routes alerts, approvals and savings proposals to "the workspace owner," but workspaces only record a creator. Add an explicit `ownerId`, transfer of ownership, and reassignment when a member is removed. Without this, production decisions are left with no owner. This blocks notifications, WF-3, WF-4 and WF-6.
 6. **Notification recipients.** Today `NotificationService.publish` sends to every org member. UC-2.11 needs a recipient resolver (owner, approvers, watchers, @mentions, role-based) before any new event types are added. Otherwise WF-3 and approvals will flood every user.
 7. **Production signals.** "Actual monthly cost" (UC-2.16) and "quality drift" in production cannot come from catalog scans and goldens alone. Add **UC-2.18 "Import production usage and samples"**: ingest spend and token mix from provider billing exports or LLM gateways (LiteLLM, Portkey, Helicone, OTel GenAI traces), and optionally sample production traffic for online scoring. Until this exists, the PRD should label those columns "projected only."
-8. **Evaluation rigor for deltas.** WF-3, WF-4 and the CI gate all rely on a "significant delta," and the PRD never defines it. Add: confidence intervals or a paired significance test across golden rows, a minimum sample size, repeat runs for non-deterministic models, pinned temperature, seed and model version, and judge-model controls (no same-family judging, periodic agreement checks against human labels). Without these, Switch decisions and CI failures will be disputed.
-9. **The decision is about a configuration, not just a model.** A production choice is model + parameters + prompt version + provider connection (+ tools and retrieval settings). Decisions, CI runs and re-evaluations should store and compare that whole tuple. Otherwise a "Keep" decision cannot be reproduced.
+8. **Benchmark rigor for deltas.** WF-3, WF-4 and the CI gate all rely on a "significant delta," and the PRD never defines it. Add: confidence intervals or a paired significance test across golden rows, a minimum sample size, repeat runs for non-deterministic models, pinned temperature, seed and model version, and judge-model controls (no same-family judging, periodic agreement checks against human labels). Without these, Switch decisions and CI failures will be disputed.
+9. **The decision is about a configuration, not just a model.** A production choice is model + parameters + prompt version + provider connection (+ tools and retrieval settings). Decisions, CI runs and re-benchmarks should store and compare that whole tuple. Otherwise a "Keep" decision cannot be reproduced.
 10. **Migrating existing decisions.** Workspaces with a `validatedSelection` from before approvals must land in a defined state (for example "Approved (legacy)," with no approver) so the portfolio and registers are not empty or misleading on launch day.
-11. **One permission and flag inventory.** §9 proposes new flags while `enableEnterpriseReports` and `enableSsoSaml` already exist, and it proposes `decision.*` while baseline approval uses evaluation permissions. Reconcile into one table in `rbac.schema.ts` and `system-config`, and seed role mappings with a migration (as migration 024 did for reports).
+11. **One permission and flag inventory.** §9 proposes new flags while `enableEnterpriseReports` and `enableSsoSaml` already exist, and it proposes `decision.*` while baseline approval uses benchmark permissions. Reconcile into one table in `rbac.schema.ts` and `system-config`, and seed role mappings with a migration (as migration 024 did for reports).
 
 ### 2.3 Gaps that widen the market
 
 12. **AI-system register / AI governance frameworks.** The compliance module design already names the EU AI Act, NIST AI RMF and ISO/IEC 42001, but the PRD stops at HIPAA, GDPR and SOC 2. A risk classification per workspace (for example the EU AI Act risk tier and intended use) would turn the portfolio dashboard into an **AI system inventory**, which compliance teams increasingly have to maintain. This is low cost because it reuses the portfolio and reports.
 13. **Customer-hosted execution.** Some regulated buyers will not send goldens to a SaaS execution plane, even with BYO keys. Offer a customer-run Execution Plane agent that reports results back over the existing callback contract. The plane is already stateless, which helps. Mark as Later or by customer request.
-14. **Human preference review.** Side-by-side blind review of model outputs by domain experts, stored as evaluation evidence. This is often what convinces a business approver more than automated metrics.
+14. **Human preference review.** Side-by-side blind review of model outputs by domain experts, stored as benchmark evidence. This is often what convinces a business approver more than automated metrics.
 15. **API, MCP and A2A coverage for new modules.** External agent access exists (`06-external-agent-access.md`). Each new module (decisions, alerts, portfolio, reports) should state its REST/MCP exposure and add an OpenAPI entry, so the CI gate and integrations do not become separate one-off APIs.
 16. **Instrumenting the success measures.** §10 measures need product analytics events (workspace created from template, decision approved, alert acknowledged with SLA timing). Define the event schema with each feature, not afterwards.
 17. **Commercial operations for enterprise.** Invoiced or PO billing, annual contracts, seat counts, and custom credit grants alongside Stripe self-serve. Also support contacts and a status page (the readiness doc mentions both).
@@ -147,28 +147,28 @@ Durations assume one product squad (about 4–5 engineers across both planes) an
 
 | Story | Build on |
 | --- | --- |
-| UC-2.12 Scheduled re-evaluation on pinned goldens + **quality-regression** alert type | Drift functional runner, drift scheduler |
+| UC-2.12 Scheduled re-benchmark on pinned goldens + **quality-regression** alert type | Drift functional runner, drift scheduler |
 | UC-2.13 Delta report + Switch / Keep / Snooze, with Switch going through approvals | Decisions; brief format |
-| Evaluation rigor (§2.2 #8): CIs / paired test, pinned params, judge controls | Needed before regression alerts go live |
+| Benchmark rigor (§2.2 #8): CIs / paired test, pinned params, judge controls | Needed before regression alerts go live |
 | UC-2.11 Slack (upgrade `slack_incoming` to app/OAuth) + Microsoft Teams + mute rules + mandatory events | Webhook + notification modules |
 | UC-1.21 Credit estimates on every run + hard caps per team/workspace + cap-increase request | Existing matcher estimate, FinOps guardrails |
 | UC-0.8 BYO provider connections (Azure OpenAI and OpenAI-compatible first; Bedrock and Vertex next) | Phase 0 security design; new EP transport alongside `openrouter_chat.py` |
-| UC-0.9 "Run through" selector in Matcher and evaluations; connection stored on run | UC-0.8 |
+| UC-0.9 "Run through" selector in Quick Compare and benchmarks; connection stored on run | UC-0.8 |
 | UC-1.17 Workspace templates (3 starters + org-authored) | Prompts / collections visibility model |
 | Decision stores full config tuple (§2.2 #9) | Decisions collection |
 
-**Exit:** WF-3 runs unattended for a design partner for 4 weeks. At least one partner runs evaluations through its own Azure/OpenAI-compatible connection. Alert acknowledgement SLA is being measured.
+**Exit:** WF-3 runs unattended for a design partner for 4 weeks. At least one partner runs benchmarks through its own Azure/OpenAI-compatible connection. Alert acknowledgement SLA is being measured.
 
 #### Phase 3 — Expand buyers (weeks 18–28) — PRD "Later"
 
 | Story | Build on |
 | --- | --- |
-| UC-3.10 Compliance enforcement in Matcher, Compare, Collections, shortlists and drift; team/template scope; "blocked by policy" UX | Existing `policy-evaluator` |
+| UC-3.10 Compliance enforcement in Quick Compare, Compare, Collections, shortlists and drift; team/template scope; "blocked by policy" UX | Existing `policy-evaluator` |
 | UC-3.11 Policy exceptions (time-boxed, reminders, expiry) | Approvals engine (reuse states) |
 | UC-2.14 TCO inputs + org price overrides (effective-dated) | FinOps workload profiles |
 | UC-2.15 Savings review + proposals → Switch | Re-eval, caps, approvals |
 | UC-2.16 Portfolio: extend `/app/planning` with approval, drift, staleness, owner and quality columns + export; optional AI-system-register fields (§2.3 #12) | Existing portfolio service |
-| UC-2.17 CI gate: workspace-scoped API keys, run/poll/callback endpoints, pass/fail response, GitHub Actions + GitLab examples | Existing metric gates and `evaluation.gate_failed` |
+| UC-2.17 CI gate: workspace-scoped API keys, run/poll/callback endpoints, pass/fail response, GitHub Actions + GitLab examples | Existing metric gates and `benchmark.gate_failed` |
 | UC-3.14 Webhook event expansion (decision, exception, budget, CI) + auto-disable after repeated failure | Webhook module |
 | UC-3.13 Scheduled governance reports (decision / exception registers, PDF) | Report module + async generation |
 | UC-1.23 Dataset retention, UC-1.24 Dataset quality score | Dataset module |

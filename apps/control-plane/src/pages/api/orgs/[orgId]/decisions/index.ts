@@ -7,7 +7,7 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../lib/middleware";
-import { DecisionHistoryService } from "../../../../../lib/features/evaluations/workflows/runs/decision-history.service";
+import { DecisionHistoryService } from "../../../../../lib/features/benchmarks/workflows/runs/decision-history.service";
 
 export const prerender = false;
 
@@ -35,7 +35,7 @@ export async function GET({
     db,
     session.user.id,
     orgId,
-    "evaluation.read",
+    "benchmark.read",
   );
   if (permCheck instanceof Response) return permCheck;
 

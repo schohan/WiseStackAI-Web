@@ -67,7 +67,7 @@ RBAC has no public routes. It is internal middleware. Route handlers call `requi
 | **Organization** | Routes resolve `orgId` from URL; `requirePermission` uses it. |
 | **Team** | `requirePermission` includes team-level memberships in union; team routes pass orgId only. |
 | **Seeds** | 002-superadmin, 006-superadmin-default-org, 007-rbac-preset-read depend on 001-rbac. |
-| **API routes** | Billing, evaluations, datasets, presets, projects, teams, members, invites, api-keys, decisions, analysis all call `requirePermission`. Superadmin routes call `requireSuperadmin`. |
+| **API routes** | Billing, benchmarks, datasets, presets, projects, teams, members, invites, api-keys, decisions, analysis all call `requirePermission`. Superadmin routes call `requireSuperadmin`. |
 
 ## Enhancement Context
 

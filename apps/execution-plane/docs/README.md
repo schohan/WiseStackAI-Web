@@ -12,7 +12,7 @@ The [Control Plane](../../control-plane/README.md) owns users, billing, and data
 | [User flows](./user-flows.md) | Trace a product action (run an eval, synthesize goldens, trial models) from the web service into this process |
 | [API reference](./api-reference.md) | Look up a route, status code, request field, or response field |
 | [Maintaining the service](./maintaining.md) | Run it locally, change a contract, add a scenario, or debug a stuck job |
-| [Drift monitoring jobs](./drift-jobs.md) | Configure and execute scheduled re-evals that compare the champion with similar models |
+| [Drift monitoring jobs](./drift-jobs.md) | Configure and execute scheduled re-evals that compare the approved model with similar models |
 
 - Use [Testing](testing.md) to check parity with the TypeScript mock and [the runbook](runbook.md) for deployments and incident response.
 - [Historical design and rollout notes](archive/) record earlier approaches.
@@ -21,9 +21,9 @@ The [Control Plane](../../control-plane/README.md) owns users, billing, and data
 
 | Job family | Submit | Work that actually runs | Terminal success |
 |------------|--------|-------------------------|------------------|
-| Evaluation | `POST /evals/run` | `EvaluationRuntime` with the configured inference adapter. The local env example uses mock inference. A request `mock_scenario` selects the named scenario | `completed` |
+| Benchmark | `POST /evals/run` | `BenchmarkRuntime` with the configured inference adapter. The local env example uses mock inference. A request `mock_scenario` selects the named scenario | `completed` |
 | Golden synthesis | `POST /synthesis/run` | `run_live_synthesis` when `EXEC_SYNTHESIS_MODE=live` (fetches documents). Otherwise `run_mock_synthesis` | `ready_for_review` |
-| Model Matcher | `POST /model-matcher/run` | Provider chat when the feature flag is on and a key is set and no mock scenario is requested; otherwise the mock runner | `completed` |
+| Quick Compare | `POST /quick-compare/run` | Provider chat when the feature flag is on and a key is set and no mock scenario is requested; otherwise the mock runner | `completed` |
 
 Health probes (`GET /healthz`, `GET /readyz`) are unauthenticated. Every other route requires `Authorization: Bearer <INTERNAL_SERVICE_TOKEN>`.
 
@@ -46,8 +46,8 @@ Canonical JSON Schemas live in repo-root `contracts/`. The handlers validate wit
 
 Web clients:
 
-- `apps/control-plane/src/lib/modules/evaluation-backend-client/`
+- `apps/control-plane/src/lib/modules/benchmark-backend-client/`
 - `apps/control-plane/src/lib/modules/synthesis-backend-client/`
-- `apps/control-plane/src/lib/modules/model-matcher-backend-client/`
+- `apps/control-plane/src/lib/modules/quick-compare-backend-client/`
 
 The Node stand-in with the same routes is `test/support/execution-plane/`. The web app points at whichever process is listening on `EXECUTION_PLANE_URL` (default `http://localhost:8001`).

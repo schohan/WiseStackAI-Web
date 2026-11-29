@@ -1,10 +1,10 @@
 import {
 	capabilitiesMatchScenario,
 	capabilityFitScoreForScenario,
-} from "../modules/evaluation-scenarios/scenario-capability-match";
-import type { EvaluationScenarioSummary, PresetMatchResult } from "./types";
+} from "../modules/benchmark-scenarios/scenario-capability-match";
+import type { BenchmarkScenarioSummary, PresetMatchResult } from "./types";
 
-export { requiredCapabilitiesForScenario } from "../modules/evaluation-scenarios/scenario-capability-match";
+export { requiredCapabilitiesForScenario } from "../modules/benchmark-scenarios/scenario-capability-match";
 
 export interface RegistryModelForMatch {
 	_id: string;
@@ -19,7 +19,7 @@ export interface RegistryModelForMatch {
 
 export function modelMatchesScenario(
 	model: RegistryModelForMatch,
-	scenario: EvaluationScenarioSummary,
+	scenario: BenchmarkScenarioSummary,
 ): boolean {
 	return capabilitiesMatchScenario(model.capabilities ?? [], scenario);
 }
@@ -27,7 +27,7 @@ export function modelMatchesScenario(
 /** Convert registry models into ranked match rows for the scenario. */
 export function modelsToScenarioMatches(
 	models: RegistryModelForMatch[],
-	scenario: EvaluationScenarioSummary,
+	scenario: BenchmarkScenarioSummary,
 ): PresetMatchResult[] {
 	return models
 		.filter((model) => modelMatchesScenario(model, scenario))

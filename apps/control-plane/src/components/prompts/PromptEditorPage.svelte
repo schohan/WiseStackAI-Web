@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
-	import { matcherPromptDraftKey, matcherPromptReturnPath } from "../../lib/find/matcher-prompt-return";
+	import { quickComparePromptDraftKey, quickComparePromptReturnPath } from "../../lib/find/quick-compare-prompt-return";
 	import {
 		createPromptTemplate,
 		deletePromptTemplate,
@@ -122,13 +122,13 @@
 		formReady = true;
 		teamId = teams.find((team) => team.id === activeTeamId)?.id ?? teams[0]?.id ?? "";
 		if (typeof window !== "undefined" && originWorkspaceId) {
-			returnPath = matcherPromptReturnPath(
+			returnPath = quickComparePromptReturnPath(
 				originWorkspaceId,
 				new URLSearchParams(window.location.search).get("returnTo"),
 			);
 			if (returnPath) {
 				try {
-					const draft = sessionStorage.getItem(matcherPromptDraftKey(originWorkspaceId));
+					const draft = sessionStorage.getItem(quickComparePromptDraftKey(originWorkspaceId));
 					if (draft) body = draft;
 				} catch {
 					/* storage unavailable */
@@ -239,7 +239,7 @@
 		leaving = true;
 		if (focusId && returnPath && mode === "new" && originWorkspaceId) {
 			try {
-				sessionStorage.removeItem(matcherPromptDraftKey(originWorkspaceId));
+				sessionStorage.removeItem(quickComparePromptDraftKey(originWorkspaceId));
 			} catch {
 				/* storage unavailable */
 			}
@@ -368,7 +368,7 @@
 					<p class="mb-4 text-sm text-slate-600 dark:text-slate-300">Duplicated from {duplicatedFrom}.</p>
 				{/if}
 				{#if mode === "new" && returnPath}
-					<p class="mb-4 text-sm text-slate-500">Saving returns you to the new match.</p>
+					<p class="mb-4 text-sm text-slate-500">Saving returns you to the new Quick Compare.</p>
 				{/if}
 				{#if readOnly}
 					<h2 class="text-lg font-semibold text-slate-900 dark:text-white">{name}</h2>

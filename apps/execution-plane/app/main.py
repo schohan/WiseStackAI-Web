@@ -13,15 +13,15 @@ from fastapi import FastAPI
 from pymongo.errors import PyMongoError
 
 from app import __version__
-from app.api import admin, evals, health, model_matcher, synthesis
+from app.api import admin, evals, health, quick_compare, synthesis
 from app.callbacks.callback_outbox import CallbackOutboxWorker
 from app.callbacks.control_plane_client import ControlPlaneClient
 from app.config import Settings, get_settings, live_secrets_required
-from app.jobs.evaluations.job_registry import JobRegistry
-from app.jobs.evaluations.metrics import RunMetrics
+from app.jobs.benchmarks.job_registry import JobRegistry
+from app.jobs.benchmarks.metrics import RunMetrics
 from app.jobs.job_launch import resume_persisted_jobs
 from app.jobs.job_store import JobStore
-from app.jobs.model_matcher.model_matcher_job_registry import ModelMatcherJobRegistry
+from app.jobs.quick_compare.quick_compare_job_registry import QuickCompareJobRegistry
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
 from app.observability.logging_setup import active_log_fields, configure_logging, shutdown_logging
 
@@ -67,7 +67,7 @@ async def lifespan(app: FastAPI):
     app.state.worker_id = owner
     app.state.job_registry = JobRegistry(store, callbacks=callbacks)
     app.state.synthesis_registry = SynthesisJobRegistry(store)
-    app.state.model_matcher_registry = ModelMatcherJobRegistry(store)
+    app.state.quick_compare_registry = QuickCompareJobRegistry(store)
     stop = asyncio.Event()
     callback_worker = CallbackOutboxWorker(
         store=store,
@@ -103,7 +103,7 @@ async def lifespan(app: FastAPI):
                 shutdown_logging()
                 app.state.job_registry = None
                 app.state.synthesis_registry = None
-                app.state.model_matcher_registry = None
+                app.state.quick_compare_registry = None
                 app.state.job_store = None
 
 
@@ -120,7 +120,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(admin.router)
     app.include_router(evals.router)
     app.include_router(synthesis.router)
-    app.include_router(model_matcher.router)
+    app.include_router(quick_compare.router)
     return app
 
 

@@ -23,7 +23,7 @@ export interface BillingLimits {
   maxWorkspaces: number;
   maxGoldenDatasets: number;
   maxDatasetStorageMb: number;
-  maxEvaluationsPerMonth: number;
+  maxBenchmarksPerMonth: number;
   maxRecommendationsPerMonth: number;
   /** Drift watch slots included in plan (0 = none). */
   maxMonitoredEvals: number;
@@ -33,15 +33,15 @@ export interface BillingLimits {
 
 export interface BillingUsage {
   currentSeats: number;
-  evaluationsThisMonth: number;
+  benchmarksThisMonth: number;
   datasetStorageUsedMb: number;
 }
 
-// ── Evaluation credits (UC-P.2, Flow 2.1) ───────────────────────────
+// ── Benchmark credits (UC-P.2, Flow 2.1) ───────────────────────────
 
 /** Reason for a credit balance change. */
 export const CREDIT_USAGE_REASONS = [
-  "evaluation_run",
+  "benchmark_run",
   "top_up",
   "plan_allowance",
   "monthly_allowance",
@@ -54,7 +54,7 @@ export const CREDIT_USAGE_REASONS = [
   "storage_overage",
   "archive",
   "golden_synthesis",
-  "model_matcher",
+  "quick_compare",
   "quick_prompt",
 ] as const;
 
@@ -101,7 +101,7 @@ export interface CreditSpendAttribution {
 }
 
 export interface CreditLedgerWriteOptions {
-  evaluationId?: ObjectId;
+  benchmarkId?: ObjectId;
   referenceId?: string;
   attribution?: CreditSpendAttribution;
 }
@@ -113,8 +113,8 @@ export interface CreditUsageRecordDocument {
   /** Signed: negative = deduction, positive = addition */
   amount: number;
   reason: CreditUsageReason;
-  /** When reason is evaluation_run, link to evaluation. */
-  evaluationId?: ObjectId;
+  /** When reason is benchmark_run, link to benchmark. */
+  benchmarkId?: ObjectId;
   /** Optional reference (e.g. Stripe payment id for top_up, or a run id). */
   referenceId?: string;
   /** Run or job id for spend and refund rows. */
@@ -140,7 +140,7 @@ export interface BillingAccountDocument {
   plan: OrganizationPlan;
   limits: BillingLimits;
   usage: BillingUsage;
-  /** Evaluation credit balance (consumable). Per org; deducted on run, added on top-up/plan allowance. */
+  /** Benchmark credit balance (consumable). Per org; deducted on run, added on top-up/plan allowance. */
   creditBalance: number;
   stripeCustomerId?: string;
   stripeSubscriptionId?: string;
@@ -180,7 +180,7 @@ function limitsForPlan(plan: OrganizationPlan): BillingLimits {
     maxProjectsPerTeam: unlimited,
     maxGoldenDatasets: unlimited,
     maxDatasetStorageMb: unlimited,
-    maxEvaluationsPerMonth: 0,
+    maxBenchmarksPerMonth: 0,
     maxRecommendationsPerMonth: unlimited,
     maxMonitoredEvals: unlimited,
   };
@@ -203,8 +203,8 @@ export function resolveEffectiveLimits(
     maxGoldenDatasets: stored.maxGoldenDatasets ?? tier.maxGoldenDatasets,
     maxDatasetStorageMb:
       stored.maxDatasetStorageMb ?? tier.maxDatasetStorageMb,
-    maxEvaluationsPerMonth:
-      stored.maxEvaluationsPerMonth ?? tier.maxEvaluationsPerMonth,
+    maxBenchmarksPerMonth:
+      stored.maxBenchmarksPerMonth ?? tier.maxBenchmarksPerMonth,
     maxRecommendationsPerMonth:
       stored.maxRecommendationsPerMonth ?? tier.maxRecommendationsPerMonth,
     maxMonitoredEvals:
@@ -280,7 +280,7 @@ export interface CreditUsageHistoryFilters {
   offset?: number;
   from?: Date;
   to?: Date;
-  evaluationId?: ObjectId;
+  benchmarkId?: ObjectId;
   referenceId?: string;
   reason?: CreditUsageReason;
 }

@@ -8,7 +8,7 @@ A team member with a collection or preset permission manages a named model list.
 
 1. Check the matching permission list and the active team.
 2. Store `inferenceIds` on `modelCollections`.
-3. Resolve those ids to catalog `modelIds` when an evaluation or export needs them.
+3. Resolve those ids to catalog `modelIds` when a benchmark or export needs them.
 
 ## Invariants
 

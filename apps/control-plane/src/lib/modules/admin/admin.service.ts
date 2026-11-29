@@ -2,18 +2,18 @@ import { type Db, ObjectId } from "mongodb";
 import { runMigrations, type Migration } from "../../db/migration-runner.js";
 import { migration001InitSchema } from "../../db/migrations/001-init-schema.js";
 import { migration002ProviderStatusActiveInactive } from "../../db/migrations/002-provider-status-active-inactive.js";
-import { migration003EvaluationScenarios } from "../../db/migrations/003-evaluation-scenarios.js";
+import { migration003BenchmarkScenarios } from "../../db/migrations/003-benchmark-scenarios.js";
 import { seed001Rbac, type Seed } from "../../db/seeds/001-rbac.js";
 import { seed002Superadmin } from "../../db/seeds/002-superadmin.js";
 import { seed003SystemConfig } from "../../db/seeds/003-system-config.js";
 import { seed004BillingTiers } from "../../db/seeds/004-billing-tiers.js";
 import { seed005ModelRegistry } from "../../db/seeds/005-model-registry.js";
 import { seed006SuperadminDefaultOrg } from "../../db/seeds/006-superadmin-default-org.js";
-import { seed014EvaluationScenarios } from "../../db/seeds/014-evaluation-scenarios.js";
+import { seed014BenchmarkScenarios } from "../../db/seeds/014-benchmark-scenarios.js";
 import { seed016RbacSync } from "../../db/seeds/016-rbac-sync.js";
 import { seed017PresetUpdateMemberRoles } from "../../db/seeds/017-preset-update-member-roles.js";
 import { seed022BackfillBillingAccounts } from "../../db/seeds/022-backfill-billing-accounts.js";
-import { seed023EvaluationApproveRbac } from "../../db/seeds/023-evaluation-approve-rbac.js";
+import { seed023BenchmarkApproveRbac } from "../../db/seeds/023-benchmark-approve-rbac.js";
 import { AUTH_COLLECTIONS } from "../auth/auth.schema.js";
 import { buildOrganizationOperationalView } from "./admin-operational.service.js";
 import type { OrganizationOperationalView } from "./admin-operational.service.js";
@@ -87,7 +87,7 @@ interface SeedResult {
 const ALL_MIGRATIONS: Migration[] = [
   migration001InitSchema,
   migration002ProviderStatusActiveInactive,
-  migration003EvaluationScenarios,
+  migration003BenchmarkScenarios,
 ];
 const ALL_SEEDS: Seed[] = [
   seed001Rbac,
@@ -96,11 +96,11 @@ const ALL_SEEDS: Seed[] = [
   seed004BillingTiers,
   seed005ModelRegistry,
   seed006SuperadminDefaultOrg,
-  seed014EvaluationScenarios,
+  seed014BenchmarkScenarios,
   seed016RbacSync,
   seed017PresetUpdateMemberRoles,
   seed022BackfillBillingAccounts,
-  seed023EvaluationApproveRbac,
+  seed023BenchmarkApproveRbac,
 ];
 const SEEDS_COLLECTION = "_seeds";
 

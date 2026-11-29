@@ -3,12 +3,12 @@ import { ObjectId } from "mongodb";
 import { clearTestDb, getTestDb, setupTestDb, teardownTestDb } from "../../helpers/mongodb.js";
 import { challengerHoldsFunctionality, selectSimilarChallengers } from "../../../lib/features/drift/workflows/watch/drift-functional.js";
 import { runFunctionalDriftChecks } from "../../../lib/features/drift/workflows/watch/drift-functional-runner.js";
-import { scanWatchedChampions } from "../../../lib/features/drift/workflows/watch/drift-scanner.js";
+import { scanWatchedApprovedModels } from "../../../lib/features/drift/workflows/watch/drift-scanner.js";
 import { DRIFT_ALERTS_COLLECTION, DRIFT_CONFIGS_COLLECTION } from "../../../lib/features/drift/workflows/watch/drift.schema.js";
 import { STAGED_MODELS_COLLECTION, type ModelDocument } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
 import { GOLDEN_DATASET_VERSIONS_COLLECTION } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema.js";
 import { WorkloadProfileRepository } from "../../../lib/features/finops/workflows/portfolio/workload-profile.repository.js";
-import type { EvaluationSummary } from "../../../lib/features/evaluations/workflows/runs/evaluation.schema.js";
+import type { BenchmarkSummary } from "../../../lib/features/benchmarks/workflows/runs/benchmark.schema.js";
 
 describe("drift functionality gate", () => {
 	it("holds when every metric stays within tolerance", () => {
@@ -52,7 +52,7 @@ describe("drift functionality gate", () => {
 			capabilities: ["chat"],
 			contextWindow: 32_000,
 			pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
-			benchmarks: {},
+			leaderboardScores: {},
 			deploymentOptions: ["api"],
 			compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
 			status: "active",
@@ -60,12 +60,12 @@ describe("drift functionality gate", () => {
 			createdAt: now,
 			updatedAt: now,
 		}) as ModelDocument;
-		const champion = model("champion", 0.01);
+		const approvedModel = model("approvedModel", 0.01);
 		const cheap = model("cheap", 0.002);
 		const mid = model("mid", 0.004);
 		const pricey = model("pricey", 0.02);
 		const picked = selectSimilarChallengers({
-			champion,
+			approvedModel,
 			candidates: [pricey, mid, cheap],
 			requirements: { taskType: "chat", compliance: { gdpr: true } },
 			workload: {
@@ -89,7 +89,7 @@ describe("functional drift checks", () => {
 	it("does not emit a price-only economic alert when a functional recheck is on", async () => {
 		const db = getTestDb();
 		const fixture = await seedWatch(db);
-		const result = await scanWatchedChampions(db, {
+		const result = await scanWatchedApprovedModels(db, {
 			organizationId: fixture.organizationId,
 			trigger: "scheduled",
 		});
@@ -115,9 +115,9 @@ describe("functional drift checks", () => {
 		expect(alert?.dedupeKey.startsWith("economic-functional:")).toBe(true);
 		expect(alert?.alternativeModelId).toBe(fixture.challengerId.toString());
 		expect(alert?.functionalComparison?.metrics).toEqual([
-			expect.objectContaining({ name: "accuracy", champion: 0.9, challenger: 0.89 }),
+			expect.objectContaining({ name: "accuracy", approvedModel: 0.9, challenger: 0.89 }),
 		]);
-		expect(alert?.reEvaluationId).toBeInstanceOf(ObjectId);
+		expect(alert?.reBenchmarkId).toBeInstanceOf(ObjectId);
 
 		await db.collection(DRIFT_ALERTS_COLLECTION).deleteMany({ organizationId: fixture.organizationId });
 		const dropped = await runFunctionalDriftChecks(db, {
@@ -148,7 +148,7 @@ describe("functional drift checks", () => {
 });
 
 function outcome(modelIds: string[], challengerScore: number) {
-	const summary: EvaluationSummary = {
+	const summary: BenchmarkSummary = {
 		modelResults: modelIds.map((id, index) => ({
 			modelId: new ObjectId(id),
 			scores: { accuracy: index === 0 ? 0.9 : challengerScore },
@@ -156,7 +156,7 @@ function outcome(modelIds: string[], challengerScore: number) {
 		})),
 	};
 	return {
-		evaluationId: new ObjectId().toString(),
+		benchmarkId: new ObjectId().toString(),
 		status: "completed",
 		summary,
 		runCosts: Object.fromEntries(modelIds.map((id, index) => [id, index === 0 ? 0.02 : 0.008])),
@@ -167,7 +167,7 @@ async function seedWatch(db: ReturnType<typeof getTestDb>) {
 	const organizationId = new ObjectId();
 	const teamId = new ObjectId();
 	const presetId = new ObjectId();
-	const evaluationId = new ObjectId();
+	const benchmarkId = new ObjectId();
 	const datasetId = new ObjectId();
 	const currentId = new ObjectId();
 	const challengerId = new ObjectId();
@@ -186,7 +186,7 @@ async function seedWatch(db: ReturnType<typeof getTestDb>) {
 		capabilities: ["chat"],
 		contextWindow: 32_000,
 		pricing: { input1kTokens: price, output1kTokens: price, currency: "USD" },
-		benchmarks: {},
+		leaderboardScores: {},
 		deploymentOptions: ["api"],
 		compliance: { hipaa: true, gdpr: true, soc2: true, dataResidency: ["us"] },
 		status: "active",
@@ -215,16 +215,16 @@ async function seedWatch(db: ReturnType<typeof getTestDb>) {
 		version: 1,
 		samples: [{ input: "Hi", expectedOutput: "Hello" }],
 	});
-	await db.collection("evaluations").insertOne({
-		_id: evaluationId,
+	await db.collection("benchmarks").insertOne({
+		_id: benchmarkId,
 		organizationId,
 		teamId,
 		presetId,
-		name: "Support evaluation",
+		name: "Support benchmark",
 		status: "completed",
 		modelIds: [currentId],
 		createdBy: new ObjectId(),
-		championSelection: {
+		approvedModel: {
 			modelId: currentId.toString(),
 			tier: "balanced",
 			acceptedAt: now,

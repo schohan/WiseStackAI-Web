@@ -1,20 +1,20 @@
 <script lang="ts">
 	import WorkspaceActivityRow from "./WorkspaceActivityRow.svelte";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
-	import { listWorkspaceEvaluations, fetchEvaluationsAccess, type EvaluationsAccess } from "../../lib/features/evaluations/ui/evaluation-api";
+	import { listWorkspaceBenchmarks, fetchBenchmarksAccess, type BenchmarksAccess } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import {
 		FIND_ROUTES,
 		isArchivedWorkspace,
-		startEvaluationHref,
+		startBenchmarkHref,
 		type ScenarioWorkspace,
-		type WorkspaceEvaluation,
+		type WorkspaceBenchmark,
 	} from "../../lib/find";
 	import {
-		fetchModelMatcherAccess,
-		listWorkspaceModelMatchers,
-		type ModelMatcherAccess,
-		type ModelMatcherRecord,
-	} from "../../lib/model-matcher-api";
+		fetchQuickCompareAccess,
+		listWorkspaceQuickCompares,
+		type QuickCompareAccess,
+		type QuickCompareRecord,
+	} from "../../lib/quick-compare-api";
 	import { workspaceOpenHref } from "../../lib/find/workspace-nav";
 	import {
 		buildWorkspaceHomeActivity,
@@ -29,14 +29,14 @@
 	let { orgId, workspaceId }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
-	let evaluations = $state<WorkspaceEvaluation[]>([]);
-	let matches = $state<ModelMatcherRecord[]>([]);
-	let matcherAccess = $state<ModelMatcherAccess>({
+	let benchmarks = $state<WorkspaceBenchmark[]>([]);
+	let matches = $state<QuickCompareRecord[]>([]);
+	let quickCompareAccess = $state<QuickCompareAccess>({
 		enabled: false,
 		canRead: false,
 		canRun: false,
 	});
-	let evaluationAccess = $state<EvaluationsAccess>({
+	let benchmarkAccess = $state<BenchmarksAccess>({
 		enabled: false,
 		canRead: false,
 		canRun: false,
@@ -44,17 +44,17 @@
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 
-	const showMatcher = $derived(matcherAccess.enabled && matcherAccess.canRead);
-	const showEvaluations = $derived(evaluationAccess.enabled && evaluationAccess.canRead);
-	const canStartMatch = $derived(matcherAccess.enabled && matcherAccess.canRun);
-	const canRunEvaluations = $derived(evaluationAccess.enabled && evaluationAccess.canRun);
+	const showQuickCompare = $derived(quickCompareAccess.enabled && quickCompareAccess.canRead);
+	const showBenchmarks = $derived(benchmarkAccess.enabled && benchmarkAccess.canRead);
+	const canStartMatch = $derived(quickCompareAccess.enabled && quickCompareAccess.canRun);
+	const canRunBenchmarks = $derived(benchmarkAccess.enabled && benchmarkAccess.canRun);
 	const sectionAccess = $derived({
-		modelMatcher: showMatcher,
-		evaluations: showEvaluations,
+		quickCompare: showQuickCompare,
+		benchmarks: showBenchmarks,
 	});
 	const openHref = $derived(workspaceOpenHref(workspaceId, sectionAccess));
 	const activity = $derived(
-		buildWorkspaceHomeActivity(workspaceId, evaluations, showMatcher ? matches : []),
+		buildWorkspaceHomeActivity(workspaceId, benchmarks, showQuickCompare ? matches : []),
 	);
 	const archived = $derived(workspace ? isArchivedWorkspace(workspace) : false);
 	const continueItem = $derived(activity.inProgress[0] ?? null);
@@ -69,30 +69,30 @@
 		loading = true;
 		error = null;
 		try {
-			const [{ workspace: ws }, evals, access, evaluationsAccess] = await Promise.all([
+			const [{ workspace: ws }, evals, access, benchmarksAccess] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
-				listWorkspaceEvaluations(orgId, workspaceId),
-				fetchModelMatcherAccess(orgId),
-				fetchEvaluationsAccess(orgId).catch(() => ({
+				listWorkspaceBenchmarks(orgId, workspaceId),
+				fetchQuickCompareAccess(orgId),
+				fetchBenchmarksAccess(orgId).catch(() => ({
 					enabled: false,
 					canRead: false,
 					canRun: false,
 				})),
 			]);
 			workspace = ws;
-			evaluations = evals;
-			matcherAccess = access;
-			evaluationAccess = evaluationsAccess;
+			benchmarks = evals;
+			quickCompareAccess = access;
+			benchmarkAccess = benchmarksAccess;
 			matches =
 				access.enabled && access.canRead
-					? await listWorkspaceModelMatchers(orgId, workspaceId).catch(() => [])
+					? await listWorkspaceQuickCompares(orgId, workspaceId).catch(() => [])
 					: [];
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspace";
 			workspace = null;
-			evaluations = [];
+			benchmarks = [];
 			matches = [];
-			evaluationAccess = { enabled: false, canRead: false, canRun: false };
+			benchmarkAccess = { enabled: false, canRead: false, canRun: false };
 		} finally {
 			loading = false;
 		}
@@ -151,7 +151,7 @@
 					</p>
 				{:else}
 					<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-						Match a prompt across models, or evaluate them on a labeled dataset.
+						Run a Quick Compare across models, or benchmark them on a labeled dataset.
 					</p>
 				{/if}
 			</div>
@@ -159,18 +159,18 @@
 			{#if archived}
 				<div class="mt-4 rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50/80 dark:bg-gray-900/40 px-4 py-3">
 					<p class="text-sm text-slate-700 dark:text-slate-300">
-						This workspace is archived. Historical evaluations and reports remain available for reference.
+						This workspace is archived. Historical benchmarks and reports remain available for reference.
 					</p>
 				</div>
 			{/if}
 
-			{#if !archived && (canStartMatch || canRunEvaluations)}
+			{#if !archived && (canStartMatch || canRunBenchmarks)}
 				<section class="mt-4 grid gap-2 sm:grid-cols-2" aria-label="Start work">
 					{#if canStartMatch}
-						{@render sectionCard(FIND_ROUTES.workspaceModelMatcherNew(workspaceId), "New match", "Compare responses to one prompt.")}
+						{@render sectionCard(FIND_ROUTES.workspaceQuickCompareNew(workspaceId), "New Quick Compare", "Compare responses to one prompt.")}
 					{/if}
-					{#if canRunEvaluations}
-						{@render sectionCard(startEvaluationHref(workspaceId), "New evaluation", "Test models on a labeled dataset.")}
+					{#if canRunBenchmarks}
+						{@render sectionCard(startBenchmarkHref(workspaceId), "New benchmark", "Test models on a labeled dataset.")}
 					{/if}
 				</section>
 			{/if}
@@ -195,10 +195,10 @@
 				</section>
 			{/if}
 
-			{#if showMatcher || showEvaluations}
+			{#if showQuickCompare || showBenchmarks}
 				<div class="mt-4 flex flex-wrap gap-x-4 gap-y-2 text-sm font-medium text-brand-700 dark:text-brand-300">
-					{#if showEvaluations}<a class="hover:underline" href={FIND_ROUTES.workspaceEvaluations(workspaceId)}>All evaluations</a>{/if}
-					{#if showMatcher}<a class="hover:underline" href={FIND_ROUTES.workspaceModelMatcher(workspaceId)}>All matches</a>{/if}
+					{#if showBenchmarks}<a class="hover:underline" href={FIND_ROUTES.workspaceBenchmarks(workspaceId)}>All benchmarks</a>{/if}
+					{#if showQuickCompare}<a class="hover:underline" href={FIND_ROUTES.workspaceQuickCompare(workspaceId)}>All Quick Compares</a>{/if}
 				</div>
 			{/if}
 

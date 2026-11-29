@@ -42,7 +42,7 @@ async function waitForStatus(
   throw new Error(`timeout waiting for status ${target}`);
 }
 
-describe("mock evaluation backend — job API", () => {
+describe("mock benchmark backend — job API", () => {
   let mock: MockHandle;
 
   beforeEach(async () => {

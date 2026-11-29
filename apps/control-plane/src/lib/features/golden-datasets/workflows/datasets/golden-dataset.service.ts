@@ -6,7 +6,7 @@ import { normalizeOrganizationPlan } from "../../../../modules/organization/orga
 import { tryChargeStorageOverage } from "../../../billing/workflows/accounts/storage-overage";
 import { GoldenDatasetRepository } from "./golden-dataset.repository";
 import { PresetRepository } from "../../../../modules/presets/preset.repository";
-import { EvaluationRepository } from "../../../evaluations/workflows/runs/evaluation.repository";
+import { BenchmarkRepository } from "../../../benchmarks/workflows/runs/benchmark.repository";
 import {
   TIER_DATASET_LIMITS,
   TIER_DATASET_STORAGE_LIMITS,
@@ -77,8 +77,8 @@ export class GoldenDatasetService {
     samples: GoldenDatasetSample[],
     ctx: DatasetContext,
   ): Promise<GoldenDatasetDocument> {
-    if (input.scope === "evaluation" && !input.evaluationId) {
-      throw new DatasetFormatError("evaluationId is required for evaluation-scoped datasets");
+    if (input.scope === "benchmark" && !input.benchmarkId) {
+      throw new DatasetFormatError("benchmarkId is required for benchmark-scoped datasets");
     }
     if (input.scope === "team" && (!input.teamId || input.teamId.trim() === "")) {
       throw new DatasetFormatError("teamId is required for team-scoped datasets");
@@ -92,8 +92,8 @@ export class GoldenDatasetService {
           input.teamId && input.teamId.trim() !== ""
             ? new ObjectId(input.teamId)
             : null,
-        evaluationId: input.evaluationId
-          ? new ObjectId(input.evaluationId)
+        benchmarkId: input.benchmarkId
+          ? new ObjectId(input.benchmarkId)
           : undefined,
       },
     );
@@ -185,7 +185,7 @@ export class GoldenDatasetService {
     return this.createDataset(createInput, parsed, ctx);
   }
 
-  /** Three-row copy of a sample dataset used by example evaluations. Idempotent per sample id. */
+  /** Three-row copy of a sample dataset used by example benchmarks. Idempotent per sample id. */
   async ensureExampleSlice(
     input: {
       sampleId: string;
@@ -229,24 +229,24 @@ export class GoldenDatasetService {
     teamId?: ObjectId,
     projectId?: ObjectId,
     presetId?: ObjectId,
-    evaluationId?: ObjectId,
+    benchmarkId?: ObjectId,
   ): Promise<GoldenDatasetDocument[]> {
-    if (evaluationId) {
-      const evalScoped = await this.repo.findByEvaluation(evaluationId);
+    if (benchmarkId) {
+      const evalScoped = await this.repo.findByBenchmark(benchmarkId);
       const team = teamId ? await this.repo.findByTeam(teamId) : [];
       const org = await this.repo.findOrgScoped();
       const byId = new Map<string, GoldenDatasetDocument>();
       for (const d of [...evalScoped, ...team, ...org]) {
         byId.set(d._id.toString(), d);
       }
-      // A copied draft can retain the source evaluation's pinned version.
+      // A copied draft can retain the source benchmark's pinned version.
       if (teamId) {
-        const evaluation = await new EvaluationRepository(this.db, this.orgId).findById(evaluationId);
-        if (evaluation?.teamId?.equals(teamId) && evaluation.datasetId &&
-            evaluation.copiedFrom?.evaluationDatasetId === evaluation.datasetId.toString() &&
-            !byId.has(evaluation.datasetId.toString())) {
-          const attached = await this.repo.findById(evaluation.datasetId);
-          if (attached?.scope === "evaluation" && attached.status === "active" && attached.teamId?.equals(teamId)) {
+        const benchmark = await new BenchmarkRepository(this.db, this.orgId).findById(benchmarkId);
+        if (benchmark?.teamId?.equals(teamId) && benchmark.datasetId &&
+            benchmark.copiedFrom?.benchmarkDatasetId === benchmark.datasetId.toString() &&
+            !byId.has(benchmark.datasetId.toString())) {
+          const attached = await this.repo.findById(benchmark.datasetId);
+          if (attached?.scope === "benchmark" && attached.status === "active" && attached.teamId?.equals(teamId)) {
             byId.set(attached._id.toString(), attached);
           }
         }
@@ -275,21 +275,21 @@ export class GoldenDatasetService {
     return this.repo.findAll();
   }
 
-  /** Datasets visible in a workspace (org + team + evaluation-scoped under workspace). */
+  /** Datasets visible in a workspace (org + team + benchmark-scoped under workspace). */
   async listDatasetsForWorkspace(
     presetId: ObjectId,
     teamId?: ObjectId,
   ): Promise<GoldenDatasetDocument[]> {
-    const evalRepo = new EvaluationRepository(this.db, this.orgId);
-    const evaluations = await evalRepo.findByPreset(presetId);
+    const evalRepo = new BenchmarkRepository(this.db, this.orgId);
+    const benchmarks = await evalRepo.findByPreset(presetId);
 
     const datasetIds = new Set<string>();
-    for (const evaluation of evaluations) {
-      if (evaluation.canonicalDataset?.datasetId) {
-        datasetIds.add(evaluation.canonicalDataset.datasetId.toString());
+    for (const benchmark of benchmarks) {
+      if (benchmark.canonicalDataset?.datasetId) {
+        datasetIds.add(benchmark.canonicalDataset.datasetId.toString());
       }
-      if (evaluation.datasetId) {
-        datasetIds.add(evaluation.datasetId.toString());
+      if (benchmark.datasetId) {
+        datasetIds.add(benchmark.datasetId.toString());
       }
     }
 
@@ -496,9 +496,9 @@ export class GoldenDatasetService {
       throw new DatasetNotFoundError(datasetId.toString());
     }
 
-    // Check if any evaluations reference this dataset (placeholder for future evaluation module)
+    // Check if any benchmarks reference this dataset (placeholder for future benchmark module)
     const evalCount = await this.db
-      .collection("evaluations")
+      .collection("benchmarks")
       .countDocuments({ datasetId: dataset._id, status: { $ne: "deleted" } })
       .catch(() => 0);
 

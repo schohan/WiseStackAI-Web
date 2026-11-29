@@ -113,11 +113,11 @@ export const migration015InferenceEnrichmentFromStaged: Migration = {
         patch.openRouter = staged.openRouter;
       }
       if (
-        staged.benchmarks &&
-        Object.keys(staged.benchmarks).length > 0 &&
-        stableJson(root.benchmarks) !== stableJson(staged.benchmarks)
+        staged.leaderboardScores &&
+        Object.keys(staged.leaderboardScores).length > 0 &&
+        stableJson(root.leaderboardScores) !== stableJson(staged.leaderboardScores)
       ) {
-        patch.benchmarks = staged.benchmarks;
+        patch.leaderboardScores = staged.leaderboardScores;
       }
       if (staged.latency && stableJson(root.latency) !== stableJson(staged.latency)) {
         patch.latency = staged.latency;

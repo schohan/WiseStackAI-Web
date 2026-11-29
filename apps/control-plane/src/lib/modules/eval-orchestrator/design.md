@@ -1,19 +1,19 @@
 # Module: eval-orchestrator
 
-> **Phase 1 (current):** Async evaluation uses [`evaluation-backend-client`](../evaluation-backend-client/) — HTTP submit/status/results against `EVALUATION_BACKEND_URL` (mock in dev). No BullMQ/Redis in this phase.
+> **Phase 1 (current):** Async benchmark uses [`benchmark-backend-client`](../benchmark-backend-client/) — HTTP submit/status/results against `BENCHMARK_BACKEND_URL` (mock in dev). No BullMQ/Redis in this phase.
 >
 > **Future:** This module may implement the queue-based orchestrator below when product requires BullMQ + push callbacks.
 
 ## Responsibility
 
-Owns the **lifecycle of evaluation execution** from the Control Plane's point of view: enqueue runs, dispatch to the Python Execution Plane, monitor status, retry on transient failures, cancel running jobs, and surface progress to the rest of the platform. Replaces the synchronous body of `EvaluationService.runEvaluation`.
+Owns the **lifecycle of benchmark execution** from the Control Plane's point of view: enqueue runs, dispatch to the Python Execution Plane, monitor status, retry on transient failures, cancel running jobs, and surface progress to the rest of the platform. Replaces the synchronous body of `BenchmarkService.runBenchmark`.
 
-The Control Plane never executes evaluations itself; this module is the only allowed bridge between the Control Plane and the Execution Plane.
+The Control Plane never executes benchmarks itself; this module is the only allowed bridge between the Control Plane and the Execution Plane.
 
 ## Position in the architecture
 
 ```
-EvaluationService (existing)
+BenchmarkService (existing)
     │  enqueue(request)
     ▼
 EvalOrchestratorService  ──►  EvalQueue (BullMQ)
@@ -25,12 +25,12 @@ EvalOrchestratorService  ──►  EvalQueue (BullMQ)
                               ExecutionPlaneClient ──► Python /internal/eval/run
                                                             │
                                                             ▼ (status callback)
-                              POST /api/internal/evaluations/:runId/status
+                              POST /api/internal/benchmarks/:runId/status
                                    │
                                    ▼
                               EvalOrchestratorService.applyStatusUpdate(...)
                                    │
-                                   └──► EvaluationRepository.updateStatus + saveResults + saveRecommendations
+                                   └──► BenchmarkRepository.updateStatus + saveResults + saveRecommendations
                                         + RealtimeEventBus.publish(runId, statusUpdate)
 ```
 
@@ -39,20 +39,20 @@ EvalOrchestratorService  ──►  EvalQueue (BullMQ)
 | Dependency | Use |
 |------------|-----|
 | `bullmq` + `ioredis` | Job queue |
-| `apps/control-plane/src/lib/modules/cross-service-contracts/` | `EvalRunRequest`, `ExecutionStatusUpdate`, `EvaluationResult` types + parsers |
-| `apps/control-plane/src/lib/modules/evaluations/evaluation.repository.ts` | Update status, save results/recommendations, refund credits |
-| `apps/control-plane/src/lib/modules/billing/billing.repository.ts` | Refund on failure (already wired into `EvaluationService`; call site moves here) |
-| `apps/control-plane/src/lib/modules/audit/audit.repository.ts` | Audit `evaluation.run`, `evaluation.complete`, `evaluation.fail`, `evaluation.cancel` |
+| `apps/control-plane/src/lib/modules/cross-service-contracts/` | `EvalRunRequest`, `ExecutionStatusUpdate`, `BenchmarkResult` types + parsers |
+| `apps/control-plane/src/lib/modules/benchmarks/benchmark.repository.ts` | Update status, save results/recommendations, refund credits |
+| `apps/control-plane/src/lib/modules/billing/billing.repository.ts` | Refund on failure (already wired into `BenchmarkService`; call site moves here) |
+| `apps/control-plane/src/lib/modules/audit/audit.repository.ts` | Audit `benchmark.run`, `benchmark.complete`, `benchmark.fail`, `benchmark.cancel` |
 | `apps/control-plane/src/lib/modules/realtime/` | Publish status updates to subscribed clients |
 | `apps/control-plane/src/lib/config.ts` | `REDIS_URL`, `EXECUTION_PLANE_URL`, `INTERNAL_SERVICE_TOKEN` |
 
 ## Consumers
 
-- `apps/control-plane/src/lib/modules/evaluations/evaluation.service.ts` — calls `EvalOrchestratorService.enqueue` from `runEvaluation`.
-- `apps/control-plane/src/pages/api/internal/evaluations/[runId]/status.ts` — calls `EvalOrchestratorService.applyStatusUpdate`.
-- `apps/control-plane/src/pages/api/internal/evaluations/[runId]/result.ts` — calls `EvalOrchestratorService.applyResult`.
+- `apps/control-plane/src/lib/modules/benchmarks/benchmark.service.ts` — calls `EvalOrchestratorService.enqueue` from `runBenchmark`.
+- `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/status.ts` — calls `EvalOrchestratorService.applyStatusUpdate`.
+- `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/result.ts` — calls `EvalOrchestratorService.applyResult`.
 - `scripts/eval-worker.ts` — instantiates `EvalQueueWorker` to consume jobs.
-- `apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/[evaluationId].ts` (DELETE) — calls `EvalOrchestratorService.cancel`.
+- `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId].ts` (DELETE) — calls `EvalOrchestratorService.cancel`.
 
 ## File Layout
 
@@ -79,9 +79,9 @@ apps/control-plane/src/lib/modules/eval-orchestrator/
 class EvalOrchestratorService {
   constructor(db: Db, orgId: ObjectId, deps?: { queue?: EvalQueue; client?: ExecutionPlaneClient });
 
-  /** Enqueue a new evaluation run. Builds the EvalRunRequest from the evaluation document.
+  /** Enqueue a new benchmark run. Builds the EvalRunRequest from the benchmark document.
    *  Returns immediately with the run_id; downstream worker dispatches to Python. */
-  enqueue(input: { evaluationId: ObjectId; actorId: ObjectId; headers: Headers }): Promise<{ runId: string }>;
+  enqueue(input: { benchmarkId: ObjectId; actorId: ObjectId; headers: Headers }): Promise<{ runId: string }>;
 
   /** Apply a status update from the Execution Plane. Validates monotonicity, updates DB,
    *  publishes to the realtime bus, audits state transitions. */
@@ -89,11 +89,11 @@ class EvalOrchestratorService {
 
   /** Apply the final result envelope. Persists results, summary, recommendations.
    *  Triggers the completion audit log. Refunds credits on `failed`. */
-  applyResult(runId: string, result: EvaluationResult): Promise<void>;
+  applyResult(runId: string, result: BenchmarkResult): Promise<void>;
 
-  /** Cancel a queued/running evaluation. Removes from BullMQ if not yet picked up,
+  /** Cancel a queued/running benchmark. Removes from BullMQ if not yet picked up,
    *  otherwise asks the Execution Plane to cancel via POST /internal/eval/cancel. */
-  cancel(input: { evaluationId: ObjectId; actorId: ObjectId; headers: Headers }): Promise<void>;
+  cancel(input: { benchmarkId: ObjectId; actorId: ObjectId; headers: Headers }): Promise<void>;
 
   /** Best-effort liveness check used by health endpoints. */
   health(): Promise<{ queue: "ok" | "degraded"; executionPlane: "ok" | "down" }>;
@@ -142,9 +142,9 @@ class ExecutionPlaneClient {
 
 ```ts
 class StatusMonitor {
-  constructor(deps: { repo: EvaluationRepository; client: ExecutionPlaneClient });
+  constructor(deps: { repo: BenchmarkRepository; client: ExecutionPlaneClient });
 
-  /** Periodically scan running evaluations whose lastUpdatedAt is older than threshold;
+  /** Periodically scan running benchmarks whose lastUpdatedAt is older than threshold;
    *  poll the Execution Plane to reconcile. Stuck jobs flip to `failed` after grace period. */
   scan(): Promise<{ checked: number; reconciled: number; stuck: number }>;
 }
@@ -176,7 +176,7 @@ Out-of-order updates are rejected with `StatusMonotonicityError`.
 
 ## Invariants
 
-- Module is **stateless** with respect to evaluation business rules — those still live in `EvaluationService` and `EvaluationRepository`. This module is plumbing.
+- Module is **stateless** with respect to benchmark business rules — those still live in `BenchmarkService` and `BenchmarkRepository`. This module is plumbing.
 - Every status change writes one audit log entry.
 - Every status change publishes to `RealtimeEventBus` so the UI can react in real time.
 - `applyResult` is idempotent — calling it twice with the same result is safe (results upserted by `(runId, modelId, sampleIndex, runIndex)`).

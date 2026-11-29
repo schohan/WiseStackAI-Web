@@ -4,8 +4,8 @@ import { FIND_ROUTES, type WorkspaceDetailTab } from "./routes";
 export type WorkspaceSectionId = Exclude<WorkspaceDetailTab, "overview">;
 
 export interface WorkspaceSectionAccess {
-	modelMatcher: boolean;
-	evaluations: boolean;
+	quickCompare: boolean;
+	benchmarks: boolean;
 }
 
 export interface WorkspaceNavLink {
@@ -15,7 +15,7 @@ export interface WorkspaceNavLink {
 }
 
 /**
- * Sections under a workspace: Model Matcher and Evaluations.
+ * Sections under a workspace: Quick Compares and Benchmarks.
  * Prompts are an organization library. Settings opens from the workspace pencil.
  */
 export function workspaceNavLinks(
@@ -23,18 +23,18 @@ export function workspaceNavLinks(
 	access: WorkspaceSectionAccess,
 ): WorkspaceNavLink[] {
 	const links: WorkspaceNavLink[] = [];
-	if (access.modelMatcher) {
+	if (access.quickCompare) {
 		links.push({
-			id: "model-matcher",
-			label: "Model Matcher",
-			href: FIND_ROUTES.workspaceModelMatcher(workspaceId),
+			id: "quick-compare",
+			label: "Quick Compares",
+			href: FIND_ROUTES.workspaceQuickCompare(workspaceId),
 		});
 	}
-	if (access.evaluations) {
+	if (access.benchmarks) {
 		links.push({
-			id: "evaluations",
-			label: "Evaluations",
-			href: FIND_ROUTES.workspaceEvaluations(workspaceId),
+			id: "benchmarks",
+			label: "Benchmarks",
+			href: FIND_ROUTES.workspaceBenchmarks(workspaceId),
 		});
 	}
 	return links;
@@ -45,6 +45,6 @@ export function workspaceOpenHref(
 	workspaceId: string,
 	access: WorkspaceSectionAccess,
 ): string {
-	if (access.modelMatcher || access.evaluations) return FIND_ROUTES.workspace(workspaceId);
+	if (access.quickCompare || access.benchmarks) return FIND_ROUTES.workspace(workspaceId);
 	return FIND_ROUTES.workspaceSettings(workspaceId);
 }

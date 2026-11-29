@@ -16,7 +16,7 @@ Related: [02-containers.md](./02-containers.md), [05-eval-pipeline.md](./05-eval
 
 ## 1. What this exposes
 
-External services call WiseStack to find cheaper models, run a model matcher, run an evaluation, and read org billing. The callable surface is one capability catalog. MCP, the public docs, and REST all read that catalog. They do not each keep a private list of operations.
+External services call WiseStack to find cheaper models, run a Quick Compare, run a benchmark, and read org billing. The callable surface is one capability catalog. MCP, the public docs, and REST all read that catalog. They do not each keep a private list of operations.
 
 ```mermaid
 flowchart LR
@@ -46,7 +46,7 @@ flowchart LR
 
 - **MCP** is how a client calls a tool.
 - **REST** is the same operation over HTTP, on the org routes that already exist.
-- **A2A** is how another agent delegates a long-running matcher or evaluation as a task.
+- **A2A** is how another agent delegates a long-running matcher or benchmark as a task.
 - **DNS-AID** is how a client finds the endpoint in DNS.
 - **ANS** is how a client trusts that the domain owns that agent.
 
@@ -60,8 +60,8 @@ The Execution Plane stays inference-only. It does not see API keys, orgs, or the
 | --- | --- | --- |
 | Cheap models | Rank models in a scoring category by the existing score, with optional provider and top-N filters | Read |
 | Compare | Side-by-side cost, latency, and compliance for selected models | Read |
-| Model matcher | Estimate, start, poll, and record a winner for a prompt bake-off | Estimate, then spend on run |
-| Evaluation | Estimate, create, start, poll, and read results | Estimate, then spend on run |
+| Quick Compare | Estimate, start, poll, and record a winner for a prompt bake-off | Estimate, then spend on run |
+| Benchmark | Estimate, create, start, poll, and read results | Estimate, then spend on run |
 | Org billing | Credit balance, plan and limits, Stripe Customer Portal for invoices | Read, or manage for the portal |
 
 Invoices are the Stripe Customer Portal (`POST /api/orgs/:orgId/billing/portal`). There is no invoice-list route. A `list_invoices` capability waits until `BillingService` can read Stripe invoices. The portal tool returns a URL. It does not scrape the portal.
@@ -93,13 +93,13 @@ Services the tools call, and must not reimplement:
 | --- | --- |
 | Cheap models | `ModelScoringService.previewTopN` in `apps/control-plane/src/lib/features/model-scoring/workflows/scoring/model-scoring.service.ts` |
 | Compare | `AnalysisService.compareModels` |
-| Model matcher | `ModelMatcherService` in `apps/control-plane/src/lib/features/model-matcher/workflows/matcher/model-matcher.service.ts` |
-| Evaluation | `EvaluationService` in `apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.service.ts` |
+| Quick Compare | `QuickCompareService` in `apps/control-plane/src/lib/features/quick-compare/workflows/quick-compare/quick-compare.service.ts` |
+| Benchmark | `BenchmarkService` in `apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts` |
 | Billing | `BillingService` in `apps/control-plane/src/lib/features/billing/workflows/accounts/billing.service.ts` |
 
-Tools do not HTTP-loop back into Astro routes, and they do not call the Execution Plane. Matcher and evaluation services already do that.
+Tools do not HTTP-loop back into Astro routes, and they do not call the Execution Plane. Quick Compare and benchmark services already do that.
 
-Transport is `@modelcontextprotocol/sdk` in **stateless** Streamable HTTP mode. Each POST is one JSON-RPC call. `run_model_matcher` and `run_evaluation` return an id. `get_model_matcher` and `get_evaluation` poll. The MCP request does not stay open for the run.
+Transport is `@modelcontextprotocol/sdk` in **stateless** Streamable HTTP mode. Each POST is one JSON-RPC call. `run_quick_compare` and `run_benchmark` return an id. `get_quick_compare` and `get_benchmark` poll. The MCP request does not stay open for the run.
 
 Keep `apps/control-plane/src/lib/mcp/` and `apps/control-plane/src/lib/agent-access/` free of Astro types so a later `scripts/mcp-server.ts` process can import them. v1 ships in the Astro process, beside the API layer in [02-containers.md](./02-containers.md).
 
@@ -131,27 +131,27 @@ The org id in REST paths is the key's organization. Callers send `Authorization:
 
 | Id | MCP tool | REST | Permission | Service | Completion |
 | --- | --- | --- | --- | --- | --- |
-| `find-cheap-models` | `find_cheap_models` | `GET /api/orgs/:orgId/model-matcher/preview` | `modelMatcher.read` | `ModelScoringService.previewTopN` | sync |
+| `find-cheap-models` | `find_cheap_models` | `GET /api/orgs/:orgId/quick-compare/preview` | `quickCompare.read` | `ModelScoringService.previewTopN` | sync |
 | `compare-models` | `compare_models` | `POST /api/orgs/:orgId/analysis/compare` | `model.browse` | `AnalysisService.compareModels` | sync |
-| `estimate-model-matcher` | `estimate_model_matcher` | `GET /api/orgs/:orgId/model-matcher/estimate` | `modelMatcher.read` | `ModelMatcherService.estimateForCategory` | sync |
-| `run-model-matcher` | `run_model_matcher` | `POST /api/orgs/:orgId/model-matcher` | `modelMatcher.run` | `ModelMatcherService.createAndRun` | returns match id (HTTP 202) |
-| `get-model-matcher` | `get_model_matcher` | `GET /api/orgs/:orgId/model-matcher/:matchId` | `modelMatcher.read` | `ModelMatcherService.getModelMatcher` | poll |
-| `set-model-matcher-winner` | `set_model_matcher_winner` | `POST /api/orgs/:orgId/model-matcher/:matchId/winner` | `modelMatcher.run` | `ModelMatcherService.setWinner` | sync |
-| `estimate-evaluation` | `estimate_evaluation` | `GET /api/orgs/:orgId/evaluations/:evaluationId/estimate` | `evaluation.read` | `EvaluationService.getEstimatedCreditCost` | sync |
-| `create-evaluation` | `create_evaluation` | `POST /api/orgs/:orgId/evaluations` | `evaluation.run` | `EvaluationService.createEvaluation` | sync (HTTP 201) |
-| `run-evaluation` | `run_evaluation` | `POST /api/orgs/:orgId/evaluations/:evaluationId/run` | `evaluation.run` | `EvaluationService.runEvaluation` | returns run id (HTTP 202) |
-| `get-evaluation` | `get_evaluation` | `GET /api/orgs/:orgId/evaluations/:evaluationId` | `evaluation.read` | `EvaluationService.getEvaluation` | poll |
-| `get-evaluation-results` | `get_evaluation_results` | `GET /api/orgs/:orgId/evaluations/:evaluationId/results` | `evaluation.read` | `EvaluationService.getResults` | sync |
+| `estimate-quick-compare` | `estimate_quick_compare` | `GET /api/orgs/:orgId/quick-compare/estimate` | `quickCompare.read` | `QuickCompareService.estimateForCategory` | sync |
+| `run-quick-compare` | `run_quick_compare` | `POST /api/orgs/:orgId/quick-compare` | `quickCompare.run` | `QuickCompareService.createAndRun` | returns match id (HTTP 202) |
+| `get-quick-compare` | `get_quick_compare` | `GET /api/orgs/:orgId/quick-compare/:matchId` | `quickCompare.read` | `QuickCompareService.getQuickCompare` | poll |
+| `set-quick-compare-winner` | `set_quick_compare_winner` | `POST /api/orgs/:orgId/quick-compare/:matchId/winner` | `quickCompare.run` | `QuickCompareService.setWinner` | sync |
+| `estimate-benchmark` | `estimate_benchmark` | `GET /api/orgs/:orgId/benchmarks/:benchmarkId/estimate` | `benchmark.read` | `BenchmarkService.getEstimatedCreditCost` | sync |
+| `create-benchmark` | `create_benchmark` | `POST /api/orgs/:orgId/benchmarks` | `benchmark.run` | `BenchmarkService.createBenchmark` | sync (HTTP 201) |
+| `run-benchmark` | `run_benchmark` | `POST /api/orgs/:orgId/benchmarks/:benchmarkId/run` | `benchmark.run` | `BenchmarkService.runBenchmark` | returns run id (HTTP 202) |
+| `get-benchmark` | `get_benchmark` | `GET /api/orgs/:orgId/benchmarks/:benchmarkId` | `benchmark.read` | `BenchmarkService.getBenchmark` | poll |
+| `get-benchmark-results` | `get_benchmark_results` | `GET /api/orgs/:orgId/benchmarks/:benchmarkId/results` | `benchmark.read` | `BenchmarkService.getResults` | sync |
 | `get-credits` | `get_credits` | `GET /api/orgs/:orgId/billing/credits` | `billing.view` | `BillingService.getBalance` | sync |
 | `get-credit-spend` | `get_credit_spend` | `GET /api/orgs/:orgId/spend` | `billing.view` | `CreditSpendService.summarize` | sync |
 | `get-billing-status` | `get_billing_status` | `GET /api/orgs/:orgId/billing` | `billing.view` | `BillingService.getBillingStatus` | sync |
 | `open-billing-portal` | `open_billing_portal` | `POST /api/orgs/:orgId/billing/portal` | `billing.manage` | Stripe portal session | sync |
 
-`find_cheap_models` inputs match `previewTopN`: `categoryId` (required), optional `providerSlugs`, optional `topN`. The response includes rank, score, and cost. The caller can stop there or pass `inferenceIds` into `run_model_matcher`.
+`find_cheap_models` inputs match `previewTopN`: `categoryId` (required), optional `providerSlugs`, optional `topN`. The response includes rank, score, and cost. The caller can stop there or pass `inferenceIds` into `run_quick_compare`.
 
-`run_model_matcher` inputs match `CreateModelMatcherInput`: `presetId`, `categoryId`, `prompt`, optional `context`, `providerSlugs`, `topN`, `inferenceIds`, `teamId`, `projectId`. Poll until status is `completed`, `failed`, or `cancelled`.
+`run_quick_compare` inputs match `CreateQuickCompareInput`: `presetId`, `categoryId`, `prompt`, optional `context`, `providerSlugs`, `topN`, `inferenceIds`, `teamId`, `projectId`. Poll until status is `completed`, `failed`, or `cancelled`.
 
-`create_evaluation` requires `name`, and unless `draft` is true, a dataset, version, and `modelIds`. `run_evaluation` spends credits. Insufficient credits are a tool error with code `INSUFFICIENT_CREDITS` (HTTP 402 on REST). Estimate tools are how a caller checks first.
+`create_benchmark` requires `name`, and unless `draft` is true, a dataset, version, and `modelIds`. `run_benchmark` spends credits. Insufficient credits are a tool error with code `INSUFFICIENT_CREDITS` (HTTP 402 on REST). Estimate tools are how a caller checks first.
 
 A later public `/api/v1/...` alias is a catalog change (an extra path on the entry). Reference pages must not be rewritten by hand to add it.
 
@@ -175,9 +175,9 @@ Response `Link` header on the public origin: `</.well-known/agent-card.json>; re
 
 ### A2A
 
-The card is public metadata. The JSON-RPC endpoint requires the same bearer key. Skills match catalog groups: `find-cheap-models`, `run-model-matcher`, `run-evaluation`, `billing`.
+The card is public metadata. The JSON-RPC endpoint requires the same bearer key. Skills match catalog groups: `find-cheap-models`, `run-quick-compare`, `run-benchmark`, `billing`.
 
-Matcher and evaluation map to A2A tasks (`submitted`, `working`, `completed` or `failed`) because those runs already return 202. The task handler calls the same services as the MCP tools. Ship the card with discovery. Add the task endpoint after MCP tools are proven, then add that interface to `supportedInterfaces`.
+Quick Compare and benchmark map to A2A tasks (`submitted`, `working`, `completed` or `failed`) because those runs already return 202. The task handler calls the same services as the MCP tools. Ship the card with discovery. Add the task endpoint after MCP tools are proven, then add that interface to `supportedInterfaces`.
 
 Security requirement on the card: HTTP bearer (`wsk_` API key).
 

@@ -32,8 +32,8 @@ A missing field or an unknown category:
 
 ## Feature disabled
 
-Model matcher is off for the organization:
+Quick Compare is off for the organization:
 
 ```json
-{ "error": "Model Matcher is not enabled for this organization", "code": "FEATURE_DISABLED" }
+{ "error": "Quick Compare is not enabled for this organization", "code": "FEATURE_DISABLED" }
 ```

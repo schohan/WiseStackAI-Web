@@ -1,14 +1,14 @@
 # Architecture
 
-The control plane has to stay a web app: sessions, credits, RBAC, and MongoDB. Evaluation work is bursty and cancelable, and it calls model providers. Putting that work in the request that rendered the page would tie up the web process and make the provider clients impossible to test without the whole app.
+The control plane has to stay a web app: sessions, credits, RBAC, and MongoDB. Benchmark work is bursty and cancelable, and it calls model providers. Putting that work in the request that rendered the page would tie up the web process and make the provider clients impossible to test without the whole app.
 
 The execution plane is the other process. The web app submits a job, gets `202`, and polls. This process stores the job in its own database and runs it on the asyncio loop. A restart resumes non-terminal work from the last checkpoint.
 
 ```
 ┌──────────────────────────────────────────────────────────────┐
 │ Web control plane (src/)                                     │
-│ EvaluationService, GoldenSynthesisService,                   │
-│ ModelMatcherService                                          │
+│ BenchmarkService, GoldenSynthesisService,                   │
+│ QuickCompareService                                          │
 │ MongoDB, credits, audit, UI                                  │
 └────────────────────────────┬─────────────────────────────────┘
                              │ HTTP  Bearer INTERNAL_SERVICE_TOKEN
@@ -19,14 +19,14 @@ The execution plane is the other process. The web app submits a job, gets `202`,
 │ Execution plane (apps/execution-plane/)          │
 │ FastAPI  ·  JobStore  ·  background tasks                    │
 └────────────┬───────────────────────────────┬─────────────────┘
-             │ eval / synthesis              │ Model Matcher
+             │ eval / synthesis              │ Quick Compare
              ▼                               ▼
       ProviderInferenceClient          provider chat/completions
       when EXEC_*_MODE=live            when the flag and a key are set
       otherwise mock output
 ```
 
-The web app polls for status. When `EXEC_CONTROL_PLANE_URL` is set, the [callback worker](../app/callbacks/callback_outbox.py) also sends evaluation status, trace, and result updates to the [Control Plane callback routes](../../control-plane/src/pages/api/internal/evaluations/). A missing job returns `404` with `error: not_found` inside FastAPI's `detail` object. See [User flows](./user-flows.md).
+The web app polls for status. When `EXEC_CONTROL_PLANE_URL` is set, the [callback worker](../app/callbacks/callback_outbox.py) also sends benchmark status, trace, and result updates to the [Control Plane callback routes](../../control-plane/src/pages/api/internal/benchmarks/). A missing job returns `404` with `error: not_found` inside FastAPI's `detail` object. See [User flows](./user-flows.md).
 
 ## Constraints that are still in force
 
@@ -37,7 +37,7 @@ The web app polls for status. When `EXEC_CONTROL_PLANE_URL` is set, the [callbac
 
 ## Process startup
 
-`create_app` in `app/main.py` builds the FastAPI app and mounts five routers: health, admin, evals, synthesis, model matcher. `lifespan` loads `Settings.from_env()`, configures structlog JSON logs, opens `JobStore`, and allocates three registries backed by that store. It resumes non-terminal jobs, then starts a lease heartbeat. Shutdown releases leases and closes the store. Tests use the same lifespan with a disposable MongoDB database (`tests/conftest.py`).
+`create_app` in `app/main.py` builds the FastAPI app and mounts five routers: health, admin, evals, synthesis, Quick Compare. `lifespan` loads `Settings.from_env()`, configures structlog JSON logs, opens `JobStore`, and allocates three registries backed by that store. It resumes non-terminal jobs, then starts a lease heartbeat. Shutdown releases leases and closes the store. Tests use the same lifespan with a disposable MongoDB database (`tests/conftest.py`).
 
 Settings prefer `EXEC_*` names and fall back to the unprefixed names the web app and the Node mock already use (`INTERNAL_SERVICE_TOKEN`, `MOCK_DEFAULT_SCENARIO`, `OPENROUTER_API_KEY`, and so on). The full table is in [Maintaining the service](./maintaining.md).
 
@@ -54,32 +54,32 @@ Each family has its own router, payload parser, registry, and runner. The HTTP s
 
 `register` overwrites a previous entry for the same id. A finished job can be submitted again. A job that is still `queued` or `running` cannot.
 
-Cancel sets the abort event and cancels the task if it is still running. Eval cancel leaves the status write to the runner. Synthesis and Model Matcher cancel also write `cancelled` in the HTTP handler when the job exists. `cancel()` returns true for any stored job, including one that already finished, so a late cancel on synthesis or Model Matcher can overwrite a terminal success. The web app only cancels while the control-plane status is `queued` or `running`.
+Cancel sets the abort event and cancels the task if it is still running. Eval cancel leaves the status write to the runner. Synthesis and Quick Compare cancel also write `cancelled` in the HTTP handler when the job exists. `cancel()` returns true for any stored job, including one that already finished, so a late cancel on synthesis or Quick Compare can overwrite a terminal success. The web app only cancels while the control-plane status is `queued` or `running`.
 
-## Evaluation path
+## Benchmark path
 
 `POST /evals/run` chooses the runner in `_mock_scenario_name`:
 
-- If `eval_config.metadata.mock_scenario` is present, look up that name in `app/jobs/evaluations/scenarios/`. Unknown names are `400` before the job is stored. The `202` body includes `scenario`.
-- If it is absent, run `EvaluationRuntime`. The `202` body includes `"mode": "runtime"`. `Settings.default_scenario` is not consulted here. The argument is unused.
+- If `eval_config.metadata.mock_scenario` is present, look up that name in `app/jobs/benchmarks/scenarios/`. Unknown names are `400` before the job is stored. The `202` body includes `scenario`.
+- If it is absent, run `BenchmarkRuntime`. The `202` body includes `"mode": "runtime"`. `Settings.default_scenario` is not consulted here. The argument is unused.
 
-The web app will still send `mock_scenario` when `MOCK_DEFAULT_SCENARIO` is set in its environment (`evaluationBackend.defaultMockScenario` in `apps/control-plane/src/lib/config.ts`). An unset web env var is what selects the runtime.
+The web app will still send `mock_scenario` when `MOCK_DEFAULT_SCENARIO` is set in its environment (`benchmarkBackend.defaultMockScenario` in `apps/control-plane/src/lib/config.ts`). An unset web env var is what selects the runtime.
 
 ### Runtime
 
-`EvaluationRuntime.run` (`app/jobs/evaluations/evaluation_runtime.py`):
+`BenchmarkRuntime.run` (`app/jobs/benchmarks/benchmark_runtime.py`):
 
 1. `DatasetNormalizer.normalize` reads `dataset.samples` or `dataset.rows`. A sample needs a string `input`. `expected_output` may be plain text or a JSON object with `expected_tools` / `tools`. An empty record list fails the job with `error_message: "empty_dataset"`. Validation issues (blank input) are logged and do not fail the job.
 2. Metrics default to `tool_accuracy`, `completion_rate`, `task_success_rate`. `matching_mode` defaults to `ordered`. `dag` is scored as `flexible`.
 3. Work units are `records × model_ids × runs_per_sample`. A semaphore caps in-flight units at `max_concurrent_records_per_run` (default 8).
 4. Each unit calls `MockInferenceClient` when `EXEC_INFERENCE_MODE=mock` (the default). Output is deterministic from `sha256(run_id:sample_index:model_id:run_index)`. The client pretends to drop a tool call about 15% of the time when more than one is expected, and mutates one argument about 10% of the time. `EXEC_INFERENCE_MODE=live` uses `ProviderInferenceClient` with the key, adapter, and base URL on the model.
-5. `EvaluationEngine.score` compares tool calls (name plus arguments) or, when there are no expected tools, token overlap with `expected_output`. `task_success_rate` is 1 when similarity is at least 0.8 on the text path. An unknown metric name is filled with `tool_accuracy`. The metric `accuracy` uses the text overlap even on the tool path.
+5. `BenchmarkEngine.score` compares tool calls (name plus arguments) or, when there are no expected tools, token overlap with `expected_output`. `task_success_rate` is 1 when similarity is at least 0.8 on the text path. An unknown metric name is filled with `tool_accuracy`. The metric `accuracy` uses the text overlap even on the tool path.
 6. `ResultAggregator` averages scores per model and ranks models by a composite. `hallucinationRate` is inverted (`1 - value`) before averaging into the composite. Rank 1 is the highest composite. Progress stays at most `0.99` until the run finishes, then `1.0`.
 7. Trace events (`agent_message`, `tool_call`, `tool_result`) are buffered in `TraceRecorder` and copied onto the job only when the run completes. A cancelled or failed runtime job has an empty trace list.
 
 ### Mock scenarios
 
-`app/jobs/evaluations/scenarios/__init__.py` sleeps, then either stores `generate_job_results` output or fails. These runners do not score samples and do not write traces.
+`app/jobs/benchmarks/scenarios/__init__.py` sleeps, then either stores `generate_job_results` output or fails. These runners do not score samples and do not write traces.
 
 | Name | Duration | End state |
 |------|----------|-----------|
@@ -100,30 +100,30 @@ The web app will still send `mock_scenario` when `MOCK_DEFAULT_SCENARIO` is set 
 
 Empty input fails immediately with `error_message` `No contexts or documents provided`. Otherwise the status walk is `queued` → `parsing` → `generating` → `ready_for_review`. Each context yields `max_goldens_per_context` drafts (default 2, max 20). `include_expected_output: false` stores an empty `expected_output`. The control plane commits drafts into a dataset after this service is done. This service never sees that commit.
 
-## Model Matcher path
+## Quick Compare path
 
-`POST /model-matcher/run` decides in the handler:
+`POST /quick-compare/run` decides in the handler:
 
 1. `metadata.mock_scenario` set: mock runner with that name.
-2. Else if `is_openrouter_model_matcher_enabled` (flag true and `openrouter_api_key` non-empty): `run_live_model_matcher`. The stored scenario name is `openrouter`.
+2. Else if `is_openrouter_quick_compare_enabled` (flag true and `openrouter_api_key` non-empty): `run_live_quick_compare`. The stored scenario name is `openrouter`.
 3. Else: mock runner with `settings.default_scenario` (default `success-realistic`).
 
-Flag lookup order in `Settings.from_env`: `FEATURE_OPENROUTER_MODEL_MATCHER`, `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER`, then the older `FEATURE_OPENROUTER_TRIALS` / `EXEC_FEATURE_OPENROUTER_TRIALS`. The first variable that is set wins. Values `true` and `1` enable it.
+Flag lookup order in `Settings.from_env`: `FEATURE_OPENROUTER_QUICK_COMPARE`, `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE`, then the older `FEATURE_OPENROUTER_TRIALS` / `EXEC_FEATURE_OPENROUTER_TRIALS`. The first variable that is set wins. Values `true` and `1` enable it.
 
 Live runs call `chat_completion` in `app/providers/openrouter_chat.py`:
 
 - Model id must contain `/` and must not start with `__id/`. Anything else raises `OpenRouterChatError` and becomes that model's `error` string.
 - Optional `context` is the system message. `prompt` is the user message.
 - Timeout defaults to 60 seconds (`openrouter_timeout_ms`).
-- Up to 4 models run at once (`MODEL_MATCHER_LIVE_CONCURRENCY`).
+- Up to 4 models run at once (`QUICK_COMPARE_LIVE_CONCURRENCY`).
 - One model failing does not fail the job. The job is `failed` only when every model fails or returns empty text. A mixed result is `completed` and `error_message` is `"N of M models failed"`.
-- `GET /model-matcher/{id}/results` requires `completed`. A fully failed job keeps `outputs` on the registry entry (visible to admin detail) but the results route returns `409`.
+- `GET /quick-compare/{id}/results` requires `completed`. A fully failed job keeps `outputs` on the registry entry (visible to admin detail) but the results route returns `409`.
 
 Mock scenario names that change behavior: `fail-run` (job fails, no outputs), `all-fail`, `partial-fail` (index 0 succeeds, the rest error), `success-fast` (20 ms per model). Any other name, including the default `success-realistic`, sleeps 80 ms per model and succeeds.
 
 ## Admin surface
 
-`app/api/admin.py` lists whatever is still in the three registries. It is for operators hitting the service directly or for a future ops view. It uses the same bearer token as the job APIs. List routes return summaries. Detail routes add the original payload, a preview of the first 5 result rows (or draft samples), and for evals the first 20 trace events. `GET /admin/overview` counts active jobs: eval and Model Matcher active means `queued` or `running`; synthesis active means `queued`, `parsing`, or `generating`. The `scenarios` field on overview is the set of `scenario_name` values currently stored on eval jobs, not the catalog from `list_scenarios()`.
+`app/api/admin.py` lists whatever is still in the three registries. It is for operators hitting the service directly or for a future ops view. It uses the same bearer token as the job APIs. List routes return summaries. Detail routes add the original payload, a preview of the first 5 result rows (or draft samples), and for evals the first 20 trace events. `GET /admin/overview` counts active jobs: eval and Quick Compare active means `queued` or `running`; synthesis active means `queued`, `parsing`, or `generating`. The `scenarios` field on overview is the set of `scenario_name` values currently stored on eval jobs, not the catalog from `list_scenarios()`.
 
 ## What this design gives up
 
@@ -133,7 +133,7 @@ Mock scenario names that change behavior: `fail-run` (job fails, no outputs), `a
 
 ## Drift monitoring
 
-Scheduled drift does not run inside this process. When an org sets `publishFunctionalAlerts`, the control plane submits a normal `POST /evals/run` for the champion and similar models, then keeps a challenger only when scores stay within tolerance. This service has no drift route. The contract and the publish flag are in [Drift monitoring jobs](./drift-jobs.md).
+Scheduled drift does not run inside this process. When an org sets `publishFunctionalAlerts`, the control plane submits a normal `POST /evals/run` for the approved model and similar models, then keeps a challenger only when scores stay within tolerance. This service has no drift route. The contract and the publish flag are in [Drift monitoring jobs](./drift-jobs.md).
 
 ## Where to change things
 
@@ -141,7 +141,7 @@ Scheduled drift does not run inside this process. When an org sets `publishFunct
 |-------------|------------|
 | Add or rename a route | `app/api/*.py`, then the matching client under `apps/control-plane/src/lib/modules/` |
 | Change submit fields | `contracts/*.schema.json`, `app/contracts/schemas.py`, the parser in `*_submit_payload.py`, the web Zod module |
-| Change scoring | `app/jobs/evaluations/evaluation_engine.py` and `tests/test_evaluation_engine.py` |
+| Change scoring | `app/jobs/benchmarks/benchmark_engine.py` and `tests/test_benchmark_engine.py` |
 | Call a real eval provider | Set `EXEC_INFERENCE_MODE=live`. The client is `ProviderInferenceClient` in `app/providers/inference_client.py` |
 | Fetch synthesis documents | `app/jobs/synthesis/synthesis_live_runner.py` when `EXEC_SYNTHESIS_MODE=live` |
 | Change how jobs are stored | `app/jobs/job_store.py`. Keep `get` / `set_status` / `cancel` behavior, including terminal-status rules in the handlers |

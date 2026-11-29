@@ -20,8 +20,8 @@ async def test_admin_overview_empty(client: AsyncClient):
     body = res.json()
     assert body["eval_jobs_total"] == 0
     assert body["synthesis_jobs_total"] == 0
-    assert body["model_matcher_jobs_total"] == 0
-    assert body["model_matcher_jobs_active"] == 0
+    assert body["quick_compare_jobs_total"] == 0
+    assert body["quick_compare_jobs_active"] == 0
     assert body["synthesis_mode"] == "mock"
     assert body["inference_mode"] == "mock"
 

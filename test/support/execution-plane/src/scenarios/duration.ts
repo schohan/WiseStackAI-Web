@@ -1,7 +1,7 @@
-/** Minimum mock job duration — mirrors real evaluation runtimes. */
+/** Minimum mock job duration — mirrors real benchmark runtimes. */
 export const MIN_JOB_DURATION_MS = 2 * 60 * 1000;
 
-/** Maximum mock job duration — mirrors real evaluation runtimes. */
+/** Maximum mock job duration — mirrors real benchmark runtimes. */
 export const MAX_JOB_DURATION_MS = 10 * 60 * 1000;
 
 /** Random duration in [2 min, 10 min] inclusive. */

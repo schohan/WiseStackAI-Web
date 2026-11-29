@@ -12,14 +12,14 @@
 
 	interface BillingLimits {
 		maxSeats?: number;
-		maxEvaluationsPerMonth?: number;
+		maxBenchmarksPerMonth?: number;
 		maxDatasetStorageMb?: number;
 		maxProjectsPerTeam?: number;
 	}
 
 	interface BillingUsage {
 		currentSeats?: number;
-		evaluationsThisMonth?: number;
+		benchmarksThisMonth?: number;
 		datasetStorageUsedMb?: number;
 	}
 
@@ -490,9 +490,9 @@
 		const specs: { label: string; used?: number; max?: number; unit: string }[] = [
 			{ label: "Seats", used: billing.usage?.currentSeats, max: billing.limits?.maxSeats, unit: "" },
 			{
-				label: "Evaluations this month",
-				used: billing.usage?.evaluationsThisMonth,
-				max: billing.limits?.maxEvaluationsPerMonth,
+				label: "Benchmarks this month",
+				used: billing.usage?.benchmarksThisMonth,
+				max: billing.limits?.maxBenchmarksPerMonth,
 				unit: "",
 			},
 			{
@@ -1301,7 +1301,7 @@
 						<h2 id="credits-title" class="text-lg font-semibold text-slate-900 dark:text-white">Add credits</h2>
 					</div>
 					<div class="modal-body space-y-3">
-						<p class="text-sm text-slate-600 dark:text-slate-400">Grant evaluation credits for a promotion or a trial.</p>
+						<p class="text-sm text-slate-600 dark:text-slate-400">Grant benchmark credits for a promotion or a trial.</p>
 						<div class="form-group">
 							<label for="credits-amount" class="form-label">Amount</label>
 							<input id="credits-amount" type="number" min="1" max="1000000" bind:value={creditsAmount} class="form-input" />

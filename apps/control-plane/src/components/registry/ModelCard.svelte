@@ -5,7 +5,7 @@
 		outputModalities: string[];
 		contextTokens: number;
 		pricing: { input1kTokens: number; output1kTokens: number; currency: string };
-		benchmarks: Record<string, number | undefined>;
+		leaderboardScores: Record<string, number | undefined>;
 		status?: string;
 		providerLabel: string;
 		catalogModelId?: string;
@@ -33,7 +33,7 @@
 	const pricing = $derived(
 		model.pricing ?? { input1kTokens: 0, output1kTokens: 0, currency: "USD" },
 	);
-	const benchmarks = $derived(model.benchmarks ?? {});
+	const leaderboardScores = $derived(model.leaderboardScores ?? {});
 
 	function formatPrice(price: number): string {
 		if (price === 0) return "—";
@@ -53,8 +53,8 @@
 		return `${Math.round(tokens / 1_000)}K`;
 	}
 
-	let topBenchmark = $derived.by(() => {
-		const entries = Object.entries(benchmarks).filter(
+	let topLeaderboardScore = $derived.by(() => {
+		const entries = Object.entries(leaderboardScores).filter(
 			([, v]) => typeof v === "number" && v > 0,
 		);
 		if (entries.length === 0) return null;
@@ -146,12 +146,12 @@
 			<span class="text-slate-600 dark:text-slate-400">
 				Context: <span class="font-medium text-slate-900 dark:text-white">{formatContext(model.contextTokens)}</span>
 			</span>
-			{#if topBenchmark}
+			{#if topLeaderboardScore}
 				<span class="text-slate-600 dark:text-slate-400">
-					{topBenchmark.name}: <span class="font-medium text-slate-900 dark:text-white">{((topBenchmark.value ?? 0) <= 1 ? (topBenchmark.value ?? 0) * 100 : (topBenchmark.value ?? 0)).toFixed(1)}%</span>
+					{topLeaderboardScore.name}: <span class="font-medium text-slate-900 dark:text-white">{((topLeaderboardScore.value ?? 0) <= 1 ? (topLeaderboardScore.value ?? 0) * 100 : (topLeaderboardScore.value ?? 0)).toFixed(1)}%</span>
 				</span>
 			{:else}
-				<span class="text-slate-400 dark:text-slate-500 text-[11px]">No benchmark match</span>
+				<span class="text-slate-400 dark:text-slate-500 text-[11px]">No leaderboard score match</span>
 			{/if}
 		</div>
 

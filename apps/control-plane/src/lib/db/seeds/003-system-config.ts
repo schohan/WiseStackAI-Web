@@ -45,18 +45,18 @@ function buildFeatureFlagEntries(): ConfigEntry[] {
 function buildPlatformDefaultEntries(): ConfigEntry[] {
   return [
     {
-      key: "evaluationTimeoutMs",
-      value: PLATFORM_DEFAULTS.evaluationTimeoutMs,
+      key: "benchmarkTimeoutMs",
+      value: PLATFORM_DEFAULTS.benchmarkTimeoutMs,
       valueType: "number",
       scope: "global",
-      description: "Default evaluation timeout in milliseconds",
+      description: "Default benchmark timeout in milliseconds",
     },
     {
-      key: "maxConcurrentEvaluationsPerOrg",
-      value: PLATFORM_DEFAULTS.maxConcurrentEvaluationsPerOrg,
+      key: "maxConcurrentBenchmarksPerOrg",
+      value: PLATFORM_DEFAULTS.maxConcurrentBenchmarksPerOrg,
       valueType: "number",
       scope: "global",
-      description: "Maximum concurrent evaluations per organization",
+      description: "Maximum concurrent benchmarks per organization",
     },
     {
       key: "maxGoldenDatasetSizeMb",

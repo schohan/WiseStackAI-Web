@@ -6,13 +6,13 @@
 **Module:** [`docs/03-modules/golden-synthesis/`](../03-modules/golden-synthesis/module-context.md)  
 **Ops view:** [`platform-ops.md`](platform-ops.md) (`/app/admin/ops#synthesis`)
 
-Golden synthesis is a **third way to create a golden dataset**. Instead of uploading finished JSON/CSV rows or copying a sample catalog, an engineer supplies source text and the platform generates **draft** input / expected-output rows for review. Committed drafts become a normal golden dataset used by custom evaluations (UC-1.7).
+Golden synthesis is a **third way to create a golden dataset**. Instead of uploading finished JSON/CSV rows or copying a sample catalog, an engineer supplies source text and the platform generates **draft** input / expected-output rows for review. Committed drafts become a normal golden dataset used by custom benchmarks (UC-1.7).
 
 ---
 
 ## Problem
 
-Teams often have domain documents (PDFs, FAQs, product copy) but not a labeled test set. Building goldens by hand is slow and blocks evaluations. Synthesis turns existing context into reviewable draft goldens so evaluations can start sooner, while a human still decides what is saved.
+Teams often have domain documents (PDFs, FAQs, product copy) but not a labeled test set. Building goldens by hand is slow and blocks benchmarks. Synthesis turns existing context into reviewable draft goldens so benchmarks can start sooner, while a human still decides what is saved.
 
 ---
 
@@ -48,7 +48,7 @@ Both synthesis paths feed the same execution-plane job. Use contexts when the te
 
 ### From documents
 
-1. Fill dataset metadata (name, optional description, scope: team / org / evaluation).
+1. Fill dataset metadata (name, optional description, scope: team / org / benchmark).
 2. Upload one or more files (`.pdf`, `.txt`, `.md`, `.docx`). Each file becomes one **context** after parse.
 3. Set synthesis options, then **Generate Goldens**.
 4. Wait until the job is `ready_for_review`.
@@ -80,7 +80,7 @@ When generation finishes, the engineer reviews each draft row (input, expected o
 3. Creates a golden dataset via the dataset module.
 4. Marks the job `committed` and stores `resultDatasetId`.
 
-Drafts are **not** a dataset until commit. The committed dataset is otherwise identical to an uploaded one and can be used in evaluations.
+Drafts are **not** a dataset until commit. The committed dataset is otherwise identical to an uploaded one and can be used in benchmarks.
 
 ### Cancel
 

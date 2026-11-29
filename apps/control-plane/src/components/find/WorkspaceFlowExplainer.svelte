@@ -70,16 +70,16 @@
 			<div class="min-w-0">
 				{#if compact}
 					<p class="text-sm text-slate-700 dark:text-slate-300">
-						A <strong class="font-medium">workspace</strong> holds prompt matches, evaluations on your data,
-						and the model you save for a scenario.
+						A <strong class="font-medium">workspace</strong> holds Quick Compares, benchmarks on your data,
+						and the model your team approves for a scenario.
 					</p>
 				{:else}
 					<p class="text-sm font-medium text-slate-900 dark:text-white mb-1">
 						What is a scenario workspace?
 					</p>
 					<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">
-						A workspace is one scenario, such as PII detection or summarization. It holds prompt
-						matches and dataset evaluations, then the model your team saves.
+						A workspace is one scenario, such as PII detection or summarization. It holds Quick
+						Compares and benchmarks on your data, then the model your team approves.
 					</p>
 					<ol class="grid gap-2 sm:grid-cols-3 text-xs text-slate-600 dark:text-slate-400">
 						<li class="flex gap-2 items-start">
@@ -88,7 +88,7 @@
 								>1</span
 							>
 							<span
-								><strong class="text-slate-800 dark:text-slate-200">Matches</strong> — run one
+								><strong class="text-slate-800 dark:text-slate-200">Quick Compares</strong> — run one
 								prompt across the models you pick</span
 							>
 						</li>
@@ -98,7 +98,7 @@
 								>2</span
 							>
 							<span
-								><strong class="text-slate-800 dark:text-slate-200">Evaluations</strong> — compare
+								><strong class="text-slate-800 dark:text-slate-200">Benchmarks</strong> — compare
 								models on a labeled dataset</span
 							>
 						</li>
@@ -108,8 +108,8 @@
 								>3</span
 							>
 							<span
-								><strong class="text-slate-800 dark:text-slate-200">Saved model</strong> — the model
-								your team keeps for this scenario</span
+								><strong class="text-slate-800 dark:text-slate-200">Approved model</strong> — the model
+								your team approves for this scenario</span
 							>
 						</li>
 					</ol>

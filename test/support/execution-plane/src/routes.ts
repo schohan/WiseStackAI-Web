@@ -9,8 +9,8 @@ import { parseEvalSubmitPayload } from "./submit-payload";
 import type { SynthesisJobRegistry } from "./synthesis-job-registry";
 import { dispatchSynthesis } from "./synthesis-routes";
 import { dispatchAdmin } from "./admin-routes";
-import type { TrialJobRegistry } from "./model-matcher-job-registry";
-import { dispatchModelMatcher } from "./model-matcher-routes";
+import type { TrialJobRegistry } from "./quick-compare-job-registry";
+import { dispatchQuickCompare } from "./quick-compare-routes";
 
 interface Context {
   config: MockConfig;
@@ -93,15 +93,15 @@ export async function dispatch(
   const synthesisCancelMatch = path.match(/^\/synthesis\/([^/]+)\/cancel$/);
 
   const trialRunMatch =
-    method === "POST" && (path === "/model-matcher/run" || path === "/trials/run");
+    method === "POST" && (path === "/quick-compare/run" || path === "/trials/run");
   const trialStatusMatch =
-    path.match(/^\/model-matcher\/([^/]+)\/status$/) ??
+    path.match(/^\/quick-compare\/([^/]+)\/status$/) ??
     path.match(/^\/trials\/([^/]+)\/status$/);
   const trialResultsMatch =
-    path.match(/^\/model-matcher\/([^/]+)\/results$/) ??
+    path.match(/^\/quick-compare\/([^/]+)\/results$/) ??
     path.match(/^\/trials\/([^/]+)\/results$/);
   const trialCancelMatch =
-    path.match(/^\/model-matcher\/([^/]+)\/cancel$/) ??
+    path.match(/^\/quick-compare\/([^/]+)\/cancel$/) ??
     path.match(/^\/trials\/([^/]+)\/cancel$/);
 
   const adminMatch = path.startsWith("/admin/");
@@ -142,7 +142,7 @@ export async function dispatch(
   }
 
   if (trialRunMatch || trialStatusMatch || trialResultsMatch || trialCancelMatch) {
-    const handled = await dispatchModelMatcher(req, res, ctx, path, method);
+    const handled = await dispatchQuickCompare(req, res, ctx, path, method);
     if (handled) return;
   }
 

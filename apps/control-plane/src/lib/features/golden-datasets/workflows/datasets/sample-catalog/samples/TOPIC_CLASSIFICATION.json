@@ -84,7 +84,7 @@
     "id": "topic_classification-04",
     "kind": "structured_output",
     "input": {
-      "text": "Feature idea: add a dark mode toggle on the evaluation dashboard."
+      "text": "Feature idea: add a dark mode toggle on the benchmark dashboard."
     },
     "expected": {
       "type": "equals",
@@ -273,7 +273,7 @@
     "id": "topic_classification-11",
     "kind": "structured_output",
     "input": {
-      "text": "What is the rate limit on POST /v1/evaluations for a bearer token?"
+      "text": "What is the rate limit on POST /v1/benchmarks for a bearer token?"
     },
     "expected": {
       "type": "equals",

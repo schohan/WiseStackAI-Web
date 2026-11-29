@@ -201,7 +201,7 @@ export class CostGuardrailService {
   async enforceSelection(input: {
     teamId?: string;
     workspaceId?: string;
-    selectionType: "recommendation" | "champion";
+    selectionType: "recommendation" | "approval";
     resourceId: ObjectId;
     modelId: string;
     costs: {

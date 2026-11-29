@@ -109,9 +109,9 @@ export class ModelScoringService {
       ...current,
       ...input,
       weights: { ...current.weights, ...(input.weights ?? {}) },
-      categoryBenchmarkKeys: {
-        ...current.categoryBenchmarkKeys,
-        ...(input.categoryBenchmarkKeys ?? {}),
+      categoryLeaderboardScoreKeys: {
+        ...current.categoryLeaderboardScoreKeys,
+        ...(input.categoryLeaderboardScoreKeys ?? {}),
       },
       version: current.version + 1,
     });

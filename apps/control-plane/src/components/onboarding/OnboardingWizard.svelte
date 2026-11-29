@@ -365,7 +365,7 @@
 				</div>
 				<h2 class="text-xl font-bold text-slate-900 dark:text-white">You're all set!</h2>
 				<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
-					Your organization includes <strong>1,000 free credits</strong> — enough to run your first evaluations.
+					Your organization includes <strong>1,000 free credits</strong> — enough to run your first benchmarks.
 					No credit card required.
 				</p>
 
@@ -399,7 +399,7 @@
 				</div>
 
 				<button class="btn btn--primary mt-8" onclick={goToWorkspaces}>
-					Run your first evaluation
+					Run your first benchmark
 				</button>
 				<button class="btn btn--ghost mt-3 text-sm" onclick={goToDashboard}>
 					Go to dashboard

@@ -62,7 +62,7 @@
 		}
 	});
 
-	const benchmarkEntries = $derived(
+	const leaderboardScoreEntries = $derived(
 		Object.entries(recommendation.performanceScores).slice(0, 5),
 	);
 
@@ -132,13 +132,13 @@
 		</div>
 
 		<!-- Benchmark scores -->
-		{#if benchmarkEntries.length > 0}
+		{#if leaderboardScoreEntries.length > 0}
 			<div>
 				<h4 class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-2">
 					Performance Scores
 				</h4>
 				<div class="space-y-2">
-					{#each benchmarkEntries as [name, score] (name)}
+					{#each leaderboardScoreEntries as [name, score] (name)}
 						<div class="flex items-center justify-between text-sm">
 							<span class="text-slate-600 dark:text-slate-300 capitalize">{name}</span>
 							<div class="flex items-center gap-2">

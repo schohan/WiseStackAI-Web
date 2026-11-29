@@ -7,17 +7,17 @@ import {
 } from "../../../test/helpers/mongodb";
 import { startMockForTest } from "../../../../../../test/support/execution-plane/src/test-harness";
 import type { MockHandle } from "../../../../../../test/support/execution-plane/src/server";
-import { EvaluationBackendClient } from "../../modules/evaluation-backend-client/evaluation-backend.client";
+import { BenchmarkBackendClient } from "../../modules/benchmark-backend-client/benchmark-backend.client";
 import { BILLING_ACCOUNTS_COLLECTION } from "../billing/workflows/accounts/billing.schema";
 import {
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
 } from "../golden-datasets/workflows/datasets/golden-dataset.schema";
 import {
-  EVALUATIONS_COLLECTION,
-  EVALUATION_RESULTS_COLLECTION,
-} from "../evaluations/workflows/runs/evaluation.schema";
-import { MODEL_MATCHERS_COLLECTION } from "../model-matcher/workflows/matcher/model-matcher.schema";
+  BENCHMARKS_COLLECTION,
+  BENCHMARK_RESULTS_COLLECTION,
+} from "../benchmarks/workflows/runs/benchmark.schema";
+import { QUICK_COMPARES_COLLECTION } from "../quick-compare/workflows/quick-compare/quick-compare.schema";
 import { STAGED_MODELS_COLLECTION } from "../model-registry/workflows/catalog/model-registry.schema";
 import { ORGANIZATIONS_COLLECTION } from "../../modules/organization/organization.schema";
 import { SYSTEM_CONFIG_COLLECTION } from "../../modules/system-config/system-config.schema";
@@ -32,8 +32,8 @@ const ENV_KEYS = [
   "MOCK_DEFAULT_SCENARIO",
   "OPENROUTER_API_KEY",
   "EXEC_OPENROUTER_API_KEY",
-  "FEATURE_OPENROUTER_MODEL_MATCHER",
-  "EXEC_FEATURE_OPENROUTER_MODEL_MATCHER",
+  "FEATURE_OPENROUTER_QUICK_COMPARE",
+  "EXEC_FEATURE_OPENROUTER_QUICK_COMPARE",
   "FEATURE_OPENROUTER_TRIALS",
   "EXEC_FEATURE_OPENROUTER_TRIALS",
 ] as const;
@@ -59,7 +59,7 @@ function restoreEnv(saved: Record<string, string | undefined>): void {
 function useLiveEnv(): void {
   for (const key of ENV_KEYS) delete process.env[key];
   process.env.OPENROUTER_API_KEY = "sk-test";
-  process.env.FEATURE_OPENROUTER_MODEL_MATCHER = "true";
+  process.env.FEATURE_OPENROUTER_QUICK_COMPARE = "true";
 }
 
 function completedSetup(modelId: string, judgeModelId?: string): ExampleSetup {
@@ -101,7 +101,7 @@ describe("example showcase cache", () => {
   it("generates example jobs while mock mode is on", async () => {
     process.env.MOCK_DEFAULT_SCENARIO = "success";
     delete process.env.OPENROUTER_API_KEY;
-    delete process.env.FEATURE_OPENROUTER_MODEL_MATCHER;
+    delete process.env.FEATURE_OPENROUTER_QUICK_COMPARE;
     const service = new ExampleShowcaseService(db);
     const cards = await service.generate(actor());
     expect(cards.length).toBeGreaterThan(0);
@@ -111,8 +111,8 @@ describe("example showcase cache", () => {
   it("refuses to clear while a job is running", async () => {
     const orgId = new ObjectId();
     await db.collection(EXAMPLE_SHOWCASES_COLLECTION).insertOne({
-      key: "evaluation:TOPIC_CLASSIFICATION",
-      kind: "evaluation",
+      key: "benchmark:TOPIC_CLASSIFICATION",
+      kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
       title: "Topic Classification",
       description: "Classify a support request.",
@@ -125,7 +125,7 @@ describe("example showcase cache", () => {
     const service = new ExampleShowcaseService(db);
     await expect(service.clear(actor())).rejects.toBeInstanceOf(ExampleInFlightError);
     const still = await db.collection(EXAMPLE_SHOWCASES_COLLECTION).findOne({
-      key: "evaluation:TOPIC_CLASSIFICATION",
+      key: "benchmark:TOPIC_CLASSIFICATION",
     });
     expect(still?.status).toBe("running");
   });
@@ -135,8 +135,8 @@ describe("example showcase cache", () => {
     const judgeModelId = new ObjectId().toString();
     const setup = completedSetup(new ObjectId().toString(), judgeModelId);
     await db.collection(EXAMPLE_SHOWCASES_COLLECTION).insertOne({
-      key: "evaluation:DOC_QA",
-      kind: "evaluation",
+      key: "benchmark:DOC_QA",
+      kind: "benchmark",
       scenarioId: "DOC_QA",
       title: "Document Q&A",
       description: "Answer a question from the passages that were retrieved for it.",
@@ -157,14 +157,14 @@ describe("example showcase cache", () => {
 
     const service = new ExampleShowcaseService(db);
     const cards = await service.generate(actor());
-    const docQa = cards.find((card) => card.key === "evaluation:DOC_QA");
+    const docQa = cards.find((card) => card.key === "benchmark:DOC_QA");
     expect(docQa?.status).toBe("completed");
     const stored = await db.collection(EXAMPLE_SHOWCASES_COLLECTION).findOne({
-      key: "evaluation:DOC_QA",
+      key: "benchmark:DOC_QA",
     });
     expect(stored?.snapshot).toMatchObject({ judgeModelId });
     expect(stored?.setup).toMatchObject({ judgeModelId });
-    const opened = await service.get("evaluation", "DOC_QA");
+    const opened = await service.get("benchmark", "DOC_QA");
     expect(opened.snapshot).toMatchObject({ judgeModelId });
   });
 
@@ -184,7 +184,7 @@ describe("example showcase cache", () => {
       updatedAt: now,
     });
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
-      key: "enableCustomEvaluation",
+      key: "enableCustomBenchmark",
       value: { mode: "all", tenantIds: [] },
       valueType: "json",
       scope: "global",
@@ -199,10 +199,10 @@ describe("example showcase cache", () => {
         maxWorkspaces: -1,
         maxGoldenDatasets: -1,
         maxDatasetStorageMb: -1,
-        maxEvaluationsPerMonth: -1,
+        maxBenchmarksPerMonth: -1,
         maxRecommendationsPerMonth: -1,
       },
-      usage: { currentSeats: 0, evaluationsThisMonth: 0, datasetStorageUsedMb: 0 },
+      usage: { currentSeats: 0, benchmarksThisMonth: 0, datasetStorageUsedMb: 0 },
       creditBalance: 40,
       status: "active",
       createdAt: now,
@@ -216,7 +216,7 @@ describe("example showcase cache", () => {
       capabilities: [],
       contextWindow: 8192,
       pricing: { input1kTokens: 0.01, output1kTokens: 0.02, currency: "USD" },
-      benchmarks: {},
+      leaderboardScores: {},
       deploymentOptions: [],
       compliance: { hipaa: false, gdpr: false, soc2: false, dataResidency: [] },
       status: "active",
@@ -226,8 +226,8 @@ describe("example showcase cache", () => {
       updatedAt: now,
     });
     await db.collection(EXAMPLE_SHOWCASES_COLLECTION).insertOne({
-      key: "evaluation:TOPIC_CLASSIFICATION",
-      kind: "evaluation",
+      key: "benchmark:TOPIC_CLASSIFICATION",
+      kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
       title: "Topic Classification",
       description: "Classify a support request into a topic and a queue.",
@@ -255,24 +255,24 @@ describe("example showcase cache", () => {
       completedAt: now,
     });
 
-    const client = new EvaluationBackendClient(mock.url, "test-token");
-    const service = new ExampleShowcaseService(db, { evaluationBackend: client });
+    const client = new BenchmarkBackendClient(mock.url, "test-token");
+    const service = new ExampleShowcaseService(db, { benchmarkBackend: client });
     const adapted = await service.startWorkspaceRun({
-      orgId, workspaceId, teamId: teamId.toString(), kind: "evaluation",
+      orgId, workspaceId, teamId: teamId.toString(), kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION", confirm: false, adapt: true, actor: actor(),
     });
-    expect(adapted).toMatchObject({ copied: true, evaluationId: expect.any(String) });
-    if (!("copied" in adapted) || !adapted.evaluationId) throw new Error("Draft was not created");
-    const adaptedId = new ObjectId(adapted.evaluationId);
-    const adaptedDraft = await db.collection(EVALUATIONS_COLLECTION).findOne({ _id: adaptedId });
+    expect(adapted).toMatchObject({ copied: true, benchmarkId: expect.any(String) });
+    if (!("copied" in adapted) || !adapted.benchmarkId) throw new Error("Draft was not created");
+    const adaptedId = new ObjectId(adapted.benchmarkId);
+    const adaptedDraft = await db.collection(BENCHMARKS_COLLECTION).findOne({ _id: adaptedId });
     expect(adaptedDraft).toMatchObject({ status: "draft", shortlistedModelIds: [modelId.toString()] });
     expect(adaptedDraft?.datasetId).toBeFalsy();
-    expect(await db.collection(EVALUATIONS_COLLECTION).countDocuments({ definitionId: adaptedId })).toBe(0);
+    expect(await db.collection(BENCHMARKS_COLLECTION).countDocuments({ definitionId: adaptedId })).toBe(0);
     const quote = await service.startWorkspaceRun({
       orgId,
       workspaceId,
       teamId: teamId.toString(),
-      kind: "evaluation",
+      kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
       confirm: false,
       actor: actor(),
@@ -286,15 +286,15 @@ describe("example showcase cache", () => {
       orgId,
       workspaceId,
       teamId: teamId.toString(),
-      kind: "evaluation",
+      kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
       confirm: true,
       actor: actor(),
     });
-    if (!("confirmRequired" in started) || started.confirmRequired || !started.evaluationId) {
+    if (!("confirmRequired" in started) || started.confirmRequired || !started.benchmarkId) {
       throw new Error("Example run was not started");
     }
-    const startedRun = await db.collection(EVALUATIONS_COLLECTION).findOne({ definitionId: new ObjectId(started.evaluationId) });
+    const startedRun = await db.collection(BENCHMARKS_COLLECTION).findOne({ definitionId: new ObjectId(started.benchmarkId) });
     expect(startedRun?.config?.metrics).toContain("routing_ticket_pass");
 
     const dataset = await db.collection(GOLDEN_DATASETS_COLLECTION).findOne({
@@ -313,16 +313,16 @@ describe("example showcase cache", () => {
       orgId,
       workspaceId,
       teamId: teamId.toString(),
-      kind: "evaluation",
+      kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
       confirm: false,
       copy: true,
       actor: actor(),
     });
     expect(copied).toMatchObject({ copied: true });
-    if ("copied" in copied && copied.evaluationId) {
-      const draft = await db.collection(EVALUATIONS_COLLECTION).findOne({
-        _id: new ObjectId(copied.evaluationId),
+    if ("copied" in copied && copied.benchmarkId) {
+      const draft = await db.collection(BENCHMARKS_COLLECTION).findOne({
+        _id: new ObjectId(copied.benchmarkId),
       });
       expect(draft?.kind).toBe("definition");
       expect(draft?.status).toBe("draft");
@@ -332,21 +332,21 @@ describe("example showcase cache", () => {
         _id: draft?.datasetId,
       });
       expect(copyDataset?.sampleId).toBeUndefined();
-      const run = await db.collection(EVALUATIONS_COLLECTION).findOne({
+      const run = await db.collection(BENCHMARKS_COLLECTION).findOne({
         organizationId: orgId,
         kind: "run",
         definitionId: draft?._id,
       });
       expect(run?.status).toBe("completed");
       expect(run?.runTrigger).toBe("example_copy");
-      const storedResults = await db.collection(EVALUATION_RESULTS_COLLECTION).find({
-        evaluationId: run?._id,
+      const storedResults = await db.collection(BENCHMARK_RESULTS_COLLECTION).find({
+        benchmarkId: run?._id,
       }).toArray();
       expect(storedResults).toHaveLength(1);
       expect(storedResults[0]?.actualOutput).toBe("billing");
     }
     const showcase = await db.collection(EXAMPLE_SHOWCASES_COLLECTION).findOne({
-      key: "evaluation:TOPIC_CLASSIFICATION",
+      key: "benchmark:TOPIC_CLASSIFICATION",
     });
     expect(showcase?.status).toBe("completed");
     expect(showcase?.snapshot).toMatchObject({
@@ -359,7 +359,7 @@ describe("example showcase cache", () => {
       orgId,
       workspaceId,
       teamId: teamId.toString(),
-      kind: "evaluation",
+      kind: "benchmark",
       scenarioId: "TOPIC_CLASSIFICATION",
       confirm: false,
       copy: true,
@@ -367,8 +367,8 @@ describe("example showcase cache", () => {
     });
     expect(again).toMatchObject({ copied: true });
     if ("copied" in copied && "copied" in again) {
-      expect(again.evaluationId).toBeTruthy();
-      expect(again.evaluationId).not.toBe(copied.evaluationId);
+      expect(again.benchmarkId).toBeTruthy();
+      expect(again.benchmarkId).not.toBe(copied.benchmarkId);
     }
     expect(
       await db.collection(GOLDEN_DATASETS_COLLECTION).countDocuments({
@@ -393,7 +393,7 @@ describe("example showcase cache", () => {
       updatedAt: now,
     });
     await db.collection(SYSTEM_CONFIG_COLLECTION).insertOne({
-      key: "enableModelMatcher",
+      key: "enableQuickCompare",
       value: { mode: "all", tenantIds: [] },
       valueType: "json",
       scope: "global",
@@ -460,7 +460,7 @@ describe("example showcase cache", () => {
     if (!("copied" in first) || !("copied" in second)) return;
     expect(first.matchId).toBeTruthy();
     expect(second.matchId).not.toBe(first.matchId);
-    const match = await db.collection(MODEL_MATCHERS_COLLECTION).findOne({
+    const match = await db.collection(QUICK_COMPARES_COLLECTION).findOne({
       _id: new ObjectId(first.matchId),
     });
     expect(match?.status).toBe("completed");

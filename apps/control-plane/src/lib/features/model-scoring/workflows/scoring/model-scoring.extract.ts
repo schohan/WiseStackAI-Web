@@ -7,7 +7,7 @@ import {
   contextTokensFromInferenceDoc,
   openRouterIdOf,
   pricingPer1kFromInferenceDoc,
-  resolveRegistryBenchmarks,
+  resolveRegistryLeaderboardScores,
 } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import { clampManualBoost } from "./model-scoring.formula";
 import type { ScoringSubject } from "./model-scoring.schema";
@@ -86,15 +86,15 @@ function manualBoostOf(doc: InferenceModelDocument): number {
 
 function generalPerformanceOf(
   doc: InferenceModelDocument,
-  benchmarks: Record<string, number>,
+  leaderboardScores: Record<string, number>,
 ): number | null {
-  const intel = benchmarks.artificialAnalysisIntelligenceIndex;
+  const intel = leaderboardScores.artificialAnalysisIntelligenceIndex;
   if (typeof intel === "number" && Number.isFinite(intel)) return intel;
   const d = doc as Record<string, unknown>;
   const aa = d.artificialAnalysis as Record<string, unknown> | undefined;
   const elo = num(aa?.elo);
   if (elo != null) return elo;
-  const numeric = Object.values(benchmarks).filter((v) => Number.isFinite(v));
+  const numeric = Object.values(leaderboardScores).filter((v) => Number.isFinite(v));
   if (numeric.length === 0) return null;
   return numeric.reduce((sum, v) => sum + v, 0) / numeric.length;
 }
@@ -108,9 +108,9 @@ export function scoringSubjectFromInferenceDoc(
   const pricing = pricingPer1kFromInferenceDoc(doc);
   const costSum = pricing.input1kTokens + pricing.output1kTokens;
   const context = contextTokensFromInferenceDoc(doc);
-  const benchmarks = resolveRegistryBenchmarks(doc);
+  const leaderboardScores = resolveRegistryLeaderboardScores(doc);
   const numericBenches: Record<string, number> = {};
-  for (const [key, value] of Object.entries(benchmarks)) {
+  for (const [key, value] of Object.entries(leaderboardScores)) {
     if (typeof value === "number" && Number.isFinite(value) && value > 0) {
       numericBenches[key] = value;
     }
@@ -128,7 +128,7 @@ export function scoringSubjectFromInferenceDoc(
     capabilities: capabilitiesFromInferenceDoc(doc),
     contextWindow: context > 0 ? context : null,
     costPer1k: costSum > 0 ? costSum : null,
-    benchmarks: numericBenches,
+    leaderboardScores: numericBenches,
     generalPerformance: generalPerformanceOf(doc, numericBenches),
     releasedAt: releasedAtOf(doc),
     manualBoost: manualBoostOf(doc),

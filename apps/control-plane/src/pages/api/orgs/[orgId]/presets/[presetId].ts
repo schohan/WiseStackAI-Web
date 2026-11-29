@@ -397,8 +397,8 @@ export async function DELETE({
         {
           error: err.message,
           code:
-            err.reason === "active_evaluations"
-              ? "WORKSPACE_HAS_ACTIVE_EVALUATIONS"
+            err.reason === "active_benchmarks"
+              ? "WORKSPACE_HAS_ACTIVE_BENCHMARKS"
               : "WORKSPACE_HAS_MONITORING",
         },
         409,

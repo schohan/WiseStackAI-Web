@@ -10,22 +10,22 @@ import { getDatabaseConfig } from "../db-config.js";
 import { runMigrations } from "./migration-runner.js";
 import { migration001InitSchema } from "./migrations/001-init-schema.js";
 import { migration002ProviderStatusActiveInactive } from "./migrations/002-provider-status-active-inactive.js";
-import { migration003EvaluationScenarios } from "./migrations/003-evaluation-scenarios.js";
+import { migration003BenchmarkScenarios } from "./migrations/003-benchmark-scenarios.js";
 import { migration004BackfillTeamScopedData } from "./migrations/004-backfill-team-scoped-data.js";
-import { migration005EvaluationStatusQueued } from "./migrations/005-evaluation-status-queued.js";
+import { migration005BenchmarkStatusQueued } from "./migrations/005-benchmark-status-queued.js";
 import { migration006PresetStatus } from "./migrations/006-preset-status.js";
 import { migration007WorkspaceEvalDatasetScope } from "./migrations/007-workspace-eval-dataset-scope.js";
 import { migration008BillingMaxWorkspaces } from "./migrations/008-billing-max-workspaces.js";
 import { migration009BackfillOrgMemberTeamMemberships } from "./migrations/009-backfill-org-member-team-memberships.js";
 import { migration010RenameModelsToStagedModels } from "./migrations/010-rename-models-to-staged-models.js";
 import { migration011RemoveStagedModelSupportFlags } from "./migrations/011-remove-staged-model-support-flags.js";
-import { migration012EvaluationDefinitionRuns } from "./migrations/012-evaluation-definition-runs.js";
+import { migration012BenchmarkDefinitionRuns } from "./migrations/012-benchmark-definition-runs.js";
 import { migration013RegistryRefreshJobs } from "./migrations/013-registry-refresh-jobs.js";
 import { migration014InferencePricingFromStaged } from "./migrations/014-inference-pricing-from-staged.js";
 import { migration015InferenceEnrichmentFromStaged } from "./migrations/015-inference-enrichment-from-staged.js";
 import { migration016ModelScoring } from "./migrations/016-model-scoring.js";
 import { migration017ModelTrials } from "./migrations/017-model-trials.js";
-import { migration018RenameModelTrialsToModelMatcher } from "./migrations/018-rename-model-trials-to-model-matcher.js";
+import { migration018RenameModelTrialsToQuickCompare } from "./migrations/018-rename-model-trials-to-quick-compare.js";
 import { migration019RegistryRefreshOutcomes } from "./migrations/019-registry-refresh-outcomes.js";
 import { migration020FinopsWorkloadProfiles } from "./migrations/020-finops-workload-profiles.js";
 import { migration021FinopsPortfolioGuardrails } from "./migrations/021-finops-portfolio-guardrails.js";
@@ -38,30 +38,30 @@ import { migration027BillingCommerceEvents } from "./migrations/027-billing-comm
 import { migration028PlatformJobs } from "./migrations/028-platform-jobs.js";
 import { migration029CreditSpendIndexes } from "./migrations/029-credit-spend-indexes.js";
 import { migration030SpendMemberAndProviderCost } from "./migrations/030-spend-member-and-provider-cost.js";
-import { migration031EvaluationResultTraces } from "./migrations/031-evaluation-result-traces.js";
-import { migration032EvaluationGovernance } from "./migrations/032-evaluation-governance.js";
+import { migration031BenchmarkResultTraces } from "./migrations/031-benchmark-result-traces.js";
+import { migration032BenchmarkGovernance } from "./migrations/032-benchmark-governance.js";
 import { migration033ExampleShowcases } from "./migrations/033-example-showcases.js";
 import { migration034AmazonBedrockLabel } from "./migrations/034-amazon-bedrock-label.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
   migration002ProviderStatusActiveInactive,
-  migration003EvaluationScenarios,
+  migration003BenchmarkScenarios,
   migration004BackfillTeamScopedData,
-  migration005EvaluationStatusQueued,
+  migration005BenchmarkStatusQueued,
   migration006PresetStatus,
   migration007WorkspaceEvalDatasetScope,
   migration008BillingMaxWorkspaces,
   migration009BackfillOrgMemberTeamMemberships,
   migration010RenameModelsToStagedModels,
   migration011RemoveStagedModelSupportFlags,
-  migration012EvaluationDefinitionRuns,
+  migration012BenchmarkDefinitionRuns,
   migration013RegistryRefreshJobs,
   migration014InferencePricingFromStaged,
   migration015InferenceEnrichmentFromStaged,
   migration016ModelScoring,
   migration017ModelTrials,
-  migration018RenameModelTrialsToModelMatcher,
+  migration018RenameModelTrialsToQuickCompare,
   migration019RegistryRefreshOutcomes,
   migration020FinopsWorkloadProfiles,
   migration021FinopsPortfolioGuardrails,
@@ -74,8 +74,8 @@ const ALL_MIGRATIONS = [
   migration028PlatformJobs,
   migration029CreditSpendIndexes,
   migration030SpendMemberAndProviderCost,
-  migration031EvaluationResultTraces,
-  migration032EvaluationGovernance,
+  migration031BenchmarkResultTraces,
+  migration032BenchmarkGovernance,
   migration033ExampleShowcases,
   migration034AmazonBedrockLabel,
 ];

@@ -30,12 +30,12 @@ function envBool(key: string): boolean {
   return raw === "true" || raw === "1";
 }
 
-function envOpenRouterModelMatcherFlag(): boolean {
+function envOpenRouterQuickCompareFlag(): boolean {
   const keys = [
-    "FEATURE_OPENROUTER_MODEL_MATCHER",
+    "FEATURE_OPENROUTER_QUICK_COMPARE",
     "FEATURE_OPENROUTER_TRIALS",
     "EXEC_FEATURE_OPENROUTER_TRIALS",
-    "EXEC_FEATURE_OPENROUTER_MODEL_MATCHER",
+    "EXEC_FEATURE_OPENROUTER_QUICK_COMPARE",
   ] as const;
   for (const key of keys) {
     if (process.env[key] !== undefined) {
@@ -51,7 +51,7 @@ export interface MockConfig {
   internalServiceToken: string;
   defaultScenario: string;
   logLevel: string;
-  featureOpenRouterModelMatcher: boolean;
+  featureOpenRouterQuickCompare: boolean;
   openRouterApiKey?: string;
   openRouterChatUrl: string;
   openRouterHttpReferer: string;
@@ -61,16 +61,16 @@ export interface MockConfig {
   openRouterFetch?: typeof fetch;
 }
 
-export function isOpenRouterModelMatcherEnabled(config: MockConfig): boolean {
-  return config.featureOpenRouterModelMatcher && Boolean(config.openRouterApiKey);
+export function isOpenRouterQuickCompareEnabled(config: MockConfig): boolean {
+  return config.featureOpenRouterQuickCompare && Boolean(config.openRouterApiKey);
 }
 
 /** Live chat when the feature flag is on and a key is available from env or the request. */
-export function shouldRunLiveModelMatcher(
+export function shouldRunLiveQuickCompare(
   config: MockConfig,
   payload: { models: Array<{ api_key?: string }> },
 ): boolean {
-  if (!config.featureOpenRouterModelMatcher) return false;
+  if (!config.featureOpenRouterQuickCompare) return false;
   if (config.openRouterApiKey) return true;
   return payload.models.some((model) => Boolean(model.api_key));
 }
@@ -87,8 +87,8 @@ export function loadConfig(overrides: Partial<MockConfig> = {}): MockConfig {
     defaultScenario:
       overrides.defaultScenario ?? envStr("MOCK_DEFAULT_SCENARIO", "success-realistic"),
     logLevel: overrides.logLevel ?? envStr("MOCK_LOG_LEVEL", "info"),
-    featureOpenRouterModelMatcher:
-      overrides.featureOpenRouterModelMatcher ?? envOpenRouterModelMatcherFlag(),
+    featureOpenRouterQuickCompare:
+      overrides.featureOpenRouterQuickCompare ?? envOpenRouterQuickCompareFlag(),
     openRouterApiKey: apiKey && apiKey.length > 0 ? apiKey : undefined,
     openRouterChatUrl:
       overrides.openRouterChatUrl ??

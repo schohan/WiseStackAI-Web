@@ -8,7 +8,7 @@
 
 ## 1. Executive summary
 
-**WiseStackAI** is a **vendor-neutral decision intelligence platform** for enterprise AI teams. It replaces weeks of fragmented research and one-off evaluations with a **single system of record**: a continuously updated model registry, scenario-based presets, progressive model discovery, workload-grounded evaluation (**golden datasets**, including **AI synthesis** of draft goldens from documents or context text), **multi-dimensional** comparison (performance, cost, latency, scenario fit), and **three-tier** recommendations (Performance, Budget, Balanced). Superadmins operate **Platform Ops** for cross-tenant eval and synthesis jobs. The product reduces time-to-decision, surfaces overspend, and supports governance through **audit trails**, **drift/new-model watch**, and (in higher tiers) **compliance and FinOps** capabilities.
+**WiseStackAI** is a **vendor-neutral decision intelligence platform** for enterprise AI teams. It replaces weeks of fragmented research and one-off benchmarks with a **single system of record**: a continuously updated model registry, scenario-based presets, progressive model discovery, workload-grounded benchmark (**golden datasets**, including **AI synthesis** of draft goldens from documents or context text), **multi-dimensional** comparison (performance, cost, latency, scenario fit), and **three-tier** recommendations (Performance, Budget, Balanced). Superadmins operate **Platform Ops** for cross-tenant eval and synthesis jobs. The product reduces time-to-decision, surfaces overspend, and supports governance through **audit trails**, **drift/new-model watch**, and (in higher tiers) **compliance and FinOps** capabilities.
 
 **One-line value:** Define a scenario once; improve recommendations as evidence grows; keep final model choices current as the LLM market changes.
 
@@ -21,7 +21,7 @@ Enterprises face a fast-moving market (**100+ models, 20+ providers**), **no sin
 | # | Pain | Effect |
 |---|------|--------|
 | P1 | Decision complexity at scale | 40–80 hours of research per new AI initiative |
-| P2 | Re-evaluation burden | Golden-set reruns and compute cost; “best” choice goes stale quickly |
+| P2 | Re-benchmark burden | Golden-set reruns and compute cost; “best” choice goes stale quickly |
 | P3 | Compliance and governance risk | Manual mapping of HIPAA, GDPR, SOC2, residency, etc. |
 | P4 | Cost leakage | Typical 3–5× overspend from poor model–provider fit |
 | P5 | Fragmented tooling | Spreadsheets, Slack, tribal knowledge; weak auditability |
@@ -46,7 +46,7 @@ Roles below map to RBAC and primary workflows. Full behavior: [`personas.md`](..
 | **Superadmin** | Platform operator (WiseStackAI) | Tenants, global registry, system health, **Platform Ops** (eval/synthesis/execution-plane jobs), cross-org billing admin |
 | **Org Admin** | Customer org administrator | Users, teams, billing/SSO (where applicable), org settings |
 | **Engineering Leader** | CTO / VP Eng / Head of AI | Executive visibility, approve high-stakes recommendations, exports |
-| **AI/ML Engineer** | IC / data scientist | Presets, golden datasets, evaluations, analysis, traces |
+| **AI/ML Engineer** | IC / data scientist | Presets, golden datasets, benchmarks, analysis, traces |
 | **Platform Lead** | Platform / MLOps | Policies, guardrails, drift config, org-wide oversight |
 | **Finance User** | FinOps / procurement | TCO views, forecasts, financial exports (tier-dependent) |
 
@@ -65,12 +65,12 @@ Internal and system prerequisites: tenant provisioning, global model registry cu
 ### Tier 1 — Team plan (MVP)
 
 **Problems emphasized:** P1, P2.  
-**Core outcomes:** Onboarding; **scenario-based model discovery**; **scenario presets**; candidate **model selections**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets** (upload, sample catalog, or **golden synthesis** from documents/contexts); **custom evaluation**; final model selection per scenario; **share/export results**; **decision history**; org **user/role** management.
+**Core outcomes:** Onboarding; **scenario-based model discovery**; **scenario presets**; candidate **model selections**; **multi-dimensional analysis**; **three-tier recommendations**; **golden datasets** (upload, sample catalog, or **golden synthesis** from documents/contexts); **custom benchmark**; final model selection per scenario; **share/export results**; **decision history**; org **user/role** management.
 
 ### Tier 2 — Platform / FinOps
 
 **Problems emphasized:** P4, P2 (via drift). **Prerequisite:** Tier 1.  
-**Core outcomes:** **TCO dashboard**; **cost simulation/forecasting**; **cost guardrails**; scheduled **drift/new-model watch** and alerts for selected evaluations/final scenario models; **financial report export**; **multi-scenario presets**; **purchase/upgrade** flows (paid plans, credits, subscription management, optional drift add-on — **UC-P.1–UC-P.5**).
+**Core outcomes:** **TCO dashboard**; **cost simulation/forecasting**; **cost guardrails**; scheduled **drift/new-model watch** and alerts for selected benchmarks/final scenario models; **financial report export**; **multi-scenario presets**; **purchase/upgrade** flows (paid plans, credits, subscription management, optional drift add-on — **UC-P.1–UC-P.5**).
 
 ### Tier 3 — Enterprise governance
 
@@ -86,7 +86,7 @@ These themes cut across tiers; implementation is gated by tier and feature flags
 1. **Continuous model registry** — Providers and models with pricing, capabilities, benchmarks, compliance metadata; kept current for trustworthy recommendations.
 2. **Scenario presets & matching** — Encode an application scenario once; get an initial answer with limited input and improve ranking as more data is added.
 3. **Candidate model selection & final model list** — Let users select models for a scenario, evaluate those candidates, and promote recommended models into the final scenario list.
-4. **Evaluation on golden data** — Application-specific signal instead of generic benchmarks alone; if no model selection exists, evaluations can run on all models matching the scenario preset.
+4. **Benchmark on golden data** — Application-specific signal instead of generic benchmarks alone; if no model selection exists, benchmarks can run on all models matching the scenario preset.
 5. **Golden synthesis** — Generate draft goldens from uploaded documents or pasted context groups, human-review, then commit as a versioned dataset (**UC-1.12**). Detail: [`golden-synthesis.md`](../00-product/golden-synthesis.md).
 6. **Multi-dimensional analysis & three-tier recommendations** — Explicit trade-offs (performance, budget, balanced).
 7. **Decision history & reporting** — Shareable outputs and traceability for leaders and cross-team learning.
@@ -98,7 +98,7 @@ Non-functional expectations called out in platform specs include **multi-tenant 
 
 ### 6.1 Browse models by task
 
-The Model Registry and evaluation model picker let users filter models by the work they need to do. A category click immediately shows offerings that match any task in that category. Selecting a task narrows the results further. Task discovery works alongside search and existing filters, and models can appear in multiple categories.
+The Model Registry and benchmark model picker let users filter models by the work they need to do. A category click immediately shows offerings that match any task in that category. Selecting a task narrows the results further. Task discovery works alongside search and existing filters, and models can appear in multiple categories.
 
 1. **Search & RAG** — semantic search with embeddings, reranking, and answers grounded in retrieved sources.
 2. **Chat & Text Generation** — chat, writing, summarization, and translation.
@@ -126,8 +126,8 @@ Metrics should be validated with product analytics and customer research; target
 | Speed | Reduction in time from “new scenario” to model selection/final decision vs. baseline research |
 | Cost | Identified savings or avoidance from better model fit; forecast accuracy (FinOps) |
 | Risk | Compliance filtering coverage; audit completeness for reviewed decisions |
-| Adoption | Active scenario presets, model selections, evaluations, golden datasets (upload and synthesis commits), final model lists, and returning use (not one-off) |
-| Continuity | Watches configured, drift/new-model alerts acknowledged, and follow-up evaluations when relevant |
+| Adoption | Active scenario presets, model selections, benchmarks, golden datasets (upload and synthesis commits), final model lists, and returning use (not one-off) |
+| Continuity | Watches configured, drift/new-model alerts acknowledged, and follow-up benchmarks when relevant |
 
 ---
 

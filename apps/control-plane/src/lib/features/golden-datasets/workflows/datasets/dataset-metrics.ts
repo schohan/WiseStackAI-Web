@@ -1,10 +1,10 @@
-import { EVALUATION_SCENARIO_SEEDS } from "../../../../modules/evaluation-scenarios/evaluation-scenario.catalog";
+import { BENCHMARK_SCENARIO_SEEDS } from "../../../../modules/benchmark-scenarios/benchmark-scenario.catalog";
 import {
   AVAILABLE_METRICS,
   RETRIEVER_METRIC_IDS,
-} from "../../../evaluations/workflows/runs/evaluation.schema";
-import { parseTicketRoutingOutput, TICKET_ROUTING_METRIC_IDS } from "../../../evaluations/workflows/runs/ticket-routing";
-import { datasetFamilyForScenarioCategory } from "../../../../modules/evaluation-scenarios/scenario-capability-match";
+} from "../../../benchmarks/workflows/runs/benchmark.schema";
+import { parseTicketRoutingOutput, TICKET_ROUTING_METRIC_IDS } from "../../../benchmarks/workflows/runs/ticket-routing";
+import { datasetFamilyForScenarioCategory } from "../../../../modules/benchmark-scenarios/scenario-capability-match";
 import type { DatasetFamily, GoldenDatasetSample } from "./golden-dataset.schema";
 import { getCatalogEntry } from "./sample-catalog";
 import { presentSample, profileSamples, retrieverMetricsAvailable } from "./dataset-profile";
@@ -105,7 +105,7 @@ export function metricPackForFamily(family: DatasetFamily, samples: GoldenDatase
 
 function familyOf(samples: GoldenDatasetSample[] | undefined, sampleId?: string): DatasetFamily | undefined {
 	if (sampleId) {
-		const scenario = EVALUATION_SCENARIO_SEEDS.find((item) => item.id === sampleId);
+		const scenario = BENCHMARK_SCENARIO_SEEDS.find((item) => item.id === sampleId);
 		if (scenario) return datasetFamilyForScenarioCategory(scenario.category);
 	}
 	if (!samples?.length) return undefined;
@@ -118,7 +118,7 @@ function familyOf(samples: GoldenDatasetSample[] | undefined, sampleId?: string)
 
 function metricsFromSampleCatalog(sampleId: string, samples?: GoldenDatasetSample[]): string[] {
 	const entry = getCatalogEntry(sampleId);
-	const scenario = EVALUATION_SCENARIO_SEEDS.find((item) => item.id === sampleId);
+	const scenario = BENCHMARK_SCENARIO_SEEDS.find((item) => item.id === sampleId);
 	const family = scenario ? datasetFamilyForScenarioCategory(scenario.category) : undefined;
 	const pack = family ? metricPackForFamily(family, samples ?? []) : [];
 	const fromCatalog = entry?.evaluationCriteria ?? [];
@@ -138,7 +138,7 @@ function metricsFromRowTags(samples: GoldenDatasetSample[], family?: DatasetFami
 }
 
 /**
- * Suggest evaluation metrics from the dataset family.
+ * Suggest benchmark metrics from the dataset family.
  * Custom datasets without a recognized family or metric-like tags return [].
  */
 export function inferSuggestedMetrics(

@@ -33,7 +33,7 @@ No public routes — RBAC is internal middleware.
 
 RBAC itself does not check permissions — it **is** the permission checker. The RBAC seed data (SYS-3) creates the following system permissions:
 
-`org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `evaluation.run`, `evaluation.read`, `evaluation.export`, `modelMatcher.run`, `modelMatcher.read`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
+`org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `benchmark.run`, `benchmark.read`, `benchmark.export`, `quickCompare.run`, `quickCompare.read`, `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
 
 ## Invariants
 
@@ -51,9 +51,9 @@ RBAC itself does not check permissions — it **is** the permission checker. The
 | `superadmin` | System-wide | All permissions |
 | `org_admin` | Organization | org.manage, team.create/manage/delete, member.invite/remove/manage, billing.manage, audit.read, apikey.create/revoke |
 | `org_member` | Organization | team.view, project.create/read, preset.read, model.browse, audit.read (own team) |
-| `team_admin` | Team | project.create/update/delete, member.invite, preset.create/update, dataset.create/update, evaluation.run |
-| `team_member` | Team | project.create/read/update, preset.create/read, dataset.create/read, evaluation.run/read |
-| `viewer` | Organization | project.read, preset.read, dataset.read, evaluation.read, compliance.view, billing.view, audit.read, report.export |
+| `team_admin` | Team | project.create/update/delete, member.invite, preset.create/update, dataset.create/update, benchmark.run |
+| `team_member` | Team | project.create/read/update, preset.create/read, dataset.create/read, benchmark.run/read |
+| `viewer` | Organization | project.read, preset.read, dataset.read, benchmark.read, compliance.view, billing.view, audit.read, report.export |
 
 ## Key Files
 

@@ -2,21 +2,21 @@
 	import WorkspaceWorkList from "./WorkspaceWorkList.svelte";
 	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
-	import { startEvaluationHref } from "../../lib/find";
+	import { startBenchmarkHref } from "../../lib/find";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
-	import EvaluationDefinitionList from "../../lib/features/evaluations/ui/EvaluationDefinitionList.svelte";
-	import { listWorkspaceEvaluations } from "../../lib/features/evaluations/ui/evaluation-api";
+	import BenchmarkDefinitionList from "../../lib/features/benchmarks/ui/BenchmarkDefinitionList.svelte";
+	import { listWorkspaceBenchmarks } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
-	import type { ScenarioWorkspace, WorkspaceEvaluation } from "../../lib/find";
+	import type { ScenarioWorkspace, WorkspaceBenchmark } from "../../lib/find";
 
 	interface Props {
 		orgId: string;
 		workspaceId: string;
 		activeTeamId?: string;
 		activeTeamName?: string;
-		showMatcher: boolean;
-		canRunEvaluations: boolean;
+		showQuickCompare: boolean;
+		canRunBenchmarks: boolean;
 	}
 
 	let {
@@ -24,12 +24,12 @@
 		workspaceId,
 		activeTeamId,
 		activeTeamName,
-		showMatcher,
-		canRunEvaluations,
+		showQuickCompare,
+		canRunBenchmarks,
 	}: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
-	let evaluations = $state<WorkspaceEvaluation[]>([]);
+	let benchmarks = $state<WorkspaceBenchmark[]>([]);
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	const views = [
@@ -42,14 +42,14 @@
 	let view = $state<View>(requestedView === "archived" || requestedView === "attention" ? requestedView : "active");
 	let loadSeq = 0;
 	const archivedView = $derived(view === "archived");
-	const visibleEvaluations = $derived(view === "attention" ? evaluations.filter((evaluation) => {
-		const latestStatus = evaluation.runs?.[0]?.status;
-		return evaluation.status === "draft" || latestStatus === "failed" ||
-			(!evaluation.championSelection && latestStatus === "completed");
-	}) : evaluations);
+	const visibleBenchmarks = $derived(view === "attention" ? benchmarks.filter((benchmark) => {
+		const latestStatus = benchmark.runs?.[0]?.status;
+		return benchmark.status === "draft" || latestStatus === "failed" ||
+			(!benchmark.approvedModel && latestStatus === "completed");
+	}) : benchmarks);
 	const canCreate = $derived(
 		!loading && !error && workspace && !isArchivedWorkspace(workspace) &&
-		canRunEvaluations && !archivedView,
+		canRunBenchmarks && !archivedView,
 	);
 
 	async function load(archived: boolean, quiet = false) {
@@ -59,11 +59,11 @@
 		try {
 			const [{ workspace: ws }, evals] = await Promise.all([
 				fetchWorkspace(orgId, workspaceId),
-				listWorkspaceEvaluations(orgId, workspaceId, { archived }),
+				listWorkspaceBenchmarks(orgId, workspaceId, { archived }),
 			]);
 			if (seq !== loadSeq) return;
 			workspace = ws;
-			evaluations = evals;
+			benchmarks = evals;
 		} catch (err) {
 			if (seq !== loadSeq) return;
 			error = err instanceof Error ? err.message : "Failed to load workspace";
@@ -93,7 +93,7 @@
 
 {#snippet createAction()}
 	{#if canCreate}
-		<a href={startEvaluationHref(workspaceId)} class="btn btn--primary text-sm">New evaluation</a>
+		<a href={startBenchmarkHref(workspaceId)} class="btn btn--primary text-sm">New benchmark</a>
 	{/if}
 {/snippet}
 
@@ -107,20 +107,20 @@
 	chrome="overview"
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceWorkNav {workspaceId} current="evaluations" showEvaluations={true} {showMatcher} actions={createAction} />
+	<WorkspaceWorkNav {workspaceId} current="benchmarks" showBenchmarks={true} {showQuickCompare} actions={createAction} />
 	<WorkspaceTabPanel>
 		<WorkspaceWorkList
-			title="Evaluations"
+			title="Benchmarks"
 
 			{loading}
 			{error}
 			onRetry={() => load(view === "archived")}
-			empty={visibleEvaluations.length === 0}
-			emptyTitle={archivedView ? "No archived evaluations" : view === "attention" ? "Nothing needs attention" : "No evaluations yet"}
+			empty={visibleBenchmarks.length === 0}
+			emptyTitle={archivedView ? "No archived benchmarks" : view === "attention" ? "Nothing needs attention" : "No benchmarks yet"}
 			emptyDescription={view === "active" ? "Compare models on a labeled dataset." : undefined}
 		>
 			{#snippet filters()}
-				<div class="flex flex-wrap gap-2" role="group" aria-label="Evaluations list">
+				<div class="flex flex-wrap gap-2" role="group" aria-label="Benchmarks list">
 					{#each views as option (option.id)}
 						<button type="button" class="rounded-full px-3 py-1.5 text-xs font-medium {view === option.id ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900' : 'bg-slate-100 text-slate-700 dark:bg-gray-800 dark:text-slate-200'}"
 							aria-pressed={view === option.id} onclick={() => setView(option.id)}>{option.label}</button>
@@ -128,13 +128,13 @@
 				</div>
 			{/snippet}
 			{#snippet emptyAction()}
-				{#if canCreate}<a href={startEvaluationHref(workspaceId)} class="btn btn--secondary text-sm">New evaluation</a>{/if}
+				{#if canCreate}<a href={startBenchmarkHref(workspaceId)} class="btn btn--secondary text-sm">New benchmark</a>{/if}
 			{/snippet}
-			<EvaluationDefinitionList
+			<BenchmarkDefinitionList
 				{orgId}
 				{workspaceId}
-				evaluations={visibleEvaluations}
-				canRun={canRunEvaluations}
+				benchmarks={visibleBenchmarks}
+				canRun={canRunBenchmarks}
 				view={archivedView ? "archived" : "active"}
 				onChanged={() => load(view === "archived", true)}
 			/>

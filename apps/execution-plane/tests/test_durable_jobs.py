@@ -12,8 +12,8 @@ from httpx import AsyncClient
 
 from app.config import Settings
 from app.contracts.schemas import EvalSubmitPayload, GoldenSynthesisRequest, ModelMeta
-from app.jobs.evaluations.evaluation_runtime import EvaluationRuntime
-from app.jobs.evaluations.job_registry import JobRegistry
+from app.jobs.benchmarks.benchmark_runtime import BenchmarkRuntime
+from app.jobs.benchmarks.job_registry import JobRegistry
 from app.jobs.job_store import CallbackOutboxItem, JobSnapshot, JobStore
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
 from app.jobs.synthesis.synthesis_live_runner import run_live_synthesis
@@ -253,7 +253,7 @@ async def test_runtime_resumes_after_a_committed_unit(mongo_job_uri: str) -> Non
             },
         )
         counter = _CountingInference()
-        runtime = EvaluationRuntime(
+        runtime = BenchmarkRuntime(
             payload=payload,
             registry=registry,
             abort_event=entry.abort_event,
@@ -301,7 +301,7 @@ async def test_provider_client_uses_the_injected_transport() -> None:
     )
     response = await client.infer(
         record=__import__(
-            "app.jobs.evaluations.dataset_normalizer", fromlist=["NormalizedRecord"]
+            "app.jobs.benchmarks.dataset_normalizer", fromlist=["NormalizedRecord"]
         ).NormalizedRecord(index=0, input="2+2", expected_output="4"),
         model=ModelMeta(
             model_id="mongo-id",

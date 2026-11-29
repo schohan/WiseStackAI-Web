@@ -60,12 +60,12 @@ test.describe("Org Admin — F-20: Drift tracking add-on", () => {
   });
 });
 
-test.describe("AI/ML Engineer — F-21: Credit balance and evaluations", () => {
+test.describe("AI/ML Engineer — F-21: Credit balance and benchmarks", () => {
   test.beforeEach(async ({ page }) => {
     await loginAs(page, auth.orgAdmin.email, auth.orgAdmin.password);
   });
 
-  test("E2E-F21-001 — View balance and use credits for evaluation", async ({ page }) => {
+  test("E2E-F21-001 — View balance and use credits for benchmark", async ({ page }) => {
     await page.goto("/app");
     await expect(page.getByText(/credit|balance/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
 
@@ -73,7 +73,7 @@ test.describe("AI/ML Engineer — F-21: Credit balance and evaluations", () => {
     await expect(page.getByText(/credit|balance|usage/i)).toBeVisible({ timeout: 10_000 }).catch(() => {});
 
     await page.goto("/app/workspaces?filter=all");
-    const newEvalBtn = page.getByRole("button", { name: /new evaluation|run evaluation/i });
+    const newEvalBtn = page.getByRole("button", { name: /new benchmark|run benchmark/i });
     if (await newEvalBtn.isVisible()) {
       await newEvalBtn.click();
       await expect(page.getByText(/credit|cost|estimated/i)).toBeVisible({ timeout: 5_000 }).catch(() => {});

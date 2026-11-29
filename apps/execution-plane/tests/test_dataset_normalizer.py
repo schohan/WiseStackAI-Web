@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from app.jobs.evaluations.dataset_normalizer import (
+from app.jobs.benchmarks.dataset_normalizer import (
     DatasetNormalizer,
     retrieved_context_texts,
     user_query_text,

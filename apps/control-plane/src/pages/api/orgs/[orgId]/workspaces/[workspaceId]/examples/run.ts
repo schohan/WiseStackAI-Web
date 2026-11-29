@@ -30,7 +30,7 @@ export async function POST({ request, params }: APIContext): Promise<Response> {
   if (!teamId || !ObjectId.isValid(teamId)) {
     return exampleJson({ error: "teamId is required", code: "VALIDATION_ERROR" }, 400);
   }
-  const permission = kind === "model-match" ? "modelMatcher.run" : "evaluation.run";
+  const permission = kind === "model-match" ? "quickCompare.run" : "benchmark.run";
   const allowed = await requirePermission(db, session.user.id, orgId, permission);
   if (allowed instanceof Response) return allowed;
   const resolvedTeamId = await resolveTeamIdForRequest(db, request, orgId, session.user.id, teamId);

@@ -31,7 +31,7 @@
 	}
 
 	interface PerformanceDimension {
-		benchmark: string;
+		leaderboardScore: string;
 		scores: PerformanceScore[];
 	}
 
@@ -151,9 +151,9 @@
 		if (!result) return null;
 
 		if (key.startsWith("perf:")) {
-			const benchmark = key.slice(5);
+			const leaderboardScore = key.slice(5);
 			const dim = result.dimensions.performance.find(
-				(d) => d.benchmark === benchmark,
+				(d) => d.leaderboardScore === leaderboardScore,
 			);
 			const score = dim?.scores.find((s) => s.modelId === modelId);
 			return score?.normalized ?? null;

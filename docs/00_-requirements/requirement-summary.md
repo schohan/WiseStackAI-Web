@@ -18,7 +18,7 @@ WiseStackAI helps enterprise AI teams choose the right LLM by combining:
 - Three recommendation options: **Performance**, **Budget**, and **Balanced**.
 - Decision history, exports, audit trails, drift monitoring, and governance workflows.
 
-The platform is a decision and evaluation system. It is not a production inference proxy, and it does not track customer usage billing for production inference traffic.
+The platform is a decision and benchmark system. It is not a production inference proxy, and it does not track customer usage billing for production inference traffic.
 
 ---
 
@@ -31,23 +31,23 @@ The backend application owns long-running work, trusted data, and system-of-reco
 - Maintain the global model and provider registry.
 - Crawl or ingest model pricing, benchmark scores, latency, capability, provider status, compliance flags, data quality, and deprecation metadata.
 - Expose public configuration so the web app can self-configure feature flags, supported filters, tier limits, and other runtime settings.
-- Store organizations, teams, users, roles, projects, presets, datasets, evaluations, reports, billing state, audit logs, alerts, and integrations.
-- Execute evaluations against golden datasets through background jobs.
-- Score evaluation results and generate Performance, Budget, and Balanced recommendations.
-- Generate reports asynchronously, including evaluation, financial, compliance, and audit-ready reports.
-- Run scheduled drift/new-model watches against selected evaluations and final scenario model selections.
-- Send notifications for evaluation completion, drift alerts, billing events, and report readiness.
+- Store organizations, teams, users, roles, projects, presets, datasets, benchmarks, reports, billing state, audit logs, alerts, and integrations.
+- Execute benchmarks against golden datasets through background jobs.
+- Score benchmark results and generate Performance, Budget, and Balanced recommendations.
+- Generate reports asynchronously, including benchmark, financial, compliance, and audit-ready reports.
+- Run scheduled drift/new-model watches against selected benchmarks and final scenario model selections.
+- Send notifications for benchmark completion, drift alerts, billing events, and report readiness.
 - Enforce tenant isolation, permissions, tier limits, audit logging, and immutable decision history.
 
 ### Web App Responsibilities
 
 The web app owns the user-facing workflows and presentation layer:
 
-- Render onboarding, dashboards, settings, registry, presets, datasets, evaluations, reports, billing, and governance screens.
+- Render onboarding, dashboards, settings, registry, presets, datasets, benchmarks, reports, billing, and governance screens.
 - Let users browse, search, filter, compare, and inspect models from backend-provided registry data.
-- Let users create and manage scenario presets, select candidate models, upload and version golden datasets, configure evaluations, promote final model selections, and request exports.
-- Trigger backend actions through APIs, such as creating evaluations, requesting reports, configuring drift monitoring, and starting billing checkout.
-- Poll or subscribe to backend status for evaluations, report generation, drift alerts, and other async workflows.
+- Let users create and manage scenario presets, select candidate models, upload and version golden datasets, configure benchmarks, promote final model selections, and request exports.
+- Trigger backend actions through APIs, such as creating benchmarks, requesting reports, configuring drift monitoring, and starting billing checkout.
+- Poll or subscribe to backend status for benchmarks, report generation, drift alerts, and other async workflows.
 - Display backend-generated recommendations, analysis results, decision history, audit trails, and report downloads.
 - Provide role-appropriate UI for Org Admins, AI/ML Engineers, Engineering Leaders, Platform Leads, Finance Users, and Superadmins.
 
@@ -98,7 +98,7 @@ The web app owns the user-facing workflows and presentation layer:
 **Web app handles:**
 
 - Preset create, edit, clone, delete, and share screens.
-- Form capture for scenario/task, quality targets, latency targets, provider preferences, context window, evaluation criteria, and project/team scope.
+- Form capture for scenario/task, quality targets, latency targets, provider preferences, context window, benchmark criteria, and project/team scope.
 - Display of matched models, confidence/rationale, model selection controls, and final model list.
 
 **Backend handles:**
@@ -116,14 +116,14 @@ The web app owns the user-facing workflows and presentation layer:
 
 - Dataset upload flow for JSON/CSV or future file uploads.
 - Dataset metadata, version history, validation errors, and sample preview.
-- Selection of dataset and version during evaluation setup.
+- Selection of dataset and version during benchmark setup.
 
 **Backend handles:**
 
 - Dataset storage, validation, versioning, and lifecycle.
 - Dataset limits by tier and organization.
 - File or object storage integration for large datasets when supported.
-- Blocking unsafe deletion when datasets are referenced by evaluations.
+- Blocking unsafe deletion when datasets are referenced by benchmarks.
 
 ### 3.5 Multi-Dimensional Analysis
 
@@ -137,7 +137,7 @@ The web app owns the user-facing workflows and presentation layer:
 
 **Backend handles:**
 
-- Structured comparison results from registry, scenario preset, model selection, and evaluation data.
+- Structured comparison results from registry, scenario preset, model selection, and benchmark data.
 - Cost projections based on token pricing and workload assumptions.
 - Benchmark normalization and missing-data flags.
 - Compliance and latency dimensions used by the UI.
@@ -145,18 +145,18 @@ The web app owns the user-facing workflows and presentation layer:
 #### Economic semantics
 
 - `projected` cost is a forecast from a declared workload profile and a captured registry-price snapshot. It is not production or provider-billed spend.
-- `observed_test_run` cost is limited to a Model Matcher or evaluation test run.
+- `observed_test_run` cost is limited to a Quick Compare or benchmark test run.
 - `platform_credits` are WiseStackAI billing units and are never converted into provider spend.
 - Workload profiles define request volume, request period, input/output tokens per request, days per month, optional low/base/high scenarios, currency, and assumptions.
 - Projections must expose missing price data and excluded extras. Monthly and per-request budget checks use the same declared input/output workload math.
 
-### 3.6 Evaluations
+### 3.6 Benchmarks
 
 **Primary users:** AI/ML Engineer.
 
 **Web app handles:**
 
-- Evaluation setup wizard.
+- Benchmark setup wizard.
 - Model and dataset selection, defaulting to shortlisted scenario candidates or all matching scenario models when no model selection exists.
 - Metric and inference-parameter configuration.
 - Credit estimate display and run confirmation.
@@ -164,10 +164,10 @@ The web app owns the user-facing workflows and presentation layer:
 
 **Backend handles:**
 
-- Evaluation record creation and validation, including candidate model set source.
+- Benchmark record creation and validation, including candidate model set source.
 - Credit and tier-limit checks.
 - Job queueing and asynchronous execution.
-- Calling provider APIs for evaluation runs only, not proxying customer production inference.
+- Calling provider APIs for benchmark runs only, not proxying customer production inference.
 - Per-sample result storage, scoring, failure handling, and retry behavior.
 - Status transitions such as `queued`, `running`, `complete`, and `failed`.
 
@@ -183,7 +183,7 @@ The web app owns the user-facing workflows and presentation layer:
 
 **Backend handles:**
 
-- Deterministic recommendation generation from preset matches or completed evaluation results.
+- Deterministic recommendation generation from preset matches or completed benchmark results.
 - Selection of top candidates for each recommendation type.
 - Rationale generation and metadata about excluded models.
 - Saving chosen recommendation/final model selection and decision context for history and audit.
@@ -195,7 +195,7 @@ The web app owns the user-facing workflows and presentation layer:
 **Web app handles:**
 
 - Report request forms.
-- Evaluation sharing UI.
+- Benchmark sharing UI.
 - Decision history timeline, filters, and detail screens.
 - Download links and report status display.
 
@@ -203,7 +203,7 @@ The web app owns the user-facing workflows and presentation layer:
 
 - Report generation jobs and file storage.
 - PDF, CSV, and structured-data exports.
-- Evaluation reports, financial reports, compliance reports, and decision audit reports.
+- Benchmark reports, financial reports, compliance reports, and decision audit reports.
 - Immutable decision history with actor, timestamp, scenario preset, dataset version, models considered, recommendation rationale, and final model selection.
 - Notifications when reports are ready.
 
@@ -219,9 +219,9 @@ The web app owns the user-facing workflows and presentation layer:
 **Backend handles:**
 
 - Billing account state, plans, subscriptions, Stripe integration, credits, add-ons, invoices or portal handoff, and webhook processing.
-- Evaluation credit checks and deductions.
+- Benchmark credit checks and deductions.
 - Cost forecasts and TCO calculations.
-- Cost guardrail enforcement during presets, evaluations, and recommendations.
+- Cost guardrail enforcement during presets, benchmarks, and recommendations.
 
 ### 3.10 Drift and New-Model Watch
 
@@ -235,10 +235,10 @@ The web app owns the user-facing workflows and presentation layer:
 
 **Backend handles:**
 
-- Scheduled drift scanning against selected evaluations and final model selections for scenario presets.
+- Scheduled drift scanning against selected benchmarks and final model selections for scenario presets.
 - Detecting economic, pricing, capability, deprecation, terms/compliance, workload drift, and newly released models that match the scenario.
 - Alert creation, deduplication, status lifecycle, and notification delivery.
-- Triggering re-evaluation when the user chooses that action.
+- Triggering re-benchmark when the user chooses that action.
 
 ### 3.11 Enterprise Governance
 
@@ -254,7 +254,7 @@ The web app owns the user-facing workflows and presentation layer:
 
 **Backend handles:**
 
-- Compliance policy enforcement across presets, evaluations, recommendations, and dashboards.
+- Compliance policy enforcement across presets, benchmarks, recommendations, and dashboards.
 - Data residency filtering.
 - Governance audit trail persistence.
 - SSO/OIDC/SAML integration and role mapping where supported.
@@ -289,8 +289,8 @@ Core product experience:
 - Multi-dimensional model analysis.
 - Performance, Budget, and Balanced recommendations.
 - Upload and manage golden datasets.
-- Run custom evaluations.
-- Share and export evaluation results.
+- Run custom benchmarks.
+- Share and export benchmark results.
 - View decision history.
 - Manage organization users and roles.
 
@@ -304,7 +304,7 @@ Cost and continuous monitoring:
 - Scheduled drift/new-model watch and alerts.
 - Financial report export.
 - Multi-workload presets.
-- Paid plans, evaluation credits, credit top-ups, subscription management, and optional drift add-on.
+- Paid plans, benchmark credits, credit top-ups, subscription management, and optional drift add-on.
 
 ### Tier 3: Enterprise Governance
 
@@ -325,25 +325,25 @@ Compliance and enterprise control:
 
 - **Organization:** Tenant boundary for users, teams, projects, billing, data, and audit.
 - **Team:** Workspace inside an organization.
-- **Project:** Scope for presets, datasets, evaluations, and decision history.
+- **Project:** Scope for presets, datasets, benchmarks, and decision history.
 - **Model:** Registry entry containing provider, capabilities, pricing, benchmarks, latency, compliance, status, and data quality.
 - **Provider:** Vendor metadata, regions, compliance, terms, and status.
 - **Scenario Preset:** Saved scenario profile for an application need, including optional refinements, selected models, and final model selections.
-- **Golden Dataset:** Versioned test data used for workload-specific evaluations.
-- **Evaluation:** Run configuration, status, progress, linked scenario preset/dataset/model set, and final results.
-- **Evaluation Result:** Per-sample, per-model response and scoring data.
+- **Golden Dataset:** Versioned test data used for workload-specific benchmarks.
+- **Benchmark:** Run configuration, status, progress, linked scenario preset/dataset/model set, and final results.
+- **Benchmark Result:** Per-sample, per-model response and scoring data.
 - **Recommendation:** Performance, Budget, and Balanced output with rationale for a scenario candidate set.
-- **Watch Configuration:** Schedule and thresholds for monitoring selected evaluations/final models against drift and newly released scenario-matching models.
+- **Watch Configuration:** Schedule and thresholds for monitoring selected benchmarks/final models against drift and newly released scenario-matching models.
 - **Report:** Generated export with status, scope, file reference, and snapshot metadata.
 - **Decision History Entry:** Durable record of what was selected, why, by whom, and using which evidence.
 - **Audit Log:** Immutable record of governed actions and before/after state.
-- **Drift Alert:** Watch event that may require acknowledgment, re-evaluation, model selection update, or model switch.
+- **Drift Alert:** Watch event that may require acknowledgment, re-benchmark, model selection update, or model switch.
 
 ---
 
 ## 6. Backend Alignment Notes
 
-- Evaluation creation should return quickly and enqueue backend work; the web app should not execute model calls directly.
+- Benchmark creation should return quickly and enqueue backend work; the web app should not execute model calls directly.
 - Report generation should be asynchronous; the web app should request a report and then poll or receive notification when ready.
 - Registry refresh should be automated through configurable crawlers or ingestion jobs with run history and audit logs.
 - Pricing should be periodically refreshed, not treated as real-time token-level pricing.
@@ -357,9 +357,9 @@ Compliance and enterprise control:
 
 - **Platform Admin:** Admin, system config, global registry management, platform health.
 - **Tenant Lifecycle:** Organization, team, membership, invite.
-- **Core Domain:** Project, preset, golden dataset, evaluation, model registry, recommendation engine, analysis.
+- **Core Domain:** Project, preset, golden dataset, benchmark, model registry, recommendation engine, analysis.
 - **Governance and Finance:** Compliance, drift, billing, report, audit.
 - **Integration:** API keys, webhooks, notifications.
-- **Background Worker:** Evaluation executor, registry refresher, drift scanner, report generator, alert sender, cleanup jobs.
+- **Background Worker:** Benchmark executor, registry refresher, drift scanner, report generator, alert sender, cleanup jobs.
 
 Developers should keep this boundary in mind: the web app asks for work and displays outcomes; the backend validates, stores, executes, audits, and reports on the work.

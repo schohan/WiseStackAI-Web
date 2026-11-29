@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { WorkspaceEvaluation } from "./types";
+import type { WorkspaceBenchmark } from "./types";
 import {
 	buildWorkspaceHomeActivity,
-	championModelLabel,
-	championTierLabel,
+	approvedModelModelLabel,
+	approvedModelTierLabel,
 	creatorLabel,
 	datasetsUsedByWorkspace,
 	formatWorkspaceRelativeTime,
@@ -13,11 +13,11 @@ import {
 	matchDisplayTitle,
 	type WorkspaceHomeActivity,
 } from "./workspace-home";
-import type { ModelMatcherRecord } from "../model-matcher-api";
+import type { QuickCompareRecord } from "../quick-compare-api";
 
-function evaluation(
-	overrides: Partial<WorkspaceEvaluation> & Pick<WorkspaceEvaluation, "_id">,
-): WorkspaceEvaluation {
+function benchmark(
+	overrides: Partial<WorkspaceBenchmark> & Pick<WorkspaceBenchmark, "_id">,
+): WorkspaceBenchmark {
 	return {
 		name: overrides._id,
 		status: "completed",
@@ -28,11 +28,11 @@ function evaluation(
 }
 
 describe("datasetsUsedByWorkspace", () => {
-	it("keeps datasets attached to the workspace or referenced by an evaluation", () => {
+	it("keeps datasets attached to the workspace or referenced by a benchmark", () => {
 		const used = datasetsUsedByWorkspace(
 			"ws1",
 			[
-				evaluation({
+				benchmark({
 					_id: "ev1",
 					datasetId: "ds-eval",
 					canonicalDataset: { datasetId: "ds-canonical", datasetVersion: 2 },
@@ -53,11 +53,11 @@ describe("datasetsUsedByWorkspace", () => {
 	});
 });
 
-describe("championModelLabel", () => {
+describe("approvedModelModelLabel", () => {
 	it("returns the saved recommendation name for the accepted model", () => {
-		const chosen = evaluation({
+		const chosen = benchmark({
 			_id: "newer",
-			championSelection: {
+			approvedModel: {
 				modelId: "m2",
 				tier: "performance",
 				acceptedAt: "2026-03-01T00:00:00.000Z",
@@ -66,27 +66,27 @@ describe("championModelLabel", () => {
 				recommendations: [{ modelId: "m2", modelName: "GPT-4o", tier: "performance" }],
 			},
 		});
-		expect(championModelLabel(chosen)).toBe("GPT-4o");
-		expect(championTierLabel(chosen.championSelection?.tier)).toBe("Performance");
+		expect(approvedModelModelLabel(chosen)).toBe("GPT-4o");
+		expect(approvedModelTierLabel(chosen.approvedModel?.tier)).toBe("Performance");
 	});
 
 	it("returns null when the recommendation name is missing", () => {
-		const chosen = evaluation({
+		const chosen = benchmark({
 			_id: "ev",
-			championSelection: {
+			approvedModel: {
 				modelId: "m1",
 				tier: "custom",
 				acceptedAt: "2026-01-01T00:00:00.000Z",
 			},
 		});
-		expect(championModelLabel(chosen)).toBeNull();
-		expect(championTierLabel("custom")).toBe("custom");
+		expect(approvedModelModelLabel(chosen)).toBeNull();
+		expect(approvedModelTierLabel("custom")).toBe("custom");
 	});
 });
 
 function match(
-	overrides: Partial<ModelMatcherRecord> & Pick<ModelMatcherRecord, "_id" | "status" | "createdAt">,
-): ModelMatcherRecord {
+	overrides: Partial<QuickCompareRecord> & Pick<QuickCompareRecord, "_id" | "status" | "createdAt">,
+): QuickCompareRecord {
 	return {
 		presetId: "ws1",
 		categoryId: "chat",
@@ -109,13 +109,13 @@ describe("buildWorkspaceHomeActivity", () => {
 		const lists = buildWorkspaceHomeActivity(
 			"ws1",
 			[
-				evaluation({
+				benchmark({
 					_id: "ev-done",
 					name: "Claims accuracy",
 					status: "completed",
 					updatedAt: "2026-03-05T00:00:00.000Z",
 				}),
-				evaluation({
+				benchmark({
 					_id: "ev-run",
 					name: "Refund policy",
 					status: "active",
@@ -148,24 +148,24 @@ describe("buildWorkspaceHomeActivity", () => {
 		);
 
 		expect(names(lists.inProgress)).toEqual(["PII redaction", "Refund policy"]);
-		expect(lists.inProgress[0]?.kindLabel).toBe("Match");
+		expect(lists.inProgress[0]?.kindLabel).toBe("Quick Compare");
 		expect(lists.inProgress[0]?.statusLabel).toBe("Queued");
 		expect(lists.inProgress[1]?.statusLabel).toBe("1 running");
-		expect(names(lists.recent)).toEqual(["Claims accuracy", "Untitled match"]);
+		expect(names(lists.recent)).toEqual(["Claims accuracy", "Untitled Quick Compare"]);
 		expect(lists.recent.every((item) => !item.inProgress)).toBe(true);
 	});
 
 	it("keeps every in-progress item and caps settled history", () => {
-		const evaluations = Array.from({ length: 9 }, (_, index) =>
-			evaluation({
+		const benchmarks = Array.from({ length: 9 }, (_, index) =>
+			benchmark({
 				_id: `ev-${index}`,
 				name: `Eval ${index}`,
 				status: "completed",
 				updatedAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
 			}),
 		);
-		evaluations.push(
-			evaluation({
+		benchmarks.push(
+			benchmark({
 				_id: "ev-live",
 				name: "Live eval",
 				status: "running",
@@ -173,7 +173,7 @@ describe("buildWorkspaceHomeActivity", () => {
 			}),
 		);
 
-		const lists = buildWorkspaceHomeActivity("ws1", evaluations, []);
+		const lists = buildWorkspaceHomeActivity("ws1", benchmarks, []);
 		expect(names(lists.inProgress)).toEqual(["Live eval"]);
 		expect(lists.recent).toHaveLength(8);
 		expect(lists.recent[0]?.name).toBe("Eval 8");
@@ -184,7 +184,7 @@ describe("buildWorkspaceHomeActivity", () => {
 		const lists = buildWorkspaceHomeActivity(
 			"ws1",
 			[
-				evaluation({
+				benchmark({
 					_id: "ev1",
 					name: "Claims",
 					status: "archived",
@@ -220,21 +220,21 @@ describe("match titles and jump list", () => {
 	it("shortens a long first line and names the creator", () => {
 		const prompt = `${"a".repeat(90)}\nsecond line`;
 		expect(matchDisplayTitle(prompt)).toBe(`${"a".repeat(79)}…`);
-		expect(matchDisplayTitle(" \n ")).toBe("Untitled match");
+		expect(matchDisplayTitle(" \n ")).toBe("Untitled Quick Compare");
 		expect(creatorLabel({ name: "Ada", email: "ada@example.com" })).toBe("Ada");
 		expect(creatorLabel({ name: " ", email: "ada@example.com" })).toBe("ada@example.com");
 	});
 
 	it("keeps the open item when it is outside the newest five", () => {
-		const evaluations = Array.from({ length: 6 }, (_, index) =>
-			evaluation({
+		const benchmarks = Array.from({ length: 6 }, (_, index) =>
+			benchmark({
 				_id: `ev-${index}`,
 				name: `Eval ${index}`,
 				updatedAt: new Date(Date.UTC(2026, 0, index + 1)).toISOString(),
 			}),
 		);
-		const items = listWorkspaceWorkItems("ws1", evaluations, []);
-		const jumped = jumpItemsForTarget(items, { evaluationId: "ev-0" });
+		const items = listWorkspaceWorkItems("ws1", benchmarks, []);
+		const jumped = jumpItemsForTarget(items, { benchmarkId: "ev-0" });
 		expect(jumped.map((item) => item.name)).toEqual([
 			"Eval 0",
 			"Eval 5",
@@ -255,16 +255,16 @@ describe("match titles and jump list", () => {
 	it("filters the combined list by kind", () => {
 		const items = listWorkspaceWorkItems(
 			"ws1",
-			[evaluation({ _id: "ev1", name: "Claims" })],
+			[benchmark({ _id: "ev1", name: "Claims" })],
 			[match({ _id: "m1", prompt: "Summarize", status: "completed", createdAt: "2026-03-02T00:00:00.000Z" })],
 		);
 		expect(filterWorkspaceWorkItems(items, "all").map((item) => item.kind)).toEqual([
 			"match",
-			"evaluation",
+			"benchmark",
 		]);
 		expect(filterWorkspaceWorkItems(items, "matches").map((item) => item.kind)).toEqual(["match"]);
-		expect(filterWorkspaceWorkItems(items, "evaluations").map((item) => item.kind)).toEqual([
-			"evaluation",
+		expect(filterWorkspaceWorkItems(items, "benchmarks").map((item) => item.kind)).toEqual([
+			"benchmark",
 		]);
 	});
 });

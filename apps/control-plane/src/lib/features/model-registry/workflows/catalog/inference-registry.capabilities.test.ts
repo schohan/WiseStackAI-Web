@@ -3,7 +3,7 @@ import type { InferenceModelDocument } from "./inference-model.schema";
 import { normalizeRegistrySlug } from "./inference-model.schema";
 import {
   capabilitiesFromInferenceDoc,
-  resolveRegistryBenchmarks,
+  resolveRegistryLeaderboardScores,
   resolveRegistryCapabilities,
   resolveStagedModelCapabilities,
 } from "./inference-registry.service";
@@ -71,10 +71,10 @@ describe("registry capabilities and benchmarks", () => {
     const doc = { _id: "x", modelSlug: "anthropic/claude-opus-4.7" } as unknown as InferenceModelDocument;
     const catalog = {
       modelSlug: "claude-opus-4-7",
-      benchmarks: { mmlu: 0.88, humanEval: 0 },
+      leaderboardScores: { mmlu: 0.88, humanEval: 0 },
     } as unknown as ModelDocument;
 
-    expect(resolveRegistryBenchmarks(doc, catalog)).toEqual({ mmlu: 0.88 });
+    expect(resolveRegistryLeaderboardScores(doc, catalog)).toEqual({ mmlu: 0.88 });
   });
 
   it("exposes use-case-oriented capability filter tiers", () => {

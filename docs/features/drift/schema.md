@@ -4,7 +4,7 @@
 
 | Collection | Workflow | Purpose |
 | --- | --- | --- |
-| `driftAlerts` | Watch | One alert: lifecycle, kind, and optional re-evaluation id. |
+| `driftAlerts` | Watch | One alert: lifecycle, kind, and optional re-benchmark id. |
 | `driftConfigs` | Watch | Org thresholds, `publishFunctionalAlerts`, `scoreTolerance`, `maxCreditsPerRun`. |
 | `driftWatchSnapshots` | Watch | Last compared catalog snapshot. |
 
@@ -13,4 +13,4 @@
 | Collection | Workflow | Why it is not owned here |
 | --- | --- | --- |
 | `inferenceModels` / `stagedModels` | Watch | Model registry owns the rows being compared. |
-| `evaluations` | Watch | Evaluations owns the run created by re-evaluate. |
+| `benchmarks` | Watch | Benchmarks owns the run created by re-evaluate. |

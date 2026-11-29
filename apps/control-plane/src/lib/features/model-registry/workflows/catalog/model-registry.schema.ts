@@ -63,7 +63,7 @@ export interface ModelCompliance {
   dataResidency: string[];
 }
 
-export interface ModelBenchmarks {
+export interface ModelLeaderboardScores {
   mmlu?: number;
   humanEval?: number;
   [key: string]: number | undefined;
@@ -142,7 +142,7 @@ export interface OpenRouterModelMeta {
     contextLength?: number;
   };
   extendedPricing?: Record<string, unknown>;
-  openRouterBenchmarks?: ModelBenchmarks;
+  openRouterLeaderboardScores?: ModelLeaderboardScores;
   endpoints?: OpenRouterEndpoint[];
   endpointsFetchedAt?: Date | string | null;
 }
@@ -153,7 +153,7 @@ export interface ArtificialAnalysisModelMeta {
   modelSlug: string;
   releaseDate?: string | null;
   creator?: ArtificialAnalysisCreator | null;
-  benchmarks?: ModelBenchmarks | null;
+  leaderboardScores?: ModelLeaderboardScores | null;
   pricingSummary?: ArtificialAnalysisPricing | null;
   speed?: ArtificialAnalysisSpeed | null;
   evaluations: Record<string, unknown>;
@@ -214,7 +214,7 @@ export interface ModelDocument {
   contextWindow: number;
   pricing: ModelPricing;
   pricingByModality?: PricingByModality | null;
-  benchmarks: ModelBenchmarks;
+  leaderboardScores: ModelLeaderboardScores;
   latency?: ModelLatency;
   deploymentOptions: string[];
   compliance: ModelCompliance;
@@ -259,7 +259,7 @@ export interface ModelFilters {
   minContextWindow?: number;
   maxPriceInput?: number;
   maxPriceOutput?: number;
-  benchmarks?: Record<string, number>;
+  leaderboardScores?: Record<string, number>;
   compliance?: { hipaa?: boolean; gdpr?: boolean; soc2?: boolean };
   status?: ModelStatus;
   search?: string;
@@ -289,7 +289,7 @@ export interface CreateModelInput {
   contextWindow: number;
   pricing: ModelPricing;
   pricingByModality?: PricingByModality | null;
-  benchmarks: ModelBenchmarks;
+  leaderboardScores: ModelLeaderboardScores;
   latency?: ModelLatency;
   deploymentOptions: string[];
   compliance: ModelCompliance;
@@ -307,7 +307,7 @@ export interface UpdateModelInput {
   contextWindow?: number;
   pricing?: ModelPricing;
   pricingByModality?: PricingByModality | null;
-  benchmarks?: ModelBenchmarks;
+  leaderboardScores?: ModelLeaderboardScores;
   latency?: ModelLatency;
   deploymentOptions?: string[];
   compliance?: ModelCompliance;

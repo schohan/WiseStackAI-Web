@@ -6,7 +6,7 @@
 		onToggle: (filter: string) => void;
 		/** Model counts per filter label (faceted browse). */
 		counts?: Record<string, number>;
-		/** Compact layout for dense filter panels (e.g. evaluation wizard). */
+		/** Compact layout for dense filter panels (e.g. benchmark wizard). */
 		compact?: boolean;
 		loading?: boolean;
 	}

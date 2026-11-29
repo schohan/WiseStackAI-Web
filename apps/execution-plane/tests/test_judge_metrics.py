@@ -7,10 +7,10 @@ import json
 import pytest
 
 from app.contracts.schemas import BackendModelSummary
-from app.jobs.evaluations.dataset_normalizer import DatasetNormalizer, NormalizedRecord
-from app.jobs.evaluations.evaluation_engine import EvaluationEngine
-from app.jobs.evaluations.judge_metrics import JudgeCompletion, score_judge_metrics
-from app.jobs.evaluations.model_ranking import assign_model_ranks
+from app.jobs.benchmarks.dataset_normalizer import DatasetNormalizer, NormalizedRecord
+from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine
+from app.jobs.benchmarks.judge_metrics import JudgeCompletion, score_judge_metrics
+from app.jobs.benchmarks.model_ranking import assign_model_ranks
 
 
 class ScriptedJudge:
@@ -159,7 +159,7 @@ async def test_contextual_precision_weights_passage_rank() -> None:
 
 def test_missing_judge_inputs_are_not_scored_as_zero() -> None:
     record = NormalizedRecord(0, "question", "answer")
-    score = EvaluationEngine.score(
+    score = BenchmarkEngine.score(
         record=record,
         actual_output="I don't know",
         actual_tools=[],
@@ -176,7 +176,7 @@ def test_label_match_and_abstention_are_deterministic() -> None:
         expected_labels={"policy": "allow"},
         answerable=False,
     )
-    score = EvaluationEngine.score(
+    score = BenchmarkEngine.score(
         record=record,
         actual_output="I don't know, so I allow nothing else.",
         actual_tools=[],

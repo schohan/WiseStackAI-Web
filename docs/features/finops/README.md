@@ -2,7 +2,7 @@
 
 ## Purpose
 
-Projects workload cost and enforces warning-first guardrails when someone selects a model or a champion.
+Projects workload cost and enforces warning-first guardrails when someone selects a model or an approved model.
 
 ## Non-goals
 
@@ -22,7 +22,7 @@ Projects workload cost and enforces warning-first guardrails when someone select
 | --- | --- |
 | Model registry | Price inputs for a projection. |
 | Billing | Plan and credits stay separate from these warnings. |
-| Recommendation and matcher selection | Call the guardrail check before a champion is saved. |
+| Recommendation and matcher selection | Call the guardrail check before an approved model is saved. |
 
 ## Status
 

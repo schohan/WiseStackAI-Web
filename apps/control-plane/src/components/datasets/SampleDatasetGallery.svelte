@@ -44,7 +44,7 @@
 		teams: Team[];
 		canCreate: boolean;
 		scenarioIdFilter?: string;
-		/** When set, imports use this team (e.g. evaluation wizard’s selected team). */
+		/** When set, imports use this team (e.g. benchmark wizard’s selected team). */
 		importTeamId?: string | null;
 		/** After successful import; parent should refetch datasets. */
 		onimported?: (dataset: OrgDataset) => void | Promise<void>;
@@ -345,7 +345,7 @@
 			>
 				<div class="flex-1">
 					<p class="text-sm text-slate-600 dark:text-slate-400">
-						Expand a template to preview rows, then use it for your evaluation.
+						Expand a template to preview rows, then use it for your benchmark.
 					</p>
 				</div>
 				<div class="sm:w-48">

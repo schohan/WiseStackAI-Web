@@ -18,7 +18,7 @@ import {
 export interface ProjectWithStats extends ProjectDocument {
   presetCount: number;
   datasetCount: number;
-  evaluationCount: number;
+  benchmarkCount: number;
 }
 
 interface ProjectContext {
@@ -146,7 +146,7 @@ export class ProjectService {
 
     return Promise.all(
       projects.map(async (project) => {
-        const [presetCount, datasetCount, evaluationCount] = await Promise.all([
+        const [presetCount, datasetCount, benchmarkCount] = await Promise.all([
           this.db
             .collection("presets")
             .countDocuments({
@@ -160,14 +160,14 @@ export class ProjectService {
               organizationId: this.orgId,
             }),
           this.db
-            .collection("evaluations")
+            .collection("benchmarks")
             .countDocuments({
               projectId: project._id,
               organizationId: this.orgId,
             }),
         ]);
 
-        return { ...project, presetCount, datasetCount, evaluationCount };
+        return { ...project, presetCount, datasetCount, benchmarkCount };
       }),
     );
   }
@@ -176,7 +176,7 @@ export class ProjectService {
     const project = await this.repo.findById(projectId);
     if (!project) return null;
 
-    const [presetCount, datasetCount, evaluationCount] = await Promise.all([
+    const [presetCount, datasetCount, benchmarkCount] = await Promise.all([
       this.db
         .collection("presets")
         .countDocuments({
@@ -190,14 +190,14 @@ export class ProjectService {
           organizationId: this.orgId,
         }),
       this.db
-        .collection("evaluations")
+        .collection("benchmarks")
         .countDocuments({
           projectId: project._id,
           organizationId: this.orgId,
         }),
     ]);
 
-    return { ...project, presetCount, datasetCount, evaluationCount };
+    return { ...project, presetCount, datasetCount, benchmarkCount };
   }
 
   // ── Private helpers ──────────────────────────────────────────────

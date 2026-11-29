@@ -6,8 +6,8 @@ import structlog
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, Response
 
-from app.jobs.evaluations.metrics import RunMetrics
-from app.jobs.evaluations.scenarios import list_scenarios
+from app.jobs.benchmarks.metrics import RunMetrics
+from app.jobs.benchmarks.scenarios import list_scenarios
 from app.jobs.job_store import JobStore
 
 router = APIRouter(tags=["health"])

@@ -17,7 +17,7 @@ from pymongo.asynchronous.collection import AsyncCollection
 from pymongo.errors import ConfigurationError, DuplicateKeyError, PyMongoError
 from pymongo.write_concern import WriteConcern
 
-from app.jobs.evaluations.metrics import RunMetrics
+from app.jobs.benchmarks.metrics import RunMetrics
 from app.jobs.secrets import fernet_for, seal_secrets, strip_secrets, unseal_secrets
 
 logger = structlog.get_logger()

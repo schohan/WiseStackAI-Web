@@ -90,7 +90,7 @@
 						{/if}
 					</p>
 					<p class="text-sm text-amber-800/90 dark:text-amber-200/90 mt-1">
-						Evaluation credits are separate from workspace and seat limits. Upgrade your
+						Benchmark credits are separate from workspace and seat limits. Upgrade your
 						plan to raise org caps (e.g. unlimited workspaces on Team).
 					</p>
 					{#if showUpgradeActions}

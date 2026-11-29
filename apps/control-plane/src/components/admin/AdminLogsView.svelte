@@ -364,7 +364,7 @@
 			<input
 				id="logs-workflow"
 				bind:value={draft.workflow}
-				placeholder="evaluation"
+				placeholder="benchmark"
 				class="mt-1 block w-36 rounded-md border border-slate-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-2 text-sm text-slate-900 dark:text-white"
 			/>
 		</div>

@@ -102,7 +102,7 @@
 			</ul>
 			{#if data.unresolvedInferenceIds.length > 0}
 				<p class="text-xs text-amber-700 dark:text-amber-400 mt-3">
-					{data.unresolvedInferenceIds.length} model(s) are not yet linked for evaluations.
+					{data.unresolvedInferenceIds.length} model(s) are not yet linked for benchmarks.
 				</p>
 			{/if}
 		</div>

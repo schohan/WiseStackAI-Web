@@ -250,7 +250,7 @@ export class ModelCollectionService {
     return updated;
   }
 
-  async getEvaluationModels(id: ObjectId): Promise<CollectionEvalModelsResult> {
+  async getBenchmarkModels(id: ObjectId): Promise<CollectionEvalModelsResult> {
     const collection = await this.repo.findById(id);
     if (!collection) {
       throw new ModelCollectionNotFoundError(id.toString());
@@ -320,7 +320,7 @@ export class ModelCollectionService {
       throw new ModelCollectionNotFoundError(id.toString());
     }
 
-    const evalModels = await this.getEvaluationModels(id);
+    const evalModels = await this.getBenchmarkModels(id);
     const byCatalogId = new Map(evalModels.models.map((m) => [m._id, m]));
 
     const registry = new InferenceRegistryService(this.db);

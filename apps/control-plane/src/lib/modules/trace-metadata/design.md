@@ -2,7 +2,7 @@
 
 ## Responsibility
 
-Persist and index per-evaluation **trace metadata** — every tool call, tool result, agent message, error, and state update produced by an agent run. Provides query and stream APIs for the UI's trace viewer and diff viewer.
+Persist and index per-benchmark **trace metadata** — every tool call, tool result, agent message, error, and state update produced by an agent run. Provides query and stream APIs for the UI's trace viewer and diff viewer.
 
 Full trace payloads (long tool outputs, raw model responses) may eventually live in object storage; this module starts MongoDB-only and abstracts the storage backend behind a repository.
 
@@ -30,10 +30,10 @@ Sandbox Runtime ──TraceEvent──► Execution Plane ──HTTP─►  Cont
 
 ## Consumers
 
-- `apps/control-plane/src/pages/api/internal/evaluations/[runId]/trace.ts` — POST endpoint hit by the Execution Plane to persist events.
-- `apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/trace.ts` — GET endpoint for the UI to fetch full trace.
-- `apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/trace/diff.ts` — GET endpoint comparing expected vs actual trace.
-- `apps/control-plane/src/lib/features/evaluations/ui/trace/` Svelte components.
+- `apps/control-plane/src/pages/api/internal/benchmarks/[runId]/trace.ts` — POST endpoint hit by the Execution Plane to persist events.
+- `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/trace.ts` — GET endpoint for the UI to fetch full trace.
+- `apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/trace/diff.ts` — GET endpoint comparing expected vs actual trace.
+- `apps/control-plane/src/lib/features/benchmarks/ui/trace/` Svelte components.
 
 ## File Layout
 
@@ -52,13 +52,13 @@ apps/control-plane/src/lib/modules/trace-metadata/
 
 ## Storage Shape
 
-### `traces` collection (one doc per evaluation run)
+### `traces` collection (one doc per benchmark run)
 
 ```ts
 interface TraceDocument {
   _id: ObjectId;
   organizationId: ObjectId;
-  evaluationId: ObjectId;
+  benchmarkId: ObjectId;
   runId: string;            // matches EvalRunRequest.run_id
   modelId: ObjectId;
   sampleIndex: number;
@@ -95,7 +95,7 @@ interface TraceEventDocument {
 
 ### Indexes
 
-- `traces`: `{ organizationId: 1, evaluationId: 1, modelId: 1, sampleIndex: 1, runIndex: 1 }` unique.
+- `traces`: `{ organizationId: 1, benchmarkId: 1, modelId: 1, sampleIndex: 1, runIndex: 1 }` unique.
 - `traceEvents`: `{ traceId: 1, sequence: 1 }` unique; `{ runId: 1, timestamp: 1 }` for streaming queries.
 
 ## Public API
@@ -116,10 +116,10 @@ class TraceMetadataService {
   finalize(runId: string, status: "completed" | "failed" | "cancelled"): Promise<void>;
 
   /** Fetch full trace for one (model, sample, run). */
-  getTrace(input: { evaluationId: ObjectId; modelId: ObjectId; sampleIndex: number; runIndex?: number }): Promise<{ trace: TraceDocument; events: TraceEventDocument[] } | null>;
+  getTrace(input: { benchmarkId: ObjectId; modelId: ObjectId; sampleIndex: number; runIndex?: number }): Promise<{ trace: TraceDocument; events: TraceEventDocument[] } | null>;
 
-  /** Fetch all traces for an evaluation, lightweight (summary only). */
-  listTraces(evaluationId: ObjectId): Promise<TraceDocument[]>;
+  /** Fetch all traces for a benchmark, lightweight (summary only). */
+  listTraces(benchmarkId: ObjectId): Promise<TraceDocument[]>;
 
   /** Compare two traces (expected vs actual) and produce a DiffResult. */
   diff(input: { expected: TraceEventDocument[]; actual: TraceEventDocument[]; mode: "ordered" | "flexible" | "dag" }): DiffResult;
@@ -131,7 +131,7 @@ class TraceMetadataService {
 ```ts
 class TraceMetadataRepository {
   constructor(db: Db, orgId: ObjectId);
-  findOrCreateTrace(input: { runId: string; evaluationId: ObjectId; modelId: ObjectId; sampleIndex: number; runIndex: number }): Promise<TraceDocument>;
+  findOrCreateTrace(input: { runId: string; benchmarkId: ObjectId; modelId: ObjectId; sampleIndex: number; runIndex: number }): Promise<TraceDocument>;
   insertEvents(traceId: ObjectId, events: Omit<TraceEventDocument, "_id" | "createdAt">[]): Promise<number>;
   updateTraceStats(traceId: ObjectId, delta: { eventCount?: number; toolCallCount?: number; errorCount?: number }): Promise<void>;
   finalizeTrace(traceId: ObjectId, status: TraceDocument["status"], completedAt: Date, totalLatencyMs?: number): Promise<void>;
@@ -167,7 +167,7 @@ function diffTraces(input: { expected: TraceEventDocument[]; actual: TraceEventD
 | `TraceMetadataService` | class | Public service used by API routes and other modules. |
 | `TraceMetadataRepository` | class | Mongo data access, scoped by `orgId`. |
 | `TraceDocument` / `TraceEventDocument` / `DiffResult` / `DiffEntry` | type | Storage and result shapes. |
-| `diffTraces` | fn | Pure diff algorithm; same logic the Python `EvaluationEngine` uses (kept in sync via shared spec). |
+| `diffTraces` | fn | Pure diff algorithm; same logic the Python `BenchmarkEngine` uses (kept in sync via shared spec). |
 | `TraceNotFoundError` | class | Surface to API routes as 404. |
 
 ## Invariants

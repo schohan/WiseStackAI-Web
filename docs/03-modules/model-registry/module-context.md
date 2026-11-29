@@ -59,7 +59,7 @@ Legacy `/app/registry?tab=collections` redirects to `/app/collections`.
 - The model registry is global — not scoped to any organization. All orgs see the same registry.
 - Model `identifier` + `providerId` must be unique.
 - Provider `slug` must be globally unique.
-- Models have a `status`: `active`, `preview`, `deprecated`. Deprecated models are excluded from new presets but remain visible in historical evaluations.
+- Models have a `status`: `active`, `preview`, `deprecated`. Deprecated models are excluded from new presets but remain visible in historical benchmarks.
 - Pricing data includes `input1kTokens` and `output1kTokens` with currency.
 - Benchmark scores include standardized tests: MMLU, HumanEval, and domain-specific benchmarks.
 - `dataQuality` field flags incomplete data: `complete`, `partial`, `unverified`.

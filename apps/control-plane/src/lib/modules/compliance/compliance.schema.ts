@@ -58,7 +58,7 @@ export class CompliancePolicyNotFoundError extends Error {
 
 export class CompliancePolicyViolationError extends Error {
   constructor(
-    public readonly evaluations: Record<string, ComplianceEvaluation>,
+    public readonly benchmarks: Record<string, ComplianceEvaluation>,
   ) {
     super("One or more model candidates require compliance review or are noncompliant");
     this.name = "CompliancePolicyViolationError";

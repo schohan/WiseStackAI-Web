@@ -28,10 +28,10 @@
 	interface Dataset {
 		_id: string;
 		organizationId: string;
-		scope?: "org" | "team" | "evaluation";
+		scope?: "org" | "team" | "benchmark";
 		teamId: string | null;
 		presetId?: string;
-		evaluationId?: string;
+		benchmarkId?: string;
 		projectId?: string;
 		isSample?: boolean;
 		sampleId?: string;
@@ -54,7 +54,7 @@
 		teams: Team[];
 		activeTeamId?: string;
 		activeTeamName?: string;
-		/** When set, user came from evaluation/find flow and can return to continue. */
+		/** When set, user came from benchmark/find flow and can return to continue. */
 		returnTo?: string | null;
 		initialView?: "upload" | "samples" | null;
 		workspaceFilterId?: string;
@@ -91,17 +91,17 @@
 		dataset.name.toLowerCase().includes(searchQuery.trim().toLowerCase()),
 	));
 	let selectedDataset = $state<Dataset | null>(null);
-	let evaluationIdFromUrl = $state("");
+	let benchmarkIdFromUrl = $state("");
 
-	function readEvaluationIdFromUrl() {
+	function readBenchmarkIdFromUrl() {
 		if (typeof window === "undefined") return;
 		const params = new URLSearchParams(window.location.search);
-		evaluationIdFromUrl = params.get("evaluationId")
-			?? (returnTo ? new URL(returnTo, window.location.origin).searchParams.get("evaluationId") : null)
+		benchmarkIdFromUrl = params.get("benchmarkId")
+			?? (returnTo ? new URL(returnTo, window.location.origin).searchParams.get("benchmarkId") : null)
 			?? "";
 	}
 
-	function evaluationDatasetHref(returnHref: string, datasetId: string, version: number) {
+	function benchmarkDatasetHref(returnHref: string, datasetId: string, version: number) {
 		return appendQueryParam(
 			appendQueryParam(returnHref, "datasetId", datasetId),
 			"datasetVersion",
@@ -120,7 +120,7 @@
 		try {
 			const params = new URLSearchParams();
 			if (workspaceFilterId) params.set("presetId", workspaceFilterId);
-			if (evaluationIdFromUrl) params.set("evaluationId", evaluationIdFromUrl);
+			if (benchmarkIdFromUrl) params.set("benchmarkId", benchmarkIdFromUrl);
 			if (activeTeamId) params.set("teamId", activeTeamId);
 			const res = await fetch(`/api/orgs/${orgId}/datasets?${params}`);
 			if (!res.ok) {
@@ -175,7 +175,7 @@
 	async function handleImported(dataset: DatasetDisplay) {
 		const version = selectReadyDatasetVersion(dataset);
 		if (returnTo && version) {
-			window.location.href = evaluationDatasetHref(returnTo, dataset._id, version.version);
+			window.location.href = benchmarkDatasetHref(returnTo, dataset._id, version.version);
 			return;
 		}
 		await refreshDetail(dataset._id);
@@ -218,7 +218,7 @@
 	}
 
 	$effect(() => {
-		readEvaluationIdFromUrl();
+		readBenchmarkIdFromUrl();
 		fetchDatasets();
 	});
 </script>
@@ -237,7 +237,7 @@
 				{canEdit}
 				{canDelete}
 				onback={handleViewerBack}
-				useHref={returnHref ? (version) => evaluationDatasetHref(returnHref, datasetId, version) : undefined}
+				useHref={returnHref ? (version) => benchmarkDatasetHref(returnHref, datasetId, version) : undefined}
 				onversionuploaded={() => refreshDetail(datasetId)}
 				ondelete={(d) => (confirmDelete = d)}
 			/>
@@ -278,7 +278,7 @@
 		{#if canCreate}
 			<div class="mb-4">
 				<DatasetGenerationDrafts {orgId} {activeTeamId}
-					evaluationId={evaluationIdFromUrl || undefined} refresh={jobsRefresh}
+					benchmarkId={benchmarkIdFromUrl || undefined} refresh={jobsRefresh}
 					onresume={(jobId) => openCreate("generate", jobId)} />
 			</div>
 		{/if}
@@ -349,9 +349,9 @@
 		{teams}
 		importTeamId={activeTeamId}
 		presetId={workspaceFilterId || undefined}
-		evaluationId={evaluationIdFromUrl || undefined}
+		benchmarkId={benchmarkIdFromUrl || undefined}
 		allowOrgScope={!workspaceFilterId}
-		allowEvaluationScope={!!evaluationIdFromUrl}
+		allowBenchmarkScope={!!benchmarkIdFromUrl}
 		intent={createIntent}
 		resumeSynthesisJobId={resumeJobId}
 		onimported={handleImported}

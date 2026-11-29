@@ -8,7 +8,7 @@ import type {
   ModelDocument,
   ProviderDocument,
 } from "../../features/model-registry/workflows/catalog/model-registry.schema";
-import { EvaluationRepository } from "../../features/evaluations/workflows/runs/evaluation.repository";
+import { BenchmarkRepository } from "../../features/benchmarks/workflows/runs/benchmark.repository";
 import { meetsBudget, projectCost } from "../../features/finops/workflows/portfolio/cost-projection";
 import type { WorkloadScenario } from "../../features/finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../features/finops/workflows/portfolio/workload-profile.service";
@@ -155,7 +155,7 @@ export class PresetService {
       throw new PresetNotFoundError(presetId.toString());
     }
 
-    const evalRepo = new EvaluationRepository(this.db, this.orgId);
+    const evalRepo = new BenchmarkRepository(this.db, this.orgId);
     const [running, queued, monitoring] = await Promise.all([
       evalRepo.findByPreset(presetId, "running"),
       evalRepo.findByPreset(presetId, "queued"),
@@ -165,7 +165,7 @@ export class PresetService {
       throw new WorkspaceDeleteBlockedError("monitoring_enabled");
     }
     if (running.length > 0 || queued.length > 0) {
-      throw new WorkspaceDeleteBlockedError("active_evaluations");
+      throw new WorkspaceDeleteBlockedError("active_benchmarks");
     }
 
     const deleted = await this.repo.delete(presetId);
@@ -368,10 +368,10 @@ export class PresetService {
   ): boolean {
     if (!minPerf) return true;
 
-    const benchmarks = model.benchmarks ?? {};
+    const leaderboardScores = model.leaderboardScores ?? {};
     for (const [key, threshold] of Object.entries(minPerf)) {
       if (threshold == null) continue;
-      const modelScore = benchmarks[key];
+      const modelScore = leaderboardScores[key];
       if (modelScore == null || modelScore < threshold) return false;
     }
     return true;

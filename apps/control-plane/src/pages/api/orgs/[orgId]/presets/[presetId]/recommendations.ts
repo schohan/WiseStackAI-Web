@@ -110,7 +110,7 @@ export async function POST({
     db,
     session.user.id,
     orgId,
-    "evaluation.run",
+    "benchmark.run",
   );
   if (permCheck instanceof Response) return permCheck;
 

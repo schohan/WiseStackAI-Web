@@ -31,7 +31,7 @@ export interface PerformanceScore {
 }
 
 export interface PerformanceDimension {
-  benchmark: string;
+  leaderboardScore: string;
   scores: PerformanceScore[];
 }
 

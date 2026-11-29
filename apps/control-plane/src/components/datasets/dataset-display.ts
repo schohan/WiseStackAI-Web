@@ -3,7 +3,7 @@ export type DatasetAddIntent = "upload" | "generate" | "templates";
 export interface DatasetDisplay {
 	_id: string;
 	name: string;
-	scope?: "org" | "team" | "evaluation";
+	scope?: "org" | "team" | "benchmark";
 	teamId: string | null;
 	currentVersion: number;
 	versions: Array<{ version: number; sampleCount: number; status?: "ready" | "processing" | "error" }>;
@@ -22,7 +22,7 @@ export function selectReadyDatasetVersion(dataset: DatasetDisplay, version?: num
 }
 
 export function datasetScopeLabel(dataset: DatasetDisplay, teams: Array<{ _id: string; name: string }>) {
-	if (dataset.scope === "evaluation") return "Evaluation";
+	if (dataset.scope === "benchmark") return "Benchmark";
 	if (dataset.scope === "org" || !dataset.teamId) return "Organization";
 	return teams.find((team) => team._id === dataset.teamId)?.name ?? "Team";
 }

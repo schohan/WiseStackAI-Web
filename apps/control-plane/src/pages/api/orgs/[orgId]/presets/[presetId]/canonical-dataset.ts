@@ -11,7 +11,7 @@ import { PresetService } from "../../../../../../lib/modules/presets/preset.serv
 import {
   PresetNotFoundError,
   PresetDatasetTeamMismatchError,
-  PresetAcceptEvaluationError,
+  PresetAcceptBenchmarkError,
 } from "../../../../../../lib/modules/presets/preset.schema";
 import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
@@ -147,7 +147,7 @@ export async function PUT({
         409,
       );
     }
-    if (err instanceof PresetAcceptEvaluationError) {
+    if (err instanceof PresetAcceptBenchmarkError) {
       return jsonResponse(
         { error: err.message, code: "VALIDATION_ERROR" },
         400,

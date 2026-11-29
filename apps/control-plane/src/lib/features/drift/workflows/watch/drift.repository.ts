@@ -62,7 +62,7 @@ export class DriftRepository {
 			type: alert.type,
 			severity: alert.severity,
 			status: alert.status,
-			evaluationId: alert.evaluationId?.toString(),
+			benchmarkId: alert.benchmarkId?.toString(),
 			presetId: alert.presetId?.toString(),
 			presetName: alert.presetId
 				? presetNames.get(alert.presetId.toString())

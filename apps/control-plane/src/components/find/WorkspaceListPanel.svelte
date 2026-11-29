@@ -1,10 +1,10 @@
 <script lang="ts">
 	import { onMount } from "svelte";
 	import { listWorkspaces } from "../../lib/find/workspace-api";
-	import { loadEvaluationsByWorkspace } from "../../lib/features/evaluations/ui/evaluation-api";
+	import { loadBenchmarksByWorkspace } from "../../lib/features/benchmarks/ui/benchmark-api";
 	import {
-		formatEvaluationCount,
-		type WorkspaceEvaluation,
+		formatBenchmarkCount,
+		type WorkspaceBenchmark,
 	} from "../../lib/find";
 	import WorkspaceAccordionList from "./WorkspaceAccordionList.svelte";
 	import WorkspaceSortControl from "./WorkspaceSortControl.svelte";
@@ -46,13 +46,13 @@
 	}: Props = $props();
 
 	let workspaces = $state<ScenarioWorkspace[]>([]);
-	let evaluationsByWorkspace = $state<Record<string, WorkspaceEvaluation[]>>({});
+	let benchmarksByWorkspace = $state<Record<string, WorkspaceBenchmark[]>>({});
 	let loading = $state(true);
 	let error = $state<string | null>(null);
 	let filter = $state<WorkspaceListFilter>(initialFilter);
 	let sortMode = $state<WorkspaceSortMode>("name");
 
-	const workspaceStats = $derived(computeWorkspaceStats(workspaces, evaluationsByWorkspace));
+	const workspaceStats = $derived(computeWorkspaceStats(workspaces, benchmarksByWorkspace));
 
 	const filteredWorkspaces = $derived(
 		sortWorkspacesForList(
@@ -76,10 +76,10 @@
 		try {
 			const [ws, evals] = await Promise.all([
 				listWorkspaces(orgId, activeTeamId),
-				loadEvaluationsByWorkspace(orgId, activeTeamId),
+				loadBenchmarksByWorkspace(orgId, activeTeamId),
 			]);
 			workspaces = ws;
-			evaluationsByWorkspace = evals;
+			benchmarksByWorkspace = evals;
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to load workspaces";
 		} finally {
@@ -173,8 +173,8 @@
 		{#if !loading && (workspaceStats.total > 0 || workspaceStats.archived > 0)}
 			<p class="text-xs text-slate-500 dark:text-slate-400">
 				{workspaceStats.total + workspaceStats.archived} total
-				{#if workspaceStats.evaluationCount > 0}
-					· {formatEvaluationCount(workspaceStats.evaluationCount)}
+				{#if workspaceStats.benchmarkCount > 0}
+					· {formatBenchmarkCount(workspaceStats.benchmarkCount)}
 				{/if}
 			</p>
 		{/if}
@@ -202,7 +202,7 @@
 				{#if filter === "archived"}
 					Archive a workspace from its settings page when you want to keep historical data without active use.
 				{:else}
-					Create a workspace for one application scenario, then match models and run evaluations inside it.
+					Create a workspace for one application scenario, then run Quick Compares and benchmarks inside it.
 				{/if}
 			</p>
 			{#if filter === "archived" && workspaceStats.total > 0}
@@ -218,7 +218,7 @@
 			previewId={selectable ? selectedId : null}
 			onPreview={selectable ? selectWorkspace : undefined}
 			variant="rich"
-			{evaluationsByWorkspace}
+			{benchmarksByWorkspace}
 		/>
 	{/if}
 </div>

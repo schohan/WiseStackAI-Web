@@ -25,7 +25,7 @@ Seeded users (e.g. from `pnpm db:seed`) must exist for login-based tests.
 - `superadmin.spec.ts` — F-1 to F-5 (tenant provision, manage, registry, health, billing)
 - `org-admin.spec.ts` — F-6, F-7 (onboard, invite, members)
 - `engineering-leader.spec.ts` — F-8 (dashboard, approve, export, decisions)
-- `aiml-engineer.spec.ts` — F-9 to F-16 (registry, presets, compare, recommendations, datasets, evaluations, share, decisions)
+- `aiml-engineer.spec.ts` — F-9 to F-16 (registry, presets, compare, recommendations, datasets, benchmarks, share, decisions)
 - `platform-lead.spec.ts` — F-17 (reports, decision history)
 - `finance-user.spec.ts` — F-18 (cost, budget, export)
 - `purchase-upgrade.spec.ts` — F-19 to F-21 (billing, add-ons, credits)

@@ -1,6 +1,6 @@
 # Model collections module
 
-Org-scoped **named lists** of inference catalog models (`inferenceIds`), resolved to catalog `modelIds` for evaluations.
+Org-scoped **named lists** of inference catalog models (`inferenceIds`), resolved to catalog `modelIds` for benchmarks.
 
 ## Relationship to Model Registry
 
@@ -23,5 +23,5 @@ Collections are managed in the app under **Model Collections** (`/app/collection
 | Route | Purpose |
 | --- | --- |
 | `/app/collections?collection=` | Open a collection in Model Collections |
-| `/app/collections/[id]/evaluate` | Start evaluation from collection (unchanged path) |
+| `/app/collections/[id]/evaluate` | Start benchmark from collection (unchanged path) |
 | `/app/collections/shared/[token]` | Shared read-only view |

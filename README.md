@@ -2,7 +2,7 @@
 
 WiseStackAI helps teams compare AI models for an application scenario, evaluate them against their own data, and track the resulting model decisions and costs.
 
-Browse the Model Registry, create a Workspace for a scenario, then start a prompt-based Model Matcher run or a dataset-backed Evaluation. Review the results in the workspace and save the model decision. Drift monitoring and cost planning are available where enabled.
+Browse the Model Registry, create a Workspace for a scenario, then start a prompt-based Quick Compare run or a dataset-backed Benchmark. Review the results in the workspace and save the model decision. Drift monitoring and cost planning are available where enabled.
 
 ## Contents
 
@@ -23,10 +23,10 @@ The Control Plane uses Astro, Svelte 5, Tailwind, Better Auth, and MongoDB. It s
 ## Where code lives
 
 - [Control Plane](apps/control-plane/README.md) serves the UI, product API, and internal callbacks.
-- [Execution Plane](apps/execution-plane/README.md) runs evaluations, golden synthesis, and Model Matcher jobs.
+- [Execution Plane](apps/execution-plane/README.md) runs benchmarks, golden synthesis, and Quick Compare jobs.
 - [Contracts](contracts/README.md) define the HTTP payloads shared by both apps and the [local mock](test/support/execution-plane/README.md). [Playwright](test/e2e/README.md) covers product journeys.
 
-To trace an evaluation, start with the [evaluation API route](apps/control-plane/src/pages/api/orgs/[orgId]/evaluations/[evaluationId]/runs/index.ts). It calls the [evaluation workflow](apps/control-plane/src/lib/features/evaluations/workflows/runs/evaluation.service.ts), which submits through the [HTTP client](apps/control-plane/src/lib/modules/evaluation-backend-client/evaluation-backend.client.ts). The [FastAPI handler](apps/execution-plane/app/api/evals.py) schedules the [evaluation runtime](apps/execution-plane/app/jobs/evaluations/evaluation_runtime.py). Astro reconciles the run through polling and [internal callbacks](apps/control-plane/src/pages/api/internal/evaluations/).
+To trace a benchmark, start with the [benchmark API route](apps/control-plane/src/pages/api/orgs/[orgId]/benchmarks/[benchmarkId]/runs/index.ts). It calls the [benchmark workflow](apps/control-plane/src/lib/features/benchmarks/workflows/runs/benchmark.service.ts), which submits through the [HTTP client](apps/control-plane/src/lib/modules/benchmark-backend-client/benchmark-backend.client.ts). The [FastAPI handler](apps/execution-plane/app/api/evals.py) schedules the [benchmark runtime](apps/execution-plane/app/jobs/benchmarks/benchmark_runtime.py). Astro reconciles the run through polling and [internal callbacks](apps/control-plane/src/pages/api/internal/benchmarks/).
 
 ## Initialize a database
 

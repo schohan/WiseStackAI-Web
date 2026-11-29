@@ -43,8 +43,8 @@
 	let selectedOrg = $state(untrack(() => focusOrgId));
 
 	const REASON_LABEL: Record<string, string> = {
-		evaluation_run: "Evaluation",
-		model_matcher: "Model match",
+		benchmark_run: "Benchmark",
+		quick_compare: "Model match",
 		quick_prompt: "Prompt test",
 		golden_synthesis: "Golden synthesis",
 	};
@@ -156,7 +156,7 @@
 		{/if}
 	{:else}
 		<p class="text-sm text-slate-500 dark:text-slate-400">
-			History is partial. Evaluation dollars already stored are included. Model match and prompt
+			History is partial. Benchmark dollars already stored are included. Model match and prompt
 			charges start from new runs. A tenant credit refund does not change these amounts.
 		</p>
 		{#if providers.length === 0}

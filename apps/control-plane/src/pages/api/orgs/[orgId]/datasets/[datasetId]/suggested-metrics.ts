@@ -10,7 +10,7 @@ import { GoldenDatasetService } from "../../../../../../lib/features/golden-data
 import { GoldenDatasetRepository } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.repository";
 import { inferSuggestedMetrics } from "../../../../../../lib/features/golden-datasets/workflows/datasets/dataset-metrics";
 import { DatasetNotFoundError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
-import { TICKET_ROUTING_SCENARIO_ID } from "../../../../../../lib/features/evaluations/workflows/runs/ticket-routing";
+import { TICKET_ROUTING_SCENARIO_ID } from "../../../../../../lib/features/benchmarks/workflows/runs/ticket-routing";
 
 export const prerender = false;
 

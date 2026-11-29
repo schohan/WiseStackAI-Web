@@ -1,6 +1,6 @@
 import { modelCreatorLabel } from "../../../model-registry/workflows/catalog/model-creator-label";
 import type {
-  ModelBenchmarks,
+  ModelLeaderboardScores,
   ModelCompliance,
   ModelDocument,
   ModelPricing,
@@ -39,8 +39,8 @@ export function pricingFromOpenRouterModel(model: OpenRouterModel): ModelPricing
   };
 }
 
-export function benchmarksFromOpenRouterModel(model: OpenRouterModel): ModelBenchmarks {
-  const out: ModelBenchmarks = {};
+export function leaderboardScoresFromOpenRouterModel(model: OpenRouterModel): ModelLeaderboardScores {
+  const out: ModelLeaderboardScores = {};
   const aa = model.benchmarks?.artificial_analysis;
   if (!aa) return out;
 
@@ -89,7 +89,7 @@ export function openRouterMetaFromModel(model: OpenRouterModel): OpenRouterModel
         }
       : undefined,
     extendedPricing: (model.pricing ?? {}) as Record<string, unknown>,
-    openRouterBenchmarks: benchmarksFromOpenRouterModel(model),
+    openRouterLeaderboardScores: leaderboardScoresFromOpenRouterModel(model),
     endpoints: undefined,
     endpointsFetchedAt: undefined,
   };
@@ -191,7 +191,7 @@ export interface StagedModelUpsertFromOpenRouter {
   pricing: ModelPricing;
   deploymentOptions: string[];
   compliance: ModelCompliance;
-  benchmarks: ModelBenchmarks;
+  leaderboardScores: ModelLeaderboardScores;
   artificialAnalysis: {
     modelSlug: string;
     modelId: string;
@@ -218,7 +218,7 @@ export function buildStagedModelUpsertFromOpenRouter(
   const inputModalities = model.architecture?.input_modalities ?? [];
   const outputModalities = model.architecture?.output_modalities ?? [];
   const openRouterMeta = openRouterMetaFromModel(model);
-  const benchmarks = benchmarksFromOpenRouterModel(model);
+  const leaderboardScores = leaderboardScoresFromOpenRouterModel(model);
 
   return {
     identifier: parts.modelTail,
@@ -230,7 +230,7 @@ export function buildStagedModelUpsertFromOpenRouter(
     pricing: pricingFromOpenRouterModel(model),
     deploymentOptions: ["api"],
     compliance: DEFAULT_COMPLIANCE,
-    benchmarks,
+    leaderboardScores,
     artificialAnalysis: {
       modelSlug: model.id,
       modelId: model.id,

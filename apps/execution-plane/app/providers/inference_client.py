@@ -1,6 +1,6 @@
 """Provider-agnostic inference client.
 
-Mock mode is deterministic. Live mode calls the same HTTP chat client Model Matcher uses.
+Mock mode is deterministic. Live mode calls the same HTTP chat client Quick Compare uses.
 """
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ import httpx
 
 from app.config import Settings
 from app.contracts.schemas import ModelMeta
-from app.jobs.evaluations.dataset_normalizer import (
+from app.jobs.benchmarks.dataset_normalizer import (
     ExpectedToolCall,
     NormalizedRecord,
     retrieved_context_texts,

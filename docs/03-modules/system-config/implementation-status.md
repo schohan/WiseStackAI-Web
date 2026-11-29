@@ -12,7 +12,7 @@ The System Config module manages platform-wide feature flags, rate limits, defau
 - **Value types** — `string`, `number`, `boolean`, `json` with validation in service
 - **Scope resolution** — `getConfig` and `getConfigForOrg` resolve org → tier → global; `getByKey` returns exact match for scope/scopeId
 - **Feature flags** — `FEATURE_FLAG_KEYS` (14 flags), `DEFAULT_FEATURE_FLAGS` per tier (free, team, platform, enterprise); matches design spec table
-- **Platform defaults** — `PLATFORM_DEFAULTS` (evaluationTimeoutMs, maxConcurrentEvaluationsPerOrg, maxGoldenDatasetSizeMb, apiRateLimitPerMinute, maintenanceWindowCron)
+- **Platform defaults** — `PLATFORM_DEFAULTS` (benchmarkTimeoutMs, maxConcurrentBenchmarksPerOrg, maxGoldenDatasetSizeMb, apiRateLimitPerMinute, maintenanceWindowCron)
 - **Repository** — `findAll`, `findByKey`, `findAllByKey`, `upsert`, `getFeatureFlags`, `delete` (delete exists in repo but not exposed via API)
 - **Service** — `getConfig`, `getConfigForOrg`, `setConfig`, `getFeatureFlagsForOrg`, `isFeatureEnabled`, `listAll`, `getByKey`; value validation; audit logging on setConfig
 - **Admin API** — GET list (with scope filter), POST create, GET by key (with scope/scopeId), PUT update; superadmin-only; `system.config_update` audit entries
@@ -43,7 +43,7 @@ The System Config module manages platform-wide feature flags, rate limits, defau
 | User Flow | Status | Notes |
 |-----------|--------|-------|
 | **SYS-9: Configure System Settings & Feature Flags** | Partially supported | Superadmin can list, create, update config via admin API; no DELETE; no flags convenience endpoints |
-| **Platform defaults** | Supported | Seeded via 003-system-config; evaluationTimeoutMs, maxConcurrentEvaluationsPerOrg, etc. |
+| **Platform defaults** | Supported | Seeded via 003-system-config; benchmarkTimeoutMs, maxConcurrentBenchmarksPerOrg, etc. |
 | **Feature flags per tier** | Supported | Seeded per tier; service resolves org → tier → global; `getFeatureFlagsForOrg`, `isFeatureEnabled` available for programmatic use |
 | **Audit on config changes** | Supported | `system.config_update` logged with before/after on setConfig |
 

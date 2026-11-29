@@ -11,8 +11,8 @@ export type FindHubTab = "workspaces" | "catalog";
 /** Sections inside a single workspace. Datasets and prompts stay at the top level. */
 export type WorkspaceDetailTab =
 	| "overview"
-	| "evaluations"
-	| "model-matcher"
+	| "benchmarks"
+	| "quick-compare"
 	| "settings";
 
 export const FIND_ROUTES = {
@@ -63,17 +63,17 @@ export const FIND_ROUTES = {
 		const params = new URLSearchParams(query);
 		return `${base}?${params.toString()}`;
 	},
-	workspaceEvaluations: (workspaceId: string) =>
-		`/app/workspaces/${workspaceId}/evaluations`,
-	workspaceModelMatcher: (workspaceId: string) =>
-		`/app/workspaces/${workspaceId}/model-matcher`,
-	workspaceModelMatcherNew: (workspaceId: string, query?: Record<string, string>) => {
-		const base = `/app/workspaces/${workspaceId}/model-matcher/new`;
+	workspaceBenchmarks: (workspaceId: string) =>
+		`/app/workspaces/${workspaceId}/benchmarks`,
+	workspaceQuickCompare: (workspaceId: string) =>
+		`/app/workspaces/${workspaceId}/quick-compare`,
+	workspaceQuickCompareNew: (workspaceId: string, query?: Record<string, string>) => {
+		const base = `/app/workspaces/${workspaceId}/quick-compare/new`;
 		if (!query || Object.keys(query).length === 0) return base;
 		return `${base}?${new URLSearchParams(query).toString()}`;
 	},
-	workspaceModelMatcherDetail: (workspaceId: string, trialId: string) =>
-		`/app/workspaces/${workspaceId}/model-matcher/${trialId}`,
+	workspaceQuickCompareDetail: (workspaceId: string, trialId: string) =>
+		`/app/workspaces/${workspaceId}/quick-compare/${trialId}`,
 	promptNew: (query?: Record<string, string>) => {
 		const base = "/app/prompts/new";
 		if (!query || Object.keys(query).length === 0) return base;
@@ -83,35 +83,35 @@ export const FIND_ROUTES = {
 	/** Library filtered to prompts saved from this workspace. */
 	promptsForWorkspace: (workspaceId: string) =>
 		`/app/prompts?workspace=${encodeURIComponent(workspaceId)}`,
-	workspaceEvaluationNew: (workspaceId: string, query?: Record<string, string>) => {
-		const base = `/app/workspaces/${workspaceId}/evaluations/new`;
+	workspaceBenchmarkNew: (workspaceId: string, query?: Record<string, string>) => {
+		const base = `/app/workspaces/${workspaceId}/benchmarks/new`;
 		if (!query || Object.keys(query).length === 0) return base;
 		return `${base}?${new URLSearchParams(query).toString()}`;
 	},
-	workspaceEvaluationCandidates: (
+	workspaceBenchmarkCandidates: (
 		workspaceId: string,
-		evaluationId: string,
-	) => `/app/workspaces/${workspaceId}/candidates?evaluationId=${encodeURIComponent(evaluationId)}`,
-	workspaceEvaluationResults: (workspaceId: string, evaluationId: string) =>
-		`/app/workspaces/${workspaceId}/evaluations/${evaluationId}`,
-	/** Evaluation definition detail (job status hub). */
-	workspaceEvaluationDetail: (workspaceId: string, definitionId: string) =>
-		`/app/workspaces/${workspaceId}/evaluations/${definitionId}`,
-	workspaceEvaluationRunResults: (
+		benchmarkId: string,
+	) => `/app/workspaces/${workspaceId}/candidates?benchmarkId=${encodeURIComponent(benchmarkId)}`,
+	workspaceBenchmarkResults: (workspaceId: string, benchmarkId: string) =>
+		`/app/workspaces/${workspaceId}/benchmarks/${benchmarkId}`,
+	/** Benchmark definition detail (job status hub). */
+	workspaceBenchmarkDetail: (workspaceId: string, definitionId: string) =>
+		`/app/workspaces/${workspaceId}/benchmarks/${definitionId}`,
+	workspaceBenchmarkRunResults: (
 		workspaceId: string,
 		definitionId: string,
 		runId: string,
 	) =>
-		`/app/workspaces/${workspaceId}/evaluations/${definitionId}/runs/${runId}`,
+		`/app/workspaces/${workspaceId}/benchmarks/${definitionId}/runs/${runId}`,
 	workspaceSettings: (workspaceId: string) => `/app/workspaces/${workspaceId}/settings`,
-	/** @deprecated Use `evaluate` — kept for old bookmarks pointing at /app/evaluations/new */
+	/** @deprecated Use `evaluate` — kept for old bookmarks pointing at /app/benchmarks/new */
 	evaluateLegacy: (workspaceId: string, query?: Record<string, string>) =>
 		FIND_ROUTES.evaluate(workspaceId, query),
-	evaluationResults: (evaluationId: string, workspaceId?: string) => {
+	benchmarkResults: (benchmarkId: string, workspaceId?: string) => {
 		if (workspaceId) {
-			return FIND_ROUTES.workspaceEvaluationResults(workspaceId, evaluationId);
+			return FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmarkId);
 		}
-		return `/app/evaluations/${evaluationId}`;
+		return `/app/benchmarks/${benchmarkId}`;
 	},
 } as const;
 
@@ -119,7 +119,7 @@ export function isWorkspacesPath(pathname: string): boolean {
 	return (
 		pathname === "/app/workspaces" ||
 		pathname.startsWith("/app/workspaces/") ||
-		pathname.startsWith("/app/evaluations/") ||
+		pathname.startsWith("/app/benchmarks/") ||
 		pathname === "/app/find" ||
 		pathname.startsWith("/app/find/")
 	);
@@ -137,53 +137,53 @@ export function isDatasetsPath(pathname: string): boolean {
 
 /**
  * Which workspace column item a path belongs to.
- * Journey steps (candidates, evaluate) stay under Evaluations.
+ * Journey steps (candidates, evaluate) stay under Benchmarks.
  */
 export function workspaceSectionFromPath(pathname: string): WorkspaceDetailTab {
 	const path = pathname.split("?")[0].replace(/\/+$/, "") || "/";
 	if (
-		/\/evaluations(\/|$)/.test(path) ||
+		/\/benchmarks(\/|$)/.test(path) ||
 		/\/evaluate$/.test(path) ||
 		/\/candidates$/.test(path)
 	) {
-		return "evaluations";
+		return "benchmarks";
 	}
-	if (/\/model-matcher(\/|$)/.test(path) || /\/trials(\/|$)/.test(path)) {
-		return "model-matcher";
+	if (/\/quick-compare(\/|$)/.test(path)) {
+		return "quick-compare";
 	}
 	if (/\/settings(\/|$)/.test(path)) return "settings";
 	return "overview";
 }
 
-/** Open evaluation, open match, or the library index inside a workspace path. */
+/** Open benchmark, open match, or the library index inside a workspace path. */
 export function workspaceTargetFromPath(pathname: string): {
-	evaluationId?: string;
+	benchmarkId?: string;
 	matchId?: string;
-	library?: "evaluations" | "model-matcher";
+	library?: "benchmarks" | "quick-compare";
 } {
 	const path = pathname.split("?")[0].replace(/\/+$/, "") || "/";
-	const evaluation = path.match(/\/evaluations\/([^/]+)/);
-	if (evaluation) {
-		if (evaluation[1] === "new") return {};
-		return { evaluationId: evaluation[1] };
+	const benchmark = path.match(/\/benchmarks\/([^/]+)/);
+	if (benchmark) {
+		if (benchmark[1] === "new") return {};
+		return { benchmarkId: benchmark[1] };
 	}
-	if (/\/evaluations$/.test(path)) return { library: "evaluations" };
+	if (/\/benchmarks$/.test(path)) return { library: "benchmarks" };
 
-	const match = path.match(/\/(?:model-matcher|trials)\/([^/]+)/);
+	const match = path.match(/\/quick-compare\/([^/]+)/);
 	if (match) {
 		if (match[1] === "new") return {};
 		return { matchId: match[1] };
 	}
-	if (/\/(?:model-matcher|trials)$/.test(path)) return { library: "model-matcher" };
+	if (/\/quick-compare$/.test(path)) return { library: "quick-compare" };
 	return {};
 }
 
 /**
- * Evaluations always live inside a workspace. With a workspace id this points at
- * the workspace's evaluations tab; without one it falls back to the workspace hub.
+ * Benchmarks always live inside a workspace. With a workspace id this points at
+ * the workspace's benchmarks tab; without one it falls back to the workspace hub.
  */
-export function evaluationsHref(workspaceId?: string): string {
-	if (workspaceId) return FIND_ROUTES.workspaceEvaluations(workspaceId);
+export function benchmarksHref(workspaceId?: string): string {
+	if (workspaceId) return FIND_ROUTES.workspaceBenchmarks(workspaceId);
 	return FIND_ROUTES.hub;
 }
 
@@ -199,17 +199,17 @@ export function datasetsHref(returnTo?: string): string {
 	return `${FIND_ROUTES.datasets}?${params.toString()}`;
 }
 
-/** Start a new evaluation (details → scenario → models → dataset → run). */
-export function startEvaluationHref(workspaceId: string, query?: Record<string, string>): string {
-	return FIND_ROUTES.workspaceEvaluationNew(workspaceId, query);
+/** Start a new benchmark (details → scenario → models → dataset → run). */
+export function startBenchmarkHref(workspaceId: string, query?: Record<string, string>): string {
+	return FIND_ROUTES.workspaceBenchmarkNew(workspaceId, query);
 }
 
-/** Resume draft/in-progress evaluation in the step-by-step wizard. */
-export function resumeEvaluationCandidatesHref(
+/** Resume draft/in-progress benchmark in the step-by-step wizard. */
+export function resumeBenchmarkCandidatesHref(
 	workspaceId: string,
-	evaluationId: string,
+	benchmarkId: string,
 ): string {
-	return FIND_ROUTES.workspaceEvaluationNew(workspaceId, { evaluationId });
+	return FIND_ROUTES.workspaceBenchmarkNew(workspaceId, { benchmarkId });
 }
 
 /** Map legacy `/app/find` URLs to `/app/workspaces`. */

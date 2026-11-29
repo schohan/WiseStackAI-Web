@@ -136,7 +136,7 @@ export function datasetQualityWarnings(
   if (samples.length > 0 && samples.length < SMOKE_ROW_LIMIT) {
     const rowCount = samples.length === 1 ? "1 row" : `${samples.length} rows`;
     warnings.push(
-      `This dataset has ${rowCount}. You can run the evaluation for a quick check. For a more reliable model comparison, aim for about 100 examples across the kinds of cases you expect, or a few hundred for a release decision.`,
+      `This dataset has ${rowCount}. You can run the benchmark for a quick check. For a more reliable model comparison, aim for about 100 examples across the kinds of cases you expect, or a few hundred for a release decision.`,
     );
   }
   const tagged = samples.filter((sample) => sample.questionType);

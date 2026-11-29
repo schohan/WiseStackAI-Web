@@ -4,9 +4,9 @@ import {
 	canCreateDataset,
 	canDeleteDataset,
 	canEditDataset,
-	canRunEvaluations,
-	canRunModelMatcher,
-	canReadModelMatcher,
+	canRunBenchmarks,
+	canRunQuickCompare,
+	canReadQuickCompare,
 	type PermissionContext,
 } from "./permissions";
 
@@ -16,12 +16,12 @@ export interface WorkspacePageTeam {
 }
 
 export interface WorkspaceLibraryPageProps {
-	canRunEvaluations: boolean;
+	canRunBenchmarks: boolean;
 	canCreateDataset: boolean;
 	canEditDataset: boolean;
 	canDeleteDataset: boolean;
-	canReadModelMatcher: boolean;
-	canRunModelMatcher: boolean;
+	canReadQuickCompare: boolean;
+	canRunQuickCompare: boolean;
 	teams: WorkspacePageTeam[];
 }
 
@@ -37,12 +37,12 @@ export async function loadWorkspaceLibraryPageProps(
 		.toArray();
 
 	return {
-		canRunEvaluations: canRunEvaluations(permissionCtx),
+		canRunBenchmarks: canRunBenchmarks(permissionCtx),
 		canCreateDataset: canCreateDataset(permissionCtx),
 		canEditDataset: canEditDataset(permissionCtx),
 		canDeleteDataset: canDeleteDataset(permissionCtx),
-		canReadModelMatcher: canReadModelMatcher(permissionCtx),
-		canRunModelMatcher: canRunModelMatcher(permissionCtx),
+		canReadQuickCompare: canReadQuickCompare(permissionCtx),
+		canRunQuickCompare: canRunQuickCompare(permissionCtx),
 		teams: teams.map((t) => ({
 			_id: t._id.toString(),
 			name: t.name as string,

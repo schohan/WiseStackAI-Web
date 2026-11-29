@@ -1,4 +1,4 @@
-import type { EvaluationSummary } from "../../../evaluations/workflows/runs/evaluation.schema";
+import type { BenchmarkSummary } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import type { WorkloadScenario } from "../../../finops/workflows/portfolio/cost-projection.schema";
 import type { ModelDocument } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import type { PresetRequirements } from "../../../../modules/presets/preset.schema";
@@ -8,7 +8,7 @@ export const DEFAULT_SCORE_TOLERANCE = 0.02;
 
 export interface MetricComparison {
 	name: string;
-	champion: number;
+	approvedModel: number;
 	challenger: number;
 }
 
@@ -18,34 +18,34 @@ export interface FunctionalityGate {
 }
 
 export function challengerHoldsFunctionality(
-	championScores: Record<string, number>,
+	approvedModelScores: Record<string, number>,
 	challengerScores: Record<string, number>,
 	metrics: string[],
 	tolerance: number,
 ): FunctionalityGate {
-	const names = metrics.length > 0 ? metrics : Object.keys(championScores);
+	const names = metrics.length > 0 ? metrics : Object.keys(approvedModelScores);
 	const rows: MetricComparison[] = [];
 	let held = names.length > 0;
 	for (const name of names) {
-		const champion = championScores[name];
+		const approvedModel = approvedModelScores[name];
 		const challenger = challengerScores[name];
-		if (champion == null || challenger == null) {
+		if (approvedModel == null || challenger == null) {
 			held = false;
 			rows.push({
 				name,
-				champion: champion ?? Number.NaN,
+				approvedModel: approvedModel ?? Number.NaN,
 				challenger: challenger ?? Number.NaN,
 			});
 			continue;
 		}
-		rows.push({ name, champion, challenger });
-		if (challenger + 1e-9 < champion - tolerance) held = false;
+		rows.push({ name, approvedModel, challenger });
+		if (challenger + 1e-9 < approvedModel - tolerance) held = false;
 	}
 	return { held, metrics: rows };
 }
 
 export function scoresForModel(
-	summary: EvaluationSummary | undefined,
+	summary: BenchmarkSummary | undefined,
 	modelId: string,
 ): Record<string, number> | undefined {
 	const row = summary?.modelResults.find((item) => item.modelId.toString() === modelId);
@@ -53,12 +53,12 @@ export function scoresForModel(
 }
 
 /**
- * Champion plus up to `maxChallengers` eligible models that project cheaper
+ * ApprovedModel plus up to `maxChallengers` eligible models that project cheaper
  * on the workload profile. Similarity is preset and policy eligibility, not
  * embedding distance. Callers filter compliance before this.
  */
 export function selectSimilarChallengers(input: {
-	champion: ModelDocument;
+	approvedModel: ModelDocument;
 	candidates: ModelDocument[];
 	requirements: PresetRequirements | undefined;
 	workload: WorkloadScenario | undefined;
@@ -69,7 +69,7 @@ export function selectSimilarChallengers(input: {
 		.map((candidate) => {
 			const evidence = eligibilityEvidence(input.requirements, candidate);
 			if (!evidence.every((item) => item.eligible)) return null;
-			const savings = savingsFor(input.champion, candidate, input.workload);
+			const savings = savingsFor(input.approvedModel, candidate, input.workload);
 			if (!savings || savings.monthlyUsd <= 0) return null;
 			return { candidate, monthlyUsd: savings.monthlyUsd };
 		})

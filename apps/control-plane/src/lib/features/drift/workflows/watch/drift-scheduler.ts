@@ -1,6 +1,6 @@
 import { type Db, type ObjectId } from "mongodb";
 import { randomUUID } from "node:crypto";
-import { scanWatchedChampions, type DriftScanResult } from "./drift-scanner";
+import { scanWatchedApprovedModels, type DriftScanResult } from "./drift-scanner";
 import { runFunctionalDriftChecks, type FunctionalExecuteInput, type FunctionalRunOutcome } from "./drift-functional-runner";
 import { DRIFT_CONFIGS_COLLECTION, type DriftConfigDocument } from "./drift.schema";
 
@@ -38,7 +38,7 @@ export async function runDueDriftScans(
 				{ sort: { lastScheduledScanAt: 1 }, returnDocument: "after" },
 			);
 		if (!config) break;
-		const result = await scanWatchedChampions(db, {
+		const result = await scanWatchedApprovedModels(db, {
 			organizationId: config.organizationId,
 			trigger: "scheduled",
 		});

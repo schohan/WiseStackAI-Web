@@ -63,8 +63,8 @@
 
 	const RANGES = [7, 30, 90] as const;
 	const REASON_LABEL: Record<string, string> = {
-		evaluation_run: "Evaluation",
-		model_matcher: "Model match",
+		benchmark_run: "Benchmark",
+		quick_compare: "Quick Compare",
 		quick_prompt: "Prompt test",
 		golden_synthesis: "Golden synthesis",
 		drift_monitor: "Drift monitor",
@@ -82,9 +82,9 @@
 	let error = $state<string | null>(null);
 
 	const modelHeading = $derived(
-		reason && reason !== "evaluation_run"
+		reason && reason !== "benchmark_run"
 			? `Models used by ${REASON_LABEL[reason] ?? reason}`
-			: "Models used by evaluations",
+			: "Models used by benchmarks",
 	);
 
 	function credits(value: number): string {
@@ -170,8 +170,8 @@
 				bind:value={reason}
 			>
 				<option value="">All</option>
-				<option value="evaluation_run">Evaluation</option>
-				<option value="model_matcher">Model match</option>
+				<option value="benchmark_run">Benchmark</option>
+				<option value="quick_compare">Quick Compare</option>
 				<option value="quick_prompt">Prompt test</option>
 				<option value="golden_synthesis">Golden synthesis</option>
 			</select>

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import EvaluationWizard from "../../lib/features/evaluations/ui/EvaluationWizard.svelte";
+	import BenchmarkWizard from "../../lib/features/benchmarks/ui/BenchmarkWizard.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
 	import { fetchCollectionEvalModels } from "../../lib/registry/model-collection-api";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
@@ -43,7 +43,7 @@
 			}
 			if (data.modelIds.length === 0) {
 				loadError =
-					"No models in this collection are linked to the evaluation catalog yet. Add matched models from the registry.";
+					"No models in this collection are linked to the benchmark catalog yet. Add matched models from the registry.";
 			}
 		} catch (err) {
 			loadError = err instanceof Error ? err.message : "Failed to load collection";
@@ -85,7 +85,7 @@
 		</div>
 	</div>
 {:else if ready}
-	<EvaluationWizard
+	<BenchmarkWizard
 		{orgId}
 		{teams}
 		{canCreateDataset}

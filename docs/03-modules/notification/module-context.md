@@ -39,7 +39,7 @@ Internal functions:
 | Webhook module | Delivers events to registered webhook endpoints |
 | Background Worker (Alert Sender) | Handles async delivery for all channels |
 | Drift module | Drift alerts are primary notification sources |
-| Evaluation module | Evaluation completion triggers notifications |
+| Benchmark module | Benchmark completion triggers notifications |
 | Billing module | Usage warnings and billing events trigger notifications |
 
 ## Permissions Required
@@ -52,7 +52,7 @@ No specific permissions — notifications are delivered based on the user's role
 - In-app notifications persist until read or expired.
 - External channel delivery (email, Slack, Jira, webhook) is asynchronous via background worker.
 - Failed deliveries are retried with exponential backoff.
-- Users can configure per-channel, per-event-type preferences (e.g., "email me on drift alerts, Slack me on evaluation completion").
+- Users can configure per-channel, per-event-type preferences (e.g., "email me on drift alerts, Slack me on benchmark completion").
 - Notification digest mode is available (batch notifications into a scheduled summary).
 - Notifications are a Tier 2/3 feature for external channels. In-app notifications are available on all tiers.
 

@@ -76,7 +76,7 @@ export class ReportService {
         workspaceProjections: dashboard.workspaces.map((workspace) => ({
           workspaceId: workspace.workspaceId,
           workspaceName: workspace.workspaceName,
-          champion: workspace.champion,
+          approvedModel: workspace.approvedModel,
           projectedEconomics: workspace.projectedEconomics,
         })),
         observedTests: dashboard.workspaces.map((workspace) => ({
@@ -146,10 +146,10 @@ function csvRows(snapshot: ReportSnapshotDocument): Array<Record<string, unknown
     return entries.map((entry) => ({ ...base, ...(entry as Record<string, unknown>) }));
   }
   if (snapshot.type === "compliance_conformity") {
-    const posture = payload.posture as { champions?: unknown[] } | undefined;
-    return (posture?.champions ?? []).map((champion) => ({
+    const posture = payload.posture as { approvedModels?: unknown[] } | undefined;
+    return (posture?.approvedModels ?? []).map((approvedModel) => ({
       ...base,
-      ...(champion as Record<string, unknown>),
+      ...(approvedModel as Record<string, unknown>),
     }));
   }
   const projections = Array.isArray(payload.workspaceProjections)

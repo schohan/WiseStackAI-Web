@@ -112,7 +112,7 @@ beforeAll(async () => {
   }
   rolePermissions.push({
     roleId: limitedRoleId,
-    permissionId: permMap.get("modelMatcher.read"),
+    permissionId: permMap.get("quickCompare.read"),
   });
   await db.collection("rolePermissions").insertMany(rolePermissions);
 });
@@ -132,7 +132,7 @@ beforeEach(async () => {
   await seedOrg(orgB, true);
 });
 
-async function asKey(raw: string, permission: "billing.view" | "modelMatcher.run" | "modelMatcher.read") {
+async function asKey(raw: string, permission: "billing.view" | "quickCompare.run" | "quickCompare.read") {
   return withRequestContext(async () => {
     const session = await requireAuth(
       new Request("http://localhost/api/test", {
@@ -181,7 +181,7 @@ describe("machine API key access", () => {
 
   it("rejects a permission missing from the key", async () => {
     const raw = rawKey("nokeyperm");
-    await insertKey({ raw, orgId: orgA, permissions: ["modelMatcher.read"] });
+    await insertKey({ raw, orgId: orgA, permissions: ["quickCompare.read"] });
     await db.collection("memberships").insertOne({
       userId,
       organizationId: orgA,
@@ -189,14 +189,14 @@ describe("machine API key access", () => {
       roleId: (await db.collection("roles").findOne({ name: "org_admin" }))!._id,
       createdAt: new Date(),
     });
-    const result = await asKey(raw, "modelMatcher.run");
+    const result = await asKey(raw, "quickCompare.run");
     expect((result as Response).status).toBe(403);
     expect(((await (result as Response).json()) as { code: string }).code).toBe("KEY_PERMISSION_DENIED");
   });
 
   it("rejects a permission missing from the creator role", async () => {
     const raw = rawKey("norole");
-    await insertKey({ raw, orgId: orgA, permissions: ["modelMatcher.run"] });
+    await insertKey({ raw, orgId: orgA, permissions: ["quickCompare.run"] });
     await db.collection("memberships").insertOne({
       userId,
       organizationId: orgA,
@@ -204,7 +204,7 @@ describe("machine API key access", () => {
       roleId: (await db.collection("roles").findOne({ name: "reader_only" }))!._id,
       createdAt: new Date(),
     });
-    const result = await asKey(raw, "modelMatcher.run");
+    const result = await asKey(raw, "quickCompare.run");
     expect((result as Response).status).toBe(403);
     expect(((await (result as Response).json()) as { code: string }).code).toBe("INSUFFICIENT_PERMISSION");
   });

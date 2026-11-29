@@ -1,12 +1,12 @@
 #!/bin/bash
-# Web app + evaluation backend.
+# Web app + benchmark backend.
 # Default: mock backend (pnpm dev:full).
 # -bg or -realbg: Python execution plane with live LLM calls (pnpm dev:full:bg).
 
 script="$0"
 usage() {
 	echo "Usage: $script [-b|-bg|-realbg]" >&2
-	echo "  (default)   mock evaluation backend" >&2
+	echo "  (default)   mock benchmark backend" >&2
 	echo "  -bg, -realbg  Python execution plane, live LLM calls" >&2
 }
 

@@ -2,23 +2,23 @@
 
 ## Responsibility
 
-Generates three-tier recommendations (Performance, Budget, Balanced) from evaluation results or scenario preset-to-registry matching. Recommendations are tied to a scenario candidate set and can be promoted into the scenario preset's final model list.
+Generates three-tier recommendations (Performance, Budget, Balanced) from benchmark results or scenario preset-to-registry matching. Recommendations are tied to a scenario candidate set and can be promoted into the scenario preset's final model list.
 
 ## Public API
 
-No public routes — this is an internal module called by the Evaluation module and Preset module.
+No public routes — this is an internal module called by the Benchmark module and Preset module.
 
 | Function | Purpose |
 | --- | --- |
-| `generateFromEvaluation(evaluationId)` | Produces three-tier recommendations from completed evaluation scores for the evaluated scenario candidates |
+| `generateFromBenchmark(benchmarkId)` | Produces three-tier recommendations from completed benchmark scores for the evaluated scenario candidates |
 | `generateFromPresetMatch(presetId, matchedModels)` | Produces initial three-tier recommendations from scenario registry matching (no golden dataset) |
 
 ## Collections
 
 | Collection | Access | Purpose |
 | --- | --- | --- |
-| `evaluations` | Write | Writes `recommendations` field on the evaluation document |
-| `evaluationResults` | Read | Reads per-sample scores for scoring |
+| `benchmarks` | Write | Writes `recommendations` field on the benchmark document |
+| `benchmarkResults` | Read | Reads per-sample scores for scoring |
 | `stagedModels` | Read | Reads staged model metadata for cost and compliance data |
 | `providers` | Read | Reads provider metadata for compliance and region data |
 
@@ -27,11 +27,11 @@ No public routes — this is an internal module called by the Evaluation module 
 | Dependency | Purpose |
 | --- | --- |
 | Model Registry module | Provides model pricing, benchmarks, and compliance data |
-| Evaluation module | Provides per-sample scores from evaluation runs |
+| Benchmark module | Provides per-sample scores from benchmark runs |
 
 ## Permissions Required
 
-None — internal module. Access is controlled by the calling modules (Evaluation and Preset).
+None — internal module. Access is controlled by the calling modules (Benchmark and Preset).
 
 ## Invariants
 
@@ -80,4 +80,4 @@ None — internal module. Access is controlled by the calling modules (Evaluatio
 ## Application Use Cases
 
 - **UC-1.5:** Get Three-Tier Recommendations
-- **UC-1.7:** Run Custom Evaluation Against Golden Dataset (recommendations generated post-evaluation)
+- **UC-1.7:** Run Custom Benchmark Against Golden Dataset (recommendations generated post-benchmark)

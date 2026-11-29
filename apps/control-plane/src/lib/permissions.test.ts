@@ -3,9 +3,9 @@ import {
 	canCreateDataset,
 	canDeleteDataset,
 	canEditDataset,
-	canReadModelMatcher,
-	canRunEvaluations,
-	canRunModelMatcher,
+	canReadQuickCompare,
+	canRunBenchmarks,
+	canRunQuickCompare,
 	hasPermission,
 } from "./permissions";
 
@@ -14,15 +14,15 @@ const orgMemberKeys = [
 	"preset.read",
 	"dataset.create",
 	"dataset.read",
-	"evaluation.run",
-	"evaluation.read",
+	"benchmark.run",
+	"benchmark.read",
 ];
 
 describe("permissions", () => {
-	it("grants dataset and evaluation access to org_member permission set", () => {
+	it("grants dataset and benchmark access to org_member permission set", () => {
 		const ctx = { permissionKeys: orgMemberKeys };
 		expect(canCreateDataset(ctx)).toBe(true);
-		expect(canRunEvaluations(ctx)).toBe(true);
+		expect(canRunBenchmarks(ctx)).toBe(true);
 		expect(canEditDataset(ctx)).toBe(false);
 		expect(canDeleteDataset(ctx)).toBe(false);
 	});
@@ -30,26 +30,26 @@ describe("permissions", () => {
 	it("grants workspace creators dataset access via preset.create", () => {
 		const ctx = { permissionKeys: ["preset.create"] };
 		expect(canCreateDataset(ctx)).toBe(true);
-		expect(canRunEvaluations(ctx)).toBe(true);
+		expect(canRunBenchmarks(ctx)).toBe(true);
 	});
 
-	it("denies viewers dataset create and evaluation run", () => {
-		const ctx = { permissionKeys: ["preset.read", "dataset.read", "evaluation.read"] };
+	it("denies viewers dataset create and benchmark run", () => {
+		const ctx = { permissionKeys: ["preset.read", "dataset.read", "benchmark.read"] };
 		expect(canCreateDataset(ctx)).toBe(false);
-		expect(canRunEvaluations(ctx)).toBe(false);
+		expect(canRunBenchmarks(ctx)).toBe(false);
 	});
 
 	it("treats superadmin as having all permissions", () => {
 		const ctx = { permissionKeys: [], isSuperadmin: true };
 		expect(hasPermission(ctx, "dataset.create")).toBe(true);
-		expect(canRunEvaluations(ctx)).toBe(true);
-		expect(canRunModelMatcher(ctx)).toBe(true);
-		expect(canReadModelMatcher(ctx)).toBe(true);
+		expect(canRunBenchmarks(ctx)).toBe(true);
+		expect(canRunQuickCompare(ctx)).toBe(true);
+		expect(canReadQuickCompare(ctx)).toBe(true);
 	});
 
-	it("gates trial run on modelMatcher.run", () => {
-		expect(canRunModelMatcher({ permissionKeys: ["modelMatcher.run"] })).toBe(true);
-		expect(canRunModelMatcher({ permissionKeys: ["modelMatcher.read"] })).toBe(false);
-		expect(canReadModelMatcher({ permissionKeys: ["modelMatcher.read"] })).toBe(true);
+	it("gates trial run on quickCompare.run", () => {
+		expect(canRunQuickCompare({ permissionKeys: ["quickCompare.run"] })).toBe(true);
+		expect(canRunQuickCompare({ permissionKeys: ["quickCompare.read"] })).toBe(false);
+		expect(canReadQuickCompare({ permissionKeys: ["quickCompare.read"] })).toBe(true);
 	});
 });

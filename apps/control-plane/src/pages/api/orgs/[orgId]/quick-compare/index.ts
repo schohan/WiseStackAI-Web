@@ -1,0 +1,158 @@
+import type { APIContext } from "astro";
+import { ObjectId } from "mongodb";
+import { resolveTeamIdForRequest } from "../../../../../lib/middleware";
+import {
+  jsonResponse,
+  parseObjectId,
+  trialErrorResponse,
+  trialService,
+  withQuickCompareAuth,
+} from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-http";
+import { serializeQuickCompare } from "../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare.service";
+import { attachCreators } from "../../../../../lib/modules/auth/creator-profiles";
+import {
+  loadPromptActor,
+  withPromptProvenance,
+} from "../../../../../lib/modules/prompts/prompt-http";
+
+export const prerender = false;
+
+export async function GET(context: APIContext): Promise<Response> {
+  const auth = await withQuickCompareAuth(context, "quickCompare.read");
+  if (auth instanceof Response) return auth;
+
+  const presetIdParam =
+    context.url.searchParams.get("presetId") ??
+    context.url.searchParams.get("workspaceId");
+  const presetId = parseObjectId(presetIdParam ?? undefined, "presetId");
+  if (presetId instanceof Response) return presetId;
+
+  const archived = context.url.searchParams.get("archived") === "true";
+
+  try {
+    const service = trialService(auth.db, auth.orgId, auth);
+    const trials = await service.listByPreset(presetId, { archived });
+    return jsonResponse({
+      trials: await attachCreators(auth.db, trials.map(serializeQuickCompare)),
+    });
+  } catch (err) {
+    return trialErrorResponse(err);
+  }
+}
+
+export async function POST(context: APIContext): Promise<Response> {
+  const auth = await withQuickCompareAuth(context, "quickCompare.run");
+  if (auth instanceof Response) return auth;
+
+  let body: Record<string, unknown>;
+  try {
+    body = (await context.request.json()) as Record<string, unknown>;
+  } catch {
+    return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
+  }
+
+  const presetId =
+    typeof body.presetId === "string"
+      ? body.presetId
+      : typeof body.workspaceId === "string"
+        ? body.workspaceId
+        : "";
+  if (!presetId) {
+    return jsonResponse({ error: "presetId is required", code: "VALIDATION_ERROR" }, 400);
+  }
+
+  const categoryId = typeof body.categoryId === "string" ? body.categoryId.trim() : "";
+  if (!categoryId) {
+    return jsonResponse({ error: "categoryId is required", code: "VALIDATION_ERROR" }, 400);
+  }
+
+  const prompt = typeof body.prompt === "string" ? body.prompt : "";
+  const promptTemplateId =
+    typeof body.promptTemplateId === "string" ? body.promptTemplateId : undefined;
+  const contextText = typeof body.context === "string" ? body.context : undefined;
+  const providers = [
+    ...(Array.isArray(body.providerSlugs) ? body.providerSlugs.map(String) : []),
+    ...(typeof body.providers === "string" ? body.providers.split(",") : []),
+  ]
+    .map((s) => s.trim())
+    .filter(Boolean);
+
+  const topNRaw = body.topN;
+  const topN = typeof topNRaw === "number" && Number.isFinite(topNRaw) ? topNRaw : undefined;
+  const inferenceIds = Array.isArray(body.inferenceIds)
+    ? body.inferenceIds.map(String).map((id) => id.trim()).filter(Boolean)
+    : undefined;
+
+  const bodyTeamId =
+    typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
+  const teamIdResult = await resolveTeamIdForRequest(
+    auth.db,
+    context.request,
+    auth.orgId,
+    auth.session.user.id,
+    bodyTeamId,
+  );
+  if (teamIdResult instanceof Response) return teamIdResult;
+
+  try {
+    const actor = await loadPromptActor(
+      auth.db,
+      auth.orgId,
+      auth.session.user.id,
+      context.request.headers,
+    );
+    const service = trialService(auth.db, auth.orgId, auth);
+    const trial = await service.createAndRun(
+      {
+        presetId,
+        teamId: teamIdResult ? teamIdResult.toString() : null,
+        projectId: typeof body.projectId === "string" ? body.projectId : undefined,
+        categoryId,
+        providerSlugs: providers.length ? providers : undefined,
+        topN,
+        inferenceIds,
+        name: typeof body.name === "string" ? body.name : undefined,
+        prompt,
+        promptTemplateId,
+        context: contextText,
+        mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,
+        workloadProfile:
+          body.workloadProfile && typeof body.workloadProfile === "object"
+            ? (body.workloadProfile as { scenario?: "low" | "base" | "high" })
+            : undefined,
+        inlineScenario:
+          body.inlineScenario && typeof body.inlineScenario === "object"
+            ? (body.inlineScenario as {
+                name: string;
+                scenario: {
+                  requestsPerPeriod: number;
+                  requestPeriod: "day" | "month";
+                  inputTokensPerRequest: number;
+                  outputTokensPerRequest: number;
+                  daysPerMonth: number;
+                };
+              })
+            : undefined,
+      },
+      {
+        headers: context.request.headers,
+        actorId: new ObjectId(auth.session.user.id),
+        canManageOrg: actor.canManageOrg,
+      },
+    );
+    return jsonResponse(
+      {
+        trial: await withPromptProvenance(
+          auth.db,
+          auth.orgId,
+          auth.session.user.id,
+          context.request.headers,
+          serializeQuickCompare(trial),
+        ),
+      },
+      202,
+    );
+  } catch (err) {
+    return trialErrorResponse(err);
+  }
+}

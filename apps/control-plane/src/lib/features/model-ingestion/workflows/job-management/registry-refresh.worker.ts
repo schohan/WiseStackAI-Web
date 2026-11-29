@@ -31,7 +31,7 @@ import {
   type RegistryRefreshStats,
 } from "./registry-refresh.schema";
 import { ModelScoringService } from "../../../model-scoring/workflows/scoring/model-scoring.service";
-import { scanWatchedChampions } from "../../../drift/workflows/watch/drift-scanner";
+import { scanWatchedApprovedModels } from "../../../drift/workflows/watch/drift-scanner";
 import { ProviderConnectionRepository } from "../source-management/provider-connection.repository";
 import type { ProviderConnectionDocument } from "../source-management/provider-connection.schema";
 import { resolveRefreshApiKey } from "../source-management/resolve-credentials";
@@ -184,7 +184,7 @@ export async function upsertStagedModel(
             capabilities: payload.capabilities,
             contextWindow: payload.contextWindow,
             pricing: payload.pricing,
-            benchmarks: payload.benchmarks,
+            leaderboardScores: payload.leaderboardScores,
             artificialAnalysis: payload.artificialAnalysis,
             openRouter: payload.openRouter,
             releasedAt: payload.releasedAt,
@@ -271,7 +271,7 @@ export async function upsertStagedModel(
         capabilities: payload.capabilities,
         contextWindow: payload.contextWindow,
         pricing: payload.pricing,
-        benchmarks: payload.benchmarks,
+        leaderboardScores: payload.leaderboardScores,
         artificialAnalysis: payload.artificialAnalysis,
         openRouter: {
           ...payload.openRouter,
@@ -774,9 +774,9 @@ export async function executeRegistryRefreshJob(
       await connectionRepo.markRefreshed(connectionId, jobId, refreshedAt);
     }
     // Registry refreshes are the source of truth for drift. Scanning reads only
-    // registry metadata and never deducts recurring evaluation credits.
+    // registry metadata and never deducts recurring benchmark credits.
     try {
-      await scanWatchedChampions(db, { trigger: "registry_refresh" });
+      await scanWatchedApprovedModels(db, { trigger: "registry_refresh" });
     } catch (err) {
       console.error("[registry-refresh] drift scan failed:", err);
     }

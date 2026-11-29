@@ -158,7 +158,7 @@ def synthesis_body(job_id: str) -> dict:
     }
 
 
-def model_matcher_body(job_id: str, scenario: str = "success-fast") -> dict:
+def quick_compare_body(job_id: str, scenario: str = "success-fast") -> dict:
     return {
         "job_id": job_id,
         "organization_id": "org_fixture",

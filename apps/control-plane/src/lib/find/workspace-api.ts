@@ -1,16 +1,16 @@
 import type {
-	EvaluationScenarioSummary,
+	BenchmarkScenarioSummary,
 	PresetMatchResult,
 	ScenarioWorkspace,
 } from "./types";
 
-export async function fetchScenarios(orgId: string): Promise<EvaluationScenarioSummary[]> {
-	const res = await fetch(`/api/orgs/${orgId}/evaluation-scenarios`);
+export async function fetchScenarios(orgId: string): Promise<BenchmarkScenarioSummary[]> {
+	const res = await fetch(`/api/orgs/${orgId}/benchmark-scenarios`);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 		throw new Error(data.error ?? "Failed to load scenarios");
 	}
-	const data = (await res.json()) as { scenarios: EvaluationScenarioSummary[] };
+	const data = (await res.json()) as { scenarios: BenchmarkScenarioSummary[] };
 	return data.scenarios;
 }
 
@@ -65,7 +65,7 @@ export async function fetchWorkspaceMatches(
 	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}/match`);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-		throw new Error(data.error ?? "Failed to load matching models");
+		throw new Error(data.error ?? "Failed to load Quick Compareing models");
 	}
 	const data = (await res.json()) as { matches: import("./types").PresetMatchResult[] };
 	return data.matches ?? [];

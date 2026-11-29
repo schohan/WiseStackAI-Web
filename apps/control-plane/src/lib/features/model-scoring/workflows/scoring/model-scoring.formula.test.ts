@@ -27,7 +27,7 @@ function subject(partial: Partial<ScoringSubject> & { inferenceId: string }): Sc
     capabilities: partial.capabilities ?? ["Chat", "Text-to-text"],
     contextWindow: partial.contextWindow ?? 128_000,
     costPer1k: partial.costPer1k ?? 0.02,
-    benchmarks: partial.benchmarks ?? { mmluPro: 70 },
+    leaderboardScores: partial.leaderboardScores ?? { mmluPro: 70 },
     generalPerformance: partial.generalPerformance ?? 70,
     releasedAt: partial.releasedAt ?? new Date("2024-01-01T00:00:00Z"),
     manualBoost: partial.manualBoost ?? 0,
@@ -75,7 +75,7 @@ describe("validateScoringProfile", () => {
     expect(() =>
       validateScoringProfile({
         weights: {
-          benchmarks: 1,
+          leaderboardScores: 1,
           cost: 1,
           contextWindow: 0,
           generalPerformance: 0,
@@ -88,7 +88,7 @@ describe("validateScoringProfile", () => {
   it("accepts the default profile", () => {
     const profile = validateScoringProfile(DEFAULT_SCORING_PROFILE);
     expect(profile.topN).toBe(10);
-    expect(profile.weights.benchmarks).toBe(0.4);
+    expect(profile.weights.leaderboardScores).toBe(0.4);
   });
 });
 
@@ -100,13 +100,13 @@ describe("category ranking", () => {
     const cheap = subject({
       inferenceId: "acme/cheap",
       costPer1k: 0.001,
-      benchmarks: { mmluPro: 80, gpqa: 80, ifBench: 80, artificialAnalysisIntelligenceIndex: 80 },
+      leaderboardScores: { mmluPro: 80, gpqa: 80, ifBench: 80, artificialAnalysisIntelligenceIndex: 80 },
       generalPerformance: 80,
     });
     const pricey = subject({
       inferenceId: "acme/pricey",
       costPer1k: 0.05,
-      benchmarks: { mmluPro: 80, gpqa: 80, ifBench: 80, artificialAnalysisIntelligenceIndex: 80 },
+      leaderboardScores: { mmluPro: 80, gpqa: 80, ifBench: 80, artificialAnalysisIntelligenceIndex: 80 },
       generalPerformance: 80,
     });
 
@@ -120,7 +120,7 @@ describe("category ranking", () => {
       inferenceId: "acme/weak",
       costPer1k: 0.08,
       contextWindow: 8_000,
-      benchmarks: { mmluPro: 20 },
+      leaderboardScores: { mmluPro: 20 },
       generalPerformance: 20,
       releasedAt: new Date("2020-01-01T00:00:00Z"),
       manualBoost: 100,
@@ -129,7 +129,7 @@ describe("category ranking", () => {
       inferenceId: "acme/strong",
       costPer1k: 0.002,
       contextWindow: 200_000,
-      benchmarks: {
+      leaderboardScores: {
         mmluPro: 90,
         gpqa: 90,
         ifBench: 90,
@@ -160,11 +160,11 @@ describe("category ranking", () => {
   it("fills missing benchmarks with the cohort median instead of dumping the model", () => {
     const complete = subject({
       inferenceId: "acme/complete",
-      benchmarks: { mmluPro: 80, gpqa: 80, ifBench: 80, artificialAnalysisIntelligenceIndex: 80 },
+      leaderboardScores: { mmluPro: 80, gpqa: 80, ifBench: 80, artificialAnalysisIntelligenceIndex: 80 },
     });
     const sparse = subject({
       inferenceId: "acme/sparse",
-      benchmarks: {},
+      leaderboardScores: {},
       generalPerformance: null,
     });
 

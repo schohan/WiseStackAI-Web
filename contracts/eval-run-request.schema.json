@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://wisestackai.com/contracts/v1/eval-run-request.json",
   "title": "EvalRunRequest",
-  "description": "Control Plane → Execution Plane. Issued when an evaluation is dispatched for execution.",
+  "description": "Control Plane → Execution Plane. Issued when a benchmark is dispatched for execution.",
   "type": "object",
   "required": ["run_id", "dataset", "agent_config"],
   "additionalProperties": false,
@@ -10,7 +10,7 @@
     "run_id": {
       "type": "string",
       "minLength": 1,
-      "description": "Canonical identifier of the evaluation run (matches evaluations._id on the web side)."
+      "description": "Canonical identifier of the benchmark run (matches benchmarks._id on the web side)."
     },
     "dataset": {
       "type": "object",

@@ -53,7 +53,7 @@ describe("provenance classification", () => {
       ],
       ["Native host id", "anthropic-direct", "claude-sonnet-4-5-20250929"],
       [
-        "Benchmarks, speed, and pricing summary",
+        "Leaderboard scores, speed, and pricing summary",
         "Artificial Analysis",
         "claude-sonnet-4-5 · https://artificialanalysis.ai/models/claude-sonnet",
       ],

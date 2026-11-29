@@ -1,6 +1,6 @@
 # Deploy WiseStackAI
 
-The FastAPI Execution Plane runs evaluation, golden synthesis, and Model Matcher jobs. Deploy it from its own Docker image on port `8001`. It uses MongoDB for job state and can serve its API independently of Astro. The Astro control plane uses its own MongoDB database for user accounts and application data. Both services can use the same cluster.
+The FastAPI Execution Plane runs benchmark, golden synthesis, and Quick Compare jobs. Deploy it from its own Docker image on port `8001`. It uses MongoDB for job state and can serve its API independently of Astro. The Astro control plane uses its own MongoDB database for user accounts and application data. Both services can use the same cluster.
 
 ## Table of contents
 
@@ -33,20 +33,20 @@ Fill in the three required values below. In production, supply secrets through y
 
 - `EXEC_INTERNAL_SERVICE_TOKEN` is a strong, random shared bearer token. Generate one with `openssl rand -hex 32` and give the same value to the control plane as `INTERNAL_SERVICE_TOKEN`, or to your direct API caller.
 - `EXEC_JOB_DATABASE_URL` is the MongoDB URI including the database name, for example `mongodb+srv://USER:PASSWORD@CLUSTER/execution_plane?retryWrites=true&w=majority`. Percent-encode reserved characters in credentials.
-- `EXEC_JOB_SEAL_KEY` is a separate, stable secret used to encrypt provider API keys stored with jobs. Generate it with `openssl rand -hex 32` and retain it with the database's recovery material. The service requires it at startup with live inference, live synthesis, or the live Model Matcher flag enabled.
+- `EXEC_JOB_SEAL_KEY` is a separate, stable secret used to encrypt provider API keys stored with jobs. Generate it with `openssl rand -hex 32` and retain it with the database's recovery material. The service requires it at startup with live inference, live synthesis, or the live Quick Compare flag enabled.
 
 **Set these when enabling the corresponding feature**
 
 - Callbacks to Astro use `EXEC_CONTROL_PLANE_URL`, the Astro server's base URL as seen from the container. Leave it unset for polling or standalone API use.
-- Live Model Matcher uses `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER=true` and needs a credential for each submitted model.
+- Live Quick Compare uses `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE=true` and needs a credential for each submitted model.
 - Live golden synthesis uses `EXEC_SYNTHESIS_MODE=live`. Supply a model and make source download URLs reachable from the container.
 - Splunk logging uses `EXEC_LOG_SINK=splunk` and requires `EXEC_SPLUNK_HEC_URL` and `EXEC_SPLUNK_HEC_TOKEN`. File logging uses `EXEC_LOG_SINK=file` and needs a writable log directory for container UID `10001`. Mount a directory if logs must persist across replacements.
 
-Live evaluations, golden synthesis, and Model Matcher need API credentials for the models they call. Supply provider API keys in the job payload, or set `EXEC_OPENROUTER_API_KEY` as the service-wide fallback for OpenRouter calls.
+Live benchmarks, golden synthesis, and Quick Compare need API credentials for the models they call. Supply provider API keys in the job payload, or set `EXEC_OPENROUTER_API_KEY` as the service-wide fallback for OpenRouter calls.
 
 **These settings can use their defaults**
 
-- `EXEC_INFERENCE_MODE=live`, `EXEC_SYNTHESIS_MODE=mock`, and `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER=false`.
+- `EXEC_INFERENCE_MODE=live`, `EXEC_SYNTHESIS_MODE=mock`, and `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE=false`.
 - `EXEC_LOG_LEVEL=INFO` and `EXEC_LOG_SINK=stdout`.
 - `EXEC_JOB_LEASE_SECONDS=60`, `EXEC_UNIT_MAX_ATTEMPTS=3`, and `EXEC_MAX_CONCURRENT_RECORDS_PER_RUN=8`.
 - `EXEC_CALLBACK_MAX_ATTEMPTS=8` and `EXEC_CALLBACK_POLL_SECONDS=1.0` when callbacks are configured.
@@ -95,7 +95,7 @@ The build context contains the Python service and its lockfile. Use a private co
 
 - `DATABASE_URL` is the same MongoDB connection string used for migrations and seeds.
 - `BETTER_AUTH_URL` is the public HTTPS origin, such as `https://app.example.com`. Set `BETTER_AUTH_SECRET` to a stable secret generated with `openssl rand -hex 32`.
-- `EXECUTION_PLANE_URL` is the private Python service URL reachable from Node. Use `http://127.0.0.1:8001` for Node on the Docker host with the loopback mapping above. Use the service's private address for a remote host. If `EVALUATION_BACKEND_URL` is already set, update it too or remove it because it takes precedence.
+- `EXECUTION_PLANE_URL` is the private Python service URL reachable from Node. Use `http://127.0.0.1:8001` for Node on the Docker host with the loopback mapping above. Use the service's private address for a remote host. If `BENCHMARK_BACKEND_URL` is already set, update it too or remove it because it takes precedence.
 - `INTERNAL_SERVICE_TOKEN` must match the Python service's `EXEC_INTERNAL_SERVICE_TOKEN`. Leave `MOCK_DEFAULT_SCENARIO` unset for live jobs.
 
 Store those settings as `KEY=value` assignments in a restricted runtime file such as `/etc/wisestack/control-plane.env` or inject them from your deployment platform. The superadmin credentials belong in the bootstrap environment.
@@ -132,6 +132,6 @@ curl -fsS http://127.0.0.1:4321/login >/dev/null
 curl -fsS https://app.example.com/api/auth/get-session
 ```
 
-Open the public login page, sign in with the seeded superadmin, and submit and confirm completion of an evaluation job to verify the connection to Python. For live verification, configure credentials for the models used by that job.
+Open the public login page, sign in with the seeded superadmin, and submit and confirm completion of a benchmark job to verify the connection to Python. For live verification, configure credentials for the models used by that job.
 
 On later control-plane releases, run `pnpm initdb:prod` for pending migrations and seeds before starting the new Node build. For Python-only releases, reuse the execution-plane MongoDB database and the seal key.

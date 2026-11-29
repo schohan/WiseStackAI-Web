@@ -11,7 +11,7 @@ const GLOBAL_COLLECTIONS = [
   "providers",
   "stagedModels",
   /** Platform-wide scenario catalog (templates for workspace journeys). */
-  "evaluationScenarios",
+  "benchmarkScenarios",
 ] as const;
 
 const TENANT_COLLECTIONS = [
@@ -24,8 +24,8 @@ const TENANT_COLLECTIONS = [
   "presets",
   "modelCollections",
   "goldenDatasets",
-  "evaluations",
-  "evaluationResults",
+  "benchmarks",
+  "benchmarkResults",
   "billingAccounts",
   "creditUsageRecords",
   "compliancePolicies",
@@ -115,13 +115,13 @@ async function createIndexes(db: Db): Promise<void> {
   await ensureIndex(db, "systemConfig", { key: 1 });
   await ensureIndex(db, "providers", { slug: 1 }, { unique: true });
   await ensureIndex(db, "stagedModels", { providerId: 1, identifier: 1 });
-  await ensureIndex(db, "evaluationScenarios", { id: 1 }, { unique: true });
-  await ensureIndex(db, "evaluationScenarios", { category: 1 });
+  await ensureIndex(db, "benchmarkScenarios", { id: 1 }, { unique: true });
+  await ensureIndex(db, "benchmarkScenarios", { category: 1 });
   await ensureIndex(
     db,
-    "evaluationScenarios",
+    "benchmarkScenarios",
     { title: "text", description: "text", category: "text" },
-    { name: "evaluationScenarios_text" },
+    { name: "benchmarkScenarios_text" },
   );
 
   // ── Tenant-scoped unique indexes ─────────────────────────────────
@@ -150,10 +150,10 @@ async function createIndexes(db: Db): Promise<void> {
   await ensureIndex(db, "goldenDatasets", { organizationId: 1, teamId: 1 });
   await ensureIndex(
     db,
-    "evaluations",
+    "benchmarks",
     { organizationId: 1, teamId: 1, createdAt: -1 },
   );
-  await ensureIndex(db, "evaluationResults", { evaluationId: 1 });
+  await ensureIndex(db, "benchmarkResults", { benchmarkId: 1 });
   await ensureIndex(db, "billingAccounts", { organizationId: 1 });
   await ensureIndex(
     db,

@@ -4,7 +4,7 @@
 
 **Purpose:** E2E scenarios labeled **F-n** with **UC-x.y** / **UC-P.x** IDs. For Playwright-oriented steps (selectors, assertions, URLs).
 
-**Evaluation runs (F-14):** The product target is **asynchronous** — after **Run**, the UI shows **queued** then **running** with progress (not a single blocking HTTP response). Full stack requires **Redis/BullMQ**, **worker**, and **Execution Plane** (or **mock**). See [05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md). Tests against a **legacy synchronous** mock may assert immediate completion until orchestration ships.
+**Benchmark runs (F-14):** The product target is **asynchronous** — after **Run**, the UI shows **queued** then **running** with progress (not a single blocking HTTP response). Full stack requires **Redis/BullMQ**, **worker**, and **Execution Plane** (or **mock**). See [05-eval-pipeline.md](../02-architecture/05-eval-pipeline.md). Tests against a **legacy synchronous** mock may assert immediate completion until orchestration ships.
 
 **Conventions:**
 - **Flow label:** `[F-n]` — maps to Flow F-n in the traceability document.
@@ -50,7 +50,7 @@
 | 2 | Click "Create organization" / "Add tenant" / "New organization" | Button: `role=button` with name containing "Create", "Add", or "New" | Modal or form for new organization appears. |
 | 3 | Fill organization name | Input with `name="name"` or `label="Organization name"` or `placeholder` containing "name" | Value entered. |
 | 4 | Select or enter billing tier | Select/dropdown for tier; or input for tier/plan | Tier selected. |
-| 5 | Enter or confirm usage limits (if present) | Inputs for limits (e.g. evaluations, seats) | Limits set. |
+| 5 | Enter or confirm usage limits (if present) | Inputs for limits (e.g. benchmarks, seats) | Limits set. |
 | 6 | Submit form | Button "Create", "Save", "Provision" | Form submits; no client-side validation errors. |
 | 7 | Wait for success | Toast/success message or redirect | Success message visible (e.g. "Organization created") or redirect to tenant list/detail. |
 | 8 | Verify tenant in list or detail | List row or detail page containing new org name | New organization appears with correct name and tier. |
@@ -265,7 +265,7 @@
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | Navigate to billing dashboard | Admin nav "Billing" or URL for admin billing | Billing view with orgs or usage visible. |
-| 2 | Verify usage vs tier limits | Table or cards | Evaluations, datasets, seats (or similar) and limits visible for at least one org. |
+| 2 | Verify usage vs tier limits | Table or cards | Benchmarks, datasets, seats (or similar) and limits visible for at least one org. |
 | 3 | Select an org and change tier (upgrade/downgrade) if UI exists | Dropdown or "Change plan" for an org | Tier change option visible; select new tier and confirm. |
 | 4 | Verify tier updated | Same org row or detail | New tier reflected. |
 
@@ -368,7 +368,7 @@
 | **Persona** | Engineering Leader |
 
 **Preconditions**
-- User logged in as Engineering Leader (or role with dashboard + approval + export); org has at least one recommendation and one shared evaluation report.
+- User logged in as Engineering Leader (or role with dashboard + approval + export); org has at least one recommendation and one shared benchmark report.
 
 **Steps**
 
@@ -378,11 +378,11 @@
 | 2 | Locate three-tier recommendations | Section "Recommendations" or cards Performance / Budget / Balanced | At least one recommendation set visible. |
 | 3 | Approve a recommendation | Button "Approve" on one option | Approval recorded; success or state change. |
 | 4 | Override a recommendation (if available) | "Override" / "Reject" + reason input + confirm | Override reason saved; optional audit message. |
-| 5 | Open a shared evaluation report | Link to report from dashboard or "Reports" / "Evaluations" | Report detail page opens. |
+| 5 | Open a shared benchmark report | Link to report from dashboard or "Reports" / "Benchmarks" | Report detail page opens. |
 | 6 | Export report | Button "Export" / "Download"; choose PDF or CSV | Download triggered or file returned. |
 | 7 | Open decision history | Nav "Decision history" / "Decisions" or link | Decision history list loads. |
 | 8 | Search/filter by date, project, model, or team member | Search input or filters | Results update. |
-| 9 | Open a decision entry | Row click or "View" | Full evaluation/report or rationale visible. |
+| 9 | Open a decision entry | Row click or "View" | Full benchmark/report or rationale visible. |
 
 **Assertions**
 - Dashboard shows summary content.
@@ -411,7 +411,7 @@
 |------|--------|-------------------|------------------|
 | 1 | Open model registry or model discovery | Nav "Models" / "Model registry" / "Discover models" or URL for registry | Registry list or scenario discovery entry point loads with model metadata. |
 | 2 | Select or enter an application scenario | Scenario selector/input, e.g. "Customer support chatbot" | Initial model matches appear even with limited scenario input. |
-| 3 | Add scenario detail or refinement filters | Controls for capability, context window, latency target, provider preference, evaluation criteria | Results update with improved fit/rationale. |
+| 3 | Add scenario detail or refinement filters | Controls for capability, context window, latency target, provider preference, benchmark criteria | Results update with improved fit/rationale. |
 | 4 | Sort by scenario fit, price, performance, or latency | Sort dropdown or column header | List re-ordered. |
 | 5 | Open detailed model profile | Click model row or "View details" | Detail page with benchmark breakdown, pricing (and history if available). |
 
@@ -440,7 +440,7 @@
 | 1 | Navigate to presets | "Presets" link or URL `/app/org/<id>/presets` (or under project) | Preset list or empty state. |
 | 2 | Create new preset | "Create preset" / "New preset" | Preset editor/form opens. |
 | 3 | Enter name and description | e.g. "Customer Support Chatbot" | Name and description filled. |
-| 4 | Set scenario and optional refinements | Scenario/task, quality targets, latency target, provider preference, context window, evaluation criteria (as available) | Scenario preset is configured. |
+| 4 | Set scenario and optional refinements | Scenario/task, quality targets, latency target, provider preference, context window, benchmark criteria (as available) | Scenario preset is configured. |
 | 5 | Save preset | "Save" / "Create" | Preset saved; appears in list; ranked scenario matches shown. |
 | 6 | Model selection candidate models | "Add to model selection" / checkboxes on matching models | Models selected models are saved on the scenario preset. |
 | 7 | Share or set as template (if option exists) | "Share" / "Make template" | Success or visibility updated. |
@@ -541,12 +541,12 @@
 | 3 | Enter name and description | Inputs | Name and description set. |
 | 4 | Upload file(s): prompts, expected outputs, criteria | File input or drag-drop; accept CSV/JSON as per spec | Upload succeeds; validation summary (row count, stats) shown. |
 | 5 | Version dataset (if option exists) | "Version" / "Tag as v1.0" | Version created. |
-| 6 | Verify dataset in list | List | New dataset visible and available for evaluations. |
+| 6 | Verify dataset in list | List | New dataset visible and available for benchmarks. |
 
 **Assertions**
 - Dataset appears in list with correct name.
 - Summary (row count or stats) visible after upload.
-- Dataset selectable in evaluation flow (F-14).
+- Dataset selectable in benchmark flow (F-14).
 
 ---
 
@@ -637,55 +637,55 @@
 
 ---
 
-### [F-14] E2E-F14-001 — Run custom evaluation against golden dataset
+### [F-14] E2E-F14-001 — Run custom benchmark against golden dataset
 
 | Field | Value |
 |-------|--------|
-| **Flow** | F-14: Run custom evaluation against golden dataset |
+| **Flow** | F-14: Run custom benchmark against golden dataset |
 | **Use case** | UC-1.7 |
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- At least one golden dataset and preset or model selection available; credits or evaluation quota available if required.
+- At least one golden dataset and preset or model selection available; credits or benchmark quota available if required.
 - For **async** behavior: worker + Execution Plane (or mock) running; otherwise expect legacy synchronous completion.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Start new evaluation | "New evaluation" / "Run evaluation" | Evaluation setup page. |
+| 1 | Start new benchmark | "New benchmark" / "Run benchmark" | Benchmark setup page. |
 | 2 | Select models (from preset model selection or manual) | Preset dropdown, model selection, or model multi-select | Models selected; if no model selection exists, user can choose all models matching the scenario preset. |
 | 3 | Select golden dataset | Dataset dropdown or list | Dataset (and version if shown) selected. |
 | 4 | Configure parameters (metrics, runs, inference) | Form fields | Parameters set. |
-| 5 | Start run | "Run" / "Start evaluation" | **Target:** UI shows **queued** then **running**; optional progress fraction. **Legacy:** may jump straight to running/completed. |
+| 5 | Start run | "Run" / "Start benchmark" | **Target:** UI shows **queued** then **running**; optional progress fraction. **Legacy:** may jump straight to running/completed. |
 | 6 | Wait for terminal state | Poll list/detail or SSE | Status **completed**, **failed**, or **cancelled**. |
 | 7 | Open report | "View report" / results link | Report: per-sample scores, aggregates, model comparison, failure analysis (and recommendations if implemented). |
 | 8 | Promote recommendation to scenario final list | "Accept" / "Add to final models" | Selected model is saved as a final model for the scenario/preset. |
 
 **Assertions**
-- Evaluation reaches a **terminal** state; report or explicit failure is shown.
+- Benchmark reaches a **terminal** state; report or explicit failure is shown.
 - Report shows at least: model comparison and aggregate metrics (or failure message if run failed).
-- Accepted evaluation can update the scenario/preset final model list.
+- Accepted benchmark can update the scenario/preset final model list.
 - If testing API directly: **POST run** may return **202** with **`runId`** (target) vs **200** (legacy); both may exist during migration.
 
 ---
 
-### [F-15] E2E-F15-001 — Share and export evaluation results
+### [F-15] E2E-F15-001 — Share and export benchmark results
 
 | Field | Value |
 |-------|--------|
-| **Flow** | F-15: Share and export evaluation results |
+| **Flow** | F-15: Share and export benchmark results |
 | **Use case** | UC-1.8 |
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- At least one completed evaluation report exists.
+- At least one completed benchmark report exists.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open completed evaluation report | From evaluations list or dashboard | Report detail page. |
+| 1 | Open completed benchmark report | From benchmarks list or dashboard | Report detail page. |
 | 2 | Share within platform | "Share" button → select users/teams/org → confirm | Share success; shared with list updated. |
 | 3 | Export as PDF | "Export" → PDF | PDF download or PDF content type. |
 | 4 | Export as CSV | "Export" → CSV | CSV download or CSV content type. |
@@ -705,7 +705,7 @@
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- At least one decision (from recommendations or evaluation) exists; user has access to decision history.
+- At least one decision (from recommendations or benchmark) exists; user has access to decision history.
 
 **Steps**
 
@@ -714,7 +714,7 @@
 | 1 | Open decision history | "Decision history" / "Decisions" in nav or link | Chronological list with model/provider, preset, dataset, who decided, rationale. |
 | 2 | Search by date | Date filter or range | Results filtered. |
 | 3 | Search by project or model or team member | Search input or filters | Results update. |
-| 4 | Open one decision | Row click or "View" | Full evaluation report or decision detail. |
+| 4 | Open one decision | Row click or "View" | Full benchmark report or decision detail. |
 
 **Assertions**
 - List loads; at least one decision entry visible (if data exists).
@@ -740,9 +740,9 @@
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
-| 1 | Open shared evaluation reports / recommendations | Dashboard or "Reports" / "Recommendations" (read-only) | Reports and three-tier recommendations visible. |
+| 1 | Open shared benchmark reports / recommendations | Dashboard or "Reports" / "Recommendations" (read-only) | Reports and three-tier recommendations visible. |
 | 2 | Open decision history | "Decision history" / "Decisions" | List across teams: final model selected, scenario preset, dataset, rationale. |
-| 3 | Open scenario watch configuration if available | "Watch" / "Drift monitoring" action on a final model or selected evaluation | Watch settings show schedule, thresholds, and new-model matching options. |
+| 3 | Open scenario watch configuration if available | "Watch" / "Drift monitoring" action on a final model or selected benchmark | Watch settings show schedule, thresholds, and new-model matching options. |
 | 4 | Search by date, project, or team | Filters/search | Results filtered for governance/review. |
 
 **Assertions**
@@ -762,7 +762,7 @@
 | **Persona** | Finance User |
 
 **Preconditions**
-- Logged in as Finance User; cost/report views and shared evaluations with cost data exist.
+- Logged in as Finance User; cost/report views and shared benchmarks with cost data exist.
 
 **Steps**
 
@@ -770,7 +770,7 @@
 |------|--------|-------------------|------------------|
 | 1 | Open cost/report views | "Cost" / "Reports" / "Budget" (read-only) | Cost and report views load. |
 | 2 | Review three-tier recommendations (Budget focus) | Recommendations section | Budget option and cost trade-offs visible. |
-| 3 | Open shared evaluation with cost/TCO data | Link to evaluation report | Report with cost/TCO visible. |
+| 3 | Open shared benchmark with cost/TCO data | Link to benchmark report | Report with cost/TCO visible. |
 | 4 | Export financial report | "Export" for CFO/planning | Export completes (PDF/CSV). |
 
 **Assertions**
@@ -829,7 +829,7 @@
 |------|--------|-------------------|------------------|
 | 1 | Open Billing → Add-ons | "Add-ons" tab or link | Drift tracking add-on option visible. |
 | 2 | Enable drift tracking | Toggle or "Enable" + confirm | Add-on active; success or badge. |
-| 3 | Confirm watch capability is available | Navigate to drift/watch settings or scenario final model | User can configure scheduled monitoring for selected evaluations/final models. |
+| 3 | Confirm watch capability is available | Navigate to drift/watch settings or scenario final model | User can configure scheduled monitoring for selected benchmarks/final models. |
 | 4 | Cancel add-on | "Cancel" drift add-on + confirm | Message: effective at end of billing period. |
 
 **Assertions**
@@ -838,28 +838,28 @@
 
 ---
 
-### [F-21] E2E-F21-001 — View credit balance and use credits for evaluations
+### [F-21] E2E-F21-001 — View credit balance and use credits for benchmarks
 
 | Field | Value |
 |-------|--------|
-| **Flow** | F-21: View credit balance and use credits for evaluations |
+| **Flow** | F-21: View credit balance and use credits for benchmarks |
 | **Use case** | UC-P.2 |
 | **Persona** | AI/ML Engineer |
 
 **Preconditions**
-- Org has credits (or test setup adds credits); Engineer can run evaluations.
+- Org has credits (or test setup adds credits); Engineer can run benchmarks.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | Check credit balance | Header or Billing page | Balance visible. |
-| 2 | Start evaluation | New evaluation flow (F-14) | Estimated credit cost shown before run (if implemented). |
+| 2 | Start benchmark | New benchmark flow (F-14) | Estimated credit cost shown before run (if implemented). |
 | 3 | Confirm and run | "Run" / "Start" | Run **accepted** (queued/async target); on **successful completion** credits deducted per policy. |
 | 4 | Verify balance and history | Billing → Credits or history | Balance decreased; transaction or history entry. |
 
 **Assertions**
-- Balance visible; after successful evaluation run, balance or history reflects deduction.
+- Balance visible; after successful benchmark run, balance or history reflects deduction.
 
 ---
 
@@ -948,7 +948,7 @@ These scenarios verify **tenant lifecycle** (deactivated tenants block access) a
 | 1 | (User A) Log in and confirm Tenant A context | Login → select org or land on org-scoped page | User sees only Tenant A (e.g. org switcher shows only Org A, or URL contains `orgA`). |
 | 2 | Manually navigate to Tenant B’s app URL | Direct URL: e.g. `/app/org/orgB/dashboard` or `/app/org/orgB/presets` (replace `orgB` with real Tenant B id) | Access **denied**. |
 | 3 | Verify denial | Page content or redirect | Either: (a) 403 Forbidden page, or (b) redirect to login/unauthorized, or (c) redirect to User A’s own org (e.g. `/app/org/orgA/...`). Page must **not** show Tenant B’s data (no dashboard, presets, or members of Org B). |
-| 4 | Repeat for other org-scoped routes | e.g. `/app/org/orgB/evaluations`, `/app/org/orgB/datasets`, `/app/org/orgB/members`, `/app/org/orgB/billing` | Same behavior: no access to Tenant B; 403 or redirect. |
+| 4 | Repeat for other org-scoped routes | e.g. `/app/org/orgB/benchmarks`, `/app/org/orgB/datasets`, `/app/org/orgB/members`, `/app/org/orgB/billing` | Same behavior: no access to Tenant B; 403 or redirect. |
 
 **Assertions**
 - User A cannot view any Tenant B app page. Response is 403 or redirect; **no** Tenant B data rendered.
@@ -966,14 +966,14 @@ These scenarios verify **tenant lifecycle** (deactivated tenants block access) a
 | **Category** | Edge case — tenant isolation |
 
 **Preconditions**
-- User A belongs only to Tenant A; auth token/session for User A. Tenant B exists (`orgB`). Know valid resource IDs for Tenant B (e.g. preset id, dataset id, evaluation id) from seed or prior setup.
+- User A belongs only to Tenant A; auth token/session for User A. Tenant B exists (`orgB`). Know valid resource IDs for Tenant B (e.g. preset id, dataset id, benchmark id) from seed or prior setup.
 
 **Steps**
 
 | Step | Action | Selector / Target | Expected outcome |
 |------|--------|-------------------|------------------|
 | 1 | (As User A) Call API for Tenant B’s org context | e.g. `GET /api/orgs/orgB/dashboard` or `GET /api/orgs/orgB/presets` with User A’s session cookie/header | Response **403 Forbidden** (or 404 if app hides existence). Body must not return Tenant B’s data. |
-| 2 | Attempt to read Tenant B resource by ID | e.g. `GET /api/orgs/orgB/presets/<presetIdB>`, `GET /api/orgs/orgB/datasets/<datasetIdB>`, `GET /api/orgs/orgB/evaluations/<evalIdB>` with User A’s auth | 403 (or 404). No preset/dataset/evaluation payload for Tenant B. |
+| 2 | Attempt to read Tenant B resource by ID | e.g. `GET /api/orgs/orgB/presets/<presetIdB>`, `GET /api/orgs/orgB/datasets/<datasetIdB>`, `GET /api/orgs/orgB/benchmarks/<evalIdB>` with User A’s auth | 403 (or 404). No preset/dataset/benchmark payload for Tenant B. |
 | 3 | Attempt to modify Tenant B resource | e.g. `PATCH /api/orgs/orgB/presets/<presetIdB>`, `DELETE /api/orgs/orgB/datasets/<datasetIdB>` with User A’s auth | 403. No change to Tenant B’s data. |
 | 4 | Attempt to create resource in Tenant B | e.g. `POST /api/orgs/orgB/presets` with User A’s auth and body | 403. No new resource created in Tenant B. |
 
