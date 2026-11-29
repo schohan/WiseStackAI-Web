@@ -25,6 +25,18 @@ function parseCreator(
 	return { name: name || null, email: email || null };
 }
 
+function parsePinnedPrompt(raw: unknown): ScenarioWorkspace["pinnedPrompt"] {
+	if (!raw || typeof raw !== "object") return undefined;
+	const pin = raw as Record<string, unknown>;
+	if (pin.templateId == null || typeof pin.version !== "number") return undefined;
+	return {
+		templateId: String(pin.templateId),
+		version: pin.version,
+		pinnedAt: String(pin.pinnedAt ?? ""),
+		pinnedBy: String(pin.pinnedBy ?? ""),
+	};
+}
+
 function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 	return {
 		_id: String(raw._id),
@@ -42,6 +54,7 @@ function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 		status: raw.status === "archived" ? "archived" : "active",
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
+		pinnedPrompt: parsePinnedPrompt(raw.pinnedPrompt),
 	};
 }
 
@@ -65,7 +78,7 @@ export async function fetchWorkspaceMatches(
 	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}/match`);
 	if (!res.ok) {
 		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
-		throw new Error(data.error ?? "Failed to load Quick Compareing models");
+		throw new Error(data.error ?? "Failed to load matching models");
 	}
 	const data = (await res.json()) as { matches: import("./types").PresetMatchResult[] };
 	return data.matches ?? [];
@@ -89,6 +102,30 @@ export async function fetchWorkspace(
 		workspace: parseWorkspace(raw),
 		matches: data.matches,
 	};
+}
+
+/** Pin a prompt version to the workspace. Every Quick Compare and benchmark run here uses it. */
+export async function pinWorkspacePrompt(
+	orgId: string,
+	workspaceId: string,
+	pin: { templateId: string; version: number },
+): Promise<ScenarioWorkspace["pinnedPrompt"]> {
+	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}/prompt-pin`, {
+		method: "PUT",
+		headers: { "Content-Type": "application/json" },
+		body: JSON.stringify(pin),
+	});
+	const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
+	if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "Could not pin the prompt");
+	return parsePinnedPrompt(data.pinnedPrompt);
+}
+
+export async function unpinWorkspacePrompt(orgId: string, workspaceId: string): Promise<void> {
+	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}/prompt-pin`, { method: "DELETE" });
+	if (!res.ok) {
+		const data = (await res.json().catch(() => ({}))) as Record<string, string>;
+		throw new Error(data.error ?? "Could not unpin the prompt");
+	}
 }
 
 export async function createWorkspace(

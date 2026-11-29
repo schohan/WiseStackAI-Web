@@ -34,8 +34,10 @@ export function buildWorkspaceStages(
 	access: StageAccess,
 	benchmarks: WorkspaceBenchmark[] = [],
 	quickCompares: ChecklistMatch[] = [],
+	/** Unknown (undefined) never locks Shortlist, so a page still loading doesn't flash a lock. */
+	options: { hasPinnedPrompt?: boolean } = {},
 ): StageView[] {
-	const checklist = buildWorkspaceChecklist(workspaceId, benchmarks, quickCompares);
+	const checklist = buildWorkspaceChecklist(workspaceId, benchmarks, quickCompares, options);
 	const doneById = new Map(checklist.steps.map((step) => [step.id, step.done]));
 	const shortlistDone = doneById.get("shortlist") ?? false;
 	const benchmarkDone = doneById.get("evaluate") ?? false;
@@ -43,6 +45,18 @@ export function buildWorkspaceStages(
 	const monitorDone = doneById.get("approve_monitor") ?? false;
 
 	const noAccess = { state: "no-access" as const, reason: NO_ACCESS_REASON };
+	const pinned = options.hasPinnedPrompt === true;
+
+	// Shortlist runs the pinned prompt. Existing Quick Compares keep it open so earlier work stays reachable.
+	const shortlist: Pick<StageView, "state" | "reason" | "unlock"> = !access.quickCompare
+		? noAccess
+		: options.hasPinnedPrompt === false && !shortlistDone
+			? {
+				state: "locked",
+				reason: "Pin a prompt first.",
+				unlock: { label: "Pin a prompt", href: FIND_ROUTES.workspacePrompt(workspaceId) },
+			}
+			: { state: "open" };
 
 	const decide: Pick<StageView, "state" | "reason" | "unlock"> = !access.benchmarks
 		? noAccess
@@ -68,14 +82,14 @@ export function buildWorkspaceStages(
 
 	return [
 		{ id: "overview", number: null, label: "Overview", href: FIND_ROUTES.workspace(workspaceId), state: "open", done: false },
-		{ id: "prompt", number: 1, label: "Prompt", href: FIND_ROUTES.workspacePrompt(workspaceId), state: "open", done: false },
+		{ id: "prompt", number: 1, label: "Prompt", href: FIND_ROUTES.workspacePrompt(workspaceId), state: "open", done: pinned },
 		{
 			id: "shortlist",
 			number: 2,
 			label: "Shortlist",
 			href: FIND_ROUTES.workspaceQuickCompare(workspaceId),
 			done: shortlistDone,
-			...(access.quickCompare ? { state: "open" as const } : noAccess),
+			...shortlist,
 		},
 		{
 			id: "benchmark",

@@ -103,3 +103,13 @@
 **Pattern to watch for:** Do not enable the flag on the Default org or the free tier to unblock a superadmin. Other members of a free org should still not see Model Matcher. Bypass the flag only for `isSuperadmin`, in the access response, the page gate, and the service.
 
 **Fix:** Superseded on 2026-11-05. Tenant pages follow the release flag, including for a superadmin. See the canary lesson above. Platform jobs still opt in with `viewerIsSuperadmin`.
+
+## 2026-11-29: Phrase renames must match whole words
+
+**Bug:** After the Model Matcher → Quick Compare wording pass, an error read "Failed to load Quick Compareing models".
+
+**Root cause:** The rename script replaced the phrase "load match" with plain substring replacement, so it also rewrote "load matching". A second pass that turned prose "evaluation" into identifiers also crossed string boundaries and broke two lines of code.
+
+**Pattern to watch for:** Phrase rules in bulk renames need word boundaries on both ends (`\bload match\b`). Never apply a regex that spans from one string literal into the next. After any bulk rename, grep for suffix artifacts (`Compareing`, `Benchmarkd`) and run the type check before moving on.
+
+**Fix:** Restored the original message. Type check and tests run after every rename slice.

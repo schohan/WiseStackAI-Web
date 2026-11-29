@@ -14,7 +14,9 @@ import {
   PromptForbiddenError,
   PromptNameConflictError,
   PromptNotFoundError,
+  PromptPinnedError,
   PromptValidationError,
+  PromptVersionNotFoundError,
   type PromptActor,
 } from "./prompt.schema";
 
@@ -37,6 +39,12 @@ export function promptErrorResponse(err: unknown): Response {
   }
   if (err instanceof PromptValidationError) {
     return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
+  }
+  if (err instanceof PromptVersionNotFoundError) {
+    return jsonResponse({ error: err.message, code: "VERSION_NOT_FOUND" }, 404);
+  }
+  if (err instanceof PromptPinnedError) {
+    return jsonResponse({ error: err.message, code: "PROMPT_PINNED" }, 409);
   }
   console.error("[prompt-templates]", err);
   return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);

@@ -112,6 +112,14 @@ export const DEFAULT_DRIFT_WATCH_TYPES: DriftWatchType[] = [
   "new_model",
 ];
 
+/** The prompt version every Quick Compare and benchmark run in this workspace uses. */
+export interface WorkspacePinnedPrompt {
+  templateId: ObjectId;
+  version: number;
+  pinnedAt: Date;
+  pinnedBy: ObjectId;
+}
+
 export interface PresetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
@@ -129,6 +137,7 @@ export interface PresetDocument {
   createdBy: ObjectId;
   createdAt: Date;
   updatedAt: Date;
+  pinnedPrompt?: WorkspacePinnedPrompt;
 }
 
 // ── Input types ──────────────────────────────────────────────────────

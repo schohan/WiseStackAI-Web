@@ -23,6 +23,7 @@ from app.jobs.benchmarks.dataset_normalizer import (
 )
 from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine, RecordScore
 from app.jobs.benchmarks.job_registry import JobRegistry
+from app.jobs.benchmarks.prompt_render import PromptTemplate, parse_prompt_template, render_for_record
 from app.jobs.benchmarks.judge_metrics import (
     JUDGE_METRIC_IDS,
     InferenceJudge,
@@ -159,7 +160,27 @@ def _checkpoint_payload(
     }
 
 
-def _runtime_messages(record: NormalizedRecord) -> list[RuntimeMessage]:
+def _runtime_messages(
+    record: NormalizedRecord, template: PromptTemplate | None = None
+) -> list[RuntimeMessage]:
+    """Messages for one case. A workspace prompt template, when pinned, shapes them.
+
+    With slots, the rendered template is the whole user message (it carries any context it names).
+    Without slots, the template is the system message, followed by the case's own context and messages.
+    """
+    if template is not None and template.slots:
+        return [RuntimeMessage(role="user", content=render_for_record(template, record))]
+    messages = _case_messages(record)
+    if template is None:
+        return messages
+    case_system = "\n\n".join(message.content for message in messages if message.role == "system")
+    system = template.body if not case_system else f"{template.body}\n\n{case_system}"
+    return [RuntimeMessage(role="system", content=system)] + [
+        message for message in messages if message.role != "system"
+    ]
+
+
+def _case_messages(record: NormalizedRecord) -> list[RuntimeMessage]:
     retrieved = retrieved_context_texts(record) if record.kind == "rag" else []
     if retrieved:
         packed = "\n\n".join(
@@ -229,6 +250,9 @@ class BenchmarkRuntime:
         max_agent_steps: int = 8,
     ) -> None:
         self._payload = payload
+        self._prompt_template = parse_prompt_template(
+            getattr(payload.eval_config, "prompt", None) if payload.eval_config else None
+        )
         self._registry = registry
         self._abort_event = abort_event
         self._run_id = payload.run_id
@@ -661,8 +685,10 @@ class BenchmarkRuntime:
         """Run typed turns, deterministic fixtures, and bounded tool execution."""
         infer_turn = getattr(self._inference, "infer_turn", None)
         if not callable(infer_turn):
+            # Only test doubles and the unavailable client land here. Both real clients take messages,
+            # which is where the pinned prompt template is applied.
             return await self._inference.infer(record=record, model=model, run_index=run_index)
-        messages = _runtime_messages(record)
+        messages = _runtime_messages(record, self._prompt_template)
         tools = _runtime_tools(record)
         allowed_tools = {tool.name for tool in tools}
         config = self._payload.eval_config

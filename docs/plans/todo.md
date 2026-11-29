@@ -342,3 +342,27 @@ Superadmin releases a feature to nobody, selected tenants, or everyone. Billing 
 - Plan flags (API access, SSO, webhooks, and the rest) still follow the subscription until a global row overrides them.
 - Stored runs stay in the database. A hidden feature returns 403 before a new run is charged.
 - Saving a selected list clears an older force-off for those tenants. Workspace Home treats a disabled Evaluations flag as hidden, not as a page error.
+
+# Workspace model selector — phase 3: prompt as input
+
+Spec: the "Workspace as Model Selector — UX Spec" doc, rollout phase 3. One pinned prompt per workspace; cases render through it as a template.
+
+## Plan
+- [x] Prompt templates keep immutable versions; a body edit adds a version. Deleting a pinned prompt is blocked.
+- [x] API: read one version (`/prompt-templates/:id/versions/:version`) and list pinning workspaces (`/pinned-by`).
+- [x] Shared `{{slot}}` renderer (`lib/prompt-template-render.ts`): case input, question aliases, context; never expected answers.
+- [x] Workspace pin: `pinnedPrompt { templateId, version }` on the preset, `PUT/DELETE /presets/:id/prompt-pin`, Prompt stage UI (pin, unpin, move to newer version), "Pin to workspace" on the library prompt page.
+- [x] Stage bar locks Shortlist until a prompt is pinned (unless a shortlist already exists); checklist gains "Pin the prompt".
+- [x] Python runner renders the template per case (mirror of the TS rules); no slots = template as system message, case input as user message. Contract gains `eval_config.prompt`.
+- [x] Benchmark runs snapshot the pinned version, block on unfilled slots, and send the prompt. Quick Compare starts from the pin and records its version.
+- [x] Approval copies the run's prompt version; drift re-runs use it. Decide and results show "Ran on vN, pin is vM".
+- [x] Verify: type check, unit tests, Python tests, browser check of pin → Quick Compare → benchmark run.
+
+## Review
+- Unit tests: 1,090 pass; the same 13 pre-existing failures (credits, drift, guardrails, RBAC counts). New: renderer, stage lock, checklist step, payload prompt, prompt versions, delete guard, run binding.
+- Python: 133 pass, including 7 for per-case rendering and message shape.
+- Type check: 78 errors, identical per file to before phase 3.
+- Browser (org2 test admin): pin from the Prompt stage unlocks Shortlist; New Quick Compare starts from the pinned text with one input per slot; editing the prompt adds v2 while the pin stays on v1 with "Move pin to v2"; deleting a pinned prompt returns 409.
+- Not exercised end to end: a benchmark run with a pinned prompt (the test org has no credits or dataset). The payload, renderer and slot check are covered by tests.
+- Drift re-runs send the approved run's prompt version; runs with no pin behave as before.
+

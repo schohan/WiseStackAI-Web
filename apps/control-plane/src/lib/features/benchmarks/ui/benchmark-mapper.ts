@@ -50,10 +50,24 @@ function mapSummary(raw: Record<string, unknown> | undefined) {
 function mapApprovedModel(raw: unknown): WorkspaceBenchmark["approvedModel"] {
 	const approvedModel = raw as Record<string, unknown> | undefined;
 	if (!approvedModel?.modelId || !approvedModel.acceptedAt) return undefined;
+	const prompt = approvedModel.prompt as Record<string, unknown> | undefined;
 	return {
 		modelId: String(approvedModel.modelId),
 		tier: String(approvedModel.tier),
 		acceptedAt: String(approvedModel.acceptedAt),
+		...(prompt?.templateId && typeof prompt.version === "number"
+			? { prompt: { templateId: String(prompt.templateId), version: prompt.version } }
+			: {}),
+	};
+}
+
+function mapPromptSnapshot(raw: unknown): WorkspaceBenchmarkRun["promptSnapshot"] {
+	const snapshot = raw as Record<string, unknown> | undefined;
+	if (!snapshot?.templateId || typeof snapshot.version !== "number") return undefined;
+	return {
+		templateId: String(snapshot.templateId),
+		version: snapshot.version,
+		name: typeof snapshot.name === "string" ? snapshot.name : "Prompt",
 	};
 }
 
@@ -88,6 +102,7 @@ export function benchmarkRunRecordToWorkspaceRun(
 				? [{ modelId: String(snapshot.modelId), displayName: snapshot.displayName.trim() }] : [])
 			: undefined,
 		approvedModel: mapApprovedModel(raw.approvedModel),
+		promptSnapshot: mapPromptSnapshot(raw.promptSnapshot),
 		errorMessage: raw.errorMessage ? String(raw.errorMessage) : undefined,
 		runTrigger: raw.runTrigger ? String(raw.runTrigger) : undefined,
 		progress: mapProgress(raw.progress as Record<string, unknown> | undefined),

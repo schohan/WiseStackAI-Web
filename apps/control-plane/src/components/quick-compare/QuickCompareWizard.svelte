@@ -15,6 +15,8 @@
 		fetchQuickCompareEstimateByCount,
 	} from "../../lib/quick-compare-api";
 	import { deriveQuickCompareCategory } from "../../lib/features/quick-compare/workflows/quick-compare/quick-compare-category-from-filters";
+	import { getPromptVersion } from "../../lib/prompt-template-api";
+	import { renderPromptTemplate, templateSlots } from "../../lib/prompt-template-render";
 
 	interface Props {
 		orgId: string;
@@ -39,6 +41,9 @@
 	let context = $state("");
 	let templateId = $state<string | null>(null);
 	let templateName = $state<string | null>(null);
+	/** Version the template text came from. Starts as the workspace pin. */
+	let templateVersion = $state<number | null>(null);
+	let slotValues = $state<Record<string, string>>({});
 	let baseline = $state<string | null>(null);
 	let allModels = $state<RegistryModelForMatch[]>([]);
 	let selectedModelIds = $state<Set<string>>(new Set());
@@ -65,9 +70,26 @@
 		matchName.trim().length > 0 || prompt.trim().length > 0 || context.trim().length > 0 || selectedModelIds.size > 0,
 	);
 
+	const slots = $derived(templateSlots(prompt));
+	const pinned = $derived(workspace?.pinnedPrompt ?? null);
+	const usesPin = $derived(Boolean(pinned && templateId === pinned.templateId && templateVersion === pinned.version));
+
 	async function loadWorkspace() {
 		const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
 		workspace = ws;
+		// Start from the pinned prompt, unless a draft or an example already filled the form.
+		if (!ws.pinnedPrompt || prompt.trim() || templateId) return;
+		try {
+			const version = await getPromptVersion(orgId, ws.pinnedPrompt.templateId, ws.pinnedPrompt.version);
+			if (prompt.trim() || templateId) return;
+			prompt = version.body;
+			baseline = version.body;
+			templateId = version.templateId;
+			templateName = version.name;
+			templateVersion = version.version;
+		} catch {
+			/* The pin can't be read (deleted or no access): start blank; the Prompt stage shows why. */
+		}
 	}
 
 	function ensureModels(): Promise<void> {
@@ -183,6 +205,7 @@
 		context = example.context ?? "";
 		templateId = null;
 		templateName = null;
+		templateVersion = null;
 		baseline = null;
 		const category = SCORING_CATEGORIES.find((item) => item.id === example.categoryId);
 		capabilitySeed = {
@@ -221,6 +244,13 @@
 			error = "Enter a prompt to run.";
 			return;
 		}
+		const emptySlots = slots.filter((slot) => !slotValues[slot]?.trim());
+		if (emptySlots.length > 0) {
+			step = "prompt";
+			error = `Fill ${emptySlots.map((slot) => `{{${slot}}}`).join(", ")} before running.`;
+			return;
+		}
+		const variables = Object.fromEntries(slots.map((slot) => [slot, slotValues[slot]]));
 		const { ids, unresolved } = selectedInferenceIds();
 		if (estimate?.modelCount === selectedModelIds.size && !estimate.sufficient) {
 			error = "This Quick Compare needs more credits than are available.";
@@ -243,8 +273,10 @@
 				presetId: workspaceId,
 				categoryId: quickCompareCategory.categoryId,
 				name: matchName.trim() || undefined,
-				prompt,
+				prompt: slots.length > 0 ? renderPromptTemplate(prompt, variables) : prompt,
 				...(templateId ? { promptTemplateId: templateId } : {}),
+				...(templateId && templateVersion ? { promptTemplateVersion: templateVersion } : {}),
+				...(slots.length > 0 ? { promptVariables: variables } : {}),
 				context: context.trim() || undefined,
 				inferenceIds: ids,
 				teamId: activeTeamId,
@@ -341,8 +373,43 @@
 									class="form-input mt-1.5 resize-y"
 									placeholder="Ask the models something representative of your scenario."
 								></textarea>
+								{#if usesPin}
+									<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+										From the workspace's pinned prompt, {templateName} v{templateVersion}. Editing the text here records this
+										Quick Compare as edited.
+									</p>
+								{:else if workspace && !pinned}
+									<p class="mt-2 text-xs text-slate-500 dark:text-slate-400">
+										This workspace has no pinned prompt, so this run won't be tied to a prompt version.
+										<a class="font-medium text-primary hover:underline" href={FIND_ROUTES.workspacePrompt(workspaceId)}>Pin a prompt</a>
+									</p>
+								{/if}
 							</div>
 						</section>
+						{#if slots.length > 0}
+							<section class="card" aria-labelledby="prompt-slots-title">
+								<div class="card-body space-y-3">
+									<div>
+										<h3 id="prompt-slots-title" class="text-sm font-semibold text-slate-900 dark:text-white">Fill the prompt's slots</h3>
+										<p class="text-xs text-slate-500 dark:text-slate-400">
+											Benchmarks fill these from each dataset case. For this comparison, enter one example.
+										</p>
+									</div>
+									{#each slots as slot (slot)}
+										<div>
+											<label class="form-label" for="slot-{slot}">{`{{${slot}}}`}</label>
+											<textarea
+												id="slot-{slot}"
+												rows="2"
+												class="form-input mt-1 resize-y"
+												value={slotValues[slot] ?? ""}
+												oninput={(event) => (slotValues = { ...slotValues, [slot]: event.currentTarget.value })}
+											></textarea>
+										</div>
+									{/each}
+								</div>
+							</section>
+						{/if}
 						<details class="card p-4" open={Boolean(templateId)}>
 							<summary class="font-medium">Use saved prompt</summary>
 							<div class="mt-3">
@@ -358,6 +425,7 @@
 										prompt = item.body;
 										templateId = item.id;
 										templateName = item.name;
+										templateVersion = item.version ?? null;
 										baseline = item.body;
 									}}
 									onclear={() => {

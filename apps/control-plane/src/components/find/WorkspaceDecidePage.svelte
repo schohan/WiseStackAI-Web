@@ -82,6 +82,13 @@
 		void load();
 	});
 
+	/** The approval used a different version of the same prompt than the workspace now pins. */
+	function stalePrompt(benchmark: WorkspaceBenchmark): boolean {
+		const approved = benchmark.approvedModel?.prompt;
+		const pin = workspace?.pinnedPrompt;
+		return Boolean(approved && pin && (approved.templateId !== pin.templateId || approved.version !== pin.version));
+	}
+
 	function modelLabel(benchmark: WorkspaceBenchmark, modelId?: string): string {
 		return approvedModelModelLabel(benchmark) ?? modelId ?? "Model";
 	}
@@ -96,7 +103,7 @@
 	workspaceDescription={workspace?.description}
 	chrome="overview"
 >
-	<WorkspaceStageBar {orgId} {workspaceId} current="decide" {showQuickCompare} {showBenchmarks} {benchmarks} {quickCompares} />
+	<WorkspaceStageBar {orgId} {workspaceId} current="decide" {showQuickCompare} {showBenchmarks} {benchmarks} {quickCompares} hasPinnedPrompt={workspace ? Boolean(workspace.pinnedPrompt) : undefined} />
 	<WorkspaceTabPanel>
 		<div class="space-y-6">
 			<div>
@@ -132,7 +139,14 @@
 										<p class="text-xs text-slate-500 dark:text-slate-400">
 											From {benchmark.name} · approved {formatWorkspaceHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
 											{#if benchmark.driftWatch?.enabled}· drift watch on{/if}
+											{#if benchmark.approvedModel?.prompt}· prompt v{benchmark.approvedModel.prompt.version}{/if}
 										</p>
+										{#if stalePrompt(benchmark)}
+											<p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
+												Approved on prompt v{benchmark.approvedModel?.prompt?.version}; this workspace now pins
+												v{workspace?.pinnedPrompt?.version}. Re-run the benchmark and approve again to ship the new version.
+											</p>
+										{/if}
 									</div>
 									<a href={FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmark._id)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
 										View evidence

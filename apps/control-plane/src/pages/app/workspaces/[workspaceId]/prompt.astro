@@ -37,5 +37,6 @@ const access = await getWorkspaceStageAccess(db, ctx.membership.organizationId, 
 		showBenchmarks={access.showBenchmarks}
 		canReadPrompts={access.canReadPrompts}
 		canCreatePrompts={access.canCreatePrompts}
+		canPinPrompt={access.canPinPrompt}
 	/>
 </AppLayout>

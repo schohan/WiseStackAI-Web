@@ -16,6 +16,8 @@
 		/** Pass when the page already loaded them; otherwise the bar loads its own. */
 		benchmarks?: WorkspaceBenchmark[];
 		quickCompares?: ChecklistMatch[];
+		/** Whether the workspace has a pinned prompt. Omit while unknown. */
+		hasPinnedPrompt?: boolean;
 		actions?: Snippet;
 	}
 
@@ -27,6 +29,7 @@
 		showBenchmarks,
 		benchmarks,
 		quickCompares,
+		hasPinnedPrompt,
 		actions,
 	}: Props = $props();
 
@@ -59,6 +62,7 @@
 			{ quickCompare: showQuickCompare, benchmarks: showBenchmarks },
 			benchmarks ?? loadedBenchmarks,
 			quickCompares ?? loadedQuickCompares,
+			{ hasPinnedPrompt },
 		),
 	);
 

@@ -89,7 +89,7 @@
 	workspaceDescription={workspace?.description}
 	chrome="overview"
 >
-	<WorkspaceStageBar {orgId} {workspaceId} current="monitor" {showQuickCompare} {showBenchmarks} {benchmarks} {quickCompares} />
+	<WorkspaceStageBar {orgId} {workspaceId} current="monitor" {showQuickCompare} {showBenchmarks} {benchmarks} {quickCompares} hasPinnedPrompt={workspace ? Boolean(workspace.pinnedPrompt) : undefined} />
 	<WorkspaceTabPanel>
 		<div class="space-y-6">
 			<div>

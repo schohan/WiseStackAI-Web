@@ -114,6 +114,13 @@ export interface ScenarioWorkspace {
 	status?: "active" | "archived";
 	createdAt: string;
 	updatedAt: string;
+	/** Prompt version every Quick Compare and benchmark run here uses. */
+	pinnedPrompt?: {
+		templateId: string;
+		version: number;
+		pinnedAt: string;
+		pinnedBy: string;
+	};
 }
 
 /** Benchmark summary for workspace overview / lists. */
@@ -124,6 +131,8 @@ export interface WorkspaceBenchmarkRun {
 	datasetVersion?: number;
 	modelSnapshots?: { modelId: string; displayName: string }[];
 	approvedModel?: WorkspaceBenchmark["approvedModel"];
+	/** Workspace prompt version this run sent. */
+	promptSnapshot?: { templateId: string; version: number; name: string };
 	/** User-facing reason when status is failed. */
 	errorMessage?: string;
 	runTrigger?: string;
@@ -171,6 +180,8 @@ export interface WorkspaceBenchmark {
 		modelId: string;
 		tier: string;
 		acceptedAt: string;
+		/** Prompt version the approved run used. */
+		prompt?: { templateId: string; version: number };
 	};
 	/** Latest model decision submitted for approval. */
 	recommendation?: WorkspaceRecommendation;

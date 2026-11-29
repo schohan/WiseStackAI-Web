@@ -107,7 +107,7 @@
 	chrome="overview"
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceStageBar {orgId} {workspaceId} current="benchmark" showBenchmarks={true} {showQuickCompare} actions={createAction} />
+	<WorkspaceStageBar {orgId} {workspaceId} current="benchmark" showBenchmarks={true} {showQuickCompare} hasPinnedPrompt={workspace ? Boolean(workspace.pinnedPrompt) : undefined} actions={createAction} />
 	<WorkspaceTabPanel>
 		<WorkspaceWorkList
 			title="Benchmarks"

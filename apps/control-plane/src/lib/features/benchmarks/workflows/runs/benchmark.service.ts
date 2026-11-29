@@ -59,12 +59,15 @@ import {
   type EvalJobResultsResponse,
 } from "../../../../modules/benchmark-backend-client";
 import { PresetRepository } from "../../../../modules/presets/preset.repository";
+import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
+import { describeMissingSlots, missingTemplateSlots } from "../../../../prompt-template-render";
 import { PresetNotFoundError, PresetDatasetTeamMismatchError } from "../../../../modules/presets/preset.schema";
 import { getDriftAccess } from "../../../drift/workflows/watch/drift-access";
 import { DriftRepository } from "../../../drift/workflows/watch/drift.repository";
 import { BenchmarkRepository } from "./benchmark.repository";
 import {
   type BenchmarkDocument,
+  type BenchmarkPromptSnapshot,
   type BenchmarkResultDocument,
   type BenchmarkResultFilters,
   type BenchmarkSummary,
@@ -93,7 +96,10 @@ import {
   BenchmarkApproveModelError,
   BenchmarkDriftWatchError,
 } from "./benchmark-governance.schema";
-import { DatasetNotFoundError } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
+import {
+  DatasetNotFoundError,
+  type GoldenDatasetSample,
+} from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import {
   meetsBudget,
   observedTestRunCost,
@@ -296,6 +302,13 @@ export class BenchmarkService {
       benchmark.datasetVersion,
     );
     const samples = (versionDoc?.samples ?? []).map(presentSample);
+    const promptSnapshot =
+      benchmark.promptSnapshot ??
+      (benchmark.kind === "run" ? null : await this.resolvePromptSnapshot(benchmark, benchmark.runTrigger));
+    if (promptSnapshot) {
+      this.assertPromptFitsSamples(promptSnapshot, samples, benchmark.status);
+      if (!benchmark.promptSnapshot) await this.repo.setPromptSnapshot(benchmark._id, promptSnapshot);
+    }
     const dispatchedMetrics = metricsForDispatch(benchmark.config.metrics, samples);
     if (dispatchedMetrics.length < benchmark.config.metrics.length) {
       log.info({
@@ -399,6 +412,7 @@ export class BenchmarkService {
         credentialsByProviderId,
         providersById,
         judgeModel,
+        prompt: promptSnapshot,
       });
 
       log.info(
@@ -1192,6 +1206,9 @@ export class BenchmarkService {
         acceptedBy: pending.proposedBy,
         approvedAt: now,
         approvedBy: ctx.actorId,
+        ...(benchmark.promptSnapshot
+          ? { prompt: { templateId: benchmark.promptSnapshot.templateId, version: benchmark.promptSnapshot.version } }
+          : {}),
       };
       const withApprovedModel = await this.repo.setApprovedModel(benchmarkId, selection);
       if (!withApprovedModel) {
@@ -1555,6 +1572,20 @@ export class BenchmarkService {
     await this.validateModelsExist(modelIds);
     await this.checkBenchmarkLimit();
 
+    // Resolve the prompt and check its slots before a run record exists or credits move.
+    const promptSnapshot = await this.resolvePromptSnapshot(definition, input.trigger);
+    if (promptSnapshot) {
+      const versionDoc = await this.datasetRepo.getVersionByNumber(
+        definition.datasetId,
+        definition.datasetVersion,
+      );
+      this.assertPromptFitsSamples(
+        promptSnapshot,
+        (versionDoc?.samples ?? []).map(presentSample),
+        definition.status,
+      );
+    }
+
     const existingRuns = await this.repo.findRunsForDefinition(definitionId);
     const activeRun = existingRuns.find(
       (run) => run.status === "queued" || run.status === "running",
@@ -1593,6 +1624,9 @@ export class BenchmarkService {
       { ...input, trigger },
       ctx.actorId,
     );
+    if (promptSnapshot) {
+      await this.repo.setPromptSnapshot(run._id, promptSnapshot);
+    }
     await new WebhookService(this.db, this.orgId).publish(
       "benchmark.queued",
       { benchmarkId: run._id.toString(), definitionId: definitionId.toString() },
@@ -2847,6 +2881,50 @@ export class BenchmarkService {
     });
     if (newBalance === null) {
       await this.throwInsufficientCredits(benchmark.organizationId, balance, creditCost);
+    }
+  }
+
+  /**
+   * Prompt version a run sends. A drift re-run keeps the approved version; any other run uses the
+   * workspace pin. Null when nothing applies, which keeps the pre-pin behaviour.
+   */
+  private async resolvePromptSnapshot(
+    source: BenchmarkDocument,
+    trigger: BenchmarkDocument["runTrigger"],
+  ): Promise<BenchmarkPromptSnapshot | null> {
+    const prompts = new PromptTemplateService(this.db, this.orgId);
+    let target: { templateId: string; version: number } | undefined;
+    if (trigger === "drift") {
+      const definition = source.kind === "run" && source.definitionId
+        ? await this.repo.findById(source.definitionId)
+        : source;
+      target = definition?.approvedModel?.prompt;
+    }
+    if (!target && source.presetId) {
+      const pin = (await new PresetRepository(this.db, this.orgId).findById(source.presetId))?.pinnedPrompt;
+      if (pin) target = { templateId: pin.templateId.toString(), version: pin.version };
+    }
+    if (!target || !ObjectId.isValid(target.templateId)) return null;
+    const version = await prompts.findVersionForRun(new ObjectId(target.templateId), target.version);
+    if (!version) {
+      throw new BenchmarkInvalidStateError(
+        source.status,
+        "run",
+        "The workspace's pinned prompt was deleted or its version is gone. Pin a prompt on the Prompt stage and try again.",
+      );
+    }
+    return { templateId: version.templateId, version: version.version, name: version.name, body: version.body };
+  }
+
+  /** Stop before dispatch when a case cannot fill a slot the prompt uses. */
+  private assertPromptFitsSamples(
+    snapshot: BenchmarkPromptSnapshot,
+    samples: GoldenDatasetSample[],
+    status: string,
+  ): void {
+    const missing = missingTemplateSlots(snapshot.body, samples);
+    if (missing.length > 0) {
+      throw new BenchmarkInvalidStateError(status, "run", describeMissingSlots(missing, samples.length));
     }
   }
 

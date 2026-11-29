@@ -317,6 +317,7 @@ export class QuickCompareService {
         canManageOrg: ctx.canManageOrg === true,
         headers: ctx.headers,
       },
+      { version: input.promptTemplateVersion, variables: input.promptVariables },
     );
 
     if (!ObjectId.isValid(input.presetId)) {
@@ -346,6 +347,8 @@ export class QuickCompareService {
         ? {
             promptTemplateId: binding.promptTemplateId,
             promptTemplateEdited: binding.promptTemplateEdited === true,
+            ...(binding.promptTemplateVersion ? { promptTemplateVersion: binding.promptTemplateVersion } : {}),
+            ...(binding.promptVariables ? { promptVariables: binding.promptVariables } : {}),
           }
         : {}),
       currentRunId: new ObjectId().toString(),

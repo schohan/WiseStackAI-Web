@@ -14,6 +14,25 @@ export interface PromptTemplateRecord {
   updatedAt: string;
   canEdit: boolean;
   adminPrivateNote: boolean;
+  /** Current version number. */
+  version: number;
+  /** Version history, newest first. */
+  versions: Array<{ version: number; createdAt: string }>;
+}
+
+/** One version's text. */
+export interface PromptVersionRecord {
+  templateId: string;
+  name: string;
+  version: number;
+  body: string;
+  currentVersion: number;
+}
+
+export interface PromptPinnedWorkspace {
+  id: string;
+  name: string;
+  version: number;
 }
 
 export interface PromptTemplateList {
@@ -93,6 +112,24 @@ export async function getPromptTemplate(orgId: string, promptId: string): Promis
   if (!res.ok) throw await readError(res);
   const data = (await res.json()) as { prompt: PromptTemplateRecord };
   return data.prompt;
+}
+
+export async function getPromptVersion(
+  orgId: string,
+  promptId: string,
+  version: number,
+): Promise<PromptVersionRecord> {
+  const res = await fetch(`/api/orgs/${orgId}/prompt-templates/${promptId}/versions/${version}`);
+  if (!res.ok) throw await readError(res);
+  const data = (await res.json()) as { prompt: PromptVersionRecord };
+  return data.prompt;
+}
+
+export async function listPromptPinnedBy(orgId: string, promptId: string): Promise<PromptPinnedWorkspace[]> {
+  const res = await fetch(`/api/orgs/${orgId}/prompt-templates/${promptId}/pinned-by`);
+  if (!res.ok) throw await readError(res);
+  const data = (await res.json()) as { workspaces: PromptPinnedWorkspace[] };
+  return data.workspaces;
 }
 
 export async function createPromptTemplate(

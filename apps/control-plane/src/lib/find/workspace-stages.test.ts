@@ -61,6 +61,28 @@ describe("buildWorkspaceStages", () => {
 		expect(stages.monitor.done).toBe(false);
 	});
 
+	it("locks Shortlist until a prompt is pinned, unless Quick Compares already exist", () => {
+		const unpinned = byId(buildWorkspaceStages("ws1", full, [], [], { hasPinnedPrompt: false }));
+		expect(unpinned.shortlist).toMatchObject({
+			state: "locked",
+			reason: "Pin a prompt first.",
+			unlock: { href: "/app/workspaces/ws1/prompt" },
+		});
+		expect(unpinned.prompt.done).toBe(false);
+
+		const pinned = byId(buildWorkspaceStages("ws1", full, [], [], { hasPinnedPrompt: true }));
+		expect(pinned.shortlist.state).toBe("open");
+		expect(pinned.prompt.done).toBe(true);
+
+		const existing = byId(
+			buildWorkspaceStages("ws1", full, [], [{ _id: "q1", status: "completed" }], { hasPinnedPrompt: false }),
+		);
+		expect(existing.shortlist.state).toBe("open");
+
+		const unknown = byId(buildWorkspaceStages("ws1", full));
+		expect(unknown.shortlist.state).toBe("open");
+	});
+
 	it("keeps stages the viewer cannot use visible with a reason", () => {
 		const stages = byId(buildWorkspaceStages("ws1", { quickCompare: false, benchmarks: false }));
 		for (const id of ["shortlist", "benchmark", "decide", "monitor"]) {

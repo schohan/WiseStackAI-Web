@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find";
+	import PromptPinPanel from "./PromptPinPanel.svelte";
 	import { quickComparePromptDraftKey, quickComparePromptReturnPath } from "../../lib/find/quick-compare-prompt-return";
 	import {
 		createPromptTemplate,
@@ -485,6 +486,9 @@
 							<p class="mt-3 text-sm text-danger" role="alert">{saveError}</p>
 						{/if}
 					</form>
+					{#if mode === "edit" && promptId}
+						<PromptPinPanel {orgId} {promptId} {originWorkspaceId} />
+					{/if}
 					{#if mode === "edit"}
 						<div class="mt-8">
 							<button

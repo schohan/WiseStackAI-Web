@@ -69,6 +69,18 @@ export async function POST(context: APIContext): Promise<Response> {
   const prompt = typeof body.prompt === "string" ? body.prompt : "";
   const promptTemplateId =
     typeof body.promptTemplateId === "string" ? body.promptTemplateId : undefined;
+  const promptTemplateVersion =
+    typeof body.promptTemplateVersion === "number" && Number.isInteger(body.promptTemplateVersion) && body.promptTemplateVersion > 0
+      ? body.promptTemplateVersion
+      : undefined;
+  const promptVariables =
+    body.promptVariables && typeof body.promptVariables === "object" && !Array.isArray(body.promptVariables)
+      ? Object.fromEntries(
+          Object.entries(body.promptVariables as Record<string, unknown>)
+            .filter(([key, value]) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key) && typeof value === "string")
+            .map(([key, value]) => [key, value as string]),
+        )
+      : undefined;
   const contextText = typeof body.context === "string" ? body.context : undefined;
   const providers = [
     ...(Array.isArray(body.providerSlugs) ? body.providerSlugs.map(String) : []),
@@ -114,6 +126,8 @@ export async function POST(context: APIContext): Promise<Response> {
         name: typeof body.name === "string" ? body.name : undefined,
         prompt,
         promptTemplateId,
+        promptTemplateVersion,
+        promptVariables,
         context: contextText,
         mockScenario: typeof body.mockScenario === "string" ? body.mockScenario : undefined,
         workloadProfile:

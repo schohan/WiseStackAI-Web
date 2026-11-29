@@ -18,6 +18,8 @@ export interface WorkspaceStageAccess {
 	canRunBenchmarks: boolean;
 	canReadPrompts: boolean;
 	canCreatePrompts: boolean;
+	/** Pinning changes the workspace, so it needs preset.update as well as prompt.read. */
+	canPinPrompt: boolean;
 }
 
 export async function getWorkspaceStageAccess(
@@ -39,5 +41,6 @@ export async function getWorkspaceStageAccess(
 		canRunBenchmarks: showBenchmarks && canRunBenchmarks(permCtx),
 		canReadPrompts: hasPermission(permCtx, "prompt.read"),
 		canCreatePrompts: hasPermission(permCtx, "prompt.create"),
+		canPinPrompt: hasPermission(permCtx, "prompt.read") && hasPermission(permCtx, "preset.update"),
 	};
 }

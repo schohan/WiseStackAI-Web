@@ -10,19 +10,28 @@ const evalBase: WorkspaceBenchmark = {
 	updatedAt: "2024-01-01T00:00:00.000Z",
 };
 
+const pinned = { hasPinnedPrompt: true };
+
 const completedRun = [{ _id: "run-1", status: "completed", createdAt: "", updatedAt: "" }];
 
 function doneIds(benchmarks: WorkspaceBenchmark[], matches = []) {
-	return buildWorkspaceChecklist("ws1", benchmarks, matches)
+	return buildWorkspaceChecklist("ws1", benchmarks, matches, pinned)
 		.steps.filter((s) => s.done)
 		.map((s) => s.id);
 }
 
 describe("buildWorkspaceChecklist", () => {
-	it("starts with only the workspace step done and shortlist next", () => {
+	it("starts with only the workspace step done and pinning the prompt next", () => {
 		const list = buildWorkspaceChecklist("ws1");
 		expect(list.completed).toBe(1);
-		expect(list.total).toBe(6);
+		expect(list.total).toBe(7);
+		expect(list.next?.id).toBe("prompt");
+		expect(list.next?.href).toBe("/app/workspaces/ws1/prompt");
+	});
+
+	it("moves on to the shortlist once a prompt is pinned", () => {
+		const list = buildWorkspaceChecklist("ws1", [], [], { hasPinnedPrompt: true });
+		expect(list.completed).toBe(2);
 		expect(list.next?.id).toBe("shortlist");
 		expect(list.next?.href).toBe("/app/workspaces/ws1/shortlist/new");
 	});
@@ -37,7 +46,7 @@ describe("buildWorkspaceChecklist", () => {
 	it("marks shortlist done from a benchmark shortlist and points dataset at the draft", () => {
 		const list = buildWorkspaceChecklist("ws1", [
 			{ ...evalBase, shortlistedModelIds: ["a", "b"] },
-		]);
+		], [], pinned);
 		expect(list.next?.id).toBe("dataset");
 		expect(list.next?.href).toBe("/app/workspaces/ws1/benchmark/new?benchmarkId=eval-1");
 	});
@@ -50,7 +59,7 @@ describe("buildWorkspaceChecklist", () => {
 			datasetId: "d1",
 			runs: completedRun,
 		};
-		let list = buildWorkspaceChecklist("ws1", [evaluated]);
+		let list = buildWorkspaceChecklist("ws1", [evaluated], [], pinned);
 		expect(list.next?.id).toBe("recommendation");
 		expect(list.next?.href).toBe("/app/workspaces/ws1/benchmark/eval-1");
 
@@ -58,12 +67,12 @@ describe("buildWorkspaceChecklist", () => {
 			...evaluated,
 			approvedModel: { modelId: "a", tier: "balanced", acceptedAt: "2024-01-03" },
 		};
-		list = buildWorkspaceChecklist("ws1", [approvedModel]);
+		list = buildWorkspaceChecklist("ws1", [approvedModel], [], pinned);
 		expect(list.next?.id).toBe("approve_monitor");
 
-		list = buildWorkspaceChecklist("ws1", [{ ...approvedModel, driftWatch: { enabled: true } }]);
+		list = buildWorkspaceChecklist("ws1", [{ ...approvedModel, driftWatch: { enabled: true } }], [], pinned);
 		expect(list.next).toBeNull();
-		expect(list.completed).toBe(6);
+		expect(list.completed).toBe(7);
 		expect(list.steps.every((s) => s.href === undefined)).toBe(true);
 	});
 });
@@ -85,7 +94,7 @@ describe("approval step", () => {
 	};
 
 	it("treats a pending proposal as recommendation done and awaits approval", () => {
-		const list = buildWorkspaceChecklist("ws1", [proposed]);
+		const list = buildWorkspaceChecklist("ws1", [proposed], [], pinned);
 		expect(list.next?.id).toBe("approve_monitor");
 		expect(list.next?.ctaLabel).toBe("Review decision");
 		expect(list.next?.description).toMatch(/Waiting for a reviewer/);
@@ -96,7 +105,7 @@ describe("approval step", () => {
 			...proposed,
 			recommendation: { ...proposed.recommendation!, status: "rejected" as const },
 		};
-		expect(buildWorkspaceChecklist("ws1", [rejected]).next?.id).toBe("recommendation");
+		expect(buildWorkspaceChecklist("ws1", [rejected], [], pinned).next?.id).toBe("recommendation");
 	});
 });
 

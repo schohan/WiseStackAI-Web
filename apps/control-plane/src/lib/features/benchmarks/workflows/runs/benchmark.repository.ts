@@ -665,6 +665,16 @@ export class BenchmarkRepository {
     );
   }
 
+  async setPromptSnapshot(
+    id: ObjectId,
+    promptSnapshot: NonNullable<BenchmarkDocument["promptSnapshot"]>,
+  ): Promise<void> {
+    await this.db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).updateOne(
+      { _id: id, organizationId: this.orgId },
+      { $set: { promptSnapshot, updatedAt: new Date() } },
+    );
+  }
+
   async setJudgeSnapshot(
     id: ObjectId,
     judgeSnapshot: NonNullable<BenchmarkDocument["judgeSnapshot"]>,

@@ -51,6 +51,8 @@
 	}: Props = $props();
 
 	let workspaceName = $state<string | undefined>(undefined);
+	/** Workspace prompt pin, to label runs that used an older version. */
+	let workspacePin = $state<{ templateId: string; version: number } | null>(null);
 	let definition = $state<WorkspaceBenchmark | null>(null);
 	let runs = $state<WorkspaceBenchmarkRun[]>([]);
 	let loading = $state(true);
@@ -431,6 +433,9 @@
 		void fetchWorkspace(orgId, workspaceId)
 			.then(({ workspace }) => {
 				workspaceName = workspace.name;
+				workspacePin = workspace.pinnedPrompt
+					? { templateId: workspace.pinnedPrompt.templateId, version: workspace.pinnedPrompt.version }
+					: null;
 			})
 			.catch(() => {
 				workspaceName = undefined;
@@ -650,6 +655,12 @@
 											· {runView.resultsLabel}
 										{/if}
 										{#if runExampleCount != null} · {examplesLabel(runExampleCount)}{/if}
+										{#if runView.run.promptSnapshot}
+											· Prompt v{runView.run.promptSnapshot.version}
+											{#if workspacePin && workspacePin.templateId === runView.run.promptSnapshot.templateId && workspacePin.version !== runView.run.promptSnapshot.version}
+												<span class="text-amber-700 dark:text-amber-300">(pin is now v{workspacePin.version})</span>
+											{/if}
+										{/if}
 									</p>
 								</div>
 								{#if runView.run.status === "completed" && !isLatestCompleted}

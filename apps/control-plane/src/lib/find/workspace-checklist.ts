@@ -9,6 +9,7 @@ import type { WorkspaceBenchmark, WorkspaceProgressStage } from "./types";
 
 export type ChecklistStepId =
 	| "workspace"
+	| "prompt"
 	| "shortlist"
 	| "dataset"
 	| "evaluate"
@@ -85,6 +86,7 @@ export function buildWorkspaceChecklist(
 	workspaceId: string,
 	benchmarks: WorkspaceBenchmark[] = [],
 	matches: ChecklistMatch[] = [],
+	options: { hasPinnedPrompt?: boolean } = {},
 ): WorkspaceChecklist {
 	const focus = pickFocusBenchmark(benchmarks);
 	const focusStage = focus ? stageRank(focus) : -1;
@@ -121,6 +123,14 @@ export function buildWorkspaceChecklist(
 			label: "Create the workspace",
 			description: "A home for this use case.",
 			done: true,
+		},
+		{
+			id: "prompt",
+			label: "Pin the prompt",
+			description: "Pick the prompt your app will send. Every run here uses it.",
+			done: options.hasPinnedPrompt === true,
+			href: FIND_ROUTES.workspacePrompt(workspaceId),
+			ctaLabel: "Pin a prompt",
 		},
 		{
 			id: "shortlist",

@@ -7,6 +7,8 @@ import {
   PromptForbiddenError,
   PromptNameConflictError,
   PromptNotFoundError,
+  PromptPinnedError,
+  PromptVersionNotFoundError,
   type PromptActor,
 } from "../../../lib/modules/prompts/prompt.schema.js";
 import { TEAMS_COLLECTION } from "../../../lib/modules/teams/team.schema.js";
@@ -330,5 +332,65 @@ describe("PromptTemplateService", () => {
     expect(await svc.provenanceLine(new ObjectId(created.id), true, actor(creatorId))).toBe(
       "Edited from Refund policy",
     );
+  });
+
+  it("adds a version when the text changes, never on a rename, and keeps old text readable", async () => {
+    const svc = service();
+    const created = await svc.create({ name: "Support", body: "Answer briefly.", visibility: "private" }, actor(creatorId));
+    expect(created.version).toBe(1);
+    const id = new ObjectId(created.id);
+
+    const renamed = await svc.update(id, { name: "Support v1", body: "Answer briefly.", visibility: "private" }, actor(creatorId));
+    expect(renamed.version).toBe(1);
+
+    const changed = await svc.update(
+      id,
+      { name: "Support v1", body: "Answer from {{context}}: {{question}}", visibility: "private" },
+      actor(creatorId),
+    );
+    expect(changed.version).toBe(2);
+    expect(changed.versions.map((entry) => entry.version)).toEqual([2, 1]);
+
+    expect((await svc.getVersion(id, 1, actor(creatorId))).body).toBe("Answer briefly.");
+    expect(await svc.getVersion(id, 2, actor(creatorId))).toMatchObject({ version: 2, currentVersion: 2 });
+    await expect(svc.getVersion(id, 9, actor(creatorId))).rejects.toBeInstanceOf(PromptVersionNotFoundError);
+    await expect(svc.getVersion(id, 1, actor(otherId))).rejects.toBeInstanceOf(PromptNotFoundError);
+  });
+
+  it("blocks deleting a pinned prompt and lists the workspaces that pin it", async () => {
+    const svc = service();
+    const created = await svc.create({ name: "Pinned", body: "Hello", visibility: "private" }, actor(creatorId));
+    const id = new ObjectId(created.id);
+    await db.collection("presets").insertOne({
+      _id: workspaceId,
+      organizationId: orgId,
+      name: "Receipts",
+      pinnedPrompt: { templateId: id, version: 1, pinnedAt: new Date(), pinnedBy: creatorId },
+    });
+
+    expect(await svc.pinnedBy(id, actor(creatorId))).toEqual([
+      { id: workspaceId.toString(), name: "Receipts", version: 1 },
+    ]);
+    await expect(svc.delete(id, actor(creatorId))).rejects.toBeInstanceOf(PromptPinnedError);
+
+    await db.collection("presets").updateOne({ _id: workspaceId }, { $unset: { pinnedPrompt: "" } });
+    await expect(svc.delete(id, actor(creatorId))).resolves.toBeUndefined();
+  });
+
+  it("binds a run to a version and treats filled slots as unedited", async () => {
+    const svc = service();
+    const created = await svc.create({ name: "Slots", body: "Q: {{question}}", visibility: "private" }, actor(creatorId));
+
+    const filled = await svc.resolveForRun(created.id, "Q: Why?", actor(creatorId), {
+      version: 1,
+      variables: { question: "Why?" },
+    });
+    expect(filled).toMatchObject({ promptTemplateEdited: false, promptTemplateVersion: 1, promptVariables: { question: "Why?" } });
+
+    const changed = await svc.resolveForRun(created.id, "Q: Why? Be brief.", actor(creatorId), {
+      version: 1,
+      variables: { question: "Why?" },
+    });
+    expect(changed.promptTemplateEdited).toBe(true);
   });
 });

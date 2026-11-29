@@ -108,6 +108,10 @@ export interface QuickCompareDocument {
   context?: string;
   promptTemplateId?: ObjectId;
   promptTemplateEdited?: boolean;
+  /** Prompt version the text came from (the workspace pin when it started from there). */
+  promptTemplateVersion?: number;
+  /** Slot values used to fill the template. */
+  promptVariables?: Record<string, string>;
   /** Id of the latest run. Finished runs keep their own id in `runs`. */
   currentRunId?: string;
   /** Finished runs, oldest first. The latest run lives on the document itself. */
@@ -166,6 +170,8 @@ export interface CreateQuickCompareInput {
   prompt: string;
   context?: string;
   promptTemplateId?: string;
+  promptTemplateVersion?: number;
+  promptVariables?: Record<string, string>;
   mockScenario?: string;
   workloadProfile?: { scenario?: "low" | "base" | "high" };
   inlineScenario?: { name: string; scenario: NamedPlanningScenario["scenario"] };

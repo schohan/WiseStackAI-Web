@@ -1,7 +1,10 @@
 import type { ObjectId } from "mongodb";
 import { resolveModelPricing } from "../../features/model-registry/workflows/catalog/model-pricing";
 import type { ModelDocument } from "../../features/model-registry/workflows/catalog/model-registry.schema";
-import type { BenchmarkDocument } from "../../features/benchmarks/workflows/runs/benchmark.schema";
+import type {
+  BenchmarkDocument,
+  BenchmarkPromptSnapshot,
+} from "../../features/benchmarks/workflows/runs/benchmark.schema";
 import { JUDGE_PROMPT_TEMPLATE_ID, metricUsesJudge } from "../../features/benchmarks/workflows/runs/benchmark.schema";
 import type { GoldenDatasetSample } from "../../features/golden-datasets/workflows/datasets/golden-dataset.schema";
 import {
@@ -63,6 +66,8 @@ export interface EvalSubmitPayload {
       seed?: number;
       prompt_template_id: string;
     };
+    /** Pinned workspace prompt, rendered per case by the execution plane. */
+    prompt?: { template_id: string; version: number; body: string };
   };
   model_ids: string[];
   runs_per_sample: number;
@@ -89,6 +94,8 @@ export function buildEvalSubmitPayload(input: {
   credentialsByProviderId?: Map<string, ResolvedInferenceCredentials | null>;
   providersById?: Map<string, ProviderDocument>;
   judgeModel?: ModelDocument | null;
+  /** Pinned workspace prompt for this run. Omitted when nothing is pinned. */
+  prompt?: BenchmarkPromptSnapshot | null;
 }): EvalSubmitPayload {
   const { benchmark, organizationId, samples, models } = input;
   const config = benchmark.config;
@@ -183,6 +190,15 @@ export function buildEvalSubmitPayload(input: {
               temperature: config.judge?.temperature ?? 0,
               ...(typeof config.judge?.seed === "number" ? { seed: config.judge.seed } : {}),
               prompt_template_id: config.judge?.promptTemplateId ?? JUDGE_PROMPT_TEMPLATE_ID,
+            },
+          }
+        : {}),
+      ...(input.prompt
+        ? {
+            prompt: {
+              template_id: input.prompt.templateId,
+              version: input.prompt.version,
+              body: input.prompt.body,
             },
           }
         : {}),

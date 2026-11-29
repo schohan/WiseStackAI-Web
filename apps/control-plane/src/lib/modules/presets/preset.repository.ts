@@ -84,6 +84,21 @@ export class PresetRepository {
       .toArray();
   }
 
+  async setPinnedPrompt(
+    id: ObjectId,
+    pin: PresetDocument["pinnedPrompt"] | null,
+  ): Promise<PresetDocument | null> {
+    await this.db
+      .collection<PresetDocument>(PRESETS_COLLECTION)
+      .updateOne(
+        { _id: id, organizationId: this.orgId },
+        pin
+          ? { $set: { pinnedPrompt: pin, updatedAt: new Date() } }
+          : { $unset: { pinnedPrompt: "" }, $set: { updatedAt: new Date() } },
+      );
+    return this.findById(id);
+  }
+
   async findById(id: ObjectId): Promise<PresetDocument | null> {
     return this.db
       .collection<PresetDocument>(PRESETS_COLLECTION)

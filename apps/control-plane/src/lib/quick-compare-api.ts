@@ -65,6 +65,8 @@ export interface QuickCompareRecord {
   prompt: string;
   context?: string;
   promptTemplateId?: string;
+  /** Prompt version the text came from. */
+  promptTemplateVersion?: number;
   promptProvenance?: string | null;
   currentRunId?: string;
   runs?: QuickCompareRun[];
@@ -132,6 +134,10 @@ export async function createQuickCompare(
     prompt: string;
     context?: string;
     promptTemplateId?: string;
+    /** Version the prompt text came from, e.g. the workspace pin. */
+    promptTemplateVersion?: number;
+    /** Slot values used to fill the template. */
+    promptVariables?: Record<string, string>;
     providerSlugs?: string[];
     inferenceIds?: string[];
     teamId?: string;

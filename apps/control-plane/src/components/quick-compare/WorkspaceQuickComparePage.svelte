@@ -282,7 +282,7 @@
 	workspaceDescription={workspace?.description}
 	chrome="overview"
 >
-	<WorkspaceStageBar {orgId} {workspaceId} current="shortlist" {showBenchmarks} showQuickCompare={true} actions={createAction} />
+	<WorkspaceStageBar {orgId} {workspaceId} current="shortlist" {showBenchmarks} showQuickCompare={true} hasPinnedPrompt={workspace ? Boolean(workspace.pinnedPrompt) : undefined} actions={createAction} />
 	<WorkspaceTabPanel>
 		<WorkspaceWorkList
 			title="Quick Compares"

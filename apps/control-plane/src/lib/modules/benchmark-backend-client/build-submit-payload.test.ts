@@ -237,4 +237,22 @@ describe("buildEvalSubmitPayload", () => {
       top_p: 0.9,
     });
   });
+
+  it("sends the pinned workspace prompt version, and omits it when nothing is pinned", () => {
+    const benchmark = {
+      _id: new ObjectId(),
+      config: { metrics: ["accuracy"], runsPerSample: 1 },
+      modelIds: [new ObjectId()],
+    } as unknown as BenchmarkDocument;
+    const model = { _id: benchmark.modelIds[0], displayName: "Test Model", providerId: new ObjectId() } as ModelDocument;
+    const base = { benchmark, organizationId: new ObjectId(), samples: [testCase()], models: [model] };
+
+    const pinned = buildEvalSubmitPayload({
+      ...base,
+      prompt: { templateId: "t1", version: 3, name: "Support", body: "Answer: {{question}}" },
+    });
+    expect(pinned.eval_config.prompt).toEqual({ template_id: "t1", version: 3, body: "Answer: {{question}}" });
+
+    expect(buildEvalSubmitPayload(base).eval_config).not.toHaveProperty("prompt");
+  });
 });

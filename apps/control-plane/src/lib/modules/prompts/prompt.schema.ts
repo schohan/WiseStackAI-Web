@@ -14,11 +14,23 @@ export type PromptVisibility = (typeof PROMPT_VISIBILITIES)[number];
 
 export const PROMPT_NAME_COLLATION = { locale: "en", strength: 2 } as const;
 
+/** One immutable body. Runs and approvals point at a version, so their text never changes under them. */
+export interface PromptVersion {
+  version: number;
+  body: string;
+  createdBy: ObjectId;
+  createdAt: Date;
+}
+
 export interface PromptTemplateDocument {
   _id: ObjectId;
   organizationId: ObjectId;
   name: string;
+  /** Current body; always equals the body of the latest entry in `versions`. */
   body: string;
+  /** Current version number, starting at 1. */
+  version: number;
+  versions: PromptVersion[];
   description: string | null;
   visibility: PromptVisibility;
   teamId: ObjectId | null;
@@ -79,6 +91,24 @@ export class PromptNotFoundError extends Error {
   constructor() {
     super("This prompt is no longer available.");
     this.name = "PromptNotFoundError";
+  }
+}
+
+export class PromptVersionNotFoundError extends Error {
+  constructor(version: number) {
+    super(`Version ${version} of this prompt does not exist.`);
+    this.name = "PromptVersionNotFoundError";
+  }
+}
+
+export class PromptPinnedError extends Error {
+  constructor(count: number) {
+    super(
+      count === 1
+        ? "A workspace has this prompt pinned. Unpin it there before deleting."
+        : `${count} workspaces have this prompt pinned. Unpin it there before deleting.`,
+    );
+    this.name = "PromptPinnedError";
   }
 }
 

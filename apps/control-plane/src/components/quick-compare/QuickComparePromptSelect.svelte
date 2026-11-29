@@ -17,7 +17,7 @@
 		templateId?: string | null;
 		templateName?: string | null;
 		baseline?: string | null;
-		onapply: (prompt: { id: string; name: string; body: string }) => void;
+		onapply: (prompt: { id: string; name: string; body: string; version?: number }) => void;
 		onclear: () => void;
 		ondraft: (body: string) => void;
 	}
@@ -122,7 +122,7 @@
 		if (promptId) {
 			void getPromptTemplate(orgId, promptId)
 				.then((item) => {
-					onapply({ id: item.id, name: item.name, body: item.body });
+					onapply({ id: item.id, name: item.name, body: item.body, version: item.version });
 					clearDraft();
 					const url = new URL(window.location.href);
 					url.searchParams.delete("promptId");

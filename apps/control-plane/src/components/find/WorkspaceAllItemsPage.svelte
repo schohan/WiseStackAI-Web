@@ -52,7 +52,8 @@
 	let error = $state<string | null>(null);
 	const items = $derived(listWorkspaceWorkItems(workspaceId, benchmarks, matches));
 	const archived = $derived(workspace ? isArchivedWorkspace(workspace) : false);
-	const checklist = $derived(buildWorkspaceChecklist(workspaceId, benchmarks, matches));
+	const hasPinnedPrompt = $derived(workspace ? Boolean(workspace.pinnedPrompt) : undefined);
+	const checklist = $derived(buildWorkspaceChecklist(workspaceId, benchmarks, matches, { hasPinnedPrompt }));
 	const showChecklist = $derived(showBenchmarks && Boolean(workspace) && !loading && !error);
 	const canCreate = $derived(Boolean(workspace) && !loading && !error && !archived);
 	// Journey order: a Quick Compare builds the shortlist, a benchmark scores it.
@@ -74,8 +75,9 @@
 	const nextStep = $derived.by(() => {
 		const next = showChecklist ? checklist.next : null;
 		if (!next?.href || !next.ctaLabel) return null;
+		// The Prompt stage explains its own permissions, so pinning is always offered as the next step.
 		if (next.id === "shortlist" && !(showQuickCompare && canRunQuickCompare)) return null;
-		if (next.id !== "shortlist" && !canRunBenchmarks) return null;
+		if (next.id !== "shortlist" && next.id !== "prompt" && !canRunBenchmarks) return null;
 		return { label: next.ctaLabel, href: next.href };
 	});
 
@@ -159,7 +161,7 @@
 	chrome="overview"
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceStageBar {orgId} {workspaceId} current="overview" {showBenchmarks} {showQuickCompare} {benchmarks} quickCompares={matches} actions={createActions} />
+	<WorkspaceStageBar {orgId} {workspaceId} current="overview" {showBenchmarks} {showQuickCompare} {benchmarks} quickCompares={matches} {hasPinnedPrompt} actions={createActions} />
 	<WorkspaceTabPanel>
 		{#if showChecklist}
 			<NextStepChecklist {checklist} readOnly={archived || !canRunBenchmarks} />

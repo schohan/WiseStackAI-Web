@@ -68,6 +68,8 @@ export interface BenchmarkApprovedModel {
   acceptedBy: ObjectId;
   approvedAt?: Date;
   approvedBy?: ObjectId;
+  /** Prompt version the approved run used. Drift re-runs send this version, never the latest. */
+  prompt?: { templateId: string; version: number };
 }
 
 export const RECOMMENDATION_STATUSES = ["proposed", "approved", "rejected"] as const;

@@ -215,6 +215,14 @@ export interface BenchmarkSourceMatch {
   unavailableModels?: string[];
 }
 
+/** Workspace prompt version a run used. Text is copied so later edits never change what was tested. */
+export interface BenchmarkPromptSnapshot {
+  templateId: string;
+  version: number;
+  name: string;
+  body: string;
+}
+
 export interface BenchmarkDocument {
   sourceMatch?: BenchmarkSourceMatch;
   _id: ObjectId;
@@ -292,6 +300,8 @@ export interface BenchmarkDocument {
   triggeredByDriftAlertId?: ObjectId;
   /** Models dispatched on this run. Display uses this snapshot, not a later catalog lookup. */
   modelSnapshots?: Array<RunModelSnapshot & { modelId: string }>;
+  /** Pinned workspace prompt this run sent. Absent when no prompt was pinned. */
+  promptSnapshot?: BenchmarkPromptSnapshot;
   /** Judge copied onto the run. Historical scores keep this identity. */
   judgeSnapshot?: {
     modelId: string;

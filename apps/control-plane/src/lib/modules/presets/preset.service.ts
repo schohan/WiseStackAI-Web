@@ -146,6 +146,34 @@ export class PresetService {
     return updated;
   }
 
+  /** Pin a prompt version to the workspace, or clear it with null. The caller checks the version exists. */
+  async setPinnedPrompt(
+    presetId: ObjectId,
+    pin: { templateId: ObjectId; version: number } | null,
+    ctx: PresetContext,
+  ): Promise<PresetDocument> {
+    const before = await this.repo.findById(presetId);
+    if (!before) throw new PresetNotFoundError(presetId.toString());
+    const updated = await this.repo.setPinnedPrompt(
+      presetId,
+      pin ? { ...pin, pinnedAt: new Date(), pinnedBy: ctx.actorId } : null,
+    );
+    if (!updated) throw new PresetNotFoundError(presetId.toString());
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "preset.prompt_pin",
+        resourceType: "preset",
+        resourceId: presetId,
+        before: { pinnedPrompt: before.pinnedPrompt ?? null },
+        after: { pinnedPrompt: updated.pinnedPrompt ?? null },
+        headers: ctx.headers,
+      }),
+    );
+    return updated;
+  }
+
   async deletePreset(
     presetId: ObjectId,
     ctx: PresetContext,

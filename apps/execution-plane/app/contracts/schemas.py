@@ -38,6 +38,8 @@ class EvalConfig(BaseModel):
     metrics: list[str] | None = None
     metadata: dict[str, Any] | None = None
     judge: dict[str, Any] | None = None
+    # Pinned workspace prompt: {template_id, version, body}. Rendered per case by prompt_render.
+    prompt: dict[str, Any] | None = None
 
 
 class EvalRunRequest(BaseModel):

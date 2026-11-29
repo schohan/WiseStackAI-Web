@@ -69,6 +69,22 @@ export class PromptTemplateRepository {
     return this.findById(id);
   }
 
+  /** Replace the body with a new immutable version and make it current. */
+  async appendVersion(
+    id: ObjectId,
+    patch: Partial<PromptTemplateDocument>,
+    version: PromptTemplateDocument["versions"][number],
+  ): Promise<PromptTemplateDocument | null> {
+    await this.col().updateOne(
+      { _id: id, organizationId: this.orgId },
+      {
+        $set: { ...patch, body: version.body, version: version.version, updatedAt: new Date() },
+        $push: { versions: version },
+      },
+    );
+    return this.findById(id);
+  }
+
   async delete(id: ObjectId): Promise<boolean> {
     const result = await this.col().deleteOne({ _id: id, organizationId: this.orgId });
     return result.deletedCount === 1;

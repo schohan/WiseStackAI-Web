@@ -77,6 +77,17 @@
           "additionalProperties": true,
           "description": "Pass-through bag for orchestrator-only hints (e.g. mock_scenario). Real Execution Plane ignores unknown keys."
         },
+        "prompt": {
+          "type": "object",
+          "description": "Pinned workspace prompt version. Each case renders it: {{slot}} placeholders fill from the case input and context; with no slots it is the system message.",
+          "additionalProperties": false,
+          "required": ["template_id", "version", "body"],
+          "properties": {
+            "template_id": { "type": "string", "minLength": 1 },
+            "version": { "type": "integer", "minimum": 1 },
+            "body": { "type": "string", "minLength": 1 }
+          }
+        },
         "judge": {
           "type": "object",
           "additionalProperties": true,
