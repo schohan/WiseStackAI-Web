@@ -74,21 +74,15 @@
 		if (!workspaceId || !pathname) return null;
 		const base = `/app/workspaces/${workspaceId}`;
 		if (pathname === base || pathname === `${base}/`) return null;
-		if (pathname.endsWith("/candidates")) return "Candidates";
-		if (pathname.endsWith("/evaluate")) return "Benchmark";
-		if (pathname.endsWith("/benchmarks/new")) return "New benchmark";
-		if (pathname.includes("/benchmarks/")) return "Results";
-		if (pathname.endsWith("/benchmarks")) return "Benchmarks";
-		if (pathname.endsWith("/quick-compare/new")) {
-			return "New Quick Compare";
-		}
-		if (pathname.includes("/quick-compare/")) {
-			return "Quick Compare results";
-		}
-		if (pathname.endsWith("/quick-compare")) {
-			return "Quick Compares";
-		}
-		if (pathname.endsWith("/saved")) return "Approved model";
+		if (pathname.endsWith("/benchmark/new")) return "New benchmark";
+		if (pathname.includes("/benchmark/")) return "Results";
+		if (pathname.endsWith("/benchmark")) return "Benchmark";
+		if (pathname.endsWith("/shortlist/new")) return "New Quick Compare";
+		if (pathname.includes("/shortlist/")) return "Quick Compare results";
+		if (pathname.endsWith("/shortlist")) return "Shortlist";
+		if (pathname.endsWith("/prompt")) return "Prompt";
+		if (pathname.endsWith("/decide")) return "Decide";
+		if (pathname.endsWith("/monitor")) return "Monitor";
 		return null;
 	});
 

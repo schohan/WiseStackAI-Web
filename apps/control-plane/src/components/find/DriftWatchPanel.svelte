@@ -178,13 +178,13 @@
 			const data = await res.json();
 			if (!res.ok) throw new Error(data.error ?? "Failed to prepare re-benchmark");
 			if (data.benchmark?._id && workspaceId) {
-				window.location.href = `/app/workspaces/${workspaceId}/benchmarks/${data.benchmark._id}`;
+				window.location.href = `/app/workspaces/${workspaceId}/benchmark/${data.benchmark._id}`;
 			} else if (data.prefill && workspaceId) {
 				const query = new URLSearchParams({
 					modelIds: data.prefill.modelIds.join(","),
 					triggeredByDriftAlertId: data.prefill.triggeredByDriftAlertId,
 				});
-				window.location.href = `/app/workspaces/${workspaceId}/benchmarks/new?${query}`;
+				window.location.href = `/app/workspaces/${workspaceId}/benchmark/new?${query}`;
 			}
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Failed to prepare re-benchmark";

@@ -24,7 +24,7 @@ describe("buildWorkspaceChecklist", () => {
 		expect(list.completed).toBe(1);
 		expect(list.total).toBe(6);
 		expect(list.next?.id).toBe("shortlist");
-		expect(list.next?.href).toBe("/app/workspaces/ws1/quick-compare/new");
+		expect(list.next?.href).toBe("/app/workspaces/ws1/shortlist/new");
 	});
 
 	it("marks shortlist done from a completed match, ignoring archived ones", () => {
@@ -39,7 +39,7 @@ describe("buildWorkspaceChecklist", () => {
 			{ ...evalBase, shortlistedModelIds: ["a", "b"] },
 		]);
 		expect(list.next?.id).toBe("dataset");
-		expect(list.next?.href).toBe("/app/workspaces/ws1/benchmarks/new?benchmarkId=eval-1");
+		expect(list.next?.href).toBe("/app/workspaces/ws1/benchmark/new?benchmarkId=eval-1");
 	});
 
 	it("walks through evaluate, recommendation and monitoring", () => {
@@ -52,7 +52,7 @@ describe("buildWorkspaceChecklist", () => {
 		};
 		let list = buildWorkspaceChecklist("ws1", [evaluated]);
 		expect(list.next?.id).toBe("recommendation");
-		expect(list.next?.href).toBe("/app/workspaces/ws1/benchmarks/eval-1");
+		expect(list.next?.href).toBe("/app/workspaces/ws1/benchmark/eval-1");
 
 		const approvedModel = {
 			...evaluated,

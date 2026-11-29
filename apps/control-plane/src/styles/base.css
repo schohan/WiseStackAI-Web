@@ -33,9 +33,18 @@ body {
   display: none;
 }
 
+/* Divider that stands in for a group heading when the sidebar shows icons only. */
+.sidebar-rail-divider {
+  display: none;
+}
+
 @media (min-width: 1024px) {
   html.rail-icons #sidebar {
     width: 4rem;
+  }
+
+  html.rail-icons .sidebar-rail-divider {
+    display: block;
   }
 
   html.rail-icons .sidebar-label {

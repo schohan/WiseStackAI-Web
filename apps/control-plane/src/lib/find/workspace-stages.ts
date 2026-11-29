@@ -1,0 +1,91 @@
+/**
+ * Stage bar model for a workspace: Overview, then the five journey stages.
+ * A stage the viewer cannot use stays visible with a reason, never hidden.
+ */
+import { FIND_ROUTES, type WorkspaceStage } from "./routes";
+import { buildWorkspaceChecklist, type ChecklistMatch } from "./workspace-checklist";
+import type { WorkspaceBenchmark } from "./types";
+
+export type StageState = "open" | "locked" | "no-access";
+
+export interface StageView {
+	id: WorkspaceStage;
+	/** Journey position, 1–5. Overview has none. */
+	number: number | null;
+	label: string;
+	href: string;
+	state: StageState;
+	done: boolean;
+	/** Why the stage cannot be opened yet, or why this viewer cannot use it. */
+	reason?: string;
+	/** The step that unlocks a locked stage. */
+	unlock?: { label: string; href: string };
+}
+
+export interface StageAccess {
+	quickCompare: boolean;
+	benchmarks: boolean;
+}
+
+export const NO_ACCESS_REASON = "Ask an org admin to turn this on for you.";
+
+export function buildWorkspaceStages(
+	workspaceId: string,
+	access: StageAccess,
+	benchmarks: WorkspaceBenchmark[] = [],
+	quickCompares: ChecklistMatch[] = [],
+): StageView[] {
+	const checklist = buildWorkspaceChecklist(workspaceId, benchmarks, quickCompares);
+	const doneById = new Map(checklist.steps.map((step) => [step.id, step.done]));
+	const shortlistDone = doneById.get("shortlist") ?? false;
+	const benchmarkDone = doneById.get("evaluate") ?? false;
+	const approved = benchmarks.some((benchmark) => Boolean(benchmark.approvedModel));
+	const monitorDone = doneById.get("approve_monitor") ?? false;
+
+	const noAccess = { state: "no-access" as const, reason: NO_ACCESS_REASON };
+
+	const decide: Pick<StageView, "state" | "reason" | "unlock"> = !access.benchmarks
+		? noAccess
+		: !shortlistDone
+			? {
+				state: "locked",
+				reason: "Run a Quick Compare first.",
+				unlock: access.quickCompare
+					? { label: "New Quick Compare", href: FIND_ROUTES.workspaceQuickCompareNew(workspaceId) }
+					: undefined,
+			}
+			: { state: "open" };
+
+	const monitor: Pick<StageView, "state" | "reason" | "unlock"> = !access.benchmarks
+		? noAccess
+		: !approved
+			? {
+				state: "locked",
+				reason: "Approve a model in Decide first.",
+				unlock: shortlistDone ? { label: "Open Decide", href: FIND_ROUTES.workspaceDecide(workspaceId) } : undefined,
+			}
+			: { state: "open" };
+
+	return [
+		{ id: "overview", number: null, label: "Overview", href: FIND_ROUTES.workspace(workspaceId), state: "open", done: false },
+		{ id: "prompt", number: 1, label: "Prompt", href: FIND_ROUTES.workspacePrompt(workspaceId), state: "open", done: false },
+		{
+			id: "shortlist",
+			number: 2,
+			label: "Shortlist",
+			href: FIND_ROUTES.workspaceQuickCompare(workspaceId),
+			done: shortlistDone,
+			...(access.quickCompare ? { state: "open" as const } : noAccess),
+		},
+		{
+			id: "benchmark",
+			number: 3,
+			label: "Benchmark",
+			href: FIND_ROUTES.workspaceBenchmarks(workspaceId),
+			done: benchmarkDone,
+			...(access.benchmarks ? { state: "open" as const } : noAccess),
+		},
+		{ id: "decide", number: 4, label: "Decide", href: FIND_ROUTES.workspaceDecide(workspaceId), done: approved, ...decide },
+		{ id: "monitor", number: 5, label: "Monitor", href: FIND_ROUTES.workspaceMonitor(workspaceId), done: monitorDone, ...monitor },
+	];
+}

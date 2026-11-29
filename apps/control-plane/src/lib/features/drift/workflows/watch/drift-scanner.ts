@@ -320,7 +320,7 @@ export async function createAlert(
 	if (!result.created) return 0;
 	const alert = result.alert;
 	const href = alert.presetId
-		? `/app/workspaces/${alert.presetId}/benchmarks/${alert.benchmarkId}?driftAlert=${alert._id}`
+		? `/app/workspaces/${alert.presetId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}`
 		: "/app/workspaces";
 	await new NotificationService(db, alert.organizationId).publish({
 		eventType: "drift.alert.created",

@@ -34,6 +34,6 @@ describe("buildDashboardNotifications", () => {
 		expect(items).toHaveLength(2);
 		expect(items[0].id).toBe("eval-done:ev1");
 		expect(items[1].id).toBe("drift:a1");
-		expect(items[0].href).toContain("/app/workspaces/ws2/benchmarks/ev1");
+		expect(items[0].href).toContain("/app/workspaces/ws2/benchmark/ev1");
 	});
 });

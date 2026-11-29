@@ -155,7 +155,7 @@ export class DriftService {
 			eventType,
 			title: "Drift alert updated",
 			message: alert.message,
-			href: alert.presetId ? `/app/workspaces/${alert.presetId}/benchmarks/${alert.benchmarkId}?driftAlert=${alert._id}` : "/app/workspaces",
+			href: alert.presetId ? `/app/workspaces/${alert.presetId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}` : "/app/workspaces",
 			severity: alert.severity,
 			inApp: false,
 			data: { alertId: alert._id.toString(), status: alert.status },

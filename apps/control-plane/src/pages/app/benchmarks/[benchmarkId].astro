@@ -19,7 +19,7 @@ if (!benchmarkId) {
 const workspaceId =
 	Astro.url.searchParams.get("workspaceId") ?? Astro.url.searchParams.get("presetId");
 if (workspaceId) {
-	return Astro.redirect(`/app/workspaces/${workspaceId}/benchmarks/${benchmarkId}`);
+	return Astro.redirect(`/app/workspaces/${workspaceId}/benchmark/${benchmarkId}`);
 }
 
 const session = await getAuth().api.getSession({ headers: Astro.request.headers });

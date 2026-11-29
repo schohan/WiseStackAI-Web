@@ -18,8 +18,8 @@ describe("FIND_ROUTES", () => {
 	it("exposes the organization prompt library", () => {
 		expect(FIND_ROUTES.prompts).toBe("/app/prompts");
 		expect(FIND_ROUTES.prompt("p1")).toBe("/app/prompts/p1");
-		expect(FIND_ROUTES.promptNew({ presetId: "ws1", returnTo: "/app/workspaces/ws1/quick-compare/new" })).toBe(
-			"/app/prompts/new?presetId=ws1&returnTo=%2Fapp%2Fworkspaces%2Fws1%2Fquick-compare%2Fnew",
+		expect(FIND_ROUTES.promptNew({ presetId: "ws1", returnTo: "/app/workspaces/ws1/shortlist/new" })).toBe(
+			"/app/prompts/new?presetId=ws1&returnTo=%2Fapp%2Fworkspaces%2Fws1%2Fshortlist%2Fnew",
 		);
 		expect(FIND_ROUTES.promptsForWorkspace("ws1")).toBe("/app/prompts?workspace=ws1");
 	});
@@ -39,7 +39,7 @@ describe("FIND_ROUTES", () => {
 
 	it("builds workspace-scoped benchmark results", () => {
 		expect(FIND_ROUTES.benchmarkResults("ev1", "ws1")).toBe(
-			"/app/workspaces/ws1/benchmarks/ev1",
+			"/app/workspaces/ws1/benchmark/ev1",
 		);
 		expect(FIND_ROUTES.benchmarkResults("ev1")).toBe("/app/benchmarks/ev1");
 	});
@@ -47,7 +47,7 @@ describe("FIND_ROUTES", () => {
 
 describe("scoped hrefs", () => {
 	it("benchmarks stay inside a workspace and fall back to the hub", () => {
-		expect(benchmarksHref("ws1")).toBe("/app/workspaces/ws1/benchmarks");
+		expect(benchmarksHref("ws1")).toBe("/app/workspaces/ws1/benchmark");
 		expect(benchmarksHref()).toBe("/app/workspaces");
 	});
 
@@ -62,7 +62,7 @@ describe("scoped hrefs", () => {
 describe("path matchers", () => {
 	it("treats workspaces and legacy find/eval deep-links as the workspaces section", () => {
 		expect(isWorkspacesPath("/app/workspaces")).toBe(true);
-		expect(isWorkspacesPath("/app/workspaces/ws1/benchmarks")).toBe(true);
+		expect(isWorkspacesPath("/app/workspaces/ws1/benchmark")).toBe(true);
 		expect(isWorkspacesPath("/app/benchmarks/ev1")).toBe(true);
 		expect(isWorkspacesPath("/app/datasets")).toBe(false);
 	});
@@ -83,41 +83,36 @@ describe("path matchers", () => {
 });
 
 describe("workspaceSectionFromPath", () => {
-	it("maps workspace routes onto column sections", () => {
+	it("maps workspace routes onto stages", () => {
 		expect(workspaceSectionFromPath("/app/workspaces/ws1")).toBe("overview");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmarks")).toBe("benchmarks");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmarks/ev1")).toBe(
-			"benchmarks",
-		);
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmarks/new")).toBe(
-			"benchmarks",
-		);
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/candidates")).toBe("benchmarks");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/evaluate")).toBe("benchmarks");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/quick-compare")).toBe("quick-compare");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/quick-compare/m1")).toBe("quick-compare");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("overview");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/decisions")).toBe("overview");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/prompt")).toBe("prompt");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/shortlist")).toBe("shortlist");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/shortlist/m1")).toBe("shortlist");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmark")).toBe("benchmark");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmark/ev1/runs/r1")).toBe("benchmark");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/benchmark/new")).toBe("benchmark");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/decide")).toBe("decide");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/monitor/")).toBe("monitor");
 		expect(workspaceSectionFromPath("/app/workspaces/ws1/settings")).toBe("settings");
-		expect(workspaceSectionFromPath("/app/workspaces/ws1/saved")).toBe("overview");
+		expect(workspaceSectionFromPath("/app/workspaces/ws1/datasets")).toBe("overview");
 	});
 });
 
 describe("workspaceTargetFromPath", () => {
 	it("identifies the open item and the library index", () => {
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmarks")).toEqual({
-			library: "benchmarks",
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmark")).toEqual({
+			library: "benchmark",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmarks/ev1/runs/run1")).toEqual({
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmark/ev1/runs/run1")).toEqual({
 			benchmarkId: "ev1",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmarks/new")).toEqual({});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/quick-compare")).toEqual({
-			library: "quick-compare",
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/benchmark/new")).toEqual({});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/shortlist")).toEqual({
+			library: "shortlist",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/quick-compare/m1")).toEqual({
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/shortlist/m1")).toEqual({
 			matchId: "m1",
 		});
-		expect(workspaceTargetFromPath("/app/workspaces/ws1/quick-compare/new")).toEqual({});
+		expect(workspaceTargetFromPath("/app/workspaces/ws1/shortlist/new")).toEqual({});
 	});
 });

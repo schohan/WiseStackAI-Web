@@ -85,11 +85,17 @@ const primaryNavItems: NavItem[] = [
 		href: "/app/workspaces",
 		icon: "M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.091-3.091L2.25 12l2.846-.813a4.5 4.5 0 003.091-3.091L9 5.25l.813 2.846a4.5 4.5 0 003.091 3.091L15.75 12l-2.846.813a4.5 4.5 0 00-3.091 3.091z M18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.456-2.456L14.25 6l1.035-.259a3.375 3.375 0 002.456-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z",
 	},
-	{
-		label: "Datasets",
-		href: "/app/datasets",
-		icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
-	},
+	...(orgId
+		? [{
+			label: "Credit Spend",
+			href: "/app/spend",
+			icon: spendIcon,
+		}]
+		: [])
+];
+
+/** Reusable assets shared across workspaces. */
+const libraryNavItems: NavItem[] = [
 	...(isSuperadmin || permissionKeys.includes("prompt.read")
 		? [{
 			label: "Prompts",
@@ -97,6 +103,11 @@ const primaryNavItems: NavItem[] = [
 			icon: "M7.5 8.25h9m-9 3H12m-9.75 1.51c0 1.6 1.123 2.994 2.707 3.227 1.129.166 2.27.293 3.423.379.35.026.67.21.865.501L12 21l2.755-4.133a1.14 1.14 0 01.865-.501 48.172 48.172 0 003.423-.379c1.584-.233 2.707-1.626 2.707-3.228V6.741c0-1.602-1.123-2.995-2.707-3.228A48.394 48.394 0 0012 3c-2.392 0-4.744.175-7.043.513C3.373 3.746 2.25 5.14 2.25 6.741v6.018z",
 		}]
 		: []),
+	{
+		label: "Datasets",
+		href: "/app/datasets",
+		icon: "M20.25 6.375c0 2.278-3.694 4.125-8.25 4.125S3.75 8.653 3.75 6.375m16.5 0c0-2.278-3.694-4.125-8.25-4.125S3.75 4.097 3.75 6.375m16.5 0v11.25c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125V6.375m16.5 0v3.75m-16.5-3.75v3.75m16.5 0v3.75C20.25 16.153 16.556 18 12 18s-8.25-1.847-8.25-4.125v-3.75m16.5 0c0 2.278-3.694 4.125-8.25 4.125s-8.25-1.847-8.25-4.125",
+	},
 	{
 		label: "Model Collections",
 		href: "/app/collections",
@@ -107,13 +118,6 @@ const primaryNavItems: NavItem[] = [
 		href: "/app/registry",
 		icon: "M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m5.231 13.481L15 17.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v16.5c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9zm3.75 11.625a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z",
 	},
-	...(orgId
-		? [{
-			label: "Credit Spend",
-			href: "/app/spend",
-			icon: spendIcon,
-		}]
-		: [])
 ];
 
 const orgNavCandidates: NavItem[] = [
@@ -411,6 +415,36 @@ const orgSectionActive = orgNavItems.some((item) => isActive(item.href));
 							</a>
 						);
 					})}
+					{libraryNavItems.length > 0 && (
+						<div class="pt-3" role="group" aria-labelledby="sidebar-library-heading">
+							<p id="sidebar-library-heading" class="sidebar-label px-3 pb-1 text-xs font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+								Library
+							</p>
+							<div class="sidebar-rail-divider mx-3 mb-1 border-t border-slate-200 dark:border-gray-800" aria-hidden="true" />
+							{libraryNavItems.map((item) => {
+								const active = isActive(item.href);
+								return (
+									<a
+										href={item.href}
+										class:list={[
+											"sidebar-link relative flex items-center gap-3 px-3 py-2 rounded-md text-sm font-medium transition-colors",
+											active
+												? "bg-brand-50 text-brand-700 dark:bg-brand-950/40 dark:text-brand-300"
+												: "text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-gray-800",
+										]}
+										aria-current={active ? "page" : undefined}
+										aria-label={item.label}
+										title={item.label}
+									>
+										<svg class="w-5 h-5 shrink-0" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24">
+											<path stroke-linecap="round" stroke-linejoin="round" d={item.icon} />
+										</svg>
+										<span class="sidebar-label truncate">{item.label}</span>
+									</a>
+								);
+							})}
+						</div>
+					)}
 					{isSuperadmin && (
 						<>
 							<div class="my-2 border-t border-slate-200 dark:border-gray-800" role="separator" />

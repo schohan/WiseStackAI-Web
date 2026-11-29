@@ -79,8 +79,8 @@
 	function accessFor(workspaceId: string): WorkspaceSectionAccess {
 		const here = workspaceId === activeWorkspaceId;
 		return {
-			quickCompare: quickCompareVisible || (here && activeSection === "quick-compare"),
-			benchmarks: benchmarksVisible || (here && activeSection === "benchmarks"),
+			quickCompare: quickCompareVisible || (here && activeSection === "shortlist"),
+			benchmarks: benchmarksVisible || (here && activeSection === "benchmark"),
 		};
 	}
 

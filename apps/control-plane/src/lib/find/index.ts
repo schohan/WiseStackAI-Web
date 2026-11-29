@@ -11,3 +11,4 @@ export * from "./workspace-api";
 export * from "../features/benchmarks/ui/benchmark-api";
 export * from "./workspace-requirements";
 export * from "./workspace-tab-layout";
+export * from "./workspace-stages";

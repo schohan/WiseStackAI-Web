@@ -7,7 +7,6 @@ import { getAuth } from "../../../../lib/auth";
 import { getMongoDb } from "../../../../lib/db-config";
 import { isBenchmarksEnabled } from "../../../../lib/features/benchmarks/workflows/runs/benchmark-access";
 import { quickCompareOpenForViewer } from "../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-access";
-import { FIND_ROUTES } from "../../../../lib/find/routes";
 import { SystemConfigService } from "../../../../lib/modules/system-config/system-config.service";
 import { canReadQuickCompare, canRunBenchmarks, canRunQuickCompare, hasPermission } from "../../../../lib/permissions";
 
@@ -32,17 +31,6 @@ const quickCompareEnabled = quickCompareOpenForViewer(
 const showQuickCompare = quickCompareEnabled && canReadQuickCompare(permCtx);
 const showBenchmarks =
 	(await isBenchmarksEnabled(db, orgId)) && hasPermission(permCtx, "benchmark.read");
-if (!showQuickCompare && !showBenchmarks) {
-	return Astro.redirect(FIND_ROUTES.workspaceSettings(workspaceId));
-}
-const legacyFilter = Astro.url.searchParams.get("show");
-if (legacyFilter === "matches" && showQuickCompare) {
-	return Astro.redirect(FIND_ROUTES.workspaceQuickCompare(workspaceId));
-}
-if (legacyFilter === "benchmarks" && showBenchmarks) {
-	return Astro.redirect(FIND_ROUTES.workspaceBenchmarks(workspaceId));
-}
-
 ---
 <AppLayout workspaceShell title="Workspace — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>

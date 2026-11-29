@@ -3,7 +3,7 @@
 	import WorkspaceWorkList from "../find/WorkspaceWorkList.svelte";
 	import WorkspaceWorkOutcome from "../find/WorkspaceWorkOutcome.svelte";
 	import { benchmarkStatusClass } from "../../lib/features/benchmarks/ui/workspace-benchmark-summary";
-	import WorkspaceWorkNav from "../find/WorkspaceWorkNav.svelte";
+	import WorkspaceStageBar from "../find/WorkspaceStageBar.svelte";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
@@ -282,7 +282,7 @@
 	workspaceDescription={workspace?.description}
 	chrome="overview"
 >
-	<WorkspaceWorkNav {workspaceId} current="matches" {showBenchmarks} showQuickCompare={true} actions={createAction} />
+	<WorkspaceStageBar {orgId} {workspaceId} current="shortlist" {showBenchmarks} showQuickCompare={true} actions={createAction} />
 	<WorkspaceTabPanel>
 		<WorkspaceWorkList
 			title="Quick Compares"

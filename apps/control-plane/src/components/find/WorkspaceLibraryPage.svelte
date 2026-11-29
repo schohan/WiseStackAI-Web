@@ -1,6 +1,6 @@
 <script lang="ts">
 	import WorkspaceWorkList from "./WorkspaceWorkList.svelte";
-	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
+	import WorkspaceStageBar from "./WorkspaceStageBar.svelte";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
 	import { startBenchmarkHref } from "../../lib/find";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
@@ -107,7 +107,7 @@
 	chrome="overview"
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceWorkNav {workspaceId} current="benchmarks" showBenchmarks={true} {showQuickCompare} actions={createAction} />
+	<WorkspaceStageBar {orgId} {workspaceId} current="benchmark" showBenchmarks={true} {showQuickCompare} actions={createAction} />
 	<WorkspaceTabPanel>
 		<WorkspaceWorkList
 			title="Benchmarks"

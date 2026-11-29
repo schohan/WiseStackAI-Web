@@ -140,7 +140,7 @@ describe("getWorkspaceResumeUrl", () => {
 	it("links to wizard when draft has models selected", () => {
 		const evs = [{ ...evalBase, shortlistedModelIds: ["m1"], scenarioId: "sc-1" }];
 		expect(getWorkspaceResumeUrl(base, evs)).toContain(
-			"/app/workspaces/ws1/benchmarks/new?benchmarkId=eval-1",
+			"/app/workspaces/ws1/benchmark/new?benchmarkId=eval-1",
 		);
 	});
 
@@ -153,7 +153,7 @@ describe("getWorkspaceResumeUrl", () => {
 			},
 		];
 		expect(getWorkspaceResumeUrl(base, evs)).toBe(
-			"/app/workspaces/ws1/benchmarks/eval-1",
+			"/app/workspaces/ws1/benchmark/eval-1",
 		);
 	});
 

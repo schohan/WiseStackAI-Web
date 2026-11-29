@@ -1,9 +1,0 @@
----
-export const prerender = false;
-
-const workspaceId = Astro.params.workspaceId;
-const params = Astro.url.searchParams;
-if (workspaceId && !params.get("presetId")) params.set("presetId", workspaceId);
-const qs = params.toString();
-return Astro.redirect(qs ? `/app/prompts/new?${qs}` : "/app/prompts/new");
----

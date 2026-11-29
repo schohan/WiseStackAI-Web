@@ -15,7 +15,7 @@ export interface WorkspaceNavLink {
 }
 
 /**
- * Sections under a workspace: Quick Compares and Benchmarks.
+ * Stage lists under a workspace: Shortlist (Quick Compares) and Benchmark.
  * Prompts are an organization library. Settings opens from the workspace pencil.
  */
 export function workspaceNavLinks(
@@ -25,26 +25,25 @@ export function workspaceNavLinks(
 	const links: WorkspaceNavLink[] = [];
 	if (access.quickCompare) {
 		links.push({
-			id: "quick-compare",
-			label: "Quick Compares",
+			id: "shortlist",
+			label: "Shortlist",
 			href: FIND_ROUTES.workspaceQuickCompare(workspaceId),
 		});
 	}
 	if (access.benchmarks) {
 		links.push({
-			id: "benchmarks",
-			label: "Benchmarks",
+			id: "benchmark",
+			label: "Benchmark",
 			href: FIND_ROUTES.workspaceBenchmarks(workspaceId),
 		});
 	}
 	return links;
 }
 
-/** Where the workspace title goes: every item in the workspace, or settings when none can be opened. */
+/** Where the workspace title goes: the overview, which shows locked stages with reasons. */
 export function workspaceOpenHref(
 	workspaceId: string,
-	access: WorkspaceSectionAccess,
+	_access?: WorkspaceSectionAccess,
 ): string {
-	if (access.quickCompare || access.benchmarks) return FIND_ROUTES.workspace(workspaceId);
-	return FIND_ROUTES.workspaceSettings(workspaceId);
+	return FIND_ROUTES.workspace(workspaceId);
 }

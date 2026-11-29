@@ -2,7 +2,7 @@
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import WorkspaceWorkList from "./WorkspaceWorkList.svelte";
 	import WorkspaceActivityRow from "./WorkspaceActivityRow.svelte";
-	import WorkspaceWorkNav from "./WorkspaceWorkNav.svelte";
+	import WorkspaceStageBar from "./WorkspaceStageBar.svelte";
 	import NextStepChecklist from "./NextStepChecklist.svelte";
 	import { buildWorkspaceChecklist } from "../../lib/find/workspace-checklist";
 	import { isArchivedWorkspace } from "../../lib/find/workspace-stats";
@@ -159,7 +159,7 @@
 	chrome="overview"
 	onWorkspaceNameChange={onWorkspaceNameChange}
 >
-	<WorkspaceWorkNav {workspaceId} current="all" {showBenchmarks} {showQuickCompare} actions={createActions} />
+	<WorkspaceStageBar {orgId} {workspaceId} current="overview" {showBenchmarks} {showQuickCompare} {benchmarks} quickCompares={matches} actions={createActions} />
 	<WorkspaceTabPanel>
 		{#if showChecklist}
 			<NextStepChecklist {checklist} readOnly={archived || !canRunBenchmarks} />

@@ -16,7 +16,7 @@
 	>
 		<a href={FIND_ROUTES.hub} class="hover:text-primary">Workspaces</a>
 		<span aria-hidden="true">/</span>
-		<a href={FIND_ROUTES.candidates(workspaceId)} class="hover:text-primary truncate max-w-[12rem]">
+		<a href={FIND_ROUTES.workspaceBenchmarkNew(workspaceId)} class="hover:text-primary truncate max-w-[12rem]">
 			{workspaceName ?? "Scenario"}
 		</a>
 		<span aria-hidden="true">/</span>

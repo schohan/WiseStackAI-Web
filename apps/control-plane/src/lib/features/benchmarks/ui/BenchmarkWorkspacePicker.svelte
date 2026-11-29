@@ -52,7 +52,7 @@
 			return resumeBenchmarkCandidatesHref(workspaceId, latest._id);
 		}
 		if ((latest.shortlistedModelIds?.length ?? 0) > 0) {
-			return FIND_ROUTES.evaluate(workspaceId, {
+			return FIND_ROUTES.workspaceBenchmarkNew(workspaceId, {
 				benchmarkId: latest._id,
 				scenarioId: latest.scenarioId ?? "",
 				modelIds: (latest.shortlistedModelIds ?? []).join(","),

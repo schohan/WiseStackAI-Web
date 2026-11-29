@@ -67,7 +67,7 @@ describe("toWorkspaceBenchmarkViewModel", () => {
 		});
 		expect(view.primaryActionLabel).toBe("View results");
 		expect(view.primaryActionHref).toBe(
-			"/app/workspaces/ws-1/benchmarks/def-1/runs/run-1",
+			"/app/workspaces/ws-1/benchmark/def-1/runs/run-1",
 		);
 		expect(view.secondaryActionLabel).toBe("Edit setup");
 		expect(view.attentionLabel).toBe("Review recommendation");
@@ -137,7 +137,7 @@ describe("toWorkspaceBenchmarkViewModel", () => {
 		};
 		const view = toRunViewModel("ws-1", "def-1", run, 1);
 		expect(view.primaryActionHref).toBe(
-			"/app/workspaces/ws-1/benchmarks/def-1/runs/run-2",
+			"/app/workspaces/ws-1/benchmark/def-1/runs/run-2",
 		);
 		expect(view.triggerLabel).toBe("Manual run");
 		expect(view.resultsLabel).toBe("1 model evaluated");

@@ -1275,7 +1275,7 @@ export class BenchmarkService {
         eventType: `benchmark.decision.${status}`,
         ...copy,
         href: benchmark.presetId
-          ? `/app/workspaces/${benchmark.presetId}/benchmarks/${benchmark._id}`
+          ? `/app/workspaces/${benchmark.presetId}/benchmark/${benchmark._id}`
           : `/app/benchmarks/${benchmark._id}`,
         data: {
           benchmarkId: benchmark._id.toString(),
@@ -2063,7 +2063,7 @@ export class BenchmarkService {
       title: "Benchmark completed",
       message: `${benchmark.name} completed successfully.`,
       href: benchmark.presetId
-        ? `/app/workspaces/${benchmark.presetId}/benchmarks/${benchmarkId}`
+        ? `/app/workspaces/${benchmark.presetId}/benchmark/${benchmarkId}`
         : `/app/benchmarks/${benchmarkId}`,
       severity: "info",
       inApp: false,

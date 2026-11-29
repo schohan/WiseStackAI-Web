@@ -476,7 +476,7 @@
 		if (!cp?.presetId) return null;
 		const definitionId = String(cp.definitionId ?? cp._id ?? "");
 		if (!definitionId) return null;
-		return `/app/workspaces/${cp.presetId}/benchmarks/${definitionId}`;
+		return `/app/workspaces/${cp.presetId}/benchmark/${definitionId}`;
 	}
 
 	async function rerunDetail() {

@@ -16,12 +16,12 @@
 	function stepHref(step: (typeof JOURNEY_STEPS)[number]): string | null {
 		if (step.id === "scenario") return FIND_ROUTES.new;
 		if (!workspaceId) return null;
-		if (step.id === "candidates") return FIND_ROUTES.candidates(workspaceId);
-		if (step.id === "evaluate") return FIND_ROUTES.evaluate(workspaceId);
+		if (step.id === "candidates") return FIND_ROUTES.workspaceBenchmarkNew(workspaceId);
+		if (step.id === "evaluate") return FIND_ROUTES.workspaceBenchmarkNew(workspaceId);
 		if (step.id === "results" && lastBenchmarkId) {
 			return FIND_ROUTES.benchmarkResults(lastBenchmarkId, workspaceId);
 		}
-		if (step.id === "saved") return FIND_ROUTES.saved(workspaceId);
+		if (step.id === "saved") return FIND_ROUTES.workspaceDecide(workspaceId);
 		return null;
 	}
 </script>

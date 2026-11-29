@@ -6,8 +6,8 @@ const all = { quickCompare: true, benchmarks: true };
 describe("workspaceNavLinks", () => {
 	it("lists sections without a home page", () => {
 		expect(workspaceNavLinks("ws1", all).map((link) => link.label)).toEqual([
-			"Quick Compares",
-			"Benchmarks",
+			"Shortlist",
+			"Benchmark",
 		]);
 	});
 
@@ -26,9 +26,7 @@ describe("workspaceOpenHref", () => {
 		);
 	});
 
-	it("falls back to settings when no workflow is available", () => {
-		expect(workspaceOpenHref("ws1", { quickCompare: false, benchmarks: false })).toBe(
-			"/app/workspaces/ws1/settings",
-		);
+	it("still opens the overview when no workflow is available, where stages show as locked", () => {
+		expect(workspaceOpenHref("ws1", { quickCompare: false, benchmarks: false })).toBe("/app/workspaces/ws1");
 	});
 });
