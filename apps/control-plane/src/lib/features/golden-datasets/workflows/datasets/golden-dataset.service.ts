@@ -44,6 +44,7 @@ import { detectDialect, dialectCell, importDialectRows } from "./dialect-import"
 import { CaseFileService, parseCaseFiles } from "../case-files/case-files";
 import {
   datasetQualityWarnings,
+  unreviewedCaseCount,
   DatasetProfileError,
   presentSample,
   profileSamples,
@@ -388,8 +389,47 @@ export class GoldenDatasetService {
           : {}),
         reviewStatus,
         warnings: datasetQualityWarnings(versionDoc.samples, reviewStatus),
+        unreviewedCases: unreviewedCaseCount(versionDoc.samples),
       },
     };
+  }
+
+  /**
+   * Saves a person's labels on one case of the current version: the corrected expected value,
+   * and the case counts as reviewed. Labelling edits the version in place, like marking an import
+   * reviewed: it finishes the version's cases rather than starting a new version for each one.
+   */
+  async labelCase(
+    datasetId: ObjectId,
+    caseId: string,
+    expectedValue: JsonValue,
+    ctx: DatasetContext,
+  ): Promise<GoldenDatasetSample> {
+    const dataset = await this.repo.findById(datasetId);
+    if (!dataset) throw new DatasetNotFoundError(datasetId.toString());
+    const versionRef = dataset.versions.find((version) => version.version === dataset.currentVersion);
+    const versionDoc = versionRef ? await this.repo.getVersion(versionRef.versionId) : null;
+    const before = versionDoc?.samples.find((sample) => sample.id === caseId);
+    if (!versionRef || !before) throw new DatasetNotFoundError(`Case "${caseId}" in dataset "${datasetId}"`);
+    if (!GoldenDatasetService.isJsonValue(expectedValue)) throw new DatasetFormatError("The expected value must be JSON-safe");
+    const { reviewed: _reviewed, ...rest } = before;
+    const after: GoldenDatasetSample = { ...rest, expected: { type: "equals", value: expectedValue } };
+    if (!(await this.repo.replaceVersionSample(versionRef.versionId, after))) {
+      throw new DatasetNotFoundError(`Case "${caseId}" in dataset "${datasetId}"`);
+    }
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "dataset.update",
+        resourceType: "dataset",
+        resourceId: datasetId,
+        before: { caseId, version: dataset.currentVersion, expected: before.expected, reviewed: before.reviewed ?? true },
+        after: { caseId, version: dataset.currentVersion, expected: after.expected, reviewed: true },
+        headers: ctx.headers,
+      }),
+    );
+    return after;
   }
 
   /** A new version holding the current cases plus `samples`. Ids already in the dataset are refused. */
@@ -721,7 +761,7 @@ export class GoldenDatasetService {
     const allowed = new Set([
       "id", "kind", "input", "context", "expected", "environment", "metadata", "tags", "sourceFile",
       "scenario", "reference", "referenceContexts", "expectedTools", "expectedOutcome", "expectedLabels",
-      "rubric", "answerable", "questionType", "sourceDialect", "observation", "files",
+      "rubric", "answerable", "questionType", "sourceDialect", "observation", "files", "reviewed",
     ]);
     for (const key of Object.keys(value)) if (!allowed.has(key)) throw new Error(`unknown field "${key}"`);
     const required = ["id", "kind", "input", "expected", "environment", "metadata", "tags"];
@@ -805,6 +845,10 @@ export class GoldenDatasetService {
       const files = parseCaseFiles(value.files);
       if ("error" in files) throw new Error(files.error);
       if (files.length > 0) extra.files = files;
+    }
+    if (value.reviewed !== undefined) {
+      if (typeof value.reviewed !== "boolean") throw new Error('"reviewed" must be a boolean');
+      if (!value.reviewed) extra.reviewed = false;
     }
     return extra;
   }

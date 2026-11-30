@@ -1,36 +1,69 @@
 import { describe, expect, it } from "vitest";
 import {
+	BENCHMARK_CREATION_STEPS,
 	canSelectBenchmarkStep,
 	benchmarkStepBlockedReason,
+	defaultBenchmarkName,
+	preselectedShortlist,
 	type BenchmarkStepGate,
 } from "./benchmark-creation-steps";
 
-const empty: BenchmarkStepGate = { name: "", modelCount: 0, hasDataset: false };
+const empty: BenchmarkStepGate = { modelCount: 0, hasDataset: false };
 
 describe("canSelectBenchmarkStep", () => {
-	it("always allows Details and locks everything else until a title exists", () => {
-		expect(canSelectBenchmarkStep("details", empty)).toBe(true);
-		expect(canSelectBenchmarkStep("models", empty)).toBe(false);
+	it("opens on Models; there is no Details step", () => {
+		expect(BENCHMARK_CREATION_STEPS.map((step) => step.id)).toEqual(["models", "dataset", "run"]);
+		expect(canSelectBenchmarkStep("models", empty)).toBe(true);
 		expect(canSelectBenchmarkStep("dataset", empty)).toBe(false);
 		expect(canSelectBenchmarkStep("run", empty)).toBe(false);
-		expect(benchmarkStepBlockedReason("models", empty)).toBe("Add a benchmark title first");
+		expect(benchmarkStepBlockedReason("dataset", empty)).toBe("Select at least one model first");
 	});
 
-	it("unlocks Models once a title is set, and Dataset once a model is selected", () => {
-		const named: BenchmarkStepGate = { name: "  Q4 comparison  ", modelCount: 0, hasDataset: false };
-		expect(canSelectBenchmarkStep("models", named)).toBe(true);
-		expect(canSelectBenchmarkStep("dataset", named)).toBe(false);
-		expect(benchmarkStepBlockedReason("dataset", named)).toBe("Select at least one model first");
-
-		const withModels: BenchmarkStepGate = { ...named, modelCount: 2 };
+	it("unlocks Dataset once a model is selected, and Run once a dataset is attached", () => {
+		const withModels: BenchmarkStepGate = { modelCount: 2, hasDataset: false };
 		expect(canSelectBenchmarkStep("dataset", withModels)).toBe(true);
 		expect(canSelectBenchmarkStep("run", withModels)).toBe(false);
 		expect(benchmarkStepBlockedReason("run", withModels)).toBe("Attach a dataset first");
-	});
 
-	it("unlocks Run only after a dataset is attached", () => {
-		const ready: BenchmarkStepGate = { name: "Q4 comparison", modelCount: 1, hasDataset: true };
+		const ready: BenchmarkStepGate = { modelCount: 1, hasDataset: true };
 		expect(canSelectBenchmarkStep("run", ready)).toBe(true);
 		expect(benchmarkStepBlockedReason("run", ready)).toBeNull();
+	});
+});
+
+describe("defaultBenchmarkName", () => {
+	it("names the benchmark after the workspace and the day", () => {
+		const day = new Date("2026-11-30T12:00:00Z");
+		expect(defaultBenchmarkName("Support bot", day)).toBe("Support bot benchmark 30 Nov 2026");
+		expect(defaultBenchmarkName("  ", day)).toBe("Benchmark 30 Nov 2026");
+	});
+});
+
+describe("preselectedShortlist", () => {
+	const catalog = [
+		{ _id: "m1", identifier: "openai/gpt-4o" },
+		{ _id: "m2", identifier: "anthropic/claude-sonnet" },
+		{ _id: "m3", identifier: "google/gemini" },
+	];
+
+	it("starts from the workspace's Quick Compare winners", () => {
+		const matches = [
+			{ winnerInferenceId: "anthropic/claude-sonnet", models: [{ inferenceId: "google/gemini" }] },
+			{ models: [{ inferenceId: "google/gemini" }] },
+			{ winnerInferenceId: "openai/gpt-4o", models: [] },
+			{ winnerInferenceId: "anthropic/claude-sonnet", models: [] },
+			{ winnerInferenceId: "retired/model", models: [] },
+		];
+		expect(preselectedShortlist(matches, catalog)).toEqual({ modelIds: ["m2", "m1"], source: "winners" });
+	});
+
+	it("falls back to the latest Quick Compare's models, then to nothing", () => {
+		const matches = [
+			{ models: [] },
+			{ models: [{ inferenceId: "google/gemini" }, { inferenceId: "retired/model" }, { inferenceId: "openai/gpt-4o" }] },
+			{ models: [{ inferenceId: "anthropic/claude-sonnet" }] },
+		];
+		expect(preselectedShortlist(matches, catalog)).toEqual({ modelIds: ["m3", "m1"], source: "latest" });
+		expect(preselectedShortlist([], catalog)).toEqual({ modelIds: [], source: null });
 	});
 });

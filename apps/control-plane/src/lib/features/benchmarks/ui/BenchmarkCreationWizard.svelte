@@ -24,7 +24,10 @@
 		benchmarkStepBlockedReason,
 		type BenchmarkCreationStepId,
 		stepIndex,
+		defaultBenchmarkName,
+		preselectedShortlist,
 	} from "./benchmark-creation-steps";
+	import { listWorkspaceQuickCompares } from "../../../quick-compare-api";
 	import { benchmarkRecordToWorkspaceBenchmark } from "./benchmark-mapper";
 	import { fetchActiveInferenceModelsForSelection } from "../../../find/inference-model-selection";
 	import type { GoldenDatasetCaseKind, GoldenDatasetSample } from "../../golden-datasets/workflows/datasets/golden-dataset.schema";
@@ -45,6 +48,8 @@
 		canCreateDataset?: boolean;
 		initialBenchmarkId?: string;
 		benchmarkName?: string;
+		/** Names a new benchmark ("<workspace> benchmark <date>") until the person renames it on the Run step. */
+		workspaceName?: string;
 	}
 
 	let {
@@ -55,9 +60,14 @@
 		canCreateDataset = false,
 		initialBenchmarkId,
 		benchmarkName = $bindable(""),
+		workspaceName = "",
 	}: Props = $props();
 
-	let currentStep = $state<BenchmarkCreationStepId>("details");
+	let currentStep = $state<BenchmarkCreationStepId>("models");
+	let nameDefaulted = $state(false);
+	/** Says where a new benchmark's starting shortlist came from. */
+	let preselectNote = $state<string | null>(null);
+	let preselectTried = $state(false);
 	let draftScenarioId = $state<string>();
 
 	let benchmarkDescription = $state("");
@@ -123,7 +133,6 @@
 	);
 
 	const stepGate = $derived({
-		name: benchmarkName,
 		modelCount: selectedModelIds.size,
 		hasDataset: hasReadyDataset,
 	});
@@ -200,10 +209,7 @@
 			return;
 		}
 		draftStatus = ev.status === "draft" ? "draft" : null;
-		if (!ev.name.trim()) {
-			currentStep = "details";
-			return;
-		}
+		if (!ev.name.trim()) benchmarkName = defaultBenchmarkName(workspaceName);
 		await loadModels();
 		if (selectedModelIds.size === 0 || unavailableModelIds.length || (!ev.datasetId && sourceMatch?.unavailableModels?.length) || !modelsLoaded) {
 			currentStep = "models";
@@ -262,8 +268,8 @@
 	}
 
 	async function persistDraftAndModels() {
-		const name = benchmarkName.trim();
-		if (!name) throw new Error("Enter a benchmark title.");
+		const name = benchmarkName.trim() || defaultBenchmarkName(workspaceName);
+		benchmarkName = name;
 		if (draftBenchmarkId && !modelsLoaded) throw new Error("Load the model catalog before continuing.");
 		if (selectedModelIds.size === 0) throw new Error("Select at least one model.");
 
@@ -348,10 +354,6 @@
 	function handleCollectionRowsChange(rows: PresetMatchResult[], name: string | null) {
 		collectionRows = rows;
 		collectionLabel = name;
-	}
-
-	function continueFromDetails() {
-		void goToStep("models");
 	}
 
 	function continueFromModels() {
@@ -549,6 +551,30 @@
 	});
 
 	$effect(() => {
+		if (initialBenchmarkId || nameDefaulted || benchmarkName.trim() || !workspaceName) return;
+		nameDefaulted = true;
+		benchmarkName = defaultBenchmarkName(workspaceName);
+	});
+
+	$effect(() => {
+		// A new benchmark starts from the models this workspace's Quick Compares picked.
+		if (initialBenchmarkId || draftBenchmarkId || preselectTried || !modelsLoaded || selectedModelIds.size > 0) return;
+		preselectTried = true;
+		void listWorkspaceQuickCompares(orgId, workspaceId)
+			.then((matches) => {
+				if (selectedModelIds.size > 0) return;
+				const { modelIds, source } = preselectedShortlist(matches, allModels);
+				if (modelIds.length === 0) return;
+				selectedModelIds = new Set(modelIds);
+				preselectNote =
+					source === "winners"
+						? "Shortlisted the winners of this workspace's Quick Compares. Add or remove models as you need."
+						: "Shortlisted the models from this workspace's latest Quick Compare. Add or remove models as you need.";
+			})
+			.catch(() => undefined);
+	});
+
+	$effect(() => {
 		if (currentStep === "models" && !modelsLoaded && !modelLoadAttempted) {
 			modelLoadAttempted = true;
 			void loadModels();
@@ -628,6 +654,9 @@
 	{#if currentStep === "models" && sourceMatch?.unavailableModels?.length}
 		<p role="status" class="mb-3 text-sm text-amber-700 dark:text-amber-300">Choose replacements for unavailable Quick Compare models: {sourceMatch.unavailableModels.join(", ")}.</p>
 	{/if}
+	{#if currentStep === "models" && preselectNote}
+		<p role="status" class="mb-3 text-sm text-slate-600 dark:text-slate-300">{preselectNote}</p>
+	{/if}
 	{#if currentStep === "models" && modelLoadAttempted && !modelsLoaded && !modelsLoading}
 		<button type="button" class="btn btn--secondary mb-4 text-sm" onclick={loadModels}>Retry loading models</button>
 	{/if}
@@ -648,37 +677,7 @@
 		</div>
 	{/if}
 
-	{#if currentStep === "details"}
-		<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-6 max-w-xl">
-			<div class="form-group">
-				<label class="form-label" for="eval-title">
-					Benchmark title <span class="text-danger">*</span>
-				</label>
-				<input
-					id="eval-title"
-					type="text"
-					class="form-input"
-					bind:value={benchmarkName}
-					maxlength={120}
-					placeholder="e.g. Q4 chat model comparison"
-				/>
-			</div>
-			<div class="form-group mt-4">
-				<label class="form-label" for="eval-description">Description</label>
-				<textarea
-					id="eval-description"
-					class="form-input"
-					rows="3"
-					bind:value={benchmarkDescription}
-					placeholder="What decision should this run support? Who is the audience?"
-				></textarea>
-			</div>
-			<p class="text-xs text-slate-500 dark:text-slate-400 mt-4">
-				Start with your goal — next you'll filter models by capability, context, and price, then
-				shortlist candidates for this benchmark.
-			</p>
-		</div>
-	{:else if currentStep === "models"}
+	{#if currentStep === "models"}
 		<BenchmarkModelShortlistEditor
 			{orgId}
 			{activeTeamId}
@@ -743,11 +742,22 @@
 	{:else if currentStep === "run"}
 		<div class="rounded-xl border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900/40 p-6 max-w-2xl">
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Ready to run</h2>
+			<div class="form-group">
+				<label class="form-label" for="eval-title">Benchmark name</label>
+				<input id="eval-title" type="text" class="form-input" bind:value={benchmarkName} maxlength={120} disabled={wizardBusy} />
+			</div>
+			<div class="form-group mt-3 mb-5">
+				<label class="form-label" for="eval-description">Description <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span></label>
+				<textarea
+					id="eval-description"
+					class="form-input"
+					rows="2"
+					bind:value={benchmarkDescription}
+					disabled={wizardBusy}
+					placeholder="What decision should this run support?"
+				></textarea>
+			</div>
 			<dl class="space-y-3 text-sm">
-				<div class="flex justify-between gap-4">
-					<dt class="text-slate-500 dark:text-slate-400">Benchmark</dt>
-					<dd class="font-medium text-slate-900 dark:text-white text-right">{benchmarkName}</dd>
-				</div>
 				<div class="flex justify-between gap-4">
 					<dt class="text-slate-500 dark:text-slate-400">Models</dt>
 					<dd class="font-medium text-slate-900 dark:text-white text-right">
@@ -855,23 +865,14 @@
 		<button
 			type="button"
 			class="btn btn--secondary"
-			disabled={currentStep === "details" || wizardBusy}
+			disabled={currentStep === "models" || wizardBusy}
 			onclick={goBack}
 		>
 			Back
 		</button>
 
 		<div class="flex gap-2">
-			{#if currentStep === "details"}
-				<button
-					type="button"
-					class="btn btn--primary"
-					disabled={!benchmarkName.trim()}
-					onclick={continueFromDetails}
-				>
-					Continue to models
-				</button>
-			{:else if currentStep === "models"}
+			{#if currentStep === "models"}
 				<button
 					type="button"
 					class="btn btn--primary"

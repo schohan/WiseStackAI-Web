@@ -24,6 +24,9 @@ import { SynthesisBackendError } from "../../../../modules/synthesis-backend-cli
 import { DatasetSourceDocumentRepository } from "./dataset-source-document.repository";
 import { mapSynthesisDraft, normalizeSynthesisDraft, synthesisMetadataFor } from "./synthesis-draft";
 import { GoldenSynthesisJobRepository } from "./golden-synthesis-job.repository";
+import { CaseFileService, isImageMimeType } from "../../../golden-datasets/workflows/case-files/case-files";
+import type { DatasetField } from "../../../../dataset-task-types";
+import { IMAGE_PREFILL_MAX, extractionPromptFor, imageDraftSample } from "./image-prefill";
 import {
   isAllowedDocumentUpload,
   DEFAULT_SYNTHESIS_OPTIONS,
@@ -124,9 +127,10 @@ export class GoldenSynthesisService {
       ...input.options,
     };
 
-    const documentIds =
-      input.documentIds?.map((id) => new ObjectId(id)).filter((id) => ObjectId.isValid(id.toString())) ??
-      [];
+    const images = input.mode === "from_images" ? await this.imageTarget(input) : null;
+    const documentIds = images
+      ? images.fileIds
+      : (input.documentIds?.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) ?? []);
 
     if (input.mode === "from_contexts") {
       if (!input.contexts || input.contexts.length === 0) {
@@ -142,7 +146,7 @@ export class GoldenSynthesisService {
     const creditsEstimated = estimateSynthesisCredits({
       contextCount,
       documentCount: documentIds.length,
-      maxGoldensPerContext: options.maxGoldensPerContext,
+      maxGoldensPerContext: images ? 1 : options.maxGoldensPerContext,
     });
 
     const resolved = await resolvePlatformModel(this.db, "goldenSynthesis");
@@ -155,8 +159,9 @@ export class GoldenSynthesisService {
 
     const job = await this.jobRepo.create({
       organizationId: this.orgId,
-      teamId:
-        input.teamId && input.teamId.trim() !== ""
+      teamId: images
+        ? images.teamId
+        : input.teamId && input.teamId.trim() !== ""
           ? new ObjectId(input.teamId)
           : null,
       createdBy: ctx.actorId,
@@ -171,12 +176,15 @@ export class GoldenSynthesisService {
       progress: 0,
       creditsEstimated,
       creditsCharged: 0,
-      datasetName: input.name.trim(),
+      datasetName: images ? images.name : input.name.trim(),
       datasetDescription: input.description?.trim(),
       datasetScope: input.scope,
       presetId: input.presetId ? new ObjectId(input.presetId) : undefined,
       benchmarkId: input.benchmarkId ? new ObjectId(input.benchmarkId) : undefined,
       projectId: input.projectId ? new ObjectId(input.projectId) : undefined,
+      ...(images
+        ? { targetDatasetId: images.datasetId, fieldSchema: images.fieldSchema, extractionPrompt: images.prompt }
+        : {}),
       createdAt: new Date(),
       updatedAt: new Date(),
     });
@@ -259,9 +267,12 @@ export class GoldenSynthesisService {
     if (status.status === "ready_for_review") {
       const results = await this.backend.getResults(executionJobId);
       const metadata = synthesisMetadataFor(jobId.toString(), job.provider, job.model);
-      const draftSamples = results.draft_samples.map((draft, index) =>
-        mapSynthesisDraft(draft, `${jobId}:${index + 1}`, metadata),
-      );
+      const files = job.mode === "from_images" ? await this.imageFiles(job.documentIds ?? []) : null;
+      const draftSamples = results.draft_samples.map((draft, index) => {
+        const id = `${jobId}:${index + 1}`;
+        const file = files && draft.document_id ? files.get(draft.document_id) : undefined;
+        return file ? imageDraftSample(draft, id, file, metadata) : mapSynthesisDraft(draft, id, metadata);
+      });
 
       const creditsCharged =
         draftSamples.length * CREDIT_COSTS.goldenSynthesisPerGolden +
@@ -341,7 +352,9 @@ export class GoldenSynthesisService {
     }));
 
     const datasetService = new GoldenDatasetService(this.db, this.orgId);
-    const dataset = await datasetService.createDataset(
+    const dataset = job.targetDatasetId
+      ? await datasetService.appendSamples(job.targetDatasetId, stamped, ctx)
+      : await datasetService.createDataset(
       {
         scope: job.datasetScope ?? "team",
         teamId: job.teamId?.toString() ?? null,
@@ -417,7 +430,8 @@ export class GoldenSynthesisService {
     const storage = getFileStorageProvider();
     const documents = await this.docRepo.findByIds(documentIds);
 
-    if (job.mode === "from_documents" && documents.length !== documentIds.length) {
+    const fromFiles = job.mode === "from_documents" || job.mode === "from_images";
+    if (fromFiles && documents.length !== documentIds.length) {
       throw new SourceDocumentNotFoundError("one or more documents");
     }
 
@@ -469,7 +483,7 @@ export class GoldenSynthesisService {
       mode: job.mode,
       provider: job.provider,
       ...(job.mode === "from_contexts" ? { contexts: job.contexts } : {}),
-      ...(job.mode === "from_documents" ? { documents: docPayload } : {}),
+      ...(fromFiles ? { documents: docPayload } : {}),
       ...(model ? { model } : {}),
       options: {
         max_goldens_per_context: job.options.maxGoldensPerContext,
@@ -478,8 +492,63 @@ export class GoldenSynthesisService {
         context_chunks: job.options.contextChunks,
         unanswerable_share: job.options.unanswerableShare,
         multi_hop_share: job.options.multiHopShare,
+        ...(job.mode === "from_images"
+          ? { field_schema: job.fieldSchema ?? [], extraction_prompt: job.extractionPrompt }
+          : {}),
       },
     };
+  }
+
+  /**
+   * Checks a batch of document images against its target dataset: a field extraction dataset
+   * with fields, and up to IMAGE_PREFILL_MAX uploaded images of this organisation.
+   */
+  private async imageTarget(input: CreateSynthesisJobInput): Promise<{
+    datasetId: ObjectId;
+    teamId: ObjectId | null;
+    name: string;
+    fieldSchema: DatasetField[];
+    prompt: string;
+    fileIds: ObjectId[];
+  }> {
+    if (!input.datasetId || !ObjectId.isValid(input.datasetId)) {
+      throw new SynthesisJobInvalidStateError("Choose the dataset to add the documents to");
+    }
+    const datasetService = new GoldenDatasetService(this.db, this.orgId);
+    const dataset = await datasetService.getDataset(new ObjectId(input.datasetId)).catch(() => null);
+    if (!dataset) throw new SynthesisJobInvalidStateError("The dataset was not found");
+    const fieldSchema = dataset.fieldSchema ?? [];
+    if (dataset.taskType !== "field_extraction" || fieldSchema.length === 0) {
+      throw new SynthesisJobInvalidStateError("Pre-filling needs a field extraction dataset with its fields set");
+    }
+    const ids = [...new Set(input.fileIds ?? [])];
+    if (ids.length === 0) throw new SynthesisJobInvalidStateError("Add at least one document image");
+    if (ids.length > IMAGE_PREFILL_MAX) {
+      throw new SynthesisJobInvalidStateError(`Add at most ${IMAGE_PREFILL_MAX} images at a time`);
+    }
+    const caseFiles = new CaseFileService(this.db, this.orgId);
+    for (const id of ids) {
+      const file = await caseFiles.find(id);
+      if (!file || !isImageMimeType(file.mimeType)) {
+        throw new SynthesisJobInvalidStateError("One of the images is missing, expired or not an image");
+      }
+    }
+    const existing = dataset.currentVersion > 0
+      ? (await datasetService.getVersionSamples(dataset._id, dataset.currentVersion, 0, 20)).samples.map((sample) => sample.input)
+      : [];
+    return {
+      datasetId: dataset._id,
+      teamId: dataset.teamId,
+      name: dataset.name,
+      fieldSchema,
+      prompt: extractionPromptFor(fieldSchema, existing),
+      fileIds: ids.map((id) => new ObjectId(id)),
+    };
+  }
+
+  private async imageFiles(ids: ObjectId[]): Promise<Map<string, { fileId: string; name: string; mimeType: string }>> {
+    const docs = await this.docRepo.findByIds(ids);
+    return new Map(docs.map((doc) => [doc._id.toString(), { fileId: doc._id.toString(), name: doc.originalName, mimeType: doc.mimeType }]));
   }
 
   private async markJobFailed(

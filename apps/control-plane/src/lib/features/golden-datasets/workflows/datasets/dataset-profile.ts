@@ -152,10 +152,20 @@ export function datasetQualityWarnings(
       }
     }
   }
+  const unchecked = unreviewedCaseCount(samples);
+  if (unchecked > 0) {
+    const cases = unchecked === 1 ? "1 case still has" : `${unchecked} cases still have`;
+    warnings.push(`${cases} model pre-filled answers that nobody has checked. Label them first, or models are scored against unchecked answers.`);
+  }
   if (reviewStatus === "unreviewed") {
     warnings.push("This import has not been reviewed. A run is allowed and will be labeled unreviewed.");
   }
   return warnings;
+}
+
+/** Cases a model pre-filled that a person has not checked (`reviewed: false`). */
+export function unreviewedCaseCount(samples: ReadonlyArray<{ reviewed?: boolean }>): number {
+  return samples.filter((sample) => sample.reviewed === false).length;
 }
 
 export function retrieverMetricsAvailable(samples: GoldenDatasetSample[]): boolean {

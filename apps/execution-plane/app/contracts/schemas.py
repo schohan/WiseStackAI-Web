@@ -85,6 +85,13 @@ class GoldenSynthesisDocumentRef(BaseModel):
     download_url: str = Field(min_length=1)
 
 
+class ExtractionField(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    type: Literal["text", "number", "money", "date", "list"]
+
+
 class GoldenSynthesisOptions(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -94,6 +101,8 @@ class GoldenSynthesisOptions(BaseModel):
     context_chunks: int = Field(default=6, ge=5, le=10)
     unanswerable_share: float = Field(default=0.15, ge=0, le=0.5)
     multi_hop_share: float = Field(default=0.2, ge=0, le=0.5)
+    field_schema: list[ExtractionField] | None = Field(default=None, max_length=50)
+    extraction_prompt: str | None = None
 
 
 class SynthesisModel(BaseModel):
@@ -112,7 +121,7 @@ class GoldenSynthesisRequest(BaseModel):
 
     job_id: str = Field(min_length=1)
     organization_id: str = Field(min_length=1)
-    mode: Literal["from_contexts", "from_documents"]
+    mode: Literal["from_contexts", "from_documents", "from_images"]
     provider: str = Field(min_length=1)
     contexts: list[list[str]] | None = None
     documents: list[GoldenSynthesisDocumentRef] | None = None
@@ -130,6 +139,8 @@ class GoldenDraftSample(BaseModel):
     question_type: Literal["lookup", "multi_hop", "numeric", "conflict", "unanswerable"] | None = None
     answerable: bool | None = None
     answer_chunks: list[int] | None = None
+    document_id: str | None = None
+    extracted_fields: dict[str, Any] | None = None
 
 
 class BackendResultRow(BaseModel):

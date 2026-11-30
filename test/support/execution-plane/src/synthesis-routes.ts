@@ -116,7 +116,7 @@ async function handleSynthesisRun(
     request: payload,
   });
 
-  send(res, 202, { job_id: payload.job_id, status: "queued" });
+  send(res, 202, { job_id: payload.job_id, status: "queued", scenario: "mock" });
 
   const child = ctx.logger.child({ jobId: payload.job_id });
   child.info("mock synthesis starting");

@@ -42,6 +42,14 @@
             "type": "array",
             "description": "Indexes into context of the chunks that hold the answer. Empty when unanswerable.",
             "items": { "type": "integer", "minimum": 0 }
+          },
+          "document_id": {
+            "type": "string",
+            "description": "from_images: the document image this case reads."
+          },
+          "extracted_fields": {
+            "type": "object",
+            "description": "from_images: field values the pre-fill model read from the image, to be reviewed by a person. Empty when it could not read them."
           }
         }
       }

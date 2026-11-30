@@ -95,6 +95,41 @@ function mockDocumentDrafts(
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+type ExtractionField = NonNullable<NonNullable<GoldenSynthesisRequest["options"]>["field_schema"]>[number];
+
+/** Stable placeholder field values, as the Python mock: enough to exercise labelling without a model. */
+export function mockFields(fields: ExtractionField[], seed: string): Record<string, unknown> {
+  const n = Math.floor(seededRandom(seed)() * 0xffffff);
+  const pad = (value: number) => String(value).padStart(2, "0");
+  return Object.fromEntries(
+    fields.map((field) => {
+      switch (field.type) {
+        case "number":
+          return [field.name, n % 100];
+        case "money":
+          return [field.name, "$" + ((n % 90) + 10) + "." + pad(n % 100)];
+        case "date":
+          return [field.name, "2026-" + pad((n % 12) + 1) + "-" + pad((n % 28) + 1)];
+        case "list":
+          return [field.name, [1, 2].map((i) => ({ name: "Item " + i, price: ((n >> i) % 20) + 1 + ".00" }))];
+        default:
+          return [field.name, "Mock " + field.name];
+      }
+    }),
+  );
+}
+
+function mockImageDrafts(payload: GoldenSynthesisRequest): GoldenDraftSample[] {
+  const fields = payload.options?.field_schema ?? [];
+  return (payload.documents ?? []).map((doc) => ({
+    input: payload.options?.extraction_prompt || "Extract the fields below from this document.",
+    expected_output: "",
+    source_file: doc.original_name,
+    document_id: doc.document_id,
+    extracted_fields: mockFields(fields, doc.document_id),
+  }));
+}
+
 /**
  * Deterministic mock synthesis: generates draft goldens from provided contexts.
  */
@@ -108,6 +143,32 @@ export async function runMockSynthesis(input: {
   const jobId = payload.job_id;
   const maxPerContext = payload.options?.max_goldens_per_context ?? 2;
   const includeExpected = payload.options?.include_expected_output ?? true;
+
+  if (payload.mode === "from_images") {
+    if (!payload.documents?.length || !payload.options?.field_schema?.length) {
+      registry.setStatus(jobId, "failed", {
+        progress: 1,
+        completedAt: Date.now(),
+        errorMessage: "from_images needs document images and a field schema",
+      });
+      return;
+    }
+    registry.setStatus(jobId, "generating", { progress: 0.4, message: "Reading document images" });
+    await sleep(120);
+    if (abortSignal.aborted) {
+      registry.setStatus(jobId, "cancelled", { completedAt: Date.now() });
+      return;
+    }
+    const draftSamples = mockImageDrafts(payload);
+    registry.setStatus(jobId, "ready_for_review", {
+      progress: 1,
+      completedAt: Date.now(),
+      draftSamples,
+      message: "Pre-filled " + draftSamples.length + " images",
+    });
+    logger.info({ count: draftSamples.length }, "mock image pre-fill complete");
+    return;
+  }
 
   const contexts =
     payload.mode === "from_contexts"

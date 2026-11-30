@@ -316,6 +316,15 @@ export class GoldenDatasetRepository {
     );
   }
 
+  /** Replaces one case in a stored version, matched by its id. */
+  async replaceVersionSample(versionId: ObjectId, sample: GoldenDatasetSample): Promise<boolean> {
+    const result = await this.db.collection<GoldenDatasetVersionDocument>(GOLDEN_DATASET_VERSIONS_COLLECTION).updateOne(
+      { _id: versionId, organizationId: this.orgId, "samples.id": sample.id },
+      { $set: { "samples.$": sample } },
+    );
+    return result.matchedCount === 1;
+  }
+
   async getVersionByNumber(
     datasetId: ObjectId,
     version: number,

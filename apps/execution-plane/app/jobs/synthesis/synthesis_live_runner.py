@@ -15,7 +15,9 @@ import structlog
 
 from app.config import Settings
 from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
+from app.jobs.benchmarks.case_files import FileFetch
 from app.jobs.job_store import JobStore
+from app.jobs.synthesis.field_prefill import prefill_images
 from app.jobs.synthesis.qa_cases import (
     UNANSWERABLE_REFERENCE,
     assemble_context,
@@ -92,6 +94,7 @@ async def run_live_synthesis(
     fetch: DocumentFetch | None = None,
     client: ProviderInferenceClient | None = None,
     max_attempts: int = 3,
+    file_fetch: FileFetch | None = None,
 ) -> None:
     job_id = payload.job_id
     if payload.model is None:
@@ -118,6 +121,45 @@ async def run_live_synthesis(
         checkpoints = {row.unit_key: row for row in await store.list_checkpoints(job_id)}
 
     try:
+        if payload.mode == "from_images":
+            model = payload.model
+
+            async def _read(prompt: str, parts: list[dict[str, object]]) -> str:
+                result = await chat.complete(
+                    inference_id=model.inference_id,
+                    adapter=model.adapter,
+                    api_key=model.api_key,
+                    api_base_url=model.api_base_url,
+                    provider_slug=model.provider_slug,
+                    prompt=prompt,
+                    context=None,
+                    display_name=model.display_name,
+                    temperature=0,
+                    attachments=parts,
+                )
+                return result.text
+
+            registry.set_status(job_id, "generating", progress=0.1, message="Reading document images")
+            drafts = await prefill_images(
+                payload=payload,
+                complete=_read,
+                abort_event=abort_event,
+                file_fetch=file_fetch,
+                max_attempts=max_attempts,
+                on_progress=lambda done, total: registry.set_status(
+                    job_id, "generating", progress=0.1 + 0.85 * done / total, message=f"Read {done}/{total} images"
+                ),
+            )
+            registry.set_status(
+                job_id,
+                "ready_for_review",
+                progress=1.0,
+                completed_at=datetime.now(UTC),
+                draft_samples=drafts,
+                message="Pre-filled fields ready for review",
+            )
+            return
+
         contexts: list[tuple[list[str], str | None]] = []
         if payload.mode == "from_documents":
             registry.set_status(job_id, "parsing", progress=0.1, message="Reading documents")

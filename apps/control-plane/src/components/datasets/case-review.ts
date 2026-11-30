@@ -152,7 +152,7 @@ export function extractionReview(
 				return { name: field.name, type: field.type, expected: shown };
 			}),
 		},
-		covered: ["input", "expected", "expectedOutput", "files"],
+		covered: ["input", "expected", "expectedOutput", "files", "reviewed"],
 	};
 }
 

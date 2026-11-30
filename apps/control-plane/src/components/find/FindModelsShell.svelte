@@ -1,6 +1,5 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
-	import WorkspaceFlowExplainer from "./WorkspaceFlowExplainer.svelte";
 	import WorkspaceNameEditor from "./WorkspaceNameEditor.svelte";
 	import WorkspaceSubNav from "./WorkspaceSubNav.svelte";
 	import { FIND_ROUTES } from "../../lib/find";
@@ -214,12 +213,10 @@
 		{#if isHub || isNew || headerActions}
 		<div class="flex items-center gap-2 shrink-0">
 			{#if isHub}
-				<WorkspaceFlowExplainer iconTrigger />
 				<a href={FIND_ROUTES.new} class="btn btn--primary text-sm whitespace-nowrap">
 					New workspace
 				</a>
 			{:else if isNew}
-				<WorkspaceFlowExplainer iconTrigger />
 				<a href={FIND_ROUTES.hub} class="btn btn--secondary text-sm whitespace-nowrap">
 					Back to workspaces
 				</a>

@@ -15,6 +15,8 @@ export const GoldenDraftSampleSchema = z
     question_type: z.enum(["lookup", "multi_hop", "numeric", "conflict", "unanswerable"]).optional(),
     answerable: z.boolean().optional(),
     answer_chunks: z.array(z.number().int().min(0)).optional(),
+    document_id: z.string().optional(),
+    extracted_fields: z.record(z.string(), z.unknown()).optional(),
   })
   .strict();
 

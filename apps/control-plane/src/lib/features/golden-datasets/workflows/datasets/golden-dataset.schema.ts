@@ -135,6 +135,11 @@ export interface GoldenDatasetSample {
    * `url` is set only on the copy sent to the execution plane.
    */
   files?: DatasetCaseFile[];
+  /**
+   * False on cases whose expected values a model pre-filled and nobody has checked yet.
+   * Absent means the case was written or imported by a person, so it counts as reviewed.
+   */
+  reviewed?: boolean;
 }
 
 export interface DatasetCaseFile {
@@ -173,6 +178,8 @@ export interface GoldenDatasetVersionDocument {
     sourceDialect?: DatasetSourceDialect;
     reviewStatus?: DatasetReviewStatus;
     warnings?: string[];
+    /** Cases still holding model pre-filled answers; computed when samples are read. */
+    unreviewedCases?: number;
   };
   storageSizeMb: number;
   status: DatasetVersionStatus;

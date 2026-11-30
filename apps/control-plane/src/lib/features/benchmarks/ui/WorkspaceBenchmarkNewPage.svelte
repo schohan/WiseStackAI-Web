@@ -82,7 +82,7 @@
 		<div>
 			<h1 class="text-xl font-semibold text-slate-900 dark:text-white">{pageTitle}</h1>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-				Name the benchmark, shortlist models, and attach a dataset. Select an unlocked step to jump
+				Shortlist models, attach a dataset, then name and run it. Select an unlocked step to jump
 				straight to it.
 			</p>
 		</div>
@@ -107,6 +107,7 @@
 		{teams}
 		{canCreateDataset}
 		initialBenchmarkId={resumeBenchmarkId}
+		{workspaceName}
 		bind:benchmarkName
 	/>
 </FindModelsWorkspaceLayout>

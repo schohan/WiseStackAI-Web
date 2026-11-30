@@ -279,6 +279,9 @@
 			</section>
 			<section>
 				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Expected fields</h3>
+				{#if record?.reviewed === false}
+					<p class="mt-1 text-xs text-amber-800 dark:text-amber-200">Pre-filled by a model and not reviewed yet. Check them with Label cases.</p>
+				{/if}
 				<dl class="mt-1.5 divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-gray-700 dark:border-gray-700">
 					{#each extraction.fields as field (field.name)}
 						<div class="grid grid-cols-[minmax(6rem,auto)_1fr] gap-3 px-3 py-2 text-sm">

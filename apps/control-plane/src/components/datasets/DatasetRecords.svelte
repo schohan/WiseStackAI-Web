@@ -26,14 +26,17 @@
 		tags?: string[];
 		synthesisMetadata?: SynthesisMetadata;
 		metadata?: { synthesis?: SynthesisMetadata };
+		reviewed?: boolean;
 	}
 
-	let { orgId, dataset, selectedVersion, pageSize = 50, controls }: {
+	let { orgId, dataset, selectedVersion, pageSize = 50, controls, onmetadata }: {
 		orgId: string;
 		dataset: { _id: string; name: string; taskType?: DatasetTaskType; fieldSchema?: DatasetField[] };
 		selectedVersion: number;
 		pageSize?: number;
 		controls?: Snippet;
+		/** The version's metadata, each time a page loads. */
+		onmetadata?: (metadata: { unreviewedCases?: number }) => void;
 	} = $props();
 
 	let request: AbortController | undefined;
@@ -88,10 +91,11 @@
 				const data = (await res.json().catch(() => ({}))) as Record<string, string>;
 				throw new Error(data.error ?? `HTTP ${res.status}`);
 			}
-			const data = (await res.json()) as { samples: Sample[]; total: number };
+			const data = (await res.json()) as { samples: Sample[]; total: number; metadata?: { unreviewedCases?: number } };
 			if (controller.signal.aborted) return;
 			samples = data.samples;
 			totalSamples = data.total;
+			onmetadata?.(data.metadata ?? {});
 		} catch (err) {
 			if (controller.signal.aborted) return;
 			samplesError = err instanceof Error ? err.message : "Failed to load records";
@@ -207,7 +211,12 @@
 							onclick={() => openRecord(sample, i)}
 							onkeydown={(event) => onRecordKey(event, sample, i)}
 						>
-							<td class="py-2 px-3 text-slate-400 text-xs">{page * limit + i + 1}</td>
+							<td class="py-2 px-3 text-slate-400 text-xs">
+								{page * limit + i + 1}
+								{#if sample.reviewed === false}
+									<span class="mt-1 block whitespace-nowrap rounded-full bg-amber-100 px-1.5 text-[11px] text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">To review</span>
+								{/if}
+							</td>
 							<td class="py-2 px-3 text-slate-700 dark:text-slate-300 max-w-xs">
 								<span class="block">{truncate(inputText, 120)}</span>
 							</td>

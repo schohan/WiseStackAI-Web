@@ -82,20 +82,23 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
   }
 
-  const mode = body.mode === "from_documents" ? "from_documents" : "from_contexts";
+  const mode =
+    body.mode === "from_documents" || body.mode === "from_images" ? body.mode : "from_contexts";
   const scope =
     body.scope === "org" || body.scope === "team" || body.scope === "benchmark"
       ? body.scope
       : "team";
 
-  if (typeof body.name !== "string" || body.name.trim().length === 0) {
+  // Pre-filled images join an existing dataset, so they take its name.
+  const name = typeof body.name === "string" ? body.name.trim() : "";
+  if (mode !== "from_images" && name.length === 0) {
     return jsonResponse({ error: "name is required", code: "VALIDATION_ERROR" }, 400);
   }
 
   const bodyTeamId =
     typeof body.teamId === "string" && body.teamId.trim() !== "" ? body.teamId : null;
   const teamIdResult =
-    scope === "org"
+    scope === "org" || mode === "from_images"
       ? null
       : await resolveTeamIdForRequest(db, request, orgId, session.user.id, bodyTeamId);
   if (teamIdResult instanceof Response) return teamIdResult;
@@ -106,7 +109,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       {
         mode,
         provider: "deepeval",
-        name: body.name.trim(),
+        name,
         description:
           typeof body.description === "string" ? body.description.trim() : undefined,
         scope,
@@ -122,6 +125,8 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         documentIds: Array.isArray(body.documentIds)
           ? body.documentIds.map(String)
           : undefined,
+        fileIds: Array.isArray(body.fileIds) ? body.fileIds.map(String) : undefined,
+        datasetId: typeof body.datasetId === "string" ? body.datasetId : undefined,
         options: parseSynthesisOptions(body.options),
       },
       {

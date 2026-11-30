@@ -2,6 +2,8 @@
 	import DatasetUploader from "./DatasetUploader.svelte";
 	import DatasetRecords from "./DatasetRecords.svelte";
 	import DatasetTaskSettings from "./DatasetTaskSettings.svelte";
+	import DatasetImageBatch from "./DatasetImageBatch.svelte";
+	import CaseLabeller from "./CaseLabeller.svelte";
 	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 	import { selectReadyDatasetVersion } from "./dataset-display";
 
@@ -49,6 +51,10 @@
 	// svelte-ignore state_referenced_locally
 	let selectedVersion = $state(selectReadyDatasetVersion(dataset)?.version ?? dataset.currentVersion);
 	let addingVersion = $state(false);
+	let labelling = $state(false);
+	/** Cases of the shown version still holding model pre-filled answers. */
+	let unreviewedCases = $state(0);
+	const extraction = $derived(dataset.taskType === "field_extraction" && (dataset.fieldSchema?.length ?? 0) > 0);
 	// Editing metadata
 	let editing = $state(false);
 	// svelte-ignore state_referenced_locally
@@ -129,7 +135,18 @@
 
 </script>
 
-{#if addingVersion}
+{#if labelling && dataset.fieldSchema}
+	<CaseLabeller
+		{orgId}
+		datasetId={dataset._id}
+		version={dataset.currentVersion}
+		fieldSchema={dataset.fieldSchema}
+		onclose={() => {
+			labelling = false;
+			onversionuploaded();
+		}}
+	/>
+{:else if addingVersion}
 	<DatasetUploader
 		{orgId}
 		teams={[]}
@@ -211,7 +228,23 @@
 
 	<DatasetTaskSettings {orgId} {dataset} {selectedVersion} {canEdit} />
 
-	<DatasetRecords {orgId} {dataset} {selectedVersion}>
+	{#if extraction && canEdit}
+		<div class="mb-4 flex flex-wrap items-center gap-3">
+			<DatasetImageBatch {orgId} datasetId={dataset._id} teamId={dataset.teamId} onadded={() => onversionuploaded()} />
+			{#if dataset.currentVersion > 0}
+				<button type="button" class="btn {unreviewedCases > 0 ? 'btn--primary' : 'btn--secondary'} text-sm" onclick={() => (labelling = true)}>
+					Label cases
+				</button>
+				{#if unreviewedCases > 0 && selectedVersion === dataset.currentVersion}
+					<p class="text-sm text-amber-800 dark:text-amber-200">
+						{unreviewedCases === 1 ? "1 case has" : `${unreviewedCases} cases have`} model pre-filled fields to review.
+					</p>
+				{/if}
+			{/if}
+		</div>
+	{/if}
+
+	<DatasetRecords {orgId} {dataset} {selectedVersion} onmetadata={(metadata) => (unreviewedCases = metadata.unreviewedCases ?? 0)}>
 		{#snippet controls()}
 			<label class="flex items-center gap-2 text-sm">
 				Version

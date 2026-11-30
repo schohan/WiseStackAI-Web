@@ -22,6 +22,11 @@ export const GoldenSynthesisOptionsSchema = z
     context_chunks: z.number().int().min(5).max(10).optional(),
     unanswerable_share: z.number().min(0).max(0.5).optional(),
     multi_hop_share: z.number().min(0).max(0.5).optional(),
+    field_schema: z
+      .array(z.object({ name: z.string().min(1), type: z.enum(["text", "number", "money", "date", "list"]) }).strict())
+      .max(50)
+      .optional(),
+    extraction_prompt: z.string().optional(),
   })
   .strict();
 
@@ -40,7 +45,7 @@ export const GoldenSynthesisRequestSchema = z
   .object({
     job_id: z.string().min(1),
     organization_id: z.string().min(1),
-    mode: z.enum(["from_contexts", "from_documents"]),
+    mode: z.enum(["from_contexts", "from_documents", "from_images"]),
     provider: z.string().min(1),
     contexts: z.array(z.array(z.string())).optional(),
     documents: z.array(GoldenSynthesisDocumentRefSchema).optional(),

@@ -478,34 +478,34 @@ The phase is large, so it ships in two parts. Each part works on its own.
 
 ## Part A: images in, end to end
 ### Storage
-- [ ] Images (PNG, JPEG, WebP, GIF) and PDF pages are allowed as case files.
-- [ ] Files get a download link for the execution plane that works in local dev:
+- [x] Images (PNG, JPEG, WebP, GIF) and PDF pages are allowed as case files.
+- [x] Files get a download link for the execution plane that works in local dev:
   - a control-plane route serving the file behind a short-lived signed token (HMAC, expiry), in place of `file://`;
   - in production, the provider's own signed URL, the same way.
-- [ ] S3 provider (`FILE_STORAGE_PROVIDER=s3`): put, read, delete and presigned get, using the AWS SDK. Region, bucket and credentials come from the environment. (See open question 1.)
-- [ ] Retention: an organisation setting, "Keep uploaded files for N days", empty meaning forever. A daily cleanup deletes expired files, and the cases that used them keep their text. Edited where audit-log retention is edited today.
+- [x] S3 provider (`FILE_STORAGE_PROVIDER=s3`): put, read, delete and presigned get, using the AWS SDK. Region, bucket and credentials come from the environment. (See open question 1.)
+- [x] Retention: an organisation setting, "Keep uploaded files for N days", empty meaning forever. A daily cleanup deletes expired files, and the cases that used them keep their text. Edited where audit-log retention is edited today.
 ### Cases and runs
-- [ ] A case can hold `files: [{fileId, name, mimeType}]` next to its text. Users may add their own OCR text so text-only models can be tested too.
-- [ ] The run payload carries each case's files as download URLs, with the contract, Zod, Pydantic and TS mock updated.
-- [ ] The execution plane fetches each file once per run and sends it as an image part (`image_url` with a data URL) in the user message.
+- [x] A case can hold `files: [{fileId, name, mimeType}]` next to its text. Users may add their own OCR text so text-only models can be tested too.
+- [x] The run payload carries each case's files as download URLs, with the contract, Zod, Pydantic and TS mock updated.
+- [x] The execution plane fetches each file once per run and sends it as an image part (`image_url` with a data URL) in the user message.
   - `RuntimeMessage.content` becomes text or a list of parts.
   - This covers the template path, the case-message path and the single-shot `chat_completion` path, for OpenAI-style and Anthropic adapters.
-- [ ] A run stops before it starts when an image case meets a model that can't take images. The error names the models.
+- [x] A run stops before it starts when an image case meets a model that can't take images. The error names the models.
 ### Models
-- [ ] The picker shows a "Reads images" badge. When the dataset or Quick Compare has images, models without image input are hidden, with a count and a "why".
-- [ ] "Reads images" comes from the model's input modalities, already ingested from OpenRouter.
+- [x] The picker shows a "Reads images" badge. When the dataset or Quick Compare has images, models without image input are hidden, with a count and a "why".
+- [x] "Reads images" comes from the model's input modalities, already ingested from OpenRouter.
 ### Task type and Quick Compare
-- [ ] New task type "Ask about an image": image, question and reference answer. Default metrics are factual correctness and answer relevancy.
-- [ ] Quick Compare takes one attached image or PDF page, with the question in the prompt. Only image-capable models are offered.
-- [ ] "Save as test case" on a Quick Compare creates, or appends to, an "Ask about an image" dataset, or an extraction dataset when one is picked. It saves the file, the prompt and the chosen output as the reference.
+- [x] New task type "Ask about an image": image, question and reference answer. Default metrics are factual correctness and answer relevancy.
+- [x] Quick Compare takes one attached image or PDF page, with the question in the prompt. Only image-capable models are offered.
+- [x] "Save as test case" on a Quick Compare creates, or appends to, an "Ask about an image" dataset, or an extraction dataset when one is picked. It saves the file, the prompt and the chosen output as the reference.
 ### Samples
-- [ ] Gallery samples: Receipt extraction, Invoice extraction and Image Q&A, beside Document Q&A.
+- [x] Gallery samples: Receipt extraction, Invoice extraction and Image Q&A, beside Document Q&A.
   - The images are small generated documents bundled with the app.
   - The catalog stops requiring a benchmark scenario for every sample.
 ### Verify
-- [ ] Unit tests for: signed tokens; S3 provider (mocked client); case files in payloads; message parts (both adapters); the capability filter; the run check; save as test case; the samples.
-- [ ] Type check; full suite against the baseline.
-- [ ] Browser:
+- [x] Unit tests for: signed tokens; S3 provider (mocked client); case files in payloads; message parts (both adapters); the capability filter; the run check; save as test case; the samples.
+- [x] Type check; full suite against the baseline.
+- [x] Browser:
   - import the Receipt sample and open a case;
   - Quick Compare with a receipt image on the mock;
   - save it as a test case;
@@ -513,25 +513,46 @@ The phase is large, so it ships in two parts. Each part works on its own.
 
 ## Part B: labelling and wizard cleanup
 ### Batch upload and labelling (extraction)
-- [ ] Batch upload of document images into an extraction dataset, up to 50 per batch.
-- [ ] A vision model (the organisation's platform model) pre-fills each case's fields from the field list, through the synthesis job path, so the mock covers it locally.
-- [ ] Labelling screen: the image on the left, pre-filled fields on the right, plus a "Mark reviewed" control and next/previous navigation.
+- [x] Batch upload of document images into an extraction dataset, up to 50 per batch.
+- [x] A vision model (the organisation's platform model) pre-fills each case's fields from the field list, through the synthesis job path, so the mock covers it locally.
+- [x] Labelling screen: the image on the left, pre-filled fields on the right, plus a "Mark reviewed" control and next/previous navigation.
   - Each case gets its own review flag (`reviewed`).
   - The dataset shows how many cases are reviewed.
   - A benchmark warns when it uses unreviewed cases.
 ### Benchmark wizard
-- [ ] Drop the Details step.
+- [x] Drop the Details step.
   - The wizard opens on Models.
   - The name defaults to "<workspace> benchmark <date>", and both name and description can be edited on the Run step.
   - The steps' guards and tests are updated.
-- [ ] Pre-select the shortlist: the models recorded as Quick Compare winners in this workspace; if none, the models from its latest Quick Compare. (See open question 2.)
-- [ ] Retire `WorkspaceFlowExplainer` (the "What is a scenario workspace?" card) and the Details step's helper line; the stage bar now carries that guidance.
+- [x] Pre-select the shortlist: the models recorded as Quick Compare winners in this workspace; if none, the models from its latest Quick Compare. (See open question 2.)
+- [x] Retire `WorkspaceFlowExplainer` (the "What is a scenario workspace?" card) and the Details step's helper line; the stage bar now carries that guidance.
 ### Verify
-- [ ] Unit tests for: batch pre-fill (mock), per-case review flag, the wizard steps, and shortlist pre-selection.
-- [ ] Browser:
+- [x] Unit tests for: batch pre-fill (mock), per-case review flag, the wizard steps, and shortlist pre-selection.
+- [x] Browser:
   - batch-upload receipts;
   - label one case and mark it reviewed;
-  - create a benchmark that opens on Models with the shortlist pre-selected.
+  - create a benchmark that opens on Models with the shortlist pre-selected. (Opens on Models: yes. Pre-selection: unit tests only; this org has no Quick Compares.)
+
+## Part A review
+- **Tests:**
+  - Unit tests: 1,124 pass, with the same 13 pre-existing failures. One full run had a setup timeout in `feature-flags-for-plan`; the file passes alone and on a rerun.
+  - Python: 163 pass.
+  - Type check: 76 errors, two fewer than before. The two upload audit actions were missing from the audit action list.
+- **Storage:**
+  - Local files now get signed HTTP links served by `/api/files/<token>`, replacing `file://` links, which the execution plane could not fetch. This also fixes live document generation in local mode.
+  - S3 provider, tested with a mocked client.
+  - File names are cleaned before they become storage keys. The existing document upload accepted `../` in names.
+- **Anthropic adapter:** multi-turn runs sent OpenAI-format requests to Anthropic's `/messages` endpoint, which Anthropic's API rejects. They now send native requests, so images reach Claude models.
+- **Browser (org2 test admin):**
+  - The gallery lists the three document samples.
+  - Receipt extraction imports with its task type and fields, and a case shows the receipt image beside its expected fields.
+  - A signed link serves the PNG, and a tampered link gets 403.
+  - Quick Compare's attach control uploads and previews the image, and a renamed non-image file is refused.
+- **Not covered:**
+  - A run with images, a Quick Compare with an attachment, and "Save as test case" on screen. No models are configured, so none can run. Payloads, message parts (both adapters), run checks and case building are unit tested.
+  - The retention purge (`purgeExpiredCaseFiles`) has no test.
+  - S3 against a real bucket.
+  - The benchmark wizard picks models before the dataset, so it can't hide models that can't read images. The run stops before charging, naming those models.
 
 ## Decisions (2026-11-30)
 1. Build the S3 provider in Part A, adding `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`.
@@ -559,3 +580,44 @@ The phase is large, so it ships in two parts. Each part works on its own.
 **Review.** The seven configured presets are served from records created by seed 024. OpenRouter, Anthropic, and Artificial Analysis are selectable. The four other presets explain what remains to verify. The guided importer previews changes by slug and checks revisions before applying explicitly selected updates. Connection checks verify credentials and catalog discovery. Activation checks the tested revision and explains the routing impact. Source rows show sync attempts, last successes, and pending review actions.
 
 **Verification.** Applied seed 024 and migration 035 on the local development database. The production build and 69 focused tests passed. The signed-in browser showed the preset search, prefilled OpenRouter setup, and JSON example. Chrome's local file access blocked automated file selection. A local UI fixture verified preview, opt-in updates, row errors, and the activation flow. The repository-wide Astro check reports existing type errors.
+
+## Registry Scoring tab sorting and help (2026-11-30)
+
+- [ ] Add bidirectional column sorting before pagination, preserving the default overall and category order.
+- [ ] Explain the scoring inputs, manual boost, category ranks, and how WiseStack uses them in a keyboard-accessible help disclosure.
+- [ ] Verify sort order across pages and filters, and check the help disclosure on the local page.
+
+## Part B review
+- **Tests:**
+  - Unit tests: 1,155 pass, with the same 13 pre-existing failures.
+  - Python: 168 pass.
+  - Type check: 76 errors, unchanged.
+  - New tests cover:
+    - pre-fill prompt, parsing, live runner with a fake model and the mock;
+    - draft-to-case mapping;
+    - the `reviewed` flag through validation and warnings;
+    - labelling against a real Mongo;
+    - the editing helpers;
+    - the wizard steps, default name and shortlist pre-selection;
+    - the retention purge (left untested in Part A).
+- **How it works:**
+  - "Add document images" on an extraction dataset uploads up to 50 images and starts a synthesis job in the new `from_images` mode. The organisation's synthesis model reads each image and fills in the fields. The cases are appended as a new version with `reviewed: false`.
+  - The cases ask the dataset's own instruction when it has one. An image the model can't read still becomes a case, with empty fields.
+  - "Label cases" edits the current version in place, as marking an import reviewed already does, so 50 labels don't make 50 versions. Every save is in the audit log with before and after values.
+  - Unreviewed cases show a "To review" badge, a count on the dataset, and a warning on the benchmark Run step.
+  - The wizard opens on Models. The name defaults to "<workspace> benchmark <date>", and name and description are edited on Run.
+  - A new benchmark's shortlist starts from the workspace's Quick Compare winners, or else from its latest Quick Compare's models.
+  - `WorkspaceFlowExplainer` is deleted.
+- **Fixed along the way:**
+  - The new route got case ids still percent-encoded from Astro. Synthesized ids contain ":", so it now decodes them.
+  - The TS mock execution plane never said it was a mock, so synthesized cases were stamped "live". It now reports `scenario: "mock"`, as the Python plane does.
+- **Browser (org2 test admin, mock execution plane):**
+  - Uploaded 3 receipts: v2 has 9 cases, 3 marked "To review", and 9 credits were charged.
+  - Labelled case 7 with the real values. It saved in place with line items as objects, the count dropped to 2, and the screen moved to case 8.
+  - New benchmark: opens on Models with the default name, and the steps lock correctly. On Run the name and description are editable, renaming updates the page title, and the unreviewed warning shows. The test draft was discarded.
+  - The Workspaces hub renders without the explainer.
+- **Not covered:**
+  - Pre-fill with a real vision model.
+  - Shortlist pre-selection on screen: this org has no Quick Compares, so it is unit tested only.
+  - Labelling lists of plain strings in the browser (unit tested).
+

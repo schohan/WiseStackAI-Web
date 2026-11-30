@@ -9,6 +9,7 @@ from datetime import UTC, datetime
 import structlog
 
 from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
+from app.jobs.synthesis.field_prefill import image_draft, mock_fields
 from app.jobs.synthesis.qa_cases import UNANSWERABLE_REFERENCE, assemble_context, plan_tasks, question_mix
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
 
@@ -35,6 +36,38 @@ async def run_mock_synthesis(
     options = payload.options
     max_per_context = options.max_goldens_per_context if options else 2
     include_expected = options.include_expected_output if options else True
+
+    if payload.mode == "from_images":
+        fields = (options.field_schema if options else None) or []
+        documents = payload.documents or []
+        if not fields or not documents:
+            registry.set_status(
+                job_id,
+                "failed",
+                progress=1.0,
+                completed_at=datetime.now(UTC),
+                error_message="from_images needs document images and a field schema",
+            )
+            return
+        try:
+            registry.set_status(job_id, "generating", progress=0.4, message="Reading document images")
+            await _sleep_ms(120, abort_event)
+        except asyncio.CancelledError:
+            registry.set_status(job_id, "cancelled", completed_at=datetime.now(UTC))
+            return
+        drafts = [
+            image_draft(payload, doc.document_id, doc.original_name, mock_fields(fields, doc.document_id))
+            for doc in documents
+        ]
+        registry.set_status(
+            job_id,
+            "ready_for_review",
+            progress=1.0,
+            completed_at=datetime.now(UTC),
+            draft_samples=drafts,
+            message=f"Pre-filled {len(drafts)} images",
+        )
+        return
 
     if payload.mode == "from_contexts":
         contexts = payload.contexts or []

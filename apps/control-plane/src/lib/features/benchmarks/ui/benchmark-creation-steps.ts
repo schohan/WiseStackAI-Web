@@ -1,5 +1,4 @@
 export type BenchmarkCreationStepId =
-	| "details"
 	| "models"
 	| "dataset"
 	| "run";
@@ -11,11 +10,6 @@ export interface BenchmarkCreationStep {
 }
 
 export const BENCHMARK_CREATION_STEPS: BenchmarkCreationStep[] = [
-	{
-		id: "details",
-		label: "Details",
-		description: "Name and describe what you are comparing.",
-	},
 	{
 		id: "models",
 		label: "Models",
@@ -29,7 +23,7 @@ export const BENCHMARK_CREATION_STEPS: BenchmarkCreationStep[] = [
 	{
 		id: "run",
 		label: "Run",
-		description: "Choose metrics from your dataset and submit the benchmark job.",
+		description: "Name the benchmark, choose metrics from your dataset and submit the job.",
 	},
 ];
 
@@ -39,7 +33,6 @@ export function stepIndex(stepId: BenchmarkCreationStepId): number {
 
 /** What the wizard already has. Later steps stay locked until these are set. */
 export interface BenchmarkStepGate {
-	name: string;
 	modelCount: number;
 	hasDataset: boolean;
 }
@@ -48,11 +41,9 @@ export function canSelectBenchmarkStep(
 	step: BenchmarkCreationStepId,
 	gate: BenchmarkStepGate,
 ): boolean {
-	const named = gate.name.trim().length > 0;
-	if (step === "details") return true;
-	if (step === "models") return named;
-	if (step === "dataset") return named && gate.modelCount > 0;
-	return named && gate.modelCount > 0 && gate.hasDataset;
+	if (step === "models") return true;
+	if (step === "dataset") return gate.modelCount > 0;
+	return gate.modelCount > 0 && gate.hasDataset;
 }
 
 export function benchmarkStepBlockedReason(
@@ -60,7 +51,38 @@ export function benchmarkStepBlockedReason(
 	gate: BenchmarkStepGate,
 ): string | null {
 	if (canSelectBenchmarkStep(step, gate)) return null;
-	if (!gate.name.trim()) return "Add a benchmark title first";
 	if (gate.modelCount <= 0) return "Select at least one model first";
 	return "Attach a dataset first";
+}
+
+/** "Support bot benchmark 30 Nov 2026": a name to start from, editable on the Run step. */
+export function defaultBenchmarkName(workspaceName: string, date = new Date()): string {
+	const day = date.toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric" });
+	const workspace = workspaceName.trim();
+	return workspace ? `${workspace} benchmark ${day}` : `Benchmark ${day}`;
+}
+
+interface QuickCompareForShortlist {
+	winnerInferenceId?: string;
+	models: Array<{ inferenceId: string }>;
+}
+
+/**
+ * Models to start a new benchmark's shortlist with: the winners recorded in this workspace's
+ * Quick Compares, or else the models of its latest Quick Compare. `matches` are newest first;
+ * models no longer in the catalog are skipped.
+ */
+export function preselectedShortlist(
+	matches: QuickCompareForShortlist[],
+	catalog: Array<{ _id: string; identifier: string }>,
+): { modelIds: string[]; source: "winners" | "latest" | null } {
+	const byInferenceId = new Map(catalog.map((model) => [model.identifier, model._id]));
+	const resolve = (inferenceIds: string[]) => [
+		...new Set(inferenceIds.flatMap((id) => (byInferenceId.has(id) ? [byInferenceId.get(id) as string] : []))),
+	];
+	const winners = resolve(matches.flatMap((match) => (match.winnerInferenceId ? [match.winnerInferenceId] : [])));
+	if (winners.length > 0) return { modelIds: winners, source: "winners" };
+	const latest = matches.find((match) => match.models.length > 0);
+	const models = latest ? resolve(latest.models.map((model) => model.inferenceId)) : [];
+	return models.length > 0 ? { modelIds: models, source: "latest" } : { modelIds: [], source: null };
 }

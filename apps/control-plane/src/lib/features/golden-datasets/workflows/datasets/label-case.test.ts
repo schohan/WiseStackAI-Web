@@ -1,0 +1,96 @@
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { type Db, MongoClient, ObjectId } from "mongodb";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import { GoldenDatasetService } from "./golden-dataset.service";
+import { GOLDEN_DATASETS_COLLECTION, GOLDEN_DATASET_VERSIONS_COLLECTION, type GoldenDatasetSample } from "./golden-dataset.schema";
+
+const file = { fileId: "6b0c7f93b3baa4de8e21d4fa", name: "r1.png", mimeType: "image/png" };
+
+function sample(id: string, reviewed?: boolean): GoldenDatasetSample {
+  return {
+    id,
+    kind: "structured_output",
+    input: "Extract the total.",
+    expected: { type: "equals", value: { total: "$9.99" } },
+    environment: {},
+    metadata: {},
+    tags: [],
+    files: [file],
+    ...(reviewed === false ? { reviewed: false } : {}),
+  };
+}
+
+describe("labelling a case", () => {
+  let server: MongoMemoryServer;
+  let client: MongoClient;
+  let db: Db;
+  const orgId = new ObjectId();
+  const datasetId = new ObjectId();
+  const versionId = new ObjectId();
+  const ctx = { actorId: new ObjectId(), headers: new Headers() };
+
+  beforeAll(async () => {
+    server = await MongoMemoryServer.create();
+    client = new MongoClient(server.getUri());
+    await client.connect();
+    db = client.db("label-case");
+    const now = new Date();
+    await db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
+      _id: datasetId,
+      organizationId: orgId,
+      teamId: null,
+      scope: "org",
+      name: "Receipts",
+      currentVersion: 1,
+      versions: [{ version: 1, versionId, sampleCount: 2, storageSizeMb: 0, status: "ready", createdBy: ctx.actorId, createdAt: now }],
+      format: "json",
+      status: "active",
+      taskType: "field_extraction",
+      fieldSchema: [{ name: "total", type: "money" }],
+      createdBy: ctx.actorId,
+      createdAt: now,
+      updatedAt: now,
+    });
+    await db.collection(GOLDEN_DATASET_VERSIONS_COLLECTION).insertOne({
+      _id: versionId,
+      datasetId,
+      organizationId: orgId,
+      version: 1,
+      samples: [sample("a", false), sample("b", false)],
+      metadata: { sampleCount: 2, avgInputLength: 0, avgOutputLength: 0 },
+      storageSizeMb: 0,
+      status: "ready",
+      createdBy: ctx.actorId,
+      createdAt: now,
+    });
+  }, 60_000);
+
+  afterAll(async () => {
+    await client?.close();
+    await server?.stop();
+  });
+
+  it("saves the corrected values in place, marks the case reviewed and logs it", async () => {
+    const service = new GoldenDatasetService(db, orgId);
+    const before = await service.getVersionSamples(datasetId, 1, 0, 10);
+    expect(before.metadata.unreviewedCases).toBe(2);
+    expect(before.metadata.warnings?.some((warning) => warning.includes("2 cases still have"))).toBe(true);
+
+    const saved = await service.labelCase(datasetId, "a", { total: "$10.99" }, ctx);
+    expect(saved).toMatchObject({ id: "a", expected: { type: "equals", value: { total: "$10.99" } }, files: [file] });
+    expect("reviewed" in saved).toBe(false);
+
+    const after = await service.getVersionSamples(datasetId, 1, 0, 10);
+    expect(after.metadata.unreviewedCases).toBe(1);
+    expect(after.samples.map((item) => item.reviewed)).toEqual([undefined, false]);
+    const dataset = await db.collection(GOLDEN_DATASETS_COLLECTION).findOne({ _id: datasetId });
+    expect(dataset?.currentVersion).toBe(1);
+    const audit = await db.collection("auditLogs").findOne({ resourceId: datasetId });
+    expect(audit?.after).toMatchObject({ caseId: "a", reviewed: true });
+  });
+
+  it("refuses unknown cases and other organisations' datasets", async () => {
+    await expect(new GoldenDatasetService(db, orgId).labelCase(datasetId, "zzz", {}, ctx)).rejects.toThrow(/not found/);
+    await expect(new GoldenDatasetService(db, new ObjectId()).labelCase(datasetId, "b", {}, ctx)).rejects.toThrow(/not found/);
+  });
+});

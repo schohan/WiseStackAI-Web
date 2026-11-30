@@ -1,5 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
+import type { DatasetField } from "../../../../dataset-task-types";
 import type { DatasetScope } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { GoldenDatasetSample } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
 import type { LegacySynthesisDraft } from "./synthesis-draft";
@@ -11,7 +12,8 @@ export const GOLDEN_SYNTHESIS_JOBS_COLLECTION = "goldenSynthesisJobs";
 export type StorageProvider = "local" | "s3" | "gcs";
 /** "expired": removed from storage under the organisation's file retention setting. */
 export type SourceDocumentStatus = "uploaded" | "parsed" | "error" | "expired";
-export type SynthesisMode = "from_contexts" | "from_documents";
+/** "from_images": a vision model pre-fills field extraction cases from document images. */
+export type SynthesisMode = "from_contexts" | "from_documents" | "from_images";
 export type SynthesisProvider = "deepeval";
 export type SynthesisJobStatus =
   | SynthesisStatus
@@ -74,6 +76,10 @@ export interface GoldenSynthesisJobDocument {
   benchmarkId?: ObjectId | null;
   projectId?: ObjectId;
   resultDatasetId?: ObjectId;
+  /** from_images: the extraction dataset the pre-filled cases are added to. */
+  targetDatasetId?: ObjectId;
+  fieldSchema?: DatasetField[];
+  extractionPrompt?: string;
   executionJobId?: string;
   createdAt: Date;
   updatedAt: Date;
@@ -86,6 +92,10 @@ export interface CreateSynthesisJobInput {
   options?: Partial<GoldenSynthesisOptions>;
   contexts?: string[][];
   documentIds?: string[];
+  /** from_images: case file ids of the document images. */
+  fileIds?: string[];
+  /** from_images: the field extraction dataset to add the cases to. */
+  datasetId?: string;
   name: string;
   description?: string;
   scope: DatasetScope;

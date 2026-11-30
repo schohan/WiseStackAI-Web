@@ -18,7 +18,8 @@
     },
     "mode": {
       "type": "string",
-      "enum": ["from_contexts", "from_documents"]
+      "enum": ["from_contexts", "from_documents", "from_images"],
+      "description": "from_images: a vision model pre-fills the field values of each document image (field extraction cases)."
     },
     "provider": {
       "type": "string",
@@ -35,7 +36,7 @@
     },
     "documents": {
       "type": "array",
-      "description": "Source documents for from_documents mode.",
+      "description": "Source documents for from_documents mode; document images for from_images mode.",
       "items": {
         "type": "object",
         "required": ["document_id", "original_name", "download_url"],
@@ -100,6 +101,24 @@
           "maximum": 0.5,
           "default": 0.2,
           "description": "Share of document Q&A cases that need two chunks to answer."
+        },
+        "field_schema": {
+          "type": "array",
+          "description": "from_images: the fields to pre-fill, in order.",
+          "maxItems": 50,
+          "items": {
+            "type": "object",
+            "required": ["name", "type"],
+            "additionalProperties": false,
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "type": { "type": "string", "enum": ["text", "number", "money", "date", "list"] }
+            }
+          }
+        },
+        "extraction_prompt": {
+          "type": "string",
+          "description": "from_images: the instruction each case asks of the benchmarked models; also sent to the pre-fill model."
         }
       }
     }

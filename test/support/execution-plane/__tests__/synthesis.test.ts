@@ -64,6 +64,39 @@ describe("mock execution plane — synthesis API", () => {
     expect(body.draft_samples[0].input).toContain("Water freezes");
   });
 
+  it("pre-fills one extraction draft per document image", async () => {
+    const jobId = `syn_img_${Date.now()}`;
+    const submit = await fetch(`${mock.url}/synthesis/run`, {
+      method: "POST",
+      headers: AUTH,
+      body: JSON.stringify({
+        job_id: jobId,
+        organization_id: "org_fixture",
+        mode: "from_images",
+        provider: "deepeval",
+        documents: [
+          { document_id: "f1", original_name: "r1.png", mime_type: "image/png", download_url: "https://files.example/1" },
+          { document_id: "f2", original_name: "r2.png", mime_type: "image/png", download_url: "https://files.example/2" },
+        ],
+        options: {
+          field_schema: [
+            { name: "total", type: "money" },
+            { name: "items", type: "list" },
+          ],
+          extraction_prompt: "Extract the total and items.",
+        },
+      }),
+    });
+    expect(submit.status).toBe(202);
+    await waitForSynthesisStatus(mock, jobId, "ready_for_review");
+    const body = (await (await fetch(`${mock.url}/synthesis/${jobId}/results`, { headers: AUTH })).json()) as {
+      draft_samples: Array<{ input: string; document_id: string; extracted_fields: Record<string, unknown> }>;
+    };
+    expect(body.draft_samples.map((draft) => draft.document_id)).toEqual(["f1", "f2"]);
+    expect(body.draft_samples[0].input).toBe("Extract the total and items.");
+    expect(Object.keys(body.draft_samples[0].extracted_fields)).toEqual(["total", "items"]);
+  });
+
   it("rejects invalid synthesis payload with 422", async () => {
     const res = await fetch(`${mock.url}/synthesis/run`, {
       method: "POST",

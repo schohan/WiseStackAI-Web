@@ -529,7 +529,9 @@ class ProviderInferenceClient:
         display_name: str | None = None,
         run_index: int = 0,
         temperature: float | None = None,
+        attachments: list[dict[str, Any]] | None = None,
     ) -> InferenceResponse:
+        """`attachments` are OpenAI-style content parts (images, files) sent after the prompt."""
         del run_index
         if not inference_id or not inference_id.strip():
             raise InferenceError("Model is missing inference_id", permanent=True)
@@ -555,6 +557,7 @@ class ProviderInferenceClient:
                 anthropic=chosen == "anthropic",
                 temperature=self._temperature if temperature is None else temperature,
                 max_tokens=self._max_tokens,
+                attachments=attachments,
             )
         except OpenRouterChatError as err:
             raise InferenceError(str(err), permanent=_permanent_http(err.status), status=err.status) from err
