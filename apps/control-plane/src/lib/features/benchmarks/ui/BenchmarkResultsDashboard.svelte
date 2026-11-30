@@ -6,6 +6,7 @@
 	import DriftWatchPanel from "../../../../components/find/DriftWatchPanel.svelte";
 	import RecordDecisionModal from "./RecordDecisionModal.svelte";
 	import RecommendationApprovalPanel from "./RecommendationApprovalPanel.svelte";
+	import FieldAccuracyGrid from "./FieldAccuracyGrid.svelte";
 	import BenchmarkCaseDetail from "./BenchmarkCaseDetail.svelte";
 	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
 	import { TICKET_ROUTING_METRICS } from "../workflows/runs/ticket-routing";
@@ -395,6 +396,7 @@
 	});
 
 	function comparisonMetricLabel(metric: string): string {
+		if (metric.startsWith("field:")) return `Field: ${metric.slice("field:".length)}`;
 		if (metric === "routing_valid_output") return "Invalid output";
 		if (metric === "accuracy") return "Accuracy";
 		if (metric === "formatCompliance") return "Format compliance";
@@ -1199,6 +1201,10 @@
 						</table>
 					</div>
 				</div>
+
+				<FieldAccuracyGrid
+					models={sortedModelResults.map((row) => ({ modelId: row.modelId, name: modelName(row.modelId), scores: row.scores ?? {} }))}
+				/>
 
 				{#if pendingModelIds.length > 0}
 					<div class="card overflow-hidden">

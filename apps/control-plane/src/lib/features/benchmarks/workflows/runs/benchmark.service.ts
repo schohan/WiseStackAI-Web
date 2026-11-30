@@ -61,6 +61,7 @@ import {
 import { PresetRepository } from "../../../../modules/presets/preset.repository";
 import { PromptTemplateService } from "../../../../modules/prompts/prompt.service";
 import { describeMissingSlots, missingTemplateSlots } from "../../../../prompt-template-render";
+import { extractionDatasetProblem, FIELD_METRIC_IDS, type DatasetField } from "../../../../dataset-task-types";
 import { PresetNotFoundError, PresetDatasetTeamMismatchError } from "../../../../modules/presets/preset.schema";
 import { getDriftAccess } from "../../../drift/workflows/watch/drift-access";
 import { DriftRepository } from "../../../drift/workflows/watch/drift.repository";
@@ -237,7 +238,7 @@ export class BenchmarkService {
           versionSamples = versionDoc?.samples;
         }
         input.config.metrics = inferSuggestedMetrics(
-          { isSample: dataset.isSample, sampleId: dataset.sampleId },
+          { isSample: dataset.isSample, sampleId: dataset.sampleId, taskType: dataset.taskType, fieldSchema: dataset.fieldSchema },
           versionSamples,
         );
       }
@@ -309,6 +310,12 @@ export class BenchmarkService {
       this.assertPromptFitsSamples(promptSnapshot, samples, benchmark.status);
       if (!benchmark.promptSnapshot) await this.repo.setPromptSnapshot(benchmark._id, promptSnapshot);
     }
+    const fieldSchema = await this.fieldSchemaForRun(
+      benchmark.datasetId,
+      benchmark.config.metrics,
+      samples,
+      benchmark.status,
+    );
     const dispatchedMetrics = metricsForDispatch(benchmark.config.metrics, samples);
     if (dispatchedMetrics.length < benchmark.config.metrics.length) {
       log.info({
@@ -413,6 +420,7 @@ export class BenchmarkService {
         providersById,
         judgeModel,
         prompt: promptSnapshot,
+        fieldSchema,
       });
 
       log.info(
@@ -1572,19 +1580,15 @@ export class BenchmarkService {
     await this.validateModelsExist(modelIds);
     await this.checkBenchmarkLimit();
 
-    // Resolve the prompt and check its slots before a run record exists or credits move.
+    // Resolve the prompt and check the dataset before a run record exists or credits move.
     const promptSnapshot = await this.resolvePromptSnapshot(definition, input.trigger);
+    const definitionSamples = (
+      (await this.datasetRepo.getVersionByNumber(definition.datasetId, definition.datasetVersion))?.samples ?? []
+    ).map(presentSample);
     if (promptSnapshot) {
-      const versionDoc = await this.datasetRepo.getVersionByNumber(
-        definition.datasetId,
-        definition.datasetVersion,
-      );
-      this.assertPromptFitsSamples(
-        promptSnapshot,
-        (versionDoc?.samples ?? []).map(presentSample),
-        definition.status,
-      );
+      this.assertPromptFitsSamples(promptSnapshot, definitionSamples, definition.status);
     }
+    await this.fieldSchemaForRun(definition.datasetId, config.metrics, definitionSamples, definition.status);
 
     const existingRuns = await this.repo.findRunsForDefinition(definitionId);
     const activeRun = existingRuns.find(
@@ -2914,6 +2918,24 @@ export class BenchmarkService {
       );
     }
     return { templateId: version.templateId, version: version.version, name: version.name, body: version.body };
+  }
+
+  /**
+   * Fields the run scores. Extraction datasets, or any run asking for field metrics, must define
+   * fields and expect JSON objects; otherwise the run stops before it starts.
+   */
+  private async fieldSchemaForRun(
+    datasetId: ObjectId,
+    metrics: string[],
+    samples: GoldenDatasetSample[],
+    status: string,
+  ): Promise<DatasetField[] | undefined> {
+    const dataset = await this.datasetRepo.findById(datasetId);
+    const wantsFields = metrics.some((metric) => (FIELD_METRIC_IDS as readonly string[]).includes(metric));
+    if (!wantsFields && dataset?.taskType !== "field_extraction") return dataset?.fieldSchema;
+    const problem = extractionDatasetProblem(dataset?.fieldSchema, samples);
+    if (problem) throw new BenchmarkInvalidStateError(status, "run", problem);
+    return dataset?.fieldSchema;
   }
 
   /** Stop before dispatch when a case cannot fill a slot the prompt uses. */

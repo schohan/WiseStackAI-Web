@@ -15,7 +15,22 @@
     "dataset": {
       "type": "object",
       "description": "Normalized dataset payload. Shape is owned by the Execution Plane's DatasetNormalizer.",
-      "additionalProperties": true
+      "additionalProperties": true,
+      "properties": {
+        "field_schema": {
+          "type": "array",
+          "description": "Extraction datasets: the fields each case's expected JSON holds. Drives field_accuracy, line_item_f1 and per-field field:<name> scores.",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["name", "type"],
+            "properties": {
+              "name": { "type": "string", "minLength": 1 },
+              "type": { "enum": ["text", "number", "money", "date", "list"] }
+            }
+          }
+        }
+      }
     },
     "agent_config": {
       "type": "object",

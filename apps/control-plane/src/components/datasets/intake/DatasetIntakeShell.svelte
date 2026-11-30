@@ -3,6 +3,14 @@
 	import GoldenDatasetHelp from "../GoldenDatasetHelp.svelte";
 	import { workspaceTabNarrowPageClass } from "../../../lib/find/workspace-tab-layout";
 	import DatasetMetadataForm from "./DatasetMetadataForm.svelte";
+	import TaskTypePicker from "../TaskTypePicker.svelte";
+	import FieldSchemaEditor from "../FieldSchemaEditor.svelte";
+	import {
+		normalizeFieldSchema,
+		suggestFieldSchema,
+		type DatasetField,
+		type DatasetTaskType,
+	} from "../../../lib/dataset-task-types";
 	import GoldenImportPanel from "./GoldenImportPanel.svelte";
 	import DocumentUploadPanel from "./DocumentUploadPanel.svelte";
 	import ContextBuilderPanel from "./ContextBuilderPanel.svelte";
@@ -76,6 +84,13 @@
 		return allowed.length > 0 ? allowed : offered;
 	});
 
+	// What the dataset tests. Generated datasets are document Q&A; uploads ask.
+	// svelte-ignore state_referenced_locally
+	let taskType = $state<DatasetTaskType | null>(initialMode === "import" ? null : "document_qa");
+	let fieldSchema = $state<DatasetField[]>([]);
+	const suggestedFields = $derived(
+		taskType === "field_extraction" ? suggestFieldSchema(importSamples) : [],
+	);
 	// Metadata
 	let name = $state("");
 	let description = $state("");
@@ -130,7 +145,8 @@
 				(expected.value != null && (typeof expected.value !== "string" || expected.value.trim().length > 0)))) &&
 			!uploading &&
 			(isNewVersion ||
-				(name.trim().length > 0 &&
+				(taskType !== null &&
+				name.trim().length > 0 &&
 					(scope === "org" ||
 						(scope === "team" && selectedTeamId.length > 0) ||
 						(scope === "benchmark" && !!benchmarkId && selectedTeamId.length > 0)))),
@@ -246,6 +262,14 @@
 					if (presetId) payload.presetId = presetId;
 				}
 				if (description.trim()) payload.description = description.trim();
+				if (taskType) payload.taskType = taskType;
+				if (taskType === "field_extraction") {
+					const fields = fieldSchema.length > 0 ? fieldSchema : suggestedFields;
+					const parsed = normalizeFieldSchema(fields.filter((field) => field.name.trim()));
+					if ("error" in parsed) throw new Error(parsed.error);
+					if (parsed.fields.length === 0) throw new Error("Add the fields each case expects before uploading.");
+					payload.fieldSchema = parsed.fields;
+				}
 			}
 			const res = await fetch(url, {
 				method: "POST",
@@ -317,6 +341,14 @@
 			const data = (await res.json()) as { datasetId?: string; error?: string };
 			if (!res.ok) throw new Error(data.error ?? "Commit failed");
 			stopPolling();
+			if (data.datasetId && taskType) {
+				// Generated datasets record what they test; a failure here leaves the dataset usable.
+				await fetch(`/api/orgs/${orgId}/datasets/${data.datasetId}`, {
+					method: "PUT",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ taskType }),
+				}).catch(() => undefined);
+			}
 			onsave(data.datasetId);
 		} catch (err) {
 			uploadError = err instanceof Error ? err.message : "Commit failed";
@@ -396,6 +428,16 @@
 		{:else}
 			<GoldenDatasetHelp variant={mode === "import" && showPageHeader ? "full" : "compact"} />
 
+			{#if !isNewVersion && mode === "import"}
+				<div class="card p-5">
+					<TaskTypePicker
+						value={taskType}
+						onchange={(value) => (taskType = value)}
+						hint="Sets the default metrics for benchmarks that use this dataset."
+					/>
+				</div>
+			{/if}
+
 			{#if !isNewVersion}
 				<DatasetMetadataForm
 					{name}
@@ -419,6 +461,15 @@
 					onsampleschange={(s) => (importSamples = s)}
 					onformatchange={(f) => (importFormat = f)}
 				/>
+				{#if !isNewVersion && taskType === "field_extraction"}
+					<div class="card p-5">
+						<FieldSchemaEditor
+							fields={fieldSchema.length > 0 ? fieldSchema : suggestedFields}
+							suggested={suggestedFields}
+							onchange={(next) => (fieldSchema = next)}
+						/>
+					</div>
+				{/if}
 			{:else if mode === "documents"}
 				<DocumentUploadPanel
 					{orgId}

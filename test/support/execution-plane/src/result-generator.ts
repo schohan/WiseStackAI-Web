@@ -117,8 +117,44 @@ function compositeScore(scores: Record<string, number>): number {
   return sum / entries.length;
 }
 
+/** Extraction datasets: fields named in `dataset.field_schema`. */
+function fieldSchemaFromDataset(dataset: unknown): Array<{ name: string; type: string }> {
+  const raw = (dataset as { field_schema?: unknown } | undefined)?.field_schema;
+  if (!Array.isArray(raw)) return [];
+  return raw.filter(
+    (entry): entry is { name: string; type: string } =>
+      Boolean(entry) && typeof entry.name === "string" && typeof entry.type === "string",
+  );
+}
+
+/** Mock per-field scores: each model gets its own steady strength so the field grid shows differences. */
+function mockFieldScores(
+  fields: Array<{ name: string; type: string }>,
+  metrics: string[],
+  modelIndex: number,
+): Record<string, number> {
+  if (fields.length === 0) return {};
+  const strength = 0.55 + ((modelIndex * 0.17) % 0.4);
+  const scores: Record<string, number> = {};
+  let correct = 0;
+  const lists: number[] = [];
+  for (const field of fields) {
+    const ok = Math.random() < strength ? 1 : 0;
+    scores[`field:${field.name}`] = ok;
+    correct += ok;
+    if (field.type === "list") lists.push(ok ? 1 : parseFloat((Math.random() * 0.8).toFixed(4)));
+  }
+  if (metrics.includes("field_accuracy")) scores.field_accuracy = parseFloat((correct / fields.length).toFixed(4));
+  if (metrics.includes("line_item_f1") && lists.length > 0) {
+    scores.line_item_f1 = parseFloat((lists.reduce((a, b) => a + b, 0) / lists.length).toFixed(4));
+  }
+  return scores;
+}
+
 export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults {
   const samples = samplesFromDataset(payload.dataset);
+  const fieldSchema = fieldSchemaFromDataset(payload.dataset);
+  const FIELD_METRICS = new Set(["field_accuracy", "line_item_f1"]);
   const metrics =
     (payload.eval_config?.metrics as string[] | undefined) ??
     ["accuracy", "completeness"];
@@ -146,8 +182,10 @@ export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults
       for (let ri = 0; ri < runsPerSample; ri++) {
         const scores: Record<string, number> = {};
         for (const metric of metrics) {
+          if (FIELD_METRICS.has(metric)) continue;
           scores[metric] = routingMetrics.has(metric) ? Number(validRouting) : mockScore(metric);
         }
+        Object.assign(scores, mockFieldScores(fieldSchema, metrics, modelIds.indexOf(modelId)));
         const promptTokens = Math.round(sample.input.length / 4);
         const completionTokens = Math.round(sample.expected_output.length / 4);
         results.push({
@@ -170,19 +208,22 @@ export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults
     }
   }
 
-  const modelTotals = new Map<string, { totals: Record<string, number>; count: number }>();
+  // Requested metrics plus per-field keys, mirroring the execution plane's summary.
+  const summaryKeys = [
+    ...metrics,
+    ...fieldSchema.map((field) => `field:${field.name}`).filter((key) => !metrics.includes(key)),
+  ];
+  const modelTotals = new Map<string, { totals: Record<string, number>; counts: Record<string, number>; count: number }>();
   for (const modelId of modelIds) {
-    modelTotals.set(modelId, {
-      totals: Object.fromEntries(metrics.map((m) => [m, 0])),
-      count: 0,
-    });
+    modelTotals.set(modelId, { totals: {}, counts: {}, count: 0 });
   }
   for (const row of results) {
     const entry = modelTotals.get(row.model_id);
     if (!entry) continue;
-    for (const metric of metrics) {
+    for (const metric of summaryKeys) {
       if (row.scores[metric] !== undefined) {
-        entry.totals[metric] += row.scores[metric];
+        entry.totals[metric] = (entry.totals[metric] ?? 0) + row.scores[metric];
+        entry.counts[metric] = (entry.counts[metric] ?? 0) + 1;
       }
     }
     entry.count++;
@@ -193,8 +234,8 @@ export function generateJobResults(payload: EvalSubmitPayload): StoredJobResults
     const entry = modelTotals.get(modelId);
     if (!entry || entry.count === 0) continue;
     const scores: Record<string, number> = {};
-    for (const metric of metrics) {
-      scores[metric] = parseFloat((entry.totals[metric] / entry.count).toFixed(4));
+    for (const metric of Object.keys(entry.counts)) {
+      scores[metric] = parseFloat((entry.totals[metric] / entry.counts[metric]).toFixed(4));
     }
     modelResults.push({ model_id: modelId, scores, rank: 0 });
   }

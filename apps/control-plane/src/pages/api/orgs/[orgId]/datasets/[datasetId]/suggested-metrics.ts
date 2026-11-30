@@ -58,7 +58,7 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
 		const versionDoc = shouldReadRows ? await new GoldenDatasetRepository(db, orgId).getVersionByNumber(id, version) : undefined;
 		if (shouldReadRows && !versionDoc) throw new DatasetNotFoundError(`Version ${version} of dataset ${datasetId}`);
 		const suggestedMetrics = inferSuggestedMetrics(
-			{ isSample: dataset.isSample, sampleId: dataset.sampleId },
+			{ isSample: dataset.isSample, sampleId: dataset.sampleId, taskType: dataset.taskType, fieldSchema: dataset.fieldSchema },
 			versionDoc?.samples,
 		);
 		return jsonResponse({ suggestedMetrics });

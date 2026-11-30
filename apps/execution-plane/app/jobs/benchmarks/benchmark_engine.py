@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.jobs.benchmarks.dataset_normalizer import ExpectedToolCall, NormalizedRecord
+from app.jobs.benchmarks.field_scoring import FIELD_METRICS, FieldSpec, score_fields, summary_score_keys
 
 MatchingMode = Literal["ordered", "flexible", "dag"]
 ROUTING_METRICS = frozenset({"routing_queue_match", "routing_topic_match", "routing_ticket_pass", "routing_valid_output"})
@@ -143,7 +144,7 @@ class BenchmarkEngine:
         }
     )
     OPTIONAL_METRICS = frozenset({"label_match", "abstention"})
-    KNOWN_METRICS = frozenset(SUPPORTED_METRICS | JUDGE_METRICS | OPTIONAL_METRICS)
+    KNOWN_METRICS = frozenset(SUPPORTED_METRICS | JUDGE_METRICS | OPTIONAL_METRICS | FIELD_METRICS)
 
     @classmethod
     def validate_metrics(cls, metrics: list[str], records: list[NormalizedRecord]) -> None:
@@ -157,7 +158,7 @@ class BenchmarkEngine:
 
         for record in records:
             for metric in metrics:
-                if metric in cls.JUDGE_METRICS or metric in cls.OPTIONAL_METRICS:
+                if metric in cls.JUDGE_METRICS or metric in cls.OPTIONAL_METRICS or metric in FIELD_METRICS:
                     continue
                 if not cls._metric_is_applicable(metric, record):
                     raise MetricValidationError(
@@ -197,11 +198,12 @@ class BenchmarkEngine:
         actual_tools: list[ExpectedToolCall],
         metrics: list[str],
         matching_mode: MatchingMode = "ordered",
+        field_schema: list[FieldSpec] | None = None,
     ) -> RecordScore:
         if matching_mode == "dag":
             matching_mode = "flexible"
 
-        deferred = BenchmarkEngine.JUDGE_METRICS | BenchmarkEngine.OPTIONAL_METRICS
+        deferred = BenchmarkEngine.JUDGE_METRICS | BenchmarkEngine.OPTIONAL_METRICS | FIELD_METRICS
         strict = [metric for metric in metrics if metric not in deferred]
         if strict:
             BenchmarkEngine.validate_metrics(strict, [record])
@@ -236,6 +238,15 @@ class BenchmarkEngine:
             value = BenchmarkEngine._optional_score(metric, record, actual_output)
             if value is not None:
                 scores[metric] = value
+
+        if field_schema and FIELD_METRICS.intersection(metrics):
+            raw_value = record.raw_expected.get("value") if isinstance(record.raw_expected, dict) else None
+            expected = raw_value if isinstance(raw_value, dict) else record.expected_output
+            field_scores = score_fields(field_schema, expected, actual_output)
+            for key, value in field_scores.items():
+                # Per-field keys always ride along; the two summary metrics only when requested.
+                if key not in FIELD_METRICS or key in metrics:
+                    scores[key] = value
 
         return RecordScore(
             scores=scores,
@@ -331,21 +342,17 @@ class BenchmarkEngine:
         if not per_record:
             return RunMetrics(scores={})
 
-        totals = {metric: 0.0 for metric in metrics}
-        counts = {metric: 0 for metric in metrics}
+        totals: dict[str, float] = {}
+        counts: dict[str, int] = {}
         for row in per_record:
-            for metric in metrics:
+            for metric in summary_score_keys(metrics, row.scores):
                 if metric not in row.scores:
                     continue
-                totals[metric] += row.scores[metric]
-                counts[metric] += 1
+                totals[metric] = totals.get(metric, 0.0) + row.scores[metric]
+                counts[metric] = counts.get(metric, 0) + 1
 
         return RunMetrics(
-            scores={
-                metric: round(totals[metric] / counts[metric], 4)
-                for metric in metrics
-                if counts[metric] > 0
-            },
+            scores={metric: round(totals[metric] / counts[metric], 4) for metric in counts if counts[metric] > 0},
         )
 
     @staticmethod

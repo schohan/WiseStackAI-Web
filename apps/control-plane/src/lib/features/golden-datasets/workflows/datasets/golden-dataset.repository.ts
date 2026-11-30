@@ -184,6 +184,12 @@ export class GoldenDatasetRepository {
     if (input.sampleId) {
       doc.sampleId = input.sampleId;
     }
+    if (input.taskType) {
+      doc.taskType = input.taskType;
+    }
+    if (input.fieldSchema?.length) {
+      doc.fieldSchema = input.fieldSchema;
+    }
     if (input.presetId) {
       doc.presetId = new ObjectId(input.presetId);
     }
@@ -212,6 +218,12 @@ export class GoldenDatasetRepository {
     }
     if (input.reviewStatus !== undefined) {
       setFields.reviewStatus = input.reviewStatus;
+    }
+    if (input.taskType !== undefined) {
+      setFields.taskType = input.taskType;
+    }
+    if (input.fieldSchema !== undefined) {
+      setFields.fieldSchema = input.fieldSchema;
     }
 
     return this.db

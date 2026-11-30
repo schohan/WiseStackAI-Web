@@ -6,6 +6,7 @@ from dataclasses import dataclass
 
 from app.contracts.schemas import BackendModelSummary, BackendResultRow, StoredJobResults
 from app.jobs.benchmarks.benchmark_engine import RecordScore, RunMetrics
+from app.jobs.benchmarks.field_scoring import summary_score_keys
 from app.jobs.benchmarks.model_ranking import assign_model_ranks
 
 
@@ -107,7 +108,7 @@ class ResultAggregator:
         for row in results:
             if row.model_id not in totals:
                 continue
-            for metric in metrics:
+            for metric in summary_score_keys(metrics, row.scores):
                 if metric not in row.scores:
                     continue
                 totals[row.model_id][metric] = totals[row.model_id].get(metric, 0.0) + row.scores[metric]
@@ -125,7 +126,7 @@ class ResultAggregator:
                     if metric in {"routing_ticket_pass", "routing_queue_match", "routing_topic_match"}
                     else counts[model_id][metric]
                 ), 4)
-                for metric in metrics
+                for metric in counts[model_id]
                 if counts[model_id].get(metric, 0) > 0
             }
             model_results.append(BackendModelSummary(model_id=model_id, scores=scores, rank=0))

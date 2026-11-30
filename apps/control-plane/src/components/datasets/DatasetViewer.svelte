@@ -1,6 +1,8 @@
 <script lang="ts">
 	import DatasetUploader from "./DatasetUploader.svelte";
 	import DatasetRecords from "./DatasetRecords.svelte";
+	import DatasetTaskSettings from "./DatasetTaskSettings.svelte";
+	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 	import { selectReadyDatasetVersion } from "./dataset-display";
 
 	interface DatasetVersionRef {
@@ -24,6 +26,8 @@
 		versions: DatasetVersionRef[];
 		format: "json" | "csv";
 		status: "active" | "archived";
+		taskType?: DatasetTaskType;
+		fieldSchema?: DatasetField[];
 		createdBy: string;
 		createdAt: string;
 		updatedAt: string;
@@ -204,6 +208,8 @@
 			</div>
 		{/if}
 	</div>
+
+	<DatasetTaskSettings {orgId} {dataset} {selectedVersion} {canEdit} />
 
 	<DatasetRecords {orgId} {dataset} {selectedVersion}>
 		{#snippet controls()}

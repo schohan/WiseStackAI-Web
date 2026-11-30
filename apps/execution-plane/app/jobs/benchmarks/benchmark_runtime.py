@@ -24,6 +24,7 @@ from app.jobs.benchmarks.dataset_normalizer import (
 from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine, RecordScore
 from app.jobs.benchmarks.job_registry import JobRegistry
 from app.jobs.benchmarks.prompt_render import PromptTemplate, parse_prompt_template, render_for_record
+from app.jobs.benchmarks.field_scoring import parse_field_schema
 from app.jobs.benchmarks.judge_metrics import (
     JUDGE_METRIC_IDS,
     InferenceJudge,
@@ -250,6 +251,9 @@ class BenchmarkRuntime:
         max_agent_steps: int = 8,
     ) -> None:
         self._payload = payload
+        self._field_schema = parse_field_schema(
+            payload.dataset.get("field_schema") if isinstance(payload.dataset, dict) else None
+        )
         self._prompt_template = parse_prompt_template(
             getattr(payload.eval_config, "prompt", None) if payload.eval_config else None
         )
@@ -652,6 +656,7 @@ class BenchmarkRuntime:
             actual_tools=actual_tools,
             metrics=metrics,
             matching_mode=matching_mode,
+            field_schema=self._field_schema,
         )
         if not self._judge_config or not any(metric in JUDGE_METRIC_IDS for metric in metrics):
             return score, None, None

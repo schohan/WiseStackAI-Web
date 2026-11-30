@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { readTaskFields } from "../../../../../lib/dataset-task-types";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
@@ -160,6 +161,11 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
+  const taskFields = readTaskFields(body);
+  if ("error" in taskFields) {
+    return jsonResponse({ error: taskFields.error, code: "VALIDATION_ERROR" }, 400);
+  }
+
   if (body.format !== "json" && body.format !== "csv" && body.format !== "jsonl") {
     return jsonResponse(
       { error: "format must be 'json', 'csv', or 'jsonl'", code: "VALIDATION_ERROR" },
@@ -195,6 +201,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
             ? body.description.trim()
             : undefined,
         format: format === "jsonl" ? "json" : format,
+        ...taskFields.value,
       },
       samples,
       {

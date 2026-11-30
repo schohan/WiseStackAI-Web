@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { readTaskFields } from "../../../../../../lib/dataset-task-types";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../lib/db-config";
 import {
@@ -11,6 +12,7 @@ import {
   DatasetNotFoundError,
   DatasetNameConflictError,
   DatasetInUseError,
+  type UpdateDatasetInput,
 } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 export const prerender = false;
@@ -126,6 +128,12 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     input.reviewStatus = "reviewed";
   }
 
+  const taskFields = readTaskFields(body);
+  if ("error" in taskFields) {
+    return jsonResponse({ error: taskFields.error, code: "VALIDATION_ERROR" }, 400);
+  }
+  Object.assign(input, taskFields.value);
+
   if (Object.keys(input).length === 0) {
     return jsonResponse(
       { error: "No updatable fields provided", code: "VALIDATION_ERROR" },
@@ -137,7 +145,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     const service = new GoldenDatasetService(db, orgId);
     const updated = await service.updateDataset(
       datasetOid,
-      input as { name?: string; description?: string; reviewStatus?: "reviewed" },
+      input as UpdateDatasetInput,
       {
         headers: request.headers,
         actorId: new ObjectId(session.user.id),

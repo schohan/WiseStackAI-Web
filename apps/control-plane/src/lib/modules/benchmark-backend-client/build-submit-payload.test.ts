@@ -255,4 +255,27 @@ describe("buildEvalSubmitPayload", () => {
 
     expect(buildEvalSubmitPayload(base).eval_config).not.toHaveProperty("prompt");
   });
+
+  it("sends extraction fields with the dataset, and omits them when none are defined", () => {
+    const benchmark = {
+      _id: new ObjectId(),
+      config: { metrics: ["field_accuracy"], runsPerSample: 1 },
+      modelIds: [new ObjectId()],
+    } as unknown as BenchmarkDocument;
+    const model = { _id: benchmark.modelIds[0], displayName: "Test Model", providerId: new ObjectId() } as ModelDocument;
+    const base = { benchmark, organizationId: new ObjectId(), samples: [testCase()], models: [model] };
+
+    const withFields = buildEvalSubmitPayload({
+      ...base,
+      fieldSchema: [
+        { name: "total", type: "money" },
+        { name: "line_items", type: "list" },
+      ],
+    });
+    expect(withFields.dataset.field_schema).toEqual([
+      { name: "total", type: "money" },
+      { name: "line_items", type: "list" },
+    ]);
+    expect(buildEvalSubmitPayload(base).dataset).not.toHaveProperty("field_schema");
+  });
 });

@@ -20,10 +20,17 @@ def _quality(scores: dict[str, float]) -> float:
     routing = scores.get("routing_ticket_pass")
     if routing is not None:
         return routing
+    fields = scores.get("field_accuracy")
+    if fields is not None:
+        return fields
     factual = scores.get("factual_correctness")
     if factual is not None:
         return factual
-    rankable = [value for metric, value in scores.items() if metric not in RANK_EXCLUDED_METRICS]
+    rankable = [
+        value
+        for metric, value in scores.items()
+        if metric not in RANK_EXCLUDED_METRICS and not metric.startswith("field:")
+    ]
     if not rankable:
         return 0.0
     return sum(rankable) / len(rankable)

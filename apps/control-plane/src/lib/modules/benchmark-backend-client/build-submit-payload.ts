@@ -34,6 +34,8 @@ export interface EvalSubmitPayload {
   run_id: string;
   dataset: {
     samples: GoldenDatasetSample[];
+    /** Extraction datasets: fields scored one by one by the execution plane. */
+    field_schema?: Array<{ name: string; type: string }>;
   };
   agent_config: {
     organization_id: string;
@@ -96,6 +98,8 @@ export function buildEvalSubmitPayload(input: {
   judgeModel?: ModelDocument | null;
   /** Pinned workspace prompt for this run. Omitted when nothing is pinned. */
   prompt?: BenchmarkPromptSnapshot | null;
+  /** Dataset fields for field_accuracy and line_item_f1. */
+  fieldSchema?: Array<{ name: string; type: string }>;
 }): EvalSubmitPayload {
   const { benchmark, organizationId, samples, models } = input;
   const config = benchmark.config;
@@ -163,6 +167,7 @@ export function buildEvalSubmitPayload(input: {
     run_id: benchmark._id.toString(),
     dataset: {
       samples,
+      ...(input.fieldSchema?.length ? { field_schema: input.fieldSchema.map(({ name, type }) => ({ name, type })) } : {}),
     },
     agent_config: {
       organization_id: organizationId.toString(),

@@ -167,6 +167,8 @@ export interface GoldenDatasetVersionDocument {
 
 // ── Dataset document ────────────────────────────────────────────────
 
+import type { DatasetField, DatasetTaskType } from "../../../../dataset-task-types";
+
 export interface GoldenDatasetDocument {
   _id: ObjectId;
   organizationId: ObjectId;
@@ -185,6 +187,10 @@ export interface GoldenDatasetDocument {
   isSample?: boolean;
   /** Stable id matching catalog entry / scenario (e.g. CONTENT_MODERATION). */
   sampleId?: string;
+  /** What the dataset tests; picks default metrics and review views. */
+  taskType?: DatasetTaskType;
+  /** Extraction datasets: fields each case's expected JSON holds, scored one by one. */
+  fieldSchema?: DatasetField[];
   currentVersion: number;
   versions: DatasetVersionRef[];
   format: DatasetFormat;
@@ -210,12 +216,16 @@ export interface CreateDatasetInput {
   format: DatasetFormat;
   isSample?: boolean;
   sampleId?: string;
+  taskType?: DatasetTaskType;
+  fieldSchema?: DatasetField[];
 }
 
 export interface UpdateDatasetInput {
   name?: string;
   description?: string;
   reviewStatus?: DatasetReviewStatus;
+  taskType?: DatasetTaskType;
+  fieldSchema?: DatasetField[];
 }
 
 // ── Tier limits (datasets per org) ──────────────────────────────────

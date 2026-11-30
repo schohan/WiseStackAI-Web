@@ -366,3 +366,37 @@ Spec: the "Workspace as Model Selector — UX Spec" doc, rollout phase 3. One pi
 - Not exercised end to end: a benchmark run with a pinned prompt (the test org has no credits or dataset). The payload, renderer and slot check are covered by tests.
 - Drift re-runs send the approved run's prompt version; runs with no pin behave as before.
 
+
+# Workspace model selector — phase 4: task types and field scoring
+
+Spec: "Datasets for real use cases" and rollout phase 4. No new infrastructure: scoring stays in the execution plane, results reuse the existing score maps.
+
+## Plan
+### Data
+- [x] Dataset gains `taskType`: `document_qa`, `field_extraction`, `classification`, `summarization`, `chat_agent`. Image Q&A waits for file inputs (phase 6).
+- [x] Extraction datasets gain `fieldSchema: [{ name, type }]`, type one of `text`, `number`, `money`, `date`, `list`. Suggested from the cases' expected JSON, editable.
+### Scoring (execution plane)
+- [x] Normalizers per type: text (case, spacing, trailing punctuation), number, money (symbols, separators, 2 decimals), date (common formats to ISO; an ambiguous date counts if either reading matches), list.
+- [x] `field_accuracy`: share of schema fields correct per case; each field also stored as `field:<name>` (1 or 0).
+- [x] `line_item_f1`: F1 over list fields, items matched after normalizing.
+- [x] Aggregation averages `field:*` keys per model, so the summary carries per-field accuracy.
+- [x] Run request carries `dataset.field_schema`; contract and TS mock updated (mock emits field scores for local dev).
+### Control plane
+- [x] Metric definitions for both metrics; extraction datasets default to field accuracy, line-item F1 and JSON validity.
+- [x] A run stops before it starts when an extraction dataset has no fields, or a case's expected output isn't a JSON object.
+### UI
+- [x] Task-type picker as the first question when creating a dataset (upload, generate, template).
+- [x] Field editor on extraction datasets (name, type), pre-filled from the cases.
+- [x] Results: field × model grid (rows are fields, columns models, % correct, best per row marked).
+### Verify
+- [x] TS and Python tests for normalizers, metrics, aggregation and run checks; type check; Python suite; browser: create an extraction dataset, edit fields, see the grid on a mock run.
+
+## Review
+- Unit tests: 1,098 pass with the same 13 pre-existing failures. New: task types and field lists, suggestions, run checks, payload `field_schema`, grid rows.
+- Python: 142 pass, 9 new (normalizers, field and line-item scores, aggregation, ranking by field accuracy).
+- Type check: 78 errors, identical per file to before phase 4.
+- Browser (org2 test admin): the upload drawer opens with "What are you testing?"; a receipt dataset suggests merchant/text, date/date, total/money, line_items/list and saves them.
+- Templates set a task type from their dataset family (rag, safety, agent/conversation); extraction is never guessed because it needs fields.
+- Not exercised end to end: a scored run and the grid on screen. The reset database has no promoted catalog models (15 staged models await promotion by a superadmin), so no benchmark can pick models. Payload, scoring, mock output and grid rows are covered by tests.
+- Organization 2 has 200 local play credits (admin_grant) for that check.
+

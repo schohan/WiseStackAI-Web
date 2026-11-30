@@ -19,6 +19,9 @@ const MAX_ROW_CRITERIA_METRICS = 8;
 export interface DatasetMetricsInput {
 	isSample?: boolean;
 	sampleId?: string;
+	/** Extraction datasets with fields default to field-level scoring. */
+	taskType?: string;
+	fieldSchema?: Array<{ name: string; type: string }>;
 }
 
 /** Normalize metric id for comparison. */
@@ -145,6 +148,10 @@ export function inferSuggestedMetrics(
 	dataset: DatasetMetricsInput,
 	versionSamples?: GoldenDatasetSample[],
 ): string[] {
+	if (dataset.taskType === "field_extraction" && dataset.fieldSchema?.length) {
+		const lists = dataset.fieldSchema.some((field) => field.type === "list");
+		return lists ? ["field_accuracy", "line_item_f1", "formatCompliance"] : ["field_accuracy", "formatCompliance"];
+	}
 	if (versionSamples?.length && versionSamples.every((sample) =>
 		sample.kind === "structured_output" && sample.expected.type === "equals"
 		&& parseTicketRoutingOutput(sample.expected.value) !== null

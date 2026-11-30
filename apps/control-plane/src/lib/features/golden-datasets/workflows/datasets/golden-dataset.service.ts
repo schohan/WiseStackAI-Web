@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { taskTypeForFamily } from "../../../../dataset-task-types";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
@@ -180,6 +181,7 @@ export class GoldenDatasetService {
       format: "json",
       isSample: true,
       sampleId: input.sampleId,
+      taskType: taskTypeForFamily(parsed.length > 0 ? profileSamples(parsed).family : undefined),
     };
 
     return this.createDataset(createInput, parsed, ctx);
