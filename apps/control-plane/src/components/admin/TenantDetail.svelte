@@ -65,6 +65,7 @@
 			override: number | null;
 			effective: number;
 		};
+		fileRetentionDays: number | null;
 		featureFlags: OperationalFlagState[];
 		apiRateLimitPerMinute: OperationalNumberState;
 		maintenanceWindowCron: OperationalStringState;
@@ -133,6 +134,8 @@
 	let opsError = $state<string | null>(null);
 	let retentionMode = $state<"default" | "override">("default");
 	let retentionWeeks = $state(1);
+	let fileRetentionMode = $state<"keep" | "days">("keep");
+	let fileRetentionDays = $state(90);
 	let rateMode = $state<"default" | "override">("default");
 	let rateLimit = $state(60);
 	let maintenanceMode = $state<"default" | "override">("default");
@@ -142,6 +145,8 @@
 	function syncOpsForm(ops: OrganizationOperationalView) {
 		retentionMode = ops.auditLogRetention.override != null ? "override" : "default";
 		retentionWeeks = ops.auditLogRetention.override ?? ops.auditLogRetention.planDefault;
+		fileRetentionMode = ops.fileRetentionDays != null ? "days" : "keep";
+		fileRetentionDays = ops.fileRetentionDays ?? 90;
 		rateMode = ops.apiRateLimitPerMinute.override != null ? "override" : "default";
 		rateLimit = ops.apiRateLimitPerMinute.override ?? ops.apiRateLimitPerMinute.planOrPlatformDefault;
 		maintenanceMode = ops.maintenanceWindowCron.override != null ? "override" : "default";
@@ -263,6 +268,8 @@
 			const body: Record<string, unknown> = {
 				auditLogRetentionWeeks:
 					retentionMode === "override" ? Math.max(1, Math.floor(retentionWeeks)) : null,
+				fileRetentionDays:
+					fileRetentionMode === "days" ? Math.max(1, Math.floor(fileRetentionDays)) : null,
 				apiRateLimitPerMinute:
 					rateMode === "override" ? Math.max(1, Math.floor(rateLimit)) : null,
 				maintenanceWindowCron:
@@ -996,6 +1003,22 @@
 										{/if}
 									</div>
 									<div class="form-group">
+										<label for="ops-file-retention-mode" class="form-label">Uploaded case files</label>
+										<select id="ops-file-retention-mode" bind:value={fileRetentionMode} class="form-select">
+											<option value="keep">Keep until deleted</option>
+											<option value="days">Delete after a number of days</option>
+										</select>
+										{#if fileRetentionMode === "days"}
+											<input
+												type="number"
+												min="1"
+												bind:value={fileRetentionDays}
+												class="form-input"
+												aria-label="Days to keep uploaded case files"
+											/>
+										{/if}
+									</div>
+									<div class="form-group">
 										<label for="ops-rate-mode" class="form-label">API rate limit / minute</label>
 										<select id="ops-rate-mode" bind:value={rateMode} class="form-select">
 											<option value="default">Default ({org.operational.apiRateLimitPerMinute.planOrPlatformDefault})</option>
@@ -1036,6 +1059,12 @@
 											{:else}
 												<span class="text-xs text-slate-500">Plan default</span>
 											{/if}
+										</dd>
+									</div>
+									<div>
+										<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Uploaded case files</dt>
+										<dd class="mt-1 text-slate-900 dark:text-white">
+											{org.operational.fileRetentionDays != null ? `Deleted after ${org.operational.fileRetentionDays} days` : "Kept until deleted"}
 										</dd>
 									</div>
 									<div>

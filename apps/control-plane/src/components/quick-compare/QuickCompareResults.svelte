@@ -1,5 +1,6 @@
 <script lang="ts">
 	import "../../styles/features/quick-compare.css";
+	import SaveAsTestCase from "./SaveAsTestCase.svelte";
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import MatchFlowNav from "../shared/MatchFlowNav.svelte";
@@ -200,6 +201,14 @@
 	}
 
 	const successfulModels = $derived(trial ? successfulFrom(trial) : []);
+	/** The preferred output when one is recorded, else the first answer, to start a saved case from. */
+	const suggestedCaseAnswer = $derived.by(() => {
+		if (!trial) return "";
+		const preferred = trial.winnerInferenceId
+			? trial.outputs.find((output) => output.inferenceId === trial?.winnerInferenceId)?.text
+			: undefined;
+		return preferred ?? trial.outputs.find((output) => output.text && !output.error)?.text ?? "";
+	});
 
 	const hasJudgeVotes = $derived(judgments.some((j) => j.rater === "llm_judge"));
 	const hasHumanVotes = $derived(judgments.some((j) => j.rater === "user"));
@@ -757,6 +766,7 @@
 	]);
 
 	const matchTitle = $derived(trial ? trial.name?.trim() || matchDisplayTitle(trial.prompt) : "Quick Compare results");
+	const canSaveCase = $derived(canCreateBenchmark && trial?.status === "completed" && flowStep === "results");
 	const canCreateBenchmarkDraft = $derived(
 		canCreateBenchmark && !!activeTeamId && trial?.status === "completed" && flowStep === "results",
 	);
@@ -781,6 +791,17 @@
 </script>
 
 {#snippet benchmarkAction()}
+	{#if trial && canSaveCase}
+		<div class="mb-3">
+			<SaveAsTestCase
+				{orgId}
+				teamId={activeTeamId}
+				matchId={trial._id}
+				suggestedAnswer={suggestedCaseAnswer}
+				hasAttachment={Boolean(trial.attachment)}
+			/>
+		</div>
+	{/if}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 		<button type="button" class="btn btn--secondary" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
 			{creatingBenchmark ? "Creating draft…" : "Create benchmark"}
@@ -912,6 +933,17 @@
 									<p class="mb-2 text-xs text-slate-600 dark:text-slate-400">Completed · {trial.categoryId.replace(/-/g, " ")}</p>
 								{/if}
 								<p class="wrap-anywhere whitespace-pre-wrap">{trial.prompt}</p>
+								{#if trial.attachment}
+									{@const fileUrl = `/api/orgs/${orgId}/datasets/files/${trial.attachment.fileId}`}
+									<p class="mt-3 font-medium">Attached file</p>
+									{#if trial.attachment.mimeType.startsWith("image/")}
+										<a href={fileUrl} target="_blank" rel="noopener">
+											<img src={fileUrl} alt="Attached: {trial.attachment.name}" class="mt-1 max-h-64 rounded border border-slate-200 dark:border-gray-700" />
+										</a>
+									{:else}
+										<a href={fileUrl} target="_blank" rel="noopener" class="link">{trial.attachment.name}</a>
+									{/if}
+								{/if}
 								{#if trial.context}
 									<p class="mt-3 font-medium">Context</p>
 									<p class="wrap-anywhere whitespace-pre-wrap">{trial.context}</p>

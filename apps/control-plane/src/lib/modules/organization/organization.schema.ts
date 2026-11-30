@@ -57,6 +57,11 @@ export interface OrganizationOperationalSettings {
    * Absent or null → use plan default from DEFAULT_AUDIT_LOG_RETENTION_WEEKS.
    */
   auditLogRetentionWeeks?: number | null;
+  /**
+   * Days to keep files attached to test cases and Quick Compares. Absent or null keeps them
+   * until they are deleted; expired files are removed from storage by the maintenance worker.
+   */
+  fileRetentionDays?: number | null;
 }
 
 export interface OrganizationSettings {

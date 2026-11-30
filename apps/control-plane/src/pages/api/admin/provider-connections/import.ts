@@ -4,6 +4,7 @@ import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import { ProviderConnectionValidationError } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.schema";
 import { ProviderConnectionService } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.service";
+import { ProviderSourceImportService } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-source-import.service";
 
 export const prerender = false;
 
@@ -30,10 +31,20 @@ export async function POST({ request }: APIContext): Promise<Response> {
   }
 
   try {
-    const result = await new ProviderConnectionService(db).importConnections(body, {
+    const ctx = {
       headers: request.headers,
       actorId: new ObjectId(session.user.id),
-    });
+    };
+    if (body && typeof body === "object" && "document" in body && "mode" in body && !("providers" in body)) {
+      const importer = new ProviderSourceImportService(db);
+      if (body.mode === "preview") return jsonResponse(await importer.preview(body.document));
+      if (body.mode === "apply") {
+        const selection = "selection" in body ? body.selection : undefined;
+        return jsonResponse(await importer.apply(body.document, selection, ctx));
+      }
+      throw new ProviderConnectionValidationError("Import mode must be preview or apply");
+    }
+    const result = await new ProviderConnectionService(db).importConnections(body, ctx);
     return jsonResponse(result);
   } catch (err) {
     if (err instanceof ProviderConnectionValidationError) {

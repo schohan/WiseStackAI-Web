@@ -1,0 +1,275 @@
+{
+  "id": "RECEIPT_EXTRACTION",
+  "title": "Receipt extraction \u2014 Sample",
+  "description": "Photos of store receipts. Models read the image and return the merchant, date, total and line items as JSON, scored field by field.",
+  "category": "Documents",
+  "taskType": "field_extraction",
+  "fieldSchema": [
+    {
+      "name": "merchant",
+      "type": "text"
+    },
+    {
+      "name": "date",
+      "type": "date"
+    },
+    {
+      "name": "total",
+      "type": "money"
+    },
+    {
+      "name": "line_items",
+      "type": "list"
+    }
+  ],
+  "evaluationCriteria": [
+    "field_accuracy",
+    "line_item_f1"
+  ],
+  "samples": [
+    {
+      "id": "receipt_extraction-01",
+      "kind": "structured_output",
+      "input": "Extract the merchant, date, total and line items from this receipt. Return JSON with keys merchant, date (YYYY-MM-DD), total and line_items (each with name and price).",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "merchant": "Blue Bottle Coffee",
+          "date": "2026-03-04",
+          "total": "$12.50",
+          "line_items": [
+            {
+              "name": "Latte",
+              "price": "5.50"
+            },
+            {
+              "name": "Croissant",
+              "price": "7.00"
+            }
+          ]
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "RECEIPT_EXTRACTION"
+      },
+      "tags": [
+        "receipt_extraction",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-01.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "receipt_extraction-02",
+      "kind": "structured_output",
+      "input": "Extract the merchant, date, total and line items from this receipt. Return JSON with keys merchant, date (YYYY-MM-DD), total and line_items (each with name and price).",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "merchant": "Green Leaf Market",
+          "date": "2026-04-11",
+          "total": "$14.69",
+          "line_items": [
+            {
+              "name": "Apples 1.2kg",
+              "price": "4.20"
+            },
+            {
+              "name": "Oat milk",
+              "price": "3.99"
+            },
+            {
+              "name": "Sourdough loaf",
+              "price": "6.50"
+            }
+          ]
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "RECEIPT_EXTRACTION"
+      },
+      "tags": [
+        "receipt_extraction",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-02.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "receipt_extraction-03",
+      "kind": "structured_output",
+      "input": "Extract the merchant, date, total and line items from this receipt. Return JSON with keys merchant, date (YYYY-MM-DD), total and line_items (each with name and price).",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "merchant": "Noodle House",
+          "date": "2026-05-02",
+          "total": "$48.48",
+          "line_items": [
+            {
+              "name": "Ramen x2",
+              "price": "31.00"
+            },
+            {
+              "name": "Gyoza",
+              "price": "9.50"
+            },
+            {
+              "name": "Iced tea",
+              "price": "4.00"
+            }
+          ]
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "RECEIPT_EXTRACTION"
+      },
+      "tags": [
+        "receipt_extraction",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-03.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "receipt_extraction-04",
+      "kind": "structured_output",
+      "input": "Extract the merchant, date, total and line items from this receipt. Return JSON with keys merchant, date (YYYY-MM-DD), total and line_items (each with name and price).",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "merchant": "City Hardware",
+          "date": "2026-02-19",
+          "total": "$43.83",
+          "line_items": [
+            {
+              "name": "Wood screws",
+              "price": "8.75"
+            },
+            {
+              "name": "Hammer",
+              "price": "24.99"
+            },
+            {
+              "name": "Sandpaper pack",
+              "price": "6.25"
+            }
+          ]
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "RECEIPT_EXTRACTION"
+      },
+      "tags": [
+        "receipt_extraction",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-04.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "receipt_extraction-05",
+      "kind": "structured_output",
+      "input": "Extract the merchant, date, total and line items from this receipt. Return JSON with keys merchant, date (YYYY-MM-DD), total and line_items (each with name and price).",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "merchant": "Sunrise Pharmacy",
+          "date": "2026-06-23",
+          "total": "$16.76",
+          "line_items": [
+            {
+              "name": "Ibuprofen 200mg",
+              "price": "9.99"
+            },
+            {
+              "name": "Bandages",
+              "price": "5.49"
+            }
+          ]
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "RECEIPT_EXTRACTION"
+      },
+      "tags": [
+        "receipt_extraction",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-05.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "receipt_extraction-06",
+      "kind": "structured_output",
+      "input": "Extract the merchant, date, total and line items from this receipt. Return JSON with keys merchant, date (YYYY-MM-DD), total and line_items (each with name and price).",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "merchant": "Taqueria El Sol",
+          "date": "2026-07-08",
+          "total": "$23.94",
+          "line_items": [
+            {
+              "name": "Burrito",
+              "price": "13.50"
+            },
+            {
+              "name": "Chips & salsa",
+              "price": "4.75"
+            },
+            {
+              "name": "Horchata",
+              "price": "3.75"
+            }
+          ]
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "RECEIPT_EXTRACTION"
+      },
+      "tags": [
+        "receipt_extraction",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-06.png",
+          "mimeType": "image/png"
+        }
+      ]
+    }
+  ]
+}

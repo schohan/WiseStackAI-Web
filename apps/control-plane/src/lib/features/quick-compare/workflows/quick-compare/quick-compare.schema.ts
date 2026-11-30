@@ -106,6 +106,8 @@ export interface QuickCompareDocument {
   name?: string;
   prompt: string;
   context?: string;
+  /** An image or PDF page sent with the prompt. Only models that read images run. */
+  attachment?: { fileId: string; name: string; mimeType: string };
   promptTemplateId?: ObjectId;
   promptTemplateEdited?: boolean;
   /** Prompt version the text came from (the workspace pin when it started from there). */
@@ -169,6 +171,8 @@ export interface CreateQuickCompareInput {
   name?: string;
   prompt: string;
   context?: string;
+  /** A case file (see CaseFileService) to send with the prompt. */
+  attachmentFileId?: string;
   promptTemplateId?: string;
   promptTemplateVersion?: number;
   promptVariables?: Record<string, string>;

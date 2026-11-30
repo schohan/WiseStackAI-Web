@@ -461,3 +461,101 @@ Out of scope: evaluating chunking or embeddings (spec), image or file inputs (ph
   - A scored benchmark run: no models are configured, so `citation_accuracy` is tested in Python but not on screen.
   - Live generation against a real model: tested with a fake model client only.
   - The console showed earlier 400/409 responses during the generation flow (409 is the "results not ready" poll). Every request on the saved datasets' pages returns 200.
+
+---
+
+# Phase 6: Document inputs and wizard cleanup
+
+Spec: "Workspace as Model Selector — UX Spec", Rollout phase 6, and the "Extraction requirements" and "Quick Compare with attachments" sections.
+
+**Today:**
+- Cases, Quick Compares and every message path in both execution planes carry text only.
+- File storage is local-only, and its download URLs are `file://`, which the execution plane cannot fetch.
+- No model capability reaches the pickers except the derived "Vision" label.
+- There is no workspace-level shortlist field.
+
+The phase is large, so it ships in two parts. Each part works on its own.
+
+## Part A: images in, end to end
+### Storage
+- [ ] Images (PNG, JPEG, WebP, GIF) and PDF pages are allowed as case files.
+- [ ] Files get a download link for the execution plane that works in local dev:
+  - a control-plane route serving the file behind a short-lived signed token (HMAC, expiry), in place of `file://`;
+  - in production, the provider's own signed URL, the same way.
+- [ ] S3 provider (`FILE_STORAGE_PROVIDER=s3`): put, read, delete and presigned get, using the AWS SDK. Region, bucket and credentials come from the environment. (See open question 1.)
+- [ ] Retention: an organisation setting, "Keep uploaded files for N days", empty meaning forever. A daily cleanup deletes expired files, and the cases that used them keep their text. Edited where audit-log retention is edited today.
+### Cases and runs
+- [ ] A case can hold `files: [{fileId, name, mimeType}]` next to its text. Users may add their own OCR text so text-only models can be tested too.
+- [ ] The run payload carries each case's files as download URLs, with the contract, Zod, Pydantic and TS mock updated.
+- [ ] The execution plane fetches each file once per run and sends it as an image part (`image_url` with a data URL) in the user message.
+  - `RuntimeMessage.content` becomes text or a list of parts.
+  - This covers the template path, the case-message path and the single-shot `chat_completion` path, for OpenAI-style and Anthropic adapters.
+- [ ] A run stops before it starts when an image case meets a model that can't take images. The error names the models.
+### Models
+- [ ] The picker shows a "Reads images" badge. When the dataset or Quick Compare has images, models without image input are hidden, with a count and a "why".
+- [ ] "Reads images" comes from the model's input modalities, already ingested from OpenRouter.
+### Task type and Quick Compare
+- [ ] New task type "Ask about an image": image, question and reference answer. Default metrics are factual correctness and answer relevancy.
+- [ ] Quick Compare takes one attached image or PDF page, with the question in the prompt. Only image-capable models are offered.
+- [ ] "Save as test case" on a Quick Compare creates, or appends to, an "Ask about an image" dataset, or an extraction dataset when one is picked. It saves the file, the prompt and the chosen output as the reference.
+### Samples
+- [ ] Gallery samples: Receipt extraction, Invoice extraction and Image Q&A, beside Document Q&A.
+  - The images are small generated documents bundled with the app.
+  - The catalog stops requiring a benchmark scenario for every sample.
+### Verify
+- [ ] Unit tests for: signed tokens; S3 provider (mocked client); case files in payloads; message parts (both adapters); the capability filter; the run check; save as test case; the samples.
+- [ ] Type check; full suite against the baseline.
+- [ ] Browser:
+  - import the Receipt sample and open a case;
+  - Quick Compare with a receipt image on the mock;
+  - save it as a test case;
+  - check that the picker hides models that can't read images.
+
+## Part B: labelling and wizard cleanup
+### Batch upload and labelling (extraction)
+- [ ] Batch upload of document images into an extraction dataset, up to 50 per batch.
+- [ ] A vision model (the organisation's platform model) pre-fills each case's fields from the field list, through the synthesis job path, so the mock covers it locally.
+- [ ] Labelling screen: the image on the left, pre-filled fields on the right, plus a "Mark reviewed" control and next/previous navigation.
+  - Each case gets its own review flag (`reviewed`).
+  - The dataset shows how many cases are reviewed.
+  - A benchmark warns when it uses unreviewed cases.
+### Benchmark wizard
+- [ ] Drop the Details step.
+  - The wizard opens on Models.
+  - The name defaults to "<workspace> benchmark <date>", and both name and description can be edited on the Run step.
+  - The steps' guards and tests are updated.
+- [ ] Pre-select the shortlist: the models recorded as Quick Compare winners in this workspace; if none, the models from its latest Quick Compare. (See open question 2.)
+- [ ] Retire `WorkspaceFlowExplainer` (the "What is a scenario workspace?" card) and the Details step's helper line; the stage bar now carries that guidance.
+### Verify
+- [ ] Unit tests for: batch pre-fill (mock), per-case review flag, the wizard steps, and shortlist pre-selection.
+- [ ] Browser:
+  - batch-upload receipts;
+  - label one case and mark it reviewed;
+  - create a benchmark that opens on Models with the shortlist pre-selected.
+
+## Decisions (2026-11-30)
+1. Build the S3 provider in Part A, adding `@aws-sdk/client-s3` and `@aws-sdk/s3-request-presigner`.
+2. Pre-select the shortlist from Quick Compare winners, falling back to the latest Quick Compare's models. No new workspace field.
+3. Deliver in two parts, checking in after Part A.
+
+## Registry Sources UX review (2026-11-30)
+
+- [x] Open the Sources tab and inspect the add form, import control, empty state, and review queue.
+- [x] Verify the JSON upload contract, credential routing, and app seeding path for a provider preset catalog.
+- [x] Prioritize workflow improvements and record verification limits.
+
+**Review.** Put a schema-backed example and template next to Import JSON, with a validation preview before applying changes by slug. Lead with a seeded provider picker, save new sources inactive, and verify credentials and discovery before activation. Use the source list to surface the latest sync outcome and link to staged models. Load validated preset records from `config/provider-source-presets.json` through a versioned seed. Keep connection credentials and active source settings outside the preset catalog.
+
+**Verification.** Reviewed the signed-in Sources page and adjacent Review queue. The live source list was empty, so populated row behavior was checked in code. No uploads or source changes were made on the running app. The three targeted test files passed all 17 tests with an ephemeral MongoDB where required.
+
+## Registry Sources UX implementation (2026-11-30)
+
+- [x] Seed a validated, credential-free provider preset catalog and expose it to Sources.
+- [x] Add the import example and template, server-side preview, and explicit update selection.
+- [x] Lead setup with presets, save inactive, verify the connection, and explain activation and routing.
+- [x] Surface latest sync outcomes, actionable source states, and the review handoff.
+- [x] Verify the changes with focused tests, type checks, and the local browser.
+
+**Review.** The seven configured presets are served from records created by seed 024. OpenRouter, Anthropic, and Artificial Analysis are selectable. The four other presets explain what remains to verify. The guided importer previews changes by slug and checks revisions before applying explicitly selected updates. Connection checks verify credentials and catalog discovery. Activation checks the tested revision and explains the routing impact. Source rows show sync attempts, last successes, and pending review actions.
+
+**Verification.** Applied seed 024 and migration 035 on the local development database. The production build and 69 focused tests passed. The signed-in browser showed the preset search, prefilled OpenRouter setup, and JSON example. Chrome's local file access blocked automated file selection. A local UI fixture verified preview, opt-in updates, row errors, and the activation flow. The repository-wide Astro check reports existing type errors.

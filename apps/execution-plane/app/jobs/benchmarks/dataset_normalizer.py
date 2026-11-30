@@ -35,6 +35,8 @@ class NormalizedRecord:
     observed_contexts: list[str] = field(default_factory=list)
     expected_labels: dict[str, str] = field(default_factory=dict)
     answerable: bool | None = None
+    # Images or PDF pages, with download links: (name, mime_type, url).
+    files: tuple[tuple[str, str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -155,6 +157,20 @@ def _reference_contexts(row: dict[str, Any]) -> list[str]:
     return []
 
 
+def _case_files(raw: Any) -> tuple[tuple[str, str, str], ...]:
+    if not isinstance(raw, list):
+        return ()
+    files = []
+    for item in raw:
+        if not isinstance(item, dict):
+            continue
+        url, mime = item.get("url"), item.get("mimeType", item.get("mime_type"))
+        name = item.get("name") if isinstance(item.get("name"), str) and item.get("name") else "file"
+        if isinstance(url, str) and url and isinstance(mime, str) and mime:
+            files.append((name, mime, url))
+    return tuple(files)
+
+
 def _reference_answer(row: dict[str, Any], expected: dict[str, Any]) -> str:
     direct = row.get("reference")
     if isinstance(direct, str) and direct.strip():
@@ -270,6 +286,7 @@ def _record_from_case(index: int, row: dict[str, Any]) -> tuple[NormalizedRecord
             observed_contexts=_observed_contexts(row),
             expected_labels=_expected_labels(row),
             answerable=row.get("answerable") if isinstance(row.get("answerable"), bool) else None,
+            files=_case_files(row.get("files")),
         ),
         None,
     )

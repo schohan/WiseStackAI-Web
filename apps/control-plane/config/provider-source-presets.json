@@ -1,0 +1,82 @@
+[
+  {
+    "id": "openrouter",
+    "name": "OpenRouter",
+    "description": "Discover and run models from multiple inference providers through one account.",
+    "kind": "inference",
+    "availability": "available",
+    "docsUrl": "https://openrouter.ai/docs/api_reference/authentication",
+    "defaults": {
+      "slug": "openrouter",
+      "adapter": "openrouter",
+      "apiBaseUrl": "https://openrouter.ai/api/v1",
+      "modelsUrl": "https://openrouter.ai/api/v1/models",
+      "website": "https://openrouter.ai"
+    }
+  },
+  {
+    "id": "anthropic",
+    "name": "Anthropic",
+    "description": "Connect directly to Anthropic for Claude model discovery and inference.",
+    "kind": "inference",
+    "availability": "available",
+    "docsUrl": "https://platform.claude.com/docs/en/api/models/list",
+    "defaults": {
+      "slug": "anthropic",
+      "adapter": "anthropic",
+      "catalogProviderSlug": "anthropic",
+      "apiBaseUrl": "https://api.anthropic.com/v1",
+      "modelsUrl": "https://api.anthropic.com/v1/models",
+      "website": "https://www.anthropic.com"
+    }
+  },
+  {
+    "id": "artificial-analysis",
+    "name": "Artificial Analysis",
+    "description": "Enrich staged models with independent benchmark, pricing, and performance data.",
+    "kind": "enrichment",
+    "availability": "available",
+    "docsUrl": "https://artificialanalysis.ai/data-api/docs",
+    "defaults": {
+      "slug": "artificial-analysis",
+      "adapter": "artificial-analysis",
+      "website": "https://artificialanalysis.ai"
+    }
+  },
+  {
+    "id": "amazon-bedrock",
+    "name": "Amazon Bedrock",
+    "description": "Run foundation models in an AWS region.",
+    "kind": "inference",
+    "availability": "unavailable",
+    "unavailableReason": "Direct setup needs a verified regional endpoint, AWS authentication, and model discovery.",
+    "docsUrl": "https://docs.aws.amazon.com/bedrock/latest/userguide/endpoints.html"
+  },
+  {
+    "id": "azure-openai",
+    "name": "Azure OpenAI",
+    "description": "Run models deployed to your Azure OpenAI resource.",
+    "kind": "inference",
+    "availability": "unavailable",
+    "unavailableReason": "Direct setup needs verified Azure authentication and discovery of resource-specific model deployments.",
+    "docsUrl": "https://learn.microsoft.com/en-us/azure/ai-foundry/openai/api-version-lifecycle"
+  },
+  {
+    "id": "google-vertex-ai",
+    "name": "Google Cloud Vertex AI",
+    "description": "Run Gemini and other models in your Google Cloud project.",
+    "kind": "inference",
+    "availability": "unavailable",
+    "unavailableReason": "Direct setup needs verified Google Cloud authentication and model discovery by project and location.",
+    "docsUrl": "https://docs.cloud.google.com/vertex-ai/generative-ai/docs/samples/generativeaionvertexai-gemini-chat-completions-non-streaming"
+  },
+  {
+    "id": "nebius-token-factory",
+    "name": "Nebius Token Factory",
+    "description": "Run open models through an OpenAI-compatible inference API.",
+    "kind": "inference",
+    "availability": "unavailable",
+    "unavailableReason": "Model discovery and inference through the OpenAI-compatible adapter still need verification.",
+    "docsUrl": "https://dev.nebius.com/token-factory"
+  }
+]

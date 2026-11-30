@@ -14,6 +14,7 @@
 		catalogModelMatchesRange,
 	} from "../../lib/find/catalog-model-filter";
 	import { catalogModelToRow } from "../../lib/find/catalog-model-rows";
+	import { modelReadsImages } from "../../lib/model-image-input";
 	import type { PresetMatchResult } from "../../lib/find";
 	import CapabilityFilterTiers from "../shared/CapabilityFilterTiers.svelte";
 	import FilterSlider from "../registry/FilterSlider.svelte";
@@ -66,6 +67,8 @@
 		modelsDetail?: string;
 		/** Shown on the models step so the prompt stays in view while choosing models. */
 		promptPreview?: string;
+		/** The cases or the Quick Compare have images: offer only models that read images. */
+		requireImageInput?: boolean;
 	}
 
 	let {
@@ -94,7 +97,13 @@
 		promptDetail,
 		modelsDetail,
 		promptPreview = "",
+		requireImageInput = false,
 	}: Props = $props();
+
+	const imageModelIds = $derived(
+		new Set(allModels.filter((model) => modelReadsImages({ capabilities: model.capabilities })).map((model) => model._id)),
+	);
+	const hiddenForImages = $derived(requireImageInput ? allModels.length - imageModelIds.size : 0);
 
 	let discoveryCategories = $state<DiscoveryCategory[]>([]);
 	let categoryId = $state("");
@@ -156,11 +165,12 @@
 		return !tasks || matchesDiscoveryTasks(tasks, model.discoveryCapabilities ?? []);
 	}
 	const rangeModels = $derived(allModels.filter((model) =>
-		!showRangeFilters || catalogModelMatchesRange(model, {
+		(!requireImageInput || imageModelIds.has(model._id)) &&
+		(!showRangeFilters || catalogModelMatchesRange(model, {
 			minContextTokens,
 			maxPriceInput: maxPriceInputCap,
 			maxPriceOutput: maxPriceOutputCap,
-		}),
+		})),
 	));
 	const filteredModels = $derived(rangeModels.filter((model) =>
 		matchesDiscovery(model) && catalogCapabilitiesMatchFilters(model.capabilities ?? [], capabilityFilters),
@@ -551,6 +561,8 @@
 							{#if lastMatchingRefinement?.categoryId === categoryId && lastMatchingRefinement?.taskId === taskId}
 								<button type="button" class="ml-2 text-xs font-medium text-primary hover:underline" onclick={restoreLastMatchingRefinement}>Restore last matching filters</button>
 							{/if}
+						{:else if hiddenForImages > 0}
+							No models that read images are available. {hiddenForImages} {hiddenForImages === 1 ? "model is" : "models are"} hidden because {hiddenForImages === 1 ? "it can't" : "they can't"} read images.
 						{:else}
 							No models available.
 						{/if}
@@ -591,6 +603,11 @@
 										<span class="text-xs text-slate-500 dark:text-slate-400"
 											>{match.providerName}</span
 										>
+										{#if imageModelIds.has(match.modelId)}
+											<span class="rounded-full bg-sky-100 px-1.5 py-0.5 text-[11px] font-medium text-sky-800 dark:bg-sky-900/40 dark:text-sky-200">
+												Reads images
+											</span>
+										{/if}
 									</div>
 									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
 										{formatPrice(match.pricing)} / 1K · {formatContextWindow(match.contextWindow)} ctx
@@ -599,6 +616,11 @@
 							</button>
 						{/each}
 					</div>
+					{#if hiddenForImages > 0}
+						<p class="border-t border-slate-100 px-4 py-2 text-xs text-slate-500 dark:border-gray-800 dark:text-slate-400" role="note">
+							{hiddenForImages} {hiddenForImages === 1 ? "model is" : "models are"} hidden because {hiddenForImages === 1 ? "it can't" : "they can't"} read images.
+						</p>
+					{/if}
 				{/if}
 			</div>
 		</div>

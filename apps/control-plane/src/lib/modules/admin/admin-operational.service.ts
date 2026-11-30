@@ -48,6 +48,8 @@ export interface OrganizationOperationalView {
     override: number | null;
     effective: number;
   };
+  /** Null keeps case files until they are deleted. */
+  fileRetentionDays: number | null;
   featureFlags: OperationalFlagState[];
   apiRateLimitPerMinute: OperationalNumberState;
   maintenanceWindowCron: OperationalStringState;
@@ -56,6 +58,8 @@ export interface OrganizationOperationalView {
 export interface UpdateOrganizationOperationalInput {
   /** Positive weeks to override; null clears override. */
   auditLogRetentionWeeks?: number | null;
+  /** Positive days to keep case files; null keeps them. */
+  fileRetentionDays?: number | null;
   /** Per-flag boolean override; null clears that org override. */
   featureFlags?: Partial<Record<FeatureFlagKey, boolean | null>>;
   /** Positive integer override; null clears. */
@@ -120,6 +124,7 @@ export async function buildOrganizationOperationalView(
       override: overrideWeeks,
       effective: resolveAuditLogRetentionWeeks(org),
     },
+    fileRetentionDays: positiveInteger(org.settings?.operational?.fileRetentionDays),
     featureFlags,
     apiRateLimitPerMinute: rate,
     maintenanceWindowCron: maintenance,
@@ -142,14 +147,19 @@ export async function updateOrganizationOperational(
 
   validateOperationalInput(input);
 
-  if (input.auditLogRetentionWeeks !== undefined) {
+  if (input.auditLogRetentionWeeks !== undefined || input.fileRetentionDays !== undefined) {
     const operational: OrganizationOperationalSettings = {
       ...(org.settings?.operational ?? {}),
     };
     if (input.auditLogRetentionWeeks === null) {
       delete operational.auditLogRetentionWeeks;
-    } else {
+    } else if (input.auditLogRetentionWeeks !== undefined) {
       operational.auditLogRetentionWeeks = input.auditLogRetentionWeeks;
+    }
+    if (input.fileRetentionDays === null) {
+      delete operational.fileRetentionDays;
+    } else if (input.fileRetentionDays !== undefined) {
+      operational.fileRetentionDays = input.fileRetentionDays;
     }
     await orgService.updateOrganization(
       orgId,
@@ -216,7 +226,14 @@ export class OrgOperationalNotFoundError extends Error {
   }
 }
 
+function positiveInteger(value: unknown): number | null {
+  return typeof value === "number" && Number.isInteger(value) && value > 0 ? value : null;
+}
+
 function validateOperationalInput(input: UpdateOrganizationOperationalInput): void {
+  if (input.fileRetentionDays !== undefined && input.fileRetentionDays !== null && positiveInteger(input.fileRetentionDays) === null) {
+    throw new ConfigValidationError("fileRetentionDays must be a positive integer or null");
+  }
   if (input.auditLogRetentionWeeks !== undefined && input.auditLogRetentionWeeks !== null) {
     if (
       typeof input.auditLogRetentionWeeks !== "number" ||

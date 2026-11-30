@@ -9,6 +9,14 @@ import {
   type RegistryRefreshTrigger,
 } from "./registry-refresh.schema";
 
+export interface LatestSourceRefreshJob {
+  jobId: ObjectId;
+  status: RegistryRefreshJobStatus;
+  at: Date;
+  sourceCount: number;
+  failedProviderConnectionIds?: ObjectId[];
+}
+
 export class RegistryRefreshJobRepository {
   constructor(private db: Db) {}
 
@@ -52,6 +60,50 @@ export class RegistryRefreshJobRepository {
     return this.db
       .collection<RegistryRefreshJobDocument>(REGISTRY_REFRESH_JOBS_COLLECTION)
       .findOne({ _id: id });
+  }
+
+  async findLatestByConnectionIds(connectionIds: ObjectId[]): Promise<Map<string, LatestSourceRefreshJob>> {
+    if (connectionIds.length === 0) return new Map();
+    const jobs = await this.db.collection(REGISTRY_REFRESH_JOBS_COLLECTION)
+      .aggregate<{ _id: ObjectId; latest: LatestSourceRefreshJob }>([
+        { $match: { $or: [
+          { providerConnectionId: { $in: connectionIds } },
+          { providerConnectionIds: { $in: connectionIds } },
+        ] } },
+        {
+          $project: {
+            sourceIds: {
+              $setDifference: [
+                { $setUnion: [{ $ifNull: ["$providerConnectionIds", []] }, ["$providerConnectionId"]] },
+                [null],
+              ],
+            },
+            at: { $ifNull: ["$completedAt", "$startedAt", "$createdAt"] },
+            createdAt: 1,
+            status: 1,
+            failedProviderConnectionIds: 1,
+          },
+        },
+        {
+          $set: {
+            matchingIds: { $setIntersection: ["$sourceIds", connectionIds] },
+            sourceCount: { $size: "$sourceIds" },
+          },
+        },
+        { $unwind: "$matchingIds" },
+        { $sort: { createdAt: -1, _id: -1 } },
+        { $group: {
+          _id: "$matchingIds",
+          latest: { $first: {
+            jobId: "$_id",
+            status: "$status",
+            at: "$at",
+            sourceCount: "$sourceCount",
+            failedProviderConnectionIds: "$failedProviderConnectionIds",
+          } },
+        } },
+      ]).toArray();
+    return new Map(jobs.map(({ _id, latest }) => [_id.toHexString(), latest]));
   }
 
   async findActiveJob(): Promise<RegistryRefreshJobDocument | null> {
@@ -128,7 +180,11 @@ export class RegistryRefreshJobRepository {
     );
   }
 
-  async markCompleted(id: ObjectId, stats: RegistryRefreshStats): Promise<void> {
+  async markCompleted(
+    id: ObjectId,
+    stats: RegistryRefreshStats,
+    failedProviderConnectionIds: ObjectId[],
+  ): Promise<void> {
     await this.db.collection(REGISTRY_REFRESH_JOBS_COLLECTION).updateOne(
       { _id: id },
       {
@@ -137,6 +193,7 @@ export class RegistryRefreshJobRepository {
           progress: 1,
           currentStep: "completed",
           stats,
+          failedProviderConnectionIds,
           completedAt: new Date(),
         },
         $unset: { errorMessage: "" },

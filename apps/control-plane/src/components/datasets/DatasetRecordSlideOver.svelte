@@ -8,13 +8,19 @@
 		title: string;
 		subtitle?: string;
 		record: Record<string, unknown> | null;
-		/** Picks the task view (Q&A, extraction). Other task types keep the generic view. */
+		/** Picks the task view (Q&A, extraction, image question). Other task types keep the generic view. */
 		taskType?: DatasetTaskType;
+		/** Needed to show case images. */
+		orgId?: string;
 		fieldSchema?: DatasetField[];
 		onclose: () => void;
 	}
 
-	let { open, title, subtitle, record, taskType, fieldSchema = [], onclose }: Props = $props();
+	let { open, title, subtitle, record, taskType, orgId, fieldSchema = [], onclose }: Props = $props();
+
+	function fileUrl(fileId: string): string {
+		return `/api/orgs/${orgId}/datasets/files/${fileId}`;
+	}
 
 	const view = $derived(caseReview(record, taskType, fieldSchema));
 	const QUESTION_TYPE_LABELS: Record<string, string> = {
@@ -158,6 +164,20 @@
 	});
 </script>
 
+{#snippet caseFiles(files: Array<{ fileId: string; name: string; mimeType: string }>)}
+	{#each files as file (file.fileId)}
+		{#if file.mimeType.startsWith("image/") && orgId}
+			<a href={fileUrl(file.fileId)} target="_blank" rel="noopener" class="mt-1.5 block">
+				<img src={fileUrl(file.fileId)} alt="Case file: {file.name}" class="max-h-[60vh] w-full rounded-lg border border-slate-200 object-contain dark:border-gray-700" />
+			</a>
+		{:else if orgId}
+			<a href={fileUrl(file.fileId)} target="_blank" rel="noopener" class="link mt-1.5 block text-sm">{file.name}</a>
+		{:else}
+			<p class="mt-1.5 text-sm">{file.name}</p>
+		{/if}
+	{/each}
+{/snippet}
+
 <GuideSlideOver {open} {title} {subtitle} wide {onclose}>
 	{#if meta.length > 0}
 		<dl class="flex flex-wrap gap-x-4 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
@@ -225,11 +245,35 @@
 				{/each}
 			</ol>
 		</section>
+	{:else if view?.kind === "image_qa"}
+		{@const imageQa = view.review}
+		<div class="grid gap-4 md:grid-cols-2">
+			<section>
+				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Image</h3>
+				{@render caseFiles(imageQa.files)}
+			</section>
+			<div class="space-y-4">
+				<section>
+					<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Question</h3>
+					<p class="mt-1.5 text-sm text-slate-900 dark:text-white">{imageQa.question}</p>
+				</section>
+				{#if imageQa.reference}
+					<section>
+						<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Reference answer</h3>
+						<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{imageQa.reference}</p>
+					</section>
+				{/if}
+			</div>
+		</div>
 	{:else if view?.kind === "extraction"}
 		{@const extraction = view.review}
 		<div class="grid gap-4 md:grid-cols-2">
 			<section>
 				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Document</h3>
+				{@render caseFiles(extraction.files)}
+				{#if extraction.files.length > 0 && extraction.document}
+					<p class="mt-3 text-xs font-medium text-slate-500 dark:text-slate-400">Prompt or OCR text</p>
+				{/if}
 				<pre
 					class="mt-1.5 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 p-3 font-mono text-xs leading-relaxed text-slate-800 dark:border-gray-700 dark:text-slate-100">{extraction.document}</pre>
 			</section>

@@ -2,6 +2,8 @@
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
 	import BenchmarkModelShortlistEditor from "../find/BenchmarkModelShortlistEditor.svelte";
+	import CaseFileInput, { type AttachedFile } from "../datasets/CaseFileInput.svelte";
+	import { modelReadsImages } from "../../lib/model-image-input";
 	import ExampleDrawer from "../examples/ExampleDrawer.svelte";
 	import QuickComparePromptSelect from "./QuickComparePromptSelect.svelte";
 	import { SCORING_CATEGORIES } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
@@ -39,6 +41,8 @@
 	let prompt = $state("");
 	let matchName = $state("");
 	let context = $state("");
+	let attachment = $state<AttachedFile | null>(null);
+	let attachmentNote = $state<string | null>(null);
 	let templateId = $state<string | null>(null);
 	let templateName = $state<string | null>(null);
 	/** Version the template text came from. Starts as the workspace pin. */
@@ -73,6 +77,19 @@
 	const slots = $derived(templateSlots(prompt));
 	const pinned = $derived(workspace?.pinnedPrompt ?? null);
 	const usesPin = $derived(Boolean(pinned && templateId === pinned.templateId && templateVersion === pinned.version));
+
+	/** Attaching a file keeps only selected models that read images, and says what was dropped. */
+	function setAttachment(file: AttachedFile | null) {
+		attachment = file;
+		attachmentNote = null;
+		if (!file) return;
+		const dropped = allModels.filter((model) => selectedModelIds.has(model._id) && !modelReadsImages({ capabilities: model.capabilities }));
+		if (dropped.length === 0) return;
+		const next = new Set(selectedModelIds);
+		for (const model of dropped) next.delete(model._id);
+		selectedModelIds = next;
+		attachmentNote = `Removed ${dropped.map((model) => model.displayName ?? model.identifier).join(", ")}: ${dropped.length === 1 ? "it can't" : "they can't"} read images.`;
+	}
 
 	async function loadWorkspace() {
 		const { workspace: ws } = await fetchWorkspace(orgId, workspaceId);
@@ -278,6 +295,7 @@
 				...(templateId && templateVersion ? { promptTemplateVersion: templateVersion } : {}),
 				...(slots.length > 0 ? { promptVariables: variables } : {}),
 				context: context.trim() || undefined,
+				...(attachment ? { attachmentFileId: attachment.fileId } : {}),
 				inferenceIds: ids,
 				teamId: activeTeamId,
 			});
@@ -336,6 +354,7 @@
 				loading={modelsLoading}
 				shortlistedIds={selectedModelIds}
 				showRangeFilters
+				requireImageInput={attachment !== null}
 				layout="workflow"
 				hidePromptSelection
 				runControlsWithSelection
@@ -439,6 +458,16 @@
 								/>
 							</div>
 						</details>
+						<div class="card p-4">
+							<CaseFileInput
+								{orgId}
+								teamId={activeTeamId}
+								value={attachment}
+								onchange={setAttachment}
+								hint="Ask about it in the prompt, e.g. “What is the total on this receipt?”. Only models that read images are offered."
+							/>
+							{#if attachmentNote}<p role="status" class="mt-2 text-xs text-slate-600 dark:text-slate-300">{attachmentNote}</p>{/if}
+						</div>
 						<details class="card p-4" open={Boolean(context)}>
 							<summary class="font-medium">Add context</summary>
 							<div class="mt-3">

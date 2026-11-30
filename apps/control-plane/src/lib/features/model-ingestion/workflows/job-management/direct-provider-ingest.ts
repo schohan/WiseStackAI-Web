@@ -94,6 +94,7 @@ export async function fetchDirectProviderModels(
   connection: ProviderConnectionDocument,
   apiKey: string,
   signal?: AbortSignal,
+  request: typeof fetch = fetch,
 ): Promise<ListedProviderModel[]> {
   const headers: Record<string, string> = { accept: "application/json" };
   if (connection.adapter === "anthropic") {
@@ -104,7 +105,7 @@ export async function fetchDirectProviderModels(
   }
 
   const url = modelsListUrl(connection);
-  const res = await fetch(url, { headers, signal });
+  const res = await request(url, { headers, signal });
   if (!res.ok) {
     const body = await res.text().catch(() => "");
     throw new Error(

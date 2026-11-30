@@ -119,6 +119,32 @@ export interface ImportProviderConnectionsResult {
   errors: ImportRowError[];
 }
 
+export type ProviderSourceImportField = Exclude<keyof ProviderConnectionWrite, "apiKey" | "secretKey">;
+export type ProviderSourceImportValue = string | string[] | null;
+
+export interface ProviderSourceImportRow {
+  index: number;
+  slug: string;
+  name: string;
+  action: "create" | "update" | "unchanged";
+  fingerprint: string;
+  changes: Array<{
+    field: ProviderSourceImportField;
+    before: ProviderSourceImportValue;
+    after: ProviderSourceImportValue;
+  }>;
+}
+
+export interface ProviderSourceImportPreview {
+  rows: ProviderSourceImportRow[];
+  errors: ImportRowError[];
+}
+
+export interface ProviderSourceImportSelection {
+  index: number;
+  fingerprint: string;
+}
+
 export class ProviderConnectionValidationError extends Error {
   constructor(message: string) {
     super(message);
@@ -137,5 +163,12 @@ export class ProviderConnectionConflictError extends Error {
   constructor(slug: string) {
     super(`A provider connection with slug "${slug}" already exists`);
     this.name = "ProviderConnectionConflictError";
+  }
+}
+
+export class ProviderConnectionRevisionConflictError extends Error {
+  constructor() {
+    super("This provider source changed. Refresh it and try again.");
+    this.name = "ProviderConnectionRevisionConflictError";
   }
 }

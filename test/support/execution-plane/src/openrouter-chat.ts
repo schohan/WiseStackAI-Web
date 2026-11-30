@@ -25,11 +25,32 @@ export interface OpenRouterChatConfig {
   allowPlainModelId?: boolean;
 }
 
+/** An image or file sent after the prompt, as a data URL. */
+export interface ChatAttachment {
+  name: string;
+  mimeType: string;
+  dataUrl: string;
+}
+
 export interface ChatCompletionInput {
   model: string;
   prompt: string;
   context?: string;
   signal?: AbortSignal;
+  attachments?: ChatAttachment[];
+}
+
+/** OpenAI-style user content: the prompt, then image_url or file parts. */
+export function userContent(input: ChatCompletionInput): string | Array<Record<string, unknown>> {
+  if (!input.attachments?.length) return input.prompt;
+  return [
+    { type: "text", text: input.prompt },
+    ...input.attachments.map((file) =>
+      file.mimeType.startsWith("image/")
+        ? { type: "image_url", image_url: { url: file.dataUrl } }
+        : { type: "file", file: { filename: file.name, file_data: file.dataUrl } },
+    ),
+  ];
 }
 
 export interface ChatCompletionUsage {
@@ -162,12 +183,12 @@ export async function chatCompletion(
     throw new OpenRouterChatError("API key is not configured for this provider");
   }
 
-  const messages: Array<{ role: "system" | "user"; content: string }> = [];
+  const messages: Array<{ role: "system" | "user"; content: string | Array<Record<string, unknown>> }> = [];
   const context = input.context?.trim();
   if (context) {
     messages.push({ role: "system", content: context });
   }
-  messages.push({ role: "user", content: input.prompt });
+  messages.push({ role: "user", content: userContent(input) });
 
   const timeout = AbortSignal.timeout(config.timeoutMs);
   const signal = input.signal ? AbortSignal.any([input.signal, timeout]) : timeout;

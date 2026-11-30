@@ -14,8 +14,14 @@ export const DATASET_TASK_TYPES = [
 	{
 		id: "field_extraction",
 		label: "Extract fields",
-		description: "Pull named fields, like a receipt's total and date, out of text into JSON.",
+		description: "Pull named fields, like a receipt's total and date, out of a document image or its text into JSON.",
 		defaultMetrics: ["field_accuracy", "line_item_f1", "formatCompliance"],
+	},
+	{
+		id: "image_qa",
+		label: "Ask about an image",
+		description: "Questions about a receipt, photo or chart, answered from the image.",
+		defaultMetrics: ["factual_correctness", "answer_relevancy"],
 	},
 	{
 		id: "classification",

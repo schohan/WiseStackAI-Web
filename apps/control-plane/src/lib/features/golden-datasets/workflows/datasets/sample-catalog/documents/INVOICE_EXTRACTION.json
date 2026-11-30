@@ -1,0 +1,214 @@
+{
+  "id": "INVOICE_EXTRACTION",
+  "title": "Invoice extraction \u2014 Sample",
+  "description": "Vendor invoices. Models read the image and return the invoice number, vendor, dates and total as JSON, scored field by field.",
+  "category": "Documents",
+  "taskType": "field_extraction",
+  "fieldSchema": [
+    {
+      "name": "invoice_number",
+      "type": "text"
+    },
+    {
+      "name": "vendor",
+      "type": "text"
+    },
+    {
+      "name": "issue_date",
+      "type": "date"
+    },
+    {
+      "name": "due_date",
+      "type": "date"
+    },
+    {
+      "name": "total",
+      "type": "money"
+    }
+  ],
+  "evaluationCriteria": [
+    "field_accuracy"
+  ],
+  "samples": [
+    {
+      "id": "invoice_extraction-01",
+      "kind": "structured_output",
+      "input": "Extract the invoice number, vendor, issue date, due date and total due from this invoice. Return JSON with keys invoice_number, vendor, issue_date, due_date and total.",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "invoice_number": "INV-20431",
+          "vendor": "Northwind Supplies",
+          "issue_date": "2026-03-01",
+          "due_date": "2026-03-31",
+          "total": "$359.64"
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "INVOICE_EXTRACTION"
+      },
+      "tags": [
+        "invoice_extraction",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-01.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "invoice_extraction-02",
+      "kind": "structured_output",
+      "input": "Extract the invoice number, vendor, issue date, due date and total due from this invoice. Return JSON with keys invoice_number, vendor, issue_date, due_date and total.",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "invoice_number": "INV-7718",
+          "vendor": "Brightline Design Studio",
+          "issue_date": "2026-04-15",
+          "due_date": "2026-05-15",
+          "total": "$1335.00"
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "INVOICE_EXTRACTION"
+      },
+      "tags": [
+        "invoice_extraction",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-02.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "invoice_extraction-03",
+      "kind": "structured_output",
+      "input": "Extract the invoice number, vendor, issue date, due date and total due from this invoice. Return JSON with keys invoice_number, vendor, issue_date, due_date and total.",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "invoice_number": "2026-0098",
+          "vendor": "Cloudnest Hosting",
+          "issue_date": "2026-05-01",
+          "due_date": "2026-05-15",
+          "total": "$1010.88"
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "INVOICE_EXTRACTION"
+      },
+      "tags": [
+        "invoice_extraction",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-03.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "invoice_extraction-04",
+      "kind": "structured_output",
+      "input": "Extract the invoice number, vendor, issue date, due date and total due from this invoice. Return JSON with keys invoice_number, vendor, issue_date, due_date and total.",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "invoice_number": "INV-55012",
+          "vendor": "Evergreen Landscaping",
+          "issue_date": "2026-06-03",
+          "due_date": "2026-07-03",
+          "total": "$928.80"
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "INVOICE_EXTRACTION"
+      },
+      "tags": [
+        "invoice_extraction",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-04.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "invoice_extraction-05",
+      "kind": "structured_output",
+      "input": "Extract the invoice number, vendor, issue date, due date and total due from this invoice. Return JSON with keys invoice_number, vendor, issue_date, due_date and total.",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "invoice_number": "A-1193",
+          "vendor": "Lumen Electrical Co",
+          "issue_date": "2026-02-10",
+          "due_date": "2026-03-12",
+          "total": "$745.20"
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "INVOICE_EXTRACTION"
+      },
+      "tags": [
+        "invoice_extraction",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-05.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "invoice_extraction-06",
+      "kind": "structured_output",
+      "input": "Extract the invoice number, vendor, issue date, due date and total due from this invoice. Return JSON with keys invoice_number, vendor, issue_date, due_date and total.",
+      "expected": {
+        "type": "equals",
+        "value": {
+          "invoice_number": "INV-3302",
+          "vendor": "Quill & Ink Translations",
+          "issue_date": "2026-08-20",
+          "due_date": "2026-09-19",
+          "total": "$564.00"
+        }
+      },
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "INVOICE_EXTRACTION"
+      },
+      "tags": [
+        "invoice_extraction",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-06.png",
+          "mimeType": "image/png"
+        }
+      ]
+    }
+  ]
+}

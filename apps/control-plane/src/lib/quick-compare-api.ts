@@ -64,6 +64,8 @@ export interface QuickCompareRecord {
   name?: string;
   prompt: string;
   context?: string;
+  /** Image or PDF page sent with the prompt. */
+  attachment?: { fileId: string; name: string; mimeType: string };
   promptTemplateId?: string;
   /** Prompt version the text came from. */
   promptTemplateVersion?: number;
@@ -133,6 +135,8 @@ export async function createQuickCompare(
     name?: string;
     prompt: string;
     context?: string;
+    /** Image or PDF page sent with the prompt. */
+    attachmentFileId?: string;
     promptTemplateId?: string;
     /** Version the prompt text came from, e.g. the workspace pin. */
     promptTemplateVersion?: number;

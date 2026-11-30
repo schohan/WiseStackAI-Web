@@ -9,7 +9,8 @@ export const DATASET_SOURCE_DOCUMENTS_COLLECTION = "datasetSourceDocuments";
 export const GOLDEN_SYNTHESIS_JOBS_COLLECTION = "goldenSynthesisJobs";
 
 export type StorageProvider = "local" | "s3" | "gcs";
-export type SourceDocumentStatus = "uploaded" | "parsed" | "error";
+/** "expired": removed from storage under the organisation's file retention setting. */
+export type SourceDocumentStatus = "uploaded" | "parsed" | "error" | "expired";
 export type SynthesisMode = "from_contexts" | "from_documents";
 export type SynthesisProvider = "deepeval";
 export type SynthesisJobStatus =
@@ -29,6 +30,8 @@ export interface DatasetSourceDocument {
   storageProvider: StorageProvider;
   storageKey: string;
   status: SourceDocumentStatus;
+  /** "case_file": an image or PDF attached to a test case or Quick Compare. Absent for synthesis sources. */
+  purpose?: "case_file";
   createdAt: Date;
   updatedAt: Date;
 }

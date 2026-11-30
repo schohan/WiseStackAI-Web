@@ -255,5 +255,6 @@
 		{record}
 		taskType={dataset.taskType}
 		fieldSchema={dataset.fieldSchema}
+		{orgId}
 		onclose={closeRecord}
 />

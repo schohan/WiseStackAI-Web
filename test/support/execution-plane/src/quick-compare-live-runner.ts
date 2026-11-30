@@ -75,6 +75,15 @@ export async function runLiveTrial(input: {
   const concurrency = input.concurrency ?? TRIAL_LIVE_CONCURRENCY;
 
   registry.setStatus(jobId, "running", { progress: 0, message: "Running models" });
+  // The attached file is fetched once and sent to every model.
+  const attachments = await Promise.all(
+    (payload.attachments ?? []).map(async (file) => {
+      const res = await fetch(file.url);
+      if (!res.ok) throw new Error(`could not download ${file.name} (${res.status})`);
+      const data = Buffer.from(await res.arrayBuffer()).toString("base64");
+      return { name: file.name, mimeType: file.mime_type, dataUrl: `data:${file.mime_type};base64,${data}` };
+    }),
+  );
 
   let finished = 0;
   const outputs = await mapPool(
@@ -90,6 +99,7 @@ export async function runLiveTrial(input: {
           prompt: payload.prompt,
           context: payload.context,
           signal: abortSignal,
+          ...(attachments.length ? { attachments } : {}),
           adapter: model.adapter,
           apiKey: model.api_key,
           apiBaseUrl: model.api_base_url,

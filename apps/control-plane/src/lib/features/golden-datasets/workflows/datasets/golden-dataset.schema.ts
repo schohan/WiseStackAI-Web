@@ -129,6 +129,19 @@ export interface GoldenDatasetSample {
   /** Set by a non-canonical importer and removed before the version is stored. */
   sourceDialect?: DatasetSourceDialect;
   observation?: FrozenObservation;
+  /**
+   * Images or PDF pages the model receives with the input. Vision models get them as they are;
+   * `input` may also hold the user's own OCR text so text-only models can be tested too.
+   * `url` is set only on the copy sent to the execution plane.
+   */
+  files?: DatasetCaseFile[];
+}
+
+export interface DatasetCaseFile {
+  fileId: string;
+  name: string;
+  mimeType: string;
+  url?: string;
 }
 
 // ── Version reference (lightweight, stored in dataset's versions[]) ─

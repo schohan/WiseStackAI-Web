@@ -169,6 +169,14 @@ class QuickCompareRunModel(BaseModel):
     )
 
 
+class QuickCompareAttachment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    name: str = Field(min_length=1)
+    mime_type: str = Field(min_length=1)
+    url: str = Field(min_length=1)
+
+
 class QuickCompareRunRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -176,6 +184,7 @@ class QuickCompareRunRequest(BaseModel):
     organization_id: str = Field(min_length=1)
     prompt: str = Field(min_length=1)
     context: str | None = None
+    attachments: list[QuickCompareAttachment] | None = Field(default=None, max_length=1)
     models: list[QuickCompareRunModel] = Field(min_length=1)
     metadata: dict[str, Any] | None = None
 

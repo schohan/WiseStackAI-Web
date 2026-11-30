@@ -21,6 +21,7 @@ from app.jobs.benchmarks.dataset_normalizer import (
     retrieved_context_texts,
     user_query_text,
 )
+from app.jobs.benchmarks.case_files import CaseFileCache, FileFetch, attach_parts, files_of
 from app.jobs.benchmarks.citations import number_chunks
 from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine, RecordScore
 from app.jobs.benchmarks.job_registry import JobRegistry
@@ -249,8 +250,10 @@ class BenchmarkRuntime:
         store: JobStore | None = None,
         max_attempts: int = 3,
         max_agent_steps: int = 8,
+        file_fetch: FileFetch | None = None,
     ) -> None:
         self._payload = payload
+        self._case_files = CaseFileCache(file_fetch)
         self._field_schema = parse_field_schema(
             payload.dataset.get("field_schema") if isinstance(payload.dataset, dict) else None
         )
@@ -694,6 +697,8 @@ class BenchmarkRuntime:
             # which is where the pinned prompt template is applied.
             return await self._inference.infer(record=record, model=model, run_index=run_index)
         messages = _runtime_messages(record, self._prompt_template)
+        if record.files:
+            messages = attach_parts(messages, await self._case_files.parts_for(files_of(record)))
         tools = _runtime_tools(record)
         allowed_tools = {tool.name for tool in tools}
         config = self._payload.eval_config

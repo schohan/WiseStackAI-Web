@@ -8,6 +8,7 @@ import {
   isProviderConnectionAdapter,
   ProviderConnectionConflictError,
   ProviderConnectionNotFoundError,
+  ProviderConnectionRevisionConflictError,
   ProviderConnectionValidationError,
   type EncryptedSecret,
   type ImportProviderConnectionsResult,
@@ -21,7 +22,7 @@ import {
   toProviderConnectionView,
 } from "./provider-connection.view";
 
-interface AdminContext {
+export interface ProviderConnectionAdminContext {
   headers: Headers;
   actorId: ObjectId;
 }
@@ -54,7 +55,7 @@ function optionalUrl(value: unknown, field: string): string | null {
   return value;
 }
 
-function requireSlug(value: unknown, field = "slug"): string {
+export function requireSlug(value: unknown, field = "slug"): string {
   if (typeof value !== "string" || !SLUG_PATTERN.test(value)) {
     throw new ProviderConnectionValidationError(
       `${field} must be lowercase letters, numbers, and hyphens`,
@@ -63,7 +64,7 @@ function requireSlug(value: unknown, field = "slug"): string {
   return value;
 }
 
-function normalizeWrite(input: ProviderConnectionWrite): ProviderConnectionWrite {
+export function normalizeWrite(input: ProviderConnectionWrite): ProviderConnectionWrite {
   const name = input.name?.trim() ?? "";
   if (!name) throw new ProviderConnectionValidationError("name is required");
   if (!isProviderConnectionAdapter(input.adapter)) {
@@ -94,6 +95,26 @@ function normalizeWrite(input: ProviderConnectionWrite): ProviderConnectionWrite
     apiKey: input.apiKey,
     secretKey: input.secretKey,
   };
+}
+
+export function mergeConnectionWrite(
+  existing: ProviderConnectionDocument,
+  input: Partial<ProviderConnectionWrite>,
+): ProviderConnectionWrite {
+  return normalizeWrite({
+    name: input.name ?? existing.name,
+    slug: input.slug ?? existing.slug,
+    description: input.description ?? existing.description,
+    adapter: input.adapter ?? existing.adapter,
+    website: input.website === undefined ? existing.website : input.website,
+    apiBaseUrl: input.apiBaseUrl === undefined ? existing.apiBaseUrl : input.apiBaseUrl,
+    modelsUrl: input.modelsUrl === undefined ? existing.modelsUrl : input.modelsUrl,
+    docsUrl: input.docsUrl === undefined ? existing.docsUrl : input.docsUrl,
+    termsUrl: input.termsUrl === undefined ? existing.termsUrl : input.termsUrl,
+    catalogProviderSlug: input.catalogProviderSlug === undefined ? existing.catalogProviderSlug : input.catalogProviderSlug,
+    modelCreatorKeys: input.modelCreatorKeys ?? existing.modelCreatorKeys,
+    status: input.status ?? existing.status,
+  });
 }
 
 type SecretInstruction = "keep" | "clear" | string;
@@ -208,7 +229,7 @@ export class ProviderConnectionService {
   private repo: ProviderConnectionRepository;
   private auditRepo: AuditLogRepository;
 
-  constructor(private db: Db) {
+  constructor(db: Db) {
     this.repo = new ProviderConnectionRepository(db);
     this.auditRepo = new AuditLogRepository(db);
   }
@@ -223,7 +244,7 @@ export class ProviderConnectionService {
     return toProviderConnectionView(doc);
   }
 
-  async create(input: ProviderConnectionWrite, ctx: AdminContext): Promise<ProviderConnectionView> {
+  async create(input: ProviderConnectionWrite, ctx: ProviderConnectionAdminContext): Promise<ProviderConnectionView> {
     const write = normalizeWrite(input);
     const now = new Date();
     const credentials = {
@@ -268,26 +289,14 @@ export class ProviderConnectionService {
   async update(
     id: string,
     input: Partial<ProviderConnectionWrite> & { apiKeyPresent?: boolean; secretKeyPresent?: boolean },
-    ctx: AdminContext,
+    ctx: ProviderConnectionAdminContext,
+    options?: { expectedUpdatedAt: Date; preserveCredentials?: boolean },
   ): Promise<ProviderConnectionView> {
     const existing = await this.requireDoc(id);
-    const merged = normalizeWrite({
-      name: input.name ?? existing.name,
-      slug: input.slug ?? existing.slug,
-      description: input.description ?? existing.description,
-      adapter: input.adapter ?? existing.adapter,
-      website: input.website === undefined ? existing.website : input.website,
-      apiBaseUrl: input.apiBaseUrl === undefined ? existing.apiBaseUrl : input.apiBaseUrl,
-      modelsUrl: input.modelsUrl === undefined ? existing.modelsUrl : input.modelsUrl,
-      docsUrl: input.docsUrl === undefined ? existing.docsUrl : input.docsUrl,
-      termsUrl: input.termsUrl === undefined ? existing.termsUrl : input.termsUrl,
-      catalogProviderSlug:
-        input.catalogProviderSlug === undefined
-          ? existing.catalogProviderSlug
-          : input.catalogProviderSlug,
-      modelCreatorKeys: input.modelCreatorKeys ?? existing.modelCreatorKeys,
-      status: input.status ?? existing.status,
-    });
+    if (options && existing.updatedAt.getTime() !== options.expectedUpdatedAt.getTime()) {
+      throw new ProviderConnectionRevisionConflictError();
+    }
+    const merged = mergeConnectionWrite(existing, input);
 
     if (merged.slug !== existing.slug) {
       const clash = await this.repo.findBySlug(merged.slug);
@@ -296,20 +305,7 @@ export class ProviderConnectionService {
       }
     }
 
-    const apiKey = applySecret(
-      secretInstruction(input.apiKeyPresent === true || input.apiKey !== undefined, input.apiKey, "apiKey"),
-      existing.credentials?.apiKey,
-    );
-    const secretKey = applySecret(
-      secretInstruction(
-        input.secretKeyPresent === true || input.secretKey !== undefined,
-        input.secretKey,
-        "secretKey",
-      ),
-      existing.credentials?.secretKey,
-    );
-
-    const updated = await this.repo.update(existing._id, {
+    const set: Partial<ProviderConnectionDocument> = {
       name: merged.name,
       slug: merged.slug,
       description: merged.description ?? "",
@@ -322,12 +318,25 @@ export class ProviderConnectionService {
       catalogProviderSlug: merged.catalogProviderSlug,
       modelCreatorKeys: merged.modelCreatorKeys,
       status: merged.status ?? existing.status,
-      credentials: {
+    };
+    if (!options?.preserveCredentials) {
+      const apiKey = applySecret(
+        secretInstruction(input.apiKeyPresent === true || input.apiKey !== undefined, input.apiKey, "apiKey"),
+        existing.credentials?.apiKey,
+      );
+      const secretKey = applySecret(
+        secretInstruction(input.secretKeyPresent === true || input.secretKey !== undefined, input.secretKey, "secretKey"),
+        existing.credentials?.secretKey,
+      );
+      set.credentials = {
         ...(apiKey ? { apiKey } : {}),
         ...(secretKey ? { secretKey } : {}),
         updatedAt: new Date(),
-      },
-    });
+      };
+    }
+
+    const updated = await this.repo.update(existing._id, set, options?.expectedUpdatedAt);
+    if (!updated && options) throw new ProviderConnectionRevisionConflictError();
     if (!updated) throw new ProviderConnectionNotFoundError(id);
 
     const before = toProviderConnectionView(existing);
@@ -336,7 +345,7 @@ export class ProviderConnectionService {
     return view;
   }
 
-  async remove(id: string, ctx: AdminContext): Promise<void> {
+  async remove(id: string, ctx: ProviderConnectionAdminContext): Promise<void> {
     const existing = await this.requireDoc(id);
     const before = toProviderConnectionView(existing);
     const deleted = await this.repo.delete(existing._id);
@@ -346,7 +355,7 @@ export class ProviderConnectionService {
 
   async importConnections(
     body: unknown,
-    ctx: AdminContext,
+    ctx: ProviderConnectionAdminContext,
   ): Promise<ImportProviderConnectionsResult> {
     const rows = parseImportBody(body);
     const created: string[] = [];
@@ -386,6 +395,15 @@ export class ProviderConnectionService {
       }
     }
 
+    const result = { created, updated, errors };
+    await this.auditImportResult(result, ctx);
+    return result;
+  }
+
+  async auditImportResult(
+    { created, updated, errors }: ImportProviderConnectionsResult,
+    ctx: ProviderConnectionAdminContext,
+  ): Promise<void> {
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: null,
@@ -401,8 +419,6 @@ export class ProviderConnectionService {
         headers: ctx.headers,
       }),
     );
-
-    return { created, updated, errors };
   }
 
   private async requireDoc(id: string): Promise<ProviderConnectionDocument> {
@@ -413,7 +429,7 @@ export class ProviderConnectionService {
   }
 
   private async audit(
-    ctx: AdminContext,
+    ctx: ProviderConnectionAdminContext,
     action:
       | "provider_connection.create"
       | "provider_connection.update"

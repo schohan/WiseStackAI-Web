@@ -12,6 +12,7 @@ import httpx
 
 from app.config import Settings
 from app.contracts.schemas import ProviderUsage
+from app.providers.anthropic_messages import anthropic_content
 
 
 class OpenRouterChatError(Exception):
@@ -225,18 +226,23 @@ async def chat_completion(
     temperature: float | None = None,
     max_tokens: int | None = None,
     modalities: list[str] | None = None,
+    attachments: list[dict[str, Any]] | None = None,
 ) -> ChatCompletionResult:
+    """`attachments` are OpenAI-style content parts (images, files) sent after the prompt."""
     if not allow_plain_model_id and not anthropic and not is_openrouter_model_id(model):
         raise OpenRouterChatError("Model id is not an OpenRouter id")
     key = api_key if api_key is not None else (settings.openrouter_api_key or "")
     if not key.strip():
         raise OpenRouterChatError("API key is not configured for this provider")
 
-    messages: list[dict[str, str]] = []
+    user_content: str | list[dict[str, Any]] = (
+        [{"type": "text", "text": prompt}, *attachments] if attachments else prompt
+    )
+    messages: list[dict[str, Any]] = []
     trimmed_context = (context or "").strip()
     if trimmed_context:
         messages.append({"role": "system", "content": trimmed_context})
-    messages.append({"role": "user", "content": prompt})
+    messages.append({"role": "user", "content": user_content})
 
     if anthropic:
         headers = {
@@ -247,7 +253,7 @@ async def chat_completion(
         body: dict[str, Any] = {
             "model": model,
             "max_tokens": max_tokens if max_tokens is not None else 1024,
-            "messages": [{"role": "user", "content": prompt}],
+            "messages": [{"role": "user", "content": anthropic_content(user_content)}],
         }
         if temperature is not None:
             body["temperature"] = temperature

@@ -41,6 +41,7 @@ import {
   type FrozenObservation,
 } from "./golden-dataset.schema";
 import { detectDialect, dialectCell, importDialectRows } from "./dialect-import";
+import { CaseFileService, parseCaseFiles } from "../case-files/case-files";
 import {
   datasetQualityWarnings,
   DatasetProfileError,
@@ -50,6 +51,7 @@ import {
 } from "./dataset-profile";
 import {
   getCatalogEntry,
+  materializeBundledFiles,
   loadSampleRows,
 } from "./sample-catalog";
 
@@ -170,7 +172,13 @@ export class GoldenDatasetService {
       throw new DatasetFormatError(`Unknown sample id: ${input.sampleId}`);
     }
 
-    const samples = await loadSampleRows(input.sampleId);
+    const rows = await loadSampleRows(input.sampleId);
+    // Document samples carry bundled images; store them for this organisation first.
+    const teamId = ObjectId.isValid(input.teamId) ? new ObjectId(input.teamId) : null;
+    const files = new CaseFileService(this.db, this.orgId);
+    const samples = entry.hasFiles
+      ? await materializeBundledFiles(rows, (name, data) => files.upload({ teamId, fileName: name, data }, ctx))
+      : rows;
     const parsed = GoldenDatasetService.parseSamples(samples, "json");
 
     const createInput: CreateDatasetInput = {
@@ -182,7 +190,8 @@ export class GoldenDatasetService {
       format: "json",
       isSample: true,
       sampleId: input.sampleId,
-      taskType: taskTypeForFamily(parsed.length > 0 ? profileSamples(parsed).family : undefined),
+      taskType: entry.taskType ?? taskTypeForFamily(parsed.length > 0 ? profileSamples(parsed).family : undefined),
+      ...(entry.fieldSchema ? { fieldSchema: entry.fieldSchema } : {}),
     };
 
     return this.createDataset(createInput, parsed, ctx);
@@ -381,6 +390,23 @@ export class GoldenDatasetService {
         warnings: datasetQualityWarnings(versionDoc.samples, reviewStatus),
       },
     };
+  }
+
+  /** A new version holding the current cases plus `samples`. Ids already in the dataset are refused. */
+  async appendSamples(
+    datasetId: ObjectId,
+    samples: GoldenDatasetSample[],
+    ctx: DatasetContext,
+  ): Promise<GoldenDatasetDocument> {
+    const dataset = await this.repo.findById(datasetId);
+    if (!dataset) throw new DatasetNotFoundError(datasetId.toString());
+    const current = dataset.currentVersion > 0
+      ? (await this.repo.getVersionByNumber(datasetId, dataset.currentVersion))?.samples ?? []
+      : [];
+    const ids = new Set(current.map((sample) => sample.id));
+    const clash = samples.find((sample) => ids.has(sample.id));
+    if (clash) throw new DatasetFormatError(`The dataset already has a case with id "${clash.id}"`);
+    return this.createVersion(datasetId, [...current, ...samples], dataset.format, ctx);
   }
 
   async createVersion(
@@ -695,7 +721,7 @@ export class GoldenDatasetService {
     const allowed = new Set([
       "id", "kind", "input", "context", "expected", "environment", "metadata", "tags", "sourceFile",
       "scenario", "reference", "referenceContexts", "expectedTools", "expectedOutcome", "expectedLabels",
-      "rubric", "answerable", "questionType", "sourceDialect", "observation",
+      "rubric", "answerable", "questionType", "sourceDialect", "observation", "files",
     ]);
     for (const key of Object.keys(value)) if (!allowed.has(key)) throw new Error(`unknown field "${key}"`);
     const required = ["id", "kind", "input", "expected", "environment", "metadata", "tags"];
@@ -775,6 +801,11 @@ export class GoldenDatasetService {
       extra.sourceDialect = value.sourceDialect;
     }
     if (value.observation !== undefined) extra.observation = GoldenDatasetService.validateObservation(value.observation);
+    if (value.files !== undefined) {
+      const files = parseCaseFiles(value.files);
+      if ("error" in files) throw new Error(files.error);
+      if (files.length > 0) extra.files = files;
+    }
     return extra;
   }
 

@@ -14,6 +14,7 @@ from app.contracts.schemas import GeneratedAsset, QuickCompareRunOutput, QuickCo
 from app.jobs.job_store import JobStore
 from app.jobs.quick_compare.quick_compare_job_registry import QuickCompareJobRegistry
 from app.providers.openrouter_chat import OpenRouterChatError, chat_completion, mime_from_image_url
+from app.jobs.benchmarks.case_files import CaseFileCache, CaseFileRef, FileFetch
 
 logger = structlog.get_logger()
 
@@ -117,8 +118,13 @@ def create_openrouter_chat_fn(
     abort_event: asyncio.Event,
     *,
     models: list | None = None,
+    attachments: list | None = None,
+    file_fetch: FileFetch | None = None,
 ) -> Callable[[str, str, str | None], Awaitable[QuickCompareRunOutput]]:
     by_id = {model.inference_id: model for model in models or []}
+    # The attached file is fetched once and sent to every model.
+    files = [CaseFileRef(name=item.name, mime_type=item.mime_type, url=item.url) for item in attachments or []]
+    cache = CaseFileCache(file_fetch)
 
     async def _chat(inference_id: str, prompt: str, context: str | None) -> QuickCompareRunOutput:
         model = by_id.get(inference_id)
@@ -142,6 +148,7 @@ def create_openrouter_chat_fn(
             allow_plain_model_id=adapter == "openai-compatible",
             anthropic=adapter == "anthropic",
             modalities=["image"] if wants_image else None,
+            attachments=await cache.parts_for(files) if files else None,
         )
         assets = [
             GeneratedAsset(

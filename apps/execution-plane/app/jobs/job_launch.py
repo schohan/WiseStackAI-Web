@@ -237,7 +237,7 @@ def schedule_quick_compare(app: FastAPI, entry: QuickCompareJobEntry) -> None:
                         registry=registry,
                         abort_event=entry.abort_event,
                         chat=create_openrouter_chat_fn(
-                            settings, entry.abort_event, models=payload.models
+                            settings, entry.abort_event, models=payload.models, attachments=payload.attachments
                         ),
                         max_attempts=settings.unit_max_attempts,
                     )

@@ -1,3 +1,5 @@
+import { CaseFileService } from "../../../golden-datasets/workflows/case-files/case-files";
+import { caseFileIds, caseFileRunProblem, samplesWithFileLinks } from "./case-file-run";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
@@ -316,6 +318,7 @@ export class BenchmarkService {
       samples,
       benchmark.status,
     );
+    const dispatchedSamples = await this.samplesWithCaseFiles(samples, benchmark.modelIds, benchmark.status);
     const dispatchedMetrics = metricsForDispatch(benchmark.config.metrics, samples);
     if (dispatchedMetrics.length < benchmark.config.metrics.length) {
       log.info({
@@ -413,7 +416,7 @@ export class BenchmarkService {
           config: { ...benchmark.config, metrics: dispatchedMetrics },
         },
         organizationId: this.orgId,
-        samples,
+        samples: dispatchedSamples,
         models,
         mockScenario: benchmarkBackend.defaultMockScenario,
         credentialsByProviderId,
@@ -1589,6 +1592,7 @@ export class BenchmarkService {
       this.assertPromptFitsSamples(promptSnapshot, definitionSamples, definition.status);
     }
     await this.fieldSchemaForRun(definition.datasetId, config.metrics, definitionSamples, definition.status);
+    await this.samplesWithCaseFiles(definitionSamples, definition.modelIds, definition.status);
 
     const existingRuns = await this.repo.findRunsForDefinition(definitionId);
     const activeRun = existingRuns.find(
@@ -2936,6 +2940,24 @@ export class BenchmarkService {
     const problem = extractionDatasetProblem(dataset?.fieldSchema, samples);
     if (problem) throw new BenchmarkInvalidStateError(status, "run", problem);
     return dataset?.fieldSchema;
+  }
+
+  /**
+   * Cases with their files' download links. Stops before any credit is spent when a file is no
+   * longer kept, or when an image case meets a model that can't read images.
+   */
+  private async samplesWithCaseFiles(
+    samples: GoldenDatasetSample[],
+    modelIds: ObjectId[],
+    status: string,
+  ): Promise<GoldenDatasetSample[]> {
+    const fileIds = caseFileIds(samples);
+    if (fileIds.length === 0) return samples;
+    const { urls, missing } = await new CaseFileService(this.db, this.orgId).downloadUrls(fileIds);
+    const models = await this.loadModels(modelIds);
+    const problem = caseFileRunProblem(samples, models, missing);
+    if (problem) throw new BenchmarkInvalidStateError(status, "run", problem);
+    return samplesWithFileLinks(samples, urls);
   }
 
   /** Stop before dispatch when a case cannot fill a slot the prompt uses. */

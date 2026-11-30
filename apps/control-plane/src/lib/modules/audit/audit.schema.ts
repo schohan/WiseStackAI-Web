@@ -108,6 +108,8 @@ export const AUDIT_ACTIONS = [
   "dataset.synthesis.committed",
   "dataset.synthesis.cancelled",
   "dataset.synthesis.failed",
+  "dataset.document.uploaded",
+  "dataset.file.uploaded",
 
   // Prompt library
   "prompt.create",

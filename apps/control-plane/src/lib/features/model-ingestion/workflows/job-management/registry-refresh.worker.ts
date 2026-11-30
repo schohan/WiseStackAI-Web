@@ -6,10 +6,7 @@ import {
   type ModelDocument,
   type ProviderDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
-import {
-  INFERENCE_MODELS_COLLECTION,
-  isOpenRouterNonProviderId,
-} from "../../../model-registry/workflows/catalog/inference-model.schema";
+import { INFERENCE_MODELS_COLLECTION } from "../../../model-registry/workflows/catalog/inference-model.schema";
 import { syncArtificialAnalysisToStagedModels } from "./artificial-analysis-ingest";
 import { fetchOpenRouterModels, openRouterApiRoot, verifyOpenRouterApiKey } from "./openrouter-client";
 import {
@@ -18,6 +15,7 @@ import {
 } from "./openrouter-endpoints-client";
 import {
   buildStagedModelUpsertFromOpenRouter,
+  filterOpenRouterCatalog,
   mapOpenRouterEndpoints,
   providerNameFromPrefix,
   skipModelUpdateReason,
@@ -464,12 +462,10 @@ async function refreshOpenRouterConnection(
     `fetching_openrouter_models (${connection.name})`,
     stats,
   );
-  const creatorKeys = new Set(connection.modelCreatorKeys ?? []);
-  const models = (await fetchOpenRouterModels(signal, openRouterKey, apiRoot)).filter((model) => {
-    if (isOpenRouterNonProviderId(model.id)) return false;
-    const creator = splitOpenRouterId(model.id)?.providerPrefix;
-    return creatorKeys.size === 0 || (creator !== undefined && creatorKeys.has(creator));
-  });
+  const models = filterOpenRouterCatalog(
+    await fetchOpenRouterModels(signal, openRouterKey, apiRoot),
+    connection.modelCreatorKeys,
+  );
   stats.totalFetched += models.length;
 
       const byProvider = new Map<string, typeof models>();
@@ -726,6 +722,7 @@ export async function executeRegistryRefreshJob(
     const span = 0.9 / targets.length;
     const refreshed: ObjectId[] = [];
     const failures: string[] = [];
+    const failedConnectionIds: ObjectId[] = [];
 
     for (let index = 0; index < targets.length; index += 1) {
       throwIfAborted(abort.signal);
@@ -750,6 +747,7 @@ export async function executeRegistryRefreshJob(
         }
         const message = err instanceof Error ? err.message : String(err);
         failures.push(`${connection.name}: ${message}`);
+        failedConnectionIds.push(connection._id);
         stats.errors.push(`${connection.name}: ${message}`);
       }
     }
@@ -768,7 +766,7 @@ export async function executeRegistryRefreshJob(
       stats.errors.push(`scoring recompute: ${message}`);
     }
 
-    await jobRepo.markCompleted(jobId, stats);
+    await jobRepo.markCompleted(jobId, stats, failedConnectionIds);
     const refreshedAt = new Date();
     for (const connectionId of refreshed) {
       await connectionRepo.markRefreshed(connectionId, jobId, refreshedAt);

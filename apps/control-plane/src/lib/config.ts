@@ -183,6 +183,22 @@ export const fileStorage = {
   get s3Bucket(): string | undefined {
     return getEnv("FILE_STORAGE_S3_BUCKET");
   },
+  /** Optional key prefix inside the bucket. */
+  get s3Prefix(): string | undefined {
+    return getEnv("FILE_STORAGE_S3_PREFIX");
+  },
+  /** Falls back to the AWS SDK's own region resolution (AWS_REGION) when unset. */
+  get s3Region(): string | undefined {
+    return getEnv("FILE_STORAGE_S3_REGION");
+  },
+  /** Origin the execution plane uses to download local files; defaults to BETTER_AUTH_URL. */
+  get publicBaseUrl(): string | undefined {
+    return getEnv("FILE_STORAGE_PUBLIC_URL");
+  },
+  /** Signs local download links; defaults to BETTER_AUTH_SECRET. */
+  get signingSecret(): string | undefined {
+    return getEnv("FILE_STORAGE_SIGNING_SECRET");
+  },
   get gcsBucket(): string | undefined {
     return getEnv("FILE_STORAGE_GCS_BUCKET");
   },

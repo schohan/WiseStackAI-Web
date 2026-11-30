@@ -63,6 +63,25 @@ describe("caseReview", () => {
 		]);
 	});
 
+	it("shows the image beside an image question and an extraction case", () => {
+		const file = { fileId: "6b0c7f93b3baa4de8e21d4fa", name: "r.png", mimeType: "image/png" };
+		const image = caseReview(
+			{ input: "Which card paid?", reference: "Amex 3007", expected: { type: "equals", value: "Amex 3007" }, files: [file] },
+			"image_qa",
+		);
+		if (image?.kind !== "image_qa") throw new Error("expected an image view");
+		expect(image.review).toEqual({ files: [file], question: "Which card paid?", reference: "Amex 3007" });
+		expect(image.covered).toContain("expected");
+		const extraction = caseReview(
+			{ input: "Extract fields", files: [file], expected: { type: "equals", value: { total: "$1" } } },
+			"field_extraction",
+			[{ name: "total", type: "money" }],
+		);
+		if (extraction?.kind !== "extraction") throw new Error("expected an extraction view");
+		expect(extraction.review.files).toEqual([file]);
+		expect(caseReview({ input: "No image" }, "image_qa")).toBeNull();
+	});
+
 	it("falls back to the generic view for other task types or incomplete cases", () => {
 		expect(caseReview(qaCase, "chat_agent")).toBeNull();
 		expect(caseReview({ input: "Hi", kind: "rag" }, "document_qa")).toBeNull();

@@ -1,4 +1,5 @@
 import { BENCHMARK_SCENARIO_SEEDS } from "../../../../../modules/benchmark-scenarios/benchmark-scenario.catalog";
+import type { DatasetField, DatasetTaskType } from "../../../../../dataset-task-types";
 import {
   DatasetFormatError,
   type GoldenDatasetSample,
@@ -13,6 +14,59 @@ export interface SampleCatalogEntry {
   format: "json";
   evaluationCriteria: string[];
   category: string;
+  /** Document samples set these; curated text samples infer the task type from their rows. */
+  taskType?: DatasetTaskType;
+  fieldSchema?: DatasetField[];
+  /** Cases carry images bundled with the app, uploaded to the organisation's storage on import. */
+  hasFiles?: boolean;
+}
+
+/**
+ * A bundled sample file: `{ "bundled": "receipt-01.png", "mimeType": "image/png" }` in a row's
+ * `files`, replaced by a stored case file when the sample is imported.
+ */
+export interface BundledFileRef {
+  bundled: string;
+  mimeType: string;
+}
+
+interface DocumentSampleFile {
+  id: string;
+  title: string;
+  description: string;
+  category: string;
+  taskType: DatasetTaskType;
+  fieldSchema?: DatasetField[];
+  evaluationCriteria: string[];
+  samples: GoldenDatasetSample[];
+}
+
+const documentSamples = import.meta.glob<DocumentSampleFile>("./documents/*.json", { eager: true, import: "default" });
+const bundledImages = import.meta.glob<string>("./documents/files/*.png", { query: "?inline", import: "default" });
+
+const DOCUMENT_SAMPLES = Object.values(documentSamples);
+
+/** Receipt, invoice and image Q&A samples: their cases have images. */
+export const DOCUMENT_SAMPLE_CATALOG: SampleCatalogEntry[] = DOCUMENT_SAMPLES.map((sample) => ({
+  id: sample.id,
+  scenarioId: sample.id,
+  title: sample.title,
+  description: sample.description,
+  sampleCount: sample.samples.length,
+  format: "json",
+  evaluationCriteria: sample.evaluationCriteria,
+  category: sample.category,
+  taskType: sample.taskType,
+  ...(sample.fieldSchema ? { fieldSchema: sample.fieldSchema } : {}),
+  hasFiles: true,
+}));
+
+/** The image bytes for a bundled sample file. */
+export async function loadBundledFile(name: string): Promise<Buffer> {
+  const load = bundledImages[`./documents/files/${name}`];
+  if (!load) throw new DatasetFormatError(`Sample file not bundled: ${name}`);
+  const dataUrl = await load();
+  return Buffer.from(dataUrl.slice(dataUrl.indexOf(",") + 1), "base64");
 }
 
 const sampleLoaders = import.meta.glob<{ default: GoldenDatasetSample[] }>(
@@ -26,7 +80,7 @@ function pathForScenarioId(id: string): string {
 }
 
 /** Curated sample datasets (one per benchmark scenario). */
-export const SAMPLE_DATASET_CATALOG: SampleCatalogEntry[] =
+export const CURATED_SAMPLE_CATALOG: SampleCatalogEntry[] =
   BENCHMARK_SCENARIO_SEEDS.map((scenario) => {
     const key = pathForScenarioId(scenario.id);
     if (!Object.prototype.hasOwnProperty.call(sampleLoaders, key)) {
@@ -48,8 +102,11 @@ export const SAMPLE_DATASET_CATALOG: SampleCatalogEntry[] =
     };
   });
 
+/** Every sample the gallery offers. */
+export const SAMPLE_DATASET_CATALOG: SampleCatalogEntry[] = [...CURATED_SAMPLE_CATALOG, ...DOCUMENT_SAMPLE_CATALOG];
+
 export function isValidSampleId(id: string): boolean {
-  return SCENARIO_IDS.includes(id);
+  return SCENARIO_IDS.includes(id) || DOCUMENT_SAMPLES.some((sample) => sample.id === id);
 }
 
 export function getCatalogEntry(sampleId: string): SampleCatalogEntry | null {
@@ -62,6 +119,8 @@ export async function loadSampleRows(
   if (!isValidSampleId(sampleId)) {
     throw new DatasetFormatError(`Unknown sample id: ${sampleId}`);
   }
+  const document = DOCUMENT_SAMPLES.find((sample) => sample.id === sampleId);
+  if (document) return document.samples;
   const key = pathForScenarioId(sampleId);
   const load = sampleLoaders[key];
   if (!load) {
@@ -81,4 +140,31 @@ export async function loadSamplePreview(
 ): Promise<GoldenDatasetSample[]> {
   const rows = await loadSampleRows(sampleId);
   return rows.slice(0, Math.max(0, limit));
+}
+
+/**
+ * Rows with their bundled files stored for the organisation. Each bundled name is uploaded once,
+ * however many rows use it.
+ */
+export async function materializeBundledFiles(
+  rows: GoldenDatasetSample[],
+  upload: (name: string, data: Buffer) => Promise<{ fileId: string; name: string; mimeType: string }>,
+): Promise<GoldenDatasetSample[]> {
+  const stored = new Map<string, Promise<{ fileId: string; name: string; mimeType: string }>>();
+  const store = (name: string) => {
+    let pending = stored.get(name);
+    if (!pending) {
+      pending = loadBundledFile(name).then((data) => upload(name, data));
+      stored.set(name, pending);
+    }
+    return pending;
+  };
+  return Promise.all(
+    rows.map(async (row) => {
+      const files = (row.files ?? []) as unknown as Array<BundledFileRef | NonNullable<GoldenDatasetSample["files"]>[number]>;
+      if (!files.some((file) => "bundled" in file)) return row;
+      const resolved = await Promise.all(files.map((file) => ("bundled" in file ? store(file.bundled) : Promise.resolve(file))));
+      return { ...row, files: resolved };
+    }),
+  );
 }

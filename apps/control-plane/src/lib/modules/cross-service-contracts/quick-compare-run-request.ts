@@ -26,6 +26,10 @@ export const QuickCompareRunRequestSchema = z
     organization_id: z.string().min(1),
     prompt: z.string().min(1),
     context: z.string().optional(),
+    attachments: z
+      .array(z.object({ name: z.string().min(1), mime_type: z.string().min(1), url: z.string().min(1) }).strict())
+      .max(1)
+      .optional(),
     models: z.array(QuickCompareRunModelSchema).min(1),
     metadata: z.record(z.string(), z.unknown()).optional(),
   })

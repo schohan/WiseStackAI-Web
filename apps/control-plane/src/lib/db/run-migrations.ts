@@ -42,6 +42,7 @@ import { migration031BenchmarkResultTraces } from "./migrations/031-benchmark-re
 import { migration032BenchmarkGovernance } from "./migrations/032-benchmark-governance.js";
 import { migration033ExampleShowcases } from "./migrations/033-example-showcases.js";
 import { migration034AmazonBedrockLabel } from "./migrations/034-amazon-bedrock-label.js";
+import { migration035RegistryRefreshSourceIndexes } from "./migrations/035-registry-refresh-source-indexes.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -78,6 +79,7 @@ const ALL_MIGRATIONS = [
   migration032BenchmarkGovernance,
   migration033ExampleShowcases,
   migration034AmazonBedrockLabel,
+  migration035RegistryRefreshSourceIndexes,
 ];
 
 async function main(): Promise<void> {

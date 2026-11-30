@@ -1,4 +1,5 @@
 import { randomBytes } from "node:crypto";
+import { readFile } from "node:fs/promises";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { ObjectId, type Db } from "mongodb";
 import { clearTestDb, setupTestDb, teardownTestDb } from "../../../../../test/helpers/mongodb";
@@ -6,8 +7,9 @@ import { requireSuperadmin } from "../../../../middleware/rbac";
 import { AUDIT_LOGS_COLLECTION } from "../../../../modules/audit/audit.schema";
 import { resolveOpenRouterApiKey } from "../job-management/openrouter-client";
 import { decryptSecret } from "./credentials-crypto";
-import { PROVIDER_CONNECTIONS_COLLECTION } from "./provider-connection.schema";
+import { PROVIDER_CONNECTIONS_COLLECTION, ProviderConnectionRevisionConflictError } from "./provider-connection.schema";
 import { ProviderConnectionService } from "./provider-connection.service";
+import { ProviderSourceImportService } from "./provider-source-import.service";
 import {
   resolveInferenceCredentials,
   toInferenceCredentialWire,
@@ -41,6 +43,33 @@ afterEach(() => {
 });
 
 describe("provider connections", () => {
+  it("activates a tested source only at its expected revision and preserves its credentials", async () => {
+    const service = new ProviderConnectionService(db);
+    const created = await service.create({
+      name: "OpenAI",
+      slug: "openai",
+      adapter: "openai-compatible",
+      catalogProviderSlug: "openai",
+      apiBaseUrl: "https://api.openai.com/v1",
+      apiKey: "test-key",
+      status: "inactive",
+    }, ctx);
+    const before = await db.collection(PROVIDER_CONNECTIONS_COLLECTION).findOne({ slug: created.slug });
+    const staleRevision = new Date(new Date(created.updatedAt).getTime() - 1);
+
+    await expect(service.update(created.id, { status: "active" }, ctx, {
+      expectedUpdatedAt: staleRevision, preserveCredentials: true,
+    })).rejects.toBeInstanceOf(ProviderConnectionRevisionConflictError);
+    expect((await service.get(created.id)).status).toBe("inactive");
+
+    const activated = await service.update(created.id, { status: "active" }, ctx, {
+      expectedUpdatedAt: new Date(created.updatedAt), preserveCredentials: true,
+    });
+    const after = await db.collection(PROVIDER_CONNECTIONS_COLLECTION).findOne({ slug: created.slug });
+    expect(activated.status).toBe("active");
+    expect(after?.credentials).toEqual(before?.credentials);
+  });
+
   it("stores secrets encrypted and keeps them out of API and audit payloads", async () => {
     const service = new ProviderConnectionService(db);
     const view = await service.create(
@@ -118,6 +147,124 @@ describe("provider connections", () => {
     const denied = response as Response;
     expect(denied.status).toBe(403);
     await expect(denied.json()).resolves.toMatchObject({ code: "SUPERADMIN_REQUIRED" });
+  });
+});
+
+describe("guided provider source import", () => {
+  it("validates the downloadable example without writing and creates selected sources inactive", async () => {
+    const example = new URL("../../../../../../public/samples/provider-sources-template.json", import.meta.url);
+    const template = JSON.parse(await readFile(example, "utf8"));
+    template.providers.push({ name: "Another provider", slug: "another", adapter: "openrouter" });
+    const service = new ProviderConnectionService(db);
+    const importer = new ProviderSourceImportService(db);
+
+    const preview = await importer.preview(template);
+    expect(preview.errors).toEqual([]);
+    expect(preview.rows.map(({ action, changes }) => ({ action, status: changes.find(({ field }) => field === "status")?.after }))).toEqual([
+      { action: "create", status: "inactive" },
+      { action: "create", status: "inactive" },
+    ]);
+    expect(await service.list()).toEqual([]);
+
+    const [selected] = preview.rows;
+    await expect(importer.apply(template, [{ index: selected!.index, fingerprint: selected!.fingerprint }], ctx)).resolves.toEqual({
+      created: ["openrouter-example"], updated: [], errors: [],
+    });
+    expect(await service.list()).toMatchObject([{ slug: "openrouter-example", status: "inactive", apiKeyConfigured: false }]);
+  });
+
+  it("previews explicit changes and preserves omitted settings and credentials", async () => {
+    const service = new ProviderConnectionService(db);
+    const importer = new ProviderSourceImportService(db);
+    const existing = await service.create({
+      name: "OpenAI",
+      slug: "openai",
+      adapter: "openai-compatible",
+      apiBaseUrl: "https://api.openai.com/v1",
+      catalogProviderSlug: "openai",
+      docsUrl: "https://api.openai.com/docs",
+      apiKey: "stored-secret",
+    }, ctx);
+    const collection = db.collection(PROVIDER_CONNECTIONS_COLLECTION);
+    const before = (await collection.findOne({ slug: "openai" }))?.credentials;
+    const input = {
+      providers: [
+        { slug: "openai", name: "OpenAI updated", adapter: "openai-compatible", docsUrl: null },
+        { slug: "openrouter", name: "OpenRouter", adapter: "openrouter" },
+      ],
+    };
+    const preview = await importer.preview(input);
+    const [update, create] = preview.rows;
+    expect(update).toMatchObject({
+      action: "update",
+      changes: [
+        { field: "name", before: "OpenAI", after: "OpenAI updated" },
+        { field: "docsUrl", before: "https://api.openai.com/docs", after: null },
+      ],
+    });
+    expect(JSON.stringify(preview)).not.toContain("stored-secret");
+
+    await expect(importer.apply(input, [{ index: create!.index, fingerprint: create!.fingerprint }], ctx)).resolves.toMatchObject({ created: ["openrouter"], updated: [] });
+    expect(await service.get(existing.id)).toMatchObject({ name: "OpenAI" });
+
+    await expect(importer.apply(input, [{ index: update!.index, fingerprint: update!.fingerprint }], ctx)).resolves.toMatchObject({ updated: ["openai"], errors: [] });
+    expect(await service.get(existing.id)).toMatchObject({
+      name: "OpenAI updated",
+      catalogProviderSlug: "openai",
+      status: "active",
+      apiBaseUrl: "https://api.openai.com/v1",
+      docsUrl: null,
+      apiKeyConfigured: true,
+    });
+    expect((await collection.findOne({ slug: "openai" }))?.credentials).toEqual(before);
+  });
+
+  it("rejects ambiguous rows, activation, credential fields, and changes to live endpoints", async () => {
+    const service = new ProviderConnectionService(db);
+    const importer = new ProviderSourceImportService(db);
+    const source = { name: "Example", adapter: "openrouter" };
+    await service.create({ ...source, slug: "live", adapter: "openrouter", status: "active" }, ctx);
+    await service.create({ ...source, slug: "inactive", adapter: "openrouter", status: "inactive" }, ctx);
+
+    const preview = await importer.preview({ providers: [
+      { ...source, slug: "duplicate" },
+      { ...source, slug: "duplicate" },
+      { ...source, slug: "new-active", status: "active" },
+      { ...source, slug: "inactive", status: "active" },
+      { ...source, slug: "leak", apiKey: "secret-example" },
+      { ...source, slug: "url", apiBaseUrl: "https://example.com?token=secret-example" },
+      { ...source, slug: "live", apiBaseUrl: "https://example.com" },
+      { ...source, slug: "direct", adapter: "openai-compatible" },
+    ] });
+    expect(preview.rows).toEqual([]);
+    expect(preview.errors.map(({ message }) => message)).toEqual([
+      expect.stringContaining("more than once"),
+      expect.stringContaining("more than once"),
+      expect.stringContaining("as inactive"),
+      expect.stringContaining("as inactive"),
+      expect.stringContaining("Remove credentials"),
+      expect.stringContaining("embedded credentials"),
+      expect.stringContaining("Deactivate this source"),
+      expect.stringContaining("catalogProviderSlug"),
+    ]);
+    expect(JSON.stringify(preview)).not.toContain("secret-example");
+  });
+
+  it("applies at most one concurrent update based on the same source revision", async () => {
+    const service = new ProviderConnectionService(db);
+    const importer = new ProviderSourceImportService(db);
+    const source = { name: "OpenRouter", slug: "openrouter", adapter: "openrouter" as const };
+    const existing = await service.create(source, ctx);
+    const files = ["First", "Second"].map((description) => ({ providers: [{ ...source, description }] }));
+    const previews = await Promise.all(files.map((file) => importer.preview(file)));
+
+    const results = await Promise.all(files.map((file, index) => {
+      const row = previews[index]!.rows[0]!;
+      return importer.apply(file, [{ index: row.index, fingerprint: row.fingerprint }], ctx);
+    }));
+    expect(results.flatMap(({ updated }) => updated)).toEqual(["openrouter"]);
+    expect(results.flatMap(({ errors }) => errors)).toMatchObject([{ index: 0, message: expect.stringContaining("since preview") }]);
+    expect(["First", "Second"]).toContain((await service.get(existing.id)).description);
   });
 });
 

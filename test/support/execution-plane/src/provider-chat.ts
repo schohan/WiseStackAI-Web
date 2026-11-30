@@ -47,6 +47,19 @@ function anthropicText(payload: unknown): string | undefined {
   return parts.join("\n");
 }
 
+/** Anthropic takes images and PDFs as base64 source blocks. */
+function anthropicContent(input: ChatCompletionInput): string | Array<Record<string, unknown>> {
+  if (!input.attachments?.length) return input.prompt;
+  return [
+    { type: "text", text: input.prompt },
+    ...input.attachments.map((file) => {
+      const data = file.dataUrl.slice(file.dataUrl.indexOf(",") + 1);
+      const source = { type: "base64", media_type: file.mimeType, data };
+      return file.mimeType.startsWith("image/") ? { type: "image", source } : { type: "document", source };
+    }),
+  ];
+}
+
 async function anthropicCompletion(
   config: OpenRouterChatConfig,
   input: ChatCompletionInput,
@@ -69,7 +82,7 @@ async function anthropicCompletion(
       model: input.model,
       max_tokens: 1024,
       ...(input.context?.trim() ? { system: input.context.trim() } : {}),
-      messages: [{ role: "user", content: input.prompt }],
+      messages: [{ role: "user", content: anthropicContent(input) }],
     }),
     signal,
   });

@@ -115,13 +115,14 @@ export async function verifyOpenRouterApiKey(
   apiKey: string,
   apiRoot: string,
   signal?: AbortSignal,
+  request: typeof fetch = fetch,
 ): Promise<void> {
   const key = apiKey.trim();
   if (!key) {
     throw new OpenRouterClientError("OpenRouter API key is missing");
   }
   const root = apiRoot.replace(/\/$/, "");
-  const res = await fetch(`${root}/key`, {
+  const res = await request(`${root}/key`, {
     headers: {
       accept: "application/json",
       authorization: `Bearer ${key}`,
@@ -165,10 +166,11 @@ export async function fetchOpenRouterModels(
   signal?: AbortSignal,
   apiKey?: string | null,
   apiRoot?: string,
+  request: typeof fetch = fetch,
 ): Promise<OpenRouterModel[]> {
   const root = (apiRoot?.trim() || openRouterApiRoot()).replace(/\/$/, "");
   const url = openRouterModelsListUrl(root);
-  const res = await fetch(url, {
+  const res = await request(url, {
     headers: openRouterHeaders(apiKey),
     signal,
   });

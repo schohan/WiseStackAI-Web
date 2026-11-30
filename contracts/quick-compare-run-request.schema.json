@@ -23,6 +23,21 @@
     "context": {
       "type": "string"
     },
+    "attachments": {
+      "type": "array",
+      "maxItems": 1,
+      "description": "An image or PDF page sent with the prompt as a message part. Only models that read images are sent.",
+      "items": {
+        "type": "object",
+        "required": ["name", "mime_type", "url"],
+        "additionalProperties": false,
+        "properties": {
+          "name": { "type": "string", "minLength": 1 },
+          "mime_type": { "type": "string", "minLength": 1 },
+          "url": { "type": "string", "minLength": 1, "description": "Short-lived download link." }
+        }
+      }
+    },
     "models": {
       "type": "array",
       "minItems": 1,

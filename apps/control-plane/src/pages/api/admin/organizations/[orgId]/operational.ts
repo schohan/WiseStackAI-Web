@@ -65,6 +65,17 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     input.auditLogRetentionWeeks = v as number | null;
   }
 
+  if ("fileRetentionDays" in body) {
+    const v = body.fileRetentionDays;
+    if (v !== null && typeof v !== "number") {
+      return jsonResponse(
+        { error: "fileRetentionDays must be a number or null", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+    input.fileRetentionDays = v as number | null;
+  }
+
   if ("featureFlags" in body) {
     if (
       typeof body.featureFlags !== "object" ||

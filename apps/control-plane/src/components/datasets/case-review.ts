@@ -22,15 +22,40 @@ export interface QaReview {
 	loggedAnswer: string | null;
 }
 
+export interface CaseFileView {
+	fileId: string;
+	name: string;
+	mimeType: string;
+}
+
 export interface ExtractionReview {
+	/** The document image(s); empty for text-only cases. */
+	files: CaseFileView[];
 	document: string;
 	fields: Array<{ name: string; type: string; expected: string }>;
+}
+
+export interface ImageQaReview {
+	files: CaseFileView[];
+	question: string;
+	reference: string | null;
 }
 
 export type CaseReview =
 	| { kind: "qa"; review: QaReview; covered: string[] }
 	| { kind: "extraction"; review: ExtractionReview; covered: string[] }
+	| { kind: "image_qa"; review: ImageQaReview; covered: string[] }
 	| null;
+
+function filesOf(record: CaseRecord): CaseFileView[] {
+	if (!Array.isArray(record.files)) return [];
+	return record.files.flatMap((file) => {
+		const row = file as Partial<CaseFileView> | null;
+		return row && typeof row.fileId === "string" && typeof row.mimeType === "string"
+			? [{ fileId: row.fileId, name: typeof row.name === "string" ? row.name : "file", mimeType: row.mimeType }]
+			: [];
+	});
+}
 
 function text(value: unknown): string | null {
 	if (typeof value === "string") return value.trim() ? value : null;
@@ -118,6 +143,7 @@ export function extractionReview(
 				: entries.map(([key, value]) => `${key}: ${display(value)}`).join("\n");
 	return {
 		review: {
+			files: filesOf(record),
 			document,
 			fields: fieldSchema.map((field) => {
 				const value = expected[field.name];
@@ -126,7 +152,18 @@ export function extractionReview(
 				return { name: field.name, type: field.type, expected: shown };
 			}),
 		},
-		covered: ["input", "expected", "expectedOutput"],
+		covered: ["input", "expected", "expectedOutput", "files"],
+	};
+}
+
+export function imageQaReview(record: CaseRecord): { review: ImageQaReview; covered: string[] } | null {
+	const files = filesOf(record);
+	const question = questionOf(record.input);
+	if (files.length === 0 || question === null) return null;
+	const reference = text(record.reference) ?? expectedValue(record);
+	return {
+		review: { files, question, reference },
+		covered: ["input", "files", "reference", ...(reference !== null && reference === expectedValue(record) ? ["expected"] : [])],
 	};
 }
 
@@ -140,6 +177,10 @@ export function caseReview(
 	if (taskType === "document_qa" || (taskType === undefined && record.kind === "rag")) {
 		const qa = qaReview(record);
 		return qa ? { kind: "qa", ...qa } : null;
+	}
+	if (taskType === "image_qa") {
+		const image = imageQaReview(record);
+		return image ? { kind: "image_qa", ...image } : null;
 	}
 	if (taskType === "field_extraction") {
 		const extraction = extractionReview(record, fieldSchema);

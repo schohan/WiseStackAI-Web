@@ -158,6 +158,18 @@ export function capabilitiesFromOpenRouterModel(model: OpenRouterModel): string[
   return [...caps];
 }
 
+export function filterOpenRouterCatalog(
+  models: OpenRouterModel[],
+  modelCreatorKeys: readonly string[] = [],
+): OpenRouterModel[] {
+  const creators = new Set(modelCreatorKeys);
+  return models.filter(({ id }) => {
+    if (isOpenRouterNonProviderId(id)) return false;
+    const creator = splitOpenRouterId(id)?.providerPrefix;
+    return creators.size === 0 || (creator !== undefined && creators.has(creator));
+  });
+}
+
 export function splitOpenRouterId(id: string): { providerPrefix: string; modelTail: string } | null {
   const slash = id.indexOf("/");
   if (slash <= 0 || slash >= id.length - 1) return null;

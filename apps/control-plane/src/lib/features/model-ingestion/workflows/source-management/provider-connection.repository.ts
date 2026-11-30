@@ -38,10 +38,12 @@ export class ProviderConnectionRepository {
   async update(
     id: ObjectId,
     set: Partial<Omit<ProviderConnectionDocument, "_id" | "createdAt">>,
+    expectedUpdatedAt?: Date,
   ): Promise<ProviderConnectionDocument | null> {
+    const updatedAt = new Date(Math.max(Date.now(), (expectedUpdatedAt?.getTime() ?? 0) + 1));
     return this.col().findOneAndUpdate(
-      { _id: id },
-      { $set: { ...set, updatedAt: new Date() } },
+      { _id: id, ...(expectedUpdatedAt ? { updatedAt: expectedUpdatedAt } : {}) },
+      { $set: { ...set, updatedAt } },
       { returnDocument: "after" },
     );
   }

@@ -1,0 +1,10 @@
+{
+  "providers": [
+    {
+      "name": "OpenRouter Example",
+      "slug": "openrouter-example",
+      "adapter": "openrouter",
+      "status": "inactive"
+    }
+  ]
+}

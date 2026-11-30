@@ -2,6 +2,7 @@ import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
+import { withLatestSourceSyncAttempts } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection-health";
 import {
   ProviderConnectionConflictError,
   ProviderConnectionValidationError,
@@ -45,7 +46,7 @@ export async function GET({ request }: APIContext): Promise<Response> {
   if (auth instanceof Response) return auth;
   try {
     const connections = await new ProviderConnectionService(auth.db).list();
-    return jsonResponse({ connections });
+    return jsonResponse({ connections: await withLatestSourceSyncAttempts(auth.db, connections) });
   } catch (err) {
     return errorResponse(err);
   }

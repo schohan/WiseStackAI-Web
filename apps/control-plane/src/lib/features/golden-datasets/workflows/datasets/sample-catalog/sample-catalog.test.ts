@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { GOLDEN_DATASET_CASE_KINDS } from "../golden-dataset.schema";
 import { GoldenDatasetService } from "../golden-dataset.service";
-import { SAMPLE_DATASET_CATALOG, loadSamplePreview, loadSampleRows } from ".";
+import { CURATED_SAMPLE_CATALOG as SAMPLE_DATASET_CATALOG, loadSamplePreview, loadSampleRows } from ".";
 import { expectedPreviewText, jsonPreviewText } from "./preview-text";
 
 const TEMPLATED_INPUT = /Context chunk \d+|Doc excerpt \d+|Task \d+:|Meeting snippet \d+|Prompt variant \d+|Earnings note Q\d:|Policy Q\d:/i;
@@ -90,6 +90,32 @@ describe("curated sample catalog", () => {
         expect(expected.length).toBeGreaterThan(0);
         expect(input.slice(0, 120)).toBeTypeOf("string");
         expect(expected.slice(0, 120)).toBeTypeOf("string");
+      }
+    }
+  });
+});
+
+describe("document samples", () => {
+  it("offers receipt, invoice and image Q&A samples whose bundled images store and validate", async () => {
+    const { DOCUMENT_SAMPLE_CATALOG, materializeBundledFiles, SAMPLE_DATASET_CATALOG: all } = await import(".");
+    const { extractionDatasetProblem } = await import("../../../../../dataset-task-types");
+    expect(DOCUMENT_SAMPLE_CATALOG.map((entry) => entry.id).sort()).toEqual(["IMAGE_QA", "INVOICE_EXTRACTION", "RECEIPT_EXTRACTION"]);
+    expect(all).toEqual(expect.arrayContaining(DOCUMENT_SAMPLE_CATALOG));
+
+    for (const entry of DOCUMENT_SAMPLE_CATALOG) {
+      const rows = await loadSampleRows(entry.id);
+      expect(rows).toHaveLength(entry.sampleCount);
+      const uploads: string[] = [];
+      const stored = await materializeBundledFiles(rows, async (name, data) => {
+        uploads.push(name);
+        expect(data.subarray(1, 4).toString("latin1")).toBe("PNG");
+        return { fileId: "6b0c7f93b3baa4de8e21d4" + String(uploads.length).padStart(2, "0"), name, mimeType: "image/png" };
+      });
+      expect(new Set(uploads).size).toBe(uploads.length);
+      expect(GoldenDatasetService.parseSamples(stored, "json")).toHaveLength(rows.length);
+      for (const row of stored) expect(row.files?.[0]?.fileId).toMatch(/^[a-f0-9]{24}$/);
+      if (entry.taskType === "field_extraction") {
+        expect(extractionDatasetProblem(entry.fieldSchema, stored)).toBeNull();
       }
     }
   });

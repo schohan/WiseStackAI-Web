@@ -58,6 +58,8 @@ export interface RegistryRefreshJobDocument {
   providerConnectionId?: ObjectId;
   /** Every provider source included in this job. OpenRouter is one entry. */
   providerConnectionIds?: ObjectId[];
+  /** Source-level failures in a job that completed at least one source. */
+  failedProviderConnectionIds?: ObjectId[];
   progress: number;
   currentStep?: string;
   stats: RegistryRefreshStats;

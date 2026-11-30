@@ -21,6 +21,7 @@ from app.jobs.benchmarks.dataset_normalizer import (
     retrieved_context_texts,
     user_query_text,
 )
+from app.providers.anthropic_messages import anthropic_body, anthropic_headers, anthropic_text, anthropic_usage
 from app.providers.openrouter_chat import (
     ChatTransport,
     OpenRouterChatError,
@@ -32,7 +33,8 @@ from app.providers.openrouter_chat import (
 @dataclass(frozen=True)
 class RuntimeMessage:
     role: Literal["system", "user", "assistant", "tool"]
-    content: str
+    # A list holds OpenAI-style parts: text plus images or files attached to the case.
+    content: str | list[dict[str, Any]]
     tool_call_id: str | None = None
     tool_calls: list[dict[str, Any]] | None = None
 
@@ -362,6 +364,8 @@ class ProviderInferenceClient:
                 missing_api_key_message(inference_id, adapter, model.display_name),
                 permanent=True,
             )
+        if adapter == "anthropic":
+            return await self._anthropic_turn(model=model, key=key, inference_id=inference_id, messages=messages)
         body: dict[str, Any] = {
             "model": _native_model_id(inference_id, adapter, model.provider_slug),
             "messages": [
@@ -456,6 +460,60 @@ class ProviderInferenceClient:
             cost_from_provider=bool(usage and usage.cost_usd is not None),
             is_final=not tool_calls,
             tool_call_ids=tool_call_ids,
+        )
+
+    async def _anthropic_turn(
+        self,
+        *,
+        model: ModelMeta,
+        key: str,
+        inference_id: str,
+        messages: list[RuntimeMessage],
+    ) -> InferenceResponse:
+        """Anthropic's Messages API: system prompt as a field, images and PDFs as base64 blocks."""
+        body = anthropic_body(
+            model=_native_model_id(inference_id, "anthropic", model.provider_slug),
+            messages=messages,
+            temperature=self._temperature,
+            max_tokens=self._max_tokens,
+        )
+        url = _chat_url("anthropic", model.api_base_url, "https://api.anthropic.com/v1/messages")
+        timeout_s = max(1.0, self._settings.openrouter_timeout_ms / 1000)
+        headers = anthropic_headers(key)
+        try:
+            if self._transport is not None:
+                response = await self._transport(url, body, headers, timeout_s)
+            else:
+                async with httpx.AsyncClient(timeout=timeout_s) as client:
+                    response = await client.post(url, json=body, headers=headers)
+        except httpx.TimeoutException as err:
+            raise InferenceError("Request timed out", permanent=False) from err
+        except httpx.HTTPError as err:
+            raise InferenceError(str(err) or "Provider request failed", permanent=False) from err
+        if response.status_code >= 400:
+            raise InferenceError(
+                f"Provider request failed ({response.status_code}): {response.text[:300]}",
+                permanent=_permanent_http(response.status_code),
+                status=response.status_code,
+            )
+        try:
+            payload = response.json()
+        except ValueError as err:
+            raise InferenceError("Provider returned an invalid response", permanent=True) from err
+        text = anthropic_text(payload)
+        if not text:
+            raise InferenceError("Empty response from model", permanent=True)
+        prompt_tokens, completion_tokens = anthropic_usage(payload)
+        return InferenceResponse(
+            text=text,
+            tool_calls=[],
+            latency_ms=0,
+            token_count=(prompt_tokens or 0) + (completion_tokens or 0),
+            cost=0.0,
+            prompt_tokens=prompt_tokens,
+            completion_tokens=completion_tokens,
+            cost_from_provider=False,
+            is_final=True,
         )
 
     async def complete(

@@ -1,3 +1,4 @@
+import { safeFileName } from "../../../../modules/file-storage/safe-file-name";
 import { randomUUID } from "node:crypto";
 import { type Db, ObjectId } from "mongodb";
 import { features } from "../../../../config";
@@ -79,7 +80,7 @@ export class GoldenSynthesisService {
     }
 
     const storage = getFileStorageProvider();
-    const key = `${randomUUID()}-${input.fileName}`;
+    const key = `${randomUUID()}-${safeFileName(input.fileName)}`;
     const ref = await storage.put(this.orgId.toString(), key, input.data, {
       mimeType: input.mimeType,
       originalName: input.fileName,

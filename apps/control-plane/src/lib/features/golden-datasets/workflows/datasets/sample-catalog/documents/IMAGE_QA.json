@@ -1,0 +1,163 @@
+{
+  "id": "IMAGE_QA",
+  "title": "Image Q&A \u2014 Sample",
+  "description": "Questions about receipts and invoices, answered from the image alone.",
+  "category": "Documents",
+  "taskType": "image_qa",
+  "evaluationCriteria": [
+    "factual_correctness",
+    "answer_relevancy"
+  ],
+  "samples": [
+    {
+      "id": "image_qa-01",
+      "kind": "text_generation",
+      "input": "How much did the croissant cost?",
+      "expected": {
+        "type": "equals",
+        "value": "$7.00"
+      },
+      "reference": "$7.00",
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "IMAGE_QA"
+      },
+      "tags": [
+        "image_qa",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-01.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "image_qa-02",
+      "kind": "text_generation",
+      "input": "How many bowls of ramen were ordered, and what did they cost together?",
+      "expected": {
+        "type": "equals",
+        "value": "Two bowls of ramen, $31.00 together."
+      },
+      "reference": "Two bowls of ramen, $31.00 together.",
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "IMAGE_QA"
+      },
+      "tags": [
+        "image_qa",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-03.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "image_qa-03",
+      "kind": "text_generation",
+      "input": "Which card was used to pay?",
+      "expected": {
+        "type": "equals",
+        "value": "An Amex card ending in 3007."
+      },
+      "reference": "An Amex card ending in 3007.",
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "IMAGE_QA"
+      },
+      "tags": [
+        "image_qa",
+        "receipt"
+      ],
+      "files": [
+        {
+          "bundled": "receipt-04.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "image_qa-04",
+      "kind": "text_generation",
+      "input": "Who is this invoice billed to, and when is it due?",
+      "expected": {
+        "type": "equals",
+        "value": "Harbor Cafe Group, due 2026-05-15."
+      },
+      "reference": "Harbor Cafe Group, due 2026-05-15.",
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "IMAGE_QA"
+      },
+      "tags": [
+        "image_qa",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-02.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "image_qa-05",
+      "kind": "text_generation",
+      "input": "How many LED fixtures were invoiced?",
+      "expected": {
+        "type": "equals",
+        "value": "12 LED fixtures."
+      },
+      "reference": "12 LED fixtures.",
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "IMAGE_QA"
+      },
+      "tags": [
+        "image_qa",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-05.png",
+          "mimeType": "image/png"
+        }
+      ]
+    },
+    {
+      "id": "image_qa-06",
+      "kind": "text_generation",
+      "input": "Was any tax charged on this invoice?",
+      "expected": {
+        "type": "equals",
+        "value": "No. Tax is $0.00."
+      },
+      "reference": "No. Tax is $0.00.",
+      "environment": {},
+      "metadata": {
+        "catalog": "curated",
+        "scenarioId": "IMAGE_QA"
+      },
+      "tags": [
+        "image_qa",
+        "invoice"
+      ],
+      "files": [
+        {
+          "bundled": "invoice-06.png",
+          "mimeType": "image/png"
+        }
+      ]
+    }
+  ]
+}

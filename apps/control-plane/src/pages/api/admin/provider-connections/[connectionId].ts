@@ -5,6 +5,7 @@ import { requireAuth, requireSuperadmin } from "../../../../lib/middleware";
 import {
   ProviderConnectionConflictError,
   ProviderConnectionNotFoundError,
+  ProviderConnectionRevisionConflictError,
   ProviderConnectionValidationError,
 } from "../../../../lib/features/model-ingestion/workflows/source-management/provider-connection.schema";
 import {
@@ -22,6 +23,9 @@ function jsonResponse(data: unknown, status = 200): Response {
 }
 
 function errorResponse(err: unknown): Response {
+  if (err instanceof ProviderConnectionRevisionConflictError) {
+    return jsonResponse({ error: "This source changed. Test the connection again before activating.", code: "CONFLICT" }, 409);
+  }
   if (err instanceof ProviderConnectionValidationError) {
     return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
   }
@@ -61,16 +65,30 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
 
   let body: Record<string, unknown>;
   try {
-    body = (await request.json()) as Record<string, unknown>;
+    const parsed: unknown = await request.json();
+    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) throw new Error("Expected an object");
+    body = parsed as Record<string, unknown>;
   } catch {
     return jsonResponse({ error: "Invalid JSON body", code: "INVALID_BODY" }, 400);
   }
 
   try {
+    const patch = patchFromRequestBody(body);
+    let expectedUpdatedAt: Date | undefined;
+    if (body.expectedUpdatedAt !== undefined) {
+      if (typeof body.expectedUpdatedAt !== "string" || patch.status !== "active" || Object.keys(patch).length !== 1) {
+        throw new ProviderConnectionValidationError("Provide a source revision with a status-only activation.");
+      }
+      expectedUpdatedAt = new Date(body.expectedUpdatedAt);
+      if (!Number.isFinite(expectedUpdatedAt.getTime()) || expectedUpdatedAt.toISOString() !== body.expectedUpdatedAt) {
+        throw new ProviderConnectionValidationError("Invalid source revision. Test the connection again.");
+      }
+    }
     const connection = await new ProviderConnectionService(auth.db).update(
       params.connectionId ?? "",
-      patchFromRequestBody(body),
+      patch,
       { headers: auth.headers, actorId: auth.actorId },
+      expectedUpdatedAt ? { expectedUpdatedAt, preserveCredentials: true } : undefined,
     );
     return jsonResponse({ connection });
   } catch (err) {

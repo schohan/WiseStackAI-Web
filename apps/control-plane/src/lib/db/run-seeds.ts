@@ -21,6 +21,7 @@ import { seed020CurrentPlanFeatureFlags } from "./seeds/020-current-plan-feature
 import { seed021GovernanceRbac } from "./seeds/021-governance-rbac.js";
 import { seed022BackfillBillingAccounts } from "./seeds/022-backfill-billing-accounts.js";
 import { seed023BenchmarkApproveRbac } from "./seeds/023-benchmark-approve-rbac.js";
+import { seed024ProviderSourcePresets } from "./seeds/024-provider-source-presets.js";
 
 const SEEDS_COLLECTION = "_seeds";
 
@@ -39,6 +40,7 @@ const ALL_SEEDS: Seed[] = [
   seed021GovernanceRbac,
   seed022BackfillBillingAccounts,
   seed023BenchmarkApproveRbac,
+  seed024ProviderSourcePresets,
 ];
 
 async function main(): Promise<void> {

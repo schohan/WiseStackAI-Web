@@ -1,3 +1,5 @@
+import { CaseFileService } from "../../../golden-datasets/workflows/case-files/case-files";
+import { modelsThatCannotReadImages } from "./quick-compare-attachment";
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
 import { createAuditEntry } from "../../../../modules/audit/audit.helper";
@@ -325,6 +327,7 @@ export class QuickCompareService {
     }
 
     const resolvedModels = await this.resolveSnapshotModels(input);
+    const attachment = await this.resolveAttachment(input.attachmentFileId, resolvedModels);
     const creditsEstimated = estimateQuickCompareCredits(resolvedModels.length);
     const now = new Date();
 
@@ -343,6 +346,7 @@ export class QuickCompareService {
       ...(input.name?.trim() ? { name: input.name.trim().slice(0, 100) } : {}),
       prompt,
       context: input.context?.trim() || undefined,
+      ...(attachment ? { attachment } : {}),
       ...(binding.promptTemplateId
         ? {
             promptTemplateId: binding.promptTemplateId,
@@ -1306,6 +1310,7 @@ export class QuickCompareService {
         organization_id: this.orgId.toString(),
         prompt,
         ...(trial.context ? { context: trial.context } : {}),
+        ...(await this.attachmentWire(trial)),
         models: modelsWithCredentials,
         ...(mockScenario ? { metadata: { mock_scenario: mockScenario } } : {}),
       });
@@ -1314,6 +1319,33 @@ export class QuickCompareService {
       throw err;
     }
     log.info("Quick Compare job submitted");
+  }
+
+  /** The attached file, checked to exist and to go only to models that read images. */
+  private async resolveAttachment(
+    fileId: string | undefined,
+    models: QuickCompareSnapshotModel[],
+  ): Promise<QuickCompareDocument["attachment"]> {
+    if (!fileId) return undefined;
+    const file = await new CaseFileService(this.db, this.orgId).find(fileId);
+    if (!file) throw new QuickCompareInvalidStateError("The attached file was not found or is no longer kept.");
+    const blind = await modelsThatCannotReadImages(this.db, models.map((model) => model.inferenceId));
+    if (blind.length > 0) {
+      const names = models.filter((model) => blind.includes(model.inferenceId)).map((model) => model.displayName);
+      throw new QuickCompareInvalidStateError(
+        `${names.join(", ")} can't read images. Pick models marked "Reads images" to compare on an attached file.`,
+      );
+    }
+    return { fileId, name: file.originalName, mimeType: file.mimeType };
+  }
+
+  private async attachmentWire(trial: QuickCompareDocument): Promise<{ attachments?: Array<{ name: string; mime_type: string; url: string }> }> {
+    if (!trial.attachment) return {};
+    const { urls, missing } = await new CaseFileService(this.db, this.orgId).downloadUrls([trial.attachment.fileId]);
+    if (missing.length > 0) throw new QuickCompareInvalidStateError("The attached file is no longer kept. Attach it again.");
+    return {
+      attachments: [{ name: trial.attachment.name, mime_type: trial.attachment.mimeType, url: urls.get(trial.attachment.fileId) ?? "" }],
+    };
   }
 
   private async refundCreditsIfNeeded(

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { untrack } from "svelte";
 	import DatasetAddButton from "./DatasetAddButton.svelte";
 	import DatasetGenerationDrafts from "./DatasetGenerationDrafts.svelte";
 	import DatasetImportSlideOver from "./DatasetImportSlideOver.svelte";
@@ -220,6 +221,12 @@
 	$effect(() => {
 		readBenchmarkIdFromUrl();
 		fetchDatasets();
+	});
+
+	// `?dataset=<id>` opens that dataset, e.g. after saving a Quick Compare as a test case.
+	$effect(() => {
+		const linked = new URL(window.location.href).searchParams.get("dataset");
+		if (linked && /^[a-f0-9]{24}$/i.test(linked)) void untrack(() => refreshDetail(linked));
 	});
 </script>
 

@@ -428,3 +428,41 @@ def test_runtime_messages_pass_retrieved_chunks_not_reference_context() -> None:
     assert "PTO Policy" in messages[0].content
     assert messages[1].content == "Can I work remotely from California?"
     assert "reference_contexts" not in messages[0].content
+
+
+class _CapturingInference:
+    def __init__(self) -> None:
+        self.messages: list[list[object]] = []
+
+    async def infer(self, **_kwargs):  # type: ignore[no-untyped-def]
+        raise AssertionError("runs use typed turns")
+
+    async def infer_turn(self, **kwargs):  # type: ignore[no-untyped-def]
+        self.messages.append(kwargs["messages"])
+        return InferenceResponse(text="$12.50", tool_calls=[], latency_ms=1, token_count=1, cost=0)
+
+
+@pytest.mark.asyncio
+async def test_runtime_sends_case_images_once_per_file() -> None:
+    registry = JobRegistry()
+    case = _case("receipt-1", "What is the total?", "$12.50")
+    case["files"] = [{"fileId": "f1", "name": "r.png", "mimeType": "image/png", "url": "http://cp/api/files/t"}]
+    payload = _runtime_payload(run_id="run_case_files", dataset={"samples": [case]})
+    entry = registry.register(run_id=payload.run_id, status="queued", started_at=datetime.now(UTC), scenario_name="runtime")
+    fetched: list[str] = []
+
+    async def fetch(url: str) -> tuple[int, bytes]:
+        fetched.append(url)
+        return 200, b"\x89PNG\r\n\x1a\nimg"
+
+    inference = _CapturingInference()
+    runtime = BenchmarkRuntime(
+        payload=payload, registry=registry, abort_event=entry.abort_event, inference=inference, file_fetch=fetch
+    )
+    stored = await runtime.run()
+    assert stored is not None
+    assert fetched == ["http://cp/api/files/t"]
+    assert len(inference.messages) == 2
+    user = inference.messages[0][-1]
+    assert user.content[0] == {"type": "text", "text": "What is the total?"}  # type: ignore[attr-defined]
+    assert user.content[1]["image_url"]["url"].startswith("data:image/png;base64,")  # type: ignore[attr-defined]
