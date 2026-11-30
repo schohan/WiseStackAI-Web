@@ -12,6 +12,7 @@ import re
 from dataclasses import dataclass
 from typing import Any
 
+from app.jobs.benchmarks.citations import number_chunks
 from app.jobs.benchmarks.dataset_normalizer import NormalizedRecord
 
 SLOT_PATTERN = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_]*)\s*\}\}")
@@ -80,7 +81,7 @@ def _join_chunks(value: Any) -> str | None:
             text = None
         if text and text.strip():
             texts.append(text)
-    return "\n\n".join(texts) if texts else None
+    return number_chunks(texts) if texts else None
 
 
 def case_slot_values(record: NormalizedRecord) -> dict[str, str]:

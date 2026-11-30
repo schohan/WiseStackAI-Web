@@ -32,6 +32,16 @@
           "evaluation_criteria": {
             "type": "array",
             "items": { "type": "string" }
+          },
+          "question_type": {
+            "type": "string",
+            "enum": ["lookup", "multi_hop", "numeric", "conflict", "unanswerable"]
+          },
+          "answerable": { "type": "boolean" },
+          "answer_chunks": {
+            "type": "array",
+            "description": "Indexes into context of the chunks that hold the answer. Empty when unanswerable.",
+            "items": { "type": "integer", "minimum": 0 }
           }
         }
       }

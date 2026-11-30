@@ -422,7 +422,8 @@ def test_runtime_messages_pass_retrieved_chunks_not_reference_context() -> None:
     )
     messages = _runtime_messages(dataset.records[0])
     assert [message.role for message in messages] == ["system", "user"]
-    assert "Retrieved context 1:" in messages[0].content
+    assert messages[0].content.startswith("[1] ")
+    assert "\n\n[2] " in messages[0].content
     assert "Remote Work Policy" in messages[0].content
     assert "PTO Policy" in messages[0].content
     assert messages[1].content == "Can I work remotely from California?"

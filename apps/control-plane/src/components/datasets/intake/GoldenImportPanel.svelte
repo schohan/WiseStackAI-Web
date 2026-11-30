@@ -1,3 +1,12 @@
+<script module lang="ts">
+	/** A production-log file, sent as-is and mapped to cases on the server. */
+	export interface ProductionLogFile {
+		format: "json" | "csv" | "jsonl";
+		data: unknown[] | string;
+		rows: number;
+	}
+</script>
+
 <script lang="ts">
 	import type { GoldenDatasetCaseKind, Sample } from "./types";
 
@@ -5,9 +14,15 @@
 		samples: Sample[];
 		onsampleschange: (samples: Sample[]) => void;
 		onformatchange: (format: "json" | "csv" | "jsonl" | null) => void;
+		/** Offered on Document Q&A datasets. */
+		allowProductionLogs?: boolean;
+		onproductionlogschange?: (file: ProductionLogFile | null) => void;
 	}
 
-	let { samples, onsampleschange, onformatchange }: Props = $props();
+	let { samples, onsampleschange, onformatchange, allowProductionLogs = false, onproductionlogschange }: Props = $props();
+
+	let contents = $state<"cases" | "production_logs">("cases");
+	let logRows = $state(0);
 
 	let file = $state<File | null>(null);
 	let format = $state<"json" | "csv" | "jsonl" | null>(null);
@@ -117,12 +132,34 @@
 		return result;
 	}
 
-	async function handleFile(f: File) {
-		file = f;
-		format = detectFormat(f);
+	function clearFile() {
+		file = null;
+		format = null;
 		parseError = null;
+		logRows = 0;
 		onsampleschange([]);
 		onformatchange(null);
+		onproductionlogschange?.(null);
+	}
+
+	async function handleProductionLogs(text: string, fileFormat: "json" | "csv" | "jsonl") {
+		if (fileFormat === "json") {
+			const data = JSON.parse(text);
+			if (!Array.isArray(data)) throw new Error("JSON must be an array of logged requests.");
+			logRows = data.length;
+			onproductionlogschange?.({ format: "json", data, rows: data.length });
+			return;
+		}
+		const lines = text.split(/\r?\n/).filter((line) => line.trim());
+		logRows = fileFormat === "csv" ? Math.max(0, lines.length - 1) : lines.length;
+		if (logRows === 0) throw new Error("The file has no rows.");
+		onproductionlogschange?.({ format: fileFormat, data: text, rows: logRows });
+	}
+
+	async function handleFile(f: File) {
+		clearFile();
+		file = f;
+		format = detectFormat(f);
 
 		if (!format) {
 			parseError = "Unsupported file type. Use .json, .csv, or .jsonl";
@@ -131,6 +168,10 @@
 
 		try {
 			const text = await f.text();
+			if (contents === "production_logs") {
+				await handleProductionLogs(text, format);
+				return;
+			}
 			let parsed: Sample[];
 			if (format === "json") {
 				const data = JSON.parse(text);
@@ -164,9 +205,38 @@
 	<h2 class="text-sm font-semibold text-slate-900 dark:text-white mb-1">
 		{file ? "File Selected" : "Upload golden file"}
 	</h2>
-	<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
-		JSON and JSONL must contain typed samples. CSV maps <code>input</code>, <code>expectedOutput</code>, and optional <code>id</code>/<code>kind</code> to typed samples.
-	</p>
+	{#if allowProductionLogs && !file}
+		<fieldset class="mb-3">
+			<legend class="text-sm text-slate-700 dark:text-slate-300 mb-1">What's in the file?</legend>
+			<div class="flex flex-wrap gap-4 text-sm">
+				<label class="flex items-center gap-2">
+					<input type="radio" name="import-contents" value="cases" checked={contents === "cases"} onchange={() => (contents = "cases")} />
+					Test cases
+				</label>
+				<label class="flex items-center gap-2">
+					<input
+						type="radio"
+						name="import-contents"
+						value="production_logs"
+						checked={contents === "production_logs"}
+						onchange={() => (contents = "production_logs")}
+					/>
+					Production logs
+				</label>
+			</div>
+		</fieldset>
+	{/if}
+	{#if contents === "production_logs"}
+		<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+			One row per request: <code>query</code>, <code>retrieved_chunks</code> (a list, or <code>|</code>-separated in
+			CSV) and optional <code>answer</code>. Every model is asked again with the same chunks. Imported cases start
+			unreviewed.
+		</p>
+	{:else}
+		<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+			JSON and JSONL must contain typed samples. CSV maps <code>input</code>, <code>expectedOutput</code>, and optional <code>id</code>/<code>kind</code> to typed samples.
+		</p>
+	{/if}
 
 	{#if !file}
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -202,29 +272,23 @@
 			</label>
 			<p class="text-xs text-slate-400 dark:text-slate-500 mt-2">Accepts .json, .csv, and .jsonl</p>
 		</div>
+		{#if contents === "cases"}
 		<div class="mt-3 flex items-center gap-3">
 			<span class="text-xs text-slate-500 dark:text-slate-400">Or author samples directly:</span>
 			<button type="button" class="btn btn--secondary text-xs" onclick={addManualSample}>
 				Add typed sample
 			</button>
 		</div>
+		{/if}
 	{:else}
 		<div class="flex items-center justify-between bg-slate-50 dark:bg-gray-800 rounded-lg p-3">
 			<div>
 				<p class="text-sm font-medium text-slate-900 dark:text-white">{file.name}</p>
-				<p class="text-xs text-slate-500">{format?.toUpperCase()} · {samples.length} samples</p>
+				<p class="text-xs text-slate-500">
+					{format?.toUpperCase()} · {contents === "production_logs" ? `${logRows} logged requests` : `${samples.length} samples`}
+				</p>
 			</div>
-			<button
-				class="text-slate-400 hover:text-slate-600 p-1"
-				onclick={() => {
-					file = null;
-					format = null;
-					parseError = null;
-					onsampleschange([]);
-					onformatchange(null);
-				}}
-				aria-label="Remove file"
-			>×</button>
+			<button class="text-slate-400 hover:text-slate-600 p-1" onclick={clearFile} aria-label="Remove file">×</button>
 		</div>
 	{/if}
 

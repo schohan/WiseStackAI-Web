@@ -7,6 +7,7 @@ import {
   resolveTenantContext,
 } from "../../../../../../lib/middleware";
 import { GoldenDatasetService } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.service";
+import { readImportRequest } from "../../../../../../lib/features/golden-datasets/workflows/datasets/import-request";
 import {
   DatasetNotFoundError,
   DatasetStorageLimitError,
@@ -121,31 +122,19 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     );
   }
 
-  if (body.format !== "json" && body.format !== "csv") {
-    return jsonResponse(
-      { error: "format must be 'json' or 'csv'", code: "VALIDATION_ERROR" },
-      400,
-    );
-  }
-
-  if (!body.samples || !Array.isArray(body.samples)) {
-    return jsonResponse(
-      { error: "samples must be an array", code: "VALIDATION_ERROR" },
-      400,
-    );
+  const upload = readImportRequest(body);
+  if ("error" in upload) {
+    return jsonResponse({ error: upload.error, code: "VALIDATION_ERROR" }, 400);
   }
 
   try {
-    const samples = GoldenDatasetService.parseSamples(
-      body.samples,
-      body.format as "json" | "csv",
-    );
+    const samples = GoldenDatasetService.parseSamples(upload.data, upload.format, upload.source);
 
     const service = new GoldenDatasetService(db, orgId);
     const dataset = await service.createVersion(
       datasetOid,
       samples,
-      body.format as "json" | "csv",
+      upload.format === "jsonl" ? "json" : upload.format,
       {
         headers: request.headers,
         actorId: new ObjectId(session.user.id),

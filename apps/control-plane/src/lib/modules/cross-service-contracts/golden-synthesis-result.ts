@@ -12,6 +12,9 @@ export const GoldenDraftSampleSchema = z
     context: z.array(z.string()).nullish().transform((value) => value ?? undefined),
     source_file: z.string().nullish().transform((value) => value ?? undefined),
     evaluation_criteria: z.array(z.string()).optional(),
+    question_type: z.enum(["lookup", "multi_hop", "numeric", "conflict", "unanswerable"]).optional(),
+    answerable: z.boolean().optional(),
+    answer_chunks: z.array(z.number().int().min(0)).optional(),
   })
   .strict();
 

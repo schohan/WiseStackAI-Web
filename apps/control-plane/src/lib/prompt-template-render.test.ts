@@ -27,7 +27,7 @@ describe("caseSlotValues", () => {
 		expect(values.input).toBe("What is the refund window?");
 		expect(values.question).toBe("What is the refund window?");
 		expect(values.query).toBe("What is the refund window?");
-		expect(values.context).toBe("Chunk A\n\nChunk B");
+		expect(values.context).toBe("[1] Chunk A\n\n[2] Chunk B");
 	});
 
 	it("exposes object input keys and Ragas retrieved contexts, never answers", () => {
@@ -41,7 +41,7 @@ describe("caseSlotValues", () => {
 		});
 		expect(values.question).toBe("Total?");
 		expect(values.receipt_text).toBe("TOTAL 12.50");
-		expect(values.context).toBe("page 1\n\npage 2");
+		expect(values.context).toBe("[1] page 1\n\n[2] page 2");
 		expect(values.expected).toBeUndefined();
 	});
 });

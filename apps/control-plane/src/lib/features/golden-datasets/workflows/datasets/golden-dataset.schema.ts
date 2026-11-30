@@ -45,8 +45,10 @@ export type DatasetFamily = (typeof DATASET_FAMILIES)[number];
 export const DATASET_TURN_MODES = ["single", "multi"] as const;
 export type DatasetTurnMode = (typeof DATASET_TURN_MODES)[number];
 
-export const DATASET_SOURCE_DIALECTS = ["wisestack", "deepeval", "ragas"] as const;
+export const DATASET_SOURCE_DIALECTS = ["wisestack", "deepeval", "ragas", "production_logs"] as const;
 export type DatasetSourceDialect = (typeof DATASET_SOURCE_DIALECTS)[number];
+/** Import sources the user picks explicitly because their columns overlap other formats. */
+export type DatasetImportSource = "production_logs";
 
 export const DATASET_QUESTION_TYPES = [
   "lookup",

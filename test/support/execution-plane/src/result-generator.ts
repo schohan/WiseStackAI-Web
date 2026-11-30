@@ -82,6 +82,7 @@ function mockScore(metric: string): number {
     tool_accuracy: [0.85, 0.98],
     completion_rate: [0.9, 0.99],
     task_success_rate: [0.75, 0.95],
+    citation_accuracy: [0.6, 0.97],
   };
   const range = baseRanges[metric] ?? [0.5, 0.95];
   return parseFloat((range[0] + Math.random() * (range[1] - range[0])).toFixed(4));

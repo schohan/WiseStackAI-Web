@@ -7,6 +7,7 @@ from app.contracts.schemas import BackendModelSummary
 RANK_EXCLUDED_METRICS = frozenset(
     {
         "faithfulness",
+        "citation_accuracy",
         "answer_relevancy",
         "contextual_precision",
         "contextual_recall",

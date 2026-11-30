@@ -32,6 +32,11 @@ function asText(value: unknown): string | undefined {
 	return JSON.stringify(value, null, 2);
 }
 
+/** Chunks reach the model numbered [1], [2], ... so answers can cite them. Mirrors Python `number_chunks`. */
+export function numberChunks(texts: string[]): string {
+	return texts.map((text, index) => `[${index + 1}] ${text}`).join("\n\n");
+}
+
 function joinChunks(value: unknown): string | undefined {
 	if (!Array.isArray(value)) return undefined;
 	const texts = value
@@ -43,7 +48,7 @@ function joinChunks(value: unknown): string | undefined {
 					: undefined,
 		)
 		.filter((text): text is string => Boolean(text?.trim()));
-	return texts.length > 0 ? texts.join("\n\n") : undefined;
+	return texts.length > 0 ? numberChunks(texts) : undefined;
 }
 
 /** Minimal case shape: works for stored samples and for normalized records. */

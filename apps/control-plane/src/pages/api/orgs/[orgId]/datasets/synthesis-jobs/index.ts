@@ -7,7 +7,7 @@ import {
   resolveTenantContext,
   resolveTeamIdForRequest,
 } from "../../../../../../lib/middleware";
-import { SynthesisJobInvalidStateError } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
+import { SynthesisJobInvalidStateError, parseSynthesisOptions } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import { GoldenSynthesisService } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.service";
 import { GoldenSynthesisJobRepository } from "../../../../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis-job.repository";
 
@@ -122,22 +122,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         documentIds: Array.isArray(body.documentIds)
           ? body.documentIds.map(String)
           : undefined,
-        options:
-          body.options && typeof body.options === "object"
-            ? {
-                maxGoldensPerContext:
-                  typeof (body.options as Record<string, unknown>).maxGoldensPerContext ===
-                  "number"
-                    ? ((body.options as Record<string, unknown>).maxGoldensPerContext as number)
-                    : undefined,
-                includeExpectedOutput:
-                  typeof (body.options as Record<string, unknown>).includeExpectedOutput ===
-                  "boolean"
-                    ? ((body.options as Record<string, unknown>).includeExpectedOutput as boolean)
-                    : undefined,
-                singleTurn: true,
-              }
-            : undefined,
+        options: parseSynthesisOptions(body.options),
       },
       {
         headers: request.headers,

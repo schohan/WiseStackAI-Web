@@ -141,6 +141,7 @@ class BenchmarkEngine:
             "contextual_precision",
             "contextual_recall",
             "contextual_relevancy",
+            "citation_accuracy",
         }
     )
     OPTIONAL_METRICS = frozenset({"label_match", "abstention"})

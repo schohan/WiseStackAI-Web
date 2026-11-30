@@ -32,6 +32,7 @@ import {
   DatasetStorageLimitError,
   DatasetInUseError,
   DatasetFormatError,
+  type DatasetImportSource,
   SampleAlreadyImportedError,
   DATASET_QUESTION_TYPES,
   type DatasetQuestionType,
@@ -529,32 +530,37 @@ export class GoldenDatasetService {
 
   // ── Validation helpers ────────────────────────────────────────────
 
+  /**
+   * `source` names what the rows are when it can't be told from their columns. Production logs
+   * share column names with Ragas exports, so the user picks them explicitly.
+   */
   static parseSamples(
     data: unknown,
     format: DatasetFormat,
+    source?: DatasetImportSource,
   ): GoldenDatasetSample[] {
     if (format === "json") {
-      return GoldenDatasetService.parseJsonSamples(data);
+      return GoldenDatasetService.parseJsonSamples(data, source);
     }
     if (format === "jsonl") {
-      return GoldenDatasetService.parseJsonlSamples(data);
+      return GoldenDatasetService.parseJsonlSamples(data, source);
     }
     if (format === "csv") {
-      return GoldenDatasetService.parseCsvSamples(data);
+      return GoldenDatasetService.parseCsvSamples(data, source);
     }
     throw new DatasetFormatError(`Unsupported format: ${format}`);
   }
 
-  private static parseJsonSamples(data: unknown): GoldenDatasetSample[] {
+  private static parseJsonSamples(data: unknown, source?: DatasetImportSource): GoldenDatasetSample[] {
     if (!Array.isArray(data)) {
       throw new DatasetFormatError(
         "JSON data must be an array of canonical test-case objects",
       );
     }
-    return GoldenDatasetService.parseRowObjects(data, (index) => `JSON row ${index + 1}`);
+    return GoldenDatasetService.parseRowObjects(data, (index) => `JSON row ${index + 1}`, source);
   }
 
-  private static parseJsonlSamples(data: unknown): GoldenDatasetSample[] {
+  private static parseJsonlSamples(data: unknown, source?: DatasetImportSource): GoldenDatasetSample[] {
     if (typeof data !== "string") {
       throw new DatasetFormatError("JSONL data must be a string");
     }
@@ -570,12 +576,16 @@ export class GoldenDatasetService {
         throw new DatasetFormatError(`JSONL line ${index + 1}: invalid JSON`);
       }
     }
-    return GoldenDatasetService.parseRowObjects(rows, (index) => `JSONL line ${lineNumbers[index]}`);
+    return GoldenDatasetService.parseRowObjects(rows, (index) => `JSONL line ${lineNumbers[index]}`, source);
   }
 
-  private static parseRowObjects(rows: unknown[], label: (index: number) => string): GoldenDatasetSample[] {
-    const dialect = detectDialect(rows);
-    if (dialect === "deepeval" || dialect === "ragas") {
+  private static parseRowObjects(
+    rows: unknown[],
+    label: (index: number) => string,
+    source?: DatasetImportSource,
+  ): GoldenDatasetSample[] {
+    const dialect = source ?? detectDialect(rows);
+    if (dialect === "deepeval" || dialect === "ragas" || dialect === "production_logs") {
       try {
         return importDialectRows(rows, dialect);
       } catch (error) {
@@ -593,7 +603,7 @@ export class GoldenDatasetService {
     return samples;
   }
 
-  private static parseCsvSamples(data: unknown): GoldenDatasetSample[] {
+  private static parseCsvSamples(data: unknown, source?: DatasetImportSource): GoldenDatasetSample[] {
     if (typeof data !== "string") {
       throw new DatasetFormatError("CSV data must be a string");
     }
@@ -612,8 +622,8 @@ export class GoldenDatasetService {
     ]);
     const canonicalHeader =
       new Set(header).size === header.length && header.every((column) => allowedColumns.has(column));
-    if (!canonicalHeader) {
-      return GoldenDatasetService.parseDialectCsv(header, rows.slice(1));
+    if (!canonicalHeader || source) {
+      return GoldenDatasetService.parseDialectCsv(header, rows.slice(1), source);
     }
     const requiredColumns = ["id", "kind", "input", "expected", "environment", "metadata", "tags"];
     for (const column of requiredColumns) {
@@ -646,7 +656,11 @@ export class GoldenDatasetService {
     return GoldenDatasetService.parseRowObjects(objects, (index) => `CSV row ${index + 2}`);
   }
 
-  private static parseDialectCsv(header: string[], dataRows: string[][]): GoldenDatasetSample[] {
+  private static parseDialectCsv(
+    header: string[],
+    dataRows: string[][],
+    source?: DatasetImportSource,
+  ): GoldenDatasetSample[] {
     const objects = dataRows.map((row, index) => {
       if (row.length !== header.length) {
         throw new DatasetFormatError(`CSV row ${index + 2}: expected ${header.length} columns, found ${row.length}`);
@@ -657,7 +671,7 @@ export class GoldenDatasetService {
       }
       return item;
     });
-    return GoldenDatasetService.parseRowObjects(objects, (index) => `CSV row ${index + 2}`);
+    return GoldenDatasetService.parseRowObjects(objects, (index) => `CSV row ${index + 2}`, source);
   }
 
   private static validateRows(rows: unknown[], label: (index: number) => string): GoldenDatasetSample[] {

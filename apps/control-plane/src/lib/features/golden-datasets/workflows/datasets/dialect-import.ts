@@ -226,12 +226,51 @@ function ragasSample(row: Row, index: number): GoldenDatasetSample {
   };
 }
 
-export function importDialectRows(rows: unknown[], dialect: "deepeval" | "ragas"): GoldenDatasetSample[] {
+/**
+ * One production request: the user's query, the chunks the retriever returned and, optionally,
+ * the answer the production model gave. Every candidate model is asked again with the same chunks.
+ */
+function productionLogSample(row: Row, index: number): GoldenDatasetSample {
+  const base = baseSample(index, row, "production_logs");
+  const query = asString(row.query) ?? asString(row.question) ?? asString(row.user_input) ?? asString(row.input);
+  if (!query) throw new Error('missing "query"');
+  const chunks =
+    asStringList(row.retrieved_chunks) ??
+    asStringList(row.retrieved_contexts) ??
+    asStringList(row.retrieval_context) ??
+    asStringList(row.contexts) ??
+    asStringList(row.chunks) ??
+    asStringList(row.context);
+  if (!chunks) throw new Error('missing "retrieved_chunks"');
+  const answer = asString(row.answer) ?? asString(row.response) ?? asString(row.output) ?? asString(row.actual_output);
+  const reference = asString(row.reference) ?? asString(row.expected_answer) ?? asString(row.ground_truth);
+  return {
+    ...base,
+    kind: "rag",
+    input: query,
+    context: chunks,
+    // Logs rarely carry a reference answer. An empty `contains` expects nothing, so the query is
+    // never mistaken for the answer and reference-based metrics are skipped.
+    expected: reference ? equalsAssertion(reference) : { type: "contains", value: [] },
+    ...(reference ? { reference } : {}),
+    observation: { retrievedContexts: chunks, ...(answer ? { response: answer } : {}) },
+  };
+}
+
+export type ImportDialect = "deepeval" | "ragas" | "production_logs";
+
+const DIALECT_SAMPLE: Record<ImportDialect, (row: Row, index: number) => GoldenDatasetSample> = {
+  deepeval: deepevalSample,
+  ragas: ragasSample,
+  production_logs: productionLogSample,
+};
+
+export function importDialectRows(rows: unknown[], dialect: ImportDialect): GoldenDatasetSample[] {
   if (rows.length === 0) throw new DatasetFormatError("Dataset must contain at least one test case");
   const samples = rows.map((row, index) => {
     if (!isRow(row)) throw new DatasetFormatError(`row ${index + 1} must be an object`);
     try {
-      return dialect === "deepeval" ? deepevalSample(row, index) : ragasSample(row, index);
+      return DIALECT_SAMPLE[dialect](row, index);
     } catch (error) {
       const detail = error instanceof Error ? error.message : "invalid row";
       throw new DatasetFormatError(`row ${index + 1}: ${detail}`);
@@ -255,7 +294,10 @@ export function dialectCell(column: string, value: string): unknown {
       return trimmed;
     }
   }
-  if (["context", "retrieval_context", "reference_contexts", "retrieved_contexts"].includes(column) && trimmed.includes("|")) {
+  if (
+    ["context", "retrieval_context", "reference_contexts", "retrieved_contexts", "retrieved_chunks", "contexts", "chunks"].includes(column) &&
+    trimmed.includes("|")
+  ) {
     return trimmed.split("|").map((item) => item.trim()).filter(Boolean);
   }
   return trimmed;

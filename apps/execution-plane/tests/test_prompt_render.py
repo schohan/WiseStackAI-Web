@@ -45,14 +45,14 @@ def test_case_values_cover_input_question_and_context_but_not_answers() -> None:
     )
     assert values["question"] == "Total?"
     assert values["receipt_text"] == "TOTAL 12.50"
-    assert values["context"] == "page 1\n\npage 2"
+    assert values["context"] == "[1] page 1\n\n[2] page 2"
     assert "expected" not in values
 
 
 def test_render_fills_slots_and_fails_on_missing_ones() -> None:
     template = PromptTemplate("t1", 1, "Context:\n{{context}}\n\nQuestion: {{question}}")
     rendered = render_for_record(template, record(raw_input="Why?", raw_context=["Chunk A", "Chunk B"]))
-    assert rendered == "Context:\nChunk A\n\nChunk B\n\nQuestion: Why?"
+    assert rendered == "Context:\n[1] Chunk A\n\n[2] Chunk B\n\nQuestion: Why?"
     with pytest.raises(PromptRenderError, match=r"\{\{receipt_text\}\}"):
         render_for_record(PromptTemplate("t1", 1, "{{receipt_text}}"), record())
 
@@ -68,7 +68,7 @@ def test_messages_without_template_are_unchanged() -> None:
 def test_slotted_template_becomes_the_single_user_message() -> None:
     template = PromptTemplate("t1", 3, "Use the policy.\n{{context}}\nQ: {{question}}")
     messages = _runtime_messages(record(raw_input="Why?", context=["Policy text"], raw_context=["Policy text"]), template)
-    assert [(m.role, m.content) for m in messages] == [("user", "Use the policy.\nPolicy text\nQ: Why?")]
+    assert [(m.role, m.content) for m in messages] == [("user", "Use the policy.\n[1] Policy text\nQ: Why?")]
 
 
 def test_template_without_slots_is_the_system_message_before_case_context() -> None:

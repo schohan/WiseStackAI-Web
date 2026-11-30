@@ -3,12 +3,16 @@
 from __future__ import annotations
 
 import asyncio
+import random
 from datetime import UTC, datetime
 
 import structlog
 
 from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
+from app.jobs.synthesis.qa_cases import UNANSWERABLE_REFERENCE, assemble_context, plan_tasks, question_mix
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
+
+MOCK_CHUNKS_PER_DOCUMENT = 8
 
 logger = structlog.get_logger()
 
@@ -37,8 +41,8 @@ async def run_mock_synthesis(
     else:
         contexts = [
             [
-                f"Content extracted from {doc.original_name}.",
-                f"Additional context from {doc.original_name}.",
+                f"{doc.original_name}, section {section}: mock passage text for section {section}."
+                for section in range(1, MOCK_CHUNKS_PER_DOCUMENT + 1)
             ]
             for doc in (payload.documents or [])
         ]
@@ -79,6 +83,12 @@ async def run_mock_synthesis(
             )
             excerpt = (ctx[0][:80] if ctx else "general knowledge")
 
+            if payload.mode == "from_documents":
+                draft_samples.extend(
+                    _mock_document_drafts(payload, index, contexts, source_file, include_expected)
+                )
+                continue
+
             for golden_index in range(max_per_context):
                 draft_samples.append(
                     GoldenDraftSample(
@@ -113,3 +123,41 @@ async def run_mock_synthesis(
             error_message=str(err),
         )
         logger.error("mock synthesis failed", job_id=job_id, err=str(err))
+
+
+def _mock_document_drafts(
+    payload: GoldenSynthesisRequest,
+    index: int,
+    documents: list[list[str]],
+    source_file: str,
+    include_expected: bool,
+) -> list[GoldenDraftSample]:
+    """Document Q&A drafts with the same mix and distractor layout as live generation."""
+    options = payload.options
+    rng = random.Random(f"{payload.job_id}:{index}")
+    mix = question_mix(
+        options.max_goldens_per_context if options else 2,
+        options.unanswerable_share if options else 0.15,
+        options.multi_hop_share if options else 0.2,
+        len(documents[index]),
+    )
+    drafts: list[GoldenDraftSample] = []
+    for task in plan_tasks(mix, len(documents[index]), rng):
+        context, answer_chunks = assemble_context(
+            task, index, documents, options.context_chunks if options else 6, rng
+        )
+        sections = " and ".join(f"section {i + 1}" for i in task.source_chunks)
+        answerable = task.question_type != "unanswerable"
+        expected = f"Mock answer drawn from {sections}." if answerable else UNANSWERABLE_REFERENCE
+        drafts.append(
+            GoldenDraftSample(
+                input=f"({task.question_type}) What does {source_file} say in {sections}?",
+                expected_output=expected if include_expected else "",
+                context=context,
+                source_file=source_file,
+                question_type=task.question_type,
+                answerable=answerable,
+                answer_chunks=answer_chunks,
+            )
+        )
+    return drafts

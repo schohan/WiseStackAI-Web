@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 import { GoldenDatasetService } from "./golden-dataset.service";
 import { presentSample } from "./dataset-profile";
+import { metricPackForFamily } from "./dataset-metrics";
 import type { GoldenDatasetSample } from "./golden-dataset.schema";
 
 const fixtureDir = join(dirname(fileURLToPath(import.meta.url)), "fixtures");
@@ -79,5 +80,44 @@ describe("dialect import", () => {
       { input: "Hello", expected_output: "Hi" },
       { scenario: "Cancel", expected_outcome: "Cancelled" },
     ], "json")).toThrow(/mixes families/);
+  });
+});
+
+describe("production log import", () => {
+  it("turns each logged request into a rag case that replays the same chunks", () => {
+    const rows = GoldenDatasetService.parseSamples(
+      [
+        { query: "How long do refunds take?", retrieved_chunks: ["Refunds take 14 days.", "Shipping is free."], answer: "14 days." },
+        { query: "Is support 24/7?", retrieved_chunks: ["Support is open 24/7."] },
+      ],
+      "json",
+      "production_logs",
+    );
+    expect(rows[0]).toMatchObject({
+      kind: "rag",
+      input: "How long do refunds take?",
+      context: ["Refunds take 14 days.", "Shipping is free."],
+      observation: { retrievedContexts: ["Refunds take 14 days.", "Shipping is free."], response: "14 days." },
+      sourceDialect: "production_logs",
+    });
+    expect(rows[1].observation).toEqual({ retrievedContexts: ["Support is open 24/7."] });
+    // Without a reference the query must not stand in for the answer.
+    expect(rows[0].expected).toEqual({ type: "contains", value: [] });
+    expect(presentSample(rows[0]).reference).toBeUndefined();
+    expect(metricPackForFamily("rag", rows)).toEqual(["faithfulness", "answer_relevancy"]);
+  });
+
+  it("reads CSV and JSONL file text, splitting chunks on |", () => {
+    const csv = 'query,retrieved_chunks,answer\n"Refunds?","Refunds take 14 days.|Shipping is free, always.",14 days\n';
+    const [fromCsv] = GoldenDatasetService.parseSamples(csv, "csv", "production_logs");
+    expect(fromCsv.context).toEqual(["Refunds take 14 days.", "Shipping is free, always."]);
+    const jsonl = '{"question":"Refunds?","contexts":["Refunds take 14 days."]}\n';
+    expect(GoldenDatasetService.parseSamples(jsonl, "jsonl", "production_logs")[0].input).toBe("Refunds?");
+  });
+
+  it("names the row that has no chunks", () => {
+    expect(() =>
+      GoldenDatasetService.parseSamples([{ query: "Refunds?" }], "json", "production_logs"),
+    ).toThrow(/row 1: missing "retrieved_chunks"/);
   });
 });

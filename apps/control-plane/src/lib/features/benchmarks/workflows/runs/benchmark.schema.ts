@@ -582,6 +582,17 @@ export const BENCHMARK_METRIC_DEFINITIONS = [
     scorer: "llm_judge",
   },
   {
+    id: "citation_accuracy",
+    label: "Citation accuracy",
+    description:
+      "Share of cited sentences that their cited chunks support. Scored only when the answer cites chunks, so ask for citations in the prompt.",
+    applicableKinds: ["rag"],
+    family: "rag",
+    scope: "end_to_end",
+    output: "numeric",
+    scorer: "llm_judge",
+  },
+  {
     id: "factual_correctness",
     label: "Factual correctness",
     description: "Claim F1 between the answer and the reference answer.",
@@ -670,6 +681,7 @@ export function metricUsesJudge(metricId: string): boolean {
 /** Metrics that must not be averaged into the model rank. */
 export const RANK_EXCLUDED_METRIC_IDS = [
   "faithfulness",
+  "citation_accuracy",
   "answer_relevancy",
   "contextual_precision",
   "contextual_recall",

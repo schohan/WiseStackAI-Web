@@ -21,6 +21,7 @@ from app.jobs.benchmarks.dataset_normalizer import (
     retrieved_context_texts,
     user_query_text,
 )
+from app.jobs.benchmarks.citations import number_chunks
 from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine, RecordScore
 from app.jobs.benchmarks.job_registry import JobRegistry
 from app.jobs.benchmarks.prompt_render import PromptTemplate, parse_prompt_template, render_for_record
@@ -184,17 +185,16 @@ def _runtime_messages(
 def _case_messages(record: NormalizedRecord) -> list[RuntimeMessage]:
     retrieved = retrieved_context_texts(record) if record.kind == "rag" else []
     if retrieved:
-        packed = "\n\n".join(
-            f"Retrieved context {index + 1}: {text}" for index, text in enumerate(retrieved)
-        )
         return [
-            RuntimeMessage(role="system", content=packed),
+            RuntimeMessage(role="system", content=number_chunks(retrieved)),
             RuntimeMessage(role="user", content=user_query_text(record)),
         ]
 
     messages: list[RuntimeMessage] = []
     if record.context:
-        messages.append(RuntimeMessage(role="system", content="\n".join(record.context)))
+        # Q&A chunks are numbered so answers can cite them; other context stays as written.
+        content = number_chunks(record.context) if record.kind == "rag" else "\n".join(record.context)
+        messages.append(RuntimeMessage(role="system", content=content))
     raw = record.raw_input
     if isinstance(raw, list) and all(isinstance(item, dict) for item in raw):
         for item in raw:

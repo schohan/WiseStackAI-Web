@@ -147,7 +147,7 @@ async def get_synthesis_results(
     return {
         "job_id": job_id,
         "status": "ready_for_review",
-        "draft_samples": [sample.model_dump() for sample in entry.draft_samples],
+        "draft_samples": [sample.model_dump(exclude_none=True) for sample in entry.draft_samples],
     }
 
 

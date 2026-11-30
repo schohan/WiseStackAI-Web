@@ -37,6 +37,12 @@ export interface GoldenSynthesisOptions {
   maxGoldensPerContext: number;
   includeExpectedOutput: boolean;
   singleTurn: boolean;
+  /** Document Q&A: chunks per case, the answer chunk(s) among distractors (5 to 10). */
+  contextChunks: number;
+  /** Document Q&A: share of cases whose chunks do not hold the answer (0 to 0.5). */
+  unanswerableShare: number;
+  /** Document Q&A: share of cases that need two chunks (0 to 0.5). */
+  multiHopShare: number;
 }
 
 export interface GoldenSynthesisJobDocument {
@@ -118,7 +124,31 @@ export const DEFAULT_SYNTHESIS_OPTIONS: GoldenSynthesisOptions = {
   maxGoldensPerContext: 2,
   includeExpectedOutput: true,
   singleTurn: true,
+  contextChunks: 6,
+  unanswerableShare: 0.15,
+  multiHopShare: 0.2,
 };
+
+function clamp(value: unknown, min: number, max: number): number | undefined {
+  return typeof value === "number" && Number.isFinite(value) ? Math.min(max, Math.max(min, value)) : undefined;
+}
+
+/** Options from a request body. Unknown or invalid values fall back to the defaults. */
+export function parseSynthesisOptions(raw: unknown): Partial<GoldenSynthesisOptions> | undefined {
+  if (!raw || typeof raw !== "object") return undefined;
+  const body = raw as Record<string, unknown>;
+  const picked: Partial<GoldenSynthesisOptions> = {
+    maxGoldensPerContext: clamp(body.maxGoldensPerContext, 1, 20),
+    includeExpectedOutput: typeof body.includeExpectedOutput === "boolean" ? body.includeExpectedOutput : undefined,
+    singleTurn: true,
+    contextChunks: clamp(body.contextChunks, 5, 10),
+    unanswerableShare: clamp(body.unanswerableShare, 0, 0.5),
+    multiHopShare: clamp(body.multiHopShare, 0, 0.5),
+  };
+  if (picked.maxGoldensPerContext !== undefined) picked.maxGoldensPerContext = Math.round(picked.maxGoldensPerContext);
+  if (picked.contextChunks !== undefined) picked.contextChunks = Math.round(picked.contextChunks);
+  return Object.fromEntries(Object.entries(picked).filter(([, value]) => value !== undefined));
+}
 
 export const ALLOWED_DOCUMENT_EXTENSIONS = [".pdf", ".txt", ".md", ".docx"] as const;
 

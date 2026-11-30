@@ -79,6 +79,27 @@
         "source_files": {
           "type": "array",
           "items": { "type": "string" }
+        },
+        "context_chunks": {
+          "type": "integer",
+          "minimum": 5,
+          "maximum": 10,
+          "default": 6,
+          "description": "Chunks per document Q&A case: the answer chunk(s) shuffled among distractors from the same documents."
+        },
+        "unanswerable_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5,
+          "default": 0.15,
+          "description": "Share of document Q&A cases whose chunks do not hold the answer."
+        },
+        "multi_hop_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5,
+          "default": 0.2,
+          "description": "Share of document Q&A cases that need two chunks to answer."
         }
       }
     }

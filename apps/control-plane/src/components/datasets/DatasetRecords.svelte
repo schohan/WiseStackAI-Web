@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { Snippet } from "svelte";
 	import DatasetRecordSlideOver from "./DatasetRecordSlideOver.svelte";
+	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 	import { formatRunModel } from "../../lib/modules/platform-models/run-model";
 	import type {
 		ExpectedAssertion,
@@ -29,7 +30,7 @@
 
 	let { orgId, dataset, selectedVersion, pageSize = 50, controls }: {
 		orgId: string;
-		dataset: { _id: string; name: string };
+		dataset: { _id: string; name: string; taskType?: DatasetTaskType; fieldSchema?: DatasetField[] };
 		selectedVersion: number;
 		pageSize?: number;
 		controls?: Snippet;
@@ -252,5 +253,7 @@
 		title={recordTitle}
 		subtitle="{dataset.name} · v{selectedVersion}"
 		{record}
+		taskType={dataset.taskType}
+		fieldSchema={dataset.fieldSchema}
 		onclose={closeRecord}
 />

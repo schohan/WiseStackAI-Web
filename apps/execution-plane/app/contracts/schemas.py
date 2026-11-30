@@ -91,6 +91,9 @@ class GoldenSynthesisOptions(BaseModel):
     max_goldens_per_context: int = Field(default=2, ge=1, le=20)
     include_expected_output: bool = True
     source_files: list[str] | None = None
+    context_chunks: int = Field(default=6, ge=5, le=10)
+    unanswerable_share: float = Field(default=0.15, ge=0, le=0.5)
+    multi_hop_share: float = Field(default=0.2, ge=0, le=0.5)
 
 
 class SynthesisModel(BaseModel):
@@ -124,6 +127,9 @@ class GoldenDraftSample(BaseModel):
     expected_output: str
     context: list[str] | None = None
     source_file: str | None = None
+    question_type: Literal["lookup", "multi_hop", "numeric", "conflict", "unanswerable"] | None = None
+    answerable: bool | None = None
+    answer_chunks: list[int] | None = None
 
 
 class BackendResultRow(BaseModel):

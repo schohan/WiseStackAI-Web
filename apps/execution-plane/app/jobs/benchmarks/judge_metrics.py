@@ -7,6 +7,7 @@ from dataclasses import dataclass
 from typing import Any, Protocol
 
 from app.contracts.schemas import ModelMeta
+from app.jobs.benchmarks.citations import cited_sentences
 from app.jobs.benchmarks.dataset_normalizer import (
     NormalizedRecord,
     retrieved_context_texts,
@@ -22,6 +23,7 @@ JUDGE_METRIC_IDS = frozenset(
         "contextual_precision",
         "contextual_recall",
         "contextual_relevancy",
+        "citation_accuracy",
     }
 )
 RETRIEVER_METRIC_IDS = frozenset(
@@ -45,7 +47,13 @@ class JudgeCaller(Protocol):
 
 def passages_for(record: NormalizedRecord) -> tuple[str, ...]:
     observed = retrieved_context_texts(record) or list(record.observed_contexts)
-    return tuple(observed or record.reference_contexts)
+    presented = list(record.context) if record.kind == "rag" else []
+    return tuple(observed or presented or record.reference_contexts)
+
+
+def presented_chunks(record: NormalizedRecord) -> list[str]:
+    """The chunks the model was shown, in the numbered order it saw them."""
+    return retrieved_context_texts(record) or list(record.context)
 
 
 def _parse_object(text: str) -> dict[str, Any]:
@@ -286,6 +294,45 @@ async def score_judge_metrics(
                 "score": score,
                 "relevant": parsed["relevant"],
                 "reason": parsed.get("reason"),
+            }
+
+    if "citation_accuracy" in requested:
+        cited = cited_sentences(actual_output)
+        chunks = presented_chunks(record)
+        if not cited:
+            # Only answers to prompts that ask for citations are scored.
+            metric_evidence["citation_accuracy"] = _not_scored("answer cites no chunks")
+        elif not chunks:
+            metric_evidence["citation_accuracy"] = _not_scored("missing chunks")
+        else:
+            items = [
+                {
+                    "sentence": row.sentence,
+                    "cited_passages": [chunks[n - 1] for n in row.chunks if 1 <= n <= len(chunks)],
+                }
+                for row in cited
+            ]
+            # A citation to a chunk that does not exist cannot support anything.
+            to_judge = [item for item in items if item["cited_passages"]]
+            verdicts: list[dict[str, Any]] = []
+            if to_judge:
+                system = (
+                    f"Template {template_id}. For each sentence, decide whether its cited passages "
+                    "support it. Use only the cited passages. "
+                    'Return JSON {"verdicts": [{"sentence": "...", "supported": true, "reason": "..."}]} '
+                    "with one item per sentence, in the same order."
+                )
+                response = await caller.complete_text(system=system, user=json.dumps({"sentences": to_judge}))
+                tokens += response.token_count
+                verdicts = _verdicts_from(_parse_object(response.text), len(to_judge))
+            supported = sum(1 for row in verdicts if row["supported"])
+            score = round(supported / len(items), 4)
+            scores["citation_accuracy"] = score
+            metric_evidence["citation_accuracy"] = {
+                "score": score,
+                "cited_sentences": len(items),
+                "invalid_citations": len(items) - len(to_judge),
+                "verdicts": verdicts,
             }
 
     retriever = [metric for metric in requested if metric in RETRIEVER_METRIC_IDS]

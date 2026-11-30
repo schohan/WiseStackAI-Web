@@ -400,3 +400,64 @@ Spec: "Datasets for real use cases" and rollout phase 4. No new infrastructure: 
 - Not exercised end to end: a scored run and the grid on screen. The reset database has no promoted catalog models (15 staged models await promotion by a superadmin), so no benchmark can pick models. Payload, scoring, mock output and grid rows are covered by tests.
 - Organization 2 has 200 local play credits (admin_grant) for that check.
 
+
+---
+
+# Phase 5: Realistic document Q&A
+
+Spec: "Workspace as Model Selector — UX Spec", Rollout phase 5 and "Document Q&A requirements".
+Today, cases generated from documents are `text_generation`, use one whole document as their context, and include no unanswerable or multi-hop questions. Chunks carry no numbers, so a model cannot cite them.
+
+## Plan
+### Generation (execution plane, live and mock runners)
+- [x] Chunk each document into passages of about 800 characters, split on paragraphs, with ids `doc:n`. Fix `.docx` text extraction using the standard library (unzip `word/document.xml`); no new dependency.
+- [x] Each case's context is its answer chunk(s) shuffled among distractor chunks from the same documents, 6 chunks by default (5 to 10). Retrieval stays fixed per case.
+- [x] Question mix with defaults of 15% unanswerable and 20% multi-hop, the rest single-chunk lookup:
+  - a multi-hop question needs two chunks;
+  - an unanswerable question is on-topic but not answerable from its chunks, with `answerable: false`.
+- [x] Each draft returns `question_type`, `answerable` and `answer_chunks` (indexes into its context). Options gain `context_chunks`, `unanswerable_share` and `multi_hop_share`. The JSON contracts, Zod, Pydantic and the TS mock are all updated.
+### Saving (control plane)
+- [x] `normalizeSynthesisDraft` saves `kind: "rag"`, `reference`, `answerable` and `questionType`, and stores the answer chunks as `referenceContexts` (the existing gold-passage field, so Ragas imports highlight the same way) rather than adding `metadata.answerChunks`. The dataset family becomes `rag`, so the default metrics become faithfulness, factual correctness and abstention.
+- [x] The generation settings form adds "Chunks per case" and the unanswerable and multi-hop shares, which are editable before generating. The credit estimate is unchanged because the number of questions is unchanged.
+### Citations
+- [x] Number the chunks wherever a case's chunks reach the model, as `[1] …`, `[2] …`. This covers the `{{context}}` slot and the no-template system message, in TS and Python together. The renderer tests pin the format.
+- [x] `citation_accuracy` (LLM judge, using the existing judge client):
+  - find the `[n]` citations in the answer;
+  - for each cited sentence, ask whether the cited chunks support it;
+  - score the share of cited sentences that are supported.
+  - An answer with no citations is not scored for that case (null, not 0), so the metric only counts when the prompt asks for citations.
+  - Added to the metric definitions; the mock gets a range. It is offered for Document Q&A but not on by default.
+### Production log import
+- [x] A "Production logs" import format, chosen explicitly in the import panel rather than guessed from column names. Each row has a query, retrieved chunks and an optional answer. Cases are `rag`, marked unreviewed. The answer and chunks go into `observation`, so the retriever metrics unlock as they do for Ragas imports. JSONL and CSV are both accepted, with chunks given as `|`-separated values in CSV.
+### Review screens
+- [x] The record slide-over switches on the dataset's task type:
+  - **Document Q&A:** question, then the numbered chunks with the answer chunk(s) highlighted, then answerable and question type, then the reference answer.
+  - **Extraction:** the input text beside a fields table showing each field's type and expected value. The document image waits for phase 6.
+  - **Other task types:** the current generic view stays.
+### Verify
+- [x] Python tests: chunker, docx extraction, question mix, distractor assembly, citation parsing and scoring.
+- [x] TS tests: draft normalization, chunk numbering in both renderers, production-log parsing.
+- [x] Type check; full test suite against the baseline.
+- [x] Browser: generate from a document with the mock runner, review a Q&A case, import a production-log file.
+
+Out of scope: evaluating chunking or embeddings (spec), image or file inputs (phase 6).
+
+## Review
+- **Tests:**
+  - Unit tests: 1,109 pass, with the same 13 pre-existing failures. New: Q&A draft mapping, chunk numbering, production-log parsing (JSON, CSV with quoted commas, JSONL, missing chunks), the import body reader, and the review views.
+  - Python: 156 pass. New: chunker, `.docx` reading, question mix, distractor layout, live generation with a fake model, citation parsing, `citation_accuracy` scoring, and passages for `rag` cases.
+  - Type check: 77 errors, one fewer than before. The shared import reader removed an old error in the dataset upload API.
+- **Browser (org2 test admin, mock execution plane):**
+  - Generating 10 questions from a document gave 6 lookup, 2 multi-hop and 2 unanswerable cases, each with 6 shuffled chunks.
+  - The Q&A view highlights both chunks of a multi-hop case. An unanswerable case leaves out its source chunk and shows "Not answerable from these chunks".
+  - The receipt dataset shows the document beside its fields, one line item per line.
+  - A production-log CSV imported 2 cases that keep a comma inside a quoted chunk, and shows the production answer.
+- **Behaviour changes:**
+  - Chunks now reach models as `[1] …`, `[2] …` in the `{{context}}` slot and in the system message for `rag` cases. The old no-template format "Retrieved context 1:" is replaced.
+  - Faithfulness for `rag` cases now judges against the chunks the model saw, where it used the gold passages before.
+- **Production logs without a reference answer** get an empty `contains` expectation instead of the query. Before this fix, the query stood in for the reference and factual correctness would have scored answers against the question. Suggested metrics are now faithfulness and answer relevancy (checked through the API).
+- **Fixed in passing:** importing a CSV of typed cases from the upload drawer sent `format: "csv"` with parsed rows, which the server rejected. The drawer now sends them as JSON.
+- **Not covered:**
+  - A scored benchmark run: no models are configured, so `citation_accuracy` is tested in Python but not on screen.
+  - Live generation against a real model: tested with a fake model client only.
+  - The console showed earlier 400/409 responses during the generation flow (409 is the "results not ready" poll). Every request on the saved datasets' pages returns 200.

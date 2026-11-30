@@ -11,7 +11,7 @@
 		type DatasetField,
 		type DatasetTaskType,
 	} from "../../../lib/dataset-task-types";
-	import GoldenImportPanel from "./GoldenImportPanel.svelte";
+	import GoldenImportPanel, { type ProductionLogFile } from "./GoldenImportPanel.svelte";
 	import DocumentUploadPanel from "./DocumentUploadPanel.svelte";
 	import ContextBuilderPanel from "./ContextBuilderPanel.svelte";
 	import SynthesisOptionsForm from "./SynthesisOptionsForm.svelte";
@@ -108,12 +108,14 @@
 	let importSamples = $state<Sample[]>(initialSample ? [initialSample] : []);
 	// svelte-ignore state_referenced_locally (The starter case uses the typed JSON format.)
 	let importFormat = $state<"json" | "csv" | "jsonl" | null>(initialSample ? "json" : null);
+	let productionLogs = $state<ProductionLogFile | null>(null);
 
 	// Synthesis mode
 	let documents = $state<Array<{ documentId: string; originalName: string; sizeBytes: number }>>([]);
 	let contexts = $state<string[][]>([]);
 	let maxGoldensPerContext = $state(2);
 	let includeExpectedOutput = $state(true);
+	let documentQa = $state({ contextChunks: 6, unanswerableShare: 0.15, multiHopShare: 0.2 });
 	let synthesisJobId = $state<string | null>(null);
 	let jobStatus = $state("idle");
 	let jobProgress = $state(0);
@@ -139,8 +141,7 @@
 	});
 
 	const canSubmitImport = $derived(
-		importSamples.length > 0 &&
-			importFormat !== null &&
+		((importSamples.length > 0 && importFormat !== null) || productionLogs !== null) &&
 			(!initialSample || importSamples.every(({ expected }) => !("value" in expected) ||
 				(expected.value != null && (typeof expected.value !== "string" || expected.value.trim().length > 0)))) &&
 			!uploading &&
@@ -242,17 +243,17 @@
 	});
 
 	async function handleImportSubmit() {
-		if (!canSubmitImport || !importFormat) return;
+		if (!canSubmitImport) return;
 		uploading = true;
 		uploadError = null;
 		try {
 			const url = isNewVersion
 				? `/api/orgs/${orgId}/datasets/${datasetId}/versions`
 				: `/api/orgs/${orgId}/datasets`;
-			const payload: Record<string, unknown> = {
-				format: importFormat === "jsonl" ? "json" : importFormat,
-				samples: importSamples,
-			};
+			// The panel already turned CSV and JSONL files of cases into typed rows, so they go as JSON.
+			const payload: Record<string, unknown> = productionLogs
+				? { format: productionLogs.format, samples: productionLogs.data, source: "production_logs" }
+				: { format: "json", samples: importSamples };
 			if (!isNewVersion) {
 				payload.name = name.trim();
 				payload.scope = scope;
@@ -295,7 +296,11 @@
 				name: name.trim(),
 				scope,
 				mode: mode === "documents" ? "from_documents" : "from_contexts",
-				options: { maxGoldensPerContext, includeExpectedOutput },
+				options: {
+					maxGoldensPerContext,
+					includeExpectedOutput,
+					...(mode === "documents" ? documentQa : {}),
+				},
 			};
 			if (description.trim()) body.description = description.trim();
 			if (scope !== "org") body.teamId = selectedTeamId;
@@ -460,6 +465,8 @@
 					samples={importSamples}
 					onsampleschange={(s) => (importSamples = s)}
 					onformatchange={(f) => (importFormat = f)}
+					allowProductionLogs={isNewVersion || taskType === "document_qa"}
+					onproductionlogschange={(file) => (productionLogs = file)}
 				/>
 				{#if !isNewVersion && taskType === "field_extraction"}
 					<div class="card p-5">
@@ -483,6 +490,8 @@
 					{creditsEstimated}
 					onmaxchange={(v) => (maxGoldensPerContext = v)}
 					onincludechange={(v) => (includeExpectedOutput = v)}
+					{documentQa}
+					ondocumentqachange={(v) => (documentQa = v)}
 				/>
 			{:else}
 				<ContextBuilderPanel {contexts} oncontextschange={(c) => (contexts = c)} />

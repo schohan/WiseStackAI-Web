@@ -19,6 +19,9 @@ export const GoldenSynthesisOptionsSchema = z
     max_goldens_per_context: z.number().int().min(1).max(20).optional(),
     include_expected_output: z.boolean().optional(),
     source_files: z.array(z.string()).optional(),
+    context_chunks: z.number().int().min(5).max(10).optional(),
+    unanswerable_share: z.number().min(0).max(0.5).optional(),
+    multi_hop_share: z.number().min(0).max(0.5).optional(),
   })
   .strict();
 

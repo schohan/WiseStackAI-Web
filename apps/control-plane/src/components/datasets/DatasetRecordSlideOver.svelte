@@ -1,15 +1,29 @@
 <script lang="ts">
 	import GuideSlideOver from "../shared/GuideSlideOver.svelte";
+	import { caseReview } from "./case-review";
+	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 
 	interface Props {
 		open: boolean;
 		title: string;
 		subtitle?: string;
 		record: Record<string, unknown> | null;
+		/** Picks the task view (Q&A, extraction). Other task types keep the generic view. */
+		taskType?: DatasetTaskType;
+		fieldSchema?: DatasetField[];
 		onclose: () => void;
 	}
 
-	let { open, title, subtitle, record, onclose }: Props = $props();
+	let { open, title, subtitle, record, taskType, fieldSchema = [], onclose }: Props = $props();
+
+	const view = $derived(caseReview(record, taskType, fieldSchema));
+	const QUESTION_TYPE_LABELS: Record<string, string> = {
+		lookup: "Lookup",
+		multi_hop: "Multi-hop",
+		numeric: "Numeric",
+		conflict: "Conflicting sources",
+		unanswerable: "Unanswerable",
+	};
 
 	const META_KEYS = ["id", "kind", "questionType", "answerable", "sourceDialect"] as const;
 
@@ -108,7 +122,9 @@
 
 	let meta = $derived.by(() => {
 		if (!record) return [];
+		const covered = new Set(view?.covered ?? []);
 		return META_KEYS.flatMap((key) => {
+			if (covered.has(key)) return [];
 			const value = record[key];
 			if (isEmpty(value)) return [];
 			return [{ key, label: labelFor(key, value), text: formatValue(value) }];
@@ -117,8 +133,9 @@
 
 	let sections = $derived.by(() => {
 		if (!record) return [];
-		const used = new Set<string>(META_KEYS);
+		const used = new Set<string>([...META_KEYS, ...(view?.covered ?? [])]);
 		const ordered = SECTION_ORDER.flatMap((key) => {
+			if (used.has(key)) return [];
 			used.add(key);
 			const value = record[key];
 			if (isEmpty(value)) return [];
@@ -151,6 +168,86 @@
 				</div>
 			{/each}
 		</dl>
+	{/if}
+
+	{#if view?.kind === "qa"}
+		{@const qa = view.review}
+		<section aria-labelledby="qa-question">
+			<h3 id="qa-question" class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Question</h3>
+			<p class="mt-1.5 text-sm text-slate-900 dark:text-white">{qa.question}</p>
+			<p class="mt-2 flex flex-wrap gap-2 text-xs">
+				{#if qa.questionType && qa.questionType !== "unanswerable"}
+					<span class="rounded-full bg-slate-100 px-2 py-0.5 text-slate-700 dark:bg-gray-800 dark:text-slate-200">
+						{QUESTION_TYPE_LABELS[qa.questionType] ?? qa.questionType}
+					</span>
+				{/if}
+				{#if qa.answerable === false}
+					<span class="rounded-full bg-amber-100 px-2 py-0.5 text-amber-900 dark:bg-amber-900/40 dark:text-amber-200">
+						Not answerable from these chunks
+					</span>
+				{:else if qa.answerable === true}
+					<span class="rounded-full bg-emerald-100 px-2 py-0.5 text-emerald-900 dark:bg-emerald-900/40 dark:text-emerald-200">
+						Answerable
+					</span>
+				{/if}
+			</p>
+		</section>
+		{#if qa.reference}
+			<section>
+				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Reference answer</h3>
+				<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{qa.reference}</p>
+			</section>
+		{/if}
+		{#if qa.loggedAnswer}
+			<section>
+				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Answer in production</h3>
+				<p class="mt-1.5 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100">{qa.loggedAnswer}</p>
+			</section>
+		{/if}
+		<section>
+			<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">
+				Chunks the model sees ({qa.chunks.length})
+			</h3>
+			{#if qa.chunks.some((chunk) => chunk.answer)}
+				<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">Highlighted chunks hold the answer.</p>
+			{/if}
+			<ol class="mt-2 space-y-2">
+				{#each qa.chunks as chunk (chunk.number)}
+					<li
+						class="rounded-lg border p-3 text-sm {chunk.answer
+							? 'border-emerald-400 bg-emerald-50 dark:border-emerald-700 dark:bg-emerald-900/20'
+							: 'border-slate-200 dark:border-gray-700'}"
+					>
+						<span class="mr-1 font-mono text-xs text-slate-500 dark:text-slate-400">[{chunk.number}]</span>
+						{#if chunk.answer}<span class="sr-only">Answer chunk.</span>{/if}
+						<span class="whitespace-pre-wrap text-slate-800 dark:text-slate-100">{chunk.text}</span>
+					</li>
+				{/each}
+			</ol>
+		</section>
+	{:else if view?.kind === "extraction"}
+		{@const extraction = view.review}
+		<div class="grid gap-4 md:grid-cols-2">
+			<section>
+				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Document</h3>
+				<pre
+					class="mt-1.5 max-h-[60vh] overflow-auto whitespace-pre-wrap break-words rounded-lg border border-slate-200 p-3 font-mono text-xs leading-relaxed text-slate-800 dark:border-gray-700 dark:text-slate-100">{extraction.document}</pre>
+			</section>
+			<section>
+				<h3 class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Expected fields</h3>
+				<dl class="mt-1.5 divide-y divide-slate-200 rounded-lg border border-slate-200 dark:divide-gray-700 dark:border-gray-700">
+					{#each extraction.fields as field (field.name)}
+						<div class="grid grid-cols-[minmax(6rem,auto)_1fr] gap-3 px-3 py-2 text-sm">
+							<dt class="font-medium text-slate-900 dark:text-white">
+								{field.name}
+								<span class="block text-xs font-normal text-slate-500 dark:text-slate-400">{field.type}</span>
+							</dt>
+							<dd class="whitespace-pre-wrap break-words text-slate-800 dark:text-slate-100">{field.expected || "—"}</dd>
+						</div>
+					{/each}
+				</dl>
+			</section>
+		</div>
 	{/if}
 
 	{#each sections as section (section.key)}

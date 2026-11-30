@@ -1,6 +1,7 @@
 import type { GoldenDraftSample } from "../../../../modules/cross-service-contracts/golden-synthesis-result";
 import type { RunModelSnapshot } from "../../../../modules/platform-models/run-model";
 import type {
+  DatasetQuestionType,
   GoldenDatasetSample,
   JsonObject,
 } from "../../../golden-datasets/workflows/datasets/golden-dataset.schema";
@@ -12,6 +13,11 @@ export interface LegacySynthesisDraft {
   sourceFile?: string;
   evaluationCriteria?: string[];
   synthesisMetadata?: JsonObject;
+  /** Document Q&A drafts carry these; their context is the answer chunk(s) among distractors. */
+  questionType?: DatasetQuestionType;
+  answerable?: boolean;
+  /** Indexes into `context` of the chunks that hold the answer. */
+  answerChunks?: number[];
 }
 
 export function synthesisMetadataFor(
@@ -35,6 +41,26 @@ export function normalizeSynthesisDraft(
   id: string,
 ): GoldenDatasetSample {
   if ("expected" in draft) return draft;
+  const documentQa = draft.questionType !== undefined && Array.isArray(draft.context);
+  if (documentQa) {
+    const context = draft.context ?? [];
+    const gold = (draft.answerChunks ?? []).filter((i) => i >= 0 && i < context.length).map((i) => context[i]);
+    return {
+      id,
+      kind: "rag",
+      input: draft.input,
+      expected: { type: "equals", value: draft.expectedOutput },
+      environment: {},
+      metadata: draft.synthesisMetadata ? { synthesis: draft.synthesisMetadata } : {},
+      tags: [],
+      context,
+      ...(gold.length > 0 ? { referenceContexts: gold } : {}),
+      ...(draft.expectedOutput.trim() ? { reference: draft.expectedOutput } : {}),
+      answerable: draft.answerable ?? true,
+      questionType: draft.questionType,
+      ...(draft.sourceFile?.trim() ? { sourceFile: draft.sourceFile } : {}),
+    };
+  }
   return {
     id,
     kind: "text_generation",
@@ -63,5 +89,8 @@ export function mapSynthesisDraft(
     sourceFile: draft.source_file,
     evaluationCriteria: draft.evaluation_criteria,
     synthesisMetadata,
+    questionType: draft.question_type,
+    answerable: draft.answerable,
+    answerChunks: draft.answer_chunks,
   }, id);
 }

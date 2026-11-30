@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import random
 import re
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
@@ -15,6 +16,15 @@ import structlog
 from app.config import Settings
 from app.contracts.schemas import GoldenDraftSample, GoldenSynthesisRequest
 from app.jobs.job_store import JobStore
+from app.jobs.synthesis.qa_cases import (
+    UNANSWERABLE_REFERENCE,
+    assemble_context,
+    chunk_text,
+    extract_docx_text,
+    plan_tasks,
+    question_mix,
+    task_prompt,
+)
 from app.jobs.synthesis.synthesis_job_registry import SynthesisJobRegistry
 from app.providers.inference_client import InferenceError, ProviderInferenceClient
 
@@ -36,6 +46,8 @@ def extract_text(content: bytes, mime_type: str | None, name: str) -> str:
 
         reader = PdfReader(BytesIO(content))
         return "\n".join(page.extract_text() or "" for page in reader.pages).strip()
+    if "wordprocessingml" in mime or name.lower().endswith(".docx"):
+        return extract_docx_text(content).strip()
     return content.decode("utf-8", errors="replace").strip()
 
 
@@ -96,6 +108,9 @@ async def run_live_synthesis(
     options = payload.options
     max_per_context = options.max_goldens_per_context if options else 2
     include_expected = options.include_expected_output if options else True
+    context_chunks = options.context_chunks if options else 6
+    unanswerable_share = options.unanswerable_share if options else 0.15
+    multi_hop_share = options.multi_hop_share if options else 0.2
     chat = client or ProviderInferenceClient(settings)
     download = fetch or default_document_fetch
     checkpoints = {}
@@ -140,7 +155,7 @@ async def run_live_synthesis(
                         raise InferenceError(f"no text extracted from {doc.original_name}", permanent=True)
                     if store is not None:
                         await store.commit_checkpoint(job_id, key, "succeeded", {"text": text})
-                contexts.append(([text], doc.original_name))
+                contexts.append((chunk_text(text), doc.original_name))
         else:
             contexts = [((group or []), None) for group in (payload.contexts or [])]
 
@@ -157,6 +172,8 @@ async def run_live_synthesis(
         registry.set_status(job_id, "generating", progress=0.4, message="Generating goldens")
         drafts: list[GoldenDraftSample] = []
         model = payload.model
+        from_documents = payload.mode == "from_documents"
+        document_chunks = [rows for rows, _ in contexts]
         for index, (context_rows, source_name) in enumerate(contexts):
             if abort_event.is_set():
                 raise asyncio.CancelledError
@@ -165,13 +182,20 @@ async def run_live_synthesis(
             if existing and existing.state == "succeeded":
                 drafts.extend(_samples_from_checkpoint(existing.payload))
                 continue
-            prompt = (
-                "Create benchmark goldens from the context. "
-                f"Return a JSON array of at most {max_per_context} objects "
-                'with string keys "input" and "expected_output". '
-                "Use only the context.\n\nContext:\n"
-                + "\n".join(context_rows)
-            )
+            rng = random.Random(f"{job_id}:{index}")
+            tasks = []
+            if from_documents:
+                mix = question_mix(max_per_context, unanswerable_share, multi_hop_share, len(context_rows))
+                tasks = plan_tasks(mix, len(context_rows), rng)
+                prompt = task_prompt(tasks, context_rows, source_name)
+            else:
+                prompt = (
+                    "Create benchmark goldens from the context. "
+                    f"Return a JSON array of at most {max_per_context} objects "
+                    'with string keys "input" and "expected_output". '
+                    "Use only the context.\n\nContext:\n"
+                    + "\n".join(context_rows)
+                )
             rows: list[dict[str, str]] | None = None
             last_error: InferenceError | None = None
             for attempt in range(1, max_attempts + 1):
@@ -198,15 +222,33 @@ async def run_live_synthesis(
                         raise last_error from err
             if rows is None:
                 raise last_error or InferenceError("synthesis model returned nothing", permanent=True)
-            samples = [
-                GoldenDraftSample(
-                    input=row["input"],
-                    expected_output=row["expected_output"] if include_expected else "",
-                    context=context_rows,
-                    source_file=source_name,
-                )
-                for row in rows
-            ]
+            if from_documents:
+                samples = []
+                for task, row in zip(tasks, rows, strict=False):
+                    context, answer_chunks = assemble_context(task, index, document_chunks, context_chunks, rng)
+                    answerable = task.question_type != "unanswerable"
+                    expected = row["expected_output"] if answerable else UNANSWERABLE_REFERENCE
+                    samples.append(
+                        GoldenDraftSample(
+                            input=row["input"],
+                            expected_output=expected if include_expected else "",
+                            context=context,
+                            source_file=source_name,
+                            question_type=task.question_type,
+                            answerable=answerable,
+                            answer_chunks=answer_chunks,
+                        )
+                    )
+            else:
+                samples = [
+                    GoldenDraftSample(
+                        input=row["input"],
+                        expected_output=row["expected_output"] if include_expected else "",
+                        context=context_rows,
+                        source_file=source_name,
+                    )
+                    for row in rows
+                ]
             if store is not None:
                 await store.commit_checkpoint(
                     job_id,

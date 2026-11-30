@@ -474,6 +474,9 @@ export class GoldenSynthesisService {
         max_goldens_per_context: job.options.maxGoldensPerContext,
         include_expected_output: job.options.includeExpectedOutput,
         source_files: documents.map((d) => d.originalName),
+        context_chunks: job.options.contextChunks,
+        unanswerable_share: job.options.unanswerableShare,
+        multi_hop_share: job.options.multiHopShare,
       },
     };
   }

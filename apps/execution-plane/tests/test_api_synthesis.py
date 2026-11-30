@@ -75,7 +75,12 @@ async def test_synthesis_from_documents(client: AsyncClient) -> None:
     results = await client.get(f"/synthesis/{job_id}/results", headers=AUTH_HEADERS)
     body = results.json()
     assert len(body["draft_samples"]) == 1
-    assert body["draft_samples"][0]["source_file"] == "handbook.pdf"
+    draft = body["draft_samples"][0]
+    assert draft["source_file"] == "handbook.pdf"
+    assert draft["question_type"] == "lookup"
+    assert draft["answerable"] is True
+    assert len(draft["context"]) == 6
+    assert len(draft["answer_chunks"]) == 1
 
 
 @pytest.mark.asyncio
