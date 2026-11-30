@@ -9,6 +9,8 @@
 		reason?: string;
 		reviewedAt?: string;
 		reviewNote?: string;
+		/** Set when the model was picked without a benchmark. */
+		withoutBenchmark?: { reason: string; quickCompareId: string };
 	}
 
 	interface Props {
@@ -19,9 +21,12 @@
 		tierLabel: string;
 		/** Called with the API response body after an approve/reject. */
 		onreviewed: (result: Record<string, unknown>) => void;
+		/** Links the Quick Compare a no-benchmark decision rests on. */
+		quickCompareHref?: string;
 	}
 
-	let { orgId, benchmarkId, proposal, modelName, tierLabel, onreviewed }: Props = $props();
+	let { orgId, benchmarkId, proposal, modelName, tierLabel, onreviewed, quickCompareHref }: Props = $props();
+	const panelId = $props.id();
 
 	let canReview = $state(false);
 	let isProposer = $state(false);
@@ -76,18 +81,26 @@
 {#if proposal.status === "proposed"}
 	<section
 		class="card border-amber-300 p-4 dark:border-amber-700"
-		aria-labelledby="recommendation-approval-heading"
+		aria-labelledby="{panelId}-approval-heading"
 	>
 		<div class="flex flex-wrap items-center gap-2">
 			<span class="badge badge--warning">Awaiting approval</span>
-			<h2 id="recommendation-approval-heading" class="text-base font-semibold wrap-anywhere">
+			<h2 id="{panelId}-approval-heading" class="text-base font-semibold wrap-anywhere">
 				{modelName} <span class="font-normal text-slate-600 dark:text-slate-400">· {tierLabel}</span>
 			</h2>
 		</div>
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
 			Proposed {formatWorkspaceHomeDate(proposal.proposedAt)}. It becomes the monitoring baseline once approved.
 		</p>
-		{#if proposal.reason}
+		{#if proposal.withoutBenchmark}
+			<div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
+				<p class="font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
+				<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-slate-800 dark:text-slate-100">{proposal.withoutBenchmark.reason}</p>
+				{#if quickCompareHref}
+					<a class="link mt-2 inline-block" href={quickCompareHref}>See the Quick Compare it was picked from</a>
+				{/if}
+			</div>
+		{:else if proposal.reason}
 			<p class="mt-2 text-sm wrap-anywhere"><span class="font-medium">Reason:</span> {proposal.reason}</p>
 		{/if}
 
@@ -118,10 +131,10 @@
 		{/if}
 	</section>
 {:else if proposal.status === "rejected"}
-	<section class="card p-4" aria-labelledby="recommendation-rejected-heading">
+	<section class="card p-4" aria-labelledby="{panelId}-rejected-heading">
 		<div class="flex flex-wrap items-center gap-2">
 			<span class="badge badge--neutral">Rejected</span>
-			<h2 id="recommendation-rejected-heading" class="text-base font-semibold wrap-anywhere">
+			<h2 id="{panelId}-rejected-heading" class="text-base font-semibold wrap-anywhere">
 				{modelName} <span class="font-normal text-slate-600 dark:text-slate-400">· {tierLabel}</span>
 			</h2>
 		</div>

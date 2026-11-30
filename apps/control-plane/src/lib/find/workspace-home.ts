@@ -61,6 +61,8 @@ export function approvedModelTierLabel(tier: string | undefined): string {
 			return "Budget";
 		case "balanced":
 			return "Balanced";
+		case "manual":
+			return "No benchmark";
 		default:
 			return tier?.trim() || "Approved model";
 	}
@@ -200,7 +202,8 @@ export function listWorkspaceWorkItems(
 			.filter((match) => !match.archivedAt)
 			.map((match) => matchActivity(workspaceId, match)),
 		...benchmarks
-			.filter((benchmark) => benchmark.status !== "archived")
+			// A decision made without a benchmark lives on Decide, not in the benchmark work list.
+			.filter((benchmark) => benchmark.status !== "archived" && benchmark.kind !== "decision")
 			.map((benchmark) => benchmarkActivity(workspaceId, benchmark)),
 	];
 	return items.sort(compareActivity);

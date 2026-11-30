@@ -70,7 +70,20 @@ export interface BenchmarkApprovedModel {
   approvedBy?: ObjectId;
   /** Prompt version the approved run used. Drift re-runs send this version, never the latest. */
   prompt?: { templateId: string; version: number };
+  /** Decisions made without a benchmark: why none ran, and what they rest on. */
+  withoutBenchmark?: DecisionWithoutBenchmark;
 }
+
+/** Shown to approvers in place of benchmark evidence. */
+export interface DecisionWithoutBenchmark {
+  reason: string;
+  /** The Quick Compare the model was picked from. */
+  quickCompareId: string;
+  modelName: string;
+}
+
+/** Shortest written reason accepted for skipping the benchmark. */
+export const NO_BENCHMARK_REASON_MIN = 20;
 
 export const RECOMMENDATION_STATUSES = ["proposed", "approved", "rejected"] as const;
 export type RecommendationStatus = (typeof RECOMMENDATION_STATUSES)[number];
@@ -89,6 +102,7 @@ export interface BenchmarkRecommendation {
   reviewedAt?: Date;
   reviewedBy?: ObjectId;
   reviewNote?: string;
+  withoutBenchmark?: DecisionWithoutBenchmark;
 }
 
 export const DRIFT_WATCH_TYPES = [

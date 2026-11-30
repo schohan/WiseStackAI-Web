@@ -1,5 +1,5 @@
 import { readBenchmarkJudgeConfig } from "../workflows/runs/benchmark.schema";
-import type { WorkspaceBenchmark, WorkspaceBenchmarkRun } from "../../../find/types";
+import type { WorkspaceBenchmark, WorkspaceBenchmarkRun, WorkspaceDecisionWithoutBenchmark } from "../../../find/types";
 
 function stringifyArray(value: unknown): string[] | undefined {
 	if (!Array.isArray(value)) return undefined;
@@ -47,6 +47,13 @@ function mapSummary(raw: Record<string, unknown> | undefined) {
 	};
 }
 
+function mapWithoutBenchmark(raw: unknown): WorkspaceDecisionWithoutBenchmark | undefined {
+	const value = raw as Record<string, unknown> | undefined;
+	return value && typeof value.reason === "string" && value.quickCompareId
+		? { reason: value.reason, quickCompareId: String(value.quickCompareId), modelName: String(value.modelName ?? "") }
+		: undefined;
+}
+
 function mapApprovedModel(raw: unknown): WorkspaceBenchmark["approvedModel"] {
 	const approvedModel = raw as Record<string, unknown> | undefined;
 	if (!approvedModel?.modelId || !approvedModel.acceptedAt) return undefined;
@@ -58,6 +65,7 @@ function mapApprovedModel(raw: unknown): WorkspaceBenchmark["approvedModel"] {
 		...(prompt?.templateId && typeof prompt.version === "number"
 			? { prompt: { templateId: String(prompt.templateId), version: prompt.version } }
 			: {}),
+		...(mapWithoutBenchmark(approvedModel.withoutBenchmark) ? { withoutBenchmark: mapWithoutBenchmark(approvedModel.withoutBenchmark) } : {}),
 	};
 }
 
@@ -86,6 +94,7 @@ export function mapRecommendation(raw: unknown): WorkspaceBenchmark["recommendat
 		...(p.reviewedAt ? { reviewedAt: String(p.reviewedAt) } : {}),
 		...(p.reviewedBy ? { reviewedBy: String(p.reviewedBy) } : {}),
 		...(p.reviewNote ? { reviewNote: String(p.reviewNote) } : {}),
+		...(mapWithoutBenchmark(p.withoutBenchmark) ? { withoutBenchmark: mapWithoutBenchmark(p.withoutBenchmark) } : {}),
 	};
 }
 
@@ -132,7 +141,7 @@ export function benchmarkRecordToWorkspaceBenchmark(
 		name: String(raw.name),
 		sourceMatch: raw.sourceMatch as WorkspaceBenchmark["sourceMatch"],
 		description: raw.description ? String(raw.description) : undefined,
-		kind: raw.kind === "definition" || raw.kind === "run" ? raw.kind : undefined,
+		kind: raw.kind === "definition" || raw.kind === "run" || raw.kind === "decision" ? raw.kind : undefined,
 		definitionId: raw.definitionId ? String(raw.definitionId) : undefined,
 		scenarioId: raw.scenarioId ? String(raw.scenarioId) : undefined,
 		status: String(raw.status ?? "draft"),

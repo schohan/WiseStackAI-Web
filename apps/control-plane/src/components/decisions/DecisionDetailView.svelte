@@ -105,6 +105,11 @@
 			badgeClass: "badge--success",
 			ringClass: "ring-emerald-400 dark:ring-emerald-500",
 		},
+		manual: {
+			label: "No benchmark",
+			badgeClass: "badge--neutral",
+			ringClass: "ring-slate-400 dark:ring-slate-500",
+		},
 	};
 
 	const timelineIcons: Record<string, string> = {
@@ -242,6 +247,12 @@
 				</div>
 			</div>
 
+			{#if selectedTier === "manual"}
+				<div class="mt-4 rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-800 dark:bg-amber-900/20">
+					<p class="text-sm font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
+					<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-sm text-slate-800 dark:text-slate-100">{recs?.recommendations[0]?.rationale ?? "—"}</p>
+				</div>
+			{/if}
 			{#if recs?.overrideReason}
 				<div class="mt-4 p-3 rounded-md bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800">
 					<p class="text-sm text-amber-800 dark:text-amber-200">

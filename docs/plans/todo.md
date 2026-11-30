@@ -621,3 +621,94 @@ The phase is large, so it ships in two parts. Each part works on its own.
   - Shortlist pre-selection on screen: this org has no Quick Compares, so it is unit tested only.
   - Labelling lists of plain strings in the browser (unit tested).
 
+
+# Phase 7: Pick a winner without a benchmark
+Spec: "Decide can also start with no benchmark run: the user must write why, and the reason is stored on the decision and shown to approvers." A decision stores the model, the prompt version, and either the benchmark run or that reason.
+
+## Today
+- A decision exists only on a benchmark. `submitRecommendation` needs a completed benchmark and one of its tiers (`performance | budget | balanced`). Approval copies it to `benchmark.approvedModel`.
+- About 32 files read `benchmark.approvedModel`, including Decide, Monitor, the stage bar, drift watch, reports, compliance, planning and the dashboard.
+- Decide unlocks after the Shortlist stage. Its empty state only says "Run a benchmark".
+
+## Decision (2026-11-30): option A, a decision-only benchmark
+- **A. Decision-only benchmark (recommended).** A benchmark definition of a new kind, `"decision"`, with no dataset and no runs, holding the usual `recommendation` and `approvedModel`.
+  - Approval, self-approval checks, decision history, webhooks, Monitor and reports work unchanged.
+  - Benchmark lists, counts and the Benchmark stage's done check must leave this kind out.
+- **B. Own `decisions` collection.** Every decision, with or without a benchmark, moves to one collection, and all ~32 readers change.
+  - This is the cleaner model, but it is a large refactor with the most regression risk.
+
+## Plan
+### Data
+- [x] `BenchmarkKind` gains `"decision"`.
+- [x] `RecommendationTier` gains `"manual"`, labelled "Picked without a benchmark".
+- [x] `BenchmarkRecommendation` and `BenchmarkApprovedModel` gain `noBenchmarkReason` (required for kind `"decision"`, at least 20 characters) and the source Quick Compare id.
+- [x] Prompt version: the workspace's pinned prompt at proposal time, kept on approval as today.
+### Service and API
+- [x] `BenchmarkService.proposeWithoutBenchmark(workspaceId, { inferenceId, reason, quickCompareId? })`:
+  - checks the model is in this workspace's shortlist (a Quick Compare winner or model) and in the catalog;
+  - runs the cost guardrail with the model's catalog prices;
+  - creates the decision-only benchmark with a proposed recommendation;
+  - writes the audit entry and the "proposed" event.
+- [x] Route: `POST /api/orgs/[orgId]/workspaces/[workspaceId]/decisions` with permission `benchmark.approve-request` (whatever submit uses today).
+- [x] Review: the existing `review-recommendation` route works unchanged. Self-approval is still blocked.
+- [x] Drift watch: allowed for price, deprecation and terms alerts. The functional re-check is off, because there's no dataset; the Monitor page says so.
+- [x] Exclude kind `"decision"` from:
+  - benchmark lists (Benchmark stage, manager, cards);
+  - the checklist's "evaluate" step, so Benchmark shows as skipped rather than done;
+  - dashboard benchmark counts.
+### UI
+- [x] Decide page: an "Approve without a benchmark" action, open once the shortlist exists.
+  - Pick a model from the workspace's Quick Compare winners and shortlisted models.
+  - A required "Why no benchmark?" box.
+  - Submit for approval.
+- [x] Approvers see the reason prominently:
+  - the Decide "Waiting for approval" row;
+  - the review screen;
+  - decision history and the decision detail.
+- [x] The approved row says "No benchmark: <reason>" in place of "View evidence", and links the Quick Compare.
+- [x] Stage bar: Benchmark shows "skipped" when the approved decision had no benchmark.
+### Verify
+- [x] Unit tests:
+  - the shortlist check and reason validation;
+  - lists and checklist leaving the kind out;
+  - the tier label;
+  - the review flow on a decision-only benchmark (self-approval blocked);
+  - drift watch with no functional re-check.
+- [x] Browser, with two org2 test users (a proposer and an approver):
+  - propose a Quick Compare winner without a benchmark;
+  - approve it as the other user;
+  - Monitor unlocks, Benchmark shows skipped, and history shows the reason.
+  - Needs a Quick Compare in the workspace. With no runnable models, I'd record a winner on a mock-runner Quick Compare.
+
+## Review
+- **Tests:**
+  - Unit tests: 1,165 pass, with the same 13 pre-existing failures.
+  - Type check: 74 errors, two fewer than before. Decision history no longer assumes every decision has a dataset.
+  - New tests:
+    - candidate list and reason checks;
+    - checklist and stage bar (Benchmark skipped, Monitor unlocked);
+    - work list leaving out decision records;
+    - a database-backed run of propose → self-approval blocked → approve → workspace list vs benchmark lists → decision history and detail.
+- **How it works:**
+  - "Approve without a benchmark" on Decide lists the models this workspace's finished Quick Compares ran, winners first, and requires a reason of at least 20 characters.
+  - The server checks the model came from that Quick Compare, resolves it in the catalog, and runs the cost guardrail on the Quick Compare's cost projection. A guardrail warning asks for an override reason, as benchmark submissions do.
+  - The record is a benchmark of kind `"decision"` with one `"manual"` recommendation, the pinned prompt version and `withoutBenchmark` (reason, Quick Compare, model name). Approval goes through the existing review route and keeps all three.
+  - Only the workspace list (`includeRuns`) returns these records, because Decide, Monitor and the stage bar read it. Team, project, org and definition lists, the dashboard and the work list leave them out. Compliance posture still counts them.
+  - Drift watch on these records records the functional re-check as off. Monitor explains that only price, deprecation and terms alerts apply.
+  - Notifications link to Decide and read "…for <workspace>, without a benchmark".
+- **Fixed along the way:** decision history called `datasetId.toString()` on every decision, which would crash on one with no dataset. It is now guarded.
+- **Browser (mock Quick Compare, org2-user1 proposes, org2-admin1 approves):**
+  - A reason that is too short is refused.
+  - The proposer sees "someone else must approve". The approver sees the reason, the Quick Compare link and Approve/Reject.
+  - After approval:
+    - the stage bar reads Benchmark: skipped, Decide: done, with Monitor unlocked;
+    - the approved row shows the reason, prompt v1 and "View Quick Compare";
+    - Monitor's baseline links the Quick Compare;
+    - history shows "Why no benchmark".
+  - The sidebar listed the record as a benchmark until `listWorkspaceWorkItems` was fixed. It is now gone from the sidebar and the Benchmark stage.
+- **Test data left in local dev:** the "Ticket summary check" mock Quick Compare (2 credits) and the approved GPT-5.4 decision in the Receipt extraction check workspace.
+- **Not covered:**
+  - Turning on drift watch for such a decision in the browser.
+  - The cost guardrail path, which stays off locally.
+  - Reject on screen; the existing review route is unit tested.
+

@@ -69,7 +69,12 @@
 			tierLabel: approvedModelTierLabel(selection?.tier),
 			modelName: approvedModelModelLabel(benchmark) ?? selection?.modelId ?? null,
 			savedAtLabel: selection ? formatWorkspaceHomeDate(selection.acceptedAt) || null : null,
-			sourceRun: { label: benchmark.name, href: FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmark._id) },
+			sourceRun: selection?.withoutBenchmark
+				? {
+						label: "Quick Compare (no benchmark)",
+						href: FIND_ROUTES.workspaceQuickCompareDetail(workspaceId, selection.withoutBenchmark.quickCompareId),
+					}
+				: { label: benchmark.name, href: FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmark._id) },
 		};
 	}
 
@@ -121,6 +126,12 @@
 							savedModel={savedModel(benchmark)}
 							onupdated={(watch) => updateWatch(benchmark._id, watch)}
 						/>
+						{#if benchmark.kind === "decision"}
+							<p class="mt-3 text-sm text-slate-600 dark:text-slate-300">
+								This model was approved without a benchmark, so drift watch can warn about price, deprecation and terms
+								changes but can't re-run quality checks. Run a benchmark to add them.
+							</p>
+						{/if}
 					</section>
 				{/each}
 			{/if}

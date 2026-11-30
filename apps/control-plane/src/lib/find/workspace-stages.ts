@@ -16,6 +16,8 @@ export interface StageView {
 	href: string;
 	state: StageState;
 	done: boolean;
+	/** Benchmark only: the approved model was picked without one. */
+	skipped?: boolean;
 	/** Why the stage cannot be opened yet, or why this viewer cannot use it. */
 	reason?: string;
 	/** The step that unlocks a locked stage. */
@@ -41,6 +43,7 @@ export function buildWorkspaceStages(
 	const doneById = new Map(checklist.steps.map((step) => [step.id, step.done]));
 	const shortlistDone = doneById.get("shortlist") ?? false;
 	const benchmarkDone = doneById.get("evaluate") ?? false;
+	const benchmarkSkipped = checklist.steps.some((step) => step.id === "evaluate" && step.skipped);
 	const approved = benchmarks.some((benchmark) => Boolean(benchmark.approvedModel));
 	const monitorDone = doneById.get("approve_monitor") ?? false;
 
@@ -97,6 +100,7 @@ export function buildWorkspaceStages(
 			label: "Benchmark",
 			href: FIND_ROUTES.workspaceBenchmarks(workspaceId),
 			done: benchmarkDone,
+			...(benchmarkSkipped ? { skipped: true } : {}),
 			...(access.benchmarks ? { state: "open" as const } : noAccess),
 		},
 		{ id: "decide", number: 4, label: "Decide", href: FIND_ROUTES.workspaceDecide(workspaceId), done: approved, ...decide },

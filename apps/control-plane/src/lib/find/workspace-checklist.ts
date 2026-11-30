@@ -21,6 +21,8 @@ export interface ChecklistStep {
 	label: string;
 	description: string;
 	done: boolean;
+	/** Left out on purpose: the approved model was picked without a benchmark. */
+	skipped?: boolean;
 	/** Where to go to complete this step; absent when done or nothing to link. */
 	href?: string;
 	ctaLabel?: string;
@@ -88,15 +90,20 @@ export function buildWorkspaceChecklist(
 	matches: ChecklistMatch[] = [],
 	options: { hasPinnedPrompt?: boolean } = {},
 ): WorkspaceChecklist {
-	const focus = pickFocusBenchmark(benchmarks);
+	// Decisions made without a benchmark count toward deciding, never toward benchmarking.
+	const realBenchmarks = benchmarks.filter((benchmark) => benchmark.kind !== "decision");
+	const benchmarkSkipped = benchmarks.some(
+		(benchmark) => benchmark.kind === "decision" && Boolean(benchmark.approvedModel),
+	);
+	const focus = pickFocusBenchmark(realBenchmarks);
 	const focusStage = focus ? stageRank(focus) : -1;
 	const evaluatedRank = STAGE_ORDER.indexOf("evaluated");
 
 	const activeMatches = matches.filter((m) => !m.archivedAt);
 	const shortlistDone =
-		activeMatches.some((m) => m.status === "completed") || benchmarks.some(hasModels);
-	const datasetDone = benchmarks.some((e) => Boolean(e.datasetId));
-	const evaluateDone = benchmarks.some((e) => stageRank(e) >= evaluatedRank);
+		activeMatches.some((m) => m.status === "completed") || realBenchmarks.some(hasModels);
+	const datasetDone = realBenchmarks.some((e) => Boolean(e.datasetId));
+	const evaluateDone = realBenchmarks.some((e) => stageRank(e) >= evaluatedRank);
 	const recommendationDone = benchmarks.some(
 		(e) => Boolean(e.approvedModel) || e.recommendation?.status === "proposed",
 	);
@@ -145,6 +152,7 @@ export function buildWorkspaceChecklist(
 			label: "Build a golden dataset",
 			description: "Generate test cases from your own documents and review them.",
 			done: datasetDone,
+			skipped: !datasetDone && benchmarkSkipped,
 			href: focusDraftHref,
 			ctaLabel: focus?.status === "draft" ? "Add dataset" : "Start benchmark",
 		},
@@ -153,6 +161,7 @@ export function buildWorkspaceChecklist(
 			label: "Benchmark the shortlist",
 			description: "Score the shortlisted models on your dataset.",
 			done: evaluateDone,
+			skipped: !evaluateDone && benchmarkSkipped,
 			href: focusDraftHref,
 			ctaLabel: focus?.status === "draft" ? "Continue benchmark" : "Start benchmark",
 		},
@@ -177,7 +186,8 @@ export function buildWorkspaceChecklist(
 	];
 
 	for (const step of steps) {
-		if (step.done) {
+		if (!step.skipped) delete step.skipped;
+		if (step.done || step.skipped) {
 			delete step.href;
 			delete step.ctaLabel;
 		}
@@ -188,6 +198,6 @@ export function buildWorkspaceChecklist(
 		steps,
 		completed,
 		total: steps.length,
-		next: steps.find((s) => !s.done) ?? null,
+		next: steps.find((s) => !s.done && !s.skipped) ?? null,
 	};
 }

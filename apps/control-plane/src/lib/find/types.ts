@@ -56,6 +56,14 @@ export interface WorkspaceRecommendation {
 	reviewedAt?: string;
 	reviewedBy?: string;
 	reviewNote?: string;
+	withoutBenchmark?: WorkspaceDecisionWithoutBenchmark;
+}
+
+/** A decision made without a benchmark: the written reason and the Quick Compare it came from. */
+export interface WorkspaceDecisionWithoutBenchmark {
+	reason: string;
+	quickCompareId: string;
+	modelName: string;
 }
 
 /** Per-scenario drift watch (mirrors preset.driftWatch). */
@@ -151,7 +159,7 @@ export interface WorkspaceBenchmark {
 	_id: string;
 	name: string;
 	description?: string;
-	kind?: "definition" | "run";
+	kind?: "definition" | "run" | "decision";
 	definitionId?: string;
 	scenarioId?: string;
 	status: string;
@@ -182,6 +190,7 @@ export interface WorkspaceBenchmark {
 		acceptedAt: string;
 		/** Prompt version the approved run used. */
 		prompt?: { templateId: string; version: number };
+		withoutBenchmark?: WorkspaceDecisionWithoutBenchmark;
 	};
 	/** Latest model decision submitted for approval. */
 	recommendation?: WorkspaceRecommendation;

@@ -35,6 +35,9 @@ import {
   DRIFT_WATCH_SNAPSHOTS_COLLECTION,
 } from "../../../drift/workflows/watch/drift.schema";
 
+/** Benchmark lists leave out decision records (kind "decision"): they hold no benchmark. */
+const NOT_DECISION = { $ne: "decision" as const };
+
 export class BenchmarkRepository {
   constructor(
     private db: Db,
@@ -49,7 +52,7 @@ export class BenchmarkRepository {
   ): Promise<BenchmarkDocument[]> {
     return this.db
       .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
-      .find({ organizationId: this.orgId, teamId, ...(status ? { status } : {}) })
+      .find({ organizationId: this.orgId, teamId, kind: NOT_DECISION, ...(status ? { status } : {}) })
       .sort({ createdAt: -1 })
       .toArray();
   }
@@ -60,7 +63,7 @@ export class BenchmarkRepository {
   ): Promise<BenchmarkDocument[]> {
     return this.db
       .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
-      .find({ organizationId: this.orgId, projectId, ...(status ? { status } : {}) })
+      .find({ organizationId: this.orgId, projectId, kind: NOT_DECISION, ...(status ? { status } : {}) })
       .sort({ createdAt: -1 })
       .toArray();
   }
@@ -68,7 +71,7 @@ export class BenchmarkRepository {
   async findAll(status?: BenchmarkStatus): Promise<BenchmarkDocument[]> {
     return this.db
       .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
-      .find({ organizationId: this.orgId, ...(status ? { status } : {}) })
+      .find({ organizationId: this.orgId, kind: NOT_DECISION, ...(status ? { status } : {}) })
       .sort({ createdAt: -1 })
       .toArray();
   }
@@ -84,7 +87,7 @@ export class BenchmarkRepository {
         organizationId: this.orgId,
         presetId,
         ...(status ? { status } : {}),
-        ...(kind ? { kind } : {}),
+        kind: kind ?? NOT_DECISION,
       })
       .sort({ createdAt: -1 })
       .toArray();
@@ -101,6 +104,20 @@ export class BenchmarkRepository {
         presetId,
         $or: [{ kind: "definition" }, { kind: { $exists: false }, status: "draft" }],
         ...(status ? { status } : { status: { $ne: "archived" as const } }),
+      })
+      .sort({ updatedAt: -1 })
+      .toArray();
+  }
+
+  /** Decisions made without a benchmark in this workspace (kind "decision"). */
+  async findDecisionRecordsByPreset(presetId: ObjectId, archived = false): Promise<BenchmarkDocument[]> {
+    return this.db
+      .collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
+      .find({
+        organizationId: this.orgId,
+        presetId,
+        kind: "decision",
+        status: archived ? "archived" : { $ne: "archived" as const },
       })
       .sort({ updatedAt: -1 })
       .toArray();

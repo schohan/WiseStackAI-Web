@@ -10,7 +10,8 @@ export const RECOMMENDATION_SETS_COLLECTION = "recommendationSets";
 
 // ── Tier type ────────────────────────────────────────────────────────
 
-export type RecommendationTier = "performance" | "budget" | "balanced";
+/** "manual": picked without a benchmark, so no tier applies. Not one of RECOMMENDATION_TIERS. */
+export type RecommendationTier = "performance" | "budget" | "balanced" | "manual";
 
 export const RECOMMENDATION_TIERS: RecommendationTier[] = [
   "performance",

@@ -97,6 +97,8 @@ export async function GET({
 
   try {
     const orgFilter = teamFilter;
+    // Decisions made without a benchmark are stored as benchmarks of kind "decision"; they are not benchmarks.
+    const benchmarkFilter = { ...orgFilter, kind: { $ne: "decision" } };
 
     const currentUserOid = new ObjectId(session.user.id);
     const superadminUserIds = await getSuperadminUserIds(db);
@@ -112,7 +114,7 @@ export async function GET({
       accessiblePresets,
       modelCollections,
     ] = await Promise.all([
-      db.collection("benchmarks").countDocuments(orgFilter),
+      db.collection("benchmarks").countDocuments(benchmarkFilter),
       db.collection("memberships").countDocuments({ organizationId: orgId, teamId: null }),
       db.collection("goldenDatasets").countDocuments(orgFilter),
       db.collection<{
@@ -127,7 +129,7 @@ export async function GET({
           selectedModel?: { modelName?: string; providerName?: string };
         };
       }>("benchmarks")
-        .find(orgFilter)
+        .find(benchmarkFilter)
         .sort({ updatedAt: -1, createdAt: -1 })
         .limit(8)
         .toArray(),

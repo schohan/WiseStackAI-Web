@@ -74,7 +74,7 @@
 						class:text-slate-500={!step.done}
 						aria-hidden="true"
 					>
-						{step.done ? "✓" : index + 1}
+						{step.done ? "✓" : step.skipped ? "–" : index + 1}
 					</span>
 					<div class="min-w-0 flex-1">
 						<p
@@ -85,9 +85,11 @@
 							class:dark:text-white={!step.done}
 						>
 							{step.label}
-							<span class="sr-only">{step.done ? "(done)" : "(not done)"}</span>
+							<span class="sr-only">{step.done ? "(done)" : step.skipped ? "(skipped)" : "(not done)"}</span>
 						</p>
-						{#if !step.done}
+						{#if step.skipped}
+							<p class="text-sm text-slate-500 dark:text-slate-400">Skipped: the approved model was picked without a benchmark.</p>
+						{:else if !step.done}
 							<p class="text-sm text-slate-600 dark:text-slate-300">{step.description}</p>
 						{/if}
 					</div>

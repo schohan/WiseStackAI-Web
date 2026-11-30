@@ -63,7 +63,7 @@
 			]);
 			if (seq !== loadSeq) return;
 			workspace = ws;
-			benchmarks = evals;
+			benchmarks = evals.filter((benchmark) => benchmark.kind !== "decision");
 		} catch (err) {
 			if (seq !== loadSeq) return;
 			error = err instanceof Error ? err.message : "Failed to load workspace";

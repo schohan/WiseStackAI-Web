@@ -4,6 +4,8 @@
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import StageLockedNotice from "./StageLockedNotice.svelte";
 	import DecisionHistory from "../decisions/DecisionHistory.svelte";
+	import DecideWithoutBenchmark from "./DecideWithoutBenchmark.svelte";
+	import RecommendationApprovalPanel from "../../lib/features/benchmarks/ui/RecommendationApprovalPanel.svelte";
 	import { FIND_ROUTES, type ScenarioWorkspace, type WorkspaceBenchmark } from "../../lib/find";
 	import { fetchWorkspace } from "../../lib/find/workspace-api";
 	import { buildWorkspaceStages } from "../../lib/find/workspace-stages";
@@ -51,6 +53,7 @@
 	const ready = $derived(
 		active.filter(
 			(benchmark) =>
+				benchmark.kind !== "decision" &&
 				!benchmark.approvedModel &&
 				benchmark.recommendation?.status !== "proposed" &&
 				getBenchmarkProgress(benchmark).stage === "evaluated",
@@ -90,7 +93,13 @@
 	}
 
 	function modelLabel(benchmark: WorkspaceBenchmark, modelId?: string): string {
-		return approvedModelModelLabel(benchmark) ?? modelId ?? "Model";
+		return (
+			benchmark.approvedModel?.withoutBenchmark?.modelName ||
+			benchmark.recommendation?.withoutBenchmark?.modelName ||
+			approvedModelModelLabel(benchmark) ||
+			modelId ||
+			"Model"
+		);
 	}
 </script>
 
@@ -137,10 +146,15 @@
 											<span class="badge badge--success ml-2">{approvedModelTierLabel(benchmark.approvedModel?.tier)}</span>
 										</p>
 										<p class="text-xs text-slate-500 dark:text-slate-400">
-											From {benchmark.name} · approved {formatWorkspaceHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
+											{benchmark.approvedModel?.withoutBenchmark ? "Approved without a benchmark" : `From ${benchmark.name}`} · approved {formatWorkspaceHomeDate(benchmark.approvedModel?.acceptedAt ?? "")}
 											{#if benchmark.driftWatch?.enabled}· drift watch on{/if}
 											{#if benchmark.approvedModel?.prompt}· prompt v{benchmark.approvedModel.prompt.version}{/if}
 										</p>
+										{#if benchmark.approvedModel?.withoutBenchmark}
+											<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-xs text-slate-600 dark:text-slate-300">
+												<span class="font-medium">No benchmark:</span> {benchmark.approvedModel.withoutBenchmark.reason}
+											</p>
+										{/if}
 										{#if stalePrompt(benchmark)}
 											<p class="mt-1 text-xs text-amber-700 dark:text-amber-300">
 												Approved on prompt v{benchmark.approvedModel?.prompt?.version}; this workspace now pins
@@ -148,9 +162,15 @@
 											</p>
 										{/if}
 									</div>
-									<a href={FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmark._id)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
-										View evidence
-									</a>
+									{#if benchmark.approvedModel?.withoutBenchmark}
+										<a href={FIND_ROUTES.workspaceQuickCompareDetail(workspaceId, benchmark.approvedModel.withoutBenchmark.quickCompareId)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
+											View Quick Compare
+										</a>
+									{:else}
+										<a href={FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmark._id)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
+											View evidence
+										</a>
+									{/if}
 								</li>
 							{/each}
 						</ul>
@@ -162,6 +182,21 @@
 						<h3 id="decide-pending" class="text-sm font-semibold text-slate-900 dark:text-white">Waiting for approval</h3>
 						<ul class="mt-2 divide-y divide-slate-100 dark:divide-gray-800">
 							{#each pending as benchmark (benchmark._id)}
+								{#if benchmark.kind === "decision" && benchmark.recommendation}
+									<li class="py-3">
+										<RecommendationApprovalPanel
+											{orgId}
+											benchmarkId={benchmark._id}
+											proposal={benchmark.recommendation}
+											modelName={modelLabel(benchmark, benchmark.recommendation.modelId)}
+											tierLabel={approvedModelTierLabel("manual")}
+											quickCompareHref={benchmark.recommendation.withoutBenchmark
+												? FIND_ROUTES.workspaceQuickCompareDetail(workspaceId, benchmark.recommendation.withoutBenchmark.quickCompareId)
+												: undefined}
+											onreviewed={() => void load()}
+										/>
+									</li>
+								{:else}
 								<li class="flex flex-wrap items-center justify-between gap-3 py-3">
 									<div class="min-w-0">
 										<p class="text-sm font-medium text-slate-900 dark:text-white">
@@ -173,6 +208,7 @@
 									</div>
 									<a href={FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmark._id)} class="btn btn--secondary text-sm">Review</a>
 								</li>
+								{/if}
 							{/each}
 						</ul>
 					</section>
@@ -200,6 +236,10 @@
 						Run a benchmark to get recommendations you can approve.
 						<a href={FIND_ROUTES.workspaceBenchmarks(workspaceId)} class="font-medium text-brand-700 hover:underline dark:text-brand-300">Go to Benchmark</a>
 					</p>
+				{/if}
+
+				{#if pending.length === 0}
+					<DecideWithoutBenchmark {orgId} {workspaceId} {quickCompares} onsubmitted={() => void load()} />
 				{/if}
 
 				<section aria-label="Decision history">

@@ -86,6 +86,7 @@ import {
   BenchmarkNotFoundError,
   BenchmarkLimitError,
   BenchmarkInvalidStateError,
+  BENCHMARKS_COLLECTION,
 } from "./benchmark.schema";
 import {
   DRIFT_WATCH_TYPES,
@@ -112,6 +113,14 @@ import {
 import type { WorkloadProfileDocument } from "../../../finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../../finops/workflows/portfolio/workload-profile.service";
 import { CostGuardrailService } from "../../../finops/workflows/portfolio/cost-guardrail.service";
+import { QuickCompareRepository } from "../../../quick-compare/workflows/quick-compare/quick-compare.repository";
+import { InferenceRegistryService } from "../../../model-registry/workflows/catalog/inference-registry.service";
+import {
+  checkNoBenchmarkReason,
+  decisionRecord,
+  DecisionWithoutBenchmarkError,
+  shortlistedModel,
+} from "./decision-without-benchmark";
 import { ComplianceService } from "../../../../modules/compliance/compliance.service";
 import { NotificationService } from "../../../../modules/notification/notification.service";
 import { WebhookService } from "../../../../modules/webhook/webhook.service";
@@ -1217,6 +1226,7 @@ export class BenchmarkService {
         acceptedBy: pending.proposedBy,
         approvedAt: now,
         approvedBy: ctx.actorId,
+        ...(pending.withoutBenchmark ? { withoutBenchmark: pending.withoutBenchmark } : {}),
         ...(benchmark.promptSnapshot
           ? { prompt: { templateId: benchmark.promptSnapshot.templateId, version: benchmark.promptSnapshot.version } }
           : {}),
@@ -1274,6 +1284,85 @@ export class BenchmarkService {
     };
   }
 
+  /**
+   * Submits a model for approval without running a benchmark. The model must come from one of
+   * this workspace's Quick Compares, and the proposer must write why no benchmark ran; approvers
+   * see that reason in place of results. Approval goes through `reviewRecommendation` as usual.
+   */
+  async proposeWithoutBenchmark(
+    input: {
+      workspaceId: ObjectId;
+      quickCompareId: ObjectId;
+      inferenceId: string;
+      reason: string;
+      guardrailOverrideReason?: string;
+    },
+    ctx: BenchmarkContext,
+  ): Promise<BenchmarkDocument> {
+    const reason = checkNoBenchmarkReason(input.reason);
+    const workspace = await new PresetRepository(this.db, this.orgId).findById(input.workspaceId);
+    if (!workspace) throw new DecisionWithoutBenchmarkError("The workspace was not found.");
+    const match = await new QuickCompareRepository(this.db, this.orgId).findById(input.quickCompareId);
+    if (!match || !match.presetId.equals(workspace._id)) {
+      throw new DecisionWithoutBenchmarkError("Pick a Quick Compare from this workspace.");
+    }
+    const picked = shortlistedModel(match, input.inferenceId.trim());
+    const resolved = await new InferenceRegistryService(this.db).resolveCatalogModelIds([input.inferenceId.trim()]);
+    const modelId = resolved.byInferenceId[input.inferenceId.trim()];
+    if (!modelId) {
+      throw new DecisionWithoutBenchmarkError(`${picked.displayName} is no longer in the model catalog.`);
+    }
+    const teamId = match.teamId ?? workspace.teamId;
+    if (!teamId) throw new DecisionWithoutBenchmarkError("The workspace has no team to record the decision under.");
+
+    const id = new ObjectId();
+    await new CostGuardrailService(this.db, this.orgId).enforceSelection({
+      teamId: teamId.toString(),
+      workspaceId: workspace._id.toString(),
+      selectionType: "approval",
+      resourceId: id,
+      modelId,
+      costs: picked.costs,
+      overrideReason: input.guardrailOverrideReason,
+      ctx,
+    });
+
+    const promptSnapshot = await this.resolvePromptSnapshot(
+      { presetId: workspace._id, status: "active" } as BenchmarkDocument,
+      undefined,
+    );
+    const record = decisionRecord({
+      id,
+      organizationId: this.orgId,
+      teamId: new ObjectId(teamId),
+      workspace: { _id: workspace._id, name: workspace.name },
+      match: { _id: match._id, prompt: match.prompt, context: match.context },
+      model: { modelId, displayName: picked.displayName, providerSlug: picked.providerSlug, costs: picked.costs },
+      reason,
+      promptSnapshot,
+      guardrailOverrideReason: input.guardrailOverrideReason?.trim() || undefined,
+      actorId: ctx.actorId,
+      now: new Date(),
+    });
+    await this.db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).insertOne(record);
+
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "benchmark.recommendation.submit",
+        resourceType: "benchmark",
+        resourceId: id,
+        after: { recommendation: record.recommendation },
+        headers: ctx.headers,
+      }),
+    );
+    if (record.recommendation) {
+      await this.publishDecisionEvent(record, "proposed", record.recommendation, picked.displayName);
+    }
+    return record;
+  }
+
   private async publishDecisionEvent(
     benchmark: BenchmarkDocument,
     status: "proposed" | "approved" | "rejected",
@@ -1281,20 +1370,24 @@ export class BenchmarkService {
     modelName: string | undefined,
   ): Promise<void> {
     const model = modelName ?? proposal.modelId;
+    const noBenchmark = benchmark.kind === "decision";
+    const target = noBenchmark
+      ? `${benchmark.recommendations?.presetName ?? "a workspace"}, without a benchmark`
+      : benchmark.name;
     const copy = {
       proposed: {
         title: "Model decision awaiting approval",
-        message: `${model} was proposed for ${benchmark.name}. Review it to promote it.`,
+        message: `${model} was proposed for ${target}. Review it to promote it.`,
         severity: "warning" as const,
       },
       approved: {
         title: "Model decision approved",
-        message: `${model} was approved for ${benchmark.name}. You can now turn on drift watch.`,
+        message: `${model} was approved for ${target}. You can now turn on drift watch.`,
         severity: "info" as const,
       },
       rejected: {
         title: "Model decision rejected",
-        message: `${model} was rejected for ${benchmark.name}.`,
+        message: `${model} was rejected for ${target}.`,
         severity: "warning" as const,
       },
     }[status];
@@ -1303,7 +1396,9 @@ export class BenchmarkService {
         eventType: `benchmark.decision.${status}`,
         ...copy,
         href: benchmark.presetId
-          ? `/app/workspaces/${benchmark.presetId}/benchmark/${benchmark._id}`
+          ? noBenchmark
+            ? `/app/workspaces/${benchmark.presetId}/decide`
+            : `/app/workspaces/${benchmark.presetId}/benchmark/${benchmark._id}`
           : `/app/benchmarks/${benchmark._id}`,
         data: {
           benchmarkId: benchmark._id.toString(),
@@ -1440,8 +1535,10 @@ export class BenchmarkService {
         );
       }
 
-      const functionalRecheck =
-        input.functionalRecheck ?? before.driftWatch?.functionalRecheck;
+      // A decision made without a benchmark has no dataset to re-run, so only price and catalog alerts apply.
+      const functionalRecheck = before.kind === "decision"
+        ? false
+        : input.functionalRecheck ?? before.driftWatch?.functionalRecheck;
       const maxChallengers =
         input.maxChallengers ?? before.driftWatch?.maxChallengers;
       const config: BenchmarkDriftWatchConfig = {
@@ -1724,6 +1821,8 @@ export class BenchmarkService {
       ? await this.repo.findDefinitionsByPreset(presetId, "archived")
       : await this.repo.findDefinitionsByPreset(presetId);
     const ids = definitions.map((d) => d._id);
+    // Workspace pages read decisions from this list too, including those made without a benchmark.
+    const decisions = await this.repo.findDecisionRecordsByPreset(presetId, options?.archived);
     const allRuns = await this.repo.findRunsByDefinitionIds(ids);
     const runsByDef = new Map<string, BenchmarkDocument[]>();
     for (const run of allRuns) {
@@ -1732,10 +1831,13 @@ export class BenchmarkService {
       list.push(run);
       runsByDef.set(key, list);
     }
-    return definitions.map((definition) => ({
-      definition,
-      runs: runsByDef.get(definition._id.toString()) ?? [],
-    }));
+    return [
+      ...definitions.map((definition) => ({
+        definition,
+        runs: runsByDef.get(definition._id.toString()) ?? [],
+      })),
+      ...decisions.map((definition) => ({ definition, runs: [] })),
+    ];
   }
 
   async listDefinitions(

@@ -225,7 +225,13 @@ describe("match titles and jump list", () => {
 		expect(creatorLabel({ name: " ", email: "ada@example.com" })).toBe("ada@example.com");
 	});
 
-	it("keeps the open item when it is outside the newest five", () => {
+	it("leaves decisions made without a benchmark out of the work list, and labels their tier", () => {
+		const items = listWorkspaceWorkItems("ws1", [benchmark({ _id: "b1", name: "Real" }), benchmark({ _id: "d1", name: "Picked", kind: "decision" })], []);
+		expect(items.map((item) => item.name)).toEqual(["Real"]);
+		expect(approvedModelTierLabel("manual")).toBe("No benchmark");
+	});
+
+		it("keeps the open item when it is outside the newest five", () => {
 		const benchmarks = Array.from({ length: 6 }, (_, index) =>
 			benchmark({
 				_id: `ev-${index}`,

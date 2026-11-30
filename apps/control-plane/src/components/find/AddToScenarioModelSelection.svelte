@@ -66,7 +66,7 @@
 		error = null;
 		success = null;
 		try {
-			const evals = await listWorkspaceBenchmarks(orgId, selectedWorkspaceId);
+			const evals = (await listWorkspaceBenchmarks(orgId, selectedWorkspaceId)).filter((benchmark) => benchmark.kind !== "decision");
 			const target =
 				evals.find((e) => e.status === "draft") ?? evals[0];
 			if (!target) {

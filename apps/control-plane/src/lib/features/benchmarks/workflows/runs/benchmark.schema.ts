@@ -103,7 +103,11 @@ export interface BenchmarkArtifactDocument {
   createdAt: Date;
 }
 
-export type BenchmarkKind = "definition" | "run";
+/**
+ * "decision": a model decision made without a benchmark. It has no dataset and no runs, only
+ * the proposal, its approval and the written reason why no benchmark ran.
+ */
+export type BenchmarkKind = "definition" | "run" | "decision";
 
 export type BenchmarkRunTrigger = "initial" | "manual_rerun" | "drift" | "example_copy";
 

@@ -25,6 +25,8 @@
 		selectedAt: string | null;
 		overrideReason: string | null;
 		benchmarkSummary: unknown;
+		/** Set when the model was picked without a benchmark. */
+		withoutBenchmark?: { reason: string; quickCompareId: string; modelName: string } | null;
 		teamId: string;
 		createdAt: string;
 		completedAt: string | null;
@@ -74,6 +76,7 @@
 		performance: { label: "Performance", class: "badge--info" },
 		budget: { label: "Budget", class: "badge--success" },
 		balanced: { label: "Balanced", class: "badge--warning" },
+		manual: { label: "No benchmark", class: "badge--neutral" },
 	};
 
 	async function fetchDecisions() {
@@ -289,7 +292,7 @@
 				<p class="text-sm text-slate-500 dark:text-slate-400 mb-4">
 					{hasFilters
 						? "Try adjusting your search or filters."
-						: "Decisions are recorded when a team member selects a recommendation tier after running a benchmark."}
+						: "Decisions are recorded when a team member selects a recommendation tier after running a benchmark, or approves a model without one."}
 				</p>
 				{#if hasFilters}
 					<button class="btn btn--secondary text-sm" onclick={clearFilters}>Clear filters</button>
@@ -340,6 +343,10 @@
 									{#if decision.overrideReason}
 										<span>&middot;</span>
 										<span class="text-amber-600 dark:text-amber-400">Override: {decision.overrideReason}</span>
+									{/if}
+									{#if decision.withoutBenchmark}
+										<span>&middot;</span>
+										<span class="wrap-anywhere">Why no benchmark: {decision.withoutBenchmark.reason}</span>
 									{/if}
 								</div>
 							</div>

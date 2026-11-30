@@ -69,6 +69,7 @@
 	function describe(stage: StageView): string {
 		if (stage.state === "no-access") return `${stage.label}: not available. ${stage.reason ?? ""}`;
 		if (stage.state === "locked") return `${stage.label}: locked. ${stage.reason ?? ""}`;
+		if (stage.skipped) return `${stage.label}: skipped`;
 		return stage.done ? `${stage.label}: done` : stage.label;
 	}
 </script>
@@ -114,6 +115,8 @@
 		<svg class="size-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
 			<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16.5 10.5V6.75a4.5 4.5 0 10-9 0v3.75m-.75 11.25h10.5a2.25 2.25 0 002.25-2.25v-6.75a2.25 2.25 0 00-2.25-2.25H6.75a2.25 2.25 0 00-2.25 2.25v6.75a2.25 2.25 0 002.25 2.25z" />
 		</svg>
+	{:else if stage.skipped}
+		<span class="flex size-4 items-center justify-center rounded-full border border-dashed border-slate-400 text-[10px] text-slate-500 dark:border-gray-500" aria-hidden="true" title="Skipped">–</span>
 	{:else if stage.done}
 		<span class="flex size-4 items-center justify-center rounded-full bg-brand-600 text-[10px] text-white" aria-hidden="true">✓</span>
 	{:else if stage.number}

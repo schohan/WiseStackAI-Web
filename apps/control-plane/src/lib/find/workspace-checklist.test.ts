@@ -122,3 +122,41 @@ describe("pickFocusBenchmark", () => {
 		expect(pickFocusBenchmark([a, b])?._id).toBe("b");
 	});
 });
+
+describe("decisions made without a benchmark", () => {
+	const decision: WorkspaceBenchmark = {
+		...evalBase,
+		_id: "decision-1",
+		kind: "decision",
+		status: "active",
+		shortlistedModelIds: ["m1"],
+		modelIds: ["m1"],
+		approvedModel: {
+			modelId: "m1",
+			tier: "manual",
+			acceptedAt: "2026-11-30T00:00:00.000Z",
+			withoutBenchmark: { reason: "Internal tool with low risk", quickCompareId: "q1", modelName: "Model one" },
+		},
+	};
+
+	it("count toward deciding, and mark the dataset and benchmark steps skipped rather than done", () => {
+		const list = buildWorkspaceChecklist("ws1", [decision], [{ _id: "q1", status: "completed" }], pinned);
+		const byId = Object.fromEntries(list.steps.map((step) => [step.id, step]));
+		expect(byId.dataset).toMatchObject({ done: false, skipped: true });
+		expect(byId.evaluate).toMatchObject({ done: false, skipped: true });
+		expect(byId.recommendation.done).toBe(true);
+		expect(list.next?.id).toBe("approve_monitor");
+	});
+
+	it("never count as a benchmark while only proposed", () => {
+		const proposed: WorkspaceBenchmark = {
+			...decision,
+			approvedModel: undefined,
+			recommendation: { modelId: "m1", tier: "manual", status: "proposed", proposedAt: "2026-11-30", proposedBy: "u1" },
+		};
+		const list = buildWorkspaceChecklist("ws1", [proposed], [{ _id: "q1", status: "completed" }], pinned);
+		const byId = Object.fromEntries(list.steps.map((step) => [step.id, step]));
+		expect(byId.evaluate).toMatchObject({ done: false });
+		expect(byId.evaluate.skipped).toBeUndefined();
+	});
+});

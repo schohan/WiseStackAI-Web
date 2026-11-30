@@ -92,3 +92,23 @@ describe("buildWorkspaceStages", () => {
 		expect(stages.prompt.state).toBe("open");
 	});
 });
+
+describe("a model approved without a benchmark", () => {
+	it("marks Benchmark skipped, not done, and unlocks Monitor", () => {
+		const decision: WorkspaceBenchmark = {
+			...base,
+			kind: "decision",
+			status: "active",
+			approvedModel: {
+				modelId: "m1",
+				tier: "manual",
+				acceptedAt: "2026-11-30T00:00:00.000Z",
+				withoutBenchmark: { reason: "Internal tool with low risk", quickCompareId: "q1", modelName: "M" },
+			},
+		};
+		const stages = byId(buildWorkspaceStages("ws1", full, [decision], [{ _id: "q1", status: "completed" }], { hasPinnedPrompt: true }));
+		expect(stages.benchmark).toMatchObject({ done: false, skipped: true, state: "open" });
+		expect(stages.decide.done).toBe(true);
+		expect(stages.monitor.state).toBe("open");
+	});
+});

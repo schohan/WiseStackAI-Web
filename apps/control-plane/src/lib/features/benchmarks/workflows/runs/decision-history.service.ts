@@ -8,6 +8,7 @@ import {
   type ModelDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
+import type { DecisionWithoutBenchmark } from "./benchmark-governance.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
 
@@ -42,6 +43,8 @@ export interface DecisionSummary {
   selectedAt: string | null;
   overrideReason: string | null;
   benchmarkSummary: BenchmarkDocument["summary"] | null;
+  /** Set when the model was picked without a benchmark: the reason approvers read. */
+  withoutBenchmark: DecisionWithoutBenchmark | null;
   teamId: string;
   createdAt: string;
   completedAt: string | null;
@@ -148,7 +151,7 @@ export class DecisionHistoryService {
         benchmarkId: ev._id.toString(),
         benchmarkName: ev.name,
         presetName: recs?.presetName ?? null,
-        datasetId: ev.datasetId.toString(),
+        datasetId: ev.datasetId?.toString() ?? "",
         selectedModel: selectedRec
           ? {
               modelId: selectedRec.modelId,
@@ -162,6 +165,7 @@ export class DecisionHistoryService {
         selectedAt: recs?.selectedAt?.toISOString() ?? null,
         overrideReason: recs?.overrideReason ?? null,
         benchmarkSummary: ev.summary ?? null,
+        withoutBenchmark: ev.recommendation?.withoutBenchmark ?? ev.approvedModel?.withoutBenchmark ?? null,
         teamId: ev.teamId.toString(),
         createdAt: ev.createdAt.toISOString(),
         completedAt: ev.completedAt?.toISOString() ?? null,
@@ -187,7 +191,7 @@ export class DecisionHistoryService {
     const [modelNames, datasetName, presetName, selectedByName] =
       await Promise.all([
         this.resolveModelNames(benchmark.modelIds),
-        this.resolveDatasetName(benchmark.datasetId),
+        benchmark.datasetId ? this.resolveDatasetName(benchmark.datasetId) : Promise.resolve(null),
         Promise.resolve(benchmark.recommendations?.presetName ?? null),
         benchmark.recommendations?.selectedBy
           ? this.resolveUserName(benchmark.recommendations.selectedBy)
@@ -265,7 +269,7 @@ export class DecisionHistoryService {
     events.push({
       type: "created",
       timestamp: benchmark.createdAt.toISOString(),
-      label: "Benchmark created",
+      label: benchmark.kind === "decision" ? "Model picked without a benchmark" : "Benchmark created",
     });
 
     if (benchmark.startedAt) {
