@@ -46,9 +46,8 @@ SUPERADMIN_NAME='Platform Admin' # Optional
 SUPERADMIN_PASSWORD='replace-with-a-unique-password'
 ```
 
-The command runs migrations, then seeds the bootstrap superadmin, roles, billing defaults, and model registry. Each database records completed migrations and seeds, so you can rerun the command to apply pending steps. Changing seed files or bootstrap values does not update records from a completed seed.
+The command runs migrations, then seeds the bootstrap superadmin, roles, and billing defaults. No providers or models are seeded: connect a provider and ingest its models from the admin registry. Each database records completed migrations and seeds, so you can rerun the command to apply pending steps. Changing seed files or bootstrap values does not update records from a completed seed.
 
-- Edit [providers.json](scripts/seed-data/providers.json) before initializing a fresh database to customize the provider catalog. Keep provider slugs used by the bundled starter models if you want those models seeded.
 - Edit [test-users.json](scripts/seed-data/test-users.json) to customize the optional fixture organizations and accounts. After initialization, run `pnpm db:seed-test-users:dev` or `pnpm db:seed-test-users:test` to load them into development or the end-to-end database. The fixture password is public and intended for disposable databases.
 
 ## Documentation

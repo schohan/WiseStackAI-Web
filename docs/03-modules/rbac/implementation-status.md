@@ -75,4 +75,4 @@ RBAC has no public routes. It is internal middleware. Route handlers call `requi
 - **Team-scoped checks**: If routes need "permission in this specific team" semantics, `requirePermission` would need an optional `teamId` and logic to restrict to org + that team's memberships.
 - **Custom roles**: Enterprise tier would require `rbac.repository.ts`, `rbac.service.ts`, and org-scoped role CRUD with `isSystem: false` roles.
 - **Direct DB access**: Middleware and membership service query `roles`, `permissions`, `rolePermissions`, `memberships` directly. Extracting to `rbac.repository.ts` would centralize access and simplify caching.
-- **SYS-4**: Seed Global Model Registry is separate from RBAC; 005-model-registry seed depends on 001-rbac only for the Seed type.
+- **SYS-4**: The global model registry is no longer seeded. Providers and models come from connecting a provider and ingesting its models.

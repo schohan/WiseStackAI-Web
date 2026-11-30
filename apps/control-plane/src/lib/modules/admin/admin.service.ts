@@ -7,7 +7,6 @@ import { seed001Rbac, type Seed } from "../../db/seeds/001-rbac.js";
 import { seed002Superadmin } from "../../db/seeds/002-superadmin.js";
 import { seed003SystemConfig } from "../../db/seeds/003-system-config.js";
 import { seed004BillingTiers } from "../../db/seeds/004-billing-tiers.js";
-import { seed005ModelRegistry } from "../../db/seeds/005-model-registry.js";
 import { seed006SuperadminDefaultOrg } from "../../db/seeds/006-superadmin-default-org.js";
 import { seed014BenchmarkScenarios } from "../../db/seeds/014-benchmark-scenarios.js";
 import { seed016RbacSync } from "../../db/seeds/016-rbac-sync.js";
@@ -94,7 +93,6 @@ const ALL_SEEDS: Seed[] = [
   seed002Superadmin,
   seed003SystemConfig,
   seed004BillingTiers,
-  seed005ModelRegistry,
   seed006SuperadminDefaultOrg,
   seed014BenchmarkScenarios,
   seed016RbacSync,
