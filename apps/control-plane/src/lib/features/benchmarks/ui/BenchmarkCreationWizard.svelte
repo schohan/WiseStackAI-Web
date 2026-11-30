@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { onMount } from "svelte";
 	import { BENCHMARK_METRIC_DEFINITIONS } from "../workflows/runs/benchmark.schema";
 	import BenchmarkCreationStepper from "./BenchmarkCreationStepper.svelte";
 	import BenchmarkModelShortlistEditor from "../../../../components/find/BenchmarkModelShortlistEditor.svelte";
@@ -8,6 +9,7 @@
 	import BenchmarkMetricsChecklist from "./BenchmarkMetricsChecklist.svelte";
 	import BenchmarkRunConfig from "./BenchmarkRunConfig.svelte";
 	import { FIND_ROUTES, type PresetMatchResult } from "../../../find";
+	import { openBenchmarkCreationDraft, type BenchmarkCreationDraft } from "./benchmark-creation-draft";
 	import {
 		createDraftBenchmark,
 		createBenchmarkRun,
@@ -41,6 +43,7 @@
 	}
 
 	interface Props {
+		userId: string;
 		orgId: string;
 		workspaceId: string;
 		activeTeamId: string;
@@ -53,6 +56,7 @@
 	}
 
 	let {
+		userId,
 		orgId,
 		workspaceId,
 		activeTeamId,
@@ -71,11 +75,14 @@
 	let draftScenarioId = $state<string>();
 
 	let benchmarkDescription = $state("");
-	let draftBenchmarkId = $state<string | null>(initialBenchmarkId ?? null);
+	let draftBenchmarkId = $state<string | null>(null);
 	let draftStatus = $state<string | null>(null);
 	let sourceMatch = $state<WorkspaceBenchmark["sourceMatch"]>();
 	let sourceCopied = $state(false);
 	let finishedResume = $state(false);
+	let draftStarted = $state(false);
+	let draftSaved = $state<boolean | null>(null);
+	let draftStore: ReturnType<typeof openBenchmarkCreationDraft>["store"];
 	let copiedFrom = $state<WorkspaceBenchmark["copiedFrom"]>(undefined);
 	let unavailableModelIds = $state<string[]>([]);
 	let copiedJudge = $state<BenchmarkJudgeConfig | undefined>(undefined);
@@ -108,6 +115,8 @@
 	let includeRetrieverMetrics = $state(false);
 	let judgeModelId = $state("");
 	let runConfig = $state<Omit<BenchmarkConfig, "metrics" | "judge">>({ runsPerSample: 1 });
+	let runParametersText = $state<string>();
+	let restoredMetricsKey: string | null = null;
 
 	const selectedDataset = $derived(
 		datasets.find((d) => d._id === selectedDatasetId) ?? null,
@@ -145,7 +154,7 @@
 		})),
 	);
 
-	const canDiscardDraft = $derived(Boolean(draftBenchmarkId) && draftStatus === "draft");
+	const canDiscardDraft = $derived(draftBenchmarkId ? draftStatus === "draft" : draftStarted);
 	const wizardBusy = $derived(submitting || discarding);
 
 	const datasetContinueHint = $derived(
@@ -168,11 +177,58 @@
 		history.replaceState(null, "", `${window.location.pathname}?${params.toString()}`);
 	}
 
-	async function loadDraftBenchmark(benchmarkId: string) {
+	function restoreLocalDraft(draft: BenchmarkCreationDraft) {
+		draftStarted = true;
+		benchmarkName = draft.name;
+		benchmarkDescription = draft.description;
+		selectedModelIds = new Set(draft.modelIds);
+		selectedDatasetId = draft.datasetId;
+		selectedDatasetVersion = draft.datasetVersion;
+		selectedMetrics = draft.metrics;
+		restoredMetricsKey = draft.metricsDatasetKey;
+		judgeModelId = draft.judgeModelId;
+		runConfig = draft.runConfig;
+		runParametersText = draft.parametersText;
+	}
+
+	function clearLocalDraft() {
+		draftStarted = false;
+		draftStore.clear();
+	}
+
+	async function initializeDraft() {
+		error = null;
+		const { store, draft: localDraft } = openBenchmarkCreationDraft(
+			{ userId, orgId, workspaceId, teamId: activeTeamId }, initialBenchmarkId,
+		);
+		draftStore = store;
+		const benchmarkId = initialBenchmarkId ?? localDraft?.benchmarkId;
+		try {
+			if (benchmarkId) await loadDraftBenchmark(benchmarkId, localDraft);
+			else if (localDraft) restoreLocalDraft(localDraft);
+			finishedResume = true;
+		} catch (err) {
+			error = err instanceof Error ? err.message : "Could not load the benchmark draft.";
+		}
+	}
+
+	async function loadDraftBenchmark(benchmarkId: string, localDraft: BenchmarkCreationDraft | null) {
 		const res = await fetch(`/api/orgs/${orgId}/benchmarks/${benchmarkId}`);
+		if (res.status === 404) {
+			clearLocalDraft();
+			if (!initialBenchmarkId) return;
+		}
 		if (!res.ok) throw new Error("Could not load the benchmark draft.");
 		const raw = (await res.json()) as Record<string, unknown>;
+		if (raw.presetId && String(raw.presetId) !== workspaceId) {
+			throw new Error("This benchmark belongs to another workspace.");
+		}
 		const ev = benchmarkRecordToWorkspaceBenchmark(raw);
+		if (ev.status === "active" || ev.status === "archived") {
+			clearLocalDraft();
+			if (initialBenchmarkId) window.location.href = FIND_ROUTES.workspaceBenchmarkDetail(workspaceId, ev._id);
+			return;
+		}
 		draftScenarioId = ev.scenarioId;
 		draftBenchmarkId = ev._id;
 		benchmarkName = ev.name;
@@ -204,19 +260,18 @@
 				parameters: ev.defaultConfig.parameters,
 			};
 		}
-		if (ev.status === "active" || ev.status === "archived") {
-			window.location.href = FIND_ROUTES.workspaceBenchmarkDetail(workspaceId, ev._id);
-			return;
-		}
 		draftStatus = ev.status === "draft" ? "draft" : null;
 		if (!ev.name.trim()) benchmarkName = defaultBenchmarkName(workspaceName);
+		if (localDraft) restoreLocalDraft(localDraft);
+		if (!initialBenchmarkId) syncUrl();
 		await loadModels();
 		if (selectedModelIds.size === 0 || unavailableModelIds.length || (!ev.datasetId && sourceMatch?.unavailableModels?.length) || !modelsLoaded) {
 			currentStep = "models";
 			return;
 		}
+		if (localDraft?.step === "models" && !new URLSearchParams(window.location.search).has("datasetId")) return;
 		await fetchDatasets();
-		currentStep = hasReadyDataset ? "run" : "dataset";
+		currentStep = hasReadyDataset && localDraft?.step !== "dataset" ? "run" : "dataset";
 	}
 
 	async function loadModels() {
@@ -224,7 +279,7 @@
 		modelsLoading = true;
 		try {
 			allModels = await fetchActiveInferenceModelsForSelection();
-			if (draftBenchmarkId) {
+			if (selectedModelIds.size > 0) {
 				const available = new Set(allModels.map((model) => model._id));
 				unavailableModelIds = [...selectedModelIds].filter((id) => !available.has(id));
 				if (unavailableModelIds.length) {
@@ -270,7 +325,7 @@
 	async function persistDraftAndModels() {
 		const name = benchmarkName.trim() || defaultBenchmarkName(workspaceName);
 		benchmarkName = name;
-		if (draftBenchmarkId && !modelsLoaded) throw new Error("Load the model catalog before continuing.");
+		if (!modelsLoaded) throw new Error("Load the model catalog before continuing.");
 		if (selectedModelIds.size === 0) throw new Error("Select at least one model.");
 
 		if (!draftBenchmarkId) {
@@ -313,6 +368,7 @@
 		if (!canSelectBenchmarkStep(target, stepGate)) return;
 
 		error = null;
+		markDraftEdited();
 		const movingForward = stepIndex(target) > stepIndex(currentStep);
 		if (movingForward && stepIndex(target) >= stepIndex("dataset")) {
 			submitting = true;
@@ -330,22 +386,26 @@
 	}
 
 	function addModel(modelId: string) {
+		markDraftEdited();
 		const next = new Set(selectedModelIds);
 		next.add(modelId);
 		selectedModelIds = next;
 	}
 
 	function removeModel(modelId: string) {
+		markDraftEdited();
 		const next = new Set(selectedModelIds);
 		next.delete(modelId);
 		selectedModelIds = next;
 	}
 
 	function clearModelSelection() {
+		markDraftEdited();
 		selectedModelIds = new Set();
 	}
 
 	function mergeModelSelection(modelIds: string[]) {
+		markDraftEdited();
 		const next = new Set(selectedModelIds);
 		for (const id of modelIds) next.add(id);
 		selectedModelIds = next;
@@ -361,6 +421,7 @@
 	}
 
 	function selectDataset(dataset: DatasetDisplay, version?: number) {
+		markDraftEdited();
 		const selection = selectReadyDatasetVersion(dataset, version);
 		selectedDatasetId = selection ? dataset._id : "";
 		selectedDatasetVersion = selection?.version ?? 0;
@@ -414,7 +475,7 @@
 			const data = (await res.json()) as { suggestedMetrics: string[] };
 			suggestedMetrics = data.suggestedMetrics ?? [];
 			selectedMetrics = selectedMetrics.filter((metric) => !metric.startsWith("routing_") || suggestedMetrics.includes(metric));
-			if (selectedMetrics.length === 0) {
+			if (selectedMetrics.length === 0 && restoredMetricsKey !== key) {
 				selectedMetrics = [...suggestedMetrics];
 			}
 			metricsFetchedKey = key;
@@ -505,6 +566,7 @@
 					...(judge ? { judge } : {}),
 				},
 			});
+			clearLocalDraft();
 			window.location.href = FIND_ROUTES.workspaceBenchmarkDetail(
 				workspaceId,
 				draftBenchmarkId,
@@ -520,11 +582,12 @@
 		error = null;
 		const idx = stepIndex(currentStep);
 		if (idx <= 0 || wizardBusy) return;
+		markDraftEdited();
 		currentStep = BENCHMARK_CREATION_STEPS[idx - 1].id;
 	}
 
 	async function discardDraft() {
-		if (!draftBenchmarkId || !canDiscardDraft || wizardBusy) return;
+		if (!canDiscardDraft || wizardBusy) return;
 		const name = benchmarkName.trim();
 		const message = name
 			? `Discard “${name}”? This draft has not been run and will be permanently removed.`
@@ -533,7 +596,8 @@
 		discarding = true;
 		error = null;
 		try {
-			await discardBenchmarkDraft(orgId, draftBenchmarkId);
+			if (draftBenchmarkId) await discardBenchmarkDraft(orgId, draftBenchmarkId);
+			clearLocalDraft();
 			window.location.href = FIND_ROUTES.workspaceBenchmarks(workspaceId);
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not discard this benchmark";
@@ -541,28 +605,45 @@
 		}
 	}
 
-	$effect(() => {
-		if (initialBenchmarkId) {
-			finishedResume = false;
-			void loadDraftBenchmark(initialBenchmarkId).catch((err: unknown) => {
-				error = err instanceof Error ? err.message : "Could not load the benchmark draft.";
-			}).finally(() => (finishedResume = true));
-		}
+	function markDraftEdited() {
+		draftStarted = true;
+	}
+
+	onMount(() => {
+		void initializeDraft();
 	});
 
 	$effect(() => {
-		if (initialBenchmarkId || nameDefaulted || benchmarkName.trim() || !workspaceName) return;
+		if (!finishedResume || !draftStarted) return;
+		draftSaved = draftStore.save({
+			benchmarkId: draftBenchmarkId,
+			step: currentStep,
+			name: benchmarkName,
+			description: benchmarkDescription,
+			modelIds: [...selectedModelIds],
+			datasetId: selectedDatasetId,
+			datasetVersion: selectedDatasetVersion,
+			metrics: selectedMetrics,
+			metricsDatasetKey: metricsFetchedKey ?? restoredMetricsKey,
+			judgeModelId,
+			parametersText: runParametersText,
+			runConfig,
+		});
+	});
+
+	$effect(() => {
+		if (!finishedResume || draftBenchmarkId || nameDefaulted || benchmarkName.trim() || !workspaceName) return;
 		nameDefaulted = true;
 		benchmarkName = defaultBenchmarkName(workspaceName);
 	});
 
 	$effect(() => {
 		// A new benchmark starts from the models this workspace's Quick Compares picked.
-		if (initialBenchmarkId || draftBenchmarkId || preselectTried || !modelsLoaded || selectedModelIds.size > 0) return;
+		if (!finishedResume || draftStarted || draftBenchmarkId || preselectTried || !modelsLoaded || selectedModelIds.size > 0) return;
 		preselectTried = true;
 		void listWorkspaceQuickCompares(orgId, workspaceId)
 			.then((matches) => {
-				if (selectedModelIds.size > 0) return;
+				if (draftStarted || selectedModelIds.size > 0) return;
 				const { modelIds, source } = preselectedShortlist(matches, allModels);
 				if (modelIds.length === 0) return;
 				selectedModelIds = new Set(modelIds);
@@ -575,7 +656,7 @@
 	});
 
 	$effect(() => {
-		if (currentStep === "models" && !modelsLoaded && !modelLoadAttempted) {
+		if (finishedResume && currentStep === "models" && !modelsLoaded && !modelLoadAttempted) {
 			modelLoadAttempted = true;
 			void loadModels();
 		}
@@ -611,8 +692,13 @@
 	});
 </script>
 
-{#if initialBenchmarkId && !finishedResume}
-	<p role="status" class="text-sm text-slate-600 dark:text-slate-400">Loading your saved setup…</p>
+{#if !finishedResume}
+	{#if error}
+		<p role="alert" class="mb-3 text-sm text-danger">{error}</p>
+		<button type="button" class="btn btn--secondary" onclick={initializeDraft}>Retry</button>
+	{:else}
+		<p role="status" class="text-sm text-slate-600 dark:text-slate-400">Loading your saved setup…</p>
+	{/if}
 {:else}
 <div>
 	<BenchmarkCreationStepper {currentStep} access={stepAccess} busy={wizardBusy} onselect={(step) => void goToStep(step)} />
@@ -626,29 +712,35 @@
 				{currentStepMeta.description}
 			</p>
 		</div>
-		{#if canDiscardDraft}
-			<button
-				type="button"
-				class="btn btn--danger shrink-0 text-sm"
-				disabled={wizardBusy}
-				onclick={discardDraft}
-			>
-				{discarding ? "Discarding…" : "Discard draft"}
-			</button>
-		{/if}
+		<div class="flex flex-wrap items-center gap-3">
+			{#if draftStarted && draftSaved !== null}
+				<p role="status" class="text-sm text-slate-600 dark:text-slate-400">
+					{draftSaved ? "Draft saved in this browser" : "Draft could not be saved in this browser"}
+				</p>
+			{/if}
+			{#if canDiscardDraft}
+				<button
+					type="button"
+					class="btn btn--danger shrink-0 text-sm"
+					disabled={wizardBusy}
+					onclick={discardDraft}
+				>
+					{discarding ? "Discarding…" : "Discard draft"}
+				</button>
+			{/if}
+		</div>
 	</div>
 
 	{#if copiedFrom}
 		<p class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm dark:border-gray-700 dark:bg-gray-900">
 			Copied from <span class="font-semibold">{copiedFrom.name}</span>{#if copiedFrom.runNumber} · Run #{copiedFrom.runNumber}{/if}
 		</p>
-		{#if unavailableModelIds.length && currentStep === "models"}
-			<p role="status" class="mb-4 break-words rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
-				These saved models are unavailable and were left out of the shortlist. Choose replacements if needed.
-				<span class="mt-1 block">{unavailableModelIds.join(", ")}</span>
-			</p>
-		{/if}
-
+	{/if}
+	{#if unavailableModelIds.length && currentStep === "models"}
+		<p role="status" class="mb-4 break-words rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+			These saved models are unavailable and were left out of the shortlist. Choose replacements if needed.
+			<span class="mt-1 block">{unavailableModelIds.join(", ")}</span>
+		</p>
 	{/if}
 
 	{#if currentStep === "models" && sourceMatch?.unavailableModels?.length}
@@ -744,7 +836,7 @@
 			<h2 class="text-lg font-semibold text-slate-900 dark:text-white mb-4">Ready to run</h2>
 			<div class="form-group">
 				<label class="form-label" for="eval-title">Benchmark name</label>
-				<input id="eval-title" type="text" class="form-input" bind:value={benchmarkName} maxlength={120} disabled={wizardBusy} />
+				<input id="eval-title" type="text" class="form-input" bind:value={benchmarkName} oninput={markDraftEdited} maxlength={120} disabled={wizardBusy} />
 			</div>
 			<div class="form-group mt-3 mb-5">
 				<label class="form-label" for="eval-description">Description <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span></label>
@@ -753,6 +845,7 @@
 					class="form-input"
 					rows="2"
 					bind:value={benchmarkDescription}
+					oninput={markDraftEdited}
 					disabled={wizardBusy}
 					placeholder="What decision should this run support?"
 				></textarea>
@@ -814,6 +907,7 @@
 						{taskKinds}
 						{includeRetrieverMetrics}
 						bind:selectedMetrics
+						onchange={markDraftEdited}
 						disabled={wizardBusy}
 					/>
 					{#if needsJudge}
@@ -830,6 +924,7 @@
 							id="judge-model"
 							class="form-input"
 							bind:value={judgeModelId}
+							onchange={markDraftEdited}
 							disabled={wizardBusy}
 						>
 							<option value="">Select a judge</option>
@@ -843,8 +938,15 @@
 					<div class="mt-6 border-t border-slate-200 dark:border-gray-700 pt-6">
 						<BenchmarkRunConfig
 							config={runConfig}
+							bind:parametersText={() => runParametersText, (value) => {
+								runParametersText = value;
+								markDraftEdited();
+							}}
 							disabled={wizardBusy}
-							onchange={(config) => (runConfig = { ...config, inferenceSettings: runConfig.inferenceSettings })}
+							onchange={(config) => {
+								markDraftEdited();
+								runConfig = { ...config, inferenceSettings: runConfig.inferenceSettings };
+							}}
 						/>
 					</div>
 				{/if}
@@ -876,7 +978,7 @@
 				<button
 					type="button"
 					class="btn btn--primary"
-					disabled={selectedModelIds.size === 0 || wizardBusy || (Boolean(copiedFrom) && !modelsLoaded)}
+					disabled={selectedModelIds.size === 0 || wizardBusy || !modelsLoaded}
 					onclick={continueFromModels}
 				>
 					Continue to dataset

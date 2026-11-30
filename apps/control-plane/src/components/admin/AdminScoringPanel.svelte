@@ -1,5 +1,11 @@
 <script lang="ts">
 	import { onMount } from "svelte";
+	import {
+		SCORING_LIST_SORT_ORDERS,
+		type ScoringListSortField,
+		type ScoringListSortOrder,
+	} from "../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
+	import type { ScoringListRow } from "../../lib/features/model-scoring/workflows/scoring/model-scoring.service";
 	interface ScoringWeights {
 		leaderboardScores: number;
 		cost: number;
@@ -20,21 +26,18 @@
 		label: string;
 	}
 
-	interface ScoringRow {
-		inferenceId: string;
-		name: string;
-		providerSlug: string;
-		status: string;
-		costPer1k: number | null;
-		contextWindow: number | null;
-		releasedAt: string | null;
-		computedScore: number;
-		finalScore: number;
-		manualBoost: number;
-		categoryRank: number | null;
-	}
-
 	const LIMIT = 25;
+	const columns = [
+		{ field: "name", label: "Model" },
+		{ field: "providerSlug", label: "Provider" },
+		{ field: "categoryRank", label: "Rank" },
+		{ field: "computedScore", label: "Computed" },
+		{ field: "manualBoost", label: "Boost" },
+		{ field: "finalScore", label: "Final" },
+		{ field: "costPer1k", label: "Cost/1K" },
+		{ field: "contextWindow", label: "Context" },
+		{ field: "releasedAt", label: "Released" },
+	] satisfies Array<{ field: ScoringListSortField; label: string }>;
 
 	let profile = $state<ScoringProfile | null>(null);
 	let weights = $state<ScoringWeights>({
@@ -50,7 +53,7 @@
 	let category = $state("");
 	let searchInput = $state("");
 	let search = $state("");
-	let models = $state<ScoringRow[]>([]);
+	let models = $state<ScoringListRow[]>([]);
 	let total = $state(0);
 	let offset = $state(0);
 	let loading = $state(true);
@@ -59,6 +62,9 @@
 	let error = $state<string | null>(null);
 	let notice = $state<string | null>(null);
 	let boostDraft = $state<Record<string, string>>({});
+	let helpOpen = $state(false);
+	let sort = $state<{ field: ScoringListSortField; order: ScoringListSortOrder } | null>(null);
+	let modelsRequest = 0;
 
 	const weightSum = $derived(
 		weights.leaderboardScores +
@@ -70,6 +76,9 @@
 	const weightsValid = $derived(Math.abs(weightSum - 1) < 0.001);
 	const page = $derived(Math.floor(offset / LIMIT) + 1);
 	const pageCount = $derived(Math.max(1, Math.ceil(total / LIMIT)));
+	const sortField = $derived(sort?.field ?? (category ? "categoryRank" : "finalScore"));
+	const sortOrder = $derived(sort?.order ?? SCORING_LIST_SORT_ORDERS[sortField]);
+	const visibleColumns = $derived(columns.filter(({ field }) => field !== "categoryRank" || category));
 
 	function fmt(n: number | null, digits = 2): string {
 		if (n == null) return "—";
@@ -97,6 +106,7 @@
 	}
 
 	async function loadModels(): Promise<void> {
+		const request = ++modelsRequest;
 		loading = true;
 		error = null;
 		const params = new URLSearchParams({
@@ -105,15 +115,26 @@
 		});
 		if (search.trim()) params.set("q", search.trim());
 		if (category) params.set("category", category);
-		const res = await fetch(`/api/admin/scoring/models?${params.toString()}`, {
-			credentials: "include",
-		});
-		if (!res.ok) throw new Error("Failed to load scored models");
-		const data = (await res.json()) as { models: ScoringRow[]; total: number };
-		models = data.models;
-		total = data.total;
-		boostDraft = Object.fromEntries(data.models.map((m) => [m.inferenceId, String(m.manualBoost)]));
-		loading = false;
+		if (sort) {
+			params.set("sort", sort.field);
+			params.set("order", sort.order);
+		}
+		try {
+			const res = await fetch(`/api/admin/scoring/models?${params.toString()}`, { credentials: "include" });
+			if (!res.ok) throw new Error("Failed to load scored models");
+			const data = (await res.json()) as { models: ScoringListRow[]; total: number };
+			if (request !== modelsRequest) return;
+			models = data.models;
+			total = data.total;
+			boostDraft = Object.fromEntries(data.models.map((m) => [m.inferenceId, String(m.manualBoost)]));
+		} catch (err) {
+			if (request !== modelsRequest) return;
+			error = err instanceof Error ? err.message : "Failed to load scored models";
+			models = [];
+			total = 0;
+		} finally {
+			if (request === modelsRequest) loading = false;
+		}
 	}
 
 	async function saveProfile(): Promise<void> {
@@ -204,19 +225,21 @@
 	function applySearch(): void {
 		search = searchInput;
 		offset = 0;
-		void loadModels().catch((err: unknown) => {
-			error = err instanceof Error ? err.message : "Failed to load models";
-			loading = false;
-		});
+		void loadModels();
 	}
 
 	function setCategory(next: string): void {
 		category = next;
+		if (!next && sort?.field === "categoryRank") sort = null;
 		offset = 0;
-		void loadModels().catch((err: unknown) => {
-			error = err instanceof Error ? err.message : "Failed to load models";
-			loading = false;
-		});
+		void loadModels();
+	}
+
+	function toggleSort(field: ScoringListSortField): void {
+		const order = field === sortField ? (sortOrder === "asc" ? "desc" : "asc") : SCORING_LIST_SORT_ORDERS[field];
+		sort = { field, order };
+		offset = 0;
+		void loadModels();
 	}
 
 	onMount(() => {
@@ -236,9 +259,24 @@
 	<section class="rounded-lg border border-slate-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-4">
 		<div class="flex flex-wrap items-start justify-between gap-3 mb-4">
 			<div>
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Scoring profile</h2>
+				<div class="flex items-center gap-1">
+					<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Scoring profile</h2>
+					<button
+						type="button"
+						class="inline-flex items-center justify-center rounded-full p-1.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:text-slate-400 dark:hover:bg-gray-800 dark:hover:text-slate-200"
+						aria-label="How model scoring works"
+						aria-expanded={helpOpen}
+						aria-controls="registry-scoring-help"
+						title="How model scoring works"
+						onclick={() => (helpOpen = !helpOpen)}
+					>
+						<svg class="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24" aria-hidden="true">
+							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
+						</svg>
+					</button>
+				</div>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-					Weights must sum to 1. Manual boost (0–100) is added after the computed score so you can pin a model to the top.
+					Weights must sum to 1.
 					{#if profile}
 						Current version {profile.version}.
 					{/if}
@@ -253,6 +291,14 @@
 				</button>
 			</div>
 		</div>
+
+		<section id="registry-scoring-help" aria-labelledby="registry-scoring-help-title" hidden={!helpOpen} class="mb-4 space-y-2 rounded-md border border-slate-200 bg-slate-50 p-4 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-800/60 dark:text-slate-300">
+			<h3 id="registry-scoring-help-title" class="font-semibold text-slate-900 dark:text-white">How model scoring works</h3>
+			<p><strong>Computed score.</strong> WiseStack compares models within each capability category. It scales five inputs from 0 to 1, multiplies each by its profile weight, then multiplies the sum by 100. The inputs are the average of available category benchmark scores, token cost, context window, general performance, and release recency. Lower cost earns more points. The recency half-life controls how quickly the recency input falls as a model ages.</p>
+			<p>For missing benchmark, cost, context, or performance data, WiseStack uses the category median when available or a neutral value otherwise.</p>
+			<p><strong>Final score and rank.</strong> The final score adds the manual boost of 0–100 points to the computed score, so it can exceed 100. The Computed and Final columns show the model’s best category score. Rank shows its position in the selected category. Sorting changes the display order only.</p>
+			<p><strong>Where WiseStack uses it.</strong> Category rankings help shortlist candidates for Quick Compare, example shortlists, and the model-finder API. Quick Compare results and workspace benchmarks come from running the selected models on your inputs. Top N sets the default size of a ranked shortlist.</p>
+		</section>
 
 		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
 			<label class="text-xs text-slate-600 dark:text-slate-300">
@@ -306,6 +352,7 @@
 		<div class="flex flex-wrap items-center gap-2 px-4 py-3 border-b border-slate-200 dark:border-gray-700">
 			<input
 				class="input text-sm flex-1 min-w-[12rem]"
+				aria-label="Search models or providers"
 				placeholder="Search models or providers"
 				bind:value={searchInput}
 				onkeydown={(e) => {
@@ -315,6 +362,7 @@
 			<button type="button" class="btn btn--ghost text-sm" onclick={applySearch}>Search</button>
 			<select
 				class="input text-sm w-auto"
+				aria-label="Scoring category"
 				value={category}
 				onchange={(e) => setCategory((e.currentTarget as HTMLSelectElement).value)}
 			>
@@ -332,27 +380,24 @@
 			<table class="min-w-full text-sm">
 				<thead class="bg-slate-50 dark:bg-gray-800/60 text-left text-xs uppercase tracking-wide text-slate-500 dark:text-slate-400">
 					<tr>
-						<th class="px-4 py-2 font-medium">Model</th>
-						<th class="px-4 py-2 font-medium">Provider</th>
-						{#if category}
-							<th class="px-4 py-2 font-medium">Rank</th>
-						{/if}
-						<th class="px-4 py-2 font-medium">Computed</th>
-						<th class="px-4 py-2 font-medium">Boost</th>
-						<th class="px-4 py-2 font-medium">Final</th>
-						<th class="px-4 py-2 font-medium">Cost/1K</th>
-						<th class="px-4 py-2 font-medium">Context</th>
-						<th class="px-4 py-2 font-medium">Released</th>
+						{#each visibleColumns as column (column.field)}
+							<th scope="col" class="px-4 py-2 font-medium" aria-sort={column.field === sortField ? (sortOrder === "asc" ? "ascending" : "descending") : undefined}>
+								<button type="button" class="inline-flex items-center gap-1 whitespace-nowrap hover:text-slate-800 dark:hover:text-slate-200 {column.field === sortField ? 'text-brand-600 dark:text-brand-400' : ''}" onclick={() => toggleSort(column.field)}>
+									{column.label}
+									<span class="text-[10px]" aria-hidden="true">{column.field === sortField ? (sortOrder === "asc" ? "▲" : "▼") : "↕"}</span>
+								</button>
+							</th>
+						{/each}
 					</tr>
 				</thead>
 				<tbody>
 					{#if loading}
 						<tr>
-							<td class="px-4 py-6 text-slate-500" colspan="9">Loading scores…</td>
+							<td class="px-4 py-6 text-slate-500" colspan={visibleColumns.length}>Loading scores…</td>
 						</tr>
 					{:else if models.length === 0}
 						<tr>
-							<td class="px-4 py-6 text-slate-500" colspan="9">No models match these filters.</td>
+							<td class="px-4 py-6 text-slate-500" colspan={visibleColumns.length}>{error ? "Scores unavailable." : "No models match these filters."}</td>
 						</tr>
 					{:else}
 						{#each models as row (row.inferenceId)}

@@ -14,21 +14,27 @@ import {
 import {
   DEFAULT_SCORING_PROFILE,
   MODEL_SCORING_CONFIG_KEY,
+  SCORING_LIST_SORT_ORDERS,
   ScoringProfileValidationError,
   scoringCategoryById,
   type ModelScoringProfile,
   type ModelScoringState,
   type ScoredModel,
+  type ScoringListSortField,
+  type ScoringListSortOrder,
   type ScoringSubject,
 } from "./model-scoring.schema";
 
 const BULK_SIZE = 500;
+const scoringListCollator = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
 export interface ScoringListFilters {
   search?: string;
   category?: string;
   provider?: string;
   status?: string;
+  sort?: ScoringListSortField;
+  order?: ScoringListSortOrder;
   limit?: number;
   offset?: number;
 }
@@ -48,6 +54,14 @@ export interface ScoringListRow {
   categoryRank: number | null;
   scoredAt: string | null;
   profileVersion: number | null;
+}
+
+function compareScoringListValues(a: string | number | null, b: string | number | null, direction: number): number {
+  if (a === b) return 0;
+  if (a === null) return 1;
+  if (b === null) return -1;
+  if (typeof a === "number" && typeof b === "number") return (a - b) * direction;
+  return scoringListCollator.compare(String(a), String(b)) * direction;
 }
 
 export interface PreviewTopNResult {
@@ -210,46 +224,40 @@ export class ModelScoringService {
         (row) => row.subject.status.toLowerCase() === status,
       );
     }
-    if (filters.category) {
-      const cat = scoringCategoryById(filters.category);
-      if (cat) {
-        scored = scored.filter((row) => row.categoryRanks[cat.id] != null);
-        scored.sort((a, b) => {
-          const ar = a.categoryRanks[cat.id]?.rank ?? Number.POSITIVE_INFINITY;
-          const br = b.categoryRanks[cat.id]?.rank ?? Number.POSITIVE_INFINITY;
-          return ar - br;
-        });
-      }
-    } else {
-      scored.sort((a, b) => b.finalScore - a.finalScore);
-    }
+    const category = filters.category ? scoringCategoryById(filters.category) : undefined;
+    if (category) scored = scored.filter((row) => row.categoryRanks[category.id] != null);
 
-    const total = scored.length;
+    const models: ScoringListRow[] = scored.map((row) => ({
+      inferenceId: row.subject.inferenceId,
+      name: row.subject.name,
+      providerSlug: row.subject.providerSlug,
+      status: row.subject.status,
+      capabilities: row.subject.capabilities,
+      costPer1k: row.subject.costPer1k,
+      contextWindow: row.subject.contextWindow,
+      releasedAt: row.subject.releasedAt?.toISOString() ?? null,
+      computedScore: row.computedScore,
+      finalScore: row.finalScore,
+      manualBoost: row.subject.manualBoost,
+      categoryRank: category ? (row.categoryRanks[category.id]?.rank ?? null) : null,
+      scoredAt: null,
+      profileVersion: profile.version,
+    }));
+    const defaultSort = category ? "categoryRank" : "finalScore";
+    const defaultDirection = category ? 1 : -1;
+    const sort = filters.sort === "categoryRank" && !category ? undefined : filters.sort;
+    const field = sort ?? defaultSort;
+    const order = (sort ? filters.order : undefined) ?? SCORING_LIST_SORT_ORDERS[field];
+    const direction = order === "asc" ? 1 : -1;
+    models.sort((a, b) =>
+      compareScoringListValues(a[field], b[field], direction) ||
+      compareScoringListValues(a[defaultSort], b[defaultSort], defaultDirection) ||
+      a.inferenceId.localeCompare(b.inferenceId),
+    );
+
     const offset = Math.max(0, filters.offset ?? 0);
     const limit = Math.min(100, Math.max(1, filters.limit ?? 25));
-    const page = scored.slice(offset, offset + limit);
-
-    return {
-      total,
-      models: page.map((row) => ({
-        inferenceId: row.subject.inferenceId,
-        name: row.subject.name,
-        providerSlug: row.subject.providerSlug,
-        status: row.subject.status,
-        capabilities: row.subject.capabilities,
-        costPer1k: row.subject.costPer1k,
-        contextWindow: row.subject.contextWindow,
-        releasedAt: row.subject.releasedAt?.toISOString() ?? null,
-        computedScore: row.computedScore,
-        finalScore: row.finalScore,
-        manualBoost: row.subject.manualBoost,
-        categoryRank: filters.category
-          ? (row.categoryRanks[filters.category]?.rank ?? null)
-          : null,
-        scoredAt: null,
-        profileVersion: profile.version,
-      })),
-    };
+    return { total: models.length, models: models.slice(offset, offset + limit) };
   }
 
   async setManualBoost(

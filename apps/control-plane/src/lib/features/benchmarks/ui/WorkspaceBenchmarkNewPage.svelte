@@ -11,6 +11,7 @@
 	}
 
 	interface Props {
+		userId: string;
 		orgId: string;
 		workspaceId: string;
 		activeTeamId: string;
@@ -22,6 +23,7 @@
 	}
 
 	let {
+		userId,
 		orgId,
 		workspaceId,
 		activeTeamId,
@@ -35,7 +37,6 @@
 	let examplesOpen = $state(false);
 
 	let workspaceName = $state("");
-	let resumeBenchmarkId = $state<string | undefined>(initialBenchmarkId);
 	let benchmarkName = $state("");
 
 	const pageTitle = $derived(benchmarkName.trim() || "New benchmark");
@@ -51,12 +52,6 @@
 
 	$effect(() => {
 		void loadWorkspace();
-	});
-
-	$effect(() => {
-		if (typeof window === "undefined") return;
-		const params = new URLSearchParams(window.location.search);
-		resumeBenchmarkId = params.get("benchmarkId") ?? initialBenchmarkId;
 	});
 </script>
 
@@ -101,12 +96,13 @@
 	/>
 
 	<BenchmarkCreationWizard
+		{userId}
 		{orgId}
 		{workspaceId}
 		{activeTeamId}
 		{teams}
 		{canCreateDataset}
-		initialBenchmarkId={resumeBenchmarkId}
+		{initialBenchmarkId}
 		{workspaceName}
 		bind:benchmarkName
 	/>

@@ -32,6 +32,7 @@ if (!enabled || !canReadQuickCompare(permCtx)) return Astro.redirect(`/app/works
 	{...teamLayout}>
 	<QuickCompareWizard
 		client:load
+		userId={session.user.id}
 		orgId={ctx.orgId}
 		{workspaceId}
 		activeTeamId={ctx.activeTeamId}

@@ -57,8 +57,7 @@
 		leading?: Snippet;
 		/** Run actions, pinned under the selection list. */
 		asideFooter?: Snippet;
-		hidePromptSelection?: boolean;
-		runControlsWithSelection?: boolean;
+		quickCompareCreation?: boolean;
 		step?: "prompt" | "models";
 		onStepChange?: (step: "prompt" | "models") => void;
 		/** Numbered Prompt / Models navigator. Turn off when the parent draws the flow. */
@@ -89,8 +88,7 @@
 		layout = "split",
 		leading,
 		asideFooter,
-		hidePromptSelection = false,
-		runControlsWithSelection = false,
+		quickCompareCreation = false,
 		step,
 		onStepChange,
 		showStepNav = true,
@@ -294,6 +292,15 @@
 			label: capability,
 			remove: () => toggleCapability(capability),
 		}));
+		if (quickCompareCreation && categoryId) {
+			const category = discoveryCategories.find((item) => item.id === categoryId);
+			const task = category?.tasks.find((item) => item.id === taskId);
+			chips.unshift({
+				id: "discovery",
+				label: task?.label ?? category?.label ?? categoryId,
+				remove: () => changeDiscovery("", ""),
+			});
+		}
 		if (providerFilter) {
 			chips.unshift({ id: "creator", label: providerFilter, remove: () => (providerFilter = "") });
 		}
@@ -418,9 +425,18 @@
 	}
 </script>
 
+{#snippet discoveryFilters()}
+	<DiscoveryFilters categories={discoveryCategories} {categoryId} {taskId}
+		counts={loading ? undefined : discoveryCounts} availableCounts={availableDiscovery}
+		refinements={refinementNames} {loading} compact onChange={changeDiscovery} />
+	{#if discoveryError}
+		<p class="text-sm text-slate-600 dark:text-slate-400">Task categories are unavailable.</p>
+	{/if}
+{/snippet}
+
 {#snippet catalogBody()}
 	<div class="space-y-3">
-		{#if layout !== "workflow"}
+		{#if layout !== "workflow" || quickCompareCreation}
 			<div>
 				<label for="model-search" class="form-label text-xs">Search models</label>
 				<input
@@ -435,24 +451,35 @@
 				/>
 			</div>
 		{/if}
-		<DiscoveryFilters categories={discoveryCategories} {categoryId} {taskId}
-			counts={loading ? undefined : discoveryCounts} availableCounts={availableDiscovery}
-			refinements={refinementNames} {loading} compact onChange={changeDiscovery} />
-		{#if discoveryError}
-			<p class="text-sm text-slate-600 dark:text-slate-400">Task categories are unavailable.</p>
+		{#if !quickCompareCreation}
+			{@render discoveryFilters()}
 		{/if}
 		<MoreFilters chips={moreFilterChips} onReset={filtersActive ? clearFilters : undefined}>
-			<div class="sm:max-w-xs">
-				<label for="model-provider-filter" class="form-label text-xs">Model creator</label>
-				<select id="model-provider-filter" class="form-select text-sm" bind:value={providerFilter}>
-					<option value="">All creators</option>
-					{#each matchingProviders as provider (provider)}
-						<option value={provider}>{provider} ({providerCounts.get(provider)})</option>
-					{/each}
-					{#if providerFilter && !providerCounts.has(providerFilter)}
-						<option value={providerFilter}>{providerFilter} (0)</option>
-					{/if}
-				</select>
+			{#if quickCompareCreation}
+				{@render discoveryFilters()}
+			{/if}
+			<div class={quickCompareCreation ? "grid gap-4 sm:grid-cols-2" : "sm:max-w-xs"}>
+				<div>
+					<label for="model-provider-filter" class="form-label text-xs">Model creator</label>
+					<select id="model-provider-filter" class="form-select text-sm" bind:value={providerFilter}>
+						<option value="">All creators</option>
+						{#each matchingProviders as provider (provider)}
+							<option value={provider}>{provider} ({providerCounts.get(provider)})</option>
+						{/each}
+						{#if providerFilter && !providerCounts.has(providerFilter)}
+							<option value={providerFilter}>{providerFilter} (0)</option>
+						{/if}
+					</select>
+				</div>
+				{#if quickCompareCreation}
+					<div>
+						<label for="quick-compare-model-sort" class="form-label text-xs">Sort models</label>
+						<select id="quick-compare-model-sort" class="form-select text-sm" bind:value={sortBy}>
+							<option value="context">Largest context</option>
+							<option value="input-price">Lowest input price</option>
+						</select>
+					</div>
+				{/if}
 			</div>
 			<section class="space-y-2" aria-label="Capabilities">
 				<h3 class="text-sm font-semibold text-slate-900 dark:text-white">Capabilities</h3>
@@ -516,11 +543,13 @@
 								{loading ? "Loading models…" : `${displayCatalogRows.length} matching model${displayCatalogRows.length === 1 ? "" : "s"}`}
 							</h2>
 						</div>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
-							{selectionHint}
-						</p>
+						{#if !quickCompareCreation}
+							<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+								{selectionHint}
+							</p>
+						{/if}
 					</div>
-					{#if showRangeFilters}
+					{#if showRangeFilters && !quickCompareCreation}
 						<div class="flex flex-wrap justify-end gap-1.5" role="group" aria-label="Sort models">
 							<button
 								type="button"
@@ -547,7 +576,7 @@
 				</div>
 			</div>
 
-			<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain max-h-[min(60vh,36rem)]">
+			<div class="flex-1 min-h-0 overflow-y-auto overscroll-contain {quickCompareCreation ? 'max-h-[min(44vh,25rem)] lg:max-h-[min(60vh,36rem)]' : 'max-h-[min(60vh,36rem)]'}">
 				{#if loading}
 					<div class="space-y-2 p-4">
 						{#each Array(6) as _}
@@ -613,6 +642,11 @@
 										{formatPrice(match.pricing)} / 1K · {formatContextWindow(match.contextWindow)} ctx
 									</p>
 								</div>
+								{#if quickCompareCreation}
+									<span aria-hidden="true" class="shrink-0 text-sm font-medium {selected ? 'text-primary' : 'text-slate-600 dark:text-slate-300'}">
+										{selected ? "Added" : "Add"}
+									</span>
+								{/if}
 							</button>
 						{/each}
 					</div>
@@ -664,7 +698,7 @@
 {#snippet selectionAside()}
 	<aside
 		class="w-full card flex flex-col min-h-0 overflow-hidden lg:sticky lg:top-4
-			{layout === 'workflow'
+			{quickCompareCreation ? 'lg:max-h-[28rem]' : layout === 'workflow'
 			? 'lg:col-start-2 lg:row-start-1 lg:max-h-[calc(100vh-6rem)]'
 			: 'lg:w-72 shrink-0 lg:max-h-[calc(100vh-8rem)]'}"
 		aria-label="Selected models"
@@ -673,7 +707,7 @@
 			class="shrink-0 flex items-center justify-between gap-2 border-b border-slate-200 dark:border-gray-700 px-4 py-3 bg-slate-50/80 dark:bg-gray-800/40"
 		>
 			<div>
-				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">Selected</h2>
+				<h2 class="text-sm font-semibold text-slate-900 dark:text-white">{quickCompareCreation ? "Selected models" : "Selected"}</h2>
 				<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
 					{shortlistedRows.length} model{shortlistedRows.length === 1 ? "" : "s"}
 				</p>
@@ -698,7 +732,7 @@
 			{:else if shortlistedRows.length === 0}
 				<div class="p-6 text-center">
 					<p class="text-xs text-slate-500 dark:text-slate-400">
-						No models selected yet. Choose from the catalog or a collection.
+						{quickCompareCreation ? "Add models to build your comparison." : "No models selected yet. Choose from the catalog or a collection."}
 					</p>
 				</div>
 			{:else}
@@ -731,7 +765,7 @@
 			{/if}
 		</div>
 
-		{#if asideFooter}
+		{#if asideFooter && !quickCompareCreation}
 			<div class="shrink-0 border-t border-slate-200 dark:border-gray-700 p-4 space-y-3 bg-white dark:bg-gray-900">
 				{@render asideFooter()}
 			</div>
@@ -739,7 +773,49 @@
 	</aside>
 {/snippet}
 
-{#if layout === "workflow"}
+{#if quickCompareCreation}
+	<div class="space-y-4">
+		<MatchFlowNav steps={flowSteps} current={activeStep} label="Quick Compare steps"
+			onselect={(id) => setStep(id === "models" ? "models" : "prompt")} />
+		<div class:hidden={activeStep !== "prompt"}>
+			{#if leading}
+				{@render leading()}
+			{/if}
+		</div>
+		<div class:hidden={activeStep !== "models"} class="space-y-4">
+			<div class="flex flex-wrap items-start justify-between gap-2">
+				<div class="min-w-0 flex-1">
+					<h3 id="quick-compare-models-heading" tabindex="-1" class="text-lg font-semibold">Choose models</h3>
+					{#if promptPreview.trim()}
+						<p class="mt-1 truncate text-sm text-slate-600 dark:text-slate-400">{promptPreview}</p>
+					{/if}
+				</div>
+				<button type="button" class="btn btn--ghost btn--sm shrink-0" onclick={() => setStep("prompt")}>Back to prompt</button>
+			</div>
+			<div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-6">
+				<section aria-label="Find models" class="min-w-0 space-y-3">
+					<div class="flex flex-wrap gap-2" role="group" aria-label="Model source">
+						<button type="button" class="btn btn--sm {showCollections ? 'btn--ghost' : 'btn--secondary'}"
+							aria-pressed={!showCollections} onclick={() => (showCollections = false)}>Model catalog</button>
+						<button type="button" class="btn btn--sm {showCollections ? 'btn--secondary' : 'btn--ghost'}"
+							aria-pressed={showCollections} onclick={() => (showCollections = true)}>Collections</button>
+					</div>
+					{#if showCollections}
+						{@render collectionsBody()}
+					{:else}
+						{@render catalogBody()}
+					{/if}
+				</section>
+				{@render selectionAside()}
+			</div>
+		</div>
+		{#if asideFooter}
+			<div class="sticky bottom-0 z-10 rounded-lg border border-slate-200 bg-white p-3 shadow-sm sm:p-4 dark:border-gray-700 dark:bg-gray-900">
+				{@render asideFooter()}
+			</div>
+		{/if}
+	</div>
+{:else if layout === "workflow"}
 	<div class="space-y-4">
 		{#if showStepNav}
 			<MatchFlowNav
@@ -749,7 +825,7 @@
 			/>
 		{/if}
 		<div
-			class="grid grid-cols-1 items-start gap-4 {activeStep === 'models' || hidePromptSelection
+			class="grid grid-cols-1 items-start gap-4 {activeStep === 'models'
 				? ''
 				: 'lg:grid-cols-[minmax(0,1fr)_18rem] lg:gap-6'}"
 		>
@@ -782,9 +858,6 @@
 				<section aria-label="Models in this run">
 					<div class="flex flex-wrap items-center justify-between gap-2">
 						<h3 class="text-sm font-semibold text-slate-900 dark:text-white">In this run</h3>
-						{#if runControlsWithSelection && shortlistedRows.length > 0}
-							<button type="button" class="btn btn--ghost btn--sm" onclick={onClear}>Clear selection</button>
-						{/if}
 					</div>
 					{#if shortlistedRows.length === 0}
 						<p class="mt-2 text-sm text-slate-500 dark:text-slate-400">
@@ -814,11 +887,6 @@
 								</li>
 							{/each}
 						</ul>
-					{/if}
-					{#if asideFooter && runControlsWithSelection}
-						<div class="mt-3 flex flex-wrap items-center gap-3 [&_.btn]:!w-auto">
-							{@render asideFooter()}
-						</div>
 					{/if}
 				</section>
 
@@ -893,7 +961,7 @@
 					{@render collectionsBody()}
 				{/if}
 
-				{#if asideFooter && !runControlsWithSelection}
+				{#if asideFooter}
 					<div class="flex flex-wrap items-center gap-3 [&_.btn]:!w-auto">
 						{@render asideFooter()}
 					</div>
@@ -901,7 +969,7 @@
 			</div>
 		</div>
 
-		{#if activeStep !== "models" && !hidePromptSelection}
+		{#if activeStep !== "models"}
 			{@render selectionAside()}
 		{/if}
 		</div>

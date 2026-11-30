@@ -3,7 +3,7 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, requireSuperadmin } from "../../../../../lib/middleware";
 import { ModelScoringService } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.service";
-import { ScoringProfileValidationError } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
+import { isScoringListSortField, ScoringProfileValidationError } from "../../../../../lib/features/model-scoring/workflows/scoring/model-scoring.schema";
 
 export const prerender = false;
 
@@ -23,12 +23,16 @@ export async function GET({ request }: APIContext): Promise<Response> {
   if (guard instanceof Response) return guard;
 
   const url = new URL(request.url);
+  const sort = url.searchParams.get("sort");
+  const order = url.searchParams.get("order");
   const service = new ModelScoringService(db);
   const result = await service.listModels({
     search: url.searchParams.get("q") ?? undefined,
     category: url.searchParams.get("category") ?? undefined,
     provider: url.searchParams.get("provider") ?? undefined,
     status: url.searchParams.get("status") ?? undefined,
+    sort: isScoringListSortField(sort) ? sort : undefined,
+    order: order === "asc" || order === "desc" ? order : undefined,
     limit: url.searchParams.get("limit")
       ? Number(url.searchParams.get("limit"))
       : undefined,

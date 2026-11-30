@@ -55,6 +55,7 @@ const canCreateDatasetFlag = canCreateDataset(permissionCtx);
 >
 	<WorkspaceBenchmarkNewPage
 		client:load
+		userId={session.user.id}
 		orgId={ctx.orgId}
 		{workspaceId}
 		activeTeamId={ctx.activeTeamId!}

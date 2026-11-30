@@ -583,9 +583,13 @@ The phase is large, so it ships in two parts. Each part works on its own.
 
 ## Registry Scoring tab sorting and help (2026-11-30)
 
-- [ ] Add bidirectional column sorting before pagination, preserving the default overall and category order.
-- [ ] Explain the scoring inputs, manual boost, category ranks, and how WiseStack uses them in a keyboard-accessible help disclosure.
-- [ ] Verify sort order across pages and filters, and check the help disclosure on the local page.
+- [x] Add bidirectional column sorting before pagination, preserving the default overall and category order.
+- [x] Explain the scoring inputs, manual boost, category ranks, and how WiseStack uses them in a keyboard-accessible help disclosure.
+- [x] Verify sort order across pages and filters, and check the help disclosure on the local page.
+
+**Review.** Sorting uses the values shown in the table and keeps missing values last in either direction. The default leaderboard still opens by highest final score overall or best rank for a selected category. The help disclosure explains the scoring formula and its role in model shortlisting.
+
+**Verification.** The production build and all 19 scoring tests passed. Chrome confirmed keyboard access to help, ascending and descending cost order across pages, page reset after sorting, and category rank reversal. The repository-wide Astro check reports existing errors outside the scoring changes.
 
 ## Part B review
 - **Tests:**
@@ -712,3 +716,16 @@ Spec: "Decide can also start with no benchmark run: the user must write why, and
   - The cost guardrail path, which stays off locally.
   - Reject on screen; the existing review route is unit tested.
 
+
+## Quick Compare and Benchmark creation drafts
+
+- [x] Trace both creation paths and identify draft state currently lost on navigation.
+- [x] Save and restore unfinished creation state by account, organization, and workspace. Clear the relevant draft after success or explicit discard.
+- [x] Give Quick Compare a primary prompt-to-models action, a visible searchable catalog with optional filters, and a clearly placed selection and run action.
+- [x] Verify navigation, reload, submission failure, draft isolation, and the Quick Compare layout at desktop and narrow widths.
+
+### Review
+
+- Both wizards restore in-progress setup in the same browser. Benchmark also restores local edits made before the server draft exists and continues to use server validation for existing drafts.
+- Chrome verification on the supplied workspace URL covered Quick Compare prompt and model restoration, keyboard selection, filters, and the 390 px layout. Benchmark checks covered the first-step shortlist, unsaved dataset version, and run settings. Simulated submission failures preserved drafts and successful submissions cleared them.
+- 24 targeted tests passed. Astro still reports the same 74 existing errors and produced no diagnostics for the files changed for this task.

@@ -79,6 +79,41 @@ describe("scoringSubjectFromInferenceDoc", () => {
 });
 
 describe("ModelScoringService", () => {
+  it("sorts the filtered scores before pagination in either direction and leaves missing values last", async () => {
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertMany([
+      inferenceDoc({ id: "acme/expensive", name: "Acme 10", providerSlug: "acme" }),
+      inferenceDoc({ id: "acme/unpriced", name: "Acme 1", providerSlug: "acme", pricing: null }),
+      inferenceDoc({
+        id: "acme/cheap",
+        name: "Acme 2",
+        providerSlug: "acme",
+        pricing: { input1kTokens: 0.001, output1kTokens: 0.002 },
+        scoring: { manualBoost: 100 },
+      }),
+      inferenceDoc({ id: "other/speech", name: "Speech", providerSlug: "other", capabilities: ["Text-to-speech"] }),
+    ]);
+
+    const service = new ModelScoringService(db);
+    const filters = { search: "acme", category: "text-generation" };
+    const first = await service.listModels({ ...filters, sort: "costPer1k", order: "asc", limit: 1 });
+    const second = await service.listModels({ ...filters, sort: "costPer1k", order: "asc", limit: 1, offset: 1 });
+    expect(first.total).toBe(3);
+    expect(first.models.map((model) => model.inferenceId)).toEqual(["acme/cheap"]);
+    expect(second.models.map((model) => model.inferenceId)).toEqual(["acme/expensive"]);
+
+    const descending = await service.listModels({ ...filters, sort: "costPer1k", order: "desc" });
+    expect(descending.models.map((model) => model.inferenceId)).toEqual(["acme/expensive", "acme/cheap", "acme/unpriced"]);
+    const byName = await service.listModels({ ...filters, sort: "name" });
+    expect(byName.models.map((model) => model.name)).toEqual(["Acme 1", "Acme 2", "Acme 10"]);
+
+    const defaultCategory = await service.listModels(filters);
+    expect(defaultCategory.models.map((model) => model.categoryRank)).toEqual([1, 2, 3]);
+    const reverseCategory = await service.listModels({ ...filters, sort: "categoryRank", order: "desc" });
+    expect(reverseCategory.models.map((model) => model.categoryRank)).toEqual([3, 2, 1]);
+    const defaultOverall = await service.listModels();
+    expect(defaultOverall.models[0]?.inferenceId).toBe("acme/cheap");
+  });
+
   it("previews top N and lets manualBoost pin a model to rank 1", async () => {
     await db.collection(INFERENCE_MODELS_COLLECTION).insertMany([
       inferenceDoc({

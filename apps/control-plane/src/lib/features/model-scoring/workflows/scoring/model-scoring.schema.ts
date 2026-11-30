@@ -217,3 +217,22 @@ export function scoringCategoryById(
 ): ScoringCategoryDef | undefined {
   return SCORING_CATEGORIES.find((c) => c.id === id);
 }
+export type ScoringListSortOrder = "asc" | "desc";
+
+export const SCORING_LIST_SORT_ORDERS = {
+  name: "asc",
+  providerSlug: "asc",
+  categoryRank: "asc",
+  computedScore: "desc",
+  manualBoost: "desc",
+  finalScore: "desc",
+  costPer1k: "asc",
+  contextWindow: "desc",
+  releasedAt: "desc",
+} as const satisfies Record<string, ScoringListSortOrder>;
+
+export type ScoringListSortField = keyof typeof SCORING_LIST_SORT_ORDERS;
+
+export function isScoringListSortField(value: string | null): value is ScoringListSortField {
+  return value !== null && Object.hasOwn(SCORING_LIST_SORT_ORDERS, value);
+}

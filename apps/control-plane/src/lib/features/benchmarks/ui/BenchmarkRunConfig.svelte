@@ -14,15 +14,16 @@
 
 	interface Props {
 		config?: RunConfig;
+		parametersText?: string;
 		disabled?: boolean;
 		onchange: (config: RunConfig) => void;
 	}
 
-	let { config = $bindable<RunConfig>({ runsPerSample: 1 }), disabled = false, onchange }: Props = $props();
-	let parametersText = $state(
-		Object.keys(config.parameters ?? {}).length ? JSON.stringify(config.parameters, null, 2) : "",
+	let { config = $bindable<RunConfig>({ runsPerSample: 1 }), parametersText = $bindable(), disabled = false, onchange }: Props = $props();
+	const displayedParametersText = $derived(
+		parametersText ?? (Object.keys(config.parameters ?? {}).length ? JSON.stringify(config.parameters, null, 2) : ""),
 	);
-	let parameterError = $state<string | null>(null);
+	const parsedParameters = $derived(parseParameters(displayedParametersText));
 
 	function numberValue(value: string): number | undefined {
 		if (!value.trim()) return undefined;
@@ -35,23 +36,22 @@
 		onchange(config);
 	}
 
-	function updateParameters(value: string) {
-		parametersText = value;
-		if (!value.trim()) {
-			parameterError = null;
-			update({ parameters: undefined });
-			return;
-		}
+	function parseParameters(value: string): { parameters?: Record<string, unknown>; error?: string } {
+		if (!value.trim()) return {};
 		try {
 			const parsed = JSON.parse(value);
 			if (!parsed || Array.isArray(parsed) || typeof parsed !== "object") {
 				throw new Error("Parameters must be a JSON object.");
 			}
-			parameterError = null;
-			update({ parameters: parsed as Record<string, unknown> });
+			return { parameters: parsed as Record<string, unknown> };
 		} catch (error) {
-			parameterError = error instanceof Error ? error.message : "Invalid JSON.";
+			return { error: error instanceof Error ? error.message : "Invalid JSON." };
 		}
+	}
+
+	function updateParameters(value: string) {
+		parametersText = value;
+		if (!parsedParameters.error) update({ parameters: parsedParameters.parameters });
 	}
 
 	function inputValue(event: Event): string {
@@ -267,9 +267,9 @@
 			class="form-input font-mono text-xs"
 			rows="3"
 			placeholder={'{"max_tokens": 512}'}
-			value={parametersText}
+			value={displayedParametersText}
 			oninput={(event) => updateParameters((event.currentTarget as HTMLTextAreaElement).value)}
 		></textarea>
-		{#if parameterError}<span class="text-xs text-danger">{parameterError}</span>{/if}
+		{#if parsedParameters.error}<span class="text-xs text-danger">{parsedParameters.error}</span>{/if}
 	</div>
 </fieldset>
