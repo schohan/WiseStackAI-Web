@@ -113,6 +113,7 @@ import {
 import type { WorkloadProfileDocument } from "../../../finops/workflows/portfolio/cost-projection.schema";
 import { WorkloadProfileService } from "../../../finops/workflows/portfolio/workload-profile.service";
 import { CostGuardrailService } from "../../../finops/workflows/portfolio/cost-guardrail.service";
+import type { RunModelRunner } from "../../../../modules/platform-models/run-model";
 import { QuickCompareRepository } from "../../../quick-compare/workflows/quick-compare/quick-compare.repository";
 import { InferenceRegistryService } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import {
@@ -382,7 +383,7 @@ export class BenchmarkService {
         ...(creds?.connectionId ? { connectionId: creds.connectionId } : {}),
       }));
       const providersById = await this.loadProviders(models);
-      const runner = benchmarkBackend.defaultMockScenario ? "mock" : "live";
+      const runner: RunModelRunner = benchmarkBackend.defaultMockScenario ? "mock" : "live";
       const modelSnapshots = models.map((model) => {
         const provider = providersById.get(model.providerId.toString());
         return {

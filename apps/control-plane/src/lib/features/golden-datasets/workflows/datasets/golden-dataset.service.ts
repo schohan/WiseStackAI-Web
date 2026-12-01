@@ -238,6 +238,26 @@ export class GoldenDatasetService {
     return this.repo.findById(datasetId);
   }
 
+  async findActiveByName(
+    scope: "org" | "team" | "benchmark",
+    name: string,
+    teamId: ObjectId | null,
+  ): Promise<GoldenDatasetDocument | null> {
+    return this.repo.findByNameInScope(scope, name, { teamId });
+  }
+
+  /** The active dataset whose current version holds a case saved from this Quick Compare. */
+  async findDatasetForQuickCompare(quickCompareId: string): Promise<GoldenDatasetDocument | null> {
+    const versions = await this.repo.findVersionsByQuickCompare(quickCompareId);
+    for (const version of versions) {
+      const dataset = await this.repo.findById(version.datasetId);
+      if (!dataset || dataset.status !== "active") continue;
+      if (dataset.currentVersion !== version.version) continue;
+      return dataset;
+    }
+    return null;
+  }
+
   async listDatasets(
     teamId?: ObjectId,
     projectId?: ObjectId,
@@ -523,10 +543,11 @@ export class GoldenDatasetService {
     }
 
     if (input.name !== undefined && input.name !== before.name) {
-      const existing = await this.repo.findByNameInTeam(
-        before.teamId,
-        input.name,
-      );
+      // Names are unique within the dataset's sharing scope, as when it was created.
+      const existing = await this.repo.findByNameInScope(before.scope, input.name, {
+        teamId: before.teamId,
+        benchmarkId: before.benchmarkId,
+      });
       if (existing && !existing._id.equals(datasetId)) {
         throw new DatasetNameConflictError(input.name);
       }

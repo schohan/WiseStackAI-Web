@@ -1,5 +1,11 @@
 <script lang="ts">
 	import { FIND_ROUTES } from "../../lib/find/routes";
+	import {
+		isSaveCaseTaskType,
+		saveCaseTarget,
+		type SaveCaseDatasetOption,
+		type SaveCaseTaskType,
+	} from "../../lib/features/quick-compare/workflows/quick-compare/save-as-case-target";
 
 	interface Props {
 		orgId: string;
@@ -12,45 +18,82 @@
 
 	let { orgId, teamId = null, matchId, suggestedAnswer, hasAttachment }: Props = $props();
 
-	type TaskType = "image_qa" | "field_extraction";
-	interface DatasetOption {
-		_id: string;
-		name: string;
-		taskType?: string;
-	}
+	type TaskType = SaveCaseTaskType;
+	type DatasetOption = SaveCaseDatasetOption;
 
 	let open = $state(false);
 	let taskType = $state<TaskType>("image_qa");
 	// svelte-ignore state_referenced_locally
 	let answer = $state(suggestedAnswer);
 	let datasets = $state<DatasetOption[]>([]);
+	let linkedDataset = $state<DatasetOption | null>(null);
 	let target = $state<string>("new");
 	let newName = $state("");
 	let saving = $state(false);
 	let error = $state<string | null>(null);
 	let saved = $state<{ datasetId: string; name: string } | null>(null);
+	let userPickedTask = false;
+	let loadPromise: Promise<void> | null = null;
 
 	const matching = $derived(datasets.filter((dataset) => dataset.taskType === taskType));
+
+	function applyLoaded(next: DatasetOption[], linked: DatasetOption | null) {
+		datasets = linked?._id && !next.some((dataset) => dataset._id === linked._id) ? [linked, ...next] : next;
+		linkedDataset = linked;
+		if (userPickedTask) {
+			const kept = datasets.find((dataset) => dataset._id === target && dataset.taskType === taskType);
+			target = kept?._id ?? datasets.find((dataset) => dataset.taskType === taskType)?._id ?? "new";
+			return;
+		}
+		const choice = saveCaseTarget(datasets, taskType, linked?._id ?? null);
+		taskType = choice.taskType;
+		target = choice.target;
+	}
+
+	function loadDatasets() {
+		loadPromise ??= (async () => {
+			try {
+				const params = new URLSearchParams({ quickCompareId: matchId });
+				if (teamId) params.set("teamId", teamId);
+				const res = await fetch(`/api/orgs/${orgId}/datasets?${params}`);
+				const data = (await res.json().catch(() => ({}))) as {
+					datasets?: DatasetOption[];
+					linkedDataset?: DatasetOption | null;
+				};
+				const rows = Array.isArray(data) ? data : (data.datasets ?? []);
+				const linked = !Array.isArray(data) && data.linkedDataset?._id ? data.linkedDataset : null;
+				applyLoaded(rows, linked);
+			} catch {
+				datasets = [];
+			}
+		})();
+		return loadPromise;
+	}
+
+	$effect(() => {
+		void loadDatasets();
+	});
+
+	function chooseTask(next: TaskType) {
+		userPickedTask = true;
+		taskType = next;
+		const kept = datasets.find((dataset) => dataset._id === target && dataset.taskType === next);
+		target = kept?._id ?? datasets.find((dataset) => dataset.taskType === next)?._id ?? "new";
+	}
+
+	function selectDataset(dataset: DatasetOption) {
+		if (isSaveCaseTaskType(dataset.taskType)) taskType = dataset.taskType;
+		target = dataset._id;
+		if (!datasets.some((row) => row._id === dataset._id)) datasets = [dataset, ...datasets];
+	}
 
 	async function start() {
 		open = true;
 		saved = null;
 		error = null;
 		answer = answer || suggestedAnswer;
-		try {
-			const query = teamId ? `?teamId=${encodeURIComponent(teamId)}` : "";
-			const res = await fetch(`/api/orgs/${orgId}/datasets${query}`);
-			const data = (await res.json().catch(() => ({}))) as { datasets?: DatasetOption[] } | DatasetOption[];
-			datasets = Array.isArray(data) ? data : (data.datasets ?? []);
-		} catch {
-			datasets = [];
-		}
+		await loadDatasets();
 	}
-
-	$effect(() => {
-		// Default to the first dataset of the chosen kind; otherwise create one.
-		target = matching[0]?._id ?? "new";
-	});
 
 	async function save() {
 		error = null;
@@ -65,9 +108,28 @@
 					...(target === "new" ? { newDatasetName: newName } : { datasetId: target }),
 				}),
 			});
-			const data = (await res.json().catch(() => ({}))) as { datasetId?: string; name?: string; error?: string };
+			const data = (await res.json().catch(() => ({}))) as {
+				datasetId?: string;
+				name?: string;
+				error?: string;
+				taskType?: string;
+				code?: string;
+			};
+			if (res.status === 409 || data.code === "DATASET_NAME_CONFLICT") {
+				if (data.datasetId) {
+					selectDataset({ _id: data.datasetId, name: data.name ?? "dataset", taskType: data.taskType });
+				}
+				const label = data.name?.trim();
+				error = label
+					? `A dataset named "${label}" already exists. Choose that dataset, or use a different name.`
+					: (data.error && data.error !== "Internal server error"
+						? data.error
+						: "A dataset with that name already exists. Choose that dataset, or use a different name.");
+				return;
+			}
 			if (!res.ok || !data.datasetId) throw new Error(data.error ?? "Could not save the test case");
 			saved = { datasetId: data.datasetId, name: data.name ?? "dataset" };
+			linkedDataset = { _id: data.datasetId, name: data.name ?? "dataset", taskType };
 		} catch (err) {
 			error = err instanceof Error ? err.message : "Could not save the test case";
 		} finally {
@@ -80,7 +142,12 @@
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
 		<button type="button" class="btn btn--secondary" onclick={start}>Save as test case</button>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
-			{hasAttachment ? "Keep this image, prompt and the right answer as a case to benchmark later." : "Keep this prompt and the right answer as a case to benchmark later."}
+			{#if linkedDataset}
+				Already saved to <a class="link" href="{FIND_ROUTES.datasets}?dataset={linkedDataset._id}">{linkedDataset.name}</a>.
+				Save this run to add its answer as another case.
+			{:else}
+				{hasAttachment ? "Keep this image, prompt and the right answer as a case to benchmark later." : "Keep this prompt and the right answer as a case to benchmark later."}
+			{/if}
 		</p>
 	</div>
 {:else if saved}
@@ -94,11 +161,11 @@
 			<legend class="form-label">What does this case test?</legend>
 			<div class="mt-1 flex flex-wrap gap-4 text-sm">
 				<label class="flex items-center gap-2">
-					<input type="radio" name="save-case-task" value="image_qa" checked={taskType === "image_qa"} onchange={() => (taskType = "image_qa")} />
+					<input type="radio" name="save-case-task" value="image_qa" checked={taskType === "image_qa"} onchange={() => chooseTask("image_qa")} />
 					Ask about an image
 				</label>
 				<label class="flex items-center gap-2">
-					<input type="radio" name="save-case-task" value="field_extraction" checked={taskType === "field_extraction"} onchange={() => (taskType = "field_extraction")} />
+					<input type="radio" name="save-case-task" value="field_extraction" checked={taskType === "field_extraction"} onchange={() => chooseTask("field_extraction")} />
 					Extract fields
 				</label>
 			</div>

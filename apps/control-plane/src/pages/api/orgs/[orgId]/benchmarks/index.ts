@@ -118,7 +118,7 @@ export async function GET({
     return jsonResponse({
       benchmarks: await attachCreators(
         db,
-        benchmarks.map((row) => toCustomerBenchmark(row) as Record<string, unknown>),
+        benchmarks.map((row) => toCustomerBenchmark(row) as unknown as Record<string, unknown>),
       ),
     });
   } catch {

@@ -16,10 +16,35 @@ Review of the application checkout on November 23, 2026. Use this alongside the 
 - Alert on request errors, dependency readiness, stuck jobs, provider failures, and billing webhook retries. Use run IDs to correlate activity across both planes and check that logs exclude secrets and sensitive dataset content.
 - Assign a cutover owner, an incident contact, and explicit rollback conditions. Record the tested web artifact and Execution Plane image together.
 
+## Environment variables to set at deploy
+
+**Renamed.** Both planes refuse to start while an old name is set, and the error names the replacement.
+
+| Old | New |
+| --- | --- |
+| `FEATURE_OPENROUTER_MODEL_MATCHER`, `FEATURE_OPENROUTER_TRIALS` | `FEATURE_OPENROUTER_QUICK_COMPARE` |
+| `EXEC_FEATURE_OPENROUTER_MODEL_MATCHER`, `EXEC_FEATURE_OPENROUTER_TRIALS` | `EXEC_FEATURE_OPENROUTER_QUICK_COMPARE` |
+| `EVALUATION_*` | `BENCHMARK_*` (for example `BENCHMARK_BACKEND_URL`) |
+| `EXEC_EVALUATION_*` | `EXEC_BENCHMARK_*` |
+
+**File storage** (case images, Quick Compare attachments, generation sources):
+
+- `FILE_STORAGE_PROVIDER`: `s3` in production, `local` in development.
+- With `s3`:
+  - set `FILE_STORAGE_S3_BUCKET`, plus optionally `FILE_STORAGE_S3_PREFIX` and `FILE_STORAGE_S3_REGION`;
+  - the execution plane downloads files through presigned S3 links;
+  - objects are encrypted with AES256.
+- With `local`:
+  - the execution plane downloads files from `<FILE_STORAGE_PUBLIC_URL>/api/files/<token>`, using signed links that expire;
+  - `FILE_STORAGE_PUBLIC_URL` falls back to `BETTER_AUTH_URL`;
+  - `FILE_STORAGE_SIGNING_SECRET` falls back to `BETTER_AUTH_SECRET`;
+  - set both when the execution plane reaches the control plane on an internal address, or when signing links should use their own secret.
+- Each organisation's "Uploaded case files" retention setting controls how long files are kept. The maintenance job deletes expired files.
+
 ## Observed release-check findings
 
 - The web build completed and 26 focused tests passed across workspace navigation, dataset rendering, synthesis contracts and draft mapping, and registry promotion. The full Vitest run was inconclusive because the sandbox denied local listeners used by MongoDB and the mock server. Browser and live-provider workflows still need staging verification.
 
-- The checksum manifest disagrees with the benchmark request schema and both golden synthesis status/result schemas in this checkout.
+- The checksum manifest was regenerated on December 1, 2026 after the schema changes; `pnpm test:contracts` passes.
 - The mock-isolation command reports imports in source-tree test files.
 - The web build emits an Astro warning that `getStaticPaths()` is ignored on the dynamic blog route. Include published article URLs in staging smoke tests.

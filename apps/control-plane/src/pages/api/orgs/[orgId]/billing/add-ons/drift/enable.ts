@@ -86,12 +86,15 @@ export async function POST({
       });
     }
 
+    // Check the session before changing anything, so a bad session can't enable the add-on unaudited.
+    const actorId = parseUserId(session.user.id);
+    if (actorId instanceof Response) return actorId;
+
     await repo.updateStripeFields({
       driftTrackingEnabled: true,
       driftAddOnCancelAtPeriodEnd: false,
     });
 
-    const actorId = parseUserId(session.user.id);
     await logAudit(
       db,
       createAuditEntry({

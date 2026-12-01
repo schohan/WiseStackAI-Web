@@ -79,7 +79,20 @@ export async function GET({ params, request, url }: APIContext): Promise<Respons
       presetId,
       benchmarkId,
     );
-    return jsonResponse({ datasets });
+    const quickCompareId = url.searchParams.get("quickCompareId");
+    if (!quickCompareId) return jsonResponse({ datasets });
+    const found = await service.findDatasetForQuickCompare(quickCompareId);
+    const visible = found && datasets.some((dataset) => dataset._id.equals(found._id));
+    return jsonResponse({
+      datasets,
+      linkedDataset: visible && found
+        ? {
+            _id: found._id.toString(),
+            name: found.name,
+            ...(found.taskType ? { taskType: found.taskType } : {}),
+          }
+        : null,
+    });
   } catch {
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },

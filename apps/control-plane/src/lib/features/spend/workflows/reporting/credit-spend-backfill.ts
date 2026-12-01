@@ -1,4 +1,4 @@
-import { type Db, ObjectId } from "mongodb";
+import { type Collection, type Db, ObjectId } from "mongodb";
 import { BENCHMARKS_COLLECTION } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import { QUICK_COMPARES_COLLECTION } from "../../../quick-compare/workflows/quick-compare/quick-compare.schema";
 import {
@@ -219,7 +219,7 @@ function attributionSet(attribution: CreditSpendAttribution): Record<string, unk
 }
 
 async function findCharge(
-  col: ReturnType<Db["collection"]>,
+  col: Collection<CreditUsageRecordDocument>,
   refund: CreditUsageRecordDocument,
 ): Promise<CreditUsageRecordDocument | null> {
   const ors: Record<string, unknown>[] = [];

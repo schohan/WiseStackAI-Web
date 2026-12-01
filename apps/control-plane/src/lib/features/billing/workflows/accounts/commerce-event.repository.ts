@@ -152,8 +152,9 @@ export async function recordCommerceEvent(
   };
 
   try {
-    const result = await col.insertOne(doc);
-    return { _id: result.insertedId, ...doc };
+    const _id = new ObjectId();
+    await col.insertOne({ _id, ...doc });
+    return { _id, ...doc };
   } catch (err) {
     if (isDuplicateKey(err) && idempotencyKey) {
       const existing = await col.findOne({ idempotencyKey });

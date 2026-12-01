@@ -5,6 +5,8 @@ import {
 	benchmarkStepBlockedReason,
 	defaultBenchmarkName,
 	preselectedShortlist,
+	casesNeedImages,
+	shortlistWithoutImageInput,
 	type BenchmarkStepGate,
 } from "./benchmark-creation-steps";
 
@@ -65,5 +67,22 @@ describe("preselectedShortlist", () => {
 		];
 		expect(preselectedShortlist(matches, catalog)).toEqual({ modelIds: ["m3", "m1"], source: "latest" });
 		expect(preselectedShortlist([], catalog)).toEqual({ modelIds: [], source: null });
+	});
+});
+
+describe("image cases", () => {
+	it("spots datasets that send images", () => {
+		expect(casesNeedImages([{}, { files: [{ mimeType: "application/pdf" }] }])).toBe(false);
+		expect(casesNeedImages([{}, { files: [{ mimeType: "image/png" }] }])).toBe(true);
+	});
+
+	it("lists shortlisted models that can't read images", () => {
+		const catalog = [
+			{ _id: "m1", displayName: "Sees", capabilities: ["Vision"] },
+			{ _id: "m2", displayName: "Blind", capabilities: ["chat"] },
+			{ _id: "m3", displayName: "Unselected", capabilities: ["chat"] },
+		];
+		const blind = shortlistWithoutImageInput(["m1", "m2", "gone"], catalog, (model) => model.capabilities.includes("Vision"));
+		expect(blind.map((model) => model.displayName)).toEqual(["Blind"]);
 	});
 });

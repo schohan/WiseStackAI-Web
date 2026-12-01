@@ -211,6 +211,8 @@ export interface StagedModelUpsertFromOpenRouter {
     inputModalities: string[];
     outputModalities: string[];
     pricing: Record<string, unknown>;
+    /** OpenRouter publishes no evaluation scores; Artificial Analysis ingestion fills these. */
+    evaluations: Record<string, unknown>;
     knowledgeCutoff?: string;
   };
   openRouter: OpenRouterModelMeta;
@@ -250,6 +252,7 @@ export function buildStagedModelUpsertFromOpenRouter(
       inputModalities,
       outputModalities,
       pricing: (model.pricing ?? {}) as Record<string, unknown>,
+      evaluations: {},
       knowledgeCutoff: model.knowledge_cutoff ?? undefined,
     },
     openRouter: openRouterMeta,

@@ -26,6 +26,14 @@ describe("registry-driven drift scanner", () => {
 			name: "Drift test",
 			plan: "business",
 		});
+		// Drift monitoring is a release flag: off for every plan until turned on for the organisation.
+		await db.collection("systemConfig").insertOne({
+			key: "enableDriftMonitoring",
+			value: true,
+			valueType: "boolean",
+			scope: "org",
+			scopeId: organizationId.toString(),
+		});
 		const model = (id: ObjectId, name: string, price: number) => ({
 			_id: id,
 			providerId,

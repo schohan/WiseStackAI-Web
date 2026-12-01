@@ -182,7 +182,7 @@ async function runOneWatch(
 	if (snapshot?.functionalRunId) {
 		const existing = await db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION)
 			.findOne({ _id: snapshot.functionalRunId, organizationId });
-		if (existing && (existing.status === "queued" || existing.status === "running" || existing.status === "pending")) {
+		if (existing && (existing.status === "queued" || existing.status === "running")) {
 			const outcome = await executeWatch(db, organizationId, watch, execute, {
 				watch,
 				modelIds: existing.modelIds.map((id) => id.toString()),

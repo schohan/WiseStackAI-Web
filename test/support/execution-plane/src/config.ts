@@ -33,8 +33,6 @@ function envBool(key: string): boolean {
 function envOpenRouterQuickCompareFlag(): boolean {
   const keys = [
     "FEATURE_OPENROUTER_QUICK_COMPARE",
-    "FEATURE_OPENROUTER_TRIALS",
-    "EXEC_FEATURE_OPENROUTER_TRIALS",
     "EXEC_FEATURE_OPENROUTER_QUICK_COMPARE",
   ] as const;
   for (const key of keys) {

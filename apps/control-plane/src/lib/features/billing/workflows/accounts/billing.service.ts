@@ -573,7 +573,7 @@ export class BillingService {
   private async getLiveUsageCounts(
     account: BillingAccountDocument,
   ): Promise<Record<PlanUsageLimitKey, number>> {
-    const [maxSeats, maxTeams, maxWorkspaces, maxGoldenDatasets] = await Promise.all([
+    const [maxSeats, maxTeams, maxWorkspaces, maxGoldenDatasets, maxMonitoredEvals] = await Promise.all([
       this.db
         .collection("memberships")
         .countDocuments({ organizationId: this.orgId }),
@@ -582,6 +582,10 @@ export class BillingService {
       this.db
         .collection("goldenDatasets")
         .countDocuments({ organizationId: this.orgId }),
+      // Benchmarks (and decisions) with drift watch on.
+      this.db
+        .collection("benchmarks")
+        .countDocuments({ organizationId: this.orgId, "driftWatch.enabled": true, status: { $ne: "archived" } }),
     ]);
 
     return {
@@ -589,6 +593,7 @@ export class BillingService {
       maxTeams,
       maxWorkspaces,
       maxGoldenDatasets,
+      maxMonitoredEvals,
       maxProjectsPerTeam: 0,
       maxDatasetStorageMb: account.usage.datasetStorageUsedMb ?? 0,
       maxBenchmarksPerMonth: account.usage.benchmarksThisMonth ?? 0,

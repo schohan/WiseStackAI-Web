@@ -1288,7 +1288,7 @@ export class QuickCompareService {
         provider_slug: model.providerSlug,
         ...toInferenceCredentialWire(resolved),
         ...(trial.categoryId === "text-to-image"
-          ? { output_modalities: ["image"] as const }
+          ? { output_modalities: ["image" as const] }
           : {}),
       });
     }

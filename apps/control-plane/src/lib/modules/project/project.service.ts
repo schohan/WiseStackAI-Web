@@ -1,10 +1,9 @@
 import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
-import type { OrganizationPlan } from "../organization/organization.schema";
 import { ProjectRepository } from "./project.repository";
+import { effectiveLimitsForOrg, limitReached } from "../../features/billing/workflows/accounts/effective-limits";
 import {
-  TIER_PROJECT_LIMITS,
   type CreateProjectInput,
   type UpdateProjectInput,
   type ProjectDocument,
@@ -212,19 +211,9 @@ export class ProjectService {
   }
 
   private async checkProjectLimit(teamId: ObjectId): Promise<void> {
-    const org = await this.db
-      .collection("organizations")
-      .findOne({ _id: this.orgId });
-
-    if (!org) return;
-
-    const plan = org.plan as OrganizationPlan;
-    const limit = TIER_PROJECT_LIMITS[plan];
-
+    const limit = (await effectiveLimitsForOrg(this.db, this.orgId)).maxProjectsPerTeam;
     if (limit === -1) return;
-
-    const currentCount = await this.repo.countByTeam(teamId);
-    if (currentCount >= limit) {
+    if (limitReached(limit, await this.repo.countByTeam(teamId))) {
       throw new ProjectLimitError(limit);
     }
   }

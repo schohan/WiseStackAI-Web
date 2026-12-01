@@ -1,4 +1,4 @@
-import { type Db, type OptionalUnlessRequiredId, ObjectId } from "mongodb";
+import { type Db, ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
 import { normalizeOrganizationPlan } from "../../../../modules/organization/organization.schema";
 import {
@@ -348,8 +348,9 @@ function ledgerRecord(
   amount: number,
   reason: CreditUsageReason,
   options: CreditLedgerWriteOptions,
-): OptionalUnlessRequiredId<CreditUsageRecordDocument> {
-  const record: OptionalUnlessRequiredId<CreditUsageRecordDocument> = {
+): CreditUsageRecordDocument {
+  const record: CreditUsageRecordDocument = {
+    _id: new ObjectId(),
     organizationId,
     amount,
     reason,

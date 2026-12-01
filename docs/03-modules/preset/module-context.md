@@ -16,7 +16,6 @@ Manages reusable **scenario presets** that map a user's application scenario to 
 | POST | `/api/orgs/:orgId/presets/:presetId/match` | Re-match scenario preset against the current registry state |
 | POST | `/api/orgs/:orgId/presets/:presetId/clone` | Clone a preset (for modification) |
 | POST | `/api/orgs/:orgId/presets/:presetId/share` | Share a preset with another team or make it org-wide |
-| PUT | `/api/orgs/:orgId/presets/:presetId/canonical-dataset` | Link (or unlink) a golden dataset as the canonical validation suite for this preset |
 | POST | `/api/orgs/:orgId/presets/:presetId/accept-benchmark` | Accept a completed benchmark result as the preset's validated selection (promotes a model to "current approved model") |
 
 ## Collections
@@ -61,10 +60,9 @@ Manages reusable **scenario presets** that map a user's application scenario to 
 - Presets can be shared across teams (subject to org policy). Shared presets are read-only for non-owning teams.
 - Preset count is enforced by tier limits (Free: 3, others: unlimited).
 - Compliance policies are applied during matching — non-compliant models are excluded unless explicitly overridden.
-- `canonicalDataset` is optional. A preset without one is fully functional — pure registry matching still applies. Only the team (or org) that owns the preset may link or unlink the canonical dataset.
+- Canonical datasets are linked per benchmark (`PUT /api/orgs/:orgId/benchmarks/:benchmarkId/canonical-dataset`), not per preset. A preset is fully functional without one: pure registry matching still applies.
 - `validatedSelection` can only be written via `POST .../accept-benchmark`. The accepted benchmark must be in `completed` status and belong to the same `organizationId`. Accepting a benchmark also writes `acceptedForPresetId` back to the benchmark document.
 - Accepting a new benchmark replaces the previous `validatedSelection` on the preset; the previous benchmark record is preserved and its `acceptedForPresetId` is cleared.
-- Unlinking the canonical dataset (`PUT .../canonical-dataset` with `null`) clears `canonicalDataset` but does **not** clear `validatedSelection` — the approved model remains known.
 
 ## Document Structure
 
@@ -126,7 +124,6 @@ Manages reusable **scenario presets** that map a user's application scenario to 
 | `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/index.ts` | GET detail, PUT update, DELETE |
 | `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/match.ts` | POST re-match |
 | `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/clone.ts` | POST clone |
-| `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/canonical-dataset.ts` | PUT link/unlink canonical dataset |
 | `apps/control-plane/src/pages/api/orgs/[orgId]/presets/[presetId]/accept-benchmark.ts` | POST accept benchmark as validated selection |
 
 ## Application Use Cases

@@ -17,7 +17,7 @@ const EXPECTED_PERMISSION_KEYS: readonly string[] = [
   "preset.create", "preset.read", "preset.update", "preset.delete",
   "collection.create", "collection.read", "collection.update", "collection.delete",
   "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
-  "benchmark.run", "benchmark.read", "benchmark.export",
+  "benchmark.run", "benchmark.read", "benchmark.export", "benchmark.approve",
   "quickCompare.run", "quickCompare.read",
   "model.browse", "model.manage",
   "compliance.configure", "compliance.view",
@@ -63,6 +63,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "benchmark.run",
     "benchmark.read",
     "benchmark.export",
+    "benchmark.approve",
     "quickCompare.run",
     "quickCompare.read",
     "compliance.configure",
@@ -111,7 +112,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "member.invite", "preset.create", "preset.read", "preset.update",
     "collection.create", "collection.read", "collection.update", "collection.delete",
     "dataset.create", "dataset.read", "dataset.update", "dataset.delete",
-    "benchmark.run", "benchmark.read", "benchmark.export",
+    "benchmark.run", "benchmark.read", "benchmark.export", "benchmark.approve",
     "quickCompare.run", "quickCompare.read",
     "drift.view",
     "prompt.read", "prompt.create", "prompt.update", "prompt.delete",
@@ -158,8 +159,8 @@ describe("PERMISSION_KEYS", () => {
     }
   });
 
-  it("should have exactly 53 permissions", () => {
-    expect(PERMISSION_KEYS).toHaveLength(53);
+  it("should have exactly 54 permissions", () => {
+    expect(PERMISSION_KEYS).toHaveLength(54);
   });
 
   it("should have no duplicate keys", () => {

@@ -87,6 +87,9 @@ class Settings(BaseSettings):
         """Load settings, falling back to unprefixed env vars used by the web stack."""
         import os
 
+        from app.legacy_env import assert_no_legacy_env
+
+        assert_no_legacy_env(os.environ)
         data: dict[str, object] = {}
         token = os.getenv("EXEC_INTERNAL_SERVICE_TOKEN") or os.getenv("INTERNAL_SERVICE_TOKEN")
         if token:
@@ -149,8 +152,6 @@ class Settings(BaseSettings):
         for key in (
             "FEATURE_OPENROUTER_QUICK_COMPARE",
             "EXEC_FEATURE_OPENROUTER_QUICK_COMPARE",
-            "FEATURE_OPENROUTER_TRIALS",
-            "EXEC_FEATURE_OPENROUTER_TRIALS",
         ):
             if os.getenv(key) is not None:
                 flag = os.getenv(key)

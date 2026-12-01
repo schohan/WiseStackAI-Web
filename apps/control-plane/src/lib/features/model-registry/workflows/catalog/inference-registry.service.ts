@@ -298,7 +298,7 @@ export function capabilitiesFromCatalogModel(
 
 /** Staged catalog row: capabilities array, AA modalities, and legacy supports* flags. */
 export function resolveStagedModelCapabilities(m: ModelDocument): string[] {
-  const doc = m as Record<string, unknown>;
+  const doc = m as unknown as Record<string, unknown>;
   const caps = capabilitiesFromCatalogModel(m);
 
   for (const [field, label] of INFERENCE_SUPPORT_FLAGS) {

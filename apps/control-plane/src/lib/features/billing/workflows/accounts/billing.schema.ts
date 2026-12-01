@@ -167,7 +167,7 @@ export interface BillingAccountDocument {
 
 // ── Tier limit constants (SYS-10) ───────────────────────────────────
 
-type StoredBillingLimits = Partial<BillingLimits> & { maxPresets?: number };
+export type StoredBillingLimits = Partial<BillingLimits> & { maxPresets?: number };
 
 /** Build tier limits from centralized plan config (workspace cap only; rest unlimited). */
 function limitsForPlan(plan: OrganizationPlan): BillingLimits {

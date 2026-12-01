@@ -2,7 +2,12 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type Db, MongoClient, ObjectId } from "mongodb";
 import { MongoMemoryServer } from "mongodb-memory-server";
 import { GoldenDatasetService } from "./golden-dataset.service";
-import { GOLDEN_DATASETS_COLLECTION, GOLDEN_DATASET_VERSIONS_COLLECTION, type GoldenDatasetSample } from "./golden-dataset.schema";
+import {
+  DatasetNameConflictError,
+  GOLDEN_DATASETS_COLLECTION,
+  GOLDEN_DATASET_VERSIONS_COLLECTION,
+  type GoldenDatasetSample,
+} from "./golden-dataset.schema";
 
 const file = { fileId: "6b0c7f93b3baa4de8e21d4fa", name: "r1.png", mimeType: "image/png" };
 
@@ -87,6 +92,27 @@ describe("labelling a case", () => {
     expect(dataset?.currentVersion).toBe(1);
     const audit = await db.collection("auditLogs").findOne({ resourceId: datasetId });
     expect(audit?.after).toMatchObject({ caseId: "a", reviewed: true });
+  });
+
+  it("renames a dataset, refusing a name already used in its sharing scope", async () => {
+    await db.collection(GOLDEN_DATASETS_COLLECTION).insertOne({
+      _id: new ObjectId(),
+      organizationId: orgId,
+      teamId: null,
+      scope: "org",
+      name: "Taken",
+      currentVersion: 0,
+      versions: [],
+      format: "json",
+      status: "active",
+      createdBy: ctx.actorId,
+      createdAt: new Date(),
+      updatedAt: new Date(),
+    });
+    const service = new GoldenDatasetService(db, orgId);
+    await expect(service.updateDataset(datasetId, { name: "Taken" }, ctx)).rejects.toBeInstanceOf(DatasetNameConflictError);
+    const renamed = await service.updateDataset(datasetId, { name: "Receipts (checked)" }, ctx);
+    expect(renamed.name).toBe("Receipts (checked)");
   });
 
   it("refuses unknown cases and other organisations' datasets", async () => {

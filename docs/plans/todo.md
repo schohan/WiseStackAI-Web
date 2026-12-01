@@ -653,7 +653,7 @@ Spec: "Decide can also start with no benchmark run: the user must write why, and
   - runs the cost guardrail with the model's catalog prices;
   - creates the decision-only benchmark with a proposed recommendation;
   - writes the audit entry and the "proposed" event.
-- [x] Route: `POST /api/orgs/[orgId]/workspaces/[workspaceId]/decisions` with permission `benchmark.approve-request` (whatever submit uses today).
+- [x] Route: `POST /api/orgs/[orgId]/presets/[presetId]/decision-without-benchmark` with permission `benchmark.run`, the same as submitting a benchmark recommendation.
 - [x] Review: the existing `review-recommendation` route works unchanged. Self-approval is still blocked.
 - [x] Drift watch: allowed for price, deprecation and terms alerts. The functional re-check is off, because there's no dataset; the Monitor page says so.
 - [x] Exclude kind `"decision"` from:
@@ -740,3 +740,51 @@ Spec: "Decide can also start with no benchmark run: the user must write why, and
 
 - The local registry and attachment validator now both recognize the two reported Grok offerings as image-capable. Chrome confirmed that the picker includes both models for an attachment. The mock execution test completed the comparison and rejected a text-only rerun before charging credits.
 - All 50 focused tests passed. The full suite passed 1,174 tests and reproduced the same 13 failures on the unchanged branch. Astro reported the same 74 existing errors.
+
+# Known gaps and pre-existing problems (2026-12-01)
+Asked: fix the known gaps and the problems that predate this work, with tests.
+
+## Plan
+- [x] Diagnose and fix the 13 failing unit tests and the flaky `feature-flags-for-plan` setup.
+- [x] Fix the type-check errors (74), treating each as a possible runtime bug.
+- [x] Benchmark wizard: catch shortlisted models that can't read images once an image dataset is chosen.
+- [x] Production environment variables: refuse renamed names at startup, and document the renames and file storage settings.
+- [x] Full test run, type check, Python, contracts, browser checks.
+
+## Review
+- **Tests:**
+  - Unit tests: 1,201 pass, 0 failures; two full runs in a row with no flaky hooks.
+  - Type check: 0 errors (was 74).
+  - Python: 171 pass.
+  - `test:contracts` and `check:isolation` pass.
+- **The 13 failures were all out-of-date tests:**
+  - RBAC (×8): the expected permission list predated `benchmark.approve`.
+  - Credits (×2): a run that fails the credit check is now marked failed, and a results-save failure is caught, refunded and marked failed instead of throwing.
+  - Drift (×2): drift monitoring is now an opt-in release flag, so the tests turn it on for their organisation.
+  - Cost guardrail (×1): `approveModel` became submit plus review by someone else.
+- **Flaky setup:** each DB test file starts its own MongoMemoryServer. In a parallel run that exceeded the 10s default hook timeout, so `hookTimeout` is now 60s.
+- **Real bugs behind type errors (each now tested where it matters):**
+  - Renaming a dataset called a repository method that doesn't exist, so every rename returned 500. It now uses the scoped name check that create uses.
+  - Team and project limits read stale per-plan maps keyed by old plan ids, so starter, growth and business orgs got `undefined`. Limits now come from billing (`effectiveLimitsForOrg`): plan defaults plus admin overrides.
+  - Admin org creation accepted only old plan ids; it now uses `CUSTOMER_PLANS`.
+  - The preset canonical-dataset route called a missing service method. Canonical datasets live on benchmarks now; the dead route is deleted and the preset doc updated.
+  - The drift add-on enable route didn't check the session's user id before changing billing; it now checks first.
+  - Plan usage was missing the monitored-benchmarks count.
+  - Two audit actions (`benchmark.discard`, `provider.update`) were missing from the action list.
+  - The rest were typing only: the outbound call type wrongly required `url`, Mongo collection generics, and test mocks.
+- **Found during the browser check:**
+  - A unique index from migration 032 limited each org to one benchmark definition or draft. Phase 7's decision record exposed it: new drafts got a 500.
+  - Migration 036 replaces it with a partial index. It is applied to local dev, tested, and recorded in lessons.
+- **Wizard:**
+  - When the chosen dataset has image cases, the Run step names shortlisted models that can't read images, offers "Remove them", and blocks Submit until that's done.
+  - Going back to Models hides those models.
+  - Verified in the browser: pre-selection from the workspace's Quick Compare winner, the warning, removal, and the browser draft saving the change.
+- **Environment variables:**
+  - Both planes refuse to start while a renamed variable is set, and the message names the replacement: `…MODEL_MATCHER`/`…TRIALS` → `…QUICK_COMPARE`, `EVALUATION_*` → `BENCHMARK_*`, `EXEC_EVALUATION_*` → `EXEC_BENCHMARK_*`.
+  - The old flag aliases were removed from the TS mock.
+  - `docs/production-readiness.md` lists the renames and the file storage settings, including what `FILE_STORAGE_PUBLIC_URL` and `FILE_STORAGE_SIGNING_SECRET` fall back to.
+  - The contracts checksum manifest was stale since Phase 1 and has been regenerated.
+- **Not covered:**
+  - Production itself: the env var renames still have to be made where the services are deployed, and the startup check now enforces it.
+  - The wizard reads the first 100 cases to decide whether a dataset sends images; the server-side run check still covers larger datasets.
+

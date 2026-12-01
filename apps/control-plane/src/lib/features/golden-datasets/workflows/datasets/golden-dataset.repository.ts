@@ -117,6 +117,19 @@ export class GoldenDatasetRepository {
       .findOne(filter);
   }
 
+  /** Versions whose current cases include a row saved from this Quick Compare. Newest first. */
+  async findVersionsByQuickCompare(quickCompareId: string): Promise<GoldenDatasetVersionDocument[]> {
+    return this.db
+      .collection<GoldenDatasetVersionDocument>(GOLDEN_DATASET_VERSIONS_COLLECTION)
+      .find({
+        organizationId: this.orgId,
+        "samples.metadata.quickCompareId": quickCompareId,
+      })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .toArray();
+  }
+
   async findBySampleId(sampleId: string): Promise<GoldenDatasetDocument | null> {
     return this.db
       .collection<GoldenDatasetDocument>(GOLDEN_DATASETS_COLLECTION)

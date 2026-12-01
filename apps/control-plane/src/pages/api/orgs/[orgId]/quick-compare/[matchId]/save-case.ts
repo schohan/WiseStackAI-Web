@@ -9,11 +9,12 @@ import {
 } from "../../../../../../lib/features/quick-compare/workflows/quick-compare/quick-compare-http";
 import {
 	SAVE_AS_CASE_TASK_TYPES,
+	SaveAsCaseConflictError,
 	SaveAsCaseError,
 	saveQuickCompareAsCase,
 	type SaveAsCaseTaskType,
 } from "../../../../../../lib/features/quick-compare/workflows/quick-compare/save-as-case";
-import { DatasetFormatError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
+import { DatasetFormatError, DatasetNameConflictError } from "../../../../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 export const prerender = false;
 
@@ -51,6 +52,21 @@ export async function POST(context: APIContext): Promise<Response> {
 		);
 		return jsonResponse({ datasetId: dataset._id.toString(), name: dataset.name, version: dataset.currentVersion }, 201);
 	} catch (err) {
+		if (err instanceof SaveAsCaseConflictError) {
+			return jsonResponse({
+				error: err.message,
+				code: "DATASET_NAME_CONFLICT",
+				...(err.datasetId ? { datasetId: err.datasetId } : {}),
+				name: err.datasetName,
+				...(err.taskType ? { taskType: err.taskType } : {}),
+			}, 409);
+		}
+		if (err instanceof DatasetNameConflictError) {
+			return jsonResponse({
+				error: err.message,
+				code: "DATASET_NAME_CONFLICT",
+			}, 409);
+		}
 		if (err instanceof SaveAsCaseError || err instanceof DatasetFormatError) {
 			return jsonResponse({ error: err.message, code: "VALIDATION_ERROR" }, 400);
 		}

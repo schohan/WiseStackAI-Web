@@ -37,7 +37,7 @@ describe("executionPlaneFetch", () => {
 
   it("writes the browser request id and the request params, and sends that id", async () => {
     const info = vi.spyOn(logger, "info").mockImplementation(() => undefined as never);
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({ ok: true }), { status: 202 }));
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify({ ok: true }), { status: 202 }));
     vi.stubGlobal("fetch", fetchMock);
 
     await withRequestContext(async () => {
@@ -77,7 +77,7 @@ describe("executionPlaneFetch", () => {
   it("sends a new id when the call is outside a browser request", async () => {
     vi.spyOn(logger, "info").mockImplementation(() => undefined as never);
     vi.spyOn(logger, "error").mockImplementation(() => undefined as never);
-    const fetchMock = vi.fn(async () => {
+    const fetchMock = vi.fn(async (_url: string, _init?: RequestInit): Promise<Response> => {
       throw new Error("connect ECONNREFUSED");
     });
     vi.stubGlobal("fetch", fetchMock);
@@ -109,7 +109,7 @@ describe("execution plane clients send the active request id", () => {
 
   it("puts the browser request id on benchmark and admin calls", async () => {
     vi.spyOn(logger, "info").mockImplementation(() => undefined as never);
-    const fetchMock = vi.fn(async (url: string) => {
+    const fetchMock = vi.fn(async (url: string, _init?: RequestInit) => {
       if (String(url).endsWith("/status")) {
         return new Response(
           JSON.stringify({

@@ -14,7 +14,7 @@
  */
 
 import "dotenv/config";
-import { MongoClient, type ObjectId } from "mongodb";
+import { type Collection, MongoClient, type ObjectId } from "mongodb";
 import { getDatabaseConfig } from "../db-config.js";
 import { CREDIT_USAGE_RECORDS_COLLECTION } from "../features/billing/workflows/accounts/billing.schema.js";
 import { DRIFT_ALERTS_COLLECTION } from "../features/drift/workflows/watch/drift.schema.js";
@@ -25,15 +25,10 @@ import {
 import { PRESETS_COLLECTION } from "../modules/presets/preset.schema.js";
 import { RECOMMENDATION_SETS_COLLECTION } from "../modules/recommendation-engine/recommendation.schema.js";
 
-const WORKSPACE_PRESET_FILTER = {
-  $or: [
-    { presetKind: "workspace" },
-    { scenarioId: { $exists: true, $type: "string", $ne: "" } },
-  ],
-};
+const WORKSPACE_PRESET_FILTER = { presetKind: "workspace" };
 
 async function countOrZero(
-  col: ReturnType<MongoClient["db"]>["collection"],
+  col: Collection,
   filter: Record<string, unknown> = {},
 ): Promise<number> {
   return col.countDocuments(filter);

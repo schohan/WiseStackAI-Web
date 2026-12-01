@@ -1,7 +1,10 @@
-import { ObjectId } from "mongodb";
-import { describe, expect, it } from "vitest";
+import { MongoClient, ObjectId, type Db } from "mongodb";
+import { MongoMemoryServer } from "mongodb-memory-server";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
-import { quickCompareCase, SaveAsCaseError } from "./save-as-case";
+import type { QuickCompareDocument } from "./quick-compare.schema";
+import { saveCaseTarget } from "./save-as-case-target";
+import { quickCompareCase, SaveAsCaseConflictError, SaveAsCaseError, saveQuickCompareAsCase } from "./save-as-case";
 
 const trial = {
   _id: new ObjectId("6b0c7f93b3baa4de8e21d4fc"),
@@ -36,5 +39,92 @@ describe("quickCompareCase", () => {
 
   it("gives each run its own case id", () => {
     expect(quickCompareCase({ ...trial, runs: [{} as never, {} as never] }, "x", "image_qa").id).toBe("qc-6b0c7f93b3baa4de8e21d4fc-3");
+  });
+});
+
+describe("saveCaseTarget", () => {
+  const extraction = { _id: "ds-extract", name: "Custom Dataset from Test Cases", taskType: "field_extraction" };
+  const image = { _id: "ds-image", name: "Receipt questions", taskType: "image_qa" };
+
+  it("selects the dataset that already holds this Quick Compare, including its kind", () => {
+    expect(saveCaseTarget([image, extraction], "image_qa", extraction._id)).toEqual({
+      taskType: "field_extraction",
+      target: extraction._id,
+    });
+  });
+
+  it("keeps the chosen kind when nothing from this Quick Compare is saved yet", () => {
+    expect(saveCaseTarget([extraction], "image_qa", null)).toEqual({ taskType: "image_qa", target: "new" });
+    expect(saveCaseTarget([image, extraction], "image_qa", null).target).toBe(image._id);
+  });
+});
+
+describe("saveQuickCompareAsCase", () => {
+  let server: MongoMemoryServer;
+  let client: MongoClient;
+  let db: Db;
+  const orgId = new ObjectId();
+  const teamId = new ObjectId();
+  const trialId = new ObjectId();
+  const ctx = { actorId: new ObjectId(), headers: new Headers() };
+  const name = "Custom Dataset from Test Cases";
+
+  function compare(runs: unknown[] = []): QuickCompareDocument {
+    return {
+      _id: trialId,
+      teamId,
+      prompt: "what is in there?",
+      attachment: { fileId: "file", name: "receipt.pdf", mimeType: "application/pdf" },
+      runs,
+    } as QuickCompareDocument;
+  }
+
+  beforeAll(async () => {
+    server = await MongoMemoryServer.create();
+    client = new MongoClient(server.getUri());
+    await client.connect();
+    db = client.db("save-as-case");
+  });
+
+  afterAll(async () => {
+    await client.close();
+    await server.stop();
+  });
+
+  it("adds a later run to the dataset saved from the first run, and refuses a different kind with the same name", async () => {
+    const first = await saveQuickCompareAsCase(
+      db,
+      orgId,
+      compare(),
+      { reference: '{"total":"$12.50"}', taskType: "field_extraction", newDatasetName: name },
+      ctx,
+    );
+    expect(first.taskType).toBe("field_extraction");
+
+    const second = await saveQuickCompareAsCase(
+      db,
+      orgId,
+      compare([{}]),
+      { reference: '{"total":"$14.00"}', taskType: "field_extraction", newDatasetName: name },
+      ctx,
+    );
+    expect(second._id.equals(first._id)).toBe(true);
+    expect(second.currentVersion).toBe(2);
+    const stored = await new GoldenDatasetService(db, orgId).getVersionSamples(second._id, 2, 0, 10);
+    expect(stored.samples.map((sample) => sample.id)).toEqual([
+      `qc-${trialId.toString()}-1`,
+      `qc-${trialId.toString()}-2`,
+    ]);
+
+    const linked = await new GoldenDatasetService(db, orgId).findDatasetForQuickCompare(trialId.toString());
+    expect(linked?._id.equals(first._id)).toBe(true);
+
+    await expect(saveQuickCompareAsCase(
+      db,
+      orgId,
+      compare([{}, {}]),
+      { reference: "a receipt", taskType: "image_qa", newDatasetName: name },
+      ctx,
+    )).rejects.toThrow(`A dataset named "${name}" already exists`);
   });
 });

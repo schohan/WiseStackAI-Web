@@ -34,9 +34,9 @@ const MAX_DEPTH = 6;
 const MAX_STRING = 2_000;
 const MAX_ITEMS = 50;
 
+/** Request options for `executionPlaneFetch`; the URL is its first argument. */
 export type ExecutionPlaneCall = {
   method: string;
-  url: string;
   token?: string;
   /** JSON body. Omitted for calls that send no body. */
   body?: unknown;

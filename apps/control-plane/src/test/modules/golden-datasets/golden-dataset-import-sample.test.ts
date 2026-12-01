@@ -121,6 +121,7 @@ describe("GoldenDatasetService.importSample", () => {
     for (let i = 0; i < 5; i++) {
       await svc.createDataset(
         {
+          scope: "team",
           teamId: teamId.toString(),
           name: `Upload-${i}`,
           format: "json",
@@ -145,6 +146,7 @@ describe("GoldenDatasetService.importSample", () => {
     for (let i = 0; i < 4; i++) {
       await svc.createDataset(
         {
+          scope: "team",
           teamId: teamId.toString(),
           name: `Only-${i}`,
           format: "json",

@@ -1,4 +1,4 @@
-import { type Db, ObjectId } from "mongodb";
+import { type Collection, type Db, ObjectId } from "mongodb";
 import { randomUUID } from "node:crypto";
 import { RegistryRefreshService } from "../../features/model-ingestion/workflows/job-management/registry-refresh.service";
 import { RegistryRefreshJobConflictError } from "../../features/model-ingestion/workflows/job-management/registry-refresh.schema";
@@ -102,7 +102,7 @@ async function triggerScheduledJob(db: Db, job: PlatformJobDocument): Promise<"r
 }
 
 async function release(
-  col: ReturnType<Db["collection"]>,
+  col: Collection<PlatformJobDocument>,
   id: ObjectId,
   leaseId: string,
   set: Record<string, unknown>,

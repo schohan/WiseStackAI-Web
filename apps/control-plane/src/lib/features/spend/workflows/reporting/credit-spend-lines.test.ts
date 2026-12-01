@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ObjectId } from "mongodb";
-import type { CreditUsageRecordDocument } from "../accounts/billing.schema.js";
+import type { CreditUsageRecordDocument } from "../../../billing/workflows/accounts/billing.schema.js";
 import {
   allocateSignedCredits,
   buildEqualModelLines,

@@ -85,6 +85,7 @@ export const AUDIT_ACTIONS = [
   "benchmark.archive",
   "benchmark.restore",
   "benchmark.delete",
+  "benchmark.discard",
   "benchmark.governance.configure",
 
   // Model trials
@@ -185,6 +186,7 @@ export const AUDIT_ACTIONS = [
   "model.bulk_promote",
   "model.score_recompute",
   "model.score_boost",
+  "provider.update",
 
   // System configuration
   "system.config_update",

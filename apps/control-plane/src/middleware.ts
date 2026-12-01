@@ -11,11 +11,14 @@ import {
 } from './lib/db-config';
 import { requireAuth, resolveTenantContext } from './lib/middleware';
 import { guardBenchmarksApi } from './lib/features/benchmarks/workflows/runs/benchmark-access';
+import { assertNoLegacyEnv } from './lib/legacy-env';
 
 let initialized = false;
 
 export const onRequest = defineMiddleware(async (context, next) => {
   if (!initialized) {
+    // Fail on renamed environment variables rather than run with their settings silently lost.
+    assertNoLegacyEnv();
     await startTelemetry();
     startMongoConnection();
     initialized = true;

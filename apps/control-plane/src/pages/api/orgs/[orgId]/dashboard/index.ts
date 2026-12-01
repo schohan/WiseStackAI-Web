@@ -26,7 +26,6 @@ import { PresetService } from "../../../../../lib/modules/presets/preset.service
 import {
   computeWorkspaceStats,
   filterScenarioWorkspaces,
-  isScenarioWorkspace,
 } from "../../../../../lib/find/workspace-stats";
 
 export const prerender = false;

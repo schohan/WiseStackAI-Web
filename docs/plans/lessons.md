@@ -121,3 +121,13 @@
 **Root cause:** The registry picker included the inference offering's stored `Vision` tag. The run validator only considered structured modalities, which were missing on those records.
 
 **Pattern to watch for:** Derive image support from the exact inference offering used for the run. Use its input modalities when available and fall back to its stored capability tags. Keep family-level enrichment available for discovery and use the offering-level decision for both the attachment picker and submission validation.
+
+## 2026-12-01: Check a collection's unique indexes before storing a new kind of document in it
+
+**Bug:** After Phase 7 stored decisions made without a benchmark as `kind: "decision"` benchmarks, creating any new benchmark draft in that organisation failed with a 500 (E11000).
+
+**Root cause:** Migration 032 made `{ organizationId, definitionId, idempotencyKey }` unique and `sparse`. Sparse does nothing on a compound index that includes a field every document has, so every benchmark without a definitionId and an idempotencyKey collided with the others. Unit tests used fresh databases with one such document, so nothing caught it until a second one existed.
+
+**Pattern to watch for:** When a new kind of document joins an existing collection, list that collection's unique indexes and check the new document against each one. For "unique only when present", use `partialFilterExpression`, never `sparse`, on compound indexes. Test uniqueness with two documents, not one.
+
+**Fix:** Migration 036 replaces the index with a partial one on `idempotencyKey`, with a test that shows the collision before and its absence after.

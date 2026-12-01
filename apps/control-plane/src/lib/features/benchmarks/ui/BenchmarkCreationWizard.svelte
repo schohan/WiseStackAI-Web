@@ -28,7 +28,10 @@
 		stepIndex,
 		defaultBenchmarkName,
 		preselectedShortlist,
+		casesNeedImages,
+		shortlistWithoutImageInput,
 	} from "./benchmark-creation-steps";
+	import { modelReadsImages } from "../../../model-image-input";
 	import { listWorkspaceQuickCompares } from "../../../quick-compare-api";
 	import { benchmarkRecordToWorkspaceBenchmark } from "./benchmark-mapper";
 	import { fetchActiveInferenceModelsForSelection } from "../../../find/inference-model-selection";
@@ -113,6 +116,8 @@
 	let datasetWarnings = $state<string[]>([]);
 	let datasetReviewed = $state(true);
 	let includeRetrieverMetrics = $state(false);
+	/** The chosen dataset sends images, so every shortlisted model must read them. */
+	let datasetNeedsImages = $state(false);
 	let judgeModelId = $state("");
 	let runConfig = $state<Omit<BenchmarkConfig, "metrics" | "judge">>({ runsPerSample: 1 });
 	let runParametersText = $state<string>();
@@ -153,6 +158,17 @@
 			reason: step.id === currentStep ? null : benchmarkStepBlockedReason(step.id, stepGate),
 		})),
 	);
+
+	const modelsWithoutImages = $derived(
+		datasetNeedsImages ? shortlistWithoutImageInput(selectedModelIds, allModels, modelReadsImages) : [],
+	);
+
+	function removeModelsWithoutImages() {
+		markDraftEdited();
+		const blind = new Set(modelsWithoutImages.map((model) => model._id));
+		selectedModelIds = new Set([...selectedModelIds].filter((id) => !blind.has(id)));
+		if (selectedModelIds.size === 0) currentStep = "models";
+	}
 
 	const canDiscardDraft = $derived(draftBenchmarkId ? draftStatus === "draft" : draftStarted);
 	const wizardBusy = $derived(submitting || discarding);
@@ -507,6 +523,7 @@
 	async function loadTaskKinds() {
 		if (!selectedDatasetId || selectedDatasetVersion <= 0) {
 			taskKinds = [];
+			datasetNeedsImages = false;
 			return;
 		}
 		try {
@@ -523,6 +540,7 @@
 			datasetWarnings = data.metadata?.warnings ?? [];
 			datasetReviewed = data.metadata?.reviewStatus !== "unreviewed";
 			includeRetrieverMetrics = retrieverMetricsAvailable(samples);
+			datasetNeedsImages = casesNeedImages(samples);
 		} catch {
 			taskKinds = [];
 		}
@@ -784,6 +802,7 @@
 			onClear={clearModelSelection}
 			onMergeSelection={mergeModelSelection}
 			onExtraRowsChange={handleCollectionRowsChange}
+			requireImageInput={datasetNeedsImages}
 		/>
 	{:else if currentStep === "dataset"}
 		{#if draftScenarioId === TICKET_ROUTING_SCENARIO_ID}
@@ -891,6 +910,17 @@
 								<li>{warning}</li>
 							{/each}
 						</ul>
+					{/if}
+					{#if modelsWithoutImages.length > 0}
+						<div role="alert" class="mb-4 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+							<p>
+								This dataset sends images, but {modelsWithoutImages.length === 1 ? "this model can't" : "these models can't"} read them:
+								{modelsWithoutImages.map((model) => model.displayName).join(", ")}.
+							</p>
+							<button type="button" class="btn btn--secondary btn--sm mt-2" disabled={wizardBusy} onclick={removeModelsWithoutImages}>
+								Remove {modelsWithoutImages.length === 1 ? "it" : "them"} from the shortlist
+							</button>
+						</div>
 					{/if}
 					{#if !datasetReviewed}
 						<button
@@ -1008,7 +1038,7 @@
 				<button
 					type="button"
 					class="btn btn--primary"
-					disabled={wizardBusy || !modelsLoaded || !hasReadyDataset || selectedMetrics.length === 0}
+					disabled={wizardBusy || !modelsLoaded || !hasReadyDataset || selectedMetrics.length === 0 || modelsWithoutImages.length > 0}
 					onclick={startRun}
 				>
 					{submitting ? "Submitting…" : "Submit benchmark"}

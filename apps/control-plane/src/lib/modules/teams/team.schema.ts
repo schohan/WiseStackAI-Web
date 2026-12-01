@@ -1,5 +1,4 @@
 import type { ObjectId } from "mongodb";
-import type { OrganizationPlan } from "../organization/organization.schema";
 
 // ── Collection ───────────────────────────────────────────────────────
 
@@ -29,16 +28,6 @@ export interface UpdateTeamInput {
   name?: string;
   description?: string;
 }
-
-// ── Tier limits (teams per org) ──────────────────────────────────────
-// -1 means unlimited
-
-export const TIER_TEAM_LIMITS: Record<OrganizationPlan, number> = {
-  free: 1,
-  team: 3,
-  platform: 10,
-  enterprise: -1,
-};
 
 // ── Error classes ────────────────────────────────────────────────────
 

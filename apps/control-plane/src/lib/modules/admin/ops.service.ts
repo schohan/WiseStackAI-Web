@@ -11,6 +11,7 @@ import {
 } from "../../features/golden-synthesis/workflows/synthesis/golden-synthesis.schema";
 import {
   ExecutionPlaneAdminClient,
+  type ExecutionPlaneHealth,
   type ExecutionPlaneOverview,
 } from "./execution-plane-admin.client";
 import { BenchmarkBackendClient } from "../benchmark-backend-client/benchmark-backend.client";
@@ -35,7 +36,7 @@ import { STAGED_MODELS_COLLECTION } from "../../features/model-registry/workflow
 
 const EXECUTION_RECORD_UNAVAILABLE = "Execution job record is no longer available.";
 
-const ACTIVE_EVAL_STATUSES = new Set<string>(["queued", "running"]);
+const ACTIVE_EVAL_STATUSES = new Set(["queued", "running"] as const);
 const ACTIVE_SYNTHESIS_STATUSES = new Set<string>(["queued", "parsing", "generating"]);
 const ACTIVE_TRIAL_STATUSES = new Set<string>(["queued", "running"]);
 const ACTIVE_REGISTRY_REFRESH_STATUSES = new Set<string>(["queued", "running"]);
@@ -118,8 +119,8 @@ export interface OpsOverview {
   executionPlane: {
     url: string;
     reachable: boolean;
-    healthz: Record<string, unknown> | null;
-    readyz: Record<string, unknown> | null;
+    healthz: ExecutionPlaneHealth | null;
+    readyz: ExecutionPlaneHealth | null;
     error?: string;
     inMemory?: ExecutionPlaneOverview;
   };

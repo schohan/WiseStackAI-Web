@@ -30,7 +30,11 @@ export const GoldenSynthesisResultSchema = z
   })
   .strict();
 
-export type GoldenDraftSample = z.infer<typeof GoldenDraftSampleSchema>;
+/** Parsed draft. `context` and `source_file` arrive as null or absent; both read as optional. */
+export type GoldenDraftSample = Omit<z.infer<typeof GoldenDraftSampleSchema>, "context" | "source_file"> & {
+  context?: string[];
+  source_file?: string;
+};
 export type GoldenSynthesisResult = z.infer<typeof GoldenSynthesisResultSchema>;
 
 export function parseGoldenSynthesisResult(input: unknown): GoldenSynthesisResult {

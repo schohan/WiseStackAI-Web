@@ -14,6 +14,9 @@ export default defineConfig({
     setupFiles: ['./apps/control-plane/src/test/setup.ts'],
     // DB + seed tests (MongoMemoryServer, runBothSeeds) often need > 5s
     testTimeout: 15_000,
+    // Each DB test file starts its own MongoMemoryServer in beforeAll. In a full parallel run,
+    // starting mongod can take longer than the 10s default, which made setup hooks flaky.
+    hookTimeout: 60_000,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'json', 'html'],

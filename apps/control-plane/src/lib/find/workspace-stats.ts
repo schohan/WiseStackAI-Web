@@ -40,10 +40,6 @@ export function isWorkspacePreset(preset: Pick<PresetDocument, "presetKind">): b
 }
 
 /** @deprecated Use {@link isWorkspacePreset}. */
-export function isScenarioWorkspace(scenarioId?: string | null): boolean {
-	return typeof scenarioId === "string" && scenarioId.trim().length > 0;
-}
-
 export function presetDocumentToWorkspace(preset: PresetDocument): ScenarioWorkspace {
 	return {
 		_id: preset._id.toString(),
@@ -61,7 +57,7 @@ export function presetDocumentToWorkspace(preset: PresetDocument): ScenarioWorks
 
 export function filterScenarioWorkspaces(presets: PresetDocument[]): ScenarioWorkspace[] {
 	return presets
-		.filter((p) => p.presetKind === "workspace" || isScenarioWorkspace(p.scenarioId as string | undefined))
+		.filter((p) => p.presetKind === "workspace")
 		.map(presetDocumentToWorkspace);
 }
 

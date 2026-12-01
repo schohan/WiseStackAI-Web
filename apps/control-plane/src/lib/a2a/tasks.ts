@@ -24,7 +24,8 @@ interface TaskDoc {
   resourceId?: string;
   status: TaskStatus;
   result?: unknown;
-  error?: { code: string; message: string };
+  /** Stored as null once a task finishes without an error. */
+  error?: { code: string; message: string } | null;
 }
 
 function json(data: unknown, status = 200): Response {

@@ -86,3 +86,21 @@ export function preselectedShortlist(
 	const models = latest ? resolve(latest.models.map((model) => model.inferenceId)) : [];
 	return models.length > 0 ? { modelIds: models, source: "latest" } : { modelIds: [], source: null };
 }
+
+/** True when any case sends an image, so every model must read images. */
+export function casesNeedImages(samples: ReadonlyArray<{ files?: ReadonlyArray<{ mimeType: string }> }>): boolean {
+	return samples.some((sample) => (sample.files ?? []).some((file) => file.mimeType.startsWith("image/")));
+}
+
+/** Shortlisted models that can't read images, by name, for the Run step's warning. */
+export function shortlistWithoutImageInput<M extends { _id: string; displayName: string }>(
+	selectedIds: Iterable<string>,
+	catalog: readonly M[],
+	readsImages: (model: M) => boolean,
+): M[] {
+	const byId = new Map(catalog.map((model) => [model._id, model]));
+	return [...selectedIds].flatMap((id) => {
+		const model = byId.get(id);
+		return model && !readsImages(model) ? [model] : [];
+	});
+}

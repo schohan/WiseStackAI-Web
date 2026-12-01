@@ -270,20 +270,16 @@ describe("BenchmarkService (Task 4.2 — credits in run)", () => {
         backendClient: backendClient(),
       });
 
-      await expect(
-        service.runBenchmark(evalId, ctx),
-      ).rejects.toThrow(InsufficientCreditsError);
+      const err = await service.runBenchmark(evalId, ctx).catch((e: unknown) => e);
+      expect(err).toBeInstanceOf(InsufficientCreditsError);
+      expect((err as InsufficientCreditsError).balance).toBe(5);
+      expect((err as InsufficientCreditsError).required).toBe(10);
 
-      let err: InsufficientCreditsError | undefined;
-      try {
-        await service.runBenchmark(evalId, ctx);
-      } catch (e: unknown) {
-        if (e instanceof InsufficientCreditsError) err = e;
-        else throw e;
-      }
-      expect(err).toBeDefined();
-      expect(err!.balance).toBe(5);
-      expect(err!.required).toBe(10);
+      // The run is marked failed with a credits reason, and nothing was charged.
+      const failed = await new BenchmarkRepository(db, testOrgId).findById(evalId);
+      expect(failed?.status).toBe("failed");
+      expect(failed?.errorMessage?.toLowerCase()).toContain("credit");
+      expect(await new BillingRepository(db, testOrgId).getBalance()).toBe(5);
     });
 
     it("deducts credits on success and records usage with benchmarkId", async () => {
@@ -329,20 +325,16 @@ describe("BenchmarkService (Task 4.2 — credits in run)", () => {
           backendClient: backendClient(),
         });
         await service.runBenchmark(evalId, ctx);
-        let sawFailure = false;
-        for (let i = 0; i < 50; i++) {
-          try {
-            await service.syncFromBackend(evalId, ctx);
-          } catch (err) {
-            if (err instanceof Error && err.message.includes("Simulated failure")) {
-              sawFailure = true;
-              break;
-            }
-            throw err;
-          }
-          await new Promise((r) => setTimeout(r, 80));
+        // Saving the results fails: sync marks the run failed and refunds instead of throwing.
+        let status = "";
+        for (let i = 0; i < 50 && status !== "failed"; i++) {
+          status = (await service.syncFromBackend(evalId, ctx))?.status ?? "";
+          if (status !== "failed") await new Promise((r) => setTimeout(r, 80));
         }
-        expect(sawFailure).toBe(true);
+        expect(status).toBe("failed");
+        expect(saveResultsSpy).toHaveBeenCalled();
+        const failed = await new BenchmarkRepository(db, testOrgId).findById(evalId);
+        expect(failed?.failureSource).toBe("result_persist");
 
         const billingRepo = new BillingRepository(db, testOrgId);
         const balance = await billingRepo.getBalance();

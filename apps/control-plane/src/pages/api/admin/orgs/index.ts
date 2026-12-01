@@ -8,10 +8,12 @@ import {
   SlugConflictError,
 } from "../../../../lib/modules/organization/organization.service";
 import type { OrganizationPlan } from "../../../../lib/modules/organization/organization.schema";
+import { CUSTOMER_PLANS } from "../../../../lib/features/billing/workflows/accounts/plan-config";
 
 export const prerender = false;
 
-const VALID_PLANS: OrganizationPlan[] = ["free", "team", "platform", "enterprise"];
+/** Plans an admin can create an organisation on (legacy ids are only read, never written). */
+const VALID_PLANS: readonly OrganizationPlan[] = CUSTOMER_PLANS;
 
 function jsonResponse(data: unknown, status = 200): Response {
   return new Response(JSON.stringify(data), {

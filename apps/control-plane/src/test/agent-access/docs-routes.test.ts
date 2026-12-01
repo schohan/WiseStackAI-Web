@@ -1,10 +1,10 @@
 import { fileURLToPath } from "node:url";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { dev, type DevServer } from "astro";
+import { dev } from "astro";
 import { listCapabilities } from "../../lib/agent-access/catalog.js";
 
 describe("public docs routes", () => {
-  let server: DevServer;
+  let server: Awaited<ReturnType<typeof dev>>;
   let origin: string;
 
   beforeAll(async () => {

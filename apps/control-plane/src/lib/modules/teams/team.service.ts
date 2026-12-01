@@ -2,10 +2,9 @@ import { type Db, ObjectId } from "mongodb";
 import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import type { MembershipDoc } from "../../middleware/rbac";
-import type { OrganizationPlan } from "../organization/organization.schema";
 import { TeamRepository } from "./team.repository";
+import { effectiveLimitsForOrg, limitReached } from "../../features/billing/workflows/accounts/effective-limits";
 import {
-  TIER_TEAM_LIMITS,
   type CreateTeamInput,
   type UpdateTeamInput,
   type TeamDocument,
@@ -195,19 +194,9 @@ export class TeamService {
   }
 
   private async checkTeamLimit(): Promise<void> {
-    const org = await this.db
-      .collection("organizations")
-      .findOne({ _id: this.orgId });
-
-    if (!org) return;
-
-    const plan = org.plan as OrganizationPlan;
-    const limit = TIER_TEAM_LIMITS[plan];
-
+    const limit = (await effectiveLimitsForOrg(this.db, this.orgId)).maxTeams;
     if (limit === -1) return;
-
-    const currentCount = await this.repo.countByOrg();
-    if (currentCount >= limit) {
+    if (limitReached(limit, await this.repo.countByOrg())) {
       throw new TeamLimitError(limit);
     }
   }

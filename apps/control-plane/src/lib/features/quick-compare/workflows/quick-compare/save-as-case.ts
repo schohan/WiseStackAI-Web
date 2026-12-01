@@ -1,8 +1,9 @@
 import { type Db, ObjectId } from "mongodb";
-import { suggestFieldSchema, type DatasetTaskType } from "../../../../dataset-task-types";
+import { datasetTaskTypeLabel, suggestFieldSchema, type DatasetTaskType } from "../../../../dataset-task-types";
 import { GoldenDatasetService } from "../../../golden-datasets/workflows/datasets/golden-dataset.service";
 import {
   DatasetFormatError,
+  DatasetNameConflictError,
   type GoldenDatasetDocument,
   type GoldenDatasetSample,
   type JsonValue,
@@ -26,6 +27,19 @@ export class SaveAsCaseError extends Error {
   constructor(message: string) {
     super(message);
     this.name = "SaveAsCaseError";
+  }
+}
+
+/** The chosen name already belongs to a dataset of a different kind. */
+export class SaveAsCaseConflictError extends SaveAsCaseError {
+  constructor(
+    message: string,
+    readonly datasetId: string,
+    readonly datasetName: string,
+    readonly taskType?: string,
+  ) {
+    super(message);
+    this.name = "SaveAsCaseConflictError";
   }
 }
 
@@ -73,30 +87,63 @@ export async function saveQuickCompareAsCase(
     if (!ObjectId.isValid(input.datasetId)) throw new SaveAsCaseError("Pick a dataset.");
     const dataset = await service.getDataset(new ObjectId(input.datasetId));
     if (!dataset) throw new SaveAsCaseError("That dataset was not found.");
-    if (dataset.taskType && dataset.taskType !== input.taskType) {
-      throw new SaveAsCaseError("That dataset tests something else. Pick a dataset of the same kind or create one.");
-    }
-    try {
-      return await service.appendSamples(dataset._id, [sample], ctx);
-    } catch (err) {
-      if (err instanceof DatasetFormatError) throw new SaveAsCaseError("This Quick Compare run is already saved in that dataset.");
-      throw err;
-    }
+    return appendCase(service, dataset, sample, input.taskType, ctx);
   }
   const name = input.newDatasetName?.trim();
   if (!name) throw new SaveAsCaseError("Name the new dataset.");
+  const scope = trial.teamId ? "team" : "org";
+  const teamId = trial.teamId ?? null;
+  const existing = await service.findActiveByName(scope, name, teamId);
+  if (existing) return appendCase(service, existing, sample, input.taskType, ctx);
   const taskType: DatasetTaskType = input.taskType;
-  return service.createDataset(
-    {
-      scope: trial.teamId ? "team" : "org",
-      teamId: trial.teamId?.toString() ?? null,
-      name,
-      format: "json",
-      taskType,
-      // Extraction datasets score field by field; start from the fields in the expected answer.
-      ...(taskType === "field_extraction" ? { fieldSchema: suggestFieldSchema([sample]) } : {}),
-    },
-    [sample],
-    ctx,
-  );
+  try {
+    return await service.createDataset(
+      {
+        scope,
+        teamId: teamId?.toString() ?? null,
+        name,
+        format: "json",
+        taskType,
+        // Extraction datasets score field by field; start from the fields in the expected answer.
+        ...(taskType === "field_extraction" ? { fieldSchema: suggestFieldSchema([sample]) } : {}),
+      },
+      [sample],
+      ctx,
+    );
+  } catch (err) {
+    if (!(err instanceof DatasetNameConflictError)) throw err;
+    const raced = await service.findActiveByName(scope, name, teamId);
+    if (!raced) {
+      throw new SaveAsCaseConflictError(
+        `A dataset named "${name}" already exists. Choose that dataset, or use a different name.`,
+        "",
+        name,
+      );
+    }
+    return appendCase(service, raced, sample, input.taskType, ctx);
+  }
+}
+
+async function appendCase(
+  service: GoldenDatasetService,
+  dataset: GoldenDatasetDocument,
+  sample: GoldenDatasetSample,
+  taskType: SaveAsCaseTaskType,
+  ctx: { actorId: ObjectId; headers: Headers },
+): Promise<GoldenDatasetDocument> {
+  if (dataset.taskType && dataset.taskType !== taskType) {
+    const kind = datasetTaskTypeLabel(dataset.taskType) ?? "a different kind of test";
+    throw new SaveAsCaseConflictError(
+      `A dataset named "${dataset.name}" already exists (${kind}). Choose that dataset, or use a different name.`,
+      dataset._id.toString(),
+      dataset.name,
+      dataset.taskType,
+    );
+  }
+  try {
+    return await service.appendSamples(dataset._id, [sample], ctx);
+  } catch (err) {
+    if (err instanceof DatasetFormatError) throw new SaveAsCaseError("This Quick Compare run is already saved in that dataset.");
+    throw err;
+  }
 }
