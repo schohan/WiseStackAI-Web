@@ -7,6 +7,7 @@ import {
 	STAGED_MODELS_COLLECTION,
 	type ModelDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
+import { uniqueIds, workspaceOwnerFor } from "../../../../modules/notification/notification-recipients";
 import { NotificationService } from "../../../../modules/notification/notification.service";
 import { ComplianceService } from "../../../../modules/compliance/compliance.service";
 import { isFunctionalRecheckEnabled } from "../../../benchmarks/workflows/runs/benchmark-governance.schema";
@@ -322,13 +323,23 @@ export async function createAlert(
 	const href = alert.presetId
 		? `/app/workspaces/${alert.presetId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}`
 		: "/app/workspaces";
+	// The workspace owner and whoever turned drift watch on, when the org sends drift alerts in-app.
+	const watched = inApp
+		? await db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).findOne(
+				{ _id: alert.benchmarkId, organizationId: alert.organizationId },
+				{ projection: { driftWatch: 1 } },
+			)
+		: null;
+	const recipients = inApp
+		? uniqueIds([...(await workspaceOwnerFor(db, alert.organizationId, alert.presetId)), watched?.driftWatch?.enabledBy])
+		: [];
 	await new NotificationService(db, alert.organizationId).publish({
 		eventType: "drift.alert.created",
 		title: "Drift detected",
 		message: alert.message,
 		href,
 		severity: alert.severity,
-		inApp,
+		recipients,
 		data: { alertId: alert._id.toString(), benchmarkId: alert.benchmarkId.toString(), presetId: alert.presetId?.toString() },
 	});
 	await new AuditLogRepository(db).log(createAuditEntry({

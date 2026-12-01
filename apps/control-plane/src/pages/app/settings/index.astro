@@ -3,6 +3,7 @@ import SettingsLayout from "../../../layouts/SettingsLayout.astro";
 import ChangePasswordSection from "../../../components/app/ChangePasswordSection.svelte";
 import DeleteAccountSection from "../../../components/app/DeleteAccountSection.svelte";
 import ThemePreference from "../../../components/app/ThemePreference.svelte";
+import NotificationPreferences from "../../../components/app/NotificationPreferences.svelte";
 import { ObjectId } from "mongodb";
 import { AUTH_COLLECTIONS } from "../../../lib/modules/auth/auth.schema";
 import { parseTheme } from "../../../lib/theme";
@@ -117,6 +118,7 @@ const formattedCurrentRole = ctx.currentRoleName ? formatRoleName(ctx.currentRol
 					</section>
 					{canChangePassword && <ChangePasswordSection client:load />}
 					<ThemePreference client:load initial={initialTheme} />
+					{ctx.orgId && <NotificationPreferences client:load orgId={ctx.orgId} />}
 					{showDeleteAccount && <DeleteAccountSection client:load />}
 				</>
 			)}

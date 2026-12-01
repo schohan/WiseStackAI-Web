@@ -56,6 +56,7 @@ export const AUDIT_ACTIONS = [
   "preset.update",
   "preset.delete",
   "preset.prompt_pin",
+  "preset.owner_transfer",
 
   // Model collection CRUD
   "collection.create",

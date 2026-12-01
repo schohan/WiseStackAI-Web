@@ -1,4 +1,5 @@
 <script lang="ts">
+	import WorkspaceOwnerSection from "./WorkspaceOwnerSection.svelte";
 	import FindModelsWorkspaceLayout from "./FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "./WorkspaceTabPanel.svelte";
 	import WorkloadProfileEditor from "../finops/WorkloadProfileEditor.svelte";
@@ -227,6 +228,8 @@
 					{/if}
 				</form>
 			</section>
+
+			<WorkspaceOwnerSection {orgId} {workspaceId} {currentUserId} />
 
 			<!-- Team / members -->
 			<section class="card p-5">

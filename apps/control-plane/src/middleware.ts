@@ -12,6 +12,7 @@ import {
 import { requireAuth, resolveTenantContext } from './lib/middleware';
 import { guardBenchmarksApi } from './lib/features/benchmarks/workflows/runs/benchmark-access';
 import { assertNoLegacyEnv } from './lib/legacy-env';
+import { PUBLIC_HEALTH_PATHS } from './lib/health/health';
 
 let initialized = false;
 
@@ -28,6 +29,8 @@ export const onRequest = defineMiddleware(async (context, next) => {
     requestIdFromHeader(context.request.headers.get('x-request-id')) ?? randomUUID();
 
   const response = await withRequestContext(async () => {
+    // Health probes answer for themselves; readiness reports the database itself.
+    if (PUBLIC_HEALTH_PATHS.has(context.url.pathname)) return next();
     if (context.url.pathname.startsWith('/api/')) {
       try {
         await ensureMongoConnected();

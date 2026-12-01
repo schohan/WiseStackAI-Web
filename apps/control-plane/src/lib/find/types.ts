@@ -118,6 +118,12 @@ export interface ScenarioWorkspace {
 		name: string | null;
 		email: string | null;
 	};
+	/** Who answers for the workspace (its creator until transferred). */
+	ownerId?: string;
+	owner?: {
+		name: string | null;
+		email: string | null;
+	};
 	/** Lifecycle status; absent is treated as "active". */
 	status?: "active" | "archived";
 	createdAt: string;

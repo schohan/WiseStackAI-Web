@@ -65,24 +65,27 @@ async function main(): Promise<void> {
     const pending = sorted.filter((s) => !appliedVersions.has(s.version));
 
     if (pending.length === 0) {
-      console.log("[run-seeds] All seeds already applied — nothing to do.");
-      return;
+      console.log("[run-seeds] All seeds already applied.");
+    } else {
+      console.log(`[run-seeds] ${pending.length} pending seed(s) to apply …`);
+
+      for (const seed of pending) {
+        console.log(`[run-seeds] Running ${seed.version} — ${seed.name}`);
+        await seed.run(db);
+        await seedsCol.insertOne({
+          name: seed.name,
+          version: seed.version,
+          appliedAt: new Date(),
+        });
+        console.log(`[run-seeds] Completed ${seed.version}.`);
+      }
+
+      console.log("[run-seeds] All seeds applied successfully.");
     }
 
-    console.log(`[run-seeds] ${pending.length} pending seed(s) to apply …`);
-
-    for (const seed of pending) {
-      console.log(`[run-seeds] Running ${seed.version} — ${seed.name}`);
-      await seed.run(db);
-      await seedsCol.insertOne({
-        name: seed.name,
-        version: seed.version,
-        appliedAt: new Date(),
-      });
-      console.log(`[run-seeds] Completed ${seed.version}.`);
-    }
-
-    console.log("[run-seeds] All seeds applied successfully.");
+    // Roles and permissions always follow rbac.schema.ts, so a new permission needs no new seed.
+    console.log("[run-seeds] Syncing roles and permissions from rbac.schema.ts …");
+    await seed016RbacSync.run(db);
   } finally {
     await client.close();
     console.log("[run-seeds] Connection closed.");

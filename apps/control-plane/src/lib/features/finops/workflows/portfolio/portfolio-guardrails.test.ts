@@ -77,6 +77,7 @@ function workspace(
     workspaceName: name,
     teamId: null,
     teamName: null,
+    owner: { userId: new ObjectId().toString(), label: null },
     taskType,
     approvedModel: {
       benchmarkId: new ObjectId().toString(),

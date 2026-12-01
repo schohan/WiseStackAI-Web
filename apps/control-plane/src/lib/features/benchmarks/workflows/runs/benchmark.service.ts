@@ -114,6 +114,7 @@ import type { WorkloadProfileDocument } from "../../../finops/workflows/portfoli
 import { WorkloadProfileService } from "../../../finops/workflows/portfolio/workload-profile.service";
 import { CostGuardrailService } from "../../../finops/workflows/portfolio/cost-guardrail.service";
 import type { RunModelRunner } from "../../../../modules/platform-models/run-model";
+import { approversFor, uniqueIds, workspaceOwnerFor } from "../../../../modules/notification/notification-recipients";
 import { QuickCompareRepository } from "../../../quick-compare/workflows/quick-compare/quick-compare.repository";
 import { InferenceRegistryService } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import {
@@ -1393,9 +1394,19 @@ export class BenchmarkService {
       },
     }[status];
     try {
+      // A proposal goes to the approvers (who can't mute it) and the owner, never the proposer;
+      // an outcome goes back to the proposer and the owner, never the reviewer.
+      const owner = await workspaceOwnerFor(this.db, this.orgId, benchmark.presetId);
+      const approvers = status === "proposed" ? await approversFor(this.db, this.orgId, benchmark.teamId) : [];
+      const recipients =
+        status === "proposed"
+          ? uniqueIds([...approvers, ...owner], [proposal.proposedBy])
+          : uniqueIds([proposal.proposedBy, ...owner], [proposal.reviewedBy]);
       await new NotificationService(this.db, this.orgId).publish({
         eventType: `benchmark.decision.${status}`,
         ...copy,
+        recipients,
+        mandatoryRecipients: uniqueIds(approvers, [proposal.proposedBy]),
         href: benchmark.presetId
           ? noBenchmark
             ? `/app/workspaces/${benchmark.presetId}/decide`
@@ -2211,7 +2222,8 @@ export class BenchmarkService {
         ? `/app/workspaces/${benchmark.presetId}/benchmark/${benchmarkId}`
         : `/app/benchmarks/${benchmarkId}`,
       severity: "info",
-      inApp: false,
+      // Whoever started the latest run hears that it finished.
+      recipients: uniqueIds([benchmark.spendActorId ?? benchmark.createdBy]),
       data: { benchmarkId: benchmarkId.toString(), presetId: benchmark.presetId?.toString() },
       webhookIdempotencyKey: `benchmark:${benchmarkId}:completed`,
     });

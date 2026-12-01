@@ -163,6 +163,12 @@
 >
 	<WorkspaceStageBar {orgId} {workspaceId} current="overview" {showBenchmarks} {showQuickCompare} {benchmarks} quickCompares={matches} {hasPinnedPrompt} actions={createActions} />
 	<WorkspaceTabPanel>
+		{#if workspace?.owner}
+			<p class="mb-3 text-sm text-slate-600 dark:text-slate-300">
+				Owner: <span class="font-medium text-slate-900 dark:text-white">{workspace.owner.name ?? workspace.owner.email}</span>
+				· <a class="link" href={FIND_ROUTES.workspaceSettings(workspaceId)}>Transfer</a>
+			</p>
+		{/if}
 		{#if showChecklist}
 			<NextStepChecklist {checklist} readOnly={archived || !canRunBenchmarks} />
 		{/if}

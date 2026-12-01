@@ -8,6 +8,7 @@ import {
   type ModelDocument,
 } from "../../../model-registry/workflows/catalog/model-registry.schema";
 import { AuditLogRepository } from "../../../../modules/audit/audit.repository";
+import { AUTH_COLLECTIONS } from "../../../../modules/auth/auth.schema";
 import type { DecisionWithoutBenchmark } from "./benchmark-governance.schema";
 
 // ── Types ────────────────────────────────────────────────────────────
@@ -256,7 +257,7 @@ export class DecisionHistoryService {
 
   private async resolveUserName(userId: ObjectId): Promise<string | null> {
     const user = await this.db
-      .collection("user")
+      .collection(AUTH_COLLECTIONS.users)
       .findOne({ _id: userId }, { projection: { name: 1, email: 1 } });
 
     if (!user) return null;

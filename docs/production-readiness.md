@@ -16,6 +16,13 @@ Review of the application checkout on November 23, 2026. Use this alongside the 
 - Alert on request errors, dependency readiness, stuck jobs, provider failures, and billing webhook retries. Use run IDs to correlate activity across both planes and check that logs exclude secrets and sensitive dataset content.
 - Assign a cutover owner, an incident contact, and explicit rollback conditions. Record the tested web artifact and Execution Plane image together.
 
+## Release gate status (December 1, 2026)
+
+- CI: `.github/workflows/web.yml` runs the type check, build, unit tests, contract checksums and mock isolation, plus a Playwright smoke job (health probes, sign-in, login hydration) against a fresh MongoDB. `.github/workflows/python-api.yml` covers the Execution Plane.
+- Public probes: `GET /api/healthz` (liveness, never touches dependencies) and `GET /api/readyz` (pings MongoDB, 503 when it can't). Neither needs a session or reveals anything about the deployment.
+- Staging acceptance checklist: [release/staging-acceptance.md](release/staging-acceptance.md).
+- Org provider credentials: security design draft in [03-modules/provider-connections/security-design.md](03-modules/provider-connections/security-design.md).
+
 ## Environment variables to set at deploy
 
 **Renamed.** Both planes refuse to start while an old name is set, and the error names the replacement.

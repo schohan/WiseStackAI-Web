@@ -161,7 +161,7 @@ describe("Decision Governance", () => {
       datasetId: new ObjectId(), name: "Ready to select", status: "completed", createdAt: new Date(),
       recommendations: { recommendations: [{ tier: "balanced", modelId: String(modelId), projectedMonthlyCostUsd: 125 }] },
     });
-    await db.collection("user").insertOne({ _id: actorId, name: "Decision Owner" });
+    await db.collection("users").insertOne({ _id: actorId, name: "Decision Owner" });
     const benchmarks = new BenchmarkService(db, orgId);
     const history = new DecisionHistoryService(db, orgId);
 

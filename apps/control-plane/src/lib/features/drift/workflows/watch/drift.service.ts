@@ -157,7 +157,7 @@ export class DriftService {
 			message: alert.message,
 			href: alert.presetId ? `/app/workspaces/${alert.presetId}/benchmark/${alert.benchmarkId}?driftAlert=${alert._id}` : "/app/workspaces",
 			severity: alert.severity,
-			inApp: false,
+			recipients: [],
 			data: { alertId: alert._id.toString(), status: alert.status },
 		});
 	}

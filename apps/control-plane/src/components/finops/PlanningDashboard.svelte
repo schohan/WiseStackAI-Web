@@ -12,6 +12,7 @@
 		workspaceName: string;
 		teamId: string | null;
 		teamName: string | null;
+		owner?: { userId: string; label: string | null } | null;
 		taskType: string;
 		approvedModel: { modelName: string; tier: string } | null;
 		workloadProfile: { name: string; scope: string } | null;
@@ -198,7 +199,7 @@
 					<div class="flex flex-wrap items-start justify-between gap-3">
 						<div>
 							<a class="font-semibold text-brand-600 hover:underline dark:text-brand-400" href={`/app/workspaces/${workspace.workspaceId}`}>{workspace.workspaceName}</a>
-							<p class="text-xs text-slate-500">{workspace.teamName ?? "Organization"} · {workspace.taskType}</p>
+							<p class="text-xs text-slate-500">{workspace.teamName ?? "Organization"} · {workspace.taskType}{#if workspace.owner?.label} · Owner: {workspace.owner.label}{/if}</p>
 						</div>
 						<div class="text-right text-sm">
 							<p class="font-semibold text-slate-900 dark:text-white">{usd(workspace.projectedEconomics?.projectedMonthlyCostUsd)}/mo</p>

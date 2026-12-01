@@ -18,6 +18,7 @@ export const WEBHOOK_EVENT_TYPES = [
 	"benchmark.decision.proposed",
 	"benchmark.decision.approved",
 	"benchmark.decision.rejected",
+	"workspace.owner_changed",
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENT_TYPES)[number];

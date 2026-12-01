@@ -1,0 +1,105 @@
+name: Web control plane
+
+on:
+  push:
+  pull_request:
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: Type check, build, unit and contract tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Type check
+        run: pnpm astro check
+      - name: Build
+        run: pnpm build
+      - name: Unit tests
+        # MongoMemoryServer downloads its mongod binary on first use; the hook timeout in
+        # vitest.config.ts allows for it.
+        run: pnpm test:run
+      - name: Contract checksums
+        run: pnpm test:contracts
+      - name: Execution-plane mock isolation
+        run: pnpm check:isolation
+
+  smoke:
+    name: Browser smoke (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    services:
+      mongo:
+        image: mongo:7.0
+        ports:
+          - 27017:27017
+        options: >-
+          --health-cmd "mongosh --quiet --eval 'db.adminCommand({ping: 1})'"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      # CI-only values for a throwaway database. Not secrets.
+      NODE_ENV: production
+      DATABASE_URL: mongodb://localhost:27017/wisestackai-ci
+      BETTER_AUTH_URL: http://localhost:4321
+      PUBLIC_BETTER_AUTH_URL: http://localhost:4321
+      BETTER_AUTH_SECRET: ci-only-auth-secret-not-used-anywhere-else
+      BETTER_AUTH_TRUSTED_ORIGINS: http://localhost:4321
+      SUPERADMIN_EMAIL: superadmin@ci.local
+      SUPERADMIN_PASSWORD: ci-only-superadmin-password
+      INTERNAL_SERVICE_TOKEN: ci-only-internal-token
+      EXECUTION_PLANE_URL: http://localhost:8001
+      BENCHMARK_BACKEND_URL: http://localhost:8001
+      PLAYWRIGHT_BASE_URL: http://localhost:4321
+      HOST: 127.0.0.1
+      PORT: "4321"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10.33.0
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      - name: Install Chromium
+        run: pnpm exec playwright install --with-deps chromium
+      - name: Build
+        run: pnpm build
+      - name: Migrate and seed
+        run: |
+          pnpm db:migrate
+          pnpm db:seed
+          pnpm exec tsx scripts/seed-test-users.ts
+      - name: Start mock execution plane and app
+        run: |
+          nohup pnpm exec tsx test/support/execution-plane/src/server.ts > mock.log 2>&1 &
+          nohup node apps/control-plane/dist/server/entry.mjs > app.log 2>&1 &
+          for i in $(seq 1 60); do
+            curl -sf http://localhost:4321/api/readyz && exit 0
+            sleep 2
+          done
+          echo "App did not become ready"; tail -50 app.log; exit 1
+      - name: Smoke tests
+        run: pnpm exec playwright test test/e2e/smoke.spec.ts test/e2e/login-hydration.spec.ts
+      - name: Logs on failure
+        if: failure()
+        run: |
+          tail -100 app.log || true
+          tail -50 mock.log || true

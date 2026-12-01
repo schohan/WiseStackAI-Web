@@ -788,3 +788,124 @@ Asked: fix the known gaps and the problems that predate this work, with tests.
   - Production itself: the env var renames still have to be made where the services are deployed, and the startup check now enforces it.
   - The wizard reads the first 100 cases to decide whether a dataset sends images; the server-side run check still covers larger datasets.
 
+
+# PRD v3 Phase 0: release gate and foundations
+Source: `docs/00-product/prd-v3-gap-review-and-rollout-plan.md` §3.3 Phase 0. Exit: CI green on both planes, a written staging checklist, docs that match the code.
+
+## 1. Release gate
+- [x] Web CI workflow (`.github/workflows/web.yml`) on push and pull request:
+  - pnpm install with a pinned Node version;
+  - `astro check`, `pnpm build`, `pnpm test:run`, `pnpm test:contracts` and `pnpm check:isolation`.
+- [x] Playwright smoke job in CI:
+  - MongoDB service, migrations, seeded test users, the built app and the TS mock execution plane;
+  - runs the login and hydration spec only, since the rest need live data and providers.
+- [x] Public health endpoints:
+  - `GET /api/healthz`: liveness, with no auth and no detail beyond `ok`;
+  - `GET /api/readyz`: pings MongoDB and returns 200 or 503, with no versions, hosts or tenant data.
+  - Tests for both.
+- [x] `docs/release/staging-acceptance.md`: a pass/fail checklist with owners, covering:
+  - tenant and role boundaries;
+  - dataset generation and commit;
+  - live benchmark and Quick Compare runs;
+  - provider failure and cancellation;
+  - billing webhooks (if live billing is in scope);
+  - audit events;
+  - account deletion;
+  - backup restore and rollback.
+  - Link it from `production-readiness.md`.
+
+## 2. Workspace owner
+- [x] `ownerId` on workspaces (presets with `presetKind: "workspace"`). It defaults to the creator; migration 037 sets owner = creator.
+- [x] Transfer ownership: `PUT /api/orgs/:orgId/presets/:presetId/owner`.
+  - Allowed for the current owner or an org/team admin, and the new owner must be an active member with access to the workspace.
+  - Audit-logged.
+- [x] When a member is removed or deactivated, the workspaces they own move to the person removing them.
+  - Audit-logged, and the new owner is notified in-app.
+- [x] Show the owner on the workspace overview and settings, with a "Transfer ownership" control. Show it in the portfolio rows.
+
+## 3. Notification recipients and preferences
+- [x] Add a recipient resolver, replacing the fan-out to every org member. Each event names its recipients:
+
+  | Event | Recipients |
+  | --- | --- |
+  | Decision proposed | Members who hold `benchmark.approve` for the workspace's team or org, plus the workspace owner; never the proposer |
+  | Decision approved or rejected | The proposer and the workspace owner |
+  | Drift alerts | The workspace owner and whoever turned drift watch on |
+  | Benchmark lifecycle | Whoever started the run |
+  | Ownership transferred | The new owner |
+
+- [x] Per-user preferences:
+  - a `notificationPreferences` collection (`userId`, `organizationId`, muted event types);
+  - `GET` and `PUT /api/me/notification-preferences`;
+  - a "Notifications" section on the profile settings page.
+  - Mandatory events (decision proposed to an approver) can't be muted.
+- [x] Webhooks are unchanged: they still receive every subscribed event.
+
+## 4. One permission and flag inventory
+- [x] Generate `docs/03-modules/rbac/permission-and-flag-inventory.md` from `rbac.schema.ts` and `system-config.schema.ts`. It covers every permission, the roles that hold it, every feature flag, its kind (plan or release) and its plan defaults.
+- [x] Add a unit test that fails when the doc is out of date.
+- [x] `pnpm db:seed` now runs the RBAC sync (seed 016) on every run, so a new permission needs no seed of its own; tested.
+
+## 5. Docs and design
+- [x] Reconcile `main-modules-summary.md` and `unimplemented-modules.md` with the code (compliance, notification, report and webhook are built), and record what's left per module.
+- [x] Add a security design note for org provider credentials (UC-0.8). It covers KMS envelope encryption, per-job credentials with a TTL under 1 hour, rotation, redaction in logs and traces, and threat notes. Design only, so the review can start early.
+
+## Out of scope / decide separately
+- **Decisions collection.** The gap review recommends a dedicated decisions collection that merges baseline approval with decision approval. On 2026-11-30 you chose to keep decisions on benchmarks (Phase 7, option A). I'd leave that choice in place for Phase 0 and revisit it with UC-1.18 (the full approval workflow).
+
+## Verify
+- [x] Unit tests for the health endpoints, owner transfer and reassignment, the recipient resolver and preferences, the inventory doc check and the permission sync seed.
+- [x] Full Vitest run, type check, Python, contracts, isolation, and the Playwright smoke run locally.
+- [x] Browser:
+  - transfer a workspace;
+  - propose a decision and confirm only the approver and owner get it;
+  - mute an event type.
+
+## Review
+- **Tests:**
+  - Unit tests: 1,215 pass.
+  - Type check: 0 errors.
+  - Python: 171 pass.
+  - Contracts and isolation checks pass.
+  - New tests cover:
+    - health probes;
+    - ownership (fallback, candidates, who may transfer, invalid owners, reassignment on leaving, no move while still a member);
+    - recipients (approvers by org and team, de-duplication, mutes versus mandatory, unread and mark-all-read);
+    - decision recipients end to end;
+    - the inventory doc check;
+    - the RBAC sync.
+- **Release gate:**
+  - `.github/workflows/web.yml` runs the type check, build, unit tests, contracts and isolation, plus a Playwright smoke job.
+  - The smoke job uses a MongoDB service, migrate, seed, the test-user fixtures, the built app and the TS mock. It runs the health probes, a seeded sign-in and the login hydration spec.
+  - Rehearsed locally against a throwaway database: migrate, seed, start, ready and sign-in work. The workflow itself hasn't run on GitHub yet.
+  - `.nvmrc` pins Node 24, and the workflow pins pnpm 10.33.0.
+  - `/api/healthz` and `/api/readyz` bypass the middleware's database gate, so liveness answers even when MongoDB is down.
+- **Workspace owner:**
+  - `ownerId` defaults to the creator for new workspaces; migration 037 backfills existing ones (applied locally).
+  - Transfer is allowed for the owner, an org admin, or a team admin of the workspace's team, to an active member who can see the workspace. It is audit-logged and notifies the new owner.
+  - When someone leaves the org (deactivated or removed, with no active membership left), their workspaces go to whoever removed them.
+  - The owner shows on the overview, in settings (with transfer) and in portfolio rows.
+- **Notifications:**
+  - The org-wide fan-out is replaced by per-event recipients (see `docs/03-modules/unimplemented-modules.md`). Per-user muting is per org, and requests to approve are mandatory for approvers.
+  - **Found and fixed:** in-app notifications were stored but never shown. The header bell had nothing behind it, and there were no list or read routes. Added `/api/orgs/:orgId/notifications` (list, unread count, mark read) and a working bell.
+- **Inventory:**
+  - `docs/03-modules/rbac/permission-and-flag-inventory.md` is generated by `pnpm docs:inventory`, and a test fails when it is out of date.
+  - The RBAC sync runs on every `db:seed`.
+- **Docs:**
+  - Staging acceptance checklist: `docs/release/staging-acceptance.md`.
+  - Provider credentials security design: `docs/03-modules/provider-connections/security-design.md`.
+  - Module status reconciled: compliance, notification, report and webhook are now "Partial", with what's left.
+  - `production-readiness.md` links all of these.
+- **Also fixed:** decision history looked up user names in a `user` collection; the auth collection is `users`, so "selected by" names never resolved.
+- **Browser (org2):**
+  - Admin transferred the workspace to org2-user1 in settings. User1's bell showed "You own a workspace", and the overview showed them as owner.
+  - User1 muted "decision approved" in Settings, then proposed GPT-5.4 Mini without a benchmark. Only the admin (approver) got the request, not user1.
+  - The admin approved, and user1 got nothing because of the mute.
+- **Not covered:**
+  - Playwright in a browser here: Chromium isn't installed on this machine. The health-probe smoke test passed; the browser tests run in CI.
+  - The GitHub workflows themselves until the branch is pushed.
+- **Local test data:**
+  - The workspace is now owned by org2-user1.
+  - A second approved no-benchmark decision (GPT-5.4 Mini) exists.
+  - org2-user1 has "decision approved" muted.
+

@@ -1,7 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { WebhookService } from "../webhook/webhook.service";
 import type { WebhookEventType } from "../webhook/webhook.schema";
-import { MEMBERSHIPS_COLLECTION, type MembershipDocument } from "../membership/membership.schema";
+import { unmutedRecipients } from "./notification-preferences";
 
 export const NOTIFICATIONS_COLLECTION = "notifications";
 
@@ -24,6 +24,11 @@ export class NotificationService {
 		private orgId: ObjectId,
 	) {}
 
+	/**
+	 * Sends an event in-app to the named recipients and to subscribed webhooks. Recipients who
+	 * muted the event type are skipped unless they are also listed as mandatory. An empty
+	 * recipient list sends the event to webhooks only.
+	 */
 	async publish(input: {
 		eventType: WebhookEventType;
 		title: string;
@@ -31,28 +36,25 @@ export class NotificationService {
 		href: string;
 		severity: NotificationDocument["severity"];
 		data: Record<string, unknown>;
-		inApp?: boolean;
+		recipients: ObjectId[];
+		/** Recipients who can't mute this delivery, e.g. an approver asked to review. */
+		mandatoryRecipients?: ObjectId[];
 		webhookIdempotencyKey?: string;
 	}): Promise<void> {
-		if (input.inApp !== false) {
-			const memberships = await this.db.collection<MembershipDocument>(MEMBERSHIPS_COLLECTION)
-				.find({ organizationId: this.orgId, status: { $nin: ["deactivated", "deleted"] } })
-				.project({ userId: 1 })
-				.toArray();
-			const userIds = [...new Map(memberships.map(({ userId }) => [userId.toString(), userId])).values()];
-			if (userIds.length) {
-				const createdAt = new Date();
-				await this.db.collection(NOTIFICATIONS_COLLECTION).insertMany(userIds.map((userId) => ({
-					organizationId: this.orgId,
-					userId,
-					eventType: input.eventType,
-					title: input.title,
-					message: input.message,
-					href: input.href,
-					severity: input.severity,
-					createdAt,
-				})));
-			}
+		const unique = [...new Map(input.recipients.map((id) => [id.toString(), id])).values()];
+		const userIds = await unmutedRecipients(this.db, this.orgId, input.eventType, unique, input.mandatoryRecipients);
+		if (userIds.length) {
+			const createdAt = new Date();
+			await this.db.collection(NOTIFICATIONS_COLLECTION).insertMany(userIds.map((userId) => ({
+				organizationId: this.orgId,
+				userId,
+				eventType: input.eventType,
+				title: input.title,
+				message: input.message,
+				href: input.href,
+				severity: input.severity,
+				createdAt,
+			})));
 		}
 		await new WebhookService(this.db, this.orgId).publish(input.eventType, {
 			title: input.title,
@@ -72,6 +74,22 @@ export class NotificationService {
 			.sort({ createdAt: -1 })
 			.limit(Math.min(limit, 100))
 			.toArray();
+	}
+
+	async unreadCount(userId: ObjectId): Promise<number> {
+		return this.db.collection(NOTIFICATIONS_COLLECTION).countDocuments({
+			organizationId: this.orgId,
+			userId,
+			readAt: { $exists: false },
+		});
+	}
+
+	async markAllRead(userId: ObjectId): Promise<number> {
+		const result = await this.db.collection(NOTIFICATIONS_COLLECTION).updateMany(
+			{ organizationId: this.orgId, userId, readAt: { $exists: false } },
+			{ $set: { readAt: new Date() } },
+		);
+		return result.modifiedCount;
 	}
 
 	async markRead(id: ObjectId, userId: ObjectId): Promise<boolean> {

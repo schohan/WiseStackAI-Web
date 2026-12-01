@@ -68,6 +68,15 @@ describe("approving a model without a benchmark", () => {
     db = client.db("decision-without-benchmark");
     const now = new Date();
     await db.collection("presets").insertOne({ _id: workspaceId, organizationId: orgId, teamId, name: "Support bot", createdAt: now, updatedAt: now });
+    // The approver holds benchmark.approve through an org-level role; the proposer doesn't.
+    const approve = new ObjectId();
+    const adminRole = new ObjectId();
+    await db.collection("permissions").insertOne({ _id: approve, key: "benchmark.approve" });
+    await db.collection("rolePermissions").insertOne({ roleId: adminRole, permissionId: approve });
+    await db.collection("memberships").insertMany([
+      { organizationId: orgId, userId: approver.actorId, roleId: adminRole, teamId: null, status: "active" },
+      { organizationId: orgId, userId: proposer.actorId, roleId: new ObjectId(), teamId, status: "active" },
+    ]);
     await db.collection("quickCompares").insertOne({
       _id: matchId,
       organizationId: orgId,
@@ -121,8 +130,14 @@ describe("approving a model without a benchmark", () => {
     });
     expect(record.datasetId).toBeUndefined();
 
+    // The request to approve reaches the approver, not the proposer.
+    const proposed = await db.collection("notifications").find({ eventType: "benchmark.decision.proposed" }).toArray();
+    expect(proposed.map((row) => row.userId.toString())).toEqual([approver.actorId.toString()]);
+
     await expect(service.reviewRecommendation(record._id, { decision: "approve" }, proposer)).rejects.toThrow(/someone else/);
     const { benchmark } = await service.reviewRecommendation(record._id, { decision: "approve" }, approver);
+    const approvedNote = await db.collection("notifications").find({ eventType: "benchmark.decision.approved" }).toArray();
+    expect(approvedNote.map((row) => row.userId.toString())).toEqual([proposer.actorId.toString()]);
     expect(benchmark.approvedModel).toMatchObject({
       modelId,
       tier: "manual",

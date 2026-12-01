@@ -155,6 +155,7 @@ export class PresetRepository {
       visibility:
         input.visibility ?? (presetKind === "workspace" ? "team" : "org"),
       createdBy,
+      ...(presetKind === "workspace" ? { ownerId: createdBy } : {}),
       createdAt: now,
       updatedAt: now,
     };

@@ -29,13 +29,13 @@ Status values: **Implemented** (primary path in code), **Partial** (substantial 
 | 11b | Model Collections | Core Domain | `/api/orgs/:orgId/model-collections/*` | `modelCollections` | Implemented |
 | 11c | Analysis (Compare) | Core Domain | `/api/orgs/:orgId/analysis/compare` | — (reads registry) | Partial |
 | 12 | Recommendation Engine | Core Domain | — (internal + preset/eval select APIs) | `recommendationSets` | Partial |
-| 13 | Compliance | Governance | `/api/orgs/:orgId/compliance/*` | `compliancePolicies` | Planned |
+| 13 | Compliance | Governance | `/api/orgs/:orgId/compliance/*` | `compliancePolicies` | Partial |
 | 14 | Drift | Governance | `/api/orgs/:orgId/drift/*` | `driftAlerts` | Partial |
 | 15 | Billing | Finance | `/api/orgs/:orgId/billing/*` | `billingAccounts` | Partial |
-| 16 | Report | Finance | `/api/orgs/:orgId/reports/*` | — (reads across collections) + file storage | Planned |
+| 16 | Report | Finance | `/api/orgs/:orgId/reports/*` | — (reads across collections) + file storage | Partial |
 | 17 | API Key | Integration | `/api/orgs/:orgId/api-keys/*` | `apiKeys` | Partial |
-| 18 | Webhook | Integration | `/api/orgs/:orgId/webhooks/*` | — (planned; Stripe inbound only) | Planned |
-| 19 | Notification | Integration | — (internal) | — | Planned |
+| 18 | Webhook | Integration | `/api/orgs/:orgId/webhooks/*` | `webhooks`, `webhookDeliveries` | Partial |
+| 19 | Notification | Integration | `/api/orgs/:orgId/notifications/*` | `notifications`, `notificationPreferences` | Partial |
 | 20 | Audit | Middleware | — (internal) + `/api/admin/audit` | `auditLogs` | Partial |
 | 21 | System Config | Platform Admin | `/api/admin/config/*` | `systemConfig` | Partial |
 | 22 | Admin | Platform Admin | `/api/admin/*`, `/api/admin/ops/*` | — (reads across collections) | Partial |
@@ -78,7 +78,7 @@ Registry refresh runs are not a separate index row. Definitions live in superadm
 - Org admins can create custom roles from the global permission set (Enterprise tier; not implemented)
 - Enforcement lives in `apps/control-plane/src/lib/middleware/rbac.ts` (`requirePermission`, `requireSuperadmin`) plus `rbac.schema.ts` seeds — there is no separate `rbac.repository` / `rbac.service`
 
-**Permissions:** `org.create`, `org.manage`, `org.delete`, `org.view`, `team.create`, `team.manage`, `team.delete`, `team.view`, `member.invite`, `member.remove`, `member.manage`, `project.create`, `project.read`, `project.update`, `project.delete`, `preset.create`, `preset.read`, `preset.update`, `preset.delete`, `collection.create`, `collection.read`, `collection.update`, `collection.delete`, `dataset.create`, `dataset.read`, `dataset.update`, `dataset.delete`, `benchmark.run`, `benchmark.read`, `benchmark.export`, `quickCompare.run`, `quickCompare.read`, `prompt.read`, `prompt.create`, `prompt.update`, `prompt.delete` (planned, UC-1.14), `model.browse`, `model.manage`, `compliance.configure`, `compliance.view`, `billing.manage`, `billing.view`, `audit.read`, `audit.export`, `system.configure`, `drift.configure`, `drift.view`, `report.generate`, `report.export`, `apikey.create`, `apikey.revoke`
+**Permissions:** see the generated [permission and flag inventory](../03-modules/rbac/permission-and-flag-inventory.md), which lists every permission and the roles holding it.
 
 ---
 
@@ -330,13 +330,13 @@ These are Tier 2/3 features. Summary:
 
 | Module | Responsibility | Tier | Status |
 | --- | --- | --- | --- |
-| **Compliance** | Org-wide compliance policies (HIPAA, GDPR, SOC2). Auto-filters non-compliant models. | T3 | Planned |
+| **Compliance** | Org-wide compliance policies (HIPAA, GDPR, SOC2). Auto-filters non-compliant models. | T3 | Partial |
 | **Drift** | Monitors registry changes against active presets. Schema, alerts list, watch endpoints exist; full scanner is not done. | T2 | Partial |
 | **Billing** | Stripe checkout/portal/webhooks, credits, plans, admin grants. FinOps dashboards incomplete. | T1+ | Partial |
-| **Report** | Generates audit, compliance, and financial reports as PDF/CSV. | T2/T3 | Planned |
+| **Report** | Generates audit, compliance, and financial reports (JSON/CSV today; PDF planned). | T2/T3 | Partial |
 | **API Key** | Hash-based org key storage, permission scoping, expiry, revocation; Bearer auth middleware. | T1+ | Partial |
-| **Webhook** | Outbound event endpoints (design). Inbound Stripe webhook exists. | T2/T3 | Planned |
-| **Notification** | Routes alerts to in-app, email, Slack, Jira, webhook. | T2/T3 | Planned |
+| **Webhook** | Signed outbound event endpoints with retries and a delivery log. Inbound Stripe webhook exists. | T2/T3 | Partial |
+| **Notification** | In-app notifications to each event's recipients, with per-user muting; webhooks. Email, Slack and Teams planned. | T2/T3 | Partial |
 
 ---
 

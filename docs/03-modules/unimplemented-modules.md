@@ -1,182 +1,34 @@
-# Unimplemented Modules
+# Partially implemented modules
 
-Modules that have design specifications in `docs/03-modules/` but no code implementation in `apps/control-plane/src/lib/modules/` or `apps/control-plane/src/pages/api/`.
+Status as of 2026-12-01. These four modules started as design specs; all now have working code. This page records what exists and what is left, so plans don't rebuild what is there. For the product view, see the [PRD 3.0 gap review](../00-product/prd-v3-gap-review-and-rollout-plan.md).
 
-Implemented capabilities are documented in [Drift](../features/drift/README.md) and [Prompts](prompts/implementation-status.md).
+| Module | Status | Code | What's left |
+| --- | --- | --- | --- |
+| **Compliance** | Partial | `lib/modules/compliance/` (repository, service, `policy-evaluator`), `/api/orgs/:orgId/compliance/*` | Enforcement in Compare, collections and catalog browse. A "blocked by policy" message. Team or template scope. Versioned policies. An alert when an approved model becomes non-compliant. Policy exceptions (UC-3.11). |
+| **Notification** | Partial | `lib/modules/notification/` (service, recipient resolver, preferences). Header bell, `/api/orgs/:orgId/notifications` and `.../notifications/preferences` | Email, Slack app and Microsoft Teams channels. Org-level defaults and mandatory-event rules beyond approvals. Events for comments, budgets, exceptions and invites. |
+| **Report** | Partial | `lib/modules/report/`: immutable org snapshots for cost planning, decision audit and compliance, with JSON/CSV export, behind `enableEnterpriseReports` | PDF output, the per-workspace decision brief (UC-1.20), async generation, schedules, decision and exception registers. |
+| **Webhook** | Partial | `lib/modules/webhook/`: HMAC signing, SSRF-safe URLs, delivery log, idempotency keys, retries with backoff, a `slack_incoming` kind | Disabling an endpoint after repeated failures. Events for exceptions, budgets and CI gate results. |
 
-## Summary
+## Notes per module
 
-| Module | Design Spec | Tier | Blocked Workflows | Priority |
-| --- | --- | --- | --- | --- |
-| **Compliance** | `docs/03-modules/compliance/module-context.md` | Tier 3 (Enterprise) | UC-3.1, UC-3.2, UC-3.5; Platform Lead 1.1, 1.2, 4.1 | High (enterprise gate) |
-| **Notification** | `docs/03-modules/notification/module-context.md` | Tier 2/3 | UC-2.5 (delivery), UC-3.8; Platform Lead 7.1 | Medium (enables Drift/Report) |
-| **Report** | `docs/03-modules/report/module-context.md` | Tier 2/3 | UC-1.8, UC-2.6, UC-3.3; Platform Lead 4.3; Finance 5.1, 5.2 | Medium (CFO-ready) |
-| **Webhook** | `docs/03-modules/webhook/module-context.md` | Tier 2/3 | UC-3.8; Platform Lead 7.1 | Medium (integration channel) |
+### Compliance
+Enforced today in Quick Compare, benchmarks (shortlists and runs), drift scans and functional re-checks, quick prompts and reports. Design: `compliance/module-context.md`.
 
----
+### Notification
+Each event names its own recipients:
 
-## Compliance
+| Event | Recipients |
+| --- | --- |
+| Decision proposed | Approvers for the workspace's team or org, who can't mute it, plus the workspace owner; never the proposer |
+| Decision approved or rejected | The proposer and the workspace owner |
+| Drift alert created | The workspace owner and whoever turned drift watch on, when the org sends drift alerts in-app |
+| Benchmark completed | Whoever started the run |
+| Workspace ownership changed | The new owner |
 
-### Design Reference
-`docs/03-modules/compliance/module-context.md`
+Members mute event types under **Settings → Profile → Notifications**. Webhooks receive every subscribed event regardless of in-app recipients. Design: `notification/module-context.md`.
 
-### Planned Capabilities
-- Organization-wide compliance policies (HIPAA, GDPR, SOC2, EU AI Act, NIST AI RMF, custom)
-- Data residency filtering and geographic dashboard
-- Compliance dashboard with org-wide posture, compliance score per team/project, flagged items
-- Automatic exclusion of non-compliant models from benchmarks, presets, and recommendations
-- Policy types: regulatory, data_residency, provider_restriction, custom
+### Report
+Design: `report/module-context.md`.
 
-### Planned Routes
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/orgs/:orgId/compliance` | Get compliance dashboard data |
-| GET | `/api/orgs/:orgId/compliance/policies` | List compliance policies |
-| POST | `/api/orgs/:orgId/compliance/policies` | Create policy |
-| GET | `/api/orgs/:orgId/compliance/policies/:policyId` | Get policy details |
-| PUT | `/api/orgs/:orgId/compliance/policies/:policyId` | Update policy |
-| DELETE | `/api/orgs/:orgId/compliance/policies/:policyId` | Delete policy |
-| GET | `/api/orgs/:orgId/compliance/residency` | Get data residency map |
-| PUT | `/api/orgs/:orgId/compliance/residency` | Set allowed processing regions |
-
-### Blocked User Flows
-- **UC-3.1:** Configure Compliance Policies
-- **UC-3.2:** View Compliance Dashboard
-- **UC-3.5:** Configure Data Residency Filtering
-- **Platform Lead Flow 1.1:** Configure Organization-Wide Compliance Policies
-- **Platform Lead Flow 1.2:** Configure Data Residency Filtering
-- **Platform Lead Flow 4.1:** View Compliance Dashboard
-
-### Dependencies on Existing Modules
-- **Preset module** — Design spec says Preset should filter by org compliance policies; currently Preset uses per-preset compliance requirements (hipaa, gdpr, soc2) from model registry only.
-- **Model Registry module** — Reads model/provider compliance metadata; already supports compliance filtering at model level.
-- **Audit module** — Has audit action types `compliance.policy_create`, `compliance.policy_update`, `compliance.policy_delete` (prepared, not yet used).
-- **RBAC module** — Defines `compliance.configure`, `compliance.view` permissions.
-- **DB migrations** — `compliancePolicies` collection and index exist in `001-init-schema.ts`.
-
----
-
-
-## Notification
-
-### Design Reference
-`docs/03-modules/notification/module-context.md`
-
-### Planned Capabilities
-- Route platform alerts and events to delivery channels: in-app, email, Slack, Jira, webhooks
-- In-app notifications with read/unread state
-- User notification preferences (per-channel, per-event-type)
-- Digest mode (batch notifications into scheduled summary)
-- Async delivery via background worker with retry
-
-### Planned Routes
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/orgs/:orgId/notifications` | List in-app notifications |
-| PUT | `/api/orgs/:orgId/notifications/:notificationId/read` | Mark as read |
-| PUT | `/api/orgs/:orgId/notifications/read-all` | Mark all as read |
-| GET | `/api/orgs/:orgId/notifications/preferences` | Get preferences |
-| PUT | `/api/orgs/:orgId/notifications/preferences` | Update preferences |
-
-Internal: `send(event)`, `sendToChannel(event, channel)` for other modules to invoke.
-
-### Blocked User Flows
-- **UC-2.5:** Receive and Act on Drift Alert (notification delivery)
-- **UC-3.8:** Configure Integration Channels (Slack, Jira, etc.)
-- **Platform Lead Flow 7.1:** Configure Integration Channels
-
-### Dependencies on Existing Modules
-- **Drift module** — Design spec: Drift alerts are primary notification sources. (Drift not implemented.)
-- **Benchmark module** — Design spec: Benchmark completion triggers notifications. No notification calls in current benchmark code.
-- **Billing module** — Design spec: Usage warnings and billing events trigger notifications. No notification calls in current billing code.
-- **Webhook module** — Design spec: Notification delivers to webhook endpoints. (Webhook not implemented.)
-
-*No implemented modules currently import or call a notification service.*
-
----
-
-## Report
-
-### Design Reference
-`docs/03-modules/report/module-context.md`
-
-### Planned Capabilities
-- Async report generation via background worker
-- Report types: Decision Audit, Compliance Conformity, Cost Impact, Benchmark Report
-- Export as PDF/CSV with pre-signed download URLs
-- Scoped by org, team, project, date range
-- Immutable data snapshots at generation time
-
-### Planned Routes
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/orgs/:orgId/reports` | List generated reports |
-| POST | `/api/orgs/:orgId/reports` | Request report generation (202 Accepted) |
-| GET | `/api/orgs/:orgId/reports/:reportId` | Get status and metadata |
-| GET | `/api/orgs/:orgId/reports/:reportId/download` | Get pre-signed download URL |
-| DELETE | `/api/orgs/:orgId/reports/:reportId` | Delete report |
-
-### Blocked User Flows
-- **UC-1.8:** Share and Export Benchmark Results (PDF/CSV export)
-- **UC-2.6:** Export Financial Reports
-- **UC-3.3:** Generate Audit-Ready Reports
-- **Platform Lead Flow 4.3:** Generate Audit-Ready Reports
-- **Finance User Flow 5.1:** Export Financial Reports for CFO or Procurement
-- **Finance User Flow 5.2:** Schedule Recurring Financial Reports
-
-### Dependencies on Existing Modules
-- **Benchmark module** — Has `getBenchmarkReport()` for benchmark results; this is different from the Report module’s PDF/CSV export.
-- **Notification module** — Design spec: Notifies requester when report is ready. (Notification not implemented.)
-- **Audit module** — Design spec: Logs report generation requests.
-- **RBAC module** — Defines `report.generate`, `report.export` permissions.
-
-*No implemented modules currently import or call a report service.*
-
----
-
-## Webhook
-
-### Design Reference
-`docs/03-modules/webhook/module-context.md`
-
-### Planned Capabilities
-- Register outbound webhook endpoints per org
-- Event subscription (e.g., `drift.alert`, `benchmark.complete`, `billing.warning`)
-- Async delivery with exponential backoff retry
-- Delivery log (status code, response time, error details)
-- Test event endpoint for validation
-- Payload signature header for recipient verification
-
-### Planned Routes
-| Method | Path | Purpose |
-| --- | --- | --- |
-| GET | `/api/orgs/:orgId/webhooks` | List webhook endpoints |
-| POST | `/api/orgs/:orgId/webhooks` | Register webhook |
-| GET | `/api/orgs/:orgId/webhooks/:webhookId` | Get details and delivery history |
-| PUT | `/api/orgs/:orgId/webhooks/:webhookId` | Update webhook |
-| DELETE | `/api/orgs/:orgId/webhooks/:webhookId` | Delete webhook |
-| POST | `/api/orgs/:orgId/webhooks/:webhookId/test` | Send test event |
-
-### Blocked User Flows
-- **UC-3.8:** Configure Integration Channels (Webhooks)
-- **Platform Lead Flow 7.1:** Configure Integration Channels (Webhooks)
-
-### Dependencies on Existing Modules
-- **Drift module** — Design spec: Drift alerts routed to webhooks. (Drift not implemented.)
-- **Benchmark module** — Design spec: Benchmark completion events routed to webhooks.
-- **Billing module** — Design spec: Billing events routed to webhooks.
-- **Notification module** — Design spec: Notification uses Webhook for delivery. (Notification not implemented.)
-
-*Note: `apps/control-plane/src/pages/api/webhooks/stripe.ts` is for Stripe payment webhooks, not the Webhook module. No implemented modules import or call a webhook service.*
-
----
-
-
-## Implementation Readiness
-
-| Module | DB Schema | RBAC | Audit | Billing |
-| --- | --- | --- | --- | --- |
-| Compliance | `compliancePolicies` exists | `compliance.configure`, `compliance.view` | `compliance.policy_*` actions | — |
-| Notification | — | — | — | — |
-| Report | — | `report.generate`, `report.export` | — | — |
-| Webhook | — | TBD (`webhook.manage`) | — | — |
+### Webhook
+Design: `webhook/module-context.md`.

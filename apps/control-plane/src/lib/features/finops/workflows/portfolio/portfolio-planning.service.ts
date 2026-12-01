@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import { AUTH_COLLECTIONS } from "../../../../modules/auth/auth.schema";
 import { BillingService } from "../../../billing/workflows/accounts/billing.service";
 import type { BenchmarkDocument } from "../../../benchmarks/workflows/runs/benchmark.schema";
 import {
@@ -26,6 +27,8 @@ export interface PortfolioWorkspace {
   workspaceName: string;
   teamId: string | null;
   teamName: string | null;
+  /** Who answers for the workspace; email when no name is set. */
+  owner: { userId: string; label: string | null } | null;
   taskType: string;
   approvedModel: {
     benchmarkId: string;
@@ -201,6 +204,15 @@ export class PortfolioPlanningService {
     };
   }
 
+  private async ownerOf(preset: PresetDocument): Promise<PortfolioWorkspace["owner"]> {
+    const ownerId = preset.ownerId ?? preset.createdBy;
+    if (!ownerId) return null;
+    const user = await this.db
+      .collection<{ _id: ObjectId; name?: string; email?: string }>(AUTH_COLLECTIONS.users)
+      .findOne({ _id: ownerId }, { projection: { name: 1, email: 1 } });
+    return { userId: ownerId.toString(), label: user?.name?.trim() || user?.email?.trim() || null };
+  }
+
   private async buildWorkspace(
     preset: PresetDocument,
     teamNames: Map<string, string>,
@@ -250,6 +262,7 @@ export class PortfolioPlanningService {
       workspaceName: preset.name,
       teamId: teamId ?? null,
       teamName: teamId ? (teamNames.get(teamId) ?? null) : null,
+      owner: await this.ownerOf(preset),
       taskType: preset.requirements.taskType,
       approvedModel:
         benchmark?.approvedModel && model

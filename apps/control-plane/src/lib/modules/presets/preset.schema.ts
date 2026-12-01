@@ -135,6 +135,11 @@ export interface PresetDocument {
   /** Lifecycle status; absent on legacy docs and treated as "active". */
   status?: WorkspaceStatus;
   createdBy: ObjectId;
+  /**
+   * Who answers for this workspace: decisions, drift alerts and approvals route to them.
+   * Starts as the creator; transferable, and moved to an admin when the owner leaves the org.
+   */
+  ownerId?: ObjectId;
   createdAt: Date;
   updatedAt: Date;
   pinnedPrompt?: WorkspacePinnedPrompt;

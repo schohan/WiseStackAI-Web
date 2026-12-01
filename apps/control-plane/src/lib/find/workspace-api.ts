@@ -51,6 +51,8 @@ function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 				: "team",
 		createdBy: String(raw.createdBy),
 		creator: parseCreator(raw.creator),
+		ownerId: raw.ownerId ? String(raw.ownerId) : String(raw.createdBy),
+		owner: parseCreator(raw.owner),
 		status: raw.status === "archived" ? "archived" : "active",
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),

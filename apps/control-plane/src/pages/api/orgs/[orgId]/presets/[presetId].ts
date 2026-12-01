@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { workspaceOwnerId } from "../../../../../lib/modules/presets/workspace-owner";
 import { ObjectId, type Db } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { AUTH_COLLECTIONS } from "../../../../../lib/modules/auth/auth.schema";
@@ -133,9 +134,16 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
 
     const matches = await service.matchPresetToModels(presetOid);
     const creator = await loadCreator(db, createdByOid);
+    const ownerId = workspaceOwnerId(preset as { ownerId?: ObjectId; createdBy: ObjectId });
+    const owner = ownerId.equals(createdByOid) ? creator : await loadCreator(db, ownerId);
 
     return jsonResponse({
-      preset: creator ? { ...preset, creator } : preset,
+      preset: {
+        ...preset,
+        ...(creator ? { creator } : {}),
+        ownerId: ownerId.toString(),
+        ...(owner ? { owner } : {}),
+      },
       matches,
     });
   } catch (err) {
