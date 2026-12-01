@@ -7,6 +7,7 @@ export interface InferenceSelectionApiRow {
 	inferenceId: string;
 	name: string;
 	outputModalities: string[];
+	readsImages?: boolean;
 	discoveryCapabilities?: string[];
 	contextTokens: number;
 	pricing: { input1kTokens: number; output1kTokens: number; currency: string };
@@ -33,6 +34,7 @@ export function inferenceRowToRegistryModel(
 		identifier: row.inferenceId,
 		provider: { name: row.providerLabel },
 		capabilities: row.outputModalities,
+		...(row.readsImages !== undefined && { readsImages: row.readsImages }),
 		...(row.discoveryCapabilities && { discoveryCapabilities: row.discoveryCapabilities }),
 		contextWindow: row.contextTokens,
 		pricing: {

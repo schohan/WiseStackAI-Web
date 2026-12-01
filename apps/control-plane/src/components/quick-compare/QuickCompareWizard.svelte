@@ -113,7 +113,7 @@
 		attachment = file;
 		attachmentNote = null;
 		if (!file) return;
-		const dropped = allModels.filter((model) => selectedModelIds.has(model._id) && !modelReadsImages({ capabilities: model.capabilities }));
+		const dropped = allModels.filter((model) => selectedModelIds.has(model._id) && !modelReadsImages(model));
 		if (dropped.length === 0) return;
 		const next = new Set(selectedModelIds);
 		for (const model of dropped) next.delete(model._id);

@@ -132,6 +132,7 @@ export interface RegistryInferenceListRow {
   inferenceId: string;
   name: string;
   outputModalities: string[];
+  readsImages: boolean;
   discoveryCapabilities?: string[];
   contextTokens: number;
   pricing: { input1kTokens: number; output1kTokens: number; currency: string };

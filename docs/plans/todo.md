@@ -729,3 +729,14 @@ Spec: "Decide can also start with no benchmark run: the user must write why, and
 - Both wizards restore in-progress setup in the same browser. Benchmark also restores local edits made before the server draft exists and continues to use server validation for existing drafts.
 - Chrome verification on the supplied workspace URL covered Quick Compare prompt and model restoration, keyboard selection, filters, and the 390 px layout. Benchmark checks covered the first-step shortlist, unsaved dataset version, and run settings. Simulated submission failures preserved drafts and successful submissions cleared them.
 - 24 targeted tests passed. Astro still reports the same 74 existing errors and produced no diagnostics for the files changed for this task.
+
+## Quick Compare image input
+
+- [x] Reproduce the picker and submission disagreement for both Grok 4.20 models using the local registry.
+- [x] Use one offering-level image-input decision in the picker and attachment validation, retaining support for legacy Vision tags.
+- [x] Verify both Grok records, reject text-only offerings, and run Quick Compare and registry regression coverage.
+
+### Review
+
+- The local registry and attachment validator now both recognize the two reported Grok offerings as image-capable. Chrome confirmed that the picker includes both models for an attachment. The mock execution test completed the comparison and rejected a text-only rerun before charging credits.
+- All 50 focused tests passed. The full suite passed 1,174 tests and reproduced the same 13 failures on the unchanged branch. Astro reported the same 74 existing errors.

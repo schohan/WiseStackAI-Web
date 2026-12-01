@@ -4,12 +4,14 @@
  * Shared by the run check (server) and the model pickers (browser), so it imports nothing.
  */
 export interface ImageInputFacts {
+  readsImages?: boolean;
   capabilities?: readonly string[] | null;
   inputModalities?: readonly string[] | null;
   artificialAnalysis?: { inputModalities?: readonly string[] | null } | null;
 }
 
 export function modelReadsImages(model: ImageInputFacts): boolean {
+  if (model.readsImages !== undefined) return model.readsImages;
   const modalities = [...(model.inputModalities ?? []), ...(model.artificialAnalysis?.inputModalities ?? [])];
   if (modalities.some((modality) => modality.trim().toLowerCase() === "image")) return true;
   return (model.capabilities ?? []).some((capability) => {

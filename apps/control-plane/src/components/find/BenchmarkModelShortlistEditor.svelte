@@ -99,7 +99,7 @@
 	}: Props = $props();
 
 	const imageModelIds = $derived(
-		new Set(allModels.filter((model) => modelReadsImages({ capabilities: model.capabilities })).map((model) => model._id)),
+		new Set(allModels.filter(modelReadsImages).map((model) => model._id)),
 	);
 	const hiddenForImages = $derived(requireImageInput ? allModels.length - imageModelIds.size : 0);
 

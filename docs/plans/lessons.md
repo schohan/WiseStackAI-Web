@@ -113,3 +113,11 @@
 **Pattern to watch for:** Phrase rules in bulk renames need word boundaries on both ends (`\bload match\b`). Never apply a regex that spans from one string literal into the next. After any bulk rename, grep for suffix artifacts (`Compareing`, `Benchmarkd`) and run the type check before moving on.
 
 **Fix:** Restored the original message. Type check and tests run after every rename slice.
+
+## 2026-11-30: Quick Compare must use the same image capability for picking and running
+
+**Bug:** Grok 4.20 and Grok 4.20 Multi-Agent showed “Reads images” in Quick Compare, then attachment validation rejected them.
+
+**Root cause:** The registry picker included the inference offering's stored `Vision` tag. The run validator only considered structured modalities, which were missing on those records.
+
+**Pattern to watch for:** Derive image support from the exact inference offering used for the run. Use its input modalities when available and fall back to its stored capability tags. Keep family-level enrichment available for discovery and use the offering-level decision for both the attachment picker and submission validation.

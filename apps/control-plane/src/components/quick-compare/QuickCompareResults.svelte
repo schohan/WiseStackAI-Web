@@ -986,6 +986,7 @@
 						loading={modelsLoading}
 						shortlistedIds={selectedModelIds}
 						showRangeFilters
+						requireImageInput={Boolean(trial.attachment)}
 						layout="workflow"
 						showStepNav={false}
 						step={flowStep === "prompt" ? "prompt" : "models"}

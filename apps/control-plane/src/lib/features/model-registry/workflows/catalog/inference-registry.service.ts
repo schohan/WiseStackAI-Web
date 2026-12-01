@@ -6,6 +6,7 @@ import { resolveOpenRouterProviderSlug } from "./staged-to-inference";
 import { ObjectId, type Db } from "mongodb";
 import { ModelRegistryRepository } from "./model-registry.repository";
 import { InferenceModelRepository } from "./inference-model.repository";
+import { modelReadsImages } from "../../../../model-image-input";
 import type {
   ModelLeaderboardScores,
   ModelCompliance,
@@ -231,17 +232,28 @@ export function capabilitiesFromInferenceDoc(
   return caps;
 }
 
-/** Offering-level evidence for discovery. Family enrichment can vary by host. */
-export function discoveryCapabilitiesFromInferenceDoc(doc: InferenceModelDocument): string[] {
-  const capabilities = capabilitiesFromInferenceDoc(doc);
+/** Use the exact inference offering's input modalities, or its legacy capability tags. */
+export function inferenceModelReadsImages(doc: InferenceModelDocument): boolean {
+  const inputModalities = inputModalitiesFromInferenceDoc(doc);
+  if (inputModalities.length > 0) return modelReadsImages({ inputModalities });
+  return modelReadsImages({ capabilities: capabilitiesFromInferenceDoc(doc) });
+}
+
+function inputModalitiesFromInferenceDoc(doc: InferenceModelDocument): string[] {
   const architecture = doc.architecture as Record<string, unknown> | undefined;
-  const inputModalities = [
+  return [
     ...modalityStringsFromUnknown(doc.input_modalities ?? doc.inputModalities),
     ...modalityStringsFromUnknown(architecture?.input_modalities ?? architecture?.inputModalities),
     ...(str(architecture?.modality)?.split("->")[0]?.split("+") ?? []),
-  ];
+  ].map((input) => input.trim().toLowerCase()).filter(Boolean);
+}
+
+/** Offering-level evidence for discovery. Family enrichment can vary by host. */
+export function discoveryCapabilitiesFromInferenceDoc(doc: InferenceModelDocument): string[] {
+  const capabilities = capabilitiesFromInferenceDoc(doc);
+  const inputModalities = inputModalitiesFromInferenceDoc(doc);
   const hasDocumentInput = inputModalities.some((modality) =>
-    ["file", "document", "pdf"].includes(modality.trim().toLowerCase()),
+    ["file", "document", "pdf"].includes(modality),
   );
   // Promoted legacy offerings can store a Document tag without the source modalities.
   const hasLegacyDocumentTag = inputModalities.length === 0 &&
@@ -905,6 +917,7 @@ export class InferenceRegistryService {
         inferenceId,
         name: nameFromInferenceDoc(doc),
         outputModalities: resolveRegistryCapabilities(doc, catalog),
+        readsImages: inferenceModelReadsImages(doc),
         discoveryCapabilities,
         contextTokens,
         pricing,
@@ -1116,6 +1129,7 @@ export class InferenceRegistryService {
       inferenceId,
       name: nameFromInferenceDoc(doc),
       outputModalities: resolveRegistryCapabilities(doc, catalog),
+      readsImages: inferenceModelReadsImages(doc),
       contextTokens,
       pricing,
       leaderboardScores,

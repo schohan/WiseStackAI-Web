@@ -2,7 +2,7 @@
  * Integration: Control Plane submits a Quick Compare job to the mock execution plane,
  * syncs status, persists outputs, refunds, and records a winner.
  */
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { ObjectId, type Db } from "mongodb";
 import {
   setupTestDb,
@@ -32,6 +32,8 @@ import { INFERENCE_MODELS_COLLECTION } from "../../../lib/features/model-registr
 import { STAGED_MODELS_COLLECTION } from "../../../lib/features/model-registry/workflows/catalog/model-registry.schema.js";
 import { BENCHMARKS_COLLECTION } from "../../../lib/features/benchmarks/workflows/runs/benchmark.schema.js";
 import { ComplianceService } from "../../../lib/modules/compliance/compliance.service.js";
+import { CaseFileService } from "../../../lib/features/golden-datasets/workflows/case-files/case-files.js";
+import { DATASET_SOURCE_DOCUMENTS_COLLECTION } from "../../../lib/features/golden-synthesis/workflows/synthesis/golden-synthesis.schema.js";
 
 let db: Db;
 let mock: MockHandle;
@@ -199,6 +201,49 @@ describe("model trial async flow", () => {
     expect(created.models.map((model) => model.inferenceId)).toEqual(["acme/alpha"]);
     expect(created.creditsCharged).toBe(1);
     expect(created.models[0]?.rank).toBe(1);
+  });
+
+  it("starts an attached comparison with legacy Vision models and rejects a text-only rerun", async () => {
+    await seedOrgAndBilling(100);
+    await seedChatModels();
+    const ids = ["x-ai/grok-4.20", "x-ai/grok-4.20-multi-agent"];
+    await db.collection(INFERENCE_MODELS_COLLECTION).insertMany(
+      ids.map((id) => inferenceDoc({ id, name: id, capabilities: ["Chat", "Vision"] })),
+    );
+    const fileId = new ObjectId();
+    await db.collection(DATASET_SOURCE_DOCUMENTS_COLLECTION).insertOne({
+      _id: fileId,
+      organizationId: orgId,
+      purpose: "case_file",
+      status: "uploaded",
+      originalName: "sample.png",
+      mimeType: "image/png",
+    });
+    const signedUrls = vi.spyOn(CaseFileService.prototype, "downloadUrls").mockResolvedValueOnce({
+      urls: new Map([[fileId.toString(), "https://example.test/sample.png"]]),
+      missing: [],
+    });
+    const svc = service();
+    try {
+      const created = await svc.createAndRun({
+        presetId: presetId.toString(),
+        categoryId: "text-generation",
+        prompt: "Describe this image.",
+        inferenceIds: ids,
+        attachmentFileId: fileId.toString(),
+      }, ctx);
+      expect(created.attachment?.fileId).toBe(fileId.toString());
+      expect((await waitForStatus(svc, created._id, "completed"))?.outputs).toHaveLength(2);
+      await expect(svc.rerun(created._id, {
+        prompt: "Describe this image again.",
+        inferenceIds: ["acme/alpha"],
+      }, ctx)).rejects.toThrow("Alpha can't read images");
+      expect(signedUrls).toHaveBeenCalledTimes(1);
+      const billing = await db.collection(BILLING_ACCOUNTS_COLLECTION).findOne({ organizationId: orgId });
+      expect(billing?.creditBalance).toBe(98);
+    } finally {
+      signedUrls.mockRestore();
+    }
   });
 
   it("applies Data Residency Filtering before a trial charges for or runs selected models", async () => {

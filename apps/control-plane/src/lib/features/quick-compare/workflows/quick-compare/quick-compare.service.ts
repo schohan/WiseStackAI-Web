@@ -538,6 +538,7 @@ export class QuickCompareService {
           inferenceIds: input.inferenceIds,
         })
       : trial.models;
+    await this.resolveAttachment(trial.attachment?.fileId, nextModels);
     const modelsChanged = nextModels !== trial.models;
     const previousModels = trial.models;
     const previousRoutes = trial.billingRoutes;
