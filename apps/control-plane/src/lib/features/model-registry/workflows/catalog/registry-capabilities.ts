@@ -368,9 +368,16 @@ const CONTEXT_WINDOW_OPTIONAL_LABELS = new Set<string>([
   "Reranking",
 ]);
 
-export function modelRequiresContextWindow(capabilities: readonly string[]): boolean {
+export function modelRequiresContextWindow(
+  capabilities: readonly string[],
+  outputModalities: readonly string[] = [],
+): boolean {
   const labels = capabilities.map((cap) => canonicalizeCapabilityLabel(cap));
   if (labels.some((label) => label === "Text-to-text" || label === "Chat")) return true;
+  // The Structured outputs label also covers text and JSON generation.
+  if (modalityTokens(outputModalities).some((modality) => modality === "decisions" || modality === "decision")) {
+    return false;
+  }
   if (labels.some((label) => CONTEXT_WINDOW_OPTIONAL_LABELS.has(label))) return false;
   return true;
 }

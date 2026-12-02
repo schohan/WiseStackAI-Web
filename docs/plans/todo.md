@@ -1,3 +1,49 @@
+# Simplify Quick Compare results
+
+## Plan
+- [x] Inspect the linked run and identify competing actions and duplicate model information.
+- [x] Default to response review. Group preference and follow-up actions separately, with comparison settings and run details available on demand.
+- [x] Verify desktop and narrow layouts, blind review, historical preference selection, rerun setup, and the control-plane checks.
+
+## Review
+
+- The linked run showed preference controls on the response cards and again in a duplicate model list and preference panel. The default view now shows the responses and comparison vote. The second view holds preference selection, benchmarks, test cases, and collections.
+- Short responses size to their content. Two-model runs show both names without redundant selectors. Blind review, all responses, rankings, and run history remain available on demand.
+- In Chrome, checked the linked run on desktop and at 390 px. Verified mobile response switching, blind review, viewing current and past models in the preference picker, opening follow-up forms, keeping the test case answer between views, and entering and leaving rerun setup. The browser check used the existing run without submitting changes. The shared admin header still overflows in the narrow assumed-organization view.
+- All 1,258 control-plane tests passed, including the 69 focused tests. Astro reported zero errors and warnings. A fresh load and interaction check produced no browser console errors.
+
+---
+
+# Staged registry row actions
+
+## Plan
+- [x] Reproduce the hidden row actions with the filters open at the current browser width.
+- [x] Put the review action below the model name so it appears beside the selection checkbox on initial view.
+- [x] Verify visibility with filters open and closed, then open a row's promotion preview and run the control-plane checks.
+
+## Review
+
+- All three row actions were visible without horizontal scrolling at the current browser width, with filters open and closed. Opening a row action showed the promotion preview.
+- All 42 focused tests passed. Astro reported zero errors and warnings.
+
+---
+
+# Staged registry model selection
+
+## Plan
+- [x] Reproduce selection from the staged registry and distinguish disabled rows from a checkbox that fails to respond.
+- [x] Allow a zero context window for explicit decision output using stored modalities. Keep the positive requirement for chat and text generation.
+- [x] Verify individual selection, page selection, and the promotion preview through the registry UI. Verify invalid chat and unclassified structured output with regression tests.
+- [x] Run the full control-plane test suite.
+
+## Review
+
+- The three existing Respan models were blocked because OpenRouter reports a context length of zero for their `decisions` output. The validator now uses the recorded output modality when evaluating zero context.
+- The browser confirmed individual selection, page selection, all three models in the promotion preview, and clearing the selection. The preview was closed before publishing.
+- The regression reproduced `INVALID_CONTEXT_WINDOW` before the change. The full suite passed all 1,258 tests, and `pnpm astro check` reported zero errors and warnings.
+
+---
+
 # Dataset row opens the full record
 
 Sample tables on Datasets truncate input and expected text. A row click opens the shared slide-over with the full record.

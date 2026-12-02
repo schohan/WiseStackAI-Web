@@ -37,6 +37,7 @@ export function validateStagedForPromotion(
   const contextWindow = staged.contextWindow;
   const requiresContextWindow = modelRequiresContextWindow(
     resolveStagedModelCapabilities(staged),
+    staged.artificialAnalysis?.outputModalities,
   );
   if (
     !Number.isFinite(contextWindow) ||

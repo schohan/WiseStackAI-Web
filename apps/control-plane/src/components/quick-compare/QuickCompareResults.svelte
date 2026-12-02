@@ -1,5 +1,5 @@
 <script lang="ts">
-	import "../../styles/features/quick-compare.css";
+	import { tick } from "svelte";
 	import SaveAsTestCase from "./SaveAsTestCase.svelte";
 	import FindModelsWorkspaceLayout from "../find/FindModelsWorkspaceLayout.svelte";
 	import WorkspaceTabPanel from "../find/WorkspaceTabPanel.svelte";
@@ -71,6 +71,7 @@
 	}: Props = $props();
 
 	type ViewMode = "compare" | "gallery";
+	type ResultsView = "review" | "next";
 	type FocusPane = "none" | "left" | "right";
 	type StarValue = 1 | 2 | 3 | 4 | 5;
 
@@ -81,11 +82,12 @@
 	let bestMatchChoice = $state("");
 	let bestMatchDialog = $state<HTMLDialogElement | null>(null);
 	let collectionDialog = $state<HTMLDialogElement | null>(null);
-	let preferenceSaved = $state(false);
+	let voteSaved = $state(false);
 	let mobilePane = $state<"left" | "right">("left");
 	let creatingBenchmark = $state(false);
 	let benchmarkError = $state<string | null>(null);
 	let comparisonEl = $state<HTMLElement | null>(null);
+	let nextStepsHeading = $state<HTMLHeadingElement | null>(null);
 	let allModels = $state<RegistryModelForMatch[]>([]);
 	let modelsLoading = $state(false);
 	let selectedModelIds = $state<Set<string>>(new Set());
@@ -108,6 +110,7 @@
 	let winnerBusy = $state(false);
 	let busy = $state(false);
 
+	let resultsView = $state<ResultsView>("review");
 	let viewMode = $state<ViewMode>("compare");
 	let syncScroll = $state(true);
 	let blindMode = $state(false);
@@ -300,7 +303,7 @@
 		if (!trial || successfulModels.length < 2) return;
 		const sourceJudgments = judgments.filter((j) => j.rater === "user");
 		const currentChamp = champId;
-		preferenceSaved = false;
+		voteSaved = false;
 		const challenger = nextUnratedChallenger(
 			successfulModels.map((m) => ({
 				inferenceId: m.inferenceId,
@@ -528,7 +531,9 @@
 			promptSynced = next.prompt;
 			panesInitialized = false;
 			selectedScoreSource = null;
-			preferenceSaved = false;
+			voteSaved = false;
+			resultsView = "review";
+			viewMode = "compare";
 			leftId = "";
 			rightId = "";
 			leftStars = 0;
@@ -576,9 +581,9 @@
 				rater: "user",
 			});
 			namesRevealed = true;
-			preferenceSaved = true;
+			voteSaved = true;
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Could not save your preference";
+			error = err instanceof Error ? err.message : "Could not save your comparison vote";
 		} finally {
 			busy = false;
 		}
@@ -675,12 +680,12 @@
 	}
 
 	function resetPairReview() {
-		preferenceSaved = false;
+		voteSaved = false;
 		leftStars = 0;
 		rightStars = 0;
 	}
 
-	function openInCompare(inferenceId: string) {
+	async function openInCompare(inferenceId: string) {
 		viewMode = "compare";
 		resetPairReview();
 		focusPane = "none";
@@ -692,19 +697,15 @@
 		}
 		mobilePane = leftId === inferenceId ? "left" : "right";
 		if (blindMode) namesRevealed = false;
-	}
-
-	function showResponse(inferenceId: string, compare: boolean) {
-		openInCompare(inferenceId);
-		if (!compare) focusPane = leftId === inferenceId ? "left" : "right";
+		await tick();
 		comparisonEl?.scrollIntoView({ block: "start" });
 		comparisonEl?.focus({ preventScroll: true });
 	}
 
-	function modelLabel(model: QuickCompareSnapshotModel | null, side: "A" | "B"): string {
-		if (!model) return `Select model ${side}`;
-		if (!showModelNames) return `Model ${side}`;
-		return model.displayName;
+	async function openNextSteps() {
+		resultsView = "next";
+		await tick();
+		nextStepsHeading?.focus();
 	}
 
 	async function copyText(text: string, side?: "left" | "right") {
@@ -770,6 +771,8 @@
 	const canCreateBenchmarkDraft = $derived(
 		canCreateBenchmark && !!activeTeamId && trial?.status === "completed" && flowStep === "results",
 	);
+	const hasNextSteps = $derived(Boolean(savedWinner || (canRunQuickCompare && selectableRuns.length > 0) || canSaveCase));
+	const showNextSteps = $derived(hasNextSteps && showModelNames && resultsView === "next");
 
 	async function createBenchmarkFromMatch() {
 		if (!trial || !activeTeamId || !canCreateBenchmarkDraft || creatingBenchmark) return;
@@ -791,56 +794,32 @@
 </script>
 
 {#snippet benchmarkAction()}
-	{#if trial && canSaveCase}
-		<div class="mb-3">
-			<SaveAsTestCase
-				{orgId}
-				teamId={activeTeamId}
-				matchId={trial._id}
-				suggestedAnswer={suggestedCaseAnswer}
-				hasAttachment={Boolean(trial.attachment)}
-			/>
-		</div>
-	{/if}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-		<button type="button" class="btn btn--secondary" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
+		<button type="button" class="btn btn--secondary btn--sm" disabled={creatingBenchmark} onclick={createBenchmarkFromMatch}>
 			{creatingBenchmark ? "Creating draft…" : "Create benchmark"}
 		</button>
 		<p class="text-sm text-slate-600 dark:text-slate-400">Test this prompt and these models with a labeled dataset.</p>
 	</div>
 	{#if benchmarkError}
-		<p class="mt-2 text-sm text-red-600 dark:text-red-400" role="alert">{benchmarkError}</p>
-	{/if}
-{/snippet}
-
-{#snippet bestMatchAction(inferenceId: string, runId?: string)}
-	{@const selected = savedWinner?.run.id === (runId ?? runViews.at(-1)?.id) && savedWinner?.model.inferenceId === inferenceId}
-	{#if selected}
-		<span class="text-xs font-semibold text-emerald-700 dark:text-emerald-400">Preferred for this prompt</span>
-	{:else if canRunQuickCompare}
-		<button type="button" class="btn btn--sm" disabled={winnerBusy || collectionBusy || busy} onclick={() => recordWinner(inferenceId, runId)}>
-			Save preference
-		</button>
+		<p class="text-sm text-red-600 dark:text-red-400" role="alert">{benchmarkError}</p>
 	{/if}
 {/snippet}
 
 {#snippet compareActions(side: "left" | "right", text: string | undefined)}
-	<div class="flex flex-wrap items-center gap-3">
-		{#if showModelNames}
-			{@render bestMatchAction(side === "left" ? leftId : rightId)}
+	<div class="flex flex-wrap items-center gap-1">
+		{#if rightId}
+			<button
+				type="button"
+				class="btn btn--ghost btn--sm"
+				onclick={() => (focusPane = focusPane === side ? "none" : side)}
+			>
+				{focusPane === side ? "Back to comparison" : "Expand"}
+			</button>
 		{/if}
-		<button
-			type="button"
-			class="btn btn--sm"
-			aria-pressed={focusPane === side}
-			onclick={() => (focusPane = focusPane === side ? "none" : side)}
-		>
-			{focusPane === side ? "Show both" : "Expand"}
-		</button>
 		<span class="relative inline-flex">
 			<button
 				type="button"
-				class="btn btn--sm"
+				class="btn btn--ghost btn--sm"
 				onclick={() => text && copyText(text, side)}
 				disabled={!text}
 				aria-describedby={copiedSide === side ? `copied-${side}` : undefined}
@@ -863,6 +842,44 @@
 	</div>
 {/snippet}
 
+{#snippet responseHeader(side: "A" | "B", model: QuickCompareSnapshotModel | null, out: ReturnType<typeof outputFor>)}
+	<header class="flex min-h-12 flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b border-slate-200 px-4 py-2.5 dark:border-gray-700">
+		<div class="flex min-w-0 flex-1 items-center gap-2.5">
+			{#if rightId}
+				<span class="inline-grid size-6 shrink-0 place-items-center rounded-md bg-slate-100 text-xs font-semibold text-slate-700 dark:bg-gray-800 dark:text-slate-200">{side}</span>
+			{/if}
+			{#if showModelNames && successfulModels.length > 2}
+				<select
+					class="min-w-0 max-w-full truncate bg-transparent text-sm font-semibold text-slate-900 dark:text-white"
+					value={model?.inferenceId}
+					onchange={(event) => {
+						if (side === "A") leftId = event.currentTarget.value;
+						else rightId = event.currentTarget.value;
+						resetPairReview();
+					}}
+					aria-label="Model {side}"
+				>
+					{#each successfulModels as candidate (candidate.inferenceId)}
+						<option value={candidate.inferenceId} disabled={candidate.inferenceId === (side === "A" ? rightId : leftId)}>
+							{candidate.displayName}
+						</option>
+					{/each}
+				</select>
+			{:else}
+				<h3 class="min-w-0 wrap-anywhere text-sm font-semibold text-slate-900 dark:text-white">
+					{showModelNames ? (model?.displayName ?? "Response") : "Hidden model"}
+				</h3>
+			{/if}
+		</div>
+		{#if showModelNames && (out?.latencyMs != null || out?.tokenCount != null)}
+			<p class="shrink-0 text-xs text-slate-600 dark:text-slate-400">
+				{#if out.latencyMs != null}{out.latencyMs} ms{/if}
+				{#if out.tokenCount != null}{out.latencyMs != null ? " · " : ""}{out.tokenCount} tokens{/if}
+			</p>
+		{/if}
+	</header>
+{/snippet}
+
 <FindModelsWorkspaceLayout
 	{orgId}
 	{workspaceId}
@@ -879,7 +896,7 @@
 		{:else if error && !trial}
 			<div class="card p-4 text-sm text-red-600">{error}</div>
 		{:else if trial}
-			<header class="mb-5 scroll-mt-20 border-b border-slate-200 pb-5 sm:mb-6 dark:border-gray-800" bind:this={resultsHeader}>
+			<header class="scroll-mt-20 {flowStep === 'results' && hasNextSteps ? 'mb-3' : 'mb-5 border-b border-slate-200 pb-5 dark:border-gray-800'}" bind:this={resultsHeader}>
 				<div class="flex items-start justify-between gap-3">
 					<h1 class="min-w-0 max-w-3xl wrap-anywhere text-xl leading-tight font-semibold tracking-tight text-slate-900 sm:text-2xl dark:text-white">
 						{matchTitle}
@@ -927,7 +944,7 @@
 					{/if}
 					{#if flowStep === "results"}
 						<details class="min-w-0 max-w-full open:basis-full">
-							<summary class="link w-fit font-medium">View full prompt</summary>
+							<summary class="link w-fit font-medium">Prompt details</summary>
 							<div class="mt-3 max-w-3xl rounded-lg border border-slate-200 p-4 dark:border-gray-700">
 								{#if trial.status === "completed"}
 									<p class="mb-2 text-xs text-slate-600 dark:text-slate-400">Completed · {trial.categoryId.replace(/-/g, " ")}</p>
@@ -949,6 +966,7 @@
 									<p class="wrap-anywhere whitespace-pre-wrap">{trial.context}</p>
 								{/if}
 								{#if trial.promptProvenance}<p class="mt-2 text-xs text-slate-600 dark:text-slate-400">{trial.promptProvenance}</p>{/if}
+								{#if trial.planningScenario}<p class="mt-2 text-xs text-slate-600 dark:text-slate-400">Projected with {trial.planningScenario.name}.</p>{/if}
 								{#if trial.runner === "mock"}<p class="mt-2 text-xs text-slate-600 dark:text-slate-400">No provider was called.</p>{/if}
 								<button type="button" class="btn btn--sm mt-2" onclick={() => copyText(trial.prompt)}>Copy prompt</button>
 							</div>
@@ -1124,12 +1142,27 @@
 				</dialog>
 			{/if}
 
-			{#if trial.planningScenario}
-				<p class="mb-3 text-xs text-slate-600 dark:text-slate-300">
-					Projected with <span class="font-medium">{trial.planningScenario.name}</span>.
-				</p>
+			{#if hasNextSteps}
+				<div class="mb-5 flex flex-wrap gap-x-5 border-b border-slate-200 dark:border-gray-800" role="group" aria-label="Quick Compare results">
+					<button
+						type="button"
+						class="min-h-11 border-b-2 border-transparent px-1 text-sm font-medium text-slate-600 aria-pressed:border-brand-600 aria-pressed:text-slate-900 dark:text-slate-400 dark:aria-pressed:border-brand-400 dark:aria-pressed:text-white"
+						aria-pressed={!showNextSteps}
+						aria-controls="quick-compare-review"
+						onclick={() => (resultsView = "review")}
+					>Review responses</button>
+					<button
+						type="button"
+						class="min-h-11 border-b-2 border-transparent px-1 text-sm font-medium text-slate-600 aria-pressed:border-brand-600 aria-pressed:text-slate-900 disabled:opacity-50 dark:text-slate-400 dark:aria-pressed:border-brand-400 dark:aria-pressed:text-white"
+						aria-pressed={showNextSteps}
+						aria-controls="quick-compare-next-steps"
+						disabled={!showModelNames}
+						onclick={() => (resultsView = "next")}
+					>Preference &amp; next steps</button>
+				</div>
 			{/if}
 
+			<div id="quick-compare-review" hidden={showNextSteps}>
 			{#if trial.status !== "completed" || successfulModels.length === 0}
 				<div class="grid gap-3 md:grid-cols-2">
 					{#each trial.models as model}
@@ -1145,67 +1178,59 @@
 								<p class="text-sm text-red-600">{out.error}</p>
 							{:else if trial.status === "failed" || trial.status === "cancelled"}
 								<p class="text-sm text-slate-600 dark:text-slate-300">Did not run</p>
+							{:else if trial.status === "completed"}
+								<p class="text-sm text-slate-600 dark:text-slate-300">No response recorded.</p>
 							{:else}
 								<p class="text-sm text-slate-600 dark:text-slate-300">Waiting for output…</p>
 							{/if}
 						</article>
 					{/each}
 				</div>
-				{#if canCreateBenchmarkDraft}
-					<div class="mt-4">{@render benchmarkAction()}</div>
-				{/if}
 			{:else}
 				<section class="scroll-mt-20" aria-label="Model responses" tabindex="-1" bind:this={comparisonEl}>
 					{#if successfulModels.length > 1}
 						<div class="mb-4 flex flex-wrap items-center justify-between gap-x-5 gap-y-2">
-							<div
-								class="inline-flex rounded-md border border-slate-200 dark:border-gray-700 p-0.5"
-								role="group"
-								aria-label="Results view mode"
+							<button
+								type="button"
+								class="link min-h-9 text-sm font-medium"
+								onclick={() => {
+									if (!showModelNames) {
+										namesRevealed = true;
+									} else {
+										viewMode = viewMode === "compare" ? "gallery" : "compare";
+										focusPane = "none";
+									}
+								}}
 							>
-								<button
-									type="button"
-									class="rounded px-3 py-1.5 text-xs font-medium {viewMode === 'compare'
-										? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-										: 'text-slate-600 dark:text-slate-300'}"
-									aria-pressed={viewMode === "compare" && focusPane === "none"}
-									onclick={() => { viewMode = "compare"; focusPane = "none"; }}
-								>
-									Compare
-								</button>
-								<button
-									type="button"
-									class="rounded px-3 py-1.5 text-xs font-medium {viewMode === 'gallery'
-										? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
-										: 'text-slate-600 dark:text-slate-300'}"
-									aria-pressed={viewMode === "gallery"}
-									disabled={!showModelNames}
-									onclick={() => (viewMode = "gallery")}
-								>
-									All responses
-								</button>
-							</div>
+								{!showModelNames ? "Reveal model names" : viewMode === "compare" ? "All responses" : "Back to comparison"}
+							</button>
 							{#if viewMode === "compare"}
-								<div class="flex flex-wrap items-center gap-x-4 gap-y-2">
-									<label class="hidden lg:inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
-										<input type="checkbox" bind:checked={syncScroll} class="rounded border-slate-300" />
-										Sync scroll
-									</label>
-									<label class="inline-flex items-center gap-1.5 text-sm text-slate-600 dark:text-slate-300">
-										<input
-											type="checkbox"
-											checked={blindMode}
-											onchange={(e) => {
-												blindMode = e.currentTarget.checked;
-												namesRevealed = !blindMode;
-												focusPane = "none";
-												preferenceSaved = false;
-											}}
-											class="rounded border-slate-300"
-										/>
-										Blind review
-									</label>
-								</div>
+								<details class="relative ml-auto">
+									<summary class="btn btn--ghost btn--sm list-none">
+										{blindMode ? "Review options · Blind review on" : "Review options"}
+										<svg class="size-3" viewBox="0 0 16 16" fill="none" stroke="currentColor" aria-hidden="true"><path d="m4 6 4 4 4-4" stroke-linecap="round" stroke-linejoin="round" /></svg>
+									</summary>
+									<div class="absolute end-0 z-20 mt-1 grid w-44 gap-1 rounded-lg border border-slate-200 bg-white p-2 shadow-lg dark:border-gray-700 dark:bg-gray-900">
+										<label class="hidden min-h-9 items-center gap-2 px-2 text-sm lg:flex">
+											<input type="checkbox" bind:checked={syncScroll} class="rounded border-slate-300" />
+											Sync scroll
+										</label>
+										<label class="flex min-h-9 items-center gap-2 px-2 text-sm">
+											<input
+												type="checkbox"
+												checked={blindMode}
+												onchange={(event) => {
+													blindMode = event.currentTarget.checked;
+													namesRevealed = !blindMode;
+													focusPane = "none";
+													voteSaved = false;
+												}}
+												class="rounded border-slate-300"
+											/>
+											Blind review
+										</label>
+									</div>
+								</details>
 							{/if}
 						</div>
 					{/if}
@@ -1218,8 +1243,8 @@
 								<article
 									class="flex flex-col rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900"
 								>
-									<header class="flex items-baseline justify-between gap-2 mb-2">
-										<h3 class="font-medium text-sm">{model.displayName}</h3>
+									<header class="mb-2 flex items-baseline justify-between gap-2">
+										<h3 class="min-w-0 wrap-anywhere text-sm font-medium">{model.displayName}</h3>
 										<span class="text-xs text-slate-600 dark:text-slate-300">
 											{#if row?.meanStars != null}
 												★ {row.meanStars.toFixed(1)}
@@ -1234,7 +1259,7 @@
 										</div>
 									{/if}
 									<p
-										class="line-clamp-6 flex-1 whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100"
+										class="line-clamp-6 flex-1 wrap-anywhere whitespace-pre-wrap text-sm text-slate-800 dark:text-slate-100"
 									>
 										{truncatePreview(out?.text ?? "")}
 									</p>
@@ -1263,6 +1288,7 @@
 									<button
 										type="button"
 										class="btn btn--sm mt-3 self-start"
+										aria-label={`Compare ${model.displayName}`}
 										onclick={() => openInCompare(model.inferenceId)}
 									>
 										Open in Compare
@@ -1291,44 +1317,10 @@
 										? 'lg:col-span-2'
 										: ''}"
 								>
-									<header
-										class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-gray-700"
-									>
-										<div class="flex min-w-0 items-center gap-2">
-											{#if rightId}
-												<span class="text-xs font-medium text-slate-400">A</span>
-											{/if}
-											{#if showModelNames && successfulModels.length > 1}
-												<select
-													class="min-w-0 max-w-56 truncate bg-transparent text-sm font-semibold text-slate-900 dark:text-white"
-													bind:value={leftId}
-													onchange={resetPairReview}
-													aria-label="Model A"
-												>
-													{#each successfulModels as model}
-														<option value={model.inferenceId} disabled={model.inferenceId === rightId}>
-															{model.displayName}
-														</option>
-													{/each}
-												</select>
-											{:else}
-												<h3 class="truncate text-sm font-semibold text-slate-900 dark:text-white">
-													{showModelNames ? (leftModel?.displayName ?? "Response") : modelLabel(leftModel, "A")}
-												</h3>
-											{/if}
-										</div>
-										<p class="shrink-0 text-xs text-slate-500 dark:text-slate-400">
-											{#if showModelNames && leftOut?.latencyMs != null}{leftOut.latencyMs} ms{/if}
-											{#if showModelNames && leftOut?.tokenCount != null}
-												<span>{leftOut?.latencyMs != null ? " · " : ""}{leftOut.tokenCount} tokens</span>
-											{/if}
-										</p>
-									</header>
+									{@render responseHeader("A", leftModel, leftOut)}
 									<div
 										bind:this={leftPaneEl}
-										class="{rightId
-											? 'h-[min(32vh,20rem)]'
-											: 'max-h-[min(32vh,20rem)]'} min-h-24 overflow-y-auto whitespace-pre-wrap p-3 text-sm text-slate-800 dark:text-slate-100"
+										class="min-h-20 flex-1 overflow-y-auto wrap-anywhere whitespace-pre-wrap px-4 py-3 text-sm leading-relaxed text-slate-800 dark:text-slate-100 {focusPane === 'none' ? 'max-h-[min(38vh,22rem)]' : 'max-h-[60vh]'}"
 										onscroll={() => onPaneScroll("left")}
 									>
 										{#if leftOut?.assets?.length}
@@ -1349,38 +1341,10 @@
 										? 'lg:col-span-2'
 										: ''}"
 								>
-									<header
-										class="flex items-center justify-between gap-3 border-b border-slate-200 px-4 py-3 dark:border-gray-700"
-									>
-										<div class="flex min-w-0 items-center gap-2">
-											<span class="text-xs font-medium text-slate-400">B</span>
-											{#if showModelNames}
-												<select
-													class="min-w-0 max-w-56 truncate bg-transparent text-sm font-semibold text-slate-900 dark:text-white"
-													bind:value={rightId}
-													onchange={resetPairReview}
-													aria-label="Model B"
-												>
-													{#each successfulModels as model}
-														<option value={model.inferenceId} disabled={model.inferenceId === leftId}>
-															{model.displayName}
-														</option>
-													{/each}
-												</select>
-											{:else}
-												<span class="truncate text-sm font-semibold">{modelLabel(rightModel, "B")}</span>
-											{/if}
-										</div>
-										<p class="shrink-0 text-xs text-slate-500 dark:text-slate-400">
-											{#if showModelNames && rightOut?.latencyMs != null}{rightOut.latencyMs} ms{/if}
-											{#if showModelNames && rightOut?.tokenCount != null}
-												<span>{rightOut?.latencyMs != null ? " · " : ""}{rightOut.tokenCount} tokens</span>
-											{/if}
-										</p>
-									</header>
+									{@render responseHeader("B", rightModel, rightOut)}
 									<div
 										bind:this={rightPaneEl}
-										class="h-[min(32vh,20rem)] min-h-24 overflow-y-auto whitespace-pre-wrap p-3 text-sm text-slate-800 dark:text-slate-100"
+										class="min-h-20 flex-1 overflow-y-auto wrap-anywhere whitespace-pre-wrap px-4 py-3 text-sm leading-relaxed text-slate-800 dark:text-slate-100 {focusPane === 'none' ? 'max-h-[min(38vh,22rem)]' : 'max-h-[60vh]'}"
 										onscroll={() => onPaneScroll("right")}
 									>
 										{#if rightOut?.assets?.length}
@@ -1400,29 +1364,39 @@
 								class="z-10 mb-4 flex flex-col gap-3 rounded-lg border border-slate-200 bg-white/95 p-3 shadow-sm backdrop-blur sm:flex-row sm:flex-wrap sm:items-center sm:justify-between lg:sticky lg:bottom-2 dark:border-gray-700 dark:bg-gray-900/95"
 							>
 								<div>
-									{#if !preferenceSaved}
+									{#if !voteSaved}
 										<h2 id="comparison-vote-title" class="text-sm font-semibold">Which response fits better?</h2>
 									{/if}
-									<p role="status" class="text-sm font-semibold">{preferenceSaved ? "Preference saved" : ""}</p>
-									{#if pairProgress.total > 0}
+									<p role="status" class="text-sm font-semibold">{voteSaved ? "Comparison vote saved" : ""}</p>
+									{#if pairProgress.total > 1}
 										<p class="mt-0.5 text-xs text-slate-600 dark:text-slate-400">
-											{pairProgress.rated} of {pairProgress.total} suggested {pairProgress.total === 1 ? "pair" : "pairs"} reviewed
+											{pairProgress.rated} of {pairProgress.total} pairs reviewed
 										</p>
 									{/if}
 								</div>
-								{#if preferenceSaved}
+								{#if voteSaved}
 									{#if pairProgress.rated < pairProgress.total}
 										<button type="button" class="btn btn--primary text-sm" onclick={advanceToNextPair}>Next comparison</button>
+									{:else if hasNextSteps && showModelNames}
+										<button type="button" class="btn btn--primary text-sm" onclick={openNextSteps}>Review next steps</button>
 									{/if}
 								{:else}
 									<div class="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap" role="group" aria-labelledby="comparison-vote-title">
 										<button
 											type="button"
-											class="btn btn--primary text-sm"
+											class="btn btn--secondary text-sm"
 											disabled={busy || winnerBusy}
 											onclick={() => void onVote("left")}
 										>
 											A is better
+										</button>
+										<button
+											type="button"
+											class="btn btn--secondary text-sm"
+											disabled={busy || winnerBusy}
+											onclick={() => void onVote("right")}
+										>
+											B is better
 										</button>
 										<button
 											type="button"
@@ -1431,14 +1405,6 @@
 											onclick={() => void onVote("tie")}
 										>
 											Tie
-										</button>
-										<button
-											type="button"
-											class="btn btn--primary text-sm"
-											disabled={busy || winnerBusy}
-											onclick={() => void onVote("right")}
-										>
-											B is better
 										</button>
 										<button
 											type="button"
@@ -1455,63 +1421,6 @@
 					{/if}
 				</section>
 
-				<section class="mt-4 rounded-xl border border-slate-200 bg-white p-4 shadow-card dark:border-gray-700 dark:bg-gray-900" aria-labelledby="best-match-title">
-					<div class="flex flex-wrap items-center justify-between gap-3">
-						<div>
-							<h3 id="best-match-title" class="text-sm font-semibold">Saved preference</h3>
-							{#if !showModelNames}
-								<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">Model names are hidden during blind review.</p>
-							{:else if savedWinner}
-								<p class="mt-1 text-lg font-semibold">{savedWinner.model.displayName}</p>
-								<p class="text-xs text-slate-600 dark:text-slate-300">From run {savedWinner.run.number}</p>
-							{:else}
-								<p class="mt-1 text-sm text-slate-600 dark:text-slate-300">No preference saved</p>
-							{/if}
-						</div>
-						{#if showModelNames && canRunQuickCompare && selectableRuns.length > 0}
-							<div class="flex flex-wrap gap-2">
-								<button type="button" class="btn btn--primary text-sm" disabled={winnerBusy || collectionBusy || busy} onclick={openBestMatchPicker}>
-									{savedWinner ? "Change preference" : "Choose preferred response"}
-								</button>
-								{#if savedWinner}
-									<button type="button" class="btn btn--secondary text-sm" disabled={winnerBusy} onclick={() => { error = null; collectionNote = null; collectionDialog?.showModal(); }}>Add to collection</button>
-								{/if}
-							</div>
-						{/if}
-					</div>
-					{#if canCreateBenchmarkDraft}
-						<div class="mt-4 border-t border-slate-200 pt-4 dark:border-gray-700">
-							{@render benchmarkAction()}
-						</div>
-					{/if}
-				</section>
-				{#if showModelNames}
-					<section class="card matcher-candidate-panel mt-4" aria-labelledby="candidate-models-title">
-						<h3 id="candidate-models-title" class="card-header text-base font-semibold">Candidate models</h3>
-						<ul class="divide-y divide-(--card-border)">
-							{#each rankRows as row (row.inferenceId)}
-								{@const latency = outputFor(row.inferenceId)?.latencyMs}
-								<li class="matcher-candidate-row">
-									<div class="min-w-0">
-										<p class="wrap-anywhere text-sm font-semibold">{row.displayName}</p>
-										<p class="card-meta mt-0.5 tabular-nums">
-											Latency {latency == null ? "unavailable" : `${latency} ms`}
-										</p>
-									</div>
-									<div class="matcher-candidate-actions">
-										<button type="button" class="btn btn--soft btn--sm" aria-label={`View response from ${row.displayName}`} onclick={() => showResponse(row.inferenceId, false)}>View response</button>
-										{#if successfulModels.length > 1}
-											<button type="button" class="btn btn--sm" aria-label={`Compare ${row.displayName}`} onclick={() => showResponse(row.inferenceId, true)}>Compare</button>
-										{/if}
-										{#if savedWinner || canRunQuickCompare}
-											<div class="matcher-candidate-outcome">{@render bestMatchAction(row.inferenceId)}</div>
-										{/if}
-									</div>
-								</li>
-							{/each}
-						</ul>
-					</section>
-				{/if}
 				{#if showModelNames && (rankedCandidates.length > 0 || hasJudgeVotes || hasHumanVotes)}
 					<details
 						class="mt-4 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-card dark:border-gray-700 dark:bg-gray-900"
@@ -1647,7 +1556,6 @@
 							<div class="mt-3 space-y-2">
 								{#each run.models as model (model.inferenceId)}
 									{@const out = run.outputs.find((row) => row.inferenceId === model.inferenceId)}
-									{@const succeeded = Boolean(out?.text) && !out?.error}
 									<details class="rounded-lg border border-slate-200 dark:border-gray-700">
 										<summary class="px-3 py-2 text-sm font-medium text-slate-900 dark:text-white">
 											{model.displayName}
@@ -1665,9 +1573,6 @@
 											{:else}
 												<p class="text-sm text-slate-600 dark:text-slate-300">No response recorded.</p>
 											{/if}
-											{#if succeeded && run.status === "completed"}
-												{@render bestMatchAction(model.inferenceId, run.id)}
-											{/if}
 										</div>
 									</details>
 								{/each}
@@ -1675,6 +1580,56 @@
 						</article>
 					{/each}
 				</details>
+			{/if}
+
+			</div>
+
+			{#if hasNextSteps}
+				<div id="quick-compare-next-steps" hidden={!showNextSteps}>
+					{#if showModelNames}
+						<div class="max-w-3xl space-y-5">
+							<section class="rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="best-match-title">
+								<h2 id="best-match-title" class="mb-3 text-base font-semibold" tabindex="-1" bind:this={nextStepsHeading}>Preferred response</h2>
+								<div class="flex flex-wrap items-center justify-between gap-3">
+									<div>
+										{#if savedWinner}
+											<p class="wrap-anywhere text-lg font-semibold">{savedWinner.model.displayName}</p>
+											<p class="text-sm text-slate-600 dark:text-slate-400">Run {savedWinner.run.number}</p>
+										{:else}
+											<p class="text-sm text-slate-600 dark:text-slate-400">No preferred response selected.</p>
+										{/if}
+									</div>
+									{#if canRunQuickCompare && selectableRuns.length > 0}
+										<button type="button" class="btn {savedWinner ? 'btn--secondary' : 'btn--primary'}" disabled={winnerBusy || collectionBusy || busy} onclick={openBestMatchPicker}>
+											{savedWinner ? "Change preference" : "Choose preferred response"}
+										</button>
+									{/if}
+								</div>
+							</section>
+
+							{#if canSaveCase || (canRunQuickCompare && savedWinner)}
+								<section class="space-y-3 rounded-xl border border-slate-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900 sm:p-5" aria-labelledby="next-steps-title">
+									<h2 id="next-steps-title" class="text-base font-semibold">Use these results</h2>
+									{#if canCreateBenchmarkDraft}
+										{@render benchmarkAction()}
+									{/if}
+									{#if canSaveCase}
+										<SaveAsTestCase
+											{orgId}
+											teamId={activeTeamId}
+											matchId={trial._id}
+											suggestedAnswer={suggestedCaseAnswer}
+											hasAttachment={Boolean(trial.attachment)}
+										/>
+									{/if}
+									{#if canRunQuickCompare && savedWinner}
+										<button type="button" class="btn btn--secondary btn--sm" disabled={winnerBusy} onclick={() => { error = null; collectionNote = null; collectionDialog?.showModal(); }}>Add model to collection</button>
+									{/if}
+								</section>
+							{/if}
+						</div>
+					{/if}
+				</div>
 			{/if}
 
 			</div>

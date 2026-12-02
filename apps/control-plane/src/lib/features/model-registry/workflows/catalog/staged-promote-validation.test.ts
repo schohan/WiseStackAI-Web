@@ -115,6 +115,37 @@ describe("validateStagedForPromotion", () => {
     if (result.ok) expect(result.inferenceId).toBe("google/veo-3.1");
   });
 
+  it("accepts a decision model that reports a zero token context window", () => {
+    const result = validateStagedForPromotion(
+      {
+        ...validStaged,
+        identifier: "span-01",
+        displayName: "Respan: Span-01",
+        capabilities: ["Structured outputs"],
+        contextWindow: 0,
+        artificialAnalysis: {
+          modelSlug: "respan/span-01",
+          modelId: "respan/span-01",
+          name: "Respan: Span-01",
+          inputModalities: ["text"],
+          outputModalities: ["decisions"],
+          pricing: {},
+          evaluations: {},
+        },
+      },
+      provider,
+    );
+    expect(result).toEqual({ ok: true, inferenceId: "respan/span-01" });
+  });
+
+  it("still requires a context window for structured outputs alone", () => {
+    const result = validateStagedForPromotion(
+      { ...validStaged, capabilities: ["Structured outputs"], contextWindow: 0 },
+      provider,
+    );
+    expect(result).toMatchObject({ ok: false, code: "INVALID_CONTEXT_WINDOW" });
+  });
+
   it("rejects invalid pricing", () => {
     const result = validateStagedForPromotion(
       {

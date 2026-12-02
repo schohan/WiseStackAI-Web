@@ -1249,7 +1249,7 @@
 								/>
 							</th>
 							{#each STAGED_TABLE_HEADERS.slice(0, 2) as col}
-								<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">
+								<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase" class:min-w-44={col.field === "displayName"}>
 									<button
 										type="button"
 										class="inline-flex items-center gap-1 hover:text-slate-700 dark:hover:text-slate-200 {stagedSortField === col.field ? 'text-brand-600 dark:text-brand-400' : ''}"
@@ -1285,7 +1285,6 @@
 							{/each}
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Review status</th>
 							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Last run</th>
-							<th class="px-4 py-3 text-left text-xs font-medium text-slate-500 dark:text-slate-400 uppercase">Actions</th>
 						</tr>
 					</thead>
 					<tbody class="bg-white dark:bg-gray-900 divide-y divide-slate-200 dark:divide-gray-700">
@@ -1310,6 +1309,15 @@
 										<div class="font-medium text-brand-600 dark:text-brand-400">{row.displayName}</div>
 										<div class="text-xs text-slate-500 dark:text-slate-400">{row.identifier}</div>
 									</button>
+									{#if canPromote(row)}
+										<button
+											type="button"
+											onclick={() => openPromote(row)}
+											class="link mt-1 block text-left text-xs font-medium"
+										>
+											{row.reviewState === "update" ? "Review update" : "Review and promote"}
+										</button>
+									{/if}
 								</td>
 								<td class="px-4 py-3 text-sm text-slate-700 dark:text-slate-300">{row.providerName}<div class="text-xs text-slate-500">{row.sourceName ?? "Source unknown"}</div></td>
 								<td class="px-4 py-3 text-sm">
@@ -1338,17 +1346,6 @@
 										</div>
 									{:else}
 										<span class="text-slate-400">—</span>
-									{/if}
-								</td>
-								<td class="px-4 py-3 text-sm">
-									{#if row.reviewState === "new" || row.reviewState === "update"}
-										<button
-											type="button"
-											onclick={() => openPromote(row)}
-											class="text-brand-600 dark:text-brand-400 hover:underline font-medium"
-										>
-											{row.reviewState === "update" ? "Review update" : "Review and promote"}
-										</button>
 									{/if}
 								</td>
 							</tr>

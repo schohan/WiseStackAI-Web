@@ -23,8 +23,7 @@
 
 	let open = $state(false);
 	let taskType = $state<TaskType>("image_qa");
-	// svelte-ignore state_referenced_locally
-	let answer = $state(suggestedAnswer);
+	let answer = $state("");
 	let datasets = $state<DatasetOption[]>([]);
 	let linkedDataset = $state<DatasetOption | null>(null);
 	let target = $state<string>("new");
@@ -140,13 +139,12 @@
 
 {#if !open}
 	<div class="flex flex-wrap items-center gap-x-3 gap-y-1">
-		<button type="button" class="btn btn--secondary" onclick={start}>Save as test case</button>
+		<button type="button" class="btn btn--secondary btn--sm" onclick={start}>Save as test case</button>
 		<p class="text-sm text-slate-600 dark:text-slate-400">
 			{#if linkedDataset}
 				Already saved to <a class="link" href="{FIND_ROUTES.datasets}?dataset={linkedDataset._id}">{linkedDataset.name}</a>.
-				Save this run to add its answer as another case.
 			{:else}
-				{hasAttachment ? "Keep this image, prompt and the right answer as a case to benchmark later." : "Keep this prompt and the right answer as a case to benchmark later."}
+				{hasAttachment ? "Save the image, prompt, and expected answer to a dataset." : "Save the prompt and expected answer to a dataset."}
 			{/if}
 		</p>
 	</div>
