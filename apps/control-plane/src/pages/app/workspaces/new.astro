@@ -15,6 +15,7 @@ const db = getMongoDb();
 const ctx = await getAppUserContext(db, session, { request: Astro.request });
 if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
+const collectionId = Astro.url.searchParams.get("collectionId") ?? undefined;
 
 ---
 <AppLayout title="Create workspace — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
@@ -24,5 +25,6 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 		orgId={ctx.orgId}
 		activeTeamId={ctx.activeTeamId!}
 		activeTeamName={ctx.activeTeamName}
+		{collectionId}
 	/>
 </AppLayout>

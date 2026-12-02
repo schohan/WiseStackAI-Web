@@ -135,6 +135,8 @@ export interface ScenarioWorkspace {
 		pinnedAt: string;
 		pinnedBy: string;
 	};
+	/** Benchmark scenario this workspace tests. New benchmarks copy it. */
+	scenarioId?: string;
 }
 
 /** Benchmark summary for workspace overview / lists. */

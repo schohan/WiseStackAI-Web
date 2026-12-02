@@ -16,6 +16,7 @@ import {
   PresetNotFoundError,
   WorkspaceDeleteBlockedError,
 } from "../../../../../lib/modules/presets/preset.schema";
+import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
 
 export const prerender = false;
 
@@ -237,6 +238,17 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
   if (body.status !== undefined) {
     input.status = body.status;
   }
+  if (body.scenarioId !== undefined) {
+    if (body.scenarioId !== null && typeof body.scenarioId !== "string") {
+      return jsonResponse(
+        { error: "scenarioId must be a string or null", code: "VALIDATION_ERROR" },
+        400,
+      );
+    }
+    input.scenarioId = typeof body.scenarioId === "string" && body.scenarioId.trim()
+      ? body.scenarioId.trim()
+      : null;
+  }
 
   if (Object.keys(input).length === 0) {
     return jsonResponse(
@@ -273,6 +285,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
       const changesLifecycle =
         body.name !== undefined ||
         body.description !== undefined ||
+        body.scenarioId !== undefined ||
         body.status !== undefined;
       if (
         existing.presetKind === "workspace" &&
@@ -292,6 +305,7 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         visibility?: "private" | "team" | "org";
         teamId?: string | null;
         status?: "active" | "archived";
+        scenarioId?: string | null;
       },
       {
         headers: request.headers,
@@ -312,6 +326,9 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
         { error: err.message, code: "PRESET_NAME_CONFLICT" },
         409,
       );
+    }
+    if (err instanceof BenchmarkScenarioNotFoundError) {
+      return jsonResponse({ error: err.message, code: "SCENARIO_NOT_FOUND" }, 400);
     }
     return jsonResponse(
       { error: "Internal server error", code: "INTERNAL_ERROR" },

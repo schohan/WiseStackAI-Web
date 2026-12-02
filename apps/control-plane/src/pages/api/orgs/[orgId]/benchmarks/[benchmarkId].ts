@@ -13,6 +13,7 @@ import {
   BenchmarkNotFoundError,
   BenchmarkInvalidStateError,
 } from "../../../../../lib/features/benchmarks/workflows/runs/benchmark.schema";
+import { normalizeCaseLimit, readRunProfile } from "../../../../../lib/features/benchmarks/workflows/runs/run-profile";
 
 export const prerender = false;
 
@@ -153,6 +154,8 @@ export async function PUT({
         typeof config.timeoutSeconds === "number" ? config.timeoutSeconds : undefined,
       maxRetries:
         typeof config.maxRetries === "number" ? config.maxRetries : undefined,
+      caseLimit: normalizeCaseLimit(config.caseLimit),
+      runProfile: readRunProfile(config.runProfile),
       parameters:
         config.parameters && typeof config.parameters === "object"
           ? (config.parameters as Record<string, unknown>)

@@ -23,5 +23,5 @@ Collections are managed in the app under **Model Collections** (`/app/collection
 | Route | Purpose |
 | --- | --- |
 | `/app/collections?collection=` | Open a collection in Model Collections |
-| `/app/collections/[id]/evaluate` | Start benchmark from collection (unchanged path) |
+| `/app/collections/[id]/evaluate` | Redirects to `/app/collections?collection=<id>&benchmark=1`, which opens the workspace picker; benchmarks are created in `/app/workspaces/:id/benchmark/new?collectionId=` |
 | `/app/collections/shared/[token]` | Shared read-only view |

@@ -6,6 +6,8 @@
 	import type { Sample } from "../../../../components/datasets/intake/types";
 	import { readyDatasetVersions, type DatasetAddIntent, type DatasetDisplay } from "../../../../components/datasets/dataset-display";
 	import DatasetImportSlideOver from "../../../../components/datasets/DatasetImportSlideOver.svelte";
+	import type { BenchmarkScenarioSummary } from "../../../find/types";
+	import { splitDatasetsByFit } from "../../../find/scenario-fit";
 
 	interface Team {
 		_id: string;
@@ -20,6 +22,8 @@
 		presetId?: string;
 		benchmarkId?: string;
 		scenarioId?: string;
+		/** Lists datasets that fit this scenario first and says what a good dataset holds. */
+		scenario?: BenchmarkScenarioSummary | null;
 		libraryHref?: string;
 		matchPrompt?: { prompt: string; context?: string };
 		datasets: DatasetDisplay[];
@@ -38,6 +42,7 @@
 		presetId,
 		benchmarkId,
 		scenarioId,
+		scenario = null,
 		libraryHref,
 		matchPrompt,
 		datasets,
@@ -75,6 +80,8 @@
 		return rows.filter((d) => d.name.toLowerCase().includes(q));
 	});
 
+	const groups = $derived(splitDatasetsByFit(filteredDatasets, scenario));
+
 	const selectedVersions = $derived(selectedDataset ? readyDatasetVersions(selectedDataset) : []);
 
 	function openCreate(intent: DatasetAddIntent, jobId?: string) {
@@ -105,6 +112,21 @@
 	}
 </script>
 
+{#snippet rows(list: DatasetDisplay[])}
+	<div class="divide-y divide-slate-100 dark:divide-gray-800">
+		{#each list as dataset (dataset._id)}
+			{@const selected = selectedDatasetId === dataset._id}
+			{@const latest = readyDatasetVersions(dataset)[0]}
+			<DatasetListRow {dataset} {teams} {selected}
+				version={selected ? selectedDatasetVersion : latest?.version ?? 0}
+				disabled={!latest}
+				onclick={() => {
+					if (!selected && latest) onselect(dataset, latest.version);
+				}} />
+		{/each}
+	</div>
+{/snippet}
+
 <div class="min-w-0 space-y-4">
 	<div class="flex flex-wrap items-center justify-between gap-3">
 		<h2 class="text-lg font-semibold text-slate-900 dark:text-white">Choose a dataset</h2>
@@ -117,6 +139,13 @@
 	{#if canCreate}
 		<DatasetGenerationDrafts {orgId} {activeTeamId} {benchmarkId} refresh={jobsRefresh}
 			onresume={(jobId) => openCreate("generate", jobId)} />
+	{/if}
+
+	{#if scenario?.goldenDatasetRequirements}
+		<div class="rounded-lg border border-slate-200 dark:border-gray-700 bg-slate-50 dark:bg-gray-900/40 px-4 py-3">
+			<p class="text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">What a good dataset looks like</p>
+			<p class="mt-1 text-sm text-slate-700 dark:text-slate-300">{scenario.goldenDatasetRequirements}</p>
+		</div>
 	{/if}
 
 	<div class="card overflow-hidden">
@@ -166,19 +195,25 @@
 						<p class="text-xs text-slate-500 dark:text-slate-400">Use Add dataset to get started.</p>
 					{/if}
 				</div>
+			{:else if scenario}
+				<p class="px-4 pt-3 pb-1 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Fits {scenario.title}</p>
+				{#if groups.fitting.length}
+					{@render rows(groups.fitting)}
+				{:else}
+					<div class="px-4 pb-3 text-sm text-slate-600 dark:text-slate-400">
+						No datasets fit this scenario yet.
+						{#if canCreate}
+							<button type="button" class="link" onclick={() => openCreate("templates")}>Start from its sample</button>
+							or <button type="button" class="link" onclick={() => openCreate("generate")}>generate cases</button>.
+						{/if}
+					</div>
+				{/if}
+				{#if groups.other.length}
+					<p class="px-4 pt-3 pb-1 border-t border-slate-100 dark:border-gray-800 text-xs font-medium uppercase tracking-wide text-slate-500 dark:text-slate-400">Other datasets</p>
+					{@render rows(groups.other)}
+				{/if}
 			{:else}
-				<div class="divide-y divide-slate-100 dark:divide-gray-800">
-					{#each filteredDatasets as dataset (dataset._id)}
-						{@const selected = selectedDatasetId === dataset._id}
-						{@const latest = readyDatasetVersions(dataset)[0]}
-						<DatasetListRow {dataset} {teams} {selected}
-							version={selected ? selectedDatasetVersion : latest?.version ?? 0}
-							disabled={!latest}
-							onclick={() => {
-								if (!selected && latest) onselect(dataset, latest.version);
-							}} />
-					{/each}
-				</div>
+				{@render rows(filteredDatasets)}
 			{/if}
 		</div>
 	</div>

@@ -33,7 +33,7 @@ GET /api/orgs/:orgId/benchmarks/             │
 ## Consumers
 
 - `apps/control-plane/src/lib/features/benchmarks/ui/BenchmarkResultsDashboard.svelte` — embeds `TraceViewer` in a "Trace" tab.
-- `apps/control-plane/src/lib/features/benchmarks/ui/BenchmarkWizard.svelte` Step 5 (Execution) — embeds `TraceTimeline` for the live execution view.
+- Planned: an Execution-step `TraceTimeline`. It was never built, and the collection `BenchmarkWizard.svelte` it named was removed on 2026-12-02.
 - `apps/control-plane/src/pages/app/benchmarks/[benchmarkId].astro` — Astro page that renders `BenchmarkResultsDashboard` with `client:load`.
 
 ## File Layout

@@ -13,6 +13,11 @@
 		initialCollectionId?: string | null;
 		canUpdate?: boolean;
 		canDelete?: boolean;
+		activeTeamId?: string;
+		/** Has `benchmark.run` and benchmarks are on for the org. */
+		canBenchmark?: boolean;
+		/** Open the "Benchmark" workspace dialog for the initial collection. */
+		openBenchmark?: boolean;
 	}
 
 	let {
@@ -20,6 +25,9 @@
 		initialCollectionId = null,
 		canUpdate = false,
 		canDelete = false,
+		activeTeamId,
+		canBenchmark = false,
+		openBenchmark = false,
 	}: Props = $props();
 
 	let collections = $state<ModelCollectionSummary[]>([]);
@@ -183,6 +191,9 @@
 						{canDelete}
 						onsaved={onSaved}
 						ondeleted={onDeleted}
+						{activeTeamId}
+						{canBenchmark}
+						openBenchmark={openBenchmark && selected._id === initialCollectionId}
 					/>
 				{/key}
 			</div>

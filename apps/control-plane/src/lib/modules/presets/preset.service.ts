@@ -16,6 +16,7 @@ import { CompliancePolicyRepository } from "../compliance/compliance.repository"
 import { evaluateModelCompliance } from "../compliance/policy-evaluator";
 import { getComplianceAccess } from "../compliance/compliance-access";
 import { PresetRepository } from "./preset.repository";
+import { BenchmarkScenarioService } from "../benchmark-scenarios/benchmark-scenario.service";
 import {
   TIER_WORKSPACE_LIMITS,
   type CreatePresetInput,
@@ -88,6 +89,7 @@ export class PresetService {
     }
 
     await this.checkWorkspaceLimit();
+    if (input.scenarioId) await this.assertScenarioExists(input.scenarioId);
 
     const preset = await this.repo.create(input, ctx.actorId);
 
@@ -125,6 +127,8 @@ export class PresetService {
       }
     }
 
+    if (input.scenarioId) await this.assertScenarioExists(input.scenarioId);
+
     const updated = await this.repo.update(presetId, input);
     if (!updated) {
       throw new PresetNotFoundError(presetId.toString());
@@ -144,6 +148,11 @@ export class PresetService {
     );
 
     return updated;
+  }
+
+  /** Throws BenchmarkScenarioNotFoundError for an id the scenario catalog doesn't know. */
+  private async assertScenarioExists(scenarioId: string): Promise<void> {
+    await new BenchmarkScenarioService(this.db).getScenario(scenarioId);
   }
 
   /** Pin a prompt version to the workspace, or clear it with null. The caller checks the version exists. */

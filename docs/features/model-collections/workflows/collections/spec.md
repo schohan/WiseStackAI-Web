@@ -26,7 +26,7 @@ A team member with a collection or preset permission manages a named model list.
 | PUT | `/api/orgs/:orgId/model-collections/:collectionId` | Update a collection |
 | DELETE | `/api/orgs/:orgId/model-collections/:collectionId` | Delete a collection |
 
-Deep links: `/app/collections?collection=`, `/app/collections/:id/evaluate`, `/app/collections/shared/:token`. Legacy `/app/registry?tab=collections` redirects to Model Collections.
+Deep links: `/app/collections?collection=` (add `&benchmark=1` to open the Benchmark dialog), `/app/collections/shared/:token`. The old `/app/collections/:id/evaluate` redirects to the Benchmark dialog. "Benchmark" asks for a workspace and opens `/app/workspaces/:id/benchmark/new?collectionId=`, so every benchmark belongs to a workspace. Legacy `/app/registry?tab=collections` redirects to Model Collections.
 
 ## Code map
 

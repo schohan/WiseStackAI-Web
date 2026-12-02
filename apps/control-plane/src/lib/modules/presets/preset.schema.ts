@@ -143,6 +143,8 @@ export interface PresetDocument {
   createdAt: Date;
   updatedAt: Date;
   pinnedPrompt?: WorkspacePinnedPrompt;
+  /** Benchmark scenario this workspace tests (`benchmarkScenarios.id`). New benchmarks here copy it. */
+  scenarioId?: string;
 }
 
 // ── Input types ──────────────────────────────────────────────────────
@@ -157,6 +159,8 @@ export interface CreatePresetInput {
   /** Required for requirements_profile; optional for workspace (defaults internally). */
   requirements?: PresetRequirements;
   visibility?: PresetVisibility;
+  /** Benchmark scenario id; workspaces only. */
+  scenarioId?: string;
 }
 
 export interface UpdatePresetInput {
@@ -168,6 +172,8 @@ export interface UpdatePresetInput {
   teamId?: string | null;
   /** Workspace lifecycle status (archive / unarchive). */
   status?: WorkspaceStatus;
+  /** Benchmark scenario id, or null to clear. */
+  scenarioId?: string | null;
 }
 
 // ── Match result ─────────────────────────────────────────────────────

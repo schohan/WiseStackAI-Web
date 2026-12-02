@@ -4,6 +4,7 @@
 	import BenchmarkCreationWizard from "./BenchmarkCreationWizard.svelte";
 	import { FIND_ROUTES } from "../../../find";
 	import { fetchWorkspace } from "../../../find/workspace-api";
+	import { defaultBenchmarkName } from "./benchmark-creation-steps";
 
 	interface Team {
 		_id: string;
@@ -20,6 +21,8 @@
 		canCreateDataset?: boolean;
 		canRunBenchmarks?: boolean;
 		initialBenchmarkId?: string;
+		/** `?collectionId=`: start the shortlist from this model collection. */
+		collectionId?: string;
 	}
 
 	let {
@@ -32,19 +35,27 @@
 		canCreateDataset = false,
 		canRunBenchmarks = false,
 		initialBenchmarkId,
+		collectionId,
 	}: Props = $props();
 
 	let examplesOpen = $state(false);
 
 	let workspaceName = $state("");
+	let workspaceScenarioId = $state<string>();
 	let benchmarkName = $state("");
 
-	const pageTitle = $derived(benchmarkName.trim() || "New benchmark");
+	// The generated "<workspace> benchmark <date>" name is a default, not a title the person chose.
+	const pageTitle = $derived(
+		benchmarkName.trim() && benchmarkName.trim() !== defaultBenchmarkName(workspaceName)
+			? benchmarkName.trim()
+			: "New benchmark",
+	);
 
 	async function loadWorkspace() {
 		try {
 			const { workspace } = await fetchWorkspace(orgId, workspaceId);
 			workspaceName = workspace.name;
+			workspaceScenarioId = workspace.scenarioId;
 		} catch {
 			workspaceName = "Workspace";
 		}
@@ -77,8 +88,7 @@
 		<div>
 			<h1 class="text-xl font-semibold text-slate-900 dark:text-white">{pageTitle}</h1>
 			<p class="text-sm text-slate-500 dark:text-slate-400 mt-1">
-				Shortlist models, attach a dataset, then name and run it. Select an unlocked step to jump
-				straight to it.
+				Shortlist models, attach a dataset, then choose how to run it.
 			</p>
 		</div>
 		<button type="button" class="btn text-sm shrink-0" onclick={() => (examplesOpen = true)}>
@@ -104,6 +114,8 @@
 		{canCreateDataset}
 		{initialBenchmarkId}
 		{workspaceName}
+		{workspaceScenarioId}
+		{collectionId}
 		bind:benchmarkName
 	/>
 </FindModelsWorkspaceLayout>

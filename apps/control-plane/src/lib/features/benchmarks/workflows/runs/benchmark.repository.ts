@@ -339,6 +339,8 @@ export class BenchmarkRepository {
         timeoutSeconds: config.timeoutSeconds,
         maxRetries: config.maxRetries,
         parameters: config.parameters,
+        caseLimit: config.caseLimit,
+        runProfile: config.runProfile,
         ...(config.judge ? { judge: config.judge } : {}),
       },
       runMode: definition.runMode ?? "full",

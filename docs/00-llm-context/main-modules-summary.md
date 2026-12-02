@@ -295,7 +295,8 @@ Default weights: benches 0.40, cost 0.20, context 0.15, general performance 0.15
 - Tenant UI: `/app/collections` (`ModelCollectionsHubPage`), in the main nav next to Datasets. Legacy `/app/registry?tab=collections` redirects there.
 - APIs: `GET/POST /api/orgs/:orgId/model-collections`; per-collection get/update/delete, share, export, eval-models
 - Permissions: `collection.create|read|update|delete`
-- Deep links: `/app/collections/[id]/evaluate`, `/app/collections/shared/[token]`
+- Deep links: `/app/collections?collection=<id>&benchmark=1` (opens the "Benchmark" workspace dialog; the old `/app/collections/[id]/evaluate` redirects here), `/app/collections/shared/[token]`
+- Benchmarking a collection: pick a workspace (or create one), then `/app/workspaces/:id/benchmark/new?collectionId=<id>` starts the shortlist from the collection.
 
 **See:** [`docs/03-modules/model-collections/module-context.md`](../03-modules/model-collections/module-context.md)
 

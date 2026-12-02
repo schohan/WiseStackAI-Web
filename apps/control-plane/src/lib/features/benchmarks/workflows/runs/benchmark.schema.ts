@@ -153,6 +153,10 @@ export interface BenchmarkConfig {
   maxRetries?: number;
   /** Provider/model parameters forwarded with inference settings. */
   parameters?: Record<string, unknown>;
+  /** Run only the first N cases ("Quick check"). Absent runs every case. */
+  caseLimit?: number;
+  /** Which simple profile filled the run controls; "custom" once edited by hand. Display only. */
+  runProfile?: import("./run-profile").BenchmarkRunProfile;
 }
 
 export type BenchmarkRunMode = "full" | "sample";

@@ -11,6 +11,8 @@
 		deleteWorkspace,
 	} from "../../lib/find/workspace-api";
 	import type { ScenarioWorkspace } from "../../lib/find";
+	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
+	import { listBenchmarkScenarios } from "../../lib/find/scenario-api";
 
 	interface Props {
 		orgId: string;
@@ -42,6 +44,8 @@
 	// Rename / description
 	let name = $state("");
 	let description = $state("");
+	let scenarioId = $state("");
+	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
 	let savingDetails = $state(false);
 	let detailsError = $state<string | null>(null);
 	let detailsSaved = $state(false);
@@ -59,7 +63,8 @@
 	const detailsDirty = $derived(
 		workspace !== null &&
 			(name.trim() !== workspace.name ||
-				description.trim() !== (workspace.description ?? "")),
+				description.trim() !== (workspace.description ?? "") ||
+				scenarioId !== (workspace.scenarioId ?? "")),
 	);
 	const canManage = $derived(
 		canAdminister ||
@@ -82,6 +87,7 @@
 			workspace = ws;
 			name = ws.name;
 			description = ws.description ?? "";
+			scenarioId = ws.scenarioId ?? "";
 		} catch (err) {
 			loadError = err instanceof Error ? err.message : "Failed to load workspace";
 		} finally {
@@ -91,6 +97,12 @@
 
 	$effect(() => {
 		void load();
+	});
+
+	$effect(() => {
+		listBenchmarkScenarios(orgId)
+			.then((list) => (scenarios = list))
+			.catch(() => (scenarios = []));
 	});
 
 	function onWorkspaceNameChange(next: string) {
@@ -112,10 +124,12 @@
 			const updated = await updateWorkspace(orgId, workspaceId, {
 				name: trimmed,
 				description: description.trim(),
+				...(scenarioId !== (workspace.scenarioId ?? "") ? { scenarioId: scenarioId || null } : {}),
 			});
 			workspace = keepCreator(updated);
 			name = updated.name;
 			description = updated.description ?? "";
+			scenarioId = updated.scenarioId ?? "";
 			detailsSaved = true;
 			onWorkspaceNameChange(updated.name);
 		} catch (err) {
@@ -175,7 +189,7 @@
 				<h2 class="text-base font-semibold text-slate-900 dark:text-white mb-1">Workspace details</h2>
 				{#if canManage}
 					<p class="text-sm text-slate-500 dark:text-slate-400 {workspace.creator?.email ? 'mb-1' : 'mb-4'}">
-						Update the name and description for this workspace.
+						Update the name, description and scenario for this workspace.
 					</p>
 				{/if}
 				{#if workspace.creator?.email}
@@ -209,6 +223,25 @@
 							placeholder="Add a short description"
 							disabled={savingDetails || !canManage}
 						></textarea>
+					</div>
+					<div>
+						<label for="ws-scenario" class="block text-sm font-medium text-slate-700 dark:text-slate-300 mb-1">
+							Scenario
+						</label>
+						<select
+							id="ws-scenario"
+							class="form-input w-full text-sm"
+							bind:value={scenarioId}
+							disabled={savingDetails || !canManage}
+						>
+							<option value="">No scenario</option>
+							{#each scenarios as scenario (scenario.id)}
+								<option value={scenario.id}>{scenario.title} · {scenario.category}</option>
+							{/each}
+						</select>
+						<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+							New benchmarks use it to suggest datasets and metrics. Existing benchmarks keep the scenario they ran with.
+						</p>
 					</div>
 					{#if detailsError}
 						<p class="text-sm text-danger" role="alert">{detailsError}</p>

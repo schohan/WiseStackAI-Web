@@ -14,6 +14,10 @@ export interface DatasetDisplay {
 		piiStatus?: "clean" | "findings" | "masked" | "acknowledged";
 	}>;
 	isSample?: boolean;
+	/** Catalog sample id; equals the scenario id for scenario samples. */
+	sampleId?: string;
+	/** What the dataset tests (document_qa, classification, …). */
+	taskType?: string;
 }
 
 export function readyDatasetVersions(dataset: DatasetDisplay) {

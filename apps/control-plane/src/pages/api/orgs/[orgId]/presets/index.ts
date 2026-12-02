@@ -13,6 +13,7 @@ import {
   PresetNameConflictError,
   WorkspaceLimitError,
 } from "../../../../../lib/modules/presets/preset.schema";
+import { BenchmarkScenarioNotFoundError } from "../../../../../lib/modules/benchmark-scenarios/benchmark-scenario.schema";
 
 export const prerender = false;
 
@@ -203,6 +204,10 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
           : (body.requirements as CreatePresetInput["requirements"]),
         visibility:
           (body.visibility as "private" | "team" | "org" | undefined) ?? defaultVisibility,
+        scenarioId:
+          isWorkspaceCreate && typeof body.scenarioId === "string" && body.scenarioId.trim()
+            ? body.scenarioId.trim()
+            : undefined,
       },
       {
         headers: request.headers,
@@ -217,6 +222,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         { error: err.message, code: "PRESET_NAME_CONFLICT" },
         409,
       );
+    }
+    if (err instanceof BenchmarkScenarioNotFoundError) {
+      return jsonResponse({ error: err.message, code: "SCENARIO_NOT_FOUND" }, 400);
     }
     if (err instanceof WorkspaceLimitError) {
       return jsonResponse(

@@ -6,6 +6,7 @@
 	import DiscoveryFilters from "../shared/DiscoveryFilters.svelte";
 	import MoreFilters from "../shared/MoreFilters.svelte";
 	import { matchesDiscoveryTasks, type DiscoveryCategory } from "../../lib/features/model-registry/workflows/catalog/discovery-categories";
+	import { formatPerKPrice, sortModelRows, type ModelSort } from "../../lib/find/model-pricing";
 	import ModelCollectionAccordion from "./ModelCollectionAccordion.svelte";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import type { RegistryModelForMatch } from "../../lib/find/scenario-model-match";
@@ -135,7 +136,7 @@
 	let minContextTokens = $state(0);
 	let maxPriceInput = $state(REGISTRY_PRICE_INPUT_MAX);
 	let maxPriceOutput = $state(REGISTRY_PRICE_OUTPUT_MAX);
-	let sortBy = $state<"context" | "input-price">("context");
+	let sortBy = $state<ModelSort>("recommended");
 	let loadedCollectionRowsById = $state<Map<string, PresetMatchResult[]>>(new Map());
 
 	const maxPriceInputCap = $derived(
@@ -202,16 +203,7 @@
 
 	const catalogRows = $derived.by(() => {
 		const rows = filteredModels.map(catalogModelToRow);
-		if (showRangeFilters && sortBy === "input-price") {
-			rows.sort((a, b) => {
-				const price = a.pricing.input1kTokens - b.pricing.input1kTokens;
-				if (price !== 0) return price;
-				return b.contextWindow - a.contextWindow;
-			});
-		} else {
-			rows.sort((a, b) => b.contextWindow - a.contextWindow);
-		}
-		return rows;
+		return sortModelRows(rows, showRangeFilters ? sortBy : "recommended", shortlistedIds);
 	});
 
 	const matchById = $derived.by(() => {
@@ -346,7 +338,7 @@
 	}
 
 	function formatPrice(pricing: { input1kTokens: number; output1kTokens: number }): string {
-		return `$${pricing.input1kTokens.toFixed(4)} / $${pricing.output1kTokens.toFixed(4)}`;
+		return formatPerKPrice(pricing);
 	}
 
 	function formatContextWindow(tokens: number): string {
@@ -475,6 +467,7 @@
 					<div>
 						<label for="quick-compare-model-sort" class="form-label text-xs">Sort models</label>
 						<select id="quick-compare-model-sort" class="form-select text-sm" bind:value={sortBy}>
+							<option value="recommended">Recommended</option>
 							<option value="context">Largest context</option>
 							<option value="input-price">Lowest input price</option>
 						</select>
@@ -551,6 +544,16 @@
 					</div>
 					{#if showRangeFilters && !quickCompareCreation}
 						<div class="flex flex-wrap justify-end gap-1.5" role="group" aria-label="Sort models">
+							<button
+								type="button"
+								class="badge cursor-pointer select-none {sortBy === 'recommended'
+									? 'badge--info'
+									: 'bg-slate-100 text-slate-600 dark:bg-gray-800 dark:text-slate-400 hover:bg-slate-200 dark:hover:bg-gray-700'}"
+								aria-pressed={sortBy === "recommended"}
+								onclick={() => (sortBy = "recommended")}
+							>
+								Recommended
+							</button>
 							<button
 								type="button"
 								class="badge cursor-pointer select-none {sortBy === 'context'
@@ -639,7 +642,7 @@
 										{/if}
 									</div>
 									<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-										{formatPrice(match.pricing)} / 1K · {formatContextWindow(match.contextWindow)} ctx
+										{formatPrice(match.pricing)} · {formatContextWindow(match.contextWindow)} ctx
 									</p>
 								</div>
 								{#if quickCompareCreation}

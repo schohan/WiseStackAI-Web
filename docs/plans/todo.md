@@ -1191,3 +1191,190 @@ Source: gap review §3.3 Phase 1 (PRD "Now"). Exit: a design partner can go from
   - Part A: resend a failed invite, export audit CSV;
   - Part B: request changes, then resubmit, comment with a mention, approve, download the brief;
   - Part C: upload a dataset with PII, mask it, run with the policy on and off.
+
+# Benchmark flow: one wizard, with the old wizard's scenarios (2026-12-02)
+
+## Why
+There are two benchmark wizards:
+- `BenchmarkWizard.svelte`, used only by `/app/collections/:id/evaluate`;
+- `BenchmarkCreationWizard.svelte`, used by `/app/workspaces/:id/benchmark/new`.
+
+Benchmarks from the collection page have no workspace (`presetId`). That means no pinned prompt, no Decide or approvals, and they appear in no workspace list.
+
+The old wizard is easier to follow, mainly because of how it presents things:
+- scenario cards with a preview of the required dataset and metrics;
+- plain-language run settings;
+- "Load from a collection";
+- an estimate that is always visible.
+
+**Goal:** keep the workspace wizard as the only engine, bring over those four ideas, then retire the old wizard.
+
+## Facts checked
+- Workspaces (`PresetDocument`) have no `scenarioId`. Benchmarks have an optional `scenarioId`, which the new wizard never sets.
+- Scenarios come from `GET /api/orgs/:orgId/benchmark-scenarios`. Each has `title`, `category`, `description`, `evalMetrics`, `goldenDatasetRequirements` and `typicalUseCases`.
+- **The old `runMode` (full or sample) and `benchmarkPreset` (performance, cost or balanced) are stored but never read during a run.** Only the drift watch copies them. In the old wizard they are cosmetic.
+- OpenRouter router models report `-1` per token. The list shows this as "$-1000.0000 / 1K", and the default "Largest context" sort puts these models first.
+
+## Decisions to confirm before building
+1. **Scenario level:** a workspace has one scenario, chosen when the workspace is created and changeable in its settings. Each benchmark copies it into `benchmark.scenarioId`. *Recommended. The other option is to ask for a scenario on every benchmark.*
+2. **What the simple run settings do:** they need real effects, not stored labels. Proposal:
+   - "Quick check" runs the first 20 cases. "Full run" runs all of them.
+   - Presets fill the Advanced fields:
+     - **Balanced:** 1 repetition, provider default temperature;
+     - **Consistency:** 3 repetitions, temperature 0;
+     - **Lowest cost:** 1 repetition, with a max-cost cap at the estimate.
+   - Editing an Advanced field changes the preset label to "Custom".
+   - Old `benchmarkPreset` values stay readable. The new field is `runProfile`.
+3. **The collection's Benchmark button:** open a "Choose a workspace" dialog listing your workspaces, with "New workspace" as an option, then go to that workspace's new-benchmark page with `?collectionId=`.
+
+## Plan
+
+### 1. Scenario on the workspace
+- [x] Add `scenarioId?: ObjectId` to `PresetDocument`, `CreatePresetInput` and `UpdatePresetInput`. Validate it against the scenario catalog in the preset service.
+- [x] Workspace create and update APIs accept and return `scenarioId`. Add it to the find `Workspace` type.
+- [x] New shared component `ScenarioCardGrid.svelte`, taken from the old wizard's step 1:
+  - search box, category label, one-line description;
+  - selected state;
+  - a "Blank: no scenario" card first.
+- [x] Page `/app/workspaces/new` (`WorkspaceCreateForm.svelte`):
+  - layout: title and description, then the scenario cards, then sharing;
+  - selecting a scenario fills an empty title;
+  - ~~after creation, the workspace home suggests a first step.~~ Not done (see review).
+- [x] Workspace settings: change the scenario. Existing benchmarks keep the scenario they recorded.
+
+### 2. A scenario panel on every wizard step
+- [x] New `BenchmarkSummaryRail.svelte`. It replaces the "Selected" panel, which only appears on the Models step, and shows:
+  - the scenario: title, required dataset and suggested metrics, or "No scenario · Set one" linking to settings;
+  - the models picked so far, removable;
+  - the dataset and version once chosen;
+  - an estimated credit cost, shown on all steps (`estimateBenchmarkCredits`).
+- [x] The new draft copies `scenarioId` from the workspace (`createDraftBenchmark`).
+
+### 3. Models step
+- [x] Add "Load from a collection", ported from the old wizard (`listModelCollections` / `fetchCollectionEvalModels`). It adds to the shortlist and never replaces it silently.
+  - `?collectionId=` loads that collection when a new draft opens, and says so: "Added 4 models from collection X".
+  - Collection models that aren't in the catalog are listed as skipped.
+- [x] Selected models are pinned at the top of the list.
+- [x] Prices: a negative or missing price displays as "Varies (router)". Default sort becomes "Recommended": shortlist first, then models with known prices. Routers can still be found by searching.
+- [ ] When the scenario has a category, use it as the starting category filter. The person can clear it.
+
+### 4. Dataset step
+- [x] Datasets that fit the scenario (same task type or source scenario) come first, under the heading "Fits <scenario>". Everything else is under "Other datasets".
+- [x] Show `goldenDatasetRequirements` above the list as "What a good dataset looks like".
+- [x] When nothing fits, the empty state offers the scenario's sample template and Generate.
+
+### 5. Run step
+- [x] Order on the page:
+  1. name and description;
+  2. run size ("Quick check (20 cases)" or "Full run (N cases)");
+  3. profile (Balanced, Consistency or Lowest cost);
+  4. metrics;
+  5. Advanced.
+- [x] Metrics: preselect where the scenario's `evalMetrics` and the dataset's suggested metrics overlap. Fall back to the dataset's suggestions.
+- [x] Advanced (the 9 controls in `BenchmarkRunConfig`) starts collapsed, with a one-line summary of non-default values.
+- [x] Server:
+  - store `runProfile`;
+  - the run size limits cases when the run starts (`runBenchmark` / payload); ~~shown on run results~~ not done (see review);
+  - charge credits on the cases actually run.
+- [x] A sticky footer on every step: Back, estimate, then Continue or Submit.
+- [x] "Discard draft" becomes a secondary text button inside the footer menu, still with a confirm step.
+- [x] The page title reads "New benchmark" until the person names it. The auto-generated name stays the default value in the input.
+
+### 6. Retire the old wizard
+- [x] Model Collections "Benchmark" opens a workspace picker dialog (new workspace allowed), then goes to `/app/workspaces/:ws/benchmark/new?collectionId=…`.
+- [x] `/app/collections/:id/evaluate` redirects to the collection with the picker open.
+- [x] Delete `BenchmarkWizard.svelte` and `CollectionEvaluatePage.svelte`. Remove `?presetId=` journey-embed code that nothing else uses.
+- [x] Update the docs: model-collections spec, module context, main-modules summary.
+- [x] Benchmarks created by the old wizard without a workspace still open at `/app/benchmarks/:id`. No migration.
+
+## Verify
+- [x] Unit tests:
+  - scenario validation on workspace create and update;
+  - run size limiting cases and credits;
+  - profile → config mapping;
+  - price formatting for negative and missing values;
+  - collection prefill skipping unknown models.
+- [x] Full Vitest, `astro check`, contracts and isolation checks.
+- [x] Browser (org 2 test admin):
+  - create a workspace from a scenario card;
+  - the new benchmark shows the scenario panel;
+  - load a collection;
+  - fitting datasets listed first;
+  - a quick check runs 20 cases and is charged for 20;
+  - Advanced is collapsed and switches to "Custom" when edited;
+  - collection Benchmark → workspace picker → prefilled wizard;
+  - the old URL redirects;
+  - a dark-mode pass.
+- [x] Clean up local test data afterwards.
+
+## Out of scope
+- Moving decisions off benchmark records.
+- Changing the Quick Compare flow.
+- Migrating old benchmarks that have no workspace.
+
+## Review
+**What changed**
+- Workspaces store `scenarioId`:
+  - validated against the scenario catalog on create and update;
+  - cleared with `null`;
+  - edits need the same governance check as the name.
+- New benchmarks take the workspace's scenario in `BenchmarkService.createBenchmark`, unless one is given.
+- "Create workspace" shows the old wizard's scenario cards: search, Blank, a preview of the dataset and metrics, and the title filled from the card. Workspace settings has a scenario select.
+- Wizard:
+  - a summary panel on the Dataset and Run steps showing scenario, models, dataset and estimate;
+  - a scenario strip on Models;
+  - a sticky footer with Back, Discard draft (now a quiet link), counts and estimate, and Continue or Submit;
+  - the page title stays "New benchmark" until the person names it.
+- Models:
+  - router prices show "Price varies (router)" instead of "$-1000.0000";
+  - a new default sort, "Recommended": chosen models first, unknown prices last (also in Quick Compare's editor and `CandidateModelList`);
+  - `?collectionId=` adds a collection's models to a new benchmark, reports skipped ones, and replaces the Quick Compare preselect.
+- Dataset:
+  - "What a good dataset looks like" from the scenario;
+  - "Fits <scenario>" (same sample or the task type the category implies) above "Other datasets";
+  - when nothing fits, links to the scenario's sample or to Generate.
+- Run:
+  - run size (Quick check = first 20 cases, or Full run) and profile (Balanced or Consistency) come before metrics;
+  - Advanced is collapsed and shows a summary of non-default values;
+  - editing repetitions or temperature shows "Custom";
+  - starting metrics are those the scenario and the dataset share, otherwise the dataset's.
+- Server: `config.caseLimit` and `config.runProfile` are stored on defaults and runs. `runBenchmark` sends only the first N cases, so result indexes stay aligned. Credit estimates and charges count only those cases.
+- Collections:
+  - "Benchmark" opens a workspace picker, with "New workspace" continuing to the new benchmark;
+  - it shows only with `benchmark.run` and benchmarks enabled, which the old page didn't check;
+  - `/app/collections/:id/evaluate` redirects to the picker.
+- Removed:
+  - `BenchmarkWizard.svelte` and `CollectionEvaluatePage.svelte`;
+  - the now-orphaned `JourneySelectionsSummary.svelte` and `journey-selections.ts`.
+  - Docs updated: the collections spec, module context, main-modules summary, and a stale note in `trace/design.md`.
+
+**Changed from the plan**
+- **No "Lowest cost" profile.** Its cost cap "at the estimate" needs a credits-to-USD rate, and the code has none. Quick check is the cheap option instead. The profiles are Balanced and Consistency.
+- The Models step keeps the shortlist editor's own "Selected" panel rather than the new summary panel, since that editor is shared with Quick Compare. The summary panel is on Dataset and Run.
+- The collection picker already existed in the shortlist editor ("Collections" tab), so only the `?collectionId=` start was new.
+
+**Verified**
+- Tests:
+  - `astro check`: 0 errors, 0 warnings;
+  - Vitest: 1,274 tests pass, 16 of them new (`run-profile.test.ts`, `scenario-fit.test.ts`, `benchmark-quick-check.test.ts` with Mongo);
+  - contracts and isolation checks pass.
+- Browser (org 2 admin):
+  - workspace created from the Document Q&A card stored `DOC_QA`;
+  - the new benchmark showed the scenario strip and Recommended sort (routers no longer first);
+  - the draft stored `scenarioId: DOC_QA`;
+  - Q&A datasets were listed under "Fits Document Q&A" and the others under "Other datasets";
+  - Quick check was disabled with a reason for a 10-case dataset;
+  - Consistency raised the estimate from ~30 to ~90;
+  - repetitions set to 2 showed Custom;
+  - the old `/evaluate` URL opened the picker, and choosing a workspace added 3 collection models;
+  - dark mode checked on the Models step;
+  - settings scenario select loads.
+  - All test data (workspace, collection, drafts) was removed afterwards.
+
+**Not done or not verified**
+- A real Quick check run in the browser: no org 2 dataset has more than 20 cases, and a run calls providers. The estimate and charge are covered by the Mongo test. Sending only the first 20 cases in `runBenchmark` is covered only by the `limitCases` unit test, not end to end.
+- Run results don't yet say "Quick check: 20 of N cases".
+- No "first step" prompt on the workspace home after creation. The scenario category isn't used as a starting model filter.
+- Scenario metric names (groundedness, relevance) seldom match dataset metric ids (faithfulness, answer_relevancy), so the shared-metric preselect usually falls back to the dataset's suggestions. Mapping aliases would fix it.
+- Drift re-checks of a Quick-check baseline reuse its 20-case limit, which keeps them comparable. Worth confirming that's wanted.
+

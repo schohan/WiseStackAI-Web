@@ -57,6 +57,7 @@ function parseWorkspace(raw: Record<string, unknown>): ScenarioWorkspace {
 		createdAt: String(raw.createdAt),
 		updatedAt: String(raw.updatedAt),
 		pinnedPrompt: parsePinnedPrompt(raw.pinnedPrompt),
+		scenarioId: typeof raw.scenarioId === "string" && raw.scenarioId ? raw.scenarioId : undefined,
 	};
 }
 
@@ -137,6 +138,7 @@ export async function createWorkspace(
 		name: string;
 		description?: string;
 		visibility?: "private" | "team" | "org";
+		scenarioId?: string;
 	},
 ): Promise<ScenarioWorkspace> {
 	const name = options.name.trim();
@@ -153,6 +155,7 @@ export async function createWorkspace(
 			description: options.description?.trim() || undefined,
 			teamId: options.teamId,
 			visibility: options.visibility ?? "team",
+			scenarioId: options.scenarioId || undefined,
 		}),
 	});
 
@@ -192,6 +195,7 @@ export async function updateWorkspace(
 		description?: string;
 		visibility?: "private" | "team" | "org";
 		teamId?: string | null;
+		scenarioId?: string | null;
 	},
 ): Promise<ScenarioWorkspace> {
 	const res = await fetch(`/api/orgs/${orgId}/presets/${workspaceId}`, {

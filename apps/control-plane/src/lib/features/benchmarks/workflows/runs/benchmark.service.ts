@@ -136,6 +136,7 @@ import type {
   BenchmarkGateOutcome,
   BenchmarkGovernanceDecision,
 } from "./benchmark-governance.schema";
+import { casesToRun, limitCases } from "./run-profile";
 
 /** Balance below this after a run triggers a low-balance warning. */
 const LOW_BALANCE_WARNING_THRESHOLD = 500;
@@ -219,6 +220,12 @@ export class BenchmarkService {
     ctx: BenchmarkContext,
   ): Promise<BenchmarkDocument> {
     const isDraft = input.draft === true;
+
+    // A benchmark created in a workspace takes the workspace's scenario unless one was given.
+    if (!input.scenarioId && input.presetId && ObjectId.isValid(input.presetId)) {
+      const workspace = await new PresetRepository(this.db, this.orgId).findById(new ObjectId(input.presetId));
+      if (workspace?.scenarioId) input = { ...input, scenarioId: workspace.scenarioId };
+    }
 
     if (input.scenarioId && input.config) {
       const scenario = await this.scenarioService.getScenario(input.scenarioId);
@@ -334,7 +341,7 @@ export class BenchmarkService {
         );
       }
     }
-    const samples = (versionDoc?.samples ?? []).map(presentSample);
+    const samples = limitCases(versionDoc?.samples ?? [], benchmark.config.caseLimit).map(presentSample);
     const promptSnapshot =
       benchmark.promptSnapshot ??
       (benchmark.kind === "run" ? null : await this.resolvePromptSnapshot(benchmark, benchmark.runTrigger));
@@ -717,7 +724,7 @@ export class BenchmarkService {
       benchmark.datasetId,
       benchmark.datasetVersion,
     );
-    const sampleCount = versionDoc?.samples?.length ?? 0;
+    const sampleCount = casesToRun(versionDoc?.samples?.length ?? 0, benchmark.config.caseLimit);
     const modelCount = benchmark.modelIds.length;
     const estimatedCredits = await this.estimateCreditCostForBenchmark(benchmark);
     const creditBalance = await this.billingRepoForOrganization(
@@ -3142,7 +3149,7 @@ export class BenchmarkService {
       benchmark.datasetId,
       benchmark.datasetVersion,
     );
-    const sampleCount = versionDoc?.samples?.length ?? 0;
+    const sampleCount = casesToRun(versionDoc?.samples?.length ?? 0, benchmark.config.caseLimit);
     const modelCount = benchmark.modelIds.length;
     return BenchmarkService.estimateCreditCost(modelCount, sampleCount, {
       runsPerSample: benchmark.config.runsPerSample,
@@ -3153,7 +3160,7 @@ export class BenchmarkService {
 
   private async estimateCreditCostForDefinition(
     definition: BenchmarkDocument,
-    config: { metrics: string[]; runsPerSample?: number },
+    config: { metrics: string[]; runsPerSample?: number; caseLimit?: number },
     trigger?: BenchmarkRunTrigger,
   ): Promise<number> {
     const modelIds =
@@ -3164,7 +3171,7 @@ export class BenchmarkService {
       definition.datasetId!,
       definition.datasetVersion!,
     );
-    const sampleCount = versionDoc?.samples?.length ?? 0;
+    const sampleCount = casesToRun(versionDoc?.samples?.length ?? 0, config.caseLimit);
     return BenchmarkService.estimateCreditCost(modelIds.length, sampleCount, {
       runsPerSample: config.runsPerSample,
       metrics: config.metrics,

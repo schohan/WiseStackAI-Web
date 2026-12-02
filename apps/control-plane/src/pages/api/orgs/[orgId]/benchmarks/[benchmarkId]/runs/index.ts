@@ -18,6 +18,7 @@ import { InsufficientCreditsError } from "../../../../../../../lib/features/bill
 import { benchmarkRunClientError } from "../../../../../../../lib/features/benchmarks/workflows/runs/benchmark-run-error";
 import { BenchmarkBackendError } from "../../../../../../../lib/modules/benchmark-backend-client";
 import { logger } from "../../../../../../../lib/shared/logger";
+import { normalizeCaseLimit, readRunProfile } from "../../../../../../../lib/features/benchmarks/workflows/runs/run-profile";
 
 export const prerender = false;
 
@@ -166,6 +167,8 @@ export async function POST({
         typeof config.timeoutSeconds === "number" ? config.timeoutSeconds : undefined,
       maxRetries:
         typeof config.maxRetries === "number" ? config.maxRetries : undefined,
+      caseLimit: normalizeCaseLimit(config.caseLimit),
+      runProfile: readRunProfile(config.runProfile),
       parameters:
         config.parameters && typeof config.parameters === "object"
           ? (config.parameters as Record<string, unknown>)

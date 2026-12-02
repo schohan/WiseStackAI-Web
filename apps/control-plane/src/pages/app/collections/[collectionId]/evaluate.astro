@@ -1,49 +1,10 @@
 ---
-import AppLayout from "../../../../layouts/AppLayout.astro";
-import CollectionEvaluatePage from "../../../../components/collections/CollectionEvaluatePage.svelte";
-import { getAppUserContext } from "../../../../lib/app-user-context";
-import { teamPropsFromContext } from "../../../../lib/app-layout-props";
-import { getAuth } from "../../../../lib/auth";
-import { getMongoDb } from "../../../../lib/db-config";
-import { canCreateDataset } from "../../../../lib/permissions";
-
+// Benchmarks now start in a workspace. This old link opens the collection with the
+// "Benchmark" workspace dialog, which continues to the workspace's new-benchmark page.
 export const prerender = false;
-
-const session = await getAuth().api.getSession({ headers: Astro.request.headers });
-if (!session) return Astro.redirect("/login");
-
-const db = getMongoDb();
-const ctx = await getAppUserContext(db, session, { request: Astro.request });
-if (!ctx.orgId || !ctx.membership) return Astro.redirect("/app");
-const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 
 const collectionId = Astro.params.collectionId;
 if (!collectionId) return Astro.redirect("/app/collections");
-
-const teams = await db
-	.collection("teams")
-	.find({ organizationId: ctx.membership.organizationId })
-	.project({ _id: 1, name: 1 })
-	.toArray();
-
-const teamList = teams.map((t) => ({
-	_id: t._id.toString(),
-	name: t.name as string,
-}));
-
-const canCreateDatasetFlag = canCreateDataset({
-	permissionKeys: ctx.permissionKeys,
-	isSuperadmin: ctx.isSuperadmin,
-});
+const params = new URLSearchParams({ collection: collectionId, benchmark: "1" });
+return Astro.redirect(`/app/collections?${params.toString()}`);
 ---
-<AppLayout title="Benchmark collection — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
-	{...teamLayout}>
-	<CollectionEvaluatePage
-		client:load
-		orgId={ctx.orgId}
-		{collectionId}
-		teams={teamList}
-		canCreateDataset={canCreateDatasetFlag}
-		activeTeamId={ctx.activeTeamId}
-	/>
-</AppLayout>

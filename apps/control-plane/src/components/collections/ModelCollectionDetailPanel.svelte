@@ -1,4 +1,5 @@
 <script lang="ts">
+	import CollectionBenchmarkDialog from "./CollectionBenchmarkDialog.svelte";
 	import { REGISTRY_ROUTES } from "../../lib/registry/routes";
 	import {
 		collectionExportUrl,
@@ -20,6 +21,9 @@
 		canDelete?: boolean;
 		onsaved?: (collection: ModelCollectionSummary) => void;
 		ondeleted?: (collectionId: string) => void;
+		activeTeamId?: string;
+		canBenchmark?: boolean;
+		openBenchmark?: boolean;
 	}
 
 	let {
@@ -29,6 +33,9 @@
 		canDelete = false,
 		onsaved,
 		ondeleted,
+		activeTeamId,
+		canBenchmark = false,
+		openBenchmark = false,
 	}: Props = $props();
 
 	let name = $state("");
@@ -191,6 +198,15 @@
 			deleting = false;
 		}
 	}
+
+	let benchmarkOpen = $state(false);
+	let benchmarkAutoOpened = false;
+	$effect(() => {
+		if (openBenchmark && !benchmarkAutoOpened) {
+			benchmarkAutoOpened = true;
+			benchmarkOpen = true;
+		}
+	});
 </script>
 
 <div class="space-y-4">
@@ -211,7 +227,9 @@
 			{#if canUpdate}
 				<a href={REGISTRY_ROUTES.hub} class="btn btn--secondary whitespace-nowrap text-sm">Add models</a>
 			{/if}
-			<a href={`/app/collections/${collection._id}/evaluate`} class="btn btn--primary text-sm">Benchmark</a>
+{#if canBenchmark}
+				<button type="button" class="btn btn--primary text-sm" onclick={() => (benchmarkOpen = true)}>Benchmark</button>
+			{/if}
 			<button type="button" class="btn btn--secondary text-sm" popovertarget="collection-actions">
 				More actions
 			</button>
@@ -417,3 +435,14 @@
 		}
 	}
 </style>
+
+{#if canBenchmark}
+	<CollectionBenchmarkDialog
+		{orgId}
+		{activeTeamId}
+		collectionId={collection._id}
+		collectionName={collection.name}
+		open={benchmarkOpen}
+		onclose={() => (benchmarkOpen = false)}
+	/>
+{/if}

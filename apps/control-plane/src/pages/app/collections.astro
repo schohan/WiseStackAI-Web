@@ -5,7 +5,8 @@ import { getAppUserContext } from "../../lib/app-user-context";
 import { teamPropsFromContext } from "../../lib/app-layout-props";
 import { getAuth } from "../../lib/auth";
 import { getMongoDb } from "../../lib/db-config";
-import { canDeleteModelCollection, canUpdateModelCollection } from "../../lib/permissions";
+import { canDeleteModelCollection, canRunBenchmarks, canUpdateModelCollection } from "../../lib/permissions";
+import { isBenchmarksEnabled } from "../../lib/features/benchmarks/workflows/runs/benchmark-access";
 
 export const prerender = false;
 
@@ -24,6 +25,9 @@ const permissionCtx = {
 
 const initialCollectionId =
 	Astro.url.searchParams.get("collection") ?? Astro.url.searchParams.get("collectionId");
+const canBenchmark =
+	canRunBenchmarks(permissionCtx) && (await isBenchmarksEnabled(db, ctx.membership.organizationId));
+const openBenchmark = canBenchmark && Astro.url.searchParams.get("benchmark") === "1";
 ---
 <AppLayout title="Model Collections — WiseStackAI" userEmail={session.user?.email} orgName={ctx.orgName} orgId={ctx.orgId} isSuperadmin={ctx.isSuperadmin} assumedOrg={ctx.assumedOrg} permissionKeys={ctx.permissionKeys}
 	{...teamLayout}>
@@ -33,5 +37,8 @@ const initialCollectionId =
 		{initialCollectionId}
 		canUpdate={canUpdateModelCollection(permissionCtx)}
 		canDelete={canDeleteModelCollection(permissionCtx)}
+		activeTeamId={ctx.activeTeamId}
+		{canBenchmark}
+		{openBenchmark}
 	/>
 </AppLayout>

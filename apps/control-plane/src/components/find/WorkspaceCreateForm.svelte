@@ -1,14 +1,19 @@
 <script lang="ts">
 	import { createWorkspace } from "../../lib/find/workspace-api";
 	import { FIND_ROUTES } from "../../lib/find";
+	import { listBenchmarkScenarios } from "../../lib/find/scenario-api";
+	import type { BenchmarkScenarioSummary } from "../../lib/find/types";
+	import ScenarioCardGrid from "../scenarios/ScenarioCardGrid.svelte";
 
 	interface Props {
 		orgId: string;
 		activeTeamId: string;
 		activeTeamName?: string;
+		/** Continue to a new benchmark seeded from this collection once the workspace exists. */
+		collectionId?: string;
 	}
 
-	let { orgId, activeTeamId, activeTeamName }: Props = $props();
+	let { orgId, activeTeamId, activeTeamName, collectionId }: Props = $props();
 
 	let name = $state("");
 	let description = $state("");
@@ -16,6 +21,26 @@
 	let submitting = $state(false);
 	let error = $state<string | null>(null);
 	let workspaceLimitReached = $state(false);
+	let scenarios = $state<BenchmarkScenarioSummary[]>([]);
+	let scenariosLoading = $state(true);
+	let scenarioId = $state("");
+	/** The title the last scenario pick filled in, so a later pick can replace it but never a typed one. */
+	let autoTitle = "";
+
+	$effect(() => {
+		listBenchmarkScenarios(orgId)
+			.then((list) => (scenarios = list))
+			.catch(() => (scenarios = []))
+			.finally(() => (scenariosLoading = false));
+	});
+
+	function selectScenario(scenario: BenchmarkScenarioSummary | null) {
+		scenarioId = scenario?.id ?? "";
+		const typed = name.trim() !== "" && name !== autoTitle;
+		if (typed) return;
+		name = scenario?.title ?? "";
+		autoTitle = name;
+	}
 
 	async function submit() {
 		const trimmed = name.trim();
@@ -33,8 +58,11 @@
 				name: trimmed,
 				description: description.trim() || undefined,
 				visibility,
+				scenarioId: scenarioId || undefined,
 			});
-			window.location.href = FIND_ROUTES.workspace(workspace._id);
+			window.location.href = collectionId
+				? FIND_ROUTES.workspaceBenchmarkNew(workspace._id, { collectionId })
+				: FIND_ROUTES.workspace(workspace._id);
 		} catch (err) {
 			const message = err instanceof Error ? err.message : "Failed to create workspace";
 			error = message;
@@ -88,6 +116,23 @@
 	</div>
 
 	<fieldset>
+		<legend class="block text-sm font-medium text-slate-900 dark:text-white mb-1">
+			Scenario <span class="font-normal text-slate-500 dark:text-slate-400">(optional)</span>
+		</legend>
+		<p class="text-xs text-slate-500 dark:text-slate-400 mb-3">
+			What this workspace tests. Benchmarks here use it to suggest datasets and metrics.
+		</p>
+		<ScenarioCardGrid
+			{scenarios}
+			selectedId={scenarioId}
+			onselect={selectScenario}
+			loading={scenariosLoading}
+			disabled={submitting}
+			layout="stacked"
+		/>
+	</fieldset>
+
+	<fieldset>
 		<legend class="block text-sm font-medium text-slate-900 dark:text-white mb-2">
 			Sharing
 		</legend>
@@ -135,6 +180,8 @@
 	</button>
 
 	<p class="text-xs text-slate-500 dark:text-slate-400">
-		After you create it, start a Quick Compare or a benchmark from the workspace home.
+		{collectionId
+			? "After you create it, a new benchmark opens with the collection's models."
+			: "After you create it, start a Quick Compare or a benchmark from the workspace home."}
 	</p>
 </form>

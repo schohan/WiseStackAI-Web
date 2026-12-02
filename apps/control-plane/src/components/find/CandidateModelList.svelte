@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatPerKPrice } from "../../lib/find/model-pricing";
 	import type { PresetMatchResult } from "../../lib/find";
 
 	interface Props {
@@ -64,7 +65,7 @@
 	}
 
 	function formatPrice(pricing: { input1kTokens: number; output1kTokens: number }): string {
-		return `$${pricing.input1kTokens.toFixed(4)} / $${pricing.output1kTokens.toFixed(4)}`;
+		return formatPerKPrice(pricing);
 	}
 
 	function formatContextWindow(tokens: number): string {
@@ -117,7 +118,7 @@
 				{#if isCollectionRow(match)}
 					Saved in your collection
 				{:else}
-					{formatPrice(match.pricing)} / 1K · {formatContextWindow(match.contextWindow)} ctx
+					{formatPrice(match.pricing)} · {formatContextWindow(match.contextWindow)} ctx
 				{/if}
 			</p>
 		</div>
