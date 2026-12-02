@@ -36,6 +36,7 @@ const teams = (ctx.accessibleTeams ?? []).map((team) => ({ _id: team.id, name: t
 		activeTeamName={ctx.activeTeamName}
 		showQuickCompare={access.showQuickCompare}
 		showBenchmarks={access.showBenchmarks}
+		canExportBrief={ctx.isSuperadmin || (ctx.permissionKeys?.includes("benchmark.export") ?? false)}
 		{teams}
 	/>
 </AppLayout>

@@ -79,7 +79,7 @@ function mapPromptSnapshot(raw: unknown): WorkspaceBenchmarkRun["promptSnapshot"
 	};
 }
 
-const PROPOSAL_STATUSES = new Set(["proposed", "approved", "rejected"]);
+const PROPOSAL_STATUSES = new Set(["proposed", "approved", "rejected", "changes_requested", "withdrawn"]);
 
 export function mapRecommendation(raw: unknown): WorkspaceBenchmark["recommendation"] {
 	const p = raw as Record<string, unknown> | undefined;

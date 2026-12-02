@@ -31,9 +31,11 @@
 		teams: Team[];
 		showQuickCompare: boolean;
 		showBenchmarks: boolean;
+		/** Shows "Download brief" (needs benchmark.export). */
+		canExportBrief?: boolean;
 	}
 
-	let { orgId, workspaceId, activeTeamId, activeTeamName, teams, showQuickCompare, showBenchmarks }: Props = $props();
+	let { orgId, workspaceId, activeTeamId, activeTeamName, teams, showQuickCompare, showBenchmarks, canExportBrief = false }: Props = $props();
 
 	let workspace = $state<ScenarioWorkspace | null>(null);
 	let benchmarks = $state<WorkspaceBenchmark[]>([]);
@@ -48,7 +50,11 @@
 	const active = $derived(benchmarks.filter((benchmark) => !benchmark.archivedAt));
 	const approved = $derived(active.filter((benchmark) => benchmark.approvedModel));
 	const pending = $derived(
-		active.filter((benchmark) => !benchmark.approvedModel && benchmark.recommendation?.status === "proposed"),
+		active.filter(
+			(benchmark) =>
+				!benchmark.approvedModel &&
+				(benchmark.recommendation?.status === "proposed" || benchmark.recommendation?.status === "changes_requested"),
+		),
 	);
 	const ready = $derived(
 		active.filter(
@@ -56,6 +62,7 @@
 				benchmark.kind !== "decision" &&
 				!benchmark.approvedModel &&
 				benchmark.recommendation?.status !== "proposed" &&
+				benchmark.recommendation?.status !== "changes_requested" &&
 				getBenchmarkProgress(benchmark).stage === "evaluated",
 		),
 	);
@@ -162,6 +169,7 @@
 											</p>
 										{/if}
 									</div>
+									<div class="flex flex-wrap items-center gap-3">
 									{#if benchmark.approvedModel?.withoutBenchmark}
 										<a href={FIND_ROUTES.workspaceQuickCompareDetail(workspaceId, benchmark.approvedModel.withoutBenchmark.quickCompareId)} class="text-sm font-medium text-brand-700 hover:underline dark:text-brand-300">
 											View Quick Compare
@@ -171,6 +179,12 @@
 											View evidence
 										</a>
 									{/if}
+									{#if canExportBrief}
+										<a href="/api/orgs/{orgId}/decisions/{benchmark._id}/brief?format=md" download class="btn btn--secondary text-sm">
+											Download brief
+										</a>
+									{/if}
+									</div>
 								</li>
 							{/each}
 						</ul>
@@ -179,7 +193,7 @@
 
 				{#if pending.length > 0}
 					<section aria-labelledby="decide-pending" class="card p-4">
-						<h3 id="decide-pending" class="text-sm font-semibold text-slate-900 dark:text-white">Waiting for approval</h3>
+						<h3 id="decide-pending" class="text-sm font-semibold text-slate-900 dark:text-white">In review</h3>
 						<ul class="mt-2 divide-y divide-slate-100 dark:divide-gray-800">
 							{#each pending as benchmark (benchmark._id)}
 								{#if benchmark.kind === "decision" && benchmark.recommendation}
@@ -203,7 +217,8 @@
 											{approvedModelTierLabel(benchmark.recommendation?.tier)} recommendation from {benchmark.name}
 										</p>
 										<p class="text-xs text-slate-500 dark:text-slate-400">
-											Submitted {formatWorkspaceHomeDate(benchmark.recommendation?.proposedAt ?? "")}
+											{benchmark.recommendation?.status === "changes_requested" ? "Changes requested" : "Submitted"}
+											{formatWorkspaceHomeDate(benchmark.recommendation?.reviewedAt ?? benchmark.recommendation?.proposedAt ?? "")}
 										</p>
 									</div>
 									<a href={FIND_ROUTES.workspaceBenchmarkResults(workspaceId, benchmark._id)} class="btn btn--secondary text-sm">Review</a>
@@ -243,7 +258,7 @@
 				{/if}
 
 				<section aria-label="Decision history">
-					<DecisionHistory {orgId} {teams} {activeTeamId} {activeTeamName} workspaceFilterId={workspaceId} embedded />
+					<DecisionHistory {orgId} {teams} {activeTeamId} {activeTeamName} workspaceFilterId={workspaceId} embedded {canExportBrief} />
 				</section>
 			{/if}
 		</div>

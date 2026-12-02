@@ -18,6 +18,9 @@ export const WEBHOOK_EVENT_TYPES = [
 	"benchmark.decision.proposed",
 	"benchmark.decision.approved",
 	"benchmark.decision.rejected",
+	"benchmark.decision.changes_requested",
+	"benchmark.decision.withdrawn",
+	"decision.comment.mentioned",
 	"workspace.owner_changed",
 ] as const;
 

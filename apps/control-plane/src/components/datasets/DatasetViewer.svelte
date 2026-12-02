@@ -4,6 +4,7 @@
 	import DatasetTaskSettings from "./DatasetTaskSettings.svelte";
 	import DatasetImageBatch from "./DatasetImageBatch.svelte";
 	import CaseLabeller from "./CaseLabeller.svelte";
+	import DatasetPiiPanel from "./DatasetPiiPanel.svelte";
 	import type { DatasetField, DatasetTaskType } from "../../lib/dataset-task-types";
 	import { selectReadyDatasetVersion } from "./dataset-display";
 
@@ -13,6 +14,7 @@
 		sampleCount: number;
 		storageSizeMb: number;
 		status: "processing" | "ready" | "error";
+		piiStatus?: "clean" | "findings" | "masked" | "acknowledged";
 		createdBy: string;
 		createdAt: string;
 	}
@@ -227,6 +229,19 @@
 	</div>
 
 	<DatasetTaskSettings {orgId} {dataset} {selectedVersion} {canEdit} />
+
+	{#if dataset.currentVersion > 0}
+		<DatasetPiiPanel
+			{orgId}
+			datasetId={dataset._id}
+			version={selectedVersion}
+			currentVersion={dataset.currentVersion}
+			onchanged={(newVersion) => {
+				if (newVersion) selectedVersion = newVersion;
+				onversionuploaded();
+			}}
+		/>
+	{/if}
 
 	{#if extraction && canEdit}
 		<div class="mb-4 flex flex-wrap items-center gap-3">

@@ -95,6 +95,7 @@ import {
   type BenchmarkApprovedModel,
   type BenchmarkRecommendation,
   BenchmarkRecommendationReviewError,
+  withEvent,
   type BenchmarkDriftWatchConfig,
   type DriftWatchType,
   BenchmarkApproveModelError,
@@ -114,7 +115,10 @@ import type { WorkloadProfileDocument } from "../../../finops/workflows/portfoli
 import { WorkloadProfileService } from "../../../finops/workflows/portfolio/workload-profile.service";
 import { CostGuardrailService } from "../../../finops/workflows/portfolio/cost-guardrail.service";
 import type { RunModelRunner } from "../../../../modules/platform-models/run-model";
-import { approversFor, uniqueIds, workspaceOwnerFor } from "../../../../modules/notification/notification-recipients";
+import { uniqueIds, workspaceOwnerFor } from "../../../../modules/notification/notification-recipients";
+import { describePiiTotals, piiScanIsSettled, scanSamples } from "../../../golden-datasets/workflows/datasets/pii-scan";
+import { getPiiPolicy } from "../../../golden-datasets/workflows/datasets/pii-policy";
+import { decisionApprovers, getApprovalSettings, settingsAllowApprover } from "./approval-settings";
 import { QuickCompareRepository } from "../../../quick-compare/workflows/quick-compare/quick-compare.repository";
 import { InferenceRegistryService } from "../../../model-registry/workflows/catalog/inference-registry.service";
 import {
@@ -315,6 +319,21 @@ export class BenchmarkService {
       benchmark.datasetId,
       benchmark.datasetVersion,
     );
+    if (versionDoc && (await getPiiPolicy(this.db, this.orgId)).requireCleanScan) {
+      let scan = versionDoc.metadata.piiScan;
+      if (!scan) {
+        scan = scanSamples(versionDoc.samples);
+        await this.datasetRepo.setVersionPiiScan(benchmark.datasetId, versionDoc._id, scan);
+      }
+      if (!piiScanIsSettled(scan)) {
+        log.warn({ datasetVersion: benchmark.datasetVersion }, "run refused: open PII findings");
+        throw new BenchmarkInvalidStateError(
+          benchmark.status,
+          "run",
+          `This dataset version holds personal data (${describePiiTotals(scan.totals)}), and your organization requires a clean scan before benchmarks. Mask it, exclude the affected cases, or acknowledge the findings on the dataset first.`,
+        );
+      }
+    }
     const samples = (versionDoc?.samples ?? []).map(presentSample);
     const promptSnapshot =
       benchmark.promptSnapshot ??
@@ -1147,6 +1166,7 @@ export class BenchmarkService {
       proposedBy: ctx.actorId,
       ...(input.reason ? { reason: input.reason } : {}),
     };
+    proposal.history = withEvent(undefined, { status: "proposed", actorId: ctx.actorId, at: proposal.proposedAt, note: input.reason });
 
     const updated = await this.repo.setRecommendation(benchmarkId, proposal);
     if (!updated) {
@@ -1166,19 +1186,21 @@ export class BenchmarkService {
       }),
     );
 
+    const auto = await this.approveOnSubmitIfAllowed(updated, proposal, ctx);
+    if (auto) return { benchmark: auto, proposal: auto.recommendation ?? proposal };
     await this.publishDecisionEvent(benchmark, "proposed", proposal, tierRec.modelName);
 
     return { benchmark: updated, proposal };
   }
 
   /**
-   * Approve or reject the pending proposal. Approval promotes it to
-   * `approved model` (also on the parent definition). The proposer cannot
-   * review their own proposal; the route checks `benchmark.approve`.
+   * Approve, reject or send back the pending proposal. Approval promotes it to `approved model`
+   * (also on the parent definition). The route checks `benchmark.approve`; the org's approval
+   * settings decide whether the proposer may review their own, and who else may.
    */
   async reviewRecommendation(
     benchmarkId: ObjectId,
-    input: { decision: "approve" | "reject"; note?: string },
+    input: { decision: "approve" | "reject" | "request_changes"; note?: string },
     ctx: BenchmarkContext,
   ): Promise<{
     benchmark: BenchmarkDocument;
@@ -1197,21 +1219,39 @@ export class BenchmarkService {
         "NO_PENDING_PROPOSAL",
       );
     }
-    if (pending.proposedBy.equals(ctx.actorId)) {
+    const settings = await getApprovalSettings(this.db, this.orgId);
+    if (!settingsAllowApprover(settings, ctx.actorId)) {
+      throw new BenchmarkRecommendationReviewError(
+        "Only the approvers your organization named can review model decisions.",
+        "NOT_APPROVER",
+      );
+    }
+    if (pending.proposedBy.equals(ctx.actorId) && !settings.allowSelfApproval) {
       throw new BenchmarkRecommendationReviewError(
         "You proposed this model, so someone else must approve or reject it.",
         "SELF_APPROVAL",
       );
     }
+    if (input.decision !== "approve" && !input.note?.trim()) {
+      throw new BenchmarkRecommendationReviewError(
+        input.decision === "reject"
+          ? "Add a note explaining why the decision was rejected."
+          : "Add a note saying what should change.",
+        "INVALID_STATE",
+      );
+    }
 
     const now = new Date();
+    const status = ({ approve: "approved", reject: "rejected", request_changes: "changes_requested" } as const)[input.decision];
     const reviewed: BenchmarkRecommendation = {
       ...pending,
-      status: input.decision === "approve" ? "approved" : "rejected",
+      status,
       reviewedAt: now,
       reviewedBy: ctx.actorId,
       ...(input.note ? { reviewNote: input.note } : {}),
+      history: withEvent(pending, { status, actorId: ctx.actorId, at: now, note: input.note }),
     };
+    if (!input.note) delete reviewed.reviewNote;
 
     let updated = await this.repo.setRecommendation(benchmarkId, reviewed);
     if (!updated) {
@@ -1219,59 +1259,33 @@ export class BenchmarkService {
     }
 
     const hadCanonical = Boolean(benchmark.canonicalDataset);
-
-    if (input.decision === "approve") {
-      const selection: BenchmarkApprovedModel = {
-        modelId: pending.modelId,
-        tier: pending.tier,
-        acceptedAt: pending.proposedAt,
-        acceptedBy: pending.proposedBy,
-        approvedAt: now,
-        approvedBy: ctx.actorId,
-        ...(pending.withoutBenchmark ? { withoutBenchmark: pending.withoutBenchmark } : {}),
-        ...(benchmark.promptSnapshot
-          ? { prompt: { templateId: benchmark.promptSnapshot.templateId, version: benchmark.promptSnapshot.version } }
-          : {}),
-      };
-      const withApprovedModel = await this.repo.setApprovedModel(benchmarkId, selection);
-      if (!withApprovedModel) {
-        throw new BenchmarkNotFoundError(benchmarkId.toString());
-      }
-      updated = withApprovedModel;
-      if (benchmark.kind === "run" && benchmark.definitionId) {
-        await this.repo.setApprovedModel(benchmark.definitionId, selection);
-      }
+    const approved = input.decision === "approve";
+    if (approved) {
+      updated = await this.promoteApproved(benchmark, pending, now, ctx.actorId);
     }
 
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action:
-          input.decision === "approve"
-            ? "benchmark.recommendation.approve"
-            : "benchmark.recommendation.reject",
+        action: ({
+          approve: "benchmark.recommendation.approve",
+          reject: "benchmark.recommendation.reject",
+          request_changes: "benchmark.recommendation.request_changes",
+        } as const)[input.decision],
         resourceType: "benchmark",
         resourceId: benchmarkId,
         before: { recommendation: pending },
         after: {
           recommendation: reviewed,
-          ...(input.decision === "approve" ? { approvedModel: updated.approvedModel } : {}),
+          ...(approved ? { approvedModel: updated.approvedModel } : {}),
+          ...(pending.proposedBy.equals(ctx.actorId) ? { selfApproved: true } : {}),
         },
         headers: ctx.headers,
       }),
     );
 
-    const approved = input.decision === "approve";
-    const modelName = benchmark.recommendations?.recommendations.find(
-      (r) => r.modelId === pending.modelId,
-    )?.modelName;
-    await this.publishDecisionEvent(
-      benchmark,
-      approved ? "approved" : "rejected",
-      reviewed,
-      modelName,
-    );
+    await this.publishDecisionEvent(benchmark, status, reviewed, this.modelNameFor(benchmark, pending));
 
     return {
       benchmark: updated,
@@ -1284,6 +1298,184 @@ export class BenchmarkService {
               datasetVersion: benchmark.datasetVersion ?? 1,
             },
     };
+  }
+
+  /**
+   * The proposer answers a "changes requested" review: updates the reason (and, for a decision
+   * without a benchmark, the written case for skipping it) and sends it back to the approvers.
+   */
+  async resubmitRecommendation(
+    benchmarkId: ObjectId,
+    input: { reason: string },
+    ctx: BenchmarkContext,
+  ): Promise<BenchmarkDocument> {
+    const { benchmark, pending } = await this.ownPendingDecision(benchmarkId, ["changes_requested"], ctx);
+    const reason = input.reason.trim().slice(0, 2000);
+    if (!reason) {
+      throw new BenchmarkRecommendationReviewError("Say what changed before resubmitting.", "INVALID_STATE");
+    }
+    const now = new Date();
+    const resubmitted: BenchmarkRecommendation = {
+      ...pending,
+      status: "proposed",
+      reason,
+      ...(pending.withoutBenchmark
+        ? { withoutBenchmark: { ...pending.withoutBenchmark, reason: checkNoBenchmarkReason(reason) } }
+        : {}),
+      history: withEvent(pending, { status: "proposed", actorId: ctx.actorId, at: now, note: reason }),
+    };
+    delete resubmitted.reviewedAt;
+    delete resubmitted.reviewedBy;
+    delete resubmitted.reviewNote;
+    const updated = await this.repo.setRecommendation(benchmarkId, resubmitted);
+    if (!updated) throw new BenchmarkNotFoundError(benchmarkId.toString());
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "benchmark.recommendation.resubmit",
+        resourceType: "benchmark",
+        resourceId: benchmarkId,
+        before: { recommendation: pending },
+        after: { recommendation: resubmitted },
+        headers: ctx.headers,
+      }),
+    );
+    const auto = await this.approveOnSubmitIfAllowed(updated, resubmitted, ctx);
+    if (auto) return auto;
+    await this.publishDecisionEvent(benchmark, "proposed", resubmitted, this.modelNameFor(benchmark, pending));
+    return updated;
+  }
+
+  /** The proposer takes back a decision that hasn't been approved or rejected yet. */
+  async withdrawRecommendation(
+    benchmarkId: ObjectId,
+    input: { note?: string },
+    ctx: BenchmarkContext,
+  ): Promise<BenchmarkDocument> {
+    const { benchmark, pending } = await this.ownPendingDecision(benchmarkId, ["proposed", "changes_requested"], ctx);
+    const note = input.note?.trim().slice(0, 2000) || undefined;
+    const now = new Date();
+    const withdrawn: BenchmarkRecommendation = {
+      ...pending,
+      status: "withdrawn",
+      history: withEvent(pending, { status: "withdrawn", actorId: ctx.actorId, at: now, note }),
+    };
+    const updated = await this.repo.setRecommendation(benchmarkId, withdrawn);
+    if (!updated) throw new BenchmarkNotFoundError(benchmarkId.toString());
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "benchmark.recommendation.withdraw",
+        resourceType: "benchmark",
+        resourceId: benchmarkId,
+        before: { recommendation: pending },
+        after: { recommendation: withdrawn },
+        headers: ctx.headers,
+      }),
+    );
+    await this.publishDecisionEvent(benchmark, "withdrawn", withdrawn, this.modelNameFor(benchmark, pending));
+    return updated;
+  }
+
+  private async ownPendingDecision(
+    benchmarkId: ObjectId,
+    allowed: BenchmarkRecommendation["status"][],
+    ctx: BenchmarkContext,
+  ): Promise<{ benchmark: BenchmarkDocument; pending: BenchmarkRecommendation }> {
+    const benchmark = await this.repo.findById(benchmarkId);
+    if (!benchmark) throw new BenchmarkNotFoundError(benchmarkId.toString());
+    const pending = benchmark.recommendation;
+    if (!pending || !allowed.includes(pending.status)) {
+      throw new BenchmarkRecommendationReviewError(
+        pending ? `This decision is ${pending.status.replace("_", " ")}, so it can't be changed that way.` : "There is no model decision on this benchmark.",
+        pending ? "INVALID_STATE" : "NO_PENDING_PROPOSAL",
+      );
+    }
+    if (!pending.proposedBy.equals(ctx.actorId)) {
+      throw new BenchmarkRecommendationReviewError("Only the person who proposed this decision can do that.", "NOT_PROPOSER");
+    }
+    return { benchmark, pending };
+  }
+
+  /** Writes the approved model (and its definition's) from an approved proposal. */
+  private async promoteApproved(
+    benchmark: BenchmarkDocument,
+    proposal: BenchmarkRecommendation,
+    now: Date,
+    approverId: ObjectId,
+  ): Promise<BenchmarkDocument> {
+    const selection: BenchmarkApprovedModel = {
+      modelId: proposal.modelId,
+      tier: proposal.tier,
+      acceptedAt: proposal.proposedAt,
+      acceptedBy: proposal.proposedBy,
+      approvedAt: now,
+      approvedBy: approverId,
+      ...(proposal.withoutBenchmark ? { withoutBenchmark: proposal.withoutBenchmark } : {}),
+      ...(benchmark.promptSnapshot
+        ? { prompt: { templateId: benchmark.promptSnapshot.templateId, version: benchmark.promptSnapshot.version } }
+        : {}),
+    };
+    const withApprovedModel = await this.repo.setApprovedModel(benchmark._id, selection);
+    if (!withApprovedModel) {
+      throw new BenchmarkNotFoundError(benchmark._id.toString());
+    }
+    if (benchmark.kind === "run" && benchmark.definitionId) {
+      await this.repo.setApprovedModel(benchmark.definitionId, selection);
+    }
+    return withApprovedModel;
+  }
+
+  /**
+   * When the organization doesn't require a second approver and the proposer can approve, the
+   * proposal is approved straight away and logged as self-approved. Returns null otherwise.
+   */
+  private async approveOnSubmitIfAllowed(
+    benchmark: BenchmarkDocument,
+    proposal: BenchmarkRecommendation,
+    ctx: BenchmarkContext,
+  ): Promise<BenchmarkDocument | null> {
+    const settings = await getApprovalSettings(this.db, this.orgId);
+    if (settings.requireApproval) return null;
+    const approvers = await decisionApprovers(this.db, this.orgId, benchmark.teamId, settings);
+    if (!approvers.some((id) => id.equals(ctx.actorId))) return null;
+    const now = new Date();
+    const note = "Approved on submission: this organization doesn't require a second approver.";
+    const approved: BenchmarkRecommendation = {
+      ...proposal,
+      status: "approved",
+      reviewedAt: now,
+      reviewedBy: ctx.actorId,
+      reviewNote: note,
+      history: withEvent(proposal, { status: "approved", actorId: ctx.actorId, at: now, note }),
+    };
+    if (!(await this.repo.setRecommendation(benchmark._id, approved))) {
+      throw new BenchmarkNotFoundError(benchmark._id.toString());
+    }
+    const updated = await this.promoteApproved(benchmark, proposal, now, ctx.actorId);
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "benchmark.recommendation.approve",
+        resourceType: "benchmark",
+        resourceId: benchmark._id,
+        before: { recommendation: proposal },
+        after: { recommendation: approved, approvedModel: updated.approvedModel, selfApproved: true },
+        headers: ctx.headers,
+      }),
+    );
+    await this.publishDecisionEvent(benchmark, "approved", approved, this.modelNameFor(benchmark, proposal));
+    return updated;
+  }
+
+  private modelNameFor(benchmark: BenchmarkDocument, proposal: BenchmarkRecommendation): string | undefined {
+    return (
+      proposal.withoutBenchmark?.modelName ??
+      benchmark.recommendations?.recommendations.find((r) => r.modelId === proposal.modelId)?.modelName
+    );
   }
 
   /**
@@ -1346,6 +1538,14 @@ export class BenchmarkService {
       actorId: ctx.actorId,
       now: new Date(),
     });
+    if (record.recommendation) {
+      record.recommendation.history = withEvent(undefined, {
+        status: "proposed",
+        actorId: ctx.actorId,
+        at: record.recommendation.proposedAt,
+        note: reason,
+      });
+    }
     await this.db.collection<BenchmarkDocument>(BENCHMARKS_COLLECTION).insertOne(record);
 
     await this.auditRepo.log(
@@ -1360,6 +1560,8 @@ export class BenchmarkService {
       }),
     );
     if (record.recommendation) {
+      const auto = await this.approveOnSubmitIfAllowed(record, record.recommendation, ctx);
+      if (auto) return auto;
       await this.publishDecisionEvent(record, "proposed", record.recommendation, picked.displayName);
     }
     return record;
@@ -1367,7 +1569,7 @@ export class BenchmarkService {
 
   private async publishDecisionEvent(
     benchmark: BenchmarkDocument,
-    status: "proposed" | "approved" | "rejected",
+    status: "proposed" | "approved" | "rejected" | "changes_requested" | "withdrawn",
     proposal: BenchmarkRecommendation,
     modelName: string | undefined,
   ): Promise<void> {
@@ -1392,21 +1594,35 @@ export class BenchmarkService {
         message: `${model} was rejected for ${target}.`,
         severity: "warning" as const,
       },
+      changes_requested: {
+        title: "Changes requested on a model decision",
+        message: `An approver asked for changes to ${model} for ${target}. Update it and resubmit.`,
+        severity: "warning" as const,
+      },
+      withdrawn: {
+        title: "Model decision withdrawn",
+        message: `The proposal of ${model} for ${target} was withdrawn.`,
+        severity: "info" as const,
+      },
     }[status];
     try {
       // A proposal goes to the approvers (who can't mute it) and the owner, never the proposer;
-      // an outcome goes back to the proposer and the owner, never the reviewer.
+      // a withdrawal to the same people, mutable. A review outcome goes back to the proposer and
+      // the owner, never the reviewer.
       const owner = await workspaceOwnerFor(this.db, this.orgId, benchmark.presetId);
-      const approvers = status === "proposed" ? await approversFor(this.db, this.orgId, benchmark.teamId) : [];
-      const recipients =
-        status === "proposed"
-          ? uniqueIds([...approvers, ...owner], [proposal.proposedBy])
-          : uniqueIds([proposal.proposedBy, ...owner], [proposal.reviewedBy]);
+      const toApprovers = status === "proposed" || status === "withdrawn";
+      const approvers = toApprovers
+        ? await decisionApprovers(this.db, this.orgId, benchmark.teamId, await getApprovalSettings(this.db, this.orgId))
+        : [];
+      const recipients = toApprovers
+        ? uniqueIds([...approvers, ...owner], [proposal.proposedBy])
+        : uniqueIds([proposal.proposedBy, ...owner], [proposal.reviewedBy]);
+      const changedAt = proposal.history?.at(-1)?.at ?? proposal.reviewedAt ?? proposal.proposedAt;
       await new NotificationService(this.db, this.orgId).publish({
         eventType: `benchmark.decision.${status}`,
         ...copy,
         recipients,
-        mandatoryRecipients: uniqueIds(approvers, [proposal.proposedBy]),
+        mandatoryRecipients: status === "proposed" ? uniqueIds(approvers, [proposal.proposedBy]) : [],
         href: benchmark.presetId
           ? noBenchmark
             ? `/app/workspaces/${benchmark.presetId}/decide`
@@ -1419,7 +1635,7 @@ export class BenchmarkService {
           tier: proposal.tier,
           status,
         },
-        webhookIdempotencyKey: `benchmark:${benchmark._id}:decision:${status}:${(proposal.reviewedAt ?? proposal.proposedAt).getTime()}`,
+        webhookIdempotencyKey: `benchmark:${benchmark._id}:decision:${status}:${changedAt.getTime()}`,
       });
     } catch {
       // Notifications are best-effort; the decision itself is already saved and audited.

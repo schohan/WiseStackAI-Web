@@ -1,5 +1,6 @@
 import type { ObjectId } from "mongodb";
 import type { OrganizationPlan } from "../../../../modules/organization/organization.schema";
+import type { DatasetPiiScan, PiiScanStatus } from "./pii-scan";
 
 // ── Collections ─────────────────────────────────────────────────────
 
@@ -157,6 +158,8 @@ export interface DatasetVersionRef {
   sampleCount: number;
   storageSizeMb: number;
   status: DatasetVersionStatus;
+  /** Copy of the version's PII scan status, so lists needn't load cases. Absent: not scanned. */
+  piiStatus?: PiiScanStatus;
   createdBy: ObjectId;
   createdAt: Date;
 }
@@ -180,6 +183,8 @@ export interface GoldenDatasetVersionDocument {
     warnings?: string[];
     /** Cases still holding model pre-filled answers; computed when samples are read. */
     unreviewedCases?: number;
+    /** Personal data and secrets found when the version was stored. Absent: not scanned. */
+    piiScan?: DatasetPiiScan;
   };
   storageSizeMb: number;
   status: DatasetVersionStatus;

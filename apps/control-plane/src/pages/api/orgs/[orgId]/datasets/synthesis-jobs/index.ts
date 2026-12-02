@@ -1,4 +1,5 @@
 import type { APIContext } from "astro";
+import { describePiiTotals } from "../../../../../../lib/features/golden-datasets/workflows/datasets/pii-scan";
 import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../../lib/db-config";
 import {
@@ -140,6 +141,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
         jobId: job._id.toString(),
         status: job.status,
         creditsEstimated: job.creditsEstimated,
+        ...(job.contextPii ? { piiWarning: describePiiTotals(job.contextPii) } : {}),
       },
       201,
     );

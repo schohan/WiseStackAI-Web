@@ -33,10 +33,10 @@ Generated from `rbac.schema.ts` and `system-config.schema.ts` by `pnpm docs:inve
 | `dataset.read` | View golden datasets | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `dataset.update` | Update golden datasets | ✓ | ✓ |  | ✓ |  |  |
 | `dataset.delete` | Delete golden datasets | ✓ | ✓ |  | ✓ |  |  |
-| `benchmark.run` | Run model benchmarks | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| `benchmark.read` | View benchmark results | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
-| `benchmark.export` | Export benchmark data | ✓ | ✓ | ✓ | ✓ | ✓ |  |
-| `benchmark.approve` | Approve or reject proposed model decisions | ✓ | ✓ |  | ✓ |  |  |
+| `benchmark.run` | Run model benchmarks, propose model decisions, and comment on them | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `benchmark.read` | View benchmark results, decisions, and their comments | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
+| `benchmark.export` | Export benchmark data and decision briefs | ✓ | ✓ | ✓ | ✓ | ✓ |  |
+| `benchmark.approve` | Approve, reject or request changes to proposed model decisions, and comment on them | ✓ | ✓ |  | ✓ |  |  |
 | `quickCompare.run` | Run Quick Compare against top-ranked models | ✓ | ✓ | ✓ | ✓ | ✓ |  |
 | `quickCompare.read` | View Quick Compare previews and results | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |
 | `model.browse` | Browse the global model registry | ✓ |  | ✓ |  |  |  |

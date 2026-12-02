@@ -20,7 +20,7 @@
 		datasetId: string;
 		selectedModel: SelectedModel | null;
 		tierChosen: string;
-		decisionStatus?: "approved" | "proposed" | "rejected" | "recorded";
+		decisionStatus?: "approved" | "proposed" | "changes_requested" | "rejected" | "withdrawn" | "recorded";
 		selectedBy: string | null;
 		selectedAt: string | null;
 		overrideReason: string | null;
@@ -39,6 +39,7 @@
 		activeTeamName?: string;
 		workspaceFilterId?: string;
 		embedded?: boolean;
+		canExportBrief?: boolean;
 	}
 
 	let {
@@ -48,6 +49,7 @@
 		activeTeamName,
 		workspaceFilterId = "",
 		embedded = false,
+		canExportBrief = false,
 	}: Props = $props();
 
 	let decisions = $state<DecisionSummary[]>([]);
@@ -189,6 +191,7 @@
 		{orgId}
 		benchmarkId={selectedBenchmarkId}
 		{embedded}
+		{canExportBrief}
 		onback={handleDetailBack}
 	/>
 {:else}
@@ -320,8 +323,12 @@
 										<span class="badge badge--warning text-xs shrink-0">Awaiting approval</span>
 									{:else if decision.decisionStatus === "approved"}
 										<span class="badge badge--success text-xs shrink-0">Approved</span>
+									{:else if decision.decisionStatus === "changes_requested"}
+										<span class="badge badge--warning text-xs shrink-0">Changes requested</span>
 									{:else if decision.decisionStatus === "rejected"}
 										<span class="badge badge--neutral text-xs shrink-0">Rejected</span>
+									{:else if decision.decisionStatus === "withdrawn"}
+										<span class="badge badge--neutral text-xs shrink-0">Withdrawn</span>
 									{/if}
 								</div>
 

@@ -51,13 +51,15 @@ export interface DecisionSummary {
   completedAt: string | null;
 }
 
-export type DecisionStatus = "approved" | "proposed" | "rejected" | "recorded";
+export type DecisionStatus = "approved" | "proposed" | "changes_requested" | "rejected" | "withdrawn" | "recorded";
 
 export function decisionStatusOf(ev: Pick<BenchmarkDocument, "approvedModel" | "recommendation">): DecisionStatus {
   const proposal = ev.recommendation;
   if (proposal?.status === "proposed") return "proposed";
+  if (proposal?.status === "changes_requested") return "changes_requested";
   if (ev.approvedModel) return "approved";
   if (proposal?.status === "rejected") return "rejected";
+  if (proposal?.status === "withdrawn") return "withdrawn";
   return "recorded";
 }
 
@@ -80,7 +82,19 @@ export interface TimelineEvent {
   timestamp: string;
   label: string;
   action?: string;
+  /** Who did it, when known. */
+  actorName?: string | null;
+  /** The note or reason given with a decision state change. */
+  note?: string;
 }
+
+const DECISION_EVENT_LABELS: Record<string, string> = {
+  proposed: "Submitted for approval",
+  approved: "Approved",
+  rejected: "Rejected",
+  changes_requested: "Changes requested",
+  withdrawn: "Withdrawn",
+};
 
 // ── Service ──────────────────────────────────────────────────────────
 
@@ -255,6 +269,17 @@ export class DecisionHistoryService {
     return (ds?.name as string) ?? null;
   }
 
+  private async resolveUserNames(userIds: ObjectId[]): Promise<Record<string, string>> {
+    if (userIds.length === 0) return {};
+    const users = await this.db
+      .collection(AUTH_COLLECTIONS.users)
+      .find({ _id: { $in: userIds } }, { projection: { name: 1, email: 1 } })
+      .toArray();
+    return Object.fromEntries(
+      users.map((user) => [user._id.toString(), (user.name as string) || (user.email as string) || "Member"]),
+    );
+  }
+
   private async resolveUserName(userId: ObjectId): Promise<string | null> {
     const user = await this.db
       .collection(AUTH_COLLECTIONS.users)
@@ -314,6 +339,29 @@ export class DecisionHistoryService {
       "role.delete",
       "permission.update",
     ]);
+    // The decision's own history carries every state change with its actor and note; when it is
+    // there, it replaces the matching audit entries (older decisions only have the audit trail).
+    const history = benchmark.recommendation?.history ?? [];
+    const names = await this.resolveUserNames(history.map((event) => event.actorId));
+    let resubmitted = false;
+    for (const event of history) {
+      const again = event.status === "proposed" && resubmitted;
+      if (event.status === "proposed") resubmitted = true;
+      events.push({
+        type: "decision",
+        timestamp: event.at.toISOString(),
+        label: again ? "Resubmitted for approval" : DECISION_EVENT_LABELS[event.status] ?? event.status,
+        action: `decision.${event.status}`,
+        actorName: names[event.actorId.toString()] ?? null,
+        ...(event.note ? { note: event.note } : {}),
+      });
+    }
+    if (history.length > 0) {
+      for (const action of ["benchmark.recommendation.submit", "benchmark.recommendation.approve", "benchmark.recommendation.reject"]) {
+        governanceActions.delete(action);
+      }
+    }
+
     const auditEntries = await new AuditLogRepository(this.db).findByOrg(
       this.orgId,
       { from: benchmark.createdAt, to: new Date(), limit: 200, offset: 0 },
@@ -363,6 +411,9 @@ function governanceLabel(action: string): string {
     "benchmark.recommendation.submit": "Model submitted for approval",
     "benchmark.recommendation.approve": "Model decision approved",
     "benchmark.recommendation.reject": "Model decision rejected",
+    "benchmark.recommendation.request_changes": "Changes requested",
+    "benchmark.recommendation.resubmit": "Resubmitted for approval",
+    "benchmark.recommendation.withdraw": "Decision withdrawn",
     "finops.guardrail.override": "Cost guardrail overridden",
     "compliance.policy_create": "Compliance policy created",
     "compliance.policy_update": "Compliance policy updated",

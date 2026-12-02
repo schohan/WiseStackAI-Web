@@ -1,10 +1,11 @@
 <script lang="ts">
 	import { formatWorkspaceHomeDate } from "../../../find/workspace-home";
+	import DecisionComments from "../../../../components/decisions/DecisionComments.svelte";
 
 	interface Proposal {
 		modelId: string;
 		tier: string;
-		status: "proposed" | "approved" | "rejected";
+		status: "proposed" | "approved" | "rejected" | "changes_requested" | "withdrawn";
 		proposedAt: string;
 		reason?: string;
 		reviewedAt?: string;
@@ -19,7 +20,7 @@
 		proposal: Proposal;
 		modelName: string;
 		tierLabel: string;
-		/** Called with the API response body after an approve/reject. */
+		/** Called with the API response body after any review, resubmit or withdrawal. */
 		onreviewed: (result: Record<string, unknown>) => void;
 		/** Links the Quick Compare a no-benchmark decision rests on. */
 		quickCompareHref?: string;
@@ -28,117 +29,189 @@
 	let { orgId, benchmarkId, proposal, modelName, tierLabel, onreviewed, quickCompareHref }: Props = $props();
 	const panelId = $props.id();
 
-	let canReview = $state(false);
-	let isProposer = $state(false);
+	type Busy = "approve" | "reject" | "request_changes" | "resubmit" | "withdraw";
+	let access = $state({ canReview: false, isProposer: false, canResubmit: false, canWithdraw: false });
 	let note = $state("");
-	let busy = $state<"approve" | "reject" | null>(null);
+	let revised = $state("");
+	let busy = $state<Busy | null>(null);
 	let error = $state<string | null>(null);
 
 	const reviewUrl = $derived(`/api/orgs/${orgId}/benchmarks/${benchmarkId}/review-recommendation`);
+	const proposerUrl = $derived(`/api/orgs/${orgId}/benchmarks/${benchmarkId}/recommendation`);
+	const open = $derived(proposal.status === "proposed" || proposal.status === "changes_requested");
+	const currentReason = $derived(proposal.withoutBenchmark?.reason ?? proposal.reason ?? "");
 
 	$effect(() => {
-		if (proposal.status !== "proposed") return;
+		if (!open) return;
 		const url = reviewUrl;
 		void fetch(url)
 			.then((res) => (res.ok ? res.json() : null))
-			.then((data: { canReview?: boolean; isProposer?: boolean } | null) => {
-				canReview = Boolean(data?.canReview);
-				isProposer = Boolean(data?.isProposer);
+			.then((data: Partial<typeof access> | null) => {
+				access = {
+					canReview: Boolean(data?.canReview),
+					isProposer: Boolean(data?.isProposer),
+					canResubmit: Boolean(data?.canResubmit),
+					canWithdraw: Boolean(data?.canWithdraw),
+				};
 			})
 			.catch(() => {
-				canReview = false;
+				access = { canReview: false, isProposer: false, canResubmit: false, canWithdraw: false };
 			});
 	});
 
-	async function review(decision: "approve" | "reject") {
+	$effect(() => {
+		if (proposal.status === "changes_requested") revised = currentReason;
+	});
+
+	async function send(kind: Busy, url: string, body: Record<string, unknown>) {
 		if (busy) return;
-		if (decision === "reject" && !note.trim()) {
-			error = "Add a note explaining why you are rejecting this model.";
-			return;
-		}
-		busy = decision;
+		busy = kind;
 		error = null;
 		try {
-			const res = await fetch(reviewUrl, {
+			const res = await fetch(url, {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
-				body: JSON.stringify({ decision, note: note.trim() || undefined }),
+				body: JSON.stringify(body),
 			});
 			const data = (await res.json().catch(() => ({}))) as Record<string, unknown>;
-			if (!res.ok) {
-				throw new Error(typeof data.error === "string" ? data.error : "Failed to record review");
-			}
+			if (!res.ok) throw new Error(typeof data.error === "string" ? data.error : "That didn't work. Try again.");
 			note = "";
 			onreviewed(data);
 		} catch (err) {
-			error = err instanceof Error ? err.message : "Failed to record review";
+			error = err instanceof Error ? err.message : "That didn't work. Try again.";
 		} finally {
 			busy = null;
 		}
 	}
+
+	function review(decision: "approve" | "reject" | "request_changes") {
+		if (decision !== "approve" && !note.trim()) {
+			error = decision === "reject"
+				? "Add a note explaining why you are rejecting this model."
+				: "Add a note saying what should change.";
+			return;
+		}
+		void send(decision, reviewUrl, { decision, note: note.trim() || undefined });
+	}
+
+	function resubmit() {
+		if (!revised.trim()) {
+			error = "Say what changed before resubmitting.";
+			return;
+		}
+		void send("resubmit", proposerUrl, { action: "resubmit", reason: revised.trim() });
+	}
+
+	function withdraw() {
+		if (!confirm("Withdraw this decision? Approvers will no longer see it as waiting.")) return;
+		void send("withdraw", proposerUrl, { action: "withdraw" });
+	}
 </script>
 
-{#if proposal.status === "proposed"}
-	<section
-		class="card border-amber-300 p-4 dark:border-amber-700"
-		aria-labelledby="{panelId}-approval-heading"
-	>
-		<div class="flex flex-wrap items-center gap-2">
-			<span class="badge badge--warning">Awaiting approval</span>
-			<h2 id="{panelId}-approval-heading" class="text-base font-semibold wrap-anywhere">
-				{modelName} <span class="font-normal text-slate-600 dark:text-slate-400">· {tierLabel}</span>
-			</h2>
+{#snippet heading(badge: string, badgeClass: string, id: string)}
+	<div class="flex flex-wrap items-center gap-2">
+		<span class="badge {badgeClass}">{badge}</span>
+		<h2 {id} class="text-base font-semibold wrap-anywhere">
+			{modelName} <span class="font-normal text-slate-600 dark:text-slate-400">· {tierLabel}</span>
+		</h2>
+	</div>
+{/snippet}
+
+{#snippet evidence()}
+	{#if proposal.withoutBenchmark}
+		<div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
+			<p class="font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
+			<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-slate-800 dark:text-slate-100">{proposal.withoutBenchmark.reason}</p>
+			{#if quickCompareHref}
+				<a class="link mt-2 inline-block" href={quickCompareHref}>See the Quick Compare it was picked from</a>
+			{/if}
 		</div>
+	{:else if proposal.reason}
+		<p class="mt-2 text-sm wrap-anywhere"><span class="font-medium">Reason:</span> {proposal.reason}</p>
+	{/if}
+{/snippet}
+
+{#snippet withdrawButton()}
+	{#if access.canWithdraw}
+		<button type="button" class="btn btn--ghost text-sm" disabled={busy !== null} onclick={withdraw}>
+			{busy === "withdraw" ? "Withdrawing…" : "Withdraw"}
+		</button>
+	{/if}
+{/snippet}
+
+{#if proposal.status === "proposed"}
+	<section class="card border-amber-300 p-4 dark:border-amber-700" aria-labelledby="{panelId}-approval-heading">
+		{@render heading("Awaiting approval", "badge--warning", `${panelId}-approval-heading`)}
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">
 			Proposed {formatWorkspaceHomeDate(proposal.proposedAt)}. It becomes the monitoring baseline once approved.
 		</p>
-		{#if proposal.withoutBenchmark}
-			<div class="mt-3 rounded-lg border border-amber-200 bg-amber-50 p-3 text-sm dark:border-amber-900 dark:bg-amber-950/40">
-				<p class="font-medium text-amber-900 dark:text-amber-100">No benchmark was run. The proposer's reason:</p>
-				<p class="mt-1 whitespace-pre-wrap wrap-anywhere text-slate-800 dark:text-slate-100">{proposal.withoutBenchmark.reason}</p>
-				{#if quickCompareHref}
-					<a class="link mt-2 inline-block" href={quickCompareHref}>See the Quick Compare it was picked from</a>
-				{/if}
-			</div>
-		{:else if proposal.reason}
-			<p class="mt-2 text-sm wrap-anywhere"><span class="font-medium">Reason:</span> {proposal.reason}</p>
-		{/if}
+		{@render evidence()}
 
-		{#if canReview}
+		{#if access.canReview}
 			<label class="mt-3 block text-sm font-medium">
-				Review note <span class="font-normal text-slate-500">(required to reject)</span>
+				Review note <span class="font-normal text-slate-500">(required to reject or request changes)</span>
 				<textarea class="form-input mt-1 w-full" rows="2" bind:value={note} disabled={busy !== null}></textarea>
 			</label>
 			<div class="mt-3 flex flex-wrap gap-2">
 				<button type="button" class="btn btn--primary" disabled={busy !== null} onclick={() => review("approve")}>
 					{busy === "approve" ? "Approving…" : "Approve"}
 				</button>
+				<button type="button" class="btn btn--secondary" disabled={busy !== null} onclick={() => review("request_changes")}>
+					{busy === "request_changes" ? "Sending…" : "Request changes"}
+				</button>
 				<button type="button" class="btn btn--secondary" disabled={busy !== null} onclick={() => review("reject")}>
 					{busy === "reject" ? "Rejecting…" : "Reject"}
 				</button>
+				{@render withdrawButton()}
 			</div>
-		{:else if isProposer}
-			<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">
-				You submitted this decision. Someone else with approval rights needs to approve it.
-			</p>
+		{:else if access.isProposer}
+			<div class="mt-3 flex flex-wrap items-center justify-between gap-2">
+				<p class="text-sm text-slate-600 dark:text-slate-400">
+					You submitted this decision. Someone else with approval rights needs to approve it.
+				</p>
+				{@render withdrawButton()}
+			</div>
 		{:else}
-			<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">
-				An admin needs to approve this decision.
-			</p>
+			<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">An approver needs to review this decision.</p>
 		{/if}
 		{#if error}
 			<p role="alert" class="mt-2 text-sm text-danger">{error}</p>
 		{/if}
+		<DecisionComments {orgId} {benchmarkId} compact />
 	</section>
-{:else if proposal.status === "rejected"}
-	<section class="card p-4" aria-labelledby="{panelId}-rejected-heading">
-		<div class="flex flex-wrap items-center gap-2">
-			<span class="badge badge--neutral">Rejected</span>
-			<h2 id="{panelId}-rejected-heading" class="text-base font-semibold wrap-anywhere">
-				{modelName} <span class="font-normal text-slate-600 dark:text-slate-400">· {tierLabel}</span>
-			</h2>
-		</div>
+{:else if proposal.status === "changes_requested"}
+	<section class="card border-amber-300 p-4 dark:border-amber-700" aria-labelledby="{panelId}-changes-heading">
+		{@render heading("Changes requested", "badge--warning", `${panelId}-changes-heading`)}
 		{#if proposal.reviewNote}
+			<div class="mt-3 rounded-lg border border-slate-200 bg-slate-50 p-3 text-sm dark:border-gray-700 dark:bg-gray-900">
+				<p class="font-medium">What the approver asked for</p>
+				<p class="mt-1 whitespace-pre-wrap wrap-anywhere">{proposal.reviewNote}</p>
+			</div>
+		{/if}
+		{#if access.canResubmit}
+			<label class="mt-3 block text-sm font-medium">
+				{proposal.withoutBenchmark ? "Why no benchmark ran (updated)" : "Reason (updated)"}
+				<textarea class="form-input mt-1 w-full" rows="3" bind:value={revised} disabled={busy !== null}></textarea>
+			</label>
+			<div class="mt-3 flex flex-wrap gap-2">
+				<button type="button" class="btn btn--primary" disabled={busy !== null} onclick={resubmit}>
+					{busy === "resubmit" ? "Resubmitting…" : "Resubmit for approval"}
+				</button>
+				{@render withdrawButton()}
+			</div>
+		{:else}
+			{@render evidence()}
+			<p class="mt-3 text-sm text-slate-600 dark:text-slate-400">Waiting for the proposer to update and resubmit it.</p>
+		{/if}
+		{#if error}
+			<p role="alert" class="mt-2 text-sm text-danger">{error}</p>
+		{/if}
+		<DecisionComments {orgId} {benchmarkId} compact />
+	</section>
+{:else if proposal.status === "rejected" || proposal.status === "withdrawn"}
+	<section class="card p-4" aria-labelledby="{panelId}-closed-heading">
+		{@render heading(proposal.status === "rejected" ? "Rejected" : "Withdrawn", "badge--neutral", `${panelId}-closed-heading`)}
+		{#if proposal.status === "rejected" && proposal.reviewNote}
 			<p class="mt-2 text-sm wrap-anywhere"><span class="font-medium">Reviewer note:</span> {proposal.reviewNote}</p>
 		{/if}
 		<p class="mt-1 text-sm text-slate-600 dark:text-slate-400">Select a model below to submit a new decision.</p>

@@ -62,6 +62,8 @@ export interface GoldenSynthesisJobDocument {
   mode: SynthesisMode;
   options: GoldenSynthesisOptions;
   contexts?: string[][];
+  /** Personal data found in pasted contexts (counts only), shown as a warning on the job. */
+  contextPii?: Partial<Record<import("../../../golden-datasets/workflows/datasets/pii-scan").PiiType, number>>;
   documentIds?: ObjectId[];
   draftSamples: Array<GoldenDatasetSample | LegacySynthesisDraft>;
   progress: number;

@@ -8,6 +8,9 @@ export const IN_APP_EVENT_TYPES = [
   { type: "benchmark.decision.proposed", label: "A model decision needs approval" },
   { type: "benchmark.decision.approved", label: "A decision you proposed or own is approved" },
   { type: "benchmark.decision.rejected", label: "A decision you proposed or own is rejected" },
+  { type: "benchmark.decision.changes_requested", label: "An approver asks for changes to a decision you proposed or own" },
+  { type: "benchmark.decision.withdrawn", label: "A decision awaiting your approval is withdrawn" },
+  { type: "decision.comment.mentioned", label: "Someone mentions you in a decision comment" },
   { type: "drift.alert.created", label: "Drift detected on a workspace you own or watch" },
   { type: "benchmark.completed", label: "A benchmark you started finishes" },
   { type: "workspace.owner_changed", label: "A workspace is transferred to you" },
@@ -18,6 +21,8 @@ export const EMAIL_EVENT_TYPES: readonly WebhookEventType[] = [
   "benchmark.decision.proposed",
   "benchmark.decision.approved",
   "benchmark.decision.rejected",
+  "benchmark.decision.changes_requested",
+  "decision.comment.mentioned",
 ];
 
 export interface NotificationPreferencesDocument {

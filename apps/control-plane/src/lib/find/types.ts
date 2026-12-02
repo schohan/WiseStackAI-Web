@@ -43,7 +43,7 @@ export interface WorkspaceCanonicalDataset {
 	datasetVersion: number;
 }
 
-export type WorkspaceRecommendationStatus = "proposed" | "approved" | "rejected";
+export type WorkspaceRecommendationStatus = "proposed" | "approved" | "rejected" | "changes_requested" | "withdrawn";
 
 /** A model decision waiting for (or past) review. Mirrors BenchmarkRecommendation. */
 export interface WorkspaceRecommendation {

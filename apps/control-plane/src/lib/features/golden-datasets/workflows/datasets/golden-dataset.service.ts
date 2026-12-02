@@ -50,6 +50,7 @@ import {
   profileSamples,
   type DatasetProfile,
 } from "./dataset-profile";
+import { maskSample, scanSamples, type DatasetPiiScan, type PiiType } from "./pii-scan";
 import {
   getCatalogEntry,
   materializeBundledFiles,
@@ -135,6 +136,7 @@ export class GoldenDatasetService {
       sampleCount: metadata.sampleCount,
       storageSizeMb,
       status: "ready",
+      ...(metadata.piiScan ? { piiStatus: metadata.piiScan.status } : {}),
       createdBy: ctx.actorId,
       createdAt: versionDoc.createdAt,
     };
@@ -437,6 +439,12 @@ export class GoldenDatasetService {
     if (!(await this.repo.replaceVersionSample(versionRef.versionId, after))) {
       throw new DatasetNotFoundError(`Case "${caseId}" in dataset "${datasetId}"`);
     }
+    // The new expected value is text a person typed, so the version is scanned again.
+    const rescanned = keepAcknowledgement(
+      versionDoc!.metadata.piiScan,
+      scanSamples(versionDoc!.samples.map((sample) => (sample.id === caseId ? after : sample))),
+    );
+    await this.repo.setVersionPiiScan(datasetId, versionRef.versionId, rescanned);
     await this.auditRepo.log(
       createAuditEntry({
         organizationId: this.orgId,
@@ -450,6 +458,91 @@ export class GoldenDatasetService {
       }),
     );
     return after;
+  }
+
+  // ── PII ───────────────────────────────────────────────────────────
+
+  /**
+   * The current version's PII scan. A version stored before scanning existed is scanned now and
+   * the result saved, so policy checks never see "not scanned" for a version that has cases.
+   */
+  async currentPiiScan(datasetId: ObjectId, version?: number): Promise<{ dataset: GoldenDatasetDocument; version: GoldenDatasetVersionDocument; scan: DatasetPiiScan }> {
+    const dataset = await this.repo.findById(datasetId);
+    if (!dataset) throw new DatasetNotFoundError(datasetId.toString());
+    const versionDoc = await this.repo.getVersionByNumber(datasetId, version ?? dataset.currentVersion);
+    if (!versionDoc) throw new DatasetNotFoundError(`Version ${version ?? dataset.currentVersion} of dataset "${datasetId}"`);
+    let scan = versionDoc.metadata.piiScan;
+    if (!scan) {
+      scan = scanSamples(versionDoc.samples);
+      await this.repo.setVersionPiiScan(datasetId, versionDoc._id, scan);
+    }
+    return { dataset, version: versionDoc, scan };
+  }
+
+  /** A new version with every finding replaced by a token such as [EMAIL]. */
+  async maskPii(datasetId: ObjectId, ctx: DatasetContext): Promise<GoldenDatasetDocument> {
+    const { dataset, version, scan } = await this.currentPiiScan(datasetId);
+    if (scan.status === "clean" || scan.status === "masked") throw new DatasetFormatError("This version has no personal data to mask.");
+    const masked = version.samples.map((sample) => maskSample(sample).sample);
+    const updated = await this.createVersion(datasetId, masked, dataset.format, ctx, {
+      piiDerived: { version: version.version, action: "mask" },
+    });
+    await this.logPii(ctx, datasetId, "dataset.pii_mask", { fromVersion: version.version, toVersion: updated.currentVersion, totals: scan.totals });
+    return updated;
+  }
+
+  /** A new version without the cases that hold personal data. */
+  async excludePiiCases(datasetId: ObjectId, ctx: DatasetContext): Promise<GoldenDatasetDocument> {
+    const { dataset, version, scan } = await this.currentPiiScan(datasetId);
+    if (scan.status === "clean" || scan.status === "masked") throw new DatasetFormatError("No cases hold personal data.");
+    // Scan each case afresh: stored findings are capped, and every affected case must go.
+    const affected = new Set(version.samples.filter((sample) => maskSample(sample).findings.length > 0).map((sample) => sample.id));
+    const kept = version.samples.filter((sample) => !affected.has(sample.id));
+    if (kept.length === 0) throw new DatasetFormatError("Every case holds personal data, so excluding them would leave the dataset empty. Mask it instead.");
+    const updated = await this.createVersion(datasetId, kept, dataset.format, ctx, {
+      piiDerived: { version: version.version, action: "exclude" },
+    });
+    await this.logPii(ctx, datasetId, "dataset.pii_exclude", {
+      fromVersion: version.version,
+      toVersion: updated.currentVersion,
+      excludedCases: affected.size,
+    });
+    return updated;
+  }
+
+  /** Accepts the current version's findings with a written reason, without changing any case. */
+  async acknowledgePii(datasetId: ObjectId, justification: string, ctx: DatasetContext): Promise<DatasetPiiScan> {
+    const reason = justification.trim();
+    if (reason.length < 20) throw new DatasetFormatError("Explain in at least 20 characters why this personal data can stay.");
+    const { version, scan } = await this.currentPiiScan(datasetId);
+    if (scan.status !== "findings") throw new DatasetFormatError("There are no open findings to acknowledge.");
+    const acknowledged: DatasetPiiScan = {
+      ...scan,
+      status: "acknowledged",
+      acknowledged: { by: ctx.actorId, at: new Date(), justification: reason.slice(0, 2000) },
+    };
+    await this.repo.setVersionPiiScan(datasetId, version._id, acknowledged);
+    await this.logPii(ctx, datasetId, "dataset.pii_acknowledge", { version: version.version, totals: scan.totals, justification: acknowledged.acknowledged!.justification });
+    return acknowledged;
+  }
+
+  private async logPii(
+    ctx: DatasetContext,
+    datasetId: ObjectId,
+    action: "dataset.pii_mask" | "dataset.pii_exclude" | "dataset.pii_acknowledge",
+    after: Record<string, unknown>,
+  ) {
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action,
+        resourceType: "dataset",
+        resourceId: datasetId,
+        after,
+        headers: ctx.headers,
+      }),
+    );
   }
 
   /** A new version holding the current cases plus `samples`. Ids already in the dataset are refused. */
@@ -474,6 +567,7 @@ export class GoldenDatasetService {
     samples: GoldenDatasetSample[],
     format: DatasetFormat,
     ctx: DatasetContext,
+    options: { piiDerived?: NonNullable<DatasetPiiScan["derivedFrom"]> } = {},
   ): Promise<GoldenDatasetDocument> {
     const dataset = await this.repo.findById(datasetId);
     if (!dataset) {
@@ -488,6 +582,10 @@ export class GoldenDatasetService {
     const nextVersion = dataset.currentVersion + 1;
     const prepared = GoldenDatasetService.prepareStoredSamples(samples);
     const metadata = this.computeMetadata(prepared.samples, prepared.profile);
+    if (options.piiDerived && metadata.piiScan) {
+      const masked = options.piiDerived.action === "mask" && metadata.piiScan.status === "clean";
+      metadata.piiScan = { ...metadata.piiScan, status: masked ? "masked" : metadata.piiScan.status, derivedFrom: options.piiDerived };
+    }
 
     const versionDoc = await this.repo.createVersion({
       datasetId: dataset._id,
@@ -507,6 +605,7 @@ export class GoldenDatasetService {
       sampleCount: metadata.sampleCount,
       storageSizeMb,
       status: "ready",
+      ...(metadata.piiScan ? { piiStatus: metadata.piiScan.status } : {}),
       createdBy: ctx.actorId,
       createdAt: versionDoc.createdAt,
     };
@@ -1011,6 +1110,7 @@ export class GoldenDatasetService {
       sourceDialect: resolved.sourceDialect,
       reviewStatus: resolved.reviewStatus,
       warnings: resolved.warnings,
+      piiScan: scanSamples(samples),
     };
   }
 
@@ -1106,4 +1206,14 @@ export class GoldenDatasetService {
       throw new DatasetStorageLimitError(limitMb);
     }
   }
+}
+
+/**
+ * After a rescan, an acknowledgement stands as long as nothing new turned up: no type has more
+ * matches than when it was accepted.
+ */
+function keepAcknowledgement(previous: DatasetPiiScan | undefined, next: DatasetPiiScan): DatasetPiiScan {
+  if (previous?.status !== "acknowledged" || next.status !== "findings") return next;
+  const grew = (Object.keys(next.totals) as PiiType[]).some((type) => (next.totals[type] ?? 0) > (previous.totals[type] ?? 0));
+  return grew ? next : { ...next, status: "acknowledged", acknowledged: previous.acknowledged };
 }

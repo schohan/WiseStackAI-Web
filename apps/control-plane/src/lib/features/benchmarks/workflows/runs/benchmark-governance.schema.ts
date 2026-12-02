@@ -85,7 +85,11 @@ export interface DecisionWithoutBenchmark {
 /** Shortest written reason accepted for skipping the benchmark. */
 export const NO_BENCHMARK_REASON_MIN = 20;
 
-export const RECOMMENDATION_STATUSES = ["proposed", "approved", "rejected"] as const;
+/**
+ * proposed → approved | rejected | changes_requested | withdrawn;
+ * changes_requested → proposed (resubmitted) | withdrawn.
+ */
+export const RECOMMENDATION_STATUSES = ["proposed", "approved", "rejected", "changes_requested", "withdrawn"] as const;
 export type RecommendationStatus = (typeof RECOMMENDATION_STATUSES)[number];
 
 /**
@@ -103,6 +107,15 @@ export interface BenchmarkRecommendation {
   reviewedBy?: ObjectId;
   reviewNote?: string;
   withoutBenchmark?: DecisionWithoutBenchmark;
+  /** Every state change, oldest first: who moved it, when, and why. */
+  history?: DecisionEvent[];
+}
+
+export interface DecisionEvent {
+  status: RecommendationStatus;
+  actorId: ObjectId;
+  at: Date;
+  note?: string;
 }
 
 export const DRIFT_WATCH_TYPES = [
@@ -167,7 +180,7 @@ export class BenchmarkApproveModelError extends Error {
 export class BenchmarkRecommendationReviewError extends Error {
   constructor(
     message: string,
-    readonly code: "NO_PENDING_PROPOSAL" | "SELF_APPROVAL" | "INVALID_STATE" = "INVALID_STATE",
+    readonly code: "NO_PENDING_PROPOSAL" | "SELF_APPROVAL" | "NOT_APPROVER" | "NOT_PROPOSER" | "INVALID_STATE" = "INVALID_STATE",
   ) {
     super(message);
     this.name = "BenchmarkRecommendationReviewError";
@@ -186,4 +199,14 @@ export class BenchmarkDatasetScopeError extends Error {
     super(message);
     this.name = "BenchmarkDatasetScopeError";
   }
+}
+
+/** The proposal's history with one more state change appended (oldest first). */
+export function withEvent(
+  proposal: Pick<BenchmarkRecommendation, "history"> | undefined,
+  event: DecisionEvent,
+): DecisionEvent[] {
+  const entry: DecisionEvent = { status: event.status, actorId: event.actorId, at: event.at };
+  if (event.note?.trim()) entry.note = event.note.trim();
+  return [...(proposal?.history ?? []), entry];
 }

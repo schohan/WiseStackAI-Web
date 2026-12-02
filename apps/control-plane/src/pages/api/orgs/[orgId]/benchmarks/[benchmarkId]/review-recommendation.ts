@@ -11,6 +11,10 @@ import { BenchmarkNotFoundError } from "../../../../../../lib/features/benchmark
 import { BenchmarkRecommendationReviewError } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-governance.schema";
 import { BenchmarkRepository } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark.repository";
 import { toCustomerBenchmark } from "../../../../../../lib/features/benchmarks/workflows/runs/benchmark-customer";
+import {
+  getApprovalSettings,
+  settingsAllowApprover,
+} from "../../../../../../lib/features/benchmarks/workflows/runs/approval-settings";
 
 export const prerender = false;
 
@@ -22,8 +26,8 @@ function jsonResponse(data: unknown, status = 200): Response {
 }
 
 /**
- * Whether the current user may review the pending decision.
- * Returns { pending, canReview, isProposer } so the UI can show the right controls.
+ * What the current user may do with the decision, so the UI shows the right controls:
+ * { pending, status, isProposer, canReview, canResubmit, canWithdraw }.
  */
 export async function GET({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
@@ -47,17 +51,31 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   }
 
   const proposal = benchmark.recommendation;
+  const userId = new ObjectId(session.user.id);
   const pending = proposal?.status === "proposed";
-  const isProposer = Boolean(proposal?.proposedBy?.equals(new ObjectId(session.user.id)));
+  const isProposer = Boolean(proposal?.proposedBy?.equals(userId));
+  const settings = await getApprovalSettings(db, orgId);
   const approveCheck = pending
     ? await requirePermission(db, session.user.id, orgId, "benchmark.approve")
     : null;
-  const canApprove = approveCheck !== null && !(approveCheck instanceof Response);
+  const canApprove =
+    approveCheck !== null && !(approveCheck instanceof Response) && settingsAllowApprover(settings, userId);
+  const open = proposal?.status === "proposed" || proposal?.status === "changes_requested";
 
-  return jsonResponse({ pending, isProposer, canReview: pending && canApprove && !isProposer });
+  return jsonResponse({
+    pending,
+    status: proposal?.status ?? null,
+    isProposer,
+    canReview: pending && canApprove && (!isProposer || settings.allowSelfApproval),
+    canResubmit: isProposer && proposal?.status === "changes_requested",
+    canWithdraw: isProposer && open,
+  });
 }
 
-/** Approve or reject the pending model decision. Body: { decision: "approve" | "reject", note?: string } */
+/**
+ * Review the pending model decision.
+ * Body: { decision: "approve" | "reject" | "request_changes", note?: string } (note required unless approving).
+ */
 export async function POST({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
   if (session instanceof Response) return session;
@@ -82,9 +100,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
   }
 
   const decision = body.decision;
-  if (decision !== "approve" && decision !== "reject") {
+  if (decision !== "approve" && decision !== "reject" && decision !== "request_changes") {
     return jsonResponse(
-      { error: 'decision must be "approve" or "reject"', code: "VALIDATION_ERROR" },
+      { error: 'decision must be "approve", "reject" or "request_changes"', code: "VALIDATION_ERROR" },
       400,
     );
   }
@@ -92,9 +110,14 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     typeof body.note === "string" && body.note.trim().length > 0
       ? body.note.trim().slice(0, 2000)
       : undefined;
-  if (decision === "reject" && !note) {
+  if (decision !== "approve" && !note) {
     return jsonResponse(
-      { error: "Add a note explaining why the decision was rejected", code: "VALIDATION_ERROR" },
+      {
+        error: decision === "reject"
+          ? "Add a note explaining why the decision was rejected"
+          : "Add a note saying what should change",
+        code: "VALIDATION_ERROR",
+      },
       400,
     );
   }
@@ -114,7 +137,7 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
     if (err instanceof BenchmarkRecommendationReviewError) {
       return jsonResponse(
         { error: err.message, code: err.code },
-        err.code === "SELF_APPROVAL" ? 403 : 409,
+        err.code === "SELF_APPROVAL" || err.code === "NOT_APPROVER" ? 403 : 409,
       );
     }
     return jsonResponse({ error: "Internal server error", code: "INTERNAL_ERROR" }, 500);

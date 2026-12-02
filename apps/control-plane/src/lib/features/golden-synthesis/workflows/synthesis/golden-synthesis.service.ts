@@ -1,4 +1,6 @@
 import { safeFileName } from "../../../../modules/file-storage/safe-file-name";
+import { describePiiTotals, scanTexts, type PiiType } from "../../../golden-datasets/workflows/datasets/pii-scan";
+import { getPiiPolicy } from "../../../golden-datasets/workflows/datasets/pii-policy";
 import { randomUUID } from "node:crypto";
 import { type Db, ObjectId } from "mongodb";
 import { features } from "../../../../config";
@@ -132,9 +134,20 @@ export class GoldenSynthesisService {
       ? images.fileIds
       : (input.documentIds?.filter((id) => ObjectId.isValid(id)).map((id) => new ObjectId(id)) ?? []);
 
+    let contextPii: Partial<Record<PiiType, number>> | undefined;
     if (input.mode === "from_contexts") {
       if (!input.contexts || input.contexts.length === 0) {
         throw new SynthesisJobInvalidStateError("At least one context group is required");
+      }
+      // Pasted text goes to a model, so it is scanned before anything is sent.
+      const totals = scanTexts(input.contexts.flat());
+      if (Object.keys(totals).length > 0) {
+        if ((await getPiiPolicy(this.db, this.orgId)).requireCleanScan) {
+          throw new SynthesisJobInvalidStateError(
+            `The pasted text holds personal data (${describePiiTotals(totals)}), and your organization requires a clean scan. Remove or mask it, then try again.`,
+          );
+        }
+        contextPii = totals;
       }
     } else if (documentIds.length === 0) {
       throw new SynthesisJobInvalidStateError("At least one document is required");
@@ -171,6 +184,7 @@ export class GoldenSynthesisService {
       mode: input.mode,
       options,
       contexts: input.contexts,
+      ...(contextPii ? { contextPii } : {}),
       documentIds: documentIds.length > 0 ? documentIds : undefined,
       draftSamples: [],
       progress: 0,

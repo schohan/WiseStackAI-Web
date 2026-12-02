@@ -24,6 +24,7 @@
 		<span class="mt-0.5 block text-xs text-slate-500 dark:text-slate-400">
 			{#if details}v{details.version} · {details.sampleCount} records · {#if details.status && details.status !== "ready"}{details.status} · {/if}{:else}No ready version · {/if}{datasetScopeLabel(dataset, teams)}
 			{#if dataset.isSample} · From template{/if}
+			{#if details?.piiStatus === "findings"} · <span class="text-amber-700 dark:text-amber-300">Personal data found</span>{/if}
 		</span>
 	</span>
 </button>

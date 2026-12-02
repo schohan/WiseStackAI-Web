@@ -1,4 +1,5 @@
 import { type Db, ObjectId } from "mongodb";
+import type { DatasetPiiScan } from "./pii-scan";
 import {
   GOLDEN_DATASETS_COLLECTION,
   GOLDEN_DATASET_VERSIONS_COLLECTION,
@@ -318,6 +319,20 @@ export class GoldenDatasetRepository {
         GOLDEN_DATASET_VERSIONS_COLLECTION,
       )
       .findOne({ _id: versionId, organizationId: this.orgId });
+  }
+
+  /** Stores a version's PII scan and mirrors its status onto the dataset's version list. */
+  async setVersionPiiScan(datasetId: ObjectId, versionId: ObjectId, scan: DatasetPiiScan): Promise<void> {
+    await this.db
+      .collection(GOLDEN_DATASET_VERSIONS_COLLECTION)
+      .updateOne({ _id: versionId, organizationId: this.orgId }, { $set: { "metadata.piiScan": scan } });
+    await this.db
+      .collection(GOLDEN_DATASETS_COLLECTION)
+      .updateOne(
+        { _id: datasetId, organizationId: this.orgId },
+        { $set: { "versions.$[v].piiStatus": scan.status } },
+        { arrayFilters: [{ "v.versionId": versionId }] },
+      );
   }
 
   async markCurrentVersionReviewed(dataset: GoldenDatasetDocument): Promise<void> {

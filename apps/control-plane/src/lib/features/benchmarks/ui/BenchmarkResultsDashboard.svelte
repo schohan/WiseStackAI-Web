@@ -132,7 +132,7 @@
 		recommendation?: {
 			modelId: string;
 			tier: string;
-			status: "proposed" | "approved" | "rejected";
+			status: "proposed" | "approved" | "rejected" | "changes_requested" | "withdrawn";
 			proposedAt: string;
 			reason?: string;
 			reviewedAt?: string;

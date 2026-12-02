@@ -130,6 +130,8 @@
 
 	let uploading = $state(false);
 	let uploadError = $state<string | null>(null);
+	/** Set when pasted contexts hold personal data and the org only warns about it. */
+	let contextPiiWarning = $state<string | null>(null);
 
 	const creditsEstimated = $derived.by(() => {
 		const contextCount =
@@ -316,8 +318,9 @@
 				headers: { "Content-Type": "application/json" },
 				body: JSON.stringify(body),
 			});
-			const data = (await res.json()) as { jobId?: string; error?: string };
+			const data = (await res.json()) as { jobId?: string; error?: string; piiWarning?: string };
 			if (!res.ok) throw new Error(data.error ?? "Failed to start synthesis");
+			contextPiiWarning = data.piiWarning ?? null;
 			if (!data.jobId) throw new Error("The server did not return a generation job ID");
 			synthesisJobId = data.jobId;
 			jobStatus = "queued";
@@ -532,6 +535,14 @@
 
 		{#if jobStatus === "ready_for_review"}
 			<SynthesisReviewTable samples={draftSamples} onsampleschange={(s) => (draftSamples = s)} />
+		{/if}
+
+		{#if contextPiiWarning}
+			<div class="rounded-md border border-amber-200 bg-amber-50 p-3 dark:border-amber-900 dark:bg-amber-950/40" role="status">
+				<p class="text-sm text-amber-900 dark:text-amber-100">
+					The pasted text holds personal data: {contextPiiWarning}. It was sent to the generation model. The generated cases are scanned again when you save them.
+				</p>
+			</div>
 		{/if}
 
 		{#if uploadError}

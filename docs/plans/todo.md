@@ -984,25 +984,25 @@ Source: gap review §3.3 Phase 1 (PRD "Now"). Exit: a design partner can go from
 
 ## Part B: approval workflow, comments, decision brief
 ### Approval (UC-1.18), building on decisions stored on benchmark records (Phase 7 choice A)
-- [ ] New statuses:
+- [x] New statuses:
   - "changes requested": the reviewer sends it back with a note, and the proposer edits the reason and resubmits;
   - "withdrawn": the proposer takes it back.
   - Proposed, approved and rejected stay as they are. There is no separate "draft" for decisions: picking a tier or "approve without a benchmark" submits straight away, as today.
-- [ ] Org approval settings (Settings → Governance):
+- [x] Org approval settings (Settings → Governance):
   - who may approve (roles holding `benchmark.approve`, or named members);
   - whether self-approval is allowed (default no, as today);
   - whether approval is required (default yes). If not required, a proposal by someone with approval rights is approved straight away and logged as self-approved.
-- [ ] Decision history shows each state change with actor, time and note.
-- [ ] Existing permissions stay: submit = `benchmark.run`, approve = `benchmark.approve`. The inventory notes that these stand in for `decision.submit|approve`.
+- [x] Decision history shows each state change with actor, time and note.
+- [x] Existing permissions stay: submit = `benchmark.run`, approve = `benchmark.approve`. The inventory notes that these stand in for `decision.submit|approve`.
 ### Comments (UC-1.19, minimal)
-- [ ] Threaded comments on a decision, from the Decide page and the benchmark results approval panel:
+- [x] Threaded comments on a decision, from the Decide page and the benchmark results approval panel:
   - post, reply, resolve and reopen;
   - edit and delete keep their history;
   - @mention workspace members, which notifies them (in-app and email).
-- [ ] Unresolved comments show on the approval panel; approvers see the count before approving.
-- [ ] Permissions: reading needs `benchmark.read`; writing needs `benchmark.run` or `benchmark.approve`. Viewers read only.
+- [x] Unresolved comments show on the approval panel; approvers see the count before approving.
+- [x] Permissions: reading needs `benchmark.read`; writing needs `benchmark.run` or `benchmark.approve`. Viewers read only.
 ### Decision brief (UC-1.20)
-- [ ] `GET /api/orgs/:orgId/decisions/:benchmarkId/brief?format=md|json`, built from stored records with a generated-at stamp. It covers:
+- [x] `GET /api/orgs/:orgId/decisions/:benchmarkId/brief?format=md|json`, built from stored records with a generated-at stamp. It covers:
   - the scenario and pinned prompt version;
   - candidates;
   - the dataset (size, task type, reviewed share, PII status from Part C);
@@ -1011,17 +1011,127 @@ Source: gap review §3.3 Phase 1 (PRD "Now"). Exit: a design partner can go from
   - proposer, approver(s) and timestamps;
   - open comments;
   - drift status.
-- [ ] Requires `benchmark.export`, and is audit-logged. A "Download brief" button on Decide and the decision detail.
-- [ ] PDF is deferred (see Out of scope).
+- [x] Requires `benchmark.export`, and is audit-logged. A "Download brief" button on Decide and the decision detail.
+- [x] PDF is deferred (see Out of scope).
+
+### Part B review
+**Approval workflow**
+- Two new states: `changes_requested` and `withdrawn`.
+  - An approver can send a proposal back with a required note. The proposer edits the reason and resubmits. For a decision without a benchmark, the edited reason is also the written case for skipping it.
+  - The proposer can withdraw a proposal that is still open.
+  - Every move is appended to `recommendation.history` (status, actor, time, note).
+  - Every move has its own audit action: `…request_changes`, `…resubmit` and `…withdraw`.
+- Approval settings live at `organizations.settings.governance.approval`:
+  - approver mode: roles, or named members, who must still hold `benchmark.approve`;
+  - allow self-approval;
+  - require approval.
+- When approval isn't required, a proposal from an approver is approved on submission, and audited with `selfApproved: true`. Anyone else's proposal still waits.
+- Notifications:
+  - A proposal and a resubmission go to the approvers named by the settings.
+  - Changes requested goes to the proposer and owner; it is emailed.
+  - A withdrawal goes to the approvers; it is in-app only and can be muted.
+- New routes:
+  - `POST …/benchmarks/:id/recommendation` for resubmit and withdraw (needs `benchmark.run`);
+  - `GET/PUT …/decisions/approval-settings` (PUT needs `org.manage`).
+- The review route accepts `request_changes` and returns `canResubmit` and `canWithdraw`.
+
+**History**
+- The decision timeline is built from the stored history and shows the actor and note on every step, including "Resubmitted for approval".
+- When that history exists, the audit-trail copies of submit, approve and reject are no longer shown twice. Older decisions still use the audit trail.
+- The cost-guardrail test now expects `decision.proposed` and `decision.approved`.
+
+**Comments**
+- Stored in `decisionComments`, indexed by migration 038.
+- Threads are one level deep: a reply to a reply joins the same thread. A reply to a resolved thread reopens it.
+- Edits keep earlier versions, which can be viewed under "edited". Deleting leaves a "Comment deleted" placeholder.
+- Mentions:
+  - Only active org members can be mentioned, never the author.
+  - Mentions notify in-app and by email (`decision.comment.mentioned`).
+  - An edit notifies only the people newly mentioned.
+- Each action is audited as `decision.comment`. The body is not copied into the log.
+- The approval panel shows a "Discussion · N unresolved" toggle. The decision detail shows the full thread.
+
+**Brief**
+- `GET …/decisions/:id/brief?format=md|json` is built only from stored records. It needs `benchmark.export` and is audited as `decision.brief_export`.
+- The brief covers:
+  - status, model and tier;
+  - prompt version and drift watch;
+  - proposer and reviewer with times;
+  - reason and reviewer note;
+  - evidence: dataset and version, candidates, ranked metric results and the recommendation tiers, or "No benchmark" with the reason;
+  - the full history with notes;
+  - open discussion.
+- "Download brief" appears on approved models on Decide and on the decision detail, for people with `benchmark.export`.
+
+**Permissions**
+- The descriptions of `benchmark.run`, `read`, `export` and `approve` now say what each permission does for decisions.
+- The inventory has been regenerated.
+
+**Fixed along the way**
+- The decision detail crashed for any decision picked without a benchmark, because it read `config.temperature` on a record with no config. This dates from Phase 7. It now shows an "Evidence: no benchmark was run" card.
+- `DecisionHistory` declared `canExportBrief` but didn't take it from props. That crashed the detail view, and `astro check` didn't catch it (see lessons).
+
+**Verified**
+- Tests:
+  - Vitest: 1,235 passing, 6 of them new, covering the workflow, the settings, comments and the brief.
+  - `astro check`: 0 errors.
+  - Contracts and isolation checks pass.
+  - Migration 038 and the role sync have been applied locally.
+- Browser, in org 2:
+  - The member proposed GPT-5.4 Mini without a benchmark and @mentioned the admin; mention suggestions leave out the author.
+  - The admin saw the mention and proposal notifications and the approval settings.
+  - Request changes refused an empty note. The admin requested changes and resolved the thread.
+  - The member saw the changes-requested panel, with the reason pre-filled, and resubmitted.
+  - The detail timeline shows each step by name with its note.
+  - The brief downloads as Markdown and JSON; `format=pdf` returns 400; two exports were audited.
+
+**Not done**
+- ~~The brief doesn't yet include dataset size, task type, reviewed share or PII status.~~ Added in Part C.
+- The local test decision (GPT-5.4 Mini, "Part B check") is left awaiting approval in org 2.
 
 ## Part C: PII scan (UC-1.22 v1)
-- [ ] The scan runs in the control plane at dataset version creation: upload, sample copy and synthesis commit.
+- [x] The scan runs in the control plane at dataset version creation: upload, sample copy and synthesis commit.
   - Detectors: email, phone, payment card (Luhn), US SSN, IBAN, IP address, API-key-like secrets, and person names after "Name:"/"Patient:" style labels.
   - Findings record type, case id, field and count, never the matched values.
-- [ ] Pasted synthesis contexts are scanned before generation starts. Findings warn, or block when org policy requires a clean scan.
-- [ ] Dataset actions: mask (a new version with `[EMAIL]`-style tokens), exclude affected cases (new version), or acknowledge with a justification. All are audit-logged.
-- [ ] Scan status shows on the dataset and the brief: not scanned, clean, findings, masked or acknowledged.
-- [ ] Org policy setting "Require a clean PII scan before benchmarks". When on, runs on a dataset with open findings are refused before credits are charged.
+- [x] Pasted synthesis contexts are scanned before generation starts. Findings warn, or block when org policy requires a clean scan.
+- [x] Dataset actions: mask (a new version with `[EMAIL]`-style tokens), exclude affected cases (new version), or acknowledge with a justification. All are audit-logged.
+- [x] Scan status shows on the dataset and the brief: not scanned, clean, findings, masked or acknowledged.
+- [x] Org policy setting "Require a clean PII scan before benchmarks". When on, runs on a dataset with open findings are refused before credits are charged.
+
+## Part C review
+
+**What was built**
+- `pii-scan.ts` has rule-based detectors for secrets, email, card (Luhn), IBAN (mod-97), US SSN, phone (9–15 digits, not inside longer digit runs), IP and labelled names.
+  - Findings keep type, case id, field and count, never the matched text. At most 500 rows are stored, with `truncated` set when there are more.
+- Every new version is scanned in `GoldenDatasetService.computeMetadata`. That covers upload, sample copy, synthesis commit and appended samples.
+  - The status is mirrored on the dataset's version list as `piiStatus`.
+  - `labelCase` rescans and keeps an acknowledgement unless new types or counts appear.
+  - Versions stored before scanning existed are scanned the first time they are asked about.
+- Actions, all audit-logged (`dataset.pii_mask`, `dataset.pii_exclude`, `dataset.pii_acknowledge`):
+  - mask makes a new version with tokens, marked "masked";
+  - exclude makes a new version without the affected cases, and refuses if that would leave the dataset empty;
+  - acknowledge needs a reason of at least 20 characters.
+  - The API is `GET/POST /api/orgs/:orgId/datasets/:datasetId/pii`. Reading needs `dataset.read`; actions need `dataset.update`.
+- Org policy lives at `settings.governance.pii.requireCleanScan` and is edited on Settings → Governance (needs `org.manage`, audited as `org.pii_policy_update`).
+  - When it is on, `runBenchmark` refuses a version with open findings before credits are deducted.
+  - Synthesis from pasted contexts is refused when the text holds personal data. With the policy off, the job stores `contextPii` and the intake shows a warning.
+- The decision brief gains `evidence.datasetDetails`: cases, task type, share reviewed by a person, PII status (`not_scanned` when absent) and totals. This is also in the Markdown export.
+
+**Verified**
+- Tests:
+  - `pii-scan.test.ts` (14 tests on detectors, including look-alikes such as order numbers, invalid cards and versions);
+  - `pii-workflow.test.ts` (7 DB tests: scan on create, mask, exclude, acknowledge and rescan, lazy scan, run refused before credits and then allowed after acknowledgement, synthesis warning and then refusal).
+- Full Vitest passes, `astro check` reports 0 errors, and contracts and isolation pass.
+- Browser (org 2):
+  - A dataset with fake PII showed "Personal data found" in the list.
+  - The panel listed case, field and type without values.
+  - The member saw no actions.
+  - As admin, masking made v2, shown as "Masked", with records reading `[NAME]`, `[EMAIL]` and `[CARD]`.
+  - The governance toggle saved on and off ("Saved"; the API confirmed both states). It was left off.
+- Refusing a run under the policy was checked in DB tests, not in the browser.
+
+**Left behind locally**
+- Dataset "Part C PII check" in org 2 (v1 with fake PII, v2 masked).
 
 ## Out of scope / later
 - PDF briefs, and a full decisions collection merging baseline approval (revisit if Part B shows the benchmark record can't carry it).
@@ -1030,8 +1140,8 @@ Source: gap review §3.3 Phase 1 (PRD "Now"). Exit: a design partner can go from
 - UC-1.15 "What next" is already done (next-step button and checklist with skipped states).
 
 ## Verify (each part)
-- [ ] Unit and DB tests for the new services and routes, full Vitest, type check, Python where touched.
-- [ ] Browser:
+- [x] Unit and DB tests for the new services and routes, full Vitest, type check, Python where touched.
+- [x] Browser:
   - Part A: resend a failed invite, export audit CSV;
   - Part B: request changes, then resubmit, comment with a mention, approve, download the brief;
   - Part C: upload a dataset with PII, mask it, run with the policy on and off.

@@ -131,3 +131,12 @@
 **Pattern to watch for:** When a new kind of document joins an existing collection, list that collection's unique indexes and check the new document against each one. For "unique only when present", use `partialFilterExpression`, never `sparse`, on compound indexes. Test uniqueness with two documents, not one.
 
 **Fix:** Migration 036 replaces the index with a partial one on `idempotencyKey`, with a test that shows the collision before and its absence after.
+
+## 2026-12-01: A Svelte prop in the interface isn't a prop until it's destructured
+
+**Bug:** The decision detail view stopped opening. The console showed `ReferenceError: canExportBrief is not defined` in DecisionHistory.svelte.
+
+**Root cause:** I added `canExportBrief?: boolean` to the component's `Props` interface and passed it on in the markup, but left it out of the `let { … }: Props = $props()` destructuring. `astro check` reported 0 errors, because the template reference wasn't flagged. The page only failed once the branch that used it rendered.
+
+**Pattern to watch for:** When threading a new prop through components, check each one's `$props()` destructuring as well as its interface (grep the prop name and expect it in both places). Then click through the view that renders it in the browser, and read the console, before calling the UI done.
+

@@ -45,6 +45,7 @@ import { migration034AmazonBedrockLabel } from "./migrations/034-amazon-bedrock-
 import { migration035RegistryRefreshSourceIndexes } from "./migrations/035-registry-refresh-source-indexes.js";
 import { migration036BenchmarkRunIdempotencyIndex } from "./migrations/036-benchmark-run-idempotency-index.js";
 import { migration037WorkspaceOwner } from "./migrations/037-workspace-owner.js";
+import { migration038DecisionComments } from "./migrations/038-decision-comments.js";
 
 const ALL_MIGRATIONS = [
   migration001InitSchema,
@@ -84,6 +85,7 @@ const ALL_MIGRATIONS = [
   migration035RegistryRefreshSourceIndexes,
   migration036BenchmarkRunIdempotencyIndex,
   migration037WorkspaceOwner,
+  migration038DecisionComments,
 ];
 
 async function main(): Promise<void> {

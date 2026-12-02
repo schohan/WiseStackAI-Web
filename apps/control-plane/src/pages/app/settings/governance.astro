@@ -1,5 +1,7 @@
 ---
 import GovernanceDashboard from "../../../components/governance/GovernanceDashboard.svelte";
+import DecisionApprovalSettings from "../../../components/governance/DecisionApprovalSettings.svelte";
+import PiiPolicySettings from "../../../components/governance/PiiPolicySettings.svelte";
 import SettingsLayout from "../../../layouts/SettingsLayout.astro";
 import { getAppUserContext } from "../../../lib/app-user-context";
 import { teamPropsFromContext } from "../../../lib/app-layout-props";
@@ -31,6 +33,10 @@ const access = await getComplianceAccess(db, new ObjectId(ctx.orgId));
 if (!canViewAudit && !access.policiesEnabled && !access.dashboardEnabled) {
   return Astro.redirect("/app");
 }
+const canReadDecisions = ctx.isSuperadmin ||
+  (ctx.permissionKeys?.includes("benchmark.read") ?? false);
+const canReadDatasets = ctx.isSuperadmin ||
+  (ctx.permissionKeys?.includes("dataset.read") ?? false);
 const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
 ---
 
@@ -45,6 +51,8 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
   permissionKeys={ctx.permissionKeys}
   {...teamLayout}
 >
+  {canReadDecisions && <DecisionApprovalSettings client:load orgId={ctx.orgId} />}
+  {canReadDatasets && <PiiPolicySettings client:load orgId={ctx.orgId} />}
   <GovernanceDashboard
     client:load
     orgId={ctx.orgId}

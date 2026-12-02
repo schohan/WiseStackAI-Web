@@ -73,6 +73,10 @@ export const AUDIT_ACTIONS = [
   "dataset.create.from_sample",
   "dataset.update",
   "dataset.delete",
+  "dataset.pii_mask",
+  "dataset.pii_exclude",
+  "dataset.pii_acknowledge",
+  "org.pii_policy_update",
 
   // Benchmark
   "benchmark.create",
@@ -86,6 +90,12 @@ export const AUDIT_ACTIONS = [
   "benchmark.recommendation.submit",
   "benchmark.recommendation.approve",
   "benchmark.recommendation.reject",
+  "benchmark.recommendation.request_changes",
+  "benchmark.recommendation.resubmit",
+  "benchmark.recommendation.withdraw",
+  "decision.approval_settings_update",
+  "decision.comment",
+  "decision.brief_export",
   "benchmark.share",
   "benchmark.export",
   "benchmark.archive",

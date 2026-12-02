@@ -6,7 +6,13 @@ export interface DatasetDisplay {
 	scope?: "org" | "team" | "benchmark";
 	teamId: string | null;
 	currentVersion: number;
-	versions: Array<{ version: number; sampleCount: number; status?: "ready" | "processing" | "error" }>;
+	versions: Array<{
+		version: number;
+		sampleCount: number;
+		status?: "ready" | "processing" | "error";
+		/** PII scan status; absent when the version predates scanning. */
+		piiStatus?: "clean" | "findings" | "masked" | "acknowledged";
+	}>;
 	isSample?: boolean;
 }
 

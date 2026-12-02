@@ -187,7 +187,8 @@ describe("Decision Governance", () => {
       },
     });
     expect(decision?.timeline.map((event) => event.action)).toEqual(expect.arrayContaining([
-      "recommendation.select", "benchmark.recommendation.submit", "benchmark.recommendation.approve", "finops.guardrail.override",
+      // The proposal and approval come from the decision's own history (with actor and note).
+      "recommendation.select", "decision.proposed", "decision.approved", "finops.guardrail.override",
     ]));
     await expect(new DecisionHistoryService(db, new ObjectId()).getDecisionDetail(benchmarkId)).resolves.toBeNull();
   });

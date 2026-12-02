@@ -12,9 +12,14 @@ const ACTIVE = { $or: [{ status: MEMBERSHIP_STATUS.active }, { status: { $exists
 
 /**
  * Active members who can approve decisions for a workspace: an org-level membership, or one in
- * the workspace's team, whose role grants `benchmark.approve`.
+ * the workspace's team, whose role grants `benchmark.approve`. `anyTeam` counts every team.
  */
-export async function approversFor(db: Db, orgId: ObjectId, teamId: ObjectId | null | undefined): Promise<ObjectId[]> {
+export async function approversFor(
+  db: Db,
+  orgId: ObjectId,
+  teamId: ObjectId | null | undefined,
+  options: { anyTeam?: boolean } = {},
+): Promise<ObjectId[]> {
   const permission = await db.collection<{ _id: ObjectId; key: string }>("permissions").findOne({ key: "benchmark.approve" });
   if (!permission) return [];
   const grants = await db
@@ -29,7 +34,7 @@ export async function approversFor(db: Db, orgId: ObjectId, teamId: ObjectId | n
     .find({
       organizationId: orgId,
       roleId: { $in: grants.map((grant) => grant.roleId) },
-      $and: [ACTIVE, { $or: scope }],
+      $and: options.anyTeam ? [ACTIVE] : [ACTIVE, { $or: scope }],
     })
     .toArray();
   return uniqueIds(memberships.map((m) => m.userId));
