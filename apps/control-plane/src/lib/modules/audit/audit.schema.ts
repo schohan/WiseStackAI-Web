@@ -57,6 +57,11 @@ export const AUDIT_ACTIONS = [
   "preset.delete",
   "preset.prompt_pin",
   "preset.owner_transfer",
+  "invite.resend",
+  "audit.export",
+  "audit.legal_hold",
+  "audit.purge",
+  "invite.revoke",
 
   // Model collection CRUD
   "collection.create",
@@ -257,6 +262,8 @@ export interface AuditLogQueryOptions {
   action?: AuditAction;
   actorId?: ObjectId;
   resourceType?: string;
+  /** Entries about a workspace: the workspace itself, its benchmarks, or payloads naming it. */
+  workspace?: { id: ObjectId; benchmarkIds: ObjectId[] };
   limit: number;
   offset: number;
 }

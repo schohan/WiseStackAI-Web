@@ -25,6 +25,8 @@ const canViewCompliance = ctx.isSuperadmin ||
   (ctx.permissionKeys?.includes("compliance.view") ?? false);
 const canViewAudit = ctx.isSuperadmin ||
   (ctx.permissionKeys?.includes("audit.read") ?? false);
+const canExportAudit = ctx.isSuperadmin ||
+  (ctx.permissionKeys?.includes("audit.export") ?? false);
 const access = await getComplianceAccess(db, new ObjectId(ctx.orgId));
 if (!canViewAudit && !access.policiesEnabled && !access.dashboardEnabled) {
   return Astro.redirect("/app");
@@ -48,6 +50,7 @@ const teamLayout = teamPropsFromContext(ctx, Astro.url.pathname);
     orgId={ctx.orgId}
     {canConfigure}
     {canViewAudit}
+    {canExportAudit}
     policiesEnabled={canViewCompliance && access.policiesEnabled}
     dashboardEnabled={canViewCompliance && access.dashboardEnabled}
   />

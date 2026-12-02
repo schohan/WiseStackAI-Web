@@ -1,6 +1,4 @@
-import { email as emailConfig } from "../../config";
-
-const FROM = "WiseStack AI <onboarding@resend.dev>";
+import { escapeHtml, sendEmail } from "./send-email";
 
 export interface SendPasswordResetLinkEmailParams {
   to: string;
@@ -12,61 +10,16 @@ export interface SendPasswordChangedEmailParams {
   changedAt: Date;
 }
 
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;");
-}
 
-/**
- * Sends via Resend when USE_REAL_EMAIL_SERVICE is on, otherwise logs to the console.
- * Does not throw; a failed send must not roll back a password change.
- */
+/** Does not throw; a failed send must not roll back a password change. */
 async function deliverEmail(
   label: string,
   to: string,
   subject: string,
   html: string,
-  logFields: Record<string, string>,
+  consoleDetails: Record<string, string>,
 ): Promise<void> {
-  if (!emailConfig.useRealEmailService) {
-    console.log(`[${label} (console only)]`, { subject, to, ...logFields });
-    return;
-  }
-
-  const apiKey = emailConfig.resendApiKey;
-  if (!apiKey) {
-    console.warn(
-      `[${label}] USE_REAL_EMAIL_SERVICE is true but RESEND_API_KEY is not set. Email not sent to`,
-      to,
-    );
-    return;
-  }
-
-  try {
-    const res = await fetch("https://api.resend.com/emails", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${apiKey}`,
-      },
-      body: JSON.stringify({
-        from: FROM,
-        to: [to],
-        subject,
-        html,
-      }),
-    });
-
-    if (!res.ok) {
-      const errBody = await res.text();
-      console.error(`[${label}] Resend API error`, res.status, errBody);
-    }
-  } catch (err) {
-    console.error(`[${label}] Failed to send`, err);
-  }
+  await sendEmail({ to, subject, html, label, consoleDetails });
 }
 
 /** Email that contains the Better Auth reset link. The link is not a password. */

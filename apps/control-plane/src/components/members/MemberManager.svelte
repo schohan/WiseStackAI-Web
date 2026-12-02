@@ -35,6 +35,7 @@
 		teamId: string | null;
 		expiresAt: string;
 		createdAt: string;
+		delivery?: { status: "sent" | "not_sent" | "failed"; reason?: string; lastSentAt: string; attempts: number };
 	}
 
 	interface Team {
@@ -202,6 +203,38 @@
 		showInviteModal = false;
 		fetchInvites();
 		fetchMembers();
+	}
+
+	let resendingId = $state<string | null>(null);
+
+	/** What the members page says about an invite: expired first, then how its email went. */
+	function inviteStatus(invite: Invite): { label: string; tone: string; detail?: string } {
+		if (new Date(invite.expiresAt).getTime() < Date.now()) return { label: "Expired", tone: "badge--neutral" };
+		switch (invite.delivery?.status) {
+			case "sent":
+				return { label: "Email sent", tone: "badge--success", detail: invite.delivery.attempts > 1 ? `Sent ${invite.delivery.attempts} times` : undefined };
+			case "failed":
+				return { label: "Email failed", tone: "badge--danger", detail: invite.delivery.reason };
+			case "not_sent":
+				return { label: "Share the link", tone: "badge--warning", detail: invite.delivery.reason };
+			default:
+				return { label: "Pending", tone: "badge--neutral" };
+		}
+	}
+
+	async function resendInvite(invite: Invite) {
+		resendingId = invite._id;
+		actionError = null;
+		try {
+			const res = await fetch(`/api/orgs/${orgId}/invites/${invite._id}/resend`, { method: "POST" });
+			const data = (await res.json().catch(() => ({}))) as Invite & { error?: string };
+			if (!res.ok) throw new Error(data.error ?? "Could not resend the invite");
+			invites = invites.map((item) => (item._id === invite._id ? { ...item, ...data } : item));
+		} catch (err) {
+			actionError = err instanceof Error ? err.message : "Could not resend the invite";
+		} finally {
+			resendingId = null;
+		}
 	}
 
 	function inviteUrl(token: string): string {
@@ -567,6 +600,7 @@
 						<tr class="table-header">
 							<th class="table-cell">Email</th>
 							<th class="table-cell">Role</th>
+							<th class="table-cell">Status</th>
 							<th class="table-cell hidden sm:table-cell">Invited</th>
 							<th class="table-cell hidden md:table-cell">Expires</th>
 							<th class="table-cell text-right">Actions</th>
@@ -574,6 +608,7 @@
 					</thead>
 					<tbody>
 						{#each invites as invite (invite._id)}
+							{@const status = inviteStatus(invite)}
 							<tr class="table-row">
 								<td class="table-cell">
 									<p class="text-sm font-medium text-slate-900 dark:text-white">{invite.email}</p>
@@ -597,13 +632,27 @@
 										{formatRoleName(invite.role)}
 									</span>
 								</td>
+								<td class="table-cell">
+									<span class="badge {status.tone}">{status.label}</span>
+									{#if status.detail}
+										<p class="mt-1 max-w-56 text-xs text-slate-500 dark:text-slate-400">{status.detail}</p>
+									{/if}
+								</td>
 								<td class="table-cell hidden sm:table-cell text-sm text-slate-500 dark:text-slate-400">
 									{formatDate(invite.createdAt)}
 								</td>
 								<td class="table-cell hidden md:table-cell text-sm text-slate-500 dark:text-slate-400">
 									{formatDate(invite.expiresAt)}
 								</td>
-								<td class="table-cell text-right">
+								<td class="table-cell text-right whitespace-nowrap">
+									<button
+										class="btn btn--ghost text-sm px-2 py-1"
+										onclick={() => resendInvite(invite)}
+										disabled={actionLoading || resendingId === invite._id}
+										aria-label="Resend the invite to {invite.email}"
+									>
+										{resendingId === invite._id ? "Resending…" : "Resend"}
+									</button>
 									<button
 										class="btn btn--ghost text-sm text-danger px-2 py-1"
 										onclick={() => (confirmRevoke = invite)}

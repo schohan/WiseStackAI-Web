@@ -34,11 +34,12 @@
     orgId: string;
     canConfigure: boolean;
     canViewAudit: boolean;
+    canExportAudit?: boolean;
     policiesEnabled: boolean;
     dashboardEnabled: boolean;
   }
 
-  let { orgId, canConfigure, canViewAudit, policiesEnabled, dashboardEnabled }: Props = $props();
+  let { orgId, canConfigure, canViewAudit, canExportAudit = false, policiesEnabled, dashboardEnabled }: Props = $props();
   let policies = $state<Policy[]>([]);
   let posture = $state<{ counts: { compliant: number; noncompliant: number; manualReview: number }; approvedModels: PostureItem[]; label: string } | null>(null);
   let auditEntries = $state<AuditEntry[]>([]);
@@ -55,6 +56,32 @@
   let status = $state<"active" | "inactive">("active");
   let auditAction = $state("");
   let auditResource = $state("");
+  let auditWorkspace = $state("");
+  let workspaces = $state<Array<{ _id: string; name: string }>>([]);
+
+  function auditFilters(): URLSearchParams {
+    const params = new URLSearchParams();
+    if (auditAction) params.set("action", auditAction);
+    if (auditResource) params.set("resourceType", auditResource);
+    if (auditWorkspace) params.set("workspaceId", auditWorkspace);
+    return params;
+  }
+
+  function exportHref(format: "csv" | "json"): string {
+    const params = auditFilters();
+    params.set("format", format);
+    return `/api/orgs/${orgId}/audit/export?${params}`;
+  }
+
+  async function loadWorkspaces() {
+    try {
+      const res = await fetch(`/api/orgs/${orgId}/presets`);
+      const data = (await res.json().catch(() => ({}))) as { presets?: Array<{ _id: string; name: string; presetKind?: string }> };
+      workspaces = (data.presets ?? []).filter((preset) => preset.presetKind === "workspace");
+    } catch {
+      workspaces = [];
+    }
+  }
   let drilldown = $state<"all" | "noncompliant" | "manual_review">("all");
 
   const visibleApprovedModels = $derived(
@@ -138,14 +165,14 @@
 
   async function filterAudit(event: SubmitEvent) {
     event.preventDefault();
-    const params = new URLSearchParams({ limit: "50" });
-    if (auditAction) params.set("action", auditAction);
-    if (auditResource) params.set("resourceType", auditResource);
+    const params = auditFilters();
+    params.set("limit", "50");
     const response = await fetch(`/api/orgs/${orgId}/audit?${params}`);
     if (response.ok) auditEntries = (await response.json()).entries;
   }
 
   $effect(() => { load(); });
+  $effect(() => { if (canViewAudit) void loadWorkspaces(); });
 </script>
 
 <div class="space-y-8">
@@ -223,8 +250,18 @@
     <form class="flex flex-wrap gap-2" onsubmit={filterAudit}>
       <input class="input" bind:value={auditAction} placeholder="Action, e.g. recommendation.select" />
       <input class="input" bind:value={auditResource} placeholder="Resource type" />
+      <label class="sr-only" for="audit-workspace">Workspace</label>
+      <select id="audit-workspace" class="input" bind:value={auditWorkspace}>
+        <option value="">All workspaces</option>
+        {#each workspaces as workspace (workspace._id)}<option value={workspace._id}>{workspace.name}</option>{/each}
+      </select>
       <button class="btn btn--secondary" type="submit">Filter</button>
+      {#if canExportAudit}
+        <a class="btn btn--ghost" href={exportHref("csv")} download>Export CSV</a>
+        <a class="btn btn--ghost" href={exportHref("json")} download>Export JSON</a>
+      {/if}
     </form>
+    <p class="text-xs text-slate-500">Exports follow these filters, up to 50,000 entries. Secrets and dataset content are masked.</p>
     <div class="card overflow-x-auto">
       <table class="w-full text-sm"><thead><tr class="text-left text-slate-500"><th class="p-3">Time</th><th class="p-3">Action</th><th class="p-3">Resource</th><th class="p-3">Actor</th></tr></thead><tbody>
         {#each auditEntries as entry (entry._id)}<tr class="border-t border-slate-200 dark:border-gray-700"><td class="p-3 whitespace-nowrap">{new Date(entry.timestamp).toLocaleString()}</td><td class="p-3 font-mono text-xs">{entry.action}</td><td class="p-3">{entry.resourceType}</td><td class="p-3 font-mono text-xs">{entry.actor.userId ?? entry.actor.type}</td></tr>{/each}

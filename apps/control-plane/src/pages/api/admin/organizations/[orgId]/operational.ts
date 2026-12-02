@@ -76,6 +76,14 @@ export async function PUT({ params, request }: APIContext): Promise<Response> {
     input.fileRetentionDays = v as number | null;
   }
 
+  if ("auditLegalHold" in body) {
+    const v = body.auditLegalHold as { reason?: unknown } | null;
+    if (v !== null && (typeof v !== "object" || typeof v.reason !== "string")) {
+      return jsonResponse({ error: "auditLegalHold must be { reason } or null", code: "VALIDATION_ERROR" }, 400);
+    }
+    input.auditLegalHold = v === null ? null : { reason: v.reason as string };
+  }
+
   if ("featureFlags" in body) {
     if (
       typeof body.featureFlags !== "object" ||

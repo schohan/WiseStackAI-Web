@@ -46,7 +46,7 @@ Generated from `rbac.schema.ts` and `system-config.schema.ts` by `pnpm docs:inve
 | `billing.manage` | Manage billing and subscriptions | ✓ | ✓ |  |  |  |  |
 | `billing.view` | View billing and usage information | ✓ | ✓ |  |  |  | ✓ |
 | `audit.read` | View audit logs | ✓ | ✓ | ✓ |  |  | ✓ |
-| `audit.export` | Export audit log data | ✓ |  |  |  |  |  |
+| `audit.export` | Export audit log data | ✓ | ✓ |  |  |  |  |
 | `system.configure` | Configure platform-wide system settings | ✓ |  |  |  |  |  |
 | `drift.configure` | Configure drift monitoring rules | ✓ | ✓ |  |  |  |  |
 | `drift.view` | View drift alerts and monitoring data | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

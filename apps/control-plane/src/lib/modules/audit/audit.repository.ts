@@ -46,6 +46,15 @@ export class AuditLogRepository {
       filter["actor.userId"] = options.actorId;
     }
     if (options.resourceType) filter.resourceType = options.resourceType;
+    if (options.workspace) {
+      const { id, benchmarkIds } = options.workspace;
+      filter.$or = [
+        { resourceId: { $in: [id, id.toString(), ...benchmarkIds, ...benchmarkIds.map(String)] } },
+        { "after.presetId": { $in: [id, id.toString()] } },
+        { "before.presetId": { $in: [id, id.toString()] } },
+        { "after.workspaceId": { $in: [id, id.toString()] } },
+      ];
+    }
 
     return this.db
       .collection<AuditLogEntry>(AUDIT_LOGS_COLLECTION)

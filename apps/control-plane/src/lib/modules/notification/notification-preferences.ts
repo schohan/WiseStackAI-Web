@@ -13,11 +13,20 @@ export const IN_APP_EVENT_TYPES = [
   { type: "workspace.owner_changed", label: "A workspace is transferred to you" },
 ] as const satisfies ReadonlyArray<{ type: WebhookEventType; label: string }>;
 
+/** Events that are also emailed to their recipients. Only decisions, so inboxes stay quiet. */
+export const EMAIL_EVENT_TYPES: readonly WebhookEventType[] = [
+  "benchmark.decision.proposed",
+  "benchmark.decision.approved",
+  "benchmark.decision.rejected",
+];
+
 export interface NotificationPreferencesDocument {
   organizationId: ObjectId;
   userId: ObjectId;
   /** Event types this person doesn't want in the app. Mandatory deliveries ignore this. */
   mutedEventTypes: WebhookEventType[];
+  /** Event types this person doesn't want by email. Mandatory deliveries ignore this. */
+  mutedEmailEventTypes?: WebhookEventType[];
   updatedAt: Date;
 }
 
@@ -29,11 +38,23 @@ export function parseMutedEventTypes(value: unknown): WebhookEventType[] | { err
   return [...new Set(value as WebhookEventType[])];
 }
 
-export async function getMutedEventTypes(db: Db, orgId: ObjectId, userId: ObjectId): Promise<WebhookEventType[]> {
+export type NotificationChannel = "inApp" | "email";
+
+const FIELD: Record<NotificationChannel, "mutedEventTypes" | "mutedEmailEventTypes"> = {
+  inApp: "mutedEventTypes",
+  email: "mutedEmailEventTypes",
+};
+
+export async function getMutedEventTypes(
+  db: Db,
+  orgId: ObjectId,
+  userId: ObjectId,
+  channel: NotificationChannel = "inApp",
+): Promise<WebhookEventType[]> {
   const doc = await db
     .collection<NotificationPreferencesDocument>(NOTIFICATION_PREFERENCES_COLLECTION)
     .findOne({ organizationId: orgId, userId });
-  return doc?.mutedEventTypes ?? [];
+  return doc?.[FIELD[channel]] ?? [];
 }
 
 export async function setMutedEventTypes(
@@ -41,12 +62,13 @@ export async function setMutedEventTypes(
   orgId: ObjectId,
   userId: ObjectId,
   muted: WebhookEventType[],
+  channel: NotificationChannel = "inApp",
 ): Promise<WebhookEventType[]> {
   await db
     .collection<NotificationPreferencesDocument>(NOTIFICATION_PREFERENCES_COLLECTION)
     .updateOne(
       { organizationId: orgId, userId },
-      { $set: { mutedEventTypes: muted, updatedAt: new Date() } },
+      { $set: { [FIELD[channel]]: muted, updatedAt: new Date() } },
       { upsert: true },
     );
   return muted;
@@ -59,13 +81,14 @@ export async function unmutedRecipients(
   eventType: WebhookEventType,
   recipients: ObjectId[],
   mandatory: ObjectId[] = [],
+  channel: NotificationChannel = "inApp",
 ): Promise<ObjectId[]> {
   if (recipients.length === 0) return [];
   const must = new Set(mandatory.map((id) => id.toString()));
   const muted = await db
     .collection<NotificationPreferencesDocument>(NOTIFICATION_PREFERENCES_COLLECTION)
     .find(
-      { organizationId: orgId, userId: { $in: recipients }, mutedEventTypes: eventType },
+      { organizationId: orgId, userId: { $in: recipients }, [FIELD[channel]]: eventType },
       { projection: { userId: 1 } },
     )
     .toArray();

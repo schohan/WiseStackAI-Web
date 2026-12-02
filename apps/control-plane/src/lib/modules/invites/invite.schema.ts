@@ -46,6 +46,16 @@ export interface InviteDocument {
   acceptedAt: Date | null;
   acceptedBy: ObjectId | null;
   createdAt: Date;
+  /** Outcome of the latest email for this invite, shown on the members page. */
+  delivery?: InviteDelivery;
+}
+
+export interface InviteDelivery {
+  /** `not_sent`: email sending is off in this environment; the admin shares the link by hand. */
+  status: "sent" | "not_sent" | "failed";
+  reason?: string;
+  lastSentAt: Date;
+  attempts: number;
 }
 
 // ── Input types ──────────────────────────────────────────────────────

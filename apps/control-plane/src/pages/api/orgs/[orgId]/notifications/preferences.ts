@@ -3,6 +3,7 @@ import { ObjectId } from "mongodb";
 import { getMongoDb } from "../../../../../lib/db-config";
 import { requireAuth, resolveTenantContext } from "../../../../../lib/middleware";
 import {
+  EMAIL_EVENT_TYPES,
   IN_APP_EVENT_TYPES,
   getMutedEventTypes,
   parseMutedEventTypes,
@@ -22,19 +23,34 @@ export async function GET({ params, request }: APIContext): Promise<Response> {
   const db = getMongoDb();
   const orgId = await resolveTenantContext(db, params, session);
   if (orgId instanceof Response) return orgId;
-  const muted = await getMutedEventTypes(db, orgId, new ObjectId(session.user.id));
-  return jsonResponse({ eventTypes: IN_APP_EVENT_TYPES, mutedEventTypes: muted });
+  const userId = new ObjectId(session.user.id);
+  const [muted, mutedEmail] = await Promise.all([
+    getMutedEventTypes(db, orgId, userId),
+    getMutedEventTypes(db, orgId, userId, "email"),
+  ]);
+  return jsonResponse({
+    eventTypes: IN_APP_EVENT_TYPES,
+    emailEventTypes: EMAIL_EVENT_TYPES,
+    mutedEventTypes: muted,
+    mutedEmailEventTypes: mutedEmail,
+  });
 }
 
-/** `{ mutedEventTypes }`. Requests to approve a decision still arrive for approvers. */
+/** `{ mutedEventTypes?, mutedEmailEventTypes? }`. Requests to approve a decision still arrive for approvers. */
 export async function PUT({ params, request }: APIContext): Promise<Response> {
   const session = await requireAuth(request);
   if (session instanceof Response) return session;
   const db = getMongoDb();
   const orgId = await resolveTenantContext(db, params, session);
   if (orgId instanceof Response) return orgId;
-  const body = (await request.json().catch(() => ({}))) as { mutedEventTypes?: unknown };
-  const muted = parseMutedEventTypes(body.mutedEventTypes);
-  if ("error" in muted) return jsonResponse({ error: muted.error, code: "VALIDATION_ERROR" }, 400);
-  return jsonResponse({ mutedEventTypes: await setMutedEventTypes(db, orgId, new ObjectId(session.user.id), muted) });
+  const body = (await request.json().catch(() => ({}))) as { mutedEventTypes?: unknown; mutedEmailEventTypes?: unknown };
+  const userId = new ObjectId(session.user.id);
+  const result: Record<string, unknown> = {};
+  for (const [key, channel] of [["mutedEventTypes", "inApp"], ["mutedEmailEventTypes", "email"]] as const) {
+    if (body[key] === undefined) continue;
+    const muted = parseMutedEventTypes(body[key]);
+    if ("error" in muted) return jsonResponse({ error: muted.error, code: "VALIDATION_ERROR" }, 400);
+    result[key] = await setMutedEventTypes(db, orgId, userId, muted, channel);
+  }
+  return jsonResponse(result);
 }

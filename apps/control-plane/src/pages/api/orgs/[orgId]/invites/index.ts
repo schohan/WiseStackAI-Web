@@ -1,13 +1,11 @@
 import type { APIContext } from "astro";
 import { ObjectId } from "mongodb";
-import { authPublicBaseURL, auth } from "../../../../../lib/config";
 import { getMongoDb } from "../../../../../lib/db-config";
 import {
   requireAuth,
   requirePermission,
   resolveTenantContext,
 } from "../../../../../lib/middleware";
-import { AUTH_COLLECTIONS } from "../../../../../lib/modules/auth/auth.schema";
 import { InviteService } from "../../../../../lib/modules/invites/invite.service";
 import {
   ALL_INVITE_ROLES,
@@ -17,7 +15,6 @@ import {
   SeatLimitError,
   InvalidRoleScopeError,
 } from "../../../../../lib/modules/invites/invite.schema";
-import { sendInvitationEmail } from "../../../../../lib/shared/email/invitation-email";
 
 export const prerender = false;
 
@@ -138,28 +135,9 @@ export async function POST({ params, request }: APIContext): Promise<Response> {
       },
     );
 
-    // Send invitation email (template-based). Failure does not affect the 201 response.
-    const baseUrl = authPublicBaseURL ?? auth.baseURL;
-    const inviteUrl = `${baseUrl.replace(/\/$/, "")}/invites/${invite.token}`;
-    const org = await db.collection("organizations").findOne({ _id: orgId });
-    const orgName = (org?.name as string) ?? "Unknown";
-    const inviter = await db
-      .collection(AUTH_COLLECTIONS.users)
-      .findOne({ _id: invite.invitedBy });
-    const inviterName = inviter?.name as string | undefined;
-
-    sendInvitationEmail({
-      to: invite.email,
-      organizationName: orgName,
-      role: invite.role,
-      inviteUrl,
-      inviterName,
-      expiresAt: invite.expiresAt,
-    }).catch((err) => {
-      console.error("[Invitation email] Send failed (invite already created)", err);
-    });
-
-    return jsonResponse(invite, 201);
+    // The invite exists either way; the response says whether its email went out.
+    const delivered = await service.deliverInvite(invite);
+    return jsonResponse(delivered, 201);
   } catch (err) {
     if (err instanceof InvalidRoleScopeError) {
       return jsonResponse({ error: err.message, code: "INVALID_ROLE_SCOPE" }, 400);

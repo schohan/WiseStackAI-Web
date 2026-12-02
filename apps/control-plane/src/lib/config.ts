@@ -143,6 +143,10 @@ export const email = {
   get resendApiKey(): string | undefined {
     return getEnv("RESEND_API_KEY");
   },
+  /** Sender shown on every email. Use a domain verified with Resend in production. */
+  get from(): string {
+    return getEnv("EMAIL_FROM") ?? "WiseStack AI <onboarding@resend.dev>";
+  },
 } as const;
 
 // ─── Benchmark backend (job API; mock in dev via test/support/execution-plane) ───

@@ -909,3 +909,129 @@ Source: `docs/00-product/prd-v3-gap-review-and-rollout-plan.md` §3.3 Phase 0. E
   - A second approved no-benchmark decision (GPT-5.4 Mini) exists.
   - org2-user1 has "decision approved" muted.
 
+
+# PRD v3 Phase 1: pilot-ready governance
+Source: gap review §3.3 Phase 1 (PRD "Now"). Exit: a design partner can go from new workspace to approved decision and export a brief. Delivered in three parts, checking in after each.
+
+## Part A: email, invites, audit
+### Email
+- [x] One mail sender (`lib/shared/email/send-email.ts`): Resend when `USE_REAL_EMAIL_SERVICE` is on, the console otherwise.
+  - It returns `sent` or `failed` with a reason, instead of swallowing errors.
+  - The from address comes from `EMAIL_FROM` (default stays the Resend test sender).
+  - Invites and password emails use it.
+### Invites (UC-0.10)
+- [x] Each invite stores its delivery status: `sent`, `failed` (with reason) or `not_sent` (console mode), and `lastSentAt`.
+- [x] `POST /api/orgs/:orgId/invites/:inviteId/resend`: issues a new token (old links stop working), resets the 7-day expiry, sends again, and is audit-logged.
+- [x] The members page lists pending invites with status (sent, failed, expired, accepted), plus Resend and Revoke. A send failure shows there with its reason; it is not silent.
+### Email notifications
+- [x] Approval requests and decisions also go by email to the same recipients as in-app.
+  - Per-user email muting sits beside the in-app setting.
+  - Message bodies carry the title and a link only, never dataset content.
+### Audit (UC-3.12)
+- [x] `GET /api/orgs/:orgId/audit/export?format=csv|json&…filters`:
+  - requires `audit.export`;
+  - capped at 50,000 rows per export;
+  - the export itself is audit-logged.
+- [x] Add a workspace filter (entries whose resource is the workspace, or whose payload names it).
+- [x] Redaction: before/after payloads in the list and the export mask secret-like keys (tokens, keys, passwords, secrets) and dataset content fields (`samples`, `input`, `expected`, `context`).
+- [x] Retention floor and legal hold:
+  - The Enterprise plan keeps audit entries at least 1 year, whatever the per-org override says.
+  - A superadmin can put an org on legal hold, which stops audit purges until released.
+  - Purges write a tombstone record (count and date range).
+- [x] The Governance page's audit list gains the workspace filter and Export CSV/JSON buttons.
+
+### Part A review
+- **Tests:**
+  - Unit tests: 1,229 pass.
+  - Type check: 0 errors.
+  - Contracts and isolation checks pass.
+  - New tests cover:
+    - the email sender (console mode, missing key, sent, refused, outage);
+    - invite delivery, resend and seat counting;
+    - decision emails (email mutes are separate from in-app, mandatory deliveries, no email for other events);
+    - audit redaction and formula-safe CSV;
+    - the workspace filter;
+    - the Enterprise floor;
+    - purge with legal hold and tombstones.
+- **Email:**
+  - `sendEmail` reports `sent`, `not_sent` (local console mode) or `failed` with a reason.
+  - The from address is `EMAIL_FROM`.
+  - Invite and password emails use it. Local mode still prints the link to the console.
+- **Invites:**
+  - Each invite records its delivery status.
+  - Resend issues a new token and a 7-day expiry, and is audit-logged (`invite.resend`). Revoke now logs `invite.revoke` instead of `member.remove`.
+  - The members page shows the status (with the failure reason) and a Resend button.
+- **Email notifications:** decision proposed, approved and rejected go by email to the in-app recipients. Members mute email separately in Settings → Profile. Messages carry the sentence shown in the app and a link.
+- **Audit:**
+  - `/audit/export?format=csv|json` (capped at 50,000 rows) is audit-logged.
+  - Workspace filter added.
+  - Secrets and dataset content are masked in the list and the export, and CSV cells can't run as spreadsheet formulas.
+  - The Governance page has the workspace filter and Export CSV/JSON buttons.
+- **Retention:**
+  - **Found and fixed:** audit retention was configured and shown but never enforced; nothing deleted old entries. The maintenance worker now purges each org's expired entries and leaves an `audit.purge` tombstone.
+  - Enterprise keeps at least 52 weeks.
+  - A superadmin can set a legal hold (with a reason) on the tenant page, which stops purges and is audit-logged.
+- **Also fixed:**
+  - **Seat limit:** it counted membership records, so a person with an org and a team membership used two seats, and deactivated members still counted. It now counts distinct active people plus pending invites, using the billing limits helper.
+  - **Audit export permission:** the PRD gives org admins audit export, but only superadmins held `audit.export`. Org admins now have it; the inventory is regenerated and the role is synced locally by `db:seed`.
+- **Browser (org2 admin):**
+  - An invite whose email had failed showed "Email failed" with the provider's reason. Resend gave it a new link and expiry, and the status became "Share the link" (email is off locally).
+  - The Governance audit list filtered to the workspace (18 entries). Export CSV followed the filter: 18 rows, with no secrets. The export itself appears in the log.
+- **Not covered:**
+  - A real Resend delivery: email is off locally.
+  - Creating an invite in the browser: org1 and org2 are both at their stored 3-seat limit. The test inserted a pending invite, which I revoked afterwards.
+  - Legal hold in the tenant UI: needs a superadmin session. Covered by service tests.
+
+## Part B: approval workflow, comments, decision brief
+### Approval (UC-1.18), building on decisions stored on benchmark records (Phase 7 choice A)
+- [ ] New statuses:
+  - "changes requested": the reviewer sends it back with a note, and the proposer edits the reason and resubmits;
+  - "withdrawn": the proposer takes it back.
+  - Proposed, approved and rejected stay as they are. There is no separate "draft" for decisions: picking a tier or "approve without a benchmark" submits straight away, as today.
+- [ ] Org approval settings (Settings → Governance):
+  - who may approve (roles holding `benchmark.approve`, or named members);
+  - whether self-approval is allowed (default no, as today);
+  - whether approval is required (default yes). If not required, a proposal by someone with approval rights is approved straight away and logged as self-approved.
+- [ ] Decision history shows each state change with actor, time and note.
+- [ ] Existing permissions stay: submit = `benchmark.run`, approve = `benchmark.approve`. The inventory notes that these stand in for `decision.submit|approve`.
+### Comments (UC-1.19, minimal)
+- [ ] Threaded comments on a decision, from the Decide page and the benchmark results approval panel:
+  - post, reply, resolve and reopen;
+  - edit and delete keep their history;
+  - @mention workspace members, which notifies them (in-app and email).
+- [ ] Unresolved comments show on the approval panel; approvers see the count before approving.
+- [ ] Permissions: reading needs `benchmark.read`; writing needs `benchmark.run` or `benchmark.approve`. Viewers read only.
+### Decision brief (UC-1.20)
+- [ ] `GET /api/orgs/:orgId/decisions/:benchmarkId/brief?format=md|json`, built from stored records with a generated-at stamp. It covers:
+  - the scenario and pinned prompt version;
+  - candidates;
+  - the dataset (size, task type, reviewed share, PII status from Part C);
+  - the method and metric results, or "No benchmark" with the reason;
+  - the recommendation and selected model;
+  - proposer, approver(s) and timestamps;
+  - open comments;
+  - drift status.
+- [ ] Requires `benchmark.export`, and is audit-logged. A "Download brief" button on Decide and the decision detail.
+- [ ] PDF is deferred (see Out of scope).
+
+## Part C: PII scan (UC-1.22 v1)
+- [ ] The scan runs in the control plane at dataset version creation: upload, sample copy and synthesis commit.
+  - Detectors: email, phone, payment card (Luhn), US SSN, IBAN, IP address, API-key-like secrets, and person names after "Name:"/"Patient:" style labels.
+  - Findings record type, case id, field and count, never the matched values.
+- [ ] Pasted synthesis contexts are scanned before generation starts. Findings warn, or block when org policy requires a clean scan.
+- [ ] Dataset actions: mask (a new version with `[EMAIL]`-style tokens), exclude affected cases (new version), or acknowledge with a justification. All are audit-logged.
+- [ ] Scan status shows on the dataset and the brief: not scanned, clean, findings, masked or acknowledged.
+- [ ] Org policy setting "Require a clean PII scan before benchmarks". When on, runs on a dataset with open findings are refused before credits are charged.
+
+## Out of scope / later
+- PDF briefs, and a full decisions collection merging baseline approval (revisit if Part B shows the benchmark record can't carry it).
+- NER-based name detection in the execution plane, and scanning images.
+- Slack/Teams channels (Phase 2).
+- UC-1.15 "What next" is already done (next-step button and checklist with skipped states).
+
+## Verify (each part)
+- [ ] Unit and DB tests for the new services and routes, full Vitest, type check, Python where touched.
+- [ ] Browser:
+  - Part A: resend a failed invite, export audit CSV;
+  - Part B: request changes, then resubmit, comment with a mention, approve, download the brief;
+  - Part C: upload a dataset with PII, mask it, run with the policy on and off.

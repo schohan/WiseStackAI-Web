@@ -58,7 +58,8 @@ describe("resolveAuditLogRetentionWeeks", () => {
     expect(resolveAuditLogRetentionWeeks({ plan: "starter" })).toBe(2);
     expect(resolveAuditLogRetentionWeeks({ plan: "growth" })).toBe(4);
     expect(resolveAuditLogRetentionWeeks({ plan: "business" })).toBe(12);
-    expect(resolveAuditLogRetentionWeeks({ plan: "enterprise" })).toBe(26);
+    // Enterprise's 26-week default is raised to the 52-week audit floor.
+    expect(resolveAuditLogRetentionWeeks({ plan: "enterprise" })).toBe(52);
   });
 
   it("normalizes legacy team/platform plans", () => {
@@ -208,7 +209,10 @@ describe("organization operational settings", () => {
 
     const detail = await getOrganizationDetail(db, org._id);
     expect(detail).not.toBeNull();
-    expect(detail!.operational.auditLogRetention.effective).toBe(10);
+    // An override below the Enterprise floor is stored but can't shorten retention below 52 weeks.
+    expect(detail!.operational.auditLogRetention.override).toBe(10);
+    expect(detail!.operational.auditLogRetention.effective).toBe(52);
     expect(detail!.operational.auditLogRetention.planDefault).toBe(26);
+    expect(detail!.operational.auditLegalHold).toBeNull();
   });
 });

@@ -1,5 +1,7 @@
 import { type Db, ObjectId } from "mongodb";
 import { OrganizationService } from "../organization/organization.service";
+import { AuditLogRepository } from "../audit/audit.repository";
+import { createAuditEntry } from "../audit/audit.helper";
 import {
   DEFAULT_AUDIT_LOG_RETENTION_WEEKS,
   normalizeOrganizationPlan,
@@ -50,6 +52,8 @@ export interface OrganizationOperationalView {
   };
   /** Null keeps case files until they are deleted. */
   fileRetentionDays: number | null;
+  /** Set while audit entries must not be purged. */
+  auditLegalHold: { since: string; setBy: string; reason: string } | null;
   featureFlags: OperationalFlagState[];
   apiRateLimitPerMinute: OperationalNumberState;
   maintenanceWindowCron: OperationalStringState;
@@ -60,6 +64,8 @@ export interface UpdateOrganizationOperationalInput {
   auditLogRetentionWeeks?: number | null;
   /** Positive days to keep case files; null keeps them. */
   fileRetentionDays?: number | null;
+  /** `{ reason }` puts the org on legal hold; null releases it. */
+  auditLegalHold?: { reason: string } | null;
   /** Per-flag boolean override; null clears that org override. */
   featureFlags?: Partial<Record<FeatureFlagKey, boolean | null>>;
   /** Positive integer override; null clears. */
@@ -125,6 +131,13 @@ export async function buildOrganizationOperationalView(
       effective: resolveAuditLogRetentionWeeks(org),
     },
     fileRetentionDays: positiveInteger(org.settings?.operational?.fileRetentionDays),
+    auditLegalHold: org.settings?.operational?.auditLegalHold
+      ? {
+          since: new Date(org.settings.operational.auditLegalHold.since).toISOString(),
+          setBy: org.settings.operational.auditLegalHold.setBy,
+          reason: org.settings.operational.auditLegalHold.reason,
+        }
+      : null,
     featureFlags,
     apiRateLimitPerMinute: rate,
     maintenanceWindowCron: maintenance,
@@ -147,7 +160,7 @@ export async function updateOrganizationOperational(
 
   validateOperationalInput(input);
 
-  if (input.auditLogRetentionWeeks !== undefined || input.fileRetentionDays !== undefined) {
+  if (input.auditLogRetentionWeeks !== undefined || input.fileRetentionDays !== undefined || input.auditLegalHold !== undefined) {
     const operational: OrganizationOperationalSettings = {
       ...(org.settings?.operational ?? {}),
     };
@@ -160,6 +173,30 @@ export async function updateOrganizationOperational(
       delete operational.fileRetentionDays;
     } else if (input.fileRetentionDays !== undefined) {
       operational.fileRetentionDays = input.fileRetentionDays;
+    }
+    const holdBefore = operational.auditLegalHold ?? null;
+    if (input.auditLegalHold === null) {
+      delete operational.auditLegalHold;
+    } else if (input.auditLegalHold !== undefined) {
+      operational.auditLegalHold = {
+        since: holdBefore?.since ?? new Date(),
+        setBy: ctx.actorId.toString(),
+        reason: input.auditLegalHold.reason.trim(),
+      };
+    }
+    if (input.auditLegalHold !== undefined) {
+      await new AuditLogRepository(db).log(
+        createAuditEntry({
+          organizationId: orgId,
+          actor: { userId: ctx.actorId, type: "user" },
+          action: "audit.legal_hold",
+          resourceType: "organization",
+          resourceId: orgId,
+          before: { hold: holdBefore },
+          after: { hold: operational.auditLegalHold ?? null },
+          headers: ctx.headers,
+        }),
+      );
     }
     await orgService.updateOrganization(
       orgId,
@@ -231,6 +268,9 @@ function positiveInteger(value: unknown): number | null {
 }
 
 function validateOperationalInput(input: UpdateOrganizationOperationalInput): void {
+  if (input.auditLegalHold && (typeof input.auditLegalHold.reason !== "string" || input.auditLegalHold.reason.trim().length < 5)) {
+    throw new ConfigValidationError("A legal hold needs a reason of at least 5 characters");
+  }
   if (input.fileRetentionDays !== undefined && input.fileRetentionDays !== null && positiveInteger(input.fileRetentionDays) === null) {
     throw new ConfigValidationError("fileRetentionDays must be a positive integer or null");
   }

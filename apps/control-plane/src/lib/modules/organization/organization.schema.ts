@@ -62,6 +62,8 @@ export interface OrganizationOperationalSettings {
    * until they are deleted; expired files are removed from storage by the maintenance worker.
    */
   fileRetentionDays?: number | null;
+  /** While set, audit entries are never purged, whatever the retention says. Superadmin only. */
+  auditLegalHold?: { since: Date; setBy: string; reason: string } | null;
 }
 
 export interface OrganizationSettings {
@@ -92,7 +94,20 @@ export const DEFAULT_AUDIT_LOG_RETENTION_WEEKS: Record<OrganizationPlan, number>
  * Uses the stored plan id when it has an entry (e.g. business → 12 weeks);
  * legacy aliases (team/platform) fall through normalizeOrganizationPlan.
  */
+/** Enterprise audit logs are kept at least this long, whatever an override says. */
+export const ENTERPRISE_AUDIT_RETENTION_FLOOR_WEEKS = 52;
+
 export function resolveAuditLogRetentionWeeks(org: {
+  plan: string;
+  settings?: { operational?: OrganizationOperationalSettings } | null;
+}): number {
+  const weeks = configuredAuditLogRetentionWeeks(org);
+  return normalizeOrganizationPlan(org.plan) === "enterprise"
+    ? Math.max(weeks, ENTERPRISE_AUDIT_RETENTION_FLOOR_WEEKS)
+    : weeks;
+}
+
+function configuredAuditLogRetentionWeeks(org: {
   plan: string;
   settings?: { operational?: OrganizationOperationalSettings } | null;
 }): number {

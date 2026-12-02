@@ -66,6 +66,7 @@
 			effective: number;
 		};
 		fileRetentionDays: number | null;
+		auditLegalHold: { since: string; setBy: string; reason: string } | null;
 		featureFlags: OperationalFlagState[];
 		apiRateLimitPerMinute: OperationalNumberState;
 		maintenanceWindowCron: OperationalStringState;
@@ -136,6 +137,8 @@
 	let retentionWeeks = $state(1);
 	let fileRetentionMode = $state<"keep" | "days">("keep");
 	let fileRetentionDays = $state(90);
+	let legalHold = $state(false);
+	let legalHoldReason = $state("");
 	let rateMode = $state<"default" | "override">("default");
 	let rateLimit = $state(60);
 	let maintenanceMode = $state<"default" | "override">("default");
@@ -147,6 +150,8 @@
 		retentionWeeks = ops.auditLogRetention.override ?? ops.auditLogRetention.planDefault;
 		fileRetentionMode = ops.fileRetentionDays != null ? "days" : "keep";
 		fileRetentionDays = ops.fileRetentionDays ?? 90;
+		legalHold = ops.auditLegalHold != null;
+		legalHoldReason = ops.auditLegalHold?.reason ?? "";
 		rateMode = ops.apiRateLimitPerMinute.override != null ? "override" : "default";
 		rateLimit = ops.apiRateLimitPerMinute.override ?? ops.apiRateLimitPerMinute.planOrPlatformDefault;
 		maintenanceMode = ops.maintenanceWindowCron.override != null ? "override" : "default";
@@ -275,6 +280,12 @@
 				maintenanceWindowCron:
 					maintenanceMode === "override" ? maintenanceCron : null,
 			};
+			const holdBefore = org.operational.auditLegalHold;
+			if (legalHold && (!holdBefore || holdBefore.reason !== legalHoldReason.trim())) {
+				body.auditLegalHold = { reason: legalHoldReason.trim() };
+			} else if (!legalHold && holdBefore) {
+				body.auditLegalHold = null;
+			}
 
 			const featureFlags: Record<string, boolean | null> = {};
 			for (const f of org.operational.featureFlags) {
@@ -790,6 +801,14 @@
 										</dd>
 									</div>
 									<div>
+										<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">Audit legal hold</dt>
+										<dd class="mt-1 text-slate-900 dark:text-white">
+											{org.operational.auditLegalHold
+												? `On since ${new Date(org.operational.auditLegalHold.since).toLocaleDateString()}: ${org.operational.auditLegalHold.reason}`
+												: "Off"}
+										</dd>
+									</div>
+									<div>
 										<dt class="text-xs font-medium text-slate-500 dark:text-slate-400">API rate limit</dt>
 										<dd class="mt-1 text-slate-900 dark:text-white">
 											{org.operational ? `${org.operational.apiRateLimitPerMinute.effective} / min` : "—"}
@@ -1016,6 +1035,16 @@
 												class="form-input"
 												aria-label="Days to keep uploaded case files"
 											/>
+										{/if}
+									</div>
+									<div class="form-group sm:col-span-2">
+										<label class="flex items-center gap-2 text-sm font-medium text-slate-700 dark:text-slate-300">
+											<input type="checkbox" bind:checked={legalHold} />
+											Legal hold on audit logs
+										</label>
+										<p class="mt-1 text-xs text-slate-500 dark:text-slate-400">While on, no audit entries are deleted, whatever the retention says.</p>
+										{#if legalHold}
+											<input class="form-input mt-2" bind:value={legalHoldReason} placeholder="Reason, e.g. matter reference" aria-label="Legal hold reason" />
 										{/if}
 									</div>
 									<div class="form-group">

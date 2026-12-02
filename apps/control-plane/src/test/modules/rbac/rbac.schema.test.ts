@@ -69,6 +69,7 @@ const EXPECTED_ROLE_PERMISSIONS: Record<RoleName, readonly string[]> = {
     "compliance.configure",
     "compliance.view",
     "audit.read",
+    "audit.export",
     "apikey.create",
     "apikey.revoke",
     "webhook.view",

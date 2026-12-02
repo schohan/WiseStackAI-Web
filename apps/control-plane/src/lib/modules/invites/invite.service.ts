@@ -5,6 +5,9 @@ import { AuditLogRepository } from "../audit/audit.repository";
 import { createAuditEntry } from "../audit/audit.helper";
 import { MembershipRepository } from "../membership/membership.repository";
 import { InviteRepository } from "./invite.repository";
+import { effectiveLimitsForOrg, limitReached } from "../../features/billing/workflows/accounts/effective-limits";
+import { authPublicBaseURL, auth } from "../../config";
+import { sendInvitationEmail } from "../../shared/email/invitation-email";
 import {
   ORG_SCOPED_ROLES,
   TEAM_SCOPED_ROLES,
@@ -154,6 +157,52 @@ export class InviteService {
     return this.repo.findByOrg(options);
   }
 
+  /** Emails the invite link and records whether it went out, so the members page can show it. */
+  async deliverInvite(invite: InviteDocument): Promise<InviteDocument> {
+    const baseUrl = (authPublicBaseURL ?? auth.baseURL).replace(/\/$/, "");
+    const [org, inviter] = await Promise.all([
+      this.db.collection("organizations").findOne({ _id: this.orgId }, { projection: { name: 1 } }),
+      this.db.collection(AUTH_COLLECTIONS.users).findOne({ _id: invite.invitedBy }, { projection: { name: 1 } }),
+    ]);
+    const outcome = await sendInvitationEmail({
+      to: invite.email,
+      organizationName: (org?.name as string) ?? "your organization",
+      role: invite.role,
+      inviteUrl: `${baseUrl}/invites/${invite.token}`,
+      inviterName: (inviter?.name as string | undefined) ?? undefined,
+      expiresAt: invite.expiresAt,
+    });
+    const updated = await this.repo.recordDelivery(invite._id, {
+      status: outcome.status,
+      ...(outcome.status !== "sent" ? { reason: outcome.reason } : {}),
+      lastSentAt: new Date(),
+    });
+    return updated ?? invite;
+  }
+
+  /** Sends a pending invite again with a new link; the old link stops working. */
+  async resendInvite(inviteId: ObjectId, ctx: InviteContext): Promise<InviteDocument> {
+    const before = await this.repo.findById(inviteId);
+    if (!before) throw new InviteNotFoundError(inviteId.toString());
+    if (before.acceptedAt) throw new InviteAlreadyAcceptedError(inviteId.toString());
+    const reissued = await this.repo.reissue(inviteId);
+    if (!reissued) throw new InviteNotFoundError(inviteId.toString());
+    const delivered = await this.deliverInvite(reissued);
+    await this.auditRepo.log(
+      createAuditEntry({
+        organizationId: this.orgId,
+        actor: { userId: ctx.actorId, type: "user" },
+        action: "invite.resend",
+        resourceType: "invite",
+        resourceId: inviteId,
+        before: { expiresAt: before.expiresAt, delivery: before.delivery },
+        after: { expiresAt: delivered.expiresAt, delivery: delivered.delivery },
+        headers: ctx.headers,
+      }),
+    );
+    return delivered;
+  }
+
   async revokeInvite(
     inviteId: ObjectId,
     ctx: InviteContext,
@@ -172,7 +221,7 @@ export class InviteService {
       createAuditEntry({
         organizationId: this.orgId,
         actor: { userId: ctx.actorId, type: "user" },
-        action: "member.remove",
+        action: "invite.revoke",
         resourceType: "invite",
         resourceId: inviteId,
         before: invite as unknown as Record<string, unknown>,
@@ -249,20 +298,20 @@ export class InviteService {
     }
   }
 
+  /**
+   * A seat is a person: distinct active members plus pending, unexpired invites. Counting
+   * membership records double-counted everyone with both an org and a team membership, and
+   * counted people who had been deactivated or removed.
+   */
   private async checkSeatLimit(): Promise<void> {
-    const billing = await this.db
-      .collection("billingAccounts")
-      .findOne({ organizationId: this.orgId });
-
-    if (!billing) return;
-
-    const maxSeats = (billing.limits as { maxSeats: number }).maxSeats;
+    const maxSeats = (await effectiveLimitsForOrg(this.db, this.orgId)).maxSeats;
     if (maxSeats === -1) return;
 
-    const [memberCount, pendingInviteCount] = await Promise.all([
-      this.db
-        .collection("memberships")
-        .countDocuments({ organizationId: this.orgId }),
+    const [members, pendingInviteCount] = await Promise.all([
+      this.db.collection("memberships").distinct("userId", {
+        organizationId: this.orgId,
+        $or: [{ status: "active" }, { status: { $exists: false } }],
+      }),
       this.db
         .collection("invites")
         .countDocuments({
@@ -272,8 +321,9 @@ export class InviteService {
         }),
     ]);
 
-    if (memberCount + pendingInviteCount >= maxSeats) {
+    if (limitReached(maxSeats, members.length + pendingInviteCount)) {
       throw new SeatLimitError(maxSeats);
     }
   }
+
 }

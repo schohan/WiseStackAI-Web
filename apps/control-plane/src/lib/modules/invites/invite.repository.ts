@@ -86,6 +86,34 @@ export class InviteRepository {
     return { _id: result.insertedId, ...doc } as InviteDocument;
   }
 
+  async recordDelivery(id: ObjectId, delivery: Omit<InviteDocument["delivery"] & object, "attempts">): Promise<InviteDocument | null> {
+    return this.db.collection<InviteDocument>(INVITES_COLLECTION).findOneAndUpdate(
+      { _id: id, organizationId: this.orgId },
+      [
+        {
+          $set: {
+            delivery: {
+              status: delivery.status,
+              ...(delivery.reason ? { reason: delivery.reason } : {}),
+              lastSentAt: delivery.lastSentAt,
+              attempts: { $add: [{ $ifNull: ["$delivery.attempts", 0] }, 1] },
+            },
+          },
+        },
+      ],
+      { returnDocument: "after" },
+    );
+  }
+
+  /** A new token and a fresh expiry; links sent earlier stop working. */
+  async reissue(id: ObjectId): Promise<InviteDocument | null> {
+    return this.db.collection<InviteDocument>(INVITES_COLLECTION).findOneAndUpdate(
+      { _id: id, organizationId: this.orgId, acceptedAt: null },
+      { $set: { token: randomBytes(32).toString("hex"), expiresAt: new Date(Date.now() + INVITE_EXPIRY_MS) } },
+      { returnDocument: "after" },
+    );
+  }
+
   async accept(
     token: string,
     acceptedBy: ObjectId,

@@ -1,7 +1,10 @@
 import { type Db, ObjectId } from "mongodb";
 import { WebhookService } from "../webhook/webhook.service";
 import type { WebhookEventType } from "../webhook/webhook.schema";
-import { unmutedRecipients } from "./notification-preferences";
+import { EMAIL_EVENT_TYPES, unmutedRecipients } from "./notification-preferences";
+import { escapeHtml, sendEmail } from "../../shared/email/send-email";
+import { AUTH_COLLECTIONS } from "../auth/auth.schema";
+import { authPublicBaseURL, auth } from "../../config";
 
 export const NOTIFICATIONS_COLLECTION = "notifications";
 
@@ -56,6 +59,10 @@ export class NotificationService {
 				createdAt,
 			})));
 		}
+		if (EMAIL_EVENT_TYPES.includes(input.eventType)) {
+			const emailIds = await unmutedRecipients(this.db, this.orgId, input.eventType, unique, input.mandatoryRecipients, "email");
+			await this.email(emailIds, input);
+		}
 		await new WebhookService(this.db, this.orgId).publish(input.eventType, {
 			title: input.title,
 			message: input.message,
@@ -63,6 +70,31 @@ export class NotificationService {
 			severity: input.severity,
 			...input.data,
 		}, { idempotencyKey: input.webhookIdempotencyKey });
+	}
+
+	/**
+	 * Emails the title, message and a link. Bodies never carry dataset content; the message is
+	 * the same short sentence shown in the app. Failures are logged and never block the event.
+	 */
+	private async email(
+		userIds: ObjectId[],
+		input: { title: string; message: string; href: string },
+	): Promise<void> {
+		if (userIds.length === 0) return;
+		const users = await this.db
+			.collection<{ _id: ObjectId; email?: string }>(AUTH_COLLECTIONS.users)
+			.find({ _id: { $in: userIds } }, { projection: { email: 1 } })
+			.toArray();
+		const base = (authPublicBaseURL ?? auth.baseURL).replace(/\/$/, "");
+		const link = input.href.startsWith("http") ? input.href : `${base}${input.href}`;
+		const html = `<p>${escapeHtml(input.message)}</p><p><a href="${escapeHtml(link)}">Open in WiseStack AI</a></p>`;
+		await Promise.allSettled(
+			users
+				.filter((user) => typeof user.email === "string" && user.email.includes("@"))
+				.map((user) =>
+					sendEmail({ to: user.email!, subject: input.title, html, label: "notification", consoleDetails: { link } }),
+				),
+		);
 	}
 
 	async list(userId: ObjectId, limit = 50): Promise<NotificationDocument[]> {

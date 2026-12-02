@@ -207,6 +207,7 @@ export const ROLE_DEFINITIONS: readonly RoleDefinition[] = [
       "compliance.configure",
       "compliance.view",
       "audit.read",
+      "audit.export",
       "drift.configure",
       "drift.view",
       "apikey.create",
