@@ -27,6 +27,9 @@ def _quality(scores: dict[str, float]) -> float:
     factual = scores.get("factual_correctness")
     if factual is not None:
         return factual
+    ndcg = scores.get("ndcg_at_5")
+    if ndcg is not None:
+        return ndcg
     rankable = [
         value
         for metric, value in scores.items()

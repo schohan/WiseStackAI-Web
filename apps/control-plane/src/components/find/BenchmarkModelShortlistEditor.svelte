@@ -69,6 +69,8 @@
 		promptPreview?: string;
 		/** The cases or the Quick Compare have images: offer only models that read images. */
 		requireImageInput?: boolean;
+		/** Task filter to start from, such as a scenario's category. Applied once; the person can clear it. */
+		initialDiscovery?: { categoryId: string; taskId?: string } | null;
 	}
 
 	let {
@@ -97,6 +99,7 @@
 		modelsDetail,
 		promptPreview = "",
 		requireImageInput = false,
+		initialDiscovery = null,
 	}: Props = $props();
 
 	const imageModelIds = $derived(
@@ -108,6 +111,17 @@
 	let categoryId = $state("");
 	let taskId = $state("");
 	let discoveryError = $state(false);
+	let initialDiscoveryApplied = false;
+
+	// Start from the scenario's task once categories load. Ids the admin removed are skipped.
+	$effect(() => {
+		if (initialDiscoveryApplied || !initialDiscovery || discoveryCategories.length === 0) return;
+		initialDiscoveryApplied = true;
+		const category = discoveryCategories.find((entry) => entry.id === initialDiscovery.categoryId);
+		if (!category) return;
+		categoryId = category.id;
+		taskId = category.tasks.some((entry) => entry.id === initialDiscovery.taskId) ? initialDiscovery.taskId ?? "" : "";
+	});
 
 	onMount(() => {
 		const controller = new AbortController();

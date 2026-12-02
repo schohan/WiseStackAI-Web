@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import { datasetFitsScenario, preselectMetrics, splitDatasetsByFit } from "./scenario-fit";
 import { filterScenarios } from "./scenario-api";
 import { formatPerKPrice, hasKnownPrice, sortModelRows } from "./model-pricing";
+import { BENCHMARK_SCENARIO_SEEDS } from "../modules/benchmark-scenarios/benchmark-scenario.catalog";
+import { DEFAULT_DISCOVERY_CATEGORIES } from "../features/model-registry/workflows/catalog/discovery-categories";
+import { requiredCapabilitiesForScenario } from "../modules/benchmark-scenarios/scenario-capability-match";
+import { DATASET_TASK_TYPE_IDS } from "../dataset-task-types";
 
 const rag = { id: "DOC_QA", category: "RAG" };
 const meeting = { id: "MEETING_ACTION_ITEMS", category: "Multimodal" };
@@ -29,6 +33,41 @@ describe("datasets that fit a scenario", () => {
     expect(other.map((d) => d.name)).toEqual(["a", "c"]);
     expect(splitDatasetsByFit(list, null).fitting).toEqual([]);
   });
+});
+
+describe("one scenario catalog for workspaces and the model step", () => {
+	it("links every scenario to a real model-step category and task", () => {
+		for (const scenario of BENCHMARK_SCENARIO_SEEDS) {
+			if (!scenario.discovery) continue;
+			const category = DEFAULT_DISCOVERY_CATEGORIES.find((entry) => entry.id === scenario.discovery?.categoryId);
+			expect(category, scenario.id).toBeDefined();
+			if (scenario.discovery.taskId) {
+				expect(category?.tasks.map((task) => task.id), scenario.id).toContain(scenario.discovery.taskId);
+			}
+		}
+	});
+
+	it("covers every model-step category, including embeddings, image and video, and speech", () => {
+		const linked = new Set(BENCHMARK_SCENARIO_SEEDS.map((scenario) => scenario.discovery?.categoryId));
+		for (const category of DEFAULT_DISCOVERY_CATEGORIES) expect(linked, category.id).toContain(category.id);
+		const ids = BENCHMARK_SCENARIO_SEEDS.map((scenario) => scenario.id);
+		expect(ids).toEqual(expect.arrayContaining(["EMBEDDINGS_SEARCH", "SPEECH_TO_TEXT", "VIDEO_UNDERSTANDING"]));
+		expect(new Set(ids).size).toBe(ids.length);
+	});
+
+	it("names only real dataset task types, and asks embedding scenarios for embedding models", () => {
+		for (const scenario of BENCHMARK_SCENARIO_SEEDS) {
+			for (const taskType of scenario.datasetTaskTypes ?? []) expect(DATASET_TASK_TYPE_IDS).toContain(taskType);
+		}
+		const embeddings = BENCHMARK_SCENARIO_SEEDS.find((scenario) => scenario.id === "EMBEDDINGS_SEARCH")!;
+		expect(requiredCapabilitiesForScenario(embeddings)).toContain("embedding");
+	});
+
+	it("fits datasets by the task types a scenario names", () => {
+		const receipts = { id: "DOCUMENT_EXTRACTION", category: "Documents", datasetTaskTypes: ["field_extraction"] };
+		expect(datasetFitsScenario({ sampleId: "RECEIPT_EXTRACTION", taskType: "field_extraction" }, receipts)).toBe(true);
+		expect(datasetFitsScenario({ taskType: "image_qa" }, receipts)).toBe(false);
+	});
 });
 
 describe("starting metrics", () => {

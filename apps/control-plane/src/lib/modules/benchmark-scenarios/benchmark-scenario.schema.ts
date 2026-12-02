@@ -25,6 +25,18 @@ export interface BenchmarkScenarioDocument {
   fineTuningBenefit?: ScenarioSensitivity;
   recommended?: boolean;
   typicalUseCases: string[];
+  /**
+   * The model-step task filter this scenario starts from (a discovery category id, and
+   * optionally one of its task ids). Admins can edit categories, so an unknown id is ignored.
+   */
+  discovery?: { categoryId: string; taskId?: string };
+  /** Dataset task types that fit, beyond the scenario's own sample (e.g. bundled image samples). */
+  datasetTaskTypes?: string[];
+  /**
+   * False when benchmark runs can't call these models yet (embeddings, speech, video and
+   * media generation). The scenario still sets up the workspace and the model shortlist.
+   */
+  runsSupported?: boolean;
   createdAt: Date;
   updatedAt: Date;
 }

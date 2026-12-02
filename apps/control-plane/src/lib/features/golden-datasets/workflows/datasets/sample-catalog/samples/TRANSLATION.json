@@ -1,0 +1,302 @@
+[
+  {
+    "id": "translation-01",
+    "kind": "text_generation",
+    "input": {
+      "text": "Your order has shipped and will arrive in 3–5 business days.",
+      "target_language": "es"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Tu pedido ha sido enviado y llegará en 3 a 5 días hábiles."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "es"
+    },
+    "tags": [
+      "translation",
+      "support"
+    ]
+  },
+  {
+    "id": "translation-02",
+    "kind": "text_generation",
+    "input": {
+      "text": "Please reset your password using the link below.",
+      "target_language": "fr"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Veuillez réinitialiser votre mot de passe à l'aide du lien ci-dessous."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "fr"
+    },
+    "tags": [
+      "translation",
+      "account"
+    ]
+  },
+  {
+    "id": "translation-03",
+    "kind": "text_generation",
+    "input": {
+      "text": "The invoice is overdue by 14 days.",
+      "target_language": "de"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Die Rechnung ist seit 14 Tagen überfällig."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "de"
+    },
+    "tags": [
+      "translation",
+      "billing"
+    ]
+  },
+  {
+    "id": "translation-04",
+    "kind": "text_generation",
+    "input": {
+      "text": "Thank you for contacting support. We will reply within 24 hours.",
+      "target_language": "it"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Grazie per aver contattato l'assistenza. Ti risponderemo entro 24 ore."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "it"
+    },
+    "tags": [
+      "translation",
+      "support"
+    ]
+  },
+  {
+    "id": "translation-05",
+    "kind": "text_generation",
+    "input": {
+      "text": "This contract is governed by the laws of England and Wales.",
+      "target_language": "fr"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Le présent contrat est régi par le droit de l'Angleterre et du pays de Galles."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "fr"
+    },
+    "tags": [
+      "translation",
+      "legal"
+    ]
+  },
+  {
+    "id": "translation-06",
+    "kind": "text_generation",
+    "input": {
+      "text": "Free shipping on orders over $50.",
+      "target_language": "pt"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Frete grátis em pedidos acima de US$ 50."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "pt"
+    },
+    "tags": [
+      "translation",
+      "marketing"
+    ]
+  },
+  {
+    "id": "translation-07",
+    "kind": "text_generation",
+    "input": {
+      "text": "Your subscription renews on March 1.",
+      "target_language": "es"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Tu suscripción se renueva el 1 de marzo."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "es"
+    },
+    "tags": [
+      "translation",
+      "billing"
+    ]
+  },
+  {
+    "id": "translation-08",
+    "kind": "text_generation",
+    "input": {
+      "text": "Two-factor authentication is now required for all admins.",
+      "target_language": "de"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Die Zwei-Faktor-Authentifizierung ist jetzt für alle Administratoren erforderlich."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "de"
+    },
+    "tags": [
+      "translation",
+      "security"
+    ]
+  },
+  {
+    "id": "translation-09",
+    "kind": "text_generation",
+    "input": {
+      "text": "Click Save to keep your changes.",
+      "target_language": "ja"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "変更を保持するには［保存］をクリックしてください。"
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "ja"
+    },
+    "tags": [
+      "translation",
+      "ui_string"
+    ]
+  },
+  {
+    "id": "translation-10",
+    "kind": "text_generation",
+    "input": {
+      "text": "We could not process your payment. Please try another card.",
+      "target_language": "nl"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "We konden je betaling niet verwerken. Probeer een andere kaart."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "nl"
+    },
+    "tags": [
+      "translation",
+      "payments"
+    ]
+  },
+  {
+    "id": "translation-11",
+    "kind": "text_generation",
+    "input": {
+      "text": "The meeting has been moved to Tuesday at 10am.",
+      "target_language": "it"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "La riunione è stata spostata a martedì alle 10."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "it"
+    },
+    "tags": [
+      "translation",
+      "calendar"
+    ]
+  },
+  {
+    "id": "translation-12",
+    "kind": "text_generation",
+    "input": {
+      "text": "Returns are accepted within 30 days of delivery.",
+      "target_language": "pt"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Aceitamos devoluções em até 30 dias após a entrega."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "TRANSLATION",
+      "catalog": "curated",
+      "targetLanguage": "pt"
+    },
+    "tags": [
+      "translation",
+      "policy"
+    ]
+  }
+]

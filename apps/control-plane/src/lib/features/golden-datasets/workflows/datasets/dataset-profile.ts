@@ -18,6 +18,7 @@ const FAMILY_BY_KIND: Record<GoldenDatasetSample["kind"], DatasetFamily> = {
   structured_output: "generation",
   rag: "rag",
   agent: "agent",
+  retrieval: "retrieval",
 };
 
 export interface DatasetProfile {

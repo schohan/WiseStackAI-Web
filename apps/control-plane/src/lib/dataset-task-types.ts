@@ -36,6 +36,12 @@ export const DATASET_TASK_TYPES = [
 		defaultMetrics: ["factual_correctness", "completeness"],
 	},
 	{
+		id: "retrieval",
+		label: "Search / retrieval",
+		description: "Queries, each with candidate documents and the ones an embedding model should rank first.",
+		defaultMetrics: ["recall_at_5", "mrr", "ndcg_at_5"],
+	},
+	{
 		id: "chat_agent",
 		label: "Chat or agent",
 		description: "Multi-turn conversations or tool use.",
@@ -209,6 +215,8 @@ export function taskTypeForFamily(family: string | undefined): DatasetTaskType |
 		case "agent":
 		case "conversation":
 			return "chat_agent";
+		case "retrieval":
+			return "retrieval";
 		default:
 			return undefined;
 	}

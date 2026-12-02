@@ -18,6 +18,12 @@ const CATEGORY_TASK_TYPE: Record<string, string> = {
 	Developer: "code",
 	FinOps: "classification",
 	Monitoring: "classification",
+	Conversational: "chat",
+	Embeddings: "embedding",
+	Documents: "vision",
+	Vision: "vision",
+	Video: "multimodal",
+	Audio: "multimodal",
 };
 
 const DEFAULT_TASK_TYPE = "chat";
@@ -26,7 +32,7 @@ export function taskTypeForScenarioCategory(category: string): string {
 	return CATEGORY_TASK_TYPE[category] ?? DEFAULT_TASK_TYPE;
 }
 
-export type DatasetFamily = "generation" | "rag" | "agent" | "conversation" | "safety";
+export type DatasetFamily = "generation" | "rag" | "agent" | "conversation" | "safety" | "retrieval";
 
 /** Catalog category to the dataset family and metric pack a workspace template should use. */
 export function datasetFamilyForScenarioCategory(category: string): DatasetFamily {
@@ -40,6 +46,8 @@ export function datasetFamilyForScenarioCategory(category: string): DatasetFamil
 			return "agent";
 		case "Conversational":
 			return "conversation";
+		case "Embeddings":
+			return "retrieval";
 		default:
 			return "generation";
 	}
@@ -55,6 +63,8 @@ export function metricPackForScenarioCategory(category: string): string[] {
 			return ["accuracy"];
 		case "safety":
 			return ["label_match"];
+		case "retrieval":
+			return ["recall_at_5", "mrr", "ndcg_at_5"];
 		default:
 			return ["accuracy", "completeness"];
 	}
@@ -94,6 +104,9 @@ export function requiredCapabilitiesForScenario(scenario: ScenarioForMatch): str
 	const inputTypes = (scenario.inputType ?? []).map(normalizeCapability);
 	if (inputTypes.some((t) => t === "audio" || t === "transcript")) {
 		caps.push("audio", "speech", "voice", "multimodal", "transcription");
+	}
+	if (inputTypes.includes("video")) {
+		caps.push("video", "multimodal");
 	}
 	if (inputTypes.some((t) => t === "image" || t === "vision")) {
 		caps.push("vision", "image", "multimodal");

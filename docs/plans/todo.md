@@ -1378,3 +1378,108 @@ The old wizard is easier to follow, mainly because of how it presents things:
 - Scenario metric names (groundedness, relevance) seldom match dataset metric ids (faithfulness, answer_relevancy), so the shared-metric preselect usually falls back to the dataset's suggestions. Mapping aliases would fix it.
 - Drift re-checks of a Quick-check baseline reuse its 20-case limit, which keeps them comparable. Worth confirming that's wanted.
 
+
+## Follow-up (2026-12-02): one scenario catalog, covering embeddings, image, video and speech
+- [x] Link every scenario to its model-step task (`discovery: { categoryId, taskId }`). The Models step starts filtered on it, and you can clear the filter.
+- [x] Add 15 scenarios so every model-step category is covered:
+  - Search & RAG: Embeddings & Semantic Search, Search Reranking
+  - Chat & Text: Chat Assistant, Content Writing, Translation
+  - Classification & Extraction: Structured Data Extraction
+  - Documents: Document & Receipt Extraction
+  - Image & Video: Image Understanding, Image Generation, Video Understanding, Video Generation
+  - Speech & Audio: Speech Transcription, Voice Generation, Speech Translation
+  - Safety & Privacy: Prompt Injection Guardrails
+- [x] `runsSupported: false` labels scenarios the benchmark runner can't call yet ("Shortlist only" on the card, a note in the preview and on the Models step). The runner only sends text and images through chat completions.
+- [x] `datasetTaskTypes` lets the document and image scenarios fit the bundled receipt, invoice and image Q&A samples.
+- [x] Five new 12-case curated samples: Chat Assistant, Content Writing, Translation, Structured Data Extraction, Prompt Injection Guardrails.
+- [x] `pnpm db:seed` now re-syncs the catalog every time, as it already does for roles.
+- [x] Compact cards: smaller padding, text-xs descriptions, three per row, and a category filter beside search.
+
+**Verified:**
+- `astro check`: 0 errors.
+- Vitest: 1,278 tests pass. New tests check that every scenario links to a real category and task, that every category is covered, that dataset task types are valid, and fit by task type. The sample-catalog test checks the 5 new samples.
+- Browser at 1440 wide: the Audio filter shows 3 cards. The Speech Transcription preview shows the "can't run yet" note. An Embeddings workspace's new benchmark opens on "Search & RAG › Embeddings (38)" with Cohere Embed models. The temporary workspace was deleted.
+
+**Not done:** benchmark runs for embeddings, reranking, speech, video and media generation. The runner needs an embeddings call, audio input, video input and media scoring.
+
+# Benchmark runs for embedding models (2026-12-02)
+Goal: an embeddings benchmark runs end to end, starting with EMBEDDINGS_SEARCH. Audio and video get a plan only.
+
+Design:
+- New case kind `retrieval`:
+  - `input: { query }`
+  - `context: { corpus: [{ id, text }] }` (the candidates for this query)
+  - `expected: { type: "equals", value: { relevant_ids: [...] } }`
+  - The corpus lives in the case, so the dataset storage, import and UI need no new dataset-level field. The runner embeds each document text once per model and reuses it across cases.
+- The runner calls `embed()` instead of chat for `retrieval` cases:
+  - live: `POST {base}/embeddings` with the chat path's keys, headers and transport;
+  - mock: a deterministic bag-of-words vector, so tests need no network.
+  - A chat-only model fails on these cases with a clear permanent error.
+- Ranking is cosine similarity. `actual_output` is the ranked ids. `evaluator_evidence` holds the ranked ids, the relevant ids and the rank of the first hit.
+- Deterministic metrics, applicable only to `retrieval`: `recall_at_5`, `mrr`, `ndcg_at_5` (binary relevance).
+
+Steps:
+- [x] Execution plane: `retrieval` kind in `dataset_normalizer.py`; `embed()` on both inference clients; a runtime branch with a vector cache; metrics in `BenchmarkEngine`; ranking prefers `ndcg_at_5`.
+- [x] Control plane: the case kind, a `retrieval` dataset family (with its metric pack and task type "Search / retrieval"), metric definitions, aliases (`recall_at_k`, `ndcg`) and import validation.
+- [x] Sample `EMBEDDINGS_SEARCH.json` (12 cases); drop `runsSupported: false` from EMBEDDINGS_SEARCH.
+- [x] Tests: normalizer, engine metrics, provider embed (stubbed transport), runtime with mock client, control-plane sample and parse tests.
+- [x] Verify: pytest, vitest, astro check, and a mock-mode run in the browser.
+- [x] Write the audio and video plan.
+
+**Review**
+- Built as designed. Two things changed on the way:
+  - The runtime embeds a query outside the per-model corpus lock, so cases still run in parallel. Only new corpus texts are embedded under the lock.
+  - The mock embedder's noise was lowered (±0.15), so mock runs behave like a decent embedding model. The curated sample scores about Recall@5 0.92, MRR 0.61, nDCG@5 0.68.
+- Found and fixed:
+  - **Seed sync:** the scenario sync used `$set`, which can't remove a field dropped from the catalog, so `runsSupported: false` stayed in the database. It now replaces each document and keeps `createdAt`.
+  - **Results page crash (already on main, from f587e19):** `linkedPresetId` was read before it was declared in `BenchmarkResultsDashboard.svelte`. Every completed run's results page threw `ReferenceError`. Fixed by moving the declaration up.
+  - **Shared kind list:** `GoldenImportPanel` and `SynthesisReviewTable` had their own case-kind lists. Both now use `GOLDEN_DATASET_CASE_KINDS`.
+- **Verified:**
+  - pytest: 179 pass, including the scoring maths, normalizer rules, a stubbed `/embeddings` call, a runtime run that embeds the shared corpus once per model, and an HTTP run of the real `EMBEDDINGS_SEARCH.json` through `/evals/run`.
+  - Vitest: 1,283 pass. `astro check`: 0 errors. Lint is clean in the touched Python files.
+  - Browser: an Embeddings workspace opens on embedding models with no "can't run" note. The sample imported via "Start from its sample" and is listed under Fits. The Run step preselects Recall@5, MRR and nDCG@5. A 24-execution run completed, and the results and Records pages render.
+- **Not verified:**
+  - A live call to a real embeddings endpoint. It needs a provider key and spends money; the request and response shape are covered by the stubbed-transport test.
+  - The local control plane uses the Node mock execution plane with a canned scenario, so the browser run's scores were placeholders. The real scoring is proven in the Python tests.
+- **Left in the local dev database:** the completed benchmark "Embeddings check (temp) benchmark" and its sample dataset. The app won't delete a benchmark with run history, or a dataset it uses.
+
+
+## Next: audio and video benchmark runs (plan only, not started)
+These scenarios stay "Shortlist only" until each step lands. Order by demand and how much of the runner it reuses.
+
+**1. Speech transcription (SPEECH_TO_TEXT)**
+- Case: `kind: "transcription"`.
+  - `files: [{ audio clip }]`, reusing case files: upload, storage and signed URLs already handle images and PDFs; add audio MIME types (wav, mp3, m4a, webm) and a size cap.
+  - `expected: { type: "equals", value: "<reference transcript>" }`.
+- Runner:
+  - send audio as an `input_audio` part (base64 plus format) on chat models that accept audio input;
+  - add an OpenAI-compatible `/audio/transcriptions` path for dedicated speech-to-text models, routed by the model's input modality;
+  - `case_files.py` gains audio parts.
+- Metrics:
+  - `word_error_rate`: word-level edit distance after normalising case and punctuation, lower is better;
+  - `character_error_rate` for languages without spaces;
+  - ranking uses 1 − WER.
+- Sample: 12 short clips (under 15 seconds) with names and numbers. They need licensed or synthetic recordings, so this is the one asset to source first.
+
+**2. Speech translation (SPEECH_TRANSLATION)**
+- Same audio input as step 1, plus `input.target_language`.
+- Scored against a reference translation with the existing `factual_correctness` judge, or chrF for a deterministic score.
+
+**3. Voice generation (TEXT_TO_SPEECH)**
+- The runner stores generated audio as a result asset; Quick Compare's `GeneratedAsset` already carries audio.
+- Pronunciation accuracy: transcribe the output with a fixed reference speech-to-text model and compute WER against the script.
+- Naturalness needs human ratings. Add a "rate outputs" review step rather than inventing an automatic score.
+
+**4. Video understanding (VIDEO_UNDERSTANDING)**
+- Case files gain video (a size cap of about 50 MB, short clips).
+- Send the clip as a `video_url` part to models with video input. For models without it, sample frames (1 per second, at most 32) as images, so image models can compete.
+- Score with the existing judge metrics (`factual_correctness`, `answer_relevancy`), plus timestamp accuracy when the expected answer has times.
+
+**5. Image and video generation (IMAGE_GENERATION, VIDEO_GENERATION)**
+- Generated media is stored as result assets.
+- Score with a vision judge against the prompt's required elements (`prompt_adherence`), plus a human preference review.
+- Needs the judge to accept images and video frames; it is text-only today.
+
+**Shared prerequisites:**
+- Send model input and output modalities in the run payload (`build-submit-payload.ts` → Python `ModelMeta`), so the runner can pick the call path and reject mismatched models before spending credits.
+- Credit estimates per audio second and per video second, instead of per case.

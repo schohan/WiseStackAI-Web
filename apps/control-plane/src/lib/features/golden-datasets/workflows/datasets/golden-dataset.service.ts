@@ -898,6 +898,7 @@ export class GoldenDatasetService {
     if (!GoldenDatasetService.isPlainObject(value.metadata) || !GoldenDatasetService.isJsonValue(value.metadata)) throw new Error('"metadata" must be a JSON object');
     if (!Array.isArray(value.tags) || !value.tags.every((tag) => typeof tag === "string" && tag.trim() !== "")) throw new Error('"tags" must be an array of non-empty strings');
     if (value.sourceFile !== undefined && (typeof value.sourceFile !== "string" || value.sourceFile.trim() === "")) throw new Error('"sourceFile" must be a non-empty string');
+    if (value.kind === "retrieval") GoldenDatasetService.validateRetrievalCase(value);
     const optional = GoldenDatasetService.optionalSampleFields(value);
     return {
       id: value.id,
@@ -911,6 +912,33 @@ export class GoldenDatasetService {
       ...(value.sourceFile !== undefined ? { sourceFile: value.sourceFile } : {}),
       ...optional,
     };
+  }
+
+  /** Same rules the runner applies (dataset_normalizer.py), so a bad file fails on import, not mid-run. */
+  private static validateRetrievalCase(value: Record<string, unknown>): void {
+    const input = value.input;
+    if (!GoldenDatasetService.isPlainObject(input) || typeof input.query !== "string" || !input.query.trim()) {
+      throw new Error('a retrieval case needs "input.query"');
+    }
+    const context = value.context;
+    const corpus = GoldenDatasetService.isPlainObject(context) ? context.corpus : undefined;
+    if (!Array.isArray(corpus) || corpus.length === 0) throw new Error('a retrieval case needs "context.corpus" documents');
+    const ids = new Set<string>();
+    for (const document of corpus) {
+      const id = GoldenDatasetService.isPlainObject(document) ? document.id : undefined;
+      const text = GoldenDatasetService.isPlainObject(document) ? document.text : undefined;
+      if (typeof id !== "string" || !id || typeof text !== "string" || !text.trim()) {
+        throw new Error('each "context.corpus" document needs an "id" and "text"');
+      }
+      if (ids.has(id)) throw new Error(`corpus document id "${id}" is repeated`);
+      ids.add(id);
+    }
+    const expected = value.expected;
+    const expectedValue = GoldenDatasetService.isPlainObject(expected) && expected.type === "equals" ? expected.value : undefined;
+    const relevant = GoldenDatasetService.isPlainObject(expectedValue) ? expectedValue.relevant_ids : undefined;
+    if (!Array.isArray(relevant) || relevant.length === 0 || !relevant.every((id) => typeof id === "string" && ids.has(id))) {
+      throw new Error('a retrieval case expects { "type": "equals", "value": { "relevant_ids": [...] } } using corpus ids');
+    }
   }
 
   private static optionalSampleFields(value: Record<string, unknown>): Partial<GoldenDatasetSample> {

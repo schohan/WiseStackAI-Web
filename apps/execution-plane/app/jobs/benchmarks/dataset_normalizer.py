@@ -37,6 +37,9 @@ class NormalizedRecord:
     answerable: bool | None = None
     # Images or PDF pages, with download links: (name, mime_type, url).
     files: tuple[tuple[str, str, str], ...] = ()
+    # Retrieval cases: the candidate documents as (id, text), and the ids that should rank first.
+    corpus: tuple[tuple[str, str], ...] = ()
+    relevant_ids: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -52,7 +55,34 @@ class ValidationIssue:
     message: str
 
 
-_CASE_KINDS = {"text_generation", "chat", "rag", "structured_output", "agent"}
+_CASE_KINDS = {"text_generation", "chat", "rag", "structured_output", "agent", "retrieval"}
+
+
+def _retrieval_case(row: dict[str, Any]) -> tuple[tuple[tuple[str, str], ...], tuple[str, ...]] | str:
+    """Corpus and relevant ids of a retrieval case, or why the case is invalid."""
+    query = row["input"].get("query") if isinstance(row["input"], dict) else None
+    if not isinstance(query, str) or not query.strip():
+        return "retrieval input must have a non-empty query"
+    context = row.get("context")
+    documents = context.get("corpus") if isinstance(context, dict) else None
+    if not isinstance(documents, list) or not documents:
+        return "retrieval context must have a non-empty corpus"
+    corpus: list[tuple[str, str]] = []
+    for document in documents:
+        doc_id = document.get("id") if isinstance(document, dict) else None
+        text = document.get("text") if isinstance(document, dict) else None
+        if not isinstance(doc_id, str) or not doc_id or not isinstance(text, str) or not text.strip():
+            return "retrieval corpus documents need an id and text"
+        corpus.append((doc_id, text))
+    if len({doc_id for doc_id, _ in corpus}) != len(corpus):
+        return "retrieval corpus ids must be unique"
+    expected = row["expected"]
+    value = expected.get("value") if expected.get("type") == "equals" else None
+    relevant = value.get("relevant_ids") if isinstance(value, dict) else None
+    known = {doc_id for doc_id, _ in corpus}
+    if not isinstance(relevant, list) or not relevant or not all(isinstance(i, str) and i in known for i in relevant):
+        return "retrieval expected must be an equals assertion with relevant_ids from the corpus"
+    return tuple(corpus), tuple(relevant)
 
 
 def _is_json_value(value: Any) -> bool:
@@ -254,6 +284,14 @@ def _record_from_case(index: int, row: dict[str, Any]) -> tuple[NormalizedRecord
     if source_file is not None and (not isinstance(source_file, str) or not source_file.strip()):
         return None, "sourceFile must be a non-empty string"
 
+    corpus: tuple[tuple[str, str], ...] = ()
+    relevant_ids: tuple[str, ...] = ()
+    if kind == "retrieval":
+        parsed = _retrieval_case(row)
+        if isinstance(parsed, str):
+            return None, parsed
+        corpus, relevant_ids = parsed
+
     if kind == "agent":
         tools = _expected_tools(expected)
         if tools is None:
@@ -287,6 +325,8 @@ def _record_from_case(index: int, row: dict[str, Any]) -> tuple[NormalizedRecord
             expected_labels=_expected_labels(row),
             answerable=row.get("answerable") if isinstance(row.get("answerable"), bool) else None,
             files=_case_files(row.get("files")),
+            corpus=corpus,
+            relevant_ids=relevant_ids,
         ),
         None,
     )

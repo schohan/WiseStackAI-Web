@@ -8,16 +8,19 @@ export interface DatasetFitFields {
 	taskType?: string;
 }
 
+type FitScenario = Pick<BenchmarkScenarioSummary, "id" | "category" | "datasetTaskTypes">;
+
 /**
- * A dataset fits a scenario when it is that scenario's sample, or its task type is the one the
- * scenario's category implies (RAG → document Q&A, Safety → classification, Agents → chat agent).
+ * A dataset fits a scenario when it is that scenario's sample, its task type is one the scenario
+ * names, or the one the scenario's category implies (RAG → document Q&A, Safety → classification).
  */
 export function datasetFitsScenario(
 	dataset: DatasetFitFields,
-	scenario: Pick<BenchmarkScenarioSummary, "id" | "category"> | null | undefined,
+	scenario: FitScenario | null | undefined,
 ): boolean {
 	if (!scenario) return false;
 	if (dataset.sampleId && dataset.sampleId === scenario.id) return true;
+	if (dataset.taskType && scenario.datasetTaskTypes?.includes(dataset.taskType)) return true;
 	const taskType = taskTypeForFamily(datasetFamilyForScenarioCategory(scenario.category));
 	return !!taskType && dataset.taskType === taskType;
 }
@@ -25,7 +28,7 @@ export function datasetFitsScenario(
 /** Datasets split into those that fit the scenario and the rest, each keeping its order. */
 export function splitDatasetsByFit<T extends DatasetFitFields>(
 	datasets: T[],
-	scenario: Pick<BenchmarkScenarioSummary, "id" | "category"> | null | undefined,
+	scenario: FitScenario | null | undefined,
 ): { fitting: T[]; other: T[] } {
 	const fitting: T[] = [];
 	const other: T[] = [];

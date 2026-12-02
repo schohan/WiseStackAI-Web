@@ -16,17 +16,11 @@ export const seed014BenchmarkScenarios: Seed = {
     const now = new Date();
 
     for (const scenario of BENCHMARK_SCENARIO_SEEDS) {
-      await col.updateOne(
+      // Replace rather than $set, so a field removed from the catalog (like runsSupported) is removed here too.
+      const existing = await col.findOne({ id: scenario.id }, { projection: { createdAt: 1 } });
+      await col.replaceOne(
         { id: scenario.id },
-        {
-          $set: {
-            ...scenario,
-            updatedAt: now,
-          },
-          $setOnInsert: {
-            createdAt: now,
-          },
-        },
+        { ...scenario, createdAt: existing?.createdAt ?? now, updatedAt: now },
         { upsert: true },
       );
       console.log(`  ✓ Upserted benchmark scenario: ${scenario.id}`);

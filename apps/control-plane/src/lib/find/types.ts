@@ -35,6 +35,10 @@ export interface BenchmarkScenarioSummary {
 	goldenDatasetRequirements?: string;
 	recommended?: boolean;
 	typicalUseCases: string[];
+	discovery?: { categoryId: string; taskId?: string };
+	datasetTaskTypes?: string[];
+	/** False when benchmark runs can't call these models yet. */
+	runsSupported?: boolean;
 }
 
 /** Golden dataset linked to a workspace for validation runs. */

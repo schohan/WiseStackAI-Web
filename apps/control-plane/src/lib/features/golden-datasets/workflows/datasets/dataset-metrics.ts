@@ -47,6 +47,9 @@ function mapToKnownMetric(metric: string, family?: DatasetFamily): string | null
 		policy_accuracy: "label_match",
 		execution_accuracy: "accuracy",
 		numerical_accuracy: "accuracy",
+		recall_at_k: "recall_at_5",
+		ndcg: "ndcg_at_5",
+		ndcg_at_k: "ndcg_at_5",
 	};
 	const mapped = aliases[normalized] ?? metric;
 	if (normalized === "precision" || normalized === "recall" || normalized === "f1") {
@@ -101,6 +104,8 @@ export function metricPackForFamily(family: DatasetFamily, samples: GoldenDatase
 			return ["accuracy"];
 		case "safety":
 			return ["label_match"];
+		case "retrieval":
+			return ["recall_at_5", "mrr", "ndcg_at_5"];
 		default:
 			return ["accuracy", "completeness"];
 	}

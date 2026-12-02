@@ -26,11 +26,16 @@
 	}: Props = $props();
 
 	let query = $state("");
-	const visible = $derived(filterScenarios(scenarios, query));
+	let category = $state("");
+	const categories = $derived([...new Set(scenarios.map((s) => s.category))].sort());
+	const visible = $derived(
+		filterScenarios(scenarios, query).filter((s) => !category || s.category === category),
+	);
+	const filtering = $derived(Boolean(query.trim() || category));
 	const selected = $derived(scenarios.find((s) => s.id === selectedId) ?? null);
 
 	function cardClass(active: boolean): string {
-		return `card p-4 text-left transition-all disabled:opacity-60 ${
+		return `card px-3 py-2.5 text-left transition-all disabled:opacity-60 ${
 			active ? "ring-2 ring-primary bg-primary/5" : "hover:shadow-sm"
 		}`;
 	}
@@ -38,19 +43,31 @@
 
 <div class="grid gap-4 {layout === 'side' ? 'lg:grid-cols-[minmax(0,1fr)_18rem]' : ''}">
 	<div class="space-y-3 min-w-0">
-		<input
-			class="form-input"
-			type="search"
-			placeholder="Search scenarios"
-			aria-label="Search scenarios"
-			bind:value={query}
-			{disabled}
-		/>
+		<div class="flex flex-wrap gap-2">
+			<input
+				class="form-input flex-1 min-w-[12rem]"
+				type="search"
+				placeholder="Search scenarios"
+				aria-label="Search scenarios"
+				bind:value={query}
+				{disabled}
+			/>
+			<select class="form-select w-auto" aria-label="Scenario category" bind:value={category} {disabled}>
+				<option value="">All categories</option>
+				{#each categories as option (option)}
+					<option value={option}>{option}</option>
+				{/each}
+			</select>
+		</div>
 		{#if loading}
 			<div class="card p-6 text-sm text-slate-500 dark:text-slate-400">Loading scenarios…</div>
 		{:else}
-			<div class="grid gap-3 sm:grid-cols-2 max-h-[28rem] overflow-y-auto pr-1" role="listbox" aria-label="Scenarios">
-				{#if allowBlank && !query.trim()}
+			<div
+				class="grid gap-2 sm:grid-cols-2 {layout === 'side' ? 'xl:grid-cols-3' : 'lg:grid-cols-3'} max-h-[24rem] overflow-y-auto p-0.5"
+				role="listbox"
+				aria-label="Scenarios"
+			>
+				{#if allowBlank && !filtering}
 					<button
 						type="button"
 						role="option"
@@ -60,9 +77,8 @@
 						{disabled}
 					>
 						<p class="text-sm font-semibold text-slate-900 dark:text-white">Blank</p>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">No scenario</p>
-						<p class="text-sm text-slate-600 dark:text-slate-400 mt-2">
-							Start empty and pick metrics from your dataset. You can set a scenario later.
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 line-clamp-2">
+							Start empty. You can set a scenario later.
 						</p>
 					</button>
 				{/if}
@@ -75,25 +91,34 @@
 						onclick={() => onselect(scenario)}
 						{disabled}
 					>
-						<p class="text-sm font-semibold text-slate-900 dark:text-white">{scenario.title}</p>
-						<p class="text-xs text-slate-500 dark:text-slate-400 mt-1">{scenario.category}</p>
-						<p class="text-sm text-slate-600 dark:text-slate-400 mt-2 line-clamp-2">{scenario.description}</p>
+						<p class="text-sm font-semibold leading-snug text-slate-900 dark:text-white">{scenario.title}</p>
+						<p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+							{scenario.category}{scenario.runsSupported === false ? " · Shortlist only" : ""}
+						</p>
+						<p class="text-xs text-slate-600 dark:text-slate-400 mt-1 line-clamp-2">{scenario.description}</p>
 					</button>
 				{:else}
-					<p class="text-sm text-slate-500 dark:text-slate-400 sm:col-span-2">No scenarios match "{query}".</p>
+					<p class="text-sm text-slate-500 dark:text-slate-400 sm:col-span-full">No scenarios match.</p>
 				{/each}
 			</div>
 		{/if}
 	</div>
 
-	<aside class="card p-5 h-fit" aria-live="polite">
-		<h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">Scenario preview</h3>
+	<aside class="card p-4 h-fit" aria-live="polite">
+		<h3 class="text-sm font-semibold text-slate-900 dark:text-white mb-2">
+			{selected ? selected.title : "Scenario preview"}
+		</h3>
 		{#if selected}
-			<p class="text-sm text-slate-600 dark:text-slate-400 mb-4">{selected.description}</p>
+			<p class="text-sm text-slate-600 dark:text-slate-400 mb-3">{selected.description}</p>
+			{#if selected.runsSupported === false}
+				<p class="mb-3 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-900 dark:bg-amber-950/40 dark:text-amber-100">
+					Benchmark runs can't call these models yet. The workspace can still shortlist and compare them.
+				</p>
+			{/if}
 			<p class="text-xs font-medium text-slate-500 dark:text-slate-400 uppercase tracking-wide mb-1">
 				What a good dataset looks like
 			</p>
-			<p class="text-sm text-slate-700 dark:text-slate-300 mb-4">
+			<p class="text-sm text-slate-700 dark:text-slate-300 mb-3">
 				{selected.goldenDatasetRequirements ?? "Input and expected output samples."}
 			</p>
 			{#if selected.evalMetrics.length > 0}

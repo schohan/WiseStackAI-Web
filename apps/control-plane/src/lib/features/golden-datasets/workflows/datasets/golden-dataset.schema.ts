@@ -31,6 +31,8 @@ export const GOLDEN_DATASET_CASE_KINDS = [
   "rag",
   "structured_output",
   "agent",
+  // An embedding model ranks `context.corpus` for `input.query`; `expected.value.relevant_ids` should come first.
+  "retrieval",
 ] as const;
 export type GoldenDatasetCaseKind = (typeof GOLDEN_DATASET_CASE_KINDS)[number];
 
@@ -40,6 +42,7 @@ export const DATASET_FAMILIES = [
   "agent",
   "conversation",
   "safety",
+  "retrieval",
 ] as const;
 export type DatasetFamily = (typeof DATASET_FAMILIES)[number];
 

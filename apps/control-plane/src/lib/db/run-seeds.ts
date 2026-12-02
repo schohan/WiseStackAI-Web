@@ -86,6 +86,10 @@ async function main(): Promise<void> {
     // Roles and permissions always follow rbac.schema.ts, so a new permission needs no new seed.
     console.log("[run-seeds] Syncing roles and permissions from rbac.schema.ts …");
     await seed016RbacSync.run(db);
+
+    // Likewise the scenario catalog follows benchmark-scenario.catalog.ts (an idempotent upsert).
+    console.log("[run-seeds] Syncing benchmark scenarios from benchmark-scenario.catalog.ts …");
+    await seed014BenchmarkScenarios.run(db);
   } finally {
     await client.close();
     console.log("[run-seeds] Connection closed.");

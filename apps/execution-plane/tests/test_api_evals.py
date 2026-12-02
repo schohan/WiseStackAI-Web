@@ -202,6 +202,38 @@ async def test_eval_runtime_multi_model_results(client: AsyncClient) -> None:
 
 
 @pytest.mark.asyncio
+async def test_eval_runtime_scores_the_curated_embeddings_sample(client: AsyncClient) -> None:
+    """The control plane's EMBEDDINGS_SEARCH sample runs end to end through the runtime with mock embeddings."""
+    import json
+    from pathlib import Path
+
+    sample_path = (
+        Path(__file__).resolve().parents[2]
+        / "control-plane/src/lib/features/golden-datasets/workflows/datasets/sample-catalog/samples/EMBEDDINGS_SEARCH.json"
+    )
+    samples = json.loads(sample_path.read_text())
+    job_id = "job_runtime_embeddings"
+    body = runtime_submit_body(job_id, sample_count=1, model_count=2)
+    body["dataset"] = {"samples": samples}
+    body["eval_config"] = {"metrics": ["recall_at_5", "mrr", "ndcg_at_5"]}
+    response = await client.post("/evals/run", headers=AUTH_HEADERS, json=body)
+    assert response.status_code == 202
+    assert response.json()["mode"] == "runtime"
+
+    await wait_for_status(client, job_id, "completed", timeout_s=10.0)
+
+    results_body = (await client.get(f"/evals/{job_id}/results", headers=AUTH_HEADERS)).json()
+    assert len(results_body["results"]) == 24  # 12 queries x 2 models
+    for row in results_body["results"]:
+        assert set(row["scores"]) == {"recall_at_5", "mrr", "ndcg_at_5"}
+        assert row["evaluator_evidence"]["relevant_ids"]
+        assert len(json.loads(row["actual_output"])) == 8
+    summaries = results_body["summary"]["model_results"]
+    assert sorted(summary["rank"] for summary in summaries) == [1, 2]
+    assert all(0 < summary["scores"]["ndcg_at_5"] <= 1 for summary in summaries)
+
+
+@pytest.mark.asyncio
 async def test_eval_runtime_cancel(client: AsyncClient) -> None:
     job_id = "job_runtime_cancel"
     await client.post(

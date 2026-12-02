@@ -8,7 +8,17 @@ from dataclasses import dataclass
 from typing import Literal
 
 from app.jobs.benchmarks.dataset_normalizer import ExpectedToolCall, NormalizedRecord
-from app.jobs.benchmarks.field_scoring import FIELD_METRICS, FieldSpec, score_fields, summary_score_keys
+from app.jobs.benchmarks.field_scoring import (
+    FIELD_METRICS,
+    FieldSpec,
+    score_fields,
+    summary_score_keys,
+)
+from app.jobs.benchmarks.retrieval_scoring import (
+    RETRIEVAL_METRICS,
+    ranked_ids_from_output,
+    score_retrieval,
+)
 
 MatchingMode = Literal["ordered", "flexible", "dag"]
 ROUTING_METRICS = frozenset({"routing_queue_match", "routing_topic_match", "routing_ticket_pass", "routing_valid_output"})
@@ -132,7 +142,9 @@ class BenchmarkEngine:
     _TEXT_METRICS = frozenset({"accuracy", "completeness", "output_presence"})
     _FORMAT_METRICS = frozenset({"formatCompliance"})
     _TOOL_METRICS = frozenset({"tool_accuracy", "completion_rate", "task_success_rate"})
-    SUPPORTED_METRICS = frozenset(_TEXT_METRICS | _FORMAT_METRICS | _TOOL_METRICS | ROUTING_METRICS)
+    SUPPORTED_METRICS = frozenset(
+        _TEXT_METRICS | _FORMAT_METRICS | _TOOL_METRICS | ROUTING_METRICS | RETRIEVAL_METRICS
+    )
     JUDGE_METRICS = frozenset(
         {
             "faithfulness",
@@ -169,6 +181,10 @@ class BenchmarkEngine:
 
     @classmethod
     def _metric_is_applicable(cls, metric: str, record: NormalizedRecord) -> bool:
+        if record.kind == "retrieval":
+            return metric in RETRIEVAL_METRICS or metric == "output_presence"
+        if metric in RETRIEVAL_METRICS:
+            return False
         if metric in cls._TOOL_METRICS:
             return bool(record.expected_tools)
         if metric in cls._TEXT_METRICS:
@@ -181,6 +197,10 @@ class BenchmarkEngine:
 
     @staticmethod
     def _metric_inapplicability_reason(metric: str, record: NormalizedRecord) -> str:
+        if record.kind == "retrieval":
+            return "retrieval cases are scored with recall_at_5, mrr and ndcg_at_5"
+        if metric in RETRIEVAL_METRICS:
+            return "only retrieval cases have a ranking to score"
         if metric in BenchmarkEngine._TOOL_METRICS:
             return "the record has no expected tool calls"
         if metric in BenchmarkEngine._FORMAT_METRICS:
@@ -211,7 +231,12 @@ class BenchmarkEngine:
         scores: dict[str, float] = {}
         matched = 0
         if strict:
-            if record.expected_tools:
+            if record.kind == "retrieval":
+                available_scores = {
+                    **score_retrieval(record.relevant_ids, ranked_ids_from_output(actual_output)),
+                    "output_presence": 1.0 if ranked_ids_from_output(actual_output) else 0.0,
+                }
+            elif record.expected_tools:
                 available_scores = BenchmarkEngine._score_tools(
                     expected=record.expected_tools,
                     actual=actual_tools,

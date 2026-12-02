@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { GoldenDatasetCaseKind, Sample } from "./types";
+	import { GOLDEN_DATASET_CASE_KINDS } from "../../../lib/features/golden-datasets/workflows/datasets/golden-dataset.schema";
 
 	interface Props {
 		samples: Sample[];
@@ -8,7 +9,7 @@
 
 	let { samples, onsampleschange }: Props = $props();
 
-	const kinds: GoldenDatasetCaseKind[] = ["text_generation", "chat", "rag", "structured_output", "agent"];
+	const kinds: readonly GoldenDatasetCaseKind[] = GOLDEN_DATASET_CASE_KINDS;
 
 	function inputText(sample: Sample): string {
 		return typeof sample.input === "string" ? sample.input : JSON.stringify(sample.input);

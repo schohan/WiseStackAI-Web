@@ -321,6 +321,7 @@
 	const pendingProposal = $derived(
 		benchmark?.recommendation?.status === "proposed" ? benchmark.recommendation : undefined,
 	);
+	const linkedPresetId = $derived(benchmark?.presetId ?? workspaceId ?? "");
 	/** Shown above recommendations: a pending proposal, or the latest rejection (until a new pick). */
 	const visibleProposal = $derived.by(() => {
 		const proposal = benchmark?.recommendation;
@@ -710,8 +711,6 @@
 		await tick();
 		document.getElementById(`benchmark-result-${result._id}`)?.focus();
 	}
-
-	const linkedPresetId = $derived(benchmark?.presetId ?? workspaceId ?? "");
 
 	$effect(() => {
 		if (!workspaceId || embedded) return;

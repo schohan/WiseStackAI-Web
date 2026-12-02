@@ -73,7 +73,14 @@ const sampleLoaders = import.meta.glob<{ default: GoldenDatasetSample[] }>(
   "./samples/*.json",
 );
 
-const SCENARIO_IDS = BENCHMARK_SCENARIO_SEEDS.map((s) => s.id);
+/**
+ * Scenarios with their own curated sample. Scenarios that runs can't call yet have none, and
+ * scenarios that name dataset task types use the bundled document samples instead.
+ */
+const SAMPLED_SCENARIOS = BENCHMARK_SCENARIO_SEEDS.filter(
+  (scenario) => scenario.runsSupported !== false && !scenario.datasetTaskTypes?.length,
+);
+const SCENARIO_IDS = SAMPLED_SCENARIOS.map((s) => s.id);
 
 function pathForScenarioId(id: string): string {
   return `./samples/${id}.json`;
@@ -81,7 +88,7 @@ function pathForScenarioId(id: string): string {
 
 /** Curated sample datasets (one per benchmark scenario). */
 export const CURATED_SAMPLE_CATALOG: SampleCatalogEntry[] =
-  BENCHMARK_SCENARIO_SEEDS.map((scenario) => {
+  SAMPLED_SCENARIOS.map((scenario) => {
     const key = pathForScenarioId(scenario.id);
     if (!Object.prototype.hasOwnProperty.call(sampleLoaders, key)) {
       throw new Error(

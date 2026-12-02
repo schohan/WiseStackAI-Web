@@ -1,0 +1,290 @@
+[
+  {
+    "id": "chat_assistant-01",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "How many days of paid leave do new employees get in their first year?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "New employees get 20 days of paid leave in their first year, accrued monthly."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "hr"
+    },
+    "tags": [
+      "chat_assistant",
+      "policy"
+    ]
+  },
+  {
+    "id": "chat_assistant-02",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Can I expense a home office chair?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Yes. Home office furniture is reimbursable up to $300 once every three years with a receipt."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "finance"
+    },
+    "tags": [
+      "chat_assistant",
+      "expenses"
+    ]
+  },
+  {
+    "id": "chat_assistant-03",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "What's the Wi-Fi password for the London office guest network?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "I can't share network passwords in chat. Ask reception or check the IT portal under London > Guest access."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "it"
+    },
+    "tags": [
+      "chat_assistant",
+      "refusal"
+    ]
+  },
+  {
+    "id": "chat_assistant-04",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "How do I reset my SSO password?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Go to id.example.com, choose Forgot password, and follow the email link. The link expires after 15 minutes."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "it"
+    },
+    "tags": [
+      "chat_assistant",
+      "how_to"
+    ]
+  },
+  {
+    "id": "chat_assistant-05",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "When is the next company holiday?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "The next company holiday is Thanksgiving, on Thursday 26 November."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "hr"
+    },
+    "tags": [
+      "chat_assistant",
+      "calendar"
+    ]
+  },
+  {
+    "id": "chat_assistant-06",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Who approves travel over $2,000?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Travel over $2,000 needs approval from your director and the finance business partner."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "finance"
+    },
+    "tags": [
+      "chat_assistant",
+      "approvals"
+    ]
+  },
+  {
+    "id": "chat_assistant-07",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Summarize our parental leave policy in one sentence."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Primary caregivers get 16 weeks of fully paid leave and secondary caregivers get 6 weeks, usable within a year of the birth or adoption."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "hr"
+    },
+    "tags": [
+      "chat_assistant",
+      "summary"
+    ]
+  },
+  {
+    "id": "chat_assistant-08",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Is it okay to use ChatGPT with customer data?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "No. Customer data may only be used with approved AI tools listed on the security portal."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "security"
+    },
+    "tags": [
+      "chat_assistant",
+      "policy"
+    ]
+  },
+  {
+    "id": "chat_assistant-09",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "How do I book a meeting room in Berlin?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Book Berlin rooms in the calendar app by adding the room as a guest; rooms show as 'BER-' followed by the floor."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "facilities"
+    },
+    "tags": [
+      "chat_assistant",
+      "how_to"
+    ]
+  },
+  {
+    "id": "chat_assistant-10",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "What's the dress code for client visits?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Business casual is expected for client visits unless the client asks for something more formal."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "hr"
+    },
+    "tags": [
+      "chat_assistant",
+      "guidance"
+    ]
+  },
+  {
+    "id": "chat_assistant-11",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "My laptop was stolen. What should I do first?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Report it to IT security right away at security@example.com so they can lock the device, then file a police report."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "security"
+    },
+    "tags": [
+      "chat_assistant",
+      "incident"
+    ]
+  },
+  {
+    "id": "chat_assistant-12",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Can you tell me a joke about accountants?"
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Why did the accountant break up with the calculator? It felt like it was being taken for granted, one sum at a time."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CHAT_ASSISTANT",
+      "catalog": "curated",
+      "topic": "general"
+    },
+    "tags": [
+      "chat_assistant",
+      "small_talk"
+    ]
+  }
+]

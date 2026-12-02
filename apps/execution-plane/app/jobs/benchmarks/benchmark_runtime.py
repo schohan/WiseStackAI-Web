@@ -9,31 +9,41 @@ from __future__ import annotations
 import asyncio
 import json
 import re
+import time
 from datetime import UTC, datetime
 from typing import Any, Literal, Protocol
 
 import structlog
 
 from app.contracts.schemas import EvalSubmitPayload, ModelMeta, StoredJobResults
+from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine, RecordScore
+from app.jobs.benchmarks.case_files import CaseFileCache, FileFetch, attach_parts, files_of
+from app.jobs.benchmarks.citations import number_chunks
 from app.jobs.benchmarks.dataset_normalizer import (
     DatasetNormalizer,
     NormalizedRecord,
     retrieved_context_texts,
     user_query_text,
 )
-from app.jobs.benchmarks.case_files import CaseFileCache, FileFetch, attach_parts, files_of
-from app.jobs.benchmarks.citations import number_chunks
-from app.jobs.benchmarks.benchmark_engine import BenchmarkEngine, RecordScore
-from app.jobs.benchmarks.job_registry import JobRegistry
-from app.jobs.benchmarks.prompt_render import PromptTemplate, parse_prompt_template, render_for_record
 from app.jobs.benchmarks.field_scoring import parse_field_schema
+from app.jobs.benchmarks.job_registry import JobRegistry
 from app.jobs.benchmarks.judge_metrics import (
     JUDGE_METRIC_IDS,
     InferenceJudge,
     passages_for,
     score_judge_metrics,
 )
+from app.jobs.benchmarks.prompt_render import (
+    PromptTemplate,
+    parse_prompt_template,
+    render_for_record,
+)
 from app.jobs.benchmarks.result_aggregator import RecordBenchmarkResult, ResultAggregator
+from app.jobs.benchmarks.retrieval_scoring import (
+    first_hit_rank,
+    rank_corpus,
+    ranked_ids_from_output,
+)
 from app.jobs.benchmarks.trace_recorder import TraceEvent, TraceRecorder
 from app.jobs.job_store import JobStore, StoredCheckpoint
 from app.providers.inference_client import (
@@ -274,6 +284,9 @@ class BenchmarkRuntime:
         self._unit_errors: list[str] = []
         self._judge_config: dict[str, Any] | None = None
         self._shared_passages = True
+        # Retrieval: each corpus text is embedded once per model, then reused by every case.
+        self._corpus_vectors: dict[tuple[str, str], list[float]] = {}
+        self._corpus_locks: dict[str, asyncio.Lock] = {}
 
     async def run(self) -> StoredJobResults | None:
         run_id = self._run_id
@@ -661,6 +674,13 @@ class BenchmarkRuntime:
             matching_mode=matching_mode,
             field_schema=self._field_schema,
         )
+        if record.kind == "retrieval":
+            ranked = ranked_ids_from_output(actual_output)
+            return score, {
+                "ranked_ids": ranked,
+                "relevant_ids": list(record.relevant_ids),
+                "first_relevant_rank": first_hit_rank(record.relevant_ids, ranked),
+            }, None
         if not self._judge_config or not any(metric in JUDGE_METRIC_IDS for metric in metrics):
             return score, None, None
         caller = InferenceJudge(self._inference, self._judge_config)
@@ -691,6 +711,8 @@ class BenchmarkRuntime:
         step_base: str,
     ) -> InferenceResponse:
         """Run typed turns, deterministic fixtures, and bounded tool execution."""
+        if record.kind == "retrieval":
+            return await self._retrieve(record=record, model=model)
         infer_turn = getattr(self._inference, "infer_turn", None)
         if not callable(infer_turn):
             # Only test doubles and the unavailable client land here. Both real clients take messages,
@@ -823,6 +845,39 @@ class BenchmarkRuntime:
                 cost_from_provider=response.cost_from_provider,
             )
         raise InferenceError("agent step budget exceeded", permanent=True)
+
+    async def _retrieve(self, *, record: NormalizedRecord, model: ModelMeta) -> InferenceResponse:
+        """Embed the query (and any corpus text this model hasn't seen), rank the corpus, return the ids."""
+        embed = getattr(self._inference, "embed", None)
+        if not callable(embed):
+            raise InferenceError("this inference client can't embed text", permanent=True)
+        query = record.raw_input["query"] if isinstance(record.raw_input, dict) else record.input
+        started = time.perf_counter()
+        tokens, cost, from_provider = 0, 0.0, False
+        lock = self._corpus_locks.setdefault(model.model_id, asyncio.Lock())
+        async with lock:
+            missing = list(
+                dict.fromkeys(text for _, text in record.corpus if (model.model_id, text) not in self._corpus_vectors)
+            )
+            if missing:
+                corpus = await embed(model=model, texts=missing)
+                for text, vector in zip(missing, corpus.vectors):
+                    self._corpus_vectors[(model.model_id, text)] = vector
+                tokens, cost, from_provider = corpus.token_count, corpus.cost, corpus.cost_from_provider
+        response = await embed(model=model, texts=[query])
+        documents = [(doc_id, self._corpus_vectors[(model.model_id, text)]) for doc_id, text in record.corpus]
+        ranked = rank_corpus(response.vectors[0], documents)
+        tokens += response.token_count
+        return InferenceResponse(
+            text=json.dumps(ranked),
+            tool_calls=[],
+            latency_ms=round((time.perf_counter() - started) * 1000),
+            token_count=tokens,
+            cost=round(cost + response.cost, 6),
+            prompt_tokens=tokens,
+            completion_tokens=0,
+            cost_from_provider=from_provider or response.cost_from_provider,
+        )
 
     def _note_unit_failure(self, message: str) -> tuple[None, None]:
         text = " ".join(message.split()).strip() or "unit failed"

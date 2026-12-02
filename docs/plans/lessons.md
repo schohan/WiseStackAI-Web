@@ -140,3 +140,17 @@
 
 **Pattern to watch for:** When threading a new prop through components, check each one's `$props()` destructuring as well as its interface (grep the prop name and expect it in both places). Then click through the view that renders it in the browser, and read the console, before calling the UI done.
 
+
+## 2026-12-02: When merging two flows, merge their vocabularies too
+
+**Correction:** After I unified the two benchmark wizards, the user found no embeddings, audio or video scenarios, even though the workspace flow had always covered them.
+
+**Root cause:** The old collection wizard had a 17-entry scenario catalog. The workspace flow described the same idea with its model-step task categories: Search & RAG › Embeddings, Image & Video, Speech & Audio. I carried the catalog over and kept the categories only as a model filter. So the merged flow offered fewer choices than the workspace flow did on its own.
+
+**Pattern to watch for:** When two flows are merged, list every set of choices each one offers (scenarios, task categories, templates) and check that the merged flow covers the union, with a test that fails on any gap. Don't drop choices just because the backend can't fully run them yet. Keep them, label them honestly (here "Shortlist only"), and report the gap.
+
+**Fix:**
+- Every scenario links to a model-step category and task.
+- A test fails if any category has no scenario.
+- 15 scenarios were added.
+- The catalog re-syncs on every `pnpm db:seed`.

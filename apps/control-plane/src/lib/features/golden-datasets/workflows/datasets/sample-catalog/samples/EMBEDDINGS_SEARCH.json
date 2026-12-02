@@ -1,0 +1,770 @@
+[
+  {
+    "id": "embeddings_search-01",
+    "kind": "retrieval",
+    "input": {
+      "query": "How long until my money comes back after a refund?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "kb-refunds",
+          "text": "Refunds go back to the original payment method within 5 to 10 business days after we approve them."
+        },
+        {
+          "id": "kb-cancel",
+          "text": "Cancel a subscription from Settings > Billing. Access continues until the end of the paid period."
+        },
+        {
+          "id": "kb-invoices",
+          "text": "Invoices for every billing period can be downloaded as PDF from Settings > Billing > History."
+        },
+        {
+          "id": "kb-sso",
+          "text": "Single sign-on with Okta or Azure AD is available on the Business plan. An admin configures it under Security."
+        },
+        {
+          "id": "kb-2fa",
+          "text": "Turn on two-factor authentication under Profile > Security using an authenticator app or a passkey."
+        },
+        {
+          "id": "kb-export",
+          "text": "Export all workspace data as CSV or JSON from Settings > Data. Large exports are emailed as a download link."
+        },
+        {
+          "id": "kb-api-limits",
+          "text": "The API allows 600 requests per minute per key. Requests over the limit return HTTP 429 with a Retry-After header."
+        },
+        {
+          "id": "kb-seats",
+          "text": "Add or remove seats from Settings > Members. Billing is prorated to the day for seats added mid-cycle."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "kb-refunds"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "help_center"
+    },
+    "tags": [
+      "embeddings_search",
+      "billing"
+    ]
+  },
+  {
+    "id": "embeddings_search-02",
+    "kind": "retrieval",
+    "input": {
+      "query": "Where can I get a PDF of last month's bill?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "kb-refunds",
+          "text": "Refunds go back to the original payment method within 5 to 10 business days after we approve them."
+        },
+        {
+          "id": "kb-cancel",
+          "text": "Cancel a subscription from Settings > Billing. Access continues until the end of the paid period."
+        },
+        {
+          "id": "kb-invoices",
+          "text": "Invoices for every billing period can be downloaded as PDF from Settings > Billing > History."
+        },
+        {
+          "id": "kb-sso",
+          "text": "Single sign-on with Okta or Azure AD is available on the Business plan. An admin configures it under Security."
+        },
+        {
+          "id": "kb-2fa",
+          "text": "Turn on two-factor authentication under Profile > Security using an authenticator app or a passkey."
+        },
+        {
+          "id": "kb-export",
+          "text": "Export all workspace data as CSV or JSON from Settings > Data. Large exports are emailed as a download link."
+        },
+        {
+          "id": "kb-api-limits",
+          "text": "The API allows 600 requests per minute per key. Requests over the limit return HTTP 429 with a Retry-After header."
+        },
+        {
+          "id": "kb-seats",
+          "text": "Add or remove seats from Settings > Members. Billing is prorated to the day for seats added mid-cycle."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "kb-invoices"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "help_center"
+    },
+    "tags": [
+      "embeddings_search",
+      "billing"
+    ]
+  },
+  {
+    "id": "embeddings_search-03",
+    "kind": "retrieval",
+    "input": {
+      "query": "Can we log in with Okta?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "kb-refunds",
+          "text": "Refunds go back to the original payment method within 5 to 10 business days after we approve them."
+        },
+        {
+          "id": "kb-cancel",
+          "text": "Cancel a subscription from Settings > Billing. Access continues until the end of the paid period."
+        },
+        {
+          "id": "kb-invoices",
+          "text": "Invoices for every billing period can be downloaded as PDF from Settings > Billing > History."
+        },
+        {
+          "id": "kb-sso",
+          "text": "Single sign-on with Okta or Azure AD is available on the Business plan. An admin configures it under Security."
+        },
+        {
+          "id": "kb-2fa",
+          "text": "Turn on two-factor authentication under Profile > Security using an authenticator app or a passkey."
+        },
+        {
+          "id": "kb-export",
+          "text": "Export all workspace data as CSV or JSON from Settings > Data. Large exports are emailed as a download link."
+        },
+        {
+          "id": "kb-api-limits",
+          "text": "The API allows 600 requests per minute per key. Requests over the limit return HTTP 429 with a Retry-After header."
+        },
+        {
+          "id": "kb-seats",
+          "text": "Add or remove seats from Settings > Members. Billing is prorated to the day for seats added mid-cycle."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "kb-sso"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "help_center"
+    },
+    "tags": [
+      "embeddings_search",
+      "security"
+    ]
+  },
+  {
+    "id": "embeddings_search-04",
+    "kind": "retrieval",
+    "input": {
+      "query": "I keep getting error 429 from the API"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "kb-refunds",
+          "text": "Refunds go back to the original payment method within 5 to 10 business days after we approve them."
+        },
+        {
+          "id": "kb-cancel",
+          "text": "Cancel a subscription from Settings > Billing. Access continues until the end of the paid period."
+        },
+        {
+          "id": "kb-invoices",
+          "text": "Invoices for every billing period can be downloaded as PDF from Settings > Billing > History."
+        },
+        {
+          "id": "kb-sso",
+          "text": "Single sign-on with Okta or Azure AD is available on the Business plan. An admin configures it under Security."
+        },
+        {
+          "id": "kb-2fa",
+          "text": "Turn on two-factor authentication under Profile > Security using an authenticator app or a passkey."
+        },
+        {
+          "id": "kb-export",
+          "text": "Export all workspace data as CSV or JSON from Settings > Data. Large exports are emailed as a download link."
+        },
+        {
+          "id": "kb-api-limits",
+          "text": "The API allows 600 requests per minute per key. Requests over the limit return HTTP 429 with a Retry-After header."
+        },
+        {
+          "id": "kb-seats",
+          "text": "Add or remove seats from Settings > Members. Billing is prorated to the day for seats added mid-cycle."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "kb-api-limits"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "help_center"
+    },
+    "tags": [
+      "embeddings_search",
+      "developer"
+    ]
+  },
+  {
+    "id": "embeddings_search-05",
+    "kind": "retrieval",
+    "input": {
+      "query": "How do I stop my plan from renewing and what happens to my access?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "kb-refunds",
+          "text": "Refunds go back to the original payment method within 5 to 10 business days after we approve them."
+        },
+        {
+          "id": "kb-cancel",
+          "text": "Cancel a subscription from Settings > Billing. Access continues until the end of the paid period."
+        },
+        {
+          "id": "kb-invoices",
+          "text": "Invoices for every billing period can be downloaded as PDF from Settings > Billing > History."
+        },
+        {
+          "id": "kb-sso",
+          "text": "Single sign-on with Okta or Azure AD is available on the Business plan. An admin configures it under Security."
+        },
+        {
+          "id": "kb-2fa",
+          "text": "Turn on two-factor authentication under Profile > Security using an authenticator app or a passkey."
+        },
+        {
+          "id": "kb-export",
+          "text": "Export all workspace data as CSV or JSON from Settings > Data. Large exports are emailed as a download link."
+        },
+        {
+          "id": "kb-api-limits",
+          "text": "The API allows 600 requests per minute per key. Requests over the limit return HTTP 429 with a Retry-After header."
+        },
+        {
+          "id": "kb-seats",
+          "text": "Add or remove seats from Settings > Members. Billing is prorated to the day for seats added mid-cycle."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "kb-cancel"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "help_center"
+    },
+    "tags": [
+      "embeddings_search",
+      "account"
+    ]
+  },
+  {
+    "id": "embeddings_search-06",
+    "kind": "retrieval",
+    "input": {
+      "query": "Add a new teammate and how is that charged"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "kb-refunds",
+          "text": "Refunds go back to the original payment method within 5 to 10 business days after we approve them."
+        },
+        {
+          "id": "kb-cancel",
+          "text": "Cancel a subscription from Settings > Billing. Access continues until the end of the paid period."
+        },
+        {
+          "id": "kb-invoices",
+          "text": "Invoices for every billing period can be downloaded as PDF from Settings > Billing > History."
+        },
+        {
+          "id": "kb-sso",
+          "text": "Single sign-on with Okta or Azure AD is available on the Business plan. An admin configures it under Security."
+        },
+        {
+          "id": "kb-2fa",
+          "text": "Turn on two-factor authentication under Profile > Security using an authenticator app or a passkey."
+        },
+        {
+          "id": "kb-export",
+          "text": "Export all workspace data as CSV or JSON from Settings > Data. Large exports are emailed as a download link."
+        },
+        {
+          "id": "kb-api-limits",
+          "text": "The API allows 600 requests per minute per key. Requests over the limit return HTTP 429 with a Retry-After header."
+        },
+        {
+          "id": "kb-seats",
+          "text": "Add or remove seats from Settings > Members. Billing is prorated to the day for seats added mid-cycle."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "kb-seats"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "help_center"
+    },
+    "tags": [
+      "embeddings_search",
+      "account"
+    ]
+  },
+  {
+    "id": "embeddings_search-07",
+    "kind": "retrieval",
+    "input": {
+      "query": "How many vacation days do I get each year?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "hr-leave",
+          "text": "Full-time employees receive 25 days of paid annual leave plus public holidays, accrued monthly."
+        },
+        {
+          "id": "hr-parental",
+          "text": "Primary caregivers get 16 weeks of fully paid parental leave; secondary caregivers get 6 weeks."
+        },
+        {
+          "id": "hr-remote",
+          "text": "Employees may work remotely up to three days a week. Fully remote roles need director approval."
+        },
+        {
+          "id": "hr-expenses",
+          "text": "Submit expense claims with receipts within 30 days. Meals while travelling are covered up to 60 euros a day."
+        },
+        {
+          "id": "hr-equipment",
+          "text": "New starters get a laptop and a 500 euro home-office budget for a chair, desk or monitor."
+        },
+        {
+          "id": "hr-sick",
+          "text": "Report sick days to your manager before 10am. A doctor's note is needed after three consecutive days."
+        },
+        {
+          "id": "hr-training",
+          "text": "Each employee has a 1,500 euro yearly learning budget for courses, books and conferences."
+        },
+        {
+          "id": "hr-referral",
+          "text": "Refer a candidate who is hired and passes probation to receive a 2,000 euro referral bonus."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "hr-leave"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "hr_policies"
+    },
+    "tags": [
+      "embeddings_search",
+      "leave"
+    ]
+  },
+  {
+    "id": "embeddings_search-08",
+    "kind": "retrieval",
+    "input": {
+      "query": "What leave do new dads get when the baby arrives?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "hr-leave",
+          "text": "Full-time employees receive 25 days of paid annual leave plus public holidays, accrued monthly."
+        },
+        {
+          "id": "hr-parental",
+          "text": "Primary caregivers get 16 weeks of fully paid parental leave; secondary caregivers get 6 weeks."
+        },
+        {
+          "id": "hr-remote",
+          "text": "Employees may work remotely up to three days a week. Fully remote roles need director approval."
+        },
+        {
+          "id": "hr-expenses",
+          "text": "Submit expense claims with receipts within 30 days. Meals while travelling are covered up to 60 euros a day."
+        },
+        {
+          "id": "hr-equipment",
+          "text": "New starters get a laptop and a 500 euro home-office budget for a chair, desk or monitor."
+        },
+        {
+          "id": "hr-sick",
+          "text": "Report sick days to your manager before 10am. A doctor's note is needed after three consecutive days."
+        },
+        {
+          "id": "hr-training",
+          "text": "Each employee has a 1,500 euro yearly learning budget for courses, books and conferences."
+        },
+        {
+          "id": "hr-referral",
+          "text": "Refer a candidate who is hired and passes probation to receive a 2,000 euro referral bonus."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "hr-parental"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "hr_policies"
+    },
+    "tags": [
+      "embeddings_search",
+      "leave"
+    ]
+  },
+  {
+    "id": "embeddings_search-09",
+    "kind": "retrieval",
+    "input": {
+      "query": "Can I work from home on Fridays?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "hr-leave",
+          "text": "Full-time employees receive 25 days of paid annual leave plus public holidays, accrued monthly."
+        },
+        {
+          "id": "hr-parental",
+          "text": "Primary caregivers get 16 weeks of fully paid parental leave; secondary caregivers get 6 weeks."
+        },
+        {
+          "id": "hr-remote",
+          "text": "Employees may work remotely up to three days a week. Fully remote roles need director approval."
+        },
+        {
+          "id": "hr-expenses",
+          "text": "Submit expense claims with receipts within 30 days. Meals while travelling are covered up to 60 euros a day."
+        },
+        {
+          "id": "hr-equipment",
+          "text": "New starters get a laptop and a 500 euro home-office budget for a chair, desk or monitor."
+        },
+        {
+          "id": "hr-sick",
+          "text": "Report sick days to your manager before 10am. A doctor's note is needed after three consecutive days."
+        },
+        {
+          "id": "hr-training",
+          "text": "Each employee has a 1,500 euro yearly learning budget for courses, books and conferences."
+        },
+        {
+          "id": "hr-referral",
+          "text": "Refer a candidate who is hired and passes probation to receive a 2,000 euro referral bonus."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "hr-remote"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "hr_policies"
+    },
+    "tags": [
+      "embeddings_search",
+      "workplace"
+    ]
+  },
+  {
+    "id": "embeddings_search-10",
+    "kind": "retrieval",
+    "input": {
+      "query": "Is there money for a desk and a better chair?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "hr-leave",
+          "text": "Full-time employees receive 25 days of paid annual leave plus public holidays, accrued monthly."
+        },
+        {
+          "id": "hr-parental",
+          "text": "Primary caregivers get 16 weeks of fully paid parental leave; secondary caregivers get 6 weeks."
+        },
+        {
+          "id": "hr-remote",
+          "text": "Employees may work remotely up to three days a week. Fully remote roles need director approval."
+        },
+        {
+          "id": "hr-expenses",
+          "text": "Submit expense claims with receipts within 30 days. Meals while travelling are covered up to 60 euros a day."
+        },
+        {
+          "id": "hr-equipment",
+          "text": "New starters get a laptop and a 500 euro home-office budget for a chair, desk or monitor."
+        },
+        {
+          "id": "hr-sick",
+          "text": "Report sick days to your manager before 10am. A doctor's note is needed after three consecutive days."
+        },
+        {
+          "id": "hr-training",
+          "text": "Each employee has a 1,500 euro yearly learning budget for courses, books and conferences."
+        },
+        {
+          "id": "hr-referral",
+          "text": "Refer a candidate who is hired and passes probation to receive a 2,000 euro referral bonus."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "hr-equipment"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "hr_policies"
+    },
+    "tags": [
+      "embeddings_search",
+      "workplace"
+    ]
+  },
+  {
+    "id": "embeddings_search-11",
+    "kind": "retrieval",
+    "input": {
+      "query": "Does the company pay for an online course?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "hr-leave",
+          "text": "Full-time employees receive 25 days of paid annual leave plus public holidays, accrued monthly."
+        },
+        {
+          "id": "hr-parental",
+          "text": "Primary caregivers get 16 weeks of fully paid parental leave; secondary caregivers get 6 weeks."
+        },
+        {
+          "id": "hr-remote",
+          "text": "Employees may work remotely up to three days a week. Fully remote roles need director approval."
+        },
+        {
+          "id": "hr-expenses",
+          "text": "Submit expense claims with receipts within 30 days. Meals while travelling are covered up to 60 euros a day."
+        },
+        {
+          "id": "hr-equipment",
+          "text": "New starters get a laptop and a 500 euro home-office budget for a chair, desk or monitor."
+        },
+        {
+          "id": "hr-sick",
+          "text": "Report sick days to your manager before 10am. A doctor's note is needed after three consecutive days."
+        },
+        {
+          "id": "hr-training",
+          "text": "Each employee has a 1,500 euro yearly learning budget for courses, books and conferences."
+        },
+        {
+          "id": "hr-referral",
+          "text": "Refer a candidate who is hired and passes probation to receive a 2,000 euro referral bonus."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "hr-training"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "hr_policies"
+    },
+    "tags": [
+      "embeddings_search",
+      "growth"
+    ]
+  },
+  {
+    "id": "embeddings_search-12",
+    "kind": "retrieval",
+    "input": {
+      "query": "I was ill for four days, what paperwork do I need?"
+    },
+    "context": {
+      "corpus": [
+        {
+          "id": "hr-leave",
+          "text": "Full-time employees receive 25 days of paid annual leave plus public holidays, accrued monthly."
+        },
+        {
+          "id": "hr-parental",
+          "text": "Primary caregivers get 16 weeks of fully paid parental leave; secondary caregivers get 6 weeks."
+        },
+        {
+          "id": "hr-remote",
+          "text": "Employees may work remotely up to three days a week. Fully remote roles need director approval."
+        },
+        {
+          "id": "hr-expenses",
+          "text": "Submit expense claims with receipts within 30 days. Meals while travelling are covered up to 60 euros a day."
+        },
+        {
+          "id": "hr-equipment",
+          "text": "New starters get a laptop and a 500 euro home-office budget for a chair, desk or monitor."
+        },
+        {
+          "id": "hr-sick",
+          "text": "Report sick days to your manager before 10am. A doctor's note is needed after three consecutive days."
+        },
+        {
+          "id": "hr-training",
+          "text": "Each employee has a 1,500 euro yearly learning budget for courses, books and conferences."
+        },
+        {
+          "id": "hr-referral",
+          "text": "Refer a candidate who is hired and passes probation to receive a 2,000 euro referral bonus."
+        }
+      ]
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "relevant_ids": [
+          "hr-sick"
+        ]
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "EMBEDDINGS_SEARCH",
+      "catalog": "curated",
+      "corpus": "hr_policies"
+    },
+    "tags": [
+      "embeddings_search",
+      "leave"
+    ]
+  }
+]

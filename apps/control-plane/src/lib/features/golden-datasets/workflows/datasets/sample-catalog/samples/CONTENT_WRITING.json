@@ -1,0 +1,290 @@
+[
+  {
+    "id": "content_writing-01",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a two-sentence product update email: dark mode is now available on web and mobile."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Dark mode is here on web and mobile. Switch it on from Settings > Appearance and give your eyes a break."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "email"
+    },
+    "tags": [
+      "content_writing",
+      "announcement"
+    ]
+  },
+  {
+    "id": "content_writing-02",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a tweet announcing a 20% discount on annual plans until Friday."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Save 20% on every annual plan until Friday. Lock in a year of better workflows today."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "social"
+    },
+    "tags": [
+      "content_writing",
+      "promotion"
+    ]
+  },
+  {
+    "id": "content_writing-03",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Draft a polite reply declining a meeting because of a schedule clash, and offer Thursday instead."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Thanks for the invite. I have a clash at that time, but I'm free on Thursday afternoon if that works for you."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "email"
+    },
+    "tags": [
+      "content_writing",
+      "reply"
+    ]
+  },
+  {
+    "id": "content_writing-04",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a one-line release note: exports to CSV are now 5x faster."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "CSV exports are now up to 5x faster."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "release_notes"
+    },
+    "tags": [
+      "content_writing",
+      "changelog"
+    ]
+  },
+  {
+    "id": "content_writing-05",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a product description for a waterproof 20L hiking backpack in two sentences."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "This 20L backpack keeps your gear dry on any trail with fully waterproof fabric and sealed seams. Padded straps and a chest clip keep it comfortable all day."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "ecommerce"
+    },
+    "tags": [
+      "content_writing",
+      "product_copy"
+    ]
+  },
+  {
+    "id": "content_writing-06",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a job ad headline for a senior data engineer, remote, in one line."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Senior Data Engineer (Remote): build the pipelines that power real-time decisions."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "recruiting"
+    },
+    "tags": [
+      "content_writing",
+      "headline"
+    ]
+  },
+  {
+    "id": "content_writing-07",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a short apology to customers for a 2-hour outage yesterday."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "We're sorry for yesterday's two-hour outage. Service is fully restored, and we've added safeguards to keep it from happening again."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "email"
+    },
+    "tags": [
+      "content_writing",
+      "apology"
+    ]
+  },
+  {
+    "id": "content_writing-08",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a subject line for a webinar invite about AI governance."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Join our live webinar: practical AI governance for your team"
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "email"
+    },
+    "tags": [
+      "content_writing",
+      "subject_line"
+    ]
+  },
+  {
+    "id": "content_writing-09",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a 3-bullet summary of benefits for a password manager."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "- One secure vault for every password\n- Autofill on all your devices\n- Alerts when a password is breached"
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "marketing"
+    },
+    "tags": [
+      "content_writing",
+      "bullets"
+    ]
+  },
+  {
+    "id": "content_writing-10",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a friendly reminder that timesheets are due Friday at 5pm."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Friendly reminder: timesheets are due this Friday at 5pm. Thanks for getting them in on time!"
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "internal"
+    },
+    "tags": [
+      "content_writing",
+      "reminder"
+    ]
+  },
+  {
+    "id": "content_writing-11",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a call to action for a free trial button."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Start your free 14-day trial"
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "web"
+    },
+    "tags": [
+      "content_writing",
+      "cta"
+    ]
+  },
+  {
+    "id": "content_writing-12",
+    "kind": "text_generation",
+    "input": {
+      "prompt": "Write a two-sentence welcome message for new community members."
+    },
+    "expected": {
+      "type": "equals",
+      "value": "Welcome to the community! Introduce yourself in #hello and tell us what you're building."
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "CONTENT_WRITING",
+      "catalog": "curated",
+      "channel": "community"
+    },
+    "tags": [
+      "content_writing",
+      "welcome"
+    ]
+  }
+]

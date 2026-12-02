@@ -1,0 +1,368 @@
+[
+  {
+    "id": "structured_extraction-01",
+    "kind": "structured_output",
+    "input": {
+      "text": "Hi, I'd like to order 3 boxes of A4 paper and 2 black toner cartridges, delivered to 12 High St by Friday. — Priya"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "customer": "Priya",
+        "items": [
+          {
+            "product": "A4 paper",
+            "quantity": 3
+          },
+          {
+            "product": "black toner cartridge",
+            "quantity": 2
+          }
+        ],
+        "delivery_address": "12 High St",
+        "deadline": "Friday"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "order"
+    },
+    "tags": [
+      "structured_extraction",
+      "order_intake"
+    ]
+  },
+  {
+    "id": "structured_extraction-02",
+    "kind": "structured_output",
+    "input": {
+      "text": "Name: Tom Becker, Company: Lumen Labs, Email: tom@lumenlabs.io, interested in the Enterprise plan for 200 seats."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "name": "Tom Becker",
+        "company": "Lumen Labs",
+        "email": "tom@lumenlabs.io",
+        "plan": "Enterprise",
+        "seats": 200
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "lead"
+    },
+    "tags": [
+      "structured_extraction",
+      "lead_capture"
+    ]
+  },
+  {
+    "id": "structured_extraction-03",
+    "kind": "structured_output",
+    "input": {
+      "text": "Flight BA287 from London to San Francisco departs 3 June at 11:40, seat 32K."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "flight": "BA287",
+        "from": "London",
+        "to": "San Francisco",
+        "date": "3 June",
+        "time": "11:40",
+        "seat": "32K"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "travel"
+    },
+    "tags": [
+      "structured_extraction",
+      "itinerary"
+    ]
+  },
+  {
+    "id": "structured_extraction-04",
+    "kind": "structured_output",
+    "input": {
+      "text": "Refund request: order #88213, charged $49.99 twice on 2 May. Please refund one charge."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "order_id": "88213",
+        "amount": 49.99,
+        "currency": "USD",
+        "issue": "duplicate_charge",
+        "date": "2 May"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "support"
+    },
+    "tags": [
+      "structured_extraction",
+      "refund"
+    ]
+  },
+  {
+    "id": "structured_extraction-05",
+    "kind": "structured_output",
+    "input": {
+      "text": "Can we move my dentist appointment from Monday 9am to Wednesday 2pm? Thanks, Ana Ruiz"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "name": "Ana Ruiz",
+        "current_slot": "Monday 9am",
+        "requested_slot": "Wednesday 2pm",
+        "intent": "reschedule"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "scheduling"
+    },
+    "tags": [
+      "structured_extraction",
+      "appointment"
+    ]
+  },
+  {
+    "id": "structured_extraction-06",
+    "kind": "structured_output",
+    "input": {
+      "text": "Bug: on Android 14, the app freezes when uploading a photo larger than 10MB. Version 5.2.1."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "platform": "Android 14",
+        "app_version": "5.2.1",
+        "symptom": "freezes",
+        "trigger": "uploading a photo larger than 10MB"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "support"
+    },
+    "tags": [
+      "structured_extraction",
+      "bug_report"
+    ]
+  },
+  {
+    "id": "structured_extraction-07",
+    "kind": "structured_output",
+    "input": {
+      "text": "Please add Maria Lopez (maria.lopez@acme.com) to the Finance team as a viewer starting 1 July."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "name": "Maria Lopez",
+        "email": "maria.lopez@acme.com",
+        "team": "Finance",
+        "role": "viewer",
+        "start_date": "1 July"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "it"
+    },
+    "tags": [
+      "structured_extraction",
+      "access_request"
+    ]
+  },
+  {
+    "id": "structured_extraction-08",
+    "kind": "structured_output",
+    "input": {
+      "text": "Invoice from Northwind for consulting, $12,500, due net 30 from 15 April."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "vendor": "Northwind",
+        "description": "consulting",
+        "amount": 12500,
+        "currency": "USD",
+        "terms": "net 30",
+        "invoice_date": "15 April"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "finance"
+    },
+    "tags": [
+      "structured_extraction",
+      "invoice"
+    ]
+  },
+  {
+    "id": "structured_extraction-09",
+    "kind": "structured_output",
+    "input": {
+      "text": "Cancel my Pro subscription at the end of this billing cycle. Account: jlee@example.com"
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "email": "jlee@example.com",
+        "plan": "Pro",
+        "intent": "cancel",
+        "effective": "end_of_billing_cycle"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "billing"
+    },
+    "tags": [
+      "structured_extraction",
+      "cancellation"
+    ]
+  },
+  {
+    "id": "structured_extraction-10",
+    "kind": "structured_output",
+    "input": {
+      "text": "Event: Product Summit, 14–15 October, Lisbon, capacity 400, early-bird ends 1 August."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "event": "Product Summit",
+        "dates": "14–15 October",
+        "city": "Lisbon",
+        "capacity": 400,
+        "early_bird_deadline": "1 August"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "events"
+    },
+    "tags": [
+      "structured_extraction",
+      "event_details"
+    ]
+  },
+  {
+    "id": "structured_extraction-11",
+    "kind": "structured_output",
+    "input": {
+      "text": "Ship 50 units of SKU HX-220 to the Denver warehouse, priority freight, PO 7741."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "sku": "HX-220",
+        "quantity": 50,
+        "destination": "Denver warehouse",
+        "shipping": "priority freight",
+        "po_number": "7741"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "logistics"
+    },
+    "tags": [
+      "structured_extraction",
+      "shipment"
+    ]
+  },
+  {
+    "id": "structured_extraction-12",
+    "kind": "structured_output",
+    "input": {
+      "text": "My name is Sam Okafor, I rent unit 4B, and the kitchen tap has been leaking since Sunday."
+    },
+    "expected": {
+      "type": "equals",
+      "value": {
+        "name": "Sam Okafor",
+        "unit": "4B",
+        "issue": "kitchen tap leaking",
+        "since": "Sunday"
+      }
+    },
+    "environment": {
+      "catalog": "curated",
+      "locale": "en"
+    },
+    "metadata": {
+      "scenarioId": "STRUCTURED_EXTRACTION",
+      "catalog": "curated",
+      "domain": "facilities"
+    },
+    "tags": [
+      "structured_extraction",
+      "maintenance"
+    ]
+  }
+]

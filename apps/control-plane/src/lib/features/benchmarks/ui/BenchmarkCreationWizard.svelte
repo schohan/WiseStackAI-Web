@@ -864,6 +864,9 @@
 		{#if scenario}
 			<p class="mb-4 rounded-lg border border-slate-200 bg-slate-50 px-4 py-2.5 text-sm text-slate-700 dark:border-gray-700 dark:bg-gray-900/40 dark:text-slate-300">
 				Scenario: <span class="font-semibold">{scenario.title}</span> · {scenario.category}. {scenario.description}
+				{#if scenario.runsSupported === false}
+					<span class="block mt-1 text-amber-800 dark:text-amber-200">Benchmark runs can't call these models yet. You can shortlist and compare them now.</span>
+				{/if}
 			</p>
 		{/if}
 		<BenchmarkModelShortlistEditor
@@ -881,6 +884,7 @@
 			onMergeSelection={mergeModelSelection}
 			onExtraRowsChange={handleCollectionRowsChange}
 			requireImageInput={datasetNeedsImages}
+			initialDiscovery={scenario?.discovery ?? null}
 		/>
 	{:else}
 	<div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_18rem]">

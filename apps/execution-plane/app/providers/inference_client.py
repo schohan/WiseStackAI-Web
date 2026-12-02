@@ -21,7 +21,12 @@ from app.jobs.benchmarks.dataset_normalizer import (
     retrieved_context_texts,
     user_query_text,
 )
-from app.providers.anthropic_messages import anthropic_body, anthropic_headers, anthropic_text, anthropic_usage
+from app.providers.anthropic_messages import (
+    anthropic_body,
+    anthropic_headers,
+    anthropic_text,
+    anthropic_usage,
+)
 from app.providers.openrouter_chat import (
     ChatTransport,
     OpenRouterChatError,
@@ -58,6 +63,30 @@ class InferenceResponse:
     cost_from_provider: bool = False
     is_final: bool = True
     tool_call_ids: list[str] = field(default_factory=list)
+
+
+@dataclass(frozen=True)
+class EmbeddingResponse:
+    """One vector per input text, in input order."""
+
+    vectors: list[list[float]]
+    token_count: int
+    cost: float
+    cost_from_provider: bool = False
+
+
+_MOCK_EMBEDDING_DIMENSIONS = 64
+
+
+def _mock_vector(text: str, model_id: str) -> list[float]:
+    """Hashed word counts, so texts that share words point the same way, plus a little noise per model."""
+    vector = [0.0] * _MOCK_EMBEDDING_DIMENSIONS
+    for word in text.lower().split():
+        token = "".join(char for char in word if char.isalnum())
+        if len(token) > 2:
+            vector[_seed_from_key(token) % _MOCK_EMBEDDING_DIMENSIONS] += 1.0
+    rng = random.Random(_seed_from_key(f"{model_id}:{text}"))
+    return [value + rng.uniform(-0.15, 0.15) for value in vector]
 
 
 def _structured_fixture(schema: dict[str, Any]) -> Any:
@@ -245,6 +274,16 @@ class MockInferenceClient:
         )
 
 
+    async def embed(self, *, model: ModelMeta, texts: list[str]) -> EmbeddingResponse:
+        await _async_sleep_ms(2)
+        tokens = sum(max(1, len(text) // 4) for text in texts)
+        return EmbeddingResponse(
+            vectors=[_mock_vector(text, model.model_id) for text in texts],
+            token_count=tokens,
+            cost=round(tokens / 1000 * (model.pricing or {}).get("input1kTokens", 0.0), 6),
+        )
+
+
 async def _async_sleep_ms(ms: int) -> None:
     import asyncio
 
@@ -283,6 +322,14 @@ def _chat_url(adapter: str | None, api_base_url: str | None, fallback: str) -> s
     if adapter == "anthropic":
         return f"{base}/messages"
     return f"{base}/chat/completions"
+
+
+def _embeddings_url(adapter: str | None, api_base_url: str | None, chat_fallback: str) -> str:
+    base = (api_base_url or "").strip().rstrip("/") or chat_fallback.rstrip("/")
+    for suffix in ("/chat/completions", "/embeddings"):
+        base = base.removesuffix(suffix)
+    del adapter
+    return f"{base}/embeddings"
 
 
 def _optional_float(value: Any) -> float | None:
@@ -460,6 +507,60 @@ class ProviderInferenceClient:
             cost_from_provider=bool(usage and usage.cost_usd is not None),
             is_final=not tool_calls,
             tool_call_ids=tool_call_ids,
+        )
+
+    async def embed(self, *, model: ModelMeta, texts: list[str]) -> EmbeddingResponse:
+        """Call an OpenAI-compatible `/embeddings` endpoint for every text in one request."""
+        inference_id = model.inference_id
+        if not inference_id or not inference_id.strip():
+            raise InferenceError("Model is missing inference_id", permanent=True)
+        adapter = model.adapter or "openrouter"
+        if adapter == "anthropic":
+            raise InferenceError(f"{model.display_name} has no embeddings API", permanent=True)
+        key = model.api_key or (self._settings.openrouter_api_key if adapter == "openrouter" else None)
+        if not key or not key.strip():
+            raise InferenceError(missing_api_key_message(inference_id, adapter, model.display_name), permanent=True)
+        body = {"model": _native_model_id(inference_id, adapter, model.provider_slug), "input": texts}
+        headers = {
+            "authorization": f"Bearer {key}",
+            "content-type": "application/json",
+            "http-referer": self._settings.openrouter_http_referer,
+            "x-title": self._settings.openrouter_app_title,
+        }
+        url = _embeddings_url(adapter, model.api_base_url, self._settings.openrouter_chat_url)
+        timeout_s = max(1.0, self._settings.openrouter_timeout_ms / 1000)
+        try:
+            if self._transport is not None:
+                response = await self._transport(url, body, headers, timeout_s)
+            else:
+                async with httpx.AsyncClient(timeout=timeout_s) as client:
+                    response = await client.post(url, json=body, headers=headers)
+        except httpx.TimeoutException as err:
+            raise InferenceError("Request timed out", permanent=False) from err
+        except httpx.HTTPError as err:
+            raise InferenceError(str(err) or "Provider request failed", permanent=False) from err
+        if response.status_code >= 400:
+            raise InferenceError(
+                f"Embeddings request failed ({response.status_code}): {response.text[:300]}",
+                permanent=_permanent_http(response.status_code),
+                status=response.status_code,
+            )
+        try:
+            payload = response.json()
+            rows = sorted(payload["data"], key=lambda row: row.get("index", 0))
+            vectors = [[float(value) for value in row["embedding"]] for row in rows]
+        except (KeyError, TypeError, ValueError, AttributeError) as err:
+            raise InferenceError(
+                f"{model.display_name} returned no embeddings. Is it an embedding model?", permanent=True
+            ) from err
+        if len(vectors) != len(texts) or any(not vector for vector in vectors):
+            raise InferenceError("Provider returned the wrong number of embeddings", permanent=True)
+        usage = usage_from_payload(payload)
+        return EmbeddingResponse(
+            vectors=vectors,
+            token_count=(usage.total_tokens if usage and usage.total_tokens is not None else 0),
+            cost=(usage.cost_usd if usage and usage.cost_usd is not None else 0.0),
+            cost_from_provider=bool(usage and usage.cost_usd is not None),
         )
 
     async def _anthropic_turn(
